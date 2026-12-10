@@ -63,6 +63,15 @@ def startScope (reg : Registry) (f : Surface.File) (name : String) : Scope :=
   let names := accessible reg (f.imports.map components)
   {path := [name], visible := publicNames (reg.filter fun p => names.contains p.1)}
 
+/-- Named built-ins are visible in every adapted file but are not exported
+as declarations of that file. All module entries still come from imports. -/
+def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : Scope :=
+  let s := startScope reg f name
+  let cs := (w.rules.map Rules.builtins).getD []
+  let symbols := {types := cs.map fun c => (c.name, c) : Symbols}
+  {s with adapted := w.rules.isSome, builtins := cs.map (·.name),
+          visible := .table [] [] s.visible.modules symbols}
+
 /-- The interface and code of one checked file over its predecessors. -/
 structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surface.File)
     (v : World) where
@@ -72,7 +81,7 @@ structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surfa
   ready : Ready reg f
   finalScope : Scope
   jobs : List Job
-  layout : Layout t {(startScope reg f name) with adapted := w.rules.isSome} f.decls finalScope jobs
+  layout : Layout t (fileScope reg w f name) f.decls finalScope jobs
   code : Code w jobs v
 
 variable {t : Surface.Target} {reg out : Registry} {w v : World} {f : Surface.File}

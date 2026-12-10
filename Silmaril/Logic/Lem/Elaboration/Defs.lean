@@ -24,7 +24,7 @@ def elaborateFileWith (t : Surface.Target) (reg : Registry) (w : World)
     | some _ => reject (origin f) s!"duplicate file module {repr name}"
     | none =>
       let fuel := 4 * f.source.utf8ByteSize + 1
-      let start := {(startScope reg f name) with adapted := w.rules.isSome}
+      let start := fileScope reg w f name
       (layoutWith hooks.plan t (origin f) fuel start f.decls).bind fun ⟨(s, jobs), h⟩ => do
         let ⟨v, code⟩ ← compileWith fuel w hooks jobs
         return ⟨v, name, named, fresh, ready, s, jobs, h, code⟩
@@ -88,6 +88,8 @@ without re-running any of their adapters. -/
 def linkAfter {r D prev} (hooks : Hooks (some r) D)
     (imports : DevelopmentWith r D prev) (inputs : List Surface.File) :
     Check (DevelopmentWith r D (prev ++ inputs)) :=
+  if !validBuiltins r.builtins then reject default "conflicting or malformed built-in type namespace"
+  else
   if r.target matches .hol | .isabelle | .ocaml | .coq then
     (validateAgainst imports.exports inputs).bind fun _ => do
       let next ← buildWith r.target imports.exports imports.world

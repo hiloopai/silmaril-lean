@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
-public import Silmaril.Logic.Lem.Core.Library.Defs
+public import Silmaril.Logic.Lem.Elaboration.World.Basis
 
 /-! # Typed linking by conservative, nonrecursive definition extensions -/
 
@@ -34,6 +34,9 @@ structure Frame where
   types : TypeModel
   runtime : @Model types frag
 
+def Frame.runtimeAt (w : Frame) {D : TypeModel} (h : w.types = D) : @Model D w.frag :=
+  h ▸ w.runtime
+
 /-- One child judgment, including the locals in scope beneath any binders. -/
 structure Premise (F : Fragment) (ps : List String) where
   locals : List String
@@ -46,6 +49,8 @@ structure Premise (F : Fragment) (ps : List String) where
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
   target : Surface.Target
+  builtins : List TypeCtor := scalarTypes
+  basis : (D : TypeModel) → Basis D := Basis.empty
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
   reserved : Namespace → Surface.ExprNode → Bool := fun _ _ => false
@@ -68,6 +73,8 @@ structure World where
   types : TypeModel := TypeModel.unit
   runtime : @Model types frag := @model types
   rules : Option Rules := none
+  basis : (r : Rules) → rules = some r →
+    @Pattern.Includes types _ _ runtime (r.basis types).reference := by intro r h; cases h
 
 def World.frame (w : World) : Frame :=
   ⟨w.frag, w.data, w.lists, w.lookup, w.types, w.runtime⟩
@@ -76,6 +83,12 @@ def World.frame (w : World) : Frame :=
 def World.runtimeAt (w : World) {D : TypeModel} (h : w.types = D) : @Model D w.frag :=
   h ▸ w.runtime
 
+/-- Both hooks receive exactly the two equalities needed here. -/
+def World.includes (w : World) {r D} (hr : w.rules = some r) (hd : w.types = D) :
+    @Pattern.Includes D _ _ (w.runtimeAt hd) (r.basis D).reference :=
+  match D, hd with
+  | _, rfl => w.basis r hr
+
 def World.initial : World where
   frag := Data.fragment.sum Lists.fragment
   data := Hom.left
@@ -83,8 +96,16 @@ def World.initial : World where
   lookup _ := none
   model := fun [_] => Data.model.sum Lists.model
 
-def World.start (r : Rules) (D : TypeModel) : World :=
-  {World.initial with types := D, runtime := @World.initial.model D, rules := some r}
+def World.start (r : Rules) (D : TypeModel) : World where
+  frag := World.initial.frag.sum (r.basis D).frag
+  data := World.initial.data.comp Hom.left
+  lists := World.initial.lists.comp Hom.left
+  lookup _ := none
+  types := D
+  rules := some r
+  model := fun [_] => World.initial.model.sum (r.basis D).abstractModel
+  runtime := @Model.sum D _ _ (@World.initial.model D) (r.basis D).implementation
+  basis _ h := (Option.some.inj h) ▸ ⟨Hom.right, (r.basis D).correct⟩
 
 def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World where
   frag := w.frag.sum (single s)
@@ -95,6 +116,9 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
   types := w.types
   runtime := @Definitions.extend w.types _ _ (define t) w.runtime
   rules := w.rules
+  basis r hr :=
+    letI := w.types
+    includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
 /-- A batch of fresh primitives. Its implementation must equal the
 reference on *all* symbols and type assignments. The adapter rule must
@@ -122,6 +146,9 @@ def World.install (w : World) (p : Primitives w) : World where
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime p.implementation
   rules := w.rules
+  basis r hr :=
+    letI := w.types
+    includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
 /-- Evidence for the successive additions made while linking declarations and files. -/
 inductive Extension : World → World → Type 1 where

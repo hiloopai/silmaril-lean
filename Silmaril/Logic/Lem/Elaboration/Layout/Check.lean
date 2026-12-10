@@ -25,7 +25,7 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
         .ok ⟨({s with labels := x.val :: s.labels}, []), .inactiveClaim ht fresh⟩
       else reject x.span s!"duplicate claim label {repr x.val}"
     | d, ht =>
-      match hx : inactiveBindings d with
+      match hx : reservations s d with
       | none => reject span "unsupported bindings in inactive declaration"
       | some xs =>
         if ok : xs.any s.aliases.contains = false then

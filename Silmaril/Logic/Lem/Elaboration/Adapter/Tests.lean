@@ -145,4 +145,21 @@ private def refuse : Hooks (some policy) TypeModel.unit where
 #guard (linkSourcesWith policy TypeModel.unit refuse
   [("test.lem", "let {ocaml} x = true assert {ocaml} y : x")]).isOk
 
+-- A policy can reserve overlapping forms under joint inference. The
+-- inner identifier must then reach the hook with the surrounding scope.
+private def guardedRules : Rules where
+  target := .hol
+  reserved _ node := match node with
+    | .ident p => p.root.val == "protected"
+    | _ => false
+
+private def guarded : Hooks (some guardedRules) TypeModel.unit where
+  expression _ _ _ ns _ _ _ _ e _ :=
+    if guardedRules.reserved ns e.val then some (reject e.span "reserved name") else none
+
+#guard match linkSourcesWith guardedRules TypeModel.unit guarded
+    [("test.lem", "let id x = x let protected = true assert p : id protected")] with
+  | .ok _ => false
+  | .error e => e.message == "reserved name"
+
 end Silmaril.Logic.Lem.Elaboration.AdapterTests

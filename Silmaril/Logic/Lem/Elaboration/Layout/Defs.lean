@@ -41,6 +41,13 @@ def inactiveBindings : Surface.DeclNode → Option (List String)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
+/-- An inactive inline representation of a local ASCII alias (for
+example Bool.imp) must leave the canonical binding in place. -/
+def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
+  match d with
+  | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
+  | _ => inactiveBindings d
+
 /-- All module paths in one action resolve in the same pre-action environment. -/
 inductive ModuleGroup (e : Namespace) : List Surface.Path → List Namespace → Prop where
   | nil : ModuleGroup e [] []
@@ -65,7 +72,7 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
       Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []
-  | inactive {d xs} : active target d = false → inactiveBindings d = some xs →
+  | inactive {d xs} : active target d = false → reservations s d = some xs →
       (xs.any s.aliases.contains) = false → Action target s d (xs.foldl Scope.reserve s) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →
       Action target s (.claim k ts x e) {s with labels := x.val :: s.labels} []

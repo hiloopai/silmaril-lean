@@ -124,6 +124,15 @@ structure Signature where
 
 abbrev Signature.scheme (sig : Signature) : Core.Scheme := ⟨sig.params.length, sig.result⟩
 
+/-- Initial unqualified named types of Lem's scalar syntax. Their
+carriers and primitive values are supplied by the selected policy. -/
+def scalarTypes : List Core.TypeCtor :=
+  ["unit", "bit", "char", "string", "numeral"].map fun x => ⟨[], x, 0, 0⟩
+
+def validBuiltins (cs : List Core.TypeCtor) : Bool :=
+  decide (cs.map (·.name)).Nodup && cs.all (fun c =>
+    c.modulePath.isEmpty && !c.name.isEmpty && !(["nat", "bool", "list"] : List String).contains c.name)
+
 structure Scope where
   path : Key
   visible : Namespace
@@ -137,6 +146,7 @@ structure Scope where
   labels : List String := []
   adapted : Bool := false
   typeNames : List String := []
+  builtins : List String := []
 
 namespace Scope
 
@@ -149,7 +159,7 @@ def putModule (s : Scope) (x : String) (e : Namespace) : Scope :=
   {s.publish (.mk [] [] [(x, e)]) with modules := x :: s.modules}
 
 def enter (s : Scope) (x : String) : Scope :=
-  {path := s.key x, visible := s.visible, labels := s.labels, adapted := s.adapted}
+  {path := s.key x, visible := s.visible, labels := s.labels, adapted := s.adapted, builtins := s.builtins}
 
 def leave (s : Scope) (x : String) (child : Scope) : Scope :=
   {s.putModule x child.exports with labels := child.labels}
@@ -202,6 +212,7 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.values.all (fun x => !s.defined.contains x && !s.aliases.contains x) &&
     p.constructors.all p.values.contains &&
     p.types.all (fun c => c.modulePath == s.path && !s.typeNames.contains c.name &&
+      !s.builtins.contains c.name &&
       !(["nat", "bool", "list"] : List String).contains c.name)
 
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
