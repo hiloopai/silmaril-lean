@@ -52,12 +52,13 @@ let (>) x y = natLess y x
     logical = {30, 38}  # The second binder ranges over a predicate on nat.
     executable = prelude + "val test71 : list (list nat) -> bool\n"
     executable += "".join(block for block, key in blocks if int(key) not in logical)
-    return executable, [prelude + block for block, key in blocks if int(key) in logical]
+    restricted = [block for block, key in blocks if int(key) in logical]
+    return executable, [prelude + block for block in restricted], "".join(restricted).rstrip("\n")
 
 
 def check(work, remote):
     src = fetch(work, remote)
-    collections, logical = backend_examples(src)
+    collections, logical, certified = backend_examples(src)
     text = (src / "tests/ident_backend/basic_exprs.lem").read_text(encoding="utf-8")
     lines = []
     for n in TESTS:
@@ -97,6 +98,8 @@ private def sample : String := {source}
 
 private def collections : String := {json.dumps(collections)}
 private def logical : List String := {json.dumps(logical)}
+#guard (Sugar.Standard.Logical.Backend.query.val.getLast?.map fun file =>
+  String.intercalate "\\n" ((file.source.splitOn "\\n").drop 2)) == some {json.dumps(certified)}
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (checkCollections t collections).toOption == some true && logical.all (needsFull t)
 
@@ -112,10 +115,12 @@ private def allSix : String := {json.dumps(blocks)}
     some [[4],[],[],[3],[1,1,1],[10]] &&
   (completed t (allSix.replace "1 <-" "2 <-") ["fifth"]).toOption == some [[]]
 """, encoding="utf-8")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests", "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests",
+        "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms", "+Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend",
+        "+Silmaril.Logic.Lem.Sugar.Standard.Logical.Thms")
     run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
-    print("38 backend definitions passed on each target. Tests 30 and 38 explicitly require full quantification.")
+    print("38 backend definitions ran on each target. Tests 30 and 38 matched the typed logical certificates.")
     print("6 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
 

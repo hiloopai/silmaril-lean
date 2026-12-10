@@ -5,7 +5,8 @@ expressions into the existing rank-one Core. Import `Silmaril.Logic.Lem.Sugar`
 and open `Silmaril.Logic.Lem`.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Tests +Silmaril.Logic.Lem.Sugar.Adapter.Tests +Silmaril.Logic.Lem.Sugar.Examples.Thms +Silmaril.Logic.Lem.Sugar.Standard.Thms +Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms"
+s=Silmaril.Logic.Lem.Sugar
+make check CHECK_TARGETS="+$s +$s.Tests +$s.Adapter.Tests +$s.Examples.Thms +$s.Standard.Thms +$s.MaybeBlock.Thms +$s.Standard.Logical.Thms +$s.Standard.Logical.Backend"
 python3 -B tests/lem/sugar.py
 ```
 
@@ -37,7 +38,13 @@ lists. This covers dependent ranges, refutable constructor and list
 patterns, repeated outputs, and empty collections. The other two
 definitions, `test30` and `test38`, quantify over an inner `set nat`
 variable. The replay checks the specific rejection for missing full
-quantification in the executable profile.
+quantification in the executable profile. It also matches both source
+definitions against the [kernel certificate][backend] for the logical
+profile. `Backend.linked_ok` proves that both link with the supplied
+natural numeral instance and comparison. `Backend.image` and
+`Backend.universal` project the exports at `set (set nat * nat)` and
+`bool`. This certificate checks their types. The value theorems below
+concern separate, parameterized definitions.
 
 ## File linker
 
@@ -117,6 +124,50 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   and check that later shadowing cannot change an earlier type expansion.
   Uses in later actions and in the result can determine an earlier
   payload. Each occurrence of a shadowed name has its own slot.
+
+### Certifying a logical file
+
+[`Standard.linkSources`][unified] accepts an optional family `q` of
+predicate models. Each `q D` carries a proof of agreement with full
+universal quantification. Use `some Standard.fullPredicates` for the
+classical interpretation. Keep `q` abstract while checking a file to
+avoid evaluating a noncomputable quantifier.
+
+The [examples][logical] use `lem_files%` for a certified parse,
+`Sugar.Standard.Logical.certify` with a kernel reduction of the AST
+checker, and `Shallow.Parsed.resume` for a client importing the first
+file. [`linked_ok` and `continued_ok`][logicalthms] prove success of
+both text entry points for either prover selection and every such
+`q`. The same interpretation persists across the import. The proofs
+of the linked values use the model's law.
+
+```lean
+import Silmaril.Logic.Lem.Sugar.Standard.Logical.Thms
+open Silmaril.Logic.Lem
+
+example : (Sugar.Standard.Logical.yes .hol (.inl rfl) Standard.fullPredicates).Holds :=
+  Sugar.Standard.Logical.proved .hol (.inl rfl) Standard.fullPredicates
+```
+
+* `covers_spec` identifies the imported polymorphic relation with
+  `∀ x, ∃ y, r x y = true` on arbitrary pointed carriers. `inside_spec`
+  identifies the universal over an implicit natural set with
+  `∀ n, p n = true → f n = true`.
+* `targets` proves validity of the positive assertion and refutes
+  validity of the negative assertion in both target rooms pinned to
+  this development, for every HOL4 supply.
+* `Rows.graph_spec` characterizes every pair in the comprehension below.
+  Membership requires a row `(true,a,b)`, a first component equal
+  extensionally to `{a;b}`, and a second component equal to `a` or
+  `b` satisfying `p`. `Rows.bound_spec` requires `p` at both numbers
+  in each matching row. Neither theorem requires distinct rows or
+  distinct numbers. The first pattern can fail, the second range
+  depends on the matched numbers and the third uses the bound set.
+
+```text
+let graph (p:nat -> bool) (rows:list (bool * nat * nat)) =
+  { (m,n) | forall ((true,a,b) MEM rows) (m IN {{a;b}}) (n IN m) | p n }
+```
 
 ### Refutable do patterns
 
@@ -279,6 +330,9 @@ or acceptance by every [external backend][targets].
 [blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921
 [case]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Defs.lean
+[logical]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
+[logicalthms]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Thms.lean
+[backend]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Backend.lean
 [maybe]: ../../../Silmaril/Logic/Lem/Sugar/MaybeBlock/Thms.lean
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
 [standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
