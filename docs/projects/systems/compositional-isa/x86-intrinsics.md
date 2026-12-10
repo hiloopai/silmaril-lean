@@ -203,3 +203,45 @@ proves lane selection, PSHUFB block confinement and the
 lake build --wfail +Silmaril.X86.Intrinsics.Permute.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Permute.Examples
 ```
+
+## Conversions
+
+[Convert.Defs](../../../../Silmaril/X86/Intrinsics/Convert/Defs.lean)
+uses separate source and destination witnesses. Packed conversions use the
+low `min` of the two slot counts. When narrowing, choose the actual
+destination width (at least 128 for an XMM result). The tail clears even
+with merging. When widening, surplus source slots are ignored. Scalar
+FP results copy `upper` above element zero. For legacy use the old XMM
+as `upper`. For scalar GPR input or output use a single-slot `Words`
+witness of the GPR width.
+
+| Register forms | Entry |
+| --- | --- |
+| CVT between PS/PD or SS/SD, EVEX half forms, VCVT(PH2PS/PS2PH) including X variants | `fp` uses x86 NaN payload conversion |
+| CVT from SI/USI, DQ/UDQ, QQ/UQQ, W/UW | `fromInt` with explicit signedness |
+| CVT/CVTT to those integer formats | `toInt` or scalar `toInteger`. CVTT forces toward zero. Invalid returns signed minimum or unsigned maximum |
+| ROUNDPS/PD/SS/SD | `integral`. Bit 3 suppresses precision only |
+| PMOVSX/ZX and VPMOV, VPMOVS, VPMOVUS narrowing | `resize`. Signed or unsigned input, with optional saturation to the same signedness |
+| PACKSSWB/DW, PACKUSWB/DW | `packSat`. Signed inputs, signed or unsigned saturation, x then y within each 128-bit block |
+
+For VCVTPS2PH use `.supplied (Convert.direction imm supplied)` with
+separate SAE where available. Bit 2 selects the supplied setting. Bits 1–0
+otherwise select nearest-even, down, up or toward zero. Unlike ROUND,
+bit 3 is ignored here. VCVTPS2PHX uses the ordinary rounding control.
+
+SSE covers single/GPR and SSE2 double/GPR and packed DQ forms. ROUND,
+PMOVSX/ZX and PACKUSDW require SSE4.1. VEX FP conversions use AVX,
+and half/single forms require F16C. EVEX DQ integer conversions and
+half/single conversions use AVX512F. Packed QQ conversions use DQ
+except for half precision. SH/PH extensions use FP16. EVEX PACK
+requires BW. Check the opcode table for VL and narrowing variants.
+PI (MMX) and BF16 conversions are outside this table.
+
+[Convert.Thms](../../../../Silmaril/X86/Intrinsics/Convert/Thms.lean)
+proves active-value and flag projection, inactive suppression, unconditional
+tail clearing and block-local packing.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Convert.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Convert.Examples
+```
