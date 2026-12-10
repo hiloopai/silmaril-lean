@@ -239,3 +239,31 @@ type nor assumes an equality law for a user-defined instance.
 [nsource]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Null/Defs.lean
 [ncert]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Null/Thms.lean
 [neq]: ../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Thms.lean
+
+## Automatic verification
+
+[Inline.Check.verifyWith][verify] is a proof-producing directive
+verifier. It uses the shared [symbol and type-argument comparison][cmp]
+after beta contraction. On success it proves equality of the actual
+candidate with the preceding canonical symbol in the world's runtime.
+A missing symbol, unrecognized body, or undecided symbol identity
+can yield no certificate.
+
+- For reverseAppend the verifier checks the saved constructor against
+  the ordinary list constructor. It runs the existing recursion compiler
+  on [typed arms][binary], compares the results with the two saved
+  definitions and checks the call defining reverse.
+- For partition it checks reversal and the reversePartition clause.
+  The original partition can be any function of the specified type.
+- For splitAt it checks the two tuple pattern definitions, the projection
+  calls and the pair of results. This proof works for any preceding
+  splitAt of that type.
+
+The key selects the proposed equation. The verifier checks the entire
+replacement, including argument order. These procedures use existing
+definitions and leave the runtime unchanged. They do not implement
+backend printers or authorize unknown global symbols.
+
+[verify]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Thms.lean
+[cmp]: ../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean
+[binary]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Spine/Thms.lean

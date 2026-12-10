@@ -1,8 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Lists.Inline.Defs
-public import Silmaril.Logic.Lem.Recursion.Spine.Import
-public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
+public import Silmaril.Logic.Lem.Library.Lists.Inline.Spine.Defs
 public import Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Shallow.Notation
 
@@ -30,14 +28,6 @@ val reverse : forall 'a. list 'a -> list 'a
 let reverse l = reverseAppend l []
 let inline {isabelle} reverseAppend l1 l2 = ((reverse l1) ++ l2)"]
 
-inductive Op where
-  | append | reverse
-  deriving DecidableEq
-
-def Op.name : Op → String
-  | .append => "++"
-  | .reverse => "reverseAppend"
-
 def declarations := (source.val.head (by decide +kernel)).decls
 
 def spec (d : Op) : Surface.Scheme :=
@@ -64,10 +54,6 @@ def scope (d : Op) : Scope :=
 def origin (d : Op) : Origin world (scope d) (binding d) :=
   (Shallow.success (elaborate world (scope d) 120 (binding d)) (by cases d <;> lem_rfl)).val
 
-abbrev elt : Ty 1 := .param 0
-abbrev ty := binary elt
-abbrev scheme : Scheme := ⟨1, ty⟩
-
 abbrev Shape := Σ n, Ty n × Ty n
 
 def shape (d : Op) : Shape := ⟨_, (origin d).elt, (origin d).sig.result⟩
@@ -78,13 +64,7 @@ theorem shape_eq (d : Op) : shape d = ⟨1, elt, ty⟩ := by
 def arms (d : Op) : Arms world.frag elt ty :=
   cast (congrArg (fun v : Shape => Arms world.frag v.2.1 v.2.2) (shape_eq d)) (origin d).arms
 
-def expected {α : Type} (d : Op) (xs ys : List α) : List α :=
-  match d with
-  | .append => xs ++ ys
-  | .reverse => xs.reverse ++ ys
-
-def model (d : Op) : @Model world.types (decl ty)
-  | _, .fresh, _ => expected d
+def model (d : Op) : @Model world.types (decl ty) := @solution world.types d
 
 def body {d : Op} (q : Compiled (arms d)) := q.body world.data world.lists
 
