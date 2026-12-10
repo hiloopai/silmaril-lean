@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Source
 public import Silmaril.Logic.Isabelle.HOL.Native.Derivation
+public import Silmaril.Logic.Lem.Shallow.Defs
+import all Silmaril.Logic.Lem.Shallow.Notation
 
 @[expose] public section
 
@@ -11,9 +13,13 @@ namespace Silmaril.Logic.Lem.ToIsabelle.Parsed
 
 open Core Isabelle Elaboration
 
-def sources : Sources :=
-  [("use.lem", "import A\nlemma yes : A.echo true"),
-   ("a.lem", "let echo (x : bool) = x")]
+open scoped Silmaril.Logic.Lem.Shallow
+
+def client : Σ ss, Lem.Shallow.Parsed ss :=
+  ⟨_, lem_files% ["use.lem" => "import A\nlemma yes : A.echo true",
+                   "a.lem" => "let echo (x : bool) = x"]⟩
+
+def sources : Sources := client.1
 
 abbrev scheme : Scheme := ⟨0, .arr .bool .bool⟩
 

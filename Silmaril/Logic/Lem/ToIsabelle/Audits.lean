@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
 import Silmaril.Logic.Isabelle.HOL.Native.Examples
+import Silmaril.Logic.Lem.ToIsabelle.Boolean.Adapter
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Parsed
 import Silmaril.Logic.Lem.ToIsabelle.Quantifiers
 import Silmaril.Logic.Lem.ToIsabelle.Examples
@@ -40,7 +41,7 @@ run_elab do
     ``Isabelle.HOL.Native.entails_iff, ``Isabelle.HOL.Native.sound, ``Isabelle.HOL.Native.description_if,
     ``Isabelle.HOL.Native.atomize_all, ``Isabelle.HOL.Native.bool_eq_iff,
     ``Isabelle.HOL.Native.Examples.complement_valid, ``Isabelle.HOL.Native.selection,
-    ``Boolean.primitive_eval, ``Boolean.conditional_eval, ``Boolean.inline?, ``Boolean.applied_iff,
+    ``Boolean.installed_eval, ``Boolean.primitive_eval, ``Boolean.conditional_eval, ``Boolean.inline?, ``Boolean.applied_iff,
     ``Boolean.Inlined.compare, ``Boolean.Inlined.extended_iff, ``Boolean.Inlined.runtime_iff,
     ``Boolean.Inlined.transfer, ``Boolean.Example.inequivalent,
     ``Boolean.Example.proof, ``Boolean.Example.verified_import, ``all_eval, ``every_eval,

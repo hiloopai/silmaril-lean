@@ -33,7 +33,8 @@ premise-free proof of the compiled comparison of true with false.
 
 [`Example.verified`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Parsed.lean)
 checks parsing and linking of the displayed client in the canonical Bool
-scope. It identifies the actual typed definition, assertion, and their
+scope using [`lem_files%` and `lem_claim%`](../../../Silmaril/Logic/Lem/Shallow/Notation.lean).
+It identifies the actual typed definition, assertion, and their
 qualified keys. The assertion holds in the designated runtime, at every
 abstract type interpretation, and under the general Isabelle translation.
 `verified_import` specializes this result to the exports of **any**
@@ -112,6 +113,7 @@ deductive conservativity or completeness.
 | Entry point | What is checked |
 | --- | --- |
 | [`primitive_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Primitives.lean) | The whole curried function of a resolved Bool reference agrees under the shared structural carrier encoding. No target slot equation is required. |
+| [`installed_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Adapter.lean) | For the general library linker, use the actual key and scheme, designated carriers, and the symbol realization supplied by [`Library.Adapter.installed`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean). The same curried term denotes the encoded runtime reference. |
 | [`inline?`, `Inlined.eval_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Thms.lean) | The executable pass accepts Boolean literals, Boolean locals, saturated applications of the six Bool symbols and the Boolean instance of the data conditional. Erasure identifies the original source term. Corresponding locals give equal values, including false. |
 | `Inlined.valid_iff`, `compare`, `extended_iff`, `runtime_iff` | Both directions hold for validity, the generic linked compiler, and transport through checked world extensions. The runtime comparison uses the original designated carriers. |
 | `Inlined.transfer` | A proof tree and validity of its additional global premises in one expanded model imply the source conclusion for every local assignment. |

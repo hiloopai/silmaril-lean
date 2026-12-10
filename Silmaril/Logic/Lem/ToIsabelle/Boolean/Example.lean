@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Boolean.Thms
 public import Silmaril.Logic.Lem.ToIsabelle.Source
+public import Silmaril.Logic.Lem.Shallow.Defs
+import all Silmaril.Logic.Lem.Shallow.Notation
 import Silmaril.Logic.HOLLight.Consistency
 
 @[expose] public section
@@ -13,10 +15,15 @@ namespace Silmaril.Logic.Lem.ToIsabelle.Boolean.Example
 open Core Elaboration Isabelle
 open Library.Boolean (Binary world ops empty)
 
-def sources : Sources := [("transport.lem", "open import Bool
+open scoped Silmaril.Logic.Lem.Shallow
+
+def client : Σ ss, Lem.Shallow.Parsed ss :=
+  ⟨_, lem_files% ["transport.lem" => "open import Bool
 let by_eq (p : bool) (q : bool) = imp (equiv p q) (imp p q)
 assert equality_use : by_eq true (not false)
-")]
+"]⟩
+
+def sources : Sources := client.1
 
 def registry : Registry := [("Bool", ⟨ops.foldl (fun ns o => o.publish ns) empty, []⟩)]
 
