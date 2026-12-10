@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Passing.Defs
+public import Silmaril.Logic.Lem.Classes.Source.Prefix
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 
 /-! # Located Lem class declarations and constrained signatures
@@ -62,11 +63,6 @@ def constraints (lookup : Lookup) (ps : List String) :
         let ⟨qs, hq⟩ ← constraints lookup ps rest
         return ⟨⟨c, ⟨ps.idxOf x.val, hi⟩⟩ :: qs, .cons h (List.getElem_idxOf hi) hq⟩
       else reject x.span "unbound class parameter"
-
-def predicates (s : Surface.Scheme) := (s.quant.map (·.classes)).getD []
-
-def withoutClasses (s : Surface.Scheme) : Surface.Scheme :=
-  { s with quant := s.quant.map fun q => { q with classes := [] } }
 
 /-- The underlying type and class prefix refer to exactly the same parameter order. -/
 structure SignatureIn (ns : Namespace) (lookup : Lookup) (s : Surface.Scheme) where

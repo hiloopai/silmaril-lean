@@ -14,6 +14,7 @@ public import Silmaril.Logic.Lem.Library.Structural.Adapter
 public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Defs
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
+public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Extrema
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
 
 /-! # Shared carriers and precedence of typed replacements over printer metadata -/
@@ -218,7 +219,8 @@ def Prepared.Printer (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl)
   Library.Adapter.Declaration t a.types w s d p w ∨ Library.Lists.Records t w s d.val p ∨
     a.wordRules.declaration w s d p w ∨ Library.Basic.Declaration t w s d.val p w ∨
     (Library.Structural.rules t).declaration w s d p w ∨ Library.Numbers.Sites.Records a.numbers w s d.val p ∨
-    Library.Collections.Declaration a.collections t w s d p w
+    Library.Collections.Declaration a.collections t w s d p w ∨
+    Library.Collections.Unavailable.Extrema t w s d.val p
 
 /-- These sites retain the original text. Their backend meaning requires
 independent validation before using it in place of a compiled Core symbol. -/
@@ -252,7 +254,7 @@ def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
 
 def unavailableRules (t : Surface.Target) :=
-  (Directives.Linker.Fallback.rules t).union ((Unavailable.rules t).union (Library.Collections.Unavailable.rules t) rfl) rfl
+  (Directives.Linker.Fallback.rules t).union ((Unavailable.rules t).union (Library.Collections.Unavailable.extendedRules t) rfl) rfl
 
 def Prepared.catalogues (p : Prepared t) :=
   (unavailableRules t).union p.libraryRules rfl

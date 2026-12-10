@@ -200,11 +200,16 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     cases d; cases wait; exact fun _ => orig
   · have orig := absent.1
     cases d; cases absent.1 with
-    | spec => exact fun ne => (ne rfl).elim
+    | spec | qualified => exact fun ne => (ne rfl).elim
     | confirm => exact .inr ⟨rfl, rfl, orig⟩
     | «alias» => trivial
-  · cases d; cases missing.1
-    exact fun ne => (ne rfl).elim
+  · cases d
+    rcases missing.1 with unbound | extremum
+    · cases unbound; exact fun ne => (ne rfl).elim
+    · have orig := extremum
+      cases extremum with
+      | spec => exact fun ne => (ne rfl).elim
+      | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inr orig))))))⟩
   · have orig := sites.1
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
@@ -228,7 +233,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig := coll
     cases coll with
     | imports | mapType => trivial
-    | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr orig)))))⟩
+    | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inl orig))))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
       | spec _ _ key _ _ _ _ =>

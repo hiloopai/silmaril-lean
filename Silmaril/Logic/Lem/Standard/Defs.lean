@@ -200,13 +200,13 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let catalogues := p.cataloguePart.trans i
     let same : (unavailableRules t).target = p.libraryRules.target := rfl
     let unavailablePart := (Component.left same).trans catalogues
-    let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.rules t).target := rfl
+    let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.extendedRules t).target := rfl
     let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.rules t).union _ targets).target := rfl
     let wait := Directives.Linker.Fallback.adapter t p.types r ((Component.left fallback).trans unavailablePart)
     let absent := (Component.right fallback).trans unavailablePart
     let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
-    let unavailable := Library.Collections.Unavailable.adapter t p.types p.collections r
-      ((Component.right targets).trans absent)
+    let unavailable := Library.Collections.Unavailable.extendedHooks p.collections
+      ((Component.right targets).trans absent) inventory
     let lib := (Component.right same).trans catalogues
     let keys := (Component.left h).trans lib
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
