@@ -17,7 +17,7 @@ private theorem mapM_ok {α β : Type} (f : α → Result β) (xs : List α) {ys
     cases hx : f x <;> cases hs : xs.mapM f <;> rw [hx, hs] at h <;> cases h
     simp only [List.map_cons, hx, ih hs]
 
-variable [TypeModel] {F : Fragment} {M : Model F} {n : Nat} {R : Resolver M n}
+variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat} {R : Resolver M n}
   {l : Locals n} {a r : Ty n} {body : Resolver.Body F r}
   {rows : List (Surface.Pattern × Surface.Expr)} {cs : List (Clause M l a r)}
 

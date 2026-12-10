@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Core.Library.Defs
+public import Silmaril.Logic.Lem.Pattern.Observation.Defs
 
 /-!
 # Typed Lem patterns and ordered clauses
@@ -16,7 +17,7 @@ namespace Silmaril.Logic.Lem.Pattern
 
 open Core
 
-variable [TypeModel]
+variable [TypeModel] [Observations]
 
 variable {F G : Fragment} {n d : Nat} {a b r : Ty n} {Γ : Ctx n d}
 
@@ -55,10 +56,19 @@ def Shape.total : {a b : Ty n} → Shape F a b → Bool
 abbrev Op (F : Fragment) (a b : Ty n) :=
   ∀ {d : Nat} {Γ : Ctx n d}, Term F Γ a → Term F Γ b
 
+/-- Optional evidence for a sufficient condition on the input. The payload's
+observations must agree with the subtree at `path`. -/
+structure Route (M : Model F) (shape : Shape F a b) where
+  guard : Cube
+  path : Path
+  sound : ∀ (δ : TyEnv n) (x : Val δ a), guard.accepts (observe δ a x) →
+    ∃ y, shape.rel M δ x y ∧ ∀ p, observe δ b y p = observe δ a x (path ++ p)
+
 /-- Obligations are local to one primitive. A selector is unconstrained on a miss. -/
 structure View (M : Model F) (shape : Shape F a b) where
   test : Op F a .bool
   select : Op F a b
+  route? : Option (Route M shape) := none
   law : ∀ {d} {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Γ a) (y : Val δ b),
     shape.rel M δ (u.eval M δ ρ) y ↔
       (test u).eval M δ ρ = true ∧ (select u).eval M δ ρ = y

@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Pattern.Examples
 meta import Silmaril.Logic.Lem.Pattern.Examples
+import Silmaril.Logic.Lem.Pattern.Optional.Examples
+meta import Silmaril.Logic.Lem.Pattern.Optional.Examples
 
 /-! # Parsed matches evaluated as Core terms -/
 
@@ -82,5 +84,35 @@ private def onVector (rows : String) := run (vector .nat 3) rows (fun i => i.val
 #guard rejects (onVector "[| x y |] -> 0") "ambiguous vector segment widths"
 #guard rejects (onVector "[| [|x|] [|y|] |] -> 0") "vector segments do not fill the input"
 #guard rejects (onVector "[| [|x; y|] [|a; b|] |] -> 0") "vector segment outside the input"
+
+private def certifies (t : Ty 0) (rows : String) : Option Bool := do
+  let f ← (Surface.parseFile s!"let f = function {rows} end").toOption
+  let [⟨_, .value (.plain _ b)⟩] := f.decls | none
+  let .cases none arms := b.body.val | none
+  let cs ← (resolver.arms [] t .nat natBody arms).toOption
+  return covered cs
+
+private def diagonal := "(true, true) -> 1 | (false, false) -> 0"
+private def bools : Ty 0 := .prod .bool .bool
+
+#guard certifies bools diagonal == some false
+#guard certifies bools (diagonal ++ " | (_, true) -> 2") == some false
+#guard certifies bools (diagonal ++ " | (_, true) -> 2 | (true, _) -> 3") == some true
+#guard certifies (.list .bool) "[] -> 0 | [true] -> 1 | [false] -> 2 | _ :: _ :: _ -> 3" == some true
+#guard certifies (.list .bool) "[] -> 0 | [true] -> 1 | _ :: _ :: _ -> 2" == some false
+#guard certifies .nat "0 -> 0 | 1 -> 2 | n + 2 -> n" == some true
+#guard certifies .nat "0 -> 0 | n + 2 -> n" == some false
+#guard certifies .nat "n + 1000000 -> n | 0 -> 0 | n + 1 -> n" == some true
+#guard certifies payload "<| flag = false |> -> 0 | <| flag = true |> -> 1" == some true
+-- Even a complete table of names carries no proof of coverage.
+#guard certifies pkt packetRows == some false
+
+private def optionalRows := "Absent -> false | Present false -> true | Present true -> false"
+
+#guard (Optional.Examples.run optionalRows none).toOption == some false
+#guard (Optional.Examples.run optionalRows (some false)).toOption == some true
+#guard (Optional.Examples.run optionalRows (some true)).toOption == some false
+#guard (Optional.Examples.run "Present x -> x | Absent -> false" (some true)).toOption == some true
+#guard (Optional.Examples.run "Absent -> false | Present true -> false" none).toOption.isNone
 
 end Silmaril.Logic.Lem.Pattern.Tests

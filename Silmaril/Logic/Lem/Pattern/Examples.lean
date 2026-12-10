@@ -98,9 +98,9 @@ def slice (a : Ty n) (k start width : Nat) (fits : start + width ≤ k) :
 def family (a : Ty n) : VectorFamily model n where
   elem := a
   ty := vector a
-  index k i := ⟨index a k i, fun u => .app (index a k i) u, fun _ _ _ => rfl⟩
+  index k i := ⟨index a k i, fun u => .app (index a k i) u, fun _ _ _ => rfl, none⟩
   slice k start width fits :=
-    ⟨slice a k start width fits, fun u => .app (slice a k start width fits) u, fun _ _ _ => rfl⟩
+    ⟨slice a k start width fits, fun u => .app (slice a k start width fits) u, fun _ _ _ => rfl, none⟩
   ext _ _ _ _ h := funext h
   slice_index _ _ _ _ _ _ _ := rfl
 

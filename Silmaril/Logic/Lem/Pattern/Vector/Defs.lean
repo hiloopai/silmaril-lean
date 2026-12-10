@@ -10,7 +10,7 @@ namespace Silmaril.Logic.Lem.Pattern
 
 open Core
 
-variable [TypeModel] {F : Fragment} {M : Model F} {n k : Nat}
+variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n k : Nat}
 
 def sliceIndex (start width : Nat) (fits : start + width ≤ k) (i : Fin width) : Fin k :=
   ⟨start + i.val, Nat.lt_of_lt_of_le (Nat.add_lt_add_left i.isLt start) fits⟩

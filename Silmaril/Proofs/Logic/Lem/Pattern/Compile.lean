@@ -9,7 +9,7 @@ namespace Silmaril.Logic.Lem.Pattern.Proofs
 
 open Core
 
-variable [TypeModel]
+variable [TypeModel] [Observations]
 
 variable {F : Fragment} {n d : Nat} {a r : Ty n} {Γ : Ctx n d} {M : Model F}
   (D : Includes M Data.model) (δ : TyEnv n) (γ : Env δ Γ) {l : Locals n}
@@ -88,6 +88,7 @@ theorem first_exists_iff (ρ : Env δ l.ctx) (x : Val δ a) (cs : List (Clause M
         · obtain ⟨_, _, h⟩ := ih ⟨c', hc, hp⟩
           exact ⟨_, _, .skip e h⟩
 
+omit [Observations] in
 private theorem shape_total {b : Ty n} (s : Shape F a b) (x : Val δ a)
     (h : s.total = true) : ∃ y, s.rel M δ x y := by
   cases s with
@@ -112,12 +113,14 @@ theorem irrefutable (p : Pat M a) (x : Val δ a) (ρ : Env δ l.ctx)
     obtain ⟨σ, eq⟩ := iq x τ hq
     exact ⟨σ, τ, ep, eq⟩
 
+omit [Observations] in
 theorem eval_branch (t : Term F Γ .bool) (yes no : Term F Γ r) :
     (branch D t yes no).eval M δ γ =
       if (show Bool from t.eval M δ γ) then yes.eval M δ γ else no.eval M δ γ := by
   simp only [branch, Term.eval, Term.eval_map, D.agrees]
   rfl
 
+omit [Observations] in
 private theorem eval_and (u v : Term F Γ .bool) :
     (branch D u v (.bool false)).eval M δ γ = true ↔
       u.eval M δ γ = true ∧ v.eval M δ γ = true := by

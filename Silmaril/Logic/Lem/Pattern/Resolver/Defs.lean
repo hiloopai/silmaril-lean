@@ -12,7 +12,7 @@ namespace Silmaril.Logic.Lem.Pattern
 
 open Core
 
-variable [TypeModel] {F : Fragment} {M : Model F} {n : Nat}
+variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat}
 
 abbrev Result := Except Surface.Diagnostic
 
