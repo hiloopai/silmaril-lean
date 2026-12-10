@@ -34,10 +34,10 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 
 | Boundary | Evidence | What remains to establish |
 | --- | --- | --- |
-| Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. `Surface.parseFileNamed` returns a located `File`. The [parser replay](lem-surface.md#verification) compares normalized trees or rejection on test inputs. | Agreement on longest match, escapes, precedence, ambiguous productions and parser fuel for arbitrary input. Production coverage gives no such equivalence. |
+| Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. `Surface.parseFileNamed` returns a located `File`. [`parseFileNamed_modules`][modparse] covers successful files in the lexical module fragment. The [parser replay](lem-surface.md#verification) compares normalized trees or rejection on test inputs. | Agreement on longest match, escapes, precedence, ambiguous productions and parser fuel for arbitrary input. Production coverage gives no such equivalence. |
 | Tokens → types (§§7.1, 7.3) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`length_whole_iff`][parse-length] characterizes complete length expressions after successful tokenization. | Prove completeness for types and agreement of these grammars with the pinned parser. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. Grouped actions resolve in the incoming scope. `open` adds visibility and `include` also re-exports. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
-| File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `claims_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. File search, scheduling completeness and independence of the order of unrelated files need separate proofs. A blocked dependency leaves its client untested. |
+| File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `claims_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
 | Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. Full source typing, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
 
 [Standard.linkSources][stddefs] retains the parse equation, inputs and
@@ -52,6 +52,25 @@ ill-typed. `Core.Term` also indexes the context and result type.
 `Inference.forget` removes lambda domains and instance arguments to
 give the implicit tree. Each source claim carries a checked term in its
 original world and an extension mapping it into the final fragment.
+
+### Scheduling and reordering files
+
+[`validateAgainst_iff`][schedule] characterizes a closed batch by valid,
+distinct module names fresh over the registry and supplied import roots.
+`schedule_iff` adds exactly the absence of a nonempty dependency cycle.
+`Schedule.build` needs one unit of file fuel per input. It gives the
+prescribed order or an error checking one file after a typed prefix.
+[Standard][schedule-std] has the same guarantee after successful carrier
+preparation with valid built-ins on a supported target.
+
+`Standard.linkFiles_eq_of_schedule` gives identical builds up to the input
+index when the schedule and relation witness layouts agree. The machine
+width is invariant under permutation with distinct names. Independent
+siblings can still supply conflicting instances to a common client.
+[The example][schedule-example] returns opposite answers when the siblings
+change places. Standard takes the first ready file. The [pinned driver][deps]
+first brings forward a dependency of the blocked head, which can change
+the answer. Supplying a legal order preserves it.
 
 ### Where uniqueness holds
 
@@ -197,6 +216,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
 [lexer]: ../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean
+[modparse]: ../../../Silmaril/Logic/Lem/Surface/Parser/Modules/Thms.lean
 [parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
 [parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
 [imports]: ../../../Silmaril/Logic/Lem/Surface/Thms.lean
@@ -204,6 +224,10 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean
 [code]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Defs.lean
 [elab]: ../../../Silmaril/Logic/Lem/Elaboration/Thms.lean
+[schedule]: ../../../Silmaril/Logic/Lem/Scheduling/Thms.lean
+[schedule-std]: ../../../Silmaril/Logic/Lem/Scheduling/Standard.lean
+[schedule-example]: ../../../Silmaril/Logic/Lem/Scheduling/Examples.lean
+[deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml#L140-L185
 [resolved]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Defs.lean
 [lowers]: ../../../Silmaril/Logic/Lem/Elaboration/Expression/Defs.lean
 [core]: ../../../Silmaril/Logic/Lem/Core/Thms.lean
