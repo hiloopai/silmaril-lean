@@ -154,6 +154,8 @@ private def path (modName name : String) : Surface.Path :=
 -- Two distinct instances can erase to the very same Core scheme.
 private def external : Bool := Id.run do
   let source := "val size : forall ''n. ''n >= 1 => nat let size = ''n
+    val nth [`pick`] : forall ''i 'a ''w. ''w >= ''i + 1 => vector 'a ''w -> 'a
+    let nth v = v.[''i]
     let ok = true"
   let .ok typed := linkSourcesWith (rules .hol D) (Vector.types D) (adapter .hol D).hooks
     [("a.lem", source)] | return false
@@ -163,7 +165,14 @@ private def external : Bool := Id.run do
     let e ← (specialize (Elaboration.Component.refl (D := Vector.types D) _).rules dev
       (path "B" "size") sizes types .nat).toOption
     return (show Nat from @Core.Term.value _ dev.world.types _ _ dev.world.runtime e.term Fin.elim0)
-  return use [1] [] == some 1 && use [37] [] == some 37 &&
+  let pick := fun (i width : Nat) => do
+    let e ← (specialize (Elaboration.Component.refl (D := Vector.types D) _).rules dev
+      (path "B" "pick") [i, width] [.nat] (.arr (Vector.vec .nat 3) .nat)).toOption
+    let f := @Core.Term.value _ (Vector.types D) _ _ (dev.world.runtimeAt dev.files.extension.types_eq)
+      e.term Fin.elim0
+    return (show Nat from f (fun j => 5 + j.val))
+  return pick 1 3 == some 6 && pick 2 3 == some 7 && (pick 3 3).isNone && (pick 2 4).isNone &&
+    use [1] [] == some 1 && use [37] [] == some 37 &&
     (use [0] []).isNone && (use [] []).isNone && (use [1] [.nat]).isNone
 
 #guard external
