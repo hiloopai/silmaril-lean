@@ -39,6 +39,26 @@ theorem eventually (h : Sites ns ls Γ e t xs) : ∃ k, ∀ fuel ≥ k, collect 
     rintro (_|f) enough
     · omega
     · rw [collect, h f (by omega), g f (by omega)]; rfl
+  | endRows eq =>
+    refine ⟨1, ?_⟩
+    rintro (_|k) enough
+    · omega
+    · rw [collect]; split
+      · simp_all
+      · rename_i other
+        cases Option.some.inj (eq.symm.trans other); rfl
+  | row eq _ _ ih jh =>
+    obtain ⟨k, h⟩ := ih
+    obtain ⟨l, g⟩ := jh
+    refine ⟨max k l + 1, ?_⟩
+    rintro (_|f) enough
+    · omega
+    · rw [collect]
+      split
+      · simp_all
+      · rename_i other
+        cases Option.some.inj (eq.symm.trans other)
+        rw [h f (by omega), g f (by omega)]; rfl
   | ite _ _ _ ih jh kh =>
     obtain ⟨k, h⟩ := ih
     obtain ⟨l, g⟩ := jh

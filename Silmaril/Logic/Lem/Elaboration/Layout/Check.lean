@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+public import Silmaril.Logic.Lem.Elaboration.Layout.Trace
 
 /-! # Declaration checking and lexically scoped expression obligations -/
 
@@ -105,9 +105,9 @@ def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
           else reject d.span "conflicting or malformed adapter publication"
   action fuel t s d.span d.val
 
-def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span) :
+def traceLayout (plan : Planner) (target : Surface.Target) (origin : Surface.Span) :
     Nat → (s : Scope) → (ds : List Surface.Decl) →
-    Check {r : Scope × List Job // Layout target s ds r.1 r.2}
+    Check (Traced target s ds)
   | 0, _, _ => reject origin "declaration depth exhausted"
   | _+1, s, [] =>
     match h : s.pending with
@@ -115,20 +115,25 @@ def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span
       match hf : s.pendingFamilies with
       | [] =>
         match hu : s.pendingUndefined with
-        | [] => .ok ⟨(s, []), .done h hf hu⟩
+        | [] => .ok ⟨⟨(s, []), .done h hf hu⟩, [], .done⟩
         | (x, _) :: _ => reject origin s!"missing undefined representation for {repr (s.key x)}"
       | (x, _) :: _ => reject origin s!"no active numeric family definition for {repr (s.key x)}"
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
   | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
     if fresh : x.val ∉ s.modules then do
-      let ⟨(inner, xs), hb⟩ ← layoutWith plan target x.span fuel (s.enter x.val body) body
-      let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel (s.leave x.val inner) ds
-      return ⟨(out, xs ++ ys), .nest fresh hb hr⟩
+      let ⟨⟨(inner, xs), hb⟩, bs, tb⟩ ← traceLayout plan target x.span fuel (s.enter x.val body) body
+      let ⟨⟨(out, ys), hr⟩, rs, tr⟩ ← traceLayout plan target origin fuel (s.leave x.val inner) ds
+      return ⟨⟨(out, xs ++ ys), .nest fresh hb hr⟩, bs ++ rs, .nest tb tr⟩
     else reject x.span s!"duplicate module {repr x.val}"
   | fuel+1, s, d :: ds => do
     let ⟨(mid, xs), hd⟩ ← actionWith plan fuel target s d
-    let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel mid ds
-    return ⟨(out, xs ++ ys), .step hd hr⟩
+    let ⟨⟨(out, ys), hr⟩, rs, tr⟩ ← traceLayout plan target origin fuel mid ds
+    return ⟨⟨(out, xs ++ ys), .step hd hr⟩, recordSite target s d rs, .step hd tr⟩
+
+def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span)
+    (fuel : Nat) (s : Scope) (ds : List Surface.Decl) :
+    Check {r : Scope × List Job // Layout target s ds r.1 r.2} :=
+  (traceLayout plan target origin fuel s ds).map Traced.selected
 
 def layout := layoutWith (fun _ _ _ => none)
 

@@ -72,6 +72,17 @@ def collect (ns : Namespace) : Nat → (ls : List String) → (Γ : Ctx n ls.len
     let a ← collect ns k ls Γ l.val t
     let b ← collect ns k ls Γ (.list rest) u
     return ⟨a.val ++ b.val, .list a.property b.property⟩
+  | _+1, ls, Γ, .cases (some src) [], _ =>
+    match h : scrutinee? ls Γ src with
+    | none => none
+    | some xs => some ⟨xs, .endRows h⟩
+  | k+1, ls, Γ, .cases (some src) ((p, rhs) :: rows), .app (.app (.app (.global _) _) hit) rest =>
+    match h : stripArgs (rowParams ns p).length hit with
+    | none => none
+    | some u => do
+      let a ← collect ns k ls Γ (curry (rowParams ns p) rhs).val u
+      let b ← collect ns k ls Γ (.cases (some src) rows) rest
+      return ⟨a.val ++ b.val, .row h a.property b.property⟩
   | _, _, _, _, _ => none
 
 def validate (ns : Namespace) (rs : Table) (fuel : Nat) (ls : List String) (Γ : Ctx n ls.length) (e : Surface.Expr)

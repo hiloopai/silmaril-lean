@@ -197,8 +197,10 @@ type `list t` has a different head. A top-level constant can have type
 [`Standard.Linked.supportedSection`][names] covers all type occurrences,
 including nested modules. [`rule?_iff`][binders] characterizes the
 [grammar][rules]. An identifier prefix may stand alone or end in `.*`,
-`$` or `[0-9]*$`. The digit class can include extra identifier characters
-and spaces. An unanchored final `*` can repeat the last character zero
+`$` or one bracket class. A class admits identifier characters, spaces
+and ascending ranges, with optional initial `^`, final `?`, `*` or `+`
+and end anchor `$`. `CharClass.matches_iff` gives the prefix and length
+conditions. An unanchored final `*` can repeat the last character zero
 times. `.+suffix$` requires a nonempty prefix. Escaped Str alternation
 joins branches. This covers both restrictions in [the pinned datatype
 replay](lem-datatypes.md). Abbreviations cannot introduce restrictions.
@@ -214,12 +216,23 @@ the symbol's implementation at all type assignments. `CodeOK.claim`
 covers the renamed term. [`hidden_nameRules`][isolate] excludes
 unrelated files even on continuation.
 
-[Tests][name-tests] cover aliases, transitive imports, unused parameters,
-local lets and shadowing. With a nontrivial rule in scope, unsupported
-lowerings such as compiled case arms and adapter-owned values fail
-explicitly. General OCaml Str syntax and agreement of inferred types
-remain open. Pinned Lem also checks the inactive Isabelle body of a
-target-split definition under `-hol`. Standard checks the selected jobs.
+For a covered compiled match, [`compiled_iff`][match-names] recovers
+the check on the scrutinee and every abstracted row given equal binder
+counts. `all_rows` gives the rule at each typed pattern binder, including
+unused ones, when lexical and typed names agree in scope order. The
+scrutinee must belong to the binder-free fragment of `scrutinee?`.
+
+The [pinned pass][name-pass] traverses [typed alternatives][name-walk]
+before target filtering. [`file_inactive`][binders] locates excluded
+definitions and claims even inside modules. [`Inspects`][inactive-names]
+threads signatures in source order at canonical keys. The check uses the
+preceding lexical scope and the **completed file world**. It installs
+no excluded symbol or obligation. It does not unify the independently
+inferred runtime schemes of different target selections.
+[Tests][name-tests] exercise both orders and imports. With a nontrivial
+rule in scope, unaligned lowerings, installer-owned values and inactive
+recursive, inline or relation declarations fail explicitly. General
+OCaml Str syntax and agreement of inferred types remain open.
 
 ## Obligations by construct
 
@@ -386,3 +399,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [paired]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
 [offset]: ../../../Silmaril/Logic/Lem/Pattern/NominalNat/Thms.lean
 [emitted]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Thms.lean
+
+[match-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Matches.lean
+[inactive-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Inactive.lean
+[name-pass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L229-L250
+[name-walk]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/macro_expander.ml#L340-L375

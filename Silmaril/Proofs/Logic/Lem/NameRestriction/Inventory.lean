@@ -56,4 +56,13 @@ theorem registered (chain : Files t reg w fs out v)
       exact ⟨_, registry_mono rest (.head _), local_entry a src mem sect pattern nontrivial⟩
     · exact ih later
 
+theorem inspects_mem {rs w prev sites q} (checked : Inspects rs w prev sites) (mem : q ∈ sites) :
+    ∃ before after, Alternative rs w before q.1 q.2.val after := by
+  induction checked with
+  | done => cases mem
+  | step h _ ih =>
+    cases mem with
+    | head => exact ⟨_, _, h⟩
+    | tail _ hm => exact ih hm
+
 end Silmaril.Logic.Lem.NameRestriction.Proofs

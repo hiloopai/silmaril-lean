@@ -1,6 +1,8 @@
 module
 
+public import Silmaril.Logic.Lem.Elaboration.Layout.Thms
 public import Silmaril.Logic.Lem.Elaboration.Thms
+import Silmaril.Proofs.Logic.Lem.NameRestriction.CharacterClasses
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Rules
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Validation
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Sites
@@ -11,6 +13,19 @@ import Silmaril.Proofs.Logic.Lem.NameRestriction.Inventory
 public section
 namespace Silmaril.Logic.Lem.NameRestriction
 open Core Elaboration
+
+/-- Exact syntax after the opening bracket, including the quantifier and optional anchor. -/
+theorem class?_iff {cs g} : class? cs = some g ↔ ClassSyntax cs g :=
+  Proofs.class_iff
+
+theorem CharClass.matches_iff (g : CharClass) (xs : List Char) :
+    g.matches xs ↔ ∃ ys, ys <+: xs ∧ (g.anchored → ys = xs) ∧
+      g.count.allows ys.length ∧ ∀ c ∈ ys, g.accepts c :=
+  Proofs.matches_iff g xs
+
+theorem Rule.fromClass_iff (name : String) (pre : List Char) (g : CharClass) :
+    (Rule.fromClass pre g).Admits name ↔ pre <+: name.toList ∧ g.matches (name.toList.drop pre.length) :=
+  Proofs.fromClass_iff name pre g
 
 /-- Exact grammar for one branch. Matching starts at offset zero. -/
 theorem atom?_iff {cs r} : atom? cs = some r ↔ Atom cs r :=
@@ -123,5 +138,21 @@ theorem registered (chain : Files t reg w fs out v)
 theorem file_checked (a : TypedFile t reg w f v) {entry}
     (h : entry ∈ nameRules reg f a.jobs) : CodeOK (nameRules reg f a.jobs) a.code :=
   a.namesOK (List.ne_nil_of_mem h)
+
+/-- The original declaration is checked in its lexical module, even if its
+body is absent from the file's runtime jobs. -/
+theorem file_alternative (a : TypedFile t reg w f v) {entry node}
+    (h : entry ∈ nameRules reg f a.jobs) (off : recorded t node = true)
+    (src : Occurs node [a.name] f.decls k) :
+    ∃ s, s.path = k ∧ ∃ prev next, Alternative (nameRules reg f a.jobs) v prev s node next := by
+  obtain ⟨_, trace, checked⟩ := (a.namesChecked (List.ne_nil_of_mem h)).2
+  obtain ⟨s, _, path, mem⟩ := trace.locate off src
+  exact ⟨s, path, Proofs.inspects_mem checked mem⟩
+
+theorem file_inactive (a : TypedFile t reg w f v) {entry node}
+    (h : entry ∈ nameRules reg f a.jobs) (off : active t node = false)
+    (src : Occurs node [a.name] f.decls k) :
+    ∃ s, s.path = k ∧ ∃ prev next, Alternative (nameRules reg f a.jobs) v prev s node next :=
+  file_alternative a h (by simp [recorded, off]) src
 
 end Silmaril.Logic.Lem.NameRestriction
