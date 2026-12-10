@@ -116,7 +116,9 @@ default heartbeat and recursion limits.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples
-lake env leanchecker Silmaril.Logic.Lem.Shallow
+for part in Defs Notation Thms Examples; do
+  lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
+done
 ```
 
 [defs]: ../../../Silmaril/Logic/Lem/Shallow/Defs.lean
