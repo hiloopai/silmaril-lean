@@ -62,22 +62,24 @@ LEAN
    agree exactly with bounded guest states, including errors and suspensions.
 2. **[Forsp in Forsp](../../../Silmaril/Calculi/ForspMeta/README.md).**
    The reference guest prints `42`. With only `push pop`, it faults on `*`
-   with stack `[7, 6]`. The generic interpreter inspects a quoted configuration
+   with stack `[7, 6]`. The bounded interpreter inspects a quoted configuration
    using data primitives. For any guest reply relation and sufficient host fuel,
    [`host_within_iff`](../../../Silmaril/Calculi/ForspMeta/Thms.lean)
    identifies exactly the bounded guest outcomes, including fault stores,
    labels and suspended frames. `interpret` uses a total deterministic handler.
    [`interpretAll`](../../../Silmaril/Calculi/ForspMeta/README.md#partial-and-nondeterministic-primitives)
    explores finite reply lists. A blocked path contributes no outcome.
+   The [unbounded interpreter](forsp-semantics.md#follow-a-primitive-request)
+   takes no guest budget and preserves the open interaction tree.
 3. **[Standalone Forsp source](../../../Silmaril/Calculi/ForspMeta/Text.lean).**
    Both runs print `42`. The last feeds the interpreter its own source, then the
    guest. `Text.run` counts **host** steps and uses the reference dictionary.
    This independent demo has [tests](../../../Silmaril/Calculi/ForspMeta/Checks.lean)
-   of selected successes and returns the host store. The generic proof does
+   of selected successes and returns the host store. The interpreter proofs do
    not apply. Closures, allocation, faults and suspension points can differ.
 
 For `n` guest transitions, sufficient host budgets are `16 + 167 * (n + 1)`
-for Lisp and `13 + 134 * (n + 1)` for generic Forsp. The nested Lisp run
+for Lisp and `13 + 134 * (n + 1)` for bounded Forsp. The nested Lisp run
 composes these bounds. Work inside a primitive counts as atomic.
 
 ## Check a stack effect
@@ -173,7 +175,7 @@ stated target observation.
 | [Control flow](../compilers/forsp-control.md) | [Conditionals and λSSA](../../../Silmaril/Calculi/ForspControl/Thms.lean), [let calculi](../../../Silmaril/Calculi/ForspControl/Let/Thms.lean) and [λRTL](../../../Silmaril/Calculi/ForspControl/RTL/Thms.lean) give forward simulations of finite successes, preserving the final world under the primitive contract. [Reflection](forsp-semantics.md#compile-to-forsp) also holds for native λSSA and mutable λRTL joins and cyclic graphs. |
 | [Wasm Core](../forsp-wasm.md) | [Accepted straight-line code](../../../Silmaril/Wasm/Execution/ForspWasm/Thms.lean) covers i32/i64 constants, binary operators and full-width read-only loads. A custom handler gives a stack or trap reachable in every Core profile. Normal-form equivalence requires deterministic, host-free Core. No validation, stores, tables or GC. |
 
-The control compilers use the [let-to-λSSA bridge](../../../Silmaril/SSA/Isotope/Bridge/IterSSA/Thms.lean)
+The direct control compilers use the [let-to-λSSA bridge](../../../Silmaril/SSA/Isotope/Bridge/IterSSA/Thms.lean)
 and the λRTL translations of [jumps](../../../Silmaril/SSA/LambdaRTL/StatefulSSA/Thms.lean)
 and [loops](../../../Silmaril/SSA/LambdaRTL/StatefulSSA/Loop/Thms.lean).
 Register overwrites are preserved. The direct compiler's `RTL.lexical_sound`

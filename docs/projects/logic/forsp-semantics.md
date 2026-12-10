@@ -8,15 +8,15 @@ requests or leaving different stores. Follow one of two routes.
 - [Expose a request](#follow-a-primitive-request), [interpret it in a monad](#commands-and-values-in-an-effect-monad)
   and [compose typed or untyped programs](#which-equations-compose).
 - [Normalize λRTL to λSSA](#normalize-λrtl-to-λssa) and
-  [compile to Forsp](#compile-to-forsp). Check which parts of the
-  result each arrow preserves.
+  [compile to Forsp](#compile-to-forsp). [Run a compiled loop](#run-a-normalized-graph)
+  to see which parts of the store reach the caller.
 
 ## Follow a primitive request
 
 | Interface | What crosses the interface |
 | --- | --- |
 | [Machine](../../../Silmaril/Calculi/Forsp/README.md#open-transitions) | `Dispatch A` is an inductive type indexed by one `Carriers` record for symbols, data, primitives, environments, stacks and worlds. Operations and laws are separate. [`step_transition_iff` and `step_request_iff`](../../../Silmaril/Calculi/Forsp/Thms.lean) distinguish a local transition from a request. `resume` consumes one reply with the remaining code and saved frames. |
-| [Implementations](../../../Silmaril/Calculi/ForspImplementations/README.md) | Lawful storage plus agreement with a portable total handler gives a [fully faithful functor](../../../Silmaril/Calculi/ForspImplementations/Thms.lean) to relational models. `storageIso` replaces storage by lists up to observable behavior. Model maps respect quote and allocation, inject names, preserve replies and lift every target reply. Bounded outcome sets map by direct image. |
+| [Implementations](../../../Silmaril/Calculi/ForspImplementations/README.md) | Lawful storage plus agreement with a portable total handler gives a [fully faithful functor](../../../Silmaril/Calculi/ForspImplementations/Thms.lean) to relational models. `storageIso` replaces storage by lists up to observable behavior. Model maps respect quote and allocation, are injective on symbols, preserve replies and lift every target reply. Bounded outcome sets map by direct image. |
 | [Interaction trees](../../../Silmaril/Calculi/ForspITree/README.md) | `denote` unfolds the machine without fuel or a handler. Each visible event contains a primitive and a store. Its continuation accepts an action and a new store. Weak trees hide finite silent steps. |
 | [Bounded self-interpreter](../../../Silmaril/Calculi/ForspMeta/Thms.lean) | `walk_tick` exposes exactly the same dispatch and reply continuation in the fixed Forsp code. [`guest_returns_iff`](../../../Silmaril/Calculi/ForspITree/Examples.lean) recovers all finite guest returns by varying the budget in the quoted input. |
 
@@ -137,6 +137,7 @@ The proof is silent. One possible result is 42 with the original stack and
 world 1. The [other reply](../../../Silmaril/Calculi/ForspElgot/Examples/Thms.lean)
 faults in world 2. For `SetM`, [membership](../../../Silmaril/Calculi/ForspElgot/Relational/Thms.lean)
 is equivalent to a finite terminal run followed by the specified observation.
+For a total deterministic handler, an empty outcome set means divergence.
 For another monad, `observed_denoteConfig` needs an iteration-preserving
 map to `SetM` that agrees on primitive replies.
 
@@ -164,8 +165,9 @@ does not identify raw trees with different event types.
   means weak-tree equality or trace inclusion. Both imply
   [observed satisfaction](../../../Silmaril/Calculi/ForspCategory/Observation/Thms.lean).
   Finite returns can miss a request followed by silent divergence. Open
-  equality is equivalent to agreement for all lawful Elgot handlers on the
-  same list carriers in a universe containing the trees (`Type → Type 1`).
+  equality is equivalent to agreement of the arrows for every handler in
+  every lawful complete Elgot monad on the same list carriers. The converse
+  tests the open handler itself in a universe containing the trees (`Type → Type 1`).
 - In the [typed category](forsp-typed-category.md), objects specify lexical
   history and stack shape. Arrows retain emitted code and a total function.
   [`forgetCode`](../../../Silmaril/Calculi/ForspTypedCategory/Thms.lean)
@@ -236,9 +238,10 @@ is `m (Label × Payload)`. The [RTL adequacy theorem](../../../Silmaril/SSA/Lamb
 itself keeps the register file. To recover chosen registers at the exit,
 apply `LiveOut.attach` before normalization.
 
-**Positional programs.** Fix distinct input names, ordered exits, typed
-primitive signatures and a model with compatible primitive interpretations
-and absorbing failure. [Admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Normalization/Thms.lean)
+**Positional programs.** Keep decidable register and label equality.
+Fix distinct input names, ordered exits, typed primitive signatures and
+a lawful complete Elgot monad with absorbing failure. Raw and typed primitives agree on encoded inputs. Instructions
+with bottom effect are pure. [Admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Normalization/Thms.lean)
 requires elaboration and typing. Inputs agree on captured slots. Observe the
 first matching exit position, payload and monadic effects. The
 [operational comparison](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Normalization/Operational/Thms.lean)
@@ -315,9 +318,75 @@ Both routes select exit 0 with payload `((7, 42), 11)` and final world 12.
 [The pipeline theorem](../../../Silmaril/Calculi/ForspControlCategory/Examples/Thms.lean)
 compares arrows for every exact model.
 
-For **mutable λRTL**, [`run_named` and `run_graph`](../../../Silmaril/Calculi/ForspControlCategory/RTL/Thms.lean)
+For the **direct mutable λRTL compiler**, [`run_named` and `run_graph`](../../../Silmaril/Calculi/ForspControlCategory/RTL/Thms.lean)
 retain the entire register file as the Forsp world. For an `Option` value
 algebra they reflect finite successes of joins and cyclic graphs.
 Reflecting graph comparisons requires injective external label numbering.
 The [structured loop simulation](../../../Silmaril/Calculi/ForspControl/RTL/Thms.lean)
 is forward only. `NoClobber` applies to the unversioned lexical comparison.
+
+### Run a normalized graph
+
+The [composed compiler](../../../Silmaril/Calculi/ForspControlCategory/Normalized/README.md)
+versions a cyclic λRTL graph, elaborates the positional λSSA table and
+emits balanced Forsp. [`compile?`](../../../Silmaril/Calculi/ForspControlCategory/Normalized/Defs.lean)
+returns `none` if elaboration fails, even in an unreachable block.
+
+The input record pairs unit with the initial bit (`inl unit`). Start
+both runs in world 0 with a quote symbol below the record as a marker.
+Vary only the number of back edges the primitive requests.
+
+```sh
+lake build --wfail +Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Thms
+lake env lean -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Thms
+meta import Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Defs
+open Silmaril.Calculi ForspControl ForspControlCategory.Normalized Examples
+open Silmaril.Isotope.Bridge.NamedFlat.Normalization.Examples (poll port admitted)
+
+def pollCode := compile? (A := Unit) counter.opcode poll port.exits port.names port.context
+example : pollCode = some polling := accepted counter.opcode admitted
+
+def trial (back : Nat) : Option (Silmaril.Isotope.Value Unit × Nat) := do
+  let p ← pollCode
+  let reply : Op Unit Unit Nat := fun _ _ s =>
+    some (if s < back then .inr (.inr .unit) else .inl .unit, s + 1)
+  let start := p.start ⟨library, [box (.pair .unit (.inl .unit)), .sym .quote], 0⟩
+  match Forsp.run rules (handler (fun _ => .unit) reply) 2000 start with
+  | .done ⟨_, [.data (.val x), .sym .quote], s⟩ => some (x, s)
+  | _ => none
+
+#eval trial 0
+#eval trial 1
+LEAN
+```
+
+Both return through exit 0 (outer `inl`) above the untouched marker.
+Stopping immediately gives `some (inl (inl unit), 1)`. One back edge
+overwrites the bit and gives `some (inl (inr unit), 2)`.
+The proof ties the executable compiler to the typed translation.
+
+- [Runs and continuations](../../../Silmaril/Calculi/ForspControlCategory/Normalized/Thms.lean)
+  need successful elaboration, capture slots agreeing with the source
+  registers, bijections to small atom, state and opcode types, and
+  `Exact` for the transported replies. No typing premise is needed.
+  `runs_iff` and `itree_iff` match finite successes on first matching
+  exit position, payload and final primitive state. Final registers
+  are hidden unless explicitly returned. `seq_iff` passes the tagged
+  result to any balanced continuation. To call another normalized entry,
+  build its capture record first.
+- [Satisfaction](../../../Silmaril/Calculi/ForspControlCategory/Normalized/Institution/Thms.lean)
+  uses admitted sources and the positional model assumptions above.
+  On legal records and initial states, `sat_eq` and `sat_le` preserve
+  and reflect equations and inclusion. `sat_arrow` compares typed arrows
+  in one model. `class_eq_iff` tests source classes in all canonical
+  profiles. Opcode renaming respects translation when the opcode maps
+  commute. There is no inverse here on arbitrary Forsp code.
+- [Effects](../../../Silmaril/Calculi/ForspControlCategory/Normalized/Effects/Thms.lean)
+  retain ordered logs. `sat_embedded` reflects equality in an Elgot
+  model with absorbing failure via a faithful map to stateful powersets
+  preserving `pure`, bind and iteration. In the [poll proofs](../../../Silmaril/Calculi/ForspControlCategory/Normalized/Examples/Thms.lean),
+  the poll and a silent loop have equal success sets when the primitive
+  is blocked. The counter model separates them. A successful log has zero or more
+  back edges followed by exactly one stop.
