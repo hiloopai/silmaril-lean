@@ -104,6 +104,13 @@ example {m : Nat} (ρ : Nat → Core.Ty m) :
     Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) =
       .named maybeHead Fin.elim0 (fun _ => ρ 0) := rfl
 
+-- Specialize a global at a rigid parameter of an open context.
+private def nothing : Expr ⟨Single optionScheme⟩ 0 := .global .sym
+private def openOpt : Core.Ty 2 := .named maybeHead Fin.elim0 (fun _ => .param 1)
+
+example : (check Fin.elim0 nothing openOpt).map Core.Term.erase =
+    some (.global ⟨optionScheme, .sym, fun _ => .param 1⟩) := by rfl'
+
 private abbrev sizedHead : Core.TypeCtor := ⟨["Test"], "sized", 1, 1⟩
 
 example : decide ((.named sizedHead (fun _ => 0) : Head 0) =
