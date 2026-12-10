@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Silmaril.Logic.Lem.Datatype.Template.Defs
 
 /-! # Regular simultaneous type declarations
@@ -110,7 +111,7 @@ def step (p : G.Pool) (i : H.Index) : Option (G.Seed (.member i)) :=
 /-- Evaluate each slot once per round, including in unproductive cyclic groups. -/
 def tabulate : {n : Nat} → {A : Fin n → Type} → ((j : Fin n) → A j) → (j : Fin n) → A j
   | 0, _, f => f
-  | _+1, _, f => Fin.cases (f 0) (tabulate (fun j => f j.succ))
+  | _+1, _, f => consArg (f 0) (tabulate (fun j => f j.succ))
 
 def pool : Nat → G.Pool
   | 0 => fun _ => none
