@@ -1,56 +1,199 @@
-# CPUID model sets, lawfulness, and partial information
+# CPUID observations and partial specifications
 
-This track adds `Silmaril.X86.CPUID.Specs` without changing the existing raw
-CPUID or register APIs.
+Import [`Silmaril.X86.CPUID.Specs`](../../../Silmaril/X86/CPUID/Specs.lean)
+for the public API. A bundle is the total function `CPUIDImplementation.result`
+at a fixed processor state. `BundleSpec.models` applies a predicate to that
+function. For example, the following combines a CPU profile with a partial
+description of the observed caches.
 
-## Query and range model
+```lean
+module
 
-`TypedQuery` retains the raw `UInt32` leaf and subleaf plus a `RangeClass`.
-Classification distinguishes ordinary basic leaves (`< 0x40000000`),
-hypervisor/vendor windows (`0x40000000`–`0x7fffffff`), extended leaves
-(`0x80000000`–`0xbfffffff`), exceptional high-bit leaves
-(`0xc0000000`–`0xc00000ff`), and unknown future values. `QueryPolicy` carries
-separate basic and extended maxima and explicit subleaf policies. `decide`
-returns an availability/unavailability reason and a witness for the successful
-range branch. Unknown leaves are not normalized to zero; `Lawful.fallback_total`
-only states totality.
+public import Silmaril.X86.CPUID.Specs.Examples.Thms
 
-## Sets and partial information
+open Silmaril.X86.CPUID.Specs
+open Silmaril.X86.CPUID.Specs.Examples
 
-`ResultSpec` is a predicate on `(query, raw four-word result)`. `possible` is
-existential projection to a query predicate; `cylinder` universally lifts a
-query predicate to all words. `possible_cylinder_adjunction` proves the
-expected implication adjunction. `SpecInter` and `BundleSpec.ofResultSpec`
-provide leaf-level intersection and bundle-level pointwise satisfaction.
+example :
+    ((haswellV2.satisfies policy).inter
+      (CpuInfo.compatible { info with l2_cache := none } extraction)).models (cpu true) :=
+  ⟨v2_admitted, l2_wildcard.1⟩
+```
 
-`restrictVisibility` models MSR- or mode-gated whole-leaf visibility by leaving
-hidden queries unconstrained. `bitVisible` separately names a single advertised
-bit, so individual feature gating is not conflated with whole-leaf visibility.
-The examples include leaf-1 FPU, VME, APIC, SSE, SSE2, SSE3, and AVX eligibility,
-which requires both an advertised leaf and the relevant bit.
+The [synthetic tables](../../../Silmaril/X86/CPUID/Specs/Examples/Defs.lean)
+satisfy selected constraints. Neither is a dump of a physical or virtual CPU.
+Build the library and the separate regression root, which includes the
+[witness proofs](../../../Silmaril/X86/CPUID/Specs/Examples/Thms.lean), with
 
-## Configuration and CpuInfo
+```sh
+lake build --wfail +Silmaril.X86.CPUID.Specs +Silmaril.X86.CPUID.Specs.Tests
+```
 
-`QemuCpuConfig` models a QEMU `FeatureWord`-style configuration with named
-leaf/register words, required and excluded masks, and possible model names.
-`qemuHaswell` is a checked worked configuration with concrete leaf-1 ECX/EDX
-feature words and model choices.
+## Which queries are supported?
 
-`CpuInfoShape` follows the public `cpuid` crate `CpuInfo` field names:
-`vendor`, `brand`, `codename`, `num_cores`, `num_logical_cpus`,
-`total_logical_cpus`, `l1_data_cache`, `l1_instruction_cache`, `l2_cache`, and
-`l3_cache`. `compatible` treats an omitted expected cache as unconstrained;
-`absent_l2_compatible` checks the requested “empty L2 is compatible” case.
+[`observe` and `implement`](../../../Silmaril/X86/CPUID/Specs/Range/Defs.lean)
+are inverse conversions between implementations and functions returning a
+`TypedResult q` indexed by **both** input words. `TypedQuery.kind` is computed
+from the input leaf. `TypedResult.toLeaf` forgets the subleaf index and retains
+all four words in the existing `CPUIDResult`.
 
-## References and limits
+These window boundaries are model conventions. `highBit_eq_testBit` relates
+the split at `0x80000000` to EAX bit 31.
 
-* Intel SDM, Vol. 2A, `CPUID`: <https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html>
-* QEMU x86 CPU feature configuration: <https://github.com/qemu/qemu/blob/master/target/i386/cpu.c>
-* Rust `cpuid` crate `CpuInfo`: <https://docs.rs/cpuid/latest/cpuid/struct.CpuInfo.html>
+| Input EAX (inclusive) | Range test |
+| --- | --- |
+| `00000000..3fffffff` | At most the basic maximum from `0.0:EAX`, itself in this window |
+| `40000000..400000ff` | Hypervisor window, explicit `custom` predicate |
+| `40000100..7fffffff` | Other low custom leaves, explicit predicate |
+| `80000000..bfffffff` | At most the extended maximum from `80000000.0:EAX`, itself in this window |
+| `c0000000..ffffffff` | High custom leaves, explicit predicate |
 
-The configuration model is a formal shape and checked example, not a complete
-translation of every QEMU release or every CPUID leaf. MSR visibility is
-represented as a predicate over queries; architecture-specific MSR semantics
-remain outside this track. The `CpuInfo` decoder shape is faithful, while raw
-brand/cache decoding from all leaves is intentionally left to a later decoder
-track.
+Here `leaf.subleaf:output` uses hexadecimal input words. Custom leaves default
+to unavailable. An extended probe returning a value outside the extended
+window yields `none`. A value inside the window is treated as an advertisement.
+If an unavailable probe could mimic one, set `probeExtended := false` using
+external knowledge. `basic_independent` and `extended_independent` establish
+that changing the other maximum leaves each window's range test unchanged.
+
+`supports` also checks the per-leaf policy. `absent` allows holes,
+`upTo n` includes indices 0 through n, `sparse xs` admits only listed indices,
+and `ignored` admits every input ECX. `Lawful` requires ignored inputs to
+produce the same words as index zero, including at the advertised roots.
+It checks the declared maxima against `reported` and enforces a separately
+chosen fallback at each rejected input (unspecified, zero, or an alias).
+`read?` and `observe?` return `none` for such inputs regardless of the raw
+value. `complete_lawful` constructs a lawful zero-fallback implementation
+from a table with consistent root observations and policies.
+
+These laws describe the selected enumeration and fallback contract. They do
+not validate every architectural leaf. Additional constraints can be
+intersected with `Lawful p m fallback` as bundle predicates.
+
+## Reasoning about sets
+
+[`project B q w`](../../../Silmaril/X86/CPUID/Specs/Sets/Defs.lean)
+means some bundle in B returns w at q. `lift R c` requires R at every query.
+The [adjunction](../../../Silmaril/X86/CPUID/Specs/Sets/Thms.lean) is
+
+`project B ⊆ R ↔ B ⊆ lift R`.
+
+Here inclusion is `implies`. Both maps are monotone. Lifting preserves
+intersection. Projecting an intersection yields a subset of the intersection
+of projections. The Haswell witnesses explain why equality can fail. Both
+profiles admit the same leaf-0 reply, yet no bundle satisfies both profiles.
+
+* `restrictVisibility V R` checks R only where V holds. It distributes over
+  intersection, is idempotent, and composes by intersecting visibility sets.
+* `BundleSpec.forget V B` requires a single witness in B agreeing on **all**
+  visible queries. It preserves correlations among those queries. It is
+  idempotent and monotone, with a one-way intersection law.
+* `ProvidesSpec.spec a ctx` gives a bundle predicate for fixed context.
+  `MonotoneProvidesSpec` requires `a ≤ b` to imply inclusion in the same
+  direction. More requirements, fewer alternative profiles, or more known
+  cache sizes each give a smaller set. `projected_spec_mono` transfers
+  these refinements to individual observations.
+
+## Features and MSR state
+
+[`FeatureNeed.present`](../../../Silmaril/X86/CPUID/Specs/Features/Defs.lean)
+checks support and an output bit. `featureResultSpec` leaves other queries
+unconstrained. `present_iff` relates its lift to the support check. Feature
+coordinates in leaf 7 additionally require support for subleaf 0 and check
+the index against `7.0:EAX`. An advertisement alone cannot establish that
+an instruction is usable in the current OS or execution mode.
+
+`MSRState` maps 32-bit addresses to optional 64-bit values. A supplied value
+asserts the MSR exists. `visibleRead?` combines a state-dependent query filter
+with support. `clearBitWhen` constrains any selected output bit on a supported
+query when the state predicate holds. `constrain` intersects a bundle set
+with a state-dependent effect. It is monotone, idempotent and distributes
+over intersection.
+
+[Intel's IA32_TSX_CTRL table](https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/technical-documentation/intel-tsx-asynchronous-abort.html)
+specifies address `0x122` and bit 1, `TSX_CPUID_CLEAR`. When set, HLE and RTM
+report zero in `7.0:EBX` bits 4 and 11. `tsxEffect_bits` proves this consequence
+for supported observations. Bit 0 (`RTM_DISABLE`) alone does not activate
+this gate. A missing MSR value or clear bit 1 imposes no requirement on
+either advertisement. The model does not infer MSR availability, simulate
+writes, or specify transaction execution.
+
+## Selected QEMU profiles
+
+[`QemuCpuConfig.satisfies`](../../../Silmaril/X86/CPUID/Specs/Qemu/Defs.lean)
+accepts a bundle if one complete alternative accepts it. Each alternative
+can constrain vendor, signature, maxima and a list of feature words. Every
+listed word must be supported. Its observed 32 bits must contain the required
+mask and have no bit in the excluded mask. `required_feature` and
+`excluded_feature` derive individual feature conclusions from these checks.
+
+The following are **selected static restrictions** from QEMU 9.2.0 at
+[`ae35f033`](https://github.com/qemu/qemu/tree/ae35f033b874c627d81d51070187fbf55f0bf1a7).
+Both profiles use GenuineIntel, family 6, model 60 and the configured maxima
+`0xd` and `0x80000008`.
+
+| Observation | Haswell-v1 | Haswell-v2 (Haswell-noTSX) |
+| --- | --- | --- |
+| `1.0:EAX` | `0x306c4` (stepping 4) | `0x306c1` (stepping 1) |
+| `1.0:EDX` | FPU, VME, APIC, SSE, SSE2 | Same |
+| `1.0:ECX` | SSE3, AVX | Same |
+| `80000001.0:EDX` | NX | Same |
+| `7.0:EBX` | AVX2, HLE, RTM | AVX2 required, HLE and RTM excluded |
+
+See QEMU's [word coordinates](https://github.com/qemu/qemu/blob/ae35f033b874c627d81d51070187fbf55f0bf1a7/target/i386/cpu.c#L921-L1132),
+[model and version properties](https://github.com/qemu/qemu/blob/ae35f033b874c627d81d51070187fbf55f0bf1a7/target/i386/cpu.c#L3204-L3297),
+[signature encoding](https://github.com/qemu/qemu/blob/ae35f033b874c627d81d51070187fbf55f0bf1a7/target/i386/cpu.c#L5530-L5624)
+and [bit definitions](https://github.com/qemu/qemu/blob/ae35f033b874c627d81d51070187fbf55f0bf1a7/target/i386/cpu.h#L677-L841).
+Unlisted bits, host filtering, dynamic changes to maxima, machine options and
+accelerator behavior are outside these profiles. `haswellEither_clear`
+proves that imposing the active TSX gate on this union selects exactly the
+v2 set. This is an intersection of constraints on observations. It does
+not describe a CPU changing model or stepping when an MSR is written.
+
+## CpuInfo extraction
+
+[`CpuInfo`](../../../Silmaril/X86/CPUID/Specs/CpuInfo/Defs.lean) has the ten
+public data fields of [Rust cpuid 0.1.1](https://docs.rs/cpuid/0.1.1/cpuid/struct.CpuInfo.html).
+The [crate source](https://docs.rs/crate/cpuid/0.1.1/source/src/lib.rs)
+also has private feature flags and uses libcpuid. The
+[release archive](https://static.crates.io/crates/cpuid/cpuid-0.1.1.crate)
+has SHA-256 `a0c4b055219ace68cabfbb8071c4aad068565d11b67e092e151b17b9fd3bdba9`.
+
+`Extraction` fixes a policy, platform information and a replaceable partial
+decoder. The supplied decoder uses the following conventions based on the
+[Intel SDM, vol. 2, CPUID](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)
+([searchable instruction tables](https://www.felixcloutier.com/x86/cpuid)).
+
+* `vendor` uses leaf 0 in EBX, EDX, ECX order. `brand` uses extended leaves
+  `80000002..80000004` in EAX, EBX, ECX, EDX order. Each word is little-endian.
+  Strings stop at NUL, preserve spaces and reject preceding non-ASCII bytes.
+* `num_logical_cpus` and `num_cores` use a uniform two-level package model.
+  Leaf B indices 0 and 1 must report types 1 and 2 and matching indices in
+  ECX. The low 16 bits of EBX give threads per core and configured logical
+  processors per package. Both must be positive and division must be exact.
+  These are configuration counts. Intel cautions against using EBX to
+  enumerate online processors and prefers leaf 1F when available.
+* `codename` and `total_logical_cpus` come from `PlatformInfo`. The caller
+  supplies the model-database name and system-wide logical count.
+* `l1_data_cache`, `l1_instruction_cache`, `l2_cache` and `l3_cache` use
+  leaf 4. The decoder accepts split L1 and unified L2/L3. It multiplies
+  line size × partitions × ways × sets, adding one to each encoded field
+  in unbounded arithmetic. Sizes must be exact KiB (1024 bytes) fitting
+  signed 32-bit integers. The crate calls the unit kB.
+
+Every read uses `read?`. Missing mandatory data fails extraction. Cache
+enumeration starts at zero with a default budget of 16 reads including the
+null-type terminator. An empty, incomplete, duplicate or unsupported table
+leaves all sizes unknown. Only a nonempty, terminated, valid table yields
+`some 0` for an absent slot. `scan_entry` proves the provenance of each
+entry. Other layouts, topology hierarchies and libcpuid heuristics require
+a different decoder.
+
+`indicated` requires successful extraction of exactly the requested record.
+`compatible` requires successful extraction with all non-cache fields and
+all known cache sizes matching. An unknown requested size (`none`) is a
+wildcard. A known absence (`some 0`) is binding. For arbitrary partial
+field predicates use `Extraction.matching`, which preserves intersection.
+[Theorems](../../../Silmaril/X86/CPUID/Specs/CpuInfo/Thms.lean) establish
+inclusion of indicated bundles in compatible bundles for **any** decoder.
+The worked v2 bundle has a 256 KiB L2. Omitting that size preserves
+compatibility and breaks exact indication.

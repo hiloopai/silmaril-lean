@@ -1,0 +1,56 @@
+module
+
+public import Silmaril.X86.CPUID.Specs.Features.Defs
+
+public section
+namespace Silmaril.X86.CPUID.Specs
+
+variable {f : FeatureNeed} {p : QueryPolicy} {c : Oracle} {s : MSRState}
+
+theorem lift_feature : lift (featureResultSpec f) c ↔ f.advertised (c f.coord.query) :=
+  ⟨fun h => h _ rfl, fun h q eq => by subst q; exact h⟩
+
+theorem FeatureNeed.present_iff :
+    f.present p c ↔ f.coord.supported p c ∧ lift (featureResultSpec f) c := by
+  simp [FeatureNeed.present, lift_feature]
+
+instance : MonotoneProvidesSpec Requirements QueryPolicy where
+  mono h _ _ ha f hf := ha f (h hf)
+
+theorem visibleRead?_some {v q w} :
+    visibleRead? v s p c q = some w ↔ v s q ∧ p.supports c q ∧ c q = w := by
+  simp [visibleRead?, QueryPolicy.read?]
+
+theorem clearBitWhen_iff {active k i} :
+    clearBitWhen active k i s p c ↔
+      (active s → k.supported p c → (k.read c).toNat.testBit i.val = false) := by
+  simp [clearBitWhen]
+
+theorem clearWhen_bit {active} (h : clearWhen active f s p c)
+    (ha : active s) (hs : f.coord.supported p c) :
+    f.advertised (c f.coord.query) = false :=
+  clearBitWhen_iff.mp h ha hs
+
+theorem tsxEffect_bits (h : tsxEffect s p c) (ha : tsxCpuidClear s)
+    (hs : FeatureWord.leaf7Ebx.coord.supported p c) :
+    (c ⟨7, 0⟩).ebx.toNat.testBit 4 = false ∧ (c ⟨7, 0⟩).ebx.toNat.testBit 11 = false :=
+  ⟨clearWhen_bit h.1 ha hs, clearWhen_bit h.2 ha hs⟩
+
+variable {effect : MSRState → BundleSpec} {A B : BundleSpec}
+
+theorem constrain_subset : (constrain effect s B).implies B := fun _ h => h.1
+
+theorem constrain_mono (h : A.implies B) :
+    (constrain effect s A).implies (constrain effect s B) :=
+  fun d hd => ⟨h d hd.1, hd.2⟩
+
+theorem constrain_inter :
+    constrain effect s (A.inter B) = (constrain effect s A).inter (constrain effect s B) := by
+  funext d
+  exact propext ⟨fun h => ⟨⟨h.1.1, h.2⟩, ⟨h.1.2, h.2⟩⟩, fun h => ⟨⟨h.1.1, h.2.1⟩, h.1.2⟩⟩
+
+theorem constrain_idem : constrain effect s (constrain effect s B) = constrain effect s B := by
+  funext d
+  exact propext ⟨fun h => h.1, fun h => ⟨h, h.2⟩⟩
+
+end Silmaril.X86.CPUID.Specs
