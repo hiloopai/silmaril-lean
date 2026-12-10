@@ -12,9 +12,8 @@ The example does not load the rest of the upstream library.
 ```lean
 module
 
-public import Silmaril.Logic.Lem.Shallow.Thms
-public import Silmaril.Logic.Lem.Shallow.Notation
-import all Silmaril.Logic.Lem.Shallow.Notation
+public import Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
 
 @[expose] public section
 open Silmaril.Logic.Lem
@@ -24,7 +23,7 @@ def files := lem_files% [
   "client.lem" => "import Flip assert twice : Flip.neg (Flip.neg true)",
   "flip.lem" => "let neg x = if x then false else true"]
 
-def linked := lem_link% files
+def linked := lem_standard% files .hol
 def ref := lem_export% linked.development ["Flip", "neg"] ⟨0, .arr .bool .bool⟩
 def neg : Bool → Bool := lem_at% ref []
 def twice := lem_claim% linked.development ["Client", "twice"]
@@ -38,12 +37,51 @@ theorem proved : twice.Holds := by
 ```
 
 Keep `import all` in the file that certifies literals. It makes the
-surface implementation available for proof checking. Consumers of the
+parser and adapter implementations available for kernel reduction. Consumers of the
 resulting declarations can use ordinary imports. Expose definitions if
 subsequent modules need to reduce them. Prove equations once and use
 `rw` or `simp` on those equations in larger proofs.
 
-## Selection and certificates
+## Standard imports
+
+[Shallow.Standard][standard-client] uses the [standard linker][standard].
+Application code needs no hook installation. The [list example][standard-examples]
+proves that a polymorphic pattern match implements Lean's `List.headD`
+on every list. Its client imports the function and contains both a true
+and a false assertion.
+
+| Scoped notation | Result |
+| --- | --- |
+| `lem_standard% files target` | A `Standard.Linked` from `Standard.linkFiles` on the certified syntax trees. |
+| `lem_resume% imports more` | A `Standard.Linked` on the original carriers, indexed by both batches of filename/text pairs. |
+| `lem_prepare% target (files.val ++ more.val)` | The entire batch's prepared table and policy in `.val`, with the exact successful preparation equation in `.property`. |
+| `lem_start% files prepared.val` | A prefix checked with the already prepared policy, carriers and hooks. |
+
+Use `lem_standard%` once for a complete development. To resume when
+later files introduce new carriers, prepare **all** the parsed inputs
+first, start the prefix with that table, then resume with the remaining
+batch. Preparation alone does not import a module. Source dependencies
+must still be available at each link.
+
+`Parsed.standard_ok` proves equality with `Standard.linkSources` given
+successful `Standard.linkFiles` on the exact parse. `Parsed.resume_ok`
+proves equality with `Standard.linkAfter` given success of the underlying
+continuation. `Parsed.start_ok` identifies the prefix with
+`Elaboration.linkSourcesWith` under the supplied plan. Preparing only the
+prefix could choose different carriers. Each linked result exposes
+`.source.parsed`, `.prepared` and `.development`.
+
+The value and claim theorems below apply under the **combined** rules
+and designated runtime. Membership of a component in the policy does
+not establish that the component governs every accepted occurrence.
+To invoke a component theorem, discharge its own hypotheses for that
+node, such as `Recursion.Source.Governed` when required.
+
+## Selection and explicit policies
+
+The smaller client uses `Shallow.Thms` and `Shallow.Notation` with
+`import all Silmaril.Logic.Lem.Shallow.Notation` for literal replay.
+It can select values and claims from any of the three source linkers.
 
 | [Scoped notation][notation] | Result |
 | --- | --- |
@@ -56,7 +94,7 @@ subsequent modules need to reduce them. Prove equations once and use
 | `lem_at% v [A, B, …]` | Apply the designated runtime to the symbol at these `HOL.Pointed` carriers, in parameter order. |
 | `lem_claim% b key` | A `NamedClaim` with proof of lookup. Its `.Holds` is a separate proposition. |
 
-Here `b` is the `.development` of either source linker. The public
+Here `b` is the `.development` of the selected source linker. The public
 resolver handles module and value aliases. Each path component is a string,
 so `["Client", "F.comb"]` and `["Client", "F", "comb"]` are distinct.
 Claims use canonical labels and preserve the kind, source spans, scope
@@ -89,8 +127,8 @@ remain available.
   rewrite the goal, then apply the lemma.
 
 The result concerns the designated runtime and the chosen source rules.
-An adapter's justification is relative to those rules. The default hooks
-install no extensions. A successful link supplies no claim proof, and
+An adapter's justification is relative to those rules. The shorthand `lem_link% files`
+installs no extensions. A successful link supplies no claim proof, and
 truth in this implementation alone does not establish institutional
 entailment or a backend theorem.
 
@@ -115,8 +153,8 @@ imports read no ambient files. The examples exercise small batches with
 default heartbeat and recursion limits.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples
-for part in Defs Notation Thms Examples; do
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples
+for part in Defs Notation Thms Examples Standard StandardExamples; do
   lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
 done
 ```
@@ -128,3 +166,6 @@ done
 [core]: ../../../Silmaril/Logic/Lem/Core/Notation.lean
 [linker]: lem-elaboration.md
 [comb]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L38-L39
+[standard-client]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
+[standard-examples]: ../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean
+[standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
