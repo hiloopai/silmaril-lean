@@ -1,0 +1,104 @@
+module
+
+public import Silmaril.Logic.Lem.Datatype.Model.Defs
+public import Silmaril.Logic.Lem.Datatype.Template.Thms
+import Silmaril.Proofs.Logic.Lem.Datatype.Model.Install
+
+/-! # Model extension, no confusion, pattern inversion and record updates -/
+
+public section
+
+namespace Silmaril.Logic.Lem.Datatype
+open Core
+variable {H : Header} {G : Group H}
+
+theorem Header.values_eq {I J : TypeModel} (e : Agrees H.old I J)
+    (ν : Sizes H.lengths) (δ : TyEnv H.params) : H.values I ν δ = H.values J ν δ :=
+  funext fun a => congrArg HOL.Pointed.carrier (a.val.denote_eq e ν δ a.property)
+
+namespace Group
+
+variable (ok : G.Checked) (I : TypeModel)
+
+theorem Checked.install_at (i : H.Index) :
+    (ok.install I).interpret (H.head i) = ok.meaning I i :=
+  Proofs.install_at ok I i
+
+theorem Checked.install_other (c : TypeCtor) (fresh : ∀ i, H.head i ≠ c) :
+    (ok.install I).interpret c = I.interpret c :=
+  Proofs.install_other ok I c fresh
+
+theorem Checked.agrees : Agrees H.old (ok.install I) I :=
+  fun c hc => ok.install_other I c fun i e => ok.fresh i (e ▸ hc)
+
+theorem Checked.realizes : G.Realizes (ok.install I) := by
+  intro ν δ i
+  change ((ok.install I).interpret (H.head i) ν δ).carrier = _
+  rw [ok.install_at, Header.values_eq (ok.agrees I)]; rfl
+
+theorem Realizes.congr {I J : TypeModel} (h : G.Realizes I) (e : Agrees H.old J I)
+    (heads : ∀ i, J.interpret (H.head i) = I.interpret (H.head i)) : G.Realizes J := by
+  intro ν δ i
+  change (J.interpret (H.head i) ν δ).carrier = _
+  rw [heads, Header.values_eq e]; exact h ν δ i
+
+/-- A finite recipe is independent of the choice of external pointed carriers. -/
+theorem seed_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) (s : Field H) :
+    Nonempty (G.Seed s) ↔ Nonempty (G.Tree (H.values I ν δ) s) :=
+  ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.type ν)).point)),
+    Nonempty.map (Tree.map (fun _ _ => ()))⟩
+
+namespace Realizes
+variable {I} (h : G.Realizes I) (ν : Sizes H.lengths) (δ : TyEnv H.params)
+  (i : H.Index) (c : G.Tag i) (xs : Curried.Args δ (G.args ν i c)) (x : Val δ (H.self ν i))
+
+@[simp] theorem out_make : h.out ν δ i (h.make ν δ i c xs) = ⟨c, xs⟩ :=
+  (h.out ν δ i).apply_symm_apply _
+
+@[simp] theorem test_make (d : G.Tag i) :
+    h.test ν δ i d (h.make ν δ i c xs) = decide (c = d) := by
+  simp [test]
+
+@[simp] theorem select_make : h.select ν δ i c (h.make ν δ i c xs) = xs := by
+  unfold select
+  rw [out_make]
+  simp
+
+theorem make_select (hit : h.test ν δ i c x = true) :
+    h.make ν δ i c (h.select ν δ i c x) = x := by
+  have e : (h.out ν δ i x).1 = c := of_decide_eq_true hit
+  subst c
+  simp [select, make]
+
+theorem make_iff : x = h.make ν δ i c xs ↔
+    h.test ν δ i c x = true ∧ h.select ν δ i c x = xs :=
+  ⟨fun e => by simp [e], fun ⟨ht, hs⟩ => hs ▸ (h.make_select ν δ i c x ht).symm⟩
+
+theorem exhaustive : ∃ c xs, x = h.make ν δ i c xs :=
+  ⟨(h.out ν δ i x).1, (h.out ν δ i x).2, ((h.out ν δ i).symm_apply_apply x).symm⟩
+
+theorem make_injective : Function.Injective (h.make ν δ i c) :=
+  Function.LeftInverse.injective (h.select_make ν δ i c)
+
+theorem make_disjoint (d : G.Tag i) (ne : c ≠ d) (ys : Curried.Args δ (G.args ν i d)) :
+    h.make ν δ i c xs ≠ h.make ν δ i d ys :=
+  fun e => ne (congrArg Sigma.fst ((h.out ν δ i).symm.injective e))
+
+theorem record_eta (single : ∀ d, d = c) : h.make ν δ i c (h.select ν δ i c x) = x :=
+  h.make_select ν δ i c x (decide_eq_true (single _))
+
+variable (j : G.Slot i c) (v : Val δ (G.args ν i c j))
+
+@[simp] theorem get_update : h.select ν δ i c (h.update ν δ i c j x v) j = v := by
+  simp [update]
+
+theorem get_update_other (k : G.Slot i c) (ne : k ≠ j) :
+    h.select ν δ i c (h.update ν δ i c j x v) k = h.select ν δ i c x k := by
+  simp [update, ne]
+
+theorem update_get (single : ∀ d, d = c) : h.update ν δ i c j x (h.select ν δ i c x j) = x := by
+  simp [update, h.record_eta ν δ i c x single]
+
+end Realizes
+end Group
+end Silmaril.Logic.Lem.Datatype
