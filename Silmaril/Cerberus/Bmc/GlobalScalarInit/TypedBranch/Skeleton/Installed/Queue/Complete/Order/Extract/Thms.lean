@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Defs
-import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.DecisionCertificate
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.ReturnCertificate
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
@@ -188,5 +188,47 @@ theorem Decided.selected {v : OperandBodies} {w : DecisionBodies} (h : Decided d
     u.fixed.active 4 = false ∧ u.fixed.active 5 = true ∧ u.choices.rf 6 = 5 ∧
     (u.row 6).payload = .specified 31 :=
   ⟨h.reads.active 4,h.reads.active 5,h.reads.reloadSource,h.reads.reload⟩
+
+theorem returnAttached : attachedReturn allRows = true :=
+  Proofs.returnAttached
+
+theorem returnAdmitted : ∃ s d v w b, ReturnAdmits s d v w b model :=
+  Proofs.returnAdmitted
+
+theorem returnCoverage (link : attachedReturn rs = true) :
+    (selectReturn rs).map Prod.fst = returnSlots ∧ returnSlots.Pairwise (· < ·) ∧
+    (selectReturn rs).length = 497 :=
+  Proofs.returnCoverage link
+
+theorem restrictReturn (sat : Satisfied fs c rs) : Satisfied fs c (selectReturn rs) :=
+  Proofs.restrictReturn sat
+
+theorem returnSupports (link : attachedReturn rs = true)
+    (sat : Satisfied fs c (selectReturn rs)) :
+    Satisfied fs c (selectDecision rs) ∧ Satisfied fs c returnRows :=
+  Proofs.returnSupports link sat
+
+variable {v : OperandBodies} {w : DecisionBodies} {b : ReturnBodies}
+
+/-- The three return rows transport any specified in-range last load. -/
+theorem returnOfLoad (a : ReturnAdmits s d v w b fs) (sat : Satisfied fs c returnRows)
+    {z : Int} (load : v.last.eval c .e0 .e0 = .specified z)
+    (lo : s.lower.eval c .e0 .e0 ≤ z) (hi : z ≤ s.upper.eval c .e0 .e0) :
+    b.arg.eval c .e0 .e0 = v.last.eval c .e0 .e0 ∧ b.conv.n.eval c .e0 .e0 = z ∧
+    b.result.eval c .e0 .e0 = v.last.eval c .e0 .e0 ∧
+    Packet.value fs c .lint (.atom resultName) = some (.specified z) :=
+  Proofs.returnOfLoad a sat load lo hi
+
+/-- All 497 occurrences together derive the specified reload, its source
+and the value of the exact nullary installed return symbol. -/
+theorem namedReturn (a : ReturnAdmits s d v w b fs) (link : attachedReturn rs = true)
+    (sat : Satisfied fs c (selectReturn rs)) (p : project fs c = some u) :
+    PayloadEquations s d v c u ∧ Decided d v w c u ∧ Returned v b fs c :=
+  Proofs.namedReturn a link sat p
+
+/-- Whenever the larger readout succeeds, its final field is this lookup. -/
+theorem Returned.sampleResult (h : Returned v b fs c) {x : Sample}
+    (observed : sample fs c = some x) : x.result = .specified 31 :=
+  Proofs.sampleResult h observed
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

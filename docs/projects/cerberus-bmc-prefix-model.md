@@ -781,6 +781,53 @@ inner argument can propagate through both comparisons and disable the
 fetches, in which case flipping seq_1 changes the outcome at 135.
 The enabled specified comparison ignores that bit.
 
+### Named installed result from 497 roots
+
+[Extract.namedReturn][extract-thms] derives a successful typed lookup of
+`|ret_read_g_484{104}!144|` as **specified 31**. It takes an admissible
+typed table, any completion, exact attachment, satisfaction of the
+selected occurrences and successful projection on that interpretation.
+Neither the return value nor the branch, argument, fetch or reload is
+an input to this theorem.
+
+[Return attachment][return-cert] keeps the ordered 494 and inserts
+exactly 98, 100 and 176. All 1,714 labels are checked, leaving 1,217
+other trees outside the truth premise. The proof uses the rows in
+dependency order.
+
+| Slot | Consequence |
+| --- | --- |
+| 508, already included | The selected E5 → E6 reload gives `load__506_570!142` as specified 31 |
+| 100 | Copy the entire Loaded_Int to `_507_571!132` |
+| 98 | Specifiedness rules out the first disjunct and the typed getter gives `n_457_572!133 = 31` |
+| 176 | The outer let binds the adjustment and unspecified signed int simultaneously. The inner let wraps the in-range number. The specified branch binds the exact return name to that value |
+
+[ReturnAdmits][extract-defs] adds seven typed nullary bindings. The
+argument, number and result are displayed at indices 33, 0 and 76.
+The two width and remainder pairs (573–576) are unprinted. The witness
+uses zero defaults for them. [The generic conversion proof][return-proof]
+allows arbitrary values for all four. It transports any specified
+in-range last load through the three equations. Here the earlier bounds
+at 2 and 18 imply that 31 fits. Neither signedness nor the adjustments
+affect that conversion. No out-of-range conversion law follows.
+The complete let tree, both branches and both potential getter sorts
+are resolved with positive and negative lookup agreement.
+
+[Order.capturedReturn][order-capture] restricts the full certificate and
+uses the same projection. The result lookup follows from the equations
+without reading the sample as a premise. When the larger sample succeeds,
+`Returned.sampleResult` identifies its final field with specified 31.
+
+The [packet tests][test] keep the E6 reload at 31 and change just the
+result to 32, then also the number, then also the argument. These make
+exactly 176, 98 and 100 false respectively among 497 well-typed roots.
+An unspecified argument and result also fail only 100 because 98 permits
+an unspecified argument. Other controls vary all four adjustments, break
+a let scope, redirect the named equality to an equal-valued load and
+select stale E2 for E6. The stale selection retains all three new truths
+but fails RF. The alternate tables test relative independence, without
+preserving all printed definitions or proving global minimality.
+
 ### Remaining source obligations
 
 Successful projection still checks the aid permutation, NA orders,
@@ -789,8 +836,9 @@ to zero preserves the 487 trees' truth and prevents projection.
 The installed sites and bindings still need an independent map to
 the typed Core sites, operand literals, representable range and
 initialized slot. Deriving source activity still requires relating the
-installed SSA comparison to the source decision. The named
-return conversion is separate. No inactive Core payload is required.
+installed SSA comparison to the source decision. The installed
+result alone implies neither a Core procedure return nor termination.
+No inactive Core payload is required.
 The RF condition gives no value
 guarantee for an inactive read. It establishes neither the source C type
 of an unspecified writer nor PNVI provenance.
@@ -817,6 +865,8 @@ theorem leaves byte parsing, native generation and general derivation
 of source guards and payloads from installed terms open. No solver or
 scheduler correctness follows.
 
+[return-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/ReturnCertificate.lean
+[return-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Return.lean
 [decision-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/DecisionCertificate.lean
 [decision-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/DecisionTerms.lean
 [decision-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Decision.lean
