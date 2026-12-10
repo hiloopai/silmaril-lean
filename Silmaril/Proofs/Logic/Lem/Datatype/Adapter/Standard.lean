@@ -25,7 +25,7 @@ private theorem notResolved {w : World} {u} (h : RecordForm ns ls e)
 
 private theorem classes : GovernsRecords P (Classes.Adapter.rules t) := by
   intro w ns ps ls Γ e h a u
-  refine ⟨fun rule => ?_, fun _ => False.elim⟩
+  refine ⟨fun rule => ?_, fun _ step => by cases step; cases h; contradiction⟩
   cases rule with
   | numeral => cases h; contradiction
   | mk _ _ _ law =>
