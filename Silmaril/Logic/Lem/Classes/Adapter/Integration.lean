@@ -102,6 +102,27 @@ assert second : both false
 #guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
 #guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk
 
+-- Set.lem defines the (NIN) specification at its ASCII spelling.
+-- The plain alias needs the mixed pattern checker, the inline alias
+-- forwards its dictionary. Neither creates a second symbol.
+private def aliases := "
+class (SetType 'a) val accepts : 'a -> bool end
+instance (SetType bool) let accepts x = x end
+val (IN) [`member`] : forall 'a. SetType 'a => 'a -> bool -> bool
+let member e s = match s with true -> accepts e | false -> false end
+val (NIN) [`notMember`] : forall 'a. SetType 'a => 'a -> bool -> bool
+let inline notMember e s = if e IN s then false else true
+assert a : true IN true
+assert b : member false true
+assert c : true NIN false
+assert d : notMember true true
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (mixedRun t aliases).toOption == some [true, false, true, false] &&
+  !(mixedRun t (aliases ++ "let (IN) e s = s")).isOk &&
+  !(mixedRun t (aliases.replace "true -> accepts e" "true -> e")).isOk
+
 /-- The SetType and MapKeyType forwarding pattern from the pinned
 library. Neither comparator is available to prover clients. -/
 private def forwarding := "

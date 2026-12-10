@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Representation
-public import Silmaril.Logic.Lem.Library.Word.SequenceOps
+public import Silmaril.Logic.Lem.Library.Word.SequenceLogic
 public import Silmaril.Logic.Lem.Shallow.Defs
 meta import Silmaril.Logic.Lem.Library.Word.Representation
 meta import Silmaril.Logic.Lem.Library.Word.SequenceOps
@@ -24,6 +24,23 @@ example : BitSeq.setBit ⟨some 3,false,[true]⟩ 2 true = ⟨some 3,false,[true
 #guard (Arithmetic.signedDivide.run (BitVec.ofInt 8 (-11)) 4#8).toInt == -2
 #guard (shiftLogical (fromInteger (some 4) (-1)) 4).toInteger == 7
 #guard (combine Bool.xor (fromInteger (some 4) 5) (fromInteger (some 3) (-2))).toInteger == -5
+
+-- Trimming a redundant low bit changes the effect of a later update.
+-- Raw structural equality must remain distinct from equality after cleaning.
+example : let x := BitSeq.mk (some 4) false [false]
+    machine 4 x = machine 4 x.clean ∧
+      machine 4 (x.setBit 0 true) ≠ machine 4 (x.clean.setBit 0 true) := by decide
+
+example : let x := BitSeq.mk (some 4) false [false, false, true]
+    machine 4 (shiftLeft x 1) = 0#4 ∧ Shift.left.run (machine 4 x) 1 = 8#4 := by decide
+
+example : let x := BitSeq.mk (some 4) true []
+    machine 4 (shiftLogical x 2) = 7#4 ∧ Shift.right.run (machine 4 x) 2 = 3#4 := by decide
+
+example : (zeroEquiv.symm true).val.toInteger = -1 ∧ (zeroEquiv.symm false).val.toInteger = 0 := by decide
+
+example (x : BitSeq) (n : Nat) : machine n (combine Bool.xor x x) = 0 := by
+  rw [show Bool.xor = logical .lxor from rfl, combine_machine]; simp [LogicOp.run]
 
 @[expose] public def client := "
 open import Maybe Word

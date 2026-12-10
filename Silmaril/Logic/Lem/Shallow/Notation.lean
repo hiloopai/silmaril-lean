@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Shallow.Defs
 public meta import Lean.Elab.Tactic
 public meta import Silmaril.Logic.Lem.Surface.Defs
+-- Inferred parameters and fixed-width catalogue entries use decimal names.
+import all Init.Data.Repr
 import all Silmaril.Logic.Lem.Surface.Defs
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic

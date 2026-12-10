@@ -33,10 +33,15 @@ theorem holds_assertion (M : Model) (ρ : Fin k → M.carrier) :
     (Native.assertion h e).eval M ρ ↔ Holds (Expr.eval M ρ) (h, e) := by
   have l : (meet h).eval M ρ ↔ ∀ p ∈ h, p.eval M ρ := by
     induction h with
-    | nil => simp [meet, Expr.eval, Ops.top, ops]
+    | nil => simp [meet, Expr.eval, Expr.interpret, Ops.top, ops]
     | cons _ _ ih => exact (and_congr Iff.rfl ih).trans List.forall_mem_cons.symm
   have r : (join e).eval M ρ ↔ ∃ p ∈ e, p.eval M ρ := by
-    induction e <;> simp [join, Expr.eval, *]
+    induction e with
+    | nil => simp [join, Expr.eval, Expr.interpret]
+    | cons p e ih =>
+      change p.eval M ρ ∨ (join e).eval M ρ ↔ _
+      rw [ih]
+      simp
   exact imp_congr l r
 
 private theorem assemble : D h [meet h] := by

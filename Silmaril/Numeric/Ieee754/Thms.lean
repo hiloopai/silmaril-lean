@@ -5,6 +5,7 @@ public import Silmaril.Numeric.Ieee754.Std.Isa
 public import Silmaril.Numeric.Ieee754.Precision.Defs
 import Silmaril.Numeric.Ieee754.Precision.Thms
 import Silmaril.Proofs.Numeric.Ieee754.Binary
+import Silmaril.Proofs.Numeric.Ieee754.BinaryOrder
 import Silmaril.Proofs.Numeric.Ieee754.Scientific
 
 /-! # Correct rounding and default operations on concrete interchange encodings -/
@@ -231,5 +232,218 @@ theorem convertWith_riscv {G : Std.Interchange} (mode : RoundingMode) (x : Binar
 /-- Check a closed canonical, after-rounding `Std.OpSpec` by reducing its executable side. -/
 scoped macro "binary_verify" : tactic =>
   `(tactic| (first | rw [sqrtWith_opSpec_iff] | rw [deliver_opSpec_iff]) <;> decide +kernel)
+
+/-! ## Same-format operations and integers -/
+
+/-- Agreement for every rational outcome, including all four infix operators. -/
+theorem deliver_riscv (mode : RoundingMode) (ins : List Std.Fields) (e : Std.Exact ℚ) :
+    ((deliver F mode e).value.fields, (deliver F mode e).flags) =
+      Std.runOp F.encoding (Std.Isa.riscv.nan F.encoding) .afterRounding mode ins e :=
+  (deliver_opSpec_iff mode ins e _ _).mp (Std.runOp_spec _ _ _ _ _ _)
+
+/-- No flags or change in numerical value for representable in-range magnitudes. -/
+theorem deliver_num_exact (mode : RoundingMode) (neg : Bool) {x : ℚ}
+    (hr : F.fmt.grid.Rep x) (hm : x ≤ F.fmt.maxFinite) :
+    let r := deliver F mode (.num neg x)
+    r.value.datum = .fin neg x ∧ r.flags = {} := by
+  have h := Std.roundQ_spec F.fmt .afterRounding mode neg (Std.Grid.rep_nonneg hr)
+  rw [Precision.roundQ_exact hr hm] at h
+  exact (deliver_num_spec mode neg (Std.Grid.rep_nonneg hr)).unique h
+
+theorem remainder_spec (x y : Binary F) :
+    Std.Deliver F.fmt .afterRounding .nearestTiesToEven (Std.exactRem x.datum y.datum)
+      (remainder x y).datum (remainderResult x y).flags :=
+  deliver_spec _ _
+
+theorem remainder_riscv (x y : Binary F) :
+    ((remainder x y).fields, (remainderResult x y).flags) =
+      Std.Isa.riscv.rem F.encoding x.fields y.fields :=
+  deliver_riscv .nearestTiesToEven [x.fields, y.fields] _
+
+/-- The fixed-direction variant adds no inexact flag of its own. -/
+theorem roundToIntegral_spec (mode : RoundingMode) (x : Binary F) :
+    let r := roundToIntegralWith mode false x
+    Std.Deliver F.fmt .afterRounding mode (Std.exactRoundToIntegral mode x.datum).1
+      r.value.datum r.flags := by
+  simpa only [roundToIntegralWith, Bool.false_and, Bool.or_false] using
+    deliver_spec (F := F) mode (Std.exactRoundToIntegral mode x.datum).1
+
+theorem roundToIntegralWith_riscv (mode : RoundingMode) (exact : Bool) (x : Binary F) :
+    ((roundToIntegralWith mode exact x).value.fields, (roundToIntegralWith mode exact x).flags) =
+      Std.Isa.riscv.roundToIntegral F.encoding mode exact x.fields :=
+  congrArg (fun p : Std.Fields × Flags =>
+    (p.1, ({ p.2 with inexact := p.2.inexact || (exact && (Std.exactRoundToIntegral mode x.datum).2) } : Flags)))
+    (deliver_riscv (F := F) mode [x.fields] (Std.exactRoundToIntegral mode x.datum).1)
+
+/-- The Exact variant has the same value as the fixed-direction variant.
+Only the inexact flag can change. -/
+theorem roundToIntegralWith_exact (mode : RoundingMode) (x : Binary F) :
+    let r := roundToIntegralWith mode false x
+    roundToIntegralWith mode true x =
+      { r with flags.inexact := r.flags.inexact || (Std.exactRoundToIntegral mode x.datum).2 } := by
+  simp only [roundToIntegralWith, Bool.true_and, Bool.false_and, Bool.or_false]
+
+@[simp] theorem roundToIntegralWith_rne (exact : Bool) (x : Binary F) :
+    (roundToIntegralWith .nearestTiesToEven exact x).value = roundToIntegral x := rfl
+
+/-- Import the integer spacing and safe-radius results for `ofRatWith` by rewriting. -/
+theorem ofIntWith_eq (mode : RoundingMode) (n : ℤ) :
+    ofIntWith (F := F) mode n = ofRatWith mode n := by
+  by_cases h : (n : ℚ) = 0 <;> simp [ofIntWith, Std.exactOfInt, Std.ofSigned, ofRatWith, h]
+
+@[simp] theorem ofIntWith_rne (n : ℤ) : (ofIntWith (F := F) .nearestTiesToEven n).value = ofInt n := rfl
+
+theorem ofIntWith_spec (mode : RoundingMode) (n : ℤ) :
+    Std.Deliver F.fmt .afterRounding mode (Std.exactOfInt n)
+      (ofIntWith (F := F) mode n).value.datum (ofIntWith (F := F) mode n).flags :=
+  deliver_spec mode _
+
+theorem toIntWith_spec (mode : RoundingMode) (policy : Std.IntOverflowPolicy) (t : Std.IntFormat)
+    (exact : Bool) (x : Binary F) :
+    let r := toIntWith mode policy t exact x
+    (r.value, r.flags) = Std.toInt policy t mode exact x.datum := rfl
+
+theorem toIntWith_chaos (mode : RoundingMode) (policy : Std.IntOverflowPolicy) (t : Std.IntFormat)
+    (hp : ∀ r, t.lo ≤ policy t r ∧ policy t r ≤ t.hi) (exact : Bool) (x : Binary F) :
+    let r := toIntWith mode policy t exact x
+    Std.ToIntChaos t mode exact x.datum (r.value, r.flags) :=
+  ⟨policy, hp, rfl⟩
+
+@[simp] theorem toIntWith_rne (policy : Std.IntOverflowPolicy) (t : Std.IntFormat) (x : Binary F) :
+    (toIntWith .nearestTiesToEven policy t false x).value = toInt policy t x := rfl
+
+@[simp] theorem exactScaleB_fin (s : Bool) (m : ℚ) (n : ℤ) :
+    exactScaleB (.fin s m) n = .num s (m * 2 ^ n) := by
+  by_cases h : m = 0 <;> simp [exactScaleB, h]
+
+theorem scaleBWith_spec (mode : RoundingMode) (x : Binary F) (n : ℤ) :
+    Std.Deliver F.fmt .afterRounding mode (exactScaleB x.datum n)
+      (scaleBWith mode x n).value.datum (scaleBWith mode x n).flags :=
+  deliver_spec mode _
+
+@[simp] theorem scaleBWith_rne (x : Binary F) (n : ℤ) :
+    (scaleBWith .nearestTiesToEven x n).value = scaleB x n := rfl
+
+theorem logB_spec (x : Binary F) :
+    Std.Deliver F.fmt .afterRounding .nearestTiesToEven (exactLogB x.datum)
+      (logB x).datum (logBResult x).flags :=
+  deliver_spec _ _
+
+/-- On positive magnitudes the executable exponent is the mathematical floor logarithm. -/
+theorem logBResult_fin {x : Binary F} {s : Bool} {m : ℚ}
+    (hd : x.datum = .fin s m) (hm : 0 < m) :
+    logBResult x = ofIntWith .nearestTiesToEven (Int.log 2 m) := by
+  simp only [logBResult, hd, exactLogB, ite_eq_right hm.ne', Std.Grid.floorLog2_eq hm, ofIntWith]
+
+theorem compareOp_spec (signaling : Bool) (x y : Binary F) :
+    ((compareOp signaling x y).value, (compareOp signaling x y).flags) =
+      Std.compareOp signaling x.datum y.datum := rfl
+
+theorem equal_eq (x y : Binary F) : equal x y = ((compareOp false x y).value == some .eq) := rfl
+
+@[simp] theorem fields_copySign (x y : Binary F) :
+    (copySign x y).fields = { x.fields with sign := y.fields.sign } := by
+  unfold copySign
+  cases hx : x.fields.sign <;> cases hy : y.fields.sign <;> simp [hx] <;> rw [← hx]
+
+@[simp] theorem fields_abs (x : Binary F) : (abs x).fields = { x.fields with sign := false } := by
+  unfold abs
+  cases hx : x.fields.sign <;> simp [hx]
+  rw [← hx]
+
+/-! ## Adjacent values and ordering -/
+
+@[simp] theorem ofMagnitudeIndex_index (x : Binary F) :
+    ofMagnitudeIndex F x.fields.sign x.magnitudeIndex = x :=
+  Proofs.Numeric.Ieee754.Binary.ofMagnitudeIndex_index x
+
+theorem orderKey_injective : Function.Injective (orderKey (F := F)) :=
+  Proofs.Numeric.Ieee754.Binary.orderKey_injective
+
+@[simp] theorem totalOrder_refl (x : Binary F) : totalOrder x x = true := by
+  simp [totalOrder]
+
+theorem totalOrder_antisymm {x y : Binary F} (h : totalOrder x y) (h' : totalOrder y x) : x = y :=
+  orderKey_injective (le_antisymm (of_decide_eq_true h) (of_decide_eq_true h'))
+
+theorem totalOrder_trans {x y z : Binary F} (h : totalOrder x y) (h' : totalOrder y z) :
+    totalOrder x z :=
+  decide_eq_true (le_trans (of_decide_eq_true h) (of_decide_eq_true h'))
+
+theorem totalOrder_total (x y : Binary F) : totalOrder x y ∨ totalOrder y x := by
+  simpa only [totalOrder, decide_eq_true_eq] using le_total x.orderKey y.orderKey
+
+theorem totalOrderMag_eq (x y : Binary F) : totalOrderMag x y = totalOrder (abs x) (abs y) := by
+  rw [Bool.eq_iff_iff, totalOrderMag, totalOrder, decide_eq_true_eq, decide_eq_true_eq]
+  simp only [orderKey, fields_abs, Bool.false_eq_true, ↓reduceIte, magnitudeIndex, Int.ofNat_le]
+
+theorem isNaN_iff_index (x : Binary F) :
+    F.isNaN x.fields = true ↔ infinityIndex F < x.magnitudeIndex :=
+  Proofs.Numeric.Ieee754.Binary.isNaN_iff_index x
+
+/-- The rank order identifies the zeros, and agrees with signed rational order on finite words. -/
+theorem numericRank_lt_iff {x y : Binary F} {s t : Bool} {m n : ℚ}
+    (hx : x.datum = .fin s m) (hy : y.datum = .fin t n) :
+    x.numericRank < y.numericRank ↔ Std.signed s m < Std.signed t n :=
+  Proofs.Numeric.Ieee754.Binary.numericRank_lt_iff hx hy
+
+/-- One step, saturated only at the corresponding infinity. No intervening
+numeric rank exists. From zero the direction determines the sign. -/
+theorem nextResult_rank (negative : Bool) (x : Binary F) (hx : x.magnitudeIndex ≤ infinityIndex F) :
+    let r := nextResult negative x
+    r.flags = {} ∧ r.value.magnitudeIndex ≤ infinityIndex F ∧
+      r.value.fields.sign = (if x.magnitudeIndex = 0 then negative else x.fields.sign) ∧
+      r.value.numericRank = if negative then max (x.numericRank - 1) (-(infinityIndex F : ℤ))
+        else min (x.numericRank + 1) (infinityIndex F : ℤ) :=
+  Proofs.Numeric.Ieee754.Binary.nextResult_rank negative x hx
+
+theorem nextResult_nan (negative : Bool) {x : Binary F} (h : F.isNaN x.fields) :
+    nextResult negative x =
+      ⟨ofFields F (F.encoding.defaultNaN false), { invalidOperation := !F.isQuiet x.fields }⟩ := by
+  rw [nextResult, ite_eq_left ((isNaN_iff_index x).mp h)]
+  rfl
+
+theorem inf_iff_index (x : Binary F) :
+    x.datum = .inf x.fields.sign ↔ x.magnitudeIndex = infinityIndex F :=
+  Proofs.Numeric.Ieee754.Binary.inf_iff_index x
+
+theorem finite_iff_index (x : Binary F) :
+    (∃ m, x.datum = .fin x.fields.sign m) ↔ x.magnitudeIndex < infinityIndex F :=
+  Proofs.Numeric.Ieee754.Binary.finite_iff_index x
+
+theorem magnitudeIndex_lt_iff {x y : Binary F} {s t : Bool} {m n : ℚ}
+    (hx : x.datum = .fin s m) (hy : y.datum = .fin t n) :
+    x.magnitudeIndex < y.magnitudeIndex ↔ m < n :=
+  Proofs.Numeric.Ieee754.Binary.magnitudeIndex_lt_iff hx hy
+
+/-- No larger rank lies strictly below nextUp. -/
+theorem nextUp_le_of_lt {x y : Binary F} (hx : x.magnitudeIndex ≤ infinityIndex F)
+    (h : x.numericRank < y.numericRank) : x.nextUp.numericRank ≤ y.numericRank := by
+  rw [nextUp, (nextResult_rank false x hx).2.2.2]
+  exact (min_le_left _ _).trans (by omega)
+
+/-- No smaller rank lies strictly above nextDown. -/
+theorem le_nextDown_of_lt {x y : Binary F} (hy : y.magnitudeIndex ≤ infinityIndex F)
+    (h : x.numericRank < y.numericRank) : x.numericRank ≤ y.nextDown.numericRank := by
+  rw [nextDown, (nextResult_rank true y hy).2.2.2]
+  exact le_trans (by omega) (le_max_left _ _)
+
+/-- Signed extrema, all NaN cases and magnitude ties agree with the core
+on fields and flags, including the sign of zero. -/
+theorem extremumResult_std (op : Extremum) (x y : Binary F)
+    (h : op.byMagnitude = false ∨ F.isNaN x.fields ∨ F.isNaN y.fields ∨
+      x.magnitudeIndex = y.magnitudeIndex) :
+    let r := extremumResult op x y
+    (r.value.fields, r.flags) = Std.minMax F.encoding (fun _ => F.encoding.defaultNaN false)
+      op.rule op.isMax x.fields y.fields :=
+  Proofs.Numeric.Ieee754.Binary.extremumResult_std op x y h
+
+/-- Unequal finite magnitudes select an original word and raise no flags. -/
+theorem extremumResult_magnitude (op : Extremum) (hop : op.byMagnitude)
+    {x y : Binary F} {s t : Bool} {m n : ℚ}
+    (hx : x.datum = .fin s m) (hy : y.datum = .fin t n) (hne : m ≠ n) :
+    extremumResult op x y =
+      Result.pure (if decide (m < n) == op.isMax then y else x) :=
+  Proofs.Numeric.Ieee754.Binary.extremumResult_magnitude op hop hx hy hne
 
 end Silmaril.Numeric.Ieee754.Binary

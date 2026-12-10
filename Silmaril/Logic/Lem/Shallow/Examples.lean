@@ -86,6 +86,7 @@ example : @Core.Term.value _ yes.claim.origin.types _ _ yes.claim.origin.runtime
 
 example : combRef.key = ["Function", "comb"] := by lem_rfl
 example : yes.claim.kind = .assertion := by lem_rfl
+example : inferredNames 2 = ["#0", "#1"] := by lem_rfl
 
 example : linkSourcesWith _ _ {} _ = .ok imports :=
   library.link_ok (by decide +kernel)

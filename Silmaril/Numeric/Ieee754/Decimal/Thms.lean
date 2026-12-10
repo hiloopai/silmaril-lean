@@ -1,10 +1,13 @@
 module
 
 public import Silmaril.Numeric.Ieee754.Decimal.Defs
+public import Mathlib.Analysis.Real.Sqrt
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Conversion
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Error
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Arithmetic
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Integral
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Sqrt
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Quantum
 import Silmaril.Numeric.Exact.Thms
 
 /-! # Decimal conversions and arithmetic, with separate numerical and cohort guarantees -/
@@ -189,5 +192,51 @@ theorem roundToIntegralWith_spec (mode : RoundingMode) (signal : Bool) (x : Deci
     ExactDelivery p.nan [x] (max x.exponent 0) (signal && changed) e
       (roundToIntegralWith mode signal x p) :=
   Proofs.Numeric.Ieee754.Decimal.integral_spec mode signal x p
+
+/-- Positive inputs have normal, fitting neighbors. Exactness is decided by squaring. -/
+theorem sqrtWith_spec (mode : RoundingMode) (x : Decimal F) (p : Policy := {}) :
+    SqrtSpec mode p.nan x (sqrtWith mode x p) :=
+  Proofs.Numeric.Ieee754.Decimal.sqrt_spec mode x p
+
+/-- Squared comparisons give the true neighbors of the real root and the ordinary
+direction and distance selector, including ties at the lower neighbor's quantum. -/
+theorem SqrtBracket.real {x : ℚ} {d u : Number} (h : SqrtBracket F x d u) (mode : RoundingMode) :
+    let y := Real.sqrt (x : ℝ)
+    (d.value : ℝ) ≤ y ∧ y ≤ (u.value : ℝ) ∧
+    (∀ m, F.Admits m → (m.value : ℝ) ≤ y → m.value ≤ d.value) ∧
+    (∀ m, F.Admits m → y ≤ (m.value : ℝ) → u.value ≤ m.value) ∧
+    ((sqrtChoose mode x d u).value : ℝ) =
+      Std.pick mode false (d.coefficient % 2 = 0) y (d.value : ℝ) (u.value : ℝ) :=
+  Proofs.Numeric.Ieee754.Decimal.sqrt_real h mode
+
+@[simp] theorem sameQuantum_self (x : Decimal F) : sameQuantum x x := by
+  cases x <;> simp [sameQuantum]
+
+theorem sameQuantum_comm (x y : Decimal F) : sameQuantum x y = sameQuantum y x := by
+  cases x <;> cases y <;> simp [sameQuantum, eq_comm]
+
+theorem quantizeWith_spec (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) :
+    QuantizeSpec mode p.nan x y (quantizeWith mode x y p) :=
+  Proofs.Numeric.Ieee754.Decimal.quantize_spec mode x y p
+
+theorem quantizeWith_same (mode : RoundingMode) (b a : Bool) (n m : Number)
+    (hn : F.Fits n) (hm : F.Fits m) (eq : n.exponent = m.exponent) (p : Policy := {}) :
+    quantizeWith mode (.finite b n hn) (.finite a m hm) p = .pure (.finite b n hn) :=
+  Proofs.Numeric.Ieee754.Decimal.quantize_same mode b a n m hn hm eq p
+
+/-- Even an inexact subnormal quantization does not signal underflow. -/
+theorem quantizeWith_flags (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) :
+    let f := (quantizeWith mode x y p).flags
+    f.overflow = false ∧ f.underflow = false ∧ f.divisionByZero = false :=
+  Proofs.Numeric.Ieee754.Decimal.quantize_flags mode x y p
+
+theorem scaleBWith_spec (mode : RoundingMode) (x : Decimal F) (k : Int) (p : Policy := {}) :
+    Deliver mode p.nan [x] (x.exponent + k) (exactScaleB x k) (scaleBWith mode x k p) :=
+  deliver_spec _ _ _ _ _
+
+theorem scaleBWith_fits (mode : RoundingMode) (b : Bool) (n : Number) (hn : F.Fits n)
+    (k : Int) (hk : F.Fits ⟨n.coefficient, n.exponent + k⟩) (p : Policy := {}) :
+    scaleBWith mode (.finite b n hn) k p = .pure (.finite b ⟨n.coefficient, n.exponent + k⟩ hk) :=
+  Proofs.Numeric.Ieee754.Decimal.scaleB_fits mode b n hn k hk p
 
 end Silmaril.Numeric.Ieee754.Decimal

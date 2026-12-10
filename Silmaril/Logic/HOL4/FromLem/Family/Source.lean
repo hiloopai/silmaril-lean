@@ -15,14 +15,22 @@ variable (V : Supply) {w : World} (q : Claim w)
 
 def claim : family.Assertion w.frag := sentence V q.term.close
 
-/-- In the linked definition model there is just one empty assignment
-and one empty environment. No source label is assumed true. -/
-theorem claim_iff (T : Core.TypeModel) :
-    family.holds ⟨T, @w.model T⟩ (claim V q) ↔ @Claim.value _ T q = true := by
+/-- There is one empty assignment and one empty environment. -/
+private theorem claim_in {T : Core.TypeModel} (M : Core.Model w.frag) :
+    family.holds ⟨T, M⟩ (claim V q) ↔ q.term.value M Fin.elim0 = true := by
   rw [claim, sat_iff]
   exact ⟨fun h => h _ _, fun h δ ρ => by
-    have e : δ = Fin.elim0 := funext fun i => i.elim0
-    subst δ; have e' : ρ = (fun i => i.elim0) := funext fun i => i.elim0; subst ρ; exact h⟩
+    have e : δ = Fin.elim0 := funext fun i => i.elim0; subst δ
+    have e : ρ = (fun i => i.elim0) := funext fun i => i.elim0; subst ρ; exact h⟩
+
+theorem claim_iff (T : Core.TypeModel) :
+    family.holds ⟨T, @w.model T⟩ (claim V q) ↔ @Claim.value _ T q = true :=
+  claim_in V q (@w.model T)
+
+/-- Adapter interpretations live in the designated runtime. -/
+theorem claim_run_iff :
+    family.holds ⟨w.types, w.runtime⟩ (claim V q) ↔ q.run = true :=
+  claim_in V q w.runtime
 
 theorem certificate {ps : List (Claim w)} (p : Certificate ps q) :
     (family.plain.room w.frag).Entails

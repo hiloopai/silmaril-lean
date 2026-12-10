@@ -4,6 +4,7 @@ public import Silmaril.Numeric.Unum.TypeII.Defs
 public import Silmaril.Numeric.Approx.Core.Thms
 import Silmaril.Proofs.Numeric.Unum.TypeII.Mapping
 import Silmaril.Proofs.Numeric.Unum.TypeII.Observations
+import Silmaril.Proofs.Numeric.Unum.TypeII.Encoding
 
 /-! Circular order, the Type II partition, and its shared enclosure interpretation. -/
 
@@ -142,4 +143,79 @@ theorem Env.isPoint_rat_iff (E : Env ℚ n) (w : Word n) :
   rw [IsPoint, ← E.enclose_real]
   exact E.real.isPoint_iff w
 
+namespace Env
+
+variable (E : Env ℚ n)
+
+/-- Bisection returns precisely the word containing the input. -/
+theorem encode_eq_iff (x : ℚ) (w : Word n) :
+    E.encode x = w ↔ (E.decode w).contains (some x) :=
+  Proofs.Numeric.Unum.TypeII.encode_eq_iff E x w
+
+/-- Membership and uniqueness in the shared real-valued enclosure. -/
+theorem encode_spec (x : ℚ) (w : Word n) :
+    toValue x ∈ enclose (E.decode w) ↔ E.encode x = w :=
+  ((E.decode w).real_contains (some x)).trans (E.encode_eq_iff x w).symm
+
+theorem encode_mem (x : ℚ) : toValue x ∈ enclose (E.decode (E.encode x)) :=
+  (E.encode_spec x _).2 rfl
+
+@[simp] theorem encode_zero : (E.encode 0).val = 0 := by
+  let w : Word n := ⟨0, by have := quarter_pos n; omega⟩
+  rw [(E.encode_eq_iff 0 w).2 (by rw [E.decode_zero w rfl]; rfl)]
+
+theorem encode_ne_infinity (x : ℚ) : (E.encode x).val ≠ 2 * quarter n := by
+  intro h
+  have hx := (E.encode_eq_iff x _).1 rfl
+  simp [(E.decode_infinity_iff _).2 h, Cell.contains] at hx
+
+theorem encode_point_iff (x : ℚ) :
+    E.decode (E.encode x) = .point x ↔ ∃ i, E.knot i = x :=
+  Proofs.Numeric.Unum.TypeII.encode_point_iff E x
+
+theorem isPoint_encode_iff (x : ℚ) :
+    IsPoint (E.decode (E.encode x)) ↔ ∃ i, E.knot i = x :=
+  Proofs.Numeric.Unum.TypeII.isPoint_encode_iff E x
+
+theorem encode_singleton_iff (x : ℚ) :
+    enclose (E.decode (E.encode x)) = {toValue x} ↔ ∃ i, E.knot i = x := by
+  refine ⟨fun h => (E.isPoint_encode_iff x).1 ⟨_, h⟩, fun h => ?_⟩
+  rw [(E.encode_point_iff x).2 h]
+  exact Cell.enclose_point (toReal x)
+
+theorem encode_between_iff (x : ℚ) (i j : Index n) (hij : j.val = i.val + 1) :
+    E.decode (E.encode x) = .between (E.knot i) (E.knot j) ↔ E.knot i < x ∧ x < E.knot j :=
+  Proofs.Numeric.Unum.TypeII.encode_between_iff E x i j hij
+
+theorem encode_below_iff (x : ℚ) (i : Index n) (hi : i.val = 0) :
+    E.decode (E.encode x) = .below (E.knot i) ↔ x < E.knot i :=
+  Proofs.Numeric.Unum.TypeII.encode_below_iff E x i hi
+
+theorem encode_above_iff (x : ℚ) (i : Index n) (hi : i.val = 2 * quarter n - 2) :
+    E.decode (E.encode x) = .above (E.knot i) ↔ E.knot i < x :=
+  Proofs.Numeric.Unum.TypeII.encode_above_iff E x i hi
+
+/-- Even the two unbounded output cells exclude both infinity observations and NaN. -/
+theorem encode_only_finite (x : ℚ) (v : Value) (hv : v ∈ enclose (E.decode (E.encode x))) :
+    IsFinite v :=
+  Proofs.Numeric.Unum.TypeII.encode_only_finite E x v hv
+
+theorem ofScaled_spec (m e : Int) (w : Word n) :
+    toValue ((m : ℚ) * (10 : ℚ) ^ e) ∈ enclose (E.decode w) ↔ E.ofScaled m e = w :=
+  E.encode_spec _ w
+
+/-- The Boolean signs the exponent. The coefficient sign comes from unary minus. -/
+theorem encode_scientific (m : Nat) (s : Bool) (e : Nat) :
+    E.encode (OfScientific.ofScientific m s e) = E.ofScaled m (if s then -(e : Int) else e) := by
+  rw [Rat.ofScientific_def']
+  rfl
+
+theorem encode_neg_scientific (m : Nat) (s : Bool) (e : Nat) :
+    E.encode (-OfScientific.ofScientific m s e) =
+      E.ofScaled (-(m : Int)) (if s then -(e : Int) else e) := by
+  rw [Rat.ofScientific_def']
+  simp only [ofScaled, Exact.Decimal.ofScaled, Exact.Decimal.toRat, Int.cast_neg,
+    Int.cast_natCast, neg_mul]
+
+end Env
 end Silmaril.Numeric.Unum.TypeII

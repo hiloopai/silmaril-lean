@@ -60,7 +60,7 @@ def recordAt (p : Surface.Path) (ty : Ty ps.length) :
   if h : R.branch.self = ty then return ⟨R, h⟩
   else reject p.root.span "incorrect record instance"
 
-def selectField (e : Surface.Expr) (p : Surface.Path) :
+def selectTerminal (e : Surface.Expr) (p : Surface.Path) (last : Projects.Terminal ns ls (.field e p)) :
     Check (Synth w ns ps ls Γ (.field e p)) := do
   let ⟨a, v⟩ ← go ls Γ e none
   let ⟨R, eq⟩ ← C.recordAt (ns := ns) p a
@@ -72,7 +72,16 @@ def selectField (e : Surface.Expr) (p : Surface.Path) :
     let t := R.branch.get f u.term j
     let child := (e, u.term)
     return ⟨_, C.checked t [premise child]
-      (Step.get (w := w.frame) (ps := ps) (ls := ls) R j child t ok (fun δ ρ => R.branch.selection f δ ρ _ j)) (lowerOne e u)⟩
+      (Step.get (w := w.frame) (ps := ps) (ls := ls) R j child t ⟨ok, last⟩
+        (fun δ ρ => R.branch.selection f δ ρ _ j)) (lowerOne e u)⟩
   else reject p.root.span "record field name mismatch"
+
+/-- Check a single (possibly module-qualified) field. Chained selections
+are split by the expression hook before checking their terminal field. -/
+def selectField (e : Surface.Expr) (p : Surface.Path) :
+    Check (Synth w ns ps ls Γ (.field e p)) :=
+  match h : project ns ls (.field e p) with
+  | some _ => reject p.root.span "expected a single record field"
+  | none => C.selectTerminal go e p (Projects.terminal h)
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Runtime

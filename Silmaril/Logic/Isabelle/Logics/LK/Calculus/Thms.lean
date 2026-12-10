@@ -7,8 +7,11 @@ public section
 
 namespace Silmaril.Logic.Isabelle.Logics.LK
 
+theorem sound_descriptions : system.LocallySound LK0.FirstOrder.valid :=
+  Silmaril.Proofs.Logic.Isabelle.Logics.LK.sound_descriptions
+
 theorem locallySound : system.LocallySound sat :=
-  Silmaril.Proofs.Logic.Isabelle.Logics.LK.locallySound
+  fun M => sound_descriptions (LK0.DescriptionModel.fixed M)
 
 theorem of_lk0 {γ : List Judgment} {j : Judgment} (h : LK0.FirstOrder.system.derives γ j) :
     system.derives γ j := by

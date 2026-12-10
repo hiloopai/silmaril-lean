@@ -33,16 +33,19 @@ def operations (ns : Namespace) (t : Surface.Target) (sym : Subject) : List Admi
       return op
     | _ => none
 
-/-- Query a file's or nested module's exports, or a visible lexical
-scope. Overlay can repeat the same module, so read the latest value
-of each setting directly. Duplicate rename checks occur at installation. -/
-def presentation (ns : Namespace) (t : Surface.Target) (sym : Subject) : Presentation :=
-  let ops := operations ns t sym
+/-- Read each setting independently from a newest-first history. -/
+def latest (kind : Surface.Component) (ops : List Admin) : Presentation :=
   { renamed := ops.findSome? fun
-      | .rename name => some (if sym.kind == .mod then name.capitalize else name)
+      | .rename name => some (if kind == .mod then name.capitalize else name)
       | _ => none
     message := ops.findSome? fun | .message msg => some msg | _ => none
     automatic := ops.findSome? fun | .termination auto => some auto | _ => none
     ascii := ops.findSome? fun | .ascii name _ => some name | _ => none }
+
+/-- Query a file's or nested module's exports, or a visible lexical
+scope. Overlay can repeat the same module, so read the latest value
+of each setting directly. Duplicate rename checks occur at installation. -/
+def presentation (ns : Namespace) (t : Surface.Target) (sym : Subject) : Presentation :=
+  latest sym.kind (operations ns t sym)
 
 end Silmaril.Logic.Lem.Directives.Linker

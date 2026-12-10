@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Symbols
+public import Silmaril.Logic.Lem.Library.Collections.Adapter.Sites
 public import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! # Collection declarations in the common Lem linker -/
@@ -24,9 +25,23 @@ def imports : Surface.Target → Key → Option (List String)
 def external? (t : Surface.Target) (k : Key) : Option Op :=
   catalog.find? fun o => o.external t && o.slot.key == k
 
+def mapToken : Surface.Target → Option String
+  | .hol => some "fmap"
+  | .isabelle => some "Map.map"
+  | _ => none
+
+def mapSite : Publication := {metadata := ["target_rep type map"]}
+
 def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Publication :=
   match d.val with
   | .spec x .. => (external? t (s.key x.val)).map Op.publication
+  | .directive (.typeRep dst id _ _) =>
+    if t == dst && s.path == ["Map"] && components id == ["map"] then some mapSite else none
+  | .directive (.termRep dst .function id _ _) => do
+    guard (t == dst)
+    let k ← (s.visible.resolve d.span (components id)).toOption
+    guard (k.val.dropLast == s.path && (printer? t k.val).isSome)
+    return Lists.publication k.val
   | .backendModules .openImport ts names =>
     if selected t ts && imports t s.path == some names then some Library.Adapter.importSite else none
   | _ => none
@@ -72,6 +87,18 @@ variable {D : TypeModel} {t : Surface.Target} (lib : Supply D)
 inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl → Publication → Frame → Prop where
   | imports {s span ts names w} : selected t ts = true → imports t s.path = some names →
       Declaration t w s ⟨span, .backendModules .openImport ts names⟩ Library.Adapter.importSite w
+  | mapType {s span dst id loc token w} :
+      (t == dst) = true → s.path = ["Map"] → components id = ["map"] →
+      s.exports.symbols.types.lookup "map" = some mapHead →
+      TypeIn s.visible ["k", "v"] (Directives.Linker.appliedSource id ["k", "v"]) (mapTy (.param 0) (.param 1)) →
+      mapToken t = some token → Maps w.types → Lists.free s mapSite = true →
+      Declaration t w s ⟨span, .directive (.typeRep dst id [] ⟨loc, .backend token []⟩)⟩ mapSite w
+  | printer {s span dst id xs rhs w k e pr} :
+      (t == dst) = true → s.visible.Resolves (components id) k →
+      printer? t k = some pr → printerSlot? k = some e → e.key = k →
+      matchesSite t s id xs rhs e pr = true →
+      (w.lookup k).map Sigma.fst = some e.selected.lower → Lists.free s (Lists.publication k) = true →
+      Declaration t w s ⟨span, .directive (.termRep dst .function id xs rhs)⟩ (Lists.publication k) w
   | op {r} (cls : Component (Classes.Adapter.rules t) r D) (w : World) (hr : w.rules = some r)
       {s d} (o : Op) (h : (lib o).isSome) {v : World} (ext : Extension w v) :
       Origin t s (Classes.Adapter.inventory (cls.readNotes hr) s.visible) o d.val →
@@ -86,7 +113,7 @@ def rules (t : Surface.Target) : Rules where
 
 variable {r : Rules} (inc : Component (rules lib t) r D) (cls : Component (Classes.Adapter.rules t) r D)
 
-def install (w : World) (hr : w.rules = some r) (hd : w.types = D)
+def install (carrier : Option (PLift (Maps D))) (w : World) (hr : w.rules = some r) (hd : w.types = D)
     (s : Scope) (d : Surface.Decl) (p : Publication) :
     Check { i : Installation w s d p // Declaration lib t w.frame s d p i.world.frame } :=
   match d with
@@ -99,6 +126,33 @@ def install (w : World) (hr : w.rules = some r) (hd : w.types = D)
           ok.2.2.symm ▸ .imports ok.1 ok.2.1
         .ok ⟨⟨w, .id w, r, hr, inc.rules.2.2.1 _ _ _ _ _ law⟩, law⟩
     else reject span "incorrect collection theory imports"
+  | ⟨span, .directive (.typeRep dst id [] ⟨loc, .backend token []⟩)⟩ =>
+    match carrier with
+    | none => reject span "no checked carrier for Map.map"
+    | some maps =>
+      (lowerTypeIn s.visible ["k", "v"] 8
+        ⟨loc, Directives.Linker.appliedSource id ["k", "v"]⟩).bind fun ⟨a, formed⟩ =>
+      if ok : (t == dst) = true ∧ s.path = ["Map"] ∧ components id = ["map"] ∧
+          s.exports.symbols.types.lookup "map" = some mapHead ∧ a = mapTy (.param 0) (.param 1) ∧
+          mapToken t = some token ∧ Lists.free s mapSite = true ∧ p = mapSite then
+        have law : Declaration lib t w.frame s ⟨span, .directive (.typeRep dst id [] ⟨loc, .backend token []⟩)⟩ p w.frame := by
+          obtain ⟨on, owner, name, declared, eq, tok, free, pub⟩ := ok
+          exact pub.symm ▸ .mapType on owner name declared (eq ▸ formed) tok (Eq.mpr (congrArg Maps hd) maps.down) free
+        .ok ⟨⟨w, .id w, r, hr, inc.rules.2.2.1 _ _ _ _ _ law⟩, law⟩
+      else reject span "invalid Map.map type representation"
+  | ⟨span, .directive (.termRep dst .function id xs rhs)⟩ =>
+    (s.visible.resolve span (components id)).bind fun ⟨k, resolves⟩ =>
+    match shape : printer? t k, slot : printerSlot? k with
+    | some pr, some e =>
+      if ok : (t == dst) = true ∧ e.key = k ∧ matchesSite t s id xs rhs e pr = true ∧
+          (w.lookup k).map Sigma.fst = some e.selected.lower ∧ Lists.free s (Lists.publication k) = true ∧
+          p = Lists.publication k then
+        have law : Declaration lib t w.frame s ⟨span, .directive (.termRep dst .function id xs rhs)⟩ p w.frame := by
+          obtain ⟨on, key, valid, known, free, pub⟩ := ok
+          exact pub.symm ▸ .printer on resolves shape slot key valid known free
+        .ok ⟨⟨w, .id w, r, hr, inc.rules.2.2.1 _ _ _ _ _ law⟩, law⟩
+      else reject span ("unexpected collection representation, duplicate or missing definition of " ++ e.name)
+    | _, _ => reject span "unknown collection representation"
   | ⟨span, .spec x ascii ty⟩ => do
     let some o := external? t (s.key x.val) | reject span "unknown collection external"
     let info := Classes.Adapter.inventory (cls.readNotes hr) s.visible
@@ -120,18 +174,19 @@ def install (w : World) (hr : w.rules = some r) (hd : w.types = D)
       else reject span "incorrect collection publication"
   | d => reject d.span "expected a collection specification or theory import"
 
-def hooks : Hooks (some r) D where
+def hooks (carrier : Option (PLift (Maps D)) := none) : Hooks (some r) D where
   plan _ s d := (proposal t s d).map Except.ok
   install w hr hd s d p _ :=
     if proposal t s d == some p then
-      some ((install lib inc cls w hr hd s d p).map Subtype.val)
+      some ((install lib inc cls carrier w hr hd s d p).map Subtype.val)
     else none
 
 /-- Prepend to the selected policy. Read and write its existing class log. -/
-def over (a : Elaboration.Adapter r D) (c : Component (Classes.Adapter.rules t) r D) :
+def over (a : Elaboration.Adapter r D) (c : Component (Classes.Adapter.rules t) r D)
+    (carrier : Option (PLift (Maps D)) := none) :
     Elaboration.Adapter ((rules lib t).union r c.rules.1) D := fun _ i =>
   let h : (rules lib t).target = r.target := c.rules.1
   let rest := (Component.right h).trans i
-  (hooks lib ((Component.left h).trans i) (c.trans rest)).orElse (a _ rest)
+  (hooks lib ((Component.left h).trans i) (c.trans rest) carrier).orElse (a _ rest)
 
 end Silmaril.Logic.Lem.Library.Collections

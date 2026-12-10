@@ -15,7 +15,9 @@ private theorem h : Carriers D := ⟨rfl, rfl⟩
 
 -- library/set_helpers.lem at the pinned revision (NOTICES/Lem/LICENSE).
 private def spec := lem_files% ["set_helpers.lem" =>
-  "val fold : forall 'a 'b. ('a -> 'b -> 'b) -> set 'a -> 'b -> 'b",
+  "val fold : forall 'a 'b. ('a -> 'b -> 'b) -> set 'a -> 'b -> 'b
+declare hol      target_rep function fold = `ITSET`
+declare isabelle target_rep function fold f A q = `Finite_Set.fold` f q A",
   "client.lem" => "include import Set_helpers"]
 
 private def seed (t : Surface.Target) : Rules := {target := t, builtins := [Sugar.Sets.head]}

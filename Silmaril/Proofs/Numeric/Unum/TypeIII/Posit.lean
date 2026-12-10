@@ -14,7 +14,7 @@ open Silmaril.Numeric.Unum.TypeIII
 
 variable {n : Nat}
 
-private theorem bits_inj {p q : Posit n} (h : p.bits = q.bits) : p = q := by
+theorem bits_inj {p q : Posit n} (h : p.bits = q.bits) : p = q := by
   cases p; cases q; cases h; rfl
 
 theorem ofNat?_eq_some (u : Nat) (p : Posit n) :
@@ -33,7 +33,7 @@ theorem ofNat?_eq_some (u : Nat) (p : Posit n) :
     have := p.valid
     simp; omega
 
-private theorem radix (h : 2 ≤ n) : 2 ^ n = 2 ^ (n - 1) * 2 := by
+theorem radix (h : 2 ≤ n) : 2 ^ n = 2 ^ (n - 1) * 2 := by
   rw [← Nat.pow_succ, show (n - 1).succ = n by omega]
 
 theorem payload_lt (p : Posit n) : p.payload < 2 ^ (n - 1) := by

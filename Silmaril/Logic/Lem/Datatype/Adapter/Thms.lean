@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+public import Silmaril.Logic.Lem.Datatype.Adapter.Observation.Thms
 public import Silmaril.Logic.Lem.Elaboration.Thms
 import Silmaril.Proofs.Logic.Lem.Datatype.Adapter.Declared
 

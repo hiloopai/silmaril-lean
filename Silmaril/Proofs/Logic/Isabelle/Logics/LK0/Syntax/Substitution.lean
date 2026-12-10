@@ -9,7 +9,7 @@ namespace Silmaril.Proofs.Logic.Isabelle.Logics.LK0
 open Silmaril.Logic.Isabelle.Logics.LK0
 open Silmaril.Logic.Institution.Examples
 
-variable {t : Kind} {k m : ℕ} (M : Model)
+variable {t : Kind} {k m : ℕ} (M : DescriptionModel)
 
 private theorem lifted_cancel (ρ : Fin k → Fin m) (σ : Fin m → Term k)
     (h : ∀ i, σ (ρ i) = .var i) (i : Fin (k + 1)) :
@@ -30,36 +30,48 @@ theorem inst_new (p : Formula (k + 1)) :
     (p.rename (UFOL.liftRename Fin.succ)).inst (.var 0) = p :=
   cancel p _ _ (Fin.cases rfl (fun _ => rfl))
 
-private theorem lift_rename (σ : Fin k → Fin m) (ρ : Fin m → M.carrier) (x : M.carrier) :
+private theorem lift_rename (σ : Fin k → Fin m) (ρ : Fin m → M.base.carrier) (x : M.base.carrier) :
     Fin.cons x ρ ∘ UFOL.liftRename σ = Fin.cons x (ρ ∘ σ) := by
   funext i
   refine Fin.cases ?_ (fun j => ?_) i <;> simp [UFOL.liftRename]
 
-theorem eval_rename (e : Expr t k) (σ : Fin k → Fin m) (ρ : Fin m → M.carrier) :
-    (e.rename σ).eval M ρ = e.eval M (ρ ∘ σ) := by
+theorem interpret_rename (e : Expr t k) (σ : Fin k → Fin m) (ρ : Fin m → M.base.carrier) :
+    (e.rename σ).interpret M ρ = e.interpret M (ρ ∘ σ) := by
   induction e generalizing m <;>
-    simp only [Expr.rename, Expr.eval, *, lift_rename, Function.comp_apply]
+    simp only [Expr.rename, Expr.interpret, *, lift_rename, Function.comp_apply]
 
-theorem eval_shift (e : Expr t k) (ρ : Fin k → M.carrier) (x : M.carrier) :
-    e.shift.eval M (Fin.cons x ρ) = e.eval M ρ := by
-  rw [Expr.shift, eval_rename]
+theorem interpret_shift (e : Expr t k) (ρ : Fin k → M.base.carrier) (x : M.base.carrier) :
+    e.shift.interpret M (Fin.cons x ρ) = e.interpret M ρ := by
+  rw [Expr.shift, interpret_rename]
   simp
 
-private theorem lift_subst (σ : Fin k → Term m) (ρ : Fin m → M.carrier) (x : M.carrier) :
-    (fun i => (Expr.lift σ i).eval M (Fin.cons x ρ)) =
-      Fin.cons x (fun i => (σ i).eval M ρ) := by
+private theorem lift_subst (σ : Fin k → Term m) (ρ : Fin m → M.base.carrier) (x : M.base.carrier) :
+    (fun i => (Expr.lift σ i).interpret M (Fin.cons x ρ)) =
+      Fin.cons x (fun i => (σ i).interpret M ρ) := by
   funext i
-  refine Fin.cases ?_ (fun j => ?_) i <;> simp [Expr.lift, Expr.eval, eval_shift]
+  refine Fin.cases ?_ (fun j => ?_) i <;> simp [Expr.lift, Expr.interpret, interpret_shift]
 
-theorem eval_subst (e : Expr t k) (σ : Fin k → Term m) (ρ : Fin m → M.carrier) :
-    (e.subst σ).eval M ρ = e.eval M (fun i => (σ i).eval M ρ) := by
-  induction e generalizing m <;> simp only [Expr.subst, Expr.eval, *, lift_subst]
+theorem interpret_subst (e : Expr t k) (σ : Fin k → Term m) (ρ : Fin m → M.base.carrier) :
+    (e.subst σ).interpret M ρ = e.interpret M (fun i => (σ i).interpret M ρ) := by
+  induction e generalizing m <;> simp only [Expr.subst, Expr.interpret, *, lift_subst]
 
-theorem eval_inst (e : Expr t (k + 1)) (a : Term k) (ρ : Fin k → M.carrier) :
-    (e.inst a).eval M ρ = e.eval M (Fin.cons (a.eval M ρ) ρ) := by
-  rw [Expr.inst, eval_subst]
+theorem interpret_inst (e : Expr t (k + 1)) (a : Term k) (ρ : Fin k → M.base.carrier) :
+    (e.inst a).interpret M ρ = e.interpret M (Fin.cons (a.interpret M ρ) ρ) := by
+  rw [Expr.inst, interpret_subst]
   congr 1
   funext i
-  refine Fin.cases ?_ (fun j => ?_) i <;> simp [Expr.eval]
+  refine Fin.cases ?_ (fun j => ?_) i <;> simp [Expr.interpret]
+
+/-- The defining predicate of If is uniquely inhabited, regardless of fallback. -/
+theorem interpret_cond (p : Formula k) (x y : Term k) (ρ : Fin k → M.base.carrier) :
+    (p.interpret M ρ → (Expr.cond p x y).interpret M ρ = x.interpret M ρ) ∧
+    (¬ p.interpret M ρ → (Expr.cond p x y).interpret M ρ = y.interpret M ρ) := by
+  have single (a : M.base.carrier) : M.select (fun b => b = a) = a := by
+    have h : ∃! b, b = a := ⟨a, rfl, fun _ hb => hb⟩
+    unfold DescriptionModel.select
+    rw [dite_eq_left h]
+    exact h.choose_spec.1
+  simp only [Expr.cond, Expr.interpret, interpret_shift, Fin.cons_zero]
+  constructor <;> intro hp <;> simp [hp, single]
 
 end Silmaril.Proofs.Logic.Isabelle.Logics.LK0

@@ -65,13 +65,13 @@ def Standard (w : Elaboration.Frame) : Prop :=
 
 /-- Distinguish least-graph groups from closed definitions of curried
 functions. Both rules require the original source equations. -/
-def Declares (target : Surface.Target) (w : Elaboration.Frame) (s : Scope)
+def Declares (target : Surface.Target) (w : World) (s : Scope)
     (d : Surface.Decl) (p : Publication) (v : Elaboration.Frame) : Prop :=
-  GroupDeclares target w s d p v ∨ Spine.Declares target w s d p v
+  GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v
 
 def policy (target : Surface.Target) : Elaboration.Rules :=
-  {target, declaration := fun w s d p v =>
-    Declares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v}
+  {target, declarationStep := Spine.Step target, declaration := fun w s d p v =>
+    GroupDeclares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v}
 
 /-- Stable inversion on syntax for composed declaration policies. -/
 inductive Form : Surface.DeclNode → Prop where
@@ -80,14 +80,21 @@ inductive Form : Surface.DeclNode → Prop where
   | spec {x ty} : Form (.spec x none ty)
 
 theorem policy_form {t w s d p v} (h : (policy t).declaration w s d p v) : Form d.val := by
-  rcases h with (⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, _, e, _⟩) |
+  rcases h with ⟨_, _, _, _, _, _, e, _⟩ |
     ⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, e, _⟩ <;> rw [e] <;> constructor
+
+theorem step_form {t w s d p v cs} (h : (policy t).declarationStep w s d p v cs) :
+    ∃ ts bs, d.val = .value (.recursive ts bs) := by
+  simp only [policy, Spine.Step] at h
+  split at h <;> aesop
 
 /-- Under a shared policy, unrelated declaration rules must not provide
 another interpretation of this particular node. -/
 def Governed (r : Elaboration.Rules) (d : Surface.DeclNode) : Prop :=
-  ∀ w s span p v, (r.declaration w s ⟨span, d⟩ p v ∨ ∃ cs, r.declarationStep w s ⟨span, d⟩ p v cs) →
-    (policy r.target).declaration w s ⟨span, d⟩ p v
+  (∀ w s span p v, r.declaration w s ⟨span, d⟩ p v →
+    (policy r.target).declaration w s ⟨span, d⟩ p v) ∧
+  (∀ w s span p v cs, r.declarationStep w s ⟨span, d⟩ p v cs →
+    (policy r.target).declarationStep w s ⟨span, d⟩ p v cs)
 
 theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     (hp : p = {values := x.accepted.header.names}) :
@@ -97,36 +104,29 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
-/-- Use the existing demand semantics for monomorphic unary groups.
-A singleton with extra parameters or quantified types can instead
-be compiled to a closed definition. -/
+/-- Select a closed definition for a singleton with type parameters,
+extra arguments or patterns on the heads of a list. -/
 def curried (s : Scope) (b : Binding) : Bool :=
   (b.head matches .function _ (_ :: _ :: _)) ||
-    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty)
+    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty) ||
+    match b.body.val with
+    | .cases (some _) (_ :: (⟨_, .cons h _⟩, _) :: rest) =>
+      !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+    | _ => false
 
 def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
     (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl) (p : Publication) :
     Elaboration.Check (Elaboration.Installation w s d p) := do
   let fuel := 4 * (d.span.stop.offset - d.span.start.offset) + 1
-  match src : d.val with
-  | .value (.recursive ts [b]) =>
-    if curried s b then
-      if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
-        return ← (Spine.lower w s fuel b).bind fun ⟨o, q⟩ =>
-          let u := q.body w.data w.lists
-          .ok ⟨o.world u, .add w _ o.sig.scheme u o.fresh, r, hr, inc.2.2.1 _ _ _ _ _
-            (.inl (.inr ⟨w, ts, b, o, u, rfl, src, ok.1, ok.2, ⟨q⟩, q.implements _ _, rfl⟩))⟩
-      else Elaboration.reject d.span "inactive or mismatched recursive publication"
-  | _ => pure PUnit.unit
   (check w s t fuel d).bind fun x => do
     if hp : p = {values := x.accepted.header.names} then
       return ⟨w.install x.accepted.primitives, .install w _ (by simp [hr]), r, hr, by
         rw [x.accepted.install_eq]
-        exact inc.2.2.1 _ _ _ _ _ (.inl (.inl (x.declares hp)))⟩
+        exact inc.2.2.1 _ _ _ _ _ (.inl (x.declares hp))⟩
     else Elaboration.reject d.span "recursive publication does not match group names"
 
 /-- Components may be combined using `Rules.Included` and `Hooks.orElse`.
-The group bodies use the built-in expression checker only. -/
+Use the full adapter below for declarations with expression premises. -/
 def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
     (D : TypeModel) : Elaboration.Hooks (some r) D where
   plan target s d := match d.val with
@@ -155,7 +155,24 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
 
 /-- Component for the standard file compiler. No additional primitive basis is required. -/
 def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t) D :=
-  fun r component => hooksIn t r component.rules D
+  fun r component => { hooksIn t r component.rules D with
+    installStep w hr _ s d p go := match src : d.val with
+      | .value (.recursive ts [b]) =>
+        if !(curried s b) then none else some <|
+          if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
+            (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
+              let u := q.body w.data w.lists
+              let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
+              let cs := [o.nil, o.cons]
+              have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
+                unfold Spine.Step
+                rw [src]
+                exact ⟨b, o.toPlan, u, rfl, ok.1, ok.2, rfl, ⟨q⟩, q.implements _ _, rfl⟩
+              .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ step)
+                (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
+                  (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+          else Elaboration.reject d.span "inactive or mismatched recursive publication"
+      | _ => none }
 
 def hooks (t : Surface.Target) (D : TypeModel) : Elaboration.Hooks (some (policy t)) D :=
   (adapter t D).hooks

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Equations
 import Silmaril.Logic.Lem.Core.Library.Thms
+import Silmaril.Logic.Lem.Directives.Inline.Thms
 
 public section
 
@@ -90,18 +91,50 @@ omit std
 variable {w v : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding}
   (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme)
 
-private theorem revalue {ns ps ls Γ node ty x}
-    (h : Elaboration.Lowers (declarations w (s.key (Source.name b)) o.sig) ns ps ls Γ node ty x) :
-    Elaboration.Lowers (o.world u) ns ps ls Γ node ty x := by
-  induction h with
-  | adapter _ f _ _ active rule | step _ f _ _ _ active rule _ _ =>
-    rw [← f.rules_eq] at active
-    obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp active
-    exact rule.elim
-  | global r x y z => exact .global (w := o.world u) r x y z
-  | _ => constructor <;> assumption
+private theorem insert_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) {d : Nat} {Γ : Ctx n d}
+    (z : Term F Γ p.rest) (ρ : Env δ Γ) : (p.insert z).eval M δ ρ = p.ignore (z.eval M δ ρ) := by
+  induction p generalizing d with
+  | here =>
+    apply funext; intro xs
+    simp only [Focus.insert, Term.eval]
+    erw [eval_rename]
+    rfl
+  | next b r ih =>
+    apply funext; intro x
+    simp only [Focus.insert, Term.eval, ih]
+    erw [eval_rename]
+    rfl
 
-theorem forms : o.Forms u := ⟨revalue o u o.nil, revalue o u o.cons⟩
+private theorem restore_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) (shadow : Bool)
+    {d : Nat} {Γ : Ctx n d} (z : Term F Γ (p.stepType shadow)) (ρ : Env δ Γ) :
+    (p.restore shadow z).eval M δ ρ = p.restoreValue shadow (z.eval M δ ρ) :=
+  match shadow with
+  | false => rfl
+  | true => insert_eval M δ p z ρ
+
+theorem bindSelf_eval {d : Nat} {Γ : Ctx n d} (z : Term F (Γ.push t) t)
+    (M : Model (F.sum (decl t))) (δ : TyEnv n) (ρ : Env δ Γ) :
+    (bindSelf z).eval M δ ρ = z.eval (M.reduct Hom.left) δ (ρ.push (M _ (.inr .fresh) δ)) := by
+  simp only [bindSelf, Directives.Inline.eval_apply, eval_self, Term.eval, Term.eval_map]
+
+theorem arm_value (M : Model (w.frag.sum (decl o.sig.result))) (δ : TyEnv o.sig.params.length)
+    (xs : List (Val δ o.elt)) :
+    o.arms.value M δ xs = o.value (M.reduct Hom.left) δ (M _ (.inr .fresh) δ) xs := by
+  cases xs with
+  | nil => exact bindSelf_eval o.base M δ (emptyEnv δ)
+  | cons x xs =>
+    simp only [Plan.arms, Arms.value, Origin.value]
+    erw [bindSelf_eval, restore_eval]
+    unfold Plan.atHead
+    erw [Directives.Inline.eval_apply, eval_rename]
+    have drop (f : Val δ o.sig.result) :
+        (((Directives.Inline.shift Fin.elim0 o.elt).push (.list o.elt)).push o.sig.result).pull
+          ((((emptyEnv δ).push x).push (a := .list o.elt) xs).push f) = (((emptyEnv δ).push (a := .list o.elt) xs).push f) := by
+      funext i
+      refine Fin.cases rfl (fun j => ?_) i
+      exact Fin.cases rfl (fun k => k.elim0) j
+    erw [drop]
+    rfl
 
 theorem portable (ok : o.arms.Implements w.data w.lists u)
     (P : Development.InstallPolicy) (C : Development.Contract w.frag)

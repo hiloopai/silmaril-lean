@@ -274,4 +274,159 @@ private def ordering := "type ordering = LT | EQ | GT
 #guard rejects "basic_classes" (ordering.replace "`LESS`" "`EQUAL`") "constructor"
 #guard rejects "string" (lengthRep "= `LESS`") "constructor"
 
+-- A generated option uses the same constructors as a source match.
+private def maybe : Sources := [("maybe.lem", "type maybe 'a = Nothing | Just of 'a
+  declare hol target_rep type maybe 'a = `option` 'a
+  declare isabelle target_rep type maybe 'a = `option` 'a
+  declare hol target_rep function Nothing = `NONE`
+  declare isabelle target_rep function Just = `Some`")]
+
+private def mode : Sources := [("mode.lem", "open import Maybe Relations
+  let hit (x : bool) = match first x with Nothing -> false | Just y -> y end
+  assert yes : hit true
+  assert no : hit false")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t (mode ++ maybe ++ relations)).toOption.any fun d =>
+    d.development.claims.map Claim.run == [true, false] && d.foreignSites.length == 2
+
+#guard !(run .hol (relations ++ [("maybe.lem", "type maybe 'a = Just of 'a | Nothing")])).isOk
+
+private def nums := num.map fun (path, text) => (path, text ++ "
+    type integer type rational
+    val integerFromNat : nat -> integer
+    val rationalFromInteger : integer -> rational
+    val rationalDiv : rational -> rational -> rational
+    val rationalLess : rational -> rational -> bool")
+
+private def machine (w : String) : Sources := [
+  ("machine_word.lem", "open import Num
+    type mword 'a
+    type ty" ++ w ++ "
+    val proverWordFromInteger : forall 'a. integer -> mword 'a
+    val word_extract : forall 'a 'b. nat -> nat -> mword 'a -> mword 'b
+    declare hol target_rep function word_extract lo hi v = `words$word_extract` hi lo v
+    declare isabelle target_rep function word_extract lo hi v = `Word.slice` lo v
+    val getBit : forall 'a. mword 'a -> nat -> bool"),
+  ("use.lem", "open import Machine_word Num
+    type word = mword ty" ++ w ++ "
+    let full : word = proverWordFromInteger (integerFromNat 255)
+    let s : word = word_extract 1 2 full
+    let one = rationalFromInteger (integerFromNat 1)
+    let three = rationalFromInteger (integerFromNat 3)
+    assert fraction : rationalLess (rationalDiv one three) one
+    assert bitset : getBit s 3")]
+
+-- HOL masks the extracted field. Isabelle ignores its high endpoint.
+#guard (run .hol (machine "8" ++ nums)).toOption == some [true, false]
+#guard (run .isabelle (machine "8" ++ nums)).toOption == some [true, true]
+#guard (run .isabelle (machine "3" ++ nums)).toOption == some [true, false]
+#guard rejects "machine_word" "type mword 'a" "width"
+#guard !(run .hol [("machine_word.lem", "type ty8 type ty16")]).isOk
+#guard !(run .hol [("machine_word.lem", "type ty8 type ty16 = bool")]).isOk
+
+-- The inline size wins over the instance payload, but the dictionary
+-- must still be present at the concrete call site.
+private def sizedWord := "open import Num
+  type ty8 type mword 'a
+  class (Size 'a) val size : nat end
+  val native_size : forall 'a. nat
+  let inline {hol;isabelle} size = native_size
+  instance (Size ty8) let size = 1 end
+  val width : forall 'a. Size 'a => mword 'a -> nat
+  let width _ = size
+  val wordFromBitlist : forall 'a. Size 'a => list bool -> mword 'a
+  val lsb : forall 'a. mword 'a -> bool"
+
+private def sized (t : Surface.Target) (src : String) := run t (num ++ [
+  ("machine_word.lem", src), ("use.lem", "open import Num Machine_word
+    let bits : mword ty8 = wordFromBitlist [false; true]
+    assert low : lsb bits
+    assert large : natLess 7 (width bits)")])
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (sized t sizedWord).toOption == some [true, true] &&
+  (sized t (sizedWord.replace "let inline {hol;isabelle} size = native_size" "")).toOption ==
+    some [true, false] &&
+  !(sized t (sizedWord.replace "Size 'a => list" "list")).isOk &&
+  !(sized t (sizedWord.replace "instance (Size ty8) let size = 1 end" "")).isOk
+
+-- The same HOL token is a checked Boolean equation or an integer
+-- printer obligation, according to the canonical subject and scheme.
+private def signedPrinter := "type int val intNegate : int -> int
+  declare hol target_rep function intNegate x = `~` x"
+
+#guard (linkSources .hol [("bool.lem", neg "x = `~` x"), ("num.lem", signedPrinter)]).toOption.any
+  fun d => d.foreignSites.length == 1
+
+#guard !(run .hol [("num.lem", signedPrinter.replace "`~`" "`notANegation`")]).isOk
+#guard rejects "num" (signedPrinter ++ "
+  declare ascii_rep function intNegate = `neg`
+  declare hol target_rep function neg x = x") "duplicate"
+
+private def unmapped : Sources := [
+  ("num.lem", "type natural"),
+  ("num_extra.lem", "open import Num val naturalOfString : string -> natural")]
+
+#guard (linkSources .isabelle unmapped).toOption.any fun d =>
+  (d.development.world.lookup ["Num_extra", "naturalOfString"]).isNone
+#guard !(run .isabelle (unmapped ++ [("use.lem", "open import Num_extra let f = naturalOfString")])).isOk
+
+private def sets : Sources := [
+  ("basic_classes.lem", "type ordering = LT | EQ | GT
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end
+    instance (SetType bool) let setElemCompare x y = EQ end"),
+  ("set.lem", "open import Basic_classes
+    val empty : forall 'a. SetType 'a => set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool
+    declare hol target_rep function member = infix `IN`
+    declare isabelle target_rep function member = infix `\\<in>`"),
+  ("set_extra.lem", "open import Basic_classes Set
+    val universal : forall 'a. SetType 'a => set 'a")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t (sets ++ [("client.lem", "open import Basic_classes Set Set_extra
+     assert yes : member true universal
+     assert no : Set.member false Set.empty")])).toOption == some [true, false]
+
+#guard !(run .hol (sets.map fun (k, s) => (k, s.replace "[`member`]" "[`other`]"))).isOk
+#guard rejects "set_helpers" "val fold : forall 'a 'b. ('a -> 'b -> 'b) -> set 'a -> 'b -> 'b"
+  "missing collection interpretation"
+
+-- The map printer uses the protected carrier. Lookup returns the
+-- imported source constructor even though the two backend templates differ.
+private def maps : Sources := [
+  ("map.lem", "open import Basic_classes Set Maybe
+    type map 'k 'v
+    declare hol target_rep type map = `fmap`
+    declare isabelle target_rep type map = `Map.map`
+    class (MapKeyType 'a) val {ocaml;coq} mapKeyCompare : 'a -> 'a -> ordering end
+    default_instance forall 'a. SetType 'a => (MapKeyType 'a)
+      let mapKeyCompare = setElemCompare
+    end
+    val empty : forall 'k 'v. MapKeyType 'k => map 'k 'v
+    val lookup : forall 'k 'v. MapKeyType 'k => 'k -> map 'k 'v -> maybe 'v
+    declare hol target_rep function lookup k m = `FLOOKUP` m k
+    declare isabelle target_rep function lookup k m = ``m k"),
+  ("use.lem", "open import Basic_classes Maybe Map
+    assert absent : match lookup true (Map.empty : map bool bool) with
+      Nothing -> true | Just x -> false end")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t (maps ++ maybe ++ sets)).toOption.any fun d =>
+    d.development.claims.map Claim.run == [true] && d.foreignSites.length == 5
+
+private def badPrinter (t : Surface.Target) (old new : String) : Bool :=
+  !(run t ((maps ++ maybe ++ sets).map fun (k, s) => (k, s.replace old new))).isOk
+
+#guard badPrinter .hol "`fmap`" "`Map.map`"
+#guard badPrinter .isabelle "`Map.map`" "`fmap`"
+#guard badPrinter .hol "`FLOOKUP` m k" "`FLOOKUP` k m"
+#guard badPrinter .isabelle "``m k" "``k m"
+#guard badPrinter .hol "infix `IN`" "infix `UNION`"
+#guard badPrinter .isabelle "infix `\\<in>`" "infix `\\<union>`"
+
+#guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
+  "full predicate interpretation"
+
 end Silmaril.Logic.Lem.Standard.Tests

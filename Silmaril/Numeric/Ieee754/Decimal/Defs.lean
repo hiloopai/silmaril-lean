@@ -335,5 +335,117 @@ def ExactDelivery (p : NaNPolicy) (xs : List (Decimal F)) (q : Int) (inexact : B
     out.flags = { inexact := inexact }
   | _ => Deliver .nearestTiesToEven p xs q e out
 
+/-! ## Square root (§5.4.1) -/
+
+/-- For positive finite inputs the root is always normal in these formats. -/
+def sqrtQexp (F : DecimalFormat) (x : ℚ) : Int :=
+  Int.log 10 x / 2 - (F.prec : Int) + 1
+
+def sqrtDown (F : DecimalFormat) (x : ℚ) : Number :=
+  let q := sqrtQexp F x
+  ⟨Nat.sqrt ⌊x / power q ^ 2⌋₊, q⟩
+
+/-- Compare with the exact midpoint by squaring, without approximating the root. -/
+def sqrtChoose (mode : RoundingMode) (x : ℚ) (d u : Number) : Number :=
+  Std.pickBy mode false (4 * x < (d.value + u.value) ^ 2)
+    ((d.value + u.value) ^ 2 < 4 * x) (d.coefficient % 2 = 0) d u
+
+/-- The overflow branch is unreachable for positive magnitudes in this format. -/
+def sqrtPositive (F : DecimalFormat) (mode : RoundingMode) (n : Number) : Result (Decimal F) :=
+  let d := sqrtDown F n.value
+  let u := if d.value ^ 2 = n.value then d else step F d
+  let r := sqrtChoose mode n.value d u
+  if h : F.Fits r then
+    withPreferred (n.exponent / 2)
+      ⟨.finite false r h, { inexact := decide (r.value ^ 2 ≠ n.value) }⟩
+  else overflow F mode false
+
+def sqrtWith (mode : RoundingMode) (x : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  let special := deliver mode p.nan [x] (x.exponent / 2)
+  match x with
+  | .nan _ s _ => special (.nan s)
+  | .inf neg => if neg then special (.nan true) else special (.inf false false)
+  | .finite neg n _ =>
+    if n.value = 0 then special (.num neg 0)
+    else if neg then special (.nan true) else sqrtPositive F mode n
+
+def sqrt (x : Decimal F) : Decimal F := (sqrtWith .nearestTiesToEven x).value
+
+/-- Neighbors of the nonnegative root, specified by order of squares on the entire grid. -/
+def SqrtBracket (F : DecimalFormat) (x : ℚ) (d u : Number) : Prop :=
+  F.Fits d ∧ F.Fits u ∧ power F.emin ≤ d.value ∧
+  d.value ^ 2 ≤ x ∧ x ≤ u.value ^ 2 ∧
+  (∀ m, F.Admits m → m.value ^ 2 ≤ x → m.value ≤ d.value) ∧
+  (∀ m, F.Admits m → x ≤ m.value ^ 2 → u.value ≤ m.value) ∧
+  d.exponent = sqrtQexp F x
+
+def SqrtSpec (mode : RoundingMode) (p : NaNPolicy) (x : Decimal F) (out : Result (Decimal F)) : Prop :=
+  let q := x.exponent / 2
+  let special := Deliver mode p [x] q
+  match x.datum with
+  | .nan s => special (.nan s) out
+  | .inf neg => if neg then special (.nan true) out else special (.inf false false) out
+  | .fin neg m =>
+    if m = 0 then out.value.datum = .fin neg 0 ∧ out.value.exponent = q ∧ out.flags = Flags.empty
+    else if neg then special (.nan true) out
+    else ∃ d u, SqrtBracket F m d u ∧
+      let r := (sqrtChoose mode m d u).value
+      out.value.datum = .fin false r ∧ out.flags = { inexact := decide (r ^ 2 ≠ m) } ∧
+      Cohort q out
+
+/-! ## Quantization, scaling and quantum comparison -/
+
+/-- Quiet for signaling NaNs. All NaNs form one class, as do both infinities. -/
+def sameQuantum : Decimal F → Decimal F → Bool
+  | .finite _ x _, .finite _ y _ => x.exponent == y.exponent
+  | .inf _, .inf _ | .nan .., .nan .. => true
+  | _, _ => false
+
+/-- Round directly to the second operand's exponent. A coefficient that
+doesn't fit signals invalid. Quantize never signals underflow or overflow. -/
+def quantizeWith (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  let failure := fun inv => deliver mode p.nan [x, y] 0 (.nan inv)
+  match x, y with
+  | .finite b n _, .finite _ m _ =>
+    let t := n.value / power m.exponent
+    let r : Number := ⟨Std.roundIntMag mode b t, m.exponent⟩
+    if h : F.Fits r then ⟨.finite b r h, { inexact := decide (r.value ≠ n.value) }⟩
+    else failure true
+  | .inf _, .inf _ => .pure x
+  | .nan .., _ | _, .nan .. => failure (x.datum.isSignaling || y.datum.isSignaling)
+  | _, _ => failure true
+
+def quantize (x y : Decimal F) : Decimal F := (quantizeWith .nearestTiesToEven x y).value
+
+/-- Choose between the two neighboring integer multiples of the requested quantum,
+even when the chosen coefficient is too large. Never change quantum to make it fit. -/
+def QuantizeSpec (mode : RoundingMode) (p : NaNPolicy) (x y : Decimal F)
+    (out : Result (Decimal F)) : Prop :=
+  let failure := fun inv => Deliver mode p [x, y] 0 (.nan inv) out
+  match x, y with
+  | .finite b n _, .finite _ m _ =>
+    let u := power m.exponent
+    let t := n.value / u
+    let c := Std.pick mode b (⌊t⌋₊ % 2 = 0) t (⌊t⌋₊ : ℚ) (⌈t⌉₊ : ℚ)
+    if c < F.limit then out.value.datum = .fin b (c * u) ∧ sameQuantum out.value y ∧
+      out.flags = { inexact := decide (c * u ≠ n.value) }
+    else failure true
+  | .inf _, .inf _ => out = .pure x
+  | .nan .., _ | _, .nan .. => failure (x.datum.isSignaling || y.datum.isSignaling)
+  | _, _ => failure true
+
+/-- The scale factor is the exact radix power, without a bounded intermediate. -/
+def exactScaleB (x : Decimal F) (k : Int) : Std.Exact ℚ :=
+  match x.datum with
+  | .nan s => .nan s
+  | .inf neg => .inf neg false
+  | .fin neg m => .num neg (m * power k)
+
+def scaleBWith (mode : RoundingMode) (x : Decimal F) (k : Int) (p : Policy := {}) :
+    Result (Decimal F) :=
+  deliver mode p.nan [x] (x.exponent + k) (exactScaleB x k)
+
+def scaleB (x : Decimal F) (k : Int) : Decimal F := (scaleBWith .nearestTiesToEven x k).value
+
 end Decimal
 end Silmaril.Numeric.Ieee754

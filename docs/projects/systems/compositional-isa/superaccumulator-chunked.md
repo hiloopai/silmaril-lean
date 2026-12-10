@@ -1,8 +1,11 @@
-# Exact summation with normalized chunks
+# Exact sums and dot products with normalized chunks
 
 [Definitions](../../../../Silmaril/Numeric/Superaccumulator/Chunked/Defs.lean) ·
 [Theorems](../../../../Silmaril/Numeric/Superaccumulator/Chunked/Thms.lean) ·
 [Kernel examples](../../../../Silmaril/Numeric/Superaccumulator/Chunked/Tests.lean)
+
+For binary interchange words, use the [packed interface](#packed-binary-inputs)
+to decode terms, accumulate in fixed-width limbs and round once.
 
 Use `Silmaril.Numeric.Superaccumulator.Chunked` to accumulate signed integer
 coefficients on one common grid. For a quantum `q`, an input `z` denotes
@@ -84,10 +87,65 @@ Squaring the latter gives the largest product magnitude on the third grid.
 Kernel examples check these bounds, cancellation to one grid unit, carry
 chains and both signed overflow boundaries.
 
-The theorems take the coefficient bounds as hypotheses. A packed sum or dot
-product must separately justify extraction and scaling, choose a policy for
-nonfinite inputs and signed zero, and round the interpreted result once.
-The [IEEE precision API](rounding-precision.md) covers rounding separately.
+The raw grid theorems take coefficient bounds as hypotheses. The packed
+interface below discharges them from the interchange format.
+
+## Packed binary inputs
+
+[Definitions](../../../../Silmaril/Numeric/Superaccumulator/Chunked/Packed/Defs.lean) ·
+[Theorems](../../../../Silmaril/Numeric/Superaccumulator/Chunked/Packed/Thms.lean) ·
+[Proofs](../../../../Silmaril/Proofs/Numeric/Superaccumulator/Chunked/Packed/Refinement.lean) ·
+[Kernel examples](../../../../Silmaril/Numeric/Superaccumulator/Chunked/Packed/Tests.lean)
+
+In `Chunked.Packed`, call `sumWith? w n mode xs` on words or
+`dotWith? w n mode pairs` on pairs of words. For separate blocks use
+`Plan.block` and `Plan.join`, then `t.finish? w n ofScalar mode` or
+`t.finish? w n ofPair mode`. Each pair stays together during reordering.
+The result is an optional packed word with all five IEEE flags.
+
+Choose `w > 0` and set `n = lowWords F k w m` for at most `m` inputs,
+counting special values and treating each pair as one input. With
+`k = .sum` or `.dot`, this rounds the shared signed width up to a whole
+number of words and reserves the last word for the signed top.
+`lowWords_sufficient` proves `width F k len ≤ w * (n + 1)` for every
+`len ≤ m`. The 32-bit configurations in the table work unchanged.
+
+Each `Acc F k w n` stores the limbs, a natural-number count and the
+[shared summary](superaccumulator.md#delivery-policy). A sequential block
+decodes one scalar or exact product, inserts its integer coefficient and
+combines the presence bits. A join adds matching limbs and merges the
+metadata. Only `Acc.finish` reconstructs the total through `Acc.observe`
+and calls `Superaccumulator.State.finish`. The execution path never folds
+a second dense total or builds the proof's list of grid coefficients.
+
+- `run_spec` characterizes success by the raw grid tree's prefix and
+  join bounds. It identifies the entire observed state with the dense
+  reduction. `sum_outcome` and `dot_outcome` identify the exact outcome
+  with the decoded rational reference before rounding.
+- `sum_finish_spec` and `dot_finish_spec` characterize every successful
+  delivery, even for smaller blocks. Under the width bound,
+  `sum_finish_eq` and `dot_finish_eq` guarantee success and equality
+  with `Binary.deliver` on the reference for every rounding mode.
+  `sumWith?_sized` and `dotWith?_sized` give equality with the dense
+  list paths using the computed word count.
+- `sum_run_perm` and `dot_run_perm` give identical limbs, count and
+  summary across any two plans with permuted inputs under that same
+  input-only bound. No intermediate-value or finiteness hypothesis is needed.
+
+The shared finalizer preserves unanimous zero signs. Empty input gives +0.
+Mixed signs at exact zero give −0 only toward negative infinity.
+Signaling NaNs, opposite infinities and zero times infinity raise invalid
+even alongside a quiet NaN. NaN results are canonical. Only the final
+rounding can raise IEEE overflow, underflow or inexact. These cases return
+`some` with flags. A prefix or join that exceeds the limb range returns
+`none` even if a later cancellation or NaN would mask it.
+
+The examples compare limb, dense and decoded results on binary64 ties,
+unrounded products, cancellation, zeros, infinities, NaNs and delivery
+limits. The contract is a single final rounding under the
+[shared reduction policy](superaccumulator.md). It makes no claim about
+sequential IEEE additions or hardware dot instructions. The count and
+single-term extraction also use unbounded Lean arithmetic.
 
 ## Relation to published algorithms
 
@@ -109,5 +167,6 @@ scheduler or a floating-point filter.
 ## Check
 
 ```sh
-lake build --wfail +Silmaril.Numeric.Superaccumulator.Chunked.Tests
+lake build --wfail +Silmaril.Numeric.Superaccumulator.Chunked.Tests \
+  +Silmaril.Numeric.Superaccumulator.Chunked.Packed.Tests
 ```

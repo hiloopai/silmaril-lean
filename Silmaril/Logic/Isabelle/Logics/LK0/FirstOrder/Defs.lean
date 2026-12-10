@@ -111,11 +111,17 @@ def system : Consequence.DerivationSystem Judgment := ⟨Rule, Step⟩
 def propositional (γ : List (Fact k)) : (LK0.system (ops k)).Hom system :=
   ⟨fun s => claim γ (.seq s), Rule.prop, fun _ _ _ h => .prop γ h⟩
 
-def Fact.holds (M : Model) (ρ : Fin k → M.carrier) : Fact k → Prop
-  | .seq s => Holds (Expr.eval M ρ) s
-  | .termEq a b => a.eval M ρ = b.eval M ρ
-  | .formEq p q => p.eval M ρ = q.eval M ρ
-  | .seqEq s t => Holds (Expr.eval M ρ) s = Holds (Expr.eval M ρ) t
+def Fact.interpret (M : DescriptionModel) (ρ : Fin k → M.base.carrier) : Fact k → Prop
+  | .seq s => Holds (Expr.interpret M ρ) s
+  | .termEq a b => a.interpret M ρ = b.interpret M ρ
+  | .formEq p q => p.interpret M ρ = q.interpret M ρ
+  | .seqEq s t => Holds (Expr.interpret M ρ) s = Holds (Expr.interpret M ρ) t
+
+def valid (M : DescriptionModel) (j : Judgment) : Prop :=
+  ∀ ρ : Fin j.k → M.base.carrier, (∀ p ∈ j.hyps, p.interpret M ρ) → j.goal.interpret M ρ
+
+def Fact.holds (M : Model) (ρ : Fin k → M.carrier) (a : Fact k) : Prop :=
+  a.interpret (DescriptionModel.fixed M) ρ
 
 /-- Free parameters are universally closed *outside* the local assumptions. -/
 def sat (M : Model) (j : Judgment) : Prop :=

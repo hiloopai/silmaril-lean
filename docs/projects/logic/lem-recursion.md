@@ -7,11 +7,19 @@ and lowers each clause to a typed equality in sorted internal HOL.
 
 ## Linking a group from source
 
-The optional [source adapter][source] plugs into the ordinary
-[file linker](lem-elaboration.md). Supply its target-specific policy
-and hooks to `Elaboration.linkSourcesWith`. For a combined compiler,
-use `Recursion.Source.adapter t D` with `Elaboration.Adapter.combine`.
-Alternatively, `hooksIn t r i D` needs just `i : (policy t).Included r`.
+Use [`Standard.linkSources`](lem-standard.md) for checked imports,
+datatype patterns and overloaded operations. For every active recursive
+group in the actual parse, [`Source.standard_targets`][standardtargets]
+recovers the lexical path, the active expression policy, the reduct of
+the final runtime and witnesses for all three target interpretations.
+
+The [recursion adapter][source] also works with the ordinary
+[file linker](lem-elaboration.md) as shown below. Combine
+`Recursion.Source.adapter t D` with other components to share expression
+checking. The smaller `hooksIn t r i D` requires only
+`i : (policy t).Included r`. It handles unary groups, termination
+requests and the cons import. Curried singletons need the full adapter's
+inclusion of declaration rules with premises.
 
 ```lean
 import Silmaril.Logic.Lem.Recursion.Source
@@ -136,6 +144,14 @@ The checks yield complementary guarantees.
   reflects old-sentence consequence when adding the generated
   internal HOL equations. The checked rank works over all old
   models, including ones that interpret old primitives differently.
+- For open imports, [`Development.accepted_bijective`][admission]
+  constructs the unique admitted expansion of each old model using
+  the group's clause relation. [`Accepted.portable`][sourcetargets]
+  recovers the names, the same expansion and the three target witnesses
+  in the reduct of any admitted continuation. Use `Accepted.defines`
+  with the scalar and list hypotheses above to interpret the original
+  source expressions. Standard's designated runtime uses a pinned
+  installation policy.
 
 The lower-level `Source.admit` also recognizes canonical zero and successor.
 The source entry `check` and the file hooks reject numerical patterns.
@@ -156,9 +172,10 @@ most eight. See the [OCaml pattern compilation test][ocamlpat].
 
 ### Curried structural functions
 
-The same adapter uses [`Spine.lower`][spinelower] for a single binding
-with quantified types or multiple parameters. The function needs a
-preceding `val` and an immediate match on a list parameter. For example,
+The same adapter uses [`Spine.lowerWith`][spinelower] for a single binding
+with quantified types, multiple parameters or patterns on list heads.
+The function needs a preceding `val`, variable parameters and an
+immediate match on a list parameter. For example,
 Lem’s [left fold][listfold] updates its second argument and decreases
 its third.
 
@@ -170,17 +187,35 @@ let rec foldl f b l = match l with
 end
 ```
 
-The result can itself be a function. The original parameters remain in
-scope in both arms. The head, tail and parameters must have distinct names.
-Every reference to the fresh symbol must use its declared type parameters
-unchanged, and every application must reach the selected position with the
-original tail. Other arguments may vary. The [typed check][spinecheck]
+After the nil row, one or more cons rows can inspect the head.
+They must all use the same tail name. For example, the [token traversal][standardtests]
+handles `Skip :: xs`, `Item b :: xs` and finally `_ :: xs`.
+The wildcard overlaps both earlier rows. Removing it leaves `End` uncovered.
+The result can itself be a function. The tail may reuse the matched
+parameter's name, as in `match xs with [] -> … | x :: xs -> … end`.
+The cons arm then loses access to the whole list. Its exported function
+still takes a list at the original position. All other pattern and
+parameter names must be distinct. The pattern cannot bind the function's
+own name. Each recursive application must use the current type instance
+and reach the selected position with the original tail. Other arguments
+may vary. The [typed check][spinecheck]
 tracks the tail under lambdas and local lets. It rejects a captured or
 shadowed tail, an escaping partial application before the selected
 position, and any recursive use in the nil arm. Both sides of a guard are
 checked. This translation gives total function values. It makes no claim
 about evaluation order, cost or stack usage in an executable backend.
 
+- [`Spine.Step`][steps] records exactly two typed premises. The common
+  linker checks both in the preceding world with a local recursive
+  parameter. No recursive value is installed during inference. This
+  keeps the original imports, dictionaries and nested pattern checks
+  available. The second premise is a function of the head. It contains
+  all cons rows in source order. No generated variable enters source lookup. `Spine.lower` remains available without expression hooks.
+- [`Origin.arm_value`][spinetargets] proves that substituting the fresh
+  global and restoring a shadowed parameter agrees with evaluating
+  the checked arms for **any** candidate function. `Origin.targets_iff`
+  characterizes the resulting source equations by target satisfaction
+  when the list constructors are standard.
 - [`Compiled.valid` and `Compiled.unique`][spinethms] give the original
   curried equations and uniqueness over every old model. Length descent
   supplies the smaller function, and `Uses.eval` needs agreement only at
@@ -193,13 +228,24 @@ about evaluation order, cost or stack usage in an executable backend.
   with standard data and list primitives. The declaration rule also
   retains the derivation checking recursive uses.
 - [`Origin.first` and `Origin.covers`][spinetargets] relate the arm
-  semantics to ordered matching. `Origin.portable` takes a compiled
+  semantics to the outer list split. For a patterned head or several
+  cons rows, [`Source.standard_heads`][standardtargets] also recovers
+  the aligned, covering head matrix and each checked body. In the
+  designated runtime at every type assignment and every candidate
+  recursive function, the value for a cons is the **first** matching
+  value with the focused argument restored. `Pattern.Linker.Aligned.winner`
+  identifies that source row and its binder environment.
+- `Origin.portable` takes a compiled
   declaration, a later extension and a model of the resulting development
   with standard data and list primitives. It recovers the canonical name
   and the original equations in the reduct and all three targets.
   The equations fix the matched argument on both sides and quantify all
   remaining arguments by function equality. Named HOL4 models require a
   separated type library and an injective constant link.
+  `Origin.portable_of_implements` applies directly to the semantic
+  body witness recovered from `Spine.RealizedAt`. At changed imports
+  it interprets the same checked Core operations. To retain a particular
+  dictionary or constructor interpretation, preserve its import contract.
 
 The [regressions][spinetests] use [pinned List declarations][listlib]
 for `(++)`, `reverseAppend`, `map_tr`, `foldl`, `foldr` and `filter`.
@@ -207,10 +253,23 @@ The external `List.(::)` import requires the exact rank-one signature.
 A cons *expression* still [resolves an operator][exprcons]. Missing
 imports and incorrect signatures fail. The client instantiates `map_tr`
 at different input and output types and observes the order of results.
-These excerpts omit backend replacements. Upstream `map` uses
-`count_map` and overloaded arithmetic. This fragment does not compile
-that wrapper, the full library, curried mutual groups, matches on
-datatype children or unresolved numerical descent.
+
+The [Standard tests][standardtests] link the following additional
+excerpts for both prover selections.
+
+| Pinned source | What the client exercises |
+| --- | --- |
+| [`count_map` and `map`][countmap] | Natural numeral, comparison and addition instances. Starting at 4999 crosses the threshold for switching to `map_tr`. Descent is on the second argument. |
+| [`splitWhile_tr`][splitwhile] | A shadowed tail, a changing accumulator after the matched argument and a pair of lists as the result. |
+| [`unzip`][unzip] | A pair pattern inside cons, a tuple let and two independently instantiated element types. |
+| [`find` and `mapMaybe`][listlib] | Optional results, an exhaustive nested constructor match and an imported polymorphic type. |
+| [`Either.partitionEither`][either] | A tuple let binds the recursive answer. The nested match routes different element types into two lists. |
+
+The clients supply small import modules with the required signatures
+and instances. They omit other library declarations and external backend
+replacements. The examples traverse user datatypes **in lists**. The
+automatic decrease check does not admit descent via a datatype child,
+curried mutual recursion or unresolved numerical descent.
 
 ## What the linker supplies
 
@@ -401,6 +460,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
@@ -437,6 +497,14 @@ This replay inspects generated scripts without running either prover.
 
 [api]: ../../../Silmaril/Logic/Lem/Recursion.lean
 [defs]: ../../../Silmaril/Logic/Lem/Recursion/Defs.lean
+[standardtargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Standard.lean
+[standardtests]: ../../../Silmaril/Logic/Lem/Recursion/Source/StandardTests.lean
+[admission]: ../../../Silmaril/Logic/Lem/Development/Recursive/Source.lean
+[steps]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Source.lean
+[countmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L261-L280
+[unzip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L978-L983
+[splitwhile]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L702-L716
+[either]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L128-L140
 [spinelower]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Elaborate.lean
 [spinecheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Check.lean
 [spinethms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Thms.lean

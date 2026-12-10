@@ -27,8 +27,8 @@ theorem declaredIn {path ts bs}
     (ho : Elaboration.InSources inputs path (.value (.recursive ts bs)))
     (ht : Elaboration.selected r.target ts = true) :
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
-      (w v : World) (f : Extension v b.world), s.path = path ∧ Standard w.frame ∧
-      Declares r.target w.frame s ⟨span, .value (.recursive ts bs)⟩ p
+      (w v : World) (f : Extension v b.world), s.path = path ∧ w.rules = some r ∧ Standard w.frame ∧
+      Declares r.target w s ⟨span, .value (.recursive ts bs)⟩ p
         f.reductFrame :=
   Proofs.declaredIn b only ho ht
 
@@ -50,10 +50,10 @@ theorem declared {path ts bs}
     (ho : Elaboration.InSources inputs path (.value (.recursive ts bs)))
     (ht : Elaboration.selected t ts = true) :
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
-      (w v : World) (f : Extension v b.world), s.path = path ∧ Standard w.frame ∧
-      Declares t w.frame s ⟨span, .value (.recursive ts bs)⟩ p
+      (w v : World) (f : Extension v b.world), s.path = path ∧ w.rules = some (policy t) ∧ Standard w.frame ∧
+      Declares t w s ⟨span, .value (.recursive ts bs)⟩ p
         f.reductFrame :=
-  declaredIn b (fun _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad) ho ht
+  declaredIn b ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ h => h⟩ ho ht
 
 theorem requested {path ts name auto}
     (ho : Elaboration.InSources inputs path (.directive (.termination ts name auto)))
@@ -62,6 +62,6 @@ theorem requested {path ts name auto}
       (w v : World) (f : Extension v b.world), s.path = path ∧
       Requested t w.frame s ⟨span, .directive (.termination ts name auto)⟩ p
         f.reductFrame :=
-  requestedIn b (fun _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad) ho ht
+  requestedIn b ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ h => h⟩ ho ht
 
 end Silmaril.Logic.Lem.Recursion.Source

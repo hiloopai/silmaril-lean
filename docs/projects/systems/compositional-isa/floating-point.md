@@ -45,7 +45,8 @@ would give the midpoint, which rounds to 1 in binary16.
   [`Result.bind`][env] to accumulate flags. E5M2 overflow can produce infinity.
 - `=` and `==` compare bits. `Binary.equal` compares numeric values, identifies
   the two zeros and returns false on any NaN. It discards comparison flags.
-  Use `Std.compareOp` on the decoded data when those flags matter.
+  Use `Binary.compareOp false x y` for the quiet comparison with flags.
+  Pass `true` for a signaling comparison. Both return `none` on NaNs.
 
 ### Fused arithmetic, square root and conversion
 
@@ -63,6 +64,63 @@ would give the midpoint, which rounds to 1 in binary16.
   All three operations signal invalid on signaling NaNs. Conversion discards
   NaN sign and payload even when the formats coincide. Use `ofFields` and
   `fields` for lossless repacking in the same format.
+
+### Remainder, integral rounding and exponents
+
+- `remainderResult x y` uses the IEEE nearest-even quotient. It has no
+  direction parameter. For example, the remainder of 7 divided by 2 is −1.
+  A zero divisor or infinite dividend signals invalid for non-NaN operands.
+- `roundToIntegralWith mode exact x` returns a float. Pass `false` for
+  fixed-direction rounding (including floor, ceil and truncation) and `true`
+  for roundToIntegralExact. The value is the same. Only the latter signals
+  inexact when finite rounding changes the operand in the named formats.
+- `ofIntWith mode n` agrees with `ofRatWith mode n`. For
+  `toIntWith mode policy interval exact x`, the interval check follows
+  integer rounding. An out-of-range result, infinity or NaN raises invalid
+  and returns the policy's integer. The policy must respect the interval
+  for `toIntWith_chaos`. On valid conversions `exact` controls inexact.
+- `scaleBWith mode x n` rounds the product with the exact power `2^n`.
+  `logBResult` delivers the floor binary logarithm of a nonzero finite
+  magnitude in the floating format. It normalizes subnormals. Both zeros
+  give −∞ and division by zero. Both infinities give +∞.
+- `remainder`, `roundToIntegral`, `ofInt`, `toInt`, `scaleB` and `logB`
+  return only the value, using ties-to-even where a direction applies.
+  `toInt` still requires an invalid-result policy and destination interval.
+  `abs` and `copySign` preserve signaling status and payloads bit for bit.
+
+### Adjacent values, total order and extrema
+
+`nextUp` and `nextDown` move one numeric step, saturating at the
+corresponding infinity. From either zero they move to the least subnormal
+in the requested direction. Stepping from a least subnormal toward zero
+keeps its sign. `nextResult negative x` retains flags and steps down when
+`negative` is true. Neither underflow nor overflow is signaled. NaNs
+canonicalize and only signaling NaNs signal invalid.
+
+`totalOrder` includes NaNs and distinguishes −0 from +0.
+`totalOrderMag` compares absolute encodings. Both are non-signaling.
+A negative sign reverses the ordering of the signless encodings, including
+quiet/signaling NaN status and payload.
+
+Use `Binary.extremumResult op x y` for fields and flags or
+`Binary.extremum op x y` for the value. The eight §9.6 operations combine
+minimum or maximum with the following rules.
+
+- The default propagates a NaN as a positive canonical quiet NaN.
+  A `Number` variant returns the numeric operand when exactly one is a NaN.
+  Any signaling NaN raises invalid in both variants.
+- A `Magnitude` variant selects by absolute magnitude. Equal magnitudes
+  fall back to signed minimum or maximum, including −0 < +0.
+
+```lean
+import Silmaril.Numeric.Ieee754.Thms
+
+open Silmaril.Numeric.Ieee754
+
+example : Binary.extremum .minimumMagnitudeNumber (2 : Binary16) (-2) = -2 :=
+  by decide +kernel
+example : (⟨0x8001#_⟩ : Binary16).nextUp = -0 := by decide +kernel
+```
 
 ## Proof boundary
 
@@ -84,6 +142,27 @@ finite and bracket the signed input when `|q| ≤ maxFinite`. The specification
 also covers overflow, but the finite bracketing theorem makes no such claim.
 The two carrier equivalences below preserve encodings. They impose no law on
 the operations of the legacy carriers.
+
+The optional [integral proofs][integral] use [packed representability][prec]
+and [integer spacing][integers]. `remainder_fin` proves the exact magnitude
+fits and is at most half the divisor magnitude, with no flags and the
+dividend's sign on zero. It assumes finite operands and a nonzero divisor.
+`roundToIntegralWith_fin` proves the exact integer and flag mask for finite
+operands when `prec ≤ emax`, as in all six named formats. These proofs
+live downstream of the root header to keep imports acyclic.
+`logBResult_fin` identifies delivery of `Int.log 2 m` for positive
+magnitudes. Exact delivery requires a representable exponent. The model
+permits custom formats with extremely narrow significands.
+
+`finite_iff_index`, `inf_iff_index` and `isNaN_iff_index` partition
+the signless encodings at `infinityIndex`. The [magnitude order][magorder]
+gives `numericRank_lt_iff` for finite signed values. `nextResult_rank`
+proves the step, saturation, sign and absence of flags for all non-NaNs.
+`nextUp_le_of_lt` and `le_nextDown_of_lt` exclude intermediate ranks.
+`orderKey_injective` gives antisymmetry with bitwise equality.
+`extremumResult_std` identifies fields and flags with [Std.minMax][isa]
+for signed operations, NaNs and magnitude ties. `extremumResult_magnitude`
+handles unequal finite magnitudes.
 
 ### Signed scientific literals
 
@@ -183,14 +262,14 @@ claim of complete conformance.
 | IEEE 754-2019 family | Root `Binary` today | Reusable machinery and gaps |
 | --- | --- | --- |
 | Required arithmetic (§5.4.1) | Add, subtract, multiply, divide, FMA and square root, same-format, all directions and flags | [Exact rational outcomes][ops] and [real square root][sqrt]. No separate destination parameter for arithmetic. Converting a rounded result can introduce double rounding. |
-| Required format and integer conversions (§§5.4, 5.8) | `convertWith` between any two binary carriers. Integer inputs via `ofRatWith` or literals. | [Std][isa] has `ofInt` and `toInt` with range, invalid-result policy and inexact control. Typed integer destinations and cross-radix conversions remain open. |
-| Required remainder and integral rounding (§§5.3.1, 5.9) | Open | [Std][ops] has `exactRem` with nearest-even quotient and `exactRoundToIntegral` with a changed-value bit. [Isa.roundToIntegral][isa] adds inexact for the Exact variant. Preserve the distinction from fixed-direction forms. |
-| Required nextUp/Down, scaleB, logB (§5.3) | Open | [Legacy F32/F64][scalar] provide adjacent values and RNE scaling. Generic adjacency, scaling and exponent extraction need exceptional cases and proofs. |
-| Required sign and inspection operations, totalOrder and totalOrderMag (§§5.5, 5.7, 5.10) | Copy via `id`, negation and field access | [Std encoding][encoding] tests NaNs and quietness. Lift abs, copySign, ten-way class, predicates, radix and total ordering from [legacy inspection][inspect] and [sign operations][scalar]. Preserve signaling encodings and payloads. |
-| Required comparison predicates (§5.11) | Quiet numeric equality, flags discarded | [Std.compareOp][ops] returns an optional ordering and flags for quiet/signaling comparisons. Typed ordered and unordered predicates with flags remain open. |
+| Required format and integer conversions (§§5.4, 5.8) | `convertWith` between any two binary carriers. `ofIntWith` and `toIntWith` support all directions. | Integer output is a mathematical integer with explicit interval and invalid-result policy. Machine-word adapters and cross-radix conversions remain open. |
+| Required remainder and integral rounding (§§5.3.1, 5.9) | `remainderResult` and `roundToIntegralWith`, including the Exact variant | Agreement with [Std][isa] on fields and flags. [Finite exactness proofs][integral] exclude rounding a second time. |
+| Required nextUp/Down, scaleB, logB (§5.3) | `nextUp`, `nextDown`, `scaleBWith` and floating-result `logBResult` | [Legacy F32/F64][scalar] also provide adjacent values. Integer-result logB remains open. |
+| Required sign and inspection operations, totalOrder and totalOrderMag (§§5.5, 5.7, 5.10) | Copy via `id`, negation, abs, copySign, field access, totalOrder and totalOrderMag | [Std encoding][encoding] tests NaNs and quietness. Lift ten-way class, predicates and radix from [legacy inspection][inspect] and [sign operations][scalar]. Preserve signaling encodings and payloads. |
+| Required comparison predicates (§5.11) | Quiet numeric equality and quiet/signaling `compareOp` with flags | Use `Result.map` on the optional ordering for individual predicates. Equality alone discards flags. |
 | Required flag operations (§5.7.4) | Explicit per-operation flags | [Environment][env] supplies raise, lower, test, save, restore and test-saved operations separately. |
 | Required character conversions (§5.12) | Exact scientific literal input | [Binary64 decimal text][decimal] is separate. General decimal and hexadecimal character sequences in both directions remain open. |
-| Recommended extrema (§9.6) | Open | [Std.minMax][isa] distinguishes 2019 minimum/maximum and minimumNumber/maximumNumber from the 2008 and x86 rules. Magnitude variants also need implementation. |
+| Recommended extrema (§9.6) | All eight signed and magnitude variants via `extremumResult` | [Std.minMax][isa] also has distinct x86 and 2008 rules. Those are outside the root API. |
 | Recommended dynamic rounding controls (§9.3) | Explicit mode arguments only | [Environment][env] stores a direction. The scalar operators do not consult ambient state. |
 | Other recommended operations (clause 9) | Open | Elementary functions including reciprocal square root, reductions, augmented arithmetic and NaN payload operations lack a general Std/Binary interface. [Libm][libm] specifies some binary64 functions. Raw bits expose payloads. |
 
@@ -232,8 +311,7 @@ has been switched.
    compiled execution. Keep the example budgets above when adding extremal
    binary128 inputs, long literals and nested operations. Prove any faster
    evaluator agrees on fields **and** flags before using it in a tactic.
-2. Add remainder and integral rounding, with a proof of representability
-   before delivery. Extend the relation to other tininess, flushing and NaN
+2. Extend the relation to other tininess, flushing and NaN
    policies. Extend directed bounds to signed arithmetic and infinity cases.
 3. Prove quotient and subtype maps under explicit preservation hypotheses.
    Connect signed finite values through rationals to the exact-number APIs.
@@ -250,6 +328,8 @@ has been switched.
 [tests]: ../../../../Silmaril/Numeric/Ieee754/BinaryExamples.lean
 [legacy]: ../../../../Silmaril/Numeric/Ieee754.lean
 [std]: ../../../Ieee754Std.md
+[magorder]: ../../../../Silmaril/Numeric/Ieee754/BinaryMagnitudeOrder.lean
+[integral]: ../../../../Silmaril/Numeric/Ieee754/Integral/Thms.lean
 [ops]: ../../../../Silmaril/Numeric/Ieee754/Std/Ops.lean
 [sqrt]: ../../../../Silmaril/Numeric/Ieee754/Std/Sqrt.lean
 [encoding]: ../../../../Silmaril/Numeric/Ieee754/Std/Encoding.lean
