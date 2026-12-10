@@ -30,16 +30,18 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
   observations. Cross-target compatibility of interfaces and equality of
   bodies are different obligations. The [paired checker](lem-cross-target.md)
   checks joint availability and canonical class qualifications.
+  [`CrossTarget.Linked.grouped`][paired] recovers common grouping
+  evidence for an ambiguous split body with both profiles present.
 
 ## From text to typed imports
 
 | Boundary | Evidence | What remains to establish |
 | --- | --- | --- |
-| Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. `Surface.parseFileNamed` returns a located `File`. [`parseFileNamed_modules`][modparse] covers successful files in the lexical module fragment. The [parser replay](lem-surface.md#verification) compares normalized trees or rejection on test inputs. | Agreement on longest match, escapes, precedence, ambiguous productions and parser fuel for arbitrary input. Production coverage gives no such equivalence. |
+| Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. [`parseFileNamed_grammar`][program] characterizes acceptance of an exact located file by successful lexing and a nonempty series of mixed declarations up to EOF. The [parser replay](lem-surface.md#verification) compares normalized trees or rejection on test inputs. | Relate the Lean grammar and tokenization to the pinned lexer and parser, including longest match, escapes, precedence and rejection diagnostics. |
 | Tokens → types and patterns (§§7.1, 7.3–4) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals up to EOF after successful tokenization. Type and pattern completeness before the specified delimiters needs at most the interval width as nesting fuel. | Relate these grammars to the pinned parser. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. Grouped actions resolve in the incoming scope. `open` adds visibility and `include` also re-exports. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
-| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. Full source typing, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
+| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See file reconstruction below. Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
 
 [Standard.linkSources][stddefs] retains the parse equation, inputs and
 typed file chain. `Standard.linkFiles` starts with supplied ASTs. Scheduling uses
@@ -53,6 +55,44 @@ ill-typed. `Core.Term` also indexes the context and result type.
 `Inference.forget` removes lambda domains and instance arguments to
 give the implicit tree. Each source claim carries a checked term in its
 original world and an extension mapping it into the final fragment.
+
+### From one typed file to linked syntax
+
+Use [`Reconstruction.File.Typed`][recon-def] with the original file, target
+and import registry. The candidate supplies scopes, jobs, world boundaries
+and `Core.Linked` trees. A definition must lower from **this source** at
+an admissible scheme and a fresh key. [`equation_iff`][recon-eq] proves
+these conditions determine a unique next world. Principality and ambiguity
+are expressed as propositions about extrinsically typed instances. A schema
+needs its original closure, parameters and matrix. An installer needs
+the policy rule, any required premises and the promised publication.
+
+[`Batch.typed_iff`][recon] characterizes independently typed candidates
+by unique reconstruction of an actual `Build`. Both round trips are
+equalities at the job, file, chain and batch levels. `Chain.cut` splits a
+typed development at any file boundary. `Chain.typed_append_iff`
+requires the suffix to start at the prefix's exact exports and world.
+`Batch.link_recover` proves that [renaming the erased bodies][recon-link]
+computes the linker's symbol map and **all** its obligations in order.
+[`Batch.source_iff`][recon-src] adds successful lexing and the mixed
+declaration grammar on each input in its original position.
+[`parsed_after`][recon-std] decomposes successful `Standard.linkAfter`
+calls. `goal_holds` gives satisfaction under reduct for any interpretation.
+`Batch.goal_targets` relates validity in the induced HOL4 and Isabelle
+institutions to the original universally closed goal in the pinned runtime.
+
+[The import proof][recon-ex] constructs both files independently, forces
+the exact reference for `Dep.flag` and identifies the computed
+`linkSources` result. Substituting the equal-valued literal `true`
+fails source typing. [The adapter test][recon-test] links a datatype,
+a polymorphic identity, a schema and a match.
+
+The candidate retains global identities, instance arguments, binder
+domains and installer extensions. Worlds can contain saved intrinsic
+bodies and primitive implementations. Adapter rules may use intrinsic
+premises. Recovery requires typing evidence and the original source.
+Deriving witnesses for every manual construct, resolving all implicit
+choices and proving that the executable linker finds them remain open.
 
 ### Scheduling and reordering files
 
@@ -333,7 +373,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
 [lexer]: ../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean
-[modparse]: ../../../Silmaril/Logic/Lem/Surface/Parser/Modules/Thms.lean
+[program]: ../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean
 [parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
 [parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
 [imports]: ../../../Silmaril/Logic/Lem/Surface/Thms.lean
@@ -404,3 +444,11 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [inactive-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Inactive.lean
 [name-pass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L229-L250
 [name-walk]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/macro_expander.ml#L340-L375
+[recon-def]: ../../../Silmaril/Logic/Lem/Reconstruction/Defs.lean
+[recon-eq]: ../../../Silmaril/Logic/Lem/Reconstruction/Recover.lean
+[recon]: ../../../Silmaril/Logic/Lem/Reconstruction/Thms.lean
+[recon-link]: ../../../Silmaril/Logic/Lem/Reconstruction/Link.lean
+[recon-std]: ../../../Silmaril/Logic/Lem/Reconstruction/Standard.lean
+[recon-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Examples/Thms.lean
+[recon-test]: ../../../Silmaril/Logic/Lem/Reconstruction/Tests.lean
+[recon-src]: ../../../Silmaril/Logic/Lem/Reconstruction/Source/Thms.lean
