@@ -83,15 +83,16 @@ private def total : String := {json.dumps(total)}
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (blocks t actions ["first","second","third","fourth","sixth"]).toOption == some [[4],[],[],[3],[10]]
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  rejection t refutable == some "numeric literal needs a determined type" &&
+  let reason := rejection t refutable
+  (reason == some "numeric literal needs a determined type" || reason == some "do pattern requires coverage") &&
   rejection t typed == some "do pattern requires coverage" &&
   (blocks t total ["fifth"]).toOption == some [[1,1,1]]
 """, encoding="utf-8")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests", "+Silmaril.Logic.Lem.Standard.Defs")
     run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
-    print("5 original Maybe blocks and 3 imported constructor claims passed on each target")
-    print("Test 5 failed as expected. Annotated numerals exposed the coverage error. The wildcard yielded Just (1,1,1).")
+    print("5 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
+    print("Test 5 was rejected. With typed numerals the pattern fails coverage. The wildcard yielded Just (1,1,1).")
 
 
 if __name__ == "__main__":

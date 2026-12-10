@@ -47,6 +47,10 @@ private def constrain (w : World) (ns : Namespace) (ps ls : List String)
     let a := Inference.Pattern.arrow (.var acc.next) (hint.getD (.var (acc.next + 1)))
     let next := constrain w ns ps ls Γ {acc with next := acc.next + 2} f (some a)
     constrain w ns ps ls Γ next x (some (.var acc.next))
+  | ⟨_, .ite c yes no⟩ =>
+    let out := some (hint.getD (.var acc.next))
+    let s := constrain w ns ps ls Γ {acc with next := acc.next + 1} c (some (rigid .bool))
+    constrain w ns ps ls Γ (constrain w ns ps ls Γ s yes out) no out
   | ⟨_, .tuple []⟩ => acc
   | ⟨_, .tuple es⟩ =>
     let eqs := hint.toList.map fun v => (v, tupleType acc.next (es.length - 1))

@@ -98,3 +98,20 @@ private def imported (target : Surface.Target) : Check (List Bool) :=
     (Standard.linkAfter base [("client.lem", client)]).map fun d => d.development.claims.map Claim.run
 
 #guard [Surface.Target.hol, .isabelle].all fun t => (imported t).toOption == some [false, true, true]
+
+-- A later use can fix the type of an overloaded numeral in an earlier
+-- tuple even when the second name is subsequently shadowed.
+private def numbered := "open import Num
+  module L = struct
+    type t 'a = list 'a
+    val return : forall 'a. 'a -> list 'a
+    let return x = [x]
+    val bind : forall 'a 'b. list 'a -> ('a -> list 'b) -> list 'b
+    let bind xs f = [y | forall (x MEM xs) (y MEM f x) | true]
+  end
+  val values : list nat
+  let values = do L (x,y) <- [(1,true);(2,false)]; z <- [x];
+    y <- [if y then 3 else z]; in [x;y;z] end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (blocks t numbered ["values"]).toOption == some [[1,3,1,2,2,2]]

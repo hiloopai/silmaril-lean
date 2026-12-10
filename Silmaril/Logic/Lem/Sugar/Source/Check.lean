@@ -234,8 +234,8 @@ private def listHint : Option (Ty n) → Option (Ty n)
 
 /-- Optional monotypes of whole inputs, in binder order. Domains,
 actions and patterns are still checked in the preceding scope. -/
-def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span) (expected : Option (Ty n)) :
-    (src : Surface.ExprNode) → Result (Synth R C l src)
+def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span)
+    (expected : Option (Ty n)) : (src : Surface.ExprNode) → Result (Synth R C l src)
   | .list es => do
     let ⟨a, ts, hs⟩ ← elements go l span (listHint expected) es
     return ⟨.list a, .list ts, .list hs⟩

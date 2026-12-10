@@ -206,6 +206,8 @@ private def chained :=
     x <- [if x then y else [false]]; in x end").toOption == some [false]
 #guard (runDo chained "do L ((x,_) as k) <- [];
     y <- L.return (k : bool * bool); in [x] end").toOption == some []
+#guard (runDo chained "do L (xs,b) <- [([],false)];
+    in if b then (xs : list bool) else [true] end").toOption == some [true]
 
 -- An unusual module can have the required schemes without satisfying
 -- monad laws. Its actual bind is called and no return is inserted.

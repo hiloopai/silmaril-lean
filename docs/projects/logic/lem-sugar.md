@@ -24,6 +24,9 @@ and 3 gives `Just 10`. The original test 5 is rejected. Annotating its
 two overloaded numerals exposes a refutable pattern. Replacing that
 pattern with a wildcard gives `Just (1,1,1)`. Three further claims check
 constructor patterns over empty and inhabited domains after a typed import.
+A list monad test infers the types of unannotated numerals in a pair
+from the result. It shadows a Boolean with a natural number and checks
+the list `[1,3,1,2,2,2]`.
 
 ## File linker
 
