@@ -12,7 +12,8 @@ open Elaboration
 local value. The canonical key must match that pending signature. -/
 def known (w : Frame) (s : Scope) (sym : Subject) : Bool :=
   match sym.kind with
-  | .function => (w.lookup sym.key).isSome || (w.familyAt sym.key).isSome || localPromise s sym.key
+  | .function => (w.lookup sym.key).isSome || (w.familyAt sym.key).isSome ||
+      localPromise s sym.key || (s.visible.unavailableAt sym.key).isSome
   | .ty | .mod => true
   | .field => false
 
