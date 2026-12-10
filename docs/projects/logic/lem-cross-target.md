@@ -125,6 +125,30 @@ constraints in a body such as `let {isabelle} foo x = true`. Standard
 infers the branches independently. The joint policy rejects mismatched
 prefixes in that case. Declare a common `val` to fix their order.
 
+### Tuple arity
+
+At an ordinary signed key the [grouping check][grouping] can distinguish
+source types with identical Core carriers. For example, both branches
+below retain a list of triples.
+
+```lem
+val flags : list (bool * bool * bool)
+let {hol} flags = [(true, true, true)]
+let {isabelle} flags = [(true, false, true)]
+```
+
+Writing `(true, (false, true))` in the last line gives an arity error.
+Using pairs of pairs in *both* bodies and writing
+`list (bool * (bool * bool))` in the specification also works.
+
+When the selection differs and the common plain type is ambiguous,
+`Linked.grouped` recovers two signed jobs at the same canonical key
+and a single binding with their scheme and source grouping. Each job
+retains that binding in its frozen namespace. The
+[expression reader][group-reader] verifies each original right-hand
+side without a grouping hint. The [kernel example][tests] checks the
+joint link and recovers three immediate components in the list element.
+
 ### Unavailable names and representations
 
 Two checks apply even without a runtime implementation.
@@ -213,6 +237,57 @@ alone used to select the same factory for both. The comparison of
 lowered terms cannot replace the source grouping checks or resolve
 cases where the original shape cannot be determined.
 
+### Checking dependencies by name
+
+For ordinary definitions the [agreement checker][agree-check] can
+establish the primitive agreements too. Give `d.agreement? types keys`
+a proof that the two carrier interpretations coincide and a list of
+canonical definition keys in dependency order. The [existing scheduling
+checker][chains] starts from the intrinsic list and data operations.
+For each key it resolves the HOL4 job's source body in its original
+namespace. Rigid inference must determine one typed term over the
+preceding keys. Both worlds must have an actual saved body at that
+scheme matching the proposed tree. The Isabelle job can have different
+source text and use different symbol allocations.
+
+On success let `a` be the returned pair of a world and its agreement
+proof. Reuse the proof for several observations.
+
+- `a.property.value? x y` checks two shallow values against a shared
+  canonical identity and scheme. It yields heterogeneous equality of
+  their complete polymorphic functions.
+- `a.property.claim? x y` checks both actual claim terms against the
+  left source tree. It proves equality of the Boolean results without
+  evaluating either one.
+- `d.entails_on a.property` gives canonical name maps into the two
+  worlds. Translated entailment agrees for **all** premise sets and
+  conclusions over the returned fragment, using those same maps.
+
+For independent lowerings of one located claim, [`Linked.claim_agrees`][agree-proof]
+uses the checked scopes of the two jobs. `resolved_iff` transports
+annotation-free resolution, including constructor exclusions on binders.
+Each actual lowering must resolve in its own scope and rigid inference
+must succeed in the agreeing fragment. For a different starting
+fragment, supply its runtime agreement to `AgreesOn.extend`.
+
+[`Examples.chain`][example] checks the following definitions. It proves
+agreement of `twice` and of an assertion using it. The check declines
+if `ident` is omitted. It also declines a separate flag with different
+Boolean bodies in that same file.
+
+```lem
+val ident [`copy`] : forall 'a. 'a -> 'a
+let {hol} ident x = x
+let {isabelle} ident y = y
+val twice : forall 'a. 'a -> 'a
+let twice z = copy (ident z)
+```
+
+Failure is inconclusive. Pattern binders, opaque operations and
+alternative terms with the same meaning can fall outside rigid
+resolution or typed syntax comparison. This checks the installed
+meanings. It does not validate a later backend rewrite.
+
 ## Checking a later choice of instances
 
 The [pinned driver][final] gives the backend the final environment.
@@ -281,9 +356,10 @@ developments intact and gives no end-to-end claim about emission.
 - [Profile equality][signatures] compares lowered schemes and numerical
   families. The two typed logs supply the retained class constraints separately.
   These checks do not invert erasure.
-  The checker conservatively rejects right-nested products anywhere in
-  plain types at a shared key if the two selections disagree on whether
-  to use the declaration. Flat triples and nested pairs can erase alike.
+  Right-nested products in plain types at shared, differently selected
+  declarations require the paired evidence above. This can reject
+  valid source, for example with unsigned bindings, class or numeric
+  parameters, an adapter installation or an unsupported expression.
   One declaration selected by both targets does not trigger this check.
   Scope checks can be stricter than necessary for unused names.
   The pairwise scans are intended for development-sized batches.
@@ -305,6 +381,20 @@ with all 22 true claims in each linked runtime. [Lean regressions][tests]
 include cases where both single-target runs succeed and the joint check
 fails. The proof audit permits only the repository's three standard axioms.
 
+The runner also links the complete [Bool][bool], [Basic_classes][basic]
+and [Function][function] batch in both modes. All 31 assertions return
+true on both selections. The runner checks their labels against both
+emissions, 28 qualified keys, six unavailable names and a shared chain
+for `Function.id`, `comb`, `flip` and `curry`. It reuses the
+[logical test supply][logical] for the full predicate interpretation.
+These are executable checks. The runner does not prove equality of
+the prepared carrier tables or the 31 propositions in the kernel.
+
+For that three-file batch the runner passes [`-auxiliary_level auto`][auto]
+to Lem. This [keeps the assertions][aux]. The default fails during
+emission on the inline reference to `unsafe_structural_equality` at
+line 77 of [Basic_classes][basic]. Neither prover runs here.
+
 Pass `--kernel-bool` to additionally prove the joint link and the 22
 true observations per selection from the exact pinned [Bool file][bool].
 The runner quotes the UTF-8 source in a temporary Lean module, certifies
@@ -319,12 +409,18 @@ memory than the ordinary replay. It leaves the repository unchanged.
 [inventory]: ../../../Silmaril/Logic/Lem/CrossTarget/Source.lean
 [signatures]: ../../../Silmaril/Logic/Lem/CrossTarget/Signature.lean
 [qualification]: ../../../Silmaril/Logic/Lem/CrossTarget/Qualification.lean
+[grouping]: ../../../Silmaril/Logic/Lem/CrossTarget/Grouping.lean
+[group-reader]: lem-elaboration.md#grouping-across-files-and-callbacks
 [subset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L611-L620
 [availability]: ../../../Silmaril/Logic/Lem/CrossTarget/Availability.lean
 [absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
 [dispatch]: lem-classes.md
 [symbols]: lem-symbols.md
 [verifier]: ../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean
+[agree-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Agreement/Check.lean
+[agree-proof]: ../../../Silmaril/Logic/Lem/CrossTarget/Agreement/Thms.lean
+[chains]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Check.lean
+[logical]: ../../../tests/lem/library/numbers/Logical.lean
 [example]: ../../../Silmaril/Logic/Lem/CrossTarget/Examples.lean
 [tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Tests.lean
 [final-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Replay/Defs.lean
@@ -346,3 +442,7 @@ memory than the ordinary replay. It leaves the repository unchanged.
 [emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L527
 [labels]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2634-L2646
 [bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem
+[function]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem
+[auto]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L156-L163
+[aux]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3948-L3964

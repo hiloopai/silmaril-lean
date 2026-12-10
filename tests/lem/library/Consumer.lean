@@ -36,7 +36,7 @@ private def observe {t ss} (linked : Standard.Linked t ss) (samples : List (Nat 
   let mut replacements := []
   for job in b.files.jobs do
     if let .install s d p := job then
-      if (d.val matches .directive (.termRep ..)) && !Standard.foreignSite job then
+      if (d.val matches .directive (.termRep ..)) && p.confirmsUndefined.isNone && !Standard.foreignSite job then
         replacements := (d.span.start.file, d.span.start.line) :: replacements
       if s.path.head? != some "Consumer" then
         keys := keys ++ p.values.map s.key

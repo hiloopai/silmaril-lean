@@ -47,6 +47,17 @@ def byT : Term (sig L) Γ (.arr (cmpTy A) (.arr (cmpTy B) (cmpTy (prod L A B))))
 
 section Ground
 
+private theorem const_heq {S : Signature O} {Γ : List (Ty O 0)} {c e : Instance O 0}
+    {hc : c.visible S} {he : e.visible S} (k : c.key = e.key) (t : c.type = e.type) :
+    HEq (Term.const (Γ := Γ) c hc) (Term.const (Γ := Γ) e he) := by
+  cases Instance.eq_of_key_type hc he k t; rfl
+
+/-- The imported constructor at a computed substitution is exactly the
+quoted constructor at its two arguments. -/
+theorem mkT_args {Γ : List (Ty O 0)} (σ : Fin 2 → Ty O 0) :
+    mkT (Γ := Γ) L (σ 0) (σ 1) = .const ⟨(comma (O := O)).key, mkScheme L, σ⟩ rfl :=
+  eq_of_heq (const_heq rfl rfl)
+
 /-- FST, SND and PAIR at the specified pair of types. -/
 def equations (A B : Ty O 0) : Sentence (sig L) :=
   hol4%[(∀ x y, [fstT L A B] ([mkT L A B] x y) = x) ∧

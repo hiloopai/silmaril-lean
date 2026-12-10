@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Thms
-public import Silmaril.Logic.Lem.NameRestriction.Binders
+public import Silmaril.Logic.Lem.NameRestriction.Matches
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Sections
 
 /-! # Name sections in every admitted datatype declaration -/

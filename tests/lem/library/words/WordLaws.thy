@@ -105,6 +105,37 @@ next
   then show ?thesis by (auto simp: bit_slice_iff dest: bit_imp_le_length)
 qed
 
+lemma update_bit:
+  "bit (Lem.word_update x lo hi y) j \<longleftrightarrow>
+    j < LENGTH('a) \<and> (if j < lo then bit x j
+     else if j < lo + LENGTH('b) then bit y (j-lo)
+     else bit x (hi+1+(j-lo-LENGTH('b))))"
+  for x :: "'a::len word" and y :: "'b::len word"
+proof (cases "j < LENGTH('a)")
+  case False
+  then show ?thesis by (auto dest: bit_imp_le_length)
+next
+  case True
+  let ?xs = "rev (to_bl x)"
+  let ?ys = "rev (to_bl y)"
+  let ?bs = "take lo ?xs @ ?ys @ drop (hi+1) ?xs"
+  have eq: "Lem.word_update x lo hi y = of_bl (rev ?bs)"
+    unfolding Lem.word_update_def word_size Let_def
+    by (simp add: rev_take rev_drop)
+  have bits: "bit (Lem.word_update x lo hi y) j \<longleftrightarrow> ?bs ! j \<and> j < length ?bs"
+    using True by (simp only: eq bit_of_bl_iff rev_rev_ident length_rev) simp
+  have suffix: "bit x (d+k) \<Longrightarrow> drop d ?xs ! k" for d k
+    using bit_imp_le_length [of x "d+k"]
+    by (auto simp: nth_rev_to_bl)
+  show ?thesis
+    using True suffix [of "hi+1" "j-lo-LENGTH('b)"]
+    by (auto simp: bits nth_append nth_rev_to_bl min_def dest: bit_imp_le_length)
+qed
+
+lemma narrow_update:
+  "Lem.word_update (0 :: 8 word) 0 1 (255 :: 8 word) = 255"
+  by code_simp
+
 lemma casts:
   "(ucast x :: 'b::len word) = word_of_int (uint x) \<and>
    (scast x :: 'b word) = word_of_int (sint x)"
@@ -235,7 +266,7 @@ ML \<open>
     from_list clean_sequence shift_sequence complement resize_sequence
     signed_digits read_sequence write_sequence constructor_empty signed_list
     signed_roundtrip unbounded write_zero signed_division narrow_field
-    bits_length list_roundtrip extract_bit casts}
+    bits_length list_roundtrip extract_bit casts update_bit narrow_update}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"

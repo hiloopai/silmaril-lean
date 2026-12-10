@@ -40,7 +40,12 @@ uses the generic model, whose interpretation of the basis can differ.
 in `.prepared`. Use `Standard.linkFiles` for existing syntax trees.
 `Standard.linkAfter` keeps the same carriers. If a later file needs
 new carriers, [prepare the whole batch](lem-standard.md) before
-starting the first file.
+starting the first file. The default policy supports execution.
+Passing `some Standard.fullPredicates` to `linkSources`, `linkFiles` or
+`prepare` supplies classical universal quantification for logical
+developments, including structural equality on function types.
+An independent optional argument `some (Standard.fullReals t)`
+supplies the [mathematical real model](lem-standard.md#mathematical-numbers).
 
 The [scalar proofs](../../../Silmaril/Logic/Lem/Library/Standard/Thms.lean)
 cover any prepared standard policy. `Adapter.checkedStandardLiteral`
@@ -67,6 +72,9 @@ list. It gives the named assertion and characterizes its validity in
 the source institution and both target institutions, for any HOL4
 vocabulary supply. The admissible models reduce to the designated
 runtime. A false observation refutes validity under that contract.
+For agreement between two separately selected definitions, use the
+[joint checks](lem-cross-target.md). Comparing link counts alone
+cannot establish that agreement.
 
 ## Compose a smaller policy
 
@@ -94,24 +102,30 @@ method and payload. The library hooks leave numeric syntax to that handler.
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests +Silmaril.Logic.Lem.Library.Adapter.Tests +Silmaril.Logic.Lem.Library.Basic.Tests +Silmaril.Logic.Lem.Library.Standard.Tests'
 python3 -B tests/lem/check.py
 python3 -B tests/lem/link.py
-python3 -B tests/lem/coverage.py --out /tmp/lem-coverage.json
+python3 -B tests/lem/coverage.py --compiled --logical-prefix --out /tmp/lem-coverage.json
 ```
 
 The replays require Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind,
 Zarith and Yojson. Each accepts an optional local Git repository path.
 The scripts fetch [Lem at 3802cb0][lem] into a temporary directory.
-The audit also accepts `--jobs N` for the reference invocations.
+Use `--jobs N` to control concurrent reference invocations.
+`--compiled` loads the datatype and file checkers built by Lake.
+Omit it to use the interpreter throughout. `--logical-prefix` adds
+the [kernel proof][basic-replay] of the structural equality import
+on both targets. It can take several minutes and over 12 GiB of RAM.
+The rest of the audit runs with or without that proof.
 The [parser guide](lem-surface.md) records the grammar and hashes of the
 [Cambridge manual][cambridge] and the [versioned manual][manual].
 
 The JSON contains the Git revisions, input hashes, summary and one row per
 root. Use a clean checkout when recording a baseline. For example, to find the
-next blocking dependency for every library root, run
+first diagnostic for each library root, policy and target, run
 
 ```sh
-jq -r '.roots[] | select(.group=="library") |
-  [.path, .hol.upstream.phase, .hol.standard.phase, .hol.standard.file,
-   .hol.standard.line, .hol.standard.message] | @tsv' /tmp/lem-coverage.json
+jq -r '.roots[] | select(.group=="library") | . as $r |
+  ("hol", "isabelle") as $t | ("standard", "logical") as $mode |
+  $r[$t][$mode] | [$r.path, $t, $mode, $r[$t].upstream.phase,
+    .phase, .file, .line, .message] | @tsv' /tmp/lem-coverage.json
 ```
 
 - The [driver][driver] reads each original file once. For each root it follows
@@ -120,18 +134,35 @@ jq -r '.roots[] | select(.group=="library") |
   import is added to a file. The ordinary linker validates the inputs,
   schedules the closure and returns the first diagnostic or typed jobs and
   evaluated claims. Zero jobs can mean every declaration was inactive.
-- Schema 2 compares three policies on identical inputs. `plain` is
-  the ordinary linker, `library` uses the original scalar library hooks
-  (called `standard` in schema 1), and `standard` uses the complete
-  prepared policy. The driver's `staged_eq` proves the last result,
-  including any error, equals `Standard.linkFiles`. Carrier preparation
-  can fail before earlier bodies are checked.
-- `installations` records original locations, published names, metadata,
-  pending signatures, aliases and foreign sites. `rootJobs` counts jobs
-  in the root alone. A successful link can contain false claims and
-  unresolved foreign sites. A dependency failure leaves the root
-  untested. The summary counts those failures separately from zero-job
-  successes and disagreements with reference typechecking or emission.
+- Schema 3 compares four policies on the same parse. `plain` is
+  the ordinary linker. `library` uses the scalar hooks (called
+  `standard` in schema 1). `standard` uses the executable Standard
+  policy. `logical` adds full predicates. For a batch containing Num
+  it also supplies `fullReals` and sets `mathematicalReals`.
+  Both use `Prepared.hooks`. The separate noncomputable
+  [relation handler](lem-standard.md#carriers-and-dispatch)
+  in `Prepared.logicalHooks` is outside this measurement.
+  The driver's `staged_eq` and `logical_eq` prove that the corresponding
+  results equal those of `Standard.linkFiles`, including errors.
+  Carrier preparation can fail before earlier bodies are checked.
+- `installations` records source locations, published names, pending
+  declarations, aliases, foreign sites and type-only signatures.
+  `awaitUndefined` and `confirmsUndefined` distinguish a required empty
+  representation from its confirmation. `separated` checks that type-only
+  keys occur in neither runtime registry. `rootJobs` excludes dependencies.
+- The replay counts all jobs and checks the multiset of claim keys
+  against the selected declarations in the reachable files. Executable
+  policies record closed Boolean observations in `claims`. The logical
+  policy records only keys, kinds and locations in `closedClaims`.
+  The [numerical replay's supplies][supplies] are provably equal to
+  Standard's classical quantifier and real operations, including
+  their values and observations. Attempting to run either in the
+  interpreter fails because neither has an external evaluator.
+  All policies record universally closed obligations with their
+  inferred parameters and term binders in `openClaims`.
+- A dependency failure leaves the root untested. The summary separates
+  those failures, zero-job successes, false observations, open claims,
+  foreign sites and disagreements with reference checking or emission.
 - The reference runs the unmodified compiler with `-hol` or `-isa` and
   `-print_env`. The [driver prints the resolved environment][main] after
   typechecking and before transformation. The replay checks the module set
@@ -151,57 +182,119 @@ jq -r '.roots[] | select(.group=="library") |
   related displays. Inline prose is outside this sample. The negative suite
   uses the parser replay's prelude and splitting procedure, with valid file
   basenames and one target per run.
-- Two `prefix` inputs end after lines 25 and 60 of Basic_classes.
-  [Eight generated clients](../../../tests/lem/library/basic.py) import
-  the complete file. They compare active and OCaml-only uses of its
-  unavailable operations and equality on functions. The original
-  library, example, manual and test counts exclude these probes.
+- The 283 roots above exclude 23 additional probes.
+  Three `prefix` inputs retain Basic_classes through lines 25, 60
+  and 78. [Eight `availability` clients][basic-clients] use the whole file. Ten
+  `basic_slice` inputs exercise selected original lines and clients.
+  `real_slice` retains the original Num line numbers for the
+  [real operations and two source definitions][real-examples].
+  A separate `obligations` input pairs `assert observation : false`
+  with `lemma test : forall f x. f x`. A constantly false function
+  refutes the latter at any pointed type.
 
 ## Measured baseline
 
-Counts below are per root for the standard policy with numerical
-printers and projected collection methods. Each pair is HOL4 / Isabelle.
-The parser replay separately checks 7,213 declarations and all 369 reachable
-source productions. This table measures file checking.
+This run used Silmaril `92ee4f72ea9b593f036eca62f2271077b9ff371d`
+and [Lem 3802cb0][lem].
+Each pair gives HOL4 / Isabelle counts. The parser replay separately
+checks 7,213 declarations and all 369 reachable source productions.
+The first seven rows cover the upstream inputs. The final five cover
+additional probes. The four rightmost columns count successful links
+under each policy.
 
-| Inputs | Roots | Reference checks | Emission failures | Plain links | Library links | Standard links |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Library | 30 | 29 / 29 | 0 / 0 | 0 / 0 | 3 / 3 | 3 / 3 |
-| Examples | 12 | 5 / 12 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Other tracked .lem tests | 33 | 16 / 16 | 3 / 2 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Manual displays | 26 | 12 / 12 | 0 / 0 | 4 / 6 | 4 / 6 | 9 / 11 |
-| Templates | 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Manual with context | 8 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Type-error snippets | 171 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Inputs | Roots | Reference checks | Emission failures | Plain | Library | Standard | Logical |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Library | 30 | 29 / 29 | 0 / 0 | 0 / 0 | 3 / 3 | 3 / 3 | 8 / 8 |
+| Examples | 12 | 5 / 12 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Other tracked .lem tests | 33 | 16 / 16 | 3 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Manual displays | 26 | 12 / 12 | 0 / 0 | 4 / 6 | 4 / 6 | 9 / 11 | 9 / 11 |
+| Templates | 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Manual with context | 8 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Type-error snippets | 171 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Basic_classes prefixes | 3 | 3 / 3 | 2 / 2 | 0 / 0 | 0 / 0 | 1 / 1 | 3 / 3 |
+| Full-library clients | 8 | 7 / 7 | 5 / 5 | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 2 |
+| Basic_classes slice and clients | 10 | 8 / 8 | 5 / 5 | 0 / 0 | 0 / 0 | 3 / 3 | 3 / 3 |
+| Real-number slice | 1 | 1 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 |
+| Refutable obligations | 1 | 1 / 1 | 0 / 0 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
 
-The five additional manual displays on each target have root jobs.
+Under both Standard policies, five manual displays on each target have root jobs.
 Display 13 is a module directive, 42 and 44 define Boolean operations,
 45 introduces a class and 46 introduces a datatype. The other 4 / 6
 successes have no jobs, including 2 / 4 that upstream rejects.
 
 The full [Bool][upbool] (38 jobs), [Debug][debug] (3) and
 [Assert_extra][failure] (6) files link on both targets. For the other
-27 library roots the executable standard policy stops while planning
-the [explicitly undefined comparator][defaults] at line 173 / 174.
-The [Eq class][basic] prefix through line 25 links, including both ASCII aliases
-and the HOL4 theory import. Extending the prefix through line 60 exposes
-a second blocker at line 55. The executable policy lacks the full
-predicate interpretation needed for structural equality at arbitrary
-types. The reference checks both prefixes but cannot emit them
-without the instances later in the file.
+27 library roots the executable policy stops at the
+[structural equality specification][structural] at line 55.
+It lacks full quantification over arbitrary carriers.
+The [Eq prefix][basic] through line 25 links, including both ASCII aliases
+and the HOL4 theory import. The reference checks all three prefixes and
+emits only the one through line 78, which contains the default instance
+and both target overrides.
 
-The raw inventory of library roots contains 253 / 249 candidate bodyless
+With full predicates, unmodified [Basic_classes][structural],
+[Function][func], [Tuple][tuple], [Maybe][maybe-inline] and
+[Maybe_extra][fromjust] also link. The Basic_classes closure includes
+Bool and has 157 / 152 jobs, 31 / 31 closed claims and 3 / 2 foreign
+sites. Tuple has 38 closed claims and three open lemmas on each
+target. `openClaims` retains their inferred types and dictionary binders.
+
+Maybe adds 52 jobs. Its closure has 54 closed claims and four open
+lemmas. The replay checks that the [inline verifier](lem-structural.md#equations-on-the-allocated-variants)
+accepted `fromMaybe d = maybe d id` on line 144.
+Maybe_extra adds the ordinary definition of `fromJust` and retains
+its selected printer as a foreign site. The [selector equation](lem-structural.md#two-meanings-of-the)
+needs agreement with `failwith` on `Nothing` for total printer agreement.
+
+At the baseline revision, the remaining 22 library roots on each
+target first stopped at [Num, line 368][num-rec]. The recursive
+checker expected a list match. `gen_pow_aux` matches 0, 1 and
+`e' + 2`, then recurs on `e / 2`. Eleven examples and 142
+negative snippets per selection reached the same blocker.
+The remaining example failed to resolve `environment_binding` at
+[`caml_typedef.lem`, line 1477][caml-binding] during preparation.
+
+A follow-up at `f4330c07e8903fc9cb1f88717043e07089745720` includes
+the [halving rule](lem-recursion.md#a-changing-accumulator-and-a-quotient).
+It checked the eight successful libraries again, plus Num, List and
+String. All three now reach [Num, line 1507][num-signed] under the
+logical policy on each target. `rationalPowInteger` branches on the
+sign of its exponent and recurs towards zero. The [power laws](lem-numbers.md#powers)
+give the mathematical solution. Checking the source requires a rule
+for multiplying or dividing the recursive result and a proof of
+decrease under the scoped integer operators. The table above excludes
+this smaller run. Early failures leave later declarations untested.
+
+Both logical links of the real slice check `realFromFrac` and
+`integerSqrt`. All 13 primitive schemes and selected printer sites
+agree with those in the original Num file. The slice retains 15 foreign
+sites. Executable Standard fails at `realFromNumeral` on line 1545.
+Standard uses [mathematical reals](lem-numbers.md#rationals-and-mathematical-reals)
+and chooses zero for a negative HOL4 square root.
+[The two integer square roots differ](lem-numbers.md#integer-square-roots-on-all-inputs)
+even though both links succeed. The original [float heads][real]
+have unresolved printers. The audit does not evaluate real functions
+or check floating-point agreement.
+
+The raw library inventory contains 253 / 249 candidate bodyless
 specifications, 323 / 321 nonempty term replacements, 5 / 5 undefined
-replacements and 35 / 14 theory imports. The eight complete-library
-clients all stop in a dependency. Upstream checks all five active
-ordering defaults but refuses to emit them. It rejects active
-`pairEqualBy` during typechecking. Function equality and target-excluded
-calls pass both stages.
+replacements and 35 / 14 theory imports. The executable links of the
+eight full-library clients all stop in a dependency. Logical linking
+reaches each use. It admits equality on functions, ignores OCaml-only
+calls and rejects all six live uses at the client line. Upstream
+rejects `pairEqualBy` during checking and the five [ordering defaults][defaults]
+during emission. The slice preserves the original line numbers and
+checks both policies. The replay compares the printed signatures to
+all six type-only installations and verifies the five target-specific
+confirmations, the inactive `SetType` method and rejection through a
+re-exported ASCII alias. Its compiled OCaml client exercises all three
+branches of `genericCompare`, including the priority of `LT` when
+both predicates return true.
 
 Both parsers reject `renames.lem`, `val_spec.lem` and snippet 143.
-On each target 142 snippets stop in a dependency and another 28 fail
-during carrier preparation. These outcomes do not establish rejection
-of the intended negative cases. Only Isabelle accepts snippet 108
+Under executable Standard on each target, 142 snippets stop in a
+dependency and another 28 fail during carrier preparation. These failures
+leave the intended negative cases untested. Only Isabelle accepts snippet 108
 upstream. The reference library failure is `transform.lem:213`
 (`find_non_pure`). Seven HOL4 examples fail upstream at
 `machineDefValue.lem:117` (`lxor`). Isabelle checks `cmm.lem` but
@@ -209,11 +302,11 @@ cannot emit its unrestricted comprehension.
 
 ## Client replays
 
-The [replay][replay] compiles each client for both prover targets.
+The [replay][replay] asks Lem to emit each client for both prover targets.
 The [Lean driver][consumer] compares a single standard link with a
 continuation from the typed import interface. It records checked
-replacements separately from foreign obligations. These additional experiments have their own
-`clients` field and do not contribute to the whole-root counts.
+replacements separately from foreign obligations. These additional experiments
+have their own `clients` field and do not contribute to the root counts.
 
 - `facade` re-exports unmodified Bool and Debug. Compiled OCaml checks
   all 22 Bool assertions and a client with one true and one false claim.
@@ -254,6 +347,13 @@ replacements separately from foreign obligations. These additional experiments h
   formals and no ambient constructors, each input must hit a winning
   source row with the expected result. The other path checks lowering in
   the preceding runtime and tests every Boolean input.
+  `Symbol.booleanBody` uses conditionals and literals on the world's
+  data symbols. `Symbol.realizeBoolean` proves the exact equation using
+  the matching rules and scalar carrier equality. The body itself
+  reduces without a carrier cast. Use the [joint Bool
+  replay](lem-cross-target.md#limits-and-checks) with `--kernel-bool`
+  to prove both links and all 22 observations per selection on
+  the original file.
   [Boolean.load][bool] additionally checks the ordered adjacent spec/body
   pairs of the standalone Bool file. Its [source and resolution
   theorems][bool-laws] apply to that separate checker.
@@ -325,7 +425,18 @@ uses a typed import at that key. The [kernel replay](../../../Silmaril/Logic/Lem
 checks a function-valued client on both targets with the quantifier
 abstract, then proves the re-exported equality law on `Nat → Bool`.
 
-The compiler rejects active calls to
+For Standard, `Linked.structural` needs the structural specification
+job and its Basic_classes scope. The optional [pinned proof][basic-replay]
+checks these and a typed public import by kernel reduction for the
+unmodified Bool file and the entire [Eq section][structural].
+`linkSources_of_files` transports the certified parse and link back
+to the named texts. The conclusion gives an actual successful logical
+link and an import whose result is true exactly on equal inputs, for
+every pointed type assignment. The report sets `logicalImport` on
+the prefix only after both kernel checks pass. The proof uses the
+classical model directly and is independent of the interpreter driver.
+
+The upstream typechecker rejects active calls to
 [`pairEqualBy`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L312-L324)
 as unbound on both targets. `Basic.pairSite` records the original
 parameter names and type at the canonical key. It adds no prover
@@ -338,8 +449,11 @@ signature marked `awaitUndefined`.
 `Basic.unavailableImport` applies to any linked policy. It requires a
 type-only installation in the file jobs, separation of those keys from
 both runtime tables and public resolution to the installed key. It
-excludes a shallow value at **every** scheme. The [kernel test][std-example]
-proves this for a re-export of the alpha-renamed pair signature on
+excludes a shallow value at **every** scheme.
+`Standard.linkSources_separated`, `linkFiles_separated`,
+`Prepared.start_separated` and `linkAfter_separated` supply separation
+for successful calls of the corresponding entry points. The [kernel test][std-example]
+excludes an import for a re-export of the alpha-renamed pair signature on
 both targets, with an OCaml-only use in the importing module.
 The separate Core term
 `Basic.pairBy` satisfies `pairBy_law` for any two comparators. Instance
@@ -351,6 +465,7 @@ additional evidence.
 | Source need | Interfaces and remaining integration |
 | --- | --- |
 | File order, names and rank-one schemes | [Surface](lem-surface.md), [linker](lem-elaboration.md), [inference](lem-inference.md) |
+| Primitive values and printers | [Numbers](lem-numbers.md), [collections](lem-collections.md), [agreement across targets](lem-cross-target.md) |
 | Pervasives, overloads and foreign definitions | [Classes](lem-classes.md), [directives](lem-directives.md), explicit model agreement for replacements |
 | Constructors, records, lists, vectors, lengths and cases | [Core](lem-core.md), [datatypes](lem-datatypes.md), [patterns](lem-patterns.md), [lengths](lem-numeric.md), [sugar](lem-sugar.md) |
 | Recursive and relational source groups | [Recursion](lem-recursion.md), [indreln](lem-indreln.md), group admission and termination or monotonicity evidence |
@@ -390,3 +505,16 @@ additional evidence.
 [failure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/assert_extra.lem
 [hol-fail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
 [isa-fail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69
+[structural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L78
+[basic-clients]: ../../../tests/lem/library/basic.py
+[basic-replay]: ../../../tests/lem/library/BasicPrefix.lean
+[supplies]: ../../../tests/lem/library/numbers/Logical.lean
+[func]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem
+[maybe-inline]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L137-L144
+[real]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L198-L221
+[tuple]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L38-L71
+[real-examples]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Examples.lean
+[num-rec]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375
+[fromjust]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe_extra.lem#L14-L20
+[num-signed]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1511
+[caml-binding]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1477

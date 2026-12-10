@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Code.Defs
 public import Silmaril.Logic.Lem.NameRestriction.Rule
+public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Names
 
 /-! # Variable names at the static types of an actual checked program -/
 
@@ -38,6 +39,31 @@ structure Site (n : Nat) where
   type : Ty n
 
 variable {F : Fragment} {n : Nat}
+
+/-- A test can discard its input (e.g. a wildcard). Read the variables
+of binder-free scrutinees in the ambient typed context even in this case. -/
+def scrutinee? (ls : List String) (Γ : Ctx n ls.length) (e : Surface.Expr) : Option (List (Site n)) :=
+  match e with
+  | ⟨_, .ident p⟩ => some ((ls.finIdxOf? p.root.val).toList.map fun i => ⟨p.root, Γ i⟩)
+  | ⟨_, .lit _⟩ => some []
+  | ⟨_, .paren u⟩ | ⟨_, .block u⟩ | ⟨_, .typed u _⟩ => scrutinee? ls Γ u
+  | ⟨_, .app u v⟩ => do return (← scrutinee? ls Γ u) ++ (← scrutinee? ls Γ v)
+  | ⟨_, .tuple xs⟩ | ⟨_, .list xs⟩ => do return (← xs.mapM (scrutinee? ls Γ)).flatten
+  | _ => none
+termination_by sizeOf e
+
+/-- Undo the selector applications in `Pattern.Pat.feed`. The remaining
+lambdas carry the domains of the pattern binders, including unused ones. -/
+def stripArgs {d : Nat} : Nat → Linked F n d → Option (Linked F n d)
+  | 0, t => some t
+  | k+1, .app t _ => stripArgs k t
+  | _, _ => none
+
+def binder (span : Surface.Span) (x : String) : Surface.Pattern :=
+  ⟨span, .app ⟨⟨span, x⟩, []⟩ []⟩
+
+def rowParams (ns : Namespace) (p : Surface.Pattern) : List Surface.Pattern :=
+  (Pattern.Linker.names ns p).reverse.map (binder p.span)
 
 /-- Read variable sites from a source tree *and* its explicit typed lowering.
 Lambda domains come from the actual term, even for unused binders. -/
@@ -76,6 +102,14 @@ inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Su
   | list {ls Γ l rest f t u xs ys} :
       Sites ns ls Γ l.val t xs → Sites ns ls Γ (.list rest) u ys →
       Sites ns ls Γ (.list (l :: rest)) (.app (.app (.global f) t) u) (xs ++ ys)
+  | endRows {ls Γ src t xs} : scrutinee? ls Γ src = some xs →
+      Sites ns ls Γ (.cases (some src) []) t xs
+  | row {ls Γ src p rhs rows f test hit rest u xs ys} :
+      stripArgs (rowParams ns p).length hit = some u →
+      Sites ns ls Γ (curry (rowParams ns p) rhs).val u xs →
+      Sites ns ls Γ (.cases (some src) rows) rest ys →
+      Sites ns ls Γ (.cases (some src) ((p, rhs) :: rows))
+        (.app (.app (.app (.global f) test) hit) rest) (xs ++ ys)
 
 def Safe (rs : Table) (ns : Namespace) (ls : List String) (Γ : Ctx n ls.length) (e : Surface.ExprNode)
     (t : Linked F n ls.length) : Prop :=

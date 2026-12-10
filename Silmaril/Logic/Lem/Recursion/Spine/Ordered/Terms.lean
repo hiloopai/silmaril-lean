@@ -29,15 +29,19 @@ def inspect (data : Hom Data.fragment F) (lists : Hom Lists.fragment F) (a r : T
 
 abbrev binary (a b r : Ty n) := Ty.arr (.list a) (.arr (.list b) r)
 
+/-- Select by one list argument while retaining the entire original
+function type. Both rows receive all the parameters. -/
+def dispatchAt (data : Hom Data.fragment F) (lists : Hom Lists.fragment F) (p : Focus b t)
+    (z : Term F Γ t) (c : Term F Γ (branch b t)) : Term F Γ t :=
+  let sel : Term F Γ (.arr t (.arr (branch b t) t)) :=
+    .lam (.lam (p.close (.lam (.app (.app (.app (inspect data lists b t) (.var 0)) (.var 2)) (.var 1)))))
+  .app (.app sel z) c
+
 /-- Both original parameters are available in the selected row. -/
 def dispatch (data : Hom Data.fragment F) (lists : Hom Lists.fragment F)
     (z : Term F Γ (binary a b r)) (c : Term F Γ (branch b (binary a b r))) :
     Term F Γ (binary a b r) :=
-  let t := binary a b r
-  let select : Term F Γ (.arr t (.arr (branch b t) t)) :=
-    .lam (.lam (.lam (.lam (.app (.app (.app (.app
-      (.app (inspect data lists b t) (.var 0)) (.var 3)) (.var 2)) (.var 1)) (.var 0)))))
-  .app (.app select z) c
+  dispatchAt data lists (.next (.list a) (.here r)) z c
 
 def weaken {l : Nat} {Δ : Ctx n l} (u : Term F Fin.elim0 t) : Term F Δ t :=
   rename (fun i => i.elim0) u
@@ -58,17 +62,36 @@ def supply (c : Term F (rowCtx a t) (.arr a b)) : Term (F.sum (decl t)) (stepCtx
   let ren := ((Directives.Inline.shift Fin.elim0 a).push (.list a)).push t
   .app (Directives.Inline.apply (.lam ((rename ren c).map Hom.left)) (self t)) (.var 1)
 
+/-- Only the fourth row binds heads and tails. Its left tail is in
+the decreasing slot. No variable from that row enters the other three. -/
+def matrix (data : Hom Data.fragment F) (lists : Hom Lists.fragment F)
+    (left : Focus a t) (right : Focus b t)
+    (nn nc cn : Term F (one t) t) (cc : Term F (rowCtx a t) (.arr a (branch b t))) : Arms F a t :=
+  let D := data.comp Hom.left
+  let L := lists.comp Hom.left
+  ⟨left, dispatchAt D L right (bindSelf nn) (.lam (.lam (weaken (bindSelf nc)))),
+    dispatchAt D L right (weaken (bindSelf cn)) (supply cc)⟩
+
+/-- Direct interpretation of the four original rows, in source order.
+The local recursive name denotes an arbitrary candidate. -/
+def matrixValue {I : TypeModel} (N : Model (F.sum (decl t))) (δ : TyEnv n)
+    (nn nc cn : Term F (one t) t) (cc : Term F (rowCtx a t) (.arr a (branch b t))) :
+    List (Val δ a) → List (Val δ b) → Val δ t :=
+  let M := N.reduct Hom.left
+  let f := N _ (.inr .fresh) δ
+  fun xs ys => match xs, ys with
+    | [], [] => nn.eval M δ ((emptyEnv δ).push f)
+    | [], _ :: _ => nc.eval M δ ((emptyEnv δ).push f)
+    | _ :: _, [] => cn.eval M δ ((emptyEnv δ).push f)
+    | x :: xt, y :: yt => cc.eval M δ (((emptyEnv δ).push (a := .list a) xt).push f) x y yt
+
 /-- The fallback is closed over the original parameters *before* it
 enters the cons arm. No pattern binder can capture one of its imports. -/
 def paired (data : Hom Data.fragment F) (lists : Hom Lists.fragment F)
     (z w : Term F (one (binary a b r)) (binary a b r))
     (c : Term F (rowCtx a (binary a b r)) (.arr a (branch b (binary a b r)))) :
     Arms F a (binary a b r) :=
-  let D := data.comp Hom.left
-  let L := lists.comp Hom.left
-  let fallback := bindSelf w
-  ⟨.here _, dispatch D L (bindSelf z) (.lam (.lam (weaken fallback))),
-    dispatch D L (weaken fallback) (supply c)⟩
+  matrix data lists (.here _) (.next (.list a) (.here r)) z w w c
 
 variable {I : TypeModel} (N : Model (F.sum (decl (binary a b r)))) (δ : TyEnv n)
 

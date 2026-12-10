@@ -70,4 +70,17 @@ theorem hiddenInstance :
     (d.checkFinal ["Client", "answer"]).isOk = false :=
   Proofs.Hidden.conflict
 
+/-- The checker compares a polymorphic function at every type assignment
+and one of its calls. Omitting a dependency or trying the divergent key fails. -/
+theorem chain : ∃ d, linkSources agreeSources true = .ok d ∧
+    ∃ (x : Shallow.Value d.hol.development ["Agree", "twice"] ⟨1, .arr (.param 0) (.param 0)⟩)
+      (y : Shallow.Value d.isa.development ["Agree", "twice"] ⟨1, .arr (.param 0) (.param 0)⟩)
+      (p : Shallow.NamedClaim d.hol.development ["Agree", "probe"])
+      (q : Shallow.NamedClaim d.isa.development ["Agree", "probe"])
+      (types : (world d.hol).types = (world d.isa).types),
+      HEq x.apply y.apply ∧ p.claim.run = q.claim.run ∧
+      (d.agreement? types [["Agree", "twice"]]).isNone ∧
+      (d.agreement? types [["Agree", "flag"]]).isNone :=
+  Proofs.Chain.checks
+
 end Silmaril.Logic.Lem.CrossTarget.Examples

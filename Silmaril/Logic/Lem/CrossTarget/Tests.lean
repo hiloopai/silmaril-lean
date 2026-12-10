@@ -24,6 +24,14 @@ private def unseen := "let inline {ocaml} flag = z"
 private def omitted := "let {ocaml} y = z"
 private def sharedTuple := "val x : bool * bool * bool let {hol;isabelle} x = (true, true, false)"
 private def tuple := "let {hol} x = (true, true, false) let {isabelle} x = (true, (true, false))"
+open scoped Shallow in
+private def tripleBatch := lem_files% ["sample.lem" => "val flags : list (bool * bool * bool)
+  let {hol} flags = [(true, true, true)]
+  let {isabelle} flags = [(true, false, true)]"]
+private def triples := (fun {text} (_ : Shallow.Parsed [("sample.lem", text)]) => text) tripleBatch
+private def mixed := triples.replace "(true, false, true)" "(true, (false, true))"
+private def nestedPairs :=
+  (mixed.replace "(true, true, true)" "(true, (true, true))").replace "bool * bool * bool" "bool * (bool * bool)"
 private def aliasChoice (target : String) :=
   "val (++) [`append`] : bool -> bool -> bool
    let inline {hol;ocaml} append x y = x
@@ -118,7 +126,7 @@ public def cases : List (Sources × String) := [
   (Examples.sources, ""), (modules, ""), (sample fresh, ""), (sample privateUse, ""), (sample unused, ""),
   (sample (aliasChoice "isabelle"), ""), (sample viaAlias, ""), (sample spellings, ""),
   (sample (override "true"), ""), (sample (override "false"), ""),
-  (Examples.shared, ""), (Examples.keptSources, ""),
+  (Examples.shared, ""), (Examples.keptSources, ""), (Examples.agreeSources, ""),
   (dispatch false true, ""), (dispatch true true, ""),
   (dispatch false false, "unsatisfied type class constraint"),
   (dispatch true false, "unsatisfied type class constraint"),
@@ -136,6 +144,7 @@ public def cases : List (Sources × String) := [
   (sample overlap, "already defined for targets: ocaml"),
   (sample (aliasChoice "isabelle;ocaml"), "already defined for targets: ocaml"),
   (sample conflict, "type mismatch: applying val specification"),
+  (sample triples, ""), (sample nestedPairs, ""), (sample mixed, "type mismatch: applying val specification"),
   (sample sharedTuple, ""), (sample tuple, "type mismatch: applying val specification")] ++
   (orders.map fun (ss, _, _) => (ss, "")) ++
   rewrites.map fun input => (sample input, "ocaml target representation")
@@ -148,6 +157,8 @@ private def rejects (src reason : String) (manual := false) : Bool :=
   match linkSources (sample src) manual with
   | .error d => d.span.start.file == "sample.lem" && d.message.contains reason
   | .ok _ => false
+
+#guard values Examples.agreeSources == some ([true, true], [true, false])
 
 -- All of these would pass a pair of separate checks.
 #guard (rewrites ++ [beforeLet "hol;ocaml", conflict, overlap, locked, unseen, omitted, tuple,
@@ -341,6 +352,36 @@ private def mismatch (src reason : String) : Bool := Id.run do
 -- Erased ambiguity is recursive in the profile, including inside a list.
 #guard rejects "let {hol} x = [(true, true, true)]
   let {isabelle} x = [(true, (true, true))]" "tuple arity"
+
+private def shape (text : String) : Option Elaboration.Shape.Binding :=
+  match linkSources (sample text) true with
+  | .error _ => none
+  | .ok d => (groupedPair? d.hol d.isa ["Sample", "flags"]).map Subtype.val
+
+-- Distinguish source types even when the installed Core schemes are identical.
+#guard match shape triples, shape nestedPairs with
+  | some x, some y =>
+    decide (x.scheme = y.scheme) && decide (x ≠ y) &&
+    decide (x.key.val = .list (TupleShape.tuple [.bool, .bool, .bool])) &&
+    decide (y.key.val = .list (.prod .bool (.prod .bool .bool)))
+  | _, _ => false
+#guard rejects mixed "Isabelle/HOL: tuple arity mismatch" true
+
+namespace Triples
+open scoped Shallow
+set_option maxRecDepth 8192
+
+private def h : Standard.Linked .hol (sample triples) := lem_standard% tripleBatch .hol
+private def i : Standard.Linked .isabelle (sample triples) := lem_standard% tripleBatch .isabelle
+private def d : Linked (sample triples) true :=
+  ⟨h, i, (Shallow.success (compare h i true) (by decide +kernel)).val.down⟩
+private def pair := (groupedPair? d.hol d.isa ["Sample", "flags"]).get (by decide +kernel)
+
+example : linkSources (sample triples) true = .ok d ∧
+    pair.val.key.val = .list (TupleShape.tuple [.bool, .bool, .bool]) :=
+  ⟨(linkSources_iff d).mpr ⟨tripleBatch.standard_ok _, tripleBatch.standard_ok _⟩, by decide +kernel⟩
+
+end Triples
 
 -- Check a quantified client without executing any universal predicate.
 namespace Logical

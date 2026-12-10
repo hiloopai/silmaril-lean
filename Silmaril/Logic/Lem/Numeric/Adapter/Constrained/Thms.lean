@@ -58,6 +58,19 @@ theorem Defines.later (e : Extension v z) (h : Defines T i scope x rhs v.frame) 
   obtain ⟨nc, fresh, unused, b, hw, hv, m, found⟩ := h
   exact ⟨nc, fresh, unused, b, hw, e.types_eq.trans hv, e.includes hv m, e.family found⟩
 
+/-- Dictionary abstraction and lexical supply are inverse at evaluation,
+also in a nonempty context. -/
+theorem eval_abstract {F} (M : @Core.Model (Vector.types T) F) (ν : Assignment s.params.sizes.length)
+    (ok : Satisfies s.scheme.ranges ν) (δ : TyEnv s.params.types.length)
+    (ls : Source.Locals s) (ρ : @Env _ _ (Vector.types T) δ (Source.ctx ls ν))
+    (a : s.params.Ty) (ps : Needs s) (body : Expr F s.scheme.ranges (Source.ctx (locals ls ps)) a)
+    (ds : @Arguments (Vector.types T) _ δ ps) :
+    letI := Vector.types T
+    Core.Curried.uncurry δ (fun i => (ps.get i).goal.dict) (a.erase ν)
+      (erase_arrows ps a ν ▸ (abstract ls a ps body).eval M ν ok δ ρ) ds =
+      body.eval M ν ok δ (supply ν δ ls ρ ps ds) :=
+  Proofs.eval_abstract M ν ok δ ls ρ a ps body ds
+
 /-- Uncurry the actual installed symbol on arbitrary dictionaries.
 The right hand side uses direct vector positions on the checked source
 body, with the declared dictionaries bound in order. -/

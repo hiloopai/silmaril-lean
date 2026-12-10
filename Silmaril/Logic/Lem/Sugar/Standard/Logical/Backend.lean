@@ -42,23 +42,20 @@ theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) 
 def universal := (Shallow.value? (linked t ok q).development ["Exps", "test38"] ⟨0, .bool⟩).get
   (by rcases ok with rfl | rfl <;> lem_rfl)
 
--- Sizes and arguments from the set ascription are functions on finite
--- indices. Compare the bodies before transporting the symbol.
 def declared := (((linked t ok q).development.world.lookup ["Exps", "test30"]).get
   (by rcases ok with rfl | rfl <;> lem_rfl)).1
 
-private def sameType : Scheme → Ty 0 → Bool
-  | ⟨0, a⟩, b => decide (a = b)
-  | _, _ => false
-
-private theorem sameType_spec (s : Scheme) (b : Ty 0) : sameType s b = true → s = ⟨0, b⟩ := by
-  rcases s with ⟨_ | n, a⟩ <;> simp [sameType]
-
 theorem imageType : declared t ok q = ⟨0, Sets.ty Rows.pairTy⟩ := by
-  apply sameType_spec
   rcases ok with rfl | rfl <;> lem_rfl
 
 def image := (Shallow.value? (linked t ok q).development ["Exps", "test30"] ⟨0, Sets.ty Rows.pairTy⟩).get
-  (by rw [← imageType t ok q]; rcases ok with rfl | rfl <;> lem_rfl)
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+/-- Membership at an arbitrary pair of a characteristic predicate and a natural. -/
+def contains (m : Nat → Bool) (n : Nat) : Bool :=
+  let _ := (linked t ok q).prepared.types
+  let k := (linked t ok q).prepared.sets
+  let s := cast (Sets.carrier k Fin.elim0 Rows.pairTy) ((image t ok q).apply Fin.elim0)
+  s (cast (Sets.carrier k Fin.elim0 .nat).symm m, n)
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend

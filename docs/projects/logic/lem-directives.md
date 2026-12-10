@@ -159,6 +159,15 @@ declare ascii_rep function first = `keep`
 let inline keep x y = x
 ```
 
+`Preserves.promised_shape` traces the optional grouping of a signature such
+as ``val f [`foo`] : bool * bool * bool`` to its original type in the declaring
+scope. The primary and its aliases share that grouping. Signed templates
+and overrides check their body at the canonical scheme key. Applications
+pass the known operand grouping to the common checker before contraction,
+including when joint inference supplied the arrow. A nested pair and a
+triple can have the same Core carrier. They cannot be interchanged at
+these sites. Legacy callbacks decline when a grouping check is required.
+
 The source alias is visible immediately, but using its value before
 the definition fails. Put numeric family definitions under the primary
 spelling. Their aliases can be used after discharge. A nested block
@@ -238,10 +247,10 @@ let inline natCompare = defaultCompare
 let inline {coq; hol; isabelle} natCompare = genericCompare natLess natEq
 ```
 
-Use [`Fallback.adapter t D`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Defs.lean)
-before the unavailable and directive adapters. For a prepared
-[Standard](lem-standard.md) policy `p`, use
-`((Fallback.adapter t p.types).combine p.adapter rfl).hooks`.
+[Standard](lem-standard.md) includes this policy in `Prepared.hooks`.
+In custom policies put
+[`Fallback.adapter t D`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Defs.lean)
+before the unavailable and directive adapters.
 The policy reads the current block from the linker. It recognizes
 consecutive inlines with the same primary name. The first
 has no formals or annotation and refers directly to a visible unavailable
@@ -271,31 +280,55 @@ the final model.
   and directive policies. `accounts_other` excludes fallback rules
   from judgments about any node other than a bare default.
 
+For a Standard link `b`, use
+[`Fallback.certificate? b ["Num", "natCompare"]`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Standard.lean).
+The result identifies the original scope, span and job at that key.
+Its `discharged` field contains the provenance of the selected sibling
+and `Implements`, including the typed RHS and final runtime equation.
+The lookup checks the premises of `Standard.Linked.inlineDefault`.
+By `fresh_values`, an implemented fresh primary must publish a value.
+An empty value list therefore selects the discharge alternative.
+The lookup can decline if a class or Bool rule competes at the first
+job or at any explicitly targeted inline for this primary.
+
 The [kernel example](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Tests.lean)
 introduces a nested pair via `linkAfter`. It checks that the imported
 default stays vacant and two client calls use the new implementation.
 A regression duplicates a default **including its spans**. A later
 pair in the same file cannot authorize the first occurrence.
 
-The replay checks all eight comparison pairs in the original Num.lem
-on HOL and Isabelle. It links the three unchanged natural comparison
+The executable replay checks the selection of all eight comparison pairs
+in Num.lem on HOL and Isabelle. It links the three unchanged `natCompare`
 declarations with the original `natLess` specification and
 [ordering, defaults and generic comparison](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L204)
 from Basic_classes. It adds Num and the client via `linkAfter` without
 changing the policy. The test supplies `natEq` as the absence of strict
 order in both directions. An importing client checks all three outcomes.
-The other seven pairs are selection tests.
 
 A separate kernel replay uses the actual
 [`natEq` definition](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L243-L244)
 and the [structural equality specification](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55).
-It assembles the required declarations into two files and checks their
-parses. For any certified Standard predicate interpretation on either
-target, the incremental link succeeds with saved expansions for
-`natCompare` and `natEq`. The default remains absent from both runtime
-tables. The proof does not evaluate the logical predicate.
-The default body has no denotation on these targets. Agreement with
-OCaml's polymorphic comparison is outside the result.
+Pass `--all-comparisons` to extend this replay to `natural`, `int`,
+`int32`, `int64`, `integer`, `rational` and `real`. Each test assembles
+the original declaration groups and checks their parses. It prepares
+carriers for opaque numeric types before linking the dependency. The
+real case uses `Standard.fullReals`.
+
+For any certified Standard predicate interpretation, the kernel checks
+the following on both targets.
+
+- In the [ordering block](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L105),
+  HOL replaces `LT`, `EQ` and `GT` in that order. Isabelle replaces none.
+- Continuing the Standard link installs saved expansions for equality
+  and comparison. The certificate for the comparison identifies the
+  byte span of the original bare reference. `defaultCompare` remains
+  visible as an unavailable signature and absent from both runtime tables.
+- Removing just the selected override from the Num text makes the same
+  continuation fail at the byte span of the `defaultCompare` reference.
+
+These proofs check linking without evaluating logical equality or real
+arithmetic. Agreement with OCaml's polymorphic comparison is outside
+the result.
 
 ## Source type substitutions
 
