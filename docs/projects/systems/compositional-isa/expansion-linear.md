@@ -9,6 +9,10 @@ These operations in `Silmaril.Numeric.Expansion.Linear` use the
 zero residuals are dropped, and the empty list represents exact zero.
 Failure is `none`, including when an intermediate round is rejected.
 
+For binary64, see the [packed implementation](expansion-packed.md#linear-sum-scale-and-compression),
+[raw fast-sum guarantees](expansion-fast-sum.md), [scale guarantees](expansion-linear-scale.md)
+and [reusable sum, scale and product](expansion-packed.md#chaining-without-shape-scans).
+
 ## Source and schedules
 
 J. R. Shewchuk, [*Adaptive Precision Floating-Point Arithmetic and Fast
@@ -86,17 +90,16 @@ using positive widths. `shape_normal` gives the original `Normal`
 contract, so the order, leading error and sign results apply with
 `Fits` and the usual zero observation.
 
-Theorem 13 uses binary precision $p ≥ 4$, exact rounding with
-ties to even, and strongly nonoverlapping inputs. Theorem 19 uses
-$p ≥ 4$ and nonoverlapping input. Preservation of nonadjacency and
-Corollary 22's strong result use ties to even. The source also assumes
-arithmetic in range. Generic pair exactness alone cannot establish
-these conclusions. In the general fast-sum and scale APIs, the requested
-shape is **verified on the result**. The tests reproduce the four-bit
-counterexamples after Theorem 13 and in Figure 10. Ordinary nonoverlap
-can be lost, and even nonadjacent inputs can yield an isolated adjacent
-pair. The scale example reaches length $2m$ despite overlapping
-intermediate products.
+The source assumes in-range arithmetic at precision $p ≥ 4$ and uses
+nearest-even rounding for its stronger shape claims. The generic checked
+APIs **verify shape on the result**. The source column identifies the
+schedules. Its strong-preservation claims in Theorem 13 and Corollary 22
+have [binary64 counterexamples](#packed-consumers-and-limits).
+
+The generic tests also reproduce the four-bit examples after Theorem 13
+and in Figure 10. Merely normal inputs can lose nonoverlap. Nonadjacent
+inputs can yield an isolated adjacent pair. A scale example reaches
+length $2m$ despite overlapping intermediate products.
 
 ## Shape proved before checking the output
 
@@ -130,22 +133,32 @@ cross a power-of-two ceiling on the exact sum.
 
 ## Packed consumers and limits
 
-Use the [packed backend](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Thms.lean)
-with `Packed.ops` or `Packed.fusedOps` and `Packed.bands`.
-`twoSum_fastExact` allows an existing unrestricted transform in the
-ordered slot. For three-operation addition, adapt
-[`EFT.Add.fastTwoSum`](../../../../Silmaril/Numeric/EFT/Add/Thms.lean)
-to a finite pair and use its ordered exactness theorem. Validate external
-encodings, including scalars, before list base cases. A successful
-checked fast sum can feed another fast sum. After checked compression,
-`nonadjacent_strong` supplies the stronger input condition. For a
-determinant, combine `shape_normal` with the packed sign theorem.
+[Packed.Linear](expansion-packed.md#linear-sum-scale-and-compression)
+supplies `fastCore?`, `fastExact`, `fastGaps` and `tightHigh` for
+binary64. Its compressor checks the input once. Order and output
+nonadjacency follow from the local laws whenever both passes succeed.
 
-This module does not instantiate the extra local gap laws for a specific
-backend or prove the general fast-sum and scale shape theorems from
-rounding alone. Scale retains its dynamic operand-order guard. There
-is no unconditional acceptance, optimal compression or format-ulp
-error claim.
+| Packed raw schedule | What follows on success without an output scan |
+| --- | --- |
+| [Fast sum](expansion-fast-sum.md) | Strong inputs give ordinary nonoverlap and the exact leading sign. Strong inputs with occupied widths at most 52 bits give nonadjacency. The merged prefix budget is an alternative sufficient condition. |
+| [Scale](expansion-linear-scale.md) | Normal input gives operand order and normal output. Nonadjacent input, or normal input with scalar width at most 52 bits, gives nonadjacency. |
+
+The [fast-sum witness](expansion-fast-sum.md#a-cancellation-counterexample)
+leaves $[-1,-6]$ from nonadjacent inputs. The
+[mixed-sign scale witness](expansion-linear-scale.md#a-mixed-sign-counterexample-to-strong-preservation)
+starts with an isolated touching pair and ends with a unit residual
+touching a multi-bit carry. Both results are normal and fail the strong
+filter. The two cases rule out assuming strong preservation for the
+next operation.
+
+For repeated operations use [Packed.Linear.Compose](expansion-packed.md#chaining-without-shape-scans).
+Validate nonadjacency at entry or compress normal input. Sum compresses
+the raw result before reuse. Both Dekker and FMA scale preserve the
+vacant bits. Product combines scaled rows with the same repaired sum.
+The generic raw passes retain dynamic order tests. For standalone scale
+on normal input, `Linear.Scale.dekker?` and `fused?` omit them.
+Range failures remain possible. There is no optimal compression or
+format-ulp error claim.
 
 ## Check
 
