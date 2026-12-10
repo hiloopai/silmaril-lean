@@ -144,6 +144,14 @@ namespace Contract
 
 variable {I B A B' A' B'' A'' : Type} (c : Contract I B A width)
 
+theorem dispatch_some {select : B → Option I} {b : B} {a : A} {i : I}
+    (h : select b = some i) : c.Dispatch select b a ↔ c.Step i b a := by
+  simp [Dispatch, h]
+
+theorem dispatch_none {select : B → Option I} {b : B} {a : A}
+    (h : select b = none) : ¬ c.Dispatch select b a := by
+  simp [Dispatch, h]
+
 theorem comap_relates (before : B' → B) (after : A' → A)
     (i : I) (b : B') (x : c.Arguments i) (a : A') (y : c.ReturnValue i) :
     (c.comap before after).Relates i b x a y ↔ c.Relates i (before b) x (after a) y :=
@@ -178,6 +186,12 @@ theorem relates (h : d.Relates i b x a y) :
 theorem step (h : d.Step i b a) : c.Step i (p.before b) (p.after a) := by
   obtain ⟨x, y, hxy⟩ := h
   exact ⟨p.args i x, p.result i y, p.relates hxy⟩
+
+theorem dispatch {fine : B' → Option I} {coarse : B → Option I}
+    (agree : fine b = coarse (p.before b)) (h : d.Dispatch fine b a) :
+    c.Dispatch coarse (p.before b) (p.after a) := by
+  obtain ⟨j, hj, hs⟩ := h
+  exact ⟨j, agree.symm.trans hj, p.step hs⟩
 
 theorem locations (phase : Phase) (q : Query (c.Field i)) :
     (d.locations i k x y phase ⟨p.field i q.field, q.direction, q.role⟩).Refines
@@ -214,8 +228,12 @@ def comapProjection (before : B' → B) (after : A' → A) :
   inputs _ _ _ _ _ _ := .refl _
   outputs _ _ _ _ _ _ _ := .refl _
 
-/-- Forget the dependent payloads. The target exposes only register queries. -/
-def forget (e : c.Enrichment) : Projection (c.enrich e) c.registerQueries where
+/-- Project to a base that already knows some memory locations, such as stack
+slots. The new memory descriptions must refine both sets of base queries. -/
+def forgetTo (e : c.Enrichment)
+    (ins : ∀ i k x q, (e.inputs i k x q).Refines (c.inputs i k x.1 q).memory)
+    (outs : ∀ i k x y q, (e.outputs i k x y q).Refines (c.outputs i k x.1 y.1 q).memory) :
+    Projection (c.enrich e) c where
   before := id
   after := id
   context _ := id
@@ -224,8 +242,14 @@ def forget (e : c.Enrichment) : Projection (c.enrich e) c.registerQueries where
   field _ := id
   pre _ _ _ _ h := h.1
   post _ _ _ _ _ _ h := h.2.1
-  inputs _ _ _ _ _ _ := ⟨.refl _, Ranges.refines_unknown _⟩
-  outputs _ _ _ _ _ _ _ := ⟨.refl _, Ranges.refines_unknown _⟩
+  inputs i k x f d r := ⟨.refl _, ins i k x ⟨f, d, r⟩⟩
+  outputs i k x y f d r := ⟨.refl _, outs i k x y ⟨f, d, r⟩⟩
+
+/-- Forget the dependent payloads. The target exposes only register queries. -/
+def forget (e : c.Enrichment) : Projection (c.enrich e) c.registerQueries :=
+  c.registerQueries.forgetTo ⟨e.Input, e.Output, e.pre, e.post, e.inputs, e.outputs⟩
+    (fun _ _ _ _ => Ranges.refines_unknown _)
+    (fun _ _ _ _ _ => Ranges.refines_unknown _)
 
 theorem enrich_relates (e : c.Enrichment) {i : I} {b : B} {x : Sigma (e.Input i)}
     {a : A} {y : Sigma (e.Output i)} (h : (c.enrich e).Relates i b x a y) :

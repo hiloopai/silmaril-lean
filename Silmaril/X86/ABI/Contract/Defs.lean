@@ -185,6 +185,10 @@ def Relates (i : I) (b : B) (x : c.Arguments i) (a : A) (y : c.ReturnValue i) : 
 def Step (i : I) (b : B) (a : A) : Prop :=
   ∃ x y, c.Relates i b x a y
 
+/-- Select an index once, at entry. An unsupported selector has no modeled step. -/
+def Dispatch (select : B → Option I) (b : B) (a : A) : Prop :=
+  ∃ i, select b = some i ∧ c.Step i b a
+
 /-- Combined query for a completed call. Use `inputs` directly before a result exists. -/
 def locations (i : I) (k : c.Context i) (x : c.Arguments i) (y : c.ReturnValue i)
     (phase : Phase) (q : Query (c.Field i)) : Footprint width :=
