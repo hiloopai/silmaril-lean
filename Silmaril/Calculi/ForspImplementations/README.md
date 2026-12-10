@@ -104,3 +104,11 @@ lake build --wfail +Silmaril.Calculi.ForspImplementations.Thms +Silmaril.Calculi
 The interpretation here concerns implementations of the untyped core
 and its operational models. It does not assume a particular effect
 monad, tree representation, type system or observation of C pointers.
+
+## Unbounded denotations
+
+The optional [Elgot headers](Elgot/README.md) extend the same arrows to
+unbounded configurations and stateful value computations. They prove
+naturality in a fixed complete Elgot monad, projection from concrete
+storage, and direct image for relational models. None of the four
+imports above depends on these headers.
