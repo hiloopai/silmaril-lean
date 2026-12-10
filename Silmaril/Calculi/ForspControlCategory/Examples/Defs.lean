@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.ForspControlCategory.RTL.Thms
 public import Silmaril.Calculi.ForspControlCategory.ITree.Thms
+public import Silmaril.Calculi.ForspControlCategory.Elgot.Thms
 
 /-! # Programs that distinguish labels, arguments, ambient inputs and worlds -/
 

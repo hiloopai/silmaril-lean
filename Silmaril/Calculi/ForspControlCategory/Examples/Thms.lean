@@ -33,6 +33,16 @@ linker introduces an extra variable into the handler's environment. -/
 #guard execute ((compile split).seq (compile finish)) 8 =
   some (transfer 0 (.pair (.pair (.atom 7) (.atom 42)) (.atom 11)), 12)
 
+open scoped Elgot.Nondet in
+/-- Extract the result of the composed code on any initial suffix. -/
+theorem pipeline_value (xs : Code Nat Bool) :
+    (.ok (box (transfer 0 (.pair (.pair (.atom 7) (.atom 42)) (.atom 11)))), ⟨library, xs, 12⟩) ∈ₘ
+      (ForspElgot.denoteValue rules (ForspElgot.relational (Forsp.graph (handler (fun _ => .atom 42) op)))
+        ((compile split).seq (compile finish)).body).run.run (frame xs ((0 : Fin 1), .atom 8, 10)) := by
+  have H := handler_exact (input := fun _ => .atom 42) op
+  apply (((compile_realizes H bounded_split).seq (compile_realizes H bounded_finish)).expression _).mpr
+  exact ⟨(0, _, 12), ⟨(1, .atom 7, 11), .case_inr (.op .var rfl) (.br .var), .br (.op (.pair .var .var) rfl)⟩, rfl, rfl⟩
+
 /-- A recursive CFG can never forge a successful return, at any world
 or suffix and with any permitted instruction choices. -/
 theorem spin_no_return (H : Exact rel input instr) (xs : Code α Bool) (s : W) (out : Store α Bool W) :
