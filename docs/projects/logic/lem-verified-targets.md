@@ -1,0 +1,167 @@
+# Checking native interpretations of linked Lem programs
+
+Use [`Standard.VerifiedTargets.Thms`][api] for a development returned by
+[the standard linker](lem-standard.md). The entry points take the build in
+the second component of `linkFiles` or `d.development` from `linkSources`.
+Link separately for `.hol` and `.isabelle`. A directive, carrier choice,
+definition or assertion may differ between the two runs.
+The [joint checker](lem-cross-target.md) can validate shared names and
+profiles. Use its `.hol` and `.isa` developments separately for meaning.
+
+| Question | Evidence |
+| --- | --- |
+| Which declaration did the linker select? | The active job with its scope, span, original parsed representation and publication. |
+| What does the translated term mean? | The checked source history and a representation of the retained instances in one target model. |
+| Does an external script denote that term? | Separate checks of emitted syntax, argument order, type instantiation, name resolution and theory imports in the actual prover. |
+
+## A worked case
+
+The [two-file replay][example] uses [lines 34–40 of the pinned list library][pin]
+and a local client. `Examples.consistent` checks the joint signature profile
+with `manual := true`. The client defines a polymorphic identity, installs a
+datatype and uses its constructor. It specializes `before List.cons` to
+Boolean lists. With full substitution, `sample` uses a new primitive and
+`prepend` uses an initial one. With the foreign keys retained, the latter
+reduces to exactly the Boolean instance of the resolved `List.::` symbol.
+
+| Selected target | Lexical name | Canonical key | Sole foreign printer | Observations |
+| --- | --- | --- | --- | --- |
+| HOL4 | `cons` | `["List", "::"]` | `::` | `yes` true, `no` false |
+| Isabelle/HOL | `cons` | `["List", "::"]` | `#` | `yes` true, `no` false |
+
+The [HOL4 example][hol4ex] supplies an explicit route to `list$CONS`.
+Given its declaration at the correct scheme, compatibility is equivalent to
+the Boolean instance interpreting `List.cons`. Under standard carriers,
+`hol4_prepend` then compares the entire function. Separated type names
+suffice for an expansion at that signature. The [Isabelle example][isaex]
+constructs the ground slot on Boolean lists independently and proves its
+representation. Replacing that operation with one that ignores the head
+defeats **every** representation, even with a different list bijection.
+
+```lean
+module
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Examples.Thms
+
+open Silmaril.Logic.Lem.Standard.VerifiedTargets
+
+example (isa : Bool) :
+    selectedTerm (Examples.project isa).development (Examples.body isa) =
+      .global (Examples.ref isa) :=
+  Examples.retained isa
+
+#check Examples.hol4_prepend
+#check Examples.isabelle_prepend
+#check Examples.dropped_head
+```
+
+The claim examples use canonical components for the other collection
+primitives. The `prepend` comparison checks an independent interpretation.
+Neither result certifies the two printers. See the [list site inventory](lem-lists.md)
+for the full source hash and the other declarations.
+
+## From a job to a primitive obligation
+
+1. [`termJob_iff` and `classify`][sites] recover exactly the selected
+   term jobs. A foreign job has a `Prepared.Printer` certificate in a
+   preceding frame. An internal replacement has a lowering and runtime
+   equation from `Linked.replacement`. The source-origin theorem tracks
+   the declaration node and lexical block. It makes no byte-level claim
+   about an emitted file.
+2. `termKey?` resolves the subject in that job's saved lexical scope.
+   `retainSites` selects only successfully resolved term keys. Backend
+   modules, type and sort sites and unresolved subjects remain in the
+   original `foreignSites` list. A missing key never discharges a job.
+3. `selectedTerm` unfolds checked bodies up to those keys. Use
+   `unfoldTerm` with your own selection to retain additional definitions.
+   For a single resolved reference, `instance_sound` checks the final
+   symbol and **all** type arguments using a partial reverse lookup.
+   `Lem.ToHOL.refs` gives the finite occurrence list, including duplicates.
+   Different uses of the same key can require different equations.
+4. Apply the backend's independent operation theorem at each required
+   instance. A higher-order slot needs the entire function. A partial
+   theorem such as agreement only at nonzero denominators requires a
+   domain proof at the application or a compatible total completion.
+   Unused slots need no operation theorem for this observation.
+
+## Mixed histories and model coverage
+
+The [history fold][history] reuses `Elaboration.Extension`,
+`Directives.Inline` and [`Development.follow`](lem-development.md).
+It preserves the initial vocabulary and each primitive batch. It substitutes
+the original equations across installations. Notes and preferences leave
+these equations intact. `unfold_eval` works for any key selection and
+every admitted model, local environment and pointed type assignment.
+`selected_eval` uses the linker's actual `adaptedModel` witness.
+
+With no retained definitions, `residual` has a smaller vocabulary
+`Imports e`. The executable `restore` evaluates the residual of every
+declaration at its own parameters. `restore_free` and `restore_reduct`
+prove both round trips. Arbitrary tables satisfy the ordinary definitions
+after reconstruction. Import and installation policies can still exclude
+tables. `expands_iff` tests admission of the unique reconstruction, and
+`canExtend_iff_inputs` relates this test to the existing backward search
+with arbitrary additional requirements on the final model.
+
+For consequence across two policies, `entails_of_inputs` uses a single
+reference model for all premises of each candidate model. It requires
+`Development.CoversInstances` backwards on the reduced premises and
+forwards on the conclusion. `named_valid_iff` additionally requires that
+the candidate class contains the runtime so a negative result is witnessed.
+
+## What each backend proves
+
+- [Sorted HOL and Isabelle/HOL][isa] use the existing
+  [structural translation and slot representation](lem-targets.md).
+  `sorted_iff` reads the original internal HOL term by decoding a
+  structurally validated translation of the unfolded term. For
+  `Representation.ofAtoms`, supply bijections on the used ground carriers.
+  Given independent evaluation of a native term, `slot_iff` converts its
+  deep equality with a user constant to the required slot evaluation.
+  `isabelle_iff` compares Pure validity with the original open Boolean
+  term. `isabelle_expansion` witnesses the native HOL judgment rules at
+  every assignment. These are full-function models.
+- [HOL4][hol4] uses the existing qualified `Mapping.Annotated` terms.
+  Forgetting an annotation must recover the exact unfolded syntax.
+  `Mapping.onUses_iff` limits `Compatible` to actual uses.
+  `hol4_slot_iff` uses a native operation value and a deep equation at the
+  composed substitution. `hol4_value` and `hol4_iff` require standard
+  pointed carriers. A named scheme must expose all its parameters. A
+  phantom parameter or unnamed primitive can prevent annotation. The
+  generated occurrence model is still available.
+
+`definition_job` puts both sides of every ordinary checked definition
+in the final frame. `isabelle_law` and `hol4_law` apply to any presented
+equation of the indicated shape, including these closed definitions.
+Keep the defined key if its named implementation is under test.
+A user assertion is never added as an axiom by virtue of its label.
+
+For either backend, `*_named` compares the actual selected claim with the
+pinned runtime. `*_observations` characterizes source consequence for
+arbitrary premise sets by **represented** target observations of those
+source premise models. For HOL4 the converse uses separated type names
+and fresh parameters to cover every assignment. `*_borrow` transfers a
+target consequence using extra axioms only when each source premise model
+at each assignment has a representing expansion satisfying **all** those
+axioms together. Canonical expansions give no such guarantee for arbitrary
+library theories. These results neither identify the two target selections
+nor assert an equivalence with the unrestricted institutions.
+
+## Reproduction
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.VerifiedTargets.Audits'
+```
+
+The audit checks the proofs and both literal links with the Lean kernel
+and the repository's standard axiom allowlist. No native prover installation
+or optional frontend is required for these proof roots.
+
+[api]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Thms.lean
+[sites]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Sites.lean
+[history]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/History.lean
+[isa]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Isabelle.lean
+[hol4]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/HOL4.lean
+[example]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Examples/Defs.lean
+[hol4ex]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Examples/HOL4.lean
+[isaex]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Examples/Isabelle.lean
+[pin]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L34-L40

@@ -111,8 +111,8 @@ embedded in the integers. `Rational.reconstruct` proves the reconstruction
 tested by Num for every rational. Isabelle uses [quotient_of][irat]. HOL4
 has [RATN and RATD][rat], with a natural denominator. Lem prints
 `Numerator` and `Denominator` instead. The model supplies the reduced
-projections but does not establish that those two foreign spellings resolve
-to HOL4 constants.
+projections. Both spellings remain free in the generated HOL4 assertions.
+The native replay below checks the effect of this difference.
 
 There is also a semantic difference at a zero denominator. HOL4's
 `rat_cons_def` passes the pair (0,0) to `abs_frac`, just as `rat_minv 0`
@@ -228,6 +228,50 @@ cp tests/lem/library/numbers/Holmakefile tests/lem/library/numbers/NumbersCheckS
 (cd "$out" && "$HOLDIR/bin/Holmake" NumbersCheckTheory.uo)
 ```
 
+### All generated assertions
+
+[replay.py](../../../tests/lem/library/numbers/replay.py) builds both
+modules and their imports with the pinned Lem compiler in a temporary
+directory. It checks hashes of the ten original files, generated theories,
+auxiliaries and prover support files. It checks the list of assertion
+names against the original files in order. Use Python 3.12 or newer and
+build the compiler with `make bin/lem` in the Lem checkout. The Isabelle
+run also needs the [Word_Lib release][afp]. Its SHA-256 is
+`39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b`.
+
+```sh
+python3 tests/lem/library/numbers/replay.py /path/to/lem hol
+python3 tests/lem/library/numbers/replay.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+| Printed assertions | Isabelle2026 | HOL4 |
+| --- | --- | --- |
+| Num | 367 closed | 365 closed, 2 instantiated |
+| Num_extra | 2 closed | 2 closed |
+
+The Isabelle replay retains the generated definitions and statements.
+It replaces the assertion methods with proofs using simplification,
+`code_simp` and square-root bounds. It rejects open results and checks
+transitive oracle dependencies with `Thm_Deps.all_oracles`.
+
+The HOL4 replay sets `LEMLIB` so the compiler avoids reserved names.
+It ports the generated calls to `Lib.with_flag` to `HOLFlags.with_bflags`.
+[Assertions.sml](../../../tests/lem/library/numbers/Assertions.sml)
+replaces the auxiliary test runner and loads [Lem's support theory][lemhol].
+It proves `w2int w = w2i w` for every word width and discharges the
+termination hypotheses of both signed power equations by the measure
+`Num (ABS e)`. Each saved assertion must have the expected closed
+conclusion, no hypotheses and no oracle tag other than `DISK_THM`.
+
+Only `rational_test28` and `rational_test29` require substitutions.
+The checker proves both with `RATN` and `int_of_num ∘ RATD` and refutes
+both with constant projections returning 0 and 1. Hence the universally
+quantified printed statements are false. These tests of the generated
+prover statements are independent of Lean linking. They do not verify
+the compiler or equate its printer choices with the ordinary source bodies.
+
+[afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
+[lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
 [extra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem

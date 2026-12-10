@@ -125,7 +125,7 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
       info.Instance s.visible d.val a → a.profile.cls ∈ info.context.erased →
       freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context (emptyProfile a.profile) old →
-      InactiveFields w info.context s.visible (fun _ => none) a →
+      InactiveFields w info.context s.visible s.visible.unavailable a →
       Installs target w s d info (instanceNames d.span)
         (w.extend (s.key (factoryName d.span)) _ (emptyBody a.profile))
         (.factory (s.key (factoryName d.span)) (emptyProfile a.profile) old)
@@ -166,7 +166,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     if h : freshInstance s info.context v.profile ∧ (w.lookup k).isNone then
       have hf := Option.isNone_iff_eq_none.mp h.2
       if ha : v.profile.cls ∈ info.context.erased then
-        (checkInactive w info.context s.visible (fun _ => none) v d.span fuel).bind fun ok =>
+        (checkInactive w info.context s.visible s.visible.unavailable v d.span fuel).bind fun ok =>
         (overlap w info.context (emptyProfile v.profile) d.span fuel).bind fun ⟨_, ho⟩ =>
         .ok ⟨_, .add w k _ (emptyBody v.profile) hf, _, _, .inactive v hv ha h.1 hf ho ok.down⟩
       else

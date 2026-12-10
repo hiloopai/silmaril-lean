@@ -118,11 +118,12 @@ private def audit (p : Profile) (z : p.choice Rat) (num extraFile : Surface.File
   let cls := Classes.Adapter.adapter p.target (Rational.types .unit)
   let hooks := ((sites.combine C.adapter rfl).combine (cls.combine lib rfl) rfl).hooks
   (linkFilesWith _ (Rational.types .unit) hooks [a, b]).bind fun linked => do
-    for e in C.operations do
+    let numbers := C.operations.filter fun e => e.owner == "Num" || e.owner == "Num_extra"
+    for e in numbers do
       unless (linked.world.lookup e.key).map Sigma.fst == some e.scheme do
         reject default ("missing or mistyped export " ++ e.name)
     checkFraction p z linked
-    return C.operations.length
+    return numbers.length
 
 private def executableSlice (t : Surface.Target) (f : Surface.File) : Surface.File :=
   let C := if t == .hol then Rational.catalogue Standard.holNumbers (0 : Rat) .unit

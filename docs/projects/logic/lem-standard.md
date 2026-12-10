@@ -6,7 +6,9 @@ Use [`Silmaril.Logic.Lem.Standard`][api] (re-exported by `Silmaril.Logic`) for p
 filename/text pairs. The existing [file linker](lem-elaboration.md) resolves
 imports, orders dependencies, checks each active declaration in its preceding
 scope and retains the typed chain. No per-file policy or external search path
-is needed.
+is needed. For inlining through primitive installations and checking deep
+HOL4 or Isabelle/HOL interpretations of foreign sites, see the
+[native target guide](lem-verified-targets.md).
 
 ```lean
 module
