@@ -103,11 +103,13 @@ private theorem load_memory {s t : State}
     unfold request
     simp only [req]
 
-private theorem activeAt (env : Env) (stack : List Frame)
+theorem loadWith (env : Env) (stack : List Frame)
     (hf : env.lookup p.flag = some (boolean true))
     (hp : env.lookup p.ptr = some (.object (.pointer (.allocated p.input.allocation p.input.base.index))))
     (slot : Slot p m) :
-    Run file labels ⟨.effectExpr (erased p) env, stack, m⟩ ["Load"]
+    let ready := (IntSlot.Op.read.ready p.input.allocation p.input.base.index [] stack).at m
+    Local file labels false ⟨.effectExpr (erased p) env, stack, m⟩ [] ready ∧
+    MemoryTrace.Step file labels false ready (some "Load")
       (resultAt p true p.input.specifiedInteger m stack) ∧
     Slot p {m with lastUsed := some p.input.allocation} := by
   obtain ⟨m', step, held⟩ := IntSlot.Op.read.step (file := file) (labels := labels) [] stack slot
@@ -117,7 +119,17 @@ private theorem activeAt (env : Env) (stack : List Frame)
     have eq := actual.symm.trans expected
     exact (Request.memory.inj eq).2.1
   subst m'
-  exact ⟨((readyAt p file labels m env stack hf hp).tail step).sound, held⟩
+  exact ⟨readyAt p file labels m env stack hf hp, step, held⟩
+
+private theorem activeAt (env : Env) (stack : List Frame)
+    (hf : env.lookup p.flag = some (boolean true))
+    (hp : env.lookup p.ptr = some (.object (.pointer (.allocated p.input.allocation p.input.base.index))))
+    (slot : Slot p m) :
+    Run file labels ⟨.effectExpr (erased p) env, stack, m⟩ ["Load"]
+      (resultAt p true p.input.specifiedInteger m stack) ∧
+    Slot p {m with lastUsed := some p.input.allocation} := by
+  obtain ⟨before, step, held⟩ := loadWith p file labels m env stack hf hp slot
+  exact ⟨(before.tail step).sound, held⟩
 
 theorem runWith (env : Env) (stack : List Frame) (b : Bool)
     (hf : env.lookup p.flag = some (boolean b))

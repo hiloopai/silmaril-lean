@@ -23,6 +23,19 @@ theorem select (env : Env) (stack : List Frame) (flag : Sym) (ann : List Annot)
       ⟨.effectExpr (if b then yes else no) env, stack, m⟩ :=
   Proofs.select file labels m env stack flag ann yes no b hf
 
+/-- Split the true arm at the actual primitive under the given caller.
+Guard and operand evaluation are silent and reach the same initialized memory. -/
+theorem loadWith (env : Env) (stack : List Frame)
+    (hf : env.lookup p.flag = some (boolean true))
+    (hp : env.lookup p.ptr = some (.object (.pointer (.allocated p.input.allocation p.input.base.index))))
+    (slot : Slot p m) :
+    let ready := (IntSlot.Op.read.ready p.input.allocation p.input.base.index [] stack).at m
+    Local file labels false ⟨.effectExpr (erased p) env, stack, m⟩ [] ready ∧
+    MemoryTrace.Step file labels false ready (some "Load")
+      (resultAt p true p.input.specifiedInteger m stack) ∧
+    Slot p {m with lastUsed := some p.input.allocation} :=
+  Proofs.loadWith p file labels m env stack hf hp slot
+
 /-- Execute inside a caller. Only the two live lookups matter. False
 requires neither a pointer nor a slot. True retains the access annotation
 above the original stack, including its nearest exclusion token. -/

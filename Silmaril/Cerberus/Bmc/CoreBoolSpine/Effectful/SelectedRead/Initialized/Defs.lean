@@ -74,13 +74,16 @@ projected parameter. Neither value is a variable of the tagged script. -/
 def Profile.values (z : Int) : CoreVariadic.ScalarValues 2 :=
   ⟨Fin.cases none (fun _ => some z), Fin.cases (some p.generated.row.input.specifiedInteger) (fun _ => none)⟩
 
-/-- The location matrix is the normal form certified by `located`. The
-specified-only value checks are independent of the guard valuation. -/
+/-- Generated event roles and the location matrix certified by `located`,
+before adding any candidate read observation. -/
+def Profile.structural : PreexecSmt.Metadata p.generated.preexec :=
+  ⟨p.generated.event (fun _ => 0), fun _ _ => true,
+    ⟨fun _ => false, fun _ _ => false, fun _ => false, fun _ => none, fun _ _ => false⟩⟩
+
+/-- The specified-only value checks are independent of the guard valuation. -/
 def Profile.metadata (z : Int) : PreexecSmt.Metadata p.generated.preexec :=
-  let m : PreexecSmt.Metadata p.generated.preexec :=
-    ⟨p.generated.event (fun _ => 0), fun _ _ => true,
-      ⟨fun _ => false, fun _ _ => false, fun _ => false, fun _ => none, fun _ _ => false⟩⟩
-  { m with value := (ScalarRfSmt.decodedFixed p.sites (m.fixed fun _ => true) (p.values z)).value }
+  { p.structural with value :=
+    (ScalarRfSmt.decodedFixed p.sites (p.structural.fixed fun _ => true) (p.values z)).value }
 
 def Profile.atInput (z : Int) (b : Bool) (ρ : Model) : Prop :=
   (Selected.script (p.metadata z)).Holds ρ ∧ ρ (Selected.tagName 0) = .bool b
