@@ -39,7 +39,7 @@ theorem OwnsRelations.union {l r : Rules} (hl : OwnsRelations l) (hr : OwnsRelat
     (eq : l.target = r.target) : OwnsRelations (l.union r eq) :=
   Proofs.owns_union hl hr eq
 
-/-- Every active source occurrence reaches the final executable model
+/-- Every active source occurrence reaches the final designated model
 with the full set of typed symbols and their rule semantics. -/
 theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
     (a : Elaboration.DevelopmentWith r D inputs)
@@ -198,16 +198,31 @@ def heights : Nat → Vector Nat rs.length
           (Generation.calls r.premise).foldl (fun n a => max n (prev.get a.rel + 1)) h
         else h) 0
 
+/-- Complete source and publication evidence before choosing a model. -/
+structure Batch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication) where
+  group : Export (environment s) w s t d
+  published : pub = publication s group.members group.rules
+  advertised : Advertised group.linked
+
+def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication) :
+    Elaboration.Check (Batch t w s d pub) := do
+  let a ← linkDecl (environment s) w s t d
+  if he : pub = publication s a.members a.rules then
+    if ha : Advertised a.linked then return ⟨a, he, ha⟩
+    else Elaboration.reject d.span "missing or conflicting generated symbols"
+  else Elaboration.reject d.span "incorrect inductive publication"
+
+def Batch.executable (g : Batch t w s d pub) (hp : (policy t).Included r) (hr : w.rules = some r)
+    (realize : Realizer w.types) : Elaboration.Check (Elaboration.Installation w s d pub) := do
+  let b := g.group.linked
+  let p ← compile b realize d.span (heights b g.group.members.length).get
+  return installation hp hr g.group g.advertised g.published p
+
 def install (hp : (policy t).Included r) (hr : w.rules = some r)
     (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication) :
     Elaboration.Check (Elaboration.Installation w s d pub) := do
-  let ⟨a⟩ ← (linkDecl (environment s) w s t d).map ULift.up
-  if he : pub = publication s a.members a.rules then
-    if ha : Advertised a.linked then
-      let p ← compile a.linked realize d.span (heights a.linked a.members.length).get
-      return installation hp hr a ha he p
-    else Elaboration.reject d.span "missing or conflicting generated symbols"
-  else Elaboration.reject d.span "incorrect inductive publication"
+  let ⟨g⟩ ← (checkBatch t w s d pub).map ULift.up
+  g.executable hp hr realize
 
 def hooksIn (hp : (policy t).Included r) (D : TypeModel)
     (realize : Realizer D := fun _ => none) : Elaboration.Hooks (some r) D where

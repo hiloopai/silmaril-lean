@@ -77,6 +77,45 @@ private def resume : Check (List Bool) :=
 
 #guard resume.toOption == some [true, false, true, true]
 
+-- No equality or full quantifier on 'a is required. A later literal
+-- determines the type of the earlier []. Each domain sees the outer x.
+#guard (results [("a.lem", "val empty : forall 'a. set 'a let empty = {}
+  val any : forall 'a. 'a -> 'a -> ('a -> bool) -> bool
+  let any x y p = exists (x IN ({x;y;x} : set 'a)). p x"),
+  ("b.lem", "import A
+  let id x = x
+  assert hit : A.any false true id
+  assert miss : A.any false false id
+  assert nil : forall ((x:bool) IN A.empty). false
+  assert last : exists (xs IN {[];[true]}) (x MEM xs). x
+  assert skip : forall ([x] IN {[true;false];[];[true]}). x
+  assert absent : exists (false IN ({true;true})). true")]).toOption ==
+    some [true, false, true, true, true, false]
+
+-- Use exported first-class sets over infinite types as characteristic
+-- predicates, without enumerating those types or assuming a numeral instance.
+private def observeSets : Check (List Bool) :=
+  (linkSourcesWith _ _ main [
+    ("a.lem", "val pick : nat -> nat -> (nat -> bool) -> set (nat * list nat)
+      let pick x y p = {(z,xs) | forall (z IN {x;y;x}) (xs MEM [[z;y];[y;z]]) | p z}
+      let lists = {[];[true;false];[true;true]}"),
+    ("b.lem", "import A let pick = A.pick let lists = A.lists")]).bind fun linked => do
+    let d := linked.development
+    let _ := carriers
+    let name := fun s => ({span := default, val := s} : Surface.Name)
+    let pair := Ty.prod .nat (.list .nat)
+    let e ← d.exported ⟨name "B", [name "pick"]⟩ (.arr .nat (.arr .nat (.arr (.arr .nat .bool) (Sets.ty pair))))
+    let ls ← d.exported ⟨name "B", [name "lists"]⟩ (Sets.ty (.list .bool))
+    let M : Model d.world.frag := d.world.runtimeAt d.files.extension.types_eq
+    let member := fun a v => cast (Sets.carrier (Sets.realizes_bind TypeModel.unit) Fin.elim0 a) v
+    let pick : Nat → Nat → (Nat → Bool) → Val Fin.elim0 (Sets.ty pair) := e.term.value M Fin.elim0
+    let p : Nat × List Nat → Bool := member pair (pick 4 9 (· == 4))
+    let q : List Bool → Bool := member (.list .bool) (ls.term.value M Fin.elim0)
+    return [p (4,[4,9]), p (4,[9,4]), p (9,[9,9]), p (4,[9]), p (4,[4,4]),
+      q [], q [true], q [true,false], q [false,true], q [true,true], q [true,false,false]]
+
+#guard observeSets.toOption == some [true, true, false, false, false, true, false, true, false, true, false]
+
 private def fails (src reason : String) : Bool :=
   match results [("test.lem", src)] with
   | .ok _ => false
@@ -91,6 +130,9 @@ private def fails (src reason : String) : Bool :=
 #guard fails "val s : set bool let s = {x | y}" "unbound"
 #guard fails "val s : set nat let s = {x | true}" "full quantification"
 #guard fails "let s = {true; [false]}" "expected"
+#guard fails "assert a : exists (x IN {true;missing}). x" "unbound"
+#guard fails "assert a : exists (x IN ({true} : list bool)). x" "annotation mismatch"
+#guard fails "val f : set nat -> bool let f s = exists (x IN s). true" "full quantification"
 #guard fails "let s = do Missing in [true] end" "unary t"
 
 /-- A test-only declaration component publishes exactly the list alias.
