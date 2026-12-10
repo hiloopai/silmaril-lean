@@ -71,14 +71,34 @@ def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Nam
     | none => none
     | some ls =>
       if ok : ls.Nodup ∧ ∀ x ∈ ls, ns.constructorAt [x] = none then do
-        let u ← resolveExpr w.signatures ns fuel ls body
+        let u ← resolveExpr (w.claimSignatures ns) ns fuel ls body
         match domains : inferDomains u.val with
         | none => none
         | some ds => some do
-          let t ← requireType body.span .bool
-            (← synthWith w hook ns ds.params fuel ls ds.ctx body (some .bool))
-          return .schema ls ds body.val (.universal head names ok.1 ok.2 u.property domains) t
+          let extra := (matrixInputs ds.ctx u.val).eraseDups
+          if valid : validInputs extra ls then
+            let Γ := inputCtx ds.ctx extra
+            let t ← requireType body.span .bool
+              (← synthWith w hook ns ds.params fuel (inputNames extra ls) Γ body (some .bool))
+            return .schema _ ⟨ds.params, Γ⟩ body.val
+              (.universal head names ok.1 ok.2 u.property domains rfl valid) t
+          else reject body.span "invalid claim dictionary inputs"
       else some (reject body.span "duplicate or constructor name in universal claim")
+
+/-- After the original policy declines the application, supply the
+constructor's proposed type to both children of the ordinary app rule. -/
+def clauseHook (fuel : Nat) (w : World) (hook : ExpressionHook w) : ExpressionHook w :=
+  fun ns ps go ls Γ e hint => hook ns ps go ls Γ e hint <|> do
+    guard (ls.all (·.startsWith "#dictionary:"))
+    match (dependent := true) e with
+    | ⟨span, .app f x⟩ =>
+      let c ← constructorInput w ns fuel ⟨span, .app f x⟩
+      let [a] ← c.embed span ps | none
+      return do
+        let fn ← requireType f.span (.arr a .bool) (← go ls Γ f (some (.arr a .bool)))
+        let arg ← requireType x.span a (← go ls Γ x (some a))
+        return ⟨.bool, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+    | _ => none
 
 def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
     (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
@@ -88,6 +108,18 @@ def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
     return .schema [] ⟨ps, Fin.elim0⟩ e.val .rigid t
   unless kind matches .assertion do
     if let some result := universalClaim? fuel w hook ns e.val then return ← result
+    let cs := clauses w ns fuel e.val e.span
+    let params := clauseNames cs
+    if !params.isEmpty then
+      if distinct : params.Nodup then
+        let extra := clauseExtras cs params
+        if valid : validInputs extra [] then
+          let Γ := inputCtx (ls := []) Fin.elim0 extra
+          let t ← requireType e.span .bool (← synthWith w (clauseHook fuel w hook)
+            ns params fuel (inputNames extra []) Γ e (some .bool))
+          return .schema _ ⟨params, Γ⟩ e.val (.compound rfl rfl distinct rfl valid) t
+        else reject e.span "invalid claim dictionary inputs"
+      else reject e.span "overlapping polymorphic claim scopes"
   return .concrete (← checkBodyWith fuel w hook ns ⟨[], .bool⟩ e)
 
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :

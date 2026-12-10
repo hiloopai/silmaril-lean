@@ -79,9 +79,22 @@ inductive StepRule :
       Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
       StepRule w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame cs
 
+/-- Offer a dictionary for each type parameter appearing in a constrained
+argument. This is conservative for composite instances. Ordinary ordered
+instance search still decides which dictionaries are used. -/
+def claimInputs (q : Qualified) : Elaboration.SourceInputs q.plain := fun {n} σ =>
+  q.needs.flatMap fun p =>
+    let a := Inference.Pattern.encode (n := 0) (fun i => .var i.val) (σ p.param)
+    (List.finRange n).filterMap fun i =>
+      let req : Requirement n := ⟨p.cls, i⟩
+      if a.vars.contains i.val then some (dictionaryName req, req.goal.dict) else none
+
 def rules (t : Surface.Target) : Rules where
   target := t
   Note := Note
+  sourceScheme ns k s :=
+    let owner := ((ns.moduleAt k.dropLast).map Subtype.val).getD ns
+    (publicQualification t ns owner k s).map fun q => ⟨q.plain, @claimInputs q⟩
   reserved := reserved
   declaration := DeclarationRule t
   declarationStep := StepRule
