@@ -79,8 +79,16 @@ def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
     Lowers w ns sig.params [] Fin.elim0 e.val sig.result b.erase ∧
     Lowers v ns sig.params [] Fin.elim0 e.val sig.result (b.map f.hom).erase ∧
     v.lookup key = some ⟨sig.scheme, c⟩ ∧
+    (∀ δ, v.runtimeAt f.types_eq sig.scheme c δ = @Term.value _ w.types _ _ w.runtime b δ) ∧
     ∀ (D : TypeModel) (δ : TyEnv sig.scheme.arity),
       letI := D
       v.model sig.scheme c δ = b.value w.model δ
+
+/-- The actual installation satisfies its policy. Every advertised value
+survives subsequent files at the pending signature, when there was one. -/
+def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
+  ∃ (w : World) (i : Installation w s d p) (f : Extension i.world v),
+    ∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
+      v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1
 
 end Silmaril.Logic.Lem.Elaboration

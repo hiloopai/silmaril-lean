@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+import Silmaril.Logic.Lem.Core.Thms
 
 /-! # Extension points for the Lem source linker -/
 
@@ -26,6 +27,21 @@ def Checked.adapt {w : World} {ns : Namespace} {ps ls : List String}
     (policy : w.rules = some r) (proof : r.expression w.frame ns ps ls Γ e a b) :
     Checked w ns ps ls Γ e a :=
   ⟨b.map (Hom.id _), .adapter w (.id w) r b policy proof⟩
+
+def Checked.premise {w ns ps ls Γ e a} (b : Checked w ns ps ls Γ e a) : Premise w.frag ps :=
+  ⟨ls, Γ, e, a, b.term⟩
+
+/-- The rule fixes which subterms and contexts are needed. Their lowering
+derivations come from the recursive checker, outside the adapter policy. -/
+def Checked.adaptStep {w : World} {ns : Namespace} {ps ls : List String}
+    {Γ : Ctx ps.length ls.length} {e a} (b : Term w.frag Γ a) {r : Rules}
+    (cs : List (Premise w.frag ps)) (policy : w.rules = some r)
+    (rule : r.step w.frame ns ps ls Γ e a b cs)
+    (children : ∀ c ∈ cs, Lowers w ns ps c.locals c.ctx c.node c.type c.term.erase) :
+    Checked w ns ps ls Γ e a :=
+  ⟨b, by
+    have h := Lowers.step w (.id w) r b cs policy rule (by simpa [Extension.hom, Term.map_id] using children)
+    simpa [Extension.hom, Term.map_id] using h⟩
 
 /-- `none` declines a form. `some (.error ...)` commits to a diagnostic.
 Planning precedes checking. Installation sees the actual preceding symbols,
@@ -58,12 +74,16 @@ def Rules.union (a b : Rules) (_ : a.target = b.target) : Rules where
   target := a.target
   expression w ns ps ls Γ e t term :=
     a.expression w ns ps ls Γ e t term ∨ b.expression w ns ps ls Γ e t term
+  step w ns ps ls Γ e t term cs :=
+    a.step w ns ps ls Γ e t term cs ∨ b.step w ns ps ls Γ e t term cs
   declaration w s d p v := a.declaration w s d p v ∨ b.declaration w s d p v
 
 def Rules.Included (a b : Rules) : Prop :=
   a.target = b.target ∧
   (∀ w ns ps ls Γ e t term, a.expression w ns ps ls Γ e t term →
     b.expression w ns ps ls Γ e t term) ∧
-  (∀ w s d p v, a.declaration w s d p v → b.declaration w s d p v)
+  (∀ w s d p v, a.declaration w s d p v → b.declaration w s d p v) ∧
+  (∀ w ns ps ls Γ e t term cs, a.step w ns ps ls Γ e t term cs →
+    b.step w ns ps ls Γ e t term cs)
 
 end Silmaril.Logic.Lem.Elaboration

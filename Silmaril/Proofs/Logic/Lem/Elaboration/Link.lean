@@ -22,6 +22,14 @@ theorem reduct [D : TypeModel] (f : Extension u v) : Model.reduct f.hom v.model 
     change Model.reduct e.hom (Model.reduct f.hom _) = _
     rw [g, h]
 
+theorem runtimeAt {D : TypeModel} (f : Extension u v) (h : u.types = D) :
+    @Model.reduct D _ _ f.hom (v.runtimeAt (f.types_eq.trans h)) = u.runtimeAt h := by
+  induction f with
+  | id => rfl
+  | add | install => cases h; rfl
+  | comp e f ih ig =>
+    exact (congrArg (@Model.reduct D _ _ e.hom) (ig (e.types_eq.trans h))).trans (ih h)
+
 theorem data (f : Extension u v) : u.data.comp f.hom = v.data := by
   induction f with
   | id | add | install => rfl
@@ -122,7 +130,7 @@ theorem typed (h : Lowers u ns ps ls Γ e a l) : HasType u.frag Γ l a := by
   | var => exact .var _
   | global => exact .global _
   | bool => exact .bool _
-  | adapter | nil => exact Term.erase_typed _
+  | step | adapter | nil => exact Term.erase_typed _
   | paren _ ih | block _ ih | typed _ _ ih | binop _ ih | cons _ ih => exact ih
   | app _ _ hf hx => exact .app hf hx
   | lam _ _ _ h => exact .lam h
@@ -136,6 +144,10 @@ theorem transport (f : Extension u v) (h : Lowers u ns ps ls Γ e a l) :
   | adapter w g r b hr hb =>
     rw [← Term.erase_map, ← Term.map_comp]
     exact .adapter w (g.comp f) r b hr hb
+  | step w g r b cs hr hb _ ih =>
+    rw [← Term.erase_map, ← Term.map_comp]
+    exact .step w (g.comp f) r b cs hr hb (fun c h => by
+      simpa only [Extension.hom, Term.map_comp, Term.erase_map] using ih c h)
   | var h k => exact .var h k
   | global r h k l => exact .global (r.map f.hom) h k (lookup f _ _ l)
   | bool => exact .bool

@@ -53,6 +53,11 @@ inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
   | adapter {ls Γ e a} (u : World) (f : Extension u w) (r : Rules)
       (b : Term u.frag Γ a) : u.rules = some r → r.expression u.frame ns ps ls Γ e a b →
       Lowers w ns ps ls Γ e a (b.map f.hom).erase
+  | step {ls Γ e a} (u : World) (f : Extension u w) (r : Rules)
+      (b : Term u.frag Γ a) (children : List (Premise u.frag ps)) :
+      u.rules = some r → r.step u.frame ns ps ls Γ e a b children →
+      (∀ c ∈ children, Lowers w ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase) →
+      Lowers w ns ps ls Γ e a (b.map f.hom).erase
   | var {ls Γ p i} : p.rest = [] → ls.finIdxOf? p.root.val = some i →
       Lowers w ns ps ls Γ (.ident p) (Γ i) (.var i)
   | global {ls Γ p k} (r : Ref w.frag ps.length) : ls.finIdxOf? p.root.val = none →

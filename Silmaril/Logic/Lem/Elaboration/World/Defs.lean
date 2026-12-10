@@ -34,6 +34,14 @@ structure Frame where
   types : TypeModel
   runtime : @Model types frag
 
+/-- One child judgment, including the locals in scope beneath any binders. -/
+structure Premise (F : Fragment) (ps : List String) where
+  locals : List String
+  ctx : Ctx ps.length locals.length
+  node : Surface.ExprNode
+  type : Ty ps.length
+  term : Term F ctx type
+
 /-- Fix admissible source rules *before* running a checker. Rules are
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
@@ -41,6 +49,9 @@ structure Rules where
   expression : (w : Frame) → Namespace → (ps ls : List String) →
     (Γ : Ctx ps.length ls.length) → Surface.ExprNode → (a : Ty ps.length) →
     Term w.frag Γ a → Prop := fun _ _ _ _ _ _ _ _ => False
+  step : (w : Frame) → Namespace → (ps ls : List String) →
+    (Γ : Ctx ps.length ls.length) → Surface.ExprNode → (a : Ty ps.length) →
+    Term w.frag Γ a → List (Premise w.frag ps) → Prop := fun _ _ _ _ _ _ _ _ _ => False
   declaration : Frame → Scope → Surface.Decl → Publication → Frame → Prop :=
     fun _ _ _ _ _ => False
 
@@ -57,6 +68,10 @@ structure World where
 
 def World.frame (w : World) : Frame :=
   ⟨w.frag, w.data, w.lists, w.lookup, w.types, w.runtime⟩
+
+/-- View the designated runtime on the common carriers of an earlier world. -/
+def World.runtimeAt (w : World) {D : TypeModel} (h : w.types = D) : @Model D w.frag :=
+  h ▸ w.runtime
 
 def World.initial : World where
   frag := Data.fragment.sum Lists.fragment
