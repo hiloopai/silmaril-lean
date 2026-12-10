@@ -33,6 +33,18 @@ _Static_assert(sizeof(union U) == 16 && _Alignof(union U) == 16, "union of recor
 _Static_assert(sizeof(struct P) == 5 && sizeof(struct R) == 8, "packed member");
 _Static_assert(offsetof(struct R, p) + offsetof(struct P, i) == 4, "realigned int");
 
+static long take_u(union U u, int following) {
+    return (long)u.f.a + u.f.b + u.f.c + following;
+}
+
+static union U make(int x) {
+    return (union U){.f = {(float)x, x + 1, x + 2}};
+}
+
+static struct R echo_r(struct R r) {
+    return r;
+}
+
 static union U check_record(int named, ...) {
     va_list ap;
     va_start(ap, named);
@@ -168,12 +180,13 @@ static void check_wide(int a, double d, v32 u, v64 v, ...) {
 
 int main(void) {
     struct mixed m = {2.0, 37};
-    union U u = {.f = {1, 2, 3}};
+    union U u = make(1);
+    assert(take_u(u, 7) == 13);
     union reversed v = {.f = {4, 5, 6}};
     union reversed reversed = flip(check_record(0, u, 123L, v));
     assert(reversed.f.a == 1 && reversed.f.b == 2 && reversed.f.c == 3);
     struct R realigned = check_realigned(0, (struct P){'a', 12}, (struct R){{'b'}, {'c', 34}}, 56L);
-    assert(realigned.p.i == 34);
+    assert(echo_r(realigned).p.i == 34);
     union nested first = {.inner.words = {11, 22}}, second = {.inner.words = {33, 44}};
     struct shifted s = {1, {2, 3}};
     union nested got = check_nested(first, second, 55L, 6., s);

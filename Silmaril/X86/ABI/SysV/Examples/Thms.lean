@@ -1,7 +1,9 @@
 module
 
+public import Silmaril.X86.ABI.SysV.Examples.Defs
 import Silmaril.X86.ABI.SysV.Thms
-meta import Silmaril.X86.ABI.SysV.Defs
+import Silmaril.Proofs.X86.ABI.SysV.WriteOnly
+meta import Silmaril.X86.ABI.SysV.Examples.Defs
 
 /-! Executable regressions on the public headers. The examples at the end
 are kernel-checked applications of the general theorems. -/
@@ -52,6 +54,15 @@ def reversed := Ty.union [recordArm, ld]
 def recordSig : Signature :=
   { named := [.int], result := some unionU, mode := .variadic [unionU, long, reversed] }
 
+def takeU : Signature := { named := [unionU, .int], result := some long }
+def makeU : Signature := { named := [.int], result := some unionU }
+#guard takeU.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 8, .register (.gp .rdi)⟩, ⟨8, 8, .register (.gp .rsi)⟩],
+    [⟨0, 4, .register (.gp .rdx)⟩]]
+#guard makeU.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 4, .register (.gp .rdi)⟩]]
+#guard makeU.plan.toOption.map Plan.result ==
+  some (.direct [⟨0, 8, .gp .rax⟩, ⟨8, 8, .gp .rdx⟩])
 #guard layout unionU == some ⟨16, 16, [.integer, .integer]⟩
 #guard layout reversed == layout unionU
 #guard recordSig.plan.toOption.map Plan.result ==
@@ -84,6 +95,10 @@ def packedP := Ty.struct [char, .int] { packed := true }
 def realignedR := Ty.struct [.array char 3, packedP]
 def realignedSig : Signature :=
   { named := [.int], result := some realignedR, mode := .variadic [packedP, realignedR, long] }
+def echoR : Signature := { named := [realignedR], result := some realignedR }
+#guard echoR.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 8, .register (.gp .rdi)⟩]]
+#guard echoR.plan.toOption.map Plan.result == some (.direct [⟨0, 8, .gp .rax⟩])
 #guard layout packedP == some ⟨5, 1, [.memory]⟩
 #guard layout realignedR == some ⟨8, 1, [.integer]⟩
 #guard classes (.struct [.array char 2, packedP]) == some [.memory]
@@ -335,4 +350,28 @@ example : (Cursor.mk 6 0 8).step false ⟨16, 8, [.sse, .integer]⟩ =
 
 example : (Pattern.bits 8 1).Matches (.bits 64 0xdead01) := by decide
 
+namespace WriteOnly
+
+/-- Every admitted entry for this signature can produce this concrete
+result with a single write confined to the hidden buffer. -/
+public theorem realizes {unaliased : Nat → Nat → Prop} (c : Ffi.Call)
+    (ok : Precondition signature arguments c unaliased) :
+    ∃ final, produce c = some final ∧ Postcondition signature answer c final (fun _ => False) :=
+  Silmaril.Proofs.X86.ABI.SysV.WriteOnly.realizes c ok
+
+/-- An inhabited entry with RSP 4088, RDI 8192, and no result read permission. -/
+public theorem fixture :
+    Precondition signature arguments invocation unaliased ∧
+    ∃ final, produce invocation = some final ∧
+      Postcondition signature answer invocation final (fun _ => False) ∧
+      final.machine.memory.readBytes 8192 24 = none ∧
+      readReturn signature invocation final (resultTags _ answer.value) = some answer :=
+  Silmaril.Proofs.X86.ABI.SysV.WriteOnly.fixture
+
+#guard (initial.machine.memory.readWith .write 8192 24).isNone
+#guard (produce invocation).bind (fun final =>
+  (readReturn signature invocation final (resultTags _ answer.value)).map
+    (fun v => (v.value.1.toNat, v.value.2.1.toNat, v.value.2.2.1.toNat))) == some (12, 34, 56)
+
+end WriteOnly
 end Silmaril.X86.ABI.SysV.Examples

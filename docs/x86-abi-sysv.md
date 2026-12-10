@@ -134,6 +134,17 @@ performs no callee load. `observeOutput_written` proves recovery after
 `Process.Memory.writeBytes` without requiring read permission or prior
 backing. `readReturn` uses this observation and still checks the RAX echo.
 
+The [write-only fixture](../Silmaril/X86/ABI/SysV/Examples/Defs.lean)
+has no explicit arguments. The link at RSP 4088 is readable. RDI is
+8192, the base of a disjoint write-only 24-byte buffer without initial
+backing. `Examples.WriteOnly.realizes` proves that every admitted entry
+for this signature can produce the three longs 12, 34 and 56 via
+`writeBytes` and a return-state update. `Examples.WriteOnly.fixture`
+proves the concrete entry, successful production, the full postcondition
+with an empty body-write footprint, denial of ordinary result-buffer
+reads and recovery of the typed result. This is a witness at the call
+boundary, without an instruction-execution claim.
+
 ## Variadic calls
 
 [Varargs.Defs](../Silmaril/X86/ABI/SysV/Varargs/Defs.lean) uses the native
@@ -287,4 +298,7 @@ child, a mixed child starting at byte four, materialized offsets, stack
 advancement, copy independence and values. With one named int, the GP
 offset advances from 8 to 24 after the record union, to 32 after a long,
 and to 48 after the reversed union. The FP and overflow cursors stay put.
+For fixed calls, disassembly showed `take_u(U, int)` receiving the union
+in RDI/RSI and the integer in EDX. `make(int)` received EDI and returned
+RAX/RDX. `echo_r(R)` used RDI and RAX.
 The Lean examples distinguish executable guards from kernel-checked examples.
