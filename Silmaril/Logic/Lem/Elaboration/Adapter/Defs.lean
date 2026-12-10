@@ -21,6 +21,16 @@ abbrev ExpressionHook (w : World) :=
     (ls : List String) → (Γ : Ctx ps.length ls.length) →
     (e : Surface.Expr) → Option (Ty ps.length) → Option (Check (Synth w ns ps ls Γ e.val))
 
+/-- Optional tuple grouping of local variables, indexed by the same
+context as the original expression interface. -/
+abbrev KeyExpressionHook (w : World) :=
+  (ns : Namespace) → (ps : List String) → Recur w ns ps →
+    (ls : List String) → (Γ : Ctx ps.length ls.length) → Shape.Locals Γ →
+    (e : Surface.Expr) → Option (Ty ps.length) → Option (Check (Synth w ns ps ls Γ e.val))
+
+def ExpressionHook.withoutKeys {w} (hook : ExpressionHook w) : KeyExpressionHook w :=
+  fun ns ps go ls Γ _ => hook ns ps go ls Γ
+
 /-- Extend the independent lowering rules using the policy fixed at startup.
 An ordinary derivation of `Lowers` needs no policy entry. -/
 def Checked.adapt {w : World} {ns : Namespace} {ps ls : List String}
@@ -59,6 +69,9 @@ structure Hooks (policy : Option Rules) (types : TypeModel) where
     fun _ _ _ _ _ _ _ => none
   expression : (w : World) → w.rules = policy → w.types = types → ExpressionHook w :=
     fun _ _ _ _ _ _ _ _ _ _ => none
+  /-- Try the context-sensitive route first within this component. -/
+  expressionKeys : (w : World) → w.rules = policy → w.types = types → KeyExpressionHook w :=
+    fun _ _ _ _ _ _ _ _ _ _ _ => none
   /-- Suggest a scheme for an unsigned, unresolved body without annotations.
   The first proposal commits to checking the original body at that scheme. -/
   propose : (w : World) → w.rules = policy → w.types = types →
@@ -79,12 +92,17 @@ def Hooks.runInstall {r D} (h : Hooks r D) (w : World) (hr : w.rules = r) (hd : 
     Option (Check (CheckedInstallation w s d p)) :=
   h.installStep w hr hd s d p go <|> (h.install w hr hd s d p go).map (·.map Installation.checked)
 
+def Hooks.runExpression {r D} (h : Hooks r D) (w : World) (hr : w.rules = r) (hd : w.types = D) :
+    KeyExpressionHook w := fun ns ps go ls Γ δ e hint =>
+  h.expressionKeys w hr hd ns ps go ls Γ δ e hint <|> h.expression w hr hd ns ps go ls Γ e hint
+
 def Hooks.forward {w v : World} (h : Hooks w.rules w.types) (f : Extension w v) :
     Hooks v.rules v.types where
   plan := h.plan
   install a hr hd := h.install a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   installStep a hr hd := h.installStep a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   expression a hr hd := h.expression a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  expressionKeys a hr hd := h.expressionKeys a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   propose a hr hd := h.propose a (hr.trans f.rules_eq) (hd.trans f.types_eq)
 
 def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
@@ -94,6 +112,12 @@ def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
     a.runInstall w hr hd s d p go <|> b.runInstall w hr hd s d p go
   expression w hr hd ns ps go ls Γ e hint :=
     a.expression w hr hd ns ps go ls Γ e hint <|> b.expression w hr hd ns ps go ls Γ e hint
+  -- If neither supplies a keyed result, leave ordinary dispatch to
+  -- runExpression. An earlier ordinary answer still beats a later keyed one.
+  expressionKeys w hr hd ns ps go ls Γ δ e hint :=
+    a.expressionKeys w hr hd ns ps go ls Γ δ e hint <|>
+      (b.expressionKeys w hr hd ns ps go ls Γ δ e hint).map fun x =>
+        (a.expression w hr hd ns ps go ls Γ e hint).getD x
   propose w hr hd ns e := a.propose w hr hd ns e <|> b.propose w hr hd ns e
 
 /-- A combined policy admits independent derivations from either adapter.

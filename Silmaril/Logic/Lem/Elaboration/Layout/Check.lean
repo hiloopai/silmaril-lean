@@ -47,9 +47,13 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
         if ok : s.validAlias x.val ascii then do
           if enabled : s.adapted then
             let ⟨sig, hs⟩ ← signatureIn s.visible fuel ty
-            return ⟨(s.specify x.val ascii sig (some ty.body), []), .scopedSpec enabled fresh ok hs⟩
+            let shape := Shape.annotation s.visible sig.params fuel ty.body sig.result
+            let key := shape.map fun z => Shape.Binding.mk sig.scheme z.val
+            return ⟨(s.specify x.val ascii sig (some ty.body) key, []), .scopedSpec enabled fresh ok hs shape⟩
           let ⟨sig, hs⟩ ← signature fuel ty
-          return ⟨(s.specify x.val ascii sig (some ty.body), []), .spec fresh ok hs⟩
+          let shape := Shape.annotation (.mk [] [] []) sig.params fuel ty.body sig.result
+          let key := shape.map fun z => Shape.Binding.mk sig.scheme z.val
+          return ⟨(s.specify x.val ascii sig (some ty.body) key, []), .spec fresh ok hs shape⟩
         else reject x.span "invalid or conflicting ASCII alias"
       else reject x.span s!"duplicate or late signature for {repr x.val}"
     | .value (.plain _ b), ht =>

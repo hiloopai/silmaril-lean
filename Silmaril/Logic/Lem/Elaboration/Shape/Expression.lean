@@ -1,0 +1,99 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+public import Silmaril.Logic.Lem.Elaboration.Shape.Result
+
+/-! # Evidence of source grouping at a checked expression type -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration.Shape
+open Core (Ctx Ty)
+variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- This determines grouping at an independently checked carrier.
+Local binders shadow canonical keys. Substitution of a bare global
+requires a uniquely recoverable key for each instance argument. -/
+inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
+    (Γ : Ctx ps.length ls.length) (δ : Locals Γ) : Surface.ExprNode → Ty ps.length → Prop where
+  | clear {e a} : TupleShape.clear a → Grouping w ns ps ls Γ δ e a
+  | localKey {p i x} : ls.finIdxOf? p.root.val = some i → p.rest = [] → δ i = some x →
+      Grouping w ns ps ls Γ δ (.ident p) x.val
+  | globalKey {p k entry x} (σ : Fin entry.1.arity → Ty ps.length) :
+      ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
+      w.lookup k = some entry → ns.schemeKey k entry.1 = some x →
+      (∀ i, TupleShape.clear (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
+  | paren {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
+  | block {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
+  | typed {e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ (.typed e t) a
+  | tuple {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
+      2 ≤ es.length → (∀ i, Grouping w ns ps ls Γ δ (es.get i).val (ks i)) →
+      Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
+  | ite {c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
+      Grouping w ns ps ls Γ δ (.ite c t f) a
+
+def Of (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
+    Judgment Γ := fun δ e _ x => Grouping w ns ps ls Γ δ e x.val
+
+/-- Split only as many products as the original source arity requires.
+The last component may itself be a tuple. -/
+def split {n} : Nat → Ty n → Option (List (Ty n))
+  | 1, a => some [a]
+  | k+2, .prod a b => (split (k+1) b).map (a :: ·)
+  | _, _ => none
+
+def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (p : Surface.Path) (a : Ty ps.length) :
+    Option {x : TupleShape.Key a // Of w ns ps ls Γ δ (.ident p) x} :=
+  match hl : ls.finIdxOf? p.root.val with
+  | some i =>
+    if hp : p.rest = [] then
+      match h : δ i with
+      | some x => pack a x.val (Grouping.localKey hl hp h)
+      | none => none
+    else none
+  | none => do
+    let ⟨k, hk⟩ ← (ns.resolve p.root.span (components p)).toOption
+    match found : w.lookup k with
+    | none => none
+    | some c =>
+      match hx : ns.schemeKey k c.1 with
+      | none => none
+      | some x => do
+        let ⟨σ, _⟩ ← (arguments c.1 a p.root.span).toOption
+        if known : ∀ i, TupleShape.clear (σ i) then
+          pack a (x.val.subst σ) (Grouping.globalKey σ hl hk found hx known)
+        else none
+
+def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) →
+    Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
+  | 0, _, _ => none
+  | fuel+1, e, a =>
+    if h : TupleShape.clear a then some ⟨TupleShape.ofClear a h, .clear h⟩ else
+    let go := readNode w ns ps ls Γ δ fuel
+    match e with
+    | .ident p => reference w ns ps ls Γ δ p a
+    | .paren t => (go t.val a).map fun x => ⟨x.val, .paren x.property⟩
+    | .block t => (go t.val a).map fun x => ⟨x.val, .block x.property⟩
+    | .typed _ t => (annotation ns ps fuel t a).map fun x => ⟨x.val, .typed x.property⟩
+    | .tuple es =>
+      if width : 2 ≤ es.length then do
+        let ts ← split es.length a
+        let xs ← (gather (α := fun i : Fin es.length => {y // Grouping w ns ps ls Γ δ (es.get i).val y})
+          fun i => do
+            let some b := ts[i.val]? | reject default "tuple arity mismatch"
+            let some x := go (es.get i).val b | reject default "unknown tuple grouping"
+            return ⟨x.val.val, x.property⟩).toOption
+        let ks := fun i => (xs i).val
+        pack a _ (Grouping.tuple ks width fun i => (xs i).property)
+      else none
+    | .ite _ t f => do
+      let ⟨x, h⟩ ← go t.val a
+      let ⟨y, g⟩ ← go f.val a
+      if eq : y = x then return ⟨x, .ite h (eq ▸ g)⟩ else none
+    | _ => none
+
+def read (fuel : Nat) : Reader w ns ps ls Γ (Of w ns ps ls Γ) :=
+  fun δ e a _ => readNode w ns ps ls Γ δ fuel e a
+
+end Silmaril.Logic.Lem.Elaboration.Shape
