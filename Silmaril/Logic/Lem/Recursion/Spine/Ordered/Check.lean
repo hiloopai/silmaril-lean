@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Defs
+import Silmaril.Proofs.Logic.Lem.Recursion.Spine.Ordered.Constant
 
 /-! # Recognizing and checking the original ordered clauses -/
 
@@ -92,6 +93,19 @@ def checkTemplate (src : Source.Binding) (go : Elaboration.Recur w s.visible ps)
     | some (fn, e) =>
       let u ← Elaboration.requireType e.span t (← go [Source.name src] (one t) e (some t))
       return ⟨a, .whole pos e ⟨fn, h⟩ u.term, fun _ hc => List.mem_singleton.mp hc ▸ u.lowers⟩
+
+theorem constant_implements {F : Fragment} {n : Nat} {a t : Ty n} (p : Focus a t) (u : Term F (one t) t)
+    (q : Compiled (constant p u)) (data : Hom Data.fragment F) (lists : Hom Lists.fragment F) :
+    (constant p u).Implements data lists q.base :=
+  Proofs.constant_implements p u q data lists
+
+/-- A whole right-hand side needs no fold. The derivation of the
+base already excludes every reference to the fresh function. -/
+def Template.body {v : Elaboration.Frame} :
+    {a t : Ty ps.length} → (k : Template v s src ps a t) → Compiled k.arms →
+      {u : Term v.frag Fin.elim0 t // k.arms.Implements v.data v.lists u}
+  | _, _, .whole pos _ _ u, q => ⟨q.base, constant_implements pos u q _ _⟩
+  | _, _, _, q => ⟨q.body v.data v.lists, q.implements _ _⟩
 
 structure Certified (w : World) (s : Scope) (src : Source.Binding) where
   plan : Plan w.frame s src

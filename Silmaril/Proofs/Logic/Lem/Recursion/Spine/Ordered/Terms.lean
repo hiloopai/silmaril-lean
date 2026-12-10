@@ -41,12 +41,6 @@ theorem dispatch_eval (δ : TyEnv n) (ρ : Env δ Γ)
   erw [inspect_eval data lists M hd hl]
   rfl
 
-theorem weaken_eval (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Fin.elim0 t) :
-    (weaken u).eval M δ ρ = u.value M δ := by
-  unfold weaken Term.value
-  rw [eval_rename]
-  exact congrArg _ (funext fun i => i.elim0)
-
 theorem supply_eval (N : Model (F.sum (decl t))) (δ : TyEnv n)
     (c : Term F (rowCtx a t) (.arr a b)) (x : Val δ a) (xs : List (Val δ a)) :
     (supply c).eval N δ (((emptyEnv δ).push x).push xs) =

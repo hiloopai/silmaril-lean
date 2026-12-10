@@ -167,11 +167,11 @@ def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t
           if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
             if Spine.Ordered.handles b then
               (Spine.Ordered.lowerWith w s go b).bind fun x =>
-                let u := x.compiled.body w.data w.lists
+                let ⟨u, implements⟩ := x.plan.code.body x.compiled
                 let f := Elaboration.Extension.add w _ x.plan.sig.scheme u x.plan.fresh
                 let cs := x.plan.code.premises
                 have step : Spine.Ordered.Step t w.frame s d p (x.plan.output u) cs :=
-                  ⟨ts, b, x.plan, u, src, ok.1, ok.2, rfl, ⟨x.compiled⟩, x.compiled.implements _ _, rfl⟩
+                  ⟨ts, b, x.plan, u, src, ok.1, ok.2, rfl, ⟨x.compiled⟩, implements, rfl⟩
                 .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ (.inr step))
                   x.children)
             else

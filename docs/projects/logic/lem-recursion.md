@@ -271,6 +271,42 @@ replacements. The examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
 
+### Paired lists and wrappers
+
+For [`List.zip`][zip] and [`List_extra.zipSameLength`][zipsame], the
+[ordered checker][orderedcheck] accepts a pair of list parameters in
+declaration order. The first row matches two cons patterns. An
+optional row matches two empty lists. A final wildcard is required.
+Each row retains both inputs. The pattern names and the parameters
+must be distinct. The first list supplies the smaller argument and
+the second argument may vary. The wildcard is checked in the outer
+scope, even when an imported name matches a cons binder.
+
+[`Template.Equations`][ordereddefs] selects an original checked row
+by the two constructors. In particular, a short input to
+`zipSameLength` can reach `failwith` under an already constructed
+prefix. The [library equations][extraeq] leave that value open. The
+designated list value of `failwith` is empty. This supplies no
+guarantee that a target printer or an executable exception agrees
+on unequal lengths.
+
+[`splitAtAcc`][splitat] decreases its third argument. Its `let rec`
+wrapper `splitAt` has no recursive occurrence. For a whole right-hand
+side with a list domain the checker recovers a term in the old
+fragment and publishes it directly. A genuine recursive occurrence
+cannot pass that check. The termination directive supplies no evidence.
+
+[`Spine.Ordered.Template.targets_iff`][orderedthms] equates target
+satisfaction with the row equations for **any** candidate and standard
+data and list primitives. `Source.standard_targets` returns
+`Ordered.RealizedAt` for these forms, including the expression
+derivations, the structural certificate and the semantic body witness.
+`Ordered.Plan.portable` transports that witness through later
+extensions under the same hypotheses as `Origin.portable_of_implements`.
+The [Standard clients][orderedtests] include the selected printer
+declarations and a nonempty mismatch value that detects accidental
+truncation or capture.
+
 ### Well-founded descent on user datatypes
 
 For a linked group use [`Nominal.order`][nominal] with a realization of the
@@ -499,7 +535,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
@@ -605,3 +641,11 @@ This replay inspects generated scripts without running either prover.
 [isaundef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
 [holfail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
 [isafail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69
+[zip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L959-L967
+[zipsame]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L146-L156
+[splitat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L623-L647
+[orderedcheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Check.lean
+[ordereddefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Defs.lean
+[orderedthms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Thms.lean
+[orderedtests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Tests.lean
+[extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean

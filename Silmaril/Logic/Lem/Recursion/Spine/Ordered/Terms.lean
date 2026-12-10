@@ -42,6 +42,12 @@ def dispatch (data : Hom Data.fragment F) (lists : Hom Lists.fragment F)
 def weaken {l : Nat} {Δ : Ctx n l} (u : Term F Fin.elim0 t) : Term F Δ t :=
   rename (fun i => i.elim0) u
 
+theorem weaken_eval {I : TypeModel} (M : Model F) (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Fin.elim0 t) :
+    (weaken u).eval M δ ρ = u.value M δ := by
+  unfold weaken Term.value
+  rw [eval_rename]
+  exact congrArg _ (funext fun i => i.elim0)
+
 /-- A checked whole function used unchanged on either list constructor. -/
 def constant (pos : Focus a t) (u : Term F (one t) t) : Arms F a t :=
   ⟨pos, bindSelf u, weaken (bindSelf u)⟩

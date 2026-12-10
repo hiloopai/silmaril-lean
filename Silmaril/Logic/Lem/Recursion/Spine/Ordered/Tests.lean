@@ -89,4 +89,45 @@ private def run (t : Surface.Target) : Check Bool :=
 
 #guard [Surface.Target.hol, .isabelle].all fun t => (run t).toOption == some true
 
+-- An observable mismatch after a prefix. The global xs in
+-- the fallback must stay free of the first pattern's tail binder.
+private def mark := "val (::) : forall 'a. 'a -> list 'a -> list 'a
+let xs = [true]
+val mark : list bool -> list bool -> list bool
+let rec mark l r = match (l, r) with
+  | (x :: xs, y :: ys) -> x :: mark xs ys
+  | ([], []) -> []
+  | _ -> xs
+end"
+
+private def scoped (t : Surface.Target) : Check Bool :=
+  (Lem.Standard.linkSources t [("list.lem", mark), ("client.lem", "open import List
+    let a = mark [false; false] [true]
+    let b = mark [false] [true; true]
+    let c = mark [false] [true]")]).bind fun d => do
+    let read := Spine.Tests.readValue d.development
+    let (a : List Bool) ← read "a" (.list .bool)
+    let (b : List Bool) ← read "b" (.list .bool)
+    let (c : List Bool) ← read "c" (.list .bool)
+    return a == [false, true] && b == a && c == [false]
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (scoped t).toOption == some true
+
+private def rejects (ls why : String) : Bool :=
+  let ss := [("list.lem", ls)]
+  match Lem.Standard.linkSources .hol ss with
+  | .error e => (Elaboration.parseSources ss).isOk && e.message.contains why
+  | .ok _ => false
+
+#guard rejects (mark.replace "mark xs ys" "mark l ys") "decrease"
+#guard rejects (mark.replace "mark xs ys" "(let xs = l in mark xs ys)") "decrease"
+#guard rejects (mark.replace "| _ -> xs" "| _ -> mark l r") "decrease"
+#guard rejects (mark.replace "(l, r)" "(r, l)") "in order"
+#guard rejects (mark.replace "y :: ys" "y :: xs") "distinct"
+#guard rejects (mark.replace "| _ -> xs" "") "wildcard"
+#guard rejects (mark.replace "([], [])" "_") "wildcard"
+#guard rejects "val loop : forall 'a. list 'a -> list 'a
+let rec loop xs = loop xs
+declare termination_argument loop = automatic" "decrease"
+
 end Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests
