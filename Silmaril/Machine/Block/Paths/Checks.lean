@@ -94,6 +94,12 @@ theorem interrupted (k : Terminal State) : run (some k) ⟨bank, 0, bit⟩ es y 
   rw [split]
   simp [whole, src, Source.code, sequence, seq, idle, ISA.occurrence, ISA.here, machine, and_comm]
 
+example (k : Terminal State) :
+    Trace.Runs (system (machine (some k)).here (machine (some k)).dispatch).step
+      (.ok ⟨bank, 0, bit⟩) [0, 1] (.error k) :=
+  ISA.regions_runs (rs := fun _ : Unit => graph) (id := ()) (wired (some k))
+    ((interrupted bank bit _ _ k).mpr ⟨rfl, rfl⟩)
+
 /-- Same abstract fallthrough label, wrong concrete bank. -/
 example : ¬ ({ machine none with advance := fun a n => (!a.1, a.2 + n) }).Valid
     (fun _ => True) (src .suffix).code ⟨bank, 1, bit⟩ := by

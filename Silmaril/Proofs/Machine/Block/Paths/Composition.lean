@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.Block.Paths.Defs
+public import Silmaril.Machine.Trace
 
 @[expose] public section
 namespace Silmaril.Machine.Block.Paths.Proofs
@@ -94,6 +95,21 @@ theorem valid_cut {suffix : List (Occurrence L I)} (h : M.Valid post (code ++ su
 theorem sequence_post (h : M.Valid post code s)
     (run : sequence M.occurrence code s es (.ok t)) : post t :=
   valid_cut (suffix := []) (by simpa using h) run
+
+theorem steps_runs {n : Nat} (run : M.steps n s es y) :
+    Trace.Runs (system M.here M.dispatch).step (.ok s) es y := by
+  induction n generalizing s es with
+  | zero => obtain ⟨rfl, rfl⟩ := run; exact .refl _
+  | succ n ih =>
+    rcases run with ⟨t, xs, ys, edge, tail, rfl⟩ | ⟨k, edge, rfl⟩
+    · exact .cons edge (ih tail)
+    · exact .single edge
+
+theorem firstExit_runs {m : Semantics.Region.TransitionSystem S L E T} {U : L → Prop}
+    (run : Semantics.Region.FirstExit m U s es t) : Trace.Runs m.step s es t := by
+  induction run with
+  | leave _ edge _ => exact .single edge
+  | step _ edge _ ih => exact .cons edge ih
 
 variable (here : S → L) (U : L → Prop)
 

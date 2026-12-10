@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.Block.Paths.Defs
+public import Silmaril.Machine.Trace
 import Silmaril.Proofs.Machine.Block.Paths.Composition
 
 /-! # Finite path comparison on admitted inputs -/
@@ -50,6 +51,12 @@ theorem prefix_simulation {suffix : List (Occurrence L I)}
     sequence M.occurrence code s = M.steps code.length s :=
   Proofs.prefix_simulation h
 
+/-- A source prefix has a dispatch run with the same log and tagged endpoint. -/
+theorem prefix_runs {suffix : List (Occurrence L I)}
+    (h : M.Valid post (code ++ suffix) s) (run : sequence M.occurrence code s es y) :
+    Trace.Runs (system M.here M.dispatch).step (.ok s) es y :=
+  Proofs.steps_runs (prefix_simulation h ▸ run)
+
 /-- Both directions for the specified number of dispatches, short-circuiting terminals. -/
 theorem sequence_simulation (h : M.Valid post code s) :
     sequence M.occurrence code s = M.steps code.length s :=
@@ -87,6 +94,12 @@ theorem regions_iff {rs : R → Region S L B} {id : R} (w : M.Wired src (rs id))
       (rs id).admit s ∧ first M.here (rs id).support M.dispatch s es y := by
   unfold regions
   exact and_congr_right fun h => by rw [region_composition w h]
+
+/-- Forget the boundary restriction to compose dispatch runs at a common state. -/
+theorem regions_runs {rs : R → Region S L B} {id : R}
+    (w : M.Wired src (rs id)) (run : M.regions src rs id s es y) :
+    Trace.Runs (system M.here M.dispatch).step (.ok s) es y :=
+  Proofs.firstExit_runs ((regions_iff w).mp run).2
 
 end ISA
 end Silmaril.Machine.Block.Paths

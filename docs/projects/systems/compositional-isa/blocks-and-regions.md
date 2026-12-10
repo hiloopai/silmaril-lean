@@ -41,6 +41,7 @@ of the supplied image are adapter obligations.
 | `block_simulation`, `sequence_simulation`, `prefix_simulation` | Source and PC dispatch for the specified number of instructions, ending early on a terminal. A prefix can be observed even without a completed suffix. |
 | `sequence_append`, `valid_cut`, `sequence_post` | Resumption at the actual intermediate state and the postcondition on normal completion. |
 | `block_first`, `region_composition`, `regions_iff` | Finite first boundaries of instruction dispatch and, respectively, one exiting path or the routed block family. |
+| `prefix_runs`, `regions_runs` | A [`Machine.Trace.Runs`][runs] witness over instruction dispatch with the same events and tagged endpoint. This projection forgets the boundary restriction. |
 
 `Op S E T` keeps `List E` with either `.ok s` or a tagged fault, stop or
 unsupported outcome carrying `T`. In the lifted [first-exit system][region],
@@ -49,11 +50,6 @@ successors. A missing decode has no dispatch rule and cannot satisfy the
 certificate at a reached occurrence. A decoded unsupported instruction can
 report its own terminal. The laws imply neither progress nor inhabited entry
 domains. They compare the same state and event types on both sides.
-
-For a memory adapter, include handler state in `S`, observable failure state
-in `T` and command/reply pairs in `E`. Keep abort replies in the log even if
-the instruction turns one into a fault. `effects_append` projects concatenated
-logs to the union of the effects selected by a predicate on events.
 
 The [checks][checks] use two banks with the same abstract offsets. Two flips
 followed by a branch exit at offset 3 or 4. Direct entry at offset 1 flips
@@ -153,6 +149,24 @@ alone cannot let another thread change a later reply. Expose resumable cuts
 with the intermediate state wherever interleaving is admitted, or prove the
 environment cannot intervene there. See [memory and scheduling](memory.md).
 
+### Interface for a memory adapter
+
+The path laws leave `E` arbitrary. For a single thread, use
+[`FreeI I A`][free] with local terminal results in `A`. With a logging
+handler, [`Supported.run`][run] returns the result and updated handler state
+including the chronological log. Use `Sigma I.Reply` as the event type.
+Emit only the new suffix when the initial log is nonempty. Retain abort
+replies and the observable handler state even on failure. `effects_append`
+projects concatenated logs to the union of the selected effects.
+
+For interleaving, a transition `H tid c s r s'` advances just that thread
+from `request c k` to `k r` and emits `(tid, ⟨c, r⟩)`. Compose such runs
+with [`Runs.append`][runs] at the same shared state and **all** thread
+continuations. The checked dispatch witnesses above have instruction steps.
+A request-level comparison still needs a simulation preserving those finer
+cuts, including prefixes of instructions that have yet to retire. Neither
+instruction nor block atomicity follows from equality of completed logs.
+
 ### Extending the comparison to loops
 
 First replace rank induction for finite runs by induction on execution
@@ -215,6 +229,9 @@ for changes of state or observation are still a proposal.
 [paths]: ../../../../Silmaril/Machine/Block/Paths/Defs.lean
 [laws]: ../../../../Silmaril/Machine/Block/Paths/Thms.lean
 [checks]: ../../../../Silmaril/Machine/Block/Paths/Checks.lean
+[runs]: ../../../../Silmaril/Machine/Trace.lean
+[free]: ../../../../Silmaril/Machine/MemInterface/V2/Free/Defs.lean
+[run]: ../../../../Silmaril/Machine/MemInterface/Supported/Defs.lean
 [arch]: arch-fragments.md#the-generic-api
 [families]: ../../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
 [control]: ../../../../Silmaril/Machine/RegisterFragment/Control/Defs.lean
