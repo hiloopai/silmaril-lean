@@ -5,7 +5,8 @@ string and byte-to-text decoders. It covers the categories of decoders with
 their renamings, the graph-extension order with its lattices, and coverage
 predicates. Import a topic's `Thms` header for its laws. Import
 [`Silmaril.Formats.TextDecoder.Examples`](../../Silmaril/Formats/TextDecoder/Examples.lean)
-for everything plus regression examples.
+for everything plus regression examples. For a tutorial across the Unicode, alphabet and
+legacy charset families, see the [text-encoding guide](text/encoding.md).
 
 | module | contents |
 |--------|----------|
