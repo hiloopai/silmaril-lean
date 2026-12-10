@@ -16,6 +16,7 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Relations
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 
@@ -156,8 +157,14 @@ private theorem program_decl {p : P (List Decl)} {d}
       · exact class_produces (classBlock_sound ⟨s,g,he⟩ hy)
       · exact class_produces (inst_sound (b := false) ⟨s,g,he⟩ hy)
       · exact class_produces (inst_sound (b := true) ⟨s,g,he⟩ hy)
-      · repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
-        cases hy; cases hf
+      · obtain ⟨_,_,ht,hy⟩ := step (fun _ _ _ => targets_sound) hy
+        obtain ⟨_,_,hr,hy⟩ := step (sepBy_sound relation_sound) hy
+        obtain ⟨_,_,hc,hy⟩ := step (sepBy_sound rule_sound) hy
+        cases hy
+        obtain ⟨_,ha⟩ := separated_covers hr (fun _ _ _ => relation_covers)
+        obtain ⟨_,hb⟩ := separated_covers hc (fun _ _ _ => rule_covers)
+        have hh := covers_join (covers_one ⟨g,he⟩ (by simp)) hb (by have := targets_le ht; have := ha.1; omega)
+        exact ⟨rfl,⟨_,hh⟩,fun _ _ => .relations ⟨s,g,he⟩ ht hr hc⟩
       · repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
         cases hy; cases hf
       · exact claim_sound (c := .assertion) ⟨s,g,he⟩ hy

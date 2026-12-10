@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
-public import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Relations.Thms
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Program

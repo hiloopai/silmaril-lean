@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Defs
-public import Silmaril.Logic.Lem.Surface.Parser.Schemes.Defs
-public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Defs
+public import Silmaril.Logic.Lem.Surface.Parser.Relations.Defs
 
 /-! # Lem declarations and mixed files -/
 
@@ -62,12 +61,14 @@ inductive ClassBlock (ts : Array Token) : Nat → DeclNode → Nat → Prop wher
 def claimWord : ClaimKind → String
   | .lemma => "lemma" | .theorem => "theorem" | .assertion => "assert"
 
-/-- Extend module files with types, schemes, classes, instances, values and claims, including inside
-nested modules. The old module productions remain usable without conversion. -/
+/-- Mix declaration forms at any depth of module nesting. The old module productions remain usable without conversion. -/
 inductive ProgramItem (ts : Array Token) : Nat → Decl → Nat → Prop where
   | moduleItem {i d j} : ModuleItem ts i d j → ProgramItem ts i d j
   | spec {i j k l m s x a t} : SymbolAt ts i "val" → NameSyntax ts (i+1) x j → AsciiSyntax ts j a k →
       SymbolAt ts k ":" → SchemeSyntax ts (k+1) t l → DeclRange ts i l m s → ProgramItem ts i ⟨s,.spec x a t⟩ m
+  | relations {i j k l m s f rs cs} : SymbolAt ts i "indreln" → TargetsSyntax ts (i+1) f j →
+      Separated ts "and" (RelationSyntax ts) j rs k → Separated ts "and" (RuleSyntax ts) k cs l →
+      DeclRange ts i l m s → ProgramItem ts i ⟨s,.relations f rs cs⟩ m
   | classItem {i j k s d} : ClassBlock ts i d j → DeclRange ts i j k s → ProgramItem ts i ⟨s,d⟩ k
   | types {i j k s ds} : SymbolAt ts i "type" → Separated ts "and" (TypeDefSyntax ts) (i+1) ds j →
       DeclRange ts i j k s → ProgramItem ts i ⟨s,.types ds⟩ k
@@ -90,6 +91,7 @@ inductive ProgramDecl : DeclNode → Prop where
   | value {v} : ProgramDecl (.value v)
   | claim {c f x e} : ProgramDecl (.claim c f x e)
   | spec {x a t} : ProgramDecl (.spec x a t)
+  | relations {f rs cs} : ProgramDecl (.relations f rs cs)
   | classDef {b x p ms} : ProgramDecl (.classDef b x p ms)
   | instanceDef {b q p t vs} : ProgramDecl (.instanceDef b q p t vs)
   | alias {x p} : ProgramDecl (.moduleAlias x p)

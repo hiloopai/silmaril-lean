@@ -37,6 +37,7 @@ public def positive : List String := [
   "lemma p : forall x (y IN s). exists z. x --> y || z && true",
   "assert {} p : true theorem non_exec p : false",
   "indreln [r : t;] and [s : t; f : t; g : u] c : forall (x:t) y. true ==> r x y",
+  "indreln [r : forall 'a . C 'a] rr : forall (x:t) y. f x = y ==> r (f x) y and ss : forall. true ==> r",
   "indreln [r : t witness type W; check ok; f : t] c : forall. true ==> r",
   "declare set_flag a = b declare {hol} rename module = A",
   "declare rename module A = B declare ascii_rep type T = `T`",
@@ -88,6 +89,8 @@ public def negative : List String := [
   "let x = #'ab'", "let x = `a\nb`", "let x = #0\n", "let x = 1\r\n",
   "# 4611686018427387904\nlet x = 1", "let x = \"\\999\"",
   "declare hol target_rep function f = infix left_assoc 4611686018427387904 `x`",
+  "indreln [r : forall 'a . C 'a;] rr : forall. true ==> r",
+  "indreln [r : t; f : u;] rr : forall. true ==> r",
   "indreln [r : t]", "indreln [r : t check k;] r0 : forall. true ==> r",
   "declare hol target_rep function f = let g x = x", "declare {hol} target_rep type t = u",
   "declare coq target_rep module M = `m`", "declare rename f = g", "lemma p = false"

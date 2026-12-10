@@ -22,7 +22,7 @@ open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser Lexer
 
 variable {ts : Array Token} {i j : Nat} {u : Cursor}
 
-private abbrev keywords := ["class","instance","default_instance","let","val","type","module","open","include","import","assert","lemma","theorem"]
+private abbrev keywords := ["indreln","class","instance","default_instance","let","val","type","module","open","include","import","assert","lemma","theorem"]
 private def DeclStart (ts : Array Token) (i : Nat) := ∃ s ∈ keywords, SymbolAt ts i s
 
 private theorem action_first {a} (h : ActionSyntax ts i a j) : DeclStart ts i := by
@@ -45,7 +45,7 @@ private theorem program_first {d} (h : ProgramItem ts i d j) : DeclStart ts i :=
     | inst ht =>
       have hc (b : Bool) : instanceWord b ∈ keywords := by cases b <;> decide
       exact ⟨_,hc _,ht⟩
-  | spec ht | types ht | body ht => exact ⟨_,by decide,ht⟩
+  | relations ht | spec ht | types ht | body ht => exact ⟨_,by decide,ht⟩
   | backends h => exact action_first h
 
 private abbrev BlockEnd (ts : Array Token) (i : Nat) := (∃ s, At ts i .eof s) ∨ SymbolAt ts i "end"
