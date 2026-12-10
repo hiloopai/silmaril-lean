@@ -133,8 +133,11 @@ From the repository root with the pinned Lean toolchain, run
 ```sh
 m=Silmaril.Machine.ArchFragment.X86.X87State
 lake build --wfail +$m.Checks +$m.Stack.Checks +$m.Pure.Checks +$m.Memory.Checks
-lake env leanchecker Silmaril.Machine.ArchFragment.X87State "$m" \
-  Silmaril.Proofs.Machine.ArchFragment.X86.X87State
+git ls-files 'Silmaril/Machine/ArchFragment/X87State/*.lean' \
+  'Silmaril/Machine/ArchFragment/X86/X87State/*.lean' \
+  'Silmaril/Proofs/Machine/ArchFragment/X86/X87State/*.lean' |
+  sed -e 's/\.lean$//' -e 's|/|.|g' |
+  lake env xargs -n 1 -P 4 leanchecker --verbose
 ```
 
 The [kernel examples][checks] exercise both directions of TOP wraparound and
