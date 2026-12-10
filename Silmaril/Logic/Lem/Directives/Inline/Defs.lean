@@ -33,6 +33,19 @@ def apply (f : Term F Γ (.arr a b)) (x : Term F Γ a) : Term F Γ b :=
   | .lam t => subst (Fin.cases x Term.var) t
   | _ => .app f x
 
+/-- Expose a lambda body. Weaken any other term before applying it
+to index zero so its free variables keep their original binders. -/
+def etaBody (f : Term F Γ (.arr a b)) : Term F (Γ.push a) b :=
+  match f with
+  | .lam u => u
+  | _ => .app (rename (shift Γ a) f) (.var 0)
+
+/-- Introduce all missing trailing formals, stopping at the first
+non-arrow result. Higher-order arguments themselves are unchanged. -/
+def eta {d : Nat} {Γ : Ctx n d} : {a : Ty n} → Term F Γ a → Term F Γ a
+  | .arr _ _, t => .lam (eta (etaBody t))
+  | _, t => t
+
 /-- A replacement at each resolved instance. Identity entries can use a global directly. -/
 abbrev Templates (F G : Fragment) (n : Nat) :=
   (r : Ref F n) → Term G (Fin.elim0 : Ctx n 0) r.type

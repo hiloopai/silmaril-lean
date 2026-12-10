@@ -57,31 +57,34 @@ def known (σ : PartialSizes l k) : NumExpr l → Option (NumExpr k)
   | .add a b => NumExpr.add <$> known σ a <*> known σ b
   | .mul a b => NumExpr.mul <$> known σ a <*> known σ b
 
-/-- Isolate a missing summand. A negative difference or inexact division
-cannot authorize a call because we check the original equation afterwards. -/
+/-- Isolate a missing summand using the caller's ranges. The selector
+still checks the original observations and all callee constraints. -/
 def isolate (σ : PartialSizes l k) (i : Fin l) (lhs : NumExpr l)
-    (rhs : NumExpr k) : Option (NumExpr k) :=
-  Solver.pivot? i (lhs, rhs) <|>
-    match lhs with
-    | .add a b =>
-      (known σ a).bind (fun x => isolate σ i b (Solver.polynomial 1 (Solver.gap x rhs))) <|>
-      (known σ b).bind (fun x => isolate σ i a (Solver.polynomial 1 (Solver.gap x rhs)))
-    | _ => none
+    (rhs : NumExpr k) (cs : List (Constraint k) := []) : Option (NumExpr k) :=
+  match lhs with
+  | .add a b =>
+    let diff := fun t => (known σ t).bind fun x => Solver.width? cs x rhs
+    (diff a).bind (fun y => isolate σ i b y cs) <|>
+    (diff b).bind (fun y => isolate σ i a y cs) <|> Solver.pivot? i (lhs, rhs)
+  | _ => Solver.pivot? i (lhs, rhs)
 
-def fromRanges (σ : PartialSizes l k) (i : Fin l) : Constraint l → Option (NumExpr k)
-  | .eq a b => (known σ b).bind (isolate σ i a) <|> (known σ a).bind (isolate σ i b)
+def fromRanges (σ : PartialSizes l k) (i : Fin l) (c : Constraint l)
+    (cs : List (Constraint k) := []) : Option (NumExpr k) :=
+  match c with
+  | .eq a b => (known σ b).bind (isolate σ i a · cs) <|> (known σ a).bind (isolate σ i b · cs)
   | .le .. => none
 
 /-- Propagate independent pivots through declared equations. Inequalities
 never choose an otherwise undetermined parameter. -/
-def propagate (rs : List (Constraint l)) (es : Solver.Equations l k) :
-    Nat → PartialSizes l k → Option (Fin l → NumExpr k)
-  | 0, _ => none
-  | fuel+1, σ =>
-    let next := _root_.Vector.ofFn fun i => σ i <|> es.findSome? (fun e => isolate σ i e.1 e.2)
-      <|> rs.findSome? (fromRanges σ i)
+def propagate (rs : List (Constraint l)) (es : Solver.Equations l k)
+    (fuel : Nat) (σ : PartialSizes l k) (cs : List (Constraint k) := []) : Option (Fin l → NumExpr k) :=
+  match fuel with
+  | 0 => none
+  | fuel+1 =>
+    let next := _root_.Vector.ofFn fun i => σ i <|> es.findSome? (fun e => isolate σ i e.1 e.2 cs)
+      <|> rs.findSome? (fromRanges σ i · cs)
     if h : ∀ i : Fin l, (next[i.val]).isSome then some fun i => (next[i.val]).get (h i)
-    else propagate rs es fuel fun i => next[i.val]
+    else propagate rs es fuel (fun i => next[i.val]) cs
 
 end Candidate
 
@@ -121,7 +124,7 @@ def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n
     (sp : Surface.Span) : Check (Match s cs obs) := do
   let candidates := obs.foldl (fun acc e => acc.append (collect e.1 e.2)) ({} : Slots m l n k)
   let some σ := Solver.solve? cs candidates.sizes <|>
-      Candidate.propagate s.ranges candidates.sizes l (fun _ => none)
+      Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs
     | reject sp "undetermined or inconsistent numeric instance"
   let τ ← Elaboration.gather fun i =>
     match candidates.types.lookup i with

@@ -12,6 +12,8 @@ import urllib.request
 REV = "adc218676eef25575469234709c2d87185ca223a"
 ROOT = "Silmaril.Machine.ArchFragment.X86.StateImage"
 HEADERS = {
+    "arch/x86/include/asm/user.h": "cc58e10aec81cf75a69c3584b8383d7e797a862c0acb32c852db993ac17e6bc6",
+    "arch/x86/include/uapi/asm/elf.h": "a2ec0e58278aeac9ae298635ded4a72cd36a6f27f77bbcfc9a5b4ceeef0bd602",
     "arch/x86/include/asm/fpu/types.h": "6d4584fbeed4ddb914564f36bac4f5d4da9658c8845852d501ad6eed53889bd0",
     "arch/x86/include/asm/ptrace.h": "06fb684678105d2ba00cb8c4adbc4fc49ca6f1c3f71c8bd3bfd816fa01b74f3b",
     "arch/x86/include/asm/user_64.h": "adbcd49103f151d32046e17222b8eafc30777ad34bfa1699063f3f12d175b025",
@@ -28,6 +30,10 @@ PRELUDE = """
 #include <stddef.h>
 _Static_assert(sizeof(long) == 8 && sizeof(void *) == 8, "LP64");
 #define __user
+#define __packed __attribute__((packed))
+#define _fpstate _fpstate_64
+#define USER_XSTATE_FX_SW_WORDS 6
+typedef unsigned char u8;
 #define sigcontext sigcontext_64
 typedef unsigned long long __u64, u64;
 typedef unsigned int __u32, u32;
@@ -45,7 +51,19 @@ STRUCTS = {
     "fred_cs": None, "fred_ss": None, "pt_regs": "ptRegs",
     "user_regs_struct": "userRegs", "user_i387_struct": "FPU.userI387", "user": "user",
     "fregs_state": "FPU.fregs", "fxregs_state": "FPU.fxregs",
-    "_fpx_sw_bytes": None, "_fpstate_64": "FPU.fpstate64",
+    "_fpx_sw_bytes": "XSave.swBytes", "_fpstate_64": "FPU.fpstate64",
+    "xstate_header": "XSave.header", "xregs_state": "XSave.xregsPrefix",
+    "x86_xfeat_component": "XSave.layoutRecord",
+    "user_ymmh_regs": None, "user_xstate_header": "XSave.userHeader",
+    "user_xstateregs": "XSave.userXstate", "_header": "XSave.userHeader",
+    "_ymmh_state": None, "_xstate": "XSave.signalXstate",
+    "reg_128_bit": None, "reg_256_bit": None, "reg_512_bit": None, "reg_1024_byte": None,
+    "ymmh_struct": "XSave.ymmHigh", "avx_512_opmask_state": "XSave.opmasks",
+    "avx_512_zmm_uppers_state": "XSave.zmmHigh", "avx_512_hi16_state": "XSave.high16",
+    "mpx_bndreg": None, "mpx_bndreg_state": "XSave.bounds",
+    "mpx_bndcsr": None, "mpx_bndcsr_state": "XSave.boundsControl",
+    "pkru_state": "XSave.pkruLayout", "cet_user_state": "XSave.cetUser",
+    "xtile_cfg": "XSave.tileConfig", "xtile_data": "XSave.tile",
     "sigaltstack": "altStack", "sigcontext_64": "sigcontext",
     "ucontext": "ucontext", "rt_sigframe": "rtSigframe",
     "elf_siginfo": None, "elf_prstatus_common": "statusCommon", "elf_prstatus": "prstatus",
@@ -75,8 +93,9 @@ def declaration(headers, name):
 def check(tmp):
     headers = "\n".join(source(k, v) for k, v in HEADERS.items())
     c = [PRELUDE] + [declaration(headers, name) for name in STRUCTS]
+    c.append('_Static_assert(offsetof(struct xregs_state, extended_state_area) == 576, "xregs");')
     lean = ["module"]
-    for family in ("Linux", "FPU"):
+    for family in ("Linux", "FPU", "XSave"):
         lean.extend([f"import {ROOT}.{family}.Defs", f"meta import {ROOT}.{family}.Defs"])
     lean += [f"open {ROOT} {ROOT}.Linux", """
 def emit (name : String) (l : Layout) : IO Unit := do

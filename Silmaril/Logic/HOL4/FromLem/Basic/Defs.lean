@@ -38,8 +38,8 @@ theorem neT_not (x y : Value N.families A) :
   erw [neT_true, Bool.not_eq_true', Bool.eq_false_iff]
   exact (eqT_true N A η x y).not.symm
 
-private theorem comparator_heq {X Y : Type} (e : X = Y) (f : X → X → Bool) (g : Y → Y → Bool)
-    (h : ∀ x y, f x y = true ↔ x = y) : HEq f g ↔ ∀ x y, g x y = true ↔ x = y := by
+private theorem comparator_heq (P : Prop → Prop) {X Y : Type} (e : X = Y) (f : X → X → Bool) (g : Y → Y → Bool)
+    (h : ∀ x y, f x y = true ↔ P (x = y)) : HEq f g ↔ ∀ x y, g x y = true ↔ P (x = y) := by
   subst Y
   exact ⟨fun k => eq_of_heq k ▸ h, fun k => heq_of_eq (funext fun x => funext fun y =>
     Bool.eq_iff_iff.mpr ((h x y).trans (k x y).symm))⟩
@@ -47,7 +47,11 @@ private theorem comparator_heq {X Y : Type} (e : X = Y) (f : X → X → Bool) (
 /-- Given the operand carrier, the equality law alone characterizes the curried value. -/
 theorem eqT_heq_iff {X : Type} (e : Value N.families A = X) (g : X → X → Bool) :
     HEq ((eqT A).denote N η) g ↔ ∀ x y, g x y = true ↔ x = y :=
-  comparator_heq e _ g (eqT_true N A η)
+  comparator_heq id e _ g (eqT_true N A η)
+
+theorem neT_heq_iff {X : Type} (e : Value N.families A = X) (g : X → X → Bool) :
+    HEq ((neT A).denote N η) g ↔ ∀ x y, g x y = true ↔ x ≠ y :=
+  comparator_heq Not e _ g (neT_true N A η)
 
 variable {T : Core.TypeModel} {B : Library O} (K : KernelModel O) (std : Standard B K.families)
   (σ : Fin n → Ty O 0) (a : Core.Ty n)

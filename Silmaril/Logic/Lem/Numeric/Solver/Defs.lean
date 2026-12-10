@@ -35,8 +35,62 @@ def usingRange (a b : NumExpr k) : Constraint k → Bool
   | .le u v => usingBound a b u v
   | .eq u v => usingBound a b u v || usingBound a b v u
 
+/-- Orient premises as nonnegative differences. For width synthesis
+only use equations, whose differences vanish. -/
+def rows (equationsOnly : Bool) : Constraint k → List Poly
+  | .le a b => if equationsOnly then [] else [gap a b]
+  | .eq a b => [gap a b, gap b a]
+
+/-- A positive multiple of the original gap, less a nonnegative
+combination of oriented premises. -/
+structure Residual where
+  poly : Poly
+  scale : Nat
+
+namespace Residual
+
+/-- Choose the first coefficient that prevents a direct proof. -/
+def deficit : Poly → Option (Mon × Nat)
+  | .num z => if z < 0 then some (.unit, z.natAbs) else none
+  | .add z m p => if z < 0 then some (m, z.natAbs) else deficit p
+
+def coefficient (m : Mon) : Poly → Int
+  | .num z => if m == .unit then z else 0
+  | .add z m' p => if m == m' then z else coefficient m p
+
+/-- Cancel a negative coefficient by scaling both polynomials to
+the least common multiple of the coefficient magnitudes. -/
+def cancel? (p : Residual) (term : Mon × Nat) (row : Poly) : Option Residual :=
+  let c := (-coefficient term.1 row).toNat
+  let g := Nat.gcd c term.2
+  let b := c / g
+  let a := term.2 / g
+  if b > 0 then
+    some ⟨(p.poly.mulConst b).combine (row.mulConst (-(a : Int))), b * p.scale⟩
+  else none
+
+/-- Breadth-first search. The budget counts visited residuals,
+including repeats. Never keep more pending branches than can be visited. -/
+def search (rs : List Poly) : Nat → List Poly → List Residual → Option Residual
+  | 0, _, _ | _, _, [] => none
+  | fuel+1, seen, p :: todo =>
+    if nonneg p.poly then some p
+    else if seen.contains p.poly then search rs fuel seen todo
+    else
+      let children := match deficit p.poly with
+        | none => []
+        | some term => rs.filterMap (p.cancel? term)
+      search rs fuel (p.poly :: seen) ((todo ++ children).take fuel)
+
+end Residual
+
+/-- Look for a nonnegative remainder after subtracting scaled ranges. -/
+def remainder? (cs : List (Constraint k)) (a b : NumExpr k)
+    (equationsOnly := false) (fuel := 64) : Option Residual :=
+  Residual.search (cs.flatMap (rows equationsOnly)) fuel [] [⟨gap a b, 1⟩]
+
 def le (cs : List (Constraint k)) (a b : NumExpr k) : Bool :=
-  nonneg (gap a b) || cs.any (usingRange a b)
+  nonneg (gap a b) || cs.any (usingRange a b) || (!cs.isEmpty && (remainder? cs a b).isSome)
 
 /-- Failure means unknown. Equality checks both orientations. -/
 def proves (cs : List (Constraint k)) : Constraint k → Bool
@@ -55,11 +109,17 @@ def polynomial (divisor : Nat) : Poly → NumExpr k
   | .num z => .lit (z.toNat / divisor)
   | .add z m p => .add (.mul (.lit (z.toNat / divisor)) (monomial m)) (polynomial divisor p)
 
-/-- Solve `start + width = stop`, optionally using an expected result size. -/
+/-- Solve `start + width = stop`. Without an expected size, try the
+direct difference, then eliminate negative terms via declared equalities.
+Recheck the original equation even if division lost a remainder. -/
 def width? (cs : List (Constraint k)) (start stop : NumExpr k)
     (expected : Option (NumExpr k) := none) : Option (NumExpr k) :=
-  let width := expected.getD (polynomial 1 (gap start stop))
-  if proves cs (.eq (.add start width) stop) then some width else none
+  let check := fun w => if proves cs (.eq (.add start w) stop) then some w else none
+  match expected with
+  | some w => check w
+  | none => check (polynomial 1 (gap start stop)) <|> do
+    let p ← remainder? cs start stop true
+    check (polynomial p.scale p.poly)
 
 /-- Each equation pairs a callee size with a caller size. -/
 abbrev Equations (l k : Nat) := List (NumExpr l × NumExpr k)

@@ -59,6 +59,19 @@ theorem structural_kernel (K : KernelModel O) (std : @Standard O w.types L K.fam
       ((structural (w := w) c a).value w.runtime (params K.families σ)) :=
   (kernel_iff K std σ a ν η _).2 (structural_true ok found _ _)
 
+/-- Specialize any checked public spelling directly at a HOL4 carrier.
+No interpretation of other imported types or operations is required. -/
+theorem exported_kernel {r D fs path} {b : Elaboration.DevelopmentWith r D fs}
+    (ref : Shallow.Value b path Op.structural.scheme) (key : ref.key = Op.structural.key)
+    (realized : Op.structural.Realized b.world.frame) (K : KernelModel O) (A : Ty O 0)
+    (ν : @HOL.FreeEnv _ K.families.toHOL) {Δ : List (Ty O 0)} (η : Env K.families Δ) :
+    letI := K.families.toHOL
+    letI := K.terms
+    HEq ((eqT (S := S) A).lower.typing.value ν η) (ref.apply (fun _ => pointed K.families A)) := by
+  rw [Term.value_lower]
+  exact (eqT_heq_iff (K.restrict S) A η (pointed_carrier K.families A).symm _).2
+    (realized.shallow ref key (fun _ => pointed K.families A))
+
 /-- This is an explicit HOL4 implementation, without a source target_rep.
 It agrees as a whole higher-order function, even for non-equality comparators. -/
 theorem pairBy_agrees {T : Core.TypeModel} {H : Families O}

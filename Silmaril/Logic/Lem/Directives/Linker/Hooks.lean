@@ -19,7 +19,7 @@ def verifyStored : Verifier := fun w k sig sym h b => do
     {term : Body w.frag c.1 // @Term.value _ w.types _ _ w.runtime term = w.runtime c.1 c.2}
   let prev : atEntry ⟨old.scheme, old.sym⟩ := ⟨old.term, (funext old.agrees).symm⟩
   let saved : atEntry ⟨sig.scheme, sym⟩ := Option.some.inj (old.found.symm.trans h) ▸ prev
-  let ⟨same⟩ ← compareBodies (s := sig.scheme) b saved.val
+  let ⟨same⟩ ← compareFunctionsWith w.symbolEq (s := sig.scheme) b saved.val
   return ⟨(same w.types w.runtime).trans saved.property⟩
 
 def verify : Verifier := fun w k sig sym h b =>

@@ -37,10 +37,42 @@ natural number. A polynomial with nonnegative coefficients is nonnegative.
 
 | Operation | Guarantee on success |
 | --- | --- |
-| `proves cs (.le a b)` | For every assignment satisfying `cs`, `a ≤ b`. Check the coefficients of `b − a`, optionally after subtracting one oriented premise. Test equality in both directions. |
+| `proves cs (.le a b)` | For every assignment satisfying `cs`, `a ≤ b`. Equality requires both directions. |
 | `compatible cs a b` | The erased Core types agree for every such assignment, including all nominal slots. |
 | `width? cs start stop hint` | The hinted or synthesized polynomial is the unique natural width satisfying `start + width = stop`. |
 | `solve? cs eqs` | Each pair relates a callee size to a caller size. At every admitted caller assignment, the returned polynomials evaluate to the unique solution of **all** pairs. |
+
+### Combining declared ranges
+
+```lem
+val pick : forall 'a ''i ''n ''w. ''w = ''i + ''n, ''n >= 1 =>
+  vector 'a ''w -> vector bool ''i -> 'a
+let pick xs pos = let part = xs.[''i .. ''w] in part.[0]
+```
+
+The second vector fixes the offset at a call. The equation gives the
+unannotated local slice width `n`. The lower bound justifies reading its
+first element. Together the two premises also justify the direct access
+`xs.[''i]`. A callee expecting width `i + n` can recover its missing
+summand from the caller's equation. A weak bound `w ≥ i + n` alone
+does not identify the width of this slice.
+
+For a goal `a ≤ b`, first test the signed polynomial `b − a` directly
+and after subtracting any single premise. If needed, `remainder?`
+searches for a combination of premises. An inequality supplies one
+nonnegative difference and an equation supplies both orientations.
+Each step cancels a negative coefficient using the same monomial in a
+premise. It scales both polynomials by natural numbers and subtracts
+the scaled premise. At each admitted assignment the remainder is at
+most the accumulated positive scale times `b − a`.
+[`remainder?_sound`](../../../Silmaril/Logic/Lem/Numeric/Solver/Thms.lean)
+therefore proves the original inequality on success at **any** search budget.
+
+Without a width hint, `width?` tries the direct difference and then
+uses only equations to propose a polynomial for `stop − start`.
+In both cases it checks `start + width = stop` against the original
+ranges. An incorrect hint or a candidate corrupted by integer division
+cannot authorize a slice.
 
 For each formal parameter, `solve?` looks for an equation whose left side is
 a constant plus a positive constant times that parameter. Evaluations at zero
@@ -48,8 +80,10 @@ and a unit assignment propose the coefficients. Polynomial equality verifies
 the affine shape. Division of the proposed difference gives a candidate.
 Substitution and a second check cover every equation, including nonlinear
 ones. [The proofs](../../../Silmaril/Logic/Lem/Numeric/Solver/Thms.lean)
-trust neither the probes nor the candidate. A missing independent pivot,
-inexact division or a consequence requiring several premises can cause failure.
+trust neither the probes nor the candidate. A missing independent pivot
+or inexact division can prevent a solution. The default breadth-first
+search visits at most 64 remainders. It chooses one negative coefficient
+at a time and does not multiply a premise by a symbolic variable.
 Failure of open search means unknown. Polynomial expansion can be large.
 There is no general satisfiability test or principal numeric inference claim.
 A scheme with inconsistent ranges has no admitted instance.
@@ -201,6 +235,8 @@ is `vector bool 2 -> nat -> bool` in both cases. The same input vector
 `[|false;true|]` yields different elements. The tests shadow `access`
 between the signature and definition and re-export `pick` in a later file.
 Swapping the type arguments or supplying sizes `[2, 0]` fails.
+The pinned Lem identity backend rejects the three-line `access` example
+because it cannot discharge its input-width constraint.
 
 For a development under the numeric policy, `linked_definition` recovers
 the active source and final binding from an installation job, and
@@ -367,7 +403,7 @@ upstream acceptance or generated target code.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Adapter.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Examples'
-lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
@@ -385,16 +421,23 @@ aliases and uses of a single family at several widths. A
 [kernel theorem](../../../Silmaril/Logic/Lem/Numeric/Adapter/Examples.lean)
 computes a named assertion from parsed slice and index syntax.
 The optional [replay](../../../tests/lem/numeric.py) checks the binding text,
-compares the common linker with Lem's identity backend on 16 inputs
+compares the common linker with Lem's identity backend on 27 inputs
 and probes the standalone OCaml helper. It needs Git,
 Python 3, OCaml, ocamlbuild, ocamlfind and Zarith. A local Lem Git checkout
 can be supplied as its argument.
 
-Ten acceptance decisions agree. Lem accepts the unsafe `atEnd` and rejects
+Seventeen acceptance decisions agree. Lem accepts the unsafe `atEnd` and rejects
 `nth`, `cut`, `pick` and the explicitly specified `test19` on constraints.
 Both checkers accept the five original bindings together. Adding a
 concrete call to `test19` with an expected result width is also rejected
-by Lem. The embedding proves bounds for all five rejected inputs.
+by Lem. The [eleven range cases](../../../Silmaril/Logic/Lem/Numeric/Adapter/Standard/Tests.lean)
+include two agreements on success, for a nonempty vector and a
+nominal conversion using transitive width equality. Both reject five
+negative controls. With only an inequality on the nominal input,
+the embedding rejects the conversion in the definition. Lem rejects
+the later assertion for free type variables. Lem rejects `sumIndex`, `sumSlice`, `sumCall`
+and `scaledIndex` on constraints. The embedding proves the bounds and
+evaluates the clients. It also checks the call across `Standard.linkAfter`.
 The OCaml backend cannot resolve
 `Vector.vector_slice` in the standalone `middle` example. The replay checks
 that failure and the difference between passing endpoint 2 and count 1.

@@ -40,28 +40,52 @@ can claim a form by returning a result, including a diagnostic.
 | Infix name | Accept zero formals and require a checked interpretation for the exact backend token, followed by the same equation check. |
 | Source type representation | Check both saturated types with `TypeIn` under the same distinct rigid parameters. Require the same intrinsic type. |
 
-`verify` tries one pass of beta contraction on the new and stored bodies.
-Syntactic equality is certified by erasure injectivity. Comparison declines
-opaque globals. A second procedure checks monomorphic Boolean functions of
-at most eight Boolean arguments on every input. A custom `Verifier` must
-supply a proof for the actual candidate and resolved symbol at **every**
-type assignment of the scheme. Failure to prove equality is a diagnostic.
-The default adapter supplies no interpretations for foreign tokens.
+The default `verifyStored` uses the original definition at the canonical
+key and the [symbol comparator](../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean)
+of the current world. For example, all three of these alternative
+representations check if `f x y = Base.g x y` and `keep` is an ASCII
+alias of `g` in `Base`.
 
-For fragments with recognizable globals, use
-[`compareBodiesWith cmp t u`](../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean).
-`cmp : SymbolEq F` takes two symbols of one scheme and either proves
-their equality or declines. `sameRef` compares the schemes and every
-type argument, including unused parameters. `sameSyntaxWith` also
-checks the lambda domains, variable indices, literals and applications.
-[`compareBodiesWith_iff`](../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean)
-characterizes acceptance by equality after one beta pass and successful
-self-comparison of the symbols occurring in the result. The certificate
-equates the original bodies in **all** type models and interpretations.
+```lem
+declare hol target_rep function f x y = Base.keep x y
+declare hol target_rep function f x = Base.keep x
+declare hol target_rep function f = Base.keep
+```
+
+Use only one at a time. The first selected explicit representation
+locks the key. [Kernel replay](../../../Silmaril/Logic/Lem/Directives/Linker/Examples.lean)
+proves link success, the exact replacement key and a client assertion
+with a forward alias and both arguments omitted.
+
+[`compareFunctionsWith cmp t u`](../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean)
+introduces missing trailing binders, then calls `compareBodiesWith`,
+which contracts beta redexes in one pass. [`Inline.eval_eta`](../../../Silmaril/Logic/Lem/Directives/Inline/Thms.lean)
+proves that introducing the formals preserves meaning under arbitrary
+binders. The comparison leaves the installed term unchanged.
+
+[`compareFunctionsWith_iff`](../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean)
+characterizes acceptance by equality of the resulting Core terms and
+successful self-comparison for every symbol still present.
+`compareBodiesWith_iff` gives the corresponding result without adding
+binders. `cmp : F.SymbolEq` either proves equality at a common scheme or
+declines. `sameRef` compares schemes and every type argument, including
+unused parameters. `sameSyntaxWith` checks lambda domains, variable
+indices, literals and applications. Erasure injectivity and the beta
+and eta laws yield equality of the original bodies in **all** type
+models and interpretations.
 The [counterexample](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
 uses one symbol of scheme `forall 'a. bool` whose value distinguishes
 singleton carriers. Comparing just the instantiated result types would
 accept an unsound equation.
+
+This procedure can decline opaque symbols and does not decide general
+equivalence. It expands only the result arrows of the scheme.
+If the structural check fails, `verify` tries every input of a
+monomorphic Boolean function of at most eight Boolean arguments in
+the designated runtime. A custom `Verifier` must prove agreement
+between the actual candidate and resolved symbol at **every** type
+assignment. Failure to prove the equation is a diagnostic. The default
+adapter supplies no interpretations for foreign tokens.
 
 The [optional example policy](../../../Silmaril/Logic/Lem/Directives/Linker/Combinators.lean)
 interprets four HOL spellings and two Isabelle spellings in Function.lem as typed identity,
@@ -541,7 +565,9 @@ and an importing client for HOL and Isabelle using the supplied
 combinator interpretations. It includes all eight definitions through
 `uncurry`. The initial source imports are excluded. The client
 checks partial application under a binder, four calls with no remaining
-global references and two higher-order uses of `uncurry`. Removing
+global references and higher-order uses of `uncurry`. It also wraps
+the imported polymorphic `curry`. The client replacement omits three
+arguments on HOL and two on Isabelle. Removing
 the supplied interpretations makes the same input fail at a backend
 expression.
 

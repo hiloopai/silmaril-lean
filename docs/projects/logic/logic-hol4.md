@@ -362,7 +362,11 @@ for the following results.
 
 - `structural_kernel` identifies the entire sorted comparison function
   at any ground substitution, given standard type carriers and
-  `Op.structural.Realized` with the resolved lookup. `selected_iff`
+  `Op.structural.Realized` with the resolved lookup. `exported_kernel`
+  also works on any linked public spelling with that canonical key and
+  realization. It instantiates the type parameter at the kernel
+  carrier directly, without assuming standard type interpretations.
+  `selected_iff`
   requires class translation and the data model. It characterizes precisely
   when the selected comparator can be replaced, by the law that it returns
   true exactly on equal arguments. It grants no law to arbitrary instances.
@@ -389,9 +393,11 @@ for the following results.
 [The HOL client](../../../Silmaril/Logic/HOL4/FromLem/Basic/Source.lean)
 imports the equality specification, its infix directive and the
 `pairEqualBy` specification. `Source.Checked.linked_ok` proves that
-the common linker accepts the text of both files. `unavailable` proves
-that the final world has no runtime symbol for `pairEqualBy`.
-`rejected` checks an additional file that tries to call it.
+the common linker accepts the text of both files. `pairBy_type` checks
+that the public name `pairEqualBy` resolves to its canonical key with
+the full higher-order scheme. `unavailable` proves that the final world
+has no corresponding runtime symbol. `rejected` checks an additional
+file that tries to call it.
 
 The `Checked` definitions compile with a type model, a basis of
 unnamed primitives and a `Sugar.Full` inclusion as parameters. The
@@ -444,8 +450,47 @@ pair equations at this instance entail `yes`, and a product model
 refutes `no`. The original `Source` theorems specialize these results
 to the classical interpretation.
 
+### Omitting the Eq dictionary
+
+The [class client](../../../Silmaril/Logic/HOL4/FromLem/Basic/Overrides/Defs.lean)
+uses the pinned [Boolean match and printer][lem-not], [Eq
+methods][eqmethods], [default instance and inline overrides][eqclass].
+Both `agrees` and `disagrees` have an `Eq 'a` constraint. Their checked
+Core exports take a dictionary containing two methods and a terminator.
+The Lem HOL backend emits two ordinary polymorphic functions with no
+dictionary argument.
+
+`Overrides.agrees_eq` identifies the first function after **any**
+dictionary argument with the verified structural import.
+`not_eq` checks both Boolean inputs of the linked `Bool.not`.
+`disagrees_eq` identifies the second result with the negation of the
+first, and `dictionary_irrel` proves that neither function depends on
+the dictionary. Kernel conversion checks both equations while the primitive basis,
+quantifier map, operand type and dictionary remain abstract. The
+[HOL4 theorems](../../../Silmaril/Logic/HOL4/FromLem/Basic/Overrides/Thms.lean)
+distinguish an inline use from a generated declaration.
+
+- `inline_kernel` justifies the equality body in any bound environment.
+  No laws on the dictionary are needed for these selected overrides.
+- `kernel_iff` uses [`Definition.eval_heq_iff`](../../../Silmaril/Logic/HOL4/Definition/Thms.lean).
+  A fresh `dispatch$agrees` or `dispatch$disagrees` has the source value
+  exactly when its defining equation holds at that instance. `models`
+  constructs one model of both definitions at all instances for any
+  given type interpretation.
+- HOL4 parses `<>` as equality under [`bool$~`][hol-not]. The sorted
+  equation for `disagrees` uses equality to false. The replay inspects
+  both operands and the outer negation, then proves the two expanded
+  function equations in HOL4.
+
+The same source includes `defaultLess` with an empty HOL directive.
+The common linker retains its signature, identical to that of
+structural equality. `defaultLess_vacant` and `defaultLess_rejected`
+check that it has neither a constant nor a family and that a direct
+use fails. These tests do not assume that matching schemes or printer
+spellings imply matching implementations.
+
 ```sh
-lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Examples
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Examples Silmaril.Logic.HOL4.FromLem.Basic.Overrides.Thms
 # Optional, with HOL and LEM set to built checkouts at the cited revisions
 bash tests/hol4/basic-classes.sh
 ```
@@ -456,9 +501,9 @@ quotations. It proves the first formula and the negation of the
 second. It checks the class and pair examples, the qualified name,
 scheme and operands of the generated function, and the different
 diagnostics for five undefined operations and one unavailable
-operation. The Lean certificate covers the three selected library
-declarations and the client. It does not certify full-file class
-dispatch, the printer or the SML proofs.
+operation. The Lean certificates cover the selected declarations and
+their clients. They do not certify full-file class dispatch, arbitrary
+instances, the printer or the SML proofs.
 
 ## Named datatypes and imported options
 
@@ -790,3 +835,6 @@ separate evidence before using their equations.
 [eqpair]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L313-L326
 [eqdefaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L166-L195
 [pairlaws]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/pairScript.sml#L78-L163
+[lem-not]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem#L15-L21
+[eqmethods]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22-L25
+[hol-not]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/bool/boolScript.sml#L116-L122

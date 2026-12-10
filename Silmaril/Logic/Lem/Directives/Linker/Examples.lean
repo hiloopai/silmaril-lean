@@ -38,4 +38,31 @@ theorem holds : first.Holds := by
   rw [NamedClaim.Holds, Claim.run, expanded]
   rfl
 
+namespace Imported
+
+/-- A forward ASCII spelling names the same imported polymorphic symbol.
+The selected representation leaves both arguments implicit. -/
+def inputs := lem_files% [
+  "base.lem" => "val g : forall 'a 'b. 'a -> 'b -> 'a
+    declare ascii_rep function g = `keep`
+    let g x y = x",
+  "use.lem" => "open import Base
+    val f : forall 'a 'b. 'a -> 'b -> 'a
+    let f x y = g x y
+    declare hol target_rep function f = keep
+    assert p : f true false"]
+
+def project := lem_link% inputs with (rules .hol) Core.TypeModel.unit
+  (adapter .hol Core.TypeModel.unit).hooks
+
+def claim := lem_claim% project.development ["Use", "p"]
+
+theorem checked : linkSourcesWith _ _ (adapter .hol Core.TypeModel.unit).hooks _ = .ok project :=
+  inputs.link_ok (by decide +kernel)
+
+theorem replaced : project.development.files.extension.replaced = [["Use", "f"]] := by lem_rfl
+
+theorem holds : claim.Holds := by lem_rfl
+
+end Imported
 end Silmaril.Logic.Lem.Directives.Linker.Examples

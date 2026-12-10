@@ -15,7 +15,10 @@ module
 meta import Lean.Data.Json
 import Silmaril.Logic.Lem.Numeric.Adapter.Tests
 meta import Silmaril.Logic.Lem.Numeric.Adapter.Tests
-#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Adapter.Tests.referenceCases).compress
+import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
+open Silmaril.Logic.Lem.Numeric.Adapter
+#eval IO.println (Lean.toJson (Tests.referenceCases ++ Standard.Tests.referenceCases)).compress
 """
 
 CLASSES = r"""
@@ -87,7 +90,8 @@ def check_classes(src, work, translate):
 def check(work, remote):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Tests",
+        "+Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests")
     cases = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
     original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
     differences = set()
@@ -120,7 +124,8 @@ def check(work, remote):
             result = translate("-ocaml")
             if result.returncode != 1 or "does not contain constant 'Vector.vector_slice'" not in result.stderr:
                 raise SystemExit(f"unexpected OCaml translation result\n{result.stderr}")
-    if differences != {"atEnd", "nth", "cut", "pick", "test19", "annotated"}:
+    if differences != {"atEnd", "nth", "cut", "pick", "test19", "annotated",
+                        "sumIndex", "sumSlice", "sumCall", "scaledIndex"}:
         raise SystemExit(f"unexpected acceptance differences {sorted(differences)}")
 
     lib = src / "ocaml-lib"

@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
 import Silmaril.Logic.Isabelle.HOL.Native.Examples
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Basic.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Adapter
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Parsed
@@ -13,6 +14,7 @@ import Silmaril.Logic.Lem.ToIsabelle.Groups
 import Silmaril.Logic.Lem.ToIsabelle.Maybe.Parsed
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Congruence
+meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Extensionality
 meta import Lean.Util.CollectAxioms
 
 /-! Transitive Lean axiom checks for the Isabelle/HOL bridge. -/
@@ -23,11 +25,21 @@ namespace Silmaril.Logic.Lem.ToIsabelle
 namespace Basic
 open Example Isabelle.HOL.Native HOLLight
 
-private def isSubstitution {p : Isabelle.Pure.Formula}
-    (d : Isabelle.Derivation.Proof (theory.obj sign) ∅ [] [premise.formula] p) : Bool :=
+private def isSubstitution {S : Institution.Metatheory.HolSig} {P H p}
+    (d : Isabelle.Derivation.Proof (theory.obj S) P [] H p) : Bool :=
   match d with
   | .substEq .. => true
   | _ => false
+
+-- Construct the extensionality proof without interpreting a function space.
+#guard
+  let t := Ty.arr .bool .bool
+  let s : HOLLight.Scheme := ⟨0, cmpTy t⟩
+  let S : Institution.Metatheory.HolSig := ⟨⟨[], [s]⟩⟩
+  let wf : s.WellFormed [] := by repeat constructor
+  let h : HasType S.sig [] (.const (.user 0 [])) (cmpTy t) :=
+    .const (.user (s := s) rfl wf rfl (by simp))
+  isSubstitution (extProof (S := S) h)
 
 #guard isSubstitution proof
 
@@ -85,6 +97,9 @@ run_elab do
     ``Basic.Example.pair_unavailable, ``Basic.Example.eq_realized, ``Basic.Example.eqRef_iff,
     ``Basic.Example.not_eq, ``Basic.Example.methods_eval, ``Basic.Example.sameRight_iff,
     ``Basic.Example.sameRight_of_eq, ``Basic.Example.pairTest_holds, ``Basic.Example.extTest_holds,
+    ``Basic.equation_iff, ``Basic.equation_valid, ``Basic.extProof, ``Basic.ext_valid, ``Basic.of_pointwise,
+    ``Basic.Functions.linked_ok, ``Basic.Functions.syntax_eq, ``Basic.Functions.realized, ``Basic.Functions.retained,
+    ``Basic.Functions.independent, ``Basic.Functions.emitted, ``Basic.Functions.coincides_iff, ``Basic.Functions.outcomes,
     ``Basic.Example.extTest_compare, ``Basic.Example.counter_invalid,
     ``Isabelle.HOL.Native.Optional.rep_injective, ``Isabelle.HOL.Native.Optional.cases_rep, ``Isabelle.HOL.Native.Optional.cases_map,
     ``Isabelle.HOL.Native.Optional.cases_bind, ``Isabelle.HOL.Native.Optional.selector_some, ``Isabelle.HOL.Native.Optional.theOpt_rep,

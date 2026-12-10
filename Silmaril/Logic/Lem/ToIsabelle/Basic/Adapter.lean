@@ -18,7 +18,8 @@ universe u
 
 variable {v : Elaboration.Frame} {n : Nat}
 
-private theorem atSymbol {o : Op} {c : v.frag.Const o.scheme} (h : o.Realized v)
+/-- Resolve the witness of realization at the exact canonical symbol. -/
+theorem atSymbol {o : Op} {c : v.frag.Const o.scheme} (h : o.Realized v)
     (found : v.lookup o.key = some ⟨o.scheme, c⟩) (δ : TyEnv o.scheme.arity) :
     o.Law δ (v.runtime o.scheme c δ) := by
   obtain ⟨c', k, law⟩ := h

@@ -65,14 +65,17 @@ private def rewrites := [
 
 -- The result profile contains no product. The reference still needs
 -- source tuple grouping to choose the right method inside each body.
-private def dispatch : Sources := [("dispatch.lem", "
-  class (Tag 'a) val tag : 'a -> bool end
-  instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
-  instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
-  val flag : bool
-  let {hol} flag = tag (true, true, true)
-  let {isabelle} flag = tag (true, (true, true))
-  assert probe : flag")]
+private def dispatch (lists triple : Bool) : Sources :=
+  let heads := "class (Tag 'a) val tag : 'a -> bool end
+    instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end"
+  let third := " instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end"
+  let viaList := " instance forall 'a. Tag 'a => (Tag (list 'a))
+    let tag xs = match xs with [] -> false | x :: _ -> tag x end end"
+  let arg x := if lists then "[" ++ x ++ "]" else x
+  let file := if lists then "prereq.lem" else "dispatch.lem"
+  [(file, heads ++ (if triple then third else "") ++ (if lists then viaList else "") ++
+    " val flag : bool let {hol} flag = tag " ++ arg "(true, true, true)" ++
+    " let {isabelle} flag = tag " ++ arg "(true, (true, true))" ++ " assert probe : flag")]
 
 /-- Run each batch through one simultaneous upstream `-hol -isa` invocation.
 An empty diagnostic means that the reference must accept the input. -/
@@ -80,7 +83,11 @@ public def cases : List (Sources × String) := [
   (Examples.sources, ""), (modules, ""), (sample fresh, ""), (sample privateUse, ""), (sample unused, ""),
   (sample (aliasChoice "isabelle"), ""), (sample viaAlias, ""), (sample spellings, ""),
   (sample (override "true"), ""), (sample (override "false"), ""),
-  (dispatch, ""), (sample (beforeLet "hol"), ""), (sample (afterInline ""), ""),
+  (Examples.shared, ""),
+  (dispatch false true, ""), (dispatch true true, ""),
+  (dispatch false false, "unsatisfied type class constraint"),
+  (dispatch true false, "unsatisfied type class constraint"),
+  (sample (beforeLet "hol"), ""), (sample (afterInline ""), ""),
   (sample (beforeLet "hol;ocaml"), "already defined for targets: ocaml"),
   (sample unimplemented, ""),
   (sample (unimplemented.replace "assert {isabelle}" "assert"), "explicitly declared undefined for target hol"),
@@ -119,6 +126,13 @@ private def rejects (src reason : String) (manual := false) : Bool :=
 #guard (beforeLet "hol;ocaml" :: rewrites).all fun input => rejects input "ocaml"
 #guard values (sample (beforeLet "hol")) == some ([true], [false])
 #guard (linkSources (sample (afterInline ""))).isOk
+
+#guard values Examples.shared == some ([true], [true])
+#guard [false, true].all fun lists =>
+  values (dispatch lists true) == some ([true], [false]) &&
+    match linkSources (dispatch lists false) true with
+    | .error e => e.message.contains "HOL4" && e.message.contains "dictionary"
+    | .ok _ => false
 
 #guard values (sample fresh) == some ([true], [false])
 #guard rejects fresh "preceding val" true
