@@ -14,7 +14,79 @@ identifies the sign with that of the exact rational determinant
 restrictions on separation, exponent spread or the size of intermediate
 products. The domain is the encoded coordinates themselves.
 
-## First decision
+The namespace is `Silmaril.Numeric.Expansion.Predicate`. Choose the first
+stage explicitly. Both entry points share the sign contract and fallback.
+
+| Entry point | Format | First stage |
+| --- | --- | --- |
+| [`Packed.orient2d`](../../../../Silmaril/Numeric/Expansion/Predicate/Packed/Defs.lean) | binary64 | Nearest-even arithmetic with Shewchuk’s first coefficient |
+| `orient2d` | Any `Std.Interchange` | Bounded fixed-point arithmetic |
+
+## Packed binary64 filter
+
+`Packed.estimate?` performs the following operations, with `RN` denoting
+a **separate** binary64 nearest-even rounding each time.
+
+```text
+L = RN(RN(ax − cx) · RN(by − cy))
+R = RN(RN(ay − cy) · RN(bx − cx))
+C = RN(L − R)
+s = RN(|L| + |R|)
+B = RN(A · s)
+```
+
+Here `u = 2⁻⁵³` and `A = (3 + 16u)u`. The packed constant
+`0x3cb8000000000004` has exactly that value. `Packed.filter?` returns
+the sign bit of `C` as an ordering only when `B < |C|`.
+The [primitives](../../../../Silmaril/Numeric/Expansion/Filter/Packed/Defs.lean)
+use the bit-preserving `Binary64.equivF64` and Lean's `F64` arithmetic,
+comparison and sign mask. Its software model uses integer significands
+and exponents. The first stage performs no rational arithmetic, fixed-point
+rescaling, grid determinant or fused operation.
+
+### Runtime range checks
+
+The dispatcher rejects all nonfinite inputs. Subnormal coordinates are
+allowed. Every primitive checks its packed output. A normal result passes.
+A zero difference passes only for numerically equal operands. A zero product
+passes only with a zero operand. The magnitude sum must be normal.
+Consequently a nonzero product rounded to zero, any subnormal result and
+any overflow (including in the sum) cause a miss. The threshold multiplication
+has the same product guard. Guard failures return `none` from the filter,
+so a finite triple remains eligible for refinement or the exact fallback.
+
+### Why the rounded threshold suffices
+
+The [local bounds](../../../../Silmaril/Numeric/Expansion/Filter/Packed/Thms.lean)
+use `v = u / (1 − u)`. For each accepted rounded result `r` of an exact
+operation `z`, they prove `|z − r| ≤ v·|r|`. Finiteness excludes overflow
+because the model packs infinity on nearest-even overflow. This discharges
+the range premise of the [IEEE bridge](../../../../Silmaril/Numeric/Ieee754/Std/CoreBridge.lean).
+For normal exact magnitudes, [`Precision.normal_error`](rounding-precision.md)
+gives `u·|z|`. An exact magnitude below 2⁻¹⁰²² can round up to the least
+normal. In that case `Precision.subnormal_error` gives an absolute bound
+of 2⁻¹⁰⁷⁵, at most `u·|r|`. Accepted zero results are exact.
+
+The two subtractions and multiplication per product give a total error
+of at most `α·|L|` or `α·|R|`, where `α = (1 + v)³ − 1`.
+Both rounds computing `B` can decrease the result. The local bounds give
+`A·(|L| + |R|) ≤ (1 + v)²·B`. The kernel checks the binary64 constant
+inequality `α·(1 + v)² ≤ (1 − v)·A`. Including the final subtraction,
+[`Packed.enclosure`](../../../../Silmaril/Numeric/Expansion/Predicate/Packed/Thms.lean)
+proves
+
+```text
+B ≥ 0
+|D − C| ≤ (1 − v)·B + v·|C|
+```
+
+Thus `B` is a **sign threshold**. The right-hand side is the certified
+absolute error radius. When `B < |C|`, that radius is strictly smaller
+than `|C|`. `Packed.filter_sound` proves the sign decision,
+`Packed.orient2d_spec` covers every input and `Packed.collinear_iff`
+characterizes degeneracy and its exact path.
+
+## Common-scale filter
 
 The [filter](../../../../Silmaril/Numeric/Expansion/Filter/Defs.lean) rounds
 to a common fixed-point scale on each axis. Let `q = 2^qmin` be the least
@@ -58,15 +130,16 @@ using Lean integers. `gridDet_exact` gives `D = gridDet · q²`.
 `gridDet_bound` states that the magnitude is strictly below `2^(2B + 3)` units,
 where `B = p + expMax − 2` and `expMax` is the all-ones exponent field.
 For binary64, `B = 2098` and the determinant needs at most 4199 magnitude
-bits. Neither stage depends on floating-point product range, ambient
-rounding modes or exception flags. The proofs concern Lean arithmetic.
+bits. The fallback is independent of floating-point product range,
+ambient rounding modes and exception flags. The proofs concern Lean arithmetic.
 There is no machine-code, timing or hardware floating-point claim.
 
-`orient2dWith refine` inserts a partial decision between the two stages.
-`orient2dWith_spec` requires `Sound refine`, meaning every returned sign
-agrees with `orientation` on finite inputs. A future packed expansion
-can return `none` whenever its range or error-free transform conditions
-fail. The default skips refinement. The same coordinate bounds could serve
+`Packed.orient2dWith refine` and `orient2dWith refine` use the shared
+`orient2dUsing` dispatcher. Each correctness theorem requires `Sound refine`,
+meaning every returned sign agrees with `orientation` on finite inputs.
+A future refinement using [expansions](expansion.md) can return `none`
+whenever its range or error-free transform conditions fail. The default
+skips refinement. The same coordinate bounds could serve
 `orient3d` or `incircle`, each of which needs a separate determinant error proof.
 For `incircle`, squared distances also require a common scale or explicit
 axis weights.
@@ -82,11 +155,14 @@ Discrete & Computational Geometry 18 (1997), 305–363. See the
 (`exactinit`, `orient2d`, `orient2dadapt`, SHA-256
 `f8662c3f407d1c1c5dcd4dd49ea8b8ddd801a71827d65734206ddc3741792029`).
 
-Shewchuk uses floating-point differences and products, a first error
-coefficient `(3 + 16ε)ε` and adaptive floating-point expansions. Here the
-first bound comes from rounding coordinates to fixed-point grids, and the
-fallback computes an integer determinant. The proof covers this alternative
-algorithm only. The packed input interpretation follows
+The packed binary64 filter uses Shewchuk's operation order for the determinant
+and his `ccwerrboundA`. It always checks the absolute sum and threshold,
+omitting the early exits for opposite signs or a zero product in the C code.
+It requires strict separation, adds range checks and uses the backward
+error argument above. The fixed-point filter has its own bound.
+Both default predicates fall back to the integer grid. Shewchuk's
+`orient2dadapt` uses progressively more accurate floating-point expansions.
+The theorems cover the Lean algorithms only. The packed input interpretation follows
 [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) §3.4.
 
 ## Check
@@ -95,7 +171,12 @@ The [kernel examples](../../../../Silmaril/Numeric/Expansion/Predicate/Tests.lea
 exercise both signs, degeneracy, a rounded center with the wrong sign,
 cancellation to zero, interval endpoints, ties, nonfinite rejection,
 subnormal and extreme inputs, and a sound partial refinement.
+The [packed examples](../../../../Silmaril/Numeric/Expansion/Predicate/Packed/Tests.lean)
+also check a positive center for a negative determinant, a sum and threshold
+that both round down, the three- and four-ulp decisions near one, and
+rejection of differences, products or sums outside the safe range.
 
 ```sh
-lake build --wfail +Silmaril.Numeric.Expansion.Predicate.Thms +Silmaril.Numeric.Expansion.Predicate.Tests
+lake build --wfail +Silmaril.Numeric.Expansion.Predicate.Packed.Thms \
+  +Silmaril.Numeric.Expansion.Predicate.Packed.Tests +Silmaril.Numeric.Expansion.Predicate.Tests
 ```

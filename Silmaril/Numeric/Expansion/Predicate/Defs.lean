@@ -85,16 +85,20 @@ def Sound (refine : Refinement F) : Prop :=
   ∀ a b c s, a.Finite → b.Finite → c.Finite → refine a b c = some s → s = orientation a b c
 
 /-- Reject nonfinite inputs first. Call the refinement only on filter misses, then fall
-back to the full integer grid if necessary. Correctness requires `Sound refine`. -/
-def orient2dWith (refine : Refinement F) (a b c : Point F) : Option Answer :=
+back to the full integer grid if necessary. Each partial decision must be sound. -/
+@[inline] def orient2dUsing (first refine : Refinement F) (a b c : Point F) : Option Answer :=
   if a.Finite ∧ b.Finite ∧ c.Finite then
-    match (estimate a b c).sign? with
+    match first a b c with
     | some s => some ⟨s, .filter⟩
     | none =>
       match refine a b c with
       | some s => some ⟨s, .refinement⟩
       | none => some ⟨gridSign a b c, .exact⟩
   else none
+
+/-- Adaptive orientation with the common-scale fixed-point filter. -/
+def orient2dWith (refine : Refinement F) (a b c : Point F) : Option Answer :=
+  orient2dUsing (fun p q r => (estimate p q r).sign?) refine a b c
 
 /-- Two-stage orientation, with no hypotheses on the packed words. -/
 def orient2d (a b c : Point F) : Option Answer :=
