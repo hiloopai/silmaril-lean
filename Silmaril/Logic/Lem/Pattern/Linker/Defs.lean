@@ -35,6 +35,22 @@ structure Profile where
     @Resolver f.types (observations h) _ f.runtime ps.length →
     @Resolver f.types (observations h) _ f.runtime ps.length
 
+structure ImportAt (f : Frame) {D : TypeModel} {F : Fragment} (M : @Model D F) where
+  types : f.types = D
+  symbols : @Includes D _ _ (f.runtimeAt types) M
+
+/-- Use a library on fixed carriers. Different copies of that library in a
+combined policy must all have its specified interpretation. -/
+def Profile.on {D : TypeModel} {F : Fragment} (M : @Model D F) (obs : @Observations D)
+    (extend : ∀ {G : Fragment} {N : @Model D G}, @Includes D _ _ N M → Namespace → (ps : List String) →
+      @Resolver D obs _ N ps.length → @Resolver D obs _ N ps.length) : Profile where
+  Evidence f := ImportAt f M
+  observations h := h.types.symm ▸ obs
+  extend := fun {f} h => by
+    obtain ⟨hd, symbols⟩ := h
+    cases hd
+    exact extend symbols
+
 def Profile.standard : Profile where
   Evidence _ := Unit
   extend _ _ _ := id
@@ -93,5 +109,15 @@ def hooksWith (i : Component (rulesWith P target D) r D)
 
 def adapter (target : Surface.Target) (D : TypeModel) : Adapter (rules target D) D :=
   fun _ i => hooksWith i (fun _ _ _ => ())
+
+/-- Give a pattern profile access to a companion's imports. Both components
+see the same containing policy, even inside another combination. -/
+def attach {a : Rules} (base : Adapter a D) (P : Profile)
+    (supply : ∀ {r}, Component a r D → (w : World) →
+      w.rules = some r → w.types = D → P.Evidence w.frame) :
+    Adapter (a.union (rulesWith P a.target D) rfl) D := fun r i =>
+  have eq : a.target = (rulesWith P a.target D).target := rfl
+  let owner := (Component.left eq).trans i
+  (base r owner).orElse (hooksWith ((Component.right eq).trans i) (supply owner))
 
 end Silmaril.Logic.Lem.Pattern.Linker

@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
+import Silmaril.Logic.Lem.Pattern.Linker.ImportTests
 meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
 
 /-! # Parsed patterns through standard, continued and combined linker hooks -/
