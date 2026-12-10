@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Core.Institution.Thms
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
+import Silmaril.Proofs.Logic.Lem.Elaboration.Block
 import Silmaril.Logic.Lem.Classes.Resolution.Thms
 
 /-! # Source elaboration, conservative linking and internal HOL proof transfer -/
@@ -173,6 +174,31 @@ theorem Build.pendingFamily (b : Build t reg w inputs) {s d p x ascii sig}
     (h : Job.install s d p ∈ b.files.jobs) (pending : p.pendingFamily = some (x, ascii, sig)) :
     ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile :=
   Proofs.family_pending b h pending
+
+/-- Only the original file block has the root path. -/
+theorem BlockIn.at_root {root path ds block} (h : BlockIn root ds path block) (eq : path = root) :
+    block = ds := Proofs.at_root h eq
+
+/-- The remaining siblings identify an exact occurrence, even when spans
+or declarations repeat. Their layout resumes in the post-installation
+scope, and its jobs are part of the same completed build. -/
+theorem Build.install_site (b : Build t reg w inputs) {s d p} (job : Job.install s d p ∈ b.files.jobs) :
+    ∃ f ∈ inputs, ∃ n, moduleName f = some n ∧ s.sourceFile = some f ∧
+      BlockIn [n] f.decls s.path s.block ∧
+      ∃ before rest out js, s.block = before ++ d :: rest ∧ s.remaining = d :: rest ∧
+        Layout t (s.install p d.val) rest out js ∧ js ⊆ b.files.jobs :=
+  Proofs.install_site b job
+
+theorem Build.install_block (b : Build t reg w inputs) {s d p} (job : Job.install s d p ∈ b.files.jobs) :
+    ∃ f ∈ inputs, ∃ n, moduleName f = some n ∧ s.sourceFile = some f ∧
+      BlockIn [n] f.decls s.path s.block ∧ ∃ span, ⟨span, d.val⟩ ∈ s.block := by
+  obtain ⟨f, hf, n, name, file, src, pre, _, _, _, eq, _⟩ := b.install_site job
+  exact ⟨f, hf, n, name, file, src, d.span, eq.symm ▸ List.mem_append_right pre (List.mem_cons_self ..)⟩
+
+theorem Build.install_sourceFile (b : Build t reg w inputs) {s d p} (job : Job.install s d p ∈ b.files.jobs) :
+    s.sourceFile.toList ⊆ inputs := by
+  obtain ⟨f, hf, _, _, file, _⟩ := b.install_site job
+  simpa [file] using hf
 
 /-- A forward alias points to a genuine local promise. Its eventual
 realization has exactly the preceding scheme or numeric profile. -/

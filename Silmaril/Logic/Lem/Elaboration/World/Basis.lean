@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Defs
 public import Silmaril.Logic.Lem.Core.Library.Symbols
+public import Silmaril.Logic.Lem.Elaboration.World.Observation
 
 /-! # Initial unnamed primitives on designated type carriers -/
 
@@ -16,6 +17,7 @@ structure Basis (D : TypeModel) where
   symbolEq : frag.SymbolEq := .unknown
   reference : @Model D frag
   implementation : @Model D frag := reference
+  observe : Observe implementation := .unknown
   correct : implementation = reference := by rfl
   abstractModel : [TypeModel] → Model frag := fun [_] s _ δ => (s.body.denote δ).point
 
@@ -30,6 +32,7 @@ def Basis.sum (a b : Basis D) : Basis D where
   symbolEq := a.symbolEq.sum b.symbolEq
   reference := @Model.sum D _ _ a.reference b.reference
   implementation := @Model.sum D _ _ a.implementation b.implementation
+  observe := a.observe.sum b.observe
   correct := by rw [a.correct, b.correct]
   abstractModel := fun [_] => a.abstractModel.sum b.abstractModel
 
@@ -50,6 +53,10 @@ underlying symbols are compared. The two carrier proofs are irrelevant. -/
 def Basis.onWith (M : @Model D F) (cmp : F.SymbolEq) (T : TypeModel) : Basis T :=
   {Basis.on M T with symbolEq := fun s x y =>
     (cmp s x.val y.val).map fun e => ⟨Subtype.ext e.down⟩}
+
+/-- Transport an observation along the same proof as the value. -/
+def Basis.observed (M : @Model D F) (obs : Observe M) (T : TypeModel) : Basis T :=
+  {Basis.on M T with observe := fun s ⟨c, h⟩ => by cases h; exact obs s c}
 
 def Basis.onSelf (M : @Model D F) : @Pattern.Includes D _ _ (Basis.on M D).reference M :=
   ⟨fun _ c => ⟨c, rfl⟩, rfl⟩

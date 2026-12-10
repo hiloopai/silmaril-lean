@@ -37,6 +37,42 @@ private def throughImports : Bool := Id.run do
 
 #guard throughImports
 
+-- Every installation sees the actual input file and the full lexical
+-- block. Inactive declarations advance once. Leaving a child resumes
+-- the parent, even when a continuation adds a second module alias.
+private def positions (jobs : List Job) : List (Option String × Key × Nat × Nat × Bool) :=
+  jobs.filterMap fun j => match j with
+    | .install s d _ => some (s.sourceFile.map (·.filename), s.path, s.block.length,
+        s.remaining.length, s.remaining.head?.any (fun x => x.span == d.span))
+    | _ => none
+
+private def cursor : Bool := Id.run do
+  let .ok a := run [("a.lem", original ++ " declare ascii_rep function M.add = `inParent`")]
+    | return false
+  let .ok bs := parseSources (imports.take 1)
+    | return false
+  let .ok b := linkAfter (adapter .hol _).hooks a.development bs | return false
+  return positions b.files.jobs == [
+    (some "a.lem", ["A","M"], 4, 4, true),
+    (some "a.lem", ["A","M"], 4, 3, true),
+    (some "a.lem", ["A","M"], 4, 1, true),
+    (some "a.lem", ["A"], 2, 1, true),
+    (some "b.lem", ["B"], 3, 1, true)]
+
+#guard cursor
+
+-- Identical alias nodes with identical spans still have different tails.
+private def duplicateSite : Bool := Id.run do
+  let .ok a := run [("a.lem", original)] | return false
+  let .ok [f] := parseSources (imports.take 1) | return false
+  let some last := f.decls.getLast? | return false
+  let .ok b := linkAfter (adapter .hol _).hooks a.development [{f with decls := f.decls ++ [last]}]
+    | return false
+  return (positions b.files.jobs).drop 3 == [
+    (some "b.lem", ["B"], 4, 2, true), (some "b.lem", ["B"], 4, 1, true)]
+
+#guard duplicateSite
+
 private def fails (ss : Sources) (message : String) : Bool :=
   match run ss with
   | .ok _ => false

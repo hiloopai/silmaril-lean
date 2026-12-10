@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Standard.Carriers
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
-public import Silmaril.Logic.Lem.Pattern.Linker.Defs
+public import Silmaril.Logic.Lem.Pattern.Character.Defs
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Defs
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Sites
 public import Silmaril.Logic.Lem.Sugar.Adapter.Standard
@@ -51,7 +51,7 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
   let maybeHead := fun name => (p.groups.constructor? ["Maybe", name]).map fun ⟨g, id⟩ =>
     Datatype.Adapter.Coverage.head (n := n) v.table
       (includeThrough v.data.includes (Datatype.Adapter.inclusion (v.data.types.symm ▸ p.groups.realizes _ g.property))) id
-  { ordinary with
+  let qualified := { ordinary with
     vector? := vectorInfo p v.vectors v.observations
     head? id := match Library.Strings.Patterns.registered? ns id with
       | some ["String", "empty_string"] => stringHead false
@@ -59,6 +59,9 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
       | some ["Transform", "None"] => maybeHead "Nothing"
       | some ["Transform", "Some"] => maybeHead "Just"
       | _ => ordinary.head? id }
+  match v.strings? with
+  | some (scalar, _) => Pattern.Character.extend scalar qualified
+  | none => qualified
 
 def Prepared.patterns : Pattern.Linker.Profile where
   Evidence := Views p
@@ -96,11 +99,18 @@ def Prepared.syntaxRules :=
   (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl).union
     (Sugar.Adapter.standardRules t p.sets p.sugar) rfl
 
+/-- Compose the symbol maps without evaluating the interpretation of the
+quantifier. The reduct equation is needed only in the proof. -/
+def fullThrough {D : TypeModel} {F G} {M : @Model D F} {N : @Model D G}
+    (i : @Pattern.Includes D _ _ M N) (q : @Sugar.Full D _ N) : @Sugar.Full D _ M :=
+  ⟨q.hom.comp i.hom, (includeThrough i q).agrees⟩
+
 /-- Both consumers see the same nominal observations and vector operators.
 The enclosing component supplies their reference inclusions after every import. -/
 def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.syntaxRules r p.types)
     (views : Component p.viewRules r p.types → (w : World) → w.rules = some r →
-      w.types = p.types → Views p w.frame) : Hooks (some r) p.types :=
+      w.types = p.types → Views p w.frame)
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
   let eq₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
   let eq₂ : (p.viewRules.union _ eq₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
   let casesPart := (Component.left eq₂).trans i
@@ -111,6 +121,7 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
     let v := views owner w hr hd
     let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
     let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
+      (full.map (fullThrough (w.includes hr hd)))
     some {k with observations := v.observations, views? := some ⟨v, rfl⟩})
 
 def Prepared.withViews (a : Adapter p.viewRules p.types) : Adapter p.syntaxRules p.types :=

@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Extra.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -273,10 +273,48 @@ a separate client, and rejects changes to the candidate, append,
 reverse, reversePartition and drop. Its splitAt returns the input
 and its reversal to distinguish the two projections. This variant
 tests the general projection result. It does not stand for the
-numeric splitAtAcc in the library. The Isabelle null proof above
-remains a separate supplied certificate.
+numeric splitAtAcc in the library. For Isabelle null, the proof above
+is independent of automatic verification.
 
 [inline-tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Tests.lean
 [verify]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Thms.lean
 [cmp]: ../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean
 [binary]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Spine/Thms.lean
+
+### Automatic empty-list test
+
+[Directives.Linker.hooksAt][hooksAt] takes a `SiteVerifier` with the
+preceding world, its policy and type model identities, and the local
+scope. The ordinary `hooks` remains available. Both paths use the same
+source, type, publication and equation checks.
+
+For [Check.nullAt][nullAt], use
+[`NullImports.ofRuntime`][imports] with the pattern tests and the full
+predicate interpretation in this world. Candidate factory keys come
+from `info.context.factories.map Prod.fst` in the class inventory of
+the visible namespace. Primitive symbol comparisons are needed for
+both the pattern and quantifier components.
+
+The checker compares the saved null cases with the empty-list pattern
+test and the saved structural equality with the existing Leibniz body.
+The candidate must compare its argument with the standard empty list
+using the structural symbol or the first method of the identified
+factory at the list carrier. The factory can mention the equality
+symbol or contain its expanded body. The checker recovers the
+remaining fields from the saved definition and compares the entire
+dictionary with the proposed pair. The projection proof works for
+arbitrary remaining fields.
+
+The [kernel regressions][nullTest] run the common file linker on the
+parsed definition followed by the Isabelle inline. They check that
+the extension records a replacement of List.null. In an independent
+check at the original definition, removing the factory hints or
+changing the parsed operator to inequality prevents certification.
+The policy must supply a full predicate interpretation even though
+the verifier never runs the universal quantifier. The list adapter
+does not set Standard's default policy.
+
+[hooksAt]: ../../../Silmaril/Logic/Lem/Directives/Linker/Hooks.lean
+[nullAt]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Thms.lean
+[imports]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Defs.lean
+[nullTest]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Tests.lean

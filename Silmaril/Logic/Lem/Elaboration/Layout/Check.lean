@@ -23,14 +23,14 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     | .value (.transform ..), _ => reject span "lem_transform does not permit target options"
     | .claim _ _ x _, ht =>
       if fresh : x.val ∉ s.labels then
-        .ok ⟨({s with labels := x.val :: s.labels}, []), .inactiveClaim ht fresh⟩
+        .ok ⟨((s.advance {s with labels := x.val :: s.labels}), []), .inactiveClaim ht fresh⟩
       else reject x.span s!"duplicate claim label {repr x.val}"
     | d, ht =>
       match hx : reservations s d with
       | none => reject span "unsupported bindings in inactive declaration"
       | some xs =>
         if ok : xs.any s.aliases.contains = false then
-          .ok ⟨(xs.foldl Scope.reserve s, []), .inactive ht hx ok⟩
+          .ok ⟨(s.advance (xs.foldl Scope.reserve s), []), .inactive ht hx ok⟩
         else reject span "inactive binding clashes with an ASCII alias"
   | true => match d, h with
     | .modules a paths, _ => do
@@ -66,7 +66,7 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     | .claim k _ x e, ht =>
       if fresh : x.val ∉ s.labels then
         let job := Job.claim (s.key x.val) s.visible k e
-        .ok ⟨({s with labels := x.val :: s.labels}, [job]), .claim ht fresh⟩
+        .ok ⟨((s.advance {s with labels := x.val :: s.labels}), [job]), .claim ht fresh⟩
       else reject x.span s!"duplicate claim label {repr x.val}"
     | .value _, _ => reject span "unsupported recursive, inline or transformation binding"
     | .types _, _ => reject span "unsupported type declaration"
@@ -74,6 +74,13 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     | .classDef .., _ | .instanceDef .., _ => reject span "unsupported class or instance"
     | .directive _, _ | .backendModules .., _ => reject span "unsupported active backend directive or import"
     | .moduleDef .., _ => reject span "expected an atomic declaration"
+
+local instance : DecidableEq Surface.Position := fun x y =>
+  decidable_of_iff (x.file = y.file ∧ x.offset = y.offset ∧ x.line = y.line ∧ x.column = y.column)
+    (by cases x; cases y; simp)
+
+local instance : DecidableEq Surface.Span := fun x y =>
+  decidable_of_iff (x.start = y.start ∧ x.stop = y.stop) (by cases x; cases y; simp)
 
 abbrev Planner := Surface.Target → Scope → Surface.Decl → Option (Check Publication)
 
@@ -87,7 +94,9 @@ def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
           if valid : p.valid s then
             if names : p.matchesSpec d.val then
               let checked ← Unavailable.validate t s d p
-              return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names checked.down⟩
+              if here : (s.remaining.head?.map (·.span)).getD d.span = d.span then
+                return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names checked.down here⟩
+              else reject d.span "adapter declaration outside its source position"
             else reject d.span "pending signature changes a source name or ASCII spelling"
           else reject d.span "conflicting or malformed adapter publication"
   action fuel t s d.span d.val
@@ -108,7 +117,7 @@ def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
   | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
     if fresh : x.val ∉ s.modules then do
-      let ⟨(inner, xs), hb⟩ ← layoutWith plan target x.span fuel (s.enter x.val) body
+      let ⟨(inner, xs), hb⟩ ← layoutWith plan target x.span fuel (s.enter x.val body) body
       let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel (s.leave x.val inner) ds
       return ⟨(out, xs ++ ys), .nest fresh hb hr⟩
     else reject x.span s!"duplicate module {repr x.val}"

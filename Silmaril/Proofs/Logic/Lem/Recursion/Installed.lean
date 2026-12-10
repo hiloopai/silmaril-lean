@@ -30,7 +30,13 @@ private theorem installed {s d p} (h : Elaboration.Installed b.world s d p) (onl
     change d.val = _ at eq
     rcases (step_iff eq).mp h with h | h
     swap
-    · exact .inl (.inr (.inr ⟨cs, h, children⟩))
+    · rcases h with h | h
+      · exact .inl (.inr (.inr (.inl ⟨cs, h, children⟩)))
+      · simp only [Ranked.Step] at h
+        erw [eq] at h
+        obtain ⟨b, plan, rfl, sel, pub, pcs, admitted⟩ := h
+        rw [pcs] at children
+        exact .inl (.inr (.inr (.inr ⟨ts, b, ⟨plan, children⟩, eq, sel, pub, admitted⟩)))
     simp only [Spine.Step] at h
     erw [eq] at h
     obtain ⟨b, plan, u, rfl, sel, pub, pcs, cert, impl, out⟩ := h
@@ -61,12 +67,14 @@ theorem requestedIn {path ts name auto}
       Requested r.target w.frame s ⟨span, .directive (.termination ts name auto)⟩ p
         f.reductFrame := by
   obtain ⟨s, span, p, hp, _, hj⟩ := b.adapted ho ht rfl
-  obtain ⟨w, v, f, _, _, (hg | hc | ho) | hd | hi⟩ := installed b hj only
+  obtain ⟨w, v, f, _, _, (hg | hc | ho | hr) | hd | hi⟩ := installed b hj only
   · obtain ⟨_, _, _, _, _, _, bad, _⟩ := hg
     cases bad
   · obtain ⟨_, _, _, _, bad, _⟩ := hc
     cases bad
   · obtain ⟨_, ⟨_, _, _, _, bad, _⟩, _⟩ := ho
+    cases bad
+  · obtain ⟨_, _, _, bad, _⟩ := hr
     cases bad
   · exact ⟨s, span, p, w, v, f, hp, hd⟩
   · obtain ⟨_, _, _, _, _, bad, _⟩ := hi

@@ -68,6 +68,44 @@ imports remain obligations and introduce no semantic symbols.
   bodies to modular conversion. `signedWord`, `wordDivision` and
   `toNum_eq` give the signed view, unsigned division and decimal equations.
 
+## Signed conversion and word division
+
+[Division.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Thms.lean)
+compares dividing the words and then taking the signed view with
+dividing the two signed integers. Let `x` and `y` be the signed values
+at width `w ≥ 2`. The table gives necessary and sufficient conditions
+for agreement in each profile.
+
+| Divisor | Quotients agree | Remainders agree |
+| --- | --- | --- |
+| Positive | `x ≥ 0` or `y = 1` | `x ≥ 0` or `y` divides `2^w` |
+| Negative | `x = 0` or `x = y` | `x = 0` or `x = y` |
+| Zero | Integer quotient at zero is 0 | Integer remainder at zero is `x` |
+
+For a positive divisor above one the unsigned quotient fits in the
+nonnegative half of the word. A negative dividend therefore changes
+the sign of the result. The corresponding dividend representatives
+differ by `2^w`, which explains the divisibility condition for the
+remainder. A negative divisor occupies the upper half of the unsigned
+range, so the word quotient is zero or one. The remainder theorem
+also holds for widths below two.
+
+[Division.Examples](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Examples.lean)
+checks both routes in the same Lem client. It uses the original
+class and both instances for 32-bit `div` and 64-bit `mod`.
+For −1 and 2 the quotients are 2147483647 and −1. Both remainders
+are 1. Changing the divisor to 3 gives remainders 0 and 2.
+The equations hold for arbitrary HOL4 zero-divisor choices.
+
+[Division.Literals](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Literals.lean)
+checks `(~4294967297) div 2` at `int32`. The magnitude wraps to
+1 before negation. `high_eq` gives 2147483647. Two named assertions
+test whether the result is positive or negative. `hol4_iff` and
+`isabelle_iff` establish the first and refute the second in the
+development's target rooms for either profile and any HOL4 name supply.
+The native prover tests also check the underlying word equations at
+every width and the overflowing numeral example at 32 bits.
+
 ## Signed decimal strings
 
 [Decimal.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean)
@@ -242,6 +280,7 @@ These are model choices.
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
@@ -251,7 +290,7 @@ printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
 the four unmapped Isabelle declarations. It compares the kernel
-examples' rational, real, word power and HOL4 Num_extra declarations against the original
+examples' rational, real, word power, division and HOL4 Num_extra declarations against the original
 source spans.
 `Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
 and 16 Num_extra nodes on each target. These counts include nodes

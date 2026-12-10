@@ -11,7 +11,7 @@ from check import HERE, URL, fetch, run, type_errors
 # Each row counts groups, declarations and exercised constructors respectively.
 ROWS = {
     "backends/types": (7, 8, 7),
-    "ident_backend/basic_type": (6, 6, 7),
+    "ident_backend/basic_type (first 4)": (4, 4, 4),
     "ident_backend/basic_typedefs": (23, 31, 24),
     "ocaml_light/caml_typedef": (56, 61, 145),
     "library/maybe + word": (2, 2, 3),
@@ -19,6 +19,8 @@ ROWS = {
     "ppcmem-model/machineDefTypes": (55, 55, 273),
 }
 
+# The other two basic_type declarations restrict variable names.
+RESTRICTIONS = ["unsupported variable name restriction"] * 2
 # The remaining Coq examples change parameters or have no finite value.
 COQ = ["unsupported recursive occurrence", "type group has a reused head or lacks"]
 ERRORS = {
@@ -46,12 +48,13 @@ def check(work, remote):
         if tuple(map(int, row.split())) != counts:
             raise SystemExit(f"{name} gave unexpected counts {row}")
         print(f"{name} passed with {row}")
-    for expected, row in zip(COQ + list(ERRORS.values()), rows[len(ROWS):], strict=True):
+    diagnostics = RESTRICTIONS + COQ + list(ERRORS.values())
+    for expected, row in zip(diagnostics, rows[len(ROWS):], strict=True):
         if not row.startswith(expected):
             raise SystemExit(f"Expected {expected!r}, got {row!r}")
     groups, decls, ctors = map(sum, zip(*ROWS.values()))
     print(f"{groups} groups, {decls} declarations, {ctors} constructors, "
-          f"{len(COQ) + len(ERRORS)} expected diagnostics")
+          f"{len(diagnostics)} expected diagnostics")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Datatype.Adapter.Tests")
     print(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
               "--run", HERE / "DatatypeAdapter.lean", src).decode().strip())

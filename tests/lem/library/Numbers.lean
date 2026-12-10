@@ -10,6 +10,8 @@ import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+meta import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 
 /-! # Replay the integer, word and rational specifications from the original source files -/
 
@@ -69,6 +71,20 @@ private def checkPower (f : Surface.File) (word : String) (files : List Surface.
     | _ => false
   unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
     reject default ("kernel replay differs from the original " ++ key ++ " declarations")
+
+private def checkDivision (f : Surface.File) (files : List Surface.File)
+    (classes types keys : List String) : Check Unit := do
+  let [checked, _] := files | reject default "missing division replay"
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => classes.contains x.val
+    | .types [x] => types.contains x.name.val
+    | .spec x .. => keys.contains x.val
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ =>
+      classes.contains cls.root.val && types.contains a.root.val
+    | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && keys.contains x.root.val
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default ("kernel replay differs from the original division declarations for " ++ reprStr keys)
 
 private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface.File) : Check Surface.File := do
   let C := (Rational.catalogue p z .unit).withFloatHeads
@@ -241,6 +257,12 @@ public def main (args : List String) : IO Unit := do
   IO.ofExcept ((checkRational num).mapError toString)
   IO.ofExcept ((checkPower num "int32" Powers.Examples.files32.val).mapError toString)
   IO.ofExcept ((checkPower num "int64" Powers.Examples.files64.val).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Examples.files32.val ["NumIntegerDivision"]
+    ["integer", "int32"] ["int32Div", "integerDiv", "integerFromInt32"]).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Examples.files64.val ["NumRemainder"]
+    ["integer", "int64"] ["int64Mod", "integerMod", "integerFromInt64"]).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Literals.files.val ["Numeral", "NumNegate", "NumIntegerDivision"]
+    ["int32"] ["int32FromNumeral", "int32Less", "int32Negate", "int32Div"]).mapError toString)
   let run (p : Profile) (z : p.choice Rat) (n : Nat) := do
     let installed ← IO.ofExcept ((audit p z num ext).mapError toString)
     unless installed == n do throw (IO.userError "catalogue size changed")

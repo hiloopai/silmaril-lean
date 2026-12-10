@@ -36,6 +36,9 @@ def Catalogue.fragment (C : Catalogue D) : Fragment := ⟨Symbol C⟩
 def Catalogue.model (C : Catalogue D) : @Model D C.fragment
   | _, .op e _, δ => e.run δ
 
+def Catalogue.observations (C : Catalogue D) : Observe C.model
+  | _, .op e _ => e.known.observation
+
 def Op.body {C : Catalogue D} (e : Op D) (h : e ∈ C.operations) : Body C.fragment e.scheme :=
   (Ref.mk e.scheme (.op e h : Symbol C _) Ty.param).term e.ty.subst_id
 
@@ -75,7 +78,7 @@ variable (C : Catalogue D)
 
 def rules : Rules where
   target := C.target
-  basis := Basis.on C.model
+  basis := Basis.observed C.model C.observations
   declaration w s d p v := Declaration C w s d.val p v
 
 /-- The general directives adapter retains target representations. Text

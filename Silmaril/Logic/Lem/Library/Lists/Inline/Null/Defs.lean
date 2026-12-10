@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Basic.Parsed
 public import Silmaril.Logic.Lem.Pattern.Linker.Defs
+public import Silmaril.Logic.Lem.Indreln.Compile.Symbols
 public import Silmaril.Logic.Lem.Directives.Linker.Body
 import all Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
@@ -29,6 +30,7 @@ val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
 declare isabelle target_rep function unsafe_structural_equality = infix `=`
 val unsafe_structural_inequality : forall 'a. 'a -> 'a -> bool
 let unsafe_structural_inequality x y = not (unsafe_structural_equality x y)
+declare isabelle target_rep function unsafe_structural_inequality = infix `\\<noteq>`
 default_instance forall 'a. (Eq 'a)
   let (=) = unsafe_structural_equality
   let (<>) = unsafe_structural_inequality
@@ -51,8 +53,20 @@ abbrev ty : Ty 1 := .arr (.list (.param 0)) .bool
 abbrev sig : Signature := ⟨["a"], ty⟩
 
 noncomputable section
-def adapter := ((ToIsabelle.Basic.Example.logical.combine (Classes.Adapter.adapter .isabelle table) rfl).combine
-  (Pattern.Linker.adapter .isabelle table) rfl)
+
+/-- Keep the full predicate interpretation and compare its symbol by identity. -/
+def basis := Basis.onWith (@Indreln.Compile.quantifierModel table) Indreln.Compile.quantifierEq
+def full : @Sugar.Full table _ (basis table).reference := ToIsabelle.Basic.Example.full
+
+def logical := ToIsabelle.Basic.Example.Checked.logic basis
+def classRules := Classes.Adapter.rules .isabelle
+def basic := logical.union classRules rfl
+def pattern := Pattern.Linker.rules .isabelle table
+
+def adapter : Adapter (basic.union pattern rfl) table :=
+  ((ToIsabelle.Basic.Example.Checked.logical basis full).combine (Classes.Adapter.adapter .isabelle table) rfl).combine
+    (Pattern.Linker.adapter .isabelle table) rfl
+
 def linked := files.link _ table adapter.hooks (by lem_rfl)
 abbrev finalWorld := linked.development.world
 
@@ -63,10 +77,12 @@ def before : Namespace :=
 
 def visible := (Scope.bind {path := ["List"], visible := before} "null").visible
 
-def replacement :=
-  (Shallow.success (Directives.Linker.checkAt (fun ps => synthWith finalWorld
+def checkRhs (body : Surface.Expr) :=
+  Directives.Linker.checkAt (fun ps => synthWith finalWorld
     (adapter.hooks.expression _ linked.development.files.extension.rules_eq
-      linked.development.files.extension.types_eq) visible ps 80) sig rhs) (by lem_rfl)).val
+      linked.development.files.extension.types_eq) visible ps 80) sig body
+
+def replacement := (Shallow.success (checkRhs rhs) (by lem_rfl)).val
 
 def original := lem_export% linked.development ["List", "null"] sig.scheme
 
