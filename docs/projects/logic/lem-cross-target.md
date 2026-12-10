@@ -100,7 +100,7 @@ The [proof API][thms] separates four questions.
 
 Lem checks that a later body’s constraints are a [subset][subset] of
 the established prefix. It compares each class path and constrained
-type variable. For example, if `A.first` and `B.second` each have type
+type variable. For example, if the method `first` of `A` and the method `second` of `B` each have type
 `'a -> bool`, the inferred HOL4 definition `let {hol} foo x = first x`
 cannot be extended by `let {isabelle} foo x = second x`. The dictionary
 types can be identical. Both separate Standard links succeed. The joint
@@ -213,6 +213,52 @@ alone used to select the same factory for both. The comparison of
 lowered terms cannot replace the source grouping checks or resolve
 cases where the original shape cannot be determined.
 
+## Checking a later choice of instances
+
+The [pinned driver][final] gives the backend the final environment.
+Its [method rewrite][rewrite] can use an instance a client never
+imported. Consider `Client.answer = Base.flag true`. The instances
+in Left and Right return true and false respectively.
+
+| Order after Base | Client imports | Linked answer | Replayed answer and both emitted answers |
+| --- | --- | --- | --- |
+| Left, Client, Right | Left | true | false |
+| Left, Right, Client | Left | true | false |
+| Right, Left, Client | Left | true | true |
+| Left, Right, Client | Left and Right | false | false |
+
+[`Examples.hiddenInstance`][example] proves the first row's joint link,
+both observations, both replay values and the failed comparison in the
+kernel. The [differential runner][replay] separately inspects the emitted
+HOL4 and Isabelle definitions in all four cases.
+
+Call [`d.checkFinal name`][final-check] after joint linking to test a
+particular public spelling. It resolves the primary and invokes the
+existing class rechecker at the original job scope in each selection.
+The instance inventory includes every factory from the final log,
+in order, and keeps the final inline choices. For each selection
+the check compares the resulting body against its own saved definition.
+It allows different answers across selections. In the kernel proof
+[`Examples.retainedInstance`][example], HOL4 uses a class method and
+Isabelle returns false. Both checks succeed through the ASCII alias
+of one constrained `val`. To inspect a replay
+separately, use `replay d.hol key` or `replay d.isa key` at the
+canonical key. A closed Boolean result has a `boolean?` observation.
+
+[`Replay.denotes`][final-proof] identifies the selected source
+declaration and proves that the replayed source term denotes exactly
+the installed symbol's value for every assignment of types and
+dictionary arguments. The evidence is the checked retranslation and
+successful typed comparison. Apply `Build.install_site` to `r.job`
+for the exact file and position in the lexical block.
+
+This is an optional check of one body. A definition outside the class
+adapter's retranslation fragment, a missing body or an opaque symbol
+can prevent confirmation. Even a different factory with the same
+result can fail the comparison. Transitive dependencies and instance
+bodies keep their linked meanings. The check leaves the two original
+developments intact and gives no end-to-end claim about emission.
+
 ## Limits and checks
 
 - The [inventory][inventory] covers named ordinary, recursive and inline
@@ -238,7 +284,8 @@ cases where the original shape cannot be determined.
   The checker conservatively rejects right-nested products anywhere in
   plain types at a shared key if the two selections disagree on whether
   to use the declaration. Flat triples and nested pairs can erase alike.
-  One declaration selected by both targets does not trigger this check. Scope checks can be stricter than necessary for unused names.
+  One declaration selected by both targets does not trigger this check.
+  Scope checks can be stricter than necessary for unused names.
   The pairwise scans are intended for development-sized batches.
 - The vector example checks different numeric family bodies in Standard.
   The pinned compiler reports an unimplemented numerical-variable feature
@@ -252,8 +299,8 @@ python3 -B tests/lem/cross_target.py
 The [differential runner][replay] builds the pinned compiler using the
 [surface test prerequisites](lem-surface.md). Each case runs **one**
 `-hol -isa` invocation. It checks the emitted flag definitions in the
-ordinary and overloaded examples, the
-expected reference diagnostics and the complete original `library/bool.lem`
+ordinary and overloaded examples, the dictionary projections,
+the four instance orders, the expected diagnostics and the original `library/bool.lem`
 with all 22 true claims in each linked runtime. [Lean regressions][tests]
 include cases where both single-target runs succeed and the joint check
 fails. The proof audit permits only the repository's three standard axioms.
@@ -273,6 +320,10 @@ fails. The proof audit permits only the repository's three standard axioms.
 [verifier]: ../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean
 [example]: ../../../Silmaril/Logic/Lem/CrossTarget/Examples.lean
 [tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Tests.lean
+[final-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Replay/Defs.lean
+[final-proof]: ../../../Silmaril/Logic/Lem/CrossTarget/Replay/Thms.lean
+[final]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L467-L476
+[rewrite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L772-L810
 [replay]: ../../../tests/lem/cross_target.py
 [standard]: lem-standard.md
 [development]: lem-development.md

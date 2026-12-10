@@ -22,6 +22,18 @@ def check_prefix(directory):
         raise SystemExit("expected Isabelle to select B from the same prefix")
 
 
+def check_instance_order(directory, names):
+    # All four inputs are already in legal dependency order. Inspect
+    # the actual emitted answer, including when the winner is hidden.
+    win = names.index("left.lem") > names.index("right.lem")
+    hol = (directory / "clientScript.sml").read_text(encoding="utf-8")
+    isa = (directory / "Client.thy").read_text(encoding="utf-8")
+    if not re.search(rf"answer:bool\)\s*=\s*{'T' if win else 'F'}\s*\)", hol):
+        raise SystemExit(f"unexpected HOL4 instance at Client.answer in {names}")
+    if not re.search(rf"answer\s*=\s*\(\s*{win}\s*\)", isa):
+        raise SystemExit(f"unexpected Isabelle instance at Client.answer in {names}")
+
+
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Tests",
         "+Silmaril.Logic.Lem.CrossTarget.Audits")
@@ -42,6 +54,9 @@ def replay(work, src):
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
         if ss[0][0] == "positive.lem":
             check_prefix(directory)
+        names = [name for name, _ in ss]
+        if set(names) == {"base.lem", "left.lem", "right.lem", "client.lem"}:
+            check_instance_order(directory, names)
         failures += bool(diagnostic)
         if not diagnostic and len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem", "prereq.lem"}:
             stem = Path(ss[0][0]).stem
@@ -57,6 +72,7 @@ def replay(work, src):
             if not re.search(h, hol) or not re.search(i_pattern, isa):
                 raise SystemExit(f"expected the two different definitions of {stem}.flag")
     print(f"Lem {REV}: {len(cases) - failures} accepted batches, {failures} expected errors")
+    print("Checked both dictionary projections and Client.answer in four instance orders")
     print("Checked both emissions of Branch.flag, Dispatch.flag and Prereq.flag and 22 linked Bool claims per target")
 
 
