@@ -8,6 +8,13 @@ public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
+/-- Transparent grouping around a logical claim preserves its binders and
+matrix. Do not cross any other operator, including negation. -/
+def leadingUniversal : Surface.ExprNode → Option (List (Surface.Binder Surface.Expr) × Surface.Expr)
+  | .quant true bs body => some (bs, body)
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => leadingUniversal e
+  | _ => none
+
 /-- Only unrestricted names can move from the syntax to the sentence context. -/
 def universalNames (bs : List (Surface.Binder Surface.Expr)) : Option (List String) :=
   bs.mapM fun b => match b with
@@ -38,9 +45,10 @@ matrix. Existentials and restrictions are never erased. -/
 inductive Closes (w : World) (ns : Namespace) :
     Surface.ExprNode → (ls : List String) → Domains ls.length → Surface.ExprNode → Prop where
   | rigid {e} : Closes w ns e [] ⟨annotationParams e, Fin.elim0⟩ e
-  | universal {bs ls ds body u} : universalNames bs = some ls → ls.Nodup →
-      (∀ x ∈ ls, ns.constructorAt [x] = none) → Resolved w ns ls body.val u →
-      inferDomains u = some ds → Closes w ns (.quant true bs body) ls ds body.val
+  | universal {e bs ls ds body u} : leadingUniversal e = some (bs, body) →
+      universalNames bs = some ls → ls.Nodup →
+      (∀ x ∈ ls, ns.constructorAt [x] = none) → Resolved w.signatures ns ls body.val u →
+      inferDomains u = some ds → Closes w ns e ls ds body.val
 
 inductive ClaimBody (w : World) (ns : Namespace) (e : Surface.ExprNode) where
   | concrete (t : Checked w ns [] [] Fin.elim0 e .bool)

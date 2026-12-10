@@ -1,0 +1,119 @@
+module
+
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Terms
+
+/-! # Source and formation rules for ordered structural clauses -/
+
+@[expose] public section
+
+namespace Silmaril.Logic.Lem.Recursion.Spine.Ordered
+open Core
+open Elaboration (Scope DeclPremise)
+
+def param (p : Surface.Pattern) : Option String :=
+  match Elaboration.simple p with
+  | some (x, none) => some x.val
+  | _ => none
+
+def ident (e : Surface.Expr) : Option String :=
+  match e.val with
+  | .ident ⟨x, []⟩ => some x.val
+  | _ => none
+
+def Binders (s : Scope) (fn : String) (ps : List Surface.Pattern) : Prop :=
+  (∀ p ∈ ps, (param p).isSome) ∧ (fn :: ps.filterMap param).Nodup ∧
+    ∀ x ∈ ps.filterMap param, s.visible.constructorAt [x] = none
+
+instance (s : Scope) (fn : String) (ps : List Surface.Pattern) : Decidable (Binders s fn ps) := by
+  unfold Binders
+  infer_instance
+
+abbrev Rows := List (Surface.Pattern × Surface.Expr)
+
+/-- These are the only exhaustive suffixes after two cons patterns.
+In particular a wildcard before a more specific row is not reordered. -/
+inductive Suffix : Rows → Option Surface.Expr → Surface.Expr → Prop where
+  | any {w e} : w.val = .wild → Suffix [(w, e)] none e
+  | nil {z u v w e f} : z.val = .tuple [u, v] → u.val = .list [] → v.val = .list [] →
+      w.val = .wild → Suffix [(z, e), (w, f)] (some e) f
+
+structure PairShape (s : Scope) (src : Source.Binding) where
+  l : Surface.Pattern
+  r : Surface.Pattern
+  x : Surface.Pattern
+  tl : String
+  y : Surface.Pattern
+  ys : Surface.Pattern
+  both : Surface.Expr
+  empty? : Option Surface.Expr
+  other : Surface.Expr
+  head : ∃ f, src.head = .function f [l, r]
+  shape : ∃ e i j p q k xs more,
+    src.body.val = .cases (some e) ((p, both) :: more) ∧
+    e.val = .tuple [i, j] ∧ ident i = param l ∧ ident j = param r ∧
+    p.val = .tuple [q, k] ∧ q.val = .cons x xs ∧ k.val = .cons y ys ∧
+    param xs = some tl ∧ Binders s (Source.name src) [l, r, x, xs, y, ys] ∧ Suffix more empty? other
+
+variable {v : Elaboration.Frame} {s : Scope} {src : Source.Binding} {ps : List String} {a b r t : Ty ps.length}
+
+def PairShape.rhs (d : PairShape s src) (e : Surface.Expr) : Surface.Expr :=
+  Elaboration.curry [d.l, d.r] (Elaboration.annotate src.annotation e)
+
+def PairShape.step (d : PairShape s src) : Surface.Expr :=
+  Elaboration.curry [d.x, d.y, d.ys, d.l, d.r] (Elaboration.annotate src.annotation d.both)
+
+/-- A template contains the checked terms, not an interpreter or
+assumptions on the value of a recursive symbol. -/
+inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (ps : List String) :
+    Ty ps.length → Ty ps.length → Type where
+  | whole {a t : Ty ps.length} (pos : Focus a t) (rhs : Surface.Expr)
+      (shape : ∃ f, Elaboration.bindingRhs src = some (f, rhs)) (u : Term v.frag (one t) t) :
+      Template v s src ps a t
+  | pair {a b r : Ty ps.length} (d : PairShape s src) (z w : Term v.frag (one (binary a b r)) (binary a b r))
+      (c : Term v.frag (rowCtx a (binary a b r)) (.arr a (branch b (binary a b r))))
+      (shared : d.empty? = none → z = w) : Template v s src ps a (binary a b r)
+
+def Template.arms : {a t : Ty ps.length} → Template v s src ps a t → Arms v.frag a t
+  | _, _, .whole pos _ _ u => constant pos u
+  | _, _, .pair _ z w c _ => paired v.data v.lists z w c
+
+def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → List (DeclPremise v.frag)
+  | _, t, .whole _ e _ u => [⟨s.visible, ps, [Source.name src], one t, e.val, t, u⟩]
+  | a, _, .pair d z w c _ =>
+    let rest (e : Surface.Expr) u : DeclPremise v.frag :=
+      ⟨s.visible, ps, [Source.name src], one _, (d.rhs e).val, _, u⟩
+    ⟨s.visible, ps, [Source.name src, d.tl], rowCtx a _, d.step.val, _, c⟩ ::
+      (d.empty?.toList.map fun e => rest e z) ++ [rest d.other w]
+
+/-- Equations of the original checked rows in their source order.
+This definition makes no reference to folds or termination checking. -/
+def Template.Equations {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps a t →
+    Model (v.frag.sum (decl t)) → Prop
+  | _, _, .whole _ _ _ u, N => ∀ δ, let f := N _ (.inr .fresh) δ
+      f = u.eval (N.reduct Hom.left) δ ((emptyEnv δ).push f)
+  | _, _, .pair _ z w c _, N => ∀ δ xs ys,
+      N _ (.inr .fresh) δ xs ys = pairValue N δ z w c xs ys
+
+structure Plan (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) where
+  sig : Elaboration.Signature
+  spec : s.pending.lookup (Source.name src) = some sig
+  fresh : v.lookup (s.key (Source.name src)) = none
+  visible : s.visible.values.lookup (Source.name src) = some (s.key (Source.name src))
+  elt : Ty sig.params.length
+  code : Template v s src sig.params elt sig.result
+
+def Plan.output (o : Plan v s src) (u : Elaboration.Body v.frag o.sig.scheme) :=
+  extendFrame v (s.key (Source.name src)) o.sig.scheme u
+
+def Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) (d : Surface.Decl) (p : Elaboration.Publication)
+    (after : Elaboration.Frame) (cs : List (DeclPremise v.frag)) : Prop :=
+  ∃ ts src, ∃ (o : Plan v s src) (u : Elaboration.Body v.frag o.sig.scheme),
+    d.val = .value (.recursive ts [src]) ∧ Elaboration.selected t ts = true ∧ p = {values := [Source.name src]} ∧
+    cs = o.code.premises ∧ Nonempty (Compiled o.code.arms) ∧
+    o.code.arms.Implements v.data v.lists u ∧ after = o.output u
+
+def Declares (t : Surface.Target) (w : Elaboration.World) (s : Scope)
+    (d : Surface.Decl) (p : Elaboration.Publication) (after : Elaboration.Frame) : Prop :=
+  ∃ cs, Step t w.frame s d p after cs ∧ ∀ c ∈ cs, c.Lowered (w := w)
+
+end Silmaril.Logic.Lem.Recursion.Spine.Ordered

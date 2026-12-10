@@ -109,10 +109,7 @@ even when a hook owns its elaboration. Consult only declared types for
 this proposal. No lowering from the temporary world can escape. -/
 def parameterHint (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
     {n} (Γ : Ctx n ls.length) (e : Surface.Expr) : Option (Ty n) := do
-  let signatures : World :=
-    {frag := w.frag, data := w.data, lists := w.lists,
-     lookup := w.lookup, model := w.model}
-  inferredMono Γ (← resolveExpr signatures ns fuel ls e).val
+  inferredMono Γ (← resolveExpr w.signatures ns fuel ls e).val
 
 /-- Solve at a rigid instance, or infer a monotype when no variables remain. -/
 def checkResolved (Γ : Ctx ps.length ls.length) (u : {u // Resolved w ns ls e u})

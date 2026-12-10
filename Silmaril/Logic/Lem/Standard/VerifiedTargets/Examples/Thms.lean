@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Examples.Continuation
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Examples.HOL4
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Examples.Isabelle
 import Silmaril.Proofs.Logic.Lem.Standard.VerifiedTargets.Examples

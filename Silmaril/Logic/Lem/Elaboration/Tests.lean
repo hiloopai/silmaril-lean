@@ -267,7 +267,7 @@ public def rejected : List (Sources × String) := [
 -- Each claim introduces a new rigid scope. Unrestricted leading
 -- universals of logical claims can also infer independent parameters.
 private def scopes := one "let ignore x y = true
-theorem distinct : forall x y. ignore x y
+theorem distinct : (begin (forall x y. ignore x y) end)
 lemma shared : (ignore : list 'a -> list 'a -> bool) ([] : list 'a) ([] : list 'a)
 lemma separate : (ignore : list 'b -> list 'a -> bool) ([] : list 'b) ([] : list 'a)
 assert concrete : true"
@@ -292,8 +292,20 @@ assert concrete : true"
 #guard ["lemma p : forall x. missing x", "lemma p : forall x. [x]",
         "lemma p : forall x. x x", "lemma p : (true : 'a)",
         "let ignore x y = true lemma p : forall x. ignore x []",
-        "let ignore x = true lemma p : exists x. ignore x",
-        "let ignore x = true lemma p : forall (x MEM []). ignore x"].all
+        "let ignore x = true lemma p : (exists x. ignore x)",
+        "let ignore x = true lemma p : (forall (x MEM []). ignore x)"].all
   fun text => !(linkSources .hol (one text)).isOk
+
+-- A scheme can inform the proposed domains even when a hook owns
+-- the expression. A refusal at the rigid matrix must be final.
+private def refusesMatrix : Bool :=
+  let r : Rules := {target := .hol}
+  let hooks : Hooks (some r) .unit := {expression := fun _ _ _ _ ps _ ls _ e _ =>
+    if !ps.isEmpty && !ls.isEmpty then some (reject e.span "matrix refused") else none}
+  match linkSourcesWith r .unit hooks (one "let ok x = true lemma p : (forall v. ok v)") with
+  | .error e => e.message == "matrix refused"
+  | .ok _ => false
+
+#guard refusesMatrix
 
 end Silmaril.Logic.Lem.Elaboration.Tests

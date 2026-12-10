@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Structural.Views
+public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Compare
+public import Silmaril.Logic.Lem.Datatype.Operators.Thms
 
 /-! # Extensional inspection of parsed constructor layouts
 

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Structural.Description
+public import Silmaril.Logic.Lem.Library.Adapter.Source
 
 /-! # Full-space interpretation of Function_extra.THE in a logical source link -/
 
@@ -51,6 +52,7 @@ def check (s : Scope) (d : Surface.Decl) : Check (PLift (Specifies s d.val)) :=
   match d with
   | ⟨_, .spec x none ty⟩ => do
     let ⟨sig, ok⟩ ← signatureIn s.visible (4 * ty.body.span.stop.offset + 1) ty
+    letI := Adapter.sameScheme
     if valid : s.key x.val = key ∧ s.available x.val ∧ sig.scheme = descriptionScheme then
       return ⟨.mk valid.1 valid.2.1 ok valid.2.2⟩
     else reject x.span "wrong unique description specification"

@@ -36,6 +36,25 @@ multiple witnesses give Nothing. `Description.installed` transports
 the meaning to the final world if no other policy can install at that
 site. There is no executable search of arbitrary function spaces.
 
+[FunctionExtra](../../../Silmaril/Logic/Lem/Library/Structural/FunctionExtra.lean)
+links the actual specification, imports and printer sites, with the
+nominal Maybe declaration and four module headers as dependencies.
+`Description.Source.ref h t ht` is the named export under either
+prover selection. The adapter compares ordered field lists and uses
+the shared external scheme comparison. Both decisions test equality
+of the entire dependent structures. This permits kernel replay even
+when the vectors agree only extensionally.
+
+`Description.Source.equation` identifies the export with `meaning`.
+`spec` and `missing` specialize the two laws above. They use
+`Maybe.Source.check.law` or any realization of that same schema.
+`isabelle_eval` evaluates the
+[checked Isabelle/HOL term](../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean)
+at this export. It requires an injected carrier, a typed operand
+denoting a predicate that agrees on the image, and every witness to
+lie in that image. An extra witness can turn Just into Nothing.
+The original polymorphic `THE_spec` claim is not part of this link.
+
 The interpretation follows [Isabelle's The_opt][theopt]. The HOL printer
 spells this `$THE`. At the [HOL4 pin][holthe], `option$THE` takes an
 option and returns its payload. It cannot implement that predicate
@@ -141,13 +160,47 @@ emitted backend code.
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Selector +$base.Equality.Thms"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
+python3 tests/lem/structural.py --report /tmp/structural.json
 ```
 
 The component test exercises two targets, actual matches and higher-order
 clients. It rejects changed tag order, payloads, argument order, wrong
 scope, duplicate sites and mistyped subjects. It tests small inputs.
 It does not certify a link of the upstream library closure.
+
+The [pinned replay](../../../tests/lem/structural.py) requires the
+upstream OCaml build tools. An optional positional argument supplies a
+local Git repository from which to fetch the same pin. The driver
+compares the strings indexed by 20 parse certificates with the
+specified original lines, including trailing whitespace.
+
+For each of the six roots and each prover, the script checks emission
+by upstream Lem. It takes the complete import closure from the printed
+module environment and passes the original bytes to
+`Standard.linkSources`. It reports whole links and their first errors
+separately from passing slices. It does not run whole-file claims.
+The executable default requires a separate interpretation for
+full-predicate equality. The report records the first blocker even
+when it occurs before that site.
+
+The regression cases compare every returned assertion and its
+qualified name, including the deliberately false observations.
+They cover the ordinary equality instances, comparisons of functions
+at a chosen input, higher-order map and bind, and both projections
+of a partition with repeated elements. They reject an unqualified
+name after a plain import. The two standalone clients also go through
+the upstream compiler with the original dependencies. Other clients
+run the upstream partition and natural-number assertions with their
+own list and nat equality instances. These clients do not exercise
+the omitted upstream instances. Isolated probes report the remaining
+assertions even if a whole link fails earlier. When a probe succeeds,
+its assertions must also pass.
+
+The [recursive source theorem](../../../Silmaril/Logic/Lem/Recursion/Source/Standard.lean)
+applies to selected recursive declarations in a successful Standard
+link. Runtime tests of `partitionEither` do not themselves prove
+agreement with Isabelle's `sum_partition` on arbitrary lists.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [meq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L35-L52

@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Thms
 public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Check
 
 /-! # Atomic publication of terminating recursive function groups -/
 
@@ -67,11 +68,26 @@ def Standard (w : Elaboration.Frame) : Prop :=
 functions. Both rules require the original source equations. -/
 def Declares (target : Surface.Target) (w : World) (s : Scope)
     (d : Surface.Decl) (p : Publication) (v : Elaboration.Frame) : Prop :=
-  GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v
+  GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v ∨
+    Spine.Ordered.Declares target w s d p v
+
+/-- Definitionally exclude unrelated declarations for composed policies. -/
+def Step (target : Surface.Target) (w : Elaboration.Frame) (s : Scope) (d : Surface.Decl)
+    (p : Publication) (v : Elaboration.Frame) (cs : List (Elaboration.DeclPremise w.frag)) : Prop :=
+  match d.val with
+  | .value (.recursive ..) => Spine.Step target w s d p v cs ∨ Spine.Ordered.Step target w s d p v cs
+  | _ => False
+
+theorem step_iff {t w s d p v cs ts bs} (eq : d.val = .value (.recursive ts bs)) :
+    Step t w s d p v cs ↔ Spine.Step t w s d p v cs ∨ Spine.Ordered.Step t w s d p v cs := by
+  unfold Step
+  rw [eq]
 
 def policy (target : Surface.Target) : Elaboration.Rules :=
-  {target, declarationStep := Spine.Step target, declaration := fun w s d p v =>
-    GroupDeclares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v}
+  { target
+    declarationStep := Step target
+    declaration := fun w s d p v =>
+      GroupDeclares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v }
 
 /-- Stable inversion on syntax for composed declaration policies. -/
 inductive Form : Surface.DeclNode → Prop where
@@ -85,7 +101,7 @@ theorem policy_form {t w s d p v} (h : (policy t).declaration w s d p v) : Form 
 
 theorem step_form {t w s d p v cs} (h : (policy t).declarationStep w s d p v cs) :
     ∃ ts bs, d.val = .value (.recursive ts bs) := by
-  simp only [policy, Spine.Step] at h
+  simp only [policy, Step] at h
   split at h <;> aesop
 
 /-- Under a shared policy, unrelated declaration rules must not provide
@@ -160,17 +176,27 @@ def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t
       | .value (.recursive ts [b]) =>
         if !(curried s b) then none else some <|
           if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
-            (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
-              let u := q.body w.data w.lists
-              let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
-              let cs := [o.nil, o.cons]
-              have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
-                unfold Spine.Step
-                rw [src]
-                exact ⟨b, o.toPlan, u, rfl, ok.1, ok.2, rfl, ⟨q⟩, q.implements _ _, rfl⟩
-              .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ step)
-                (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
-                  (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+            if Spine.Ordered.handles b then
+              (Spine.Ordered.lowerWith w s go b).bind fun x =>
+                let ⟨u, implements⟩ := x.plan.code.body x.compiled
+                let f := Elaboration.Extension.add w _ x.plan.sig.scheme u x.plan.fresh
+                let cs := x.plan.code.premises
+                have step : Spine.Ordered.Step t w.frame s d p (x.plan.output u) cs :=
+                  ⟨ts, b, x.plan, u, src, ok.1, ok.2, rfl, ⟨x.compiled⟩, implements, rfl⟩
+                .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inr step)))
+                  x.children)
+            else
+              (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
+                let u := q.body w.data w.lists
+                let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
+                let cs := [o.nil, o.cons]
+                have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
+                  unfold Spine.Step
+                  rw [src]
+                  exact ⟨b, o.toPlan, u, rfl, ok.1, ok.2, rfl, ⟨q⟩, q.implements _ _, rfl⟩
+                .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inl step)))
+                  (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
+                    (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
           else Elaboration.reject d.span "inactive or mismatched recursive publication"
       | _ => none }
 

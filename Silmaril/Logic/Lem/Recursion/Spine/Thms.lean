@@ -15,6 +15,14 @@ open Core
 variable {n d l : Nat} {F : Fragment} {a b t : Ty n} {Γ : Ctx n d} {Δ : Ctx n l}
   {I : TypeModel} {δ : TyEnv n}
 
+theorem Focus.at_ext (p : Focus a t) {u v : Val δ t} (h : ∀ xs, p.At xs u v) : u = v :=
+  Proofs.at_ext p h
+
+theorem Focus.at_refl (p : Focus a t) (xs : List (Val δ a)) (u : Val δ t) : p.At xs u u := by
+  induction p with
+  | here => rfl
+  | next _ _ ih => exact fun x => ih (u x)
+
 /-- Agreement only on the smaller input suffices, including under
 lambda abstraction and at arbitrary type instances of old symbols. -/
 theorem Uses.eval {pos : Focus a t} {c : Context F a t Γ Δ} {u : Term (F.sum (decl t)) Γ b}
