@@ -18,6 +18,31 @@ lattice. `LK.inst` is its image under `Isabelle.family`. `LK0.axioms` and
 | [LK.Completeness.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Completeness/Thms.lean) | LK0 conservativity and exact comparison with first-order proofs and validity |
 | [LK.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Thms.lean) | The LK objects, all native comparisons and the strict extension theorem |
 
+## Writing sequents in Lean
+
+Import [LK0.Quotation.Defs](../../../Silmaril/Logic/Isabelle/Logics/LK0/Quotation/Defs.lean)
+and open the quotation scope. Both calculi use the same constructors. For example,
+the following equations are definitional.
+
+```lean
+open Silmaril.Logic.Isabelle.Logics
+open scoped LK0.Quotation
+
+example {k} (a : LK0.Term k) :
+    isa_lk_term%[k | THE x :: i. x = ‹a›] = .the (.eq (.var 0) a.shift) := rfl
+
+example (g : List (LK0.Formula 0)) :
+    isa_lk_seq%[0 | False, $g, False ⊢] =
+      LK0.FirstOrder.seq [] (.bot :: (g ++ [.bot])) [] := rfl
+```
+
+`isa_lk%[k | …]` produces a formula. The binder declarations use sort `i`.
+Splice a native term or formula with `‹…›` and a sequence with `$g`. The
+shared grammar shifts each ambient splice once per enclosing binder. It also
+handles `≠`, `if … then … else …` and nested descriptions. A sequent quotation
+produces an object judgment with no local premises. Apply `LK.sentence` to
+obtain its Pure encoding.
+
 ## What a judgment says
 
 There are three separate contexts. A proof tree can assume entire judgments. Each
