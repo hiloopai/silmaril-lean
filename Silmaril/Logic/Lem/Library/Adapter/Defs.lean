@@ -42,6 +42,17 @@ def failureImports : Surface.Target → Option (List String)
   | .isabelle => some ["$LIB_DIR/Lem"]
   | _ => none
 
+/-- Selected open imports of the primitive library modules. Preserve
+the source order and exact module path. Nothing here interprets a theory. -/
+def theoryImports : Surface.Target → Key → Option (List String)
+  | t, ["Assert_extra"] => failureImports t
+  | .hol, ["Basic_classes"] => some ["ternaryComparisonsTheory"]
+  | .hol, ["String"] => some ["lemTheory", "stringTheory"]
+  | .hol, ["Num"] => some ["integerTheory", "intReduce", "wordsTheory", "wordsLib",
+      "ratTheory", "realTheory", "intrealTheory", "transcTheory"]
+  | .isabelle, ["Num"] => some ["HOL-Library.Word", "Complex_Main"]
+  | _, _ => none
+
 def importSite : Publication := {metadata := ["backend imports"]}
 def renameSite : Publication := {metadata := ["module rename"]}
 def repSite (e : Symbol) : Publication := {metadata := ["target_rep " ++ e.name]}
@@ -52,8 +63,7 @@ inductive Declaration (t : Surface.Target) (base : TypeModel) (w : Frame) (s : S
       e.Realized base v → Declaration t base w s d e.publication v
   | opaqueType {span decl c} : Scalar.Declares s.path decl c →
       Declaration t base w s ⟨span, .types [decl]⟩ {types := [c]} w
-  | imports {span ts names} : s.path = ["Assert_extra"] → selected t ts = true →
-      failureImports t = some names →
+  | imports {span ts names} : selected t ts = true → theoryImports t s.path = some names →
       Declaration t base w s ⟨span, .backendModules .openImport ts names⟩ importSite w
   | rename {span ts name} : libraryModule s.path = true → selected t ts = true →
       Declaration t base w s ⟨span, .directive (.renameModule ts name)⟩ renameSite w
@@ -116,7 +126,7 @@ def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Public
     let o ← Boolean.ops.find? fun o => o.key == s.key x.val
     return (Symbol.boolean o).publication
   | .backendModules .openImport _ names =>
-    guard (s.path == ["Assert_extra"] && failureImports t == some names)
+    guard (theoryImports t s.path == some names)
     return importSite
   | .directive (.renameModule ..) =>
     guard (libraryModule s.path)
@@ -161,9 +171,8 @@ def install (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types bas
       else reject span "wrong type publication"
     | none => reject span "unknown opaque scalar type"
   | ⟨span, .backendModules .openImport ts names⟩ =>
-    if ok : s.path = ["Assert_extra"] ∧ selected t ts = true ∧
-        failureImports t = some names ∧ p = importSite then
-      unchanged inc w hr s _ p ht (ok.2.2.2.symm ▸ .imports ok.1 ok.2.1 ok.2.2.1)
+    if ok : selected t ts = true ∧ theoryImports t s.path = some names ∧ p = importSite then
+      unchanged inc w hr s _ p ht (ok.2.2.symm ▸ .imports ok.1 ok.2.1)
     else reject span "unexpected external theory import"
   | ⟨span, .directive (.renameModule ts name)⟩ =>
     if ok : libraryModule s.path = true ∧ selected t ts = true ∧ p = renameSite then
