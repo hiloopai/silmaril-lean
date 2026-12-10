@@ -1,0 +1,172 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Defs
+meta import Silmaril.Logic.Lem.Elaboration.Defs
+
+/-! # Linking regressions on original source strings -/
+
+namespace Silmaril.Logic.Lem.Elaboration.Tests
+
+local instance : Core.TypeModel := Core.TypeModel.unit
+
+private def one (s : String) : Sources := [("test.lem", s)]
+
+private def values (ss : Sources) (target : Surface.Target := .hol) :
+    Check (List (Key × Bool)) :=
+  (linkSources target ss).map fun d => d.development.claims.map fun c => (c.key, c.value)
+
+private def fails (ss : Sources) (message : String) : Bool :=
+  match linkSources .hol ss with
+  | .ok _ => false
+  | .error e => e.message.contains message
+
+private def base := ("a.lem", "let x = true module N = struct let y = x end")
+
+private def chain : Sources :=
+  [("c.lem", "import B assert alias : B.M.y assert included : B.x assert transitive : A.x"),
+   ("b.lem", "import A module M = A.N include A"), base]
+
+private def poly := "val id [`same`] : forall 'a. 'a -> 'a
+  let id x = x
+  val wrap : forall 'b. 'b -> 'b
+  let wrap x = (same : 'b -> 'b) x
+  assert yes : (wrap : bool -> bool) true"
+
+private def ops := "val (++) : bool -> bool -> bool let (++) x y = if x then false else y
+  val (^^) : bool -> bool -> bool let (^^) x y = if x then false else y
+  assert l : true ++ true ++ true
+  assert r : true ^^ true ^^ true"
+
+private def different := "val x : bool let {hol} x = true let ~{hol} x = false
+  theorem proof : x lemma aux : x assert main : x"
+
+private def shadow : Sources := [
+  ("b.lem", "open import A let before = x let x = false
+    assert old : before assert now : x"), base]
+
+/-- The OCaml replay compares these cases with the pinned compiler.
+There is at most one false assertion per case and it comes last. -/
+public def accepted : List (Sources × List (Key × Bool)) := [
+  (chain, [(["C", "alias"], true), (["C", "included"], true), (["C", "transitive"], true)]),
+  (one poly, [(["Test", "yes"], true)]),
+  (one different, [(["Test", "main"], false)]),
+  (shadow, [(["B", "old"], true), (["B", "now"], false)]),
+  ([("b.lem", "include import A assert direct : N.y"), base], [(["B", "direct"], true)]),
+  (one "let outer = false assert inner : let outer = true in outer
+      assert outer_value : outer", [(["Test", "inner"], true), (["Test", "outer_value"], false)])]
+
+#guard accepted.all fun (ss, expected) => (values ss .ocaml).toOption == some expected
+
+#guard (values (one different)).toOption == some
+  [(["Test", "proof"], true), (["Test", "aux"], true), (["Test", "main"], true)]
+#guard (values (one "assert non_exec a : true assert {ocaml} b : false") .coq).toOption ==
+  some [(["Test", "a"], true)]
+#guard (values (one different) .isabelle).toOption ==
+  some [(["Test", "proof"], false), (["Test", "aux"], false), (["Test", "main"], false)]
+#guard !(linkSources .tex (one "assert x : true")).isOk
+
+-- No string flattening. A dot in an escaped identifier is part of one component.
+#guard (values (one "module M = struct let x = false end let \\\\M.x = true
+  assert a : \\\\M.x
+  assert b : M.x")).toOption == some [(["Test", "a"], true), (["Test", "b"], false)]
+
+-- Resolve a group before opening any of its modules. Rightmost opened names win.
+#guard (values (one "module M = struct let x = true end
+  module N = struct module M = struct let x = false end let x = false end
+  open N M assert first : x assert second : M.x")).toOption ==
+  some [(["Test", "first"], true), (["Test", "second"], false)]
+
+-- Source tree and local resolution survive inactive backend fixity declarations.
+#guard (values (one (ops ++ "
+  declare ocaml target_rep function (++) = infix right_assoc 1 `op`
+  assert grouped : true ++ true ++ true"))).toOption ==
+  some [(["Test", "l"], true), (["Test", "r"], false), (["Test", "grouped"], true)]
+#guard (values (one "val (::) : bool -> bool -> bool let (::) x y = y
+  assert c : false :: true")).toOption == some [(["Test", "c"], true)]
+
+private def name (x : String) : Surface.Name := ⟨default, x⟩
+
+-- Compute typed Lean functions and data through exported instances.
+private def compute : Bool := Id.run do
+  let .ok d := linkSources .hol (one (poly ++ "
+    val pair : bool * list bool
+    let pair = (begin true end, (same : list bool -> list bool) [false; true])
+    let f (x : bool) : bool = let g (y : bool) = if x then y else x in g true"))
+    | return false
+  let b := d.development
+  let path := fun x => (⟨name "Test", [name x]⟩ : Surface.Path)
+  let .ok pair := b.exported (path "pair") (.prod .bool (.list .bool)) | return false
+  let .ok f := b.exported (path "f") (.arr .bool .bool) | return false
+  let .ok id := b.exported (path "same") (.arr .nat .nat) | return false
+  let a : Bool × List Bool := pair.term.value b.world.model Fin.elim0
+  let g : Bool → Bool := f.term.value b.world.model Fin.elim0
+  let h : Nat → Nat := id.term.value b.world.model Fin.elim0
+  return a == (true, [false, true]) && g true && !(g false) && h 42 == 42 &&
+    !(b.exported (path "same") (.arr .bool .nat)).isOk
+
+#guard compute
+
+/-- Rejections shared with the pinned typechecker and dependency resolver. -/
+public def rejected : List (Sources × String) := [
+  ([("b.lem", "import A assert p : y"), base], "unbound value"),
+  ([("b.lem", "import A import A.M"), base], "unknown module"),
+  ([("b.lem", "include import A.N assert p : y"), base], "unknown module"),
+  ([("c.lem", "import B assert p : B.x"), ("b.lem", "open import A"), base], "unbound value"),
+  ([("a.lem", "import B"), ("b.lem", "import A")], "cyclic"),
+  (one "import Missing", "missing dependency"),
+  (one "val x : bool let x = []", "requires a list type"),
+  (one "val x : bool let x = x", "no preceding definition"),
+  (one "let x = true let x = false", "duplicate active"),
+  (one "module M = struct let x = true end module M = M", "duplicate module"),
+  (one "assert l : true module A = struct assert l : false end", "duplicate claim"),
+  (one "assert bad : true false", "non-function"),
+  (one "let xs = true :: []", "unbound value"),
+  (one "val n : nat let n = 17", "Num.Numeral"),
+  (one "val f : forall 'a. 'a -> 'a let f x = true", "type mismatch"),
+  (one (poly ++ " let f = (id : bool -> nat)"), "inconsistent type instance"),
+  (one "val f : 'a -> 'a let f x = x", "unbound type variable")]
+
+#guard rejected.all fun (ss, why) => fails ss why
+
+-- Refuse undeclared dependencies, leaks from child scopes and collisions.
+#guard fails [base, ("b.lem", "assert q : A.x")] "unbound module"
+#guard fails [base, ("b.lem", "import A"), ("c.lem", "import B assert p : B.A.x")] "unbound module"
+#guard (values [("b.lem", "import A include import A.N assert p : y"), base]).toOption ==
+  some [(["B", "p"], true)]
+-- The imported path resolves to the local alias, not the scheduled file.
+#guard fails [base, ("d.lem", "let x = false"), ("b.lem", "import D module A = D import A"),
+  ("c.lem", "import B assert p : A.x")] "unbound module"
+#guard fails [base, ("b.lem", "open import A let {ocaml} x = false assert p : x")] "no preceding"
+#guard fails [base, ("b.lem", "module M = struct import A end")] "unknown module"
+#guard fails [base, ("b.lem", "import A assert q : let A = true in A.x")] "field projection"
+#guard fails [base, ("b.lem", "import A let A = true assert q : A.x")] "field projection"
+#guard fails [base, ("dir/A.lem", "let x = false")] "duplicate file module"
+#guard fails [("a.b.lem", "let x = true")] "invalid Lem module filename"
+#guard fails (one "module M = struct let x = true end assert q : x") "unbound value"
+#guard fails (one "val x : bool module M = struct let x = true end") "no active definition"
+#guard fails (one "let x = true val y [`x`] : bool let y = false") "ASCII alias"
+#guard fails (one "val x [`bad.name`] : bool let x = false") "ASCII alias"
+#guard fails (one (poly ++ " let same = false")) "ASCII alias"
+#guard fails (one "assert {ocaml} p : true assert p : true") "duplicate claim"
+#guard fails (one "let {hol} x = true let non_exec x = false") "duplicate active"
+#guard fails (one "val x : bool val x : bool let x = true") "duplicate or late"
+#guard fails (one "val f : forall 'a 'a. 'a -> 'a let f x = x") "duplicate quantified"
+#guard fails (one (poly ++ " assert bad : id true")) "complete type instance"
+#guard fails (one "let f (x:bool) (x:bool) = x") "duplicate parameter"
+#guard fails (one "let f (x:bool) = x assert p : f [true]") "type mismatch"
+
+-- An active unsupported form fails at the source span, even if unused.
+#guard fails (one "let rec f x = f x") "recursive"
+#guard fails (one "type t = | A") "type declaration"
+#guard fails (one "indreln [r : bool] c : forall. true ==> r") "inductive relation"
+#guard fails (one "val f : forall 'a. C 'a => 'a -> 'a") "constrained"
+#guard fails (one "lemma p : forall x . x") "quantifier"
+#guard fails (one "let x = match true with true -> false end") "pattern match"
+#guard fails (one "declare hol target_rep function f = `untrusted`") "backend directive"
+#guard fails (one "assert bad : `true`") "backend expression"
+#guard match linkSources .hol (one "let x = true\nassert bad : free") with
+  | .error e => e.span.start.file == "test.lem" && e.span.start.line == 2 &&
+      e.span.start.column == 14 && e.span.stop.column == 18
+  | .ok _ => false
+
+end Silmaril.Logic.Lem.Elaboration.Tests

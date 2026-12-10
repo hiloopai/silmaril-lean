@@ -1,0 +1,137 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Defs
+public import Silmaril.Logic.Lem.Core.Institution.Thms
+import Silmaril.Proofs.Logic.Lem.Elaboration.Source
+
+/-! # Source elaboration, conservative linking and internal HOL proof transfer -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+variable {D : TypeModel}
+
+variable {w v : World} {ns : Namespace} {ps ls : List String}
+variable {Γ : Ctx ps.length ls.length} {a : Ty ps.length} {e : Surface.ExprNode}
+variable {l : Linked w.frag ps.length ls.length}
+
+theorem Extension.injective (f : Extension w v) (s : Scheme) :
+    Function.Injective (f.hom s) := Proofs.injective f s
+
+theorem Extension.lookup (f : Extension w v) {k : Key} {c : Entry w.frag}
+    (h : w.lookup k = some c) : v.lookup k = some (c.map f.hom) :=
+  Proofs.lookup f k c h
+
+theorem Extension.reduct (f : Extension w v) :
+    @Model.reduct D _ _ f.hom (@v.model D) = @w.model D := @Proofs.reduct _ _ D f
+
+/-- Declarative derivations typecheck independently of the elaborator. -/
+theorem Lowers.hasType (h : Lowers w ns ps ls Γ e a l) : HasType w.frag Γ l a :=
+  Proofs.typed h
+
+/-- Scope is frozen at the declaration. Only the global symbols move. -/
+theorem Lowers.map (f : Extension w v) (h : Lowers w ns ps ls Γ e a l) :
+    Lowers v ns ps ls Γ e a (l.map f.hom) := Proofs.transport f h
+
+theorem Checked.check_erase (b : Checked w ns ps ls Γ e a) :
+    b.term.erase.check Γ a = some b.term :=
+  (Linked.check_eq_some_iff b.term).mpr rfl
+
+theorem Claim.lowers (c : Claim v) :
+    Lowers v c.scope [] [] Fin.elim0 c.source.val .bool c.term.erase := by
+  rw [Claim.term, Term.erase_map]
+  exact c.checked.lowers.map c.extension
+
+theorem Claim.value_origin (c : Claim v) :
+    @Claim.value _ D c = @Term.value _ D _ _ (@c.origin.model D) c.checked.term Fin.elim0 := by
+  simp only [Claim.value, Claim.term, Term.value, Term.eval_map, Extension.reduct]
+  rfl
+
+theorem Claim.value_map (f : Extension w v) (c : Claim w) :
+    @Claim.value _ D (c.map f) = @Claim.value _ D c := by
+  rw [Claim.value_origin, Claim.value_origin]
+  rfl
+
+variable {t : Surface.Target} {inputs : List Surface.File}
+
+/-- Initial file visibility consists exactly of registered exports reachable
+from a full file import or that interface's resolved requirements. -/
+theorem mem_startScope_iff {reg : Registry} {f : Surface.File} {name x : String} {m : Namespace} :
+    (x, m) ∈ (startScope reg f name).visible.modules ↔
+      (∃ i, (x, i) ∈ reg ∧ i.exports = m) ∧
+      ∃ p ∈ f.imports, ∃ i, p.rest = [] ∧ reg.lookup p.root.val = some i ∧
+        (x = p.root.val ∨ x ∈ i.requires) :=
+  Proofs.visible_files
+
+/-- Every dependency precedes its user. Module names are distinct. -/
+theorem Development.ordered (b : Development t inputs) :
+    inputs.Perm b.order ∧ Ordered [] b.order := ⟨b.perm, Proofs.ordered b.files⟩
+
+/-- Distinct canonical keys cannot share a typed symbol. Source aliases
+instead resolve to the same canonical key. -/
+theorem Development.key_injective (b : Development t inputs) {x y : Key} {c : Entry b.world.frag}
+    (hx : b.world.lookup x = some c) (hy : b.world.lookup y = some c) : x = y :=
+  Proofs.keys b.files.extension hx hy
+
+/-- Every definition obligation has its required type, correct lowering and
+the same denotation after all files have been linked. -/
+theorem Development.defines (b : Development t inputs) {k : Key} {spec : Option Signature}
+    {rhs : Surface.Expr} (h : Job.definition k ns spec rhs ∈ b.files.jobs) :
+    Defines b.world k ns spec rhs := Proofs.definitions b.files h
+
+/-- The exact list of claims, including labels, kinds, bodies, order and scope. -/
+theorem Development.claims_eq (b : Development t inputs) :
+    b.claims.map Claim.job = b.files.jobs.filter Job.isClaim :=
+  Proofs.claims b.files
+
+/-- No specification can disappear, including one in a nested module. -/
+theorem Development.specified (b : Development t inputs) {k n ascii ty}
+    (h : InSources inputs k (.spec n ascii ty)) :
+    ∃ sig ns e, Specifies ty sig ∧ Defines b.world (k ++ [n.val]) ns (some sig) e :=
+  Proofs.source_spec b h
+
+/-- An active binding denotes its own elaborated right-hand side. -/
+theorem Development.defined (b : Development t inputs) {k ts binding}
+    (h : InSources inputs k (.value (.plain ts binding))) (ht : selected t ts = true) :
+    ∃ n e ns spec, bindingRhs binding = some (n, e) ∧ Defines b.world (k ++ [n.val]) ns spec e :=
+  Proofs.source_value b h ht
+
+/-- A selected source claim reaches the final fragment with its body intact. -/
+theorem Development.claimed (b : Development t inputs) {k kind ts n e}
+    (h : InSources inputs k (.claim kind ts n e)) (ht : selected t (claimTargets kind ts) = true) :
+    ∃ c ∈ b.claims, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
+  Proofs.source_claim b h ht
+
+/-- Conversely, every linked claim comes from an active source declaration. -/
+theorem Development.claim_origin (b : Development t inputs) {c : Claim b.world}
+    (h : c ∈ b.claims) :
+    ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
+      c.key = path ++ [n.val] ∧ selected t (claimTargets c.kind ts) = true :=
+  Proofs.claim_origin b h
+
+theorem linkSources_ok {ss : Sources} {b : Development t inputs}
+    (p : parseSources ss = .ok inputs) (h : linkFiles t inputs = .ok b) :
+    linkSources t ss = .ok ⟨inputs, p, b⟩ := Proofs.linkSources_ok p h
+
+/-- A certificate over exactly the translated premises and conclusion. -/
+abbrev Certificate (premises : List (Claim v)) (q : Claim v) :=
+  HOL.Proves (ToHOL.ctx v.frag (Fin.elim0 : Ctx 0 0))
+    ((premises.map Claim.term).map fun p => ToHOL.term p.erase) (ToHOL.term q.term.erase)
+
+variable {premises : List (Claim v)} {q : Claim v}
+
+/-- Institutional consequence in all interpretations of the linked fragment. -/
+theorem Certificate.entails (proof : Certificate premises q) :
+    Silmaril.Inst.Institution.Entails institution (S := v.frag)
+      {p | p ∈ (premises.map Claim.term).map Term.close} q.term.close :=
+  ToHOL.entails_of_proves proof
+
+/-- In the model constructed from definitions, a certificate and true
+premises suffice. A source label alone supplies neither. -/
+theorem Certificate.sound (proof : Certificate premises q)
+    (h : ∀ c ∈ premises, @Claim.value _ D c = true) : @Claim.value _ D q = true := by
+  let _ := D
+  apply ToHOL.sound proof v.model Fin.elim0 (fun i => i.elim0)
+  exact List.forall_mem_map.mpr h
+
+end Silmaril.Logic.Lem.Elaboration

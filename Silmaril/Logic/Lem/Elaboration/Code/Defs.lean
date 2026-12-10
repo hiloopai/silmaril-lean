@@ -1,0 +1,78 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+
+/-! # Typed definition chains and named Boolean claims -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+
+/-- Without an explicit specification, accept only monomorphic definitions. -/
+def Agrees : Option Signature → Signature → Prop
+  | some required, actual => required = actual
+  | none, actual => actual.params = []
+
+/-- A typed program indexed by its exact source obligations and endpoints. -/
+inductive Code : World → List Job → World → Type 1 where
+  | done (w) : Code w [] w
+  | defn {w v k ns spec e jobs} (sig : Signature)
+      (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
+      (agreement : Agrees spec sig) (fresh : w.lookup k = none)
+      (rest : Code (w.extend k sig.scheme term.term) jobs v) :
+      Code w (.definition k ns spec e :: jobs) v
+  | claim {w v k ns kind e jobs} (term : Checked w ns [] [] Fin.elim0 e.val .bool)
+      (rest : Code w jobs v) : Code w (.claim k ns kind e :: jobs) v
+
+variable {w v u : World} {jobs : List Job}
+
+def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
+  | .done _ => .id _
+  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh) rest.extension
+  | .claim _ rest => rest.extension
+
+/-- Keep the source scope and checked body at the point of declaration. -/
+structure Claim (w : World) where
+  key : Key
+  kind : Surface.ClaimKind
+  source : Surface.Expr
+  scope : Namespace
+  origin : World
+  checked : Checked origin scope [] [] Fin.elim0 source.val .bool
+  extension : Extension origin w
+
+def Claim.job (c : Claim w) : Job := .claim c.key c.scope c.kind c.source
+
+def Job.isClaim : Job → Bool
+  | .claim .. => true
+  | .definition .. => false
+
+def Claim.term (c : Claim w) : ClosedBool w.frag := c.checked.term.map c.extension.hom
+
+def Claim.value [TypeModel] (c : Claim w) : Bool := c.term.value w.model Fin.elim0
+
+def Claim.map (f : Extension w v) (c : Claim w) : Claim v :=
+  {c with extension := c.extension.comp f}
+
+def Code.claims {w v : World} {jobs : List Job} : Code w jobs v → List (Claim v)
+  | .done _ => []
+  | .defn _ _ _ _ rest => rest.claims
+  | .claim (k := k) (ns := ns) (kind := kind) (e := e) t rest =>
+    ⟨k, kind, e, ns, _, t, rest.extension⟩ :: rest.claims
+
+/-- Extensional specification of a linked global. Its body lowers in a world
+where the key is still absent. The final symbol denotes that body's value at
+every type interpretation and parameter assignment. -/
+def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
+    (e : Surface.Expr) : Prop :=
+  ∃ (sig : Signature) (w : World) (b : Body w.frag sig.scheme)
+    (f : Extension w v) (c : v.frag.Const sig.scheme),
+    Agrees spec sig ∧ w.lookup key = none ∧
+    Lowers w ns sig.params [] Fin.elim0 e.val sig.result b.erase ∧
+    Lowers v ns sig.params [] Fin.elim0 e.val sig.result (b.map f.hom).erase ∧
+    v.lookup key = some ⟨sig.scheme, c⟩ ∧
+    ∀ (D : TypeModel) (δ : TyEnv sig.scheme.arity),
+      letI := D
+      v.model sig.scheme c δ = b.value w.model δ
+
+end Silmaril.Logic.Lem.Elaboration

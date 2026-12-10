@@ -1,0 +1,126 @@
+module
+
+public import Silmaril.Proofs.Logic.Lem.Elaboration.Link
+public import Silmaril.Logic.Lem.Elaboration.Defs
+
+public section
+namespace Silmaril.Logic.Lem.Elaboration.Proofs
+open Core
+
+variable {w v z : World} {k : Key} {ns : Namespace} {spec : Option Signature} {e : Surface.Expr}
+
+theorem defines_add (sig : Signature) (body : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
+    (agree : Agrees spec sig) (fresh : w.lookup k = none)
+    (tail : Extension (w.extend k sig.scheme body.term) v) : Defines v k ns spec e := by
+  let f := (Extension.add w k sig.scheme body.term fresh).comp tail
+  let sym : (w.extend k sig.scheme body.term).frag.Const sig.scheme := .inr .fresh
+  refine ⟨sig, w, body.term, f, tail.hom _ sym, agree, fresh, body.lowers, ?_, ?_, ?_⟩
+  · rw [Term.erase_map]
+    exact transport f body.lowers
+  · have h : (w.extend k sig.scheme body.term).lookup k = some ⟨sig.scheme, sym⟩ := by
+      simp [World.extend, sym]
+    exact lookup tail k _ h
+  · intro D δ
+    letI := D
+    exact congrFun (congrFun (congrFun (reduct tail) sig.scheme) sym) δ
+
+theorem code_defines {jobs : List Job} (code : Code w jobs v) (tail : Extension v z)
+    (h : Job.definition k ns spec e ∈ jobs) : Defines z k ns spec e := by
+  induction code with
+  | done => cases h
+  | claim _ _ ih => exact ih tail ((List.mem_cons.mp h).resolve_left (by simp))
+  | defn sig b agrees fresh rest ih =>
+    rcases List.mem_cons.mp h with eq | mem
+    · cases eq
+      exact defines_add sig b agrees fresh (rest.extension.comp tail)
+    · exact ih tail mem
+
+variable {target : Surface.Target} {reg out : Registry} {fs : List Surface.File}
+
+theorem definitions (files : Files target reg w fs out v) (h : Job.definition k ns spec e ∈ files.jobs) :
+    Defines v k ns spec e := by
+  induction files with
+  | nil => cases h
+  | cons a rest ih =>
+    rcases List.mem_append.mp h with h | h
+    · exact code_defines a.code rest.extension h
+    · exact ih h
+
+theorem code_claims {jobs : List Job} (code : Code w jobs v) :
+    code.claims.map Claim.job = jobs.filter Job.isClaim := by
+  induction code with
+  | done => rfl
+  | defn _ _ _ _ _ ih => simpa [Code.claims, Job.isClaim] using ih
+  | claim _ _ ih => simp [Code.claims, Claim.job, List.filter_cons, Job.isClaim, ih]
+
+theorem claims (files : Files target reg w fs out v) :
+    files.claims.map Claim.job = files.jobs.filter Job.isClaim := by
+  induction files with
+  | nil => rfl
+  | cons a rest ih =>
+    simp only [Files.claims, Files.jobs, List.map_append, List.filter_append, ih, List.map_map]
+    rw [← code_claims a.code]
+    rfl
+
+private theorem accessible_iff {x : String} {paths : List Key} :
+    x ∈ accessible reg paths ↔
+      ∃ name i, [name] ∈ paths ∧ reg.lookup name = some i ∧ (x = name ∨ x ∈ i.requires) := by
+  unfold accessible
+  rw [List.mem_eraseDups, List.mem_flatMap]
+  constructor
+  · rintro ⟨p, hp, h⟩
+    cases p with
+    | nil => cases h
+    | cons n ns =>
+      cases ns with
+      | cons => cases h
+      | nil =>
+        cases hi : reg.lookup n with
+        | none => simp [hi] at h
+        | some i => exact ⟨n, i, hp, hi, by simpa [hi] using h⟩
+  · rintro ⟨n, i, hp, hi, h⟩
+    exact ⟨[n], hp, by simpa [hi] using h⟩
+
+theorem visible_files {f : Surface.File} {name x : String} {m : Namespace} :
+    (x, m) ∈ (startScope reg f name).visible.modules ↔
+      (∃ i, (x, i) ∈ reg ∧ i.exports = m) ∧
+      ∃ p ∈ f.imports, ∃ i, p.rest = [] ∧ reg.lookup p.root.val = some i ∧
+        (x = p.root.val ∨ x ∈ i.requires) := by
+  simp only [startScope, publicNames, Namespace.modules, List.mem_map, List.mem_filter,
+    List.contains_iff_mem, accessible_iff]
+  constructor
+  · rintro ⟨⟨y, j⟩, ⟨hm, n, i, ⟨p, hp, path⟩, hi, h⟩, eq⟩
+    cases eq
+    have e : p.root.val = n ∧ p.rest = [] := by simpa [components] using path
+    cases e.1
+    exact ⟨⟨j, hm, rfl⟩, p, hp, i, e.2, hi, h⟩
+  · rintro ⟨⟨j, hm, rfl⟩, p, hp, i, empty, hi, h⟩
+    exact ⟨(x, j), ⟨hm, p.root.val, i, ⟨p, hp, by simp [components, empty]⟩, hi, h⟩, rfl⟩
+
+theorem ordered (files : Files target reg w fs out v) : Ordered (reg.map Prod.fst) fs := by
+  induction files with
+  | nil => exact .nil
+  | cons a _ ih =>
+    refine .cons a.named ?_ ?_ ih
+    · intro h
+      obtain ⟨p, hp, e⟩ := List.mem_map.mp h
+      have ne := List.lookup_eq_none_iff.mp a.fresh p hp
+      simp [e] at ne
+    · intro x hx
+      obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp (a.ready x hx)
+      obtain ⟨l, r, eq, _⟩ := List.lookup_eq_some_iff.mp hm
+      simp [eq]
+
+theorem linkSources_ok {ss : Sources} {b : Development target fs}
+    (p : parseSources ss = .ok fs) (h : linkFiles target fs = .ok b) :
+    linkSources target ss = .ok ⟨fs, p, b⟩ := by
+  unfold linkSources
+  split
+  · rename_i err eq
+    cases eq.symm.trans p
+  · rename_i xs eq
+    cases Except.ok.inj (eq.symm.trans p)
+    rw [h]
+    rfl
+
+end Silmaril.Logic.Lem.Elaboration.Proofs

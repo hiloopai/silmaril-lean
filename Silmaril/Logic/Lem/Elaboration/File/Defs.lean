@@ -1,0 +1,122 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Code.Defs
+
+/-! # Typed files and developments in dependency order -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+
+/-- Store resolved transitive file dependencies separately from the names
+that this file re-exports. -/
+structure Interface where
+  exports : Namespace
+  requires : List String
+
+abbrev Registry := List (String × Interface)
+
+def publicNames (reg : Registry) : Namespace :=
+  .mk [] [] (reg.map fun (x, m) => (x, m.exports))
+
+/-- The compiler driver intersects full module paths with its file table.
+A nested module path is not the identity of a top-level file. -/
+def accessible (reg : Registry) (paths : List Key) : List String :=
+  (paths.flatMap fun p => match p with
+    | [x] => match reg.lookup x with
+      | some m => x :: m.requires
+      | none => []
+    | _ => []).eraseDups
+
+/-- Lem's ASCII capitalization of the basename. Only ordinary .lem filenames
+are accepted. Directory names do not contribute to module identity. -/
+def moduleName (f : Surface.File) : Option String := do
+  let 'm' :: 'e' :: 'l' :: '.' :: rest := f.filename.toList.reverse | none
+  let c :: cs := (rest.takeWhile (· != '/')).reverse | none
+  guard (c.isAlpha && cs.all (fun x => x.isAlphanum || x == '_' || x == '\''))
+  return String.ofList (c.toUpper :: cs)
+
+def InSources (inputs : List Surface.File) (path : Key) (d : Surface.DeclNode) : Prop :=
+  ∃ f ∈ inputs, ∃ name, moduleName f = some name ∧ Occurs d [name] f.decls path
+
+def dependency (p : Surface.Path) : String :=
+  match p.root.val.toList with
+  | [] => ""
+  | c :: cs => String.ofList (c.toUpper :: cs)
+
+def dependencies (f : Surface.File) : List String := f.imports.map dependency
+
+def Ready (reg : Registry) (f : Surface.File) : Prop :=
+  ∀ x ∈ dependencies f, (reg.lookup x).isSome
+
+instance (reg : Registry) (f : Surface.File) : Decidable (Ready reg f) :=
+  inferInstanceAs (Decidable (∀ x ∈ dependencies f, (reg.lookup x).isSome))
+
+/-- A topological order expressed solely on source files and names. -/
+inductive Ordered : List String → List Surface.File → Prop where
+  | nil {seen} : Ordered seen []
+  | cons {seen name f fs} : moduleName f = some name → name ∉ seen →
+      (∀ x ∈ dependencies f, x ∈ seen) → Ordered (name :: seen) fs → Ordered seen (f :: fs)
+
+/-- Filter the registry by exact source imports and their resolved transitive
+imports. Scheduling on roots alone must not make unrelated modules visible. -/
+def startScope (reg : Registry) (f : Surface.File) (name : String) : Scope :=
+  let names := accessible reg (f.imports.map components)
+  {path := [name], visible := publicNames (reg.filter fun p => names.contains p.1)}
+
+/-- The interface and code of one checked file over its predecessors. -/
+structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surface.File)
+    (v : World) where
+  name : String
+  named : moduleName f = some name
+  fresh : reg.lookup name = none
+  ready : Ready reg f
+  finalScope : Scope
+  jobs : List Job
+  layout : Layout t (startScope reg f name) f.decls finalScope jobs
+  code : Code w jobs v
+
+variable {t : Surface.Target} {reg out : Registry} {w v : World} {f : Surface.File}
+
+def TypedFile.register (a : TypedFile t reg w f v) : Registry :=
+  (a.name, ⟨a.finalScope.exports, accessible reg a.finalScope.requests⟩) :: reg
+
+/-- Every file sees the global identities of all predecessors. Its source
+namespace is restricted separately by `startScope`. -/
+inductive Files (t : Surface.Target) :
+    Registry → World → List Surface.File → Registry → World → Type 1 where
+  | nil (reg : Registry) (w : World) : Files t reg w [] reg w
+  | cons {reg w f mid fs out v : _} (first : TypedFile t reg w f mid)
+      (rest : Files t first.register mid fs out v) : Files t reg w (f :: fs) out v
+
+def Files.extension {reg out : Registry} {w v : World} {fs : List Surface.File} :
+    Files t reg w fs out v → Extension w v
+  | .nil .. => .id _
+  | .cons a tail => a.code.extension.comp tail.extension
+
+def Files.claims {reg out : Registry} {w v : World} {fs : List Surface.File} :
+    Files t reg w fs out v → List (Claim v)
+  | .nil .. => []
+  | .cons a tail => a.code.claims.map (Claim.map tail.extension) ++ tail.claims
+
+def Files.jobs {reg out : Registry} {w v : World} {fs : List Surface.File} :
+    Files t reg w fs out v → List Job
+  | .nil .. => []
+  | .cons a tail => a.jobs ++ tail.jobs
+
+/-- No supplied input may be dropped or duplicated by scheduling. -/
+structure Build (t : Surface.Target) (reg : Registry) (w : World) (inputs : List Surface.File) where
+  order : List Surface.File
+  perm : inputs.Perm order
+  exports : Registry
+  world : World
+  files : Files t reg w order exports world
+
+abbrev Development (t : Surface.Target) (inputs : List Surface.File) :=
+  Build t [] World.initial inputs
+
+def Build.claims {inputs} (b : Build t reg w inputs) : List (Claim b.world) := b.files.claims
+
+def Build.claim? {inputs} (b : Build t reg w inputs) (key : Key) : Option (Claim b.world) :=
+  b.claims.find? (fun c => c.key == key)
+
+end Silmaril.Logic.Lem.Elaboration

@@ -1,0 +1,96 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
+
+/-! # Declarative lowering from Lem expressions to scoped, linked core terms -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+
+/-- The pattern fragment binds one variable, possibly with an explicit domain. -/
+def simple : Surface.Pattern → Option (Surface.Name × Option Surface.Ty)
+  | ⟨_, .app ⟨x, []⟩ []⟩ | ⟨_, .paren ⟨_, .app ⟨x, []⟩ []⟩⟩ => some (x, none)
+  | ⟨_, .typed ⟨_, .app ⟨x, []⟩ []⟩ t⟩ => some (x, some t)
+  | _ => none
+
+def distinct (ps : List Surface.Pattern) : Prop :=
+  (ps.filterMap fun p => (simple p).map (·.1.val)).Nodup
+
+instance (ps : List Surface.Pattern) : Decidable (distinct ps) := inferInstanceAs (Decidable (List.Nodup _))
+
+def annotate (t : Option Surface.Ty) (e : Surface.Expr) : Surface.Expr :=
+  match t with
+  | none => e
+  | some a => ⟨e.span, .typed e a⟩
+
+def curry (ps : List Surface.Pattern) (e : Surface.Expr) : Surface.Expr :=
+  if ps.isEmpty then e else ⟨e.span, .lambda ps e⟩
+
+/-- A function result annotation applies *inside* its parameter binders. -/
+def bindingRhs (b : Surface.Binding Surface.Expr) : Option (Surface.Name × Surface.Expr) := do
+  let rhs := annotate b.annotation b.body
+  match b.head with
+  | .value p =>
+    let (x, t) ← simple p
+    return (x, annotate t rhs)
+  | .function x ps => return (x, curry ps rhs)
+
+/-- Use the operator tree already fixed by the source parser. -/
+def operatorApp (l : Surface.Expr) (op : Surface.Name) (r : Surface.Expr) : Surface.ExprNode :=
+  .app ⟨l.span, .app ⟨op.span, .ident ⟨op, []⟩⟩ l⟩ r
+
+def Domain (ps : List String) (p : Surface.Pattern) (x : String) (a : Ty ps.length) : Prop :=
+  ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧ ∀ t ∈ ann, TypeOf ps t.val a
+
+/-- Rules are independent of search, fuel, and the intrinsic term checker. A
+global reference is justified by both scope lookup and its canonical identity. -/
+inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
+    (ls : List String) → Ctx ps.length ls.length → Surface.ExprNode →
+    Ty ps.length → Linked w.frag ps.length ls.length → Prop where
+  | var {ls Γ p i} : p.rest = [] → ls.finIdxOf? p.root.val = some i →
+      Lowers w ns ps ls Γ (.ident p) (Γ i) (.var i)
+  | global {ls Γ p k} (r : Ref w.frag ps.length) : ls.finIdxOf? p.root.val = none →
+      ns.Resolves (components p) k → w.lookup k = some ⟨r.scheme, r.sym⟩ →
+      Lowers w ns ps ls Γ (.ident p) r.type (.global r)
+  | bool {ls Γ b} : Lowers w ns ps ls Γ (.lit (.bool b)) .bool (.bool b)
+  | paren {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.paren e) a u
+  | block {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.block e) a u
+  | typed {ls Γ e t a u} : TypeOf ps t.val a → Lowers w ns ps ls Γ e.val a u →
+      Lowers w ns ps ls Γ (.typed e t) a u
+  | app {ls Γ e f a b u v} : Lowers w ns ps ls Γ e.val (.arr a b) u →
+      Lowers w ns ps ls Γ f.val a v → Lowers w ns ps ls Γ (.app e f) b (.app u v)
+  | binop {ls Γ l op r a u} : Lowers w ns ps ls Γ (operatorApp l op r) a u →
+      Lowers w ns ps ls Γ (.binop l op r) a u
+  | lam {ls Γ p rest x e a b u} : distinct (p :: rest) → Domain ps p x a →
+      Lowers w ns ps (x :: ls) (Γ.push a) (curry rest e).val b u →
+      Lowers w ns ps ls Γ (.lambda (p :: rest) e) (.arr a b) (.lam a u)
+  | letIn {ls Γ binding x rhs e a b u v} : bindingRhs binding = some (x, rhs) →
+      Lowers w ns ps ls Γ rhs.val a u → Lowers w ns ps (x.val :: ls) (Γ.push a) e.val b v →
+      Lowers w ns ps ls Γ (.letIn binding e) b (.app (.lam a v) u)
+  | ite {ls Γ c t f a u v z} : Lowers w ns ps ls Γ c.val .bool u →
+      Lowers w ns ps ls Γ t.val a v → Lowers w ns ps ls Γ f.val a z →
+      Lowers w ns ps ls Γ (.ite c t f) a
+        (.app (.app (.app ((Data.cond (Γ := Γ) a).map w.data).erase u) v) z)
+  | pair {ls Γ l r a b u v} : Lowers w ns ps ls Γ l.val a u → Lowers w ns ps ls Γ r.val b v →
+      Lowers w ns ps ls Γ (.tuple [l, r]) (.prod a b)
+        (.app (.app ((Data.pair (Γ := Γ) a b).map w.data).erase u) v)
+  | nil {ls Γ a} : Lowers w ns ps ls Γ (.list []) (.list a)
+      ((Lists.nil (Γ := Γ) a).map w.lists).erase
+  | cons {ls Γ h t a u} : Lowers w ns ps ls Γ (operatorApp h ⟨h.span, "::"⟩ t) a u →
+      Lowers w ns ps ls Γ (.cons h t) a u
+  | list {ls Γ h ts a u v} : Lowers w ns ps ls Γ h.val a u →
+      Lowers w ns ps ls Γ (.list ts) (.list a) v →
+      Lowers w ns ps ls Γ (.list (h :: ts)) (.list a)
+        (.app (.app ((Lists.cons (Γ := Γ) a).map w.lists).erase u) v)
+
+structure Checked (w : World) (ns : Namespace) (ps ls : List String)
+    (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode) (a : Ty ps.length) where
+  term : Term w.frag Γ a
+  lowers : Lowers w ns ps ls Γ e a term.erase
+
+abbrev Synth (w : World) (ns : Namespace) (ps ls : List String)
+    (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode) :=
+  Σ a, Checked w ns ps ls Γ e a
+
+end Silmaril.Logic.Lem.Elaboration

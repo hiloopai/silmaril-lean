@@ -1,0 +1,140 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+
+/-! # Bidirectional elaboration with explicit global instances -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+
+variable {w : World} {ns : Namespace} {ps ls : List String}
+variable {Γ : Ctx ps.length ls.length} {e : Surface.ExprNode}
+
+def requireType (span : Surface.Span) (a : Ty ps.length) (v : Synth w ns ps ls Γ e) :
+    Check (Checked w ns ps ls Γ e a) :=
+  if h : v.1 = a then .ok (h ▸ v.2)
+  else reject span s!"type mismatch, expected {repr a}, found {repr v.1}"
+
+def instanceArgs (s : Scheme) (hint : Option (Ty ps.length)) (span : Surface.Span) :
+    Check (Fin s.arity → Ty ps.length) := do
+  if h : s.arity = 0 then return fun i => Fin.elim0 (Fin.cast h i)
+  let some a := hint | reject span "polymorphic reference requires a complete type instance"
+  return (← arguments s a span).val
+
+def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (p : Surface.Path) (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.ident p)) :=
+  match hl : ls.finIdxOf? p.root.val with
+  | some i =>
+    if h : p.rest = [] then .ok ⟨Γ i, .var i, .var h hl⟩
+    else reject p.root.span "unsupported field projection on local variable"
+  | none => do
+    let ⟨k, hk⟩ ← ns.resolve p.root.span (components p)
+    match h : w.lookup k with
+    | none => reject p.root.span s!"no preceding definition of {repr k}"
+    | some ⟨s, c⟩ =>
+      let args ← instanceArgs (ps := ps) s hint p.root.span
+      let r : Ref w.frag ps.length := ⟨s, c, args⟩
+      return ⟨r.type, .global r, .global r hl hk h⟩
+
+def domain (fuel : Nat) (ps : List String) (p : Surface.Pattern) (hint : Option (Ty ps.length)) :
+    Check {v : String × Ty ps.length // Domain ps p v.1 v.2} :=
+  match h : simple p with
+  | none => reject p.span "unsupported parameter pattern"
+  | some (x, none) =>
+    match hint with
+    | none => reject p.span "expected an annotated parameter or an arrow signature"
+    | some a => .ok ⟨(x.val, a), x, none, h, rfl, by simp⟩
+  | some (x, some t) => do
+    let ⟨a, ha⟩ ← lowerType ps fuel t
+    return ⟨(x.val, a), x, some t, h, rfl, by simpa using ha⟩
+
+/-- A hint guides search. Only `requireType` commits to the hinted result. -/
+def synth (w : World) (ns : Namespace) (ps : List String) :
+    Nat → (ls : List String) → (Γ : Ctx ps.length ls.length) →
+    (e : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ e.val)
+  | 0, _, _, e, _ => reject e.span "expression depth exhausted"
+  | fuel+1, ls, Γ, ⟨span, node⟩, hint =>
+    let go := synth w ns ps fuel ls Γ
+    let check := fun (e : Surface.Expr) (a : Ty ps.length) => do
+      requireType e.span a (← go e (some a))
+    match node with
+    | .ident p => identifier w ns ps ls Γ p hint
+    | .lit (.bool b) => .ok ⟨.bool, .bool b, .bool⟩
+    | .lit (.num ..) => reject span "unsupported Num.Numeral instance"
+    | .paren e => do
+      let ⟨a, t, h⟩ ← go e hint
+      return ⟨a, t, .paren h⟩
+    | .block e => do
+      let ⟨a, t, h⟩ ← go e hint
+      return ⟨a, t, .block h⟩
+    | .typed e ty => do
+      let ⟨a, ha⟩ ← lowerType ps fuel ty
+      let v ← check e a
+      return ⟨a, v.term, .typed ha v.lowers⟩
+    | .app f x => do
+      let ⟨.arr a b, fn, hf⟩ ← go f none | reject f.span "applied a non-function"
+      let v ← check x a
+      return ⟨b, .app fn v.term, .app hf v.lowers⟩
+    | .binop l op r => do
+      let ⟨a, t, h⟩ ← go ⟨span, operatorApp l op r⟩ hint
+      return ⟨a, t, .binop h⟩
+    | .lambda (p :: rest) e =>
+      if h : distinct (p :: rest) then do
+        let (dom, cod) := match hint with
+          | some (.arr a b) => (some a, some b)
+          | _ => (none, none)
+        let ⟨(x, a), ha⟩ ← domain fuel ps p dom
+        let ⟨b, t, hb⟩ ← synth w ns ps fuel (x :: ls) (Γ.push a) (curry rest e) cod
+        return ⟨.arr a b, .lam t, .lam h ha hb⟩
+      else reject p.span "duplicate parameter name"
+    | .letIn binding body =>
+      match h : bindingRhs binding with
+      | none => reject span "unsupported local binding pattern"
+      | some (x, rhs) => do
+        let ⟨a, u, hu⟩ ← go rhs none
+        let ⟨b, v, hv⟩ ← synth w ns ps fuel (x.val :: ls) (Γ.push a) body hint
+        return ⟨b, u.letIn v, .letIn h hu hv⟩
+    | .ite c t f => do
+      let pred ← check c .bool
+      let ⟨a, yes, hy⟩ ← go t hint
+      let no ← check f a
+      let cond := (Data.cond (Γ := Γ) a).map w.data
+      return ⟨a, .app (.app (.app cond pred.term) yes) no.term, .ite pred.lowers hy no.lowers⟩
+    | .tuple [l, r] => do
+      let (left, right) := match hint with
+        | some (.prod a b) => (some a, some b)
+        | _ => (none, none)
+      let ⟨a, t, ht⟩ ← go l left
+      let ⟨b, u, hu⟩ ← go r right
+      let pair := (Data.pair (Γ := Γ) a b).map w.data
+      return ⟨.prod a b, .app (.app pair t) u, .pair ht hu⟩
+    | .list [] =>
+      match hint with
+      | some (.list a) => .ok ⟨.list a, (Lists.nil a).map w.lists, .nil⟩
+      | _ => reject span "empty list requires a list type"
+    | .list (h :: ts) => do
+      let elt := match hint with | some (.list a) => some a | _ => none
+      let ⟨a, x, hx⟩ ← go h elt
+      let xs ← check ⟨span, .list ts⟩ (.list a)
+      let cons := (Lists.cons (Γ := Γ) a).map w.lists
+      return ⟨.list a, .app (.app cons x) xs.term, .list hx xs.lowers⟩
+    | .cons h t => do
+      let ⟨a, u, hu⟩ ← go ⟨span, operatorApp h ⟨h.span, "::"⟩ t⟩ hint
+      return ⟨a, u, .cons hu⟩
+    | .lit _ => reject span "unsupported literal"
+    | .tuple _ => reject span "expected a binary tuple"
+    | .lambda [] _ => reject span "empty parameter list"
+    | .backend _ => reject span "unsupported backend expression"
+    | .lengthVar _ | .vector _ | .access .. => reject span "unsupported length or vector expression"
+    | .record .. | .field .. => reject span "unsupported record or field expression"
+    | .cases .. => reject span "unsupported pattern match"
+    | .set _ | .comprehension .. => reject span "unsupported set or comprehension"
+    | .quant .. => reject span "unsupported quantifier"
+    | .doBlock .. => reject span "unsupported monadic expression"
+
+def checkBody (fuel : Nat) (w : World) (ns : Namespace) (sig : Signature) (e : Surface.Expr) :
+    Check (Checked w ns sig.params [] Fin.elim0 e.val sig.result) := do
+  requireType e.span sig.result (← synth w ns sig.params fuel [] Fin.elim0 e (some sig.result))
+
+end Silmaril.Logic.Lem.Elaboration

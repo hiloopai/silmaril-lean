@@ -24,11 +24,16 @@ def run(*args, cwd=ROOT, **kwargs):
     return subprocess.check_output(args, cwd=cwd, **kwargs)
 
 
-def checkout(work, remote):
+def fetch(work, remote):
     src = work / "lem"
     run("git", "init", "-q", src)
     run("git", "fetch", "-q", "--depth=1", remote, REV, cwd=src)
     run("git", "-c", "core.autocrlf=false", "checkout", "-q", "--detach", REV, cwd=src)
+    return src
+
+
+def checkout(work, remote):
+    src = fetch(work, remote)
     fixture = ROOT / "Silmaril/Logic/Lem/Surface/Fixtures/let_rec.lem"
     if fixture.read_bytes() != (src / "tests/backends/let_rec.lem").read_bytes():
         raise SystemExit("recursive fixture differs from the pinned source")
