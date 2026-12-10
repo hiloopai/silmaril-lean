@@ -27,6 +27,7 @@ public import Silmaril.Logic.HOLLight.Semantics.Term
 public import Silmaril.Logic.HOLLight.Semantics.Type
 public import Silmaril.Logic.HOLLight.Semantics.TypeSubstitution
 public import Silmaril.Logic.HOLLight.Semantics.Validity
+public import Silmaril.Logic.HOLLight.Shallow.Thms
 public import Silmaril.Logic.HOLLight.Soundness
 public import Silmaril.Logic.HOLLight.Soundness.Defs
 public import Silmaril.Logic.HOLLight.Soundness.Thms
