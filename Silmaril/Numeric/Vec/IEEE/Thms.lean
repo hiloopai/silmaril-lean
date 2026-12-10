@@ -86,4 +86,47 @@ theorem div_spec :
       (values (div mode x y) i).datum (flags (div mode x y) i) :=
   Binary.divTo_spec F mode (x i) (y i)
 
+@[devectorize] theorem sqrt_apply :
+    sqrt mode x i = Binary.sqrtWith mode (x i) := rfl
+
+@[devectorize] theorem fma_apply (z : Vec (Binary F) n) :
+    fma mode x y z i = Binary.fmaWith mode (x i) (y i) (z i) := rfl
+
+@[devectorize] theorem convert_apply {G : Std.Interchange} :
+    convert (G := G) mode x i = Binary.convertWith mode (x i) := rfl
+
+@[devectorize] theorem ofInt_apply (a : Vec Int n) :
+    ofInt (F := F) mode a i = Binary.ofIntWith mode (a i) := rfl
+
+@[devectorize] theorem toInt_apply (policy : Std.IntOverflowPolicy) (t : Std.IntFormat)
+    (exact : Bool) :
+    toInt mode policy t exact x i = Binary.toIntWith mode policy t exact (x i) := rfl
+
+theorem sqrt_spec :
+    Std.Deliver F.fmt .afterRounding mode (Std.exactSqrt (x i).datum)
+      (values (sqrt mode x) i).datum (flags (sqrt mode x) i) :=
+  Binary.sqrtWith_spec mode (x i)
+
+theorem fma_spec (z : Vec (Binary F) n) :
+    Std.Deliver F.fmt .afterRounding mode (Std.exactFma true mode (x i).datum (y i).datum (z i).datum)
+      (values (fma mode x y z) i).datum (flags (fma mode x y z) i) :=
+  Binary.fmaWith_spec mode (x i) (y i) (z i)
+
+theorem convert_spec (G : Std.Interchange) :
+    let r := convert (G := G) mode x
+    Std.Deliver G.fmt .afterRounding mode (Std.exactConvert (x i).datum)
+      (values r i).datum (flags r i) :=
+  Binary.convertWith_spec mode (x i)
+
+theorem ofInt_spec (a : Vec Int n) :
+    let r := ofInt (F := F) mode a
+    Std.Deliver F.fmt .afterRounding mode (Std.exactOfInt (a i))
+      (values r i).datum (flags r i) :=
+  Binary.ofIntWith_spec mode (a i)
+
+theorem toInt_spec (policy : Std.IntOverflowPolicy) (t : Std.IntFormat) (exact : Bool) :
+    let r := toInt mode policy t exact x
+    (values r i, flags r i) = Std.toInt policy t mode exact (x i).datum :=
+  Binary.toIntWith_spec mode policy t exact (x i)
+
 end Silmaril.Numeric.Vec.IEEE

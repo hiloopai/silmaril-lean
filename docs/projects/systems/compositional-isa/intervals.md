@@ -89,12 +89,65 @@ directed hull [0, δ]. The four kernel checks compare packed endpoints
 in both formats. The general theorems assert containment, without a
 global minimal-width claim.
 
+## Common upward rounding on XMM lanes
+
+[Sign reflection](../../../../Silmaril/Numeric/Interval/Reflection/Thms.lean) ·
+[Packed operations](../../../../Silmaril/X86/Intrinsics/Interval/Defs.lean) ·
+[Scalarization](../../../../Silmaril/X86/Intrinsics/Interval/Thms.lean) ·
+[Checks](../../../../Silmaril/X86/Intrinsics/Interval/Examples.lean) ·
+[Shared x86 profile](x86-intrinsics.md)
+
+`Silmaril.X86.Intrinsics.IntervalAdd` uses the shared `FP.pack`,
+`FP.arith` and `FP.read` for one interval per XMM register. With
+`pd` (binary64) the slots from low to high are (−lo, hi). With
+`ps` (binary32) they are (−lo, hi, hi, hi). Repeating the upper
+sum makes the spare slots redundant in the union of flags.
+
+Both slots add with supplied upward rounding, all lanes active and
+exceptions unsuppressed. For finite encoded inputs a and b,
+
+    −addUp(−a, −b) = addDown(a, b)
+
+holds on packed bits and the two operations raise identical IEEE flags.
+The proof reflects both magnitude grids, the overflow choice and the
+IEEE sign of an exact zero. On cancellation the upward sum is +0,
+so decoding gives −0 at the lower endpoint. Equality of real values
+alone would lose this fact.
+
+`packed_eq_scalar` proves equality of both endpoints and all five
+new flags with the two directed scalar additions. It uses the x86
+profile's non-NaN delivery theorem and the lane read and flag laws.
+`add_eq_scalar` extends the result to all inputs by guarding before
+arithmetic. Invalid, empty and unbounded cases use the numeric
+policy and raise no new flags. `add_value` identifies the result with
+`Interval.add`, so the element enclosure follows without any
+register reasoning at the call site.
+
+`checked_iff` specifies acceptance and sticky status exactly. The caller
+must supply upward rounding, tininess after rounding, all traps masked,
+denormals-are-zero disabled and flush-to-zero disabled. The result
+unions the previous status with the new flags and leaves the other
+environment attributes unchanged. For example, adding the smallest
+positive subnormal to [−1, 1] gives [−1, nextUp(1)] with inexact
+in both formats. Discarding the subnormal input would lose the upper
+enclosure.
+
+The proof concerns pure typed register images for packed addition.
+It does not validate the caller's settings against MXCSR, model
+the x86 denormal-operand status bit or traps, implement a decoder,
+select hardware, or establish a performance claim. No packed
+subtraction, multiplication, division or square root is claimed.
+
 ## Check
 
 ```bash
 lake build --wfail +Silmaril.Numeric.Interval.{Thms,Examples,Arithmetic.Thms,Arithmetic.Examples}
+lake build --wfail +Silmaril.X86.Intrinsics.Interval.{Thms,Examples}
 for m in Silmaril.Numeric.Interval.{Defs,Thms,Examples,Arithmetic.{Defs,Thms,Examples}} \
-         Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary}}; do
+         Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary},Reflection} \
+         Silmaril.Numeric.Interval.Reflection.Thms \
+         Silmaril.X86.Intrinsics.Interval.{Defs,Thms,Examples} \
+         Silmaril.Proofs.X86.Intrinsics.Interval.Add; do
   SILMARIL_REPLAY_MODULE=$m lake env lean tools/compiler-explorer/Replay.lean || exit 1
 done
 ```
