@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Machine.ArchFragment.X86.Fchs.Thms
+import Silmaril.Machine.ArchFragment.X86.Fchs.Extended80.Thms
 
 /-! # FCHS at the end of an executable region -/
 
@@ -71,6 +71,49 @@ example : Silmaril.X86.Features.step (FeatureSet.ofList []) [floatExt, Fpu.ext] 
   rw [step_eq Fpu.pairwiseDisjoint (by simp) (fetched _)]
   rfl
 
+/-! ## Both stored words and the encoding class after retirement -/
+
+open Silmaril.Numeric.Ieee754 (X87Extended80)
+open Silmaril.Numeric.Ieee754.Std (X87Class)
+
+private def typedInput (a : X87Extended80) : X87 := { snan with regs := fun _ => a.toBits }
+
+private def typedRun (a : X87Extended80) : Option (X87Extended80 × X87Class) :=
+  match Silmaril.X86.Features.step baseline64 [floatExt, Fpu.ext] 0 (initial (typedInput a)) with
+  | .retired m =>
+    let b := X87Extended80.ofBits (m.state.x87.st 0)
+    some (b, b.classify)
+  | _ => none
+
+private theorem typedRun_eq (a : X87Extended80) :
+    typedRun a = some ({ a with signExp := a.signExp ^^^ 0x8000 }, a.classify) := by
+  obtain ⟨y, hr, _, hb, hc, _⟩ := step_extended80 (F := baseline64) (exit := 0)
+    Fpu.pairwiseDisjoint (by simp) (fetched (typedInput a)) (by decide)
+    (show Fpu.X87Ops.pendingMF snan = false by decide) (show Fpu.X87Ops.empty snan 0 = false by decide)
+  unfold typedRun
+  rw [hr]
+  change some (X87Extended80.ofBits (y.st 0), (X87Extended80.ofBits (y.st 0)).classify) = _
+  rw [hc, hb, show (initial (typedInput a)).state.x87.st 0 = a.toBits from rfl,
+    X87Extended80.ofBits_toBits]
+
+example : typedRun (.zero true) = some (.zero false, .zero) := by
+  rw [typedRun_eq]; decide +kernel
+
+example : typedRun ⟨0x7FFF, 0x8000000000000007⟩ =
+    some (⟨0xFFFF, 0x8000000000000007⟩, .signalingNaN) := by
+  rw [typedRun_eq]; decide +kernel
+
+-- No normalization of an exponent-zero encoding with J set.
+example : typedRun ⟨0, 0x8000000000000000⟩ =
+    some (⟨0x8000, 0x8000000000000000⟩, .pseudoDenormal) := by
+  rw [typedRun_eq]; decide +kernel
+
+-- With J clear this unsupported image remains distinct from a signaling NaN.
+example : typedRun ⟨0x7FFF, 7⟩ = some (⟨0xFFFF, 7⟩, .pseudoNaN) := by
+  rw [typedRun_eq]; decide +kernel
+
+/-! ## Axiom checks -/
+
 /-- info: 'Silmaril.Machine.ArchFragment.X86.Fchs.fields_flip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms fields_flip
@@ -86,5 +129,9 @@ example : Silmaril.X86.Features.step (FeatureSet.ofList []) [floatExt, Fpu.ext] 
 /-- info: 'Silmaril.Machine.ArchFragment.X86.Fchs.step_neg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms step_neg
+
+/-- info: 'Silmaril.Machine.ArchFragment.X86.Fchs.step_extended80' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms step_extended80
 
 end Silmaril.Machine.ArchFragment.X86.Fchs
