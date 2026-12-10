@@ -26,6 +26,10 @@ private theorem cancel (e : Expr t k) (ρ : Fin k → Fin m) (σ : Fin m → Ter
 theorem inst_shift (e : Expr t k) (a : Term k) : e.shift.inst a = e :=
   cancel e Fin.succ (Fin.cases a Expr.var) (fun _ => rfl)
 
+theorem inst_new (p : Formula (k + 1)) :
+    (p.rename (UFOL.liftRename Fin.succ)).inst (.var 0) = p :=
+  cancel p _ _ (Fin.cases rfl (fun _ => rfl))
+
 private theorem lift_rename (σ : Fin k → Fin m) (ρ : Fin m → M.carrier) (x : M.carrier) :
     Fin.cons x ρ ∘ UFOL.liftRename σ = Fin.cons x (ρ ∘ σ) := by
   funext i
