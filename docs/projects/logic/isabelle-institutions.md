@@ -10,6 +10,11 @@ Names below are relative to `Silmaril.Logic.Isabelle`, except for the generic
 [`Institution.AxiomFamily`](../../../Silmaril/Logic/Institution/AxiomFamily/Thms.lean)
 in `Silmaril.Logic`.
 
+The [shallow Isabelle/HOL API and Lem translation](lem-isabelle.md) use
+these rooms to interpret checked expressions, definition equations and
+universally closed assertions. That guide distinguishes proof transfer in a
+single room from consequence across coherent families of specializations.
+
 ## Two levels of proposition
 
 [`Pure.Formula`](../../../Silmaril/Logic/Isabelle/Pure/Defs.lean) represents
