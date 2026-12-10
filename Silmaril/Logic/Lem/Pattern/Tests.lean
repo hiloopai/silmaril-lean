@@ -1,5 +1,6 @@
 module
 
+import Silmaril.Logic.Lem.Pattern.Character.Tests
 import Silmaril.Logic.Lem.Pattern.Examples
 import Silmaril.Logic.Lem.Pattern.Expression.Tests
 import Silmaril.Logic.Lem.Pattern.Linker.Tests
