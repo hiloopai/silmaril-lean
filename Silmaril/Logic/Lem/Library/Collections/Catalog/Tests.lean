@@ -49,7 +49,14 @@ private def residual (off : Op.fold.Value (D t ok)) : Supply (D t ok)
   | _ => none
 
 private noncomputable def lib (off : Op.fold.Value (D t ok)) :=
-  (h t ok).mathematical t (prep t ok).results? (residual t ok off)
+  Supply.supplement (prep t ok).collections
+    ((h t ok).mathematical t (prep t ok).results? (residual t ok off))
+
+-- A supplement cannot impersonate an absent Maybe codec or change
+-- the bias of the selected prover's map union.
+example {T : TypeModel} (cs : Carriers T) (extra : Supply T) :
+    Supply.supplement (cs.executable t none) extra .lookup = none ∧
+    Supply.supplement (cs.executable t none) extra .mapUnion = some (cs.mapUnion t) := ⟨rfl, rfl⟩
 
 private noncomputable def linked (off : Op.fold.Value (D t ok)) :=
   spec.link _ _ (shared t ok (lib t ok off)) (by rcases ok with rfl | rfl <;> lem_rfl)

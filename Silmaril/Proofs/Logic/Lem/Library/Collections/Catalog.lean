@@ -13,6 +13,15 @@ theorem extends_exec {o : Op} {v : o.Value D} (imports : Supply D)
     | exact found
     | cases found
 
+theorem supplement_mathematical (imports : Supply D) :
+    Supply.supplement (h.executable t r) (h.mathematical t r imports) = h.mathematical t r imports := by
+  funext o
+  by_cases lookup : o = .lookup
+  · subst o; rfl
+  · cases e : h.executable t r o with
+    | none => simp [Supply.supplement, lookup, e]
+    | some f => simp [Supply.supplement, lookup, e, extends_exec h t r imports e]
+
 theorem available (o : Op) (imports : Supply D) :
     (h.mathematical t r imports o).isSome =
       match o.needs t with

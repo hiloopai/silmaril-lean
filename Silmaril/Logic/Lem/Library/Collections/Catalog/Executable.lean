@@ -9,6 +9,11 @@ public import Silmaril.Logic.Lem.Library.Collections.Map.Defs
 namespace Silmaril.Logic.Lem.Library.Collections
 open Core
 
+/-- Fill missing interpretations without overriding an executable value.
+Lookup is reserved for the prepared Maybe codec even when it is absent. -/
+def Supply.supplement {D : TypeModel} (base extra : Supply D) : Supply D := fun o =>
+  if o = .lookup then base o else base o <|> extra o
+
 structure Carriers (D : TypeModel) : Prop where
   sets : Sugar.Sets.Realizes D
   maps : Maps D
