@@ -18,7 +18,6 @@ structure Algebra (M : Type*) [Membership M M] where
   bigUnion : M → M
   image : M → (M → M → Prop) → M
   ext : ∀ a b : M, (∀ x : M, x ∈ a ↔ x ∈ b) → a = b
-  not_mem_empty : ∀ x : M, x ∉ empty
   mem_power : ∀ a b : M, a ∈ power b ↔ ∀ x : M, x ∈ a → x ∈ b
   mem_union : ∀ a c : M, a ∈ bigUnion c ↔ ∃ b : M, b ∈ c ∧ a ∈ b
   mem_image : ∀ (a : M) (P : M → M → Prop),

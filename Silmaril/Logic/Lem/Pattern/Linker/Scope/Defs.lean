@@ -99,23 +99,67 @@ def needsPattern (ns : Namespace) (p : Surface.Pattern) : Bool :=
   | none => true
   | some (x, _) => (ns.constructorAt [x.val]).isSome
 
+/-- Discover names for the lexical pass, last binder first. The installation
+pass compares the entire publication with the typed pattern scope. -/
+def names (ns : Namespace) (pat : Surface.Pattern) : List String :=
+  match pat with
+  | ⟨_, .wild⟩ | ⟨_, .lit _⟩ => []
+  | ⟨_, .alias p x⟩ => x.val :: names ns p
+  | ⟨_, .typed p _⟩ | ⟨_, .paren p⟩ => names ns p
+  | ⟨_, .add x _⟩ => [x.val]
+  | ⟨_, .app id []⟩ =>
+    if id.rest.isEmpty && (ns.constructorAt (components id)).isNone then [id.root.val] else []
+  | ⟨_, .app _ ps⟩ | ⟨_, .tuple ps⟩ | ⟨_, .list ps⟩ | ⟨_, .vector ps⟩ | ⟨_, .vectorConcat ps⟩ =>
+    (ps.map (names ns)).reverse.flatten
+  | ⟨_, .cons h t⟩ => names ns t ++ names ns h
+  | ⟨_, .record fields⟩ => (fields.map fun f => names ns f.2).reverse.flatten
+termination_by sizeOf pat
+decreasing_by
+  all_goals first
+    | decreasing_tactic
+    | have := List.sizeOf_lt_of_mem ‹f ∈ fields›; cases f; simp_all; omega
+
+/-- Only a fully applied, visible constructor with a monomorphic signature
+can suggest its result type. Bare names respect local shadowing. -/
+def constructorDomain? {obs : @Observations w.types}
+    (R : @Resolver w.types obs _ w.runtime n) (ns : Namespace) (ls : List String)
+    (path : Surface.Path) (argc : Nat) : Option (Ty n) := do
+  let _ := w.types
+  guard (!path.rest.isEmpty || !ls.contains path.root.val)
+  let head ← R.head? path
+  guard (head.arity == argc)
+  let key ← ns.constructorAt (components path)
+  let ⟨⟨0, a⟩, _⟩ ← w.lookup key | none
+  applied? argc (a.subst Fin.elim0)
+where
+  applied? : Nat → Ty n → Option (Ty n)
+    | 0, a => some a
+    | k + 1, .arr _ b => applied? k b
+    | _, _ => none
+
 /-- A complete domain suggested by one pattern. This only guides inference.
 Every pattern still undergoes specialization and linearity checking. -/
-def domain? {I : TypeModel} {O : @Observations I} {M : @Model I F}
-    (R : Resolver M n) (binder : String → Option (Ty n)) (p : Surface.Pattern) : Option (Ty n) :=
+def domainWith? {I : TypeModel} {O : @Observations I} {M : @Model I F}
+    (R : Resolver M n) (ctor : Surface.Path → Nat → Option (Ty n))
+    (binder : String → Option (Ty n)) (p : Surface.Pattern) : Option (Ty n) :=
   match p with
   | ⟨_, .typed _ ty⟩ => R.annotation? ty
-  | ⟨_, .paren sub⟩ => domain? R binder sub
-  | ⟨_, .alias sub x⟩ => binder x.val <|> domain? R binder sub
-  | ⟨_, .app ⟨x, []⟩ []⟩ => binder x.val
+  | ⟨_, .paren sub⟩ => domainWith? R ctor binder sub
+  | ⟨_, .alias sub x⟩ => binder x.val <|> domainWith? R ctor binder sub
+  | ⟨_, .app path args⟩ => ctor path args.length <|>
+    if path.rest.isEmpty && args.isEmpty then binder path.root.val else none
   | ⟨_, .lit (.bool _)⟩ => some .bool
   | ⟨_, .add ..⟩ => some .nat
   | ⟨_, .tuple ps⟩ => do
-    let a :: as := (← ps.mapM (domain? R binder)).reverse | none
+    let a :: as := (← ps.mapM (domainWith? R ctor binder)).reverse | none
     return as.foldl (fun b x => .prod x b) a
-  | ⟨_, .list ps⟩ => ((ps.map (domain? R binder)).findSome? id).map Ty.list
-  | ⟨_, .cons h t⟩ => (domain? R binder h).map Ty.list <|> domain? R binder t
+  | ⟨_, .list ps⟩ => ((ps.map (domainWith? R ctor binder)).findSome? id).map Ty.list
+  | ⟨_, .cons h t⟩ => (domainWith? R ctor binder h).map Ty.list <|> domainWith? R ctor binder t
   | _ => none
 termination_by sizeOf p
+
+def domain? {I : TypeModel} {O : @Observations I} {M : @Model I F}
+    (R : Resolver M n) (binder : String → Option (Ty n)) : Surface.Pattern → Option (Ty n) :=
+  domainWith? R (fun _ _ => none) binder
 
 end Silmaril.Logic.Lem.Pattern.Linker
