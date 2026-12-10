@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Word.Operations
+public import Silmaril.Logic.Lem.Library.Word.Size
 public import Silmaril.Logic.Lem.Library.Adapter.Source
 
 /-! # Typed primitive schemes of Word and Machine_word -/
@@ -31,15 +31,17 @@ def BitOp.names : BitOp → String × String
   | .shift .right => ("Lsr", "shiftRight")
   | .shift .arithmetic => ("Asr", "arithShiftRight")
 
-/-- Unconstrained prover externals. No source-defined wrapper, instance or
+/-- Prover externals. No source-defined wrapper, instance or
 dictionary is supplied by this catalogue. -/
 inductive Symbol where
+  | sized (op : SizeOp)
   | int32 (op : BitOp) | int64 (op : BitOp) | bits (op : BitOp)
   | arithmetic (op : Arithmetic) | compare (op : Compare)
   | nativeSize | theValue | length | signed | unsigned | fromInt | natural | toHex | bitlist
   | concat | extract | update | setBit | getBit | msb | lsb | rotateRight | rotateLeft | uminus
   deriving DecidableEq, Repr
 
+/-- Unconstrained operations. Size-qualified installation also requires class notes. -/
 def symbols : List Symbol :=
   bitOps.flatMap (fun op => [.int32 op, .int64 op, .bits op]) ++
     [.arithmetic .plus, .arithmetic .minus, .arithmetic .times, .arithmetic .unsignedDivide,
@@ -55,6 +57,7 @@ def owner : Symbol → Key
   | _ => ["Machine_word"]
 
 def name : Symbol → String
+  | .sized o => o.name
   | .int32 o => "int32" ++ o.names.1
   | .int64 o => "int64" ++ o.names.1
   | .bits o => o.names.2
@@ -75,12 +78,15 @@ def key (s : Symbol) := s.owner ++ [s.name]
 
 /-- Isabelle selects a Lem definition of wordToHex. Leave it to the ordinary linker. -/
 def enabled (t : Surface.Target) (s : Symbol) : Bool :=
-  t == .hol || (t == .isabelle && s != .toHex)
+  match s with
+  | .sized o => o.enabled t
+  | _ => t == .hol || (t == .isabelle && s != .toHex)
 
 abbrev w {n} (i : Fin n) := mword (.param i)
 local infixr:60 " ⟶ " => Ty.arr
 
 def scheme : Symbol → Scheme
+  | .sized o => o.qualified.lower
   | .int32 o => ⟨0, o.ty Numbers.FixedTypes.int32⟩
   | .int64 o => ⟨0, o.ty Numbers.FixedTypes.int64⟩
   | .bits o => ⟨1, o.ty (w 0)⟩
@@ -113,6 +119,7 @@ def hex (n : Nat) : List UInt8 :=
 
 def meaning (b : Backend) (P : Profile) (D : TypeModel) :
     (s : Symbol) → (δ : TyEnv s.scheme.arity) → @Val _ (P.types D) δ s.scheme.body
+  | .sized o, δ => o.meaning P D δ
   | .int32 .neg, _ | .int64 .neg, _ | .bits .neg, _ => BitVec.not
   | .int32 (.logic o), _ | .int64 (.logic o), _ | .bits (.logic o), _ => o.run
   | .int32 (.shift o), _ | .int64 (.shift o), _ | .bits (.shift o), _ => o.run
