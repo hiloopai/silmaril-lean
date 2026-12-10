@@ -29,7 +29,7 @@ not establish its contents.
 ## Reproduction
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Lists.Tests +Silmaril.Logic.Lem.Library.Lists.Thms +Silmaril.Logic.Lem.Library.Lists.Fold.Tests +Silmaril.Logic.Lem.Library.Lists.Extra.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Lists.Tests +Silmaril.Logic.Lem.Library.Lists.Thms +Silmaril.Logic.Lem.Library.Lists.Fold.Tests +Silmaril.Logic.Lem.Library.Lists.Extra.Tests +Silmaril.Logic.Lem.Library.Lists.Sorting.Tests'
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -101,3 +101,46 @@ links the original pattern bodies and the scalar import on both targets.
 [hol]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml
 [zip]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L1790-L1818
 [ilist]: https://isabelle.in.tum.de/dist/library/HOL/HOL/List.html
+
+## Equality and sorting
+
+[Equality.method][eq] projects the first method of the catalogued
+dictionary. Structural equality of that method suffices for equality
+of lists, membership, prefix, distinctness, first-key lookup, removal
+of the first occurrence, and permutation with multiplicities. The law
+of Basic_classes.unsafe_structural_equality supplies this premise when
+it is the selected method. Class membership alone does not.
+An always-true comparator gives a false permutation claim even on
+singleton Boolean lists.
+
+The [sorting theorems][sort] compare the source equations with
+[HOL4 sortingTheory][hs] and [LemExtraDefs][is]. Predicate results
+are read as relations by testing for true.
+
+- HOL4 SORTED checks adjacent elements. Isabelle sorted_wrt checks all
+  earlier/later pairs. Agreement on all finite lists is equivalent to
+  transitivity. The successor relation on [0, 1, 2] separates the checks.
+- Lem keeps an existing head when it precedes the new value. Isabelle
+  inserts before the head when the new value precedes it. For a total,
+  transitive, antisymmetric relation the insertions agree on sorted
+  inputs. Inserting 1 into [1, 0] with ≤ separates them.
+- Lem builds by a left fold. Isabelle insert_sort_by and sort_by use
+  a right fold. HOL4 QSORT partitions the tail, reversing both parts.
+  The proof identifies PART with the two reversed filters, then proves
+  permutation and sortedness by induction over the recursive calls.
+  For the three order laws above, uniqueness of a sorted permutation
+  gives equality of the entire results. A comparator tying distinct
+  elements can distinguish QSORT from the source sort.
+
+[Standard regressions][sortTests] retain the ordinary insertBy,
+insertSortBy and sortBy definitions and observe the source tie behavior
+for both targets. They check the counts of foreign jobs for List,
+List_extra and Sorting excerpts. The equation comparisons are independent
+of these executable tests. They do not identify all typed lowerings of
+arbitrary source text with the algorithms.
+
+[eq]: ../../../Silmaril/Logic/Lem/Library/Lists/Equality/Thms.lean
+[sort]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Thms.lean
+[sortTests]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Tests.lean
+[hs]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/sort/sortingScript.sml#L564-L755
+[is]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy
