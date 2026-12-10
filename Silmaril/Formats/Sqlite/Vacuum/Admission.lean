@@ -14,6 +14,7 @@ namespace Silmaril.Formats.Sqlite.Vacuum
 open Silmaril.Formats
 
 inductive Error where
+  | invalidOwnership (diagnostics : List Integrity.Ownership.Diagnostic)
   | malformed
   | unsupported (reason : String)
   | pageFull (page : Nat)
@@ -78,6 +79,7 @@ def Supported.observation (db : Supported) : Observation :=
 namespace Error
 
 def message : Error → String
+  | .invalidOwnership ds => s!"invalid page ownership: {reprStr ds}"
   | .malformed => "malformed or unsupported SQLite database image"
   | .unsupported reason => s!"unsupported SQLite VACUUM slice: {reason}"
   | .pageFull page => s!"rebuilt page {page} does not fit"
