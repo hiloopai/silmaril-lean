@@ -62,7 +62,7 @@ private def types : Sources := [("types.lem", "
 
 private def instances : Sources := [("instances.lem", "
   class (Test 'a) val accept : 'a -> bool end
-  instance (Test bool) let accept x = x end
+  instance (Test bool) let accept x = match x with true -> true | false -> false end end
   val keep : forall 'a. Test 'a => 'a -> bool
   let keep x = accept x")]
 
@@ -109,16 +109,74 @@ private def neg (rep : String) :=
 
 #guard rejects "bool" (neg "x = x") "equation"
 #guard rejects "bool" (neg "= `I`") "equation"
-#guard rejects "bool" (neg "x = `~` bad") "backend"
+#guard rejects "bool" (neg "x = `~` bad") "unbound"
 #guard rejects "bool" (neg "x = `~` x declare hol target_rep function not x = x") "duplicate"
 #guard match linkSources .hol [("bool.lem", neg "x = `~` x assert p : not false")] with
   | .error _ => false
-  | .ok d => d.foreignSites.length == 1 && d.development.claims.map Claim.run == [true]
+  | .ok d => d.foreignSites.isEmpty && d.development.claims.map Claim.run == [true]
 
 #guard rejects "bad" "type t = | A | B let i x = x assert p : i (match A with B -> true end)" "coverage"
 #guard rejects "bad" "class (Test 'a) val accept : 'a -> bool end assert p : accept true" "dictionary"
 #guard rejects "bad" "let i x = x assert p : i [|false|].[1]" "outside vector"
 #guard rejects "bad" "indreln [P : nat -> bool] c : forall x. P x ==> P x" "decreasing"
 #guard !(run .hol [("num.lem", "type int = | Forged")]).isOk
+
+#guard rejects "num" "type int = bool" "invalid scalar"
+#guard rejects "bad" "type mysterious" "opaque"
+#guard rejects "bool" (neg "x = `uninterpreted` x") "backend"
+
+private def lengthRep (body : String) :=
+  "val stringLength : string -> nat declare hol target_rep function stringLength " ++ body
+
+#guard match linkSources .hol [("string.lem", lengthRep "= `STRLEN`")] with
+  | .error _ => false
+  | .ok d => d.foreignSites.length == 1
+#guard rejects "string" (lengthRep "x = `STRLEN` x x") "backend"
+#guard rejects "string" (lengthRep "= `STRLEN` declare hol target_rep function stringLength = `I`") "duplicate"
+
+private def family : Sources := [("families.lem", "
+  type seq ''w 'a = vector 'a ''w
+  type packet ''n 'a = | Pack of seq ''n 'a
+  val pack : forall ''w 'a. seq ''w 'a -> packet ''w 'a
+  let pack x = Pack x
+  val first : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a
+  let first v = v.[0]
+  val size [`count`] : forall ''n. ''n >= 1 => nat
+  let size = ''n")]
+
+private def use : Sources := [("use.lem", "
+  include import Families
+  let p = pack [|true; false|]
+  let q = pack [|false; true; true|]
+  let id x = x
+  assert yes : id (match p with Pack v -> first v end)
+  assert no : match q with Pack v -> first v end")]
+
+-- A sized constructor and a sized source function are families, with no
+-- ordinary entry at a placeholder size. The alias travels through a re-export.
+private def imports (t : Surface.Target) : Bool :=
+  match (linkSources t family).bind fun d => linkAfter d use with
+  | .error _ => false
+  | .ok d =>
+    let w := d.development.world
+    let count := fun (k : Nat) =>
+      (d.specialize ⟨⟨default, "Use"⟩, [⟨default, "count"⟩]⟩ [k] [] .nat).toOption.map fun b =>
+        (show Nat from @Core.Term.value 0 w.types w.frag .nat w.runtime b.term Fin.elim0)
+    d.development.claims.map Claim.run == [true, false] &&
+      ["Pack", "pack"].all (fun x =>
+        (w.lookup ["Families", x]).isNone && (w.familyAt ["Families", x]).isSome) &&
+      count 3 == some 3 && count 7 == some 7 && (count 0).isNone
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t (use ++ family)).toOption == some [true, false] && imports t
+
+#guard rejects "bad" "class (C 'a) val f : 'a -> bool end
+  val g : forall ''n. ((bool -> bool) * bool) -> bool -> bool
+  let g x y = f x y" "overload"
+#guard (run .hol [("shadow.lem", "class (C 'a) val f : 'a -> bool end
+  let echo (f : vector bool ''n) = f
+  assert ok : (echo [|true|]).[0]")]).toOption == some [true]
+#guard !(run .hol (family ++ [("bad.lem", "open import Families
+  let id x = x assert p : id (first ([||] : vector bool 0))")])).isOk
 
 end Silmaril.Logic.Lem.Standard.Tests

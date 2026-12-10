@@ -1,8 +1,10 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Carriers
+public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
 public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
+public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Library.Adapter.Defs
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 
@@ -35,22 +37,58 @@ def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=
   atCarriers (Numeric.Adapter.adapter t p.types) p.vectors
 
+/-- Symbolic bodies resolve against a frame, without the policy's dictionary
+insertion. Check free references in that fragment before publishing a family.
+A method's lowered dictionary parameter cannot be supplied as a source argument. -/
+def numericNamesOK (ns : Namespace) : Nat → List String → Surface.ExprNode → Bool
+  | 0, _, _ => false
+  | fuel+1, locals, node =>
+    let go := numericNamesOK ns fuel locals
+    match node with
+    | .ident path => locals.contains path.root.val || !Classes.Adapter.reserved ns node
+    | .lit .. | .lengthVar .. => true
+    | .typed x _ | .block x | .paren x | .access x .. => go x.val
+    | .app f x => go f.val && go x.val
+    | .binop x op y => go (operatorApp x op y)
+    | .vector xs | .tuple xs => xs.all fun x => go x.val
+    | .ite c x y => go c.val && go x.val && go y.val
+    | .lambda ps body =>
+      let names := ps.filterMap fun pat => (simple pat).map (fun x => x.1.val)
+      numericNamesOK ns fuel (names ++ locals) body.val
+    | .letIn b body => (bindingRhs b).any fun (x, rhs) =>
+      go rhs.val && numericNamesOK ns fuel (x.val :: locals) body.val
+    | _ => false
+
+def Prepared.numericDispatch (p : Prepared t) : Adapter (Numeric.Adapter.rules t p.types) p.types :=
+  fun r i =>
+    let hooks := p.numeric.val r i
+    { hooks with plan := fun target s d => do
+        let proposal ← hooks.plan target s d
+        if let .value (.plain _ b) := d.val then
+          unless (bindingRhs b).any (fun (_, rhs) =>
+              numericNamesOK s.visible (4 * d.span.stop.offset + 1) [] rhs.val) do
+            return reject d.span "overload or unsupported syntax in a symbolic numeric definition"
+        return proposal }
+
 /-- Only a backend head applied to its declared formals may be left as a
 library printer obligation. Pure Lem replacements go to the equation checker. -/
-def foreignHead? (xs : List Surface.Name) : Surface.ExprNode → Option String
-  | .backend text => some text
-  | .paren e | .typed e _ => foreignHead? xs e.val
-  | .app f ⟨_, .ident arg⟩ =>
-    if xs.any (fun x => components arg == [x.val]) then foreignHead? xs f.val else none
+def foreignHead? (xs : List String) : Surface.ExprNode → Option String
+  | .backend text => if xs.isEmpty then some text else none
+  | .paren e => foreignHead? xs e.val
+  | .app f ⟨_, .ident ⟨x, []⟩⟩ =>
+    if xs.contains x.val then foreignHead? (xs.erase x.val) f.val else none
   | _ => none
 
-def libraryPrinter (target : Surface.Target) (xs : List Surface.Name) (rhs : Surface.TermRep) : Bool :=
+def libraryPrinter (xs : List Surface.Name) (rhs : Surface.TermRep) : Bool :=
   let head := match rhs with
     | .operator _ x => if xs.isEmpty then some x else none
-    | .replacement e => foreignHead? xs e.val
+    | .replacement e => foreignHead? (xs.map (fun (x : Surface.Name) => x.val)) e.val
     | _ => none
-  head.any fun x => !(Directives.Linker.Examples.isIdentity target x || x == "o" ||
-    (target == .hol && (x == "K" || x == "combin$C")))
+  head.any fun x => !(["o", "K", "combin$C"].contains x ||
+    [Surface.Target.hol, .isabelle].any fun t =>
+      Directives.Linker.Examples.isIdentity t x ||
+      Directives.Linker.BooleanTokens.negation t == some x ||
+      (Directives.Linker.BooleanTokens.connective t x).isSome)
 
 /-- An active library replacement cannot bypass a previous typed replacement
 or vice versa. The checker's install hook also compares the publication. -/
@@ -58,6 +96,11 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
   fun r i =>
     let hooks := p.library.val r i
     { hooks with plan := fun target s d => do
+        if let .types ds := d.val then
+          for x in ds do
+            if (x.body matches .opaque) || Library.Scalar.heads.contains (Library.Scalar.head s.path x.name.val) then
+              unless (Library.Scalar.opaque? s.path x).isSome do
+                return reject x.name.span "unknown opaque type or invalid scalar declaration"
         let proposal ← hooks.plan target s d
         if let .directive (.termRep _ .function id xs rhs) := d.val then
           let e ← Library.Adapter.representation? s id
@@ -65,7 +108,9 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
             (s.exports.symbols.sources.lookup (s.key x)).isSome
           if previous || Directives.Linker.locked target s.visible id e.key then
             return reject d.span "duplicate target representation"
-          guard (libraryPrinter target xs rhs)
+          guard (!(e matches .boolean _) && libraryPrinter xs rhs)
+          unless Directives.Linker.formalsOK s.visible (xs.map Directives.variablePattern) do
+            return reject d.span "invalid library representation formals"
         return proposal }
 
 /-- These sites retain the original text. Their backend meaning requires

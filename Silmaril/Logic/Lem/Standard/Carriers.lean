@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Check
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
 public import Silmaril.Logic.Lem.Library.Scalar.Thms
+public import Silmaril.Logic.Lem.Numeric.Source.Defs
 public import Silmaril.Logic.Lem.Numeric.Vector.Thms
 public import Silmaril.Logic.Lem.Sugar.Sets.Defs
 
@@ -65,7 +66,7 @@ def prepare (target : Surface.Target) (fs : List Surface.File) : Check (Prepared
   else (Layouts.prepare target fs).bind fun ls =>
     let hs := fixed ++ reservedHeads fs
     if fresh : ∀ c ∈ hs, (ls.lookup c).isNone then
-      let initial := Datatype.Source.Env.initial.external [] "vector" ⟨[.ty, .length], ["a"], ["n"]⟩
+      let initial := Datatype.Source.Env.initial.external [] "vector" Numeric.Source.vectorProfile
       (Datatype.Adapter.prepareOver target (ls.extend base) fs (hs ++ ls.heads) builtins initial).map
         fun (q : Datatype.Adapter.Protected (ls.extend base) (hs ++ ls.heads)) =>
         have same : Datatype.Agrees hs q.plan.types base := fun c hc =>

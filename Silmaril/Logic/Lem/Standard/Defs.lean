@@ -23,18 +23,24 @@ precede general jobs. Patterns and collections share constructor views. -/
 def Prepared.rules (p : Prepared t) : Rules :=
   let core := (Library.Adapter.rules t p.types).union (Recursion.Source.policy t) rfl
   let terms := p.syntaxRules.union (Classes.Adapter.rules t) rfl
-  let directives := (Directives.Linker.rules t).union (Directives.Linker.Examples.combinators t) rfl
+  let tokens := (Directives.Linker.BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl
+  let directives := (Directives.Linker.rules t).union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
   (core.union terms rfl).union declarations rfl
 
-def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
+def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
+    Adapter p.rules p.types :=
   let core := p.libraryDispatch.combine (Recursion.Source.adapter t p.types) rfl
-  let a := (p.groups.adapter t).combine p.numeric.val rfl
+  let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let terms := (p.withViews a).combine (Classes.Adapter.adapter t p.types) rfl
-  let directives := (Directives.Linker.adapter t p.types).combine
+  let tokens := (Directives.Linker.BooleanTokens.adapter t p.types).combine
     (Directives.Linker.Examples.quotations t p.types) rfl
-  let declarations := (Indreln.Source.Adapter.adapter t p.types p.realizer).combine directives rfl
+  let directives := (Directives.Linker.adapter t p.types).combine tokens rfl
+  let declarations := relations.combine directives rfl
   (core.combine terms rfl).combine declarations rfl
+
+def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
+  p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
 
 def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 
@@ -55,6 +61,15 @@ variable {ss : Sources}
 abbrev Linked.development (d : Linked t ss) := d.source.development
 
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
+
+theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules := by
+  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inl (.inr (.inl (.inl (.inl (.inr (by assumption))))))
+
+/-- Resolve a public family even when a size cannot be inferred from its type. -/
+def Linked.specialize (d : Linked t ss) (path : Surface.Path) (sizes : List Nat) (args : List (Ty 0))
+    (a : Ty 0) : Check (Numeric.Adapter.Imported d.development.world (publicNames d.development.exports)
+      path sizes args a) :=
+  Numeric.Adapter.specialize d.prepared.includesNumeric d.development path sizes args a
 
 def linkSources (target : Surface.Target) (sources : Sources) : Check (Linked target sources) :=
   match h : parseSources sources with

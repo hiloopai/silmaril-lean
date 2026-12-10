@@ -2,8 +2,12 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Recursion.Source
-public import Silmaril.Logic.Lem.Development.Source.Thms
+public import Silmaril.Logic.Lem.Development.Continuation.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Instances
 
 import Silmaril.Proofs.Logic.Lem.Standard.Declarations
@@ -15,7 +19,12 @@ namespace Silmaril.Logic.Lem.Standard
 
 variable {t : Surface.Target} {ss : Elaboration.Sources}
 
-/-- These four inversion laws cover both direct and premise-based jobs.
+/-- Full-space semantics for plain predicates, under the very same rules.
+Generated witnesses and modes still need executable implementations. -/
+noncomputable def Prepared.logicalHooks (p : Prepared t) :=
+  (p.adapterWith (Indreln.Source.Adapter.logical t p.types p.realizer)).hooks
+
+/-- These inversion laws cover both direct and premise-based jobs.
 Use them with the individual adapters' whole-file soundness theorems. -/
 theorem Prepared.ownsRelations (p : Prepared t) : Indreln.Source.Adapter.OwnsRelations p.rules :=
   Proofs.relations p
@@ -32,6 +41,34 @@ theorem Prepared.governsInstance (p : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed p.rules (.instanceDef flag q c arg ds) :=
   Proofs.instanceDef p flag q c arg ds
 
+/-- An immediately interpreted specification has an exact library meaning.
+Pending specifications alone do not establish this equation. -/
+theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.Symbol}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ e.publication ∈ d.development.files.jobs)
+    (owner : s.key e.name = e.key) :
+    (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
+      e.Realized d.prepared.types d.development.world.frame :=
+  Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+/-- Except for the explicit opaque Num heads, every source group allocates
+its declared types and exports its constructors. The tail extension transports
+the equations to the final runtime, including all sizes of a family. -/
+theorem Linked.datatypes (d : Linked t ss) {k ds}
+    (src : Elaboration.InSources d.source.inputs k (.types ds))
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares k x c) :
+    ∃ (w v : Elaboration.World) (_ : Elaboration.Extension v d.development.world), ∃ s span p, s.path = k ∧
+      Datatype.Adapter.Declaration d.prepared.groups w.frame s ⟨span, .types ds⟩ p v.frame :=
+  Proofs.types d src localType
+
+/-- All admitted instances still denote the same symbolic source body.
+Use `Numeric.Adapter.Defines.eval_import` with the resolved key and a specialization. -/
+theorem Linked.numeric (d : Linked t ss) {s l ts b p}
+    (job : Elaboration.Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
+    (family : p.families ≠ []) :
+    ∃ before x rhs, Elaboration.bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
+      Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame :=
+  Proofs.numeric d job family
+
 /-- An active relation group retains its least predicates and all requested
 generated meanings in the final runtime, even after unrelated installations. -/
 theorem Linked.relations (d : Linked t ss) {path ts rs rules}
@@ -41,6 +78,11 @@ theorem Linked.relations (d : Linked t ss) {path ts rs rules}
   Indreln.Source.Adapter.source_relations d.prepared.ownsRelations d.development src on
 
 def Linked.signature (d : Linked t ss) := Development.adapted d.development
+
+/-- One embedding preserves all old named claims and has bijective model reduct. -/
+theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
+  Proofs.continues ok
 
 /-- Both rooms use the same source declaration and admit exactly the
 reducts of the pinned linked contract. A false observation refutes validity. -/
