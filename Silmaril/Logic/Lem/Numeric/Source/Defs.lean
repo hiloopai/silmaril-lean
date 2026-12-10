@@ -60,6 +60,14 @@ callee's profile, in contrast, retains its original source order. -/
 abbrev Params.profile (ps : Params) : Datatype.Source.Profile :=
   ⟨ps.types.map (fun _ => .ty) ++ ps.sizes.map (fun _ => .length), ps.types, ps.sizes⟩
 
+/-- Interpret a visible type entry by specializing its lengths and then
+substituting its ordinary arguments. This also interprets transparent aliases. -/
+def bindingAt {ps : Params} (e : Datatype.Source.Entry)
+    (args : List (Datatype.Source.Arg ps.profile)) (ok : Datatype.Source.Arg.Fits args e.params)
+    (ν : Assignment ps.sizes.length) : Core.Ty ps.types.length :=
+  (e.body.erase (fun i => ((Datatype.Source.Arg.lengths args).get (i.cast ok.lengths.symm)).eval ν)).subst
+    (fun i => ((Datatype.Source.Arg.types args).get (i.cast ok.types.symm)).erase ν)
+
 mutual
 
 inductive TypeIn (ns : Elaboration.Namespace) (ps : Params) : Surface.TypeNode → ps.Ty → Prop
@@ -77,9 +85,9 @@ inductive TypeIn (ns : Elaboration.Namespace) (ps : Params) : Surface.TypeNode �
   | arr {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b → TypeIn ns ps (.arrow t u) (.arr a b)
   | paren {t a} : TypeIn ns ps t.val a → TypeIn ns ps (.paren t) a
 
-  | binding {p ts entry args} : ns.typeBindingAt (components p) = some entry →
+  | binding {p ts entry args a} : ns.typeBindingAt (components p) = some entry →
       TypeArgs ns ps ts args → (ok : Datatype.Source.Arg.Fits args entry.params) →
-      TypeIn ns ps (.app p ts) (Datatype.Source.Arg.expand entry args ok)
+      (∀ ν, a.erase ν = bindingAt (ps := ps) entry args ok ν) → TypeIn ns ps (.app p ts) a
 
 inductive TypeArgs (ns : Elaboration.Namespace) (ps : Params) :
     List Surface.Ty → List (Datatype.Source.Arg ps.profile) → Prop where
@@ -137,7 +145,9 @@ def namedType (ns : Elaboration.Namespace) (ps : Params)
   | none => nominalType ns ps go p ts
   | some e => do
     let ⟨args, hs⟩ ← typeArguments ns ps go ts
-    if ok : Datatype.Source.Arg.Fits args e.params then return ⟨_, .binding h hs ok⟩
+    if ok : Datatype.Source.Arg.Fits args e.params then
+      let a := Datatype.Source.Arg.expand e args ok
+      return ⟨a, .binding h hs ok (Datatype.Source.Arg.expand_erase e args ok)⟩
     else reject p.root.span s!"wrong argument kinds or arity for {repr (components p)}"
 
 def lowerTypeIn (ns : Elaboration.Namespace) (ps : Params) :

@@ -107,8 +107,8 @@ The result must have exactly the requested closed Core type. -/
 def specialize {fs : List Surface.File} {D : TypeModel} (inc : (rules target T).Included r)
     (b : DevelopmentWith r D fs) (path : Surface.Path) (sizes : List Nat) (args : List (Core.Ty 0))
     (a : Core.Ty 0) :
-    Check (Checked b.world (publicNames b.exports) [] [] Fin.elim0 (.ident path) a) := do
+    Check (Imported b.world (publicNames b.exports) path sizes args a) :=
   let c := calls inc (w := b.world) b.files.extension.rules_eq
-  requireType (ps := []) path.root.span a (← c.explicit (publicNames b.exports) path sizes args)
+  c.explicit (publicNames b.exports) path sizes args a
 
 end Silmaril.Logic.Lem.Numeric.Adapter

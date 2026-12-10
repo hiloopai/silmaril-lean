@@ -50,12 +50,27 @@ def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty
       return c.checked p f ν ok τ free hx h
   else reject p.root.span "shadowed numeric family"
 
+/-- A public import certifies the actual lists supplied by the client, even
+when different numeric instances have the same erased type. -/
+structure Imported (w : World) (ns : Namespace) (p : Surface.Path)
+    (sizes : List Nat) (args : List (Core.Ty 0)) (a : Core.Ty 0)
+    extends Checked w ns [] [] Fin.elim0 (.ident p) a where
+  denotes :
+    letI := w.types
+    ∃ x f, ns.Resolves (components p) x ∧ w.familyAt x = some f ∧
+      ∃ (hs : f.lengths = sizes.length) (ht : f.arity = args.length),
+        let ν := fun i => sizes.get (Fin.cast hs i)
+        let τ := fun i => args.get (Fin.cast ht i)
+        ∃ ok : Satisfies f.scheme.ranges ν, a = (f.scheme.body.erase ν).subst τ ∧
+          HEq (term.value w.runtime Fin.elim0)
+            (w.runtime _ (f.symbol ν ok) (fun i => (τ i).denote Fin.elim0))
+
 /-- An external caller can specify parameters absent from the result type,
 such as the index in `val nth : forall ''i ''w. ...`. This is a typed import
 operation, not additional Lem syntax. -/
 def Calls.explicit (c : Calls w r) (ns : Namespace) (path : Surface.Path)
-    (sizes : List Nat) (args : List (Core.Ty 0)) :
-    Check (Synth w ns [] [] Fin.elim0 (.ident path)) := do
+    (sizes : List Nat) (args : List (Core.Ty 0)) (a : Core.Ty 0) :
+    Check (Imported w ns path sizes args a) := do
   let ⟨key, hk⟩ ← ns.resolve path.root.span (components path)
   match h : w.familyAt key with
   | none => reject path.root.span "unknown numeric family"
@@ -65,7 +80,11 @@ def Calls.explicit (c : Calls w r) (ns : Namespace) (path : Surface.Path)
         let ν := fun i => sizes.get (Fin.cast hs i)
         let τ := fun i => args.get (Fin.cast ht i)
         if ok : Satisfies f.scheme.ranges ν then
-          return c.checked path f ν ok τ rfl hk h
+          let u := c.checked (ps := []) (ls := []) (Γ := Fin.elim0) path f ν ok τ rfl hk h
+          let result : Imported w ns path sizes args u.1 :=
+            ⟨u.2, key, f, hk, h, hs, ht, ok, rfl, cast_heq _ _⟩
+          if eq : u.1 = a then return eq ▸ result
+          else reject path.root.span "numeric import type mismatch"
         else reject path.root.span "numeric instance violates declared constraints"
       else reject path.root.span "wrong number of type arguments"
     else reject path.root.span "wrong number of size arguments"
