@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.ForspElgot.Defs
+public import Silmaril.Calculi.Forsp.Spec
 public import Silmaril.Proofs.Calculi.ForspElgot.Iteration
 
 /-! # The one-step interface to Forsp dispatch -/
@@ -35,7 +36,8 @@ theorem stepM_save (c : Config S D P E K W) (k : List (Obj S D P × E)) :
       | sym x =>
         by_cases hx : x = rules.quote
         · cases rest <;> simp [stepM, dispatch, hx, Config.save, Result.save]
-        · cases hv : EnvOps.lookup x st.env <;> simp [stepM, dispatch, hx, hv, Config.save, Result.save]
+        · cases hv : EnvOps.lookup x st.env <;>
+            simp [stepM, dispatch, hx, hv, Config.save, Result.save]
       | _ => simp [stepM, dispatch, Config.save, Result.save]
     | _ => simp [stepM, dispatch, Config.save, Result.save]
   | force v rest =>
@@ -109,6 +111,10 @@ theorem code_nil (st : Store E K W) : code rules h .nil st = pure (.ok st) := by
   rw [congrFun (LawfulElgotMonad.fixpoint _) _, body_nil, pure_bind]
   rfl
 
+private theorem after_nil : after (code rules h .nil) = pure := by
+  funext r
+  cases r <;> simp [after, code_nil]
+
 theorem denoteConfig_force (v rest : Obj S D P) (st : Store E K W) (k : List (Obj S D P × E)) :
     denoteConfig rules h ⟨.force v rest, st, k⟩ =
       applyValue rules h v st >>= after (fun s => denoteConfig rules h ⟨.code rest, s, k⟩) := by
@@ -120,13 +126,10 @@ theorem denoteConfig_force (v rest : Obj S D P) (st : Store E K W) (k : List (Ob
     apply bind_congr
     intro r
     cases r <;> rfl
-  have empty : after (code rules h .nil) = pure := by
-    funext r
-    cases r <;> simp [after, code_nil]
   unfold applyValue
   rw [split rest k, split .nil []]
   change _ = (iter (phase rules h) (.inl (v, st)) >>= after (code rules h .nil)) >>= _
-  rw [empty, bind_pure]
+  rw [after_nil, bind_pure]
 
 theorem unfold_config (c : Config S D P E K W) :
     denoteConfig rules h c = body rules h c >>= Sum.elim pure (denoteConfig rules h) :=
@@ -156,10 +159,7 @@ theorem code_word (v : Obj S D P) (hv : v ≠ .sym rules.quote) (rest : Obj S D 
   cases v with
   | sym x =>
     have hx : x ≠ rules.quote := fun h => hv (congrArg Obj.sym h)
-    have empty : after (code rules h .nil) = pure := by
-      funext r
-      cases r <;> simp [after, code_nil]
-    rw [code_symbol _ _ _ hx, code_symbol _ _ _ hx, empty]
+    rw [code_symbol _ _ _ hx, code_symbol _ _ _ hx, after_nil]
     cases EnvOps.lookup x st.env <;> simp [after]
   | _ =>
     unfold code

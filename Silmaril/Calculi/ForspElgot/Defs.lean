@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forsp.Machine
-public import Silmaril.Calculi.Forsp.Spec
-public import Silmaril.Semantics.Elgot.Thms
+public import Silmaril.Semantics.Elgot.Defs
 
 /-! # Unbounded Forsp denotations -/
 
@@ -25,7 +24,7 @@ def classify : Result S D P E K W → Outcome S E K W ⊕ Config S D P E K W
   | .done st => .inl (.ok st)
   | .error e st => .inl (.error (e, st))
 
-/-- Errors live inside the state transformer, so failing preserves changes. -/
+/-- The state transformer returns the final store alongside either result. -/
 abbrev EvalM (S E K W : Type) (m : Type → Type u) :=
   ExceptT (Fault S) (StateT (Store E K W) m)
 
@@ -50,7 +49,8 @@ def after [Monad m] (k : Store E K W → m (Outcome S E K W)) :
   | .error e => pure (.error e)
 
 /-- A monad morphism preserving the chosen iteration. No injectivity is required. -/
-structure IterHom (m : Type → Type u) (n : Type → Type v) [Monad m] [Monad n] [Iterate m] [Iterate n] where
+structure IterHom (m : Type → Type u) (n : Type → Type v)
+    [Monad m] [Monad n] [Iterate m] [Iterate n] where
   map {A : Type} : m A → n A
   map_pure {A : Type} (a : A) : map (pure a) = pure a
   map_bind {A B : Type} (x : m A) (k : A → m B) :

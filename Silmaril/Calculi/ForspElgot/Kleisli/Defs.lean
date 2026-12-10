@@ -45,7 +45,8 @@ theorem arrow_skip : I.arrow .skip = 𝟙 (carrier A m) := by
   | ok st => exact code_nil I.rules I.handler st
   | error _ => rfl
 
-theorem arrow_seq (f g : Program I.rules.quote A.D A.P) : I.arrow (f.seq g) = I.arrow f ≫ I.arrow g := by
+theorem arrow_seq (f g : Program I.rules.quote A.D A.P) :
+    I.arrow (f.seq g) = I.arrow f ≫ I.arrow g := by
   funext r
   cases r with
   | ok st => exact code_append I.rules I.handler f.property g.val st

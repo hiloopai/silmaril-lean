@@ -13,7 +13,7 @@ namespace Silmaril.Calculi.ForspElgot.Examples
 open Forsp
 open scoped Elgot.Nondet
 
-/-- A reply returns 42 above the original stack. Refusal skips the quotation
+/-- Success returns 42 and leaves the original stack intact. Refusal skips the quotation
 and exposes the changed world. Disabling the word removes both outcomes. -/
 theorem askThenQuote_iff (enabled : Bool) (stack : List A.Value)
     (r : Except (Fault String) A.Value × A.Store) :
@@ -39,7 +39,7 @@ theorem factorial_five :
   obtain ⟨out, run, obs⟩ := Forsp.Examples.factorial_five
   exact ⟨out, (mem_denoteConfig _ _ _ _).mpr ⟨_, run⟩, obs⟩
 
-/-- Self-application yields no power-set observation for any initial input. -/
+/-- Self-application yields no powerset observation for any initial input. -/
 theorem omega_empty (input : List Value) (o : ForspTyped.Partial.Outcome String Int64 Prim World) :
     ¬ o ∈ₘ denoteConfig rules (relational (graph handler)) (start omega input) :=
   (empty_iff_diverges rules handler (label omega 1).1 (start omega input).store).mpr
