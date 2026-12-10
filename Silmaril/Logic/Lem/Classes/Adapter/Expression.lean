@@ -105,17 +105,20 @@ structure Hints (n : Nat) where
   equations : Inference.Equations (@Inference.Head.arity n)
   hasOverload : Bool
 
-def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+/-- Keep the nearest lambda binder in the same solver scope as its body.
+Bound types may contain fresh variables, unlike the rigid outer context. -/
+def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
+    (Γ : Fin ls.length → Inference.Pattern ps.length)
     (fuel start : Nat) (e : Surface.Expr) : Hints ps.length :=
   let unknown := Hints.mk (start+1) (.var start) [] (e.val matches .lit (.num ..))
   match fuel with
   | 0 => unknown
   | depth+1 =>
     let rigid := Inference.Pattern.encode Inference.Pattern.rigid (n := ps.length)
-    let go := hints w ctx ns ps ls Γ depth
+    let go := hintsIn w ctx ns ps ls Γ depth
     match Elaboration.resolveExpr (hintWorld w ctx) ns fuel ls e with
     | some u =>
-      let g := Inference.generate (fun i => rigid (Γ i)) start u.val
+      let g := Inference.generate Γ start u.val
       ⟨g.next, g.type, g.constraints, usesOverload u.val⟩
     | none =>
       match e.val with
@@ -130,7 +133,21 @@ def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ
         match Elaboration.lowerTypeIn ns ps fuel t with
         | .ok a => ⟨start, rigid a.val, [], false⟩
         | .error _ => unknown
+      | .lambda (p :: rest) body =>
+        match Elaboration.simple p with
+        | none => unknown
+        | some (x, ann) =>
+          if (ns.constructorAt [x.val]).isSome then unknown else
+          let domain := ann.bind fun t => (Elaboration.lowerTypeIn ns ps fuel t).toOption.map Subtype.val
+          let a := (domain.map rigid).getD (.var start)
+          let b := hintsIn w ctx ns ps (x.val :: ls) (Fin.cases a Γ) depth (start+1)
+            (Elaboration.curry rest body)
+          ⟨b.next, Inference.Pattern.arrow a b.type, b.equations, b.hasOverload⟩
       | _ => unknown
+
+def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (fuel start : Nat) (e : Surface.Expr) : Hints ps.length :=
+  hintsIn w ctx ns ps ls (fun i => Inference.Pattern.encode Inference.Pattern.rigid (Γ i)) fuel start e
 
 /-- Bidirectional hints for literals occurring on either side of an
 operator or under a nested application. Both original children must

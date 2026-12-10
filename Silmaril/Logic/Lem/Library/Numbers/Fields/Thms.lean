@@ -65,5 +65,16 @@ theorem integerSqrt_iff (p : Profile) (z : p.choice ℝ) {i k : Int} (hi : 0 ≤
     ⌊sqrt p z (i : ℝ)⌋ = k ↔ k ^ 2 ≤ i ∧ i < (k + 1) ^ 2 :=
   Proofs.integerSqrt_iff p z hi hk
 
+theorem floor_sqrt (p : Profile) (empty : p.choice ℝ) (i : Int) :
+    ⌊sqrt p empty (i : ℝ)⌋ = integerRoot p (negativeValue p empty) i :=
+  Proofs.floor_sqrt p empty i
+
+/-- The negative inputs that agree form a single interval if k is negative.
+For a nonnegative choice there are none. -/
+theorem integerRoot_agrees_iff (q r : Int → Int) (k i : Int) :
+    integerRoot (.hol q r) k i = integerRoot .isabelle () i ↔
+      0 ≤ i ∨ (k < 0 ∧ (k + 1) ^ 2 < -i ∧ -i ≤ k ^ 2) :=
+  Proofs.integerRoot_agrees_iff q r k i
+
 end Fields
 end Silmaril.Logic.Lem.Library.Numbers

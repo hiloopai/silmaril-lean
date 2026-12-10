@@ -74,7 +74,8 @@ def hol(dest, labels):
         body = f.read_text().replace("open lemLib;", "open lemTheory;")
         start = 'val _ = new_theory "' + name + '"'
         proofs = (HERE / "Assertions.sml").read_text()
-        proofs += (HERE / ("Powers.sml" if n == "num" else "Decimal.sml")).read_text()
+        laws = ["Powers.sml", "Roots.sml"] if n == "num" else ["Decimal.sml"]
+        proofs += "".join((HERE / law).read_text() for law in laws)
         f.write_text(body.replace(start, start + ";\n" + proofs))
         roots.append(name + "Theory.uo")
     includes = (HERE / "Holmakefile").read_text().strip()

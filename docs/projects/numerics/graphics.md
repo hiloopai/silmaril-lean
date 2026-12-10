@@ -98,13 +98,66 @@ unchanged. These identities hold over commutative rings. The executable
 rational example cycles the three axes. No normalization, interpolation
 or extraction of a quaternion from a matrix is implied.
 
+## Binary references and enclosures
+
+[Bounds](../../../Silmaril/Numeric/Graphics/Bounds/Thms.lean) works with
+typed `Binary F` values. The format is independent of language availability.
+`read?` checks every component via
+[Approx.Ball.toRat?](../../../Silmaril/Numeric/Approx/Ball/Thms.lean).
+Nonfinite inputs fail. Both zeros denote rational zero.
+
+* `multiply?`, `inverse?`, `rotate?` and `toMat3?` evaluate the exact
+  rational quaternion formulas, then round each output once to nearest,
+  ties to even. Inversion rejects zero. Rotation and matrix conversion
+  require **exactly** unit squared norm in the decoded values. Even small
+  departures from unit norm fail. A rounded output need not be a unit.
+* `orderedMulVec` starts at positive zero, visiting columns in increasing
+  order with separate IEEE nearest-even multiplications and additions.
+  It uses [Numeric.Vec.IEEE](../../../Silmaril/Numeric/Vec/IEEE/Thms.lean)
+  for the multiplication lanes, with gradual underflow and discarded
+  flags. `mulVec?` certifies this
+  specific result against the exact rational matrix-vector product. The
+  binary16 cancellation example loses one in the first row and gets a
+  radius of one. The second row is exact.
+* `store?` accepts other supplied centers. For each component,
+  [withBinaryRadius?](../../../Silmaril/Numeric/Approx/Ball/Binary/Thms.lean)
+  adds the observed displacement to the source radius and rounds upward.
+  A special center, negative radius or insufficient finite range rejects
+  the entire result. On success, the supplied center bits are preserved
+  and the stored ball includes all source observations.
+
+These are reference algorithms with a posteriori error certificates.
+GLSL §4.7.1 permits subnormal flushing and leaves the rounding mode
+undefined within its precision rules. WGSL §15.7 gives operation-specific
+accuracy rules and permits transformations such as reassociation and
+fusion. No theorem identifies these references with all permitted shader
+evaluations or certifies an unobserved device result.
+
+### Euclidean perturbation bounds
+
+`readBalls?` recovers the finite fields of successful storage. For
+quaternions, `componentBall` uses the Euclidean length of the four
+component radii. `multiply?_ball` and `inverse?_ball` enclose the actual
+real quaternion product and inverse in this ball. `realQuat_act`
+connects the rational action to the real one.
+
+`actionBall_mem` propagates input uncertainty through the full sandwich
+using [Approx.Ball.mul](../../../Silmaril/Numeric/Approx/Ball/Defs.lean)
+twice and the isometry of conjugation. It covers non-unit inputs as
+a quadratic action. For a ball of radius r centered at c,
+`inverseBall_mem` requires **r < ‖c‖**, excludes zero and bounds
+inverse error by r / ((‖c‖ − r) ‖c‖). For component balls `separated`
+checks this strict inequality using only rational squared norms. The bounds are
+real-valued theorems. The binary component routines are executable.
+No independence of component errors or optimal radius is assumed.
+
 ## Check
 
 From the repository root with the pinned toolchain and dependencies, run
 
 ```bash
-lake build --wfail Silmaril.Numeric.Graphics.{Shader,Rotation}.Examples
-for file in Silmaril/{Numeric,Proofs/Numeric}/Graphics/{Shader,Rotation}/*.lean; do
+lake build --wfail Silmaril.Numeric.Graphics.{Shader,Rotation,Bounds}.Examples
+for file in Silmaril/{Numeric,Proofs/Numeric}/Graphics/{Shader,Rotation,Bounds}/*.lean; do
   mod=${file%.lean}
   SILMARIL_REPLAY_MODULE=${mod//\//.} lake env lean tools/compiler-explorer/Replay.lean || exit 1
 done
