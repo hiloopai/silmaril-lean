@@ -555,6 +555,94 @@ example (f g : Nat → Bool) :
 
 end Logical
 
+namespace Profiles
+open scoped Shallow
+open Library
+open Elaboration (Job)
+
+private def base := lem_files% [
+  "maybe.lem" => "type maybe 'a = Nothing | Just of 'a",
+  "function_extra.lem" => "open import Maybe
+    val THE : forall 'a. ('a -> bool) -> maybe 'a
+    declare hol target_rep function THE = `$THE`
+    declare isabelle target_rep function THE = `The_opt`",
+  "basic_classes.lem" => "type ordering = LT | EQ | GT",
+  "map.lem" => "open import Basic_classes
+    type map 'k 'v
+    class (MapKeyType 'k) val {ocaml;coq} mapKeyCompare : 'k -> 'k -> ordering end"]
+
+private def more := lem_files% [
+  "map_extra.lem" => "open import Map
+    val toList : forall 'k 'v. MapKeyType 'k => map 'k 'v -> list ('k * 'v)"]
+
+variable (t : Surface.Target) (on : t = .hol ∨ t = .isabelle)
+
+example (p : Prepared t) : p.collections .lookup = p.results?.map p.carriers.lookup := rfl
+example (p : Prepared t) : p.collections .mapUnion = some (p.carriers.mapUnion t) := rfl
+
+private def wrong := lem_files% ["maybe.lem" => "type maybe 'a = Just of 'a | Nothing",
+  "function_extra.lem" => "open import Maybe val THE : forall 'a. ('a -> bool) -> maybe 'a"]
+private def invalid := lem_files% ["function_extra.lem" => "val THE : bool let THE = true"]
+
+example (ok : t = .hol ∨ t = .isabelle) :
+    (linkFiles t wrong.val (profile := mathematical t)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+example (ok : t = .hol ∨ t = .isabelle) :
+    (linkFiles t invalid.val (profile := mathematical t)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+example (ok : t = .hol ∨ t = .isabelle) : (linkFiles t base.val).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+example (op : Structural.Description.Operator) (ok : t = .hol ∨ t = .isabelle) :
+    (linkFiles t base.val (profile := { description? := some op })).isOk := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private noncomputable def batch :=
+  Shallow.success (linkFiles t base.val (profile := mathematical t)) (by rcases on with rfl | rfl <;> lem_rfl)
+
+private noncomputable def start := Linked.mk (batch t on).val.1 ⟨base.val, base.property, (batch t on).val.2⟩
+
+example : linkSources t _ (profile := mathematical t) = .ok (start t on) :=
+  linkSources_of_files base.property (batch t on).property
+
+private noncomputable def linked :=
+  more.resume (start t on) (by rcases on with rfl | rfl <;> lem_rfl)
+
+private def theJob : Job → Bool
+  | .install s ⟨_, .spec _ none _⟩ p =>
+    decide (s.path = ["Function_extra"] ∧ p = Structural.Description.publication)
+  | _ => false
+
+example : Structural.Description.Realized (linked t on).development.world.frame := by
+  have hit : (linked t on).development.files.jobs.any theJob := by rcases on with rfl | rfl <;> lem_rfl
+  obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
+  unfold theJob at h
+  split at h <;> simp at h
+  obtain ⟨path, rfl⟩ := h
+  exact ((linked t on).description mem path).2
+
+private def entriesJob : Job → Bool
+  | .install s ⟨_, .spec x ..⟩ p =>
+    decide (s.key x.val = Collections.Op.entries.slot.key ∧ p = Collections.Op.entries.publication)
+  | _ => false
+
+example : Collections.Realized .entries
+    ((linked t on).prepared.carriers.entries (fun _ _ => [])) (linked t on).development.world.frame := by
+  let d := linked t on
+  have hit : d.development.files.jobs.any entriesJob := by rcases on with rfl | rfl <;> lem_rfl
+  have lib : d.prepared.collections? = some (fullCollections t) := by rcases on with rfl | rfl <;> lem_rfl
+  obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
+  unfold entriesJob at h
+  split at h <;> simp at h
+  obtain ⟨path, rfl⟩ := h
+  obtain ⟨_, _, _, eq, law⟩ := d.collection (o := .entries) mem path
+  rw [d.prepared.collections_eq lib] at eq
+  cases Option.some.inj eq
+  exact law
+end Profiles
+
 namespace Verifiers
 open scoped Shallow
 
