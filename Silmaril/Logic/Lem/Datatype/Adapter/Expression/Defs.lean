@@ -1,31 +1,13 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Defs
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 
 /-! # Source rules for specialized introductions and record observations -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
-
-/-- Select the shortest visible value prefix or, in a field chain, the
-shortest visible field prefix. The suffix is resolved in the original scope. -/
-def splitPath (test : Surface.Path → Bool) (p : Surface.Path) : Option (Surface.Path × Surface.Path) :=
-  (List.range p.rest.length).findSome? fun i => do
-    let left := {p with rest := p.rest.take i}
-    guard (test left)
-    let x :: xs := p.rest.drop i | none
-    return (left, ⟨x, xs⟩)
-
-def projection (ns : Namespace) (ls : List String) : Surface.ExprNode → Option Surface.ExprNode
-  | .ident p => do
-    let (q, rest) ← splitPath (fun q => (q.rest.isEmpty && ls.contains q.root.val) ||
-      (ns.resolve q.root.span (components q)).isOk) p
-    return .field ⟨q.root.span, .ident q⟩ rest
-  | .field base p => do
-    let (q, rest) ← splitPath (fun q => (fieldKey ns q).isSome) p
-    return .field ⟨base.span, .field base q⟩ rest
-  | _ => none
 
 variable {D : TypeModel} {n : Nat}
 
@@ -96,7 +78,7 @@ are required separately by the common linker's Lowers.step. -/
 inductive Step (P : Prepared) (w : Frame) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) : Surface.ExprNode → (a : Ty ps.length) →
       Term w.frag Γ a → List (Premise w.frag ps) → Prop where
-  | split {e a} (child : Child w.frag Γ a) : projection ns ls e = some child.1.val →
+  | split {e a} (child : Child w.frag Γ a) : Projects ns ls e child.1.val →
       Step P w ns ps ls Γ e a child.2 [premise child]
   | ctor (b : Branch w.types ps.length) {p x} (t : Term w.frag Γ (Ty.arrows b.arg b.self)) :
       Registered P b → ls.finIdxOf? p.root.val = none →

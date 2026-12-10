@@ -1,9 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Datatype.Adapter.Defs
-import Silmaril.Logic.Lem.Pattern.Coverage.Thms
-meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
-meta import Silmaril.Logic.Lem.Pattern.Coverage.Thms
+import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+meta import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 
 /-! # Parsed files in the standard Lem linker and its designated runtime -/
 
@@ -38,6 +36,10 @@ assert local : let Q = a in Q.inner.item
 ")
 
 #guard (evaluate [src, base]).toOption == some [true, true, false, true, true]
+
+-- The local value masks the longer qualified spelling even when that
+-- spelling would denote a valid imported record.
+#guard !(evaluate [("main.lem", src.2 ++ " assert hidden : let Q = false in Q.head.seen"), base]).isOk
 
 private def records := "type r 'a = <| tag : bool; value : 'a |>
   type s = <| label : bool |>
@@ -165,9 +167,100 @@ private def mixedFamily : Bool := Id.run do
   let some f := P.family? ns inc name | return false
   let node : Ty 1 := .named ⟨["Test"], "node", 1, 1⟩ (fun _ => 5) Ty.param
   let expected : Scheme := ⟨1, .arr (.prod (.param 0) .bool) (.arr node node)⟩
-  return f.lengths == 1 && f.scheme.specialize? (fun _ => 5) == some expected &&
+  let some named := dev.world.familyAt ["Test", "Push"] | return false
+  return (dev.world.lookup ["Test", "Push"]).isNone && named.profile == f.profile &&
+    f.lengths == 1 && f.scheme.specialize? (fun _ => 5) == some expected &&
     (P.family? ns inc {name with root := ⟨default, "Missing"⟩}).isNone
 
 #guard mixedFamily
+
+-- The alias fixes the original meaning of "code" before a later open.
+private def widths := ("widths.lem", "
+module Inner = struct
+  type code ''w 'a = End | Next of 'a * code ''w 'a
+  type word 'b ''n = code (''n + 1) 'b
+  type packet 'a ''n = <| payload : word 'a ''n; flag : bool |>
+end")
+
+private def useWidths := ("use.lem", "
+import Widths
+module M = Widths.Inner
+open M
+type code = bool
+val put : forall 'a. 'a -> packet 'a (1 + 2)
+let put x = <| flag = true; payload = Next x End |>
+let tick (z : M.word bool 3) = (z : M.code 4 bool)
+let a = put true
+let b = <| a with payload = tick a.payload |>
+val different : M.code 7 bool
+let different = End
+val test : code
+let test = b.flag
+assert ok : test")
+
+private def importWidths (t : Surface.Target) : Check (List Bool) := do
+  let files ← parseSources [useWidths, widths]
+  let [client, lib] := files | reject default "expected two files"
+  (prepare t .unit files).bind fun P =>
+    let hooks := (P.adapter t).hooks
+    (linkFilesWith _ P.types hooks [lib]).bind fun seed =>
+      (linkAfter hooks seed [client]).map fun dev =>
+        (dev.world.lookup ["Widths","Inner","Next"]).isNone ::
+        (dev.world.familyAt ["Widths","Inner","Next"]).isSome :: dev.claims.map (·.run)
+
+#guard (importWidths .hol).toOption == some [true, true, true]
+#guard (importWidths .isabelle).toOption == some [true, true, true]
+
+-- Use the real pattern linker on the same sized constructors and fields.
+private def matchesWidth (arms : String) : Check (List Bool) := do
+  let client := useWidths.2 ++ " assert result : match b with " ++ arms ++ " end"
+  let files ← parseSources [("use.lem", client), widths]
+  (prepare .hol .unit files).bind fun P =>
+    let hooks := (P.withPatterns .hol).hooks
+    (linkFilesWith _ P.types hooks files).map fun dev => dev.claims.map (·.run)
+
+private def alternativesWidth := "<| payload = M.Next x _ |> -> x | <| M.payload = End |> -> false"
+
+#guard (matchesWidth alternativesWidth).toOption == some [true, true]
+#guard !(matchesWidth "<| payload = M.Next x _ |> -> x").isOk
+
+private def badWidth (term : String) : Bool :=
+  !(evaluate [widths, ("use.lem", "import Widths open Widths.Inner " ++ term)]).isOk
+
+#guard badWidth "val x : code bool 4 let x = End"
+#guard badWidth "val x : word 4 bool let x = End"
+#guard badWidth "val x : code 4 bool let x = (End : code 3 bool)"
+#guard badWidth "val x : word bool let x = End"
+
+private def nominal := ("nom.lem", "type t = | Tag")
+private def transparent := ("alias.lem", "type t = bool")
+private def shadows (uses : String) :=
+  evaluate [nominal, transparent, ("use.lem", uses)]
+
+#guard (shadows "open import Nom Alias val x : t let x = true assert ok : x").toOption == some [true]
+#guard !(shadows "open import Nom Alias val x : t let x = Tag").isOk
+#guard (shadows "open import Alias Nom val x : t let x = Tag").isOk
+#guard !(shadows "open import Alias Nom val x : t let x = true").isOk
+#guard !(shadows "import Nom Alias val x : t let x = Nom.Tag").isOk
+#guard rejects "type t = bool type t = nat" "duplicate"
+#guard !(evaluate [("test.lem", "val x : flag let x = true type flag = bool")]).isOk
+
+private def builtin (ty : String) : Check Bool := do
+  let c : TypeCtor := ⟨[], "seq", 1, 1⟩
+  let E := Source.Env.initial.external [] "seq" ⟨[.length, .ty], ["a"], ["n"]⟩
+  let fs ← parseSources [("test.lem", "type row = seq 5 bool val f : row -> " ++ ty ++ " let f x = x")]
+  (prepare .hol .unit fs [c] E).bind fun P =>
+    (linkFilesWith _ P.types (P.adapter .hol).hooks fs).map fun dev =>
+      (dev.world.lookup ["Test","f"]).isSome
+
+#guard (builtin "seq (2 + 3) bool").toOption == some true
+#guard !(builtin "seq bool 5").isOk
+#guard !(builtin "seq 4 bool").isOk
+
+-- External profiles may specify the argument order of a built-in,
+-- but cannot redirect its meaning to a different nominal head.
+#guard !(initialEnv scalarTypes (Source.Env.initial.external ["Other"] "bit" ⟨[], [], []⟩)).isOk
+#guard !(initialEnv [⟨[], "seq", 1, 1⟩]
+  (Source.Env.initial.external [] "seq" ⟨[.ty, .ty], ["a"], ["w"]⟩)).isOk
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Tests

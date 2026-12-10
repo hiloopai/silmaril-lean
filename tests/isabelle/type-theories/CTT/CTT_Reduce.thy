@@ -6,6 +6,10 @@ lemma dependent_pair:
   "x : N \<Longrightarrow> <x,eq> : (\<Sum>y:N. Eq(N,x,y))"
   by (rule SumI, assumption, rule EqI, rule refl_elem, assumption)
 
+lemma diagonal:
+  "(\<^bold>\<lambda>x. <x,eq>) : (\<Prod>x:N. \<Sum>y:N. Eq(N,x,y))"
+  by (rule ProdI, rule NF, rule dependent_pair, assumption)
+
 text \<open>The same unannotated lambdas occur at two different domains.\<close>
 
 lemma off_domain:

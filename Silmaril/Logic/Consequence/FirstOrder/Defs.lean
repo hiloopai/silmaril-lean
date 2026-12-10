@@ -14,8 +14,8 @@ graph as `logic.institution.examples.ufol.inst`) over a signature `Sg`:
 * `inStructure M`: the interpretation in **one specified structure** `M`, and `truthIn M` its
   consequence.
 
-**No derivation system** for this logic is defined yet; consistency here is model existence and
-nontriviality of semantic consequence, never derivability.
+The natural-deduction checker is in `Derivation.Thms`. For signatures with a constant,
+`Completeness.Thms` identifies its tree derivability with semantic consequence.
 
 **A specified signature and structure** for the concrete row: `orderSig` (`zero`, `succ` and `<`,
 named) and `natStructure`, ℕ with `0`, successor and `<`. `orderTheory` is a concrete theory:

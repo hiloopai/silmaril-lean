@@ -2,7 +2,7 @@
 
 Import [`Silmaril.Logic.Lem.Recursion`][api]. A group gives simultaneous
 equations for fresh [Core](lem-core.md) functions. The library constructs
-their least partial denotation, checks one class of termination arguments,
+their least partial denotation, checks sufficient termination conditions,
 and lowers each clause to a typed equality in sorted internal HOL.
 
 ## Linking a group from source
@@ -37,7 +37,8 @@ equations. The assertion itself can still be false.
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding
 monomorphic arrow signature for each member. Each has a single list
 argument. Use two clauses, nil followed by cons, or one binding with
-an immediate match on its argument.
+an immediate match on its argument. A helper can instead bind the whole
+argument in one clause.
 
 ```text
 val all_true : list bool -> bool
@@ -51,8 +52,8 @@ The outer match supplies the two patterns. Both arms retain `input`
 in their scope. Clauses for different members can interleave, and
 members can use different spellings. The head and tail must be
 distinct variables.
-Results may differ between functions. Every call must pass the original
-tail. Use a tail call, bind the answer with `let`, or supply it directly
+Results may differ between functions. In a split, every call must pass
+the original tail. Use a tail call, bind the answer with `let`, or supply it directly
 as the final argument of an ordinary application such as
 `combine x (fold xs)`. An explicit `if` evaluates its guard, which
 can itself make calls, and demands only the selected arm. Both arms
@@ -63,6 +64,33 @@ symbols and nominal types are visible. Other adapters' expression
 rules are unavailable on the provisional table. Reservations apply
 to the scrutinee and arm expressions, including during rank-one
 inference. Nested matches in arm expressions are unsupported.
+
+A whole-input helper can call a member with a split, or another helper
+that appears earlier in the group. It must pass the original variable.
+For example, the first call below keeps the list intact and the return
+call goes back to `every` on a shorter list.
+
+```text
+val every : list bool -> bool
+val scan : list bool -> bool
+let rec every xs = scan xs
+    and scan xs = match xs with
+      | [] -> true
+      | x :: ys -> if x then every ys else false
+    end
+```
+
+For a group of `k` members, [`Group.height`][check] is
+`(k + 1) * rank input + priority member`. The priority is zero for
+a split, or the member's one-based index for a helper. The order of
+first appearance determines the indices. A cycle of whole-input calls
+fails even with an automatic termination directive. So can an acyclic
+chain written in an unsupported order. [`ranked_decreases`][ranked]
+proves strict descent of this measure for all old models and all type
+assignments. `ranked_of_structural` and `Accepted.expand_structural`
+show that the original strict checker still suffices and its results
+are unchanged. The [three-member example][sourcetests] exercises
+two whole-input calls, a recursive guard and a strict tail decrease.
 
 The checks yield complementary guarantees.
 
@@ -106,7 +134,7 @@ The checks yield complementary guarantees.
   final runtime and the HOL4 library's automatic names. It needs no
   external naming assumptions. `Accepted.entails_iff` preserves and
   reflects old-sentence consequence when adding the generated
-  internal HOL equations. Structural termination works over all old
+  internal HOL equations. The checked rank works over all old
   models, including ones that interpret old primitives differently.
 
 The lower-level `Source.admit` also recognizes canonical zero and successor.
@@ -437,6 +465,7 @@ This replay inspects generated scripts without running either prover.
 [partial]: ../../../Silmaril/Logic/Lem/Recursion/Partial/Thms.lean
 [kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
 [results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean
+[ranked]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Thms.lean
 [check]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Defs.lean
 [wf]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Defs.lean
 [wfthms]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Thms.lean

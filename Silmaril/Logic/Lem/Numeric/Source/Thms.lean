@@ -22,11 +22,17 @@ theorem RangesOf.holds_iff {rs : List Surface.RangeConstraint} {cs : List (Const
   case fixed l r _ ih | bounded l r _ ih =>
     exact and_congr (by simp only [Constraint.holds, rangeHolds, l.eval, r.eval]) ih
 
-theorem Specifies.admits_iff {s : Surface.Scheme} {sig : Signature}
-    (h : Specifies s sig) (env : String → Nat) :
+theorem SpecifiesIn.admits_iff {v : Elaboration.Namespace} {s : Surface.Scheme} {sig : Signature}
+    (h : SpecifiesIn v s sig) (env : String → Nat) :
     (sig.scheme.specialize? (fun i => env (sig.params.sizes.get i))).isSome ↔
       ∀ r ∈ (s.quant.getD ⟨[], [], []⟩).ranges, rangeHolds env r := by
   rw [← h.2.2.2.2.1.holds_iff env]
   simp [Scheme.specialize?]
+
+theorem Specifies.admits_iff {s : Surface.Scheme} {sig : Signature}
+    (h : Specifies s sig) (env : String → Nat) :
+    (sig.scheme.specialize? (fun i => env (sig.params.sizes.get i))).isSome ↔
+      ∀ r ∈ (s.quant.getD ⟨[], [], []⟩).ranges, rangeHolds env r := by
+  exact SpecifiesIn.admits_iff h env
 
 end Silmaril.Logic.Lem.Numeric.Source

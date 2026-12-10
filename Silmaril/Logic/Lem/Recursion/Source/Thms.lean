@@ -46,16 +46,21 @@ installed world and an equation at every pattern environment. -/
 theorem defines {src : Binding} (h : src ∈ bs) : q.Defines src :=
   Proofs.defines q h
 
+/-- Strictly structural groups have exactly their original meaning. -/
+theorem expand_structural (M : Model w.frag) (h : q.group.structural = true) :
+    q.expand M = q.group.checkedExtend h M :=
+  (q.expand_eq M).trans (q.group.checkedExtend_eq h M).symm
+
 /-- Use this with the HOL4 or Isabelle/HOL transfer theorems. -/
 theorem valid : q.group.Valid (@Elaboration.World.model q.world I) :=
-  q.group.checkedExtend_valid q.checked w.model
+  q.expand_valid w.model
 
 theorem runtime_valid : @Group.Valid w.types _ _ _ _ q.group q.world.runtime :=
-  @Group.checkedExtend_valid w.types _ _ _ _ q.group q.checked w.runtime
+  @Accepted.expand_valid _ _ _ w.types q w.runtime
 
 theorem unique (M : Model (w.frag.sum q.header.sig.fragment))
     (old : M.reduct Hom.left = w.model) (hv : q.group.Valid M) : M = q.world.model :=
-  (q.group.extend_unique M _ _ old hv).trans (q.group.checkedExtend_eq q.checked w.model).symm
+  (q.group.extend_unique M _ _ old hv).trans (q.expand_eq w.model).symm
 
 end Accepted
 end Silmaril.Logic.Lem.Recursion.Source

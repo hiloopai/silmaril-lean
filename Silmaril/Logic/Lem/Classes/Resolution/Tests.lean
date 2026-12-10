@@ -45,6 +45,19 @@ private def run (entries : List (Option (Entry F))) (t : Ty 1) : List String :=
 #guard run [listEq other, basic "bool"] (.list .bool) == ["missing"]
 #guard run [cycle, basic "bool"] .bool == ["exhausted"]
 
+/-- Retain even nested choices when moving every factory to a
+different signature location. A nonviable newer head stays skipped. -/
+private def transported : Option (List String × List String) := do
+  let rs ← [listEq other, listEq eqC, basic "bool", defaultEq].mapM id
+  let g : Goal 1 := ⟨eqC, .list (.list .bool)⟩
+  let f : Hom F F := fun _ x => "Imported." ++ x
+  let .found prior := resolve rs 8 g | none
+  let .found after := resolve (rs.map (Entry.map f)) 8 g | none
+  return (trace (prior.map f), trace after)
+
+#guard transported == some (["Imported.list", "Imported.list", "Imported.bool"],
+  ["Imported.list", "Imported.list", "Imported.bool"])
+
 private def warning (old : Option (Entry F)) : Option (Option String) := do
   let entry ← basic "new"
   let (_, previous) ← register [← old] 8 entry

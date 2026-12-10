@@ -132,6 +132,37 @@ split bodies and arbitrary native universes have no direct clause.
 verify its satisfaction and compute a natural recursion by the two
 computation rules.
 
+### A sound fragment with unannotated lambdas
+
+At the encoding signature, `Native.no_to_source` and `Native.no_from_source`
+rule out a room morphism in either direction identifying the two sentences
+for `0 : F`. All admitted release models satisfy it and every MLTT(0) tower
+rejects it. Both model classes have explicit witnesses.
+
+There is a positive comparison using the original lambda syntax.
+[Uniform](../../../Silmaril/Logic/Isabelle/Logics/CTT/Uniform.lean) fixes
+a domain `D` stable under substitution and renaming. Only `ProdI`, `ProdIL`,
+`ProdC` and `ProdC2` are restricted. After restoring annotations, their
+domain must be syntactically `D.type`. Codomains can still depend on the
+argument. The restriction applies throughout a proof, including steps that
+produce equalities for simplification. It leaves all three reduction rules
+available with `red = true`.
+
+* `proves_iff` compares the two **restricted** Pure presentations for
+  arbitrary finite hypotheses. Restoration commutes with substitution,
+  and erasure is a left inverse. `annotated_proof` also maps into the
+  unrestricted annotated presentation.
+* `fragmentIso` identifies the unfolded unannotated image with the restored
+  image in the annotated institution. On models it uses the inverse image
+  of each closed source theory under erasure, followed by canonical expansion.
+* `proper` shows strict inclusion in the release axiom family. `no_empty`
+  excludes every closed inhabitant of F. `native_iff` compares the expanded
+  set interpretation with native MLTT on corresponding judgments. The numeral
+  equality and identity proof equivalences also hold in this source fragment.
+* At `D = naturals`, `diagonal` derives
+  `λx. ⟨x,eq⟩ : Π x : N. Σ y : N. Eq(N,x,y)` with `trans_red` enabled.
+  The Isabelle session replays the same term and dependent type.
+
 ## Cube
 
 [The rules](../../../Silmaril/Logic/Isabelle/Logics/Cube/Syntax.lean) use

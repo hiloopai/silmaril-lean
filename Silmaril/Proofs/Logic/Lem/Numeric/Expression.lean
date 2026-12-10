@@ -27,6 +27,8 @@ theorem eval_lower (D : @Pattern.Includes (Vector.types T) _ _ M (@Core.Data.mod
   | lam _ ih => exact funext fun x => ih (ρ.push x)
   | app _ _ hf hx => exact congr (hf ρ) (hx ρ)
   | convert _ _ ih => simp only [Expr.lower, Expr.eval, eval_cast, ih]
+  | cond a => exact D.eval δ (Core.Data.cond (a.erase ν)) ρ
+  | pair a b => exact D.eval δ (Core.Data.pair (a.erase ν) (b.erase ν)) ρ
   | size w => exact D.eval δ (Core.Data.numeral (w.eval ν)) ρ
   | bit b => exact V.eval δ (Vector.bitLit b) ρ
   | literal w xs ih =>

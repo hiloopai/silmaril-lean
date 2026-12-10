@@ -14,8 +14,8 @@ open Core Elaboration
 
 def Runtime.expression {P : Prepared} {w : World} (C : Runtime P w) : ExpressionHook w
   | ns, ps, go, ls, Γ, ⟨span, node⟩, hint =>
-    match h : projection ns ls node with
-    | some body => some <| do
+    match project ns ls node with
+    | some ⟨body, h⟩ => some <| do
       let e := {span, val := body : Surface.Expr}
       let ⟨a, u⟩ ← go ls Γ e hint
       let child := (e, u.term)

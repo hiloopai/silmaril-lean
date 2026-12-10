@@ -18,7 +18,7 @@ theorem Declares.realized {s t span ts bs p before after}
     (std : Standard before) : Realized s bs after :=
   d.imp (fun h => Proofs.groupRealized h std) (fun h => Proofs.curriedRealized h std)
 
-/-- The structural certificate works in *every* old model. Adjoining
+/-- The rank certificate works in *every* old model. Adjoining
 the generated equations preserves and reflects old-fragment consequence. -/
 theorem Accepted.entails_iff {w s bs} (q : Accepted w s bs)
     (ps : Set (Sentence w.frag)) (p : Sentence w.frag) :
@@ -27,6 +27,6 @@ theorem Accepted.entails_iff {w s bs} (q : Accepted w s bs)
         (ToHOL.Recursive.equations q.group ∪ ToHOL.Recursive.old q.header.sig '' ps)
         (ToHOL.Recursive.old q.header.sig p) :=
   ToHOL.Recursive.entails_iff _ _ _ fun M _ =>
-    @Group.structural_total M.types _ _ _ _ q.group q.checked M.terms
+    @Accepted.total _ _ _ M.types q M.terms
 
 end Silmaril.Logic.Lem.Recursion.Source

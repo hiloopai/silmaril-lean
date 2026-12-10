@@ -24,17 +24,10 @@ def references (ds : List Surface.TypeDef) : List Key :=
     | .variant cs => cs.flatMap fun c => c.2.flatMap fun x => typePaths x.val
     | .record fs => fs.flatMap fun x => typePaths x.2.val).eraseDups
 
-def declaredAt (ns : Namespace) : Key → Option Key
-  | [] => none
-  | [x] => ns.symbols.sources.findSome? fun (k, node) => match node with
-    | .types ds =>
-      if k.getLast? == some x && ds.any (fun d => d.name.val == x) then
-        some k else none
-    | _ => none
-  | x :: y :: xs => (ns.modules.lookup x).bind fun m => declaredAt m (y :: xs)
-
+/-- Frozen bindings follow the linker's lexical shadowing. Built-in
+heads without a binding get their parameter order from the external table. -/
 def typeEntry (ledger : Source.Env) (ns : Namespace) (key : Key) : Option Source.Entry := do
-  if let some k := declaredAt ns key then return ← ledger.visible.lookup k
+  if let some e := ns.typeBindingAt key then return e
   let c ← ns.typeAt key
   ledger.visible.lookup (c.modulePath ++ [c.name])
 
@@ -54,19 +47,26 @@ def Matches (ledger : Source.Env) {path E ds} (b : Source.Batch path E ds) : Pro
 def availableTypes (s : Scope) (ds : List Surface.TypeDef) : Bool :=
   ds.all (fun d => !(s.builtins ++ ["nat", "bool", "list"] ++ s.typeNames).contains d.name.val)
 
-def publication {path E ds} (_ : Source.Batch path E ds) : Publication where
+def publishKeys {α β : Type} (keys : List α) (f : α → Option β) : List (α × β) :=
+  keys.filterMap fun k => (f k).map (k, ·)
+
+/-- Ground signatures need the same mixed argument order as field types.
+Other built-ins already have an unambiguous ordinary arity. -/
+def Prepared.mixedBuiltins (P : Prepared) : List (String × Source.Entry) :=
+  let heads := P.builtins.filter (fun c => c.numArity != 0)
+  publishKeys (heads.map (·.name)) fun x => P.ledger.visible.lookup [x]
+
+def publication {path E ds} (b : Source.Batch path E ds) : Publication where
   types := ds.filterMap fun d => if d.body matches .abbrev _ then none else
     some ((Source.profile d.params).head path d.name.val)
-  values := constructorNames ds
+  typeBindings := publishKeys (ds.map (·.name.val)) fun x => b.scope.visible.lookup (path ++ [x])
+  values := if (schema b).header.lengths = 0 then constructorNames ds else []
+  families := if (schema b).header.lengths = 0 then [] else constructorNames ds
   constructors := constructorNames ds
   metadata := fieldNames ds
-  typeReservations := ds.filterMap fun d =>
-    if d.body matches .abbrev _ then some d.name.val else none
 
 def remember {path E ds} (b : Source.Batch path E ds) (old : Source.Env) : Source.Env :=
-  let added := ds.filterMap fun d =>
-    let k := path ++ [d.name.val]
-    (b.scope.visible.lookup k).map (k, ·)
+  let added := (publication b).typeBindings.map fun (x, e) => (path ++ [x], e)
   { b.env with visible := added ++ old.visible }
 
 end Silmaril.Logic.Lem.Datatype.Adapter

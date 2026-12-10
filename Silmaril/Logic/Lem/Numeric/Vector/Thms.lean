@@ -14,6 +14,22 @@ open Core (TypeModel Fragment Model Term TyEnv Env)
 variable {T : TypeModel} {F : Fragment} {M : @Model (types T) F} {n d : Nat}
   {Γ : Core.Ctx n d} (V : @Pattern.Includes (types T) _ _ M (model T))
 
+/-- Installing the two Lem builtins preserves unrelated nominal heads. -/
+theorem types_other (D : TypeModel) (c : Core.TypeCtor) (hv : vectorHead ≠ c) (hb : bitHead ≠ c) :
+    (types D).interpret c = D.interpret c := by
+  rw [types, TypeModel.bind_other _ hv, TypeModel.bind_other _ hb]
+
+private theorem bind_current (D : TypeModel) (c : Core.TypeCtor) : D.bind c (D.interpret c) = D := by
+  cases D; unfold TypeModel.bind; congr 1
+  funext d; split <;> subst_vars <;> rfl
+
+/-- A datatype extension that kept the builtins can use the same model
+for the numeric adapter, even when its fields contain vectors. -/
+theorem types_eq (D : TypeModel) (hv : D.interpret vectorHead = meaning)
+    (hb : D.interpret bitHead = fun _ _ => ⟨Bool, false⟩) : types D = D := by
+  unfold types
+  rw [← hb, bind_current, ← hv, bind_current]
+
 theorem eval_build (δ : TyEnv n) (ρ : @Env _ _ (types T) δ Γ)
     (a : Core.Ty n) (w : Nat) (ts : Fin w → Term F Γ a) :
     letI := types T

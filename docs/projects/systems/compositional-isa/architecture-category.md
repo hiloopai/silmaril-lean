@@ -1,7 +1,7 @@
 # A category of architecture fragments
 
-**Design proposal.** When can a target instruction be implemented by running
-a source instruction on fewer registers? Whole-state agreement answers part of
+**Semantic and fixed-schema categories are implemented.** When can a target
+instruction run on fewer registers? Whole-state agreement answers part of
 the question. To track the declared operands too, start with one schema and
 require each source footprint to fit inside the corresponding target footprint.
 
@@ -18,19 +18,21 @@ A.schemaHom : LayoutFrag.toFrag.obj A.toLayoutFrag ⟶ A.toFrag
 lives in `Frag M`. It uses identity instruction reindexing and the frame
 `A.regs` that exposes the schema inside the whole state.
 
-Fix a lawful outcome functor `M`. One possible **semantic category** simply
+Fix a lawful outcome functor `M`. The [`SemanticArch M` category][category]
 takes `Hom(A,B) = Hom(A.toFrag,B.toFrag)` and inherits identity and composition
 from `Frag M`. Projection to `Frag M` is fully faithful by construction, since
 it is the identity on each hom-set. An arrow need never mention either schema.
-The following stricter construction would make that information available to
-clients. Neither category on architectures has been formalized here.
+The [`ArchOver S M` category][category] also tracks footprints on a common
+schema. The [laws][category-laws] and [RV64 examples][category-examples]
+build with `lake build --wfail +Silmaril.Machine.ArchFragment.Category.Examples`.
 
 ## First construction on one schema
 
-Let `ArchOver S M` consist of architectures whose schema is the parameter
-`S`. A [frame][frames] exposes a part of a state via `get` and writes it back
-via `put`. In `W.comp P`, read through `W` first, then `P`. The operation
-`W.liftM` runs a step on the exposed part and puts each result back.
+`Arch.over` exposes the schema as a parameter. Below, operations such as
+`A.regs` abbreviate those on `A.toArch`. A [frame][frames] exposes part of a
+state via `get` and writes it back via `put`. In `W.comp P`, read through `W`
+first, then `P`. The operation `W.liftM` runs a step on the exposed part and
+puts each result back.
 
 For an arrow `f : A ⟶ B`, give the following data and laws.
 
@@ -65,15 +67,16 @@ B.toLayoutFrag.sem j = A.toLayoutFrag.sem (ρ j)
 B.sem j              = W.liftM (A.sem (ρ j))
 ```
 
-These equations supply the layout arrow `D f` and the whole-state arrow `F f`.
-The proposed naturality law is
+These equations supply the layout arrow `D f = ArchOver.toLayoutFrag.map f`
+and the whole-state arrow `F f = ArchOver.toFrag.map f`.
+[`ArchOver.schemaHom_naturality`][category-laws] gives
 
 ```text
 LayoutFrag.toFrag.map (D f) ≫ B.schemaHom = A.schemaHom ≫ F f
 ```
 
 Both sides reindex by `ρ`. Their frames agree by the whole-state square.
-This proof plan reuses the same lifting argument as [`Arch.sem_eq_widen`][arch-laws].
+The proof reuses the lifting argument of [`Arch.sem_eq_widen`][arch-laws].
 
 ### Equal steps can have different footprints
 
@@ -81,16 +84,19 @@ Take two one-instruction architectures from the [RV64 definitions][rv],
 with identity state frame. Let `A` contain `ADDI x0,x0,0` and `B` contain
 `ADD x0,x1,x2`. Both register steps are identities because writes to `x0`
 are discarded and the PC is unchanged. The semantic category allows both
-directions. In the proposed fixed-schema category, `A ⟶ B` widens the
+directions. In the fixed-schema category, [`widenZero`][category-examples] widens the
 identity on `∅` to the identity on `{x1,x2}`. The reverse inclusion fails.
-Thus the structured projection to `Frag M` is faithful but need not be full.
+The projection to `Frag M` is [faithful][category-laws]. The RV64 example
+proves [`no_reverse` and `toFrag_not_full`][category-examples].
 
 ## Later extension to renamed cells
 
-Work in compatible layouts over a common `Name`, `Kind` and value family
-`V`, transporting typed keys explicitly if necessary. Choose an injective,
-kind-preserving [`Rename`][rename] from A's layout into B's. Require the
-image of each source footprint to lie in the target footprint. Let `R` be
+**Open.** Structural arrows between varying schemas still need a local frame
+for each renamed footprint. Work in compatible layouts over a common `Name`,
+`Kind` and value family `V`, transporting typed keys explicitly if necessary.
+Choose an injective, kind-preserving [`Rename`][rename] from A's layout into
+B's. Require the image of each source footprint to lie in the target footprint.
+Let `R` be
 the induced file frame and construct `Lⱼ` by restricting the renaming to
 the two footprints, keeping extra target cells unchanged. Require
 
@@ -118,6 +124,9 @@ follows from a register renaming.
 [layout]: ../../../../Silmaril/Machine/RegisterLayout/Fragment/Defs.lean
 [arch]: ../../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
 [arch-laws]: ../../../../Silmaril/Machine/ArchFragment/Arch/Thms.lean
+[category]: ../../../../Silmaril/Machine/ArchFragment/Category/Defs.lean
+[category-laws]: ../../../../Silmaril/Machine/ArchFragment/Category/Thms.lean
+[category-examples]: ../../../../Silmaril/Machine/ArchFragment/Category/Examples.lean
 [schema]: ../../../../Silmaril/Machine/ArchFragment/Schema/Defs.lean
 [frames]: ../../../../Silmaril/Machine/RegisterFrame/Defs.lean
 [lifts]: ../../../../Silmaril/Machine/RegisterFrame/Thms.lean

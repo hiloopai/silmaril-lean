@@ -13,9 +13,9 @@ from check import URL, fetch, run
 CASES = b"""
 module
 meta import Lean.Data.Json
-import Silmaril.Logic.Lem.Numeric.Tests
-meta import Silmaril.Logic.Lem.Numeric.Tests
-#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Tests.referenceCases).compress
+import Silmaril.Logic.Lem.Numeric.Adapter.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Tests
+#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Adapter.Tests.referenceCases).compress
 """
 
 PROBE = """
@@ -32,7 +32,7 @@ let () =
 def check(work, remote):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Tests")
     cases = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
     original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
     differences = set()
@@ -45,10 +45,16 @@ def check(work, remote):
         )
 
     for name, (text, (upstream, embedded)) in cases:
-        if name in ("test11", "test19"):
-            binding = next(line for line in original if line.startswith(f"let {name} "))
+        if name in ("implicit", "annotated"):
+            bindings = ("test11", "test14", "test15", "test16", "test19")
+        elif name in ("test11", "test19"):
+            bindings = (name,)
+        else:
+            bindings = ()
+        for ident in bindings:
+            binding = next(line for line in original if line.startswith(f"let {ident} "))
             if binding.rstrip() not in text.splitlines():
-                raise SystemExit(f"{name} differs from the pinned binding")
+                raise SystemExit(f"{ident} differs from the pinned binding in {name}")
         (work / "demo.lem").write_text(text, encoding="utf-8")
         result = translate("-ident")
         if result.returncode != int(not upstream) or (not upstream and "Type error" not in result.stderr):
@@ -59,7 +65,7 @@ def check(work, remote):
             result = translate("-ocaml")
             if result.returncode != 1 or "does not contain constant 'Vector.vector_slice'" not in result.stderr:
                 raise SystemExit(f"unexpected OCaml translation result\n{result.stderr}")
-    if differences != {"atEnd", "nth", "cut", "pick", "test19"}:
+    if differences != {"atEnd", "nth", "cut", "pick", "test19", "annotated"}:
         raise SystemExit(f"unexpected acceptance differences {sorted(differences)}")
 
     lib = src / "ocaml-lib"

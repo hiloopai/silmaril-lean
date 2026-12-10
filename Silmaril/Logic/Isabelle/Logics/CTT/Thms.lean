@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Logic.Isabelle.Logics.CTT.Native
+public import Silmaril.Logic.Isabelle.Logics.CTT.Uniform
 import Silmaril.Proofs.Logic.Isabelle.Logics.CTT.Native
+import Silmaril.Proofs.Logic.Isabelle.Logics.CTT.Uniform
 
 @[expose] public section
 
@@ -91,5 +93,63 @@ theorem entails_iff (red : Bool) (H : Set ↥represented) (p : ↥represented) :
     (fragmentRoom.{u} red).Entails H p ↔ (Finite.room.{u} 0).Entails (translate '' H) (translate p) :=
   (toMLTT red).entails_iff (toMLTT_expansive red) (Discrete.mk ()) H p
 
+/-- The same universe-free membership sentence in native syntax and in
+the released CTT encoding. -/
+def emptyTest : Finite.Sentence 0 := ⟨⟨.nil, .empty, .zero, .zero⟩, Nat.le_refl 0⟩
+
+def emptySentence := sentence (w := false) (.elem [] .zero .empty)
+
+theorem native_rejects (M : (Finite.room.{u} 0).Mod) :
+    ¬ (Finite.room 0).Sat M emptyTest :=
+  fun h => ZFSet.notMem_empty _ (h (fun _ => ∅) trivial).2
+
+theorem source_accepts (M : ((rooms.{u} axioms).obj Ground.signature).Mod) :
+    ((rooms axioms).obj Ground.signature).Sat M emptySentence :=
+  logic_sound.{u} axioms _ _ _ empty_inhabited M (by rintro _ ⟨_, h, _⟩; cases h)
+
+/-- Neither direction of a room comparison at the encoding signature can
+identify the two membership judgments, even without model expansiveness. -/
+theorem no_to_source (f : Finite.room.{u} 0 ⟶ (rooms.{u} axioms).obj Ground.signature) :
+    f.sen emptyTest ≠ emptySentence := by
+  intro e
+  have s := f.sat (shapeModel false true) emptyTest
+  exact native_rejects _ (s.1 (e.symm ▸ source_accepts _))
+
+theorem no_from_source (f : (rooms.{u} axioms).obj Ground.signature ⟶ Finite.room.{u} 0) :
+    f.sen emptySentence ≠ emptyTest := by
+  intro e
+  have s := f.sat (Discrete.mk zeroTower) emptySentence
+  exact native_rejects _ (e ▸ s.2 (source_accepts _))
+
 end Native
+
+namespace Uniform
+
+variable (D : Domain) (red : Bool)
+
+theorem native_iff (U : ℕ → ZFSet.{u}) {j : Judgment false} {q}
+    (h : Native.Corresponds (restore D j) q) :
+    ((rooms.{u} (presentation D false red)).obj Ground.signature).Sat (model D red) (sentence j) ↔
+      q.ValidIn U :=
+  (model_iff D red j).trans (Proofs.Logic.Isabelle.Logics.CTT.native_iff U h)
+
+theorem numeral_equality_iff (n m : ℕ) :
+    proves D false red [] (.eqelem [] (Expr.num n) (Expr.num m) .nat) ↔
+      ECtx.JEqB 1 ∅ .nil .nats (Native.numeral n) (Native.numeral m) :=
+  (Proofs.Logic.Isabelle.Logics.CTT.Uniform.num_iff D red n m).trans
+    (Proofs.Logic.Isabelle.Logics.CTT.native_num_iff n m).symm
+
+theorem numeral_identity_iff (n m : ℕ) :
+    proves D false red [] (.elem [] .eq (.id .nat (Expr.num n) (Expr.num m))) ↔
+      ECtx.JEqB 1 ∅ .nil (.id .nats (Native.numeral n) (Native.numeral m))
+        (.refl (Native.numeral n)) (.refl (Native.numeral n)) :=
+  (Proofs.Logic.Isabelle.Logics.CTT.Uniform.proof_num D red n m).trans
+    (Proofs.Logic.Isabelle.Logics.CTT.native_proof_num n m).symm
+
+/-- λx. ⟨x,eq⟩ with its dependent result type, using ordinary source syntax. -/
+theorem diagonal : proves naturals false true []
+    (.elem [] (.lam (.pair (.var 0) .eq)) (.pi .nat (.sigma .nat (.id .nat (.var 1) (.var 0))))) :=
+  Proofs.Logic.Isabelle.Logics.CTT.Uniform.diagonal
+
+end Uniform
 end Silmaril.Logic.Isabelle.Logics.CTT

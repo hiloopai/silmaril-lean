@@ -123,6 +123,18 @@ def checkCases (h : Header w s bs) (fuel : Nat) (src : Binding) (a b : Ty 0) :
     else reject p.span "recursive parameter annotation mismatch"
   | _, _ => reject span "expected exactly two clauses or an exhaustive unary list match"
 
+/-- A single variable clause binds exactly the original input. -/
+def plain (h : Header w s bs) (fuel : Nat) (a b : Ty 0) (src : Binding) :
+    Check {r : Rules w.frag h.sig a b // Rows h [src] r} :=
+  match fn : src.head with
+  | .function n [p] => do
+    let ⟨(x, dom), hp⟩ ← Elaboration.domainIn s.visible fuel [] p (some a)
+    if eq : dom = a then
+      let v ← row h fuel src (.bind (a := a) x) ⟨n, p, fn, .bind (eq ▸ hp)⟩ b
+      return ⟨.plain v.body, .inl (.cons ⟨_, v, rfl⟩ .nil)⟩
+    else reject p.span "recursive parameter annotation mismatch"
+  | _ => reject src.body.span "expected one input variable in a helper"
+
 def rules (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (a b : Ty 0)
     (clauses : List Binding) :
     Check {r : Rules w.frag h.sig a b // Rows h clauses r} :=
@@ -134,6 +146,7 @@ def rules (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (a b : Ty 0)
     return ⟨r, .inl hr⟩
   | [src] => match a with
     | .list u => do
+      if !(src.body.val matches .cases ..) then return ← plain h fuel (.list u) b src
       let c ← checkCases h fuel src u b
       return ⟨c.rules, .inr ⟨src, u, rfl, c, rfl, rfl⟩⟩
     | _ => reject span "expected two clauses per function"
@@ -146,7 +159,7 @@ def admit (w : World) (s : Scope) (fuel : Nat) (span : Surface.Span) (bs : List 
   let h ← header w s span bs
   let rows ← Elaboration.gather fun i => rules h fuel span (h.sig.dom i) (h.sig.cod i) (h.bindings i)
   let g : Group w.frag h.sig := ⟨fun i => (rows i).val⟩
-  if checked : g.structural = true then
+  if checked : g.ranked = true then
     return ⟨h, g, fun i => (rows i).property, checked⟩
   else reject span "cannot prove a decrease on every recursive call"
 

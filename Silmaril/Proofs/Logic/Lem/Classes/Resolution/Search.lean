@@ -17,6 +17,37 @@ theorem selected_derivable {p : Evidence F g} (h : Selected rs p) : Derivable rs
     obtain ⟨left, right, hr, _⟩ := first
     exact .use r σ (by simp [hr]) eq hn ih
 
+section
+variable {G : Fragment} (f : Hom F G)
+
+theorem derivable_map : Derivable (rs.map (Entry.map f)) g ↔ Derivable rs g := by
+  constructor
+  · intro h
+    induction h with
+    | need q => exact .need q
+    | use r σ hr eq hp _ ih =>
+      obtain ⟨r, hm, rfl⟩ := List.mem_map.mp hr
+      exact .use r σ hm eq hp ih
+  · intro h
+    induction h with
+    | need q => exact .need q
+    | use r σ hr eq hp _ ih =>
+      exact .use (r.map f) σ (List.mem_map_of_mem hr) eq hp ih
+
+theorem selected_map {p : Evidence F g} (h : Selected rs p) :
+    Selected (rs.map (Entry.map f)) (p.map f) := by
+  induction h with
+  | need q => exact .need q
+  | use r σ eq xs hp hfirst _ ih =>
+    obtain ⟨l, b, he, hl⟩ := hfirst
+    refine .use (r.map f) σ eq _ hp ⟨l.map (Entry.map f), b.map (Entry.map f), by simp [he], ?_⟩ ih
+    intro t ht hv
+    obtain ⟨s, hs, rfl⟩ := List.mem_map.mp ht
+    obtain ⟨τ, eq, kids⟩ := hv
+    exact hl s hs ⟨τ, eq, fun i => (derivable_map f).mp (kids i)⟩
+
+end
+
 private def Spec {α : Type} (hit : α → Prop) (miss : Prop) : Search α → Prop
   | .found x => hit x
   | .missing => miss

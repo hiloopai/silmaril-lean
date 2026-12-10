@@ -27,6 +27,10 @@ inductive Expr (F : Fragment) (cs : List (Constraint k)) :
   | app {d : Nat} {Γ : Context n k d} {a b} (f : Expr F cs Γ (.arr a b)) (x : Expr F cs Γ a) : Expr F cs Γ b
   | convert {d : Nat} {Γ : Context n k d} {a b} (x : Expr F cs Γ a)
       (same : ∀ ν, Satisfies cs ν → a.erase ν = b.erase ν) : Expr F cs Γ b
+  | cond {d : Nat} {Γ : Context n k d} (a : Ty n k) :
+      Expr F cs Γ (.arr .bool (.arr a (.arr a a)))
+  | pair {d : Nat} {Γ : Context n k d} (a b : Ty n k) :
+      Expr F cs Γ (.arr a (.arr b (.prod a b)))
   | size {d : Nat} {Γ : Context n k d} (w : NumExpr k) : Expr F cs Γ .nat
   | bit {d : Nat} {Γ : Context n k d} (b : Bool) : Expr F cs Γ .bit
   | literal {d : Nat} {Γ : Context n k d} {a}
@@ -46,6 +50,8 @@ def Expr.lower (D : Hom Core.Data.fragment F) (V : Hom Vector.fragment F)
   | _, .lam t => .lam (t.lower D V ν ok)
   | _, .app f x => .app (f.lower D V ν ok) (x.lower D V ν ok)
   | _, .convert x same => same ν ok ▸ x.lower D V ν ok
+  | _, .cond a => (Core.Data.cond (a.erase ν)).map D
+  | _, .pair a b => (Core.Data.pair (a.erase ν) (b.erase ν)).map D
   | _, .size w => (Core.Data.numeral (w.eval ν)).map D
   | _, .bit b => (Vector.bitLit b).map V
   | _, .literal (a := a) w xs => Vector.build V (a.erase ν) w (fun i => (xs i).lower D V ν ok)
@@ -65,6 +71,8 @@ def Expr.eval {T : TypeModel} (M : @Model (Vector.types T) F)
   | _, .lam t => letI := Vector.types T; fun x => t.eval M ν ok δ (ρ.push x)
   | _, .app f x => f.eval M ν ok δ ρ (x.eval M ν ok δ ρ)
   | _, .convert x same => same ν ok ▸ x.eval M ν ok δ ρ
+  | _, .cond _ => fun (c : Bool) x y => if c then x else y
+  | _, .pair _ _ => Prod.mk
   | _, .size w => w.eval ν
   | _, .bit b => b
   | _, .literal _ xs => fun i => (xs i).eval M ν ok δ ρ
