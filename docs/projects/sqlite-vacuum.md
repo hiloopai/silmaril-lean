@@ -71,6 +71,12 @@ individual fixtures.
 The writer reserves page one and one root per stored tree in catalog
 order before allocating descendants or overflow pages. Rootless entries
 consume no page. This ordering is a native layout choice.
+`Vacuum.pageAddress_noMaps` proves that ordinary allocation preserves
+order and avoids the pending-byte page. If crossed, that page is
+zero-filled. The address tests sample pointer-map and lock boundaries
+for every supported size and reserve, including a displaced map.
+These tests use allocation windows and a short overflow chain. They
+do not exercise a full gigabyte image or enable pointer-map output.
 
 Index construction promotes an existing record at each page boundary.
 Its left subtree finishes the previous page. The record and any overflow
