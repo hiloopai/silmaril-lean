@@ -14,9 +14,12 @@ def lib := lem_files% ["sequence.lem" =>
 let first d xs = match xs with [] -> d | x :: _ -> x end
 assert empty : first true []"]
 
+-- A trailing star permits a spaced operator name. The assertion uses it infix.
 def client := lem_files% ["client.lem" =>
 "import Sequence
-assert nonempty : Sequence.first false [true; false]
+val ( +* ) : bool -> bool -> bool
+let ( +* ) x y = Sequence.first false [x; y]
+assert nonempty : true +* false
 assert empty : Sequence.first false []"]
 
 def base := lem_standard% lib .hol

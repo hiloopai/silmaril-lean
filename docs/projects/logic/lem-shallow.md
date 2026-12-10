@@ -158,9 +158,12 @@ expansion. These results do not validate foreign backend implementations.
 ## Replay and limits
 
 The elaborator runs `Surface.parseFileNamed` to propose a syntax tree.
-`lem_parse` checks equality of the entire result in the kernel. It
-exposes the lexer calls that use character search and rewrites them
-with Lean's `String.contains_char_eq`. The grammar, tokenization and
+`lem_parse` checks equality of the entire result in the kernel. The
+notation module proves a reusable equivalence by unfolding the frontend
+calls that test character membership, string prefixes or string suffixes.
+Lean's string laws express these tests on lists of characters. This
+covers infix expressions and spaced operator names without expanding
+the equivalence proof for each literal. The grammar, tokenization and
 file scheduler all come from the common frontend. Keeping the checked
 tree as data avoids repeating the parse during link and lookup.
 `decide +kernel` checks success and `lem_rfl` submits reflexivity for
