@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
 public import Silmaril.Logic.Lem.Elaboration.World.Basis
+import Silmaril.Logic.Lem.Core.Thms
 
 /-! # Typed linking by conservative, nonrecursive definition extensions -/
 
@@ -24,6 +25,35 @@ abbrev Body (F : Fragment) (s : Scheme) := Term F (Fin.elim0 : Ctx s.arity 0) s.
 def define {F : Fragment} {s : Scheme} (t : Body F s) : Definitions F (single s)
   | _, .fresh => t
 
+/-- The canonical symbol and a closed, well-typed expansion in precisely
+the current fragment. Agreement is at every type assignment. -/
+structure SavedBody {D : TypeModel} {F : Fragment} (M : @Model D F)
+    (lookup : Key → Option (Entry F)) (k : Key) where
+  scheme : Scheme
+  sym : F.Const scheme
+  found : lookup k = some ⟨scheme, sym⟩
+  term : Body F scheme
+  agrees : ∀ δ, M scheme sym δ = @Term.value _ D F _ M term δ
+
+def SavedBody.map {D : TypeModel} {F G : Fragment} {M : @Model D F} {N : @Model D G}
+    {before after k} (i : @Pattern.Includes D G F N M) (b : SavedBody M before k)
+    (h : after k = some ⟨b.scheme, i.hom _ b.sym⟩) : SavedBody N after k :=
+  ⟨b.scheme, i.hom _ b.sym, h, b.term.map i.hom, by
+    intro δ
+    simp only [Term.value, Term.eval_map, i.agrees]
+    exact (congrFun (congrFun (congrFun i.agrees b.scheme) b.sym) δ).trans (b.agrees δ)⟩
+
+/-- Keep the scheme and expansion together when comparing terms
+across extension boundaries. -/
+abbrev Expansion (F : Fragment) := Σ s : Scheme, Body F s
+
+def Expansion.map {F G : Fragment} (f : Hom F G) (b : Expansion F) : Expansion G :=
+  ⟨b.1, b.2.map f⟩
+
+def SavedBody.expansion {D : TypeModel} {F : Fragment} {M : @Model D F} {lookup k}
+    (b : SavedBody M lookup k) : Expansion F :=
+  ⟨b.scheme, b.term⟩
+
 /-- The chosen interpretation is shared by all adapters in one development.
 In particular, a datatype adapter can require a realization at these carriers. -/
 structure Frame where
@@ -33,6 +63,9 @@ structure Frame where
   lookup : Key → Option (Entry frag)
   types : TypeModel
   runtime : @Model types frag
+  bodyAt : (k : Key) → Option (SavedBody runtime lookup k) := fun _ => none
+  Note : Type := Empty
+  notes : List Note := []
 
 def Frame.runtimeAt (w : Frame) {D : TypeModel} (h : w.types = D) : @Model D w.frag :=
   h ▸ w.runtime
@@ -45,10 +78,18 @@ structure Premise (F : Fragment) (ps : List String) where
   type : Ty ps.length
   term : Term F ctx type
 
+/-- A declaration premise records its frozen scope, type parameters
+and the complete typed judgment. -/
+structure DeclPremise (F : Fragment) where
+  scope : Namespace
+  params : List String
+  child : Premise F params
+
 /-- Fix admissible source rules *before* running a checker. Rules are
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
   target : Surface.Target
+  Note : Type := Empty
   builtins : List TypeCtor := scalarTypes
   basis : (D : TypeModel) → Basis D := Basis.empty
   /-- Reserve overlapping forms (such as overloaded names) for recursive
@@ -62,6 +103,12 @@ structure Rules where
     Term w.frag Γ a → List (Premise w.frag ps) → Prop := fun _ _ _ _ _ _ _ _ _ => False
   declaration : Frame → Scope → Surface.Decl → Publication → Frame → Prop :=
     fun _ _ _ _ _ => False
+  declarationStep : (w : Frame) → Scope → Surface.Decl → Publication → Frame →
+    List (DeclPremise w.frag) → Prop := fun _ _ _ _ _ _ => False
+
+def NoteType : Option Rules → Type
+  | none => Empty
+  | some r => r.Note
 
 /-- Visibility is file-local. This table contains only canonical identities. -/
 structure World where
@@ -72,7 +119,11 @@ structure World where
   model : [TypeModel] → Model frag
   types : TypeModel := TypeModel.unit
   runtime : @Model types frag := @model types
+  bodyAt : (k : Key) → Option (SavedBody runtime lookup k) := fun _ => none
+  /-- Preferred certified expansion. The frame always retains the original body. -/
+  inlineAt : (k : Key) → Option (SavedBody runtime lookup k) := bodyAt
   rules : Option Rules := none
+  notes : List (NoteType rules) := []
   dataLaw : rules.isSome → @Model.reduct types _ _ data runtime = @Data.model types :=
     by intro h; cases h
   listsLaw : rules.isSome → @Model.reduct types _ _ lists runtime = @Lists.model types :=
@@ -81,7 +132,22 @@ structure World where
     @Pattern.Includes types _ _ runtime (r.basis types).reference := by intro r h; cases h
 
 def World.frame (w : World) : Frame :=
-  ⟨w.frag, w.data, w.lists, w.lookup, w.types, w.runtime⟩
+  ⟨w.frag, w.data, w.lists, w.lookup, w.types, w.runtime, w.bodyAt, NoteType w.rules, w.notes⟩
+
+/-- Change expansion at exactly one canonical key. The symbol, runtime,
+original definition and metadata are untouched. -/
+def World.replace (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) : World :=
+  {w with inlineAt := fun x => if h : k = x then some (h ▸ b) else w.inlineAt x}
+
+/-- Read the newest notes first. Metadata confers no source visibility. -/
+def World.notesFor (w : World) {r} (hr : w.rules = some r) : List r.Note :=
+  w.notes.map (cast (congrArg NoteType hr))
+
+def World.prepend (w : World) (n : NoteType w.rules) : World :=
+  {w with notes := n :: w.notes}
+
+def World.noteOf (w : World) {r} (hr : w.rules = some r) (n : r.Note) : NoteType w.rules :=
+  cast (congrArg NoteType hr.symm) n
 
 /-- View the designated runtime on the common carriers of an earlier world. -/
 def World.runtimeAt (w : World) {D : TypeModel} (h : w.types = D) : @Model D w.frag :=
@@ -123,6 +189,18 @@ def World.start (r : Rules) (D : TypeModel) : World where
   runtime := @Model.sum D _ _ (@World.initial.model D) (r.basis D).implementation
   basis _ h := (Option.some.inj h) ▸ ⟨Hom.right, (r.basis D).correct⟩
 
+def World.extendAt (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
+    (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :
+    Option (SavedBody (@Definitions.extend w.types _ _ (define t) w.runtime)
+      (fun y => if y = k then some ⟨s, .inr .fresh⟩ else (w.lookup y).map (Entry.map Hom.left)) x) :=
+  letI := w.types
+  if h : x = k then
+    some ⟨s, .inr .fresh, by simp [h], t.map Hom.left, by
+      intro δ
+      simp only [Term.value, Term.eval_map]
+      rfl⟩
+  else (saved x).map fun b => b.map ⟨Hom.left, rfl⟩ (by simp [h, b.found, Entry.map])
+
 def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World where
   frag := w.frag.sum (single s)
   data := w.data.comp Hom.left
@@ -131,7 +209,10 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
   model := fun [_] => (define t).extend w.model
   types := w.types
   runtime := @Definitions.extend w.types _ _ (define t) w.runtime
+  bodyAt := w.extendAt k s t w.bodyAt
+  inlineAt := w.extendAt k s t w.inlineAt
   rules := w.rules
+  notes := w.notes
   listsLaw := w.listsLaw
   dataLaw := w.dataLaw
   basis r hr :=
@@ -153,6 +234,17 @@ structure Primitives (w : World) where
   Evaluation of adapted sources uses the designated implementation. -/
   abstractModel : [TypeModel] → Model frag
 
+def World.installAt (w : World) (p : Primitives w)
+    (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :
+    Option (SavedBody (@Model.sum w.types _ _ w.runtime p.implementation)
+      (fun y => match p.names y with
+        | some c => some (c.map Hom.right)
+        | none => (w.lookup y).map (Entry.map Hom.left)) x) :=
+  letI := w.types
+  if h : p.names x = none then
+    (saved x).map fun b => b.map ⟨Hom.left, rfl⟩ (by simp [h, b.found, Entry.map])
+  else none
+
 def World.install (w : World) (p : Primitives w) : World where
   frag := w.frag.sum p.frag
   data := w.data.comp Hom.left
@@ -163,7 +255,10 @@ def World.install (w : World) (p : Primitives w) : World where
   model := fun [_] => w.model.sum p.abstractModel
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime p.implementation
+  bodyAt := w.installAt p w.bodyAt
+  inlineAt := w.installAt p w.inlineAt
   rules := w.rules
+  notes := w.notes
   listsLaw := w.listsLaw
   dataLaw := w.dataLaw
   basis r hr :=
@@ -173,6 +268,8 @@ def World.install (w : World) (p : Primitives w) : World where
 /-- Evidence for the successive additions made while linking declarations and files. -/
 inductive Extension : World → World → Type 1 where
   | id (w : World) : Extension w w
+  | note (w : World) (n : NoteType w.rules) : Extension w (w.prepend n)
+  | replace (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) : Extension w (w.replace k b)
   | add (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
       (fresh : w.lookup k = none) : Extension w (w.extend k s t)
   | install (w : World) (p : Primitives w) (enabled : w.rules.isSome) :
@@ -180,18 +277,24 @@ inductive Extension : World → World → Type 1 where
   | comp {u v w} : Extension u v → Extension v w → Extension u w
 
 def Extension.hom {u v : World} : Extension u v → Hom u.frag v.frag
-  | .id _ => Hom.id _
+  | .id _ | .note .. | .replace .. => Hom.id _
   | .add .. | .install .. => Hom.left
   | .comp e f => e.hom.comp f.hom
 
+/-- An alternate expansion is stable until the next replacement at its own key. -/
+def Extension.replaced {w v : World} : Extension w v → List Key
+  | .replace _ k _ => [k]
+  | .comp f g => f.replaced ++ g.replaced
+  | _ => []
+
 theorem Extension.rules_eq {w v : World} (f : Extension w v) : v.rules = w.rules := by
   induction f with
-  | id | add | install => rfl
+  | id | note | replace | add | install => rfl
   | comp _ _ h g => exact g.trans h
 
 theorem Extension.types_eq {w v : World} (f : Extension w v) : v.types = w.types := by
   induction f with
-  | id | add | install => rfl
+  | id | note | replace | add | install => rfl
   | comp _ _ h g => exact g.trans h
 
 /-- A proposal for one declaration, checked against the policy from the
@@ -201,11 +304,17 @@ structure Installation (w : World) (s : Scope) (d : Surface.Decl) (p : Publicati
   extension : Extension w world
   justified : ∃ r, w.rules = some r ∧ r.declaration w.frame s d p world.frame
 
-def Publication.provided (p : Publication) (s : Scope) (before after : World) : Bool :=
+def Publication.providedValues (p : Publication) (s : Scope) (before after : World) : Bool :=
   p.values.all fun x =>
     (before.lookup (s.key x)).isNone && match after.lookup (s.key x) with
     | none => false
     | some sym => (s.pending.lookup x).all fun sig => decide (sig.scheme = sym.1)
+
+/-- Alternate spellings must share a preceding canonical symbol or a
+fresh value explicitly advertised by the same job. -/
+def Publication.provided (p : Publication) (s : Scope) (before after : World) : Bool :=
+  p.providedValues s before after && p.aliases.all fun (_, k) =>
+    ((before.lookup k).isSome || (p.values.map s.key).contains k) && (after.lookup k).isSome
 
 abbrev ClosedBool (F : Fragment) := Term F (Fin.elim0 : Ctx 0 0) .bool
 

@@ -11,27 +11,27 @@ variable {u v : World}
 
 theorem injective (f : Extension u v) (s : Scheme) : Function.Injective (f.hom s) := by
   induction f with
-  | id => exact fun _ _ h => h
+  | id | note | replace => exact fun _ _ h => h
   | add | install => exact fun _ _ h => Sum.inl.inj h
   | comp _ _ h g => exact g.comp h
 
 theorem reduct [D : TypeModel] (f : Extension u v) : Model.reduct f.hom v.model = u.model := by
   induction f with
-  | id | add | install => rfl
+  | id | note | replace | add | install => rfl
   | comp e f h g =>
     change Model.reduct e.hom (Model.reduct f.hom _) = _
     rw [g, h]
 
 theorem data (f : Extension u v) : u.data.comp f.hom = v.data := by
   induction f with
-  | id | add | install => rfl
+  | id | note | replace | add | install => rfl
   | comp e f h g =>
     change Hom.comp (Hom.comp _ e.hom) f.hom = _
     rw [h, g]
 
 theorem lists (f : Extension u v) : u.lists.comp f.hom = v.lists := by
   induction f with
-  | id | add | install => rfl
+  | id | note | replace | add | install => rfl
   | comp e f h g =>
     change Hom.comp (Hom.comp _ e.hom) f.hom = _
     rw [h, g]
@@ -39,7 +39,7 @@ theorem lists (f : Extension u v) : u.lists.comp f.hom = v.lists := by
 theorem lookup (f : Extension u v) (x : Key) (c : Entry u.frag)
     (hx : u.lookup x = some c) : v.lookup x = some (c.map f.hom) := by
   induction f with
-  | id => exact hx
+  | id | note | replace => exact hx
   | add w k sig t fresh =>
     have ne : x ≠ k := by intro h; subst x; rw [fresh] at hx; cases hx
     simp only [World.extend, ite_eq_right ne, hx, Option.map_some, Extension.hom]
@@ -92,7 +92,7 @@ private def Distinct (w : World) :=
 
 private theorem distinct (f : Extension u v) (h : Distinct u) : Distinct v := by
   induction f with
-  | id => exact h
+  | id | note | replace => exact h
   | comp _ _ a b => exact b (a h)
   | install w p _ =>
     intro x y c hx hy

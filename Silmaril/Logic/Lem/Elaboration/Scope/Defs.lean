@@ -121,6 +121,7 @@ def claimTargets : Surface.ClaimKind → Surface.Targets → Surface.Targets
 structure Signature where
   params : List String
   result : Core.Ty params.length
+  deriving DecidableEq
 
 abbrev Signature.scheme (sig : Signature) : Core.Scheme := ⟨sig.params.length, sig.result⟩
 
@@ -205,26 +206,48 @@ structure Publication where
   types : List Core.TypeCtor := []
   constructors : List String := []
   metadata : List String := []
+  subjects : List Key := []
+  aliases : List (String × Key) := []
+  pending : Option (String × Option String × Signature) := none
+  typeReservations : List String := []
   deriving DecidableEq
 
+def validKey (k : Key) : Bool := !k.isEmpty && k.all (!·.isEmpty)
+
+def Publication.typeNames (p : Publication) : List String :=
+  p.types.map (·.name) ++ p.typeReservations
+
+def Publication.spellings (p : Publication) : List String :=
+  p.values ++ p.aliases.map Prod.fst ++
+    (p.pending.toList.flatMap fun (x, ascii, _) => x :: ascii.toList)
+
 def Publication.valid (p : Publication) (s : Scope) : Bool :=
-  decide p.values.Nodup && decide (p.types.map (·.name)).Nodup &&
+  decide p.spellings.Nodup && decide p.typeNames.Nodup &&
+    (p.spellings ++ p.typeNames ++ p.metadata).all (!·.isEmpty) &&
     p.values.all (fun x => !s.defined.contains x && !s.aliases.contains x) &&
     p.constructors.all p.values.contains &&
-    p.types.all (fun c => c.modulePath == s.path && !s.typeNames.contains c.name &&
-      !s.builtins.contains c.name &&
-      !(["nat", "bool", "list"] : List String).contains c.name)
+    p.types.all (fun c => c.modulePath == s.path) &&
+    p.typeNames.all (fun x => !s.typeNames.contains x && !s.builtins.contains x &&
+      !(["nat", "bool", "list"] : List String).contains x) &&
+    p.subjects.all validKey && p.aliases.all (fun (x, k) => s.available x && validKey k) &&
+    p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup)
 
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
-  let names := p.types.map (·.name)
+  let subjects := (p.typeNames ++ p.values ++ p.metadata).map s.key ++ p.subjects
   let symbols : Symbols := {
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
-    sources := (names ++ p.values ++ p.metadata).map fun x => (s.key x, d)}
-  let added := Namespace.table [] (p.values.map fun x => (x, s.key x)) [] symbols
-  {s.publish added with
-    typeNames := names ++ s.typeNames
+    sources := subjects.map fun k => (k, d)}
+  let values := p.values.map (fun x => (x, s.key x)) ++ p.aliases
+  let out := s.publish (.table [] values [] symbols)
+  let out := {out with
+    typeNames := p.typeNames ++ s.typeNames
     defined := p.values ++ s.defined
+    aliases := p.aliases.map Prod.fst ++ s.aliases
     pending := s.pending.filter (fun e => !p.values.contains e.1)}
+  let out := match p.pending with
+    | none => out
+    | some (x, ascii, sig) => out.specify x ascii sig
+  {out with path := s.path, adapted := s.adapted}
 
 end Silmaril.Logic.Lem.Elaboration

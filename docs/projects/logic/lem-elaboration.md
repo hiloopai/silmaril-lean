@@ -205,6 +205,54 @@ packages can contribute their own adapters to a standard policy without
 introducing another parser or scheduler. Those packages are not implicitly
 enabled by importing the linker.
 
+### Checked declarations and metadata
+
+The [declaration example][jobs] checks a Boolean inline binding using a
+composed expression checker. It imports the result, adds an alternate
+spelling, shadows the original unqualified name and evaluates the saved
+expansion under its canonical key. The example policy is limited to
+regression tests.
+
+| Interface | Contract |
+| --- | --- |
+| `Publication.values` | Fresh local symbols. Each value must match any pending scheme. |
+| `Publication.aliases` | Pairs of fresh spellings and canonical keys. The target must already exist or be supplied by the same publication. The alias does not create a global identity. |
+| `Publication.pending` | Optional name, ASCII spelling and lowered signature. Registration calls `Scope.specify`. A later job in that lexical block must discharge it. |
+| `Publication.typeReservations` | Reserve class names against nominal types without creating nominal type constructors. |
+| `Publication.metadata`, `subjects` | Record the original declaration in `Symbols.sources`. Metadata names are relative to the declaring path. Subjects are already canonical, including imported and module keys. Empty keys and empty components are rejected. |
+| `Frame.bodyAt k`, `World.bodyAt k` | A `SavedBody` contains the scheme, symbol, lookup proof, closed expansion and its equality to the runtime symbol for every type assignment. Primitive slots have no automatic expansion. |
+
+Use `Hooks.install` and `Rules.declaration` for direct judgments.
+For judgments using expressions, supply `Rules.declarationStep` and
+`Hooks.installStep`. The rule receives the predecessor frame, source
+scope, original declaration, promised publication, successor frame and
+a list of `DeclPremise` records. State the required scopes, types,
+syntax and term correspondence in the rule. Call the supplied recursive
+checker, take `Checked.declPremise` from each result, and return
+`Installation.step` with evidence that **each** child lowers in the
+predecessor world. This last premise is separate from the policy, so the
+rule cannot use its own successor to justify its children.
+`Hooks.runInstall` tries the step installer and then the direct installer
+within a component. Component precedence still applies to both.
+Proofs about an installation can use `i.direct hr (fun _ h => h)`
+when the known policy retains the default (impossible) step rule.
+
+Set `Rules.Note` to a payload type defined by the adapter. Construct
+`Extension.note w (part.note hr payload)` to prepend an entry without
+changing any symbols or meanings. Query `part.readNotes hr` for that
+component's newest-first history. `Frame.Note` and `Frame.notes` expose
+the typed history to independent predicates. A combined policy uses a
+disjoint sum. The projection of an injected entry recovers that entry.
+Notes persist globally. Check lexical visibility and canonical identity
+before using a note or publishing an alias. A note never grants visibility.
+
+`Build.pending` guarantees exact final scheme lookup for a registered
+signature. `World.saves` identifies a new expansion and `Extension.body`
+preserves it up to the symbol map. `Extension.notes_suffix` proves that
+subsequent installations retain every old entry in order.
+`Component.read_note` and `Component.read_suffix` give the corresponding
+laws after projection to one component.
+
 ### What the proofs require
 
 `Build.adapted` connects a selected extension-only declaration to a
@@ -228,7 +276,7 @@ premises in the designated runtime.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Tests +Silmaril.Logic.Lem.Elaboration.Examples.Thms +Silmaril.Logic.Lem.Surface.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Jobs +Silmaril.Logic.Lem.Elaboration.Examples.Thms +Silmaril.Logic.Lem.Surface.Tests'
 python3 -B tests/lem/link.py
 ```
 
@@ -257,6 +305,7 @@ stops at an active directive on all 30 HOL library closures.
 [runtime]: ../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean
 [hooks]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Defs.lean
 [scope]: ../../../Silmaril/Logic/Lem/Elaboration/Scope/Defs.lean
+[jobs]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Jobs.lean
 [adapters]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Tests.lean
 [bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
 [function]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem

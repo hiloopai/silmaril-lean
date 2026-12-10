@@ -36,4 +36,29 @@ def Primitives.includes (p : Primitives w) (f : Extension (w.install p) v) :
   letI := w.types
   ⟨Hom.right.comp f.hom, p.agreement f⟩
 
+theorem Extension.notes_suffix {r : Rules} (f : Extension w v) (hr : w.rules = some r) :
+    ∃ ns, v.notesFor (f.rules_eq.trans hr) = ns ++ w.notesFor hr :=
+  Proofs.notes f hr
+
+/-- Ordinary definitions expose their exact expansion at introduction. -/
+theorem World.saves (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) :
+    ∃ c, (w.extend k s t).bodyAt k = some c ∧ c.expansion = ⟨s, t.map Hom.left⟩ :=
+  Proofs.saves w k s t
+
+theorem Extension.body {k : Key} (f : Extension w v) (b : SavedBody w.runtime w.lookup k)
+    (h : w.bodyAt k = some b) :
+    ∃ c, v.bodyAt k = some c ∧ c.expansion = b.expansion.map f.hom :=
+  Proofs.body f b h
+
+theorem World.replace_frame (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) :
+    (w.replace k b).frame = w.frame := rfl
+
+theorem World.replace_at (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) :
+    (w.replace k b).inlineAt k = some b := by simp only [World.replace, dite_true]; rfl
+
+theorem Extension.inlineAt {k : Key} (f : Extension w v) (b : SavedBody w.runtime w.lookup k)
+    (h : w.inlineAt k = some b) (safe : k ∉ f.replaced) :
+    ∃ c, v.inlineAt k = some c ∧ c.expansion = b.expansion.map f.hom :=
+  Proofs.alternate f b h safe
+
 end Silmaril.Logic.Lem.Elaboration
