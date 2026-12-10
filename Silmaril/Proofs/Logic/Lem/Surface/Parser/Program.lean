@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
-public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
 import all Silmaril.Logic.Lem.Surface.Parser.Declarations
@@ -16,6 +16,7 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 
 public section
@@ -78,23 +79,9 @@ private theorem actions_sound {act v} (ha : ActionSyntax ts i act j)
     cases h
     exact ⟨ht,⟨_,covers_join hc hr (targets_le hf)⟩,fun _ _ => .backends ha hf hn hg⟩
 
-private theorem no_quant (h : (quantification false).run ⟨ts,i⟩ = .ok (none,u)) : u = ⟨ts,i⟩ := by
-  unfold quantification at h
-  by_cases he : SymbolAt ts i "forall"
-  · simp only [run_bind_ok (accept_yes he),↓reduceIte] at h
-    repeat' first | obtain ⟨_,_,_,h⟩ := bind_inv h | split at h | cases h
-  · rw [run_bind_ok (accept_no he)] at h; cases h; rfl
-
-private theorem spec_sound {x a t}
-    (h : scheme.run ⟨ts,i⟩ = .ok (t,u)) (hf : ProgramDecl (.spec x a t)) :
-    u.tokens = ts ∧ t.quant = none ∧ TypeSyntax ts .ty i t.body u.index := by
-  cases hf
-  unfold scheme at h
-  obtain ⟨q,w,hq,h⟩ := bind_inv h
-  obtain ⟨_,_,ht,h⟩ := bind_inv h
-  cases h
-  cases no_quant hq
-  exact ⟨(ty_sound ht).1,rfl,(ty_sound ht).2.1⟩
+private theorem class_produces {v} (h : u.tokens = ts ∧ ClassBlock ts i v u.index) :
+    u.tokens = ts ∧ ProducesDecl ts i v u.index :=
+  ⟨h.1,classBlock_covers h.2,fun _ _ => .classItem h.2⟩
 
 private abbrev Program (ds : List Decl) := ∀ d ∈ ds, ProgramDecl d.val
 
@@ -124,10 +111,10 @@ private theorem program_decl {p : P (List Decl)} {d}
         subst tt' k
         obtain ⟨⟨q,t⟩,w,ht,hy⟩ := bind_inv hy
         cases hy
-        obtain ⟨hu,rfl,hg⟩ := spec_sound ht hf
-        have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hg.covers
+        obtain ⟨hu,hg⟩ := scheme_sound ht
+        have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hg.covers.choose_spec
           (by have := hn.covers.1; have := ascii_le ha; omega)
-        exact ⟨hu,⟨_,cr⟩,fun _ _ hr => .moduleItem (.spec ⟨s,g,he⟩ hn ha hc hg hr)⟩
+        exact ⟨hu,⟨_,cr⟩,fun _ _ => .spec ⟨s,g,he⟩ hn ha hc hg⟩
       · obtain ⟨_,_,hs,hy⟩ := step (sepBy_sound (fun _ _ _ => typeDef_sound)) hy
         obtain ⟨_,hc⟩ := separated_covers hs (fun _ _ _ hd => hd.covers)
         cases hy
@@ -166,15 +153,9 @@ private theorem program_decl {p : P (List Decl)} {d}
         · rw [run_bind_ok (accept_no hi)] at hy
           exact actions_sound (.includeOnly ⟨s,g,he⟩) hy
       · exact actions_sound (.importOnly ⟨s,g,he⟩) hy
-      · unfold classDef at hy
-        repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
-        cases hy; cases hf
-      · unfold instanceDef at hy
-        repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
-        cases hy; cases hf
-      · unfold instanceDef at hy
-        repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
-        cases hy; cases hf
+      · exact class_produces (classBlock_sound ⟨s,g,he⟩ hy)
+      · exact class_produces (inst_sound (b := false) ⟨s,g,he⟩ hy)
+      · exact class_produces (inst_sound (b := true) ⟨s,g,he⟩ hy)
       · repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
         cases hy; cases hf
       · repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy

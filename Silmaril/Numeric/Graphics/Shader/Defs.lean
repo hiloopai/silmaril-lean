@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Numeric.Graphics.Shader.Layout
+public import Silmaril.Numeric.Vec.Defs
 public import Silmaril.Prelude.Vec3.Defs
 public import Silmaril.Numeric.Ieee754.Defs
 
@@ -15,7 +16,7 @@ is independent of scalar availability and host buffer layout.
 
 namespace Silmaril.Numeric.Graphics.Shader
 
-abbrev Vec (n : Nat) (R : Type*) := Fin n → R
+abbrev Vec (n : Nat) (R : Type*) := Numeric.Vec R n
 abbrev Mat (c r : Nat) (R : Type*) := Fin c → Vec r R
 abbrev Mat3 (R : Type*) := Mat 3 3 R
 
@@ -38,13 +39,13 @@ abbrev mat2x3f := Mat 2 3 Ieee754.Binary32
 
 variable {R : Type*} {c r k n m : Nat}
 
-def splat (x : R) : Vec n R := fun _ => x
+def splat (x : R) : Vec n R := Numeric.Vec.broadcast x
 
 /-- Rectangular scalar (diagonal) constructor as in GLSL. -/
 def diagonal [Zero R] (x : R) : Mat c r R :=
   fun j i => if j.val = i.val then x else 0
 
-def swizzle (v : Vec n R) (s : Fin m → Fin n) : Vec m R := v ∘ s
+def swizzle (v : Vec n R) (s : Fin m → Fin n) : Vec m R := Numeric.Vec.gather s v
 
 /-- Simultaneous replacement. The right-hand side is an independent value. -/
 def write (v : Vec n R) (s : Fin m → Fin n) (_ : Function.Injective s)

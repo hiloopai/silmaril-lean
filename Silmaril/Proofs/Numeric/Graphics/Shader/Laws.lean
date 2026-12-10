@@ -13,7 +13,7 @@ variable {R : Type*} {n m : Nat}
 theorem swizzle_write (v : Vec n R) (s : Fin m → Fin n) (h : Function.Injective s)
     (w : Vec m R) : swizzle (write v s h w) s = w := by
   funext i
-  unfold swizzle Function.comp write
+  unfold swizzle Silmaril.Numeric.Vec.gather write
   cases e : (List.finRange m).find? (fun k => decide (s k = s i)) with
   | some k =>
     have he := List.find?_some e

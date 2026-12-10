@@ -220,6 +220,24 @@ prints unresolved `XXX` and `???` for those heads.
   in Num's `integer_test29`. Both ordinary functions retain their
   original `val` declarations and are exported at the declared schemes.
 
+### Integer square roots on all inputs
+
+`Fields.Examples.root_eq` identifies the parsed `integerSqrt` with
+`Fields.integerRoot`. This computable function uses `Nat.sqrt` and takes
+the floor of HOL4's empty real choice as a parameter. It has no installation
+rule. Both profiles give the floor of the square root on nonnegative input.
+Isabelle at `-(n + 1)` gives `-(Nat.sqrt n + 1)`. HOL4 gives the same
+integer `k` for every negative input.
+
+`root_agrees_iff` gives the exact interval of agreement. At a negative
+input `i` it requires `k < 0` and `(k + 1)^2 < -i ≤ k^2`.
+`root_distinct` proves inequality of the imported functions for every
+choice of the parameters. Isabelle distinguishes −1 from −2.
+The [HOL4 proofs](../../../tests/lem/library/numbers/Roots.sml)
+and [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
+check the square bounds, the behavior on negative inputs and the resulting
+discrepancy directly on the generated definitions.
+
 ## Powers
 
 [Powers.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Thms.lean)
@@ -324,6 +342,62 @@ the Isabelle body which calls it and the two equality assertions.
 The recursive powers, full ordering instances, mathematical reals
 and upstream assertions also remain outside the executable Num replay.
 
+### Checking the mathematical interpretation
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Standard.Defs
+python3 tests/lem/library/numbers/replay.py /path/to/lem lean
+```
+
+This mode needs only the pinned source files. It checks the digest of
+the ten-file bundle, loads the complete Bool and Basic_classes files
+and checks Num with `Standard.linkFiles`, which includes the
+[adjacent inline override policy](lem-directives.md#an-unavailable-inline-default).
+The [test driver](../../../tests/lem/library/numbers/Link.lean) omits
+the three recursive powers, their dependent functions, instances,
+directives and tests. Isabelle's two primitive word powers stay in.
+
+| Target | Original Num nodes | Closed Num assertions | Primitive schemes |
+| --- | --- | --- | --- |
+| HOL4 | 1383/1428 | 357/367 | 111 |
+| Isabelle | 1395/1428 | 359/367 | 109 |
+
+Append `--powers` followed by one or more of the names below to restore
+those groups at their original spans. Selecting all three uses every
+Num declaration. The driver reports the first failure separately on
+each target and exits with a failure if either link fails.
+
+| Source | Signature | First unsupported expression |
+| --- | --- | --- |
+| [gen_pow_aux][genpow] | `forall 'a. ('a -> 'a -> 'a) -> 'a -> 'a -> nat -> 'a` | Line 368 matches the exponent on 0, 1 and an offset of 2. The recursive call halves it and changes both the accumulator and the base. |
+| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Line 1507 branches on zero and sign. The recursive results are multiplied or divided by the base. |
+| [realPowInteger][realpow] | `real -> integer -> real` | Line 1688 uses the same scheme at the real type. |
+
+The measure for the last two is the natural absolute value of the
+integer exponent. All three need the actual arithmetic and comparison
+instances at their declaration sites.
+
+The driver compares the entire ordered list of assertion keys and
+expression spans with the selected source. It also checks the scheme
+of every Num primitive and evaluates both directions of the signed
+word conversions and both ordinary absolute values around powers of
+two. Checking the assertions records their types and locations. It
+does not prove their truth. The independent prover runs below check
+the printed statements.
+
+The test-only [Logical](../../../tests/lem/library/numbers/Logical.lean)
+module exports `Silmaril.Logic.Lem.Tests.Numbers.reals t` and
+`predicates`. The kernel verifies `reals_eq` and `predicates_eq`
+against `Standard.fullReals t` and `Standard.fullPredicates`.
+The driver's `link_eq` covers the entire result on any list of files.
+Every real function comes from the published list at a checked index
+and type. The equality includes the function, key and observation.
+The interpreter can construct these tables without calling a real
+operation or quantifier. There is no external evaluator for either
+kind of function. Calling one fails. The script compiles this test
+module in a temporary directory and adds that directory to
+`LEAN_PATH` for the interpreter.
+
 ### Native prover checks
 
 The [standalone tests](../../../tests/lem/library/numbers/) check signed
@@ -388,6 +462,9 @@ the compiler or equate its printer choices with the ordinary source bodies.
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[genpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L381
+[ratpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1520
+[realpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1686-L1703
 [extra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem
 [nat]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/arithmeticScript.sml
 [int]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/integer/integerScript.sml

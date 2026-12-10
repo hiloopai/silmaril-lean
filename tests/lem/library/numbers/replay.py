@@ -1,4 +1,4 @@
-"""Generate Num and Num_extra with pinned Lem and prove their printed assertions."""
+"""Check pinned numerical Lem sources in Lean or prove their generated assertions."""
 
 import argparse
 from collections import Counter
@@ -74,7 +74,8 @@ def hol(dest, labels):
         body = f.read_text().replace("open lemLib;", "open lemTheory;")
         start = 'val _ = new_theory "' + name + '"'
         proofs = (HERE / "Assertions.sml").read_text()
-        proofs += (HERE / ("Powers.sml" if n == "num" else "Decimal.sml")).read_text()
+        laws = ["Powers.sml", "Roots.sml"] if n == "num" else ["Decimal.sml"]
+        proofs += "".join((HERE / law).read_text() for law in laws)
         f.write_text(body.replace(start, start + ";\n" + proofs))
         roots.append(name + "Theory.uo")
     includes = (HERE / "Holmakefile").read_text().strip()
@@ -139,15 +140,38 @@ end
     print("Isabelle2026 proved 369 closed assertions without oracles.")
 
 
+def lean(src, tmp, powers):
+    """Typecheck original sites. Mathematical operations have no evaluator."""
+    lib = src / "library"
+    check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
+    repo = HERE.parents[3]
+    here = HERE.relative_to(repo)
+    out = tmp / here / "Logical.olean"
+    out.parent.mkdir(parents=True)
+    run = ["lake", "env", "lean", "-DwarningAsError=true"]
+    subprocess.run([*run, "-o", out, here / "Logical.lean"], cwd=repo, check=True)
+    search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
+    subprocess.run([*run, "--run", here / "Link.lean", lib, *powers], cwd=repo,
+                   env=dict(os.environ, LEAN_PATH=search), check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lem", type=Path, help="pinned Lem tree with bin/lem built")
-    parser.add_argument("target", choices=GENERATED)
+    parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
+    parser.add_argument("target", choices=[*GENERATED, "lean"])
+    parser.add_argument("--powers", nargs="+", default=[],
+                        choices=["gen_pow_aux", "rationalPowInteger", "realPowInteger"],
+                        help="also check these recursive definitions and their dependants in Lean")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
+    if args.powers and args.target != "lean":
+        parser.error("--powers applies only to the Lean replay")
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
+        if args.target == "lean":
+            lean(args.lem.resolve(), Path(tmp), args.powers)
+            return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)
         if args.target == "hol":

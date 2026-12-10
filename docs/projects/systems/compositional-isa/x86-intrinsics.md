@@ -165,3 +165,41 @@ There is no implied instruction for every mathematical parameter tuple.
 lake build --wfail +Silmaril.X86.Intrinsics.Words.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Words.Examples
 ```
+
+## Selection and permutation
+
+[Permute.Defs](../../../../Silmaril/X86/Intrinsics/Permute/Defs.lean)
+uses `Words` even for FP shuffles. No arithmetic or NaN quieting occurs.
+`shuffle op x y ctrl imm m old` treats x and y as ordered tables
+and ctrl as a vector of selectors. For a one-table shuffle the data
+is x. Immediate and variable selectors have separate operations.
+
+| Register forms | Selector and scope |
+| --- | --- |
+| PSHUFB, PSHUFD/HW/LW, SHUFPS/PD, UNPCK and PUNPCK | `bytes`, `dwords`, `highWords`, `lowWords`, `shufPS/PD`, `unpackLo/Hi` within 128 bits |
+| PALIGNR, PSLLDQ/PSRLDQ | `alignBytes` (y below x), `leftBytes`, `rightBytes` within 128 bits, zero past the end |
+| MOVDDUP, MOVSLDUP, MOVSHDUP, broadcasts | `dupLow/High`, `broadcast`, `broadcastPair` on low source element(s) |
+| BLENDPS/PD, PBLENDW/D, BLENDVPS/PD, PBLENDVB, [P]BLENDM | `blend`, `blendVariable` (sign bits), `blendK` |
+| VPERMILPS/PD | `permilPS/PD` variable, `dwords` or `permilPDImm` immediate. PD variable uses bit 1 |
+| VPERM2F128/I128, VSHUF{F,I}{32x4,64x2} | `perm2x128` with independent zero bits, `blocks` with one or two selector bits per block |
+| VPERM{B,W,D,Q,PS,PD}, VPERMI2/T2, VALIGND/Q | `perm`, `permTwo`, `align` over the whole register. Immediate Q/PD uses `permQImm` within 256 bits |
+| V[P]COMPRESS/EXPAND | `compress` masks source positions, `expand` masks destination positions |
+
+For VPERMI2 take ctrl as old destination. For VPERMT2 take x as old
+destination. Legacy SHUFPS and UNPCKPS use SSE, integer and PD
+counterparts SSE2, duplicates SSE3, PSHUFB and PALIGNR SSSE3,
+and blends SSE4.1. AVX adds VPERMIL and VPERM2F128. AVX2 adds
+VPERM2I128 and whole-YMM D/PS and immediate Q/PD. EVEX forms use
+AVX512F or BW by element width, with VBMI for whole-register byte
+permutation and VBMI2 for byte/word compression and expansion.
+Add VL for shorter packed forms. Use the SDM tables for the specific
+broadcast source width and feature. This profile excludes the MMX shuffles.
+
+[Permute.Thms](../../../../Silmaril/X86/Intrinsics/Permute/Thms.lean)
+proves lane selection, PSHUFB block confinement and the
+`expand_compress` identity for both merging and zeroing.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Permute.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Permute.Examples
+```
