@@ -18,4 +18,18 @@ theorem origin (h : Lowers v ns ps ls Γ e a code) (hr : v.rules = some (rulesWi
     (he : needsStep e) : Origin P v ns ps ls Γ e a code :=
   Proofs.origin h hr he
 
+open Core.ToHOL in
+/-- For both kinds of expression step, the value in the original pattern
+telescope also determines the induced HOL evaluation in the final world. -/
+theorem SameScope.hol_iff {l : Locals ps.length} (s : SameScope l ls Γ)
+    {w : World} (f : Extension w v) (t : Term w.frag Γ a) (δ : TyEnv ps.length)
+    (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    ∀ free z, @HOL.Eval _ _ (families v.frag δ) (primitives (v.runtimeAt f.types_eq) δ) _
+      (ctx v.frag Γ) free (Core.ToHOL.env v.frag δ ρ) (term (t.map f.hom).erase) (ty v.frag a) z ↔
+        z = encode v.frag δ a ((s.inward t).eval w.runtime δ (s.env δ ρ)) := by
+  let _ := w.types
+  intro free z
+  rw [eval_iff, s.eval_mapped f]
+
 end Silmaril.Logic.Lem.Pattern.Linker
