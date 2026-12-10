@@ -163,7 +163,10 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
 
 private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     owner a w s d p v none := by
-  rcases h with (((arith | word) | sites | basic | structural) | coll) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  change (a.numbers.rules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
+    a.sourceRules.declaration w s d p v at h
+  rw [a.external_iff] at h
+  rcases h with (arith | ((sites | basic | structural) | word) | coll) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -174,7 +177,6 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         exact .inr orig
     | opaqueType _ name => exact (List.not_mem_nil name).elim
     | imports => trivial
-  · exact machine word
   · have orig := sites.1
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
@@ -194,6 +196,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     have form := structural.1
     unfold Library.Structural.siteKind at form
     split at form <;> simp_all [owner, Prepared.Printer]
+  · exact machine word
   · have orig := coll
     cases coll with
     | imports | mapType => trivial
@@ -230,7 +233,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
 
 private theorem step (a : Prepared t) {cs} (h : a.rules.declarationStep w s d p v cs) :
     owner a w s d p v (some cs) := by
-  rcases h with (((arith | word) | sites | basic | structural) | coll) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with (no | no) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
   · obtain ⟨_, _, eq⟩ := Recursion.Source.step_form r
     simp only [owner, eq]

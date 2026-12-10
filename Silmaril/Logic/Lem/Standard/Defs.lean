@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Library.Word.SizeLink
 public import Silmaril.Logic.Lem.Recursion.Source.Hooks
 public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Standard.Views
+import Silmaril.Proofs.Logic.Lem.Standard.Catalogues
 
 /-! # The standard Lem source linker -/
 
@@ -30,14 +31,6 @@ def Prepared.classPart (p : Prepared t) :
   (Component.right (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
     (Component.right (a := p.coreRules) (b := p.termRules) rfl)
 
-def Prepared.primitiveRules (p : Prepared t) :=
-  (p.numbers.rules.union p.wordRules p.selected.symm).union
-    ((Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl) rfl
-
-def Prepared.wordPart (p : Prepared t) : Component p.wordRules p.primitiveRules p.types :=
-  (Component.right (a := p.numbers.rules) (b := p.wordRules) p.selected.symm).trans
-    (by unfold Prepared.primitiveRules; apply Component.left)
-
 /-- A recognized form commits, including on an error. Library checks
 precede general jobs. Patterns and collections share constructor views. -/
 def Prepared.sourceRules (p : Prepared t) : Rules :=
@@ -47,25 +40,26 @@ def Prepared.sourceRules (p : Prepared t) : Rules :=
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
   (p.coreRules.union p.termRules rfl).union declarations rfl
 
-def Prepared.catalogues (p : Prepared t) :=
-  p.primitiveRules.union (Library.Collections.rules p.collections t) rfl
-
-/-- All the external catalogues are declaration-only. Keep the two
-expression judgments unchanged when new catalogues are installed. -/
 def Prepared.rules (p : Prepared t) :=
-  let external := { p.catalogues with expression := p.numbers.rules.expression, step := p.numbers.rules.step }
-  external.union p.sourceRules rfl
+  (p.numbers.rules.union p.externalRules rfl).union p.sourceRules rfl
+
+/-- Restricting the shapes of external declarations loses no derivation. -/
+theorem Prepared.external_iff (p : Prepared t) (w s d pub v) :
+    p.externalRules.declaration w s d pub v ↔ p.catalogues.declaration w s d pub v :=
+  Proofs.external_iff p w s d pub v
+
+theorem Prepared.catalogues_included (p : Prepared t) : p.catalogues.Included p.externalRules :=
+  Proofs.catalogues_included p
 
 def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.types :=
-  let external := { p.catalogues with expression := p.numbers.rules.expression, step := p.numbers.rules.step }
-  let j : Component p.catalogues external p.types := {
-    rules := by
-      refine ⟨rfl, ?_, by intros; assumption, ?_⟩ <;> intros <;>
-        rcases ‹_ ∨ _› with ((no | no) | no | no | no) | no <;> contradiction
-    declarationStep := by intros; assumption
+  let j : Component p.catalogues p.externalRules p.types := {
+    rules := p.catalogues_included
+    declarationStep := by
+      intros; rcases ‹_ ∨ _› with ((no | no | no) | no) | no <;> contradiction
     notes := .id
     primitives := (Component.refl (D := p.types) p.catalogues).primitives }
-  j.trans (by unfold Prepared.rules; unfold external; apply Component.left)
+  (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans
+    (by unfold Prepared.rules; apply Component.left)
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -94,17 +88,22 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     p.classPart.trans (by unfold Prepared.sourceRules; apply Component.left)
   let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
   let printers := (Library.Numbers.Sites.adapter p.numbers p.types).combine basic rfl
-  let prim := (p.numberAdapter.combine p.wordDispatch p.selected.symm).combine printers rfl
+  let prim := printers.combine p.wordDispatch p.selected.symm
   fun r i =>
     let main : Component p.sourceRules p.rules p.types := by unfold Prepared.rules; apply Component.right
     let shared := main.trans i
-    let h : p.primitiveRules.target = (Library.Collections.rules p.collections t).target := rfl
+    let numPart : Component p.numbers.rules p.rules p.types :=
+      (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans
+        (by unfold Prepared.rules; apply Component.left)
+    let num := p.numberAdapter r (numPart.trans i)
+    let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let lib := p.cataloguePart.trans i
     let keys := (Component.left h).trans lib
     let inventory := cls.trans shared
-    let size := Library.Word.sizeHooksAt p.machine (p.wordPart.trans keys) inventory
+    let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
+    let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
-    protectSites (size.orElse ((prim r keys).orElse (coll.orElse (source r shared))))
+    protectSites (size.orElse (num.orElse ((prim r keys).orElse (coll.orElse (source r shared)))))
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)

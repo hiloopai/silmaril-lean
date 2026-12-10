@@ -192,4 +192,20 @@ def foreignSite : Job → Bool
   | .install _ ⟨_, .directive (.sorts ..)⟩ p => !p.metadata.isEmpty
   | _ => false
 
+def Prepared.printerRules (p : Prepared t) :=
+  (Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
+
+def Prepared.catalogues (p : Prepared t) :=
+  (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
+
+/-- External catalogues own neither value bindings nor expression nodes.
+This presentation keeps those judgments stable as catalogues grow. -/
+abbrev Prepared.externalRules (p : Prepared t) : Rules :=
+  { p.catalogues with
+    expression := p.numbers.rules.expression
+    step := p.numbers.rules.step
+    declarationStep := fun _ _ _ _ _ _ => False
+    declaration w s d pub v :=
+      if d.val matches .value .. then False else p.catalogues.declaration w s d pub v }
+
 end Silmaril.Logic.Lem.Standard

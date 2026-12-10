@@ -132,6 +132,11 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   representations through an alias fail. Foreign type printers and sorts
   are also reported. These sites supply no backend agreement equation.
 
+`Prepared.externalRules` excludes value bindings and expression steps.
+`Prepared.external_iff` and `Prepared.cataloguePart` show that this
+restriction preserves the catalogue derivations. An external printer
+therefore cannot account for a source pattern binding.
+
 The executable relation handler needs a finite or decreasing implementation.
 `Prepared.logicalHooks` offers full-space semantics for plain predicates via
 the same policy and the generic linker. It is noncomputable. Generated
