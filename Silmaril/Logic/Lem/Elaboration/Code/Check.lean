@@ -20,13 +20,23 @@ def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns :
     let mono := fun (t : Synth w ns [] [] Fin.elim0 e.val) =>
       (⟨⟨[], t.1⟩, t.2, .inl rfl⟩ : Definition w ns e none)
     if fuel == 0 then reject e.span "expression depth exhausted"
-    let go := synthWith w hook ns [] (fuel - 1)
-    if let some result := hook ns [] go [] Fin.elim0 e none then
-      return mono (← result)
+    -- Resolved trees have no annotations. A root hook still has priority.
     if let some u := resolveExpr w ns fuel [] e then
+      if let some result := hook ns [] (synthWith w hook ns [] (fuel - 1)) [] Fin.elim0 e none then
+        return mono (← result)
       let g ← generalizeResolved e.span u
-      return ⟨g.sig, g.body, .inr ⟨rfl, g.principal⟩⟩
-    return mono (← synthNode w ns [] (fuel - 1) go [] Fin.elim0 e none)
+      return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
+    let ps := annotationParams e.val
+    if ps.isEmpty then
+      return mono (← synthWith w hook ns [] fuel [] Fin.elim0 e none)
+    let ⟨a, body⟩ ← synthWith w hook ns ps fuel [] Fin.elim0 e none
+    let sig : Signature := ⟨ps, a⟩
+    let used := (Inference.instantiate (n := 0) sig.scheme 0).vars
+    if ok : ps.Nodup ∧ ∀ i : Fin ps.length, i.val ∈ used then
+      return ⟨sig, body, .inr ⟨rfl, .inr ⟨rfl, ok⟩⟩⟩
+    else
+      let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
+      reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
 
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     (jobs : List Job) → Check (Σ v, Code w jobs v)
