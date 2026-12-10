@@ -134,12 +134,14 @@ bits. The fallback is independent of floating-point product range,
 ambient rounding modes and exception flags. The proofs concern Lean arithmetic.
 There is no machine-code, timing or hardware floating-point claim.
 
-`Packed.orient2dWith refine` and `orient2dWith refine` use the shared
-`orient2dUsing` dispatcher. Each correctness theorem requires `Sound refine`,
-meaning every returned sign agrees with `orientation` on finite inputs.
-A future refinement using [expansions](expansion.md) can return `none`
-whenever its range or error-free transform conditions fail. The default
-skips refinement. The same coordinate bounds could serve
+`Packed.orient2dWith refine` and `orient2dWith refine` accept the same
+partial refinement. `Packed.orient2dWith_path` specifies the order of
+decisions. Each sign theorem requires `Sound refine`, meaning every returned
+sign agrees with `orientation` on finite inputs. For an
+[expansion backend](expansion-orient2d.md) satisfying `Orient2d.Laws k`,
+pass `Orient2d.refine k` and use `Orient2d.refine_sound` to discharge
+this condition. The packed tests check this composition. The default skips
+refinement. The same coordinate bounds could serve
 `orient3d` or `incircle`, each of which needs a separate determinant error proof.
 For `incircle`, squared distances also require a common scale or explicit
 axis weights.

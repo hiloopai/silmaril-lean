@@ -43,15 +43,14 @@ theorem filter_sound (a b c : Point F) (ha : a.Finite) (hb : b.Finite) (hc : c.F
     have hd : 0 < determinant a b c := by simpa using (lt_div_iff₀ hp).mp hn
     simpa [orientation, hd, not_lt.mpr hd.le] using hs.symm
 
-theorem orient2dUsing_spec {first refine : Refinement F} (hf : Sound first) (hr : Sound refine)
-    (a b c : Point F) :
-    (orient2dUsing first refine a b c).map Answer.sign =
+theorem orient2dWith_spec {refine : Refinement F} (hr : Sound refine) (a b c : Point F) :
+    (orient2dWith refine a b c).map Answer.sign =
       if a.Finite ∧ b.Finite ∧ c.Finite then some (orientation a b c) else none := by
-  unfold orient2dUsing
+  unfold orient2dWith
   split_ifs with h
   · obtain ⟨ha, hb, hc⟩ := h
-    cases hs : first a b c with
-    | some s => exact congrArg some (hf a b c s ha hb hc hs)
+    cases hs : (estimate a b c).sign? with
+    | some s => exact congrArg some (filter_sound a b c ha hb hc hs)
     | none =>
       cases ht : refine a b c with
       | some t => exact congrArg some (hr a b c t ha hb hc ht)
@@ -64,7 +63,7 @@ theorem collinear_iff (a b c : Point F) (ha : a.Finite) (hb : b.Finite) (hc : c.
     simp only [orientation]
     split_ifs <;> simp_all <;> linarith
   rw [← he]
-  simp only [orient2d, orient2dWith, orient2dUsing]
+  unfold orient2d orient2dWith
   rw [ite_eq_left ⟨ha, hb, hc⟩]
   cases hs : (estimate a b c).sign? with
   | none => simp [gridSign_correct a b c ha hb hc]

@@ -32,7 +32,15 @@ theorem filter_sound : Sound filter? :=
 theorem orient2dWith_spec {refine : Refinement .binary64} (hr : Sound refine) (a b c : Point64) :
     (orient2dWith refine a b c).map Answer.sign =
       if a.Finite ∧ b.Finite ∧ c.Finite then some (orientation a b c) else none :=
-  orient2dUsing_spec filter_sound hr a b c
+  Proofs.Numeric.Expansion.Predicate.Packed.orient2dWith_spec hr a b c
+
+theorem orient2dWith_path (refine : Refinement .binary64) (a b c : Point64) :
+    (orient2dWith refine a b c).map Answer.path =
+      if a.Finite ∧ b.Finite ∧ c.Finite then
+        if (filter? a b c).isSome then some .filter
+        else if (refine a b c).isSome then some .refinement else some .exact
+      else none :=
+  Proofs.Numeric.Expansion.Predicate.Packed.orient2dWith_path refine a b c
 
 /-- Total sign contract. Guard failure, cancellation and degeneracy require no assumptions. -/
 theorem orient2d_spec (a b c : Point64) :

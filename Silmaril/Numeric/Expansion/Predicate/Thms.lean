@@ -47,19 +47,11 @@ theorem gridSign_correct (a b c : Point F) (ha : a.Finite) (hb : b.Finite) (hc :
     gridSign a b c = orientation a b c :=
   Proofs.Numeric.Expansion.Predicate.gridSign_correct a b c ha hb hc
 
-/-- Any two sound partial decisions can precede the exact fallback. -/
-theorem orient2dUsing_spec {first refine : Refinement F} (hf : Sound first) (hr : Sound refine)
-    (a b c : Point F) :
-    (orient2dUsing first refine a b c).map Answer.sign =
-      if a.Finite ∧ b.Finite ∧ c.Finite then some (orientation a b c) else none :=
-  Proofs.Numeric.Expansion.Predicate.orient2dUsing_spec hf hr a b c
-
 /-- A partial refinement needs only a proof about its successful decisions. -/
 theorem orient2dWith_spec {refine : Refinement F} (hr : Sound refine) (a b c : Point F) :
     (orient2dWith refine a b c).map Answer.sign =
       if a.Finite ∧ b.Finite ∧ c.Finite then some (orientation a b c) else none :=
-  orient2dUsing_spec (first := fun p q r => (estimate p q r).sign?)
-    (fun p q r _ hp hq hr' hs => filter_sound p q r hp hq hr' hs) hr a b c
+  Proofs.Numeric.Expansion.Predicate.orient2dWith_spec hr a b c
 
 /-- Total contract. No range, separation, normality or non-degeneracy hypotheses. -/
 theorem orient2d_spec (a b c : Point F) :

@@ -1,6 +1,7 @@
 module
 
-import Silmaril.Numeric.Expansion.Predicate.Packed.Defs
+import Silmaril.Numeric.Expansion.Predicate.Packed.Thms
+import Silmaril.Numeric.Expansion.Integration.Orient2d.Thms
 
 /-! # Packed binary64 first-filter decisions and range failures -/
 
@@ -96,5 +97,12 @@ private def coincident : Refinement .binary64 := fun x _ z => if x = z then some
 example : orient2dWith coincident east north east = some ⟨.eq, .refinement⟩ ∧
     orient2dWith coincident a b origin = some ⟨.lt, .exact⟩ ∧
     orient2dWith coincident east north origin = some ⟨.gt, .filter⟩ := by decide +kernel
+
+-- An expansion backend satisfying its own laws plugs directly into the second stage.
+example {α : Type} (k : Orient2d.Backend .binary64 α) (hk : Orient2d.Laws k)
+    (x y z : Point64) :
+    (orient2dWith (Orient2d.refine k) x y z).map Answer.sign =
+      if x.Finite ∧ y.Finite ∧ z.Finite then some (orientation x y z) else none :=
+  orient2dWith_spec (Orient2d.refine_sound hk) x y z
 
 end Silmaril.Numeric.Expansion.Predicate.Packed

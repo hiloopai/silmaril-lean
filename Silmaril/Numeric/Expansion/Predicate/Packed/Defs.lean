@@ -46,7 +46,14 @@ def filter? (a b c : Point64) : Option Ordering :=
 /-- The packed filter is the first stage. A range failure or uncertain sign can be
 refined before the exact least-quantum fallback. -/
 def orient2dWith (refine : Refinement .binary64) (a b c : Point64) : Option Answer :=
-  orient2dUsing filter? refine a b c
+  if a.Finite ∧ b.Finite ∧ c.Finite then
+    match filter? a b c with
+    | some s => some ⟨s, .filter⟩
+    | none =>
+      match refine a b c with
+      | some s => some ⟨s, .refinement⟩
+      | none => some ⟨gridSign a b c, .exact⟩
+  else none
 
 def orient2d (a b c : Point64) : Option Answer :=
   orient2dWith (fun _ _ _ => none) a b c
