@@ -1,7 +1,7 @@
 # Reading and running Forsp
 
-`Silmaril.Calculi.ForspSyntax` turns text into [Forsp core objects](../../Silmaril/Calculi/Forsp/Defs.lean).
-The [core](../../Silmaril/Calculi/Forsp/Machine.lean) executes those objects.
+`Silmaril.Calculi.ForspSyntax` turns text into [Forsp core objects](../../../Silmaril/Calculi/Forsp/Defs.lean).
+The [core](../../../Silmaril/Calculi/Forsp/Machine.lean) executes those objects.
 The first object in a file is the computation. Any remaining objects supply
 input to the reference `read` primitive. For example, `(read print) (a b)`
 prints the list `(a b)`.
@@ -32,16 +32,16 @@ open Silmaril.Calculi.ForspSyntax
 
 The square returns 36. The shadowing example `(1 $quote quote)` faults on
 the final `quote` in symbol mode and returns 1 in primitive mode. The
-dictionary example returns 7. The factorial program prints 120. [Examples.lean](../../Silmaril/Calculi/ForspSyntax/Examples.lean)
+dictionary example returns 7. The factorial program prints 120. [Examples.lean](../../../Silmaril/Calculi/ForspSyntax/Examples.lean)
 checks these outcomes and others by kernel reduction. The top of the stack
 is first. A fuel budget counts core transitions. Inspect the full result
 to distinguish a resumable `.more` from completion or failure.
 
 ## Reference reader
 
-[Reader.lean](../../Silmaril/Calculi/ForspSyntax/Reader.lean) defines
+[Reader.lean](../../../Silmaril/Calculi/ForspSyntax/Reader.lean) defines
 `lex`, `parseTokens`, `parse` and the tree of sibling `Forms`.
-[Defs.lean](../../Silmaril/Calculi/ForspSyntax/Defs.lean) interprets scalars
+[Defs.lean](../../../Silmaril/Calculi/ForspSyntax/Defs.lean) interprets scalars
 and expands macros. The tree keeps the original scalar spelling and distinguishes
 a tick from the word `quote`. Whitespace and comments are discarded.
 
@@ -83,8 +83,8 @@ The generated `push` and `pop` names use ordinary lookup. For example,
 
 ### Scope of the file runner
 
-[Eval.lean](../../Silmaril/Calculi/ForspSyntax/Eval.lean) uses
-[`Reference.start` and `Reference.handler`](../../Silmaril/Calculi/Forsp/Reference.lean).
+[Eval.lean](../../../Silmaril/Calculi/ForspSyntax/Eval.lean) uses
+[`Reference.start` and `Reference.handler`](../../../Silmaril/Calculi/Forsp/Reference.lean).
 The core assigns distinct identities to separate list occurrences and labels
 input when it is read. `print` appends objects to an output log.
 
@@ -122,7 +122,7 @@ Ticks always emit the tag. A core `Obj.prim` in code is a literal and
 cannot consume the next instruction. Neither typed mode installs a
 first-class, rebindable primitive for consuming code.
 
-The [Forth variants](../../Silmaril/Calculi/ForspSyntax/Forth.lean) change
+The [Forth variants](../../../Silmaril/Calculi/ForspSyntax/Forth.lean) change
 only instruction lookup. The current lexical dictionary takes precedence,
 including for numeric spellings. Quoting bypasses recognition, so
 `('12 12)` in the numeric variant leaves a number above a symbol.
@@ -134,7 +134,7 @@ supply an `Alphabet S D` and a core handler to `evalFile`, or supply a
 
 ## What is proved
 
-[Thms.lean](../../Silmaril/Calculi/ForspSyntax/Thms.lean) gives the exact
+[Thms.lean](../../../Silmaril/Calculi/ForspSyntax/Thms.lean) gives the exact
 hypotheses and conclusions.
 
 - `parseTokens_iff` and `parse_iff` characterize success by the tree's
@@ -159,7 +159,7 @@ hypotheses and conclusions.
   **same objects** unless its result is an unbound-name fault for a
   spelling accepted by the recognizer.
 - `Examples.read_factorialFive` and `Examples.read_omega` identify the
-  programs parsed from text with the [core examples](../../Silmaril/Calculi/Forsp/Examples.lean).
+  programs parsed from text with the [core examples](../../../Silmaril/Calculi/Forsp/Examples.lean).
   `Examples.factorial_result` transfers the core's execution certificate
   to every budget of at least 607 transitions. The output is 120 and
   the final stack is empty. `Examples.omega_more` transfers divergence of
