@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Thms
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Payload
 
-/-! Sorted interpretation of the Event, clock and PNVI fragment of the
+/-! Sorted interpretation of the scalar, loaded-value, Event and PNVI fragment of the
 printed queue. Reification uses only the declared signature and lexical
 scope. Truth is checked separately, after elaboration. -/
 
@@ -12,6 +12,7 @@ open Silmaril.Logic.Smt SameLoc PostPopVC.Body1
 
 inductive Ty where
   | bool | int | event | kind | order | addr | ptr
+  | ib | ity | basic | ctype | lint | lptr | base | cells | larray | payload
   deriving DecidableEq
 
 inductive Action where
@@ -26,6 +27,16 @@ abbrev Ty.Val : Ty → Type
   | .order => Fin 16
   | .addr => Address
   | .ptr => Pointer Address
+  | .ib => IntBase
+  | .ity => IntType
+  | .basic => Basic
+  | .ctype => CType
+  | .lint => Loaded Int
+  | .lptr => Loaded (Pointer Address)
+  | .base => Base
+  | .cells => Cells
+  | .larray => Loaded Cells
+  | .payload => Payload
 
 def Ty.equal : (t : Ty) → t.Val → t.Val → Bool
   | .bool, x, y => x == y
@@ -37,6 +48,77 @@ def Ty.equal : (t : Ty) → t.Val → t.Val → Bool
   | .ptr, .allocated p x, .allocated q y => p == q && x == y
   | .ptr, .null, .null | .ptr, .fn, .fn => true
   | .ptr, _, _ => false
+  | .ib, a, b => decide (a = b)
+  | .ity, a, b => decide (a = b)
+  | .basic, a, b => decide (a = b)
+  | .ctype, a, b => decide (a = b)
+  | .lint, a, b => decide (a = b)
+  | .lptr, a, b => decide (Base.pointer a = Base.pointer b)
+  | .base, a, b => decide (a = b)
+  | .cells, a, b => a.equal b
+  | .larray, a, b => arrayEqual a b
+  | .payload, a, b => a.equal b
+
+/-- Closed operator set. No unary operator can inspect the representation
+of an array or distinguish extensionally equal arrays. -/
+inductive Unary : Ty → Ty → Type where
+  | signed : Unary .ib .ity
+  | integer : Unary .ity .basic
+  | basic : Unary .basic .ctype
+  | specified : Unary .int .lint
+  | unspecified : Unary .ctype .lint
+  | baseInt : Unary .lint .base
+  | base : Unary .base .payload
+  | toBase : Unary .payload .base
+  | toArray : Unary .payload .larray
+  | toInt : Unary .base .lint
+  | toPtr : Unary .base .lptr
+  | specifiedInt : Unary .lint .bool
+  | unspecifiedInt : Unary .lint .bool
+  | specifiedPtr : Unary .lptr .bool
+  | unspecifiedPtr : Unary .lptr .bool
+  | specifiedArray : Unary .larray .bool
+  | unspecifiedArray : Unary .larray .bool
+  | isBase : Unary .payload .bool
+  | isInt : Unary .base .bool
+  | isPtr : Unary .base .bool
+  | intValue : Unary .lint .int
+  | intType : Unary .lint .ctype
+  | arrayValue : Unary .larray .cells
+  | arrayType : Unary .larray .ctype
+
+def Unary.act : {s t : Ty} → Unary s t → s.Val → t.Val
+  | _, _, .signed => IntType.signed
+  | _, _, .integer => Basic.integer
+  | _, _, .basic => CType.basic
+  | _, _, .specified => Loaded.specified
+  | _, _, .unspecified => Loaded.unspecified
+  | _, _, .baseInt => Base.integer
+  | _, _, .base => Payload.base
+  | _, _, .toBase => Payload.getBase
+  | _, _, .toArray => Payload.getArray
+  | _, _, .toInt => Base.getInt
+  | _, _, .toPtr => Base.getPtr
+  | _, _, .specifiedInt => Loaded.spec
+  | _, _, .unspecifiedInt => (fun x => !x.spec)
+  | _, _, .specifiedPtr => Loaded.spec
+  | _, _, .unspecifiedPtr => (fun x => !x.spec)
+  | _, _, .specifiedArray => Loaded.spec
+  | _, _, .unspecifiedArray => (fun x => !x.spec)
+  | _, _, .isBase => Payload.isBase
+  | _, _, .isInt => Base.isInt
+  | _, _, .isPtr => (fun x => !x.isInt)
+  | _, _, .intValue => (Loaded.payload 0)
+  | _, _, .intType => Loaded.ctype
+  | _, _, .arrayValue => (Loaded.payload zeroArray)
+  | _, _, .arrayType => Loaded.ctype
+
+/-- Scalar components of a fresh call frame. Unused fields are inaccessible
+to a decoded body because only its declared formals are in scope. -/
+structure Scalars where
+  i : Int := 0
+  j : Int := 0
+  a : Address := ⟨0⟩
 
 structure Extension where
   pnvi : Completion
@@ -52,6 +134,16 @@ inductive Term : Ty → Type where
   | first : Term .event
   | second : Term .event
   | sc : Term .int
+  | int₀ : Term .int
+  | int₁ : Term .int
+  | address : Term .addr
+  | callInt {s} (body : Term s) (a : Term .int) : Term s
+  | callInts {s} (body : Term s) (a b : Term .int) : Term s
+  | callAddr {s} (body : Term s) (a : Term .addr) : Term s
+  | unary {s t : Ty} (op : Unary s t) (a : Term s) : Term t
+  | mod (a b : Term .int) : Term .int
+  | select (a : Term .cells) (i : Term .int) : Term .base
+  | store (a : Term .cells) (i : Term .int) (v : Term .base) : Term .cells
   | call₀ {s} (body : Term s) : Term s
   | call₁ {s} (body : Term s) (x : Term .event) : Term s
   | call₂ {s} (body : Term s) (x y : Term .event) : Term s
@@ -70,28 +162,40 @@ inductive Term : Ty → Type where
   | index (a : Term .addr) : Term .int
   | get (p : Term .ptr) : Term .addr
 
-def Term.eval (c : Extension) (x y : Event) : {s : Ty} → Term s → s.Val
+def Term.run (c : Extension) (x y : Event) (frame : Scalars) : {s : Ty} → Term s → s.Val
   | _, .lit v => v
   | _, .first => x
   | _, .second => y
   | _, .sc => c.sc x
-  | _, .call₀ f => f.eval c .e0 .e0
-  | _, .call₁ f a => f.eval c (a.eval c x y) .e0
-  | _, .call₂ f a b => f.eval c (a.eval c x y) (b.eval c x y)
-  | _, .eq (s := s) a b => s.equal (a.eval c x y) (b.eval c x y)
-  | _, .ite p a b => if p.eval c x y then a.eval c x y else b.eval c x y
-  | _, .conj p q => p.eval c x y && q.eval c x y
-  | _, .disj p q => p.eval c x y || q.eval c x y
-  | _, .neg p => !(p.eval c x y)
-  | _, .lt a b => decide (a.eval c x y < b.eval c x y)
-  | _, .le a b => decide (a.eval c x y ≤ b.eval c x y)
-  | _, .minus a => -(a.eval c x y)
-  | _, .add a b => a.eval c x y + b.eval c x y
-  | _, .mul a b => a.eval c x y * b.eval c x y
-  | _, .addr i => ⟨i.eval c x y⟩
-  | _, .ptr p a => .allocated (p.eval c x y) (a.eval c x y)
-  | _, .index a => (a.eval c x y).index
-  | _, .get p => c.pnvi.getAddr (p.eval c x y)
+  | _, .call₀ f => f.run c .e0 .e0 {}
+  | _, .call₁ f a => f.run c (a.run c x y frame) .e0 {}
+  | _, .call₂ f a b => f.run c (a.run c x y frame) (b.run c x y frame) {}
+  | _, .eq (s := s) a b => s.equal (a.run c x y frame) (b.run c x y frame)
+  | _, .ite p a b => if p.run c x y frame then a.run c x y frame else b.run c x y frame
+  | _, .conj p q => p.run c x y frame && q.run c x y frame
+  | _, .disj p q => p.run c x y frame || q.run c x y frame
+  | _, .neg p => !(p.run c x y frame)
+  | _, .lt a b => decide (a.run c x y frame < b.run c x y frame)
+  | _, .le a b => decide (a.run c x y frame ≤ b.run c x y frame)
+  | _, .minus a => -(a.run c x y frame)
+  | _, .add a b => a.run c x y frame + b.run c x y frame
+  | _, .mul a b => a.run c x y frame * b.run c x y frame
+  | _, .addr i => ⟨i.run c x y frame⟩
+  | _, .ptr p a => .allocated (p.run c x y frame) (a.run c x y frame)
+  | _, .index a => (a.run c x y frame).index
+  | _, .get p => c.pnvi.getAddr (p.run c x y frame)
+  | _, .int₀ => frame.i
+  | _, .int₁ => frame.j
+  | _, .address => frame.a
+  | _, .callInt f a => f.run c .e0 .e0 {i := a.run c x y frame}
+  | _, .callInts f a b => f.run c .e0 .e0 {i := a.run c x y frame, j := b.run c x y frame}
+  | _, .callAddr f a => f.run c .e0 .e0 {a := a.run c x y frame}
+  | _, .unary op a => op.act (a.run c x y frame)
+  | _, .mod a b => intMod (a.run c x y frame) (b.run c x y frame)
+  | _, .select a i => (a.run c x y frame).select (i.run c x y frame)
+  | _, .store a i v => (a.run c x y frame).store (i.run c x y frame) (v.run c x y frame)
+
+def Term.eval (c : Extension) (x y : Event) {s : Ty} (t : Term s) := t.run c x y {}
 
 abbrev Packed := (s : Ty) × Term s
 
@@ -99,7 +203,7 @@ def expect (s : Ty) (a : Packed) : Option (Term s) :=
   if h : a.1 = s then some (h ▸ a.2) else none
 
 inductive Arity where
-  | zero | one | two
+  | zero | one | two | int | ints | addr
   deriving DecidableEq
 
 structure Binding where
@@ -115,9 +219,17 @@ def Binding.call (f : Binding) (args : List Packed) : Option Packed := do
   | .zero, [] => return ⟨s,.call₀ b⟩
   | .one, [x] => return ⟨s,.call₁ b (← expect .event x)⟩
   | .two, [x,y] => return ⟨s,.call₂ b (← expect .event x) (← expect .event y)⟩
+  | .int, [x] => return ⟨s,.callInt b (← expect .int x)⟩
+  | .ints, [x,y] => return ⟨s,.callInts b (← expect .int x) (← expect .int y)⟩
+  | .addr, [x] => return ⟨s,.callAddr b (← expect .addr x)⟩
   | _, _ => none
 
-def applyOp (fs : Table) (name : String) (args : List Packed) : Option Packed := do
+/-- Typed unary smart constructor. Only the explicit printer operators
+below and in Complete are reachable from input syntax. -/
+def unary (s t : Ty) (op : Unary s t) (a : Packed) : Option Packed := do
+  return ⟨t,.unary op (← expect s a)⟩
+
+def builtinOp (name : String) (args : List Packed) : Option Packed := do
   match name, args with
   | "=", [⟨s,a⟩,b] => return ⟨.bool,.eq a (← expect s b)⟩
   | "ite", [p,⟨s,a⟩,b] => return ⟨s,.ite (← expect .bool p) a (← expect s b)⟩
@@ -136,8 +248,30 @@ def applyOp (fs : Table) (name : String) (args : List Packed) : Option Packed :=
   | "ptr_pnvi", [p,a] => return ⟨.ptr,.ptr (← expect .int p) (← expect .addr a)⟩
   | "get_addr", [p] => return ⟨.addr,.get (← expect .ptr p)⟩
   | "get_index_pnvi", [a] => return ⟨.int,.index (← expect .addr a)⟩
-  | _, [] => none
-  | _, _ => (← fs.lookup name).call args
+  | ">=", [a,b] => return ⟨.bool,.le (← expect .int b) (← expect .int a)⟩
+  | "-", [a,b] => return ⟨.int,.add (← expect .int a) (.minus (← expect .int b))⟩
+  | "+", [a,b,c] => return ⟨.int,.add (.add (← expect .int a) (← expect .int b)) (← expect .int c)⟩
+  | "mod", [a,b] => return ⟨.int,.mod (← expect .int a) (← expect .int b)⟩
+  | "signed_ity", [a] => unary .ib .ity .signed a
+  | "integer_bty", [a] => unary .ity .basic .integer a
+  | "basic_ty", [a] => unary .basic .ctype .basic a
+  | "specified_Int", [a] => unary .int .lint .specified a
+  | "unspecified_Int", [a] => unary .ctype .lint .unspecified a
+  | "base_loaded_int", [a] => unary .lint .base .baseInt a
+  | "loaded_ty_base", [a] => unary .base .payload .base a
+  | "_loaded_ty_base", [a] => unary .payload .base .toBase a
+  | "_loaded_ty_array", [a] => unary .payload .larray .toArray a
+  | "_base_loaded_int", [a] => unary .base .lint .toInt a
+  | "_base_loaded_ptr", [a] => unary .base .lptr .toPtr a
+  | "select", [a,i] => return ⟨.base,.select (← expect .cells a) (← expect .int i)⟩
+  | "store", [a,i,v] =>
+    return ⟨.cells,.store (← expect .cells a) (← expect .int i) (← expect .base v)⟩
+  | _, _ => none
+
+def applyOp (fs : Table) (name : String) (args : List Packed) : Option Packed :=
+  match builtinOp name args with
+  | some v => some v
+  | none => if args.isEmpty then none else (fs.lookup name).bind (·.call args)
 
 def atom (fs : Table) (env : Locals) (n : String) : Option Packed := do
   if let some x := env.lookup n then return x
@@ -147,6 +281,7 @@ def atom (fs : Table) (env : Locals) (n : String) : Option Packed := do
   | "Load" => return ⟨.kind,.lit .load⟩
   | "Store" => return ⟨.kind,.lit .store⟩
   | "RMW" => return ⟨.kind,.lit .rmw⟩
+  | "int_ibty" => return ⟨.ib,.lit .int⟩
   | "NA" => return ⟨.order,.lit 0⟩
   | "null_pnvi" => return ⟨.ptr,.lit .null⟩
   | "fn_pnvi" => return ⟨.ptr,.lit .fn⟩
@@ -189,6 +324,8 @@ def sort? : String → Option Ty
   | "MemordType" => some .order
   | "Addr_PNVI" => some .addr
   | "Ptr_PNVI" => some .ptr
+  | "Loaded_Int" => some .lint
+  | "Loaded_ty" => some .payload
   | _ => none
 
 /-- Independent signature of the printed fragment. Keep the spelling of
@@ -211,6 +348,76 @@ def signature : String → Option (Arity × Ty)
   | "eco!174" | "sw_prime!179" | "hb!177" | "sw!178" | "fhb!173" | "rfstar!182"
   | "hb!145" | "race!165" | "scb!170" | "rs!180" | "mo!176" | "sb_neq_loc!171"
   | "psc_base!169" => some (.two,.bool)
+  | "n_457_572!133" | "|ivmax(\"(basic_ty (integer_bty (unsigned_ity intptr_t_ibty)))\")!33|"
+  | "|ivmin(\"(basic_ty (integer_bty (signed_ity long_long_ibty)))\")!10|"
+  | "|sizeof(\"(basic_ty (integer_bty (unsigned_ity long_long_ibty)))\")!48|"
+  | "|ivmin(\"(basic_ty (integer_bty (unsigned_ity ichar_ibty)))\")!12|"
+  | "|sizeof(\"(basic_ty (integer_bty bool_ity))\")!51|"
+  | "|ivmax(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!24|"
+  | "|sizeof(\"(basic_ty (integer_bty (signed_ity ichar_ibty)))\")!38|" | "n_457_565!126"
+  | "|ivmax(\"(basic_ty (integer_bty (signed_ity intptr_t_ibty)))\")!27|"
+  | "|ivmin(\"(basic_ty (integer_bty size_t_ity))\")!20|"
+  | "|sizeof(\"(basic_ty (integer_bty ptrdiff_t_ity))\")!53|"
+  | "|ivmax(\"(basic_ty (integer_bty (signed_ity short_ibty)))\")!23|"
+  | "|ivmin(\"(basic_ty (integer_bty (unsigned_ity long_long_ibty)))\")!16|"
+  | "|ivmax(\"(basic_ty (integer_bty (unsigned_ity int_ibty)))\")!30|"
+  | "|sizeof(\"(basic_ty (integer_bty (unsigned_ity int_ibty)))\")!46|" | "_499_522!83"
+  | "|ivmin(\"(basic_ty (integer_bty (signed_ity short_ibty)))\")!7|"
+  | "|ivmax(\"(basic_ty (integer_bty char_ity))\")!34|"
+  | "|ivmax(\"(basic_ty (integer_bty bool_ity))\")!35|" | "r_396_552!113"
+  | "|ivmin(\"(basic_ty (integer_bty (signed_ity intptr_t_ibty)))\")!11|"
+  | "|sizeof(\"(basic_ty (integer_bty (unsigned_ity intptr_t_ibty)))\")!49|"
+  | "|ivmax(\"(basic_ty (integer_bty size_t_ity))\")!36|"
+  | "|sizeof(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!40|"
+  | "|ivmin(\"(basic_ty (integer_bty (signed_ity ichar_ibty)))\")!6|"
+  | "|ivmax(\"(basic_ty (integer_bty (signed_ity ichar_ibty)))\")!22|"
+  | "|sizeof(\"(basic_ty (integer_bty (unsigned_ity ichar_ibty)))\")!44|" | "_490_544!105"
+  | "|sizeof(\"(basic_ty (integer_bty (unsigned_ity short_ibty)))\")!45|"
+  | "|sizeof(\"(basic_ty (integer_bty (signed_ity long_long_ibty)))\")!42|"
+  | "|ivmin(\"(basic_ty (integer_bty char_ity))\")!18|" | "n_457_513!74"
+  | "|ivmax(\"(basic_ty (integer_bty (unsigned_ity long_ibty)))\")!31|"
+  | "|sizeof(\"(basic_ty (integer_bty (signed_ity short_ibty)))\")!39|"
+  | "|ivmin(\"(basic_ty (integer_bty (unsigned_ity short_ibty)))\")!13|"
+  | "|ivmin(\"(basic_ty (integer_bty ptrdiff_t_ity))\")!21|"
+  | "|ivmax(\"(basic_ty (integer_bty (unsigned_ity ichar_ibty)))\")!28|"
+  | "|ivmax(\"(basic_ty (integer_bty ptrdiff_t_ity))\")!37|"
+  | "|ivmax(\"(basic_ty (integer_bty (unsigned_ity long_long_ibty)))\")!32|"
+  | "|ivmin(\"(basic_ty (integer_bty (unsigned_ity long_ibty)))\")!15|"
+  | "|ivmax(\"(basic_ty (integer_bty (unsigned_ity short_ibty)))\")!29|"
+  | "|ivmin(\"(basic_ty (integer_bty (unsigned_ity int_ibty)))\")!14|"
+  | "|sizeof(\"(basic_ty (integer_bty (signed_ity intptr_t_ibty)))\")!43|"
+  | "|ivmin(\"(basic_ty (integer_bty (unsigned_ity intptr_t_ibty)))\")!17|" | "n_457_560!121"
+  | "|ivmin(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!8|"
+  | "|ivmin(\"(basic_ty (integer_bty bool_ity))\")!19|" | "_494_534!95"
+  | "|ivmin(\"(basic_ty (integer_bty (signed_ity long_ibty)))\")!9|"
+  | "|ivmax(\"(basic_ty (integer_bty (signed_ity long_ibty)))\")!25|"
+  | "|sizeof(\"(basic_ty (integer_bty char_ity))\")!50|" | "_498_521!82"
+  | "|ivmax(\"(basic_ty (integer_bty (signed_ity long_long_ibty)))\")!26|"
+  | "|sizeof(\"(basic_ty (integer_bty (unsigned_ity long_ibty)))\")!47|" | "_493_533!94"
+  | "|sizeof(\"(basic_ty (integer_bty size_t_ity))\")!52|"
+  | "|sizeof(\"(basic_ty (integer_bty (signed_ity long_ibty)))\")!41|" | "n_457_553!114"
+  | "n_457_548!109" => some (.zero,.int)
+  | "load__506_570!142" | "_489_543!104" | "_491_531!92" | "_507_571!132" | "_496_519!80"
+  | "_492_532!93" | "_505_559!120" | "_510_512!73" | "_497_520!81" | "_503_547!108"
+  | "|ret_read_g_484{104}!144|" | "load__501_518!139" => some (.zero,.lint)
+  | "|is_unsigned(\"(basic_ty (integer_bty (unsigned_ity long_ibty)))\")!63|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (unsigned_ity intptr_t_ibty)))\")!65|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (signed_ity ichar_ibty)))\")!54|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (unsigned_ity int_ibty)))\")!62|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (unsigned_ity long_long_ibty)))\")!64|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (signed_ity long_ibty)))\")!57|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (unsigned_ity short_ibty)))\")!61|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (signed_ity long_long_ibty)))\")!58|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (signed_ity intptr_t_ibty)))\")!59|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (unsigned_ity ichar_ibty)))\")!60|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!56|"
+  | "|is_unsigned(\"(basic_ty (integer_bty (signed_ity short_ibty)))\")!55|"
+      => some (.zero,.bool)
+  | "rval!157" | "wval!156" => some (.one,.payload)
+  | "mod0" => some (.ints,.int)
+  | "__bmc_builtin_bin_exp!0" | "__alloc_max!2" | "__alloc_min!1" => some (.int,.int)
+  | "is_dynamic_alloc!5" => some (.int,.bool)
+  | "is_atomic!3" => some (.addr,.bool)
   | _ => none
 
 /-- The supported model bodies are independent. They see their own
@@ -224,6 +431,10 @@ def definition (r : SE) : Option (String × Binding) := do
     | [.list [.atom "x!0",.atom "Event"]] => some (.one,[x])
     | [.list [.atom "x!0",.atom "Event"],.list [.atom "x!1",.atom "Event"]] =>
       some (.two,[x,y])
+    | [.list [.atom "x!0",.atom "Int"]] => some (.int,[("x!0",⟨.int,.int₀⟩)])
+    | [.list [.atom "x!0",.atom "Int"],.list [.atom "x!1",.atom "Int"]] =>
+      some (.ints,[("x!0",⟨.int,.int₀⟩),("x!1",⟨.int,.int₁⟩)])
+    | [.list [.atom "x!0",.atom "Addr_PNVI"]] => some (.addr,[("x!0",⟨.addr,.address⟩)])
     | _ => none
   let s ← sort? ty
   guard (decide (signature n = some (arity,s)))
@@ -239,12 +450,15 @@ def interpret (ds : Rows) : Option Table := do
   let fs := scDecl :: defs
   if (fs.map Prod.fst).Nodup then some fs else none
 
-/-- Pad unused Event arguments only after checking arity. Every tuple of
-the declared domain occurs as x and y vary. -/
-def Arity.inputs (x y : Event) : Arity → List Packed
+/-- Pad unused arguments only after checking arity. Every tuple of
+the declared domain occurs as the Event and scalar frames vary. -/
+def Arity.inputs (x y : Event) (p : Scalars) : Arity → List Packed
   | .zero => []
   | .one => [⟨.event,.lit x⟩]
   | .two => [⟨.event,.lit x⟩,⟨.event,.lit y⟩]
+  | .int => [⟨.int,.lit p.i⟩]
+  | .ints => [⟨.int,.lit p.i⟩,⟨.int,.lit p.j⟩]
+  | .addr => [⟨.addr,.lit p.a⟩]
 
 abbrev Value := (s : Ty) × s.Val
 
@@ -252,16 +466,19 @@ def invoke (fs : Table) (c : Extension) (name : String) (args : List Packed) : O
   let ⟨s,t⟩ ← (← fs.lookup name).call args
   return ⟨s,t.eval c .e0 .e0⟩
 
-def Binding.denote (f : Binding) (c : Extension) (x y : Event) : Value :=
+def Binding.denote (f : Binding) (c : Extension) (x y : Event) (p : Scalars) : Value :=
   let ⟨s,b⟩ := f.body
   match f.arity with
   | .zero => ⟨s,b.eval c .e0 .e0⟩
   | .one => ⟨s,b.eval c x .e0⟩
   | .two => ⟨s,b.eval c x y⟩
+  | .int => ⟨s,b.run c .e0 .e0 {i := p.i}⟩
+  | .ints => ⟨s,b.run c .e0 .e0 {i := p.i, j := p.j}⟩
+  | .addr => ⟨s,b.run c .e0 .e0 {a := p.a}⟩
 
 def Preserves (fs : Table) (ds : Rows) : Prop :=
   ∀ d ∈ ds, ∃ n f, definition d.2 = some (n,f) ∧ fs.lookup n = some f ∧
-    ∀ c x y, invoke fs c n (f.arity.inputs x y) = some (f.denote c x y)
+    ∀ c x y p, invoke fs c n (f.arity.inputs x y p) = some (f.denote c x y p)
 
 def check (fs : Table) (c : Extension) (rs : Rows) :=
   rs.all fun r => checkRoot fs c r.2

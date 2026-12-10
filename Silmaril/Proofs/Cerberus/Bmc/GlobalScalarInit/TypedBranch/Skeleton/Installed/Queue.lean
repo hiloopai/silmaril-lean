@@ -50,7 +50,7 @@ theorem preserves {ds : Rows} {fs : Table} (h : interpret ds = some fs) :
     obtain ⟨⟨n,f⟩,mem,ok⟩ := decoded_mem body hd
     have found := resolves unique (.tail _ mem)
     refine ⟨n,f,ok,found,?_⟩
-    intro c x y
+    intro c x y p
     unfold invoke
     rw [found]
     rcases f with ⟨k,s,b⟩

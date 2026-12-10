@@ -31,6 +31,8 @@ private theorem apply_keeps (n : String) (args : List Packed) :
     Keeps (applyOp old n args) (applyOp new n args) := by
   unfold applyOp
   split <;> try exact same _
+  split
+  · exact same _
   exact bind (h.lookup n) fun _ => same _
 
 private theorem atom_keeps (env : Locals) (n : String) :

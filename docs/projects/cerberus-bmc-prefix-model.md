@@ -53,7 +53,7 @@ tools/cerberus-bmc/capture-prefix.sh /tmp/cerb-pin /tmp/prefix-observed --model
 T=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded
 lake build --wfail +$T.Observed.Projection.Model.Audits +$T.Observed.Projection.Audits +$T.Observed.Audits +$T.Calls.Thms
 I=Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed
-lake build --wfail +$I.Audits +$I.Queue.Audits +$I.Queue.Relations.Audits +tests.cerberus.BmcObservedPrefix
+lake build --wfail +$I.Audits +$I.Queue.Audits +$I.Queue.Relations.Audits +$I.Queue.Complete.Audits +tests.cerberus.BmcObservedPrefix
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 ```
 
@@ -75,8 +75,8 @@ about uniqueness or the status of the final non-SAT check follows.
 * The gzip files preserve the observer's raw text dumps of the Generic
   assertion list, the 1714 installed solver assertions and the model.
   The [manifest][hash] covers uncompressed bytes. These are Z3 printer
-  outputs. The [ordered certificate](#ordered-relation-certificate-for-1526-assertions)
-  interprets a slice of these dumps. Queue installation remains an observation.
+  outputs. The [complete certificate](#all-1714-installed-assertions)
+  interprets every assertion in the installed dump. Queue installation remains an observation.
 * The [input hashes][inputs] cover C, CAT and the executable. The observer
   has a [separate digest][patchhash]. The [original manifests][base]
   also describe the matching versions, runtime, shared libraries, preceding
@@ -225,12 +225,12 @@ extends this result to 710–1710.
 
 ### Signature, interpretation and proof
 
-The [reifier][queue-defs] accepts the fixed printer fragment over Bool,
+This first cut uses the [reifier][queue-defs] over Bool,
 unbounded Int, seven Events, the [six action kinds and sixteen memory
 orders][kinds], Addr_PNVI and Ptr_PNVI. It admits only the enumeration
 constants needed here. NA has ordinal zero. The symbol profiles are
 reconstructed from the printed declarations, applications and pinned
-datatypes. Each definition takes zero, one or two Event arguments. Its
+datatypes. Each definition in this cut takes zero, one or two Event arguments. Its
 body sees only its own formals and builtins. Other declarations, recursive
 references, duplicate names, malformed calls and missing ordinary names
 fail. Simultaneous let bindings use the outer scope for every right-hand
@@ -290,7 +290,8 @@ root elaborates and evaluates to true under the unchanged `Queue.chosen`.
 [Relations.coverage][relations] proves equality of the union as indexed
 trees, the exact increasing sequence 179–423, 426–506 and 514–1713,
 and its **188-position complement**. The scalar prefix 0–178, RF
-payload implications 424–425 and loaded values 507–513 remain open.
+payload implications 424–425 and loaded values 507–513 are covered by
+the [complete certificate](#all-1714-installed-assertions) below.
 
 ### Printed dependencies
 
@@ -364,9 +365,139 @@ compares the two readouts and active matrices to the scoped sample and
 finds exactly slots 490 and 497 false with the alternative. The kernel
 proof starts from the reified trees. Gzip, file parsing, comparison to
 the recorded bytes and native process provenance stay external. This
-one completion gives no recovery of hidden solver values, native encoder
-correctness, arbitrary-model result or full-queue satisfaction.
+relation proof alone gives no recovery of hidden solver values, native
+encoder correctness, arbitrary-model result or full-queue satisfaction.
 
+## All 1,714 installed assertions
+
+[Complete.certified][complete] closes the remaining 188 positions in a
+single interpretation. The [ordered list][all-roots] has first coordinates
+exactly `List.range 1714`. Every row resolves to a typed Boolean term and
+evaluates to true under `model` and `Queue.chosen`. The theorem also gives
+the lookup statement for every `Fin 1714`. Its proof takes no input from
+a solver, a sample readout or an executable assertion check.
+
+| Added slots | Whole trees checked |
+|---|---|
+| 0–92 | 16 minima, 16 maxima, 16 sizes, 12 unsigned flags and powers 0 through 32 |
+| 93–178 | Conversion, comparison, guard, allocation and return constraints including all repetitions |
+| 424–425 | The two [well-formed RF implications][wf-rf], including their six simultaneous let groups |
+| 507–513 | Two read and five write payload equations including the initial Create and inactive Store |
+
+The [composition proof][all-proof] uses the preceding 1,526 proofs.
+`conservative` proves lookup extension and equality of the entire
+resolved term at each earlier position. `prior_evaluation` transfers
+its denotation for any choice of the PNVI and SC fields.
+The [new reductions][all-checks] evaluate only the missing blocks for
+truth. Separate kernel checks establish order and the sample projection.
+
+### What completes the interpretation
+
+[Complete.display][complete] checks display indices 0–137, successful
+decoding, name uniqueness including quoted aliases, and invocation
+agreement with every decoded body on **all** tuples of its declared
+domain. [The table][all-display] adds 92 definitions. They include
+the 60 machine constants, 12 Int and 12 Loaded_Int constants, the
+exponent function, four allocation functions, rval, wval and mod0.
+Each body is checked with its own formals and no ordinary globals.
+Integer, integer-pair and address frames extend the Event profiles.
+The nested exponent body has 32 cases and returns 1 otherwise.
+All 137 directly referenced definitions and the unused binary mod0
+are retained. Changing just the latter can leave all roots true
+while breaking the display attachment.
+
+The ordinary table also includes one SC clock, the 20 absent dlt
+and 19 absent r constants set to zero, and the two [sequence
+flags][seq-vars] set to false. The names are explicit. In particular
+`r_396_552!113` at display 31 keeps its printed value −2147483650.
+Integers are unbounded. The queue uses unary and binary minus,
+binary and ternary addition, multiplication, comparisons and 20
+integer mod applications. There is no division term. Nonzero divisors
+use Euclidean remainder. At zero the interpretation chooses zero
+consistently. The printed mod0 body is also zero on every pair.
+Its name alone would not identify a solver operation.
+
+Allocated pointers project their own address. The earlier off-constructor
+indices 67484 for null and 0 for the function alternative are unchanged.
+The [loaded datatypes][payload-defs] follow the pinned [C type spine][c-types],
+[loaded wrappers][loaded-get] and [base and array sum][loaded-sort].
+An off-constructor outer projection gives a base specified zero or
+a specified constant array of base specified zero. Base projections
+default to specified zero or specified null. A payload getter defaults
+to zero or the same constant array. The C type projection defaults to
+signed int. These choices form one shared interpretation throughout.
+
+### Resolution and equality
+
+The [resolver][all-resolve] reuses deterministic elaboration for trees
+without indexed tests or overloaded getters. For the remaining trees
+it enumerates both field signatures of each printed `get_Int` and
+`|get_(Array Int _base_Loaded_ty)|` occurrence and accepts exactly
+one complete Boolean typing. Field zero returns the payload and
+field one returns Ctype. All RHSs see the outer scope. A repeated
+binder use shares its resolution. Both ite branches and unused
+bindings must typecheck. Resolution never uses the truth value.
+In each RF root the comparisons constrain a!20 to Int and select
+constrains a!2 to an integer-indexed array. The equality branch
+uses the base writer payload in this sample.
+
+Arrays in the executable representation are constant arrays with
+finite updates. [The proofs][array-proof] give read after write and
+extensional equality over **all Int indices**. Equality checks the
+union of written keys plus the defaults. A fresh integer outside
+both supports recovers equality of defaults in the reverse direction.
+Raw arrays, their loaded wrappers and the outer payloads have
+function-based meanings. `equality` covers every supported sort and
+`congruent` checks every admitted unary operator. Neither array variables
+ranging over arbitrary functions nor a general theory of arrays are
+needed. There are two select occurrences and no store applications
+in this queue. The regressions also exercise updates and overwrites.
+
+### Attachment and sample
+
+[Complete.linked][complete] transports the closed result to inputs
+accepted by [the exact comparison][all-packet]. It compares every
+installed and displayed tree, including original tokens, let groups,
+duplicates and defaults. Generic is the 1,532-tree slice starting at
+179. The [packet test][test] reads the gzip files and checks this
+premise externally. It exercises synchronized swaps, a same-valued
+pointer substitution, a missing duplicate, changed inactive evidence,
+overload ambiguity, wrong sorts, shadowing and the two null completions.
+The alternative still reproduces the readout but fails exactly 490
+and 497. File IO, byte provenance, parsing the actual bytes and the
+reconstructed signature remain distinct from the kernel theorem.
+
+`observations` separately checks the seven rows, six active payloads,
+36 active ordered pairs and specified return 31. The [RF predicate][rf]
+tests the reader role and inverse Event result. E3 selects E2 and
+E6 selects E5. At 512 the inactive E4 write still has an unguarded
+equation. Its printed conversion yields −2147483650, which agrees
+with wval and contributes no sampled cell. The executable compares
+the projected fields by evaluated aid with the scoped observer, resolving
+its Event identities and comparing the reported edges as well. The
+observer records unspecified status without a C type and reports a
+return value without proving native term identity with the printed
+return symbol. The comparison respects those limits.
+
+This proves satisfaction for one completion of the reified printer
+trees. It does not recover hidden model choices, establish native
+encoder or solver correctness, or give a general source execution,
+scheduling or completeness theorem.
+
+[complete]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Thms.lean
+[all-roots]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Roots.lean
+[all-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Certificate.lean
+[all-checks]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Checks.lean
+[all-display]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Display.lean
+[payload-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Payload.lean
+[all-resolve]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Defs.lean
+[array-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Arrays.lean
+[all-packet]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Packet.lean
+[wf-rf]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L895-L948
+[seq-vars]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1904-L1915
+[c-types]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L60-L183
+[loaded-get]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L832-L879
+[loaded-sort]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L1215-L1244
 [relations]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Thms.lean
 [relation-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Defs.lean
 [agreement]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Agreement.lean

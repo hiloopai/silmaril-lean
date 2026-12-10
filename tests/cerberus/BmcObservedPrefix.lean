@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Relations.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
@@ -708,6 +708,94 @@ private def relationTests (ins gen defs : List SE) : IO Unit := do
       (alter 122 reordered).isSome || (alter 128 (onEvent "mo!176" "Bool" (bit false))).isSome then
     throw (IO.userError "false mo, aliased hb or wrong arity")
 
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
+open Silmaril.Logic.Smt (SE) in
+private def overloadTests : IO Unit := do
+  let parse := fun (s : String) => (one s).bind (Complete.resolve Complete.model)
+  for text in ["(= (get_Int (specified_Int 8)) true)",
+      "(= (get_Int 0) 0)",
+      "(= (get_Int (specified_Int 1)) (get_Int (specified_Int 1)))",
+      "(let ((a!1 (get_Int (specified_Int 1)))) true)",
+      "(let ((a!1 (get_Int (specified_Int 1)))) (and (= a!1 1) (= a!1 (basic_ty (integer_bty (signed_ity int_ibty))))))",
+      "(let ((a!1 (get_Int (specified_Int 1))) (a!2 (= a!1 1))) a!2)",
+      "(let ((a!1 (get_Int (specified_Int 1))) (a!1 0)) (= a!1 1))",
+      "((_ is specified_Ptr_PNVI) (specified_Int 8))",
+      "((_ is unspecified_Int) 1)",
+      "(ite true true (= (select 0 0) (base_loaded_int (specified_Int 1))))",
+      "(= (__alloc_max!2 (addr_pnvi 4)) 67492)", "(= (is_atomic!3 1) false)",
+      "(= (mod0 1) 0)", "(= (mod 1 2 3) 0)", "(= (+ 1 2 3 4) 10)"] do
+    unless (one text).isSome && (parse text).isNone do
+      throw (IO.userError s!"overload, sort or scope: {text}")
+  for text in ["(= (mod (- 7) (- 3)) 2)", "(= (mod 19 0) 0)", "(= (mod0 123 (- 9)) 0)",
+      "(= (__bmc_builtin_bin_exp!0 33) 1)",
+      "(= (get_Int (specified_Int 9)) 9)",
+      "(= (get_Int (unspecified_Int (basic_ty (integer_bty (signed_ity int_ibty))))) 0)",
+      "(= (get_Int (specified_Int 7)) (basic_ty (integer_bty (signed_ity int_ibty))))",
+      "(let ((a!1 7)) (let ((a!1 (get_Int (specified_Int 8))) (a!2 a!1)) (and (= a!1 8) (= a!2 7))))"] do
+    unless (parse text).any (fun e => e.eval chosen .e0 .e0) do
+      throw (IO.userError s!"failed typed expression: {text}")
+  -- Project the array getter off a base value. Force the array sort with
+  -- select/store. An update far outside the sample must affect equality.
+  let arr := un "|get_(Array Int _base_Loaded_ty)|" (Complete.arrPart (un "rval!157" (ev .e6)))
+  let k := neg "99999999999999999999"
+  let elem := fun n => un "base_loaded_int" (Complete.spec n)
+  let store := fun a n => app "store" [a,k,elem n]
+  let atKey := fun a => bin "select" a k
+  let changed := store arr "7"
+  for (r,want) in [(eqn (atKey arr) (elem "0"),true),(eqn (atKey arr) (elem "1"),false),
+      (eqn (atKey changed) (elem "7"),true),(eqn (bin "select" changed (.atom "0")) (elem "0"),true),
+      (eqn arr changed,false),(eqn arr (store changed "0"),true)] do
+    unless (Complete.resolve Complete.model r).any (fun t => t.eval chosen .e0 .e0 == want) do
+      throw (IO.userError "array projection, representation or off-constructor value")
+  let a := Cells.const (.integer (.specified 0))
+  let b := Cells.const (.integer (.specified 1))
+  if (a.store 0 b.fallback).equal b then throw (IO.userError "lost array default")
+
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
+open Silmaril.Logic.Smt (SE) in
+private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.Sample) : IO Unit := do
+  let fs := Complete.model
+  if h : Complete.attached ins gen ds = true then
+    have _ := Complete.linked h
+  else throw (IO.userError "complete queue attachment")
+  unless fs.length == 180 && Complete.inventoryOK fs && Complete.verify fs chosen Complete.allRows &&
+      (Complete.allRows.filter fun r => !(Complete.resolve fs r.2).any
+        (fun e => e.eval counter .e0 .e0)).map Prod.fst == [490,497] do
+    throw (IO.userError "full queue truth or counter-completion")
+  queueSample fs m
+  let some view := Complete.sample fs chosen | throw (IO.userError "loaded projection")
+  let values := m.rows.filterMap fun r => r.cell.map fun c => (Int.ofNat r.aid,c.value)
+  let projected := view.values.map fun (i,v) => (i,match v with
+    | .specified x => some x
+    | .unspecified _ => none)
+  let matrix := m.pairs.map fun p => ((Int.ofNat p.ends.1,Int.ofNat p.ends.2),p.loc,p.rf)
+  let edges := view.pairs.filterMap fun (ij,_,rf) => if rf then some ij else none
+  unless view == Complete.expected && Complete.sample fs counter == some view &&
+      values.Perm projected && matrix.Perm view.pairs && view.result == .specified m.returned &&
+      edges.Perm (m.reported.map fun (i,j) => (Int.ofNat i,Int.ofNat j)) do
+    throw (IO.userError "scoped values, matrix, RF report or result")
+  let same := Complete.wellFormed .e3 (pointer .e6)
+  let some x := ins[424]? | throw (IO.userError "first RF")
+  let some y := ins[425]? | throw (IO.userError "second RF")
+  let replace := fun a b => Complete.attached ((ins.set 424 a).set 425 b)
+    ((gen.set 245 a).set 246 b) ds
+  unless (Complete.resolve fs same).any (fun t => t.eval chosen .e0 .e0) &&
+      !replace same y && !replace y x && !replace x x &&
+      !Complete.attached (ins.eraseIdx 112) gen ds &&
+      !Complete.attached (ins.set 159 (bit true)) gen ds &&
+      !Complete.attached (ins.set 512 (bit true)) (gen.set 333 (bit true)) ds do
+    throw (IO.userError "same-valued pointer, synchronized order or missing occurrence")
+  let modBody := fun ty v => decl "mod0" [un "x!0" (.atom "Int"),un "x!1" (.atom ty)] "Int" (.atom v)
+  let changed := modBody "Int" "1"
+  let some alt := interpret ((ds.set 100 changed).zipIdx.map Prod.swap) |
+    throw (IO.userError "well-typed alternate mod0")
+  unless (definition (modBody "Event" "0")).isNone &&
+      Complete.verify (alt ++ Complete.defaults) chosen Complete.allRows &&
+      !Complete.attached ins gen (ds.set 100 changed) &&
+      !Complete.inventoryOK (("|seq_0!140|",scDecl.2) :: fs) do
+    throw (IO.userError "unused definition, formal or quoted alias")
+  overloadTests
+
 open Skeleton.Installed Observed.Projection.Model in
 private def installedTests (m : Sample) : IO Unit := do
   let ins ← printerForms "installed"
@@ -724,6 +812,7 @@ private def installedTests (m : Sample) : IO Unit := do
       pure t
   queueTests ins gen defs
   relationTests ins gen defs
+  completeTests ins gen defs m
   queueSample Queue.Packet.table m
   queueSample Queue.Relations.extended m
   let some r490 := ins[490]? | throw (IO.userError "short installed")
