@@ -1,7 +1,8 @@
 # Type III unums · 2022 posits
 
-`Silmaril.Numeric.Unum.TypeIII` interprets posit words, compares words of
-equal width, and converts exactly to wider formats.
+`Silmaril.Numeric.Unum.TypeIII` interprets, compares, negates and widens
+posit words. It also encodes exact rationals and rounds rational inputs
+and signed scientific literals once.
 See the [definitions](../../../../Silmaril/Numeric/Unum/TypeIII/Defs.lean),
 [theorem statements](../../../../Silmaril/Numeric/Unum/TypeIII/Thms.lean)
 and [checked examples](../../../../Silmaril/Numeric/Unum/TypeIII/Examples.lean).
@@ -10,8 +11,9 @@ The source is the Posit Working Group's
 [*Standard for Posit™ Arithmetic (2022)*](https://posithub.org/docs/posit_standard-2.pdf),
 March 2, 2022, SHA-256
 `ac844cb993d74af29b0fd5eed3e4e2b60240d77b3df348dec3a9574e00c0026b`.
-The model uses §§2–3.3 (pp. 5–7, including Figures 1–3), §§5.1 and 5.3
-(p. 9), and the widening rule in §6.1 (p. 12). This revision fixes the
+The model uses §§2–3.3 (pp. 5–7, including Figures 1–3), §4.1 (p. 8),
+§§5.1–5.3 (p. 9, including footnote 7), and the widening rule in §6.1
+(p. 12). This revision fixes the
 exponent field at two bits for **every** precision.
 
 ## From a word to a value
@@ -72,6 +74,59 @@ The same instance supports `Dyadic` and `Exact.Decimal`. Each word gives
 a singleton `Approx.enclose p`, including `{.nan}` for NaR.
 `Approx.point p (Approx.isPoint p)` recovers that observation.
 
+## From a rational to a word
+
+Given `h : 2 ≤ n` and `x : ℚ`, use one of two interfaces.
+
+| Operation | Result |
+| --- | --- |
+| `Posit.ofRat? h x` | `some p` exactly when `p.toRat? = some x`, otherwise `none` |
+| `Posit.roundRat h x` | A finite word of width `n` after one §4.1 rounding |
+
+`p.toRat?` is `none` exactly at NaR. No rational rounds to NaR.
+`ofRat?` checks the rational value of the candidate produced by
+`roundRat`. Every representable rational recovers its original word.
+Two's-complement negation fixes zero and NaR, and negates the value
+of every finite word.
+
+### Deciding between two words
+
+Zero returns zero. Nonzero magnitudes below `minPos` saturate at signed
+`minPos`, and magnitudes above `maxPos` saturate at signed `maxPos`.
+Within the range the implementation uses
+[finite bisection](../../../../Silmaril/Numeric/Ieee754/Bisection.lean)
+on the ordered payloads of the selected sign. The search uses exact
+rational comparisons. It needs no floating-point approximation.
+
+For consecutive values `u < w` on that branch, let `U` be the lower
+word. Append a low **1** to `U` and interpret the result at width
+`n + 1` to obtain the threshold `v`. For `u < x < w`, choose the
+lower word below `v` and the upper word above `v`. At `x = v`, choose
+the word whose low bit is zero. The same rule applies on the negative
+branch, where the lower value has the greater magnitude.
+
+`Posit.errorBound n x` is zero on exact inputs and equals the saturation
+distance for inputs outside the nonzero range. In the open interval it
+is `max(v − u, w − v)`. This reduces to `(w − u)/2` when `v` is the
+arithmetic midpoint. Appending a bit to a truncated exponent can put
+`v` elsewhere.
+
+For instance, the four-bit words `0100` and `0101` represent 1 and 4.
+The five-bit threshold word `01001` represents 2. Input `9/4` rounds to
+4, even though 1 is closer. Its error is `7/4`, above half the distance
+between the words. Rounding to five bits first would give 2, then the
+four-bit tie would go to 1. The examples check both paths.
+
+### Scientific literals
+
+The `OfScientific (Posit n)` instance uses `[NeZero (n - 1)]`, which
+supplies the width condition and is inferred for concrete valid widths.
+The exponent sign in `OfScientific.ofScientific m s e` means the exact
+input is `m × 10^(if s then −e else e)`. A leading minus applies posit
+negation. Reflection of the thresholds and tie parities proves that
+this gives the same word as one rounding of the negative rational.
+For example, `(-2.25 : Posit 4).toRat?` is `some (-4)`.
+
 ## What Lean checks
 
 | Laws | Scope |
@@ -81,15 +136,21 @@ a singleton `Approx.enclose p`, including `{.nan}` for NaR.
 | `Fields.read_first`, `Fields.read_last`, `Fields.value_empty`, `magnitude_bounds` | Extreme payloads and nonzero finite magnitudes from `minPos = 2^(−4(n−2))` through `maxPos = 2^(4(n−2))` |
 | `nativeCompare_finite`, `nativeCompare_nar`, `orderedLT_iff`, `orderedEq_iff` | Agreement on finite inputs and the precise exclusions for shared comparisons |
 | `bits_widen`, `decode_widen`, `enclose_widen` | Appending any number of low zero bits preserves the value and enclosure, including NaR |
+| `roundRat_toRat?`, `ofRat?_eq_some_iff`, `representable_iff` | Finite round trip and exact membership in the shared rational image |
+| `threshold_bits`, `threshold_between`, `ofRat?_between`, `roundRat_between`, `roundRat_threshold` | Appended bit and parity, strict interior threshold, no intervening representable rational, decision and tie rule |
+| `roundRat_underflow`, `roundRat_overflow`, `roundRat_nonzero`, `roundRat_ne_nar` | Signed saturation, preserved nonzero sign and finite output |
+| `roundRat_error`, `errorBound_between`, `errorBound_midpoint`, `errorBound_eq_zero` | Absolute error, interior bound, conditional half-distance law and exactness |
+| `toRat?_neg`, `roundRat_neg`, `ofScientific_eq`, `neg_ofScientific_eq` | Negation of the signed decoding and single rounding of both signs of decimal tokens |
 
 Unqualified laws in the table are in `Posit`. The
 [proofs](../../../../Silmaril/Proofs/Numeric/Unum/TypeIII/) use induction
 on the regime and order the suffix by exponent and fraction. In the
 widening proof the first appended zero may supply an absent terminator.
 
-This covers a subset of the standard. It provides no rounding or narrowing,
-general encoder from numbers, arithmetic, quire, elementary functions, text
-I/O or IEEE conversions. Full compliance under §1.4 is outside this scope.
+The rounding input domain is rational. General real inputs, a dedicated
+narrowing operation, arithmetic beyond negation, quires, elementary
+functions, text I/O and IEEE conversions remain outside this implementation.
+It covers a subset of the functionality required for compliance under §1.4.
 
 From the repository root, with the pinned Lean and Lake dependencies, run
 
@@ -97,6 +158,6 @@ From the repository root, with the pinned Lean and Lake dependencies, run
 lake build --wfail +Silmaril.Numeric.Unum.TypeIII.Thms +Silmaril.Numeric.Unum.TypeIII.Examples
 ```
 
-These targets include the proof modules. The examples exercise widths 2, 8,
-16 and 32, rejection of invalid inputs, both signs, truncated fields, the
-exceptional encodings, widening and the shared exact and enclosure views.
+These targets include the proof modules. The examples exercise widths 2,
+4, 5, 8, 16 and 32, including truncated fields, exceptional encodings,
+rounding boundaries, signed literals and shared exact and enclosure views.

@@ -2,7 +2,7 @@ module
 
 import Silmaril.Numeric.Ieee754.Decimal.Thms
 
-/-! # Decimal representation and conversion boundaries, reduced in the kernel -/
+/-! # Decimal representations, conversions and arithmetic, reduced in the kernel -/
 
 open Silmaril.Numeric.Ieee754
 
@@ -205,3 +205,37 @@ example : sqrtWith .towardZero (-pinf) = invalid := by decide +kernel
 example : sqrtWith .towardZero pinf = .pure pinf := by decide +kernel
 example : sqrtWith .towardZero qnan = .pure qnan := by decide +kernel
 example : sqrtWith .towardZero snan { nan := .canonical } = invalid := by decide +kernel
+
+-- Quantize uses only the target's exponent and never raises underflow or overflow.
+example : sameQuantum (1.00 : Decimal32) (-0.00) ∧ !sameQuantum (1.00 : Decimal32) 1 :=
+  by decide +kernel
+example : sameQuantum snan qnan ∧ sameQuantum pinf (-pinf) ∧ !sameQuantum snan pinf :=
+  by decide +kernel
+example : quantize (2.17 : Decimal64) (-0.123) = 2.170 := by decide +kernel
+example : quantizeWith .nearestTiesToEven (-1.25 : Decimal32) 0.1 =
+    ⟨-1.2, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .nearestTiesToAway (-1.25 : Decimal32) 0.1 =
+    ⟨-1.3, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .towardPositive (-1e-101 : Decimal32) 0e-100 =
+    ⟨-0e-100, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .towardNegative (-1e-101 : Decimal32) 0e-100 =
+    ⟨-1e-100, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .towardZero (9999999 : Decimal32) 0.0 = invalid := by decide +kernel
+example : quantizeWith .towardZero (-pinf) pinf = .pure (-pinf) := by decide +kernel
+example : quantizeWith .towardZero pinf 0 = invalid := by decide +kernel
+example : quantizeWith .towardZero 1 pinf = invalid := by decide +kernel
+example : quantizeWith .towardZero pinf qnan = .pure qnan := by decide +kernel
+example : quantizeWith .towardZero qnan snan = ⟨qnan, { invalidOperation := true }⟩ :=
+  by decide +kernel
+
+-- Scale the exact value, including when a bounded power of ten would overflow.
+example : scaleB (-1.20 : Decimal128) 1 = -12.0 := by decide +kernel
+example : scaleBWith .towardZero (1e-101 : Decimal32) 191 = .pure 1e90 := by decide +kernel
+example : scaleBWith .towardZero (1e90 : Decimal32) 1 = .pure 10e90 := by decide +kernel
+example : scaleBWith .towardZero (-0.00 : Decimal32) 99 = .pure (-0e90) := by decide +kernel
+example : scaleBWith .towardPositive (1e90 : Decimal32) 7 =
+    ⟨pinf, { overflow := true, inexact := true }⟩ := by decide +kernel
+example : scaleBWith .towardZero (-1e-101 : Decimal32) (-1) =
+    ⟨-0e-101, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : scaleBWith .towardNegative (-pinf) 3 = .pure (-pinf) := by decide +kernel
+example : scaleBWith .towardZero snan 0 { nan := .canonical } = invalid := by decide +kernel
