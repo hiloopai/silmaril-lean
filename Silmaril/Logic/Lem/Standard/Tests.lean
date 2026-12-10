@@ -611,6 +611,32 @@ private def resumeMaybe (t : Surface.Target) (body : String) : Check (List Bool)
     | .error e => e.message == "no checked equation for target representation"
     | .ok _ => false
 
+open Elaboration Directives.Linker
+
+private noncomputable def basic :=
+  Shallow.success (Standard.linkFiles .isabelle eqSpec.val (some fullPredicates)) (by decide +kernel)
+
+private noncomputable def eqWorld := Linked.mk basic.val.1 ⟨eqSpec.val, eqSpec.property, basic.val.2⟩
+private noncomputable def linked := lem_resume% eqWorld list
+
+private def nullJob : Job → Bool
+  | .install s ⟨_, .value (.inline (.only ts) b)⟩ p =>
+    decide (s.path = ["List"] ∧ p = annotateKey ["List", "null"]) &&
+      (Classes.Adapter.replacement s (.value (.inline (.only ts) b))).isNone
+  | _ => false
+
+-- The continued link gives a lowering and agreement at every assignment,
+-- even though the structural equality primitive is noncomputable.
+example : ∃ s l ts b,
+    Job.install s ⟨l, .value (.inline (.only ts) b)⟩ (annotateKey ["List", "null"]) ∈ linked.development.files.jobs ∧
+    Realized .isabelle s (.value (.inline (.only ts) b)) (annotateKey ["List", "null"]) linked.development.world := by
+  have hit : linked.development.files.jobs.any nullJob := by lem_rfl
+  obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
+  unfold nullJob at h
+  split at h <;> simp at h
+  obtain ⟨⟨path, rfl⟩, plain⟩ := h
+  exact ⟨_, _, _, _, mem, linked.inlineBinding mem ⟨by simp [path], rfl, plain⟩ rfl⟩
+
 end Verifiers
 
 namespace Overrides

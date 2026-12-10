@@ -445,6 +445,19 @@ section
 open Core Directives.Linker
 variable {a : Fallback.Bare} {o : Fallback.Override}
 
+public theorem inlineBinding {ss l ts b} (d : Linked t ss)
+    (job : Job.install s ⟨l, .value (.inline ts b)⟩ p ∈ d.development.files.jobs)
+    (ordinary : OrdinaryInline s (.value (.inline ts b)) p)
+    (nonbare : (Fallback.bare? (.value (.inline ts b))).isNone) :
+    Realized t s (.value (.inline ts b)) p d.development.world := by
+  obtain ⟨_, v, first, tail, cs, rule, checked⟩ := installed d (d.development.installed job)
+  have law := rule ordinary
+  cases cs with
+  | none =>
+    generalize hv : v.frame = frame at law
+    cases law; cases nonbare
+  | some children => exact Installs.realized law (checked children rfl) first tail
+
 /-- An override of a deferred key must be fresh, with the still-pending
 signature. No other symbol or source body can discharge the promise. -/
 private theorem implements {w v z : World} {sig k m pub cs} (typed : Fallback.Typed s a sig k)
