@@ -225,16 +225,20 @@ theorem last_eof {source : String} (h : Lexer.Stream 0 source.toList ts.toList) 
   rw [hs, ← Array.getElem?_toList, he]
   simp
 
+theorem terminal_before_eof {source : String} {k s} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (h : At ts i k s) (hne : k ≠ .eof) : i + 1 < ts.size := by
+  obtain ⟨p,ht,_⟩ := last_eof hs
+  have := in_bounds h
+  have hn : i ≠ ts.size - 1 := by
+    intro e
+    subst i
+    exact hne (congrArg Token.kind (Option.some.inj (h.choose_spec.symm.trans ht.choose_spec)))
+  omega
+
 private theorem before_eof {level} {source : String} (hs : Lexer.Stream 0 source.toList ts.toList)
     (h : LengthSyntax (At ts) level i x j) : j < ts.size := by
   obtain ⟨_,_,_,_,_,hj,_,hn,_⟩ := endpoints h
-  obtain ⟨p,ht,_⟩ := last_eof hs
-  have := progress h
-  have := in_bounds hj
-  have hne : j ≠ ts.size := by
-    intro e
-    subst j
-    exact hn (congrArg Token.kind (Option.some.inj (hj.choose_spec.symm.trans ht.choose_spec)))
+  have := terminal_before_eof hs hj hn
   omega
 
 theorem length_source_iff {filename source} (h : tokenize filename source = .ok ts) :
