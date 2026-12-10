@@ -141,6 +141,12 @@ parameter that is absent from the type, such as the index in a polymorphic
 
 The [import laws](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
 identify the canonical symbol and admitted assignment of a call.
+For a development under the numeric policy, `linked_definition` recovers
+the active source and final binding from an installation job, and
+`linked_spec` recovers a visible specification and matching final profile
+from the declaration metadata. For a union policy, use the corresponding
+component's declaration evidence. Inclusion lets a component submit its
+rules but does not attribute every installation to it.
 `Defines.later` transports the original binding and its interpretation
 at every admitted size through any `Elaboration.Extension`. Given that binding
 and resolution of the client's public path to the same key,

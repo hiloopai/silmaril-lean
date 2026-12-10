@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+public import Silmaril.Logic.Lem.Elaboration.Defs
 import Silmaril.Proofs.Logic.Lem.Numeric.Adapter
 
 /-! # Observations of linked numeric symbols -/
@@ -42,9 +43,7 @@ theorem Imported.atKey {v : Elaboration.World} {path : Surface.Path} {sizes : Li
 entire family of meanings, irrespective of subsequent visible shadowing. -/
 theorem Defines.later {T : Core.TypeModel} {s : Elaboration.Scope} {x : String} {rhs : Surface.Expr}
     {v u : Elaboration.World} (e : Elaboration.Extension v u) (h : Defines T w s x rhs v.frame) :
-    Defines T w s x rhs u.frame := by
-  obtain ⟨nc, fresh, unused, b, hw, hv, agrees, i, found⟩ := h
-  exact ⟨nc, fresh, unused, b, hw, e.types_eq.trans hv, agrees, e.includes hv i, e.family found⟩
+    Defines T w s x rhs u.frame := Proofs.later e h
 
 /-- The imported value agrees with the original symbolic body at the exact
 client arguments. Use `Defines.later` first for an import after further files. -/
@@ -64,5 +63,27 @@ theorem Defines.eval_import {T : Core.TypeModel} {v : Elaboration.World} {s : El
         HEq (u.term.value (v.runtimeAt hv) Fin.elim0)
           (b.checked.term.eval (w.runtimeAt hd) ν ok (fun i => (τ i).denote Fin.elim0) (fun i => i.elim0)) :=
   Proofs.eval_import h key u
+
+open Elaboration
+
+variable {T : Core.TypeModel} {t : Surface.Target} {fs : List Surface.File}
+    (dev : DevelopmentWith (rules t T) (Vector.types T) fs)
+    {s : Scope} {sp : Surface.Span} {p : Publication}
+
+/-- Under the numeric policy an installed plain binding comes from an
+active input and realizes its checked symbolic body in the final world. -/
+theorem linked_definition {ts b}
+    (h : Job.install s ⟨sp, .value (.plain ts b)⟩ p ∈ dev.files.jobs) :
+    InSources fs s.path (.value (.plain ts b)) ∧ selected t ts = true ∧
+      ∃ x rhs, bindingRhs b = some (x, rhs) ∧ p = {families := [x.val]} ∧
+        ∃ w, Defines T w s x.val rhs dev.world.frame :=
+  Proofs.linked_definition dev h
+
+/-- The exported signature comes from its frozen lexical environment.
+The final family retains both arities, all ranges and the entire type. -/
+theorem linked_spec {k ns ty} (h : dev.familySpec k = some (ns, ty)) :
+    ∃ (sig : Source.Signature) (f : Family dev.world.frag), Source.SpecifiesIn ns ty sig ∧
+      dev.world.familyAt k = some f ∧ sig.profile = f.profile :=
+  Proofs.linked_spec dev h
 
 end Silmaril.Logic.Lem.Numeric.Adapter
