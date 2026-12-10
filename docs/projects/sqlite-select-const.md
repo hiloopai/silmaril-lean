@@ -61,3 +61,6 @@ The scoped executable regressions can be built with the theorem headers.
 lake build --wfail +Silmaril.Elf.Corpus.SqliteSelectConst.Thms \
   +Silmaril.Elf.Corpus.SqliteSelectConst.Checks
 ```
+
+For a compositional proof of the NOMUTEX observations and a second program
+that yields twice, see [resuming a saved VDBE statement](sqlite-vdbe-resume.md).
