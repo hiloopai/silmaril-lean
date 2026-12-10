@@ -51,7 +51,7 @@ precludes planning.
 
 Natural records round up to their most restrictive alignment. `RecordStyle`
 also supports power-of-two over-alignment and GNU-style packing. Packed
-nonzero bit-fields may cross unit boundaries. Unaligned ordinary fields
+nonzero bit-fields may cross unit boundaries. Unaligned primitive fields other than bit-fields
 force MEMORY. Unions overlay their members at zero and classify all arms.
 The value selects just one arm. The terminal product is Unit and the
 terminal sum is Empty.
@@ -71,6 +71,14 @@ classification cannot be reused there. `group_grid` proves that rebasing
 to a grid boundary preserves each member's absolute position.
 `group_at_origin` relates recursive classification at zero to the
 standalone group layout.
+
+Natural psABI layout places a record member at its required alignment.
+Under the GNU packed extension, a displaced group is classified using
+its primitive field offsets. For example, a child containing just
+`unsigned i : 1` has size and alignment four. After a char in a packed
+parent, its bit-field starts at bit eight. The parent has size five,
+alignment one and one INTEGER class. An ordinary unsigned int there
+would force MEMORY. This packed layout is compiler-specific.
 
 `Shape.encode` produces a mask and payload. `Pattern.canonical` clears
 unspecified bits. `Shape.Represents` requires coverage of the mask, agreement
@@ -300,5 +308,8 @@ offset advances from 8 to 24 after the record union, to 32 after a long,
 and to 48 after the reversed union. The FP and overflow cursors stay put.
 For fixed calls, disassembly showed `take_u(U, int)` receiving the union
 in RDI/RSI and the integer in EDX. `make(int)` received EDI and returned
-RAX/RDX. `echo_r(R)` used RDI and RAX.
+RAX/RDX. `echo_r(R)` used RDI and RAX. For the five-byte packed
+bit-field parent, `get_bit` received RDI and ESI, `make_bit` returned
+RAX, and `check_bit` advanced the GP offset from 8 to 16 without
+moving the overflow cursor.
 The Lean examples distinguish executable guards from kernel-checked examples.
