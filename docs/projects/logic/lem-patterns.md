@@ -1,0 +1,175 @@
+# Ordered pattern matching in Lem
+
+Import [`Silmaril.Logic.Lem.Pattern`](../../../Silmaril/Logic/Lem/Pattern.lean)
+to check [parsed patterns](lem-surface.md) at known types and lower ordered
+clauses to [Core terms](lem-core.md). The compiler has two interfaces.
+
+- `compile D input fallback clauses` returns two terms. `defined` reports
+  success. `value` evaluates to the winning body on success and the caller's
+  fallback on failure. `Decision.run` observes the pair as an `Option`.
+- `compileTotal D input clauses coverage` returns a single term.
+  `coverage : Covers clauses` proves there is a winner for every type
+  assignment, outer environment and input. `compileTotal?` supplies the
+  proof automatically if it finds an irrefutable row. Its `none` means
+  coverage still needs a proof.
+
+## Try an overlapping match
+
+The [examples](../../../Silmaril/Logic/Lem/Pattern/Examples.lean) install
+a nominal packet type in Core's `TypeModel`. `Tag` takes a natural and a
+Boolean. The test client parses a complete match and checks local variables
+and natural numerals as bodies.
+
+```lean
+module
+import Silmaril.Logic.Lem.Pattern.Examples
+meta import Silmaril.Logic.Lem.Pattern.Examples
+open Silmaril.Logic.Lem.Pattern.Examples
+attribute [local instance] types
+
+def rows := "Tag (n + 2) true -> n | Tag x _ -> x | Empty -> 8"
+
+#guard (run pkt rows (some ((5 : Nat), true))).toOption == some (some 3)
+#guard (run pkt rows (some ((5 : Nat), false))).toOption == some (some 5)
+#guard (run pkt "Tag x _ -> x" none).toOption == some none
+```
+
+In the last test, parsing and checking succeed but the match fails.
+`packetCoverage` proves coverage for a separate pair of constructor rows
+by cases on the packet carrier. Neither row is a catch-all. `count` compiles
+them into a closed function. `headOr_eq` proves the behavior of a polymorphic
+list function on every list, including the empty one.
+
+## From source to scoped clauses
+
+[Resolver API](../../../Silmaril/Logic/Lem/Pattern/Resolver/Defs.lean) ·
+[Order and scope laws](../../../Silmaril/Logic/Lem/Pattern/Resolver/Thms.lean)
+
+1. Supply a `Resolver M n` for the linked fragment and its model. `head?`
+   retrieves a constructor profile before specialization. `member?` returns
+   a canonical field key and a typed projection. `annotation?`, `constant?`,
+   `vector?` and `width?` provide information from type and name resolution.
+2. `R.resolve locals source ty` returns a typed `Pat M ty` with a proof
+   that its binding names are distinct, or a located diagnostic. A lexical
+   local shadows an unqualified constructor. A bare name without a saturated
+   constructor interpretation can bind. Qualifying a name or supplying
+   arguments requires a constructor. A saturated constructor at the wrong
+   type is an error.
+3. `R.arms locals a r body rows` accepts the arms of `Surface.ExprNode.cases`.
+   The client checks each right-hand side with `body scope rhs`, returning
+   a `Core.Term F scope.ctx r`. `Pat.scope_eq` places the new bindings ahead
+   of the outer locals, most recent first. `Locals.lookup_iff` characterizes
+   nearest-name lookup and `Locals.ctx_get` gives the type at that index.
+4. Pass the clauses, `R.data` and the typed scrutinee to the compiler.
+   `Resolver.arms_spec` preserves row count and position. On success,
+   `Resolver.winner` exhibits the original parsed arm at the winning index,
+   the checked pattern and body, their environment and value, and failure
+   of all earlier checked rows.
+
+| Pattern | Checked interpretation |
+| --- | --- |
+| Wildcard, variable, alias | Ignore the input, bind it, or bind the whole input after matching the subpattern. |
+| Parentheses, annotation | Remove grouping. Require the resolved annotation to equal the expected Core type. |
+| Constructor | Check saturation and the result type. Pack multiple arguments into a right-associated product. A single product argument retains arity one. |
+| Tuple, record | Match projections in source order. Record fields may be omitted. Reject repeated canonical keys, including aliases. |
+| List, cons | A sequence ends in an empty-list test. Cons exposes the head and tail only on success. |
+| Literal | Compare with the closed value. Booleans and naturals have built-in tests. Other carriers need a resolved `Constant`. The example includes decoded strings. |
+| `x + k` | On naturals, match exactly inputs of the form `x + k` and bind the difference. |
+| Vector, concatenation | Require the element count or sum of segment widths to equal the specialized width. Infer at most one unknown width from the remainder. Reject an ambiguous split or an out-of-bounds slice. |
+
+[VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
+extensionality by position and a law that index `i` in a slice reads index
+`start + i` in the original vector. The example uses Core's sized `Fin k`
+function carrier. Segment bindings keep their vector type.
+
+## What is proved
+
+[Relations and compiler](../../../Silmaril/Logic/Lem/Pattern/Defs.lean) ·
+[Denotation and coverage](../../../Silmaril/Logic/Lem/Pattern/Thms.lean) ·
+[Primitive laws](../../../Silmaril/Logic/Lem/Pattern/Primitives/Thms.lean) ·
+[Internal HOL](../../../Silmaril/Logic/Lem/Pattern/ToHOL/Thms.lean)
+
+`Shape.rel` describes the input and payload. A constructor matches exactly
+when applying its closed introduction term to the payload reconstructs the
+input. `Pat.Matches` relates the input and outer environment to the extended
+environment. `First` either uses the current row or requires that no binding
+environment satisfies it before advancing. These relations do not run
+generated tests or selectors. `Pat.matches_unique`, `First.unique` and
+`First.spec` give unique bindings, the least matching index and its value.
+
+The hypotheses are a fixed `TypeModel`, a total Core symbol model `M`, and
+agreement of the imported libraries with their specified interpretations
+(`Includes`). Every `View` carries a proof for **one** decomposition.
+`ctor_iff` derives the law from acceptance and recovery on constructed
+inputs and reconstruction on every accepted input. This rules out false
+positives. There is no assumption of exhaustiveness or disjointness between
+different constructors. A failed selector may return any value of its type.
+
+`Pat.test_iff` characterizes existence of bindings. `Pat.eval_feed` proves
+that abstracting the body and applying the selected arguments in the outer
+scope gives the body value under the matched bindings. Core's conditional
+combines rows. `compile_iff` and `compile_none_iff` characterize success and
+failure in both directions. `compile_miss` identifies the fallback value.
+
+With coverage, `Covers.independent` proves the fallback immaterial.
+`compileTotal` reuses the first row's applied body as unreachable fallback
+code. `compileTotal_iff` identifies its value exactly. `Covers.hol_eval_iff`
+transfers that result through Core's translation in the induced sorted HOL
+models. All functions are total. The translation can duplicate scrutinees,
+selectors and bodies. These theorems specify values, without an evaluation
+order or cost guarantee.
+
+## Reference and limits
+
+The reference is [Lem at `3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`][lem].
+The [grammar][grammar], [Ott typing rules][ott] and [type checker][tc] specify
+pattern forms, disjoint binding domains, shadowing and vector lengths.
+The compiler [takes the first surviving row][first], [splits numeric
+offsets][offset] and [handles missing rows][failure].
+
+Upstream [HOL4 and Isabelle profiles][profiles] allow nonexhaustive matches
+and restrict directly emitted forms, including aliases, records and vectors.
+Explicit undefined expressions print as [`ARB`][hol], [`undefined`][isa]
+or [`failwith`][ocaml]. The backends can also leave an incomplete match in
+the output. A [`pattern_match` declaration][metadata] can mark a family
+exhaustive and name an eliminator. Such metadata supplies neither a
+`View.law` nor a `Covers` proof here.
+
+The formal correspondence begins with the resolved shapes. The choice of
+constructor identities, normalized tuple layout, record keys, literal
+meanings, widths and the semantics of the body callback remain client
+obligations. The resolver checks expected types without inferring schemes
+or solving symbolic lengths. Numeric offsets on overloaded carriers, a
+complete coverage algorithm, recursive definitions and proof transfer for
+external HOL4 or Isabelle theories remain open.
+
+## Verification
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern +Silmaril.Logic.Lem.Pattern.Tests
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Pattern +Silmaril.Logic.Lem.Pattern.Tests'
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Tests
+bash tests/lem/patterns.sh
+```
+
+The [optional comparison](../../../tests/lem/patterns.sh) requires Git,
+OCaml, ocamlbuild, ocamlfind and Zarith. It fetches the pin into a temporary
+directory and builds the upstream translator and OCaml library. It compares
+two matches on `Empty` and 128 tagged inputs, observing OCaml
+`Match_failure` as a miss. It checks that HOL4 and Isabelle files were
+generated. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
+also exercise rejected inputs, partial records, ordering and vector segments.
+
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389
+[ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1890-L1976
+[tc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1016-L1183
+[first]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L404-L456
+[offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1049-L1145
+[failure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1610-L1648
+[profiles]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1957-L2046
+[hol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1183
+[isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
+[ocaml]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L864
+[metadata]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3003-L3033

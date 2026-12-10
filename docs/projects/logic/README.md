@@ -45,6 +45,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   and the calculus of inductive constructions, as institutions.
 - **[Duoidal calculus](duoidal-calculus.md)** — Typed equations and directed refinement,
   Pos-enriched soundness, and a certified noninvertible interchange.
+- **[Lem pattern matching](lem-patterns.md)** — Scoped pattern resolution, first-match
+  semantics and verified lowering of partial and covered matches to Core.
 - **[Lem source language](lem-surface.md)** — File parser, untyped syntax,
   source imports and grammar coverage against the upstream parser.
 - **[Lem expressions](lem-core.md)** — Linked terms, checked type recovery,
