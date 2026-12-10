@@ -1,0 +1,129 @@
+module
+
+public import Silmaril.Logic.Lem.Development.Source.Defs
+import Silmaril.Proofs.Logic.Lem.Development.Source
+
+/-! # Model coverage of linked sources and interpretation of their named claims -/
+
+@[expose] public section
+
+namespace Silmaril.Logic.Lem.Development
+
+open Core
+open Elaboration (World Extension Primitives Claim Build Key)
+
+variable {u v : World} (P : InstallPolicy) (e : Extension u v) (C : Contract u.frag)
+
+theorem inclusion_hom : (inclusion P e C).hom = e.hom :=
+  Proofs.inclusion_hom P e C
+
+theorem surjective (h : Covers P e C) : Function.Surjective (inclusion P e C).reduct :=
+  Proofs.surjective P e C h
+
+/-- Pure definition extensions uniquely expand even an open imported environment. -/
+theorem stock_bijective (h : u.rules = none) : Function.Bijective (inclusion P e C).reduct :=
+  Proofs.stock_bijective P e C h
+
+theorem stock_models (h : u.rules = none) (base : C.admitted = Set.range (generic u)) :
+    (follow P e C).admitted = Set.range (generic v) :=
+  Proofs.stock_models P e C h base
+
+theorem pinned_models (base : C.admitted = {runtime u}) :
+    (follow pinned e C).admitted = {runtime v} :=
+  Proofs.pinned_models e C base
+
+/-- In the designated runtime even adapter installations expand uniquely. -/
+theorem pinned_bijective (base : C.admitted = {runtime u}) :
+    Function.Bijective (inclusion pinned e C).reduct :=
+  Proofs.pinned_bijective e C base
+
+theorem no_laws {F : Fragment} (A : Set (Interpretation F)) :
+    (Contract.mk A ∅).admitted = A :=
+  Set.ext fun _ => ⟨And.left, fun h => ⟨h, fun _ he => he.elim⟩⟩
+
+variable {t : Surface.Target} {fs : List Surface.File} {reg : Elaboration.Registry}
+  {r : Elaboration.Rules} {I : TypeModel}
+
+/-- Pinning an installation covers only the designated old runtime. -/
+theorem pinned_image (p : Primitives u) :
+    Interpretation.reduct Hom.left '' (C.extend Hom.left (pinned p)).admitted =
+      C.admitted ∩ {runtime u} := by
+  erw [C.reduct_image, pinned, no_laws, Set.image_singleton]
+  rfl
+
+/-- An old resolved definition survives every subsequent installation or
+definition. The conclusion uses the original scheme and body, at every
+assignment in the reduct of the final interpretation. -/
+theorem after_definition {k : Key} {s : Scheme} (t : Elaboration.Body u.frag s)
+    (tail : Extension (u.extend k s t) v)
+    (N : (Signature.mk v (follow P tail (C.define (Elaboration.define t)))).Model) :
+    v.lookup k = some ⟨s, tail.hom s (.inr .fresh)⟩ ∧
+      (letI := N.val.types
+       N.val.terms s (tail.hom s (.inr .fresh)) =
+         (Elaboration.define t).model (N.val.terms.reduct (Hom.left.comp tail.hom)) s .fresh) :=
+  Proofs.after_definition P C t tail N
+
+/-- Every ordinary definition job of the actual linked files contributes
+the checked source equation, under its final name and linkage. -/
+theorem presents (a : Build t reg u fs) {k : Key} {ns : Elaboration.Namespace}
+    {spec : Option Elaboration.Signature} {rhs : Surface.Expr}
+    (h : Elaboration.Job.definition k ns spec rhs ∈ a.files.jobs) :
+    Presents (linked a P C) k ns spec rhs :=
+  Proofs.presents P C a.files h
+
+theorem assertion_map (p : Claim u) :
+    assertion (p.map e) = (assertion p).map (inclusion P e C).hom := by
+  rw [inclusion_hom]
+  exact congrArg Term.close (Term.map_comp _ _ _)
+
+theorem append_contract {gs : List Surface.File} (a : Build t reg u fs)
+    (b : Build t a.exports a.world gs) :
+    (linked (a.append b) P C).contract = (linked b P (linked a P C).contract).contract :=
+  Proofs.append_contract P a.files b.files C
+
+theorem closed_models (a : Elaboration.Development t fs) :
+    (closed a).contract.admitted = Set.range (generic a.world) :=
+  stock_models pinned a.files.extension _ rfl (no_laws _)
+
+theorem adapted_models (a : Elaboration.DevelopmentWith r I fs) :
+    (adapted a).contract.admitted = {runtime a.world} :=
+  pinned_models a.files.extension _ (no_laws _)
+
+def closedModel (a : Elaboration.Development t fs) (I : TypeModel) : (closed a).Model :=
+  ⟨generic a.world I, (closed_models a).symm ▸ Set.mem_range_self I⟩
+
+def adaptedModel (a : Elaboration.DevelopmentWith r I fs) : (adapted a).Model :=
+  ⟨runtime a.world, (adapted_models a).symm ▸ Set.mem_singleton _⟩
+
+/-- A successful lookup has an active source origin in the supplied files. -/
+theorem named_origin (a : Build t reg u fs) {k : Key} {s : Sentence a.world.frag}
+    (h : named a k = some s) :
+    ∃ c : Claim a.world, a.claim? k = some c ∧ assertion c = s ∧
+      ∃ path ts n, Elaboration.InSources fs path (.claim c.kind ts n c.source) ∧
+        k = path ++ [n.val] ∧ Elaboration.selected t (Elaboration.claimTargets c.kind ts) = true :=
+  Proofs.named_origin a h
+
+theorem assertion_iff (p : Claim v) (N : Interpretation v.frag) :
+    (assertion p).holds N ↔ @Term.value _ N.types _ _ N.terms p.term Fin.elim0 = true :=
+  Proofs.assertion_iff p N
+
+theorem closed_valid (a : Elaboration.Development t fs) (p : Claim a.world) :
+    (plain.room (closed a)).Entails ∅ (assertion p) ↔ ∀ I, @Claim.value _ I p = true :=
+  ⟨fun h I => (assertion_iff p _).mp (h (closedModel a I) (fun _ hp => hp.elim)),
+   fun h M _ => show (assertion p).holds M.val from
+     (((Set.ext_iff.mp (closed_models a) M.val).mp M.property).elim fun I eq =>
+     eq ▸ (assertion_iff p (generic a.world I)).mpr (h I))⟩
+
+theorem adapted_valid (a : Elaboration.DevelopmentWith r I fs) (p : Claim a.world) :
+    (plain.room (adapted a)).Entails ∅ (assertion p) ↔ p.run = true :=
+  ⟨fun h => (assertion_iff p _).mp (h (adaptedModel a) (fun _ hp => hp.elim)),
+   fun h M _ => show (assertion p).holds M.val from
+     (Set.mem_singleton_iff.mp ((Set.ext_iff.mp (adapted_models a) M.val).mp M.property)).symm ▸
+     (assertion_iff p (runtime a.world)).mpr h⟩
+
+theorem certificate (S : Signature) {ps : List (Claim S.world)} {p : Claim S.world}
+    (h : Elaboration.Certificate ps p) :
+    (plain.room S).Entails {q | q ∈ (ps.map Claim.term).map Term.close} (assertion p) :=
+  fun N hp => h.entails N.val hp
+
+end Silmaril.Logic.Lem.Development
