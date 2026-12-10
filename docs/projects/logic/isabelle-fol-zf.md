@@ -32,6 +32,48 @@ by asserting an object sequent. The rules cover object conclusions. Pure
 meta-equality reflection, Isabelle's parser, polymorphic type inference and
 external proof replay are outside this fragment.
 
+## Quote a first-order formula
+
+The optional [FOL backend](../../../Silmaril/Logic/Isabelle/Logics/FOL/Quotation/Defs.lean)
+uses the [shared Isabelle grammar and name resolver](isabelle-quotations.md#extend-the-notation).
+`isa_fol%[k | …]` builds a native `FOL.Formula k` with `k` ambient
+individual variables. Use `i` for the single individual sort. The
+constructor types check scope and distinguish terms from formulas.
+Import `FOL.Thms` or `IFOL.Thms` separately for the ground comparison.
+
+```lean
+module
+import Silmaril.Logic.Isabelle.Logics.FOL.Quotation.Defs
+import Silmaril.Logic.Isabelle.Logics.IFOL.Thms
+
+open Silmaril.Logic.Isabelle Silmaril.Logic.Isabelle.Logics
+open scoped Silmaril.Logic.Isabelle.Logics.FOL.Quotation
+
+def pointwise : FOL.Seq := ⟨0, [], isa_fol%[0 | ∀x :: i. ∃y :: i. x = y]⟩
+
+example : (logic.{0} FOL.axioms).Derives Ground.signature ∅ (FOL.sentence pointwise) :=
+  (Ground.derives_empty_iff FOL.system FOL.code pointwise).mp (IFOL.toFOL.derives IFOL.all_ex_eq)
+
+def excludes {k} (t : FOL.Term k) (P : FOL.Formula k) : FOL.Formula k :=
+  isa_fol%[k | ∀x :: i. ‹P› ⟶ x ≠ ‹t›]
+```
+
+The first proof takes `x` as the witness in IFOL, maps the tree into
+FOL and applies the ground derivability equivalence. The
+[worked comparison](../../../Silmaril/Logic/Isabelle/Logics/FOL/Quotation/Examples.lean)
+shows that `∃y :: i. ∀x :: i. y = x` is unprovable without premises.
+Its encoding holds in `FOL.expandUFOL N` exactly when the nonempty
+carrier of `N` has one element.
+
+The fragment accepts typed groups, parentheses, `∀`, `∃`, `=`, `≠`,
+`True`, `False`, `¬`, `∧`, `∨`, `⟶` and `⟷`. Equivalence expands
+to both implications conjoined, as in [IFOL.thy](https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/FOL/IFOL.thy).
+Splice native terms or formulas, including applications and predicates,
+with `‹…›`. Each intervening binder shifts the splice. A variable name
+refers to its nearest binder. HOL types, lambdas, application syntax,
+conditionals and Pure propositions are rejected. Build the checks with
+`lake build --wfail +Silmaril.Logic.Isabelle.Logics.FOL.Quotation.Examples`.
+
 ## Ordinary first-order semantics
 
 [The comparison](../../../Silmaril/Logic/Isabelle/Logics/FOL/Semantics/Thms.lean)
@@ -207,12 +249,9 @@ with different proofs in the two calculi.
 ## Structural quotations
 
 [ZF.Quotation.Thms](../../../Silmaril/Logic/Isabelle/Logics/ZF/Quotation/Thms.lean)
-contains checked examples. The scoped macros use the shared Isabelle
-inner grammar and expand to ordinary `FOL.Formula k` constructors.
-The number before the bar is the ambient variable count. Bound names
-can shadow earlier names. A splice of an ambient term or formula crosses
-each binder by a shift. Use `i` for the individual sort. The ZF backend
-recognizes membership, 0, Inf, Pow, Union, Upair, succ and Subset.
+contains checked examples. ZF extends the
+[first-order backend](#quote-a-first-order-formula) with named applications.
+It recognizes membership, 0, Inf, Pow, Union, Upair, succ and Subset.
 Build parameterized replacement with `ZF.primReplace` and splice it as
 a term. For a Pure quotation, pass the local sequent to `FOL.sentence`.
 

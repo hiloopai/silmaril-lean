@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.FOL.Thms
+public import Silmaril.Logic.Isabelle.Logics.FOL.Defs
 public import Silmaril.Logic.Isabelle.Quotation.Defs
 
 /-! # Structural first-order quotations using the shared Isabelle grammar -/
@@ -10,6 +10,8 @@ namespace Silmaril.Logic.Isabelle.Logics.FOL.Quotation
 public meta section
 
 open Lean Isabelle.Quotation
+open Institution.Examples.UFOL.Term (shift)
+open Formula (shift)
 
 private def unsupported {α : Type} : MacroM α :=
   Macro.throwError "outside the single-sorted first-order quotation fragment"
@@ -30,12 +32,16 @@ def backend (name : Ident → MacroM Lean.Term) (k _ : Lean.Term) : Backend Unit
   typeSplice _ _ := unsupported
   arrow _ _ := unsupported
   atom := name
-  bound n _ := `(Institution.Examples.UFOL.Term.var ⟨$(quote n), by omega⟩)
+  bound n _ := do
+    let mut index ← `(Fin.mk 0 (Nat.zero_lt_succ _))
+    for _ in [:n] do
+      index ← `(Fin.succ $index)
+    `(Institution.Examples.UFOL.Term.var $index)
   free _ _ := unsupported
   param _ := unsupported
   weaken layer _ q :=
     match layer with
-    | .object => `(($q).shift)
+    | .object => `(shift $q)
     | .pure => unsupported
   judge _ := unsupported
   neg p := `(Formula.neg $p)
@@ -59,9 +65,16 @@ def backend (name : Ident → MacroM Lean.Term) (k _ : Lean.Term) : Backend Unit
     | .object => `(($p : Formula $k))
     | .pure => unsupported
 
-/-- A deeply embedded formula in an ambient scope of k variables. -/
+/-- A native formula with `k` ambient individual variables. Only dialects
+with named operations (such as ZF) use the backend's application handler. -/
 scoped macro "isa_fol%[" k:term:max " | " p:isaExpr "]" : term => do
-  Isabelle.Quotation.expand (backend atom) (← `(isaInput| $k | $p))
+  let formulas := fun scope ctx =>
+    let b := backend atom scope ctx
+    { b with binary := fun op x y =>
+        match op with
+        | .app => Macro.throwError "splice a first-order application as a native term or formula"
+        | _ => b.binary op x y }
+  Isabelle.Quotation.expand formulas (← `(isaInput| $k | $p))
 
 end
 end Silmaril.Logic.Isabelle.Logics.FOL.Quotation
