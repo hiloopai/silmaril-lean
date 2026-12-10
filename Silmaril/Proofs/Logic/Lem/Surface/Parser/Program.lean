@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
 import all Silmaril.Logic.Lem.Surface.Parser.Declarations
@@ -12,6 +13,7 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Chain
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Sequences
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Expressions
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
@@ -126,7 +128,11 @@ private theorem program_decl {p : P (List Decl)} {d}
         have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hg.covers
           (by have := hn.covers.1; have := ascii_le ha; omega)
         exact ⟨hu,⟨_,cr⟩,fun _ _ hr => .moduleItem (.spec ⟨s,g,he⟩ hn ha hc hg hr)⟩
-      · obtain ⟨_,_,_,hy⟩ := bind_inv hy; cases hy; cases hf
+      · obtain ⟨_,_,hs,hy⟩ := step (sepBy_sound (fun _ _ _ => typeDef_sound)) hy
+        obtain ⟨_,hc⟩ := separated_covers hs (fun _ _ _ hd => hd.covers)
+        cases hy
+        have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hc (Nat.le_refl _)
+        exact ⟨rfl,⟨_,cr⟩,fun _ _ => .types ⟨s,g,he⟩ hs⟩
       · obtain ⟨x,k,hn,hy⟩ := step (fun _ _ _ => name_sound) hy
         split at hy <;> try cases hy
         rename_i hu

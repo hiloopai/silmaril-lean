@@ -21,7 +21,7 @@ open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser Lexer
 
 variable {ts : Array Token} {i j : Nat} {u : Cursor}
 
-private abbrev keywords := ["let","val","module","open","include","import","assert","lemma","theorem"]
+private abbrev keywords := ["let","val","type","module","open","include","import","assert","lemma","theorem"]
 private def DeclStart (ts : Array Token) (i : Nat) := ∃ s ∈ keywords, SymbolAt ts i s
 
 private theorem action_first {a} (h : ActionSyntax ts i a j) : DeclStart ts i := by
@@ -38,7 +38,7 @@ private theorem program_first {d} (h : ProgramItem ts i d j) : DeclStart ts i :=
   | claim ht =>
     have hc (c : ClaimKind) : claimWord c ∈ keywords := by cases c <;> decide
     exact ⟨_,hc _,ht⟩
-  | body ht => exact ⟨_,by decide,ht⟩
+  | types ht | body ht => exact ⟨_,by decide,ht⟩
   | backends h => exact action_first h
 
 private abbrev BlockEnd (ts : Array Token) (i : Nat) := (∃ s, At ts i .eof s) ∨ SymbolAt ts i "end"
@@ -72,13 +72,19 @@ private theorem decl_end (h : DeclEnd ts i) : ExprEnd ts i ∧ TypeEnd ts i ∧ 
     have info : s ∉ applicationContinuations ∧ infixInfo s = none ∧
         s ∉ [".","(","_","*","->"] ∧ s ≠ "and" := by
       simp only [keywords,List.mem_cons,List.not_mem_nil,or_false] at hh
-      rcases hh with (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> decide
+      rcases hh with (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> decide
     exact ⟨expr_end_symbol ht info.1 info.2.1,.inr ⟨_,ht,info.2.2.1⟩,excludes ht.choose_spec (by simp [info.2.2.2])⟩
   rcases h with ((⟨_,ht⟩ | ht) | ⟨_,hm,ht⟩) | ht
   · exact ⟨expr_end_eof ht,.inl ⟨_,ht⟩,excludes ht (by simp)⟩
   · exact go ht (by simp)
   · exact go ht (by simp [hm])
   · exact go ht (by simp)
+
+private theorem group_end (h : DeclEnd ts i) : TypeDefEnd ts i := by
+  have no {op} (hne : op ∉ "end"::";;"::keywords) : ¬ SymbolAt ts i op := by
+    rcases h with ((⟨_,ht⟩ | ⟨_,ht⟩) | ⟨_,hm,_,ht⟩) | ⟨_,ht⟩
+    all_goals exact excludes ht (by intro e; cases e <;> simp_all)
+  exact ⟨(decl_end h).2.1,no (by decide),no (by decide),no (by decide),no (by decide)⟩
 
 private theorem finish_item {k n d} (he : NextDecl ts k) (hh : DeclRange ts i j k d.span)
     (hp : DeclEnd ts j → Reads (declaration (declarations n)) ts i d j) : Reads (itemP n) ts i d k := by

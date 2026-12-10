@@ -1,18 +1,14 @@
 module
 
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Defs
+public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Defs
 
-/-! # Lem files containing modules, unquantified specifications, values and claims -/
+/-! # Lem files containing modules, unquantified specifications, type definitions, values and claims -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Surface.Parser
 open Lexer
-
-/-- Nonempty separated items without a trailing separator. -/
-def Separated {α} (ts : Array Token) (op : String) (r : Nat → α → Nat → Prop)
-    (i : Nat) (xs : List α) (j : Nat) : Prop :=
-  ∃ x ys k, xs = x::ys ∧ r i x k ∧ Series (Separator ts op) r k ys j
 
 def targetWord : Target → String
   | .hol => "hol" | .ocaml => "ocaml" | .coq => "coq" | .isabelle => "isabelle"
@@ -46,10 +42,12 @@ inductive ValueSyntax (ts : Array Token) : Nat → ValueDef → Nat → Prop whe
 def claimWord : ClaimKind → String
   | .lemma => "lemma" | .theorem => "theorem" | .assertion => "assert"
 
-/-- Extend module files with value and claim declarations, including inside
+/-- Extend module files with type, value and claim declarations, including inside
 nested modules. The old module productions remain usable without conversion. -/
 inductive ProgramItem (ts : Array Token) : Nat → Decl → Nat → Prop where
   | moduleItem {i d j} : ModuleItem ts i d j → ProgramItem ts i d j
+  | types {i j k s ds} : SymbolAt ts i "type" → Separated ts "and" (TypeDefSyntax ts) (i+1) ds j →
+      DeclRange ts i j k s → ProgramItem ts i ⟨s,.types ds⟩ k
   | value {i j k s v} : ValueSyntax ts i v j → DeclRange ts i j k s → ProgramItem ts i ⟨s,.value v⟩ k
   | claim {i j k l m s c f x e} : SymbolAt ts i (claimWord c) → TargetsSyntax ts (i+1) f j →
       NameSyntax ts j x k → SymbolAt ts k ":" → ExprSyntax ts .full (k+1) e l →
@@ -65,6 +63,7 @@ inductive ProgramItem (ts : Array Token) : Nat → Decl → Nat → Prop where
 /-- Constructor restriction on candidate files. It imposes no conditions on
 expression, pattern, type or target payloads, names, spans or source tokens. -/
 inductive ProgramDecl : DeclNode → Prop where
+  | types {ds} : ProgramDecl (.types ds)
   | value {v} : ProgramDecl (.value v)
   | claim {c f x e} : ProgramDecl (.claim c f x e)
   | spec {x a t} : ProgramDecl (.spec x a ⟨none,t⟩)

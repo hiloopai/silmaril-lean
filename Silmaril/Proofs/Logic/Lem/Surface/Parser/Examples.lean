@@ -75,6 +75,7 @@ run_elab do
       ``patternP_complete, ``pat_whole_iff, ``atomicPats_complete, ``binding_complete,
       ``infix_tiers, ``ExprSyntax.covers, ``expr_sound, ``fieldArgs_sound, ``binding_expr_sound,
       ``exprP_complete, ``fieldArgs_complete, ``expr_whole_iff, ``binding_expr_iff,
+      ``typeDef_iff, ``TypeDefSyntax.covers,
       ``targets_sound, ``targets_complete, ``ValueSyntax.covers, ``Series.program_ordered,
       ``file_program, ``file_program_complete, ``parseFileNamed_complete, ``parseFileNamed_program_iff,
       ``parseFileNamed_modules_iff, ``identity_file, ``nested] do
