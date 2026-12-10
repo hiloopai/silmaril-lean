@@ -25,12 +25,22 @@ theorem Governed.self {t s d p} : Governed (rules t) s d p :=
   fun _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
 
 /-- An unavailable pair specification has no runtime effect. -/
-theorem Declaration.pair_iff {t s x ty before after} :
-    Declaration t before s (.spec x none ty) pairSite after ↔
-      Specifies s .pairBy (.spec x none ty) ∧ before.lookup Op.pairBy.key = none ∧ after = before := by
+theorem Declaration.pair_iff {t s x ty before after sig} :
+    Declaration t before s (.spec x none ty) (pairSite sig) after ↔
+      Specifies s .pairBy (.spec x none ty) ∧
+      (sig.scheme = Op.pairBy.scheme ∧ before.lookup Op.pairBy.key = none) ∧ after = before := by
   constructor
   · intro h; cases h with | unavailable spec absent => exact ⟨spec, absent, rfl⟩
   · rintro ⟨spec, absent, rfl⟩; exact .unavailable spec absent
+
+/-- At every scheme, a re-export or alias resolving to a type-only
+publication has no shallow value. This applies to both missing bodies
+and explicitly undefined defaults under any separated linker policy. -/
+theorem unavailableImport {t reg fs s d p x ascii sig path} (b : Build t reg w fs)
+    (job : Job.install s d p ∈ b.files.jobs) (record : p.unavailable = some (x, ascii, sig))
+    (separated : b.separated) (through : (publicNames b.exports).Resolves path (s.key x)) (a : Scheme) :
+    IsEmpty (Shallow.Value b path a) :=
+  Proofs.unavailableImport b job record separated through a
 
 theorem installed {r D fs s d} (b : DevelopmentWith r D fs) (only : Governed r s d structuralSite)
     (job : Job.install s d structuralSite ∈ b.files.jobs) :
