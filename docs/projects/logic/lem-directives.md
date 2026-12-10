@@ -142,6 +142,47 @@ the definition. For a forward reference write the alias on `val`.
 Explicit signatures can be needed for mixed syntax. Synthetic
 parameter names for existing schemes cannot resolve written type variables.
 
+## Source type substitutions
+
+Use [`Carriers.prepare`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Prepare.lean)
+for an initial file with abstract type declarations and selected Lem
+type replacements. `Carriers.prepareBlock` takes a datatype ledger
+and lexical scope for clients with prepared imports. Pass the original
+files to `linkFilesWith` using `q.rules t`, `q.groups.types` and
+`(q.adapter t).hooks` on the resulting preparation. For larger
+policies compose `Carriers.adapter t q.bindings` before the generic
+directive adapter. This is an optional allocation policy.
+
+A single fresh opaque declaration must have exactly one selected
+source mapping in the adjacent block of representations for that
+name. The RHS can use distinct rigid type parameters, built-ins and
+previously allocated types. Bind the new head to the interpretation
+of that RHS, preserve the preceding datatype allocations and protect
+the new head on every subsequent step. The actual linker rechecks
+both operands in their original scope and compares the saturated
+types against the binding. Source typing remains nominal, even
+when two abstract types have the same carrier.
+
+[`Carriers.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Thms.lean)
+recovers the operands and their pointed-carrier equality for every
+assignment in the development's final model, given a source occurrence
+and target selection. `EqualAt.subst` specializes the parameters and
+`EqualAt.inContext` permits simultaneous replacement inside any Core
+type. This constructs a model of abstract types. It does not establish
+equality in other models or authorize changing an existing datatype.
+Foreign type strings, length parameters, recursive substitutions and
+forward dependencies are excluded.
+
+The corpus test links the unchanged
+[Cmm.lem lines 174–197](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197)
+on HOL and OCaml. Those six sites are all the non-quoted type
+representations in the parsed corpus. They use the earlier variant
+declarations and the scalar library's string carrier. The third
+subject is `cvalue`, whose RHS in the original is `location_hol`
+or `location_ocaml string`. The test preserves these exact choices.
+The remainder of Cmm.lem and the behavior of external backends are
+outside this test.
+
 ## Processing a parsed declaration
 
 [Selection and data](../../../Silmaril/Logic/Lem/Directives/Defs.lean) ·
@@ -277,7 +318,7 @@ drawn from ground instances of the translated premises.
 ## Checks and corpus limits
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests +Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.Carriers.Thms +Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests +Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests +Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
 python3 -B tests/lem/directives.py
 ```
 

@@ -93,21 +93,39 @@ def replacement (t : Surface.Target) (s : Scope) (dst : Surface.Target) (p : Sur
     else reject p.root.span "target representation formals must be distinct variables"
   else reject p.root.span "target representation not selected"
 
+/-- Shared source checks for intrinsic identities and interpreted type
+substitutions. The original formals scope both saturated operands. -/
+structure TypeInputs (ns : Namespace) (p : Surface.Path) (xs : List Surface.Param) (rhs : Surface.Ty) where
+  k : Key
+  subject : Address ns .ty p k
+  ps : List String
+  params : typeFormals xs = some ps
+  unique : ps.Nodup
+  a : Core.Ty ps.length
+  source : TypeIn ns ps (appliedSource p ps) a
+  b : Core.Ty ps.length
+  replacement : TypeIn ns ps rhs.val b
+
+def typeInputs (ns : Namespace) (p : Surface.Path) (xs : List Surface.Param) (rhs : Surface.Ty) :
+    Check (TypeInputs ns p xs rhs) := do
+  let ⟨k, hk⟩ ← address ns .ty p
+  match h : typeFormals xs with
+  | none => reject rhs.span "unsupported length parameter in representation"
+  | some ps =>
+    if unique : ps.Nodup then do
+      let fuel := 4 * rhs.span.stop.offset + 1
+      let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel ⟨p.root.span, appliedSource p ps⟩
+      let ⟨b, hb⟩ ← lowerTypeIn ns ps fuel rhs
+      return ⟨k, hk, ps, h, unique, a, ha, b, hb⟩
+    else reject rhs.span "duplicate type representation parameter"
+
 def typeRepresentation (t : Surface.Target) (s : Scope) (dst : Surface.Target) (p : Surface.Path)
     (xs : List Surface.Param) (rhs : Surface.Ty) :
     Check (Proposal t s (.directive (.typeRep dst p xs rhs))) := do
-  let ⟨k, hk⟩ ← address s.visible .ty p
   if active : t == dst then
-    match h : typeFormals xs with
-    | none => reject rhs.span "unsupported length parameter in representation"
-    | some ps =>
-      if unique : ps.Nodup then do
-        let fuel := 4 * rhs.span.stop.offset + 1
-        let ⟨a, ha⟩ ← lowerTypeIn s.visible ps fuel ⟨p.root.span, appliedSource p ps⟩
-        let ⟨b, hb⟩ ← lowerTypeIn s.visible ps fuel rhs
-        if eq : b = a then return ⟨.typeRep k, .typeRep (.mk active hk h unique ha (eq ▸ hb))⟩
-        else reject rhs.span "distinct types require a checked carrier interpretation"
-      else reject rhs.span "duplicate type representation parameter"
+    let ⟨k, hk, _, h, unique, a, ha, b, hb⟩ ← typeInputs s.visible p xs rhs
+    if eq : b = a then return ⟨.typeRep k, .typeRep (.mk active hk h unique ha (eq ▸ hb))⟩
+    else reject rhs.span "distinct types require a checked carrier interpretation"
   else reject rhs.span "type representation not selected"
 
 /-- Unhandled semantic forms can be claimed by another adapter. The common

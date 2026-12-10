@@ -5,6 +5,8 @@ public import Silmaril.Logic.Lem.Directives.Tests
 meta import Silmaril.Logic.Lem.Directives.Tests
 import Silmaril.Logic.Lem.Directives.Linker.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests
+meta import Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests
 import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 import Silmaril.Logic.Lem.Library.Adapter.Defs
@@ -110,6 +112,11 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
         let next ← checked (Slot.install t sym (slots.getD (t, sym) {}) u)
         slots := slots.insert (t, sym) next
         installed := installed + 1
+  if file.filename == "examples/cpp/cmm.lem" then
+    let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 173).take 24)
+    for target in [Target.hol, .ocaml] do
+      unless ← checked (Directives.Linker.Carriers.Tests.checkCmm target block) do
+        throw <| IO.userError s!"Cmm.lem lines 174–197 failed for {repr target}"
   if file.filename == "library/basic_classes.lem" then
     let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 85).take 16)
     unless ← checked (Directives.Linker.OrderingTokens.Tests.checkBlock block) do
