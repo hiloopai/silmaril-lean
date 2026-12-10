@@ -228,5 +228,12 @@ private def rejectsDo (lib expr reason : String) : Bool :=
 #guard rejectsDo ((listModule false).replace "type t 'a = list 'a" "type t 'a = bool * 'a") block "unary t"
 #guard rejectsDo ((listModule false).replace "return" "pure") block "unary t"
 #guard rejectsDo ((listModule false).replace "bind" "other") block "unary t"
+#guard rejectsDo ((listModule false).replace "type t 'a = list 'a" "type t ''n = list bool") block "unary t"
+
+-- Even an empty block requires both complete polymorphic schemes.
+#guard rejectsDo ((listModule false).replace "forall 'a. 'a -> list 'a" "bool -> list bool")
+  "do L in [true] end" "unary t"
+#guard rejectsDo ((listModule false).replace "forall 'a 'b. list 'a -> ('a -> list 'b) -> list 'b"
+  "forall 'a. list 'a -> ('a -> list 'a) -> list 'a") "do L in [true] end" "unary t"
 
 end Silmaril.Logic.Lem.Sugar.Adapter.Tests

@@ -94,8 +94,9 @@ For sets, comprehensions, quantifiers and do, `Sugar.Adapter.origin`
 inverts any ordinary `Elaboration.Lowers` derivation under the standalone
 policy with any primitive basis. `origin_of_governed` gives the same result
 for a combined policy that admits only sugar steps on those four forms.
-[`Governed.withPatterns`][composition] proves this condition for the
-datatype, pattern and sugar components used by the do regressions.
+Import `Silmaril.Logic.Lem.Sugar.Adapter.Composition.Thms` for
+[`Governed.withPatterns`][composition], which proves this condition for
+the datatype, pattern and sugar components used by the do regressions.
 `Governed.union` composes these proofs. Inversion recovers the original
 world, value relation and premises in the final world. `Meaning.transport` gives the
 same graph after any checked world extension, both in the designated
