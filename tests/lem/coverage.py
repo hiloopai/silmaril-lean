@@ -75,7 +75,7 @@ def inputs(src, work):
     # independently meaningful boundary. Never count these as full modules.
     original = "library/basic_classes.lem"
     lines = (src / original).read_bytes().splitlines(keepends=True)
-    for last in (25, 60, 73):
+    for last in (25, 60, 78):
         name = f"prefix/{last}/basic_classes.lem"
         (src / name).parent.mkdir(parents=True)
         (src / name).write_bytes(b"".join(lines[:last]))
@@ -224,7 +224,8 @@ def summarize(rows):
 def compiled_libraries():
     """Load the carrier planner and file checker in Lake's dependency order."""
     modules = {}
-    for name in ("Datatype.Source.Types.Check", "Elaboration.Defs"):
+    # Boolean.Defs also pulls in Elaboration.Defs and Unavailable.Defs.
+    for name in ("Datatype.Source.Check", "Library.Boolean.Defs"):
         root = "Silmaril.Logic.Lem." + name
         imports = json.loads(run("lake", "-q", "query", "--json", f"+{root}:transImports"))
         modules.update(dict.fromkeys([*imports, root]))
@@ -290,8 +291,6 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
                 if site["kind"] in ("termRep", "typeRep"):
                     text = source[site["start"]:site["end"]].decode()
                     site["quoted"] = re.findall(r"`([^`]*)`", text)
-        if logical_prefix and row.get("lastLine") == 73:
-            basic.logical_prefix(src, work, row, TARGETS)
         if row["group"] == "basic_slice" and row["case"] == "facade":
             basic.replay_facade(src, work, row, TARGETS)
     clients = replay(src, work, rows, TARGETS, catalog)
@@ -299,7 +298,7 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
         raise SystemExit("Silmaril revision changed during the audit")
     return dict(schema=3, lem=REV, manual=MANUAL_SHA, silmaril=revision,
                 dirty=dirty or bool(run("git", "status", "--porcelain")),
-                summary=summarize(rows), roots=rows, clients=clients)
+                summary=summary, roots=rows, clients=clients)
 
 
 if __name__ == "__main__":
