@@ -88,22 +88,22 @@ def emptyArgs (s : Signature) : Arguments s := decode s ⟨0,fun _ => 0⟩
 
 namespace OverwrittenLength
 
--- The payload at 100 changes the entry capacity from 0 to 16 before
+-- The payload at 0x20000 changes the entry capacity from 0 to 16 before
 -- move_addr_to_user reads it. The peer address is a separate output.
 def operands : Arguments Native.recvfrom :=
-  decode Native.recvfrom ⟨45, fun i => [5,100,4,0,200,100][i.val]?.getD 0⟩
+  decode Native.recvfrom ⟨45, fun i => [5,0x20000,4,0,0x30000,0x20000][i.val]?.getD 0⟩
 
 def result : ReturnValue Native.recvfrom := ⟨4,rfl⟩
 
 def start : MState :=
   ⟨install .syscall (encode operands) core,
-    ⟨[⟨100,4,⟨true,true,false⟩⟩, ⟨200,16,⟨true,true,false⟩⟩],
+    ⟨[⟨0x20000,4,⟨true,true,false⟩⟩, ⟨0x30000,16,⟨true,true,false⟩⟩],
       Silmaril.Process.Memory.install
-        (Silmaril.Process.Memory.install {} 100 [0,0,0,0]) 200 (List.replicate 16 0)⟩⟩
+        (Silmaril.Process.Memory.install {} 0x20000 [0,0,0,0]) 0x30000 (List.replicate 16 0)⟩⟩
 
 def finish : MState :=
-  let mem := Silmaril.Process.Memory.install start.memory.bytes 100 [16,0,0,0]
-  let mem := Silmaril.Process.Memory.install mem 200 (2 :: List.replicate 15 0)
+  let mem := Silmaril.Process.Memory.install start.memory.bytes 0x20000 [16,0,0,0]
+  let mem := Silmaril.Process.Memory.install mem 0x30000 ([2,0,4,0,127,0,0,1] ++ List.replicate 8 0)
   ⟨core.write .rax (encodeReturn result), { start.memory with bytes := mem }⟩
 
 def input := operands.pre (.ofMemory start.memory .read)
@@ -114,12 +114,13 @@ example : full.Holds Native.recvfrom start {} input finish output := by
   exact bare_install (select_mem (by decide +kernel : select .syscall 45 = some Native.recvfrom))
     core core {} operands result
 
+def target : ABI.ByteRange := ⟨0x30000,16,by decide⟩
 def peer : ABI.Query Location := ⟨.operand 4,.write,.pointee⟩
 def answer := full.outputs Native.recvfrom {} input output peer
 
-#guard start.memory.readBytes 200 1 != finish.memory.readBytes 200 1
+#guard start.memory.readBytes 0x30000 1 != finish.memory.readBytes 0x30000 1
 #guard (full.inputs Native.recvfrom {} input peer).overlapsMem target == none
-#guard mem answer == ([(200,16)],false)
+#guard mem answer == ([(0x30000,16)],false)
 #guard answer.overlapsMem target == some true
 #guard (output.objects.issues.map Obligation.reason).contains .metadataOverlap
 
@@ -168,3 +169,67 @@ def answer := full.outputs I386.recvmmsg {} input output readBuffer
 #guard (output.objects.issues.map Obligation.reason).contains (.possibleAttempt 1)
 
 end ShortBatch
+
+namespace NativeBatch
+
+-- The second 64-byte mmsghdr straddles a page boundary. Only its
+-- trailing msg_len and padding fall in the read-only page.
+def vec := 0x20f88
+def le64 (n : Nat) : Bytes :=
+  (List.range 8).map fun i => BitVec.ofNat 8 (n >>> (8*i))
+
+def header (ptr : Nat) : Bytes := [0,0,ptr,1,0,0,0,0].flatMap le64
+
+def entryMemory : Silmaril.Process.Memory :=
+  let mem := Silmaril.Process.Memory.install {} vec (header 0x30000 ++ header 0x30010)
+  let mem := Silmaril.Process.Memory.install mem 0x30000 ([0x40000,4,0x50000,4].flatMap le64)
+  let mem := Silmaril.Process.Memory.install mem 0x40000 [0,0,0,0]
+  let mem := Silmaril.Process.Memory.install mem 0x50000 [0,0,0,0]
+  ⟨[⟨0x20000,4096,⟨true,true,false⟩⟩, ⟨0x21000,4096,⟨true,false,false⟩⟩,
+    ⟨0x30000,32,⟨true,false,false⟩⟩, ⟨0x40000,4,⟨true,true,false⟩⟩,
+    ⟨0x50000,4,⟨true,true,false⟩⟩], mem⟩
+
+def operands (s : Signature) : Arguments s :=
+  decode s ⟨s.eax.setWidth 64, fun i => [5,0x20f88,2,0,0][i.val]?.getD 0⟩
+
+def start (s : Signature) : MState :=
+  ⟨install s.mode.entry (encode (operands s)) core, entryMemory⟩
+
+def finish (receive : Bool) : MState :=
+  let mem := Silmaril.Process.Memory.install entryMemory.bytes (vec + 56) [4,0,0,0]
+  let mem := if receive then Silmaril.Process.Memory.install
+      (Silmaril.Process.Memory.install mem 0x40000 [1,2,3,4]) 0x50000 [5,6]
+    else mem
+  ⟨core.write .rax 1, { entryMemory with bytes := mem }⟩
+
+def input (s : Signature) := (operands s).pre (.ofMemory entryMemory .read)
+def output {s : Signature} (r : ReturnValue s) (receive : Bool) :=
+  (operands s).post r (.ofMemory entryMemory .read) (.written entryMemory (finish receive).memory)
+
+def received := output (s := Native.recvmmsg) ⟨1,rfl⟩ true
+def sent := output (s := Native.sendmmsg) ⟨1,rfl⟩ false
+
+example : full.Holds Native.recvmmsg (start Native.recvmmsg) {} (input _) (finish true) received := by
+  apply lift_holds
+  exact bare_install (select_mem (by decide +kernel : select .syscall 299 = some Native.recvmmsg))
+    core core {} (operands _) ⟨1,rfl⟩
+
+example : full.Holds Native.sendmmsg (start Native.sendmmsg) {} (input _) (finish false) sent := by
+  apply lift_holds
+  exact bare_install (select_mem (by decide +kernel : select .syscall 307 = some Native.sendmmsg))
+    core core {} (operands _) ⟨1,rfl⟩
+
+def payload : ABI.ByteRange := ⟨0x50000,4,by decide⟩
+def recvWrites := full.outputs Native.recvmmsg {} (input _) received readBuffer
+def sendReads := full.outputs Native.sendmmsg {} (input _) sent readTable
+
+#guard vec + 64 + 56 == 0x21000
+#guard entryMemory.checkSpan .write (vec + 64) 56 && !entryMemory.checkSpan .write 0x21000 4
+#guard entryMemory.readBytes 0x50000 2 != (finish true).memory.readBytes 0x50000 2
+#guard mem recvWrites == ([(vec,64),(0x40000,4),(vec+64,64),(0x50000,4)],false)
+#guard recvWrites.overlapsMem payload == some true
+#guard sendReads.overlapsMem payload == some true && !sendReads.memory.complete
+#guard (received.objects.issues.map Obligation.reason).contains (.possibleAttempt 1)
+#guard (sent.objects.issues.map Obligation.reason).contains (.possibleAttempt 1)
+
+end NativeBatch
