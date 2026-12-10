@@ -161,7 +161,7 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
 
 private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     owner a w s d p v none := by
-  rcases h with ((arith | word) | basic | structural) | (coll | (l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with ((arith | word) | basic | structural) | coll | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -222,7 +222,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
 
 private theorem step (a : Prepared t) {cs} (h : a.rules.declarationStep w s d p v cs) :
     owner a w s d p v (some cs) := by
-  rcases h with ((arith | word) | basic | structural) | (coll | (l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with ((arith | word) | basic | structural) | coll | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
   · obtain ⟨_, _, _, _, _, _, eq, _, _, _, _, _, _, _, pub, _⟩ := pat
     unfold Pattern.Linker.lhs? at eq

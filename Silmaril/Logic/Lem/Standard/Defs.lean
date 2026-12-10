@@ -40,10 +40,24 @@ def Prepared.sourceRules (p : Prepared t) : Rules :=
   let sites := (Directives.Linker.OrderingTokens.rules t).union (Directives.Linker.rules t) rfl
   let directives := sites.union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
-  let exprs := (Library.Collections.rules p.collections t).union (p.coreRules.union p.termRules rfl) rfl
-  exprs.union declarations rfl
+  (p.coreRules.union p.termRules rfl).union declarations rfl
 
-def Prepared.rules (p : Prepared t) := p.primitiveRules.union p.sourceRules rfl
+def Prepared.fullRules (p : Prepared t) :=
+  p.primitiveRules.union ((Library.Collections.rules p.collections t).union p.sourceRules rfl) rfl
+
+/-- Declaration-only components add no expression or step cases. Keep
+the rule for expression inversion independent of the external catalogues. -/
+def Prepared.rules (p : Prepared t) :=
+  let terms := p.numbers.rules.union p.sourceRules rfl
+  { p.fullRules with expression := terms.expression, step := terms.step }
+
+def Prepared.sourcePart (p : Prepared t) : Component p.fullRules p.rules p.types where
+  rules := by
+    refine ⟨rfl, ?_, by intros; assumption, ?_⟩ <;> intros <;>
+      rcases ‹_ ∨ _ ∨ _› with ((no | no) | no | no) | no | ok <;> first | exact .inr ok | contradiction
+  declarationStep := by intros; assumption
+  notes := .id
+  primitives := (Component.refl (D := p.types) p.fullRules).primitives
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -67,10 +81,13 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
   let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
-  let exprs := Library.Collections.over p.collections p.expressions p.classPart
+  let source := p.expressions.combine declarations rfl
+  let cls : Component (Classes.Adapter.rules t) p.sourceRules p.types :=
+    p.classPart.trans (by unfold Prepared.sourceRules; apply Component.left)
+  let exprs := Library.Collections.over p.collections source cls
   let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
   let prim := (p.numberAdapter.combine p.wordDispatch p.selected.symm).combine basic rfl
-  prim.combine (exprs.combine declarations rfl) rfl
+  fun _ i => (prim.combine exprs rfl) _ (p.sourcePart.trans i)
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -96,7 +113,9 @@ abbrev Linked.development (d : Linked t ss) := d.source.development
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
 theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules := by
-  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inr (.inl (.inr (.inr (.inl (.inl (.inl (.inr (by assumption))))))))
+  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros
+  case refine_2 => right; right; exact .inl (.inr (.inl (.inl (.inl (.inr (by assumption))))))
+  all_goals right; exact .inl (.inr (.inl (.inl (.inl (.inr (by assumption))))))
 
 /-- Resolve a public family even when a size cannot be inferred from its type. -/
 def Linked.specialize (d : Linked t ss) (path : Surface.Path) (sizes : List Nat) (args : List (Ty 0))
