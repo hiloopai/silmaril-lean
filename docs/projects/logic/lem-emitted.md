@@ -239,7 +239,9 @@ The first command needs only the repository toolchain. The
 ocamlfind, checks the [HOL4 revision][holpin] and [Isabelle2026][isapin]
 on `PATH`, and prints SHA-256 hashes of the generated files. Each flag
 can be used separately. An optional positional argument specifies a local
-Lem repository from which to fetch the same pin.
+Lem repository from which to fetch the same pin. For a partial HOL4
+build, run `../../bin/Holmake ternaryComparisonsTheory.uo` in
+`HOL/src/sort` first.
 
 The replay loads the emitted definitions and checks the resulting
 theorems. HOL4 replaces the auxiliary testing helper with a kernel proof
@@ -249,13 +251,26 @@ reproves the stored proposition by simplification, checks the conclusion
 and audits the new proof for oracles and hypotheses. The original
 Isabelle theories are unchanged.
 
+The replay also generates and loads the complete pinned `Bool`,
+`Basic_classes` and `Function` libraries, with auxiliary output enabled
+only for the client. The Isabelle imports use the replay's
+`LemEmitted` session. All four native observations must match the
+fields of the projected example. The [full-link test][full] runs
+`Standard.linkSources` on these entire files and the client, checks
+the definition jobs, equality installation and foreign site, and runs
+`validateSymbols` on those same observations. It also checks rejection
+of the wrong specialization and reversed comparison. The [test
+predicate supply][logical] is provably equal to `fullPredicates` and
+has no external evaluator. The checker needs syntax only.
+
 The Lean theorem begins at the fields. Native parsing, kernel access,
 the ML readers and the external byte comparison are outside that proof.
 A fabricated readback alone gives no evidence about a file. The replay
 compares the actual readback with the kernel-checked fields. It also
-runs the executable validator on the list readback. The curry link uses
-noncomputable full predicates, so its validation is done by the Lean
-kernel at the exact fields. Use the replay only on trusted scripts, since native
+runs the executable validator on the list readback. The concrete Lean
+model and equation proofs for `curry` use the projected sources.
+The complete library link is an executable regression. Use the replay
+only on trusted scripts, since native
 theories can execute ML. This check covers individual observations.
 It does not establish correctness of Lem's printer, arbitrary imported
 theories or all output declarations. The specialization checks cover
@@ -294,6 +309,8 @@ conditions.
 [holml]: ../../../tests/lem/emitted/observe.sml
 [isaml]: ../../../tests/lem/emitted/Readback.ML
 [run]: ../../../tests/lem/emitted.py
+[full]: ../../../tests/lem/emitted/Full.lean
+[logical]: ../../../tests/lem/library/numbers/Logical.lean
 [list]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L14-L40
 [holpin]: https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f
 [isapin]: https://isabelle.in.tum.de/repos/isabelle/rev/096842708b28

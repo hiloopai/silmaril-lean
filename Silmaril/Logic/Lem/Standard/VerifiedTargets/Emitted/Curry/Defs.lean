@@ -79,6 +79,17 @@ def claimFields : Fields :=
   [profile isa, "claim", client isa ++ "Auxiliary", "different", "bool", "app", "app", "const"] ++
     testName isa ++ typeFields binary.body ++ ["true", "false"]
 
+/-- Resolve the same six instances in the projected or complete library. -/
+def tableFor (w : Elaboration.World)
+    (lib : w.frag.Const scheme) (test : w.frag.Const binary) (eq : w.frag.Const Op.structural.scheme) :
+    ImportsTable w.frag :=
+  let pair : (Fin 3 → Ty 0) → Ref w.frag 0 := fun σ => ⟨pairScheme, w.data _ .pair, fun i => σ i.castSucc⟩
+  ⟨fun r => if r.scheme = pairScheme then pairName isa
+    else if r.scheme = Op.structural.scheme then eqName isa
+    else if r.scheme = scheme then curryName isa else testName isa,
+    [pair args, pair distinctArgs, ⟨_, eq, fun _ => bits⟩, ⟨_, lib, args⟩,
+      ⟨_, lib, distinctArgs⟩, ⟨_, test, Fin.elim0⟩]⟩
+
 noncomputable section
 
 def project := files.standardWith (target isa) (some fullPredicates) (by cases isa <;> decide +kernel)
@@ -105,9 +116,7 @@ def curryRef (σ := args) : Ref (world isa).frag 0 := ⟨_, (curry isa).symbol, 
 def testRef : Ref (world isa).frag 0 := ⟨_, (test isa).symbol, Fin.elim0⟩
 
 def table : ImportsTable (world isa).frag :=
-  ⟨fun r => if r.scheme = pairScheme then pairName isa else if r.scheme = Op.structural.scheme then eqName isa
-    else if r.scheme = scheme then curryName isa else testName isa,
-    [pairRef isa, pairRef isa distinctArgs, eqRef isa, curryRef isa, curryRef isa distinctArgs, testRef isa]⟩
+  tableFor isa (world isa) (curry isa).symbol (test isa).symbol (comparison isa).symbol
 
 def check {A : Ty 0} (s : Subject (build isa) A) (r : Selection) (xs : Fields) (expand := false) :=
   validateSymbols s r (table isa) (.id _) xs expand
