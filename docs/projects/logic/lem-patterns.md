@@ -320,6 +320,7 @@ values. A label or a successful type check supplies no proof of an assertion.
 | `C.clauseBody fuel locals name a bs` | Check a group of parsed function clauses at the complete type `a`. `C.clauses` takes a parameter telescope and a result type instead. |
 | `definition before after fuel key ns spec rhs` | Consume the four fields of a layout definition job. Return a fresh definition with evidence of successful synthesis and signature agreement. Extend the world with `d.val.extension`. |
 | `admit R locals a r body rows span` | Use a different expression checker as the body callback. Return a `Matrix` with the exact arm correspondence and semantic coverage, or a source diagnostic. |
+| `admitWith R locals a r body rows span` | Give the body checker the original pattern of each arm. `RowMatrix.winner` recovers that pattern, body and environment at the first matching index. |
 
 `match` and local `let` check the input in the preceding scope.
 `function` checks the original arms. `fun` and named clauses pack multiple
@@ -528,16 +529,64 @@ recovers it from the source judgment. `Expression.Rows.tuple_lengths`
 gives equality for two tuple rows. `Rows.agree` and
 `TupleArity.component_iff` apply to nested positions.
 
-The check does not reconstruct grouping from imported values, expand
-type aliases, identify alternate spellings of constructors or fields,
-or infer the source arity of an argument from its Core type. A single
-pattern can still conflict with a declaration whose grouping was erased.
-The matching laws at a known Core type use the right-associated layout.
+The positional check does not expand type aliases or identify alternate
+spellings of constructors or fields. The standard linker also carries
+source grouping from signed values and local binders. When the grouping
+is unknown, a single pattern can still conflict with the original
+declaration. Core matching uses the right-associated layout.
 
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
 `start + i` in the original vector. The example uses Core's sized `Fin k`
 function carrier. Segment bindings keep their vector type.
+
+### Grouping in individual arms
+
+The two occurrences of `x` in this definition have the same Core type.
+The first arm binds a flat triple, and the second binds a pair whose
+last component is a pair.
+
+```lem
+val pick : (bool * (bool * bool * bool) * (bool * (bool * bool))) -> bool
+let pick p = match p with
+  | (true,x,_) -> match x with (_,v,_) -> v end
+  | (_,_,x) -> match x with (_,(_,v)) -> v end
+end
+```
+
+The [kernel example](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Tests.lean)
+proves that the linked function returns the middle component of the
+first payload on `true` and the last component of the second on `false`.
+Both rows match on `true`.
+
+`Linker.expressionHookKeys` uses the common `RecurKeys` callback.
+For a match or local let, it reads the input key in the preceding scope.
+For a function it consumes one arrow per parameter. It passes the
+remaining result key to every body, including unreachable arms. When
+an overloaded body prevents joint inference, a monotype proposed for
+the scrutinee alone can guide the same recursive check. The grouped
+checker retries only when it can recover a key at the proposed type.
+In particular, a list literal with several elements must have a common
+group even when the row supplies an annotation.
+
+[`Linker.Keys.Projects`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Defs.lean)
+describes binder positions through aliases, annotations, tuples, cons
+and list patterns. [`Hints.origin` and `suffix`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Thms.lean)
+show that a key for a new slot has a path in this row and lowers to
+that slot's carrier. Old slots follow the common linker's forwarding
+rule. A shadowed spelling cannot supply a missing key. A pattern
+annotation alone cannot establish the grouping of an unknown scrutinee.
+Constructor payloads and record fields with ambiguous grouping still
+need separate source information.
+
+For simultaneous file bindings, `Destructured.grouped` records
+[`Keys.Supported`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Declaration.lean)
+for every resolved binder. Each key promised by a local signature must
+match the complete monomorphic scheme. An ambiguous carrier requires
+grouping evidence for the preceding RHS and a projection from its key.
+An unsigned binder receives no new scheme key. These checks supplement
+the first-match and simultaneous-value rules. They do not establish
+grouping for arbitrary inferred expressions.
 
 ## What is proved
 
@@ -673,6 +722,11 @@ Its Lean client supplies equality by mutual inequality on naturals and
 by recursive comparison of byte codes on strings. The OCaml replay uses
 the original library instances. The Lean client imports selected scalar
 declarations and runs all six assertions without modifying their text.
+
+The [grouping replay](../../../tests/lem/PatternKeys.lean) links two signed
+values before checking the client with `Standard.linkAfter`. It compares
+seven observations and eleven type errors. The OCaml input concatenates
+the value and client declarations in that order.
 
 [chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170
 [curry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L48-L56

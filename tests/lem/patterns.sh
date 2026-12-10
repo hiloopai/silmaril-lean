@@ -161,8 +161,8 @@ echo "Three simultaneous bindings agree through the standard file linker."
 
 # Replay selected declarations with the complete Bool file. Check the same
 # assertions against the complete OCaml library and its own instances.
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests
-for client in PatternTuples PatternComparisons PatternOffsets; do
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests +Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
+for client in PatternTuples PatternComparisons PatternOffsets PatternKeys; do
   mkdir "$work/$client"
   lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "$lem/library"
   emit=(--client)
@@ -184,7 +184,9 @@ for client in PatternTuples PatternComparisons PatternOffsets; do
 done
 
 # Check that each negative example parsed and failed during type checking.
-lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternTuples.lean --conflicts "$work"
+for client in PatternTuples PatternKeys; do
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" --conflicts "$work"
+done
 (
   cd "$work"
   for file in conflict*.lem; do
