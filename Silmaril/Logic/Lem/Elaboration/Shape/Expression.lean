@@ -24,11 +24,15 @@ inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
       (∀ i, TupleShape.clear (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
   | paren {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
   | block {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
-  | typed {e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ (.typed e t) a
+  | typed {e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
+      Grouping w ns ps ls Γ δ (.typed e t) a
+  | list {e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
+      (∀ i, Grouping w ns ps ls Γ δ (es.get i).val a) → Grouping w ns ps ls Γ δ (.list (e :: es)) (.list a)
   | tuple {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
       2 ≤ es.length → (∀ i, Grouping w ns ps ls Γ δ (es.get i).val (ks i)) →
       Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
-  | app {f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ (.app f x) b
+  | app {f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ x.val a →
+      Grouping w ns ps ls Γ δ (.app f x) b
   | binop {l op r a} : Grouping w ns ps ls Γ δ (operatorApp l op r) a →
       Grouping w ns ps ls Γ δ (.binop l op r) a
   | ite {c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
@@ -97,7 +101,19 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
     | .ident p => reference w ns ps ls Γ δ p a
     | .paren t => (go t.val a).map fun x => ⟨x.val, .paren x.property⟩
     | .block t => (go t.val a).map fun x => ⟨x.val, .block x.property⟩
-    | .typed _ t => (annotation ns ps fuel t a).map fun x => ⟨x.val, .typed x.property⟩
+    | .typed e t => do
+      let ⟨k, hk⟩ ← annotation ns ps fuel t a
+      let ⟨x, hx⟩ ← go e.val a
+      if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
+    | .list (h :: ts) => do
+      let .list b := a | none
+      let ⟨x, hx⟩ ← go h.val b
+      let rest ← (gather (α := fun i : Fin ts.length => PLift (Of w ns ps ls Γ δ (ts.get i).val x))
+        fun i => do
+          let some y := go (ts.get i).val b | reject default "unknown list element grouping"
+          if eq : y.val = x then return ⟨eq ▸ y.property⟩
+          else reject default "conflicting list element grouping").toOption
+      pack a _ (Grouping.list hx fun i => (rest i).down)
     | .tuple es =>
       if width : 2 ≤ es.length then do
         let ts ← split es.length a
@@ -109,12 +125,15 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
         let ks := fun i => (xs i).val
         pack a _ (Grouping.tuple ks width fun i => (xs i).property)
       else none
-    | .app f _ => do
+    | .app f arg => do
       let ty ← headType w ns ps ls Γ fuel f.val
       let x ← go f.val ty
       have h : Grouping w ns ps ls Γ δ f.val x.val.val := x.property
       match key : x.val.val with
-      | .arr _ v => pack a v (Grouping.app (key ▸ h))
+      | .arr u v => do
+        let t ← go arg.val (TupleShape.lower u)
+        have ht : Grouping w ns ps ls Γ δ arg.val t.val.val := t.property
+        if agree : t.val.val = u then pack a v (Grouping.app (key ▸ h) (agree ▸ ht)) else none
       | _ => none
     | .binop l op r => (go (operatorApp l op r) a).map fun x => ⟨x.val, .binop x.property⟩
     | .ite _ t f => do
@@ -163,6 +182,8 @@ def domainKey (ns : Namespace) (ps : List String) (fuel : Nat) (p : Surface.Patt
   let ann := (simple p).bind Prod.snd
   let written := ann.bind fun t => (annotation ns ps fuel t a).map Subtype.val
   let given := expected.bind (keyAt a)
+  if !TupleShape.clear a && ann.isSome && written.isNone then
+    reject p.span "unknown tuple grouping on parameter"
   if let some k := written then
     if given.any (fun x => decide (k.val ≠ x.val)) then reject p.span "conflicting tuple grouping on parameter"
   return written <|> given

@@ -73,10 +73,15 @@ private def annotated : Sources := [
   ("base.lem", "module Product = struct
     let choose (f : 'z -> bool) (x : 'z) (y : 'a) (n : 'a) : 'a =
       let keep (v : 'a) = v in if f x then keep y else n
+    val triple : bool -> list bool -> bool -> bool * list bool * bool
     let triple x y z = (x,y,z)
     val consume : bool * list bool * bool -> bool
     let consume xs = true
     end")]
+
+-- The carrier alone cannot witness the grouping of the unsigned export.
+#guard fails (annotated.map fun (file, text) => (file, text.replace
+  "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")) "unknown source tuple grouping"
 
 private def grouped (client : String) : Sources := [
   ("client.lem", "import Middle module P = Middle.M " ++ client),
@@ -196,6 +201,11 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (grouped "let id x = x let bad = ((id P.y) : bool * bool * bool)", "tuple grouping"),
+  (grouped "let inferred = P.y let bad = (inferred : bool * bool * bool)", "tuple grouping"),
+  (grouped "let inferred = P.y val bad : bool * bool * bool let bad = inferred", "tuple grouping"),
+  (grouped "let id x = x val z : bool -> bool * bool * bool let z b = id P.y", "tuple grouping"),
+  (grouped "let z = ([P.copy; P.y] : list (bool * bool * bool))", "tuple grouping"),
   (grouped "val z : bool * (bool * bool) let z = P.copy", "tuple grouping"),
   (grouped "let z = (P.y : bool * bool * bool)", "tuple grouping"),
   (grouped "assert bad : P.use true P.y", "tuple grouping"),
