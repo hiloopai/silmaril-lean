@@ -55,15 +55,15 @@ theorem closeGround_iff {δ : Core.TyEnv n} (σ : Fin n → Ty O 0)
           exact h (fun i => ρ i.succ) (ρ 0)
         · exact fun h ρ x => h (Fin.cases x ρ)
 
-theorem assertion_iff (std : Standard B N.families) (globals : Agrees L M N)
-    (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) :
+theorem assertion_uses (std : Standard B N.families)
+    (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) (ok : OnUses (AgreesAt L M N σ) p.body) :
     (room S).Sat (.mk N) (assertion L p σ) ↔
       ∀ ρ, p.body.eval M (params N.families σ) ρ = true := by
   unfold assertion
   erw [quantify_subst σ p.ctx (fun _ v => translate L p.body v)]
   apply closeGround_iff σ (value_ty std σ)
   intro Δ v ρ η vars
-  exact Iff.of_eq (congrArg (· = true) (eq_of_heq (eval_translate std globals σ p.body v ρ η vars)))
+  exact Iff.of_eq (congrArg (· = true) (eq_of_heq (eval_uses std σ p.body ok v ρ η vars)))
 
 variable {H : Families O}
 
@@ -134,9 +134,9 @@ theorem reflect (sep : B.Separated) (inj : Function.Injective L.name)
   obtain ⟨G, st, hδ⟩ := assign std P δ
   obtain ⟨N, rfl, globals⟩ := realize st inj M.terms
   subst δ
-  apply (assertion_iff st globals p P.args).1
+  apply (assertion_uses st p P.args (globals.uses _ _)).1
   apply h
   rintro _ ⟨q, hq, σ, rfl⟩
-  exact (assertion_iff st globals q σ).2 (hM q hq _)
+  exact (assertion_uses st q σ (globals.uses _ _)).2 (hM q hq _)
 
 end Silmaril.Proofs.Logic.HOL4.FromLem

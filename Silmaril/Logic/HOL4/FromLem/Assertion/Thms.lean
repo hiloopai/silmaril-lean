@@ -16,12 +16,18 @@ variable {O : TypeOps} {S : Signature O} {B : Library O} {F : Core.Fragment}
 variable {types : Core.TypeModel}
 variable {G : Families O} {n : Nat} {L : Link B F S} {M : Core.Model F} {N : Model S}
 
+theorem assertion_uses (std : Standard B N.families)
+    (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) (ok : OnUses (AgreesAt L M N σ) p.body) :
+    (room S).Sat (.mk N) (assertion L p σ) ↔
+      ∀ ρ, p.body.eval M (params N.families σ) ρ = true :=
+  Proofs.Logic.HOL4.FromLem.assertion_uses std p σ ok
+
 /-- Exact satisfaction at one type assignment, for all local environments. -/
 theorem assertion_iff (std : Standard B N.families) (globals : Agrees L M N)
     (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) :
     (room S).Sat (.mk N) (assertion L p σ) ↔
       ∀ ρ, p.body.eval M (params N.families σ) ρ = true :=
-  Proofs.Logic.HOL4.FromLem.assertion_iff std globals p σ
+  assertion_uses std p σ (globals.uses σ p.body)
 
 /-- Mathematical supply of fresh names for a model argument. This does
 not compute names for export to an SML script. -/
