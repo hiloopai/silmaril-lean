@@ -11,7 +11,9 @@ namespace Silmaril.Calculi.ForspElgot.Proofs
 open Forsp Elgot
 open ForspTyped.Partial (Boundary)
 
-variable {S D P E K W : Type} {m : Type → Type}
+universe u
+
+variable {S D P E K W : Type} {m : Type → Type u}
 variable [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotMonad m]
 variable [DecidableEq S] [EnvOps S (Obj S D P) E] [StackOps (Obj S D P) K]
 variable (rules : Rules S W) (h : HandlerM m S D P E K W)

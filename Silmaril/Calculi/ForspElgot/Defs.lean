@@ -11,7 +11,9 @@ namespace Silmaril.Calculi.ForspElgot
 
 open Forsp Elgot
 
-variable {S D P E K W : Type} {m n : Type → Type}
+universe u v
+
+variable {S D P E K W : Type} {m : Type → Type u} {n : Type → Type v}
 
 /-- Both alternatives retain the complete final store. On lists this is
 definitionally the outcome used by `ForspTyped.Partial`. -/
@@ -24,7 +26,7 @@ def classify : Result S D P E K W → Outcome S E K W ⊕ Config S D P E K W
   | .error e st => .inl (.error (e, st))
 
 /-- Errors live inside the state transformer, so failing preserves changes. -/
-abbrev EvalM (S E K W : Type) (m : Type → Type) :=
+abbrev EvalM (S E K W : Type) (m : Type → Type u) :=
   ExceptT (Fault S) (StateT (Store E K W) m)
 
 /-- The raw result of a stateful command. -/
@@ -48,7 +50,7 @@ def after [Monad m] (k : Store E K W → m (Outcome S E K W)) :
   | .error e => pure (.error e)
 
 /-- A monad morphism preserving the chosen iteration. No injectivity is required. -/
-structure IterHom (m n : Type → Type) [Monad m] [Monad n] [Iterate m] [Iterate n] where
+structure IterHom (m : Type → Type u) (n : Type → Type v) [Monad m] [Monad n] [Iterate m] [Iterate n] where
   map {A : Type} : m A → n A
   map_pure {A : Type} (a : A) : map (pure a) = pure a
   map_bind {A B : Type} (x : m A) (k : A → m B) :

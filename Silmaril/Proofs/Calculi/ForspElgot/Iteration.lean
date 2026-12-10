@@ -9,7 +9,9 @@ namespace Silmaril.Calculi.ForspElgot.Proofs
 
 open Elgot
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotMonad m]
+universe u
+
+variable {m : Type → Type u} [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotMonad m]
 variable {A B C D : Type}
 
 theorem iter_uniform (f : A → m (B ⊕ A)) (g : C → m (B ⊕ C)) (i : A → C)

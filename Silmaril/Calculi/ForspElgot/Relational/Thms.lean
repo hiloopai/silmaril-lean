@@ -13,6 +13,8 @@ namespace Silmaril.Calculi.ForspElgot
 open Forsp Elgot
 open scoped Elgot.Nondet
 
+universe u
+
 variable {S D P W : Type} [DecidableEq S] (rules : Rules S W) (spec : PrimSpec S D P W)
 
 /-- Soundness and completeness for finite terminal runs, including errors.
@@ -24,7 +26,7 @@ theorem mem_denoteConfig (c : ListConfig S D P W) (o : ForspTyped.Partial.Outcom
 
 /-- An iteration-preserving observation into the powerset monad suffices,
 provided it interprets each primitive as exactly the specified replies. -/
-theorem observed_denoteConfig {m : Type → Type} [Monad m] [Iterate m]
+theorem observed_denoteConfig {m : Type → Type u} [Monad m] [Iterate m]
     (φ : IterHom m SetM) (h : HandlerM m S D P (Env S D P) (Stack S D P) W)
     (agree : φ.handler h = relational spec)
     (c : ListConfig S D P W) (o : ForspTyped.Partial.Outcome S D P W) :

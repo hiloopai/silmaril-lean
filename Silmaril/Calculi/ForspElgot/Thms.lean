@@ -12,7 +12,9 @@ namespace Silmaril.Calculi.ForspElgot
 open Forsp Elgot
 open ForspTyped.Partial (Boundary)
 
-variable {S D P E K W : Type} {m n : Type → Type}
+universe u v
+
+variable {S D P E K W : Type} {m : Type → Type u} {n : Type → Type v}
 variable [Monad m] [Iterate m] [DecidableEq S] [EnvOps S (Obj S D P) E] [StackOps (Obj S D P) K]
 variable (rules : Rules S W) (h : HandlerM m S D P E K W)
 
