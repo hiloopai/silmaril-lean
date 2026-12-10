@@ -1,0 +1,183 @@
+# Symbolic lengths and vector expressions in Lem
+
+[Numeric](../../../Silmaril/Logic/Lem/Numeric.lean) checks a length-polymorphic
+body once. A caller can specialize it at any natural-number assignment that
+satisfies its ranges. Ordinary type parameters remain polymorphic in Core.
+
+```lem
+val head : forall 'a ''w. ''w >= 1 => vector 'a ''w -> 'a
+let head v = v.[0]
+```
+
+Here the type of `v` contains both a type variable and a length variable.
+The range proves that element zero exists. At width zero specialization fails.
+At width two the resulting Core scheme still quantifies over the element type.
+
+## Symbolic types and length solving
+
+[Numeric.Ty n k](../../../Silmaril/Logic/Lem/Numeric/Defs.lean) puts
+[Core.NumExpr](../../../Silmaril/Logic/Lem/Core/Families/Defs.lean) in every
+numeric slot of a nominal head, including nested applications. The two
+indices count type and length parameters. `Scheme n k` quantifies both at
+rank one and carries equalities and weak inequalities. `Ty.erase` evaluates
+length syntax and retains the head, numeric values and type arguments.
+
+The [specialization laws](../../../Silmaril/Logic/Lem/Numeric/Thms.lean)
+hold for arbitrary substitutions. `Scheme.specialize?_subst` equates staging
+through open numeric expressions with direct specialization, including failure.
+`Ty.erase_subst` also handles simultaneous type substitution. For any
+`Core.TypeModel`, `Ty.denote_erase` and `Ty.denote_subst` preserve the entire
+pointed interpretation. The [source admission theorem](../../../Silmaril/Logic/Lem/Numeric/Source/Thms.lean)
+equates successful specialization with truth of all the named source ranges
+under the supplied environment. It requires a `Source.Specifies` derivation.
+
+The [solver](../../../Silmaril/Logic/Lem/Numeric/Solver/Defs.lean) uses Lean's
+commutative ring normalizer over signed differences. Each variable denotes a
+natural number. A polynomial with nonnegative coefficients is nonnegative.
+
+| Operation | Guarantee on success |
+| --- | --- |
+| `proves cs (.le a b)` | For every assignment satisfying `cs`, `a ≤ b`. Check the coefficients of `b − a`, optionally after subtracting one oriented premise. Test equality in both directions. |
+| `compatible cs a b` | The erased Core types agree for every such assignment, including all nominal slots. |
+| `width? cs start stop hint` | The hinted or synthesized polynomial is the unique natural width satisfying `start + width = stop`. |
+| `solve? cs eqs` | Each pair relates a callee size to a caller size. At every admitted caller assignment, the returned polynomials evaluate to the unique solution of **all** pairs. |
+
+For each formal parameter, `solve?` looks for an equation whose left side is
+a constant plus a positive constant times that parameter. Evaluations at zero
+and a unit assignment propose the coefficients. Polynomial equality verifies
+the affine shape. Division of the proposed difference gives a candidate.
+Substitution and a second check cover every equation, including nonlinear
+ones. [The proofs](../../../Silmaril/Logic/Lem/Numeric/Solver/Thms.lean)
+trust neither the probes nor the candidate. A missing independent pivot,
+inexact division or a consequence requiring several premises can cause failure.
+Failure of open search means unknown. Polynomial expansion can be large.
+There is no general satisfiability test or principal numeric inference claim.
+A scheme with inconsistent ranges has no admitted instance.
+
+## Source and linker interface
+
+1. After layout and target selection, use [Source.signature](../../../Silmaril/Logic/Lem/Numeric/Source/Defs.lean)
+   on the parsed specification. It partitions parameters in source order within
+   each kind and returns a `Specifies` proof. The initial namespace recognizes
+   `vector element length`, `bit`, ordinary built-ins, lists, pairs and arrows.
+   Ranges use `=` and `>=`. Class constraints require separate elaboration.
+2. Supply [Source.Globals](../../../Silmaril/Logic/Lem/Numeric/Source/Expression.lean)
+   for the visible, resolved instances. `Global.ofEntry` lifts an ordinary
+   linker entry. For a numeric declaration, choose type arguments and supply
+   a numeric substitution, optionally from `solve?`. `Scheme.use?` checks
+   every substituted range. `use?_spec` identifies the resulting Core symbol
+   and its type arguments at every admitted size.
+3. Use `Elaboration.bindingRhs` and [Source.check](../../../Silmaril/Logic/Lem/Numeric/Source/Check.lean).
+   The result includes a derivation of `Source.Lowers`. The scoped fragment
+   supports variable binders, application, annotations, grouping, booleans,
+   bits, length variables, vector literals, indexing and slicing. Empty
+   literals need an element type. Unsupported forms and unproved obligations
+   report source spans. Overloaded numerals, including active `0b` and `0x`
+   tokens, require a numeral instance. A linker can also insert checked Core
+   subterms directly at `Expr.leaf`.
+4. [Scheme.body?](../../../Silmaril/Logic/Lem/Numeric/Link/Defs.lean) returns
+   a concrete scheme and `Elaboration.Body`. Alternatively, `Scheme.definitions`
+   supplies a conservative Core batch over **all** admitted instances. Its
+   identities retain the assignment even when the type alone cannot recover
+   it, as in `val size : forall ''n. nat`. The [model law](../../../Silmaril/Logic/Lem/Numeric/Link/Thms.lean)
+   identifies each added symbol with the independently interpreted body.
+
+These are explicit hooks. [File linking](lem-elaboration.md) still owns
+canonical names, freshness, imports and target restrictions. Its default
+entry point does not automatically dispatch to this checker. User-defined
+constructor profiles, class dictionaries, unrestricted patterns and collection
+of numeric equations from arbitrary applications require that integration.
+[Rank-one inference](lem-inference.md) can check ordinary instances after
+specialization.
+
+## Vector and word semantics
+
+The [initial environment][initial] gives `bit` its own nominal head and
+`vector` one type slot followed by one length slot. `Vector.types T` interprets
+a bit by a Boolean and a vector by a function on `Fin width`. It preserves
+the caller's interpretation of other heads. [Vector.family and info?](../../../Silmaril/Logic/Lem/Numeric/Vector/Thms.lean)
+supply the positional operations and laws for the [pattern resolver](lem-patterns.md).
+
+- A literal has its source length and order. Element access requires `i < width`.
+- A slice requires `lo ≤ hi ≤ width`. Position `j` reads position `lo + j`,
+  with `j < hi − lo`. The equation `lo + count = hi` excludes reversed
+  endpoints and permits the full vector and an empty slice at the end.
+- [Word.bits](../../../Silmaril/Logic/Lem/Numeric/Word/Thms.lean) is an
+  injective LSB-first view of `BitVec w`. [Machine_word.word_extract][word]
+  uses inclusive endpoints. For `lo ≤ hi < w`, `eval_extract` proves agreement
+  at count `hi − lo + 1`. `extract_concat` proves the library's three-way
+  split and reassembly for every 16-bit input. These laws concern fixed-size
+  views. `mword 'a` has a type parameter and a separate `Size` mechanism.
+
+[Expr.eval_lower](../../../Silmaril/Logic/Lem/Numeric/Expression/Thms.lean)
+equates Core evaluation with direct positional semantics. It requires an
+admitted assignment and scheme-preserving inclusions whose model reducts
+agree with `Core.Data.model` and `Vector.model T`. It works for every type
+environment and local valuation. [Expr.hol_eval_iff and hol_sound](../../../Silmaril/Logic/Lem/Numeric/ToHOL/Thms.lean)
+give exact evaluation in induced internal HOL models and transfer a kernel
+proof with true premises at the chosen assignment. All-size consequence
+requires certificates for all admitted assignments.
+
+## Upstream and foreign targets
+
+The reference is [rems-project/lem at 3802cb04][lem]. Its [Ott rules][ott]
+give strict index and slice bounds and width `hi − lo`. The
+[implementation][checker] uses [weak bounds][range] for both operations.
+The embedding takes the strict element bound required by array access and
+the implementation's weak slice bounds. It makes no equivalence claim for
+upstream acceptance or generated target code.
+
+| Target | Evidence and remaining obligation |
+| --- | --- |
+| OCaml | The [rewrite][trans] passes both endpoints. The [helper][ocaml] calls `Array.sub` with a start and a count. Link the missing vector helpers, convert the endpoint to a count, preserve lengths in the array representation and check integer bounds. The [word helper][ocamlword] passes `i+1` as a bit count in `word_getBit`, so single-bit behavior also needs checking. |
+| HOL4 and Isabelle/HOL | Provide a realized vector family and primitive laws. [Machine_word][word] maps extraction to HOL4's high/low order and Isabelle's low offset with width from the result type. Prove the required positive width, size interpretation, result width and bit order for each target. |
+| Coq | The [printer][coq] emits `vector_index` and `vector_slice`. Their definitions and laws, including endpoint conversion and bounds, need independent justification. |
+
+## Reproduction
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Tests'
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
+python3 tests/lem/numeric.py
+```
+
+The [regressions](../../../Silmaril/Logic/Lem/Numeric/Tests.lean) parse whole
+files, specialize, recheck in Inference, and evaluate Core definitions.
+Two [upstream bindings][fixture] have added signatures. The optional
+[replay](../../../tests/lem/numeric.py) checks their text, runs Lem's identity
+backend on 14 inputs and probes the standalone OCaml helper. It needs Git,
+Python 3, OCaml, ocamlbuild, ocamlfind and Zarith. A local Lem Git checkout
+can be supplied as its argument.
+
+Nine acceptance decisions agree. Lem accepts the unsafe `atEnd` and rejects
+`nth`, `cut`, `pick` and the explicitly specified `test19` on constraints.
+The embedding proves those four safe. The OCaml backend cannot resolve
+`Vector.vector_slice` in the standalone `middle` example. The replay checks
+that failure and the difference between passing endpoint 2 and count 1.
+These observations cover the given fixtures. They do not certify the parser,
+the other backends or an external prover.
+
+| Reference file | SHA-256 |
+| --- | --- |
+| [`src/initial_env.ml`][initial] | `f5f8ef9131b7233a9b8c349d90a3e2c4b0fb6d9afe5bb988583e70f56e87f4b8` |
+| [`language/lem.ott`][ott] | `63772b4c842d34e76cffb76b9a27ea75afe6605f163187db5977a13a66bdde43` |
+| [`src/typecheck.ml`][checker] | `c47e5d1b50a4cd1765178f307405144eb3be8ddb03d23b8cd044e0085ea00ff0` |
+| [`src/types.ml`][range] | `1dd86f658e7e6fa9ab14624525bcb256c73127e20eb3107c81a465a727dd522f` |
+| [`library/machine_word.lem`][word] | `26b102c08b60002a26aa6443024a39aab900c23b5b02f7a26d00105cd8a730dd` |
+| [`src/trans.ml`][trans] | `e9f209712968fc3d81bd2983b9cdddee169afda3446a5ec1d0f2575c2bc6f3bf` |
+| [`ocaml-lib/vector.ml`][ocaml] | `733fd600992f369678c6215d1da9f47ce996b6725302b4c53945244d5edcf458` |
+| [`ocaml-lib/lem.ml`][ocamlword] | `57eea40283e308feaa25540f546053446621383131f9094dcd72f826a32fcbee` |
+| [`src/coq_backend.ml`][coq] | `5e36a76f67732453443de12cb0718cc995ed8431f62c9d757a736d1f58247bee` |
+| [`tests/ident_backend/basic_type.lem`][fixture] | `a14179d262ccd3defc471f4bbc223a52ef3060a24eae31e28f391c14b27ed96e` |
+
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[initial]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/initial_env.ml#L67-L87
+[ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L2105-L2120
+[checker]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1355-L1382
+[range]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1508-L1514
+[word]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1448-L1508
+[trans]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L1041-L1072
+[ocaml]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/vector.ml#L29-L35
+[ocamlword]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/lem.ml#L194-L202
+[coq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/coq_backend.ml#L992-L1005
+[fixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L35-L51
