@@ -12,6 +12,7 @@ import urllib.request
 REV = "adc218676eef25575469234709c2d87185ca223a"
 ROOT = "Silmaril.Machine.ArchFragment.X86.StateImage"
 HEADERS = {
+    "arch/x86/include/asm/fpu/types.h": "6d4584fbeed4ddb914564f36bac4f5d4da9658c8845852d501ad6eed53889bd0",
     "arch/x86/include/asm/ptrace.h": "06fb684678105d2ba00cb8c4adbc4fc49ca6f1c3f71c8bd3bfd816fa01b74f3b",
     "arch/x86/include/asm/user_64.h": "adbcd49103f151d32046e17222b8eafc30777ad34bfa1699063f3f12d175b025",
     "arch/x86/include/asm/sigframe.h": "87782137c0da2badee708fff00dd3dd746778dfd31cb1270442bac2ddebdb99f",
@@ -42,7 +43,9 @@ struct siginfo { unsigned long opaque[16]; };
 # Dependency order. Only pt_regs has two definitions, i386 first.
 STRUCTS = {
     "fred_cs": None, "fred_ss": None, "pt_regs": "ptRegs",
-    "user_regs_struct": "userRegs", "user_i387_struct": None, "user": "user",
+    "user_regs_struct": "userRegs", "user_i387_struct": "FPU.userI387", "user": "user",
+    "fregs_state": "FPU.fregs", "fxregs_state": "FPU.fxregs",
+    "_fpx_sw_bytes": None, "_fpstate_64": "FPU.fpstate64",
     "sigaltstack": "altStack", "sigcontext_64": "sigcontext",
     "ucontext": "ucontext", "rt_sigframe": "rtSigframe",
     "elf_siginfo": None, "elf_prstatus_common": "statusCommon", "elf_prstatus": "prstatus",
@@ -72,7 +75,10 @@ def declaration(headers, name):
 def check(tmp):
     headers = "\n".join(source(k, v) for k, v in HEADERS.items())
     c = [PRELUDE] + [declaration(headers, name) for name in STRUCTS]
-    lean = [f"module\nimport {ROOT}.Linux.Defs\nmeta import {ROOT}.Linux.Defs\nopen {ROOT} {ROOT}.Linux", """
+    lean = ["module"]
+    for family in ("Linux", "FPU"):
+        lean.extend([f"import {ROOT}.{family}.Defs", f"meta import {ROOT}.{family}.Defs"])
+    lean += [f"open {ROOT} {ROOT}.Linux", """
 def emit (name : String) (l : Layout) : IO Unit := do
   IO.println s!"{name} @ {l.alignment} {l.size}"
   for (off, f) in l.spans do

@@ -54,7 +54,7 @@ are separate from the descriptor layout.
 | Type | Payload and scope |
 | --- | --- |
 | 1 NT_PRSTATUS | General as above |
-| 2 NT_PRFPREG | 512-byte FX block, CORE. FP interpretation belongs to the FPU slice. |
+| 2 NT_PRFPREG | 512-byte FX block, CORE. See [FPU images](x86-fpu-images.md). |
 | 0x201 NT_386_IOPERM | `ioPerm` full 8192-byte deny bitmap. Activity is rounded in long units. Short transfers excluded. |
 | 0x202 NT_X86_XSTATE | Dynamically sized standard user image. Extended-state slice. |
 | 0x204 NT_X86_SHSTK | `shadowStack` single SSP, conditional on CONFIG_X86_USER_SHADOW_STACK and activity. |
@@ -66,7 +66,7 @@ cross-thread association and those payloads are outside the register reader.
 
 ## Coverage order and remaining work
 
-1. Native integer, signal and core records above. Next ABI families are
+1. Native integer, signal and core records above. Related ABI families include
    [legacy and FX storage][types], then XSAVE components and Linux software
    envelopes. Preserve unused space and distinguish layout from state presence.
 2. Extend userspace interpretation with TLS descriptors (`user_desc`,
@@ -86,7 +86,7 @@ cross-thread association and those payloads are outside the register reader.
 
 ```sh
 m=Silmaril.Machine.ArchFragment.X86.StateImage
-lake build --wfail +$m.Linux.Checks
+lake build --wfail +$m.Linux.Checks +$m.FPU.Checks
 git ls-files 'Silmaril/Machine/ArchFragment/X86/StateImage/*.lean' \
   'Silmaril/Proofs/Machine/ArchFragment/X86/StateImage/*.lean' |
   sed 's|/|.|g;s/\.lean$//' | lake env xargs -n 1 leanchecker --verbose
