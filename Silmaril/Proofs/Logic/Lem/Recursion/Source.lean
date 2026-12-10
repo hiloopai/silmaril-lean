@@ -21,7 +21,12 @@ private theorem revalue (q : Accepted w s bs) {ns ps ls Γ e a l}
     rw [← f.rules_eq] at active
     obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp active
     exact rule.elim
-  | global r x y z => exact .global (w := q.world) r x y z
+  | global r x y z =>
+    have same : q.world.lookup = q.header.declarations.lookup := by
+      funext k
+      dsimp only [Accepted.world, Elaboration.World.batch, Header.declarations]
+      split <;> simp_all
+    exact .global (w := q.world) r x y (by rw [same]; exact z)
   | _ => constructor <;> assumption
 
 variable (h : Header w s bs)
@@ -60,7 +65,7 @@ variable (q : Accepted w s bs)
 
 theorem lookup (i : Fin q.header.names.length) :
     q.world.lookup (s.key (q.header.names.get i)) = some (q.header.entry i) := by
-  simp only [Accepted.world, Header.declarations, Header.lookup, (q.header.member i).slot,
+  simp only [Accepted.world, Elaboration.World.batch, Header.lookup, (q.header.member i).slot,
     Option.map_some, Header.entry]
 
 private theorem mem_right {α β : Type} {R : α → β → Prop} {xs ys} (h : List.Forall₂ R xs ys)

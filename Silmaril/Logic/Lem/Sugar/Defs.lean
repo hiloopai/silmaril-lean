@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Sugar.Operators.Defs
+public import Silmaril.Logic.Lem.Sugar.Sets.Defs
 
 /-! # Resolved Lem expression forms and their relational semantics -/
 
@@ -23,6 +23,7 @@ inductive Expr (M : Model F) : Locals n → Ty n → Type where
   | binary {l} (op : Connective) (p q : Term F l.ctx .bool) : Expr M l .bool
   | list {l a} (ts : List (Term F l.ctx a)) : Expr M l (.list a)
   | set {l a} (Q : LogicAt M a) (ts : List (Term F l.ctx a)) : Expr M l (setTy a)
+  | box {l a} (k : Sets.Codec M) (inner : Expr M l (setTy a)) : Expr M l (Sets.ty a)
   | guard {l b} (pred : Term F l.ctx .bool) (yes no : Expr M l b) : Expr M l b
   | collect {l a b} (xs : Term F l.ctx (.list a)) (p : Pat M a)
       (rest : Expr M (p.scope l) (.list b)) : Expr M l (.list b)
@@ -34,6 +35,11 @@ inductive Expr (M : Model F) : Locals n → Ty n → Type where
       (action : Term F l.ctx m) (p : Pat M a) (total : p.irrefutable = true)
       (rest : Expr M (p.scope l) r) : Expr M l r
 
+def Sets.Representation.pack {l : Locals n} {a : Ty n} :
+    (r : Sets.Representation M) → Expr M l (setTy a) → Expr M l (r.type a)
+  | .predicate, e => e
+  | .nominal k, e => .box k e
+
 namespace Expr
 
 def lower (L : Library M) : {l : Locals n} → {b : Ty n} → Expr M l b → Term F l.ctx b
@@ -42,6 +48,7 @@ def lower (L : Library M) : {l : Locals n} → {b : Ty n} → Expr M l b → Ter
   | _, _, .binary op p q => lem_app% (L.binary op) [p, q]
   | _, _, .list ts => L.literal _ ts
   | _, _, .set Q ts => L.setLiteral Q ts
+  | _, _, .box k inner => .app k.write (lower L inner)
   | _, _, .guard g yes no => branch L.data g (lower L yes) (lower L no)
   | _, _, .collect xs p rest =>
     L.concatMap xs (L.matching p (lower L rest) (some (L.literal _ [])))
@@ -61,6 +68,7 @@ def Denotes (δ : TyEnv n) :
   | _, _, .binary op p q, ρ, v => v = true ↔ op.holds (p.eval M δ ρ = true) (q.eval M δ ρ = true)
   | _, _, .list ts, ρ, v => ts.map (fun t => t.eval M δ ρ) = v
   | _, _, .set _ ts, ρ, v => ∀ y, v y = true ↔ ∃ t ∈ ts, t.eval M δ ρ = y
+  | _, _, .box k inner, ρ, v => Denotes δ inner ρ (k.members δ _ v)
   | _, _, .guard g yes no, ρ, v =>
     if (show Bool from g.eval M δ ρ) then Denotes δ yes ρ v else Denotes δ no ρ v
   | l, _, .collect xs p rest, ρ, v =>

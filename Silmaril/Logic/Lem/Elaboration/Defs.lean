@@ -90,12 +90,12 @@ def linkAfter {r D prev} (hooks : Hooks (some r) D)
     Check (DevelopmentWith r D (prev ++ inputs)) :=
   if !validBuiltins r.builtins then reject default "conflicting or malformed built-in type namespace"
   else
-  if r.target matches .hol | .isabelle | .ocaml | .coq then
+  if r.target matches .hol | .isabelle | .ocaml | .coq | .lem then
     (validateAgainst imports.exports inputs).bind fun _ => do
       let next ← buildWith r.target imports.exports imports.world
         (Hooks.forward (w := World.start r D) hooks imports.files.extension) inputs.length inputs
       return imports.append next
-  else reject default "expected a HOL, Isabelle, OCaml or Coq target"
+  else reject default "expected a HOL, Isabelle, OCaml, Coq or Lem transformation target"
 
 def linkFilesWith (r : Rules) (D : Core.TypeModel) (hooks : Hooks (some r) D)
     (inputs : List Surface.File) : Check (DevelopmentWith r D inputs) :=
