@@ -1,6 +1,6 @@
 # Link Lem files and transfer named claims
 
-Use [`Silmaril.Logic.Lem.Standard`][api] for proofs or
+Use [`Silmaril.Logic.Lem.Standard`][api] (re-exported by `Silmaril.Logic`) for proofs or
 [`Standard.Defs`][client] for the executable client. Pick `.hol` or
 `.isabelle` to select declarations. Supply the complete import closure as
 filename/text pairs. The existing [file linker](lem-elaboration.md) resolves
@@ -99,7 +99,9 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   bypassing dedicated checks. [Dispatch][dispatch] keeps backend theory
   imports and eligible external printer templates in `linked.foreignSites`.
   Annotated Num conversion printers must agree with the scoped specification.
-  These sites supply no equation about the external backend.
+  The [list policy](lem-lists.md) checks the exact selected printer and live
+  scheme in List, List_extra and Sorting. A printer leaves the existing
+  interpretation in place. These sites supply no backend agreement equation.
 
 The executable relation handler needs a finite or decreasing implementation.
 `Prepared.logicalHooks` offers full-space semantics for plain predicates via
@@ -131,6 +133,10 @@ See the [public statements][thms] for the precise hypotheses.
   admitted size assignments. `Linked.datatypes` needs a source occurrence
   outside the three opaque scalar declarations in Num. The result gives
   the allocation and constructor equations in the final runtime.
+- `Linked.printer` recovers the checked library or list rule for every
+  foreign term site. For list subjects, `Library.Lists.Records.repAt`
+  gives the original symbol and its runtime preservation along the
+  supplied extension.
 - `Linked.replacement` needs a term-representation job outside
   `linked.foreignSites`. It yields the lowered right-hand side and the
   canonical symbol equation at every type assignment.

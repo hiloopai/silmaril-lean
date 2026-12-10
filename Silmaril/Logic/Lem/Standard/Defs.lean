@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Hooks
 public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Standard.Views
@@ -19,7 +20,7 @@ def Prepared.realizer (p : Prepared t) : Indreln.Source.Adapter.Realizer p.types
   fun b => p.results?.bind fun results => p.layouts.realizeIn base p.witnesses results b
 
 def Prepared.coreRules (p : Prepared t) :=
-  (Library.Adapter.rules t p.types).union (Recursion.Source.policy t) rfl
+  (Library.Adapter.rules t p.types).union ((Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
 
 def Prepared.termRules (p : Prepared t) :=
   p.syntaxRules.union (Classes.Adapter.rules t) rfl
@@ -38,13 +39,14 @@ def Prepared.rules (p : Prepared t) := p.numbers.rules.union p.sourceRules rfl
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
-  let core := p.libraryDispatch.combine (Recursion.Source.adapter t p.types) rfl
+  let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
+  let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let terms := (p.withViews a).combine (Classes.Adapter.adapter t p.types) rfl
   fun r i =>
     let h : p.coreRules.target = p.termRules.target := rfl
     let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
-      Component.left (a := Library.Adapter.rules t p.types) (b := Recursion.Source.policy t) rfl
+      Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
     let cls : Component (Classes.Adapter.rules t) p.termRules p.types :=
       Component.right (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl
     let numbers := Classes.Adapter.numerals (cls.trans ((Component.right h).trans i))

@@ -134,6 +134,21 @@ private def lengthRep (body : String) :=
 #guard rejects "string" (lengthRep "x = `STRLEN` x x") "backend"
 #guard rejects "string" (lengthRep "= `STRLEN` declare hol target_rep function stringLength = `I`") "duplicate"
 
+private def consSource := "
+  val (::) : forall 'a. 'a -> list 'a -> list 'a
+  declare ascii_rep function (::) = `cons`
+  declare hol target_rep function cons = infix `::`
+  declare isabelle target_rep function cons = infix `#`"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t [("list.lem", consSource), ("use.lem", "import List
+    assert yes : exists (x MEM (List.cons true [false])). x")]).toOption.any fun d =>
+      d.foreignSites.length == 1 && d.development.claims.map Claim.run == [true]
+
+#guard rejects "list" (consSource.replace "infix `::`" "infix `#`") "unexpected list"
+#guard rejects "list" "let reverse (x : bool) = x
+  declare hol target_rep function reverse = `REVERSE`" "pinned scheme"
+
 private def family : Sources := [("families.lem", "
   type seq ''w 'a = vector 'a ''w
   type packet ''n 'a = | Pack of seq ''n 'a

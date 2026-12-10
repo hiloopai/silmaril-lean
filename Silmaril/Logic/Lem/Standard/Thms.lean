@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
@@ -94,6 +95,15 @@ theorem Linked.numeric (d : Linked t ss) {s l ts b p}
     ∃ before x rhs, Elaboration.bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
       Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame :=
   Proofs.numeric d job family
+
+/-- A foreign term site retains a checked library subject. For list sites
+apply `Library.Lists.Records.repAt` with the extension to the final world. -/
+theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.foreignSites) :
+    ∃ w : Elaboration.World, Nonempty (Elaboration.Extension w d.development.world) ∧
+      (Library.Adapter.Declaration t d.prepared.types w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub w.frame ∨
+        Library.Lists.Records t w.frame s (.directive (.termRep dst kind path xs rep)) pub) :=
+  Proofs.printer d job
 
 /-- Every term representation outside the explicitly reported foreign sites
 has a lowering of the original replacement and an equation at every assignment. -/
