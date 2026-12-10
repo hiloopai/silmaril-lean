@@ -81,4 +81,105 @@ private def scalarCase : Option (List UInt8) := do
 
 #guard scalarCase == some [66]
 
+private def library := ("base.lem", "module N = struct
+  val first [`head`] : forall 'a ''w. ''w >= 1 => vector 'a ''w -> 'a
+  let first v = v.[0]
+  val cut : forall 'a ''m ''n ''p. ''p = ''m + ''n => vector 'a ''p -> vector 'a ''n
+  let cut v = v.[''m .. ''p]
+  let id x = x
+end")
+
+private def consumer := ("use.lem", "import Base module Q = Base.N open Q
+  val indirect : forall ''w. ''w >= 1 => vector bool ''w -> bool
+  let indirect v = let y = Q.id v in if head y then first v else false
+  val tail : vector bool 1 let tail = cut [|true;false|]
+  assert a : first [|true|]
+  assert b : Q.head tail
+  assert c : indirect [|true;false|]
+  assert d : first [|false;true;true|]
+  let apply f = f true
+  assert e : apply (fun first -> first)")
+
+private def expected : List (Key × Bool) :=
+  [(["Use","a"], true), (["Use","b"], false), (["Use","c"], true),
+    (["Use","d"], false), (["Use","e"], true)]
+
+#guard (run [consumer, library]).toOption == some expected
+#guard (run [consumer, library] .isabelle).toOption == some expected
+
+-- Original annotations from the pinned tests/ident_backend/basic_type.lem.
+private def implicit := "let test11 ( x : vector bool ''a) = x
+let test14 ( x : vector bool (''a + ''b) ) = x
+let test15 ( x : vector bool (''a + (2 * ''b)) ) = x
+let test16 (x : vector bool 8 ) = (test11 x)
+let test19 ( x : vector bool (''a + (''b + ''a)) ) = test11 (x.[ 0 .. ''a])"
+
+private def annotated := implicit ++ "
+val v : vector bool 1 let v = test19 [|true;false;false|]
+assert p : v.[0]"
+
+#guard (single implicit).isOk
+#guard (single annotated).toOption == some [(["Test","p"], true)]
+#guard Numeric.Tests.referenceCases.all fun (_, text, _, accepted) => (single text).isOk == accepted
+
+/-- Acceptance from the common source linker on the exact pinned inputs. -/
+public def referenceCases : List (String × String × Bool × Bool) :=
+  let all := Numeric.Tests.referenceCases ++
+    [("implicit", implicit, true, true), ("annotated", annotated, false, true)]
+  all.map fun (name, src, expected, _) => (name, src, expected, (single src).isOk)
+
+private def targetCase := ("test.lem", "val pick : forall ''n. ''n >= 1 => vector bool ''n -> bool
+  let {hol} pick v = v.[0]
+  let ~{hol} pick v = false
+  assert ok : pick [|true|]")
+
+#guard (run [targetCase] .hol).toOption == some [(["Test","ok"], true)]
+#guard (run [targetCase] .ocaml).toOption == some [(["Test","ok"], false)]
+
+private def hd := "val head : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a let head v = v.[0] "
+
+#guard rejects (hd ++ "let bad = head ([||] : vector bool 0)") "constraints"
+#guard rejects (hd ++ "val f : forall ''w. vector bool ''w -> bool let f v = head v") "constraints"
+#guard rejects (hd ++ "val f : bool let f = head [|#1|]") "type arguments"
+#guard rejects "val f : forall ''n. ''n = 0, ''n >= 1 => bool let f = true" "witness"
+#guard rejects "val f : forall ''n. nat let f = ''n let x = f" "undetermined"
+#guard rejects "val f : forall ''n. bool let {ocaml} f = true" "definition"
+#guard rejects "val f : forall ''n. bool module M = struct let f = true end" "definition"
+#guard rejects "val f : forall ''n. bool let f = f" "preceding"
+#guard rejects "val f : forall 'a ''n. Eq 'a; ''n >= 1 => vector 'a ''n -> 'a let f v = v.[0]" "constrained"
+
+private def path (modName name : String) : Surface.Path :=
+  ⟨⟨default, modName⟩, [⟨default, name⟩]⟩
+
+-- Two distinct instances can erase to the very same Core scheme.
+private def external : Bool := Id.run do
+  let source := "val size : forall ''n. ''n >= 1 => nat let size = ''n
+    let ok = true"
+  let .ok typed := linkSourcesWith (rules .hol D) (Vector.types D) (adapter .hol D).hooks
+    [("a.lem", source)] | return false
+  let .ok files := Elaboration.parseSources [("b.lem", "include import A let later = ok")] | return false
+  let .ok dev := Elaboration.linkAfter (adapter .hol D).hooks typed.development files | return false
+  let use := fun (sizes : List Nat) (types : List (Core.Ty 0)) => do
+    let e ← (specialize (Elaboration.Component.refl (D := Vector.types D) _).rules dev
+      (path "B" "size") sizes types .nat).toOption
+    return (show Nat from @Core.Term.value _ dev.world.types _ _ dev.world.runtime e.term Fin.elim0)
+  return use [1] [] == some 1 && use [37] [] == some 37 &&
+    (use [0] []).isNone && (use [] []).isNone && (use [1] [.nat]).isNone
+
+#guard external
+
+-- Continue a certified chain under a union policy. Both components retain
+-- their own primitive inclusion, and installer priority can change at import.
+private def combined : Bool := Id.run do
+  let a := adapter .hol D
+  let r := rules .hol D
+  let i := Elaboration.Component.right (a := r) (b := r) (D := Vector.types D) rfl
+  let .ok seed := linkSourcesWith _ _ (a.combine a rfl).hooks [library] | return false
+  let .ok files := Elaboration.parseSources [consumer] | return false
+  let .ok b := Elaboration.linkAfter (a _ i) seed.development files | return false
+  return b.claims.map (fun c => (c.key, c.run)) == expected &&
+    (b.world.lookup ["Base", "N", "first"]).isNone
+
+#guard combined
+
 end Silmaril.Logic.Lem.Numeric.Adapter.Tests

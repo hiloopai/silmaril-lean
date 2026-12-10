@@ -55,6 +55,13 @@ abbrev Params.Ty (p : Params) := Numeric.Ty p.types.length p.sizes.length
 def initial : Elaboration.Namespace :=
   .table [] [] [] { types := [("vector", vectorHead), ("bit", bitHead)] }
 
+/-- Ambient slots after partitioning the two sorts of variables. The
+callee's profile, in contrast, retains its original source order. -/
+abbrev Params.profile (ps : Params) : Datatype.Source.Profile :=
+  ⟨ps.types.map (fun _ => .ty) ++ ps.sizes.map (fun _ => .length), ps.types, ps.sizes⟩
+
+mutual
+
 inductive TypeIn (ns : Elaboration.Namespace) (ps : Params) : Surface.TypeNode → ps.Ty → Prop
   | ordinary {t a} : Elaboration.TypeOf ps.types t a → TypeIn ns ps t (Ty.ofCore .param a)
   | bit {p} : ns.typeAt (components p) = some bitHead → TypeIn ns ps (.app p []) .bit
@@ -70,6 +77,20 @@ inductive TypeIn (ns : Elaboration.Namespace) (ps : Params) : Surface.TypeNode �
   | arr {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b → TypeIn ns ps (.arrow t u) (.arr a b)
   | paren {t a} : TypeIn ns ps t.val a → TypeIn ns ps (.paren t) a
 
+  | binding {p ts entry args} : ns.typeBindingAt (components p) = some entry →
+      TypeArgs ns ps ts args → (ok : Datatype.Source.Arg.Fits args entry.params) →
+      TypeIn ns ps (.app p ts) (Datatype.Source.Arg.expand entry args ok)
+
+inductive TypeArgs (ns : Elaboration.Namespace) (ps : Params) :
+    List Surface.Ty → List (Datatype.Source.Arg ps.profile) → Prop where
+  | nil : TypeArgs ns ps [] []
+  | ty {t a ts args} : TypeIn ns ps t.val a → TypeArgs ns ps ts args →
+      TypeArgs ns ps (t :: ts) (.ty a :: args)
+  | size {t x n ts args} : Elaboration.sizeArg t.val = some x → LengthOf ps.sizes x.val n →
+      TypeArgs ns ps ts args → TypeArgs ns ps (t :: ts) (.length n :: args)
+
+end
+
 abbrev TypeOf := TypeIn initial
 
 def ordinaryTypeIn (ns : Elaboration.Namespace) (ps : Params) (fuel : Nat) (t : Surface.Ty) :
@@ -79,7 +100,7 @@ def ordinaryTypeIn (ns : Elaboration.Namespace) (ps : Params) (fuel : Nat) (t : 
 
 abbrev ordinaryType := ordinaryTypeIn initial
 
-def namedType (ns : Elaboration.Namespace) (ps : Params)
+def nominalType (ns : Elaboration.Namespace) (ps : Params)
     (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a})
     (p : Surface.Path) (ts : List Surface.Ty) :
     Check {a // TypeIn ns ps (.app p ts) a} :=
@@ -93,6 +114,31 @@ def namedType (ns : Elaboration.Namespace) (ps : Params)
         return ⟨.named c sizes (fun i => (xs i).1), .named found numeric arity (fun i => (xs i).2)⟩
       else reject p.root.span "type constructor arity mismatch"
     else reject p.root.span "unsupported numeric constructor or wrong argument kinds"
+
+def typeArguments (ns : Elaboration.Namespace) (ps : Params)
+    (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a}) :
+    (ts : List Surface.Ty) → Check {args // TypeArgs ns ps ts args}
+  | [] => .ok ⟨[], .nil⟩
+  | t :: ts =>
+    match h : Elaboration.sizeArg t.val with
+    | some x => do
+      let ⟨n, hn⟩ ← length ps.sizes x
+      let ⟨args, hs⟩ ← typeArguments ns ps go ts
+      return ⟨.length n :: args, .size h hn hs⟩
+    | none => do
+      let ⟨a, ha⟩ ← go t
+      let ⟨args, hs⟩ ← typeArguments ns ps go ts
+      return ⟨.ty a :: args, .ty ha hs⟩
+
+def namedType (ns : Elaboration.Namespace) (ps : Params)
+    (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a})
+    (p : Surface.Path) (ts : List Surface.Ty) : Check {a // TypeIn ns ps (.app p ts) a} :=
+  match h : ns.typeBindingAt (components p) with
+  | none => nominalType ns ps go p ts
+  | some e => do
+    let ⟨args, hs⟩ ← typeArguments ns ps go ts
+    if ok : Datatype.Source.Arg.Fits args e.params then return ⟨_, .binding h hs ok⟩
+    else reject p.root.span s!"wrong argument kinds or arity for {repr (components p)}"
 
 def lowerTypeIn (ns : Elaboration.Namespace) (ps : Params) :
     Nat → (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a}
@@ -111,12 +157,12 @@ def lowerTypeIn (ns : Elaboration.Namespace) (ps : Params) :
         let ⟨a, ha⟩ ← go t
         return ⟨.list a, .list h ha⟩
       else namedType ns ps go p [t]
-    | .app p [t, ⟨_, .length w⟩] =>
+    | .app p [t, ⟨loc, .length w⟩] =>
       if h : ns.typeAt (components p) = some vectorHead then do
         let ⟨a, ha⟩ ← go t
         let ⟨v, hv⟩ ← length ps.sizes w
         return ⟨.vector a v, .vector h ha hv⟩
-      else reject sp "unknown sized constructor"
+      else namedType ns ps go p [t, ⟨loc, .length w⟩]
     | .app p ts => namedType ns ps go p ts
     | .paren t => do
       let ⟨a, ha⟩ ← go t

@@ -27,9 +27,11 @@ def Operations.checked (o : Operations T w r) {e a} (t : Term w.frag Γ a)
     Checked w ns ps ls Γ e a :=
   Checked.adaptStep t cs o.policy (o.permits _ _ _ _ _ _ _ _ ⟨o.types, h⟩) children
 
-def closedSize (x : Surface.Length) : Check {v // ClosedSize x v} := do
-  let ⟨p, h⟩ ← Source.length [] x
-  return ⟨p.eval Fin.elim0, p, h, rfl⟩
+def closedSize : (x : Surface.Length) → Check {v // ClosedSize x v}
+  | ⟨_, .const c⟩ => .ok ⟨c, .lit c, .lit c, rfl⟩
+  | x => do
+    let ⟨p, h⟩ ← Source.length [] x
+    return ⟨p.eval Fin.elim0, p, h, rfl⟩
 
 def Operations.bit (o : Operations T w r) (b : Bool) :
     Checked w ns ps ls Γ (.lit (.bit b)) Vector.bit :=

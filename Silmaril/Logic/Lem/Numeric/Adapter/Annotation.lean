@@ -45,13 +45,13 @@ def freeParams (rhs : Surface.Expr) : Source.Params :=
 
 /-- Synthesize a candidate without a result hint or assumed bounds. The
 installer rechecks the original expression against the generalized scheme. -/
-def infer (w : Frame) (families : Key → Option (Family w.frag)) (ns : Namespace)
+def infer (w : Frame) (ns : Namespace)
     (rhs : Surface.Expr) (fuel : Nat) :
     Check {s : Source.Signature // s.params = freeParams rhs ∧ s.scheme.ranges = []} := do
   let ps := freeParams rhs
   -- Synthesis uses only the parameter lists and ranges of this context.
   let env : Source.Signature := ⟨ps, [], .bool⟩
-  let ⟨a, _⟩ ← Source.synthIn (resolve w families ns env) fuel [] rhs {}
+  let ⟨a, _⟩ ← Source.synthIn (resolve w ns env) fuel [] rhs {}
   return ⟨⟨ps, [], a⟩, rfl, rfl⟩
 
 end Silmaril.Logic.Lem.Numeric.Adapter

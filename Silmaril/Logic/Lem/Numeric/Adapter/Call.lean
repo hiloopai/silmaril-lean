@@ -15,23 +15,22 @@ variable {w : World} {r : Rules} {ns : Namespace} {ps ls : List String} {Γ : Ct
 
 /-- Local shadowing, canonical identity and admission are all required.
 The constant is exactly the family symbol, including its size assignment. -/
-inductive Call (w : Frame) (families : Key → Option (Family w.frag))
+inductive Call (w : Frame)
     (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
     Surface.ExprNode → {a : Core.Ty ps.length} → Term w.frag Γ a → Prop where
   | instanceOf {p x f} (ν : Assignment f.lengths) (ok : Satisfies f.scheme.ranges ν)
       (τ : Fin f.arity → Core.Ty ps.length) :
-      ls.finIdxOf? p.root.val = none → ns.Resolves (components p) x → families x = some f →
-      Call w families ns ps ls Γ (.ident p) (.global ⟨_, f.symbol ν ok, τ⟩)
+      ls.finIdxOf? p.root.val = none → ns.Resolves (components p) x → w.familyAt x = some f →
+      Call w ns ps ls Γ (.ident p) (.global ⟨_, f.symbol ν ok, τ⟩)
 
 structure Calls (w : World) (r : Rules) where
   policy : w.rules = some r
-  families : Key → Option (Family w.frag)
-  permits : ∀ ns ps ls Γ e a t, Call w.frame families ns ps ls Γ e (a := a) t →
+  permits : ∀ ns ps ls Γ e a t, Call w.frame ns ps ls Γ e (a := a) t →
     r.expression w.frame ns ps ls Γ e a t
 
 def Calls.checked (c : Calls w r) (p : Surface.Path) {x} (f : Family w.frag)
     (ν : Assignment f.lengths) (ok : Satisfies f.scheme.ranges ν) (τ : Fin f.arity → Core.Ty ps.length)
-    (free : ls.finIdxOf? p.root.val = none) (hx : ns.Resolves (components p) x) (h : c.families x = some f) :
+    (free : ls.finIdxOf? p.root.val = none) (hx : ns.Resolves (components p) x) (h : w.familyAt x = some f) :
     Synth w ns ps ls Γ (.ident p) :=
   let ref : Ref w.frag ps.length := ⟨_, f.symbol ν ok, τ⟩
   ⟨ref.type, Checked.adapt (.global ref) c.policy
@@ -41,7 +40,7 @@ def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty
     Check (Synth w ns ps ls Γ (.ident p)) := do
   if free : ls.finIdxOf? p.root.val = none then
     let ⟨x, hx⟩ ← ns.resolve p.root.span (components p)
-    match h : c.families x with
+    match h : w.familyAt x with
     | none => reject p.root.span "unknown numeric family"
     | some f =>
       let m ← select f.scheme [] (observe f.scheme.body ex) p.root.span
@@ -58,7 +57,7 @@ def Calls.explicit (c : Calls w r) (ns : Namespace) (path : Surface.Path)
     (sizes : List Nat) (args : List (Core.Ty 0)) :
     Check (Synth w ns [] [] Fin.elim0 (.ident path)) := do
   let ⟨key, hk⟩ ← ns.resolve path.root.span (components path)
-  match h : c.families key with
+  match h : w.familyAt key with
   | none => reject path.root.span "unknown numeric family"
   | some f =>
     if hs : f.lengths = sizes.length then
@@ -103,7 +102,7 @@ def Calls.hook (c : Calls w r) : ExpressionHook w := fun ns _ go ls Γ e hint =>
   let p ← callee e.val
   guard (ls.finIdxOf? p.root.val).isNone
   let x ← (ns.resolve p.root.span (components p)).toOption
-  guard (c.families x.val).isSome
+  guard (w.familyAt x.val).isSome
   return c.apply go ls Γ e.val {result := hint.map (Ty.ofCore .param)}
 
 end Silmaril.Logic.Lem.Numeric.Adapter

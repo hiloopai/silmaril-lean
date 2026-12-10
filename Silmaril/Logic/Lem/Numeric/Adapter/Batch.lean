@@ -77,8 +77,9 @@ variable {w : World} (hd : w.types = Vector.types T)
 
 /-- The implementation runs Core definitions. Its reference evaluates the
 symbolic expressions with positional vector semantics. -/
-def batch : Primitives w where
+def batch (key : Elaboration.Key) : Primitives w where
   frag := s.fragment
+  families := [(key, ⟨n, k, s, Hom.id _⟩)]
   names _ := none
   fresh _ _ h := nomatch h
   unique _ _ _ h := nomatch h
@@ -95,8 +96,8 @@ private theorem transported {G : Fragment} {A B : TypeModel} (h : A = B)
   cases h
   rfl
 
-theorem batch_correct :
-    let v := w.install (batch hd D V s body)
+theorem batch_correct (key : Elaboration.Key) :
+    let v := w.install (batch hd D V s body key)
     @Model.reduct (Vector.types T) _ _ Hom.right (v.runtimeAt hd) = meaning (w.runtimeAt hd) s body :=
   (transported hd w.runtime _).trans (model_eq_meaning D V s body)
 
