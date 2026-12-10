@@ -10,6 +10,14 @@ meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 namespace Silmaril.Logic.Lem.Library.Adapter.Tests
 open Core Elaboration
 
+-- Kernel reduction must not inspect the carrier equality or the scalar
+-- inclusion when a later equation evaluates an earlier Bool symbol.
+example {D base : TypeModel} {r : Rules} (basis : BasisIn base r) (hd : D = Scalar.types base)
+    (o : Boolean.Op) (x y : Bool) :
+    let w := World.start r D
+    applyIn w o (symbolDefinition basis w rfl hd (.boolean o)).val x y = o.result x y := by
+  cases o <;> cases x <;> cases y <;> rfl
+
 private def run (t : Surface.Target) (sources : Sources) : Check (List Bool) :=
   (linkSourcesWith (rules t .unit) (Scalar.types .unit) (standard t .unit) sources).map
     fun b => b.development.claims.map Claim.run

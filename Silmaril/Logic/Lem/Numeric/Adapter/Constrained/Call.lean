@@ -55,6 +55,8 @@ def insert (u : Instance c ps.length) (fuel : Nat) :
   if free : ls.finIdxOf? p.root.val = none then
     let some ⟨rs, hr⟩ := Classes.Adapter.load w (i.inventory ns).context.factories
       | reject p.root.span "invalid class instance table"
+    unless Classes.Adapter.clearUse u.ref.sym u.ref.args do
+      reject p.root.span "qualified family needs the source tuple grouping"
     let B := Classes.Backend.mk w.data rs fuel
     match h : B.translate (Classes.Adapter.keep Γ) (Classes.Adapter.dictionaries ls Γ) (.global u.ref) with
     | none => reject p.root.span "missing dictionary or exhausted class search for numeric family"

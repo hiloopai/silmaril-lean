@@ -103,6 +103,11 @@ def Files.extension {reg out : Registry} {w v : World} {fs : List Surface.File} 
   | .nil .. => .id _
   | .cons a tail => a.code.extension.comp tail.extension
 
+def Files.obligations {reg out : Registry} {w v : World} {fs : List Surface.File} :
+    Files t reg w fs out v → List (Obligation v)
+  | .nil .. => []
+  | .cons a tail => a.code.obligations.map (Obligation.map tail.extension) ++ tail.obligations
+
 def Files.claims {reg out : Registry} {w v : World} {fs : List Surface.File} :
     Files t reg w fs out v → List (Claim v)
   | .nil .. => []
@@ -150,6 +155,11 @@ abbrev DevelopmentWith (r : Rules) (D : Core.TypeModel) (inputs : List Surface.F
 
 abbrev Development (t : Surface.Target) (inputs : List Surface.File) :=
   Build t [] World.initial inputs
+
+def Build.obligations {inputs} (b : Build t reg w inputs) : List (Obligation b.world) := b.files.obligations
+
+def Build.obligation? {inputs} (b : Build t reg w inputs) (key : Key) : Option (Obligation b.world) :=
+  b.obligations.find? (fun c => c.key == key)
 
 def Build.claims {inputs} (b : Build t reg w inputs) : List (Claim b.world) := b.files.claims
 

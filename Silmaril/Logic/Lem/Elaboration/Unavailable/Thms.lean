@@ -12,6 +12,13 @@ open Unavailable
 variable {t : Surface.Target} {w v : World} {reg : Registry} {fs : List Surface.File}
 variable {k : Key} {sig : Signature} {s : Scope} {d : Surface.Decl} {p : Publication}
 
+/-- Nested blocks start with no local spellings. On return the original
+promises still govern the rest of the parent block. -/
+theorem Unavailable.sites_module (t : Surface.Target) (path : Key) (names : List (String × String))
+    (x : Surface.Name) (span : Surface.Span) (xs ys : List Surface.Decl) :
+    sites t path names (⟨span, .moduleDef x xs⟩ :: ys) =
+      sites t (path ++ [x.val]) [] xs ++ sites t path names ys := rfl
+
 /-- Every type-only publication or active empty directive satisfies the common source rules,
 regardless of which policy supplied the installation. -/
 theorem Build.unavailableEffect (b : Build t reg w fs) (h : Job.install s d p ∈ b.files.jobs)

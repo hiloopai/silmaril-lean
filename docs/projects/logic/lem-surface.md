@@ -112,7 +112,7 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | --- | ---: | ---: |
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
-| Local cases | 56 | 73 |
+| Local cases | 57 | 80 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files

@@ -119,21 +119,41 @@ theorem installs {s d p} (files : Files target reg w fs out v) (h : Job.install 
     · exact code_installs a.code rest.extension h
     · exact ih h
 
-theorem code_claims {jobs : List Job} (code : Code w jobs v) :
-    code.claims.map Claim.job = jobs.filter Job.isClaim := by
+theorem code_obligations {jobs : List Job} (code : Code w jobs v) :
+    code.obligations.map Obligation.job = jobs.filter Job.isClaim := by
   induction code with
   | done => rfl
-  | install _ _ _ ih | defn _ _ _ _ _ ih => simpa [Code.claims, Job.isClaim] using ih
-  | claim _ _ ih => simp [Code.claims, Claim.job, List.filter_cons, Job.isClaim, ih]
+  | install _ _ _ ih | defn _ _ _ _ _ ih => simpa [Code.obligations, Job.isClaim] using ih
+  | claim _ _ ih => simp [Code.obligations, Obligation.job, List.filter_cons, Job.isClaim, ih]
 
-theorem claims (files : Files target reg w fs out v) :
-    files.claims.map Claim.job = files.jobs.filter Job.isClaim := by
+theorem obligations (files : Files target reg w fs out v) :
+    files.obligations.map Obligation.job = files.jobs.filter Job.isClaim := by
   induction files with
   | nil => rfl
   | cons a rest ih =>
-    simp only [Files.claims, Files.jobs, List.map_append, List.filter_append, ih, List.map_map]
-    rw [← code_claims a.code]
+    simp only [Files.obligations, Files.jobs, List.map_append, List.filter_append, ih, List.map_map]
+    rw [← code_obligations a.code]
     rfl
+
+private theorem concrete_map (f : Extension w v) (c : Obligation w) :
+    (c.map f).concrete? = c.concrete?.map (Claim.map f) := by
+  cases c with | mk _ _ _ _ _ body _ => cases body <;> rfl
+
+theorem concrete_claims (files : Files target reg w fs out v) :
+    files.claims = files.obligations.filterMap Obligation.concrete? := by
+  induction files with
+  | nil => rfl
+  | cons a rest ih =>
+    simp only [Files.claims, Code.claims, Files.obligations, List.filterMap_append, ih,
+      List.filterMap_map, List.map_filterMap, Function.comp_def, concrete_map]
+
+theorem obligation_mem (files : Files target reg w fs out v) {c : Claim v}
+    (h : c ∈ files.claims) : c.obligation ∈ files.obligations := by
+  rw [concrete_claims, List.mem_filterMap] at h
+  obtain ⟨⟨_, _, _, _, _, body, _⟩, hm, eq⟩ := h
+  cases body with
+  | schema => cases eq
+  | concrete => cases Option.some.inj eq; exact hm
 
 private theorem accessible_iff {x : String} {paths : List Key} :
     x ∈ accessible reg paths ↔

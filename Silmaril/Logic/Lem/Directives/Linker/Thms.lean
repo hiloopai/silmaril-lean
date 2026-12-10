@@ -36,6 +36,9 @@ theorem compareBodiesWith_iff {F : Fragment} {s : Scheme} (cmp : SymbolEq F) (x 
 theorem Preserves.frame_eq {s d p before after} (h : Preserves t before s d p after) :
     after = before := by cases h <;> rfl
 
+theorem Preserves.not_template {s d p before after} (h : Preserves t before s d p after) :
+    isTemplate t d.val = false := Proofs.preserves_not_template h
+
 /-- An empty RHS supplies no body, even on its own target. -/
 theorem undefined_not_template (t dst : Surface.Target) (p : Surface.Path)
     (xs : List Surface.Name) :

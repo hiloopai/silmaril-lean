@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Basic.Defs
-public import Silmaril.Logic.Lem.Shallow.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
+public import Silmaril.Logic.Lem.Resolution.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Library.Basic.Proofs
@@ -22,6 +23,16 @@ private theorem extract {t s d before after p} (h : Declaration t before s d p a
   cases h with
   | value spec _ law => exact ⟨spec, law⟩
   | unavailable | printer => cases congrArg Publication.values hp
+
+theorem unavailableImport {t reg fs s d p x ascii sig path} (b : Build t reg w fs)
+    (job : Job.install s d p ∈ b.files.jobs) (record : p.unavailable = some (x, ascii, sig))
+    (separated : b.separated) (through : (publicNames b.exports).Resolves path (s.key x)) (a : Scheme) :
+    IsEmpty (Shallow.Value b path a) := by
+  obtain ⟨_, _, _, _, _, _, mem⟩ := b.unavailableSpec job record
+  have absent := (b.noImplementation separated mem (.id _)).1
+  refine ⟨fun v => ?_⟩
+  have key := v.resolves.unique through
+  cases v.found.symm.trans ((congrArg b.world.lookup key).trans absent)
 
 theorem installed {r D fs s d} (b : DevelopmentWith r D fs)
     (only : ∀ w v, (r.declaration w s d structuralSite v ∨ ∃ cs, r.declarationStep w s d structuralSite v cs) →

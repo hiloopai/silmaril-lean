@@ -69,9 +69,20 @@ index when the schedule and relation witness layouts agree. The machine
 width is invariant under permutation with distinct names. Independent
 siblings can still supply conflicting instances to a common client.
 [The example][schedule-example] returns opposite answers when the siblings
-change places. Standard takes the first ready file. The [pinned driver][deps]
-first brings forward a dependency of the blocked head, which can change
-the answer. Supplying a legal order preserves it.
+change places.
+
+Standard follows the [pinned driver's][deps] priority on supplied files.
+If the head is blocked, [`pick`][priority] brings its least missing
+module name to the front and retries. The promoted file's dependencies
+come first. `pull_complete` bounds the number of visits by the head's
+one-based position in any legal order. Supplying a legal order preserves
+it. `pickReady` exposes the earlier first-ready policy.
+
+Matching the schedule leaves a separate backend difference. In the
+example, let the client import only `Left`, with `Right` still in the
+batch. Standard [filters factories by visibility][factory] and gets
+`true`. The pinned compiler [transforms using the final environment][final]
+and can emit `false` even when `Right` comes *after* the client.
 
 ### Where uniqueness holds
 
@@ -156,10 +167,10 @@ give the same result.
 * **One implementation.** [`Shallow.NamedClaim.holds_iff`][shallow] uses
   the checked body in the declaration's runtime. `Claim.run` observes
   that runtime. `Claim.value` uses a generic interpretation. An
-  active assertion, lemma or theorem (§§6.4, 7.11) creates a closed
-  Boolean obligation in the linker. Extending this to polymorphic
-  source claims such as §6.4’s `append_empty` requires preserving
-  implicit type parameters as well as quantified variables.
+  active assertion, lemma or theorem (§§6.4, 7.11) creates a typed
+  obligation. The [polymorphic client](lem-shallow.md#polymorphic-claims)
+  proves §6.4’s `append_empty` for every type and list using the parsed
+  append equations and an explicit interpretation of equality.
   [`Standard.Examples.both_targets` and `refuted`][example] give a true and
   a false claim from the same successful link.
 * **A class of implementations.** A [Core sentence][sentence] closes over
@@ -225,6 +236,9 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean
 [code]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Defs.lean
 [elab]: ../../../Silmaril/Logic/Lem/Elaboration/Thms.lean
+[priority]: ../../../Silmaril/Logic/Lem/Scheduling/Priority/Defs.lean
+[factory]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Declaration.lean
+[final]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L467-L476
 [schedule]: ../../../Silmaril/Logic/Lem/Scheduling/Thms.lean
 [schedule-std]: ../../../Silmaril/Logic/Lem/Scheduling/Standard.lean
 [schedule-example]: ../../../Silmaril/Logic/Lem/Scheduling/Examples.lean

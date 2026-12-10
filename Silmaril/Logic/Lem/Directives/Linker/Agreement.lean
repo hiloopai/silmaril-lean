@@ -18,7 +18,7 @@ theorem eval_insertBody (M : Model F) (r : Ref F n) (b : Body F r.scheme)
 
 /-- Positive evidence for two symbols at the same scheme. An opaque
 component can decline comparison even when the symbols are identical. -/
-abbrev SymbolEq (F : Fragment) := (s : Scheme) → (x y : F.Const s) → Option (PLift (x = y))
+abbrev SymbolEq (F : Fragment) := F.SymbolEq
 
 /-- Compare the original scheme, identity and every type argument.
 A phantom parameter can affect the meaning even when the result type agrees. -/

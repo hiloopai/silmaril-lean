@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Scheduling.Defs
 import Silmaril.Proofs.Logic.Lem.Scheduling.Graph
+import Silmaril.Proofs.Logic.Lem.Scheduling.Priority
 import Silmaril.Proofs.Logic.Lem.Scheduling.Validation
 import Silmaril.Proofs.Logic.Lem.Scheduling.Build
 
@@ -30,12 +31,32 @@ theorem ordered_permutation_iff :
     (∃ order, xs.Perm order ∧ Ordered seen order) ↔ Closed seen xs ∧ Acyclic xs :=
   Proofs.permutation_iff
 
-/-- The executable scheduler realizes exactly the first-ready step. -/
-theorem pick_iff (p : Pick reg xs) :
-    pick reg xs = some p ↔ First (reg.map Prod.fst) xs p.file p.rest :=
+/-- The old first-ready policy is independently available. -/
+theorem pickReady_iff (p : Pick reg xs) :
+    pickReady reg xs = some p ↔ First (reg.map Prod.fst) xs p.file p.rest :=
   ⟨Proofs.first_of_pick, fun h => by
     obtain ⟨q, hq, ef, er⟩ := Proofs.pick_of_first h
     cases p; cases q; cases ef; cases er; exact hq⟩
+
+theorem missing_iff {x : String} : missing reg f = some x ↔ Least (reg.map Prod.fst) f x :=
+  Proofs.missing_iff
+
+/-- Search checks the head and promotes the least unsupplied root recursively. -/
+theorem pick_iff (p : Pick reg xs) :
+    pick reg xs = some p ↔ Next (reg.map Prod.fst) xs p.file p.rest :=
+  ⟨Proofs.of_pull, fun h => by
+    obtain ⟨q, hq, ef, er⟩ := Proofs.pick_of_next h
+    cases p; cases q; cases ef; cases er; exact hq⟩
+
+/-- Promotions always move strictly earlier in any legal order. The
+one-based position of the queue head already suffices as a budget. -/
+theorem pull_complete {pre post : List File} {n : Nat}
+    (ordered : Ordered (reg.map Prod.fst) (pre ++ f :: post))
+    (perm : (f :: xs).Perm (pre ++ f :: post)) (fuel : pre.length < n) :
+    (pull reg n (f :: xs)).isSome := by
+  have nd := (ordered_permutation_iff.mp ⟨_, perm, ordered⟩).1.distinct
+  obtain ⟨_, _, take⟩ := Proofs.pull_bound ordered perm nd fuel
+  obtain ⟨_, eq, _⟩ := Proofs.pull_of take; rw [eq]; rfl
 
 theorem Schedule.perm (s : Schedule seen xs order) : xs.Perm order :=
   (Proofs.schedule_ordered s).1
@@ -59,7 +80,7 @@ theorem cycle_of_blocked (hv : validateAgainst reg xs = .ok ()) (ne : xs ≠ [])
     (blocked : pick reg xs = none) : ¬ Acyclic xs := by
   intro h
   obtain ⟨_, _, a⟩ := Proofs.progress (validateAgainst_iff.mp hv) h ne
-  obtain ⟨_, hp, _⟩ := Proofs.pick_of_first a; rw [blocked] at hp; cases hp
+  obtain ⟨_, hp, _⟩ := Proofs.pick_of_next a; rw [blocked] at hp; cases hp
 
 variable {t : Surface.Target} {w : World} {hooks : Hooks w.rules w.types} {n : Nat}
 

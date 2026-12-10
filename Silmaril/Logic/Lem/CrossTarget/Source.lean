@@ -23,7 +23,7 @@ def declarations (fs : List Surface.File) : List (Key × Surface.Decl) :=
   fs.flatMap fun f => (moduleName f).toList.flatMap fun n => block [n] f.decls
 
 inductive Kind where
-  | spec | ordinary | inline | unsupported
+  | spec | ordinary | inline | representation | unsupported
   deriving DecidableEq
 
 structure Site where
@@ -32,8 +32,9 @@ structure Site where
   kind : Kind
   targets : Surface.Targets
 
-/-- One row per *name* in a recursive equation group. An inline row records
-its source spelling, which can be a secondary spelling of a preceding value. -/
+/-- One row per *name* in a recursive equation group. Record unqualified
+function representations even on other targets. Secondary spellings are
+normalized later, using the actual publications of both selections. -/
 def sites (k : Key) (d : Surface.Decl) : List Site :=
   let entry (x : String) kind ts := Site.mk (k ++ [x]) d.span kind ts
   let bindings kind ts := match inactiveBindings d.val with
@@ -43,6 +44,7 @@ def sites (k : Key) (d : Surface.Decl) : List Site :=
   | .spec n .. => [entry n.val .spec .all]
   | .value (.plain ts _) | .value (.recursive ts _) => bindings .ordinary ts
   | .value (.inline ts _) => bindings .inline ts
+  | .directive (.termRep t .function ⟨n, []⟩ _ _) => [entry n.val .representation (.only [t])]
   | _ => []
 
 def inventory (fs : List Surface.File) := (declarations fs).flatMap fun (k, d) => sites k d
@@ -53,12 +55,15 @@ def Site.body (s : Site) : Bool := s.kind matches .ordinary | .inline
 
 def Site.tagged (s : Site) : Bool := !(s.targets matches .all)
 
+/-- Writes the constant's backend representation, even if the RHS is empty. -/
+def Site.writes (s : Site) : Bool := s.kind matches .inline | .representation
+
 /-- The order matters. An inline can override an ordinary body or a
-fallback inline. A tagged inline locks its own targets. A later unrestricted
+fallback inline. A tagged write locks its own targets. A later unrestricted
 ordinary let may not extend even an explicit Lem-only definition. -/
 def Site.Separate (a b : Site) : Prop :=
   a.key = b.key → a.kind ≠ .spec →
-    (b.kind = .ordinary ∨ (a.kind = .inline ∧ a.tagged ∧ b.kind = .inline)) →
+    (b.kind = .ordinary ∨ (a.writes ∧ a.tagged ∧ b.writes)) →
     ∀ t ∈ Directives.targets, a.on t → (b.kind = .ordinary → b.tagged) ∧ b.on t = false
 
 instance (a b : Site) : Decidable (a.Separate b) := by

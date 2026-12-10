@@ -21,7 +21,7 @@ def specAliases (fs : List Surface.File) : Aliases :=
 /-- Use the actual publications, not a fresh resolution against the final
 exports. Printer-only spellings do not publish source aliases. -/
 def jobAliases : Job → Aliases
-  | .install s _ p => p.aliases.map (fun (y, k) => (s.key y, k)) ++
+  | .install s _ p => (p.aliases ++ p.unavailableAliases).map (fun (y, k) => (s.key y, k)) ++
       p.pendingAliases.map (fun (y, x) => (s.key y, s.key x))
   | _ => []
 

@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Coverage
 public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+public import Silmaril.Logic.Lem.Classes.Grouping.Thms
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Grouped
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Projections
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Notes
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Bodies
@@ -26,6 +28,23 @@ namespace Adapter
 open Elaboration (World Key Namespace Extension)
 
 variable {w : World} {ctx : Context} {ns : Namespace}
+
+/-- A selected dictionary denotes exactly the value of the original
+factory tree, including the original symbol at every prerequisite. -/
+theorem Argument.eval_iff {n d} {Γ : Ctx n d} {env : Given F Γ} {rs args} {s : Scheme}
+    {u : Symbol F s} {σ : Fin s.arity → Ty n} {i t} (h : Argument env rs args u σ i t)
+    (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (x) :
+    ArgumentValue M δ ρ env rs args u σ i x ↔ x = t.eval M δ ρ :=
+  Proofs.argument_eval h M δ ρ x
+
+/-- The lowered application applies precisely those dictionaries and
+the denotations of the typed children in source order. -/
+theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {e cs a} {t : Term w.frag Γ a} (h : Application w ctx ns ps ls Γ e t cs)
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
+  Proofs.application h enabled δ ρ
 
 /-- A different binding name discharges exactly the pending local
 key selected by the visible ASCII alias. -/
@@ -133,7 +152,7 @@ theorem Expression.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
       Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e (Inference.forget t.erase) ∧
       ∀ (δ : TyEnv ps.length) (ρ : Env δ Γ) v,
         Denotes w.runtime rs δ ((dictionaries ls Γ).values ρ) t ρ v ↔ v = out.eval w.runtime δ ρ := by
-  obtain ⟨rs, t, hr, he, ht⟩ := h
+  obtain ⟨rs, t, hr, he, _, ht⟩ := h
   exact ⟨rs, t, hr, he, fun _ ρ v => ht.eval_iff (w.dataLaw enabled) ρ v⟩
 
 theorem Defines.denotes {rhs spec out} (h : Defines w ctx ns rhs spec out) (enabled : w.rules.isSome) :

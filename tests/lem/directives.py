@@ -83,6 +83,8 @@ def check(work, remote):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests",
+        "+Silmaril.Logic.Lem.Directives.Linker.Fallback.Tests",
+        "+Silmaril.Logic.Lem.Standard.Defs", "+Silmaril.Logic.Lem.Shallow.Defs",
         "+Silmaril.Logic.Lem.Directives.Linker.Output.Tests",
         "+Silmaril.Logic.Lem.Recursion.Source.Hooks",
         "+Silmaril.Logic.Lem.Directives.Linker.Tests", "+Silmaril.Logic.Lem.Library.Adapter.Defs")

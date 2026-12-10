@@ -25,6 +25,8 @@ import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests
 meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests
 import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
 open Silmaril.Logic.Lem Numeric.Adapter.Constrained
 #eval show IO Unit from do
   let some dir ← IO.getEnv "LEMLIB" | throw (IO.userError "missing LEMLIB")
@@ -33,10 +35,15 @@ open Silmaril.Logic.Lem Numeric.Adapter.Constrained
   let lines := [(5,5), (22,25), (275,278)].flatMap fun (a,b) => (basic.drop (a-1)).take (b+1-a)
   let ss := [("bool.lem", bool), ("basic_classes.lem", String.intercalate "\n" lines)]
   for target in [Surface.Target.hol, .isabelle] do
+    let .ok seed := Standard.linkSources target ss
+      | throw (IO.userError s!"could not link the equality declarations for {repr target}")
     for (name, text, _, expected) in Tests.comparisons do
-      let result := Integration.run target (("client.lem", text) :: ss)
-      unless result.toOption == expected.map (List.replicate 22 true ++ ·) do
-        throw (IO.userError s!"unexpected {repr target} result for {name}: {repr result}")
+      let client := [("client.lem", text)]
+      let batch := Integration.run target (client ++ ss)
+      let later := (Standard.linkAfter seed client).map fun d => d.development.claims.map Elaboration.Claim.run
+      let values := expected.map (List.replicate 22 true ++ ·)
+      unless batch.toOption == values && later.toOption == values do
+        throw (IO.userError s!"unexpected {repr target} results for {name}: {repr batch}, {repr later}")
   IO.println (Lean.toJson (Tests.extracts, Tests.comparisons)).compress
 """
 
@@ -73,7 +80,8 @@ def check_classes(src, work, translate):
             differences.add(name)
     if differences != {"weakIndex", "sliceCall"}:
         raise SystemExit(f"unexpected class acceptance differences {sorted(differences)}")
-    print(f"{len(cases)} class clients, {len(differences)} expected differences, 22 Bool assertions on both targets")
+    print(f"{len(cases)} class clients, {len(differences)} expected differences, "
+          "22 Bool assertions on both targets with Standard.linkSources and linkAfter")
 
 
 def check(work, remote):
