@@ -227,12 +227,43 @@ def check_jobs(row, target, mode, by_path):
         raise SystemExit(f"linked claims differ from source declarations for {label}")
 
 
+# Exact root lemmas in the unmodified structural modules. Inherited
+# obligations are checked separately against the full source closure.
+OPEN_LEMMAS = {
+    "library/function.lem": [],
+    "library/tuple.lem": ["fst_snd", "curry_uncurry", "uncurry_curry"],
+    "library/maybe.lem": ["isJustNothing", "fromMaybe", "maybe_map", "maybe_bind"],
+    "library/maybe_extra.lem": [],
+}
+
+
+def check_structural(path, result, target):
+    """Distinguish a checked source override from a foreign selector printer."""
+    if result["phase"] != "ok":
+        raise SystemExit(f"failed logical {path} link for {target}: {result}")
+    mod = Path(path).stem.capitalize()
+    expected = [([mod, k], "lemma") for k in OPEN_LEMMAS[path]]
+    opened = [(c["key"], c["kind"]) for c in result["openClaims"] if c["file"] == path]
+    if opened != expected:
+        raise SystemExit(f"unexpected open obligations in {path} on {target}: {opened}")
+    sites = [s for s in result["installations"] if s["file"] == path]
+    if mod == "Maybe":
+        if not any(s["line"] == 144 and s["subjects"] == [[mod, "fromMaybe"]] and not s["foreign"] for s in sites):
+            raise SystemExit(f"missing checked fromMaybe inline on {target}")
+    if mod == "Maybe_extra":
+        foreign = [s["line"] for s in sites if s["foreign"]]
+        if [mod, "fromJust"] not in result["definitions"] or foreign != [19 if target == "hol" else 20]:
+            raise SystemExit(f"missing fromJust definition or foreign site on {target}")
+
+
 def summarize(rows):
     totals = {}
     by_path = {row["path"]: row for row in rows}
     for target in TARGETS:
         for row in rows:
             data = row[target]
+            if row["path"] in OPEN_LEMMAS:
+                check_structural(row["path"], data["logical"], target)
             counts = totals.setdefault((row["group"], target), Counter())
             counts["roots"] += 1
             counts["upstream-" + data["upstream"]["phase"]] += 1
@@ -321,13 +352,6 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
         if name == "library/bool.lem":
             replay_bool(src, work, row)
         for t in TARGETS:
-            if name == "library/function.lem" and row[t]["logical"]["phase"] != "ok":
-                raise SystemExit(f"failed logical Function link for {t}")
-            if name == "library/tuple.lem":
-                expected = [["Tuple", k] for k in ("fst_snd", "curry_uncurry", "uncurry_curry")]
-                claims = row[t]["logical"].get("openClaims", [])
-                if [c["key"] for c in claims if c["file"] == name] != expected:
-                    raise SystemExit(f"lost an open Tuple obligation for {t}")
             if name == REAL_SLICE:
                 check_reals(row[t], by_path["library/num.lem"][t], t)
             if row["group"] == "obligations":
