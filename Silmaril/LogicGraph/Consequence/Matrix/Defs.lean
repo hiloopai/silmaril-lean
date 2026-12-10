@@ -2,6 +2,7 @@ module
 
 public import Silmaril.LogicGraph.Consequence.Defs
 public import Silmaril.LogicGraph.Consequence.Concrete.Defs
+public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
 public import Silmaril.Logic.HOLLight.SExp.Examples
 public import Silmaril.Logic.TypeTheory.ExtensionalMLTT.SExp.Examples
 public import Silmaril.Logic.Consequence.Concrete.Thms
@@ -42,6 +43,13 @@ def coverageRows : Silmaril.Project.MatrixRows := [
     ``Silmaril.Logic.Lem.ToHOL.entails_iff, ``Silmaril.Logic.Lem.ToHOL.checked_denote,
     ``Silmaril.Logic.Lem.ToHOL.Represents.sorted_iff], "HOL specialization", "proved",
     "Exact consequence in the induced institution. The same Lem interpretation supplies all components."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToHOL.Representation,
+    [``Silmaril.Logic.Lem.ToHOL.Representation.denote, ``Silmaril.Logic.Lem.ToHOL.Representation.equation_iff,
+    ``Silmaril.Logic.Lem.ToHOL.Represents.entails_of_derivable_with, ``Silmaril.Logic.Lem.ToHOL.lowerVia_modelExpansive],
+    "HOL representations", "proved", "Carrier equivalences respecting application, Booleans and slots suffice on the Lem image."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToHOL.Recursive.equations,
+    [``Silmaril.Logic.Lem.ToHOL.Recursive.equations_iff, ``Silmaril.Logic.Lem.ToHOL.Recursive.entails_iff_of_expansion],
+    "recursive equations", "proved", "Validity uses fixed generated primitives. Valid expansions of old premise models suffice for conservativity."),
   ("Lem core", ``Silmaril.Logic.Lem.ToHOL.sequent, [``Silmaril.Logic.Lem.ToHOL.Represents.entails_of_derivable,
     ``Silmaril.Logic.Lem.ToHOL.entails_of_proves, ``Silmaril.Logic.Lem.ToHOL.Examples.borrowed],
     "soundness", "proved", "Borrow HOL proofs at a common binding. Sorted certificates imply induced semantic consequence."),
