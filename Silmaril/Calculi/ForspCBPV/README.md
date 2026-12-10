@@ -30,7 +30,9 @@ forced in a different scope.
 path through required subevaluations. For example, entering the body of a
 bind requires a finite evaluation of its first computation to a return.
 Entering that first computation needs no such premise. The source rules
-use neither the target machine nor fuel.
+are independent of the target machine and use no fuel. For each source,
+`Eval.deterministic` proves uniqueness of the terminal result and
+`Eval.not_diverges` rules out an infinite chain after a successful evaluation.
 
 ## Translation and observations
 

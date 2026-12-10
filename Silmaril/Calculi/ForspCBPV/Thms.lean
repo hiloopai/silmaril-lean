@@ -15,6 +15,41 @@ namespace Silmaril.Calculi.ForspCBPV
 
 variable {D P W : Type} {M : Model D P W} {δ : Ops D}
 
+/-! ## Determinism and divergence -/
+
+theorem Eval.deterministic {ρ m t t'} (h : Eval δ ρ m t) (h' : Eval δ ρ m t') : t = t' := by
+  induction h generalizing t' <;> cases h' <;> grind
+
+theorem CBN.Eval.deterministic {ρ : CBN.Context D} {m t t'} (h : CBN.Eval ρ m t)
+    (h' : CBN.Eval ρ m t') : t = t' := by
+  induction h generalizing t' <;> cases h' <;> grind
+
+theorem CBV.Eval.deterministic {ρ : CBV.Context D} {m t t'} (h : CBV.Eval ρ m t)
+    (h' : CBV.Eval ρ m t') : t = t' := by
+  induction h generalizing t' <;> cases h' <;> grind
+
+theorem Infinite.uncons {α : Type} {R : α → α → Prop} {a : α} (h : Infinite R a) :
+    ∃ b, R a b ∧ Infinite R b := by
+  obtain ⟨path, rfl, steps⟩ := h
+  exact ⟨path 1, steps 0, fun i => path (i + 1), rfl, fun i => steps (i + 1)⟩
+
+theorem Eval.not_diverges {ρ m t} (h : Eval δ ρ m t) : ¬ Diverges δ ρ m := by
+  simp only [Diverges]
+  induction h <;> intro hd <;> obtain ⟨b, edge, tail⟩ := hd.uncons <;> cases edge <;>
+    grind [Eval.deterministic]
+
+theorem CBN.Eval.not_diverges {ρ : CBN.Context D} {m t} (h : CBN.Eval ρ m t) :
+    ¬ CBN.Diverges ρ m := by
+  simp only [CBN.Diverges]
+  induction h <;> intro hd <;> obtain ⟨b, edge, tail⟩ := hd.uncons <;> cases edge <;>
+    grind [CBN.Eval.deterministic]
+
+theorem CBV.Eval.not_diverges {ρ : CBV.Context D} {m t} (h : CBV.Eval ρ m t) :
+    ¬ CBV.Diverges ρ m := by
+  simp only [CBV.Diverges]
+  induction h <;> intro hd <;> obtain ⟨b, edge, tail⟩ := hd.uncons <;> cases edge <;>
+    grind [CBV.Eval.deterministic]
+
 /-! ## Source equations -/
 
 theorem fix_iff {ρ x m t} : Eval δ ρ (.fix x m) t ↔ Eval δ (ρ.unfold x m) m t :=
