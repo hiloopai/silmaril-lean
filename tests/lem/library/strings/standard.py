@@ -1,6 +1,7 @@
 """Run the five complete import closures and positive tests on unmodified source slices."""
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -154,3 +155,16 @@ def verify(lib, dest):
             if (data.get("bytes") != [list(b) for b in expected] or data["failed"] != negative
                     or (name == "aliases" and sorted(data["unavailable"]) != missing)):
                 raise SystemExit(f"unexpected Standard result for {name} ({t})")
+
+    # Use the certified full predicate interpretation from the Num tests
+    # without adding any logical evaluator to the executable profile.
+    client = dest / "migration.json"
+    client.write_text(json.dumps(migration(lib)))
+    src = Path("tests/lem/library/numbers/Logical.lean")
+    out = (dest / src).with_suffix(".olean")
+    out.parent.mkdir(parents=True)
+    run = ["lake", "env", "lean", "-DwarningAsError=true"]
+    subprocess.run([*run, "-o", out, src], check=True)
+    search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
+    subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", lib, client],
+                   env=dict(os.environ, LEAN_PATH=search), check=True)

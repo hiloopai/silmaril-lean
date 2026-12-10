@@ -234,6 +234,26 @@ the polymorphic equality specification at Basic_classes line 55.
 The five complete closures and the probes for list display, decimal
 recursion and replication are diagnostic.
 
+The same command runs a [second link][full] with the
+[certified full predicate interpretation][fullnum]. It takes declaration
+ranges from the original parse and keeps all of Basic_classes, Bool,
+Function, Maybe and Tuple. It includes the original Num equality and
+ordering instances, List's index recursion, List_extra's partial lookup,
+String_extra's byte offset, the option and pair displays and the
+migration client. Standard checks 24 of the 28 original String assertions
+on each target. The four omitted assertions use `makeString`, which
+depends on List replication. The HOL4 slice also checks all 14
+String_extra assertions. It exercises all four numeric display
+dictionaries through Show_extra, including both signs of `10^40 + 9`.
+
+This link compares names, order and both byte offsets of the assertion
+expressions. It never evaluates the predicate quantifier or runs those
+assertions. Both slices omit the two decimal helpers because the
+recursion checker evaluates the polymorphic equality guard at zero.
+The Isabelle slice also omits the wrappers, their assertions and the
+numeric instance declarations that depend on the live helpers.
+The native runs below prove all 42 assertions.
+
 ### Generated prover theories
 
 Use Python 3.12 or newer, build `bin/lem` at the [pin][pin] and follow
@@ -331,3 +351,5 @@ cover the selected declarations and do not verify the compiler.
 [listfold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L339-L349
 [listlaw]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Literal/Thms.lean
 [client]: ../../../tests/lem/library/strings/migration_client.lem
+[full]: ../../../tests/lem/library/strings/Logical.lean
+[fullnum]: ../../../tests/lem/library/numbers/Logical.lean
