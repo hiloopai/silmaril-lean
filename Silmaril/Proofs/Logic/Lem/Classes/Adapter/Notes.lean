@@ -9,6 +9,26 @@ open Elaboration (World Rules Component Extension)
 
 variable {w v : World} {r : Rules}
 
+theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (ne : x.val ≠ y) :
+    primary s x = y ↔ x.val ∈ s.aliases ∧ s.visible.values.lookup x.val = some (s.key y) ∧
+      (s.pending.lookup y).isSome := by
+  constructor
+  · unfold primary
+    split
+    · rename_i d _
+      obtain ⟨⟨k, a⟩, hd⟩ := d
+      cases hd with
+      | «local» h =>
+        change (if s.defined.contains x.val then none else some x.val).getD x.val = y → _
+        split <;> simp [ne]
+      | «alias» => simp [ne]
+      | pending h hk hp => rintro rfl; exact ⟨h, hk, hp⟩
+    · exact fun eq => (ne eq).elim
+  · rintro ⟨ha, hk, hp⟩
+    simp only [primary, Directives.Linker.destination, dite_eq_left ha]
+    split <;> split at * <;> simp_all [Elaboration.Scope.key]
+    subst_vars; rfl
+
 theorem erased_iff (notes : List Note) (ns : Elaboration.Namespace) (c : Class) :
     c ∈ (inventory notes ns).context.erased ↔ Note.cls c [] ∈ notes := by
   have add (x : Inventory) (n : Note) :

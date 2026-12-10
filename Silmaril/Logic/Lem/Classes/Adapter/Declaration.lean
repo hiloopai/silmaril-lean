@@ -138,9 +138,10 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
       Defines w info.context s.visible e (some req) out →
       Installs target w s d info (replacementNames k) (w.extend (alternative k) _ out.2) (.replacement k)
   | value (x e) (out : Backend.Declaration w.frag) :
-      binding d.val = some (x, e) → w.lookup (s.key x.val) = none →
-      Defines w info.context s.visible e (info.spec s x.val) out →
-      Installs target w s d info (definitionNames x.val) (w.extend (s.key x.val) _ out.2) (.definition (s.key x.val) out.1)
+      binding d.val = some (x, e) → w.lookup (s.key (primary s x)) = none →
+      Defines w info.context s.visible e (info.spec s (primary s x)) out →
+      Installs target w s d info (definitionNames (primary s x))
+        (w.extend (s.key (primary s x)) _ out.2) (.definition (s.key (primary s x)) out.1)
 
 structure Change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) where
   world : World
@@ -194,10 +195,10 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
       match h : binding d.val with
       | none => reject d.span "expected a qualified definition"
       | some (x, e) => do
-        let k := s.key x.val
+        let k := s.key (primary s x)
         if fresh : (w.lookup k).isNone then
           have hf := Option.isNone_iff_eq_none.mp fresh
-          (definition w info.context s.visible e (info.spec s x.val) fuel).bind fun ⟨out, ho⟩ =>
+          (definition w info.context s.visible e (info.spec s (primary s x)) fuel).bind fun ⟨out, ho⟩ =>
             .ok ⟨_, .add w k _ out.2 hf, _, _, .value x e out h hf ho⟩
         else reject d.span "duplicate qualified definition"
 

@@ -74,7 +74,7 @@ lake build --wfail +Silmaril.Numeric.Unum.TypeI.Tests \
 ```
 
 This development covers individual words. It supplies no ubound pairs,
-arithmetic, rounding, normalization to shortest form, traps or status flags.
+binary arithmetic, rounding, normalization to shortest form, traps or status flags.
 
 ## Sets and exact extraction
 
@@ -154,4 +154,65 @@ lake build --wfail +Silmaril.Numeric.Unum.TypeI.Enclosure.Tests \
   +Silmaril.Numeric.Unum.TypeI.Binary.Tests \
   +Silmaril.Proofs.Numeric.Unum.TypeI.Enclosure.Values \
   +Silmaril.Proofs.Numeric.Unum.TypeI.Binary.Embedding
+```
+
+## Signed decimal and scientific input
+
+Import [`Literal.Thms`](../../../../Silmaril/Numeric/Unum/TypeI/Literal/Thms.lean)
+for the [executable converter and instances](../../../../Silmaril/Numeric/Unum/TypeI/Literal/Defs.lean)
+and their guarantees. The type supplies the environment. For example, with
+`open Silmaril.Numeric.Unum.TypeI`, the following inputs all use `w = t = 2`.
+
+| Lean input | Enclosure |
+|---|---|
+| `(-1.25 : Word ⟨1, 1⟩)` | {−5/4} |
+| `(-1.25e-1 : Word ⟨1, 1⟩)` | (−1/4, 0) |
+| `(-1.95 : Word ⟨1, 1⟩)` | (−2, −7/4) |
+| `(6.0 : Word ⟨1, 1⟩)` | {6} |
+| `(6.01 : Word ⟨1, 1⟩)` | (6, +∞) |
+
+`Word.ofRat E q` takes an exact rational. `Word.ofDecimal E m e` takes two
+signed integers and encloses `m × 10^e`. The `OfScientific` instance uses
+[`Approx.Literal.magnitude`](../../../../Silmaril/Numeric/Approx/Literal/Defs.lean).
+The Boolean argument to `OfScientific` specifies a negative **exponent**.
+Lean applies a leading minus separately. `notation_eq` relates this to
+conversion of the signed rational, with the operand sign retained even
+for `-0.0`. Rational zero alone selects a positive sign. Unary negation
+reflects all finite observations, swaps infinities, and preserves the two
+NaN encodings. It is an involution. Integer notation uses the same converter.
+
+### Search and guarantees
+
+The library chooses both maximum widths for every literal. With `b = 2^t`,
+the magnitude index is `exp × b + frac`. The last finite index is
+`(2^w − 1) × b + (b − 2)`. `Env.coord_strictMono` accounts for carries
+at every exponent boundary. The search saturates at the last index or
+uses the existing [bisection routine](../../../../Silmaril/Numeric/Ieee754/Bisection.lean)
+to halve the range until it brackets the magnitude. This takes
+`O(w + t)` comparisons without enumerating the words. Exact rational
+comparison can still require large integers, especially for large
+exponent widths or decimal powers. There is no resource bound.
+
+* `Env.onGrid_iff` identifies the signed grid with valid maximum-width points.
+  `ofRat_ubit` and `ofRat_singleton_iff` prove that the ubit is clear and
+  the enclosure is the exact singleton precisely on this grid.
+* `ofRat_cases` gives exact equality, two strict gap bounds, or a strict
+  bound beyond the largest magnitude. `ofRat_ray_iff` characterizes
+  overflow. Underflow of a nonzero magnitude selects a gap on its side of
+  zero. Finite inputs never yield infinity or NaN.
+* `ofRat_mem`, `ofDecimal_mem` and `notation_contains` prove membership
+  in the shared enclosure. `isPoint_notation` supplies the criterion for
+  using `Approx.point`. `notation_singleton_iff` and `notation_ray_iff`
+  apply to either operand sign.
+
+The exactness criterion is stated for full-width points. No shortest-word
+search, text parser, IEEE rounding or flag behavior is implied.
+The [tests](../../../../Silmaril/Numeric/Unum/TypeI/Literal/Tests.lean)
+include kernel-checked notation and compiled examples with 144 magnitude bits.
+
+```sh
+lake build --wfail +Silmaril.Numeric.Unum.TypeI.Literal.Tests \
+  +Silmaril.Proofs.Numeric.Unum.TypeI.Literal.Grid \
+  +Silmaril.Proofs.Numeric.Unum.TypeI.Literal.Values \
+  +Silmaril.Proofs.Numeric.Unum.TypeI.Literal.Notation
 ```
