@@ -1,0 +1,68 @@
+# Lem options, sums and function libraries
+
+Use [Structural.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Thms.lean).
+Names below are relative to `Silmaril.Logic.Lem.Library.Structural`.
+The [Lem pin][pin] fixes the declarations and representations. The component
+uses the [shared datatype allocator](lem-datatypes.md). It introduces no
+new datatype evaluator or type table.
+
+* `findGroup p Maybe.schema` and `findGroup p Either.schema` check the
+  entire allocated group, including the qualified name, tag order, type
+  parameters, payloads and surrounding type table. For a successful
+  result `g`, use `Maybe.view g.property δ` or `Either.view g.property δ`.
+  The two inverse laws follow from the generated tests, selectors and
+  exhaustive decomposition. Payloads can themselves be functions.
+* `Maybe.results` supplies this interpretation to relation generation
+  when the source declares its own nominal option. It also needs the
+  interpretation of unit.
+* Compose `adapter target p` before the generic directive component via
+  `Adapter.combine`. Its only jobs are selected external sites.
+  `retains` proves they leave the frame unchanged and publish metadata.
+  The check uses scoped resolution, the type or term scheme, spelling
+  and the exact case-argument permutation. The core linker still checks
+  each original definition. These sites are obligations about the
+  foreign theory or printer. They certify no replacement equation.
+  Ordinary [Function tokens](lem-directives.md) use the existing
+  typed directive rules.
+
+## Two meanings of THE
+
+[Function_extra.THE][the] takes a predicate and returns a nominal option.
+Use `Description.adapter target p` in a logical link. It accepts only
+the exact scoped specification with an allocated Maybe variant.
+`Description.spec` and `missing` prove its full-space semantics using
+mathematical equality. Exactly one witness gives Just. No witnesses or
+multiple witnesses give Nothing. `Description.installed` transports
+the meaning to the final world if no other policy can install at that
+site. There is no executable search of arbitrary function spaces.
+
+The interpretation follows [Isabelle's The_opt][theopt]. The HOL printer
+spells this `$THE`. At the [HOL4 pin][holthe], `option$THE` takes an
+option and returns its payload. It cannot implement that predicate
+scheme. The separate HOL4 `some` tests existence, which also differs
+on multiple solutions. No agreement with a HOL4 unique-choice
+constant is asserted.
+
+[Maybe_extra.fromJust][selector] uses the payload selector on Just.
+Its Nothing branch calls `Assert_extra.failwith`. The [designated
+runtime](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean) returns
+the carrier point. The HOL4 selector equation only determines the
+Just case. Target code can also abort. Total equality of the two
+functions would require agreement on the missing branch.
+
+## Checks
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Structural.Tests'
+```
+
+The component test exercises two targets, actual matches and higher-order
+clients. It rejects changed tag order, payloads, argument order, wrong
+scope, duplicate sites and mistyped subjects. It tests small inputs.
+It does not certify a link of the upstream library closure.
+
+[pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[the]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L36-L41
+[theopt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L1115-L1143
+[holthe]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L176-L180
+[selector]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe_extra.lem#L14-L20
