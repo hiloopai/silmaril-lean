@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.ToHOL.Thms
+public import Silmaril.Logic.Lem.ToHOL.Representation.Examples
 public import Silmaril.Logic.Lem.Core.Examples
 public import Silmaril.Logic.Lem.Core.Families.Examples
 public import Silmaril.Logic.HOLLight.Check.Thms

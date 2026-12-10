@@ -54,6 +54,17 @@ private theorem emit_map (xs : List (Ty n)) (k start : Nat) :
 theorem term_map : term (t.map f) = term t := by
   simp only [term, layout_map, emit_map]
 
+theorem equation_layout_map (p q : Term F Γ a) :
+    Equation.layout (p.map f) (q.map f) = Equation.layout p q := by
+  simp only [Equation.layout, makeLayout, domains_map, refs_map, List.map_append, List.map_map]
+  rfl
+
+theorem equality_map (p q : Term F Γ a) :
+    HOLLight.Tm.equal (ty (Equation.layout (p.map f) (q.map f)).types a)
+      (Equation.left (p.map f) (q.map f)) (Equation.right (p.map f) (q.map f)) =
+    HOLLight.Tm.equal (ty (Equation.layout p q).types a) (Equation.left p q) (Equation.right p q) := by
+  simp only [Equation.left, Equation.right, equation_layout_map, emit_map, refs_map, List.length_map]
+
 theorem assertion_ext {l l' : Layout n} {b : Binding F l} {b' : Binding F l'}
     {s : Seq l.sign} {s' : Seq l'.sign} (hl : l = l') (hb : b.refs = b'.refs)
     (hh : s.hyps = s'.hyps) (hc : s.concl = s'.concl) :
