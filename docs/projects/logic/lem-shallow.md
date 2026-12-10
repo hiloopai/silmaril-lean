@@ -81,6 +81,10 @@ node. [Standard.Thms][standard-thms] provides `Prepared.ownsRelations`,
 `governsRecursion`, `governsClass` and `governsInstance` for the
 corresponding declarations. Source occurrence and target selection
 remain hypotheses wherever the component theorem requires them.
+`Prepared.patternOrigin` needs a lowering in a world with the prepared
+rules and an expression satisfying `Pattern.Linker.needsStep`.
+`Prepared.governsSugar` covers the collection forms specified by
+`Sugar.Adapter.Governed`. Ordinary list literals have multiple lowerings.
 
 ## Selection and explicit policies
 
@@ -173,8 +177,9 @@ For linker diagnostics inspect the `.error` of `linkFilesWith` or
 
 The macros require closed checks that reduce in the kernel. Large files,
 hidden definitions and non-definitional transports can block automatic
-replay. In particular, checking a new datatype declaration need not
-make every observation of its constructors reducible by `lem_rfl`.
+replay. Transport of primitive symbols between equal carrier tables
+can block evaluation even for Boolean operators. Checking a new datatype
+declaration need not make every constructor observation reducible by `lem_rfl`.
 The explicit functions accept separately proved success witnesses.
 Use ordinary Lean proofs for equations that need reasoning. Literal
 imports read no ambient files. The examples exercise small batches with
