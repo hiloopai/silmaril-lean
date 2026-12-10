@@ -1,0 +1,144 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -2196,6 +2196,8 @@
+     *)
+ end
+
++let prefix_model_owner = ref None
++
+ module GenericModel (M: CatModel) : MemoryModel = struct
+   open MemoryModelCommon
+   type decl_map = (CatFile.id, FuncDecl.func_decl) Pmap.map
+@@ -2687,6 +2689,104 @@
+     ; loc_pprinting = loc_pprinting
+     }
+
++  (* Opt-in one-iteration observer. All evaluations use the model passed to
++     this exact extraction, before the enumerator adds the blocking clause. *)
++  let iteration = ref 0
++  let observe solver model mem metadata execution =
++    let open Typed_profile_export in
++    let require ok what = if not ok then failwith ("prefix model: " ^ what) in
++    let write path text =
++      let oc = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out oc) (fun () -> output_string oc text) in
++    let owner,original = Option.get !prefix_model_owner in
++    require (List.for_all2 (==) original mem.actions) "pre-stage action identity";
++    let scope = node "scope" [str (Sys.getenv "SILMARIL_BMC_SAMPLE_ID");
++      sym owner; nat !iteration; nat (Solver.get_num_scopes solver)] in
++    incr iteration;
++    let f = mem.builtin_fns and d = mem.builtin_decls in
++    let eval e = Option.get (Model.eval model e false) in
++    let number e = Z.to_string (Integer.get_big_int e) in
++    let truth e = match Boolean.get_bool_value (eval e) with
++      | L_TRUE -> true | L_FALSE -> false | _ -> failwith "non-Boolean model result" in
++    let id e = nat (AST.get_id (Expr.ast_of_expr e)) in
++    let decl d = nat (FuncDecl.get_id d) in
++    let event e =
++      require (Sort.equal (Expr.get_sort e) mem.event_sort && Expr.get_args e = []) "Event";
++      node "event" [id e; decl (Expr.get_func_decl e)] in
++    let index a =
++      let idx = eval (PointerSort.get_index_from_addr a) in
++      require (Expr.equal (eval a) (AddressSortPNVI.mk_expr idx)) "address constructor";
++      number idx in
++    let alloc,meta = match Pmap.bindings_list (Option.get metadata) with
++      | [entry] -> entry | _ -> failwith "expected one allocation" in
++    let base = get_metadata_base meta in
++    let allocation = node "allocation" [nat alloc; id base; index base;
++      nat (get_metadata_size meta); nat (get_metadata_align meta);
++      bool (get_metadata_permission meta = ReadWrite)] in
++    let events = Pmap.bindings_list mem.event_map in
++    let ctors = Datatype.get_constructors mem.event_sort in
++    require (List.length ctors = List.length events && List.for_all (fun c ->
++      FuncDecl.get_arity c = 0 && List.length (List.filter (fun (_,e) ->
++        FuncDecl.equal c (Expr.get_func_decl e)) events) = 1) ctors) "constructor coverage";
++    require (List.map fst events = List.map fst (Pmap.bindings_list mem.action_map)) "domain";
++    require (List.length (FuncDecl.get_domain d.rf_inv) = 1 &&
++      Sort.equal (List.hd (FuncDecl.get_domain d.rf_inv)) mem.event_sort &&
++      Sort.equal (FuncDecl.get_range d.rf_inv) mem.event_sort) "rf_inv signature";
++    let value e =
++      let v = eval e in
++      match Expr.get_args v with
++      | [a] when Arithmetic.is_int a && Expr.equal v (LoadedInteger.mk_specified a) -> node "specified" [number a]
++      | [a] when Expr.equal v (LoadedInteger.mk_unspecified a) -> leaf "unspecified"
++      | _ -> failwith "loaded integer" in
++    let source (aid,e) =
++      let a = Pmap.find aid mem.action_map in
++      let row = List.find (fun r -> aid_of_bmcaction r = aid) mem.actions in
++      let is_read,ptr,primitive = match a with
++        | Load (_,_,C_mem_order NA,p,v,_) -> true,p,v
++        | Store (_,_,C_mem_order NA,p,v,_) -> false,p,v
++        | _ -> failwith "unsupported action" in
++      let raw = guard_of_bmcaction row in
++      let active = truth (f.getGuard e) in
++      require (active = truth raw && aid_of_action a = aid &&
++        Expr.equal (eval (f.getAid e)) (int_to_z3 aid) &&
++        Expr.equal (eval (f.getTid e)) (int_to_z3 (tid_of_action a)) &&
++        Expr.equal (eval (f.getEtype e)) (if is_read then load_etype else store_etype) &&
++        Expr.equal (eval (f.getMemord e)) na_memord) "action fields";
++      let cell = if not active then leaf "inactive" else
++        let prov = eval (PointerSort.get_prov ptr) in
++        let addr = PointerSort.get_addr ptr in
++        require (Expr.equal (eval ptr) (PointerSort.mk_ptr prov (eval addr))) "pointer constructor";
++        let offset = binop_to_z3 OpSub (PointerSort.get_index_from_addr addr)
++          (PointerSort.get_index_from_addr base) in
++        let select = if not is_read then leaf "write" else
++          let app = f.rf_inv e in
++          require (FuncDecl.equal (Expr.get_func_decl app) d.rf_inv) "rf_inv declaration";
++          node "select" [scope;decl (Expr.get_func_decl app);
++            event (List.hd (Expr.get_args app)); event (eval app)] in
++        let loaded = (if is_read then f.getRval else f.getWval) e in
++        require (Expr.equal (eval loaded) (Loaded.mk_expr (eval primitive))) "loaded payload";
++        node "active" [node "ptr_pnvi" [number prov; index addr]; number (eval offset);
++          index (f.getAddr e); index (f.getAddrMax e); value primitive;
++          select] in
++      node "source" [scope;nat aid;int (tid_of_action a);bool is_read;
++        id raw; id ptr; id primitive; event e;number (eval (f.co_clk e));bool active;cell] in
++    let active = List.filter (fun (_,e) -> truth (f.getGuard e)) events in
++    let pair ((i,a),(j,b)) =
++      node "pair" [scope; nat i; nat j; bool (truth (f.same_loc (a,b))); bool (truth (f.rf (a,b)))] in
++    let edges = list (fun (a,b) -> node "edge" [nat (aid_of_action a);nat (aid_of_action b)]) in
++    let assertions = Solver.get_assertions solver in
++    let dump name xs = write name (String.concat "\n" (List.map Expr.to_string xs) ^ "\n") in
++    dump "installed.txt" assertions;
++    dump "generic.txt" (Option.get mem.assertions);
++    write "interpretation.txt" (Model.to_string model);
++    let rows = List.map source events in
++    let pairs = List.map pair (cartesian_product active active) in
++    write "model.sexp" (node "prefix_model_v1" [
++      str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a";
++      leaf "generic_sat_before_block_no_completion"; scope;nat (List.length assertions);
++      allocation;decl d.rf_inv;list decl ctors;list Fun.id rows;list Fun.id pairs;
++      edges execution.witness.rf;value execution.ret] ^ "\n")
++
+   (* TODO: fix api *)
+   let extract_executions (solver   : Solver.solver)
+                          (mem      : z3_memory_model)
+@@ -2694,7 +2794,11 @@
+                          (metadata_opt : (alloc, allocation_metadata) Pmap.map option)
+                          : string * string list * bool =
+     MemoryModelCommon.extract_executions
+-      solver mem extract_execution ret_value metadata_opt
++      solver mem (fun model mem ret metadata ->
++        let execution = extract_execution model mem ret metadata in
++        if Sys.getenv_opt "SILMARIL_BMC_SAMPLE_ID" <> None then
++          observe solver model mem metadata execution;
++        execution) ret_value metadata_opt
+ end
+
+ (*module BmcMem = C11MemoryModel*)
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -5808,6 +5808,12 @@
+               @ (List.concat globs_po) @ fn_po in
+     get_assertions >>= fun assertions ->
+     get >>= fun before ->
++    if Sys.getenv_opt "SILMARIL_BMC_SAMPLE_ID" <> None then begin
++      let oc = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 "stage.id" in
++      output_string oc (Sys.getenv "SILMARIL_BMC_SAMPLE_ID" ^ "\n");
++      close_out oc;
++      Bmc_conc.prefix_model_owner := Some (fn_to_check,actions)
++    end;
+     Obs.finish actions po fn_deps.addr fn_deps.data fn_deps.ctrl
+       before.bmc_action_map before.parent_tids;
+     mk_preexec actions po fn_deps >>= fun preexec ->

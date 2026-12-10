@@ -179,6 +179,9 @@ evidence and reordered lists. A consistent nonmonotone aid renaming with
 a reversed snapshot succeeds. An extra eligible edge survives the filter
 with multiplicity and fails the stricter typed replay comparison.
 
+A [separate sampled model](cerberus-bmc-prefix-model.md) now checks evaluated
+locations and selected writers from a fresh process with matching earlier streams.
+
 ## Proof boundary
 
 `Observed.check` constructs `Match q a b r` on a decoded reader partition.
@@ -202,7 +205,8 @@ In particular the expected latest-writer explanation for each load remains
 a separate execution and memory-model obligation.
 
 ```bash
-lake build --wfail +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Audits \
+lake build --wfail +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Audits \
+  +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Audits \
   +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Audits \
   +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean

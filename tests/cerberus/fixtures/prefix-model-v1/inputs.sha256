@@ -1,0 +1,3 @@
+6da70ae0d28ff79352ab68a631ef4e9d7bf664b79e2af8dcd9f8f52c9b79ab1b  global-reader.c
+c303e6c95d9c12c685bc8fa40866c03b2efe2e66547091d58eb3048a83d14a1b  ../src/runtime/bmc/rc11.cat
+afd8314a87d11e3530d1f4bd1a9e7d999741ff305cd43cd367609ec4021114a1  install/bin/cerberus-bmc

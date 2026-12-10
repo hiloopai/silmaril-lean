@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Defs
@@ -554,6 +555,116 @@ private def projectionTests (s : Layout) (x : Cut) (leaves : List Row) : IO Unit
   unless !extra.isEmpty && twice.run == some {s.prediction with po := s.prediction.po ++ extra} do
     throw (IO.userError "lost multiplicity")
 
+open Observed.Projection.Model in
+private def allocationRoot (d : List Ast) (s : Layout) (x : Cut) (b : Allocation) : Option Unit := do
+  let create ← x.supplied.find? (·.aid == s.create)
+  let ptr ← d.find? (·.id == create.ptr)
+  let [pr,addr] := ptr.children | none
+  let prov ← d.find? (·.id == pr)
+  let base ← d.find? (·.id == addr)
+  guard (ptr.sort == "Ptr_PNVI" && ptr.decl == "(declare-fun ptr_pnvi (Int Addr_PNVI) Ptr_PNVI)" &&
+    prov.sort == "Int" && prov.op == "number" && prov.decl == toString b.id &&
+    addr == b.term && base.sort == "Addr_PNVI" && base.children.isEmpty)
+  for r in x.supplied do
+    let [_,ty] ← fields "Ctype" (← parseTagged? r.ty) | none
+    guard (printTagged ty == "(Basic (Integer (Signed (Int_))))")
+
+open Silmaril.Compiler.Core.Verified.GlobalReader Observed.Projection.Model in
+private def modelTests {p : TypedProfile.FileProjection} {fuel : Nat} (lib : Calls.Library p)
+    (q : Chain.Selected p fuel) (x : Cut) (es : List Skeleton.Emission)
+    (u : Skeleton.Upstream) (s : Layout) (d : List Ast) : IO Unit := do
+  let folder := "tests/cerberus/fixtures/prefix-model-v1/"
+  let raw ← IO.FS.readFile (folder ++ "model.sexp")
+  let nonce := (← IO.FS.readFile (folder ++ "stage.id")).trimAscii.toString
+  unless (← IO.FS.readFile (folder ++ "sample.id")) == nonce ++ "\n" do
+    throw (IO.userError "pre-stage session")
+  let some m := parse raw | throw (IO.userError "model format or scope")
+  let b := m.allocation
+  unless m.count == 1714 && (allocationRoot d s x b).isSome &&
+      (allocationRoot d s x {b with term := b.term+1}).isNone do
+    throw (IO.userError "allocation AST join")
+  -- Local memory is independently allocated, using the checked lookup slice.
+  let seed : Mem.Concrete.State := {nextId := 6, lastAddress := 109}
+  let some slot := Initializer.executeSlot p.global lib.runtime.file seed ∅ 256 |
+    throw (IO.userError "initializer execution")
+  let a := Ranked.project q slot
+  let some l := location p s m | throw (IO.userError "model location input")
+  let some g := Generic.check a l 0 | throw (IO.userError "ranked inventory")
+  let some k := Generic.Receipt.checkStatic g u es | throw (IO.userError "typed site bijection")
+  let verify := Observed.Projection.Model.decode k x nonce
+  let some h := verify m | throw (IO.userError "model association or witness check")
+  have _ := endpoints h
+  have _ := witness h
+  let z := choices h.rows
+  let guard := g.rankVertex a.guardRank
+  let reload := g.rankVertex a.resultRank
+  let r := h.rows guard
+  let t := h.rows reload
+  let some c := r.cell | throw (IO.userError "inactive guard")
+  let some sel := c.selector | throw (IO.userError "no selector")
+  let w := h.rows (z.rf guard)
+  let y := h.rows (z.rf reload)
+  unless (w.aid,r.aid,y.aid,t.aid) == (2,3,5,6) && m.returned == 31 &&
+      m.reported.isPerm [(2,3),(5,6)] && m.pairs.length == 36 &&
+      (h.rows (g.rankVertex a.yesRank)).cell.isNone &&
+      (List.ofFn z.clock) == [0,1,2,1,1,3,1] &&
+      (WitnessSmt.encode z (WitnessSmt.name guard.val)) == .int (z.rf guard).val &&
+      (WitnessSmt.encode z (WitnessSmt.name reload.val)) == .int (z.rf reload).val do
+    throw (IO.userError "unexpected projected choices")
+  let foreignId := String.ofList nonce.toList.reverse
+  let scope := "(select (scope ($str \"" ++ nonce
+  for bad in [raw.replace scope ("(select (scope ($str \"" ++ foreignId),
+      raw.replace " 0 2) 1714" " 1 2) 1714",raw.replace " 0 2) 1714" " 0 1) 1714",
+      raw.replace "generic_sat_before_block_no_completion" "after_block"] do
+    if (parse bad).isSome then throw (IO.userError "mixed extraction scope")
+  let change (i : Nat) (f : Source → Source) : Sample :=
+    {m with rows := m.rows.map fun a => if a.aid == i then f a else a}
+  let replace (c' : Cell) := change r.aid fun a => {a with cell := some c'}
+  let pick (s' : Selector) := replace {c with selector := some s'}
+  let some inactive := m.row s.yes | throw (IO.userError "inactive position")
+  let some first := m.row s.create | throw (IO.userError "initial position")
+  let some init := m.row s.init | throw (IO.userError "initializer position")
+  let pair :: rest := m.pairs | throw (IO.userError "pair inventory")
+  for bad in [{m with session := foreignId}, {m with owner := printTagged (Codec.sym.enc p.global.name)},
+      {m with constructors := m.inverse :: m.constructors}, {m with rows := m.rows.erase inactive},
+      {m with pairs := rest}, {m with pairs := {pair with loc := !pair.loc} :: rest},
+      {m with reported := []}, {m with returned := 17},
+      change inactive.aid (fun a => {a with clock := 0}),
+      change inactive.aid (fun a => {a with event := w.event}),
+      change inactive.aid (fun a => {a with event := {a.event with ast := a.ptr}}),
+      change w.aid (fun a => {a with clock := init.clock}),
+      change r.aid (fun a => {a with ptr := t.ptr}),
+      replace {c with offset := 1}, replace {c with prov := c.prov+1},
+      replace {c with base := c.base+1,index := c.index+1,offset := 1,last := c.last+1},
+      replace {c with last := c.last-1}, replace {c with value := some 17},
+      replace {c with selector := none}, pick {sel with decl := sel.decl+1},
+      pick {sel with argument := t.event}, pick {sel with result := t.event},
+      pick {sel with result := inactive.event}, pick {sel with result := ⟨w.event.ast,y.event.ctor⟩}] do
+    if (verify bad).isSome then throw (IO.userError "accepted damaged model")
+  -- Redirect the actual selector and BOTH RF tables together. Create
+  -- is unspecified, so excluding it requires more than comparing payloads.
+  for other in [first,init,y] do
+    let altered := pick {sel with result := other.event}
+    let pairs := m.pairs.map fun p => if p.ends.2 == r.aid then
+      {p with rf := p.ends.1 == other.aid} else p
+    let visible := if other.tid == -1 then [] else [(other.aid,r.aid)]
+    let bad := {altered with pairs,reported := (y.aid,t.aid) :: visible}
+    let redirected := {c with selector := some {sel with result := other.event}}
+    let redirect := fun i => if i == guard then {r with cell := some redirected} else h.rows i
+    let out := predicted g redirect
+    unless out.1.Perm bad.pairs && out.2.Perm bad.reported && resolves redirect m.inverse guard do
+      throw (IO.userError "mutation did not isolate witness acceptance")
+    if other.aid == first.aid then
+      let fixed := g.metadata.fixed (Generic.valuation a)
+      let stale := choices redirect
+      unless (fixed.witness stale).check fixed.active fixed.initial && !passes fixed stale do
+        throw (IO.userError "expected the initial alternative to fail only at ordinary CAT")
+    if (verify bad).isSome then throw (IO.userError "accepted consistent but invalid RF")
+  unless (verify {m with
+      rows := m.rows.reverse, pairs := m.pairs.reverse,
+      constructors := m.constructors.reverse, reported := m.reported.reverse}).isSome do
+    throw (IO.userError "relied on constructor or report position")
+
 #eval show IO Unit from do
   let some p := TypedProfile.decodeFile .branch (← read "typed") | throw (IO.userError "typed file")
   let some q := Chain.check p 1 | throw (IO.userError "prefix selection")
@@ -598,6 +709,7 @@ private def projectionTests (s : Layout) (x : Cut) (leaves : List Row) : IO Unit
   let compare := agrees p.reader.number x predicted
   unless compare after do throw (IO.userError "independent sidecar mismatch")
   unless after.validate.isOk do throw (IO.userError "legacy skeleton validation")
+  modelTests lib q x es after c.names d
   let wrongStage := post.replace "conc-actions-after-mk-preexec-before-memory" "before_mk_preexec"
   if (Branch.SkeletonV1.parse wrongStage).isOk then throw (IO.userError "wrong stage marker")
   for bad in [{after with po := after.rawPo}, {after with rawPo := after.po},
