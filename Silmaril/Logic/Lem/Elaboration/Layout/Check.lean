@@ -25,7 +25,7 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
         .ok ⟨({s with labels := x.val :: s.labels}, []), .inactiveClaim ht fresh⟩
       else reject x.span s!"duplicate claim label {repr x.val}"
     | d, ht =>
-      match hx : inactiveBindings d with
+      match hx : reservations s d with
       | none => reject span "unsupported bindings in inactive declaration"
       | some xs =>
         if ok : xs.any s.aliases.contains = false then
@@ -44,6 +44,9 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     | .spec x ascii ty, _ =>
       if fresh : s.available x.val then
         if ok : s.validAlias x.val ascii then do
+          if enabled : s.adapted then
+            let ⟨sig, hs⟩ ← signatureIn s.visible fuel ty
+            return ⟨(s.specify x.val ascii sig, []), .scopedSpec enabled fresh ok hs⟩
           let ⟨sig, hs⟩ ← signature fuel ty
           return ⟨(s.specify x.val ascii sig, []), .spec fresh ok hs⟩
         else reject x.span "invalid or conflicting ASCII alias"
@@ -70,7 +73,21 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     | .directive _, _ | .backendModules .., _ => reject span "unsupported active backend directive or import"
     | .moduleDef .., _ => reject span "expected an atomic declaration"
 
-def layout (target : Surface.Target) (origin : Surface.Span) :
+abbrev Planner := Surface.Target → Scope → Surface.Decl → Option (Check Publication)
+
+def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
+    (d : Surface.Decl) : Check {r : Scope × List Job // Action t s d.val r.1 r.2} := do
+  if enabled : s.adapted then
+    if onTarget : active t d.val then
+      if eligible : adaptable d.val then
+        if let some result := plan t s d then
+          let p ← result
+          if valid : p.valid s then
+            return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid⟩
+          else reject d.span "conflicting or malformed adapter publication"
+  action fuel t s d.span d.val
+
+def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span) :
     Nat → (s : Scope) → (ds : List Surface.Decl) →
     Check {r : Scope × List Job // Layout target s ds r.1 r.2}
   | 0, _, _ => reject origin "declaration depth exhausted"
@@ -80,13 +97,15 @@ def layout (target : Surface.Target) (origin : Surface.Span) :
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
   | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
     if fresh : x.val ∉ s.modules then do
-      let ⟨(inner, xs), hb⟩ ← layout target x.span fuel (s.enter x.val) body
-      let ⟨(out, ys), hr⟩ ← layout target origin fuel (s.leave x.val inner) ds
+      let ⟨(inner, xs), hb⟩ ← layoutWith plan target x.span fuel (s.enter x.val) body
+      let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel (s.leave x.val inner) ds
       return ⟨(out, xs ++ ys), .nest fresh hb hr⟩
     else reject x.span s!"duplicate module {repr x.val}"
   | fuel+1, s, d :: ds => do
-    let ⟨(mid, xs), hd⟩ ← action fuel target s d.span d.val
-    let ⟨(out, ys), hr⟩ ← layout target origin fuel mid ds
+    let ⟨(mid, xs), hd⟩ ← actionWith plan fuel target s d
+    let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel mid ds
     return ⟨(out, xs ++ ys), .step hd hr⟩
+
+def layout := layoutWith (fun _ _ _ => none)
 
 end Silmaril.Logic.Lem.Elaboration

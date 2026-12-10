@@ -138,6 +138,31 @@ abbrev PrimSpec (S D P W : Type) :=
 def graph (h : ListHandler S D P W) : PrimSpec S D P W :=
   fun p st reply => h p st = reply
 
+/-- The six carrier types of a machine. No operations or laws are needed
+to form its configurations, replies or observations. -/
+structure Carriers where
+  S : Type
+  D : Type
+  P : Type
+  E : Type
+  K : Type
+  W : Type
+
+namespace Carriers
+
+abbrev lists (S D P W : Type) : Carriers := ⟨S, D, P, Env S D P, Stack S D P, W⟩
+
+variable (A : Carriers)
+
+abbrev Value := Obj A.S A.D A.P
+abbrev Store := Forsp.Store A.E A.K A.W
+abbrev Config := Forsp.Config A.S A.D A.P A.E A.K A.W
+abbrev Result := Forsp.Result A.S A.D A.P A.E A.K A.W
+abbrev Reply := Action A.S A.D A.P × A.Store
+abbrev Handler := Forsp.Handler A.S A.D A.P A.E A.K A.W
+
+end Carriers
+
 namespace Reference
 
 /-- The safe core and arithmetic/inspection primitives of the C interpreter. -/

@@ -7,70 +7,9 @@ public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration
 
-structure Scope where
-  path : Key
-  visible : Namespace
-  exports : Namespace := .mk path [] []
-  requests : List Key := []
-  defined : List String := []
-  aliases : List String := []
-  inactiveNames : List String := []
-  modules : List String := []
-  pending : List (String × Signature) := []
-  labels : List String := []
-
-namespace Scope
-
-def key (s : Scope) (x : String) : Key := s.path ++ [x]
-
-def publish (s : Scope) (e : Namespace) : Scope :=
-  {s with visible := s.visible.overlay e, exports := s.exports.overlay e}
-
-def putModule (s : Scope) (x : String) (e : Namespace) : Scope :=
-  {s.publish (.mk [] [] [(x, e)]) with modules := x :: s.modules}
-
-def enter (s : Scope) (x : String) : Scope :=
-  {path := s.key x, visible := s.visible, labels := s.labels}
-
-def leave (s : Scope) (x : String) (child : Scope) : Scope :=
-  {s.putModule x child.exports with labels := child.labels}
-
-def available (s : Scope) (x : String) : Bool :=
-  !(s.defined.contains x || s.aliases.contains x || s.inactiveNames.contains x ||
-    (s.pending.lookup x).isSome)
-
-def validAlias (s : Scope) (x : String) : Option String → Bool
-  | none => true
-  | some y => match y.toList with
-    | [] => false
-    | c :: cs => c.isAlpha && cs.all (fun a => a.isAlphanum || a == '_') &&
-        y != x && s.available y
-
-/-- A specification's optional ASCII spelling refers to the *same* symbol. -/
-def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature) : Scope :=
-  let names := (x :: ascii.toList).map fun y => (y, s.key x)
-  {s.publish (.mk [] names []) with
-    pending := (x, sig) :: s.pending, aliases := ascii.toList ++ s.aliases}
-
-def bind (s : Scope) (x : String) : Scope :=
-  {s.publish (.mk [] [(x, s.key x)] []) with
-    defined := x :: s.defined
-    pending := s.pending.filter (fun e => e.1 != x)}
-
-def useModules (s : Scope) (a : Surface.ModuleAction) (ms : List Namespace) : Scope :=
-  let next := match a with
-    | .importOnly => s
-    | .openOnly | .openImport => {s with visible := ms.foldl Namespace.overlay s.visible}
-    | .includeOnly | .includeImport => ms.foldl publish s
-  match a with
-  | .importOnly | .openImport | .includeImport =>
-    {next with requests := ms.map Namespace.identity ++ s.requests}
-  | .openOnly | .includeOnly => next
-
-end Scope
-
 /-- Obligations in source order. Each captures exactly the names in scope there. -/
 inductive Job where
+  | install (scope : Scope) (decl : Surface.Decl) (publication : Publication)
   | definition (key : Key) (ns : Namespace) (spec : Option Signature) (rhs : Surface.Expr)
   | claim (key : Key) (ns : Namespace) (kind : Surface.ClaimKind) (body : Surface.Expr)
 
@@ -102,15 +41,38 @@ def inactiveBindings : Surface.DeclNode → Option (List String)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
+/-- An inactive inline representation of a local ASCII alias (for
+example Bool.imp) must leave the canonical binding in place. -/
+def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
+  match d with
+  | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
+  | _ => inactiveBindings d
+
 /-- All module paths in one action resolve in the same pre-action environment. -/
 inductive ModuleGroup (e : Namespace) : List Surface.Path → List Namespace → Prop where
   | nil : ModuleGroup e [] []
   | cons {p m ps ms} : e.ContainsModule (components p) m → ModuleGroup e ps ms →
       ModuleGroup e (p :: ps) (m :: ms)
 
+/-- Module boundaries, visibility and all claims belong to the common linker. -/
+def adaptable : Surface.DeclNode → Bool
+  | .modules .. | .moduleAlias .. | .moduleDef .. | .claim .. => false
+  | _ => true
+
+/-- Declaration families that have no built-in rule on the active target. -/
+def requiresAdapter : Surface.DeclNode → Bool
+  | .types .. | .classDef .. | .instanceDef .. | .relations .. | .directive ..
+  | .backendModules .. | .value (.inline ..) | .value (.transform ..) | .value (.recursive ..) => true
+  | _ => false
+
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
-  | inactive {d xs} : active target d = false → inactiveBindings d = some xs →
+  | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
+      p.valid s = true → Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
+  | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
+      s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
+      Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []
+  | inactive {d xs} : active target d = false → reservations s d = some xs →
       (xs.any s.aliases.contains) = false → Action target s d (xs.foldl Scope.reserve s) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →
       Action target s (.claim k ts x e) {s with labels := x.val :: s.labels} []

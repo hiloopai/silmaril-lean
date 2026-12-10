@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.Logic.Lem.Elaboration.Link
+public import Silmaril.Proofs.Logic.Lem.Elaboration.Runtime
 public import Silmaril.Logic.Lem.Elaboration.Defs
 
 public section
@@ -10,16 +11,18 @@ open Core
 variable {w v z : World} {k : Key} {ns : Namespace} {spec : Option Signature} {e : Surface.Expr}
 
 theorem defines_add (sig : Signature) (body : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
-    (agree : Agrees spec sig) (fresh : w.lookup k = none)
+    (agree : Admitted w ns e.val spec sig body.term) (fresh : w.lookup k = none)
     (tail : Extension (w.extend k sig.scheme body.term) v) : Defines v k ns spec e := by
   let f := (Extension.add w k sig.scheme body.term fresh).comp tail
   let sym : (w.extend k sig.scheme body.term).frag.Const sig.scheme := .inr .fresh
-  refine ⟨sig, w, body.term, f, tail.hom _ sym, agree, fresh, body.lowers, ?_, ?_, ?_⟩
+  refine ⟨sig, w, body.term, f, tail.hom _ sym, agree, fresh, body.lowers, ?_, ?_, ?_, ?_⟩
   · rw [Term.erase_map]
     exact transport f body.lowers
   · have h : (w.extend k sig.scheme body.term).lookup k = some ⟨sig.scheme, sym⟩ := by
       simp [World.extend, sym]
     exact lookup tail k _ h
+  · intro δ
+    exact congrFun (congrFun (congrFun (runtimeAt tail rfl) sig.scheme) sym) δ
   · intro D δ
     letI := D
     exact congrFun (congrFun (congrFun (reduct tail) sig.scheme) sym) δ
@@ -28,7 +31,7 @@ theorem code_defines {jobs : List Job} (code : Code w jobs v) (tail : Extension 
     (h : Job.definition k ns spec e ∈ jobs) : Defines z k ns spec e := by
   induction code with
   | done => cases h
-  | claim _ _ ih => exact ih tail ((List.mem_cons.mp h).resolve_left (by simp))
+  | install _ _ _ ih | claim _ _ ih => exact ih tail ((List.mem_cons.mp h).resolve_left (by simp))
   | defn sig b agrees fresh rest ih =>
     rcases List.mem_cons.mp h with eq | mem
     · cases eq
@@ -46,11 +49,44 @@ theorem definitions (files : Files target reg w fs out v) (h : Job.definition k 
     · exact code_defines a.code rest.extension h
     · exact ih h
 
+private theorem installed {s d p} (i : Installation w s d p)
+    (ok : p.provided s w i.world) (tail : Extension i.world z) : Installed z s d p := by
+  refine ⟨w, i, tail, fun x hx => ?_⟩
+  have g := List.all_eq_true.mp ok x hx
+  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at g
+  cases hc : i.world.lookup (s.key x) with
+  | none => simp [hc] at g
+  | some c =>
+    refine ⟨g.1, c, rfl, lookup tail _ _ hc, ?_⟩
+    intro sig hs
+    have hp : s.pending.lookup x = some sig := hs
+    simpa [hc, hp] using g.2
+
+private theorem code_installs {s d p jobs} (code : Code w jobs v) (tail : Extension v z)
+    (h : Job.install s d p ∈ jobs) : Installed z s d p := by
+  induction code with
+  | done => cases h
+  | defn _ _ _ _ _ ih | claim _ _ ih => exact ih tail ((List.mem_cons.mp h).resolve_left (by simp))
+  | install i ok rest ih =>
+    rcases List.mem_cons.mp h with eq | mem
+    · cases eq
+      exact installed i ok (rest.extension.comp tail)
+    · exact ih tail mem
+
+theorem installs {s d p} (files : Files target reg w fs out v) (h : Job.install s d p ∈ files.jobs) :
+    Installed v s d p := by
+  induction files with
+  | nil => cases h
+  | cons a rest ih =>
+    rcases List.mem_append.mp h with h | h
+    · exact code_installs a.code rest.extension h
+    · exact ih h
+
 theorem code_claims {jobs : List Job} (code : Code w jobs v) :
     code.claims.map Claim.job = jobs.filter Job.isClaim := by
   induction code with
   | done => rfl
-  | defn _ _ _ _ _ ih => simpa [Code.claims, Job.isClaim] using ih
+  | install _ _ _ ih | defn _ _ _ _ _ ih => simpa [Code.claims, Job.isClaim] using ih
   | claim _ _ ih => simp [Code.claims, Claim.job, List.filter_cons, Job.isClaim, ih]
 
 theorem claims (files : Files target reg w fs out v) :
@@ -86,7 +122,7 @@ theorem visible_files {f : Surface.File} {name x : String} {m : Namespace} :
       (∃ i, (x, i) ∈ reg ∧ i.exports = m) ∧
       ∃ p ∈ f.imports, ∃ i, p.rest = [] ∧ reg.lookup p.root.val = some i ∧
         (x = p.root.val ∨ x ∈ i.requires) := by
-  simp only [startScope, publicNames, Namespace.modules, List.mem_map, List.mem_filter,
+  simp only [startScope, publicNames, Namespace.mk, Namespace.modules, List.mem_map, List.mem_filter,
     List.contains_iff_mem, accessible_iff]
   constructor
   · rintro ⟨⟨y, j⟩, ⟨hm, n, i, ⟨p, hp, path⟩, hi, h⟩, eq⟩

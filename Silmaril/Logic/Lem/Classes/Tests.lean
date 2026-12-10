@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Classes.Source.Thms
+import Silmaril.Logic.Lem.Classes.Link.Thms
 import Silmaril.Logic.Lem.Classes.Examples
 import Silmaril.Logic.Lem.Surface.Defs
 meta import Silmaril.Logic.Lem.Classes.Examples
@@ -116,15 +116,17 @@ private def overlapping (x y : Bool) : Option (Bool × Bool × Bool) := do
     "default_instance forall 'a. Eq 'a => (Same 'a) let same = (=) end")).toOption
   let w := Examples.initial
   let B : Backend w.frag := ⟨w.data, [], 8⟩
-  let u ← b.val.factory B (fun _ => Examples.expr Examples.boolGlobals 16 [])
+  let u ← b.val.factory B (fun _ => Examples.expr w Examples.boolGlobals)
   let w₁ := w.extend ["eqBool"] _ u
   let (B₁, _) ← b.val.install w B u ["eqBool"]
-  let methods := fun (F : Fragment) (x : String) => (Source.method? eq .ocaml x).map
-    (fun i => (⟨_, .method eq.val i⟩ : Elaboration.Entry (source F)))
-  let v ← old.val.factory B₁ (fun _ => Examples.expr (methods _) 16 [])
+  let a ← Source.method? eq .ocaml "="
+  let b ← Source.method? eq .ocaml "<>"
+  let methods := fun (F : Fragment) =>
+    ([("=", ⟨_, .method eq.val a⟩), ("<>", ⟨_, .method eq.val b⟩)] : Examples.Globals F)
+  let v ← old.val.factory B₁ (fun _ => Examples.expr w₁ (methods _))
   let w₂ := w₁.extend ["old"] _ v
   let (B₂, _) ← old.val.install w₁ B₁ v ["old"]
-  let t ← new.val.factory B₂ (fun _ => Examples.expr (methods _) 16 [])
+  let t ← new.val.factory B₂ (fun _ => Examples.expr w₂ (methods _))
   let w₃ := w₂.extend ["new"] _ t
   let B₃ := (← new.val.install w₂ B₂ t ["new"]).1
   let i ← Source.method? c .ocaml "same"
@@ -141,5 +143,19 @@ private def overlapping (x y : Bool) : Option (Bool × Bool × Bool) := do
 
 #guard overlapping true true == some (false, true, true)
 #guard overlapping true false == some (true, false, false)
+
+private def mapKey (x y : Bool) : Option Ordering := do
+  let s ← parseOne "class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end"
+  let b ← parseOne "instance (SetType bool) let setElemCompare = boolCompare end"
+  let m ← parseOne "class (MapKeyType 'a) val {ocaml;coq} mapKeyCompare : 'a -> 'a -> ordering end"
+  let d ← parseOne "default_instance forall 'a. SetType 'a => (MapKeyType 'a)
+    let mapKeyCompare = setElemCompare
+    end"
+  Examples.runCompare s b m d x y
+
+#guard mapKey false true == some .lt
+#guard mapKey true false == some .gt
+#guard mapKey false false == some .eq
+#guard mapKey true true == some .eq
 
 end Silmaril.Logic.Lem.Classes
