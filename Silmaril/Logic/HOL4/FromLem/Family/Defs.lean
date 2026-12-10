@@ -92,8 +92,10 @@ def sentenceAt (l : Layout n) (k : Nat) (t : Core.Term F Γ .bool)
     (fit : Segment Core.Ref.type l.table.slots k (Lem.ToHOL.refs t)) : Sentence l.sig :=
   closeGround l.vocab.parameters.args Γ fun _ v => emit l k t fit v
 
-def automatic (V : Vocabulary n) (t : Core.Term F Γ a) : Layout n :=
-  let table := Lem.ToHOL.layout t
+def Layout.allocate (V : Vocabulary n) (table : Lem.ToHOL.Layout n) : Layout n :=
   ⟨V, table, Names.allocate "LemGenerated" (by decide) [] fun i => "lem_slot" ++ toString i.val⟩
+
+def automatic (V : Vocabulary n) (t : Core.Term F Γ a) : Layout n :=
+  Layout.allocate V (Lem.ToHOL.layout t)
 
 end Silmaril.Logic.HOL4.FromLem.Family

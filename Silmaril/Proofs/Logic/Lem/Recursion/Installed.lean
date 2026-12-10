@@ -13,29 +13,39 @@ variable {inputs : List Surface.File} {r : Elaboration.Rules} {D : Core.TypeMode
   (b : DevelopmentWith r D inputs)
 
 private theorem installed {s d p} (h : Elaboration.Installed b.world s d p) (only : Governed r d.val) :
-    ∃ (w v : World) (f : Extension v b.world), Standard w.frame ∧
-      (policy r.target).declaration w.frame s d p
-        f.reductFrame := by
+    ∃ (w v : World) (f : Extension v b.world), w.rules = some r ∧ Standard w.frame ∧
+      (Declares r.target w s d p f.reductFrame ∨ Requested r.target w.frame s d p f.reductFrame ∨
+        Spine.Cons.Imports w.frame s d p f.reductFrame) := by
   obtain ⟨w, i, f, _⟩ := h
   obtain ⟨r', hr, proof⟩ := i.justified
   have active := (f.rules_eq.trans i.extension.rules_eq).trans hr
   cases Option.some.inj (active.symm.trans b.files.extension.rules_eq)
   have on : w.rules.isSome := by simp [hr]
-  refine ⟨w, i.world, f, ⟨w.dataLaw on, w.listsLaw on⟩, ?_⟩
+  refine ⟨w, i.world, f, hr, ⟨w.dataLaw on, w.listsLaw on⟩, ?_⟩
   rw [f.reductFrame_eq]
-  exact only _ _ _ _ _ (proof.imp_right fun ⟨cs, h, _⟩ => ⟨cs, h⟩)
+  rcases proof with direct | ⟨cs, step, children⟩
+  · exact (only.1 _ _ _ _ _ direct).imp_left Or.inl
+  · have h := only.2 _ _ _ _ _ _ step
+    obtain ⟨ts, bs, eq⟩ := step_form h
+    change d.val = _ at eq
+    simp only [policy, Spine.Step] at h
+    erw [eq] at h
+    obtain ⟨b, plan, u, rfl, sel, pub, pcs, cert, impl, out⟩ := h
+    rw [pcs] at children
+    let o : Spine.Origin w s b := ⟨plan, children _ (.head _), children _ (.tail _ (.head _))⟩
+    exact .inl (.inr ⟨ts, b, o, u, eq, sel, pub, cert, impl, out⟩)
 
 theorem declaredIn {path ts bs}
     (only : Governed r (.value (.recursive ts bs)))
     (ho : Elaboration.InSources inputs path (.value (.recursive ts bs)))
     (ht : Elaboration.selected r.target ts = true) :
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
-      (w v : World) (f : Extension v b.world), s.path = path ∧ Standard w.frame ∧
-      Declares r.target w.frame s ⟨span, .value (.recursive ts bs)⟩ p
+      (w v : World) (f : Extension v b.world), s.path = path ∧ w.rules = some r ∧ Standard w.frame ∧
+      Declares r.target w s ⟨span, .value (.recursive ts bs)⟩ p
         f.reductFrame := by
   obtain ⟨s, span, p, hp, _, hj⟩ := b.adapted ho ht rfl
-  obtain ⟨w, v, f, st, hd | ⟨_, _, _, _, _, _, bad, _⟩ | ⟨_, _, _, _, _, bad, _⟩⟩ := installed b hj only
-  · exact ⟨s, span, p, w, v, f, hp, st, hd⟩
+  obtain ⟨w, v, f, rules, st, hd | ⟨_, _, _, _, _, _, bad, _⟩ | ⟨_, _, _, _, _, bad, _⟩⟩ := installed b hj only
+  · exact ⟨s, span, p, w, v, f, hp, rules, st, hd⟩
   · cases bad
   · cases bad
 
@@ -48,10 +58,10 @@ theorem requestedIn {path ts name auto}
       Requested r.target w.frame s ⟨span, .directive (.termination ts name auto)⟩ p
         f.reductFrame := by
   obtain ⟨s, span, p, hp, _, hj⟩ := b.adapted ho ht rfl
-  obtain ⟨w, v, f, _, (hg | hc) | hd | hi⟩ := installed b hj only
+  obtain ⟨w, v, f, _, _, (hg | hc) | hd | hi⟩ := installed b hj only
   · obtain ⟨_, _, _, _, _, _, bad, _⟩ := hg
     cases bad
-  · obtain ⟨_, _, _, _, _, _, bad, _⟩ := hc
+  · obtain ⟨_, _, _, _, bad, _⟩ := hc
     cases bad
   · exact ⟨s, span, p, w, v, f, hp, hd⟩
   · obtain ⟨_, _, _, _, _, bad, _⟩ := hi

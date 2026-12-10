@@ -341,6 +341,82 @@ lake build --wfail Silmaril.Logic.HOL4.FromLem.Mapping.Examples.Thms \
   Silmaril.Logic.HOL4.FromLem.Indreln.Source
 ```
 
+## Equality and products in Basic_classes
+
+[Lem's HOL selections][eqclass] use structural equality for the class
+operator and for [`pairEqual`][eqpair]. A saturated comparison lowers to
+sorted `HOL.Expr.eq` at the operand type. HOL4's `min$=` is reserved.
+There is no declaration to import, generate or rename for it.
+[`Basic.eqT`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Defs.lean) quotes the curried function for higher-order uses and
+`neT` compares its result with false. Function equality is extensional.
+
+| Source choice | HOL4 interpretation |
+| --- | --- |
+| `unsafe_structural_equality`, infix `=` | The [library implementation](../../../Silmaril/Logic/Lem/Library/Basic/Operations.lean) quantifies over all Boolean predicates. The canonical key, scheme and realized operation justify replacement by kernel equality. |
+| `unsafe_structural_inequality`, infix `<>` | Lem supplies a negated equality body. The HOL example emits negation. `neT_not` proves pointwise agreement with Boolean negation. |
+| [Five default order comparisons][eqdefaults] | Explicitly undefined for HOL. Using one fails in Lem. No native operation is supplied. |
+| `pairEqualBy` | The prover profile records an unavailable specification. The separate `Product.byT` implements the componentwise algorithm without assigning a meaning to a missing HOL directive. |
+
+Import [`Basic.Library`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Library.lean)
+for the following results.
+
+- `structural_kernel` identifies the entire sorted comparison function
+  at any ground substitution, given standard type carriers and
+  `Op.structural.Realized` with the resolved lookup. `selected_iff`
+  requires class translation and the data model. It characterizes precisely
+  when the selected comparator can be replaced, by the law that it returns
+  true exactly on equal arguments. It grants no law to arbitrary instances.
+- [`comparison`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Comparison.lean)
+  reuses Lem's equation layout. Only occurrences in the two operands have
+  generated slots. `structural_family` and `kernel_compare_iff` compare
+  universal closure in the designated runtime and induced models.
+- [`Product.sig`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Product.lean)
+  records `pair$,`, `pair$FST` and `pair$SND` at their polymorphic schemes
+  over `pair$prod`. [HOL4 derives the projections and reconstruction
+  equation][pairlaws]. `Product.equations_iff` identifies their typed
+  conjunction with `Product.Laws`. A separated vocabulary gives a single
+  model satisfying every instance. In arbitrary models satisfying those
+  equations the projections give a bijection with Lean pairs. A type
+  declaration alone does not fix the interpretations of its constants.
+- `pairBy_agrees` equates the higher-order values of the HOL4 quotation
+  in the canonical product model and the Lem library algorithm. Under
+  the three equations, `Laws.by_eq_iff` proves that this algorithm on
+  **all** pairs agrees with structural equality exactly when both supplied
+  comparators recognize equality. Necessity uses nonempty factor carriers.
+
+### Two linked claims
+
+[The source](../../../Silmaril/Logic/HOL4/FromLem/Basic/Source.lean)
+uses the original equality specification and HOL directive plus a client
+comparing pairs of type `(bool -> bool) * bool`. The first coordinates
+are the identity and its beta expansion. The second coordinates agree
+for `yes` and differ for `no`.
+
+[The certificates](../../../Silmaril/Logic/HOL4/FromLem/Basic/Examples.lean)
+identify the exact typed claims, including symbol identities and type
+arguments. `realized` follows from the actual installation job.
+`pairs_kernel` uses the source data model, correspondence of the four
+operands and the target pair equations. `Source.linked_kernel` discharges
+the source and operand conditions and evaluates the native constructor
+applications under kernel equality. `room_iff` relates this judgment to
+the existing HOL4 family in the linked runtime. `entails_iff` uses a
+separated vocabulary to rule out inconsistent premises. The three
+equations entail `yes`, and a product model refutes `no`.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Examples
+# Optional, with HOL and LEM set to built checkouts at the cited revisions
+bash tests/hol4/basic-classes.sh
+```
+
+The [upstream replay](../../../tests/hol4/basic-classes.sh) builds the
+original Bool and Basic_classes theories and checks both emitted
+quotations. It proves the first formula and the negation of the
+second, checks the class, pair and function examples, and tests all
+six unavailable uses. The Lean certificate covers the two library
+declarations and the client. It does not certify full-file class
+dispatch, the printer or the SML proofs.
+
 ## Named datatypes and imported options
 
 The [constructor linker](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Defs.lean)
@@ -667,3 +743,7 @@ separate evidence before using their equations.
 [option]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L20-L123
 [optioncase]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionSyntax.sml#L35-L68
 [datatype]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/datatype/Datatype.sml#L530-L581
+[eqclass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L78
+[eqpair]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L313-L326
+[eqdefaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L166-L195
+[pairlaws]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/pairScript.sml#L78-L163

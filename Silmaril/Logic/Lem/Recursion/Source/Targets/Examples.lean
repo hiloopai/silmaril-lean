@@ -17,7 +17,7 @@ theorem linked_targets :
       ∃ (s : Elaboration.Scope) (v : Elaboration.World) (f : Elaboration.Extension v d.development.world),
         s.path = ["All"] ∧ Realized s bs f.reductFrame := by
   obtain ⟨d, ok, ⟨ts, bs, ho, ht⟩, _⟩ := verified
-  obtain ⟨s, _, _, _, v, f, hp, st, hd⟩ := declared d.development ho ht
+  obtain ⟨s, _, _, _, v, f, hp, _, st, hd⟩ := declared d.development ho ht
   exact ⟨d, ok, ts, bs, ho, s, v, f, hp, hd.realized st⟩
 
 open HOL4.FromLem.Family

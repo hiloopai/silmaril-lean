@@ -13,10 +13,30 @@ open Core
 
 /-- Use on the final reduct returned by `declared` or `declaredIn`.
 The predicate supplies totality. No target equations are assumed. -/
+theorem Declares.realizedAt {s t span ts bs p before after}
+    (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
+    (std : Standard before.frame) : GroupRealized s bs after ∨ Spine.RealizedAt before s bs after :=
+  d.imp (fun h => Proofs.groupRealized h std) (fun h => Proofs.curriedRealized h std)
+
 theorem Declares.realized {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
-    (std : Standard before) : Realized s bs after :=
-  d.imp (fun h => Proofs.groupRealized h std) (fun h => Proofs.curriedRealized h std)
+    (std : Standard before.frame) : Realized s bs after :=
+  (d.realizedAt std).imp_right fun h => ⟨before, h⟩
+
+/-- With the relational contract of the source group, every admitted
+later model recovers the same names, bounded expansion and three
+targets. `Accepted.defines` supplies the original equations for this
+expansion under the stated scalar and list interpretations. -/
+theorem Accepted.portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
+    (q : Accepted w s bs) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
+    (tail : Elaboration.Extension q.world v)
+    (A : (Development.Signature.mk v (Development.follow P tail
+      (C.extend Hom.left (Development.primitives (Development.solutions q.group))))).Model) :
+    (∀ i, v.lookup (s.key (q.header.names.get i)) = some ((q.header.entry i).map tail.hom)) ∧
+      letI := A.val.types
+      let N := A.val.terms.reduct tail.hom
+      N = q.expand (N.reduct Hom.left) ∧ GroupTargets q.group N :=
+  Proofs.portable q P C tail A
 
 /-- The rank certificate works in *every* old model. Adjoining
 the generated equations preserves and reflects old-fragment consequence. -/

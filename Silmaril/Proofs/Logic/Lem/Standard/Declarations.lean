@@ -40,7 +40,9 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
     | some xs => p.metadata = [] ∧ Directives.Linker.Installs t w s d p v xs
   | .relations .. => Indreln.Source.Adapter.Justified t w s d p v
   | .value (.plain ..) => p.families ≠ [] → Numeric.Adapter.Declaration t a.types w s d.val p v
-  | .value (.recursive ..) => (Recursion.Source.policy t).declaration w s d p v
+  | .value (.recursive ..) => match cs with
+    | none => (Recursion.Source.policy t).declaration w s d p v
+    | some xs => (Recursion.Source.policy t).declarationStep w s d p v xs
   | .classDef .. | .instanceDef .. => match cs with
     | none => Classes.Adapter.DeclarationRule t w s d p v
     | some xs => Classes.Adapter.StepRule w s d p v xs
@@ -74,7 +76,7 @@ private theorem recurs (h : (Recursion.Source.policy t).declaration w s d p v) :
   | recursive => exact h
   | termination => trivial
   | spec =>
-    rcases h with (⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, _, e, _⟩) |
+    rcases h with ⟨_, _, _, _, _, _, e, _⟩ |
       ⟨_, _, _, _, _, _, e, _⟩ | ⟨_, x, _, _, _, _, key, _, _, _, _, pub, _⟩
     all_goals try cases e
     subst p
@@ -230,6 +232,9 @@ private theorem step (a : Prepared t) {cs} (h : a.rules.declarationStep w s d p 
     owner a w s d p v (some cs) := by
   rcases h with (((arith | word) | sites | basic | structural) | coll) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
+  · obtain ⟨_, _, eq⟩ := Recursion.Source.step_form r
+    simp only [owner, eq]
+    exact r
   · obtain ⟨_, _, _, _, _, _, eq, _, _, _, _, _, _, _, pub, _⟩ := pat
     unfold Pattern.Linker.lhs? at eq
     split at eq <;> simp_all [owner, Pattern.Linker.publication]
@@ -389,7 +394,7 @@ public theorem relations (a : Prepared t) : Indreln.Source.Adapter.OwnsRelations
 
 public theorem recursion (a : Prepared t) (ts bs) :
     Recursion.Source.Governed a.rules (.value (.recursive ts bs)) :=
-  fun _ _ _ _ _ h => (dispatch a h).elim (fun _ law => law)
+  ⟨fun _ _ _ _ _ h => direct a h, fun _ _ _ _ _ _ h => step a h⟩
 
 public theorem classDef (a : Prepared t) (flag x arg ms) :
     Classes.Adapter.Governed a.rules (.classDef flag x arg ms) :=
