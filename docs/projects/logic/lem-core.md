@@ -3,7 +3,8 @@
 Import [`Silmaril.Logic.Lem.Core`](../../../Silmaril/Logic/Lem/Core.lean)
 for a total functional fragment of Lem, its Lean interpretation, a translation
 to sorted internal HOL and an institution of Boolean assertions. The input is
-**already linked**. The checker cannot certify how a source name was resolved.
+**already linked**. The [source linker](lem-elaboration.md) justifies name
+resolution and definition checking for a subset of parsed files.
 
 The language reference is Mulligan, Tuerk, Owens, Gray and Sewell,
 [*Lem Manual*](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html)

@@ -51,6 +51,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   semantics and verified lowering of partial and covered matches to Core.
 - **[Lem source language](lem-surface.md)** — File parser, untyped syntax,
   source imports and grammar coverage against the upstream parser.
+- **[Lem file linking](lem-elaboration.md)** — Scoped modules, typed definitions,
+  shallow evaluation of parsed assertions and internal HOL proof transfer.
 - **[Recursive Lem functions](lem-recursion.md)** — Mutual and nested
   calls, structural termination checking and validity of lowered HOL equations.
 - **[Lem expressions](lem-core.md)** — Linked terms, checked type recovery,

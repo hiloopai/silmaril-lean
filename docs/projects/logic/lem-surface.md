@@ -136,18 +136,10 @@ for every file and path without a well-formedness hypothesis. Membership in
 source `import`, `open import` or `include import`. The function follows
 [`Ast_util.get_imported_modules`][imports] and preserves order and duplicates.
 
-A loader can use [Lem's filename convention][deps] to index parsed files by
-their capitalized basename and resolve requests by the root of each path.
-It should diagnose missing, conflicting and cyclic dependencies, retain the
-full paths, and pass each file with its dependency environments to elaboration.
-For the [linked expression core](lem-core.md#interface-to-a-linker), the
-proposed next step is to walk `File.decls` in scope order, resolve paths and
-target restrictions, and map source names to scheme-indexed constant identities.
-For a supported value of core scheme `s`, elaborate `Binding Expr` to
-`Core.Linked F s.arity 0` using instantiated references, local indices
-and annotated lambdas. Check the result against `s.body` before adding it
-to `Core.Definitions F G`. Diagnose unsupported forms, including unresolved
-overloads or unhandled recursive groups, at their original spans.
+The [source linker](lem-elaboration.md) uses [Lem's filename convention][deps]
+to schedule the supplied files. It resolves complete import paths and module
+scopes, checks active declarations and constructs a [typed development](lem-core.md#interface-to-a-linker).
+Its coverage guide lists the supported subset and diagnostics.
 
 The parser supplies no typing, proof of a source claim, or institutional
 soundness result. Source assertions and theorems are data.
