@@ -46,6 +46,7 @@ private def imports : Sources := [
     class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
     val natFromNumeral : numeral -> nat
     instance (Numeral nat) let fromNumeral n = natFromNumeral n end
+    val natLess : nat -> nat -> bool
     val natAdd : nat -> nat -> nat
     class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
     instance (NumAdd nat) let (+) = natAdd end")]
@@ -134,3 +135,57 @@ private def comparison : Sources := [
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   ((Standard.linkSources t comparison).map fun d => d.development.claims.map Claim.run).toOption ==
     some [false]
+
+-- The unmodified collection definitions in tests/backends/exps.lem use
+-- Num's overloaded +, the standard Set.union and ground comparisons.
+private def collectionImports : Sources := [
+  ("basic_classes.lem", "open import Num
+    type ordering = LT | EQ | GT
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end
+    instance (SetType nat)
+      let setElemCompare x y = if natLess x y then LT else if natLess y x then GT else EQ
+    end"),
+  ("set.lem", "open import Basic_classes
+    val (union) : forall 'a. SetType 'a => set 'a -> set 'a -> set 'a")] ++ imports
+
+private def checkCollections (t : Surface.Target) (source : String) : Check Bool :=
+  (Standard.linkSources t (("exps.lem", source) :: collectionImports)).bind fun linked => do
+    let d := linked.development
+    let _ := linked.prepared.types
+    let M := d.world.runtimeAt d.files.extension.types_eq
+    let name := fun s => ({span := default, val := s} : Surface.Name)
+    let get : Nat → (ty : Ty 0) → Check (Val Fin.elim0 ty) := fun n ty => do
+      let ref ← d.exported ⟨name "Exps", [name ("test" ++ toString n)]⟩ ty
+      return ref.term.value M Fin.elim0
+    let sets : List (Nat × List Nat) :=
+      [(23,[1,2,3]), (24,[1,2,3]), (25,[1]), (26,[2,3]), (27,[]), (28,[2,3,4,5]),
+       (32,[1]), (33,[1]), (42,[]), (43,[]), (44,[]), (45,[]), (59,[])]
+    for (n, expected) in sets do
+      let s ← get n (Sugar.Sets.ty .nat)
+      let mem : Nat → Bool := cast (Sugar.Sets.carrier linked.prepared.sets Fin.elim0 .nat) s
+      unless (List.range 25).filter mem == expected do return false
+    let lists : List (Nat × List Nat) :=
+      [(29,[2,3,3,4,4,5]), (52,[1]), (53,[1]), (54,[]), (55,[]), (56,[]), (57,[]), (58,[])]
+    for (n, expected) in lists do
+      let xs : List Nat ← get n (.list .nat)
+      unless xs == expected do return false
+    let pairs : List (List Nat × Nat) ← get 31 (.list (.prod (.list .nat) .nat))
+    unless pairs == [([1,2],1),([1,2],2),([3,4],3),([3,4],4)] do return false
+    for n in [34,35,36,37,39,40,41,46,47,48,49,60,78,79,80] do
+      let truth : Bool ← get n .bool
+      unless truth == ![35,36,37,39,41,79].contains n do return false
+    let nested : List (List Nat) → Bool ← get 71 (.arr (.list (.list .nat)) .bool)
+    return nested [] && nested [[1,2],[],[4]] && !nested [[1],[5]]
+
+private def needsFull (t : Surface.Target) (source : String) : Bool :=
+  match Standard.linkSources t (("exps.lem", source) :: collectionImports) with
+  | .error e => e.span.start.file == "exps.lem" && e.message == "full quantification is unavailable at this type"
+  | .ok _ => false
+
+-- The signature may solve a binder type even if no dictionary is
+-- installed. In that case the actual use must still fail.
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let src := "open import Num
+    class (Missing 'a) val op : 'a -> 'a -> 'a end
+    let xs = [op (1:nat) m | forall (m MEM [1]) | true]"
+  rejection t src == some "missing dictionary or exhausted class search"

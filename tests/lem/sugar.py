@@ -35,8 +35,29 @@ assert projection : exists (y MEM (test62 false [(false,true)])). y
 """
 
 
+def backend_examples(src):
+    """All forty definitions in the collection section, preserving comments and line breaks."""
+    text = (src / "tests/backends/exps.lem").read_text(encoding="utf-8")
+    prelude = "open import Num Basic_classes Set\n" + text[:text.index("let test1")] + """
+val (<) : nat -> nat -> bool
+let (<) x y = natLess x y
+val (>) : nat -> nat -> bool
+let (>) x y = natLess y x
+"""
+    section = text[text.index("let test23"):text.index("let test68")]
+    blocks = re.findall(r"(^let test(\d+)\b.*?)(?=^let test\d+\b|\Z)", section, re.M | re.S)
+    keys = set(range(23, 50)) | set(range(52, 61)) | {71, 78, 79, 80}
+    if len(blocks) != len(keys) or {int(key) for _, key in blocks} != keys:
+        raise ValueError("unexpected collection tests in exps.lem")
+    logical = {30, 38}  # The second binder ranges over a predicate on nat.
+    executable = prelude + "val test71 : list (list nat) -> bool\n"
+    executable += "".join(block for block, key in blocks if int(key) not in logical)
+    return executable, [prelude + block for block, key in blocks if int(key) in logical]
+
+
 def check(work, remote):
     src = fetch(work, remote)
+    collections, logical = backend_examples(src)
     text = (src / "tests/ident_backend/basic_exprs.lem").read_text(encoding="utf-8")
     lines = []
     for n in TESTS:
@@ -74,6 +95,11 @@ private def sample : String := {source}
 #guard check .hol sample
 #guard check .isabelle sample
 
+private def collections : String := {json.dumps(collections)}
+private def logical : List String := {json.dumps(logical)}
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (checkCollections t collections).toOption == some true && logical.all (needsFull t)
+
 private def actions : String := {json.dumps(strict)}
 private def allSix : String := {json.dumps(blocks)}
 #guard Sugar.MaybeBlock.src.val.map Surface.File.source == [{json.dumps(fifth)}]
@@ -89,6 +115,7 @@ private def allSix : String := {json.dumps(blocks)}
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests", "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms")
     run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
+    print("38 backend definitions passed on each target. Tests 30 and 38 explicitly require full quantification.")
     print("6 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
 

@@ -65,6 +65,15 @@ private def user := ("use.lem", "open import Base module B = Base
 -- The inner use cannot determine the type of an unused outer name.
 #guard !(results [("shadow.lem", "assert q : forall x. exists x. x")]).isOk
 
+-- Only uses of the collection in the body determine its element type.
+-- The initializer still sees the old x.
+#guard (results [("local.lem",
+  "assert empty : let s = {} in forall (x IN s). x
+   assert shadow : let x = true in let x = [x] in exists (y MEM x). y
+   assert nested : exists x. let s = {x} in exists (y IN s). y")]).toOption ==
+    some [true, true, true]
+#guard !(results [("local.lem", "assert bad : let s = {} in let s = true in s")]).isOk
+
 -- The recursive truth table observes both components at every depth.
 #guard (results [("pairs.lem",
   "let triples = {((a,b),c) | forall (a MEM [true;true]) (b IN {false}) (c IN {true}) | true}

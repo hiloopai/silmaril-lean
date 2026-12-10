@@ -27,6 +27,18 @@ A list monad test infers the types of unannotated numerals in a pair
 from the result. It shadows a Boolean with a natural number and checks
 the list `[1,3,1,2,2,2]`.
 
+The [backend collection examples][collections] add forty definitions.
+The replay links 38 original bodies in one file on each target.
+It uses the original datatype declarations, the catalogued `Set.union`,
+natural comparisons, ground instances and a signature for `test71`.
+It probes thirteen sets at 0 through 24, compares nine lists in full,
+checks fifteen Boolean results and applies `test71` to three nested
+lists. This covers dependent ranges, refutable constructor and list
+patterns, repeated outputs, and empty collections. The other two
+definitions, `test30` and `test38`, quantify over an inner `set nat`
+variable. The replay checks the specific rejection for missing full
+quantification in the executable profile.
+
 ## File linker
 
 ```lean
@@ -86,8 +98,14 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   patterns relate component types to that variable. Domains are resolved
   in successive scopes. Constraints from nested quantifiers and
   comprehensions can determine outer types without exporting inner names.
-  The normal child checker and pattern resolver
-  verify each proposed monotype. Unsolved variables are never defaulted.
+  `Adapter.localHint` also proposes a type for a local collection
+  from its uses. The initializer and body are checked in their own
+  scopes using the existing `Lowers.letIn` rule. A reserved class method
+  or constrained signature can contribute its public type if its
+  dictionary scheme agrees with the installed symbol at the resolved
+  key. The ordinary child checker still selects and checks the
+  dictionaries. Every proposed monotype is checked. This pass leaves
+  unsolved variables undetermined.
 * Do modules must export a unary type `t`. The default checks `t 'a`
   with the common signature checker in the module's own namespace.
   A custom `Profile.monadType?` must provide the same `TypeIn` evidence.
@@ -257,7 +275,7 @@ or acceptance by every [external backend][targets].
 [restr]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L677-L722
 [do]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L1099-L1115
 [targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target_trans.ml
-[collections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L54-L79
+[collections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L55-L98
 [blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921
 [case]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Defs.lean
