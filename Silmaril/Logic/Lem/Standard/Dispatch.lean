@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Carriers
 public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
-public import Silmaril.Logic.Lem.Directives.Linker.Hooks
+public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
@@ -249,12 +249,12 @@ def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
 
 def unavailableRules (t : Surface.Target) :=
-  (Unavailable.rules t).union (Library.Collections.Unavailable.rules t) rfl
+  (Directives.Linker.Fallback.rules t).union ((Unavailable.rules t).union (Library.Collections.Unavailable.rules t) rfl) rfl
 
 def Prepared.catalogues (p : Prepared t) :=
   (unavailableRules t).union p.libraryRules rfl
 
-/-- External catalogues own neither value bindings nor expression nodes.
+/-- External catalogues own neither plain bindings nor expression nodes.
 This presentation keeps those judgments stable as catalogues grow. -/
 abbrev Prepared.externalRules (p : Prepared t) : Rules :=
   { p.libraryRules with
@@ -263,7 +263,7 @@ abbrev Prepared.externalRules (p : Prepared t) : Rules :=
     step := p.numberRules.step
     declarationStep := fun _ _ _ _ _ _ => False
     declaration w s d pub v :=
-      if d.val matches .value .. then False else p.catalogues.declaration w s d pub v }
+      if d.val matches .value (.plain ..) then False else p.catalogues.declaration w s d pub v }
 
 /-- Imports and qualified calls share a stable boundary with structural
 syntax. Only a free global or a named family can originate here. -/

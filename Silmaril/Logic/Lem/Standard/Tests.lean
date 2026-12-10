@@ -555,6 +555,60 @@ example (f g : Nat → Bool) :
 
 end Logical
 
+namespace Overrides
+open scoped Shallow
+
+private def dep := lem_files% ["fallback.lem" =>
+  "val missing : forall 'a. 'a -> 'a -> 'a
+   declare ascii_rep function missing = `defaultValue`
+   declare hol target_rep function missing =
+   declare isabelle target_rep function defaultValue ="]
+private def more := lem_files% [
+  "client.lem" => "import Pick
+    assert head : Pick.N.choose true false
+    assert tail : Pick.N.choose false true",
+  "pick.lem" => "import Fallback
+    module N = struct
+      val choose : forall 'b. 'b -> 'b -> 'b
+      let inline choose = Fallback.defaultValue
+      let inline {hol;isabelle} choose x y = x
+    end"]
+
+private def h := lem_resume% (lem_standard% dep .hol) more
+private def i := lem_resume% (lem_standard% dep .isabelle) more
+private def scheme : Core.Scheme := ⟨1, .arr (.param 0) (.arr (.param 0) (.param 0))⟩
+private def hol := lem_export% h.development ["Pick", "N", "choose"] scheme
+private def isa := lem_export% i.development ["Pick", "N", "choose"] scheme
+
+example (A : HOL.Pointed) (x y : A.carrier) : (lem_at% hol [A]) x y = x := by lem_rfl
+example (A : HOL.Pointed) (x y : A.carrier) : (lem_at% isa [A]) x y = x := by lem_rfl
+example : h.development.claims.map Claim.run = [true, false] := by lem_rfl
+example : i.development.claims.map Claim.run = [true, false] := by lem_rfl
+example : h.development.world.vacant ["Fallback", "missing"] = true := by lem_rfl
+
+-- The prepass sees a valid pair. It cannot authorize a default at the
+-- same span when the actual input lacks the selected adjacent sibling.
+private def stale (t : Surface.Target) (override : String) : Check Bool := do
+  let src := "val x : bool val y : bool
+    declare hol target_rep function x =
+    declare isabelle target_rep function x =
+    let inline y = x\n"
+  let file := fun suffix => [("a.lem", src ++ suffix)]
+  let fs ← Elaboration.parseSources (file "let inline {hol;isabelle} y = true")
+  (prepare t fs).map fun p => !(p.start (file override)).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["", "let intermediate = true let inline {hol;isabelle} y = true",
+    "let inline {hol;isabelle} y = [true]", "let inline {hol;isabelle} y = x"].all fun text =>
+    (stale t text).toOption == some true
+
+#guard !(run .hol [("a.lem", "val x : bool declare hol target_rep function x =
+  val y : list bool let inline y = x let inline {hol} y = [true]")]).isOk
+#guard !(run .isabelle [("a.lem", "let x = false val y : bool
+  let inline y = x let inline {isabelle} y = true")]).isOk
+
+end Overrides
+
 namespace Mathematical
 open scoped Shallow
 open Library.Numbers
