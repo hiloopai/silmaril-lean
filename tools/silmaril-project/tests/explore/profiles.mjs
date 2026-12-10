@@ -186,12 +186,15 @@ with sqlite3.connect(db) as c:
   await desktop.waitForFunction(() => !document.querySelector("dialog.dlg"));
   await shot(desktop, "desktop-index");
 
-  // Inline project docs under URL subpath: Summary -> Docs index -> nested RVSDG & Sea of Nodes -> Mermaid SVG -> fragments -> back/refresh
+  // Inline project docs under a URL subpath, from the topic index to nested guides.
   const docLink = desktop.getByRole("link", { name: "Project documentation", exact: true });
   assert.equal(await docLink.getAttribute("href"), "#/docs/projects/README.md");
   await docLink.click();
   await settle(desktop, "docs");
   assert.match(await desktop.locator("#doc-content h1").innerText(), /Projects/);
+  await desktop.locator("#doc-content").getByRole("link", { name: "Programming languages and compilers", exact: true }).click();
+  await settle(desktop, "docs");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/topics/compilers.md");
   // Navigate to nested RVSDG topic index
   await desktop.locator("#doc-content").getByRole("link", { name: "RVSDG", exact: true }).click();
   await settle(desktop, "docs");

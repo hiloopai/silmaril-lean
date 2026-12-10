@@ -1,0 +1,31 @@
+# Time, numerics and geography
+
+[All projects](../README.md)
+
+[Dates and time](#dates-and-time) ·
+[Numeric libraries](#numeric-libraries) ·
+[Positioning and geography](#positioning-and-geography)
+
+## Dates and time
+
+- **Datetime interoperability** · [Datetime contract](../datetime-architecture.md) ·
+  [Time falsehoods ledger](../datetime-falsehoods.md) — Civil dates, nominal ticks, clock and
+  zone boundaries, and checked composition with Parquet TIMESTAMP.
+- **[Durations](../durations.md)** — Checked fixed arithmetic, anchored Gregorian and timezone
+  shifts, and clock-indexed measurement bounds.
+- **[W3C Date and Time Formats](../w3c-datetime.md)** — All six granularities of the 1998 W3C
+  Note, lossless text and exact Gregorian and nominal UTC projections.
+- **[Fast Gregorian date conversion](../fast-gregorian/README.md)** — Pinned conversion and
+  clock arithmetic, source probes, and planned proofs against the existing civil-date API.
+
+## Numeric libraries
+
+- **[libm specifications](../libm.md)** — A specification lattice for C99/POSIX libm over the
+  IEEE 754 model and Mathlib's reals: special cases, error bounds in ulps, correct rounding,
+  glibc's documented bounds and fixed implementations (musl `sin`/`cos`); 43 `double` functions
+  and the combined whole-libm problems.
+
+## Positioning and geography
+
+- **[Civil GNSS](../gnss.md)** — Checked single-epoch pseudorange, exact differenced geometry,
+  conditional receiver-state uniqueness and forward sensitivity.
