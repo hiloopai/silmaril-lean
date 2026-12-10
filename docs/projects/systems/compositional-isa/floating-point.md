@@ -29,7 +29,7 @@ would give the midpoint, which rounds to 1 in binary16.
   The Boolean in `OfScientific` means a negative **exponent**. Unary minus
   flips the result's sign bit, preserving negative zero and NaN payloads.
   For directed rounding of a negative decimal use, for example,
-  `(Binary.ofRatWith .towardNegative (-0.1) : Result Binary16)`.
+  `(Binary.ofScientificWith .towardNegative true 1 true 1 : Result Binary16)`.
   Negating a positive round-down would reverse the bound.
 - `+`, `-`, `*`, `/`, `Binary.fma`, `Binary.sqrt` and `Binary.convert` return
   just the value, rounded to nearest with ties to even. Use `addWith`,
@@ -84,6 +84,47 @@ finite and bracket the signed input when `|q| ≤ maxFinite`. The specification
 also covers overflow, but the finite bracketing theorem makes no such claim.
 The two carrier equivalences below preserve encodings. They impose no law on
 the operations of the legacy carriers.
+
+### Signed scientific literals
+
+`Binary.scientificMagnitude m s e` abbreviates Lean's rational
+`OfScientific`. The law `scientificMagnitude_eq` gives the same exact
+magnitude as in the [decimal API][decfp], `x = m × 10^(if s then −e else e)`.
+The decimal point is absorbed into the exponent. For example, `-1.25e3`
+has magnitude `125 × 10¹`. In `ofScientificWith mode neg m s e`,
+`neg` selects the **value** sign. It survives even for a zero mantissa.
+
+`ofScientific_signed` identifies the bits of a literal, with or without
+unary minus, with one signed nearest-even delivery. `ofScientificWith_spec`
+gives the exact `RoundSpec` and flags in every direction, even on overflow.
+There is no binary64 intermediate. The in-range error laws require
+`x ≤ F.fmt.maxFinite`, including equality. Write `p` for the precision
+and `emin` for the minimum normal exponent.
+
+| Law | Guarantee on signed values |
+| --- | --- |
+| `ofScientific_error` | The literal is finite. Below the least normal, absolute error is at most `2^(emin − p)`, half the least subnormal. Otherwise it is at most `x × 2^(-p)`. The branch depends on the exact magnitude. |
+| `ofScientificWith_error` | In any direction, absolute error is at most one quantum `2^(F.fmt.grid.qexpQ x)`. |
+| `ofScientificWith_bounds` | The results toward negative and positive infinity bracket the signed input, including near zero. |
+| `ofScientificWith_zero` | With a zero mantissa the datum has the requested sign and no flags, in any mode. |
+
+The generic `deliver_num_spec`, `deliver_num_error`, `deliver_num_quantum`
+and `deliver_num_bounds` take a sign and any nonnegative rational magnitude.
+They keep the sign in the datum even when the rational observation forgets
+it. The nearest-even result and bound use [Precision][precision].
+
+```lean
+import Silmaril.Numeric.Ieee754.Thms
+
+open Silmaril.Numeric.Ieee754
+
+example :
+    let f := Std.Interchange.binary16.fmt
+    let r := Precision.nearest f true (1e-1 : ℚ)
+    (-1e-1 : Binary16).datum = .fin true r ∧
+      |-r - (-1e-1 : ℚ)| ≤ Precision.errorBound f (1e-1 : ℚ) :=
+  Binary.ofScientific_error (F := .binary16) true 1 true 1 (by decide +kernel)
+```
 
 ### Verification recipes
 
@@ -163,7 +204,7 @@ and reproducibility rules are outside this scalar API.
 | --- | --- | --- |
 | Binary representations | `Binary F` with `Binary16/32/64/128`, `BFloat16`, `Float8E5M2` as definitional aliases. `Binary32.equivF32` and `Binary64.equivF64` have both inverse laws. | Use a separate carrier for explicit integer bits, as in [X87Extended80][extended]. |
 | Decimal and exact numbers | [Exact dyadics and finite decimals][values] have rational and real value maps. [Decimal32/64/128][decfp] model cohorts and single rounding. [Legacy dyadic interpretation][exact] and [binary64 decimal text][decimal] are separate. | Decimal arithmetic, BID/DPD interchange codecs and cross-radix conversion laws. |
-| Precision | [Packed error bound][prec] for in-range nearest-even rational conversion. For finite binary64 operands, the product is exact in binary128 and conversion back agrees with direct multiplication on bits and flags. [Legacy binary64 quantization][quant] uses an adjacent finite bracket. | Extend error bounds to directed modes and composed operations. The product theorem does not justify arbitrary double rounding. |
+| Precision | [Packed error bound][prec] for in-range nearest-even rational conversion. For finite binary64 operands, the product is exact in binary128 and conversion back agrees with direct multiplication on bits and flags. [Legacy binary64 quantization][quant] uses an adjacent finite bracket. | Signed scientific bounds cover directed modes. Composed operations still need error propagation. The product theorem does not justify arbitrary double rounding. |
 | Quantized scalars | [LowPrecision][low] has F16, BF16, E5M2, E4M3FN, both FNUZ variants and E2M1. [Casts][casts] distinguishes default overflow and finite saturation, including a missing NaN result for E2M1. [FixedPoint][fixed] covers Q-format words and rescaling. | Prove carrier and cast agreement, then add policy-specific operators for non-IEEE encodings. Block scales, packed tensors and vendor accumulation rules are separate. |
 | Policies and value spaces | The two `*_opSpec_iff` laws fix NaNs and tininess. [Numeric.Float][profiles] models flushing, flags and architecture choices. [CoreFloat][core] relates Lean's builtins to legacy carriers with NaN canonicalization. | Other typed policies, canonical-NaN quotient, no-NaN and finite subtypes, maps and inverse laws. Arithmetic may leave a subtype. Signaling flags and payload-sensitive policies may fail to descend to a quotient. |
 | Integers | [Integers][integers] proves exact spacing, injectivity on exact inputs and the sharp nearest-even safe radius when `prec ≤ emax`. See also [legacy binary32][nat] and [JSON profiles][json]. | Connect bounded integer destinations and their invalid-result policies. |
@@ -221,6 +262,7 @@ has been switched.
 [libm]: ../../numerics/libm.md
 [values]: ../../../../Silmaril/Numeric/Exact/Thms.lean
 [decfp]: ../../numerics/ieee754-decimal.md
+[precision]: ../../../../Silmaril/Numeric/Ieee754/Precision/Thms.lean
 [prec]: ../../../../Silmaril/Numeric/Ieee754/Precision/Binary/Thms.lean
 [fixed]: ../../numerics/fixed-point.md
 [integers]: ../../../../Silmaril/Numeric/Ieee754/Integers/Thms.lean

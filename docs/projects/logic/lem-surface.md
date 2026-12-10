@@ -95,7 +95,7 @@ no production here.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Lexer.Thms +Silmaril.Logic.Lem.Surface.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Parser.Thms +Silmaril.Logic.Lem.Surface.Tests'
 python3 tests/lem/check.py
 ```
 
@@ -165,6 +165,61 @@ and column numbers or the choice of diagnostic. The token stream theorem
 is one-way. Whole-file parser budget sufficiency and equivalence with
 the external parser remain open.
 
+### Numeric expressions
+
+[Parser.length](../../../Silmaril/Logic/Lem/Surface/Parser/Types.lean)
+reads lengths in type arguments, range constraints and vector indices.
+[LengthSyntax](../../../Silmaril/Logic/Lem/Surface/Parser/Grammar/Defs.lean)
+states the seven [numeric productions][nexp] independently of the parser.
+A length variable (`''n`), a decimal natural or a parenthesized sum is an
+atom. Products bind more tightly than sums. Both associate to the right.
+Every pair of grouping parentheses contributes its own node.
+
+The [parser theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean)
+use half-open token intervals. Given successful tokenization,
+`length_source_iff` characterizes success from any starting index by the
+grammar, preservation of the token array and a stopping condition. The
+following token must be neither `*` nor `+`. Every terminal has its
+original source slice. `LengthSyntax.endpoints` and `LengthSyntax.bounds`
+give the exact first and last token positions and physical bounds for
+any subtree.
+
+`length_whole_iff` requires the cursor to stop at EOF. For example,
+`2 )` has a valid length prefix but is not a whole length. `2 +` has
+no successful length parse, since the parser cannot stop before the
+operator. A base-prefixed numeric token cannot stand for a decimal
+length. The following proof constructs the exact tree for
+`a + b * c + rest`, with arbitrary atoms and an arbitrary final sum.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {filename source ts a b c rest i j k p m q}
+    (lex : Lexer.tokenize filename source = .ok ts)
+    (ha : LengthSyntax (SourceAt source ts) .atom 0 a i)
+    (hp : SourceAt source ts i (.sym "+") p)
+    (hb : LengthSyntax (SourceAt source ts) .atom (i+1) b j)
+    (hm : SourceAt source ts j (.sym "*") m)
+    (hc : LengthSyntax (SourceAt source ts) .atom (j+1) c k)
+    (hq : SourceAt source ts k (.sym "+") q)
+    (hr : LengthSyntax (SourceAt source ts) .sum (k+1) rest (ts.size-1)) :
+    Reads length ts 0 (join LengthNode.plus a
+      (join LengthNode.plus (join LengthNode.times b c) rest)) (ts.size-1) :=
+  (length_whole_iff lex).mpr
+    (.plus (.product ha) hp (.plus (.times hb hm (.product hc)) hq hr))
+```
+
+On arbitrary supplied token arrays, `length_sound` holds even without EOF.
+`length_complete` requires a following token and the same stopping
+condition. Its proof uses the interval length to bound recursion and
+the final lookahead in each loop. `chainRight_sound` and
+`chainRight_complete` lift operand specifications to other right-associative
+productions. These results do not check name resolution, numeric constraints,
+or the generated OCaml parser.
+
 ## Handoff to linking and elaboration
 
 [`File.mem_imports_iff`](../../../Silmaril/Logic/Lem/Surface/Thms.lean) holds
@@ -190,3 +245,4 @@ soundness result. Source assertions and theorems are data.
 [errors]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/type_errors/tester.ml
 [imports]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml
 [deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml
+[nexp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L293-L311
