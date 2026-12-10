@@ -1,6 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Sugar.Adapter.Standard
+import Silmaril.Logic.Lem.Sugar.Adapter.Composition.Thms
+import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+meta import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 meta import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 
 /-! # Higher expressions through the ordinary Lem source and import pipeline -/
@@ -63,7 +65,7 @@ private def user := ("use.lem", "open import Base module B = Base
 #guard (results [("bool.lem", "let not x = x"),
   ("use.lem", "open import Bool assert a : exists (x MEM [false]). not x")]).toOption == some [false]
 
-private def exportedList {r inputs} (d : DevelopmentWith r carriers inputs) (key : String) :
+private def exportedList {r D inputs} (d : DevelopmentWith r D inputs) (key : String) :
     Check (List Bool) := do
   let name := fun s => ({span := default, val := s} : Surface.Name)
   let e ← d.exported ⟨name "Use", [name key]⟩ (.list .bool)
@@ -135,28 +137,6 @@ private def fails (src reason : String) : Bool :=
 #guard fails "val f : set nat -> bool let f s = exists (x IN s). true" "full quantification"
 #guard fails "let s = do Missing in [true] end" "unary t"
 
-/-- A test-only declaration component publishes exactly the list alias.
-Both operations are ordinary polymorphic definitions from the input file. -/
-private def listAlias : Surface.DeclNode → Bool
-  | .types [⟨x, [.ty v], none, .abbrev ⟨_, .app p [⟨_, .var a⟩]⟩⟩] =>
-    x.val == "t" && components p == ["list"] && v.val == a
-  | _ => false
-
-private def publish (s : Scope) : Publication := { types := [⟨s.path, "t", 1, 0⟩] }
-
-private def aliases : Rules where
-  target := .hol
-  declaration w s d p v := listAlias d.val = true ∧ p = publish s ∧ v = w
-
-private def aliasAdapter : Elaboration.Adapter aliases carriers := fun r c => {
-  plan _ s d := if listAlias d.val then some (.ok (publish s)) else none
-  install w hr _ s d p _ :=
-    if h : listAlias d.val = true ∧ p = publish s then
-      some (.ok ⟨w, .id w, r, hr, c.rules.2.2.1 _ _ _ _ _ ⟨h.1, h.2, rfl⟩⟩)
-    else none }
-
-private def monadic := (aliasAdapter.combine component rfl).hooks
-
 private def listModule (rev : Bool) : String :=
   "module M = struct type t 'a = list 'a
   val return : forall 'a. 'a -> list 'a
@@ -166,10 +146,15 @@ private def listModule (rev : Bool) : String :=
   let bind xs f = [y | forall (x MEM xs) (y MEM f x) | true]
   end"
 
-private def runDo (lib expr : String) : Check (List Bool) :=
-  (linkSourcesWith _ _ monadic
-    [("use.lem", "import Library module L = Library.M let out = " ++ expr),
-     ("library.lem", lib)]).bind fun d => exportedList d.development "out"
+private def runDo (lib expr : String) (target : Surface.Target := .hol) : Check (List Bool) :=
+  let sources := [("use.lem", "import Library module L = Library.M let out = " ++ expr), ("library.lem", lib)]
+  (parseSources sources).bind fun files =>
+    (Datatype.Adapter.prepareOver target carriers files [Sets.head] (Sets.head :: scalarTypes)).bind fun p =>
+      have h : Sets.Realizes p.plan.types :=
+        (p.agrees Sets.head (by simp)).trans (Sets.realizes_bind TypeModel.unit)
+      let datatypes := p.plan.withPatterns target
+      let hooks := (datatypes.combine (standard target h) rfl).hooks
+      (linkFilesWith _ _ hooks files).bind fun d => exportedList d "out"
 
 private def block := "do L xs <- [[true;false];[true]]; y <- xs; in [y;y] end"
 
@@ -178,10 +163,70 @@ private def block := "do L xs <- [[true;false];[true]]; y <- xs; in [y;y] end"
 #guard (runDo (listModule true)
   "do L (x,y) <- L.return (true,false); x <- L.return y; in L.return x end").toOption == some [false]
 #guard (runDo (listModule false) "do L in [true;false] end").toOption == some [true,false]
-#guard !(runDo (listModule false) "do L x <- [true]; in x end").isOk
-#guard !(runDo (listModule false) "do L true <- [true]; in [true] end").isOk
-#guard !(runDo ((listModule false).replace "type t 'a = list 'a" "") block).isOk
-#guard !(runDo ((listModule false).replace "return" "pure") block).isOk
-#guard !(runDo ((listModule false).replace "bind" "other") block).isOk
+
+-- The alias is frozen before M declares its own unrelated type named seq.
+private def chained :=
+  "type seq 'a = list 'a
+   module M = struct
+     type t 'x = seq 'x
+     type seq 'a = bool * 'a
+     val return : forall 'a. 'a -> t 'a
+     let return x = [x]
+     val bind : forall 'b 'a. t 'a -> ('a -> t 'b) -> t 'b
+     let bind xs f = [y | forall (x MEM xs) (y MEM f x) | true]
+   end"
+
+#guard (runDo chained block .hol).toOption == some [true,true,false,false,true,true]
+#guard (runDo chained block .isabelle).toOption == some [true,true,false,false,true,true]
+
+-- The continuation determines the type of the empty action. The two x
+-- bindings have different types and the second RHS still sees the first x.
+#guard (runDo chained "do L x <- []; in [if x then true else false] end").toOption == some []
+#guard (runDo chained
+  "do L x <- []; x <- [if x then [true] else [false]]; y <- x; in [y] end").toOption == some []
+#guard (runDo chained
+  "do L x <- [true]; x <- [if x then [false] else [true]]; y <- x; in [y] end").toOption == some [false]
+
+-- An unusual module can have the required schemes without satisfying
+-- monad laws. Its actual bind is called and no return is inserted.
+private def discard :=
+  (chained.replace "let return x = [x]" "let return x = [x;x]").replace
+    "[y | forall (x MEM xs) (y MEM f x) | true]" "[]"
+
+#guard (runDo discard block).toOption == some []
+#guard (runDo discard "do L in [true] end").toOption == some [true]
+
+private def optional :=
+  "type maybe 'a = Nothing | Just of 'a
+   module M = struct
+     type t 'a = maybe 'a
+     val return : forall 'a. 'a -> maybe 'a
+     val bind : forall 'a 'b. maybe 'a -> ('a -> maybe 'b) -> maybe 'b
+     let return x = Just x
+     let bind x f = match x with Nothing -> Nothing | Just y -> f y end
+   end
+   val extract : maybe bool -> list bool
+   let extract x = match x with Nothing -> [] | Just y -> [y] end"
+
+-- Like the upstream Maybe examples, y itself has a monadic type. The
+-- result type fixes both type arguments of the nested Nothing action.
+#guard (runDo optional "Library.extract (do L x <- L.return true; y <- Library.Nothing; in y end)"
+  .hol).toOption == some []
+#guard (runDo optional "Library.extract (do L x <- L.return false; y <- L.return (L.return x); in y end)"
+  .isabelle).toOption == some [false]
+
+private def rejectsDo (lib expr reason : String) : Bool :=
+  match runDo lib expr with
+  | .error d => d.span.start.file == "use.lem" && d.message.contains reason
+  | .ok _ => false
+
+#guard rejectsDo (listModule false) "do L x <- [true]; in x end" "monadic type"
+#guard rejectsDo (listModule false) "do L true <- [true]; in [true] end" "coverage"
+#guard rejectsDo chained "do L x <- [y]; y <- [true]; in [x] end" "unbound"
+#guard rejectsDo ((listModule false).replace "type t 'a = list 'a" "") block "unary t"
+#guard rejectsDo ((listModule false).replace "type t 'a" "type t 'a 'b") block "unary t"
+#guard rejectsDo ((listModule false).replace "type t 'a = list 'a" "type t 'a = bool * 'a") block "unary t"
+#guard rejectsDo ((listModule false).replace "return" "pure") block "unary t"
+#guard rejectsDo ((listModule false).replace "bind" "other") block "unary t"
 
 end Silmaril.Logic.Lem.Sugar.Adapter.Tests

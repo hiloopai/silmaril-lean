@@ -186,7 +186,7 @@ private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
   if h : applyT m.t b = a then return ⟨b, h⟩
   else reject span "inconsistent monad parameter"
 
-private def actions (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
+private def actions (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
     (l : Locals n) :
     (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
   | [] => do
@@ -195,13 +195,13 @@ private def actions (m : MonadInfo F) (expected : Option (Ty n)) (result : Surfa
     let ⟨t, ht⟩ := eq.symm ▸ v
     return ⟨b, .core t, .done ht⟩
   | (src, rhs) :: bs => do
-    let hint := annotation R src
+    let hint := rangeHint R types src
     let ⟨u, t⟩ ← go l rhs (hint.map (applyT m.t))
     let ⟨a, eq⟩ ← payload m rhs.span u hint
     let ⟨action, ha⟩ := eq.symm ▸ t
     let ⟨⟨p, _⟩, hp⟩ ← resolve R l src a
     if total : p.irrefutable = true then
-      let ⟨b, rest, he⟩ ← actions m expected result (p.scope l) bs
+      let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) bs
       return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
     else reject src.span "do pattern requires coverage"
 
@@ -272,7 +272,7 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
     match hm : R.monad? path with
     | none => reject path.root.span "expected a module with unary t, return and bind"
     | some m => do
-      let ⟨b, e, he⟩ ← actions R go m expected result l bs
+      let ⟨b, e, he⟩ ← actions R go hint m expected result l bs
       return ⟨applyT m.t b, e, .action hm he⟩
   | .quant _ [] _ | .comprehension true _ [] _ => reject span "expected binders"
   | src => do return ⟨.bool, ← boolean R go l span src⟩
