@@ -24,4 +24,17 @@ def canExtend (P : InstallPolicy) {u v : World} (e : Extension u v)
   | .install _ p _ => {M | ∃ a, join M a ∈ (P p).admitted ∧ join M a ∈ Q}
   | .comp a b => canExtend P a (canExtend P b Q)
 
+/-- Retain the old presentation, restricting its imports to the
+interpretations that can finish this history. -/
+def reachable (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contract u.frag) :
+    Contract u.frag :=
+  ⟨C.imports ∩ canExtend P e Set.univ, C.laws⟩
+
+/-- A specification for *independent* batches. Keep the prepared
+carriers and the fresh references while allowing the preceding tables
+to vary. For a dependent source rule its meaning at a changed old
+interpretation requires separate validation. -/
+def freshReference : InstallPolicy := fun {w} p =>
+  primitives fun M a => ∃ h : w.types = M.types, h ▸ p.reference = a
+
 end Silmaril.Logic.Lem.Development
