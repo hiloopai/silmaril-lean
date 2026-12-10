@@ -103,12 +103,17 @@ theorem Prepared.catalogues_included (p : Prepared t) : p.catalogues.Included p.
   Proofs.catalogues_included p
 
 def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.types :=
+  letI := p.types
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
       intros; rcases ‹_ ∨ _› with (no | no) | ((no | no | no) | no) | no <;> contradiction
     notes := .id
-    primitives := (Component.refl (D := p.types) p.catalogues).primitives }
+    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim Empty.elim) id, by
+      funext s x; rcases x with (e | e) | x
+      · exact Empty.elim e
+      · exact Empty.elim e
+      · rfl⟩ }
   (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans p.externalPart
 
 /-- Numerals require the scalar payload and the class inventory in the

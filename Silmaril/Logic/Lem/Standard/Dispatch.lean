@@ -206,7 +206,8 @@ def Prepared.catalogues (p : Prepared t) :=
 /-- External catalogues own neither value bindings nor expression nodes.
 This presentation keeps those judgments stable as catalogues grow. -/
 abbrev Prepared.externalRules (p : Prepared t) : Rules :=
-  { p.catalogues with
+  { p.libraryRules with
+    Note := p.catalogues.Note
     expression := p.numbers.rules.expression
     step := p.numbers.rules.step
     declarationStep := fun _ _ _ _ _ _ => False
