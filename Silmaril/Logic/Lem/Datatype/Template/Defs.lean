@@ -13,6 +13,9 @@ open Core
 abbrev Sizes := Numeric.Assignment
 abbrev Template := Numeric.Ty
 
+/-- An ordinary entry has no length slots and hence only one instance. -/
+def Adapter.anchor {k : Nat} : Sizes k := fun _ => 0
+
 namespace Template
 
 variable {n l : Nat}
@@ -27,6 +30,20 @@ theorem arguments_eq (xs : List (Template n l)) : arguments xs = xs.get := by
   match xs with
   | [x] => funext i; simp [arguments]
   | [] | _ :: _ :: _ => rfl
+
+/-- The empty substitution erases to the constructor's size vector even
+under a binder. Nonempty substitutions retain their source order. -/
+def lengthArgs : (xs : List (NumExpr l)) → Fin xs.length → NumExpr l
+  | [] => fun _ => .lit 0
+  | xs => xs.get
+
+theorem lengthArgs_eq (xs : List (NumExpr l)) : lengthArgs xs = xs.get := by
+  cases xs with
+  | nil => funext i; exact i.elim0
+  | cons _ _ => rfl
+
+theorem eval_noLengths (ν : Sizes l) :
+    (fun i => (lengthArgs [] i).eval ν) = Adapter.anchor := rfl
 
 /-- The old model suffices for these fields, including both sides of every arrow. -/
 def Uses (old : List TypeCtor) : Template n l → Prop
