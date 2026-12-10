@@ -202,4 +202,112 @@ def Geometry (s : Bodies) (d : SiteBodies) (c : Extension) (u : View) : Prop :=
       (sitePointer s d (symbol i)).eval c e0 e0 = .allocated 1 a ∧
       s.addr.eval c (symbol i) e0 = a ∧ d.high.eval c (symbol i) e0 = ⟨a.index + 3⟩)
 
+/-- The two adjustment candidates are resolved even if the input fits.
+Each field is an open body of a nullary definition. -/
+structure Conversion where
+  n : Term .int
+  du : Term .int
+  ru : Term .int
+  ds : Term .int
+  rs : Term .int
+
+structure OperandBodies where
+  first : Term .lint
+  last : Term .lint
+  init : Term .lint
+  unsigned : Term .bool
+  start : Conversion
+  yes : Conversion
+  no : Conversion
+
+def Conversion.table (v : Conversion) (k : Nat) : Table :=
+  let entry := fun (stem : String) (j : Nat) (x : Term .int) =>
+    (stem ++ "_" ++ decimal 3 j ++ "!" ++ decimal 3 (j-439),
+      (⟨.zero,⟨.int,x⟩⟩ : Binding))
+  [entry "n_457" k v.n,entry "dlt_395" (k+1) v.du,entry "r_396" (k+2) v.ru,
+    entry "dlt_395" (k+3) v.ds,entry "r_396" (k+4) v.rs]
+
+def OperandBodies.table (v : OperandBodies) : Table := [
+  ("load__501_518!139",⟨.zero,⟨.lint,v.first⟩⟩),
+  ("load__506_570!142",⟨.zero,⟨.lint,v.last⟩⟩),
+  ("_510_512!73",⟨.zero,⟨.lint,v.init⟩⟩),
+  ("|is_unsigned(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!56|",⟨.zero,⟨.bool,v.unsigned⟩⟩)]
+  ++ v.start.table 513 ++ v.yes.table 548 ++ v.no.table 560
+
+def fetchRows : Rows :=
+  let get := fun x k => conj [specified x,fetch (nVar k) x]
+  [(113,disj [flag,get noArg 560,deny (specified noArg)]),
+   (128,disj [deny flag,get yesArg 548,deny (specified yesArg)]),
+   (168,disj [deny (specified initArg),get initArg 513]),
+   (170,eqn initArg (spec "17"))]
+
+def operandRows := fetchRows ++ payloads
+def operandNames := (operandRows.flatMap fun r => atoms r.2).eraseDups
+
+def operandTable (s : Bodies) (d : SiteBodies) (v : OperandBodies) :=
+  v.table ++ d.table ++ s.table
+
+/-- Preserve the typed bindings and every negative lookup relevant
+to resolution, including the unused alternatives of get_Int. -/
+structure OperandAdmits (s : Bodies) (d : SiteBodies) (v : OperandBodies) (fs : Table) : Prop where
+  profile : ProfileAdmits s d fs
+  bindings : v.table.map (fun p => fs.lookup p.1) = v.table.map (fun p => some p.2)
+  scope : operandNames.all (fun n =>
+    ((operandTable s d v).lookup n).isSome || (fs.lookup n).isNone) = true
+
+def operandCuts (rs : Rows) : Rows :=
+  let cut := fun i k => (rs.drop i).take k
+  cut 113 1 ++ cut 128 1 ++ cut 168 1 ++ cut 170 1 ++ cut 507 7
+
+def attachedOperands (rs : Rows) := attachedProfile rs && decide (operandCuts rs = operandRows)
+
+def selectOperands (rs : Rows) : Rows :=
+  let cut := fun i k => (rs.drop i).take k
+  (selectLimits rs ++ cut 99 1 ++ cut 113 1 ++ cut 115 1 ++ cut 128 1) ++
+    (cut 130 1 ++ cut 156 1 ++ cut 168 1 ++ cut 170 1 ++ cut 173 2) ++
+    (cut 326 98 ++ cut 424 34 ++ cut 465 7 ++ cut 472 7 ++ cut 479 7) ++
+    (cut 486 14 ++ cut 507 7 ++ cut 514 49 ++ cut 724 7 ++ cut 1172 196 ++ cut 1613 49)
+
+def operandSlots := [2,18,99,113,115,128,130,156,168,170,173,174] ++ List.range' 326 132 ++
+  List.range' 465 35 ++ List.range' 507 56 ++ List.range' 724 7 ++
+  List.range' 1172 196 ++ List.range' 1613 49
+
+def unspecifiedInt : Term .lint :=
+  .unary .unspecified (.unary .basic (.unary .integer (.unary .signed (.lit .int))))
+
+/-- The typed right hand side of converted, after simultaneous let
+substitution. Argument specifiedness and range of n are separate tests. -/
+def Conversion.term (k : Conversion) (s : Bodies) (unsigned : Term .bool)
+    (arg : Term .lint) : Term .lint :=
+  let n := Term.call₀ k.n
+  let hi := Term.call₀ s.upper
+  let step := fun r d => Term.ite (.le (.call₀ r) hi) (.call₀ r)
+    (.add (.call₀ r) (.mul (.minus (.lit 1)) (.call₀ d)))
+  let adjust := Term.ite (.call₀ unsigned) (step k.ru k.du) (step k.rs k.ds)
+  let fits := Term.conj (.le (.call₀ s.lower) n) (.le n hi)
+  .ite (.unary .specifiedInt (.call₀ arg)) (.unary .specified (.ite fits n adjust)) unspecifiedInt
+
+/-- All seven installed equalities hold even at a disabled store.
+The two arm arguments are connected to literals only when enabled. -/
+structure PayloadEquations (s : Bodies) (d : SiteBodies) (v : OperandBodies)
+    (c : Extension) (u : View) : Prop where
+  first : (u.row 3).payload = v.first.eval c e0 e0
+  last : (u.row 6).payload = v.last.eval c e0 e0
+  create : (u.row 0).payload = .unspecified signedInt
+  init : (u.row 1).payload = (v.start.term s v.unsigned v.init).eval c e0 e0
+  store : (u.row 2).payload = .specified 18
+  yes : (u.row 4).payload = (v.yes.term s v.unsigned d.arg4).eval c e0 e0
+  no : (u.row 5).payload = (v.no.term s v.unsigned d.arg5).eval c e0 e0
+
+/-- b is the interpreted flag. No equation here determines its value. -/
+structure ReaderValues (u : View) (b : Bool) : Prop where
+  active : ∀ i, u.fixed.active i = mask b (symbol i)
+  init : (u.row 1).payload = .specified 17
+  yes : b = true → (u.row 4).payload = .specified 23
+  no : b = false → (u.row 5).payload = .specified 31
+  guardSource : u.choices.rf 3 = 2
+  reloadSource : u.choices.rf 6 = (if b then 4 else 5)
+  guardRead : (u.row 3).payload = .specified 18
+  reload : (u.row 6).payload = .specified (if b then 23 else 31)
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

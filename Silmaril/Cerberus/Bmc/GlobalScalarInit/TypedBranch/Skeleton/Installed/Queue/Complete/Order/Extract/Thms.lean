@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Defs
-import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.ProfileCertificate
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.OperandCertificate
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
@@ -115,5 +115,47 @@ theorem transport (a : ProfileAdmits s d fs) (link : attachedProfile rs = true)
       Cat.RC11.LatestWrite (u.fixed.env u.choices) i (u.choices.rf i)) ∧
     (script u.fixed).Holds (encode u.choices) :=
   Proofs.transport a link sat p
+
+theorem operandsAttached : attachedOperands allRows = true :=
+  Proofs.operandsAttached
+
+theorem operandsAdmitted : ∃ s d v, OperandAdmits s d v model :=
+  Proofs.operandsAdmitted
+
+theorem operandCoverage (link : attachedOperands rs = true) :
+    (selectOperands rs).map Prod.fst = operandSlots ∧ operandSlots.Pairwise (· < ·) ∧
+    (selectOperands rs).length = 487 :=
+  Proofs.operandCoverage link
+
+theorem restrictOperands (sat : Satisfied fs c rs) : Satisfied fs c (selectOperands rs) :=
+  Proofs.restrictOperands sat
+
+theorem operandSupports (link : attachedOperands rs = true)
+    (sat : Satisfied fs c (selectOperands rs)) :
+    Satisfied fs c (selectProfile rs) ∧ Satisfied fs c operandRows :=
+  Proofs.operandSupports link sat
+
+/-- Once a specified argument has been fetched in range, the conversion
+is independent of the signedness bit and both adjustment candidates. -/
+theorem Conversion.inRange {k : Conversion} {arg : Term .lint} {z : Int} (bit : Term .bool)
+    (spec : arg.eval c .e0 .e0 = .specified z) (num : k.n.eval c .e0 .e0 = z)
+    (lo : s.lower.eval c .e0 .e0 ≤ z) (hi : z ≤ s.upper.eval c .e0 .e0) :
+    (k.term s bit arg).eval c .e0 .e0 = .specified z :=
+  Proofs.inRange bit spec num lo hi
+
+/-- Seven unconditional payload equations and the specified active
+values and sources for either interpreted flag. No comparison premise. -/
+theorem operands {v : OperandBodies} (a : OperandAdmits s d v fs) (link : attachedOperands rs = true)
+    (sat : Satisfied fs c (selectOperands rs)) (p : project fs c = some u) :
+    PayloadEquations s d v c u ∧ ReaderValues u (d.branch.eval c .e0 .e0) :=
+  Proofs.operands a link sat p
+
+/-- The two primitive load bindings themselves, before any comparison
+or return conversion. -/
+theorem primitiveLoads {v : OperandBodies} (eq : PayloadEquations s d v c u)
+    (reads : ReaderValues u (d.branch.eval c .e0 .e0)) :
+    v.first.eval c .e0 .e0 = .specified 18 ∧
+    v.last.eval c .e0 .e0 = .specified (if d.branch.eval c .e0 .e0 then 23 else 31) :=
+  ⟨eq.first.symm.trans reads.guardRead,eq.last.symm.trans reads.reload⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

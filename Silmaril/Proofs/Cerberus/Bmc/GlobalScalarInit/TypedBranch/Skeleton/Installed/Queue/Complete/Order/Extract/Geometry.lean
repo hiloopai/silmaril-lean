@@ -35,18 +35,34 @@ omit h in
 private theorem ptrEq {x y : Term .ptr} (v : eval c (.eq x y) = true) :
     eval c x = eval c y := (Complete.equality .ptr _ _).mp v
 
+theorem enabledYes (live : eval c d.branch = true) :
+    eval c (.eq (.call₀ d.ptr4) (.call₀ d.ptr2)) = true ∧
+    eval c (.eq (.call₀ d.arg4) (.unary .specified (.lit 23))) = true := by
+  have yes : siteAt s d pointerLinks 2 = some (.disj (.neg (.call₀ d.branch))
+      (.conj (.eq (.call₀ d.ptr4) (.call₀ d.ptr2))
+        (.eq (.call₀ d.arg4) (.unary .specified (.lit 23))))) := by resolve_refl
+  have v := siteTruth h (.head _) yes
+  change ((!eval c d.branch) || (eval c (.eq (.call₀ d.ptr4) (.call₀ d.ptr2)) && _)) = true at v
+  rw [live,Bool.not_true,Bool.false_or] at v
+  exact Bool.and_eq_true_iff.mp v
+
+theorem enabledNo (live : eval c d.branch = false) :
+    eval c (.eq (.call₀ d.ptr5) (.call₀ d.ptr2)) = true ∧
+    eval c (.eq (.call₀ d.arg5) (.unary .specified (.lit 31))) = true := by
+  have no : siteAt s d pointerLinks 1 = some (.disj (.call₀ d.branch)
+      (.conj (.eq (.call₀ d.ptr5) (.call₀ d.ptr2))
+        (.eq (.call₀ d.arg5) (.unary .specified (.lit 31))))) := by resolve_refl
+  have v := siteTruth h (.head _) no
+  change (eval c d.branch || (eval c (.eq (.call₀ d.ptr5) (.call₀ d.ptr2)) && _)) = true at v
+  rw [live,Bool.false_or] at v
+  exact Bool.and_eq_true_iff.mp v
+
 /-- Invert both full guarded conjunctions. Only the enabled arm
 supplies its pointer equality. Do not constrain the other pointer. -/
 private theorem points (a : Event) (live : mask (eval c d.branch) a = true) :
     eval c (sitePointer s d a) = .allocated 1 (eval c d.origin) := by
   have read6 : siteAt s d pointerLinks 0 = some (.eq (.call₀ s.ptr6) (.call₀ d.ptr2)) := by
     resolve_refl
-  have no : siteAt s d pointerLinks 1 = some (.disj (.call₀ d.branch)
-      (.conj (.eq (.call₀ d.ptr5) (.call₀ d.ptr2))
-        (.eq (.call₀ d.arg5) (.unary .specified (.lit 31))))) := by resolve_refl
-  have yes : siteAt s d pointerLinks 2 = some (.disj (.neg (.call₀ d.branch))
-      (.conj (.eq (.call₀ d.ptr4) (.call₀ d.ptr2))
-        (.eq (.call₀ d.arg4) (.unary .specified (.lit 23))))) := by resolve_refl
   have read3 : siteAt s d pointerLinks 3 = some (.eq (.call₀ s.ptr3) (.call₀ d.ptr2)) := by
     resolve_refl
   have start : siteAt s d pointerLinks 4 =
@@ -62,19 +78,11 @@ private theorem points (a : Event) (live : mask (eval c d.branch) a = true) :
   | e2 => exact p2
   | e3 => exact (ptrEq (siteTruth h mem read3)).trans p2
   | e6 => exact (ptrEq (siteTruth h mem read6)).trans p2
-  | e4 =>
-    have v := siteTruth h mem yes
-    change ((!eval c d.branch) || (eval c (.eq (.call₀ d.ptr4) (.call₀ d.ptr2)) && _)) = true at v
-    change eval c d.branch = true at live
-    rw [live,Bool.not_true,Bool.false_or] at v
-    exact (ptrEq (Bool.and_eq_true_iff.mp v).1).trans p2
+  | e4 => exact (ptrEq (enabledYes h live).1).trans p2
   | e5 =>
-    have v := siteTruth h mem no
-    change (eval c d.branch || (eval c (.eq (.call₀ d.ptr5) (.call₀ d.ptr2)) && _)) = true at v
     change (!eval c d.branch) = true at live
     rw [Bool.not_eq_true'] at live
-    rw [live,Bool.false_or] at v
-    exact (ptrEq (Bool.and_eq_true_iff.mp v).1).trans p2
+    exact (ptrEq (enabledNo h live).1).trans p2
 
 theorem geometry (p : project fs c = some u) : Geometry s d c u := by
   intro i

@@ -650,8 +650,8 @@ truth premise. [Order.captured][order-capture] restricts the full
 certificate and applies this implication to the independently projected
 model. This yields Profile, the order equations, latest sources and
 finite script satisfaction with the same selectors and clocks. Concrete
-reduction still checks projection availability and the two sample
-readouts.
+reduction checks projection availability and the two read roles.
+The operand proof below supplies the sample selectors.
 
 The [packet tests][test] change ASW(0,3) alone. All 302 earlier
 assertions remain true and projection succeeds, but Profile fails
@@ -661,16 +661,77 @@ span and recompute the location bits. Of the structural rows only
 individual directed edges, missing rows and true replacement trees.
 The shifted-base alternative exercises the structural support alone.
 
+### Selected operands from 487 roots
+
+[Extract.operands][extract-thms] quantifies over an arbitrary admissible
+table, completion and successful projection for this fixed seven-site
+inventory. [Attachment and restriction][operand-cert] check the original
+1,714 labels and all 487 selected trees in strictly increasing order.
+The other 1,227 positions need no truth premise. The 476 earlier positions
+include both signed limits, both full RF implications and the guarded
+pointer **and argument** conjunctions at 115 and 130.
+
+| Added slots | Consequence in the same interpretation |
+| --- | --- |
+| 113, 128 | When the corresponding arm is enabled and its argument is specified, fetch its Int into n(560) or n(548) respectively |
+| 168, 170 | Fetch n(513) for the specified initializer argument 17 |
+| 507, 508 | E3 and E6 payloads equal the first and last primitive load bindings |
+| 509–511 | E0 is unspecified signed Int, E1 equals the initializer conversion and E2 is specified 18 |
+| 512, 513 | E4 and E5 equal the conversions of their respective arguments, even when inactive |
+
+[OperandAdmits][extract-defs] extends the 30 earlier typed bindings with
+19 nullary bodies. They cover the loads, initializer argument, unsigned
+bit and three groups of five Int symbols. Eight are displayed and eleven
+use completion entries in the recorded table. The implication assumes
+no particular defaults. [Resolution][operand-terms] preserves lookups
+including absent names throughout the original trees. It checks the
+indexed testers, overloaded getter, let scopes and both adjustment paths
+on symbolic bodies. Payload equality is inverted through the base and
+integer constructors, retaining specifiedness and any unspecified type.
+
+[The value proof][operand-proof] uses 2 and 18 to obtain the signed
+interval −2147483648 through 2147483647. The enabled conjunction fixes
+the argument to specified 23 or 31. Its fetch then fixes the integer.
+Those literals and 17 fit, so `Conversion.inRange` needs no width,
+remainder or signedness equation. Independently, latest-write uniqueness
+fixes E2 → E3 and either E4 → E6 or E5 → E6 from ranks and the mask.
+The selected scalar agreement gives specified 18 and specified 23
+if the interpreted flag is true, 31 otherwise. `primitiveLoads`
+transfers these facts to the named loads. [Order.capturedOperands][order-capture]
+specializes the proof using the recorded inactivity of E4 to determine
+the sample flag. The comparison is outside this implication.
+
+The [conversion tree][all-roots] first tests whether the argument
+is specified. If so, the range test examines the separate SSA integer.
+With E4 disabled, 130 and 128 leave both the argument and its fetch
+free. In the [recorded interpretation][all-display] the argument is
+specified 71, n(548) is −2147483651 and the unsigned bit is false.
+The integer falls below the lower limit. The signed adjustment takes
+r(552) = −2147483650 because it is at most the upper limit. Thus 512
+requires this specified payload even though E4 issues no active write.
+An unspecified argument instead produces unspecified signed Int.
+
+The [executable packet][test] changes only E4's wval result to 23 and
+finds exactly 512 false across all 1,714 roots. Synchronizing n(548)
+with that change passes the 487, as does a matching unspecified pair.
+Changing E5, E6, the last load and n(560) together to 32 fails only
+113 on this support. A different table with the opposite flag, updated
+pointers, relations and selector, and reload 23 passes all 487 with
+the original aids. These are alternate interpretations for tests.
+They carry no claim of preserving the displayed definitions or of
+satisfying the omitted comparison and return equations.
+
 ### Remaining source obligations
 
 Successful projection still checks the aid permutation, NA orders,
-field availability and base-integer payload shape. These premises do
-not all follow from the 476 rows. Setting every aid to zero preserves
-their truth and prevents projection. The mask leaves the flag symbolic.
-Linking the guards to source activity requires the scalar
-and SSA computation. Linking the projected integers to source literals
-and loads still needs the payload equations at 507–513 and the enabled
-conversion and comparison equations. The RF condition gives no value
+field availability and base-integer payload shape. Setting every aid
+to zero preserves the 487 trees' truth and prevents projection.
+The installed sites and bindings still need an independent map to
+the typed Core sites, operand literals, representable range and
+initialized slot. Deriving source activity also requires the SSA
+comparison and its correspondence to the source decision. The named
+return conversion is separate. No inactive Core payload is required.
+The RF condition gives no value
 guarantee for an inactive read. It establishes neither the source C type
 of an unspecified writer nor PNVI provenance.
 
@@ -696,6 +757,9 @@ theorem leaves byte parsing, native generation and general derivation
 of source guards and payloads from installed terms open. No solver or
 scheduler correctness follows.
 
+[operand-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/OperandCertificate.lean
+[operand-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/OperandTerms.lean
+[operand-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Operands.lean
 [extract-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Defs.lean
 [extract-thms]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Thms.lean
 [extract-resolve]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Resolve.lean

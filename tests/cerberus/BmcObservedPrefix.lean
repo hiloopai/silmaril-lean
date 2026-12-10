@@ -910,7 +910,7 @@ private def profileTests (ins ds : List SE) : IO Unit := do
     throw (IO.userError "alternate aids")
   let wrongIds := wrongIds ++ Complete.defaults
   unless Complete.inventoryOK wrongIds && Complete.verify wrongIds chosen roots &&
-      (project wrongIds chosen).isNone do
+      Complete.verify wrongIds chosen (Extract.selectOperands rows) && (project wrongIds chosen).isNone do
     throw (IO.userError "missing projection premise")
   let some a := ins[375]? | throw (IO.userError "ASW")
   let some b := ins[376]? | throw (IO.userError "ASW")
@@ -973,6 +973,97 @@ private def profileTests (ins ds : List SE) : IO Unit := do
   check (alt.map fun t => exchange (.atom "67488") (.atom "80000") 16
     (exchange (.atom "67491") (.atom "80003") 16 t)) [] true
 
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
+private def operandTests (ins ds : List SE) : IO Unit := do
+  let rows := ins.zipIdx.map Prod.swap
+  let roots := Extract.selectOperands rows
+  unless Extract.attachedOperands rows && roots.length == 487 &&
+      roots.map Prod.fst == Extract.operandSlots && Complete.verify Complete.model chosen roots do
+    throw (IO.userError "reader operand support")
+  for i in Extract.operandRows.map Prod.fst do
+    if Extract.attachedOperands (rows.eraseIdx i) then throw (IO.userError s!"lost operand {i}")
+  -- Even the adjacent conversions with different SSA numbers are true.
+  for (i,j) in [(113,107),(128,122),(168,170),(507,508),(512,513)] do
+    let some x := ins[i]? | throw (IO.userError "original operand")
+    let some y := ins[j]? | throw (IO.userError "substitute operand")
+    for bad in [rows.set i (i,y),(rows.set i (i,y)).set j (j,x)] do
+      unless !Extract.attachedOperands bad && Extract.attachedProfile bad &&
+          Complete.verify Complete.model chosen (Extract.operandCuts bad) do
+        throw (IO.userError s!"true operand substitution {i}/{j}")
+  let some get := ins[113]? | throw (IO.userError "guarded fetch")
+  let wrong := exchange Complete.noArg (bit true) 16 get
+  unless (Complete.resolve Complete.model wrong).isNone &&
+      !Extract.attachedOperands (rows.set 113 (113,wrong)) do
+    throw (IO.userError "ill-typed fetch")
+  let check := fun (xs : List SE) (support : Rows) (bad : List Nat) => do
+    let some fs := (interpret (xs.zipIdx.map Prod.swap)).map (· ++ Complete.defaults) |
+      throw (IO.userError "operand definitions")
+    let some u := project fs chosen | throw (IO.userError "operand projection")
+    let actual := (support.filter fun r => !Complete.verify fs chosen [r]).map Prod.fst
+    unless Complete.inventoryOK fs && actual == bad do
+      throw (IO.userError s!"expected operand failures {bad}, got {actual}")
+    pure u
+  let spec := Complete.spec
+  let put := fun (xs : List SE) (yes no : SE) =>
+    xs.set 117 (onEvent "wval!156" "Loaded_ty" (cases1
+      [(.e1,Complete.wrap (spec "17")),(.e2,Complete.wrap (spec "18")),
+       (.e4,Complete.wrap yes),(.e5,Complete.wrap no)] (Complete.wrap Complete.unspec)))
+  let last := fun (xs : List SE) z =>
+    (xs.set 9 (decl "load__506_570!142" [] "Loaded_Int" (spec z))).set 99
+      (onEvent "rval!157" "Loaded_ty" (cases1 [(.e6,Complete.wrap (spec z))] (Complete.wrap (spec "18"))))
+  let some original := project Complete.model chosen | throw (IO.userError "original reader")
+  let val := value Complete.model chosen
+  unless !original.fixed.active 4 && (original.row 4).payload == .specified (-2147483650) &&
+      val .lint Complete.yesArg == some (.specified 71) && val .bool Complete.unsigned == some false &&
+      val .int (Complete.nVar 548) == some (-2147483651) &&
+      val .int (Complete.remVar 552) == some (-2147483650) do
+    throw (IO.userError "disabled signed adjustment")
+  -- Change only E4's result. Its unguarded equation is still necessary.
+  let some orig := ds[117]? | throw (IO.userError "wval")
+  let changed := ds.set 117 (exchange (neg "2147483650") (.atom "23") 32 orig)
+  let u ← check changed rows [512]
+  unless !u.fixed.active 4 && (u.row 4).payload == .specified 23 do
+    throw (IO.userError "inactive payload equation")
+  -- Disabled n need not equal the argument 71. Even specifiedness can
+  -- vary if the unconditional equation follows the changed argument.
+  let n23 := decl "n_457_548!109" [] "Int" (.atom "23")
+  let _ ← check (changed.set 92 n23) roots []
+  let off := ds.set 62 (decl "_503_547!108" [] "Loaded_Int" Complete.unspec)
+  let u ← check (put off Complete.unspec (spec "31")) roots []
+  unless (u.row 4).payload == .unspecified signedInt do throw (IO.userError "undefined arm")
+  -- The initializer needs both its literal and the numeric fetch.
+  let init := ds.set 58 (decl "_510_512!73" [] "Loaded_Int" (spec "16"))
+  let _ ← check init roots [168,170]
+  let some w := ds[117]? | throw (IO.userError "initializer wval")
+  let init16 := (ds.set 57 (decl "n_457_513!74" [] "Int" (.atom "16"))).set 117
+    (exchange (spec "17") (spec "16") 32 w)
+  let _ ← check init16 roots [168]
+  let _ ← check (init16.set 58 (decl "_510_512!73" [] "Loaded_Int" (spec "16"))) roots [170]
+  let altered := ds.set 74 (decl "n_457_560!121" [] "Int" (.atom "32"))
+  let u ← check (last (put altered (un "specified_Int" (neg "2147483650")) (spec "32")) "32") roots [113]
+  unless u.choices.rf 6 == 5 && (u.row 6).payload == .specified 32 do
+    throw (IO.userError "missing enabled fetch")
+  -- Exchange arm dependencies, clocks, locations and selector results,
+  -- keeping the original aid assignment. Only the 487 roots are tested.
+  let tmp := SE.atom "exchange_event"
+  let swap := fun t => exchange tmp (ev .e5) 64
+    (exchange (ev .e5) (ev .e4) 64 (exchange (ev .e4) tmp 64 t))
+  let alt := ds.zipIdx.map fun (t,i) =>
+    if [94,96,103,108,111,112,116,128,129,133,134].contains i then swap t else t
+  let alt := (alt.set 40 (decl "_488_545!106" [] "Bool" (bit true))).set 34 (allocated "_502_546!107")
+  let alt := (alt.set 37 (decl "_504_558!119" [] "Ptr_PNVI" (.atom "null_pnvi"))).set 62
+    (decl "_503_547!108" [] "Loaded_Int" (spec "23"))
+  let alt := last (put (alt.set 92 n23) (spec "23") (spec "31")) "23"
+  let u ← check alt roots []
+  unless u.fixed.active 4 && !u.fixed.active 5 && u.choices.rf 3 == 2 && u.choices.rf 6 == 4 &&
+      (u.row 3).payload == .specified 18 && (u.row 6).payload == .specified 23 do
+    throw (IO.userError "alternate enabled store")
+  let alt24 := alt.set 92 (decl "n_457_548!109" [] "Int" (.atom "24"))
+  let _ ← check alt24 roots [128,512]
+  let _ ← check (last (put alt24 (spec "24") (spec "31")) "24") roots [128]
+
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
 open Silmaril.Logic.Smt (SE) in
 private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.Sample) : IO Unit := do
@@ -987,6 +1078,7 @@ private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.
   extractionTests ins ds
   selectedValueTests ins ds
   profileTests ins ds
+  operandTests ins ds
   queueSample fs m
   let some view := Complete.sample fs chosen | throw (IO.userError "loaded projection")
   let values := m.rows.filterMap fun r => r.cell.map fun c => (Int.ofNat r.aid,c.value)

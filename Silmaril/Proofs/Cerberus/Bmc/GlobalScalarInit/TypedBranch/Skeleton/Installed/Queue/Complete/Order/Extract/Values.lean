@@ -40,7 +40,7 @@ theorem interpreted (a : Admits s fs) (link : attachedOrder rs = true)
   rw [(of_decide_eq_true link).2] at sat
   exact agreement ⟨a,sat⟩ (rows ⟨a,sat⟩ p) (edges a p) i active rd
 
-private theorem limitsAt (a : Admits s fs) (sat : Satisfied fs c signedLimits) :
+theorem limitsAt (a : Admits s fs) (sat : Satisfied fs c signedLimits) :
     s.lower.eval c .e0 .e0 = -2147483648 ∧ s.upper.eval c .e0 .e0 = 2147483647 := by
   have l : atF s signedLimits 0 = some (.eq (.call₀ s.lower) (.minus (.lit 2147483648))) := by
     resolve_refl
