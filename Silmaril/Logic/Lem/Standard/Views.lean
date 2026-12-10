@@ -99,11 +99,18 @@ def Prepared.syntaxRules :=
   (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl).union
     (Sugar.Adapter.standardRules t p.sets p.sugar) rfl
 
+/-- Compose the symbol maps without evaluating the interpretation of the
+quantifier. The reduct equation is needed only in the proof. -/
+def fullThrough {D : TypeModel} {F G} {M : @Model D F} {N : @Model D G}
+    (i : @Pattern.Includes D _ _ M N) (q : @Sugar.Full D _ N) : @Sugar.Full D _ M :=
+  ⟨q.hom.comp i.hom, (includeThrough i q).agrees⟩
+
 /-- Both consumers see the same nominal observations and vector operators.
 The enclosing component supplies their reference inclusions after every import. -/
 def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.syntaxRules r p.types)
     (views : Component p.viewRules r p.types → (w : World) → w.rules = some r →
-      w.types = p.types → Views p w.frame) : Hooks (some r) p.types :=
+      w.types = p.types → Views p w.frame)
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
   let eq₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
   let eq₂ : (p.viewRules.union _ eq₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
   let casesPart := (Component.left eq₂).trans i
@@ -114,6 +121,7 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
     let v := views owner w hr hd
     let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
     let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
+      (full.map (fullThrough (w.includes hr hd)))
     some {k with observations := v.observations, views? := some ⟨v, rfl⟩})
 
 def Prepared.withViews (a : Adapter p.viewRules p.types) : Adapter p.syntaxRules p.types :=

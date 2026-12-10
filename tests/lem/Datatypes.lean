@@ -67,15 +67,20 @@ private def ppc (root : String) : IO Unit := do
       files gs.env (gs.install I) rest
   files E .unit ["bitwiseCompatibility", "machineDefUtils", "machineDefFreshIds", "machineDefValue"]
 
-private def rejected (ds : Source.Decls) : IO Unit := do
+private def rejected (ds : Source.Decls) (site : Option Surface.Name := none) : IO Unit := do
   let .error diag := Source.elaborateGroups ["Test"] env ds
     | throw (IO.userError "unexpectedly accepted a negative case")
+  if let some x := site then
+    unless diag.span == x.span do throw (IO.userError s!"expected a diagnostic at {x.val}, got {diag}")
   IO.println diag.message
 
 public def main (args : List String) : IO Unit := do
   let root :: errors := args | throw (IO.userError "missing Lem source tree")
-  for file in ["tests/backends/types.lem", "tests/ident_backend/basic_type.lem",
-      "tests/ident_backend/basic_typedefs.lem", "examples/ocaml_light/caml_typedef.lem"] do
+  accepted (← parse (root ++ "/tests/backends/types.lem"))
+  let basic ← parse (root ++ "/tests/ident_backend/basic_type.lem")
+  let [[t5], [t6]] := basic.drop 4 | throw (IO.userError "unexpected basic_type fixture")
+  accepted (basic.take 4)
+  for file in ["tests/ident_backend/basic_typedefs.lem", "examples/ocaml_light/caml_typedef.lem"] do
     accepted (← parse (root ++ "/" ++ file))
   let maybe ← parse (root ++ "/library/maybe.lem")
   accepted (maybe ++ (← parse (root ++ "/library/word.lem")))
@@ -83,6 +88,9 @@ public def main (args : List String) : IO Unit := do
   let [irregular, empty] := coq.drop 14 | throw (IO.userError "unexpected Coq fixture")
   accepted (coq.take 14)
   ppc root
+  -- The first name restriction masks the second in the complete type projection.
+  rejected basic (some t5.name)
+  rejected (basic.take 4 ++ [[t6]]) (some t6.name)
   rejected [irregular]
   rejected [empty]
   for file in errors do rejected (← parse file)

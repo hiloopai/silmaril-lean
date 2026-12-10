@@ -17,19 +17,28 @@ theorem groupTargets_iff {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signatu
     {g : Group F S} {N : Model (F.sum S.fragment)} : GroupTargets g N ↔ g.Valid N :=
   ⟨fun h => (ToHOL.Recursive.equations_iff g _).mp h.1, Proofs.groupTargets⟩
 
+theorem ranked_realized {s t span ts bs p w after}
+    (d : Ranked.Declares t w s ⟨span, .value (.recursive ts bs)⟩ p after) :
+    RankedRealizedAt w s bs after := by
+  obtain ⟨_, b, o, eq, _, _, total, out⟩ := d
+  have valid := @Group.extend_valid w.types _ _ _ _ o.arms.group w.runtime total
+  exact ⟨b, o, total, by cases eq; rfl, out, (o.arms.valid_iff _).mp valid, groupTargets_iff.mpr valid⟩
+
 /-- Use on the final reduct returned by `declared` or `declaredIn`.
 The predicate supplies totality. No target equations are assumed. -/
 theorem Declares.realizedAt {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before.frame) : GroupRealized s bs after ∨ Spine.RealizedAt before s bs after ∨
-      Spine.Ordered.RealizedAt before s bs after :=
+      Spine.Ordered.RealizedAt before s bs after ∨ RankedRealizedAt before s bs after :=
   d.imp (fun h => Proofs.groupRealized h std) fun h =>
-    h.imp (fun h => Proofs.curriedRealized h std) (fun h => Proofs.orderedRealized h std)
+    h.imp (fun h => Proofs.curriedRealized h std) (fun h =>
+      h.imp (fun h => Proofs.orderedRealized h std) ranked_realized)
 
 theorem Declares.realized {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before.frame) : Realized s bs after :=
-  (d.realizedAt std).imp_right fun h => h.imp (fun h => ⟨before, h⟩) (fun h => ⟨before, h⟩)
+  (d.realizedAt std).imp_right fun h => h.imp (fun h => ⟨before, h⟩) fun k =>
+    k.imp (fun h => ⟨before, h⟩) (fun h => ⟨before, h⟩)
 
 /-- With the relational contract of the source group, every admitted
 later model recovers the same names, bounded expansion and three

@@ -37,9 +37,18 @@ def GroupRealized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : 
     ∃ N : Model (w.frag.sum h.sig.fragment),
       after = h.interpreted N ∧ N.reduct Hom.left = w.runtime ∧ GroupTargets g N
 
+/-- A checked tail call, with the original curried equation in the
+unique least expansion and its three target interpretations. -/
+def RankedRealizedAt (w : World) (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
+  letI := w.types
+  ∃ (b : Binding) (o : Ranked.Origin w s b) (total : ∀ δ, o.arms.group.Total w.runtime δ),
+    let N := o.arms.group.extend w.runtime total
+    bs = [b] ∧ after = o.output N ∧ o.arms.Equations N ∧ GroupTargets o.arms.group N
+
 /-- The same source declaration, with witnesses in all three targets.
-Curried definitions retain their portable Core body. -/
+List folds retain their portable Core body. -/
 def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
-  GroupRealized s bs after ∨ Spine.Realized s bs after ∨ ∃ w, Spine.Ordered.RealizedAt w s bs after
+  GroupRealized s bs after ∨ Spine.Realized s bs after ∨ (∃ w, Spine.Ordered.RealizedAt w s bs after) ∨
+    ∃ w, RankedRealizedAt w s bs after
 
 end Silmaril.Logic.Lem.Recursion.Source
