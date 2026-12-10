@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Carriers.Prepare
 import Silmaril.Logic.Lem.Library.Scalar.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion.Types
+meta import Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion.Types
 meta import Silmaril.Logic.Lem.Directives.Linker.Carriers.Prepare
 meta import Silmaril.Logic.Lem.Library.Scalar.Defs
 
@@ -10,18 +12,29 @@ meta import Silmaril.Logic.Lem.Library.Scalar.Defs
 namespace Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests
 open Core Elaboration
 
-private def inspect (t : Surface.Target) (src : String) : Check (List (Key × Scheme)) := do
+private structure Mapping where
+  key : Key
+  rhs : Scheme
+  expanded : Scheme
+
+private def mappings (t : Surface.Target) (src : String) : Check (List Mapping) := do
   let [f] ← parseSources [("cmm.lem", src)] | reject default "expected one file"
   match Carriers.prepare t (Library.Scalar.types .unit) f with
   | .error e => .error e
   | .ok p =>
     (linkFilesWith _ p.groups.types (p.adapter t).hooks [f]).map fun _ =>
-      p.bindings.reverse.map fun b => (b.head.modulePath ++ [b.head.name], ⟨b.head.arity, b.rhs⟩)
+      let r := Expansion.table p.bindings
+      p.bindings.reverse.map fun b =>
+        let a := Expansion.type r (.named b.head (fun _ => 0) .param)
+        ⟨b.head.modulePath ++ [b.head.name], ⟨b.head.arity, b.rhs⟩, ⟨b.head.arity, a⟩⟩
+
+private def inspect (t : Surface.Target) (src : String) : Check (List (Key × Scheme)) :=
+  (mappings t src).map fun rows => rows.map fun r => (r.key, r.rhs)
 
 /-- Cmm.lem maps cvalue to location on both targets.
 Check the actual saturated types, not just the number of declarations. -/
 public def checkCmm (t : Surface.Target) (block : String) : Check Bool := do
-  let rows ← inspect t block
+  let rows ← mappings t block
   let string : Ty 0 := .named ⟨[], "string", 0, 0⟩ Fin.elim0 Fin.elim0
   let rhs (x : String) : Ty 0 :=
     if t == .hol then .named ⟨["Cmm"], x ++ "_hol", 0, 0⟩ Fin.elim0 Fin.elim0
@@ -29,7 +42,7 @@ public def checkCmm (t : Surface.Target) (block : String) : Check Bool := do
   let expected : List (Key × Scheme) :=
     [("tid", "tid"), ("location", "location"), ("cvalue", "location")].map
       fun (x, y) => (["Cmm", x], ⟨0, rhs y⟩)
-  return decide (rows = expected)
+  return (rows.map fun r => (r.key, r.rhs)) == expected && rows.all fun r => r.expanded == r.rhs
 
 private def poly := "type abstractPair 'a 'b
   declare hol target_rep type abstractPair 'x 'y = 'y * 'x
