@@ -2,8 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
-import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
-meta import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
+import Silmaril.Logic.Lem.Library.Numbers.Extra
+meta import Silmaril.Logic.Lem.Library.Numbers.Extra
 import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 
@@ -108,6 +108,10 @@ private def checkFraction (p : Profile) (z : p.choice Rat) {r files}
 private def audit (p : Profile) (z : p.choice Rat) (num extraFile : Surface.File) : Check Nat := do
   let a ← slice p z "Num" num
   let b ← slice p z "Num_extra" extraFile
+  if p.target == .hol then
+    let [_, checked] := Extra.files.val | reject default "missing Num_extra replay"
+    unless b.decls.map (declarationText b) == checked.decls.map (declarationText checked) do
+      reject default "kernel replay differs from the original Num_extra declarations"
   let C := (Rational.catalogue p z .unit).withFloatHeads
   let lib := Library.Adapter.adapter p.target (FixedTypes.extend (Rational.extend .unit))
   let sites := Sites.adapter C (Rational.types .unit)
@@ -120,13 +124,14 @@ private def audit (p : Profile) (z : p.choice Rat) (num extraFile : Surface.File
     checkFraction p z linked
     return C.operations.length
 
-private def integralSlice (t : Surface.Target) (f : Surface.File) : Surface.File :=
-  let p := if t == .hol then Standard.holNumbers else .isabelle
-  let kinds := ["nat", "natural", "int", "integer", "int32", "int64"]
-  let ops := (catalogue p .unit).operations.map Op.key ++
+private def executableSlice (t : Surface.Target) (f : Surface.File) : Surface.File :=
+  let C := if t == .hol then Rational.catalogue Standard.holNumbers (0 : Rat) .unit
+           else Rational.catalogue .isabelle () .unit
+  let kinds := ["nat", "natural", "int", "integer", "int32", "int64", "rational"]
+  let ops := C.operations.map Op.key ++
     Library.Scalar.externals.map Library.Scalar.External.key
   let ordinary := kinds.flatMap (fun k => [k ++ "Succ", k ++ "Pred"]) ++
-    ["naturalFromInt", "naturalFromInt32", "naturalFromInt64",
+    ["rationalNegate", "rationalFromFrac", "naturalFromInt", "naturalFromInt32", "naturalFromInt64",
      "intFromNatural", "intFromInt32", "intFromInt64", "natFromInteger", "natFromInt32", "natFromInt64",
      "int32Greater", "int32GreaterEqual", "int64Greater", "int64GreaterEqual"]
   let wanted x := ops.contains ["Num", x] || ordinary.contains x
@@ -142,30 +147,48 @@ private def integralSlice (t : Surface.Target) (f : Surface.File) : Surface.File
       let kind := a.root.val
       let word := kind == "int32" || kind == "int64"
       kinds.contains kind && cls.root.val.startsWith "Num" &&
-        !(word && (cls.root.val == "NumAbs" || cls.root.val == "NumPow" && t == .hol))
+        !((word || kind == "rational") && cls.root.val == "NumAbs") &&
+        !(cls.root.val == "NumPow" && (kind == "rational" || word && t == .hol))
     | _ => false
   {f with decls}
 
 private def consumer := "
-open import Num
+open import Num Num_extra
 assert magnitude : naturalGreater (naturalFromInteger (~7)) 6
 assert quotient : integerLess ((~7) div 3) (~2)
 assert remainder : integerGreater ((~7) mod 3) 0
 assert sign : int64Less 9223372036854775808 0
 assert upper : int32Less (succ 2147483647) 0
 assert positive : int64Greater ((~1) div 2) 0
-assert negative : int64Less ((~1) div 2) 0"
+assert negative : int64Less ((~1) div 2) 0
+assert fraction : rationalGreater (rationalFromFrac (~9) (~6)) (1 : rational)
+assert reduced : integerLess (rationalDenominator (rationalFromFrac 12 9)) 4
+assert fractionSign : rationalLess (rationalFromFrac 9 (~6)) (~1)
+assert zero : rationalGreater (rationalFromFrac 5 0) 0
+assert {hol} decimal : naturalGreater (naturalOfString \"f?A1\") 5000
+assert {hol} floor : integerLess (integerDiv_t (~7) 3) (~2)
+assert {hol} truncation : integerLess (integerRem_t (~7) 3) 0"
 
-private def standard (t : Surface.Target) (f : Surface.File) : Check Nat :=
+private def standard (t : Surface.Target) (num ext : Surface.File) : Check (Nat × Nat) :=
   (Surface.parseFileNamed "consumer.lem" consumer).bind fun client =>
-  let files := [integralSlice t f, client]
-  (Standard.prepare t files).bind fun p =>
-  let extra := Sites.adapter p.numbers p.types
-  (linkFilesWith _ p.types (extra.combine p.adapter rfl).hooks files).bind fun linked => do
+  let f := executableSlice t num
+  let keys := ["naturalOfString", "integerDiv_t", "integerRem_t", "integerRem_f"]
+  let g := {ext with decls := ext.decls.filter fun d => match d.val with
+    | .backendModules .. | .directive (.renameModule ..) => true
+    | .modules _ ps => ps.map components == [["Num"]]
+    | .spec x .. => keys.contains x.val
+    | .directive (.termRep _ .function id ..) | .directive (.compileMessage _ id _) =>
+      keys.contains id.root.val
+    | _ => false}
+  (Standard.linkFiles t [f, g, client]).bind fun ⟨_, linked⟩ => do
     let result := linked.claims.map Claim.run
-    unless result == [true, true, true, true, true, true, false] do
+    for key in keys do
+      unless (linked.world.lookup ["Num_extra", key]).isSome == (t == .hol) do
+        reject default ("unexpected availability of " ++ key)
+    let expected := [true, true, true, true, true, true, false, true, true, true, false]
+    unless result == expected ++ (if t == .hol then [true, true, false] else []) do
       reject default ("bad answers under the standard policy: " ++ reprStr result)
-    return (integralSlice t f).decls.length
+    return (f.decls.length, g.decls.length)
 
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
@@ -185,5 +208,5 @@ public def main (args : List String) : IO Unit := do
   run (.hol id id) 3 68
   run .isabelle () 62
   for t in [Surface.Target.hol, .isabelle] do
-    let count ← IO.ofExcept ((standard t num).mapError toString)
-    IO.println s!"{repr t} checked a {count}-declaration Num slice with the standard linker"
+    let count ← IO.ofExcept ((standard t num ext).mapError toString)
+    IO.println s!"{repr t} checked {count.1} Num and {count.2} Num_extra declarations with the standard linker"

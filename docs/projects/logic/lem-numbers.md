@@ -68,6 +68,34 @@ imports remain obligations and introduce no semantic symbols.
   bodies to modular conversion. `signedWord`, `wordDivision` and
   `toNum_eq` give the signed view, unsigned division and decimal equations.
 
+## Signed decimal strings
+
+[Decimal.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean)
+compares the two signed conversion formulas in Num_extra. Both remove
+one optional ASCII minus. HOL4 then uses `naturalOfString`. The Isabelle
+body reverses the remaining byte list and evaluates the units-first
+recurrence `digit + 10 * rest`. Only the decimal characters have
+successful digit cases. The equations use one parameter for the integer
+result of the single `failwith` call.
+
+- `agrees_iff` proves agreement for every failure value exactly when
+  every remaining byte is a decimal digit. The empty string and a minus
+  alone both give zero. `failure_independent_iff` shows that changing the
+  failure value affects every magnitude containing a non-digit.
+- `scalar_iff` gives the exact condition in Scalar's interpretation,
+  where the integer point is zero. Each non-digit must also contribute
+  zero to HOL4's decimal accumulation. On `"f?A1"` the values are 1
+  and 5001.
+- [Extra](../../../Silmaril/Logic/Lem/Library/Numbers/Extra.lean)
+  proves these comparisons with the actual imported HOL4
+  `naturalOfString` symbol and the scalar `failwith` interpretation.
+  The signed formulas and recursive helper are specifications only.
+  The adapter installs no substitute for any of those source bodies.
+- The same import exposes `Extra.division_iff` for the two names
+  ending in `_t`. It proves the division equation and divisor-signed
+  bounds for a nonzero divisor. `remF_eq` identifies the two remainder
+  functions everywhere. `at_zero` recovers the profile parameters.
+
 ## Rationals and mathematical reals
 
 Import `Numbers.Rational` for an executable extension of the catalogue.
@@ -126,9 +154,11 @@ prints unresolved `XXX` and `???` for those heads.
 ## Printer sites and absent operations
 
 `Numbers.Sites.Thms` supplies a metadata component. Compose
-`Sites.adapter C D` **before** the general directive rules. With the
-standard linker, compose `Sites.adapter p.numbers p.types` with
-`p.adapter` for a prepared file chain `p`.
+`Sites.adapter C D` **before** the general directive rules. The
+[standard linker](lem-standard.md) already includes this component.
+Its HOL4 profile uses zero for the rational inverse at zero, and uses
+zero and the dividend for signed quotient and remainder at zero.
+These are model choices.
 
 - A recognized numerical function printer needs the exact target token,
   formal positions, scoped annotations, canonical key, live scheme and
@@ -154,6 +184,7 @@ standard linker, compose `Sites.adapter p.numbers p.types` with
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
@@ -162,17 +193,23 @@ keys and selected ordinary definitions, and links a slice of specifications,
 printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
-the four unmapped Isabelle declarations. It compares the source text
-of every declaration in the real slice against its original source span.
-The standard linker then checks
-slices of 605 HOL4 and 615 Isabelle declarations, including target annotations, classes,
-instances, overloaded negations, and ordinary successors and conversions.
-These counts include source nodes inactive at the selected target.
-One client assertion is deliberately false. The regression modules check
-ordinary consumers, the class-dependent interpretation of negative word literals and a
-kernel-checked re-export. These are slices. Unresolved backend
-representations, ordinary recursive bodies, class
-dependencies and assertions require further work for whole-module linking.
+the four unmapped Isabelle declarations. It compares the kernel
+examples' real and HOL4 Num_extra declarations against the original
+source spans.
+`Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
+and 16 Num_extra nodes on each target. These counts include nodes
+inactive at the selected target. The tests use the original classes,
+instances, overloaded negations, successors, conversions and fraction
+constructor. They check actual availability of the four Num_extra
+specifications. Deliberately false assertions distinguish unsigned
+division, floor division and a selected inverse of zero.
+
+The complete import closures currently stop at the empty
+`Basic_classes.defaultCompare` representations. A smaller Num_extra
+replay reaches unsupported character patterns. The signed string
+parser, recursive powers, full ordering instances, mathematical
+reals in the standard policy and upstream assertions remain outside
+the executable replay.
 
 ### Native prover checks
 
