@@ -17,7 +17,7 @@ namespace Silmaril.Logic.Isabelle.Logics.FOL
 open Institution.Examples
 
 /-- Countably many function and relation symbols at each arity. -/
-def signature : UFOL.Signature := ⟨fun _ => ℕ, fun _ => ℕ⟩
+abbrev signature : UFOL.Signature := ⟨fun _ => ℕ, fun _ => ℕ⟩
 
 /-- The ordinary first-order terms with `k` variables in scope. -/
 abbrev Term := UFOL.Term signature
