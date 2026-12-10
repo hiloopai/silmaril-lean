@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Sugar.Source.Link
-public import Silmaril.Logic.Lem.Surface.Defs
+public import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 
 /-! # Parsed examples using the file linker's child derivations -/
 
@@ -86,5 +85,28 @@ noncomputable def logicalTerm (src : String) (a : Ty 0) (hint : Hints 0 := fun _
     Result (Term logical Fin.elim0 a) := do
   let e ← parse src
   return (← Sugar.lower logicalConfig logicalRecur hint [] e a).val
+
+/-- Import a set from an earlier definition and quantify over its members.
+The dependent source is supplied first. -/
+def files : Elaboration.Sources :=
+  [("b.lem", "import A assert p : exists (x IN A.s). x"), ("a.lem", "let s = {true}")]
+
+def fileHooks := (Adapter.standard .hol (Sets.realizes_bind TypeModel.unit)).hooks
+
+def everySources : Elaboration.Sources :=
+  [("a.lem", "val every : (nat -> bool) -> bool let every p = forall n. p n")]
+
+noncomputable def logicalHooks := (Adapter.logical .hol (Sets.realizes_bind TypeModel.unit)).hooks
+
+/-- Read the actual definition at its closed type from the public interface. -/
+def readEvery {r D inputs} (d : Elaboration.DevelopmentWith r D inputs) :
+    Result ((Nat → Bool) → Bool) := do
+  let name := fun s => ({span := default, val := s} : Surface.Name)
+  let b ← d.exported ⟨name "A", [name "every"]⟩ (.arr (.arr .nat .bool) .bool)
+  let _ := d.world.types
+  return b.term.value d.world.runtime Fin.elim0
+
+noncomputable def linkedEvery : Result ((Nat → Bool) → Bool) :=
+  (Elaboration.linkSourcesWith _ _ logicalHooks everySources).bind fun d => readEvery d.development
 
 end Silmaril.Logic.Lem.Sugar.Examples
