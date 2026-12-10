@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Defs
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Qualified families on the standard linker's prepared datatype model -/

@@ -180,6 +180,14 @@ same key. The later import succeeds with the same arguments and value.
 These laws concern the explicit **Core** type. Search for missing arguments
 or class dictionaries has separate obligations.
 
+For the default linker, import
+[`Numeric.Adapter.Standard.Thms`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Standard/Thms.lean).
+`standard_specialize_at` and `standard_specialize_pending` characterize
+`Standard.Linked.specialize` with one additional requirement. The resolved
+key must have neither a qualified signature in the class adapter's numeric
+table nor a qualified marker in the public namespace. This check applies
+to every alias of the key.
+
 For example, the file tests use the following abbreviation and signature.
 
 ```lem
@@ -359,7 +367,7 @@ upstream acceptance or generated target code.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Adapter.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Examples'
-lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
