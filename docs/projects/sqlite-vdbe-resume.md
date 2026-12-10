@@ -1,16 +1,62 @@
 # Resuming a saved SQLite statement
 
-[Resume.resume](../../Silmaril/Elf/Corpus/SqliteSelectConst/Resume/Thms.lean)
-proves that two related, active states reach the same next row or halt and
-that their successors remain related. The concrete machines are the
-[read-only VDBE](../../Silmaril/Formats/Sqlite/Vdbe/Defs.lean) and the SC
-x86-64 process model running SQLite 3.54.1. The
-[SELECT const entry contract](sqlite-select-const.md) describes the binary,
-relocations, ABI and memory layout. This proof uses NOMUTEX.
+## Reader’s guide to the proof interfaces
 
-The delimiter is the return from `sqlite3_step`. The continuation consists
-of the statement and its environment. The caller enters the public function
-again with fresh registers. No native stack is captured.
+Imagine calling `sqlite3_step` three times on the same prepared statement.
+The first two calls return the status ROW. The integer is in column zero.
+
+| Call | What just came back | What’s left to run |
+| --- | --- | --- |
+| 1 | ROW with 42 | Produce 7, then finish |
+| 2 | ROW with 7 | Finish |
+| 3 | DONE | Nothing more in this run |
+
+Think of the right column as a **delimited continuation**. Each return
+hands control back to the caller. The statement and its environment hold
+what the next call needs. The caller enters SQLite afresh each time. No native stack is captured.
+Seeing 42 alone tells you nothing about the next integer.
+
+### Which proof do I use?
+
+- **Follow the bytecode.** SQLite’s bytecode interpreter is called the VDBE.
+  Given a run to the next row or halt (`Next`), the
+  [bytecode theorems](../../Silmaril/Formats/Sqlite/Vdbe/Boundary/Thms.lean)
+  tell you how the row history and halt status change (`next_effect`) and
+  give you the underlying instruction steps (`next_trace`).
+- **Start at the beginning.** Give
+  [Resume.complete](../../Silmaril/Elf/Corpus/SqliteSelectConst/Resume/Thms.lean)
+  any database, `some 42` and `7`. Both the bytecode interpreter and the
+  model executing SQLite 3.54.1’s x86-64 instructions produce the sequence
+  above. Use `none` in place of `some 42` for just 7, then DONE.
+- **Continue from a pause.** Show that both states satisfy the
+  [conditions for the same phase](../../Silmaril/Elf/Corpus/SqliteSelectConst/Resume/Defs.lean)
+  and the interpreter hasn’t halted. That shared phase makes them *related*.
+  [Resume.resume](../../Silmaril/Elf/Corpus/SqliteSelectConst/Resume/Thms.lean)
+  gives you the same next event on both sides and related states again.
+  After 42, apply it once to get 7 and again to get DONE.
+- **Read a column before continuing.** After the last row, give
+  [column_preserves](../../Silmaril/Elf/Corpus/SqliteSelectConst/Resume/Thms.lean)
+  the native memory and process conditions called `Saved`.
+  `sqlite3_column_int(stmt, 0)` returns 7 and leaves those conditions
+  intact, so `finish` still gives DONE. This proof doesn’t cover reading
+  42 before the second row or preserve the full relation. At a pause,
+  `machineInv` also requires the previous step’s return record. The column
+  call has its own return value. Separating that record from the conditions
+  for continuing is a proposed change.
+- **Compare what a client sees.** For one integer and either mutex mode,
+  [query_refines_virtual](../../Silmaril/Elf/Corpus/SqliteSelectConst/Thms.lean)
+  compares the native run with a handwritten sequence of memory actions
+  (the Maurer/PGA model). The SQLite return values and observed statement
+  fields agree after step, column read and step. This comparison says
+  nothing about intermediate instructions or how to resume another query.
+
+The [general resumption rule](#reusing-the-theorem) requires a proof for
+each machine at each phase. Here those proofs cover two prepared programs
+on an exclusively used connection without a connection mutex (NOMUTEX).
+The [single-row query proof](sqlite-select-const.md) also models locking
+in FULLMUTEX. `Resume.observe_query` reuses individual call proofs for
+the single-row NOMUTEX client. The older proof still replays the whole
+query even in NOMUTEX. See [what still gets replayed](#remaining-replay-and-checks).
 
 ## Proved programs
 

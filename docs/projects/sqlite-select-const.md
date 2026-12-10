@@ -1,5 +1,8 @@
 # SQLite constant query replay
 
+For a worked example of stepping, reading a column and resuming, see the
+[reader’s guide to the proof interfaces](sqlite-vdbe-resume.md#readers-guide-to-the-proof-interfaces).
+
 The subject is the x86-64 SQLite 3.54.1 shared object at
 `corpus/elf/sqlite/x86_64/libsqlite3.so`. Its SHA-256 is
 `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
@@ -61,6 +64,3 @@ The scoped executable regressions can be built with the theorem headers.
 lake build --wfail +Silmaril.Elf.Corpus.SqliteSelectConst.Thms \
   +Silmaril.Elf.Corpus.SqliteSelectConst.Checks
 ```
-
-For a compositional proof of the NOMUTEX observations and a second program
-that yields twice, see [resuming a saved VDBE statement](sqlite-vdbe-resume.md).
