@@ -167,6 +167,38 @@ let integerFromBitSeq bs =
   let (BitSeq len s bl) = cleanBitSeq bs in
   integerFromBoolList (s, bl)"]
 
+def integerSignature := lem_files% ["word.lem" =>
+"val integerFromBoolList : (bool * list bool) -> integer"]
+
+def writeSignature := lem_files% ["word.lem" =>
+"val boolListFromInteger :    integer -> bool * list bool"]
+
+def boolListFromNatural := lem_files% ["word.lem" =>
+"let rec boolListFromNatural acc (remainder : natural) =
+ if (remainder > 0) then\x20
+   (boolListFromNatural (((remainder mod 2) = 1) :: acc)\x20
+      (remainder / 2))
+ else
+   List.reverse acc\x20"]
+
+def boolListFromInteger := lem_files% ["word.lem" =>
+"let boolListFromInteger (i : integer) =\x20
+  if (i < 0) then
+    (true, List.map not (boolListFromNatural [] (naturalFromInteger (~(i + 1)))))
+  else
+    (false, boolListFromNatural [] (naturalFromInteger i))"]
+
+def bitSeqFromInteger := lem_files% ["word.lem" =>
+"val bitSeqFromInteger : maybe nat -> integer -> bitSequence
+let bitSeqFromInteger len_opt i =
+  let (s, bl) = boolListFromInteger i in
+  resizeBitSeq len_opt (BitSeq Nothing s bl)"]
+
+def naturalNumerals := lem_files% ["num.lem" =>
+"instance (Numeral natural)
+  let fromNumeral n = naturalFromNumeral n
+end"]
+
 def original {ss : Sources} (_ : Parsed ss) := ss
 
 def excerpts := [original reverseAppend,
@@ -193,6 +225,12 @@ def excerpts := [original reverseAppend,
   original resizeBitSeq,
   original integerFromBoolListAux,
   original integerFromBoolList,
-  original integerFromBitSeq].flatten
+  original integerFromBitSeq,
+  original integerSignature,
+  original writeSignature,
+  original boolListFromNatural,
+  original boolListFromInteger,
+  original bitSeqFromInteger,
+  original naturalNumerals].flatten
 
 end Silmaril.Logic.Lem.Library.Word.Bodies.Text
