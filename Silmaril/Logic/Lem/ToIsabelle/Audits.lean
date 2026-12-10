@@ -100,7 +100,10 @@ end Basic
 namespace Tuple
 open Standard.VerifiedTargets
 
-#guard (check? Example.corpus .fst).isSome && (check? Example.corpus .snd).isNone
+private def firstOnly {ss} (p : Standard.Linked .isabelle ss) : Bool :=
+  (check? p .fst).isSome && (check? p .snd).isNone
+
+#guard firstOnly Example.corpus
 
 #guard (Emitted.read (table (Example.instances ++ Example.instances)) Example.header .bool Example.fields).isNone
 
