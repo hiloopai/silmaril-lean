@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Numeric.Ieee754.Thms
+import Silmaril.Numeric.Ieee754.Integral.Thms
 
 /-! # Binary literals and arithmetic, reduced in the kernel -/
 
@@ -170,3 +171,57 @@ example :
     (-1e-1 : Binary16).datum = .fin true r ∧
       |-r - (-1e-1 : ℚ)| ≤ Precision.errorBound f (1e-1 : ℚ) :=
   Binary.ofScientific_error (F := .binary16) true 1 true 1 (by decide +kernel)
+
+-- IEEE remainder uses the even quotient at either parity of the lower integer.
+example : Binary.remainderResult (5 : Binary16) 2 = ⟨1, {}⟩ := by decide +kernel
+example : Binary.remainderResult (7 : Binary16) (-2) = ⟨-1, {}⟩ := by decide +kernel
+example : Binary.remainderResult (-4 : Binary16) 2 = ⟨-0, {}⟩ := by decide +kernel
+example : Binary.remainderResult (⟨3#_⟩ : Binary16) ⟨2#_⟩ =
+    ⟨⟨0x8001#_⟩, {}⟩ := by decide +kernel
+example : Binary.remainderResult (1 : Binary16) 0 =
+    ⟨⟨0x7E00#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+
+-- Integral rounding retains a zero sign. Only the Exact variant adds inexact.
+example : Binary.roundToIntegralWith .nearestTiesToEven false (-0.5 : Binary16) =
+    ⟨-0, {}⟩ := by decide +kernel
+example : Binary.roundToIntegralWith .nearestTiesToEven true (-0.5 : Binary16) =
+    ⟨-0, { inexact := true }⟩ := by decide +kernel
+example : Binary.roundToIntegralWith .nearestTiesToAway true (-0.5 : Binary16) =
+    ⟨-1, { inexact := true }⟩ := by decide +kernel
+example : Binary.roundToIntegralWith .towardZero false snan =
+    ⟨⟨0x7E00#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+
+-- Check integer range after rounding. Invalid conversion suppresses inexact.
+example : Binary.toIntWith .nearestTiesToEven .riscvSaturate (.signed 8) true (127.5 : Binary16) =
+    ⟨127, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.toIntWith .towardZero .riscvSaturate (.signed 8) true (127.5 : Binary16) =
+    ⟨127, { inexact := true }⟩ := by decide +kernel
+example : (Binary.ofIntWith .towardNegative (-2049) : Result Binary16) =
+    ⟨-2050, { inexact := true }⟩ := by decide +kernel
+
+-- The power itself can overflow in the target format while the scaled result fits.
+example : Binary.scaleBWith .nearestTiesToEven (⟨1#_⟩ : Binary16) 24 = ⟨1, {}⟩ := by decide +kernel
+example : Binary.scaleBWith .towardNegative (-1 : Binary16) (-25) =
+    ⟨⟨0x8001#_⟩, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : Binary.logBResult (⟨1#_⟩ : Binary16) = ⟨-24, {}⟩ := by decide +kernel
+example : Binary.logBResult (-0 : Binary16) = ⟨-inf, { divisionByZero := true }⟩ := by decide +kernel
+example : Binary.logBResult (-inf) = ⟨inf, {}⟩ := by decide +kernel
+
+-- Sign operations preserve payloads. Quiet comparisons signal on signaling NaNs only.
+example : (Binary.copySign snan (-0)).bits = 0xFC01#_ := by decide +kernel
+example : (Binary.abs qnan).bits = 0x7E01#_ := by decide +kernel
+example : Binary.compareOp false qnan 1 = ⟨none, {}⟩ := by decide +kernel
+example : Binary.compareOp false snan 1 = ⟨none, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.compareOp true qnan 1 = ⟨none, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.compareOp false (-0 : Binary16) 0 = ⟨some .eq, {}⟩ := by decide +kernel
+
+-- The finite-result laws require no kernel evaluation of the input.
+example (mode : RoundingMode) (x : Binary32) {s : Bool} {m : ℚ} (hx : x.datum = .fin s m) :
+    (Binary.roundToIntegralWith mode false x).flags = {} :=
+  (Binary.roundToIntegralWith_fin mode false (by decide +kernel) hx).2
+
+example {F : Std.Interchange} (x y : Binary F) {a₁ a₂ : Bool} {m n : ℚ}
+    (hx : x.datum = .fin a₁ m) (hy : y.datum = .fin a₂ n) (hn : n ≠ 0) :
+    (Binary.remainderResult x y).flags = {} := by
+  obtain ⟨_, _, _, _, hf, _⟩ := Binary.remainder_fin hx hy hn
+  exact hf

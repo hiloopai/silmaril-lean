@@ -1,7 +1,10 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
-public import Silmaril.Logic.Lem.Classes.Adapter.Defs
+public import Silmaril.Logic.Lem.Library.Word.SizeLink
+meta import Silmaril.Logic.Lem.Library.Word.SizeLink
+public import Silmaril.Logic.Lem.Pattern.Linker.Defs
+meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Defs
 meta import Silmaril.Logic.Lem.Library.Numbers.Defs
 meta import Silmaril.Logic.Lem.Library.Word.Link
@@ -30,7 +33,14 @@ open Core Elaboration
   let l := Component.right (D := D) (a := Classes.Adapter.rules t) (b := Library.Adapter.rules t base) rfl
   let both := Component.right (D := D) (a := wordRules)
     (b := (Classes.Adapter.rules t).union (Library.Adapter.rules t base) rfl) rfl
-  let hooks := (Classes.Adapter.numerals (c.trans both) (l.trans both) rfl).orElse a.hooks
+  let ws := (Component.left (D := D) (a := rules b byte .unit)
+    (b := Numbers.rules nums (byte.extend .unit)) same).trans (Component.left (a := wordRules)
+      (b := (Classes.Adapter.rules t).union (Library.Adapter.rules t base) rfl) rfl)
+  let family : Elaboration.Adapter _ D := fun r i =>
+    let cls := (c.trans both).trans i
+    let num := Classes.Adapter.numerals cls ((l.trans both).trans i) rfl
+    (sizeHooks (ws.trans i) cls).orElse (num.orElse (a r i))
+  let hooks := (family.combine (Pattern.Linker.adapter t D) rfl).hooks
   (linkFilesWith _ D hooks fs).map fun dev => dev.claims.map Claim.run
 
 @[expose] public def num := "

@@ -17,12 +17,12 @@ variable (F : DecimalFormat)
 private theorem limits : F.limit = F.leading * 10 ∧ 0 < F.leading := by
   cases F <;> decide +kernel
 
-private theorem scaled_pow (k : Nat) (q : Int) :
+theorem scaled_pow (k : Nat) (q : Int) :
     ((10 ^ k : Nat) : ℚ) * power q = power ((k : Int) + q) := by
   rw [power_add]
   simp [power, zpow_natCast]
 
-private theorem leading_eq (q : Int) :
+theorem leading_eq (q : Int) :
     (F.leading : ℚ) * power q = power ((F.prec : Int) - 1 + q) := by
   have hp : 1 ≤ F.prec := by cases F <;> decide
   rw [DecimalFormat.leading, scaled_pow, Nat.cast_sub hp, Nat.cast_one]
@@ -35,7 +35,7 @@ theorem scale (n : Number) (q : Int) (h : q ≤ n.exponent) :
 
 -- At the least quantum the coefficient may be short. Everywhere else it
 -- occupies the full precision, so finer grids end strictly below this point.
-private def Dense (F : DecimalFormat) (d : Number) : Prop :=
+@[expose] def Dense (F : DecimalFormat) (d : Number) : Prop :=
   d.exponent = F.qmin ∨ F.leading ≤ d.coefficient
 
 private theorem quantum_bounds (x : ℚ) (hx : 0 ≤ x) :
@@ -76,7 +76,7 @@ private theorem down_bounds (x : ℚ) (hx : 0 ≤ x) :
     have hn : F.leading < d.coefficient + 1 := by exact_mod_cast lt
     exact Or.inr (Nat.le_of_lt_succ hn)
 
-private theorem step_bounds (d : Number) (hd : F.Admits d) (full : Dense F d) :
+theorem step_bounds (d : Number) (hd : F.Admits d) (full : Dense F d) :
     F.Admits (step F d) ∧ Dense F (step F d) ∧
       (step F d).value = (d.coefficient + 1 : ℚ) * power d.exponent := by
   obtain ⟨bound, lo⟩ := hd
@@ -93,7 +93,7 @@ private theorem step_bounds (d : Number) (hd : F.Admits d) (full : Dense F d) :
     dsimp
     omega
 
-private theorem finer_lt (d n : Number) (full : Dense F d) (hn : F.Admits n)
+theorem finer_lt (d n : Number) (full : Dense F d) (hn : F.Admits n)
     (he : n.exponent < d.exponent) : n.value < d.value := by
   obtain ⟨small, lo⟩ := hn
   have large : F.leading ≤ d.coefficient := by unfold Dense at full; omega
@@ -106,7 +106,7 @@ private theorem finer_lt (d n : Number) (full : Dense F d) (hn : F.Admits n)
     _ ≤ d.value := mul_le_mul_of_nonneg_right (by exact_mod_cast large) (power_positive _).le
 
 -- Coarser grids are integral multiples of the spacing of d.
-private theorem separated (d n : Number) (full : Dense F d) (hn : F.Admits n) :
+theorem separated (d n : Number) (full : Dense F d) (hn : F.Admits n) :
     n.value ≤ d.value ∨ (d.coefficient + 1 : ℚ) * power d.exponent ≤ n.value := by
   by_cases h : n.exponent < d.exponent
   · exact Or.inl (finer_lt F d n full hn h).le

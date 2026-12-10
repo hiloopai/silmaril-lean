@@ -95,7 +95,7 @@ no production here.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Parser.Thms +Silmaril.Logic.Lem.Surface.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Parser.Types.Thms +Silmaril.Logic.Lem.Surface.Tests'
 python3 tests/lem/check.py
 ```
 
@@ -220,6 +220,43 @@ the final lookahead in each loop. `chainRight_sound` and
 productions. These results do not check name resolution, numeric constraints,
 or the generated OCaml parser.
 
+### Names, paths and types
+
+The [type grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Types/Defs.lean)
+follows the [name and type productions][types]. `NameSyntax` retains the
+prefix operator gap rule. `PathSyntax` requires a name on each side of
+every dot. `TypeSyntax` includes wildcards, variables, paths, backend
+names, type and length arguments, grouping, flat tuples of two or more
+items, and right-associative arrows.
+
+The [soundness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean)
+apply to every successful `Parser.name`, `Parser.path` or `Parser.ty`
+run, at any index. Each preserves the token array and gives a derivation
+over the consumed interval. `Covers` identifies the endpoints of a span
+with the first and last consumed tokens. For example, a type read from
+lexed source always has a nonempty physical range.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Types.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src ts i t u} (hl : Lexer.tokenize fn src = .ok ts)
+    (hp : ty.run ⟨ts,i⟩ = .ok (t,u)) :
+    i < u.index ∧ u.index < ts.size ∧ t.span.start.offset < t.span.stop.offset ∧
+      t.span.stop.offset ≤ src.utf8ByteSize :=
+  let c := (ty_sound hp).2.1.covers
+  ⟨c.1, c.bounds (Lexer.tokenize_stream hl)⟩
+```
+
+The grammar uses the lexer's `infixInfo` table to recognize operators.
+It admits positive productions without specifying all lookahead or
+ambiguity decisions. In particular, the choice between parenthesized
+length and type arguments depends on the first token inside the
+parentheses. Type completeness and agreement with upstream conflict
+resolution remain open.
+
 ## Handoff to linking and elaboration
 
 [`File.mem_imports_iff`](../../../Silmaril/Logic/Lem/Surface/Thms.lean) holds
@@ -246,3 +283,4 @@ soundness result. Source assertions and theorems are data.
 [imports]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml
 [deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml
 [nexp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L293-L311
+[types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L186-L291
