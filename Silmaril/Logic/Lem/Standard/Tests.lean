@@ -325,6 +325,32 @@ private def machine (w : String) : Sources := [
 #guard !(run .hol [("machine_word.lem", "type ty8 type ty16")]).isOk
 #guard !(run .hol [("machine_word.lem", "type ty8 type ty16 = bool")]).isOk
 
+-- The inline size wins over the instance payload, but the dictionary
+-- must still be present at the concrete call site.
+private def sizedWord := "open import Num
+  type ty8 type mword 'a
+  class (Size 'a) val size : nat end
+  val native_size : forall 'a. nat
+  let inline {hol;isabelle} size = native_size
+  instance (Size ty8) let size = 1 end
+  val width : forall 'a. Size 'a => mword 'a -> nat
+  let width _ = size
+  val wordFromBitlist : forall 'a. Size 'a => list bool -> mword 'a
+  val lsb : forall 'a. mword 'a -> bool"
+
+private def sized (t : Surface.Target) (src : String) := run t (num ++ [
+  ("machine_word.lem", src), ("use.lem", "open import Num Machine_word
+    let bits : mword ty8 = wordFromBitlist [false; true]
+    assert low : lsb bits
+    assert large : natLess 7 (width bits)")])
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (sized t sizedWord).toOption == some [true, true] &&
+  (sized t (sizedWord.replace "let inline {hol;isabelle} size = native_size" "")).toOption ==
+    some [true, false] &&
+  !(sized t (sizedWord.replace "Size 'a => list" "list")).isOk &&
+  !(sized t (sizedWord.replace "instance (Size ty8) let size = 1 end" "")).isOk
+
 -- The same HOL token is a checked Boolean equation or an integer
 -- printer obligation, according to the canonical subject and scheme.
 private def signedPrinter := "type int val intNegate : int -> int

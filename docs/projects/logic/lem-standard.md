@@ -91,6 +91,11 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
 - [Machine_word](lem-words.md) selects the first canonical opaque `tyN`
   in that file. Its executable profile assigns width N to **every**
   phantom argument. A missing or second distinct width is rejected.
+  The Size hook uses the same class inventory as Set and Map. Qualified
+  casts and injections need a dictionary for the result index. Within
+  a wrapper, the implicit index of `size` needs one rigid parameter and
+  its local Size dictionary. A selected inline definition takes precedence
+  over the instance method.
   Fixed int32/int64 bit operations in Word need no phantom width.
   HOL4 chooses coordinate zero for out-of-range finite indexing in field
   insertion. The noncomputable all-width model and mathematical real

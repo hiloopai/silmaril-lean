@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Word.SizeLink
 public import Silmaril.Logic.Lem.Recursion.Source.Hooks
 public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Standard.Views
@@ -32,6 +33,10 @@ def Prepared.classPart (p : Prepared t) :
 def Prepared.primitiveRules (p : Prepared t) :=
   (p.numbers.rules.union p.wordRules p.selected.symm).union
     ((Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl) rfl
+
+def Prepared.wordPart (p : Prepared t) : Component p.wordRules p.primitiveRules p.types :=
+  (Component.right (a := p.numbers.rules) (b := p.wordRules) p.selected.symm).trans
+    (by unfold Prepared.primitiveRules; apply Component.left)
 
 /-- A recognized form commits, including on an error. Library checks
 precede general jobs. Patterns and collections share constructor views. -/
@@ -95,9 +100,11 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let shared := main.trans i
     let h : p.primitiveRules.target = (Library.Collections.rules p.collections t).target := rfl
     let lib := p.cataloguePart.trans i
-    let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) (cls.trans shared)
-      (some ⟨p.maps⟩)
-    protectSites ((prim r ((Component.left h).trans lib)).orElse (coll.orElse (source r shared)))
+    let keys := (Component.left h).trans lib
+    let inventory := cls.trans shared
+    let size := Library.Word.sizeHooksAt p.machine (p.wordPart.trans keys) inventory
+    let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
+    protectSites (size.orElse ((prim r keys).orElse (coll.orElse (source r shared))))
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
