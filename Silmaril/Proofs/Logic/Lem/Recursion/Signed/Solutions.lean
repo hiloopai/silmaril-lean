@@ -52,4 +52,21 @@ theorem valid_iff (ok : p.Validates M h u) (v : Model (Spine.decl (type a i))) :
   subst δ
   exact eq
 
+theorem map_solution (ok : p.Validates M h u) (f : @V D (type a i)) (hf : f = unfoldBody M u f)
+    {α : Type} (view : @V D a → α) (z : α) (mul div : α → α → α)
+    (initial : view (p.initial.value M Fin.elim0) = z)
+    (pos : ∀ x y, view (p.mul.value M Fin.elim0 x y) = mul (view x) (view y))
+    (neg : ∀ x y, view (p.div.value M Fin.elim0 x y) = div (view x) (view y))
+    (b : @V D a) (e : Int) : view (atInt h f b e) = run z mul div (view b) e := by
+  have eq := (congrArg (atInt h) hf).trans (ok f)
+  rw [congrFun (congrFun eq b) e, run]
+  simp only [step]
+  split
+  · exact initial
+  split
+  · rw [pos, map_solution ok f hf view z mul div initial pos neg b (e - 1)]
+  · rw [neg, map_solution ok f hf view z mul div initial pos neg b (e + 1)]
+termination_by e.natAbs
+decreasing_by all_goals omega
+
 end Silmaril.Logic.Lem.Recursion.Signed.Proofs

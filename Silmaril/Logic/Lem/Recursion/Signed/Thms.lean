@@ -24,4 +24,14 @@ theorem Program.valid_iff (ok : p.Validates M h u) (v : Model (Spine.decl (type 
     Valid u (M.sum v) ↔ v = p.table M h :=
   Proofs.valid_iff ok v
 
+/-- Only preservation of the three base operations is needed to
+read the answer in another carrier. No inverse for the view is required. -/
+theorem Program.map_solution (ok : p.Validates M h u) (f : @V D (type a i)) (hf : f = unfoldBody M u f)
+    {α : Type} (view : @V D a → α) (z : α) (mul div : α → α → α)
+    (initial : view (p.initial.value M Fin.elim0) = z)
+    (pos : ∀ x y, view (p.mul.value M Fin.elim0 x y) = mul (view x) (view y))
+    (neg : ∀ x y, view (p.div.value M Fin.elim0 x y) = div (view x) (view y))
+    (b : @V D a) (e : Int) : view (atInt h f b e) = run z mul div (view b) e :=
+  Proofs.map_solution ok f hf view z mul div initial pos neg b e
+
 end Silmaril.Logic.Lem.Recursion.Signed
