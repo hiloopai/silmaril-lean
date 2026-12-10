@@ -11,6 +11,7 @@ Lean expression and proves that both have the same value in every environment.
 | [`Institution.Metatheory.HOL`](../../Silmaril/Logic/Institution/Metatheory/HOL.lean) | Interpret sequents, extend signatures and transport soundness |
 | [`Consequence.HOL.Standard.Thms`](../../Silmaril/Logic/Consequence/HOL/Standard/Thms.lean) and [`Examples`](../../Silmaril/Logic/Consequence/HOL/Standard/Examples.lean) | Use quotations as propositions and construct models and countermodels |
 | [`Logic.HOL`](../../Silmaril/Logic/HOL.lean) | Work in the separate sorted, intrinsically scoped calculus with pointed carriers and predicate erasure |
+| [Lem to HOL](logic/lem-targets.md) | Compile a linked assertion to a HOL sequent, interpret it in Lean and borrow proofs |
 
 ## Write a shallow formula
 
@@ -172,7 +173,7 @@ public import Silmaril.Logic.Lem.Core.ToHOL.Thms
 
 open Silmaril.Logic Silmaril.Logic.Lem.Core
 
-example {F : Fragment} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
+example {tm : TypeModel} {F : Fragment} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
     (M : Model F) (δ : TyEnv n) (ν : @HOL.FreeEnv _ (ToHOL.families F δ))
     (t : Term F Γ a) (ρ : Env δ Γ) :
     letI := ToHOL.families F δ
@@ -186,9 +187,16 @@ example {F : Fragment} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
 The [sorted model](../../Silmaril/Logic/HOL/Semantics.lean) uses small
 pointed carriers, a designated default for selection without a witness, and
 predicate erasure for subtypes. Abstraction and representation act as
-identities. The Lem lowering uses neither subtypes nor selection. Transferring
-its certificates to the HOL Light institution would require a further
-translation and proof relating the two calculi.
+identities. The Lem lowering uses neither subtypes nor selection.
+
+The [sequent lowering](logic/lem-targets.md) covers the same linked Lem
+terms. `Lem.ToHOL.Represents.sorted_iff` relates the sorted evaluator to
+the shallow HOL Light value through a carrier equivalence.
+`Lem.ToHOL.entails_of_proves` transfers a sorted certificate to semantic
+consequence in a family of HOL rooms induced by one Lem interpretation.
+`Lem.ToHOL.Represents.entails_of_derivable` borrows a HOL Light proof at
+a common specialization. These results leave proof reconstruction between
+the kernels and translation of arbitrary sorted terms open.
 
 ## Related developments and limits
 
@@ -219,7 +227,7 @@ checker or equivalence with an external prover's implementation is claimed.
 lake build --wfail +Silmaril.Logic.Consequence.HOL.Standard.Examples \
   +Silmaril.Logic.HOLLight +Silmaril.Logic.HOLLight.TypeDefinition.Thms \
   +Silmaril.Logic.HOL.Intrinsic +Silmaril.Logic.Lem.Core.ToHOL.Thms \
-  +Silmaril.Logic.Consequence.Concrete.Thms
+  +Silmaril.Logic.Lem.ToHOL.Examples +Silmaril.Logic.Consequence.Concrete.Thms
 ```
 
 The primitive-rule and object-axiom references are HOL Light's

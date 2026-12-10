@@ -38,6 +38,16 @@ namespace Silmaril.LogicGraph.Consequence
 
 /-- The coverage matrix: `(family, declaration, supporting theorems, feature, status, note)`. -/
 def coverageRows : Silmaril.Project.MatrixRows := [
+  ("Lem core", ``Silmaril.Logic.Lem.ToHOL.lower, [``Silmaril.Logic.Lem.ToHOL.sat_iff,
+    ``Silmaril.Logic.Lem.ToHOL.entails_iff, ``Silmaril.Logic.Lem.ToHOL.checked_denote,
+    ``Silmaril.Logic.Lem.ToHOL.Represents.sorted_iff], "HOL specialization", "proved",
+    "Exact consequence in the induced institution. The same Lem interpretation supplies all components."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToHOL.sequent, [``Silmaril.Logic.Lem.ToHOL.Represents.entails_of_derivable,
+    ``Silmaril.Logic.Lem.ToHOL.entails_of_proves, ``Silmaril.Logic.Lem.ToHOL.Examples.borrowed],
+    "soundness", "proved", "Borrow HOL proofs at a common binding. Sorted certificates imply induced semantic consequence."),
+  ("Lem core", ``Silmaril.Logic.Lem.Core.institution, [``Silmaril.LogicGraph.Consequence.Lem.specializes,
+    ``Silmaril.LogicGraph.Consequence.Lem.fails_reflection], "explorer: abstract", "registered",
+    "logic.lem.to_hol.lower targets the induced family. All-model HOL consequence specializes in one direction."),
   ("HOL", ``Silmaril.Logic.HOLLight.Tm, [], "abstract syntax", "defined", "HOL Light types (Ty), constants (Const) and terms (Tm), locally nameless"),
   ("HOL", ``Silmaril.Logic.Institution.Metatheory.HOL.inst, [``Silmaril.Logic.Institution.Metatheory.HOL.logic_sound,
     ``Silmaril.Logic.Institution.Metatheory.HOL.sat_iff_shallow, ``Silmaril.Logic.Institution.Metatheory.HOL.entails_map_iff],
