@@ -2,6 +2,9 @@ module
 
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
 import Silmaril.Logic.Isabelle.HOL.Native.Examples
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Congruence
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Equality
+import Silmaril.Logic.Lem.ToIsabelle.Basic.PairBy
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Adapter
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Parsed
 import Silmaril.Logic.Lem.ToIsabelle.Quantifiers
@@ -45,7 +48,13 @@ run_elab do
     ``Boolean.Inlined.compare, ``Boolean.Inlined.extended_iff, ``Boolean.Inlined.runtime_iff,
     ``Boolean.Inlined.transfer, ``Boolean.Example.inequivalent,
     ``Boolean.Example.proof, ``Boolean.Example.verified_import, ``all_eval, ``every_eval,
-    ``someWhere_eval, ``singleton_eval]
+    ``someWhere_eval, ``singleton_eval,
+    ``Isabelle.HOL.Native.argCong, ``Isabelle.HOL.Native.Product.domainQuote,
+    ``Isabelle.HOL.Native.Product.equiv, ``Isabelle.HOL.Native.Product.pair_def,
+    ``Isabelle.HOL.Native.Product.outside, ``Isabelle.HOL.Native.Product.all_iff,
+    ``Isabelle.HOL.Native.Product.ex_iff, ``Basic.equal_eval, ``Basic.eqConst_iff,
+    ``Basic.selected_iff, ``Basic.compare_iff, ``Basic.pair_eval, ``Basic.fst_eval, ``Basic.snd_eval,
+    ``Basic.pairByQuote, ``Basic.pairBy_eq_iff, ``Basic.Example.proved, ``Basic.Example.result_iff]
   for name in checked do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

@@ -32,6 +32,14 @@ theorem clause_map (b : K → Pure.Sentence S) (f : J → K) (ps : List J) (j : 
   | nil => rfl
   | cons p _ ih => simp only [List.map_cons, clause, ih, Function.comp_apply]
 
+/-- Discharge the leaves of a native derivation as Pure local assumptions. -/
+theorem derive_clause {a : J → Pure.Sentence S} {ps : List J} {j : J} (h : D.derives ps j) :
+    (logic.{0} (rules D a)).Derives S ∅ (clause a ps j) :=
+  Proofs.Logic.Isabelle.Logics.Ground.derive_clause h
+
+theorem instance_derives {r ps j} (h : D.Instance r ps j) : D.derives ps j :=
+  Proofs.Logic.Isabelle.Logics.Ground.instance_derives h
+
 /-- A native rule translation commuting with the encoding gives raw inclusion. -/
 theorem rules_le (h : D.Hom E) {a : J → Pure.Sentence S} {b : K → Pure.Sentence S}
     (e : b ∘ h.f = a) : rules D a ≤ rules E b := by

@@ -66,6 +66,14 @@ def inclusion (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contrac
   | _, _, .install w p h => step (.install w p h) C (P p) rfl rfl
   | _, _, .comp a b => (inclusion P a C).comp (inclusion P b (follow P a C))
 
+/-- Does the checked history introduce any primitive batch?
+An adapter job can also return ordinary definitions or only metadata. -/
+def installs {u v : World} (e : Extension u v) : Bool :=
+  match e with
+  | .install .. => true
+  | .id .. | .add .. | .note .. | .replace .. => false
+  | .comp a b => installs a || installs b
+
 /-- To cover *all* permitted imports, every reachable installation needs
 a fresh table at the carriers of each admitted preceding interpretation. -/
 def Covers (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contract u.frag) : Prop :=

@@ -54,6 +54,13 @@ def SavedBody.expansion {D : TypeModel} {F : Fragment} {M : @Model D F} {lookup 
     (b : SavedBody M lookup k) : Expansion F :=
   ⟨b.scheme, b.term⟩
 
+/-- Families occupy the same lexical namespace as ordinary symbols.
+No specialization stands in for the identity of a family. -/
+abbrev FamilyTable (F : Fragment) := List (Key × Numeric.Family F)
+
+def mapFamilies {F G} (f : Hom F G) (xs : FamilyTable F) : FamilyTable G :=
+  xs.map fun (k, b) => (k, b.map f)
+
 /-- The chosen interpretation is shared by all adapters in one development.
 In particular, a datatype adapter can require a realization at these carriers. -/
 structure Frame where
@@ -66,6 +73,9 @@ structure Frame where
   bodyAt : (k : Key) → Option (SavedBody runtime lookup k) := fun _ => none
   Note : Type := Empty
   notes : List Note := []
+  families : FamilyTable frag := []
+
+def Frame.familyAt (w : Frame) (k : Key) : Option (Numeric.Family w.frag) := w.families.lookup k
 
 def Frame.runtimeAt (w : Frame) {D : TypeModel} (h : w.types = D) : @Model D w.frag :=
   h ▸ w.runtime
@@ -91,6 +101,7 @@ structure Rules where
   target : Surface.Target
   Note : Type := Empty
   builtins : List TypeCtor := scalarTypes
+  typeBindings : List (String × Datatype.Source.Entry) := []
   basis : (D : TypeModel) → Basis D := Basis.empty
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
@@ -105,6 +116,12 @@ structure Rules where
     fun _ _ _ _ _ => False
   declarationStep : (w : Frame) → Scope → Surface.Decl → Publication → Frame →
     List (DeclPremise w.frag) → Prop := fun _ _ _ _ _ _ => False
+
+def Rules.initialTypes (r : Rules) : Publication :=
+  {types := r.builtins, typeBindings := r.typeBindings}
+
+def Rules.validTypes (r : Rules) : Bool :=
+  validBuiltins r.builtins && r.initialTypes.valid {path := [], visible := .mk [] [] []}
 
 def NoteType : Option Rules → Type
   | none => Empty
@@ -124,6 +141,7 @@ structure World where
   inlineAt : (k : Key) → Option (SavedBody runtime lookup k) := bodyAt
   rules : Option Rules := none
   notes : List (NoteType rules) := []
+  families : FamilyTable frag := []
   dataLaw : rules.isSome → @Model.reduct types _ _ data runtime = @Data.model types :=
     by intro h; cases h
   listsLaw : rules.isSome → @Model.reduct types _ _ lists runtime = @Lists.model types :=
@@ -132,7 +150,18 @@ structure World where
     @Pattern.Includes types _ _ runtime (r.basis types).reference := by intro r h; cases h
 
 def World.frame (w : World) : Frame :=
-  ⟨w.frag, w.data, w.lists, w.lookup, w.types, w.runtime, w.bodyAt, NoteType w.rules, w.notes⟩
+  ⟨w.frag, w.data, w.lists, w.lookup, w.types, w.runtime, w.bodyAt, NoteType w.rules, w.notes, w.families⟩
+
+def World.familyAt (w : World) (k : Key) : Option (Numeric.Family w.frag) := w.families.lookup k
+
+def World.validFamilies (w : World) : Bool :=
+  let keys := w.families.map Prod.fst
+  decide keys.Nodup && keys.all fun k => validKey k && (w.lookup k).isNone
+
+/-- Check a batch of ordinary names before choosing their implementation.
+No private or public slot may overlap a numeric family. -/
+def World.compatibleNames {F : Fragment} (w : World) (names : Key → Option (Entry F)) : Bool :=
+  w.validFamilies && (w.families.map Prod.fst).all (fun k => (names k).isNone)
 
 /-- Change expansion at exactly one canonical key. The symbol, runtime,
 original definition and metadata are untouched. -/
@@ -209,6 +238,7 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
   model := fun [_] => (define t).extend w.model
   types := w.types
   runtime := @Definitions.extend w.types _ _ (define t) w.runtime
+  families := mapFamilies Hom.left w.families
   bodyAt := w.extendAt k s t w.bodyAt
   inlineAt := w.extendAt k s t w.inlineAt
   rules := w.rules
@@ -233,6 +263,7 @@ structure Primitives (w : World) where
   /-- Interpretations at arbitrary carriers for the generic term fold.
   Evaluation of adapted sources uses the designated implementation. -/
   abstractModel : [TypeModel] → Model frag
+  families : FamilyTable frag := []
 
 def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) (M : @Model w.types F)
     (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :
@@ -248,7 +279,8 @@ def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) 
 /-- Share the same frame construction between certified primitive batches
 and the model used to specify a batch independently of its implementation. -/
 def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
-    (M : @Model w.types F) (generic : [TypeModel] → Model F) : World where
+    (M : @Model w.types F) (generic : [TypeModel] → Model F)
+    (families : FamilyTable F := []) : World where
   frag := w.frag.sum F
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
@@ -258,6 +290,7 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
   model := fun [_] => w.model.sum generic
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime M
+  families := mapFamilies Hom.left w.families ++ mapFamilies Hom.right families
   bodyAt := w.batchAt names M w.bodyAt
   inlineAt := w.batchAt names M w.inlineAt
   rules := w.rules
@@ -269,7 +302,7 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
 def World.install (w : World) (p : Primitives w) : World :=
-  w.batch p.names p.implementation p.abstractModel
+  w.batch p.names p.implementation p.abstractModel p.families
 
 /-- Evidence for the successive additions made while linking declarations and files. -/
 inductive Extension : World → World → Type 1 where
@@ -316,11 +349,19 @@ def Publication.providedValues (p : Publication) (s : Scope) (before after : Wor
     | none => false
     | some sym => (s.pending.lookup x).all fun sig => decide (sig.scheme = sym.1)
 
-/-- Alternate spellings must share a preceding canonical symbol or a
-fresh value explicitly advertised by the same job. -/
+def Publication.providedFamilies (p : Publication) (s : Scope) (before after : World) : Bool :=
+  after.validFamilies && p.families.all fun x =>
+    (before.familyAt (s.key x)).isNone && match after.familyAt (s.key x) with
+    | none => false
+    | some fam => (s.pendingFamilies.lookup x).all fun sig => decide (sig.profile = fam.profile)
+
+/-- Alternate spellings share a preceding identity or a primary spelling
+explicitly advertised by the same job. Check the two channels separately. -/
 def Publication.provided (p : Publication) (s : Scope) (before after : World) : Bool :=
-  p.providedValues s before after && p.aliases.all fun (_, k) =>
-    ((before.lookup k).isSome || (p.values.map s.key).contains k) && (after.lookup k).isSome
+  p.providedValues s before after && p.providedFamilies s before after &&
+    p.aliases.all fun (_, k) =>
+      (((before.lookup k).isSome || (p.values.map s.key).contains k) && (after.lookup k).isSome) ||
+      (((before.familyAt k).isSome || (p.families.map s.key).contains k) && (after.familyAt k).isSome)
 
 abbrev ClosedBool (F : Fragment) := Term F (Fin.elim0 : Ctx 0 0) .bool
 

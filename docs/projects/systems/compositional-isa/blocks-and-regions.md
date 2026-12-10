@@ -1,9 +1,66 @@
 # Blocks and regions
 
-**Design proposal.** A block can stand for several instruction steps if we can
-expand each of its outcomes into an execution with the same observations.
-Replacing instruction execution by blocks also needs the converse. An incoming
-branch to the middle of a block is a simple way for that converse to fail.
+**Checked for finite paths and acyclic block routing.** On certified inputs,
+expansion and contraction preserve the ordered events and the full outcome
+of the supplied instruction relation. The [test ISA][checks] covers a split,
+an independent suffix entry and a branch. The RV64 example below, hardware
+decoding, concurrent execution and loop equivalence remain open.
+
+## Checking a source family
+
+Import [`Silmaril.Machine.Block.Paths.Thms`][laws]. The [definitions][paths]
+use a common state `S` and a fixed image.
+
+1. Supply `ISA.pc`, `label`, `advance`, `image` and `step`. The image maps
+   concrete instruction starts to decoded keys and byte lengths. `dispatch`
+   looks up the current PC. `step` receives the key, length and full state
+   and relates them to a list of events and an outcome.
+2. Give `src : BlockId → Source Label Inst`, using supported ids. For each
+   admitted input `s` prove `M.Valid post (src b).code s`. At each reached
+   occurrence this checks the label, decode and positive length. Every normal
+   successor must satisfy the suffix certificate. At an internal cut its
+   concrete PC must also equal `advance` applied to the old PC and length.
+   At the last transfer, use `post` to constrain exit labels and state.
+3. For `rs : RegionId → Region S Label BlockId`, prove `M.Wired src (rs id)`.
+   The selected block must start at the admitted label and all its instruction
+   starts must be in support. Every internal block transfer must enter the
+   admitted domain at a strictly lower natural-number rank. The rank is on
+   routed labels, so a suffix can also be an entry.
+
+The correspondence is `label (pc s) = ℓ`. A label can denote several
+addresses. The certificate must hold at **each** admitted concrete state.
+`valid_decoded` identifies the source occurrence at the actual PC. No inverse
+address is chosen. Region support on addresses is the preimage of label
+support. Refine the labels if two addresses must route differently or lie on
+opposite sides of the boundary. Byte decoding, alignment, wrap and stability
+of the supplied image are adapter obligations.
+
+| Checked law | What it compares |
+| --- | --- |
+| `blocks_expand` | A list of block ids and the source flattened by `Machine.Block.compile`. This syntactic law alone says nothing about decoding. |
+| `block_simulation`, `sequence_simulation`, `prefix_simulation` | Source and PC dispatch for the specified number of instructions, ending early on a terminal. A prefix can be observed even without a completed suffix. |
+| `sequence_append`, `valid_cut`, `sequence_post` | Resumption at the actual intermediate state and the postcondition on normal completion. |
+| `block_first`, `region_composition`, `regions_iff` | Finite first boundaries of instruction dispatch and, respectively, one exiting path or the routed block family. |
+| `prefix_runs`, `regions_runs` | A [`Machine.Trace.Runs`][runs] witness over instruction dispatch with the same events and tagged endpoint. This projection forgets the boundary restriction. |
+
+`Op S E T` keeps `List E` with either `.ok s` or a tagged fault, stop or
+unsupported outcome carrying `T`. In the lifted [first-exit system][region],
+only normal outcomes have a label. Terminals lie outside support and have no
+successors. A missing decode has no dispatch rule and cannot satisfy the
+certificate at a reached occurrence. A decoded unsupported instruction can
+report its own terminal. The laws imply neither progress nor inhabited entry
+domains. They compare the same state and event types on both sides.
+
+The [checks][checks] use two banks with the same abstract offsets. Two flips
+followed by a branch exit at offset 3 or 4. Direct entry at offset 1 flips
+the incoming bit once. Any terminal there retains events `[0, 1]` from entry
+0 and skips the branch. Negative tests cover the wrong bank, a bad length,
+a hidden exit before reentry and a nondecreasing rank.
+
+```sh
+lake build --wfail +Silmaril.Machine.Block.Paths.Checks
+lake env leanchecker --fresh Silmaril.Machine.Block.Paths.Checks
+```
 
 ## From instruction names to paths
 
@@ -11,9 +68,9 @@ Write `Family Key Op := Key → Op` for a family of operations.
 
 - An [instruction family][arch] maps each `InstId` (including operands) to
   a step `State → M State`.
-- A proposed block family maps each `BlockId` to a checked path expansion,
-  which defines an operation on admitted entry states. If state or exit
-  types vary by key, use `Op : Key → Type` and `(k : Key) → Op k`.
+- `ISA.blocks src` maps each `BlockId` to the operation of its nonempty
+  source path. Certification is a separate premise. `ISA.regions src rs`
+  restricts each operation to its region's admitted states.
 
 For partial support, use `PMap Key Op` or restrict the key type to supported
 keys, as in [`Arch.familyMap` and `Arch.restrict`][families]. An unsupported
@@ -21,29 +78,19 @@ key has no operation to dispatch. A supported step may block, fault or
 exhibit undefined behavior (UB). Joining compatible families combines their
 supported keys without specifying an execution order.
 
-A **decoded occurrence** adds an image, an instruction start (PC), a decoded key and a
-length. Two occurrences of the same key can have different successors.
+Two occurrences of the same key can have different successors.
 [`CFrag`][control] returns a next address, but even its reified address
-register does not select the next instruction. Supply a dispatch rule that
-checks the current PC and a certificate relating each occurrence to the code.
+register does not select the next instruction. `ISA.dispatch` makes that
+selection. For a block with several entries, give each admitted path its
+own id. Grouping steps into a block does not make the path atomic.
 
-Give a block a nonempty ordered path of occurrences, an entry and typed normal
-exits. A port at label `ℓ` carries a state with `pc = ℓ` satisfying the
-port's invariant. For multiple entries, index the allowed paths by entry.
-Within a straight-line path, continue only on successful retirement to the
-expected fallthrough PC and prove the next entry invariant. Normal fallthrough
-may resume at the next instruction or an admitted suffix. Grouping instructions
-into a block does not make the whole path atomic. Route other transfers to declared
-exits or reject the block certificate. A fault or stop returns the
-observations of the executed prefix and the terminal outcome, with only the
-state information promised by the machine. Never run the remaining suffix.
-
-A macro key therefore expands to a **path**. A [fragment arrow](architecture-category.md)
-selects just one key per target instruction. [`Machine.Block.run_append`][block]
+A macro key therefore expands to a **path**. An [`ArchOver` arrow](architecture-category.md)
+selects one key per target instruction. An adapter can use `toArch.sem` for
+the register action and supply retirement, or use the correlated state and
+address from `CFrag.sem`. [`Machine.Block.run_append`][block]
 already composes total straight-line executions. For register-only paths, widen
 the local steps to the union of their footprints and thread the state in order.
-Sequencing effectful steps additionally needs a bind or a step relation with
-explicit continuation and stop rules.
+For finite effectful paths, `seq` supplies the continuation and stop rules.
 
 ## A split in RV64
 
@@ -76,15 +123,15 @@ Change the taken target above to `p` and one traversal ends back at the entry.
 [`Semantics.Region.FirstExit`][region] instead follows steps until the first
 normal transfer **outside** the support. For the looping input it may have
 no result. A [region row][row] declares an allowance for normal exits.
-`Valid` requires an inhabited entry domain and soundness. `Exact` equates
+`Semantics.Region.Valid` requires an inhabited entry domain and soundness. `Exact` equates
 the allowance with the reachable exits. Halts, stuckness and divergence have separate
 judgments. An unknown target needs an upper bound such as `Targets.top`.
 
 Scope the comparison to one image, admitted states, support, observation policy
 and environment. Wire actual internal transfers to admitted entries and iterate
 until first exit or a terminal outcome. The existing [`family_sound`][wiring]
-uses local invariants and wiring to bound outward labels. Equality of whole
-traces requires two further arguments.
+uses local invariants and wiring to bound outward labels. For acyclic routing,
+`region_composition` proves both directions for finite traces.
 
 1. **Expansion.** For each macro execution, exhibit an instruction path with
    matching entry, events in order and exit or terminal prefix. Concatenate
@@ -95,10 +142,42 @@ traces requires two further arguments.
    interior entry except an admitted split. Include a partial last path for
    an early stop. A macro must never skip a first exit followed by reentry.
 
-Keep every interruptible boundary available to the environment. An event list
+The path comparison uses the actual intermediate state without interference.
+If an environment changes it, reestablish the suffix certificate on that
+state. Keep every interruptible boundary available to the environment. An event list
 alone cannot let another thread change a later reply. Expose resumable cuts
 with the intermediate state wherever interleaving is admitted, or prove the
 environment cannot intervene there. See [memory and scheduling](memory.md).
+
+### Interface for a memory adapter
+
+The path laws leave `E` arbitrary. For a single thread, use
+[`FreeI I A`][free] with local terminal results in `A`. With a logging
+handler, [`Supported.run`][run] returns the result and updated handler state
+including the chronological log. Use `Sigma I.Reply` as the event type.
+Emit only the new suffix when the initial log is nonempty. Retain abort
+replies and the observable handler state even on failure. `effects_append`
+projects concatenated logs to the union of the selected effects.
+
+For interleaving, a transition `H tid c s r s'` advances just that thread
+from `request c k` to `k r` and emits `(tid, ⟨c, r⟩)`. Compose such runs
+with [`Runs.append`][runs] at the same shared state and **all** thread
+continuations. The checked dispatch witnesses above have instruction steps.
+A request-level comparison still needs a simulation preserving those finer
+cuts, including prefixes of instructions that have yet to retire. Neither
+instruction nor block atomicity follows from equality of completed logs.
+
+### Extending the comparison to loops
+
+First replace rank induction for finite runs by induction on execution
+witnesses, retaining the entry and support checks. For divergence, relate
+small steps with a cursor into the current block to [`Diverges`][region].
+Prove expansion and contraction of infinite executions, using nonempty
+blocks to rule out infinitely many macro steps with no instruction steps.
+Keep the event list per step so a run with a finite observable prefix and
+an infinite silent tail stays distinct from an infinite observable trace.
+These proofs are open. Any fairness requirement needs a separate scheduler
+assumption and a proof that grouping preserves it.
 
 ### Other adapters
 
@@ -143,9 +222,16 @@ Every projected concrete behavior must be allowed by the abstract model.
 For identical ports, contraction gives this inclusion with instructions on
 the left and macros on the right. Expansion gives the reverse. Equality of
 finite boundary behaviors alone says nothing about progress, infinite runs
-or fairness. These categorical laws and the path comparison remain to be
-formalized.
+or fairness. For one common state type, `idle_seq`, `seq_idle`, `seq_assoc`
+and `seq_mono` are checked. The heterogeneous 2-category and lax squares
+for changes of state or observation are still a proposal.
 
+[paths]: ../../../../Silmaril/Machine/Block/Paths/Defs.lean
+[laws]: ../../../../Silmaril/Machine/Block/Paths/Thms.lean
+[checks]: ../../../../Silmaril/Machine/Block/Paths/Checks.lean
+[runs]: ../../../../Silmaril/Machine/Trace.lean
+[free]: ../../../../Silmaril/Machine/MemInterface/V2/Free/Defs.lean
+[run]: ../../../../Silmaril/Machine/MemInterface/Supported/Defs.lean
 [arch]: arch-fragments.md#the-generic-api
 [families]: ../../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
 [control]: ../../../../Silmaril/Machine/RegisterFragment/Control/Defs.lean

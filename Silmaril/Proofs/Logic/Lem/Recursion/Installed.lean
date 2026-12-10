@@ -34,8 +34,9 @@ theorem declaredIn {path ts bs}
       Declares r.target w.frame s ⟨span, .value (.recursive ts bs)⟩ p
         f.reductFrame := by
   obtain ⟨s, span, p, hp, _, hj⟩ := b.adapted ho ht rfl
-  obtain ⟨w, v, f, st, hd | ⟨_, _, _, _, _, _, bad, _⟩⟩ := installed b hj only
+  obtain ⟨w, v, f, st, hd | ⟨_, _, _, _, _, _, bad, _⟩ | ⟨_, _, _, _, _, bad, _⟩⟩ := installed b hj only
   · exact ⟨s, span, p, w, v, f, hp, st, hd⟩
+  · cases bad
   · cases bad
 
 theorem requestedIn {path ts name auto}
@@ -47,8 +48,13 @@ theorem requestedIn {path ts name auto}
       Requested r.target w.frame s ⟨span, .directive (.termination ts name auto)⟩ p
         f.reductFrame := by
   obtain ⟨s, span, p, hp, _, hj⟩ := b.adapted ho ht rfl
-  obtain ⟨w, v, f, _, ⟨_, _, _, _, _, _, bad, _⟩ | hd⟩ := installed b hj only
-  · cases bad
+  obtain ⟨w, v, f, _, (hg | hc) | hd | hi⟩ := installed b hj only
+  · obtain ⟨_, _, _, _, _, _, bad, _⟩ := hg
+    cases bad
+  · obtain ⟨_, _, _, _, _, _, bad, _⟩ := hc
+    cases bad
   · exact ⟨s, span, p, w, v, f, hp, hd⟩
+  · obtain ⟨_, _, _, _, _, bad, _⟩ := hi
+    cases bad
 
 end Silmaril.Logic.Lem.Recursion.Source.Proofs

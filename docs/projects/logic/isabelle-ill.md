@@ -69,6 +69,35 @@ cut. In the additive natural-number model `tokens`, atom 1 costs one unit of res
 `cannot_duplicate` and `cannot_discard` distinguish one copy from two.
 `bang_duplicates` and `bang_promotes` build explicit rule trees.
 
+## Exact decision criteria
+
+In the release, [`Inventory.check_iff_pure`](../../../Silmaril/Logic/Isabelle/Logics/ILL/Inventory/Thms.lean)
+decides **all three** ground judgments without external assumptions.
+
+| Judgment | Necessary and sufficient condition |
+| --- | --- |
+| `F ⊢ B` | Always provable |
+| `F :=: G` | For each formula A whose outer constructor is not a bang, G contains at most as many copies of A as F. If F contains more copies, G must contain `!A`. |
+| `promaux{F ∥ H ∥ B}` | Each entry in H is banged. |
+
+`Inventory.derives_iff_valid` proves both directions. For the context converse,
+remove matching occurrences of each plain formula. To justify surplus occurrences,
+rotate the left block and use `context2` while the matching bang is last on the
+right. The two `context4` rules account for independent insertions of bangs.
+The executable check examines only formulas in the input blocks. The proof also
+constructs an observable institution isomorphism for the multiplicity conditions.
+
+For the restriction, [`Restricted.pure_iff_separation`](../../../Silmaril/Logic/Isabelle/Logics/ILL/Tensor/Thms.lean)
+proves completeness for end sequents built from atoms and tensor. There are no
+external assumptions. Intermediate steps can use any of the 24 rules.
+`pure_iff_perm` says the flattened antecedent and conclusion must have the same
+multiset of atoms. The proof builds a context permutation and tensor introductions
+and folds each input tensor. Conversely, for each atom a native model gives that
+atom cost one and every other atom cost zero. A difference in counts refutes
+the sequent. For example `P >< Q, P ⊢ Q >< (P >< P)` is provable. Replacing the
+conclusion by `P >< (Q >< Q)` fails for distinct atoms, despite identical lengths
+and identical sets of atoms.
+
 ## Scope of the equivalences
 
 The [objects](../../../Silmaril/Logic/Isabelle/Logics/ILL/Defs.lean) share a tagged,
@@ -81,7 +110,7 @@ rule-closed theories. The isomorphisms use the image sentences and canonical mod
 representatives at the encoding signature. `Restricted.resourceIso` uses only
 realizable resource truth sets. `Restricted.separation_iff` gives the exact
 satisfaction comparison in each concrete expansion. These results do not identify
-all Pure models with resource models or assert linear-logic completeness.
+all Pure models with resource models or assert completeness beyond the indicated fragments.
 The coding is for proofs of adequacy. Repeated pairing can produce very large numbers.
 
 ## Sources

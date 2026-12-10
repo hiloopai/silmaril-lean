@@ -53,7 +53,22 @@ theorem eval_ufol (N : UFOL.Structure signature) (η : Fin k → N.carrier) (t :
 
 theorem holds_toUFOL (N : UFOL.Structure signature) (η : Fin k → N.carrier) (P : Formula k) :
     P.toUFOL.Holds N η ↔ holds (models N) η P := by
-  induction P <;> simp [Formula.toUFOL, UFOL.Formula.Holds, holds, eval_ufol, *] <;> tauto
+  induction P
+  case imp P Q hi hj =>
+    simp only [Formula.toUFOL, holds]
+    split
+    · rename_i hq
+      have := Q.isBot_iff.mp hq
+      subst Q
+      split
+      · rename_i hp
+        have := P.isBot_iff.mp hp
+        subst P
+        simp [UFOL.Formula.Holds, holds]
+      · simp [UFOL.Formula.Holds, hi, holds]
+    · simp [UFOL.Formula.Holds, hi, hj]
+  all_goals simp [Formula.toUFOL, UFOL.Formula.Holds, holds, eval_ufol, *]
+  all_goals tauto
 
 theorem holds_ofUFOL (N : UFOL.Structure signature) (η : Fin k → N.carrier)
     (P : UFOL.Formula signature k) :

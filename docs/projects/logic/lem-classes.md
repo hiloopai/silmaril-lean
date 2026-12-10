@@ -39,7 +39,14 @@ and [residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d
    dictionary factory. The ordinary head is a constructor applied to
    distinct variables covering all quantified parameters. The default head
    is the single variable. Explicit constraints exclude duplicates and
-   inline classes. Type aliases must already have been rejected in heads.
+   inline classes. `Source.headShape` checks the original syntax, including
+   the flat tuple restriction and nominal constructor lookup. Core encodes
+   wider tuples by right-associated products. The generated module uses
+   the full tuple arity. At use sites this representation does not
+   distinguish a flat triple from a pair with a pair on the right.
+   Ordered resolution here is over Core types. Equivalence with upstream
+   selection where those two representations have distinct instances
+   requires additional information about source tuple arity.
 2. `register` prepends the entry. It returns the previously selected
    ordinary entry for an override warning, if applicable. An old default
    does not trigger that warning. There is no specificity sort.
@@ -215,7 +222,10 @@ def sample : Elaboration.Sources := [("sample.lem", "
 
 A class reserves a type name. Each active method has one Core selector
 and optional ASCII spelling of the same canonical key. The dictionary
-contains all declared fields. An instance checks each field at its
+contains all declared fields. When checking an inactive field,
+`Context.fieldScope` and `fieldView` also make inactive methods of
+visible classes available for dictionary insertion. The extra keys
+never become exported values. An instance checks each field at its
 specialized type in the preceding scope and defines a private factory.
 A constrained `val` registers the **lowered** pending signature and a
 typed note retaining the original scheme, parameter names and requirements.
@@ -257,10 +267,63 @@ for source annotations. Implicit constraint generalization uses the
 annotation-free resolver. In ordinary expressions a mixed application
 can obtain an argument from another component and use its type to check
 an overloaded head. The library test exercises this path on UTF-8 strings
-at both prover targets. Qualified bodies and factories currently use the
-built-in checker in the tagged source view. Syntax requiring another
-component there, recursive constrained definitions, and numeric constraints are outside this implementation.
+at both prover targets. If a qualified body or factory needs a component such as the
+pattern or literal checker, `StepRule` uses the common linker's
+declaration premises. Each body is checked in the preceding scope
+under the declared parameters and typed private dictionary locals.
+`dictionaries` identifies a local by canonical class path and rigid
+parameter index and checks its Core type. New binders can shift its
+position. `Mixed.realizes` recovers the checked premises and shows
+that applying the installed definition, or projecting each factory
+field, gives the evaluation of the corresponding child at those
+dictionary arguments. It requires the premises certified by the
+linker, an enabled data model and any subsequent extension.
+
+To infer definitions like `pairLess`, `propose` splits tuple formals,
+uses the existing unifier and class requirements, and groups the
+resulting argument types again. For a partial application such as
+`let indirect = via (<)`, the formal list is empty. The inference-only
+`hintWorld` also exposes the schemes of ordinary names reserved by
+other components. This lets the unifier see the types of the Boolean
+operators in `pairLess` even when their uses require checked expansion
+of the target replacements from `Bool`. The shared checker checks the
+**original** syntax under that proposal. The principal and minimal
+scheme results apply to the direct resolver fragment. For the mixed
+fragment the guarantee is checking and evaluation at the proposed
+scheme. Recursive constrained declarations, mixed inactive-field
+references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
+
+### Numeric literals
+
+The [typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L910-L920)
+adds a `Num.Numeral` constraint. The
+[transformation](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L735-L749)
+can apply `Num.fromNumeral` to the raw payload. The class hook checks
+the canonical [inline class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L33-L35),
+its visible declaration, its installed selector and the ordered
+instance evidence. Local shadowing of the spelling `fromNumeral`
+cannot redirect this lookup.
+
+For a combined policy use `(Classes.Adapter.numerals cls scalar hd).orElse hooks`.
+Both components project into the same policy at carrier model `D`.
+The equality `hd : D = Library.Scalar.types base` identifies the
+scalar payload model. For a prepared carrier table with
+`h : Library.Scalar.Realizes D`, use `base := D` and `h.eq_types.symm`.
+See [the integration tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Integration.lean)
+for an executable example. This hook uses the ordinary class policy
+and introduces no primitive or type family.
+
+Application constraints can propagate the expected result or another
+operand's type to a numeric literal. The shared checker then checks
+both original operands. No default type is guessed. Structured
+targets can use declared dictionaries to discharge prerequisites.
+A residual `Numeral 'a` is an error. `Converted.denotes` gives the
+selected evidence and proves that the emitted term applies its
+interpreted field to the exact parsed natural number, for every type
+assignment and local environment in the enabled scalar model.
+Numeric patterns, length arithmetic and backend-specific literal
+printing are outside this rule.
 
 ## Examples
 

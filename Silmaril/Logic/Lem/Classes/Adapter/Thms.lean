@@ -75,7 +75,7 @@ theorem Expression.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
       Installed w ctx.factories rs ∧
       Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e (Inference.forget t.erase) ∧
       ∀ (δ : TyEnv ps.length) (ρ : Env δ Γ) v,
-        Denotes w.runtime rs δ (fun _ => none) t ρ v ↔ v = out.eval w.runtime δ ρ := by
+        Denotes w.runtime rs δ ((dictionaries ls Γ).values ρ) t ρ v ↔ v = out.eval w.runtime δ ρ := by
   obtain ⟨rs, t, hr, he, ht⟩ := h
   exact ⟨rs, t, hr, he, fun _ ρ v => ht.eval_iff (w.dataLaw enabled) ρ v⟩
 
@@ -95,7 +95,7 @@ theorem Constructs.denotes {v out} (h : Constructs w ctx ns v out)
     let r := v.profile
     ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Fin.elim0 (r.cls.field r.spec.plain.body i)),
       Installed w ctx.factories rs ∧
-      TypedAt (Link.view w (ctx.names w)) ns v.params (v.bodies i).val _ t ∧
+      TypedAt (ctx.fieldView w v.profile.cls i) (ctx.fieldScope ns v.profile.cls i) v.params (v.bodies i).val _ t ∧
       ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
         Denotes w.runtime rs δ (r.spec.arguments ds) t (fun j => j.elim0)
           (Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
@@ -126,7 +126,7 @@ theorem Constructs.installed_denotes {j out k v} (h : Constructs w ctx ns j out)
     ∃ (sym : v.frag.Const r.builder.lower) (rs : List (Entry w.frag))
       (t : Term (source w.frag) Fin.elim0 (r.cls.field r.spec.plain.body i)),
       v.lookup k = some ⟨_, sym⟩ ∧ Installed w ctx.factories rs ∧
-      TypedAt (Link.view w (ctx.names w)) ns j.params (j.bodies i).val _ t ∧
+      TypedAt (ctx.fieldView w j.profile.cls i) (ctx.fieldScope ns j.profile.cls i) j.params (j.bodies i).val _ t ∧
       ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
         Denotes w.runtime rs δ (r.spec.arguments ds) t (fun j => j.elim0)
           (Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
@@ -135,12 +135,27 @@ theorem Constructs.installed_denotes {j out k v} (h : Constructs w ctx ns j out)
   obtain ⟨rs, t, hr, he, ht⟩ := h.denotes enabled i
   exact ⟨sym, rs, t, hk, hr, he, fun δ ds => by rw [hv δ]; exact ht δ ds⟩
 
+theorem Converted.denotes {base} {hd : w.types = Library.Scalar.types base} {lib : Library.Adapter.Imports base w hd}
+    {n d k} {Γ : Ctx n d} {a : Ty n} {u : Term w.frag Γ a}
+    {b : Bindings Γ} (h : Converted ctx ns lib b k u) (enabled : w.rules.isSome) :
+    letI := Library.Scalar.types base
+    ∃ rs, Installed w ctx.factories rs ∧ ∃ p : Evidence w.frag ⟨numeralClass, a⟩, Selected rs p ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Γ), ∃ v : Val δ (numeralClass.dict a),
+        p.interpret (w.runtimeAt hd) δ (fun r => (b.env r).map fun t => t.eval (w.runtimeAt hd) δ ρ) = some v ∧
+        u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k :=
+  Proofs.converted h enabled
+
+theorem Mixed.realizes {s d info p v note cs z} (h : Mixed w s d info p v note cs)
+    (hc : ∀ c ∈ cs, Elaboration.DeclPremise.Lowered (w := w) c)
+    (enabled : w.rules.isSome) (ext : Elaboration.Extension v z) :
+    ∃ hd, Realizes w s d info z hd p note :=
+  Proofs.mixed h hc enabled ext
+
 variable {t : Surface.Target} {r : Elaboration.Rules} {D : TypeModel} {inputs : List Surface.File}
 
 /-- A standalone class policy has no additional step or declaration rules. -/
-theorem governed (d : Surface.DeclNode) : Governed (rules t) d := by
-  intro _ _ _ _ _ h
-  exact h.elim id (fun ⟨_, h⟩ => h.elim)
+theorem governed (d : Surface.DeclNode) : Governed (rules t) d :=
+  ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ h => h⟩
 
 /-- Applies to all class jobs, including explicitly signed and inferred values. -/
 theorem reachedIn (b : Elaboration.DevelopmentWith r D inputs) {s d p}

@@ -32,13 +32,21 @@ theorem surjective (h : Covers P e C) : Function.Surjective (inclusion P e C).re
     exact ⟨M.property, ha⟩
   | comp a b ia ib => exact (ia C h.1).comp (ib _ h.2)
 
-theorem stock_bijective (h : u.rules = none) : Function.Bijective (inclusion P e C).reduct := by
+theorem stock_no_install (h : u.rules = none) : installs e = false := by
+  induction e with
+  | id | add | note | replace => rfl
+  | install _ _ enabled => simp [h] at enabled
+  | comp a b ia ib => simp [installs, ia h, ib (a.rules_eq.trans h)]
+
+theorem no_install_bijective (h : installs e = false) : Function.Bijective (inclusion P e C).reduct := by
   induction e with
   | id | note | replace => exact ⟨fun _ _ e => e, fun M => ⟨M, rfl⟩⟩
   | add w k s t fresh =>
     exact (inclusion P (.add w k s t fresh) C).bijective_of_unique (define_unique (Elaboration.define t) C)
-  | install _ _ enabled => simp [h] at enabled
-  | comp a b ia ib => exact (ia C h).comp (ib _ (a.rules_eq.trans h))
+  | install => cases h
+  | comp a b ia ib =>
+    obtain ⟨ha, hb⟩ := Bool.or_eq_false_iff.mp h
+    exact (ia C ha).comp (ib _ hb)
 
 theorem stock_models (h : u.rules = none) (base : C.admitted = Set.range (generic u)) :
     (follow P e C).admitted = Set.range (generic v) := by
@@ -51,32 +59,86 @@ theorem stock_models (h : u.rules = none) (base : C.admitted = Set.range (generi
   | install _ _ enabled => simp [h] at enabled
   | comp a b ia ib => exact ib _ (a.rules_eq.trans h) (ia C h base)
 
-theorem pinned_models (base : C.admitted = {runtime u}) :
-    (follow pinned e C).admitted = {runtime v} := by
+theorem runtime_reduct : (runtime v).reduct e.hom = runtime u := by
   induction e with
-  | id | note | replace => exact base
-  | add w k s t fresh =>
-    change (C.define _).admitted = _
-    rw [define_image, base, Set.image_singleton]
-    rfl
-  | install w p enabled =>
-    change (C.extend Hom.left (pinned p)).admitted = _
-    erw [Contract.admitted_extend, base]
-    have eq : join (runtime w) p.reference = runtime (w.install p) :=
-      congrArg (join (runtime w)) p.correct.symm
-    ext M
-    exact ⟨fun h => h.2.1.trans eq, fun he => he ▸ ⟨rfl, eq.symm, fun _ hp => hp.elim⟩⟩
-  | comp a b ia ib => exact ib _ (ia C base)
+  | id | note | replace | add | install => rfl
+  | comp a b ia ib => exact (congrArg (Interpretation.reduct a.hom) ib).trans ia
 
-theorem pinned_bijective (base : C.admitted = {runtime u}) :
-    Function.Bijective (inclusion pinned e C).reduct := by
-  have hv := pinned_models e C base
-  have uniq {F : Fragment} (A : Contract F) (M : Interpretation F) (eq : A.admitted = {M})
-      (x y : ↥A.admitted) : x = y := by
-    exact Subtype.ext (((Set.ext_iff.mp eq _).mp x.property).trans
-      ((Set.ext_iff.mp eq _).mp y.property).symm)
-  exact ⟨fun x y _ => uniq _ _ hv x y, fun M =>
-    ⟨⟨runtime v, hv.symm ▸ Set.mem_singleton _⟩, uniq _ _ base _ M⟩⟩
+theorem runtime_admitted : runtime v ∈ (follow pinned e C).admitted ↔ runtime u ∈ C.admitted := by
+  induction e with
+  | id | note | replace => rfl
+  | add w k s t fresh =>
+    exact (define_iff (Elaboration.define t) C _).trans ⟨And.left, fun h => ⟨h, rfl⟩⟩
+  | install w p _ =>
+    change runtime (w.install p) ∈ (C.extend Hom.left (pinned p)).admitted ↔ _
+    erw [Contract.admitted_extend]
+    exact ⟨And.left, fun h => ⟨h, congrArg (join (runtime w)) p.correct, fun _ he => he.elim⟩⟩
+  | comp a b ia ib => exact (ib _).trans (ia C)
+
+private theorem pinned_subset
+    (h : installs e = true ∨ C.admitted ⊆ {runtime u}) :
+    (follow pinned e C).admitted ⊆ {runtime v} := by
+  induction e with
+  | id | note | replace => exact h.resolve_left Bool.false_ne_true
+  | add w k s t fresh =>
+    change (C.define _).admitted ⊆ _
+    rw [define_image]
+    rintro _ ⟨M, hm, rfl⟩
+    rw [Set.mem_singleton_iff.mp (h.resolve_left Bool.false_ne_true hm)]
+    rfl
+  | install w p _ =>
+    change (C.extend Hom.left (pinned p)).admitted ⊆ _
+    erw [Contract.admitted_extend]
+    exact fun _ hn => hn.2.1.trans (congrArg (join (runtime w)) p.correct.symm)
+  | comp a b ia ib =>
+    apply ib
+    rcases h with h | old
+    · exact (Bool.or_eq_true_iff.mp h).elim (fun ha => Or.inr (ia C (.inl ha))) Or.inl
+    · exact .inr (ia C (.inr old))
+
+theorem installed_models (yes : installs e = true) (N : Interpretation v.frag) :
+    N ∈ (follow pinned e C).admitted ↔ runtime u ∈ C.admitted ∧ N = runtime v :=
+  ⟨fun h => let eq := Set.mem_singleton_iff.mp (pinned_subset e C (.inl yes) h)
+    ⟨(runtime_admitted e C).mp (eq ▸ h), eq⟩,
+   fun h => h.2.symm ▸ (runtime_admitted e C).mpr h.1⟩
+
+theorem pinned_range (M : (Signature.mk u C).Model) :
+    M ∈ Set.range (inclusion pinned e C).reduct ↔ installs e = false ∨ M.val = runtime u := by
+  cases hi : installs e with
+  | false => exact ⟨fun _ => .inl rfl, fun _ => (no_install_bijective pinned e C hi).2 M⟩
+  | true =>
+    have eq : (runtime v).reduct (inclusion pinned e C).hom = runtime u := by
+      rw [inclusion_hom]
+      exact runtime_reduct e
+    constructor
+    · rintro ⟨N, rfl⟩
+      exact .inr ((congrArg (Interpretation.reduct _) ((installed_models e C hi _).mp N.property).2).trans eq)
+    · intro h
+      have old := h.resolve_left (Ne.symm Bool.false_ne_true)
+      exact ⟨⟨runtime v, (runtime_admitted e C).mpr (old ▸ M.property)⟩, Subtype.ext (eq.trans old.symm)⟩
+
+theorem pinned_injective : Function.Injective (inclusion pinned e C).reduct := by
+  cases hi : installs e with
+  | false => exact (no_install_bijective pinned e C hi).1
+  | true =>
+    have hv := pinned_subset e C (.inl hi)
+    exact fun x y _ => Subtype.ext ((hv x.property).trans (hv y.property).symm)
+
+theorem pinned_bijective_iff : Function.Bijective (inclusion pinned e C).reduct ↔
+    installs e = false ∨ C.admitted ⊆ {runtime u} := by
+  constructor
+  · intro h
+    by_cases hi : installs e = false
+    · exact .inl hi
+    · exact .inr fun M hm => ((pinned_range e C ⟨M, hm⟩).mp (h.2 _)).resolve_left hi
+  · intro h
+    exact ⟨pinned_injective e C, fun M => (pinned_range e C M).mpr
+      (h.imp_right fun subset => subset M.property)⟩
+
+theorem pinned_models (base : C.admitted = {runtime u}) :
+    (follow pinned e C).admitted = {runtime v} :=
+  Set.Subset.antisymm (pinned_subset e C (.inr base.subset))
+    (Set.singleton_subset_iff.mpr ((runtime_admitted e C).mpr (base.symm ▸ Set.mem_singleton _)))
 
 open Elaboration (Claim Build Key)
 
@@ -120,7 +182,7 @@ private theorem code_presents {jobs : List Elaboration.Job} {z : World}
     rcases List.mem_cons.mp h with eq | mem
     · cases eq
       let f := rest.extension.comp tail
-      refine ⟨_, sig, b, f, fresh, ok, f.lookup (c := ⟨sig.scheme, .inr .fresh⟩) (by simp [World.extend]), ?_⟩
+      refine ⟨_, sig, b, f, fresh.1, ok, f.lookup (c := ⟨sig.scheme, .inr .fresh⟩) (by simp [World.extend]), ?_⟩
       rw [← inclusion_hom P f base]
       exact (inclusion P f base).laws (Or.inr ⟨_, .fresh, rfl⟩)
     · exact ih base tail mem

@@ -35,6 +35,7 @@ def scalar_slice(src, name, row):
     for target in ("hol", "isabelle"):
         for sites in row[target]["scalarBindings"].values():
             numbers.update((sites["val"], sites["representation"]))
+        numbers.update(site["line"] for site in row[target]["inventory"] if site["kind"] == "backendImport")
     names = row["hol"]["scalarBindings"].keys()
     for i, line in enumerate(lines, 1):
         text = line.decode()
@@ -153,7 +154,8 @@ def replay(src, work, rows, targets, catalog):
             metadata = [[k, "target_rep " + v] for k, v in keys]
             metadata.extend([[m, "module rename"] for m in ("Num", "String")])
             for target, data in result[name].items():
-                if sorted(data["keys"]) != keys or sorted(data["metadata"]) != sorted(metadata):
+                theory = [[m, "backend imports"] for m in (["Num", "String"] if target == "hol" else ["Num"])]
+                if sorted(data["keys"]) != keys or sorted(data["metadata"]) != sorted(metadata + theory):
                     raise SystemExit(f"incomplete scalar installations for {target}")
                 if data["probes"] != probes:
                     raise SystemExit(f"scalar replay disagrees with OCaml for {target}")

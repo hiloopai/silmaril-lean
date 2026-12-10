@@ -28,4 +28,10 @@ theorem every :
     ∃ f, linkedEvery = .ok f ∧ ∀ p, f p = true ↔ ∀ n : Nat, p n = true :=
   Proofs.every
 
+/-- The executable file component handles an infinite element type when
+the set is enumerated. Repeating the first element adds no condition. -/
+theorem bounded :
+    ∃ f, linkedBounded = .ok f ∧ ∀ a b p, f a b p = true ↔ p a = true ∧ p b = true :=
+  Proofs.bounded
+
 end Silmaril.Logic.Lem.Sugar.Examples

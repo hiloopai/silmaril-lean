@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
+public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
+public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 
 /-! # Type classes in the standard Lem file linker -/
 
@@ -45,6 +46,11 @@ inductive ExpressionRule :
       {ns ps ls Γ e a t} :
       Expression w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ e a t →
       ExpressionRule w.frame ns ps ls Γ e a t
+  | numeral {policy base} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {hd : w.types = Library.Scalar.types base} (lib : Library.Adapter.Imports base w hd)
+      {ns ps ls Γ raw k a t} :
+      Converted (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns lib (dictionaries ls Γ) k t →
+      ExpressionRule w.frame ns ps ls Γ (.lit (.num raw k)) a t
 
 /-- The typed log must grow by the very note whose publication and
 definition(s) have been justified in the preceding scope. -/
@@ -55,31 +61,66 @@ inductive DeclarationRule (t : Surface.Target) :
       Installs t w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note →
       DeclarationRule t w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame
 
+inductive StepRule :
+    (w : Frame) → Scope → Surface.Decl → Publication → Frame → List (Elaboration.DeclPremise w.frag) → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {s d p v note cs} (f : Extension w v) :
+      Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
+      StepRule w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame cs
+
 def rules (t : Surface.Target) : Rules where
   target := t
   Note := Note
   reserved := reserved
   declaration := DeclarationRule t
+  declarationStep := StepRule
   expression := ExpressionRule
 
 def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     Elaboration.Hooks (some policy) D where
   plan _ s d :=
     if handles s d fuel then some (plan t s d fuel) else none
-  install w hr _ s d p _ :=
+  installStep w hr _ s d p go :=
     if handles s d fuel then some <| do
-      let ⟨v, f, expected, note, h⟩ ← change t w s d (inventory (inc.readNotes hr) s.visible) fuel
-      if eq : expected = p then
-        let n := inc.note (f.rules_eq.trans hr) note
-        have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
-          .mk w hr inc.notes f (eq ▸ h)
-        return ⟨_, f.comp (.note v n), policy, hr, inc.rules.2.2.1 _ _ _ _ _ decl⟩
-      else reject d.span "publication disagrees with the frozen class signature"
+      let info := inventory (inc.readNotes hr) s.visible
+      match change t w s d info fuel with
+      | .ok ⟨v, f, expected, note, h⟩ =>
+        if eq : expected = p then
+          let n := inc.note (f.rules_eq.trans hr) note
+          have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
+            .mk w hr inc.notes f (eq ▸ h)
+          return ⟨_, f.comp (.note v n), policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
+        else reject d.span "publication disagrees with the frozen class signature"
+      | .error err =>
+        unless d.val matches .instanceDef .. | .value .. do throw err
+        let ⟨v, f, expected, note, cs, h, ok⟩ ← mixed w s d info go fuel
+        if eq : expected = p then
+          let n := inc.note (f.rules_eq.trans hr) note
+          have decl : (rules t).declarationStep w.frame s d p (v.prepend n).frame cs :=
+            .mk w hr inc.notes f (eq ▸ h)
+          return Elaboration.Installation.step (f.comp (.note v n)) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
+        else reject d.span "publication disagrees with the checked class body"
     else none
   expression w hr _ ns ps go ls Γ e hint :=
     let ctx := (inventory (inc.readNotes hr) ns).context
     expressionWith w ctx ns ps ls Γ e hr
       (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
+
+/-- Compose with the regular hooks in a policy containing both
+components. The scalar inclusion identifies the payload's exact model. -/
+def numerals {t policy D base} (cls : Component (rules t) policy D)
+    (scalar : Component (Library.Adapter.rules t base) policy D)
+    (types : D = Library.Scalar.types base) (fuel := 512) : Elaboration.Hooks (some policy) D where
+  expression w hr hd ns ps _ ls Γ e hint :=
+    match e with
+    | ⟨span, .lit (.num _ k)⟩ => some <| do
+      let some a := hint | reject span "numeric literal needs a determined type"
+      let i : Component (Library.Adapter.rules t base) policy (Library.Scalar.types base) := types ▸ scalar
+      let lib := Elaboration.includeThrough (i.includes hr (hd.trans types)) (Library.Adapter.ownBasis t base)
+      let ctx := (inventory (cls.readNotes hr) ns).context
+      let ⟨u, h⟩ ← convert ctx ns lib (dictionaries ls Γ) span fuel k a
+      return ⟨a, Elaboration.Checked.adapt u hr (cls.rules.2.1 _ _ ps ls _ _ _ _ (.numeral w hr cls.notes lib h))⟩
+    | _ => none
 
 def adapter (t : Surface.Target) (D : Core.TypeModel) (fuel := 512) :
     Elaboration.Adapter (rules t) D := fun _ inc => hooks inc fuel

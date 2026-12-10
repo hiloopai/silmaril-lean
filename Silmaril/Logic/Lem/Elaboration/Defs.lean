@@ -88,7 +88,7 @@ without re-running any of their adapters. -/
 def linkAfter {r D prev} (hooks : Hooks (some r) D)
     (imports : DevelopmentWith r D prev) (inputs : List Surface.File) :
     Check (DevelopmentWith r D (prev ++ inputs)) :=
-  if !validBuiltins r.builtins then reject default "conflicting or malformed built-in type namespace"
+  if !r.validTypes then reject default "conflicting or malformed built-in type namespace"
   else
   if r.target matches .hol | .isabelle | .ocaml | .coq | .lem then
     (validateAgainst imports.exports inputs).bind fun _ => do
@@ -100,6 +100,17 @@ def linkAfter {r D prev} (hooks : Hooks (some r) D)
 def linkFilesWith (r : Rules) (D : Core.TypeModel) (hooks : Hooks (some r) D)
     (inputs : List Surface.File) : Check (DevelopmentWith r D inputs) :=
   linkAfter hooks (prev := []) ⟨[], .refl [], [], World.start r D, .nil _ _⟩ inputs
+
+/-- Recover the original public family specification in its defining
+namespace, even after imports, renaming or local shadowing. -/
+def Build.familySpec {t inputs reg w} (b : Build t reg w inputs) (k : Key) :
+    Option (Namespace × Surface.Scheme) :=
+  b.files.jobs.findSome? fun
+    | .install s ⟨_, .spec _ _ ty⟩ p => do
+      let (x, _, _) ← p.pendingFamily
+      guard (s.key x == k)
+      return (s.visible, ty)
+    | _ => none
 
 /-- Check a closed instance against the public module interfaces. The
 returned term can be interpreted with `Core.Term.value` in `b.world.model`. -/

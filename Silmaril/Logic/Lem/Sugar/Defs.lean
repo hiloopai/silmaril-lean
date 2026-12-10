@@ -22,7 +22,8 @@ inductive Expr (M : Model F) : Locals n → Ty n → Type where
   | neg {l} (t : Term F l.ctx .bool) : Expr M l .bool
   | binary {l} (op : Connective) (p q : Term F l.ctx .bool) : Expr M l .bool
   | list {l a} (ts : List (Term F l.ctx a)) : Expr M l (.list a)
-  | set {l a} (Q : LogicAt M a) (ts : List (Term F l.ctx a)) : Expr M l (setTy a)
+  | empty {l} (a : Ty n) : Expr M l (setTy a)
+  | set {l a} (Q : EqualityAt M a) (ts : List (Term F l.ctx a)) : Expr M l (setTy a)
   | box {l a} (k : Sets.Codec M) (inner : Expr M l (setTy a)) : Expr M l (Sets.ty a)
   | guard {l b} (pred : Term F l.ctx .bool) (yes no : Expr M l b) : Expr M l b
   | collect {l a b} (xs : Term F l.ctx (.list a)) (p : Pat M a)
@@ -47,6 +48,7 @@ def lower (L : Library M) : {l : Locals n} → {b : Ty n} → Expr M l b → Ter
   | _, _, .neg t => L.neg t
   | _, _, .binary op p q => lem_app% (L.binary op) [p, q]
   | _, _, .list ts => L.literal _ ts
+  | _, _, .empty _ => .lam (.bool false)
   | _, _, .set Q ts => L.setLiteral Q ts
   | _, _, .box k inner => .app k.write (lower L inner)
   | _, _, .guard g yes no => branch L.data g (lower L yes) (lower L no)
@@ -67,6 +69,7 @@ def Denotes (δ : TyEnv n) :
   | _, _, .neg t, ρ, v => v = true ↔ ¬ t.eval M δ ρ = true
   | _, _, .binary op p q, ρ, v => v = true ↔ op.holds (p.eval M δ ρ = true) (q.eval M δ ρ = true)
   | _, _, .list ts, ρ, v => ts.map (fun t => t.eval M δ ρ) = v
+  | _, _, .empty _, _, v => ∀ y, v y = false
   | _, _, .set _ ts, ρ, v => ∀ y, v y = true ↔ ∃ t ∈ ts, t.eval M δ ρ = y
   | _, _, .box k inner, ρ, v => Denotes δ inner ρ (k.members δ _ v)
   | _, _, .guard g yes no, ρ, v =>

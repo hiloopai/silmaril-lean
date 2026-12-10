@@ -71,13 +71,12 @@ def restricted (r : Elaboration.Rules) : Elaboration.Rules :=
 
 /-- Used only to typecheck expressions. Group values are replaced
 after termination checking. -/
-def declarations : World where
-  frag := w.frag.sum h.sig.fragment
+def provisional (w : World) (G : Fragment)
+    (lookup : Elaboration.Key → Option (Entry (w.frag.sum G))) : World where
+  frag := w.frag.sum G
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
-  lookup key := match h.lookup key with
-    | some c => some (c.map Hom.right)
-    | none => (w.lookup key).map (Entry.map Hom.left)
+  lookup := lookup
   model := fun [_] => w.model.sum (fun ty _ δ => (ty.body.denote δ).point)
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime (fun ty _ δ => (@Ty.denote _ w.types δ ty.body).point)
@@ -91,6 +90,11 @@ def declarations : World where
     rw [eq]
     let _ := w.types
     exact ⟨fun _ c => Empty.elim c, by funext _ c; exact Empty.elim c⟩
+
+def declarations : World :=
+  provisional w h.sig.fragment fun key => match h.lookup key with
+    | some c => some (c.map Hom.right)
+    | none => (w.lookup key).map (Entry.map Hom.left)
 
 end Header
 

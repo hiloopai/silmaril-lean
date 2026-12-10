@@ -57,4 +57,58 @@ def checkSpec (ns : Namespace) (owner : Key) (fuel : Nat) (d : Surface.Decl) :
     | none => reject x.span "unknown external library symbol"
   | _ => reject d.span "expected an external library specification"
 
+def prover (t : Surface.Target) : Bool := t matches .hol | .isabelle
+
+/-- A selected Num printer with an empty backend head applied to the
+single formal. Both the stored specification and the printed result
+type must agree with the designated conversion. This identifies an
+obligation, without interpreting the backend text. -/
+inductive NumeralPrinter (t : Surface.Target) (s : Scope) : Surface.DeclNode → Symbol → Prop where
+  | intro {k : Scalar.Number} {dst id x y ann spec sig a b c d} :
+      prover t = true → selected t (.only [dst]) = true → s.path = ["Num"] →
+      s.key id.val = (Scalar.External.fromNumeral k).key →
+      s.visible.Resolves [id.val] (Scalar.External.fromNumeral k).key →
+      s.exports.symbols.sources.lookup (Scalar.External.fromNumeral k).key = some (.spec spec none sig) →
+      SpecifiesExternal s.visible s.path (.scalar (.fromNumeral k)) (.spec spec none sig) →
+      x.val ≠ "" → s.visible.constructorAt [x.val] = none → y.val = x.val →
+      TypeIn s.visible [] ann.val k.ty →
+      NumeralPrinter t s (.directive (.termRep dst .function ⟨id, []⟩ [x]
+        (.replacement ⟨a, .typed ⟨b, .app ⟨c, .backend ""⟩ ⟨d, .ident ⟨y, []⟩⟩⟩ ann⟩)))
+        (.scalar (.fromNumeral k))
+
+def numeralPrinter? (t : Surface.Target) (s : Scope) :
+    (d : Surface.Decl) → (e : Symbol) → Option (PLift (NumeralPrinter t s d.val e))
+  | ⟨_, .directive (.termRep dst .function ⟨id, []⟩ [x]
+        (.replacement ⟨_, .typed ⟨_, .app ⟨_, .backend text⟩ ⟨_, .ident ⟨y, []⟩⟩⟩ ann⟩))⟩,
+      .scalar (.fromNumeral k) => do
+    let e := Scalar.External.fromNumeral k
+    if shape : prover t = true ∧ selected t (.only [dst]) = true ∧ text = "" ∧ s.path = ["Num"] ∧
+        s.key id.val = e.key ∧ x.val ≠ "" ∧ s.visible.constructorAt [x.val] = none ∧ y.val = x.val then
+      let ⟨key, resolved⟩ ← (s.visible.resolve id.span [id.val]).toOption
+      match site : s.exports.symbols.sources.lookup e.key with
+      | some (.spec spec none ty) =>
+        let ⟨sig, hsig⟩ ← (signatureIn s.visible (1 + ty.body.span.stop.offset - ty.body.span.start.offset) ty).toOption
+        let ⟨result, hresult⟩ ← (lowerTypeIn s.visible [] (1 + ann.span.stop.offset - ann.span.start.offset) ann).toOption
+        letI := sameScheme
+        if valid : key = e.key ∧ s.key spec.val = e.key ∧ sig.scheme = e.scheme ∧ result = k.ty then
+          have mem : e ∈ Scalar.externals := by cases k <;> decide
+          return ⟨by
+            obtain ⟨ht, on, rfl, owner, name, nonempty, binder, same⟩ := shape
+            exact .intro ht on owner name (valid.1 ▸ resolved) site
+              (.intro (List.mem_cons_of_mem _ (List.mem_map_of_mem mem)) valid.2.1 hsig valid.2.2.1)
+              nonempty binder same (valid.2.2.2 ▸ hresult)⟩
+        else none
+      | _ => none
+    else none
+  | _, _ => none
+
+/-- Lexical dispatch guard. The library installer still checks the live
+symbol lookup, operand use and duplicate representations. -/
+def numeralPrinter (t : Surface.Target) (s : Scope) (d : Surface.Decl) (e : Symbol) : Bool :=
+  (numeralPrinter? t s d e).isSome
+
+theorem numeralPrinter_sound {t s d e} (h : numeralPrinter t s d e = true) :
+    NumeralPrinter t s d.val e :=
+  ((numeralPrinter? t s d e).get h).down
+
 end Silmaril.Logic.Lem.Library.Adapter

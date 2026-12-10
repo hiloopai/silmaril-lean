@@ -85,6 +85,29 @@ reduct gives preservation **and reflection** of old consequences. To refute
 the consequence of false from no assumptions, use `consistent` with a
 witness such as `closedModel` or `adaptedModel`.
 
+For a whole checked history `e`, [`installs e`](../../../Silmaril/Logic/Lem/Development/Source/Defs.lean)
+tests for primitive batches. A source installation job can produce an
+ordinary definition or just metadata. The test inspects the resulting
+extension. It leaves the initial policy basis to the import contract.
+
+* If the test returns false, `no_install_bijective` gives unique
+  expansion over **every** admitted import, even under combined rules.
+* With the `pinned` installation policy, `pinned_range` and
+  `pinned_injective` characterize exactly which imports expand and
+  guarantee uniqueness. If the test returns true, `installed_models`
+  gives a singleton when the starting contract admits its runtime.
+  Otherwise the final model class is empty. `pinned_bijective_iff`
+  includes the empty starting contract, so use `runtime_admitted` or
+  another witness to establish consistency.
+
+In the [open example](../../../Silmaril/Logic/Lem/Development/Examples/Thms.lean),
+`premise_needed` refutes unconditional validity of the old conclusion.
+`pin_strengthens` proves it unconditionally after **any** later pinned
+installation and exhibits an admitted model. The pin discarded the
+identity implementation. `pin_not_conservative` exhibits such an extension
+with a single private slot. The old assertion and its renaming still agree
+on every reduct.
+
 To [validate a reinterpretation](../../../Silmaril/Logic/Lem/Development/Primitives/Reinterpret.lean)
 across different carriers, `CoversInstances` checks representations of the
 instances used by a sentence. They respect application, Boolean truth and the

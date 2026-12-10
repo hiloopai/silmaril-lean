@@ -69,4 +69,15 @@ def alternate : Elaboration.SavedBody imports.runtime imports.lookup ["A", "inpu
 
 def alternateLaw := Lem.ToHOL.equation (Indreln.Binders.global alternate.sym) alternate.term
 
+/-- A fresh internal primitive with no public spelling. -/
+def auxiliary : Primitives env.world where
+  frag := single unary
+  names _ := none
+  fresh _ _ h := by cases h
+  unique _ _ _ h := by cases h
+  reference := table false
+  implementation := table false
+  correct := rfl
+  abstractModel := fun [_] => table false
+
 end Silmaril.Logic.Lem.Development.Examples.Open

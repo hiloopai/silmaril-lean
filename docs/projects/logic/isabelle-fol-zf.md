@@ -49,6 +49,38 @@ hold. For example, `IFOL.all_ex_eq` proves ∀x ∃y. x = y by reflexivity,
 existential introduction and universal introduction. `IFOL.not_ex_all_eq`
 uses a two-element structure to refute ∃y ∀x. y = x even in classical FOL.
 
+## Comparison of proof systems
+
+Import [FOL.Comparison.Thms](../../../Silmaril/Logic/Isabelle/Logics/FOL/Comparison/Thms.lean)
+for a conservative embedding of the existing
+[ordinary natural deduction calculus](../../../Silmaril/Logic/Consequence/FirstOrder/Derivation/Defs.lean).
+Both translations commute with substitution. The translation back to
+UFOL recognizes the source definitions of truth and negation. Thus
+`to_ofUFOL` and `seq_to_ofUFOL` are literal syntactic equalities.
+
+* `ofUFOL_derives` simulates every ordinary rule by object rules.
+* `toUFOL_derives` simulates every FOL rule by ordinary rules. For
+  existential elimination, the translated minor premise gives ¬P under
+  the shifted context and shifted ¬R by contraposition. Universal
+  introduction contradicts the translated existential ¬∀¬P.
+  Double negation elimination then gives R.
+* `derives_ofUFOL_iff` and `nd_pure_iff` give proof equivalence for
+  **every** ordinary open or closed sequent, with arbitrary external ordinary
+  sequent assumptions. `sat_expand_nd` gives the corresponding model law.
+  The embedding preserves provability, without identifying proof trees.
+  The opposite syntax round trip can expand primitive FOL connectives.
+
+The [two-world countermodel](../../../Silmaril/Logic/Isabelle/Logics/IFOL/Kripke/Thms.lean)
+has one individual and predicates true only at the upper world.
+Implication quantifies over accessible worlds. Persistence lets universal
+quantification over the singleton reduce to its body. Substitutions leave
+forcing unchanged. Every IFOL rule preserves local validity at both worlds.
+At the lower world a nullary predicate P is false but ¬¬P holds. FOL proves
+the corresponding sequent by modus ponens, falsity elimination and its
+classical rule. `IFOL.axioms_lt_fol` therefore gives strict inclusion,
+with different derivability on the same syntax. This frame suffices to
+separate the systems. No general Kripke completeness result is used.
+
 ## Unfolding into Isabelle/Pure
 
 `IFOL`, `FOL` and [ZF](../../../Silmaril/Logic/Isabelle/Logics/ZF/Thms.lean)
@@ -143,6 +175,59 @@ membership refutes the first sequent in FOL, proving `fol_lt_axioms`.
 For the predicate y = y on Inf, omitting functionality would imply that
 the resulting set contains itself. `not_unguarded` refutes that instance
 using the standard model.
+
+### Converse for semantic schemes
+
+[ZF.Reduct.Thms](../../../Silmaril/Logic/Isabelle/Logics/ZF/Reduct/Thms.lean)
+characterizes the nonempty membership structures that admit the named
+operations and their laws in
+[Algebra](../../../Silmaril/Logic/Isabelle/Logics/ZF/Algebra/Defs.lean).
+`algebra_iff` and `algebra_iff_all` give equivalence with native semantic ZF
+on four variables and on all finite scopes respectively. In fact
+`Algebra.toSetTheory` allows any variable type with decidable equality.
+Both sides of this characterization use **arbitrary predicates**. The
+finite object formulas alone are a narrower class of instances.
+
+In the converse proof, replacement yields separation. Foundation identifies
+the empty image with zero and rules out self-membership via singletons.
+The native infinity axiom `ax-inf` accepts an arbitrary starting set a.
+`Algebra.exists_inf` collects the successive von Neumann successors of a,
+indexed by the successive successors of zero inside Inf. Irreflexivity
+makes the index sequence injective. The proof uses semantic replacement
+on a relation quantified over the external natural numbers.
+
+There is also a [tree proof](../../../Silmaril/Logic/Isabelle/Logics/ZF/EmptySet.lean)
+using just the represented **syntactic** rules. The predicate False is
+functional, so its image has no members. Foundation and disjunction
+elimination identify the image with 0. Equality substitution and existential
+introduction prove the translation of the independent native statement
+`SetTheory.Inductive.ZF.emptySet`. This is an example of a common theorem
+with different proofs in the two calculi.
+
+## Structural quotations
+
+[ZF.Quotation.Thms](../../../Silmaril/Logic/Isabelle/Logics/ZF/Quotation/Thms.lean)
+contains checked examples. The scoped macros use the shared Isabelle
+inner grammar and expand to ordinary `FOL.Formula k` constructors.
+The number before the bar is the ambient variable count. Bound names
+can shadow earlier names. A splice of an ambient term or formula crosses
+each binder by a shift. Use `i` for the individual sort. The ZF backend
+recognizes membership, 0, Inf, Pow, Union, Upair, succ and Subset.
+Build parameterized replacement with `ZF.primReplace` and splice it as
+a term. For a Pure quotation, pass the local sequent to `FOL.sentence`.
+
+```lean
+import Silmaril.Logic.Isabelle.Logics.ZF.Quotation.Thms
+
+open Silmaril.Logic.Isabelle.Logics
+open scoped FOL.Quotation ZF.Quotation
+
+example {k} (t : FOL.Term k) :
+    isa_fol%[k | ∀ x :: i. x = ‹t›] = .all (.eq (.var 0) t.shift) := rfl
+
+example : ZF.system.derives [] ⟨0, [], isa_zf%[0 | ∀ x :: i. ¬ (x ∈ 0)]⟩ :=
+  ZF.no_mem_zero
+```
 
 ## Release sources and verification
 
