@@ -3,7 +3,7 @@ module
 public import Silmaril.Machine.Block
 public import Silmaril.Semantics.Region.Semantic.Defs
 
-/-! # Finite instruction paths and regions in one fixed decoded image -/
+/-! # Instruction paths and regions in one fixed decoded image -/
 
 @[expose] public section
 namespace Silmaril.Machine.Block.Paths
@@ -138,6 +138,76 @@ def routed (r : Region S L B) : Op S E T := fun s =>
 /-- RegionId-indexed family, restricted to admitted entries. -/
 def regions (rs : R → Region S L B) (id : R) : Op S E T := fun s es y =>
   (rs id).admit s ∧ first M.here (rs id).support (M.routed src (rs id)) s es y
+
+/-- The support and admission obligations of `Wired`, with no rank condition. -/
+def Closed (r : Region S L B) : Prop :=
+  ∀ s, r.admit s →
+    let code := (src (r.route (M.here s))).code
+    (∀ o ∈ code, r.support o.label) ∧
+    M.Valid (fun t => r.support (M.here t) → r.admit t) code s
+
+/-- Complete internal blocks followed by a proper (possibly empty) source prefix.
+The next occurrence is exposed even if it has no successor. -/
+def AtCut (r : Region S L B) (s : S) (es : List E) (t : S) (o : Occurrence L I) : Prop :=
+  ∃ u xs ys pre rest,
+    Semantics.Region.Inside (system M.here (M.routed src r)) (inside r.support)
+      (.ok s) xs (.ok u) ∧
+    (src (r.route (M.here u))).code = pre ++ o :: rest ∧
+    sequence M.occurrence pre u ys (.ok t) ∧ es = xs ++ ys
+
+/-- A finite run to an occurrence with no rule, including no terminal rule. -/
+def regionsBlocked (rs : R → Region S L B) (id : R) (s : S) (es : List E) (t : S) : Prop :=
+  (rs id).admit s ∧ ∃ o, M.AtCut src (rs id) s es t o ∧ ∀ xs y, ¬ M.occurrence o t xs y
+
+end ISA
+
+/-- The normal states and per-step event lists witnessing internal divergence. -/
+structure Execution (S E : Type) where
+  state : Nat → S
+  events : Nat → List E
+
+namespace Execution
+
+structure Within (here : S → L) (U : L → Prop) (op : Op S E T)
+    (s : S) (x : Execution S E) : Prop where
+  start : x.state 0 = s
+  internal : ∀ n, U (here (x.state n))
+  step : ∀ n, op (x.state n) (x.events n) (.ok (x.state (n + 1)))
+
+/-- Events from `k` successive steps starting at `i`. -/
+def log (x : Execution S E) (i : Nat) : Nat → List E
+  | 0 => []
+  | k + 1 => x.events i ++ x.log (i + 1) k
+
+/-- All finite prefixes of the observable word, including cuts within a step's log. -/
+def prefixes (x : Execution S E) (es : List E) : Prop :=
+  ∃ n, es <+: x.log 0 n
+
+def SilentAfter (x : Execution S E) (es : List E) : Prop :=
+  ∃ n, x.log 0 n = es ∧ ∀ m, n ≤ m → x.events m = []
+
+def InfinitelyVisible (x : Execution S E) : Prop :=
+  ∀ n, ∃ m, n ≤ m ∧ x.events m ≠ []
+
+end Execution
+
+namespace ISA
+
+variable (M : ISA S A L I E T) (src : B → Source L I)
+
+/-- Exact instruction indices, states and ordered events at successive routed boundaries. -/
+structure Groups (r : Region S L B) (blocks pc : Execution S E) (cut : Nat → Nat) : Prop where
+  zero : cut 0 = 0
+  next : ∀ n, cut (n + 1) = cut n + (src (r.route (M.here (blocks.state n)))).code.length
+  state : ∀ n, pc.state (cut n) = blocks.state n
+  events : ∀ n, pc.log (cut n) (src (r.route (M.here (blocks.state n)))).code.length =
+    blocks.events n
+
+/-- Infinite internal runs indexed by RegionId and their observable word.
+One run must witness the entire prefix set. -/
+def regionsInfinite (rs : R → Region S L B) (id : R) (s : S) (word : List E → Prop) : Prop :=
+  (rs id).admit s ∧ ∃ x, Execution.Within M.here (rs id).support (M.routed src (rs id)) s x ∧
+    x.prefixes = word
 
 end ISA
 end Silmaril.Machine.Block.Paths

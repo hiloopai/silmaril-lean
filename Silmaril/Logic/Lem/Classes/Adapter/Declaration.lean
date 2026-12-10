@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Body
+public import Silmaril.Logic.Lem.Classes.Adapter.Inactive
 public import Silmaril.Logic.Lem.Classes.Adapter.Publication
 
 /-! # Typing and installation of class-specific declaration bodies -/
@@ -31,7 +31,8 @@ def Inventory.add (info : Inventory) : Note → Inventory
     let hidden := absent.map fun i => (inactiveKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
     { info with classes := c :: info.classes
                 context.methods := keys ++ info.context.methods
-                context.inactive := hidden ++ info.context.inactive }
+                context.inactive := hidden ++ info.context.inactive
+                context.erased := if is.isEmpty then c :: info.context.erased else info.context.erased }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
   | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
@@ -39,6 +40,15 @@ def Inventory.add (info : Inventory) : Note → Inventory
 
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
   { info with context.factories := info.context.factories.filter (fun f => hasMetadata f.1 ns) }
+
+def Inventory.constraints (info : Inventory) (ns : Namespace) : Source.Lookup :=
+  fun p => (lookupClass ns info.classes p).map info.context.carrierClass
+
+abbrev Inventory.Instance (info : Inventory) (ns : Namespace) :=
+  Source.InstanceUsing ns (lookupClass ns info.classes) (info.constraints ns)
+
+abbrev Inventory.readInstance (info : Inventory) (ns : Namespace) :=
+  Source.readInstanceUsing ns (lookupClass ns info.classes) (info.constraints ns)
 
 /-- An unqualified specification supplied by the ordinary lexical pass
 has an empty dictionary prefix. -/
@@ -105,12 +115,20 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
       Source.ClassIn s.visible s.path d.val c → Projections c w (activeFields target d.val c) v →
       Installs target w s d info (classNames s x.val (activeMethods target ms)) v (.cls c (activeFields target d.val c))
   | instanceDef (a : Source.ParsedInstance) (body : Body w.frag a.profile.builder.lower) {old} :
-      Source.InstanceIn s.visible (lookupClass s.visible info.classes) d.val a →
-      freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
+      info.Instance s.visible d.val a →
+      a.profile.cls ∉ info.context.erased → freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context a.profile old → Constructs w info.context s.visible a body →
       Installs target w s d info (instanceNames d.span) (w.extend (s.key (factoryName d.span)) _ body)
         (.factory (s.key (factoryName d.span)) a.profile old)
-  | specification (x ascii ty) (sig : Source.SignatureIn s.visible (lookupClass s.visible info.classes) ty) :
+  | inactive (a : Source.ParsedInstance) {old} :
+      info.Instance s.visible d.val a → a.profile.cls ∈ info.context.erased →
+      freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
+      Reports w info.context (emptyProfile a.profile) old →
+      InactiveFields w info.context s.visible (fun _ => none) a →
+      Installs target w s d info (instanceNames d.span)
+        (w.extend (s.key (factoryName d.span)) _ (emptyBody a.profile))
+        (.factory (s.key (factoryName d.span)) (emptyProfile a.profile) old)
+  | specification (x ascii ty) (sig : Source.SignatureIn s.visible (info.constraints s.visible) ty) :
       d.val = .spec x ascii ty →
       Installs target w s d info (signatureNames x.val ascii sig) w (.specification (s.key x.val) (sig.sig.params, sig.qualified))
   | replacement (k e) (req : Spec) (out : Backend.Declaration w.frag) (sym : w.frag.Const req.2.lower) :
@@ -132,7 +150,7 @@ structure Change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.
 
 def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) (fuel : Nat) : Check (Change target w s d info) := do
-  let lookup := lookupClass s.visible info.classes
+  let lookup := info.constraints s.visible
   match hd : d.val with
   | .classDef _ _ _ ms =>
     if h : clearMethods s (activeMethods target ms) then
@@ -141,14 +159,19 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         return ⟨v, f, _, _, .cls c hd h hc hf⟩
     else reject d.span "duplicate or invalid method name"
   | .instanceDef .. =>
-    (Source.readInstanceIn s.visible lookup fuel d).bind fun ⟨v, hv⟩ =>
-    (factory w info.context s.visible v d.span fuel).bind fun ⟨t, ht⟩ => do
-      let k := s.key (factoryName d.span)
-      if h : freshInstance s info.context v.profile ∧ (w.lookup k).isNone then
-        have hf := Option.isNone_iff_eq_none.mp h.2
+    (info.readInstance s.visible fuel d).bind fun ⟨v, hv⟩ =>
+    let k := s.key (factoryName d.span)
+    if h : freshInstance s info.context v.profile ∧ (w.lookup k).isNone then
+      have hf := Option.isNone_iff_eq_none.mp h.2
+      if ha : v.profile.cls ∈ info.context.erased then
+        (checkInactive w info.context s.visible (fun _ => none) v d.span fuel).bind fun ok =>
+        (overlap w info.context (emptyProfile v.profile) d.span fuel).bind fun ⟨_, ho⟩ =>
+        .ok ⟨_, .add w k _ (emptyBody v.profile) hf, _, _, .inactive v hv ha h.1 hf ho ok.down⟩
+      else
+        (factory w info.context s.visible v d.span fuel).bind fun ⟨t, ht⟩ =>
         (overlap w info.context v.profile d.span fuel).bind fun ⟨_, ho⟩ =>
-          .ok ⟨_, .add w k _ t hf, _, _, .instanceDef v t hv h.1 hf ho ht⟩
-      else reject d.span "duplicate instance identity"
+        .ok ⟨_, .add w k _ t hf, _, _, .instanceDef v t hv ha h.1 hf ho ht⟩
+    else reject d.span "duplicate instance identity"
   | .spec x ascii ty =>
     (Source.signatureIn s.visible lookup fuel ty).bind fun a =>
       .ok ⟨w, .id w, _, _, .specification x ascii ty a hd⟩

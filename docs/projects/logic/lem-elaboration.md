@@ -264,6 +264,7 @@ regression tests.
 | --- | --- |
 | `Publication.values` | Fresh local symbols. Each value must match any pending scheme. |
 | `Publication.aliases` | Pairs of fresh spellings and canonical keys. The target must already exist or be supplied by the same publication. The alias does not create a global identity. |
+| `Publication.pendingAliases` | Pairs of fresh spellings and local primary names. `Build.pendingAlias` recovers the preceding promise and its final exact scheme or numeric profile from the job. `Build.adaptedJob` locates a required job from its source occurrence. |
 | `Publication.pending` | Optional name, ASCII spelling and lowered signature. Registration calls `Scope.specify`. A later job in that lexical block must discharge it. |
 | `Publication.typeReservations` | Reserve class names against nominal types without creating nominal type constructors. |
 | `Publication.metadata`, `subjects` | Record the original declaration in `Symbols.sources`. Metadata names are relative to the declaring path. Subjects are already canonical, including imported and module keys. Empty keys and empty components are rejected. |

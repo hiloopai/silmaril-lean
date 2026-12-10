@@ -35,6 +35,36 @@ theorem installed_value {v : World} (k : Key) (s : Core.Scheme) (t : Body w.frag
       ∀ δ, v.runtimeAt ext.types_eq s c δ = @Term.value _ w.types _ _ w.runtime t δ :=
   Proofs.installed k s t ext
 
+theorem active_empty (target : Surface.Target) (d : Surface.DeclNode) (c : Class) :
+    activeFields target d c = [] ↔ ∀ i : c.Field, Source.visible d target (c.methods.get i).1 i.val = false := by
+  simp [activeFields]
+
+theorem erased_iff (notes : List Note) (ns : Elaboration.Namespace) (c : Class) :
+    c ∈ (inventory notes ns).context.erased ↔ Note.cls c [] ∈ notes :=
+  Proofs.erased_iff notes ns c
+
+/-- The empty dictionary is independent of all private method
+interpretations and remains empty through every checked extension. -/
+theorem installed_empty {z : World} (k : Key) (r : Profile)
+    (e : Extension (w.extend k _ (emptyBody r)) z) :
+    EmptyInstalled z (D := w.types) e.types_eq k r :=
+  Proofs.installed_empty k r e
+
+/-- The source body has a unique meaning for *each* interpretation
+of the private symbols. No such interpretation is exported. -/
+theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unavailable a)
+    (enabled : w.rules.isSome) (i : a.profile.cls.Field) :
+    letI := w.types
+    let r := a.profile
+    ∃ (rs : List (Entry w.frag))
+      (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      Installed w ctx.factories rs ∧
+      TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
+      ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        ∃! x, Denotes (w.runtime.sum extra) (rs.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
+          t (fun j => j.elim0) x :=
+  Proofs.inactive_denotes h enabled i
+
 theorem Projections.lookup_eval {v z : World} {c : Class} {is : List c.Field} (h : Projections c w is v)
     (enabled : w.rules.isSome) (ext : Extension v z) (i : c.Field) (hi : i ∈ is) :
     letI := w.types

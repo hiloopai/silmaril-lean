@@ -149,6 +149,15 @@ theorem Build.pendingFamily (b : Build t reg w inputs) {s d p x ascii sig}
     ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile :=
   Proofs.family_pending b h pending
 
+/-- A forward alias points to a genuine local promise. Its eventual
+realization has exactly the preceding scheme or numeric profile. -/
+theorem Build.pendingAlias (b : Build t reg w inputs) {s d p y x}
+    (job : Job.install s d p ∈ b.files.jobs) (mem : (y, x) ∈ p.pendingAliases) :
+    (∃ sig c, s.pending.lookup x = some sig ∧ b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩) ∨
+    (∃ sig f, s.pendingFamilies.lookup x = some sig ∧
+      b.world.familyAt (s.key x) = some f ∧ sig.profile = f.profile) :=
+  Proofs.pending_alias b job mem
+
 /-- Public family metadata comes from a val at its original key and
 namespace, with its advertised profile realized in the final world. -/
 theorem Build.familySpec_origin (b : Build t reg w inputs) {k ns ty} (found : b.familySpec k = some (ns, ty)) :
@@ -157,6 +166,13 @@ theorem Build.familySpec_origin (b : Build t reg w inputs) {k ns ty} (found : b.
       s.visible = ns ∧ s.key n.val = k ∧ p.pendingFamily = some (n.val, ascii, sig) ∧
       b.world.familyAt k = some f ∧ sig.profile = f.profile :=
   Proofs.familySpec_origin b found
+
+/-- The job for an extension-only source occurrence, for clients
+that need to track obligations discharged by subsequent jobs. -/
+theorem Build.adaptedJob (b : Build t reg w inputs) {k d} (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) :
+    ∃ s span p, s.path = k ∧ p.valid s ∧ Job.install s ⟨span, d⟩ p ∈ b.files.jobs :=
+  Proofs.adapter_job b h on needs
 
 /-- Active declarations from extension-only families reach a justified installation. -/
 theorem Build.adapted (b : Build t reg w inputs) {k d} (h : InSources inputs k d)

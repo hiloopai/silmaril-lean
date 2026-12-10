@@ -17,7 +17,7 @@ The Sail guides cover [source typing](sail/sail-source.md), [records](sail/sail-
 
 - **[Compositional ISA](compositional-isa/README.md)** — Typed register layouts and x86-64
   and RV64I fragments, fixed-schema architecture categories, fetched x87 `FCHS`, finite
-  block paths and acyclic regions, memory request logs and finite SC-to-TSO simulations.
+  block paths and looping regions, memory request logs and finite SC-to-TSO simulations.
   Related numeric guides cover exact values and binary floating point.
 - **x86-64 machines and processes** · [x86 machines](../../x86.md) · [x86 processes](x86.md)
   — User-mode machines (`Ext` to `Str9`, `Sse9`, `Atomic9`), function contracts, segment VCs,

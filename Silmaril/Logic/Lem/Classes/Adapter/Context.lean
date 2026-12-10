@@ -17,7 +17,15 @@ structure Context where
   qualified : List (Key × Qualified) := []
   factories : List (Key × Profile) := []
   inactive : List (Key × (Σ c : Class, c.Field)) := []
+  erased : List Class := []
   replacements : List (Key × Key) := []
+
+/-- A class with no methods on the target still identifies a distinct
+constraint. Its dictionary has only the ordinary empty Boolean tail. -/
+def emptyClass (c : Class) : Class := { c with methods := [] }
+
+def Context.carrierClass (ctx : Context) (c : Class) : Class :=
+  if ctx.erased.contains c then emptyClass c else c
 
 def Context.preferred (ctx : Context) (k : Key) : Key :=
   (ctx.replacements.lookup k).getD k

@@ -101,8 +101,17 @@ inductive SameType (t : Surface.Target) (s : Scope) : Surface.DeclNode → Key �
 replacement of a value that already exists. -/
 def annotateKey (k : Key) : Publication := {subjects := [k]}
 
-def adminPub (sym : Subject) : Admin → Publication
-  | .ascii name true => {subjects := [sym.key], aliases := [(name, sym.key)]}
+/-- Recover a primary only in the current block. In particular, the last
+component of an imported key may coincide with a local pending name. -/
+def localPromise (s : Scope) (k : Key) : Bool :=
+  let x := k.getLast?.getD ""
+  decide (k = s.key x) && s.promised x
+
+def adminPub (s : Scope) (sym : Subject) : Admin → Publication
+  | .ascii name true =>
+    if localPromise s sym.key then
+      {subjects := [sym.key], pendingAliases := [(name, sym.key.getLast?.getD "")]}
+    else {subjects := [sym.key], aliases := [(name, sym.key)]}
   | _ => annotateKey sym.key
 
 def templatePub (k : Key) : Option String → Publication
@@ -121,11 +130,11 @@ inductive Command where
   | typeRep (k : Key)
   | template (key : Key) (fresh : Option String) (count : Nat) (rhs : Surface.Expr)
 
-def Command.publication : Command → Publication
+def Command.publication (s : Scope) : Command → Publication
   | .spec x y sig => specPub x y sig
   | .ignore => {}
   | .typeRep k => annotateKey k
-  | .admin sym op => adminPub sym op
+  | .admin sym op => adminPub s sym op
   | .template k x .. => templatePub k x
 
 inductive Plans (t : Surface.Target) (s : Scope) : Surface.DeclNode → Command → Prop where

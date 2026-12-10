@@ -178,6 +178,10 @@ def available (s : Scope) (x : String) : Bool :=
   !(s.defined.contains x || s.aliases.contains x || s.inactiveNames.contains x ||
     (s.pending.lookup x).isSome || (s.pendingFamilies.lookup x).isSome)
 
+/-- Forward spellings can refer only to a pending primary in this block. -/
+def promised (s : Scope) (x : String) : Bool :=
+  (s.pending.lookup x).isSome || (s.pendingFamilies.lookup x).isSome
+
 def validAlias (s : Scope) (x : String) : Option String → Bool
   | none => true
   | some y => match y.toList with
@@ -225,6 +229,9 @@ structure Publication where
   typeBindings : List (String × Datatype.Source.Entry) := []
   families : List String := []
   pendingFamily : Option (String × Option String × Numeric.Source.Signature) := none
+  /-- Fresh spelling and local primary. Immediate aliases still require a
+  preceding symbol or one supplied by this very job. -/
+  pendingAliases : List (String × String) := []
   deriving DecidableEq
 
 def validKey (k : Key) : Bool := !k.isEmpty && k.all (!·.isEmpty)
@@ -244,7 +251,7 @@ def Publication.validBindings (p : Publication) (s : Scope) : Bool :=
       decide (q.head s.path x = c) && decide (e = q.nominal s.path x))
 
 def Publication.spellings (p : Publication) : List String :=
-  p.values ++ p.families ++ p.aliases.map Prod.fst ++
+  p.values ++ p.families ++ p.aliases.map Prod.fst ++ p.pendingAliases.map Prod.fst ++
     (p.pendingFamily.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     (p.pending.toList.flatMap fun (x, ascii, _) => x :: ascii.toList)
 
@@ -261,7 +268,8 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.typeNames.all (fun x => !s.typeNames.contains x && !s.builtins.contains x &&
       !(["nat", "bool", "list"] : List String).contains x) &&
     p.subjects.all validKey && p.aliases.all (fun (x, k) => s.available x && validKey k) &&
-    p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup)
+    p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup) &&
+    p.pendingAliases.all (fun (y, x) => s.available y && validKey (s.key x) && s.promised x)
 
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
   let primary := p.values ++ p.families
@@ -275,12 +283,13 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
   let reserved := p.pendingFamily.toList.flatMap fun (x, ascii, _) =>
     (x :: ascii.toList).map fun y => (y, s.key x)
   let alts := p.pendingFamily.toList.flatMap fun e => e.2.1.toList
-  let values := primary.map (fun x => (x, s.key x)) ++ p.aliases ++ reserved
+  let aliases := p.aliases ++ p.pendingAliases.map fun (y, x) => (y, s.key x)
+  let values := primary.map (fun x => (x, s.key x)) ++ aliases ++ reserved
   let out := s.publish (.table [] values [] symbols)
   let out := {out with
     typeNames := p.typeNames ++ s.typeNames
     defined := primary ++ s.defined
-    aliases := p.aliases.map Prod.fst ++ alts ++ s.aliases
+    aliases := aliases.map Prod.fst ++ alts ++ s.aliases
     pendingTypes := s.pendingTypes.filter (fun e => !p.values.contains e.1)
     pending := s.pending.filter (fun e => !p.values.contains e.1)}
   let out := match p.pending with

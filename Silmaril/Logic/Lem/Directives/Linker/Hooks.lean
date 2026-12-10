@@ -99,7 +99,7 @@ def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Ve
 
 def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
     (verify : Verifier) (go : Bodies w s.visible) :
-    (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d cmd.publication)
+    (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d (cmd.publication s))
   | .spec .., h => .ok (preserve inc.rules hr (.spec h))
   | .ignore, h => .ok (preserve inc.rules hr (.ignore h))
   | .typeRep _, h => .ok (preserve inc.rules hr (.typeRep h))
@@ -117,10 +117,10 @@ def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
 publication must agree with the job retained by the lexical pass. -/
 def hooks (inc : Component (rules t) r D) (agreement : Verifier := verify) : Hooks (some r) D where
   plan target scope decl :=
-    (propose target scope decl.span decl.val).map fun result => result.map (·.val.publication)
+    (propose target scope decl.span decl.val).map fun result => result.map (·.val.publication scope)
   installStep _ hr _ scope decl pub go :=
     (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
-      if same : cmd.publication = pub then
+      if same : cmd.publication scope = pub then
         (execute inc hr agreement go cmd h).map fun i => same ▸ i
       else reject decl.span "directive publication does not match its source"
   expression _ hr _ := expression inc.rules hr
