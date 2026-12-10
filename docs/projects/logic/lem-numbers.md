@@ -134,12 +134,20 @@ at that input and result type is unspecified.
 - [Extra](../../../Silmaril/Logic/Lem/Library/Numbers/Extra.lean)
   proves these comparisons with the actual imported HOL4
   `naturalOfString` symbol and the scalar `failwith` interpretation.
-  The signed formulas and recursive helper are specifications only.
-  The adapter installs no substitute for any of those source bodies.
+  The adapter installs no substitute for the ordinary source bodies.
 - The same import exposes `Extra.division_iff` for the two names
   ending in `_t`. It proves the division equation and divisor-signed
   bounds for a nonzero divisor. `remF_eq` identifies the two remainder
   functions everywhere. `at_zero` recovers the profile parameters.
+
+[Decimal.Source](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Source.lean)
+links the original digit branches in both profiles and the original
+HOL4 signed body with the String constructors and pattern registration.
+`Digits.equation` proves that the imported function is `ofChar 0`
+on every byte. The zero is Scalar's integer point. `HOL4.equation`
+proves the whole signed conversion formula on every byte string.
+`HOL4.fixed_iff` compares the imported parser with Isabelle's formula
+for an arbitrary failure value.
 
 The replay also proves the signed formulas for the generated
 [HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
@@ -281,6 +289,7 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
@@ -300,14 +309,20 @@ constructor. They check actual availability of the four Num_extra
 specifications. Deliberately false assertions distinguish unsigned
 division, floor division and a selected inverse of zero.
 
-The complete import closures currently stop at the empty
-`Basic_classes.defaultCompare` representations in the standard policy.
-Adding `Elaboration.Unavailable.adapter` advances both targets to
-structural equality, which requires full predicate quantification. A smaller Num_extra
-replay reaches unsupported character patterns. The signed string
-parser, recursive powers, full ordering instances, mathematical
-reals in the standard policy and upstream assertions remain outside
-the executable replay.
+A second standard replay uses the digit cases, the HOL4 signed
+parser, the original string pattern registration and the imported
+failure function. It checks all 256 bytes, both upstream signed
+examples, empty and malformed strings and a large integer. It also
+compares the two kernel excerpts with their pinned source spans.
+The String excerpt opens only List. The standard replay retains
+its actual imports.
+
+Full structural equality in Basic_classes requires predicate
+quantification. The helper in Num_extra puts the cons case first.
+The executable signed replay leaves out this recursive function,
+the Isabelle body which calls it and the two equality assertions.
+The recursive powers, full ordering instances, mathematical reals
+and upstream assertions also remain outside the executable Num replay.
 
 ### Native prover checks
 
