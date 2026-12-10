@@ -203,3 +203,80 @@ proves lane selection, PSHUFB block confinement and the
 lake build --wfail +Silmaril.X86.Intrinsics.Permute.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Permute.Examples
 ```
+
+## Conversions
+
+[Convert.Defs](../../../../Silmaril/X86/Intrinsics/Convert/Defs.lean)
+uses separate source and destination witnesses. Packed conversions use the
+low `min` of the two slot counts. When narrowing, choose the actual
+destination width (at least 128 for an XMM result). The tail clears even
+with merging. When widening, surplus source slots are ignored. Scalar
+FP results copy `upper` above element zero. For legacy use the old XMM
+as `upper`. For scalar GPR input or output use a single-slot `Words`
+witness of the GPR width.
+
+| Register forms | Entry |
+| --- | --- |
+| CVT between PS/PD or SS/SD, EVEX half forms, VCVT(PH2PS/PS2PH) including X variants | `fp` uses x86 NaN payload conversion |
+| CVT from SI/USI, DQ/UDQ, QQ/UQQ, W/UW | `fromInt` with explicit signedness |
+| CVT/CVTT to those integer formats | `toInt` or scalar `toInteger`. CVTT forces toward zero. Invalid returns signed minimum or unsigned maximum |
+| ROUNDPS/PD/SS/SD | `integral`. Bit 3 suppresses precision only |
+| PMOVSX/ZX and VPMOV, VPMOVS, VPMOVUS narrowing | `resize`. Signed or unsigned input, with optional saturation to the same signedness |
+| PACKSSWB/DW, PACKUSWB/DW | `packSat`. Signed inputs, signed or unsigned saturation, x then y within each 128-bit block |
+
+For VCVTPS2PH use `.supplied (Convert.direction imm supplied)` with
+separate SAE where available. Bit 2 selects the supplied setting. Bits 1–0
+otherwise select nearest-even, down, up or toward zero. Unlike ROUND,
+bit 3 is ignored here. VCVTPS2PHX uses the ordinary rounding control.
+
+SSE covers single/GPR and SSE2 double/GPR and packed DQ forms. ROUND,
+PMOVSX/ZX and PACKUSDW require SSE4.1. VEX FP conversions use AVX,
+and half/single forms require F16C. EVEX DQ integer conversions and
+half/single conversions use AVX512F. Packed QQ conversions use DQ
+except for half precision. SH/PH extensions use FP16. EVEX PACK
+requires BW. Check the opcode table for VL and narrowing variants.
+PI (MMX) and BF16 conversions are outside this table.
+
+[Convert.Thms](../../../../Silmaril/X86/Intrinsics/Convert/Thms.lean)
+proves active-value and flag projection, inactive suppression, unconditional
+tail clearing and block-local packing.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Convert.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Convert.Examples
+```
+
+## Horizontal arithmetic and reductions
+
+[Horizontal.Defs](../../../../Silmaril/X86/Intrinsics/Horizontal/Defs.lean)
+specifies the following legacy XMM and VEX register forms.
+
+| Family | Features | Entry |
+| --- | --- | --- |
+| ADDSUBPS/PD, HADDPS/PD, HSUBPS/PD | SSE3, AVX XMM/YMM | `FP.addSub`, `FP.horizontal` |
+| DPPS, DPPD | SSE4.1, AVX XMM, AVX YMM for DPPS only | `FP.dot` |
+| PHADD/PHSUB W/D/SW | SSSE3, AVX XMM, AVX2 YMM | `Words.horizontal` |
+| PHMINPOSUW | SSE4.1, AVX XMM | `Words.minPos` |
+
+ADDSUB subtracts at even indices. Horizontal operations use adjacent
+pairs, even minus odd for subtraction. Each 128-bit block places
+results from the first source before results from the second.
+SW saturates signed words. MINPOS selects the first minimum.
+
+The dot-product high nibble gates the two or four products before
+multiplication, substituting positive zero. DPPS adds products 0 and 1,
+adds 2 and 3, then adds the sums. DPPD uses only the first pair.
+Every arithmetic stage rounds separately. The low nibble gates delivery
+of the block result. A zeroed output still observes the block's accumulated
+flags. This reporting convention exposes the same union even when every
+output bit is clear. NaNs follow the scalar profile in this tree order.
+Intel leaves horizontal NaN selection implementation-dependent.
+
+[Horizontal.Thms](../../../../Silmaril/X86/Intrinsics/Horizontal/Thms.lean)
+proves pair confinement, projection and flag accumulation. Neither a
+sequential sum nor an FMA chain is substituted for the specified reduction.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Horizontal.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Horizontal.Examples
+```

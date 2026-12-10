@@ -112,7 +112,7 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | --- | ---: | ---: |
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
-| Local cases | 59 | 84 |
+| Local cases | 60 | 86 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files
@@ -599,11 +599,48 @@ a full type or a length expression. `instanceArg_iff` applies at
 the closing parenthesis. The nonempty value list ends at the matching
 `end`. Class and instance bodies have no `;;` separators.
 
+### Inductive relation groups
+
+The [relation grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Relations/Defs.lean)
+follows the [pinned relation names and clauses](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L742-L800).
+After `indreln` and optional targets come two nonempty groups.
+Within each group, `and` separates the members. Brackets delimit
+each header. A header contains a name and a scheme, with optional
+witness, check and typed function declarations. A function list
+cannot end in a semicolon. In a quantified header such as
+`[r : forall 'a . C 'a]`, inserting a semicolon before the closing
+bracket triggers the class constraint reading and requires a range
+and `=>`. Both parsers reject the resulting incomplete header.
+
+Each rule binds zero or more plain or typed names after `forall`.
+A full expression before `==>` is the premise. The conclusion is a
+name followed by zero or more field expressions. For example, in
+`rr : forall (x:t) y. f x = y ==> r (f x) y`, the conclusion has
+two arguments. [The uniqueness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Relations/Thms.lean)
+give equality of both the AST and the ending index. A header needs
+no external delimiter. A rule needs `ApplicationEnd` after its
+arguments. It cannot both terminate before `and` and extend to `end`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Relations.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k x y} (h : RuleSyntax ts i x j) (g : RuleSyntax ts i y k)
+    (hj : SymbolAt ts j "and") (hk : SymbolAt ts k "end") : False := by
+  obtain ⟨_,rfl⟩ := h.unique g (.inr ⟨_,hj,by decide⟩) (.inr ⟨_,hk,by decide⟩)
+  exact Delimited.exclude (show Delimited ts j ["end"] from .inr ⟨_,hj,by decide⟩) (by simp) hk
+```
+
+These results cover binder syntax. They do not check that relation
+names resolve or that the recursive clauses define a valid relation.
+
 ### Mixed files and whole-source equivalence
 
 The [program grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Defs.lean)
 extends `ModuleItem` with quantified specifications, type groups,
-classes, instances, the four [value definitions][values], the
+classes, instances, inductive relations, the four [value definitions][values], the
 three claim keywords, and [target restrictions][targets] on values,
 claims and backend imports. New forms can occur throughout nested
 modules. Source imports still take paths. Positive target lists can be
@@ -647,9 +684,9 @@ example {fn src ts xs ys} (hl : Lexer.tokenize fn src = .ok ts)
 The [identity function example][module-test] computes the lexer for
 `let f x = x` and derives the entire located AST without evaluating
 the parser. `Series.program_ordered` gives source order for every
-grammatical block in a lexed file. `ProgramDecl` excludes inductive
-relations and directives. The parser supports those forms, but the mixed-file
-equivalence does not characterize them or prescribe diagnostics.
+grammatical block in a lexed file. `ProgramDecl` excludes directives.
+The mixed-file equivalence does not characterize directives or prescribe
+diagnostics.
 
 ## Handoff to linking and elaboration
 

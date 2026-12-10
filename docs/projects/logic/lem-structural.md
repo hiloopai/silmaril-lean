@@ -233,9 +233,20 @@ name after a plain import. The two standalone clients also go through
 the upstream compiler with the original dependencies. Other clients
 run the upstream partition and natural-number assertions with their
 own list and nat equality instances. These clients do not exercise
-the omitted upstream instances. Isolated probes report the remaining
-assertions even if a whole link fails earlier. When a probe succeeds,
-its assertions must also pass.
+the omitted upstream instances. Isolated tests now require the remaining
+assertions to link and return the expected answers, including the unused
+lambda parameter in `bind_4` and all five `const` and `comb` assertions.
+
+The [application tests](../../../Silmaril/Logic/Lem/Library/Structural/ApplicationTests.lean)
+exercise these forms with smaller imported declarations.
+`Classes.Adapter.hints` carries the same scoped type variables into
+a simple lambda and its body. A result annotation can determine a
+type parameter even when the lambda ignores its input. At a grouped
+inline call such as `(const (2:nat)) true`, the expected result and
+independently checked argument can constrain a partial application
+which did not synthesize alone. The children must still check through
+the original hooks. No dictionary, nominal type or numeric instance
+is inferred by default.
 
 The [recursive source theorem](../../../Silmaril/Logic/Lem/Recursion/Source/Standard.lean)
 applies to selected recursive declarations in a successful Standard

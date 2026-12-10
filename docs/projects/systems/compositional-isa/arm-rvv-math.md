@@ -107,6 +107,33 @@ include a product just below the smallest normal that distinguishes the
 tininess conventions. Predicated flag theorems quantify over active lanes
 only, including when an agnostic choice writes all ones.
 
+## Portable lane proofs and error bounds
+
+Import [Lanes.Thms](../../../../Silmaril/Machine/VectorMath/Lanes/Thms.lean)
+to project a composition using `simp only [devectorize]`. These rules are
+opt-in. They leave the control predicates and scalar overflow tests visible.
+[Examples](../../../../Silmaril/Machine/VectorMath/Lanes/Examples.lean)
+follow the lane index through reversal, masking, integer MAC and conversion.
+
+* The MAC theorems identify the modular results with `Vec.Word.mul` and
+  `Vec.Word.add`. For RVV the theorem chooses the permitted witness
+  that retains inactive lanes.
+* Each of the seven FP operations has a whole-vector equality with
+  `Vec.IEEE` for RVV. SVE and RVV use `Vec.IEEE.masked` with their
+  respective inactive values. Arm value projections use the portable
+  arithmetic. Arm flag projections keep before-rounding tininess.
+
+[Enclosure.Thms](../../../../Silmaril/Machine/VectorMath/Enclosure/Thms.lean)
+adds an optional link to [binary error balls](approximation-balls.md).
+Given a matching FMA lane value and successful outward rounding of the
+radius, `FP.fma_enclosure` proves that the stored center equals that
+lane and the ball contains u × v + w for every triple in the input balls.
+The radius covers the displacement from the exact ball center. The
+[examples](../../../../Silmaril/Machine/VectorMath/Enclosure/Examples.lean)
+discharge the matching condition for active SVE FMLA, store a half-ulp
+rounding error and reject an infinite center. The assertion concerns
+real values and carries no flag equivalence.
+
 ## Optional packed x86 comparison
 
 [Relations.Thms](../../../../Silmaril/Machine/VectorMath/Relations/Thms.lean)
@@ -140,7 +167,8 @@ five IEEE exceptions.
 ## Coverage boundaries
 
 This profile omits streaming modes, NEON D vectors, Zve subsets,
-configuration selection and restart. Signed saturation, narrowing and
+configuration selection and restart. Integer ordering comparisons, signed
+saturation, narrowing and
 widening groups, other fixed-point shifts, mask-logical destinations,
 FP16, other FP control settings, FP comparisons, FP-to-integer and
 precision-changing conversions, estimates, square root and FP reductions
@@ -164,6 +192,10 @@ lake env leanchecker --verbose Silmaril.Machine.VectorMath.FP
 lake build --wfail +Silmaril.Machine.VectorMath.Relations.Examples
 lake env leanchecker --verbose Silmaril.Machine.VectorMath.Relations
 lake env leanchecker --verbose Silmaril.Proofs.Machine.VectorMath.Relations
+for topic in Lanes Enclosure; do
+  m=Silmaril.Machine.VectorMath.$topic
+  lake build --wfail +$m.Examples && lake env leanchecker --verbose "$m" || exit 1
+done
 ```
 
 * [Arm A-profile Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/), FPCR and floating-point shared pseudocode
