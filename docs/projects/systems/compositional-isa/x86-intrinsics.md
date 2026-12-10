@@ -84,6 +84,33 @@ is at offset 31, 63 or 15 within the lane. `read_bits`, `read_pack` and
   `read_arith` and `flags_arith`. `ofOutcome_runOp` relates the scalar
   profile to canonical IEEE delivery off NaN results.
 
+## Portable lane correspondence
+
+Import [VecBridge.Thms](../../../../Silmaril/X86/Intrinsics/VecBridge/Thms.lean)
+to connect the register operations to [Numeric.Vec](vec.md).
+The arithmetic and integer definitions do not import this optional bridge.
+
+* `run_observe` equates the entire output with `Vec.IEEE.masked`
+  followed by `Packed.packVec` of the values and projection of the flags.
+  This holds for any lane kernel, including x86 NaN propagation.
+* `arith_portable` replaces the five scalar kernels by portable IEEE
+  vector operations with the same rounding direction. It requires
+  non-NaN delivery only on lanes that are evaluated. Canonical and
+  x86 NaNs need not agree, even when the input operands are finite.
+  Embedded rounding discards the portable flags. Upper scalar slots
+  still copy x. The remaining inactive lanes merge old or become zero.
+* `words_select` equates packed integer arithmetic with portable
+  `zipWith`, `select` and `packVec` on every bit pattern.
+
+Importing this header adds register projections to the opt-in
+`devectorize` simp set. The [examples](../../../../Silmaril/X86/Intrinsics/VecBridge/Examples.lean)
+scalarize a reindexed composition without asserting FMA equivalence.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.VecBridge.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.VecBridge.Examples
+```
+
 ## Checks
 
 ```sh
