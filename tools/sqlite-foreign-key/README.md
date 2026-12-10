@@ -97,13 +97,47 @@ enabled reference writes using exact changes on a fixed catalog, followed by
 successful commit. The trace excludes counter resets. Pre-existing orphans
 can cancel new debt, and resets can erase it. Both behaviors have regressions.
 
+## Incremental enforcement
+
+The [typed edit](../../Silmaril/Semantics/Relational/ForeignKey/Incremental/Defs.lean)
+describes the two row projections before and after one edge changes.
+Inserting an unmatched child contributes +1. Inserting a parent subtracts
+the number of referencing children. Reversal negates an edit's delta,
+composition adds deltas and row permutations have zero cost in violations.
+The parent scan requires `Exclusive`. Otherwise a child could retain an
+old witness and the scan would overcount. NULL-bearing keys cannot produce
+this overlap.
+
+`Edit.delta_eq` proves equality to the change in the full violation count.
+`Plan.events_eq` lifts this to a list of edges, preserving timing and
+multiplicity. Neither proof requires initially valid data.
+
+The [SQLite proofs](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Incremental/Thms.lean)
+derive exclusivity for a parent using these hypotheses.
+
+* Every position of the chosen key occurs in the resolved pairs.
+* Under `Coherent`, a non-NULL child component matching two non-NULL
+  parent components implies equality under the parent key comparison.
+* The parent has no conflict with any remaining row under that key.
+  `exclusive_of_valid` obtains this from table validity and membership
+  in the declared PRIMARY KEY or UNIQUE keys. External indexes can use
+  `exclusive_of_unique` with separate evidence about their contents.
+
+Each step of `LocalWrites` supplies a plan on the **actual** projections
+before and after the editor runs. `localWrites_refine` and
+`localWrites_commit_valid` use the event equality and `writes_commit_valid`
+to prove satisfaction after commit with initial tracking. The certificate
+covers all edges including side effects. An editor must construct the plan.
+This does not identify SQLite's internal counter instructions with the
+plan or infer coherence for arbitrary scalar callbacks.
+
 ## Reproduce
 
 From the project root on Linux with the pinned Lean toolchain, a C compiler,
 sha256sum and CPython 3.11+ dynamically linked to libsqlite3.so.0, run
 
 ```sh
-lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Examples
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.Examples
 tools/sqlite-foreign-key/check.sh
 ```
 
@@ -113,7 +147,9 @@ builds with SQLITE_DEFAULT_FOREIGN_KEYS set to 0 and 1, and verifies the loaded
 source ID, compile options and PRAGMA readback. Builds with OMIT_FOREIGN_KEY
 (no syntax support) or OMIT_TRIGGER alone (parsed but unenforced) are outside
 the profile. Each build compares 5 name cases, 6 index cases, 90 compound
-lookups and 40 action/savepoint traces with Lean. Additional SQLite-only
+lookups, 40 action/savepoint traces and one incremental repair trace with
+Lean. The latter checks signed changes against diagnostic counts and
+observes failed and successful commits. Additional SQLite-only
 controls cover diagnostics, transaction repair, resets, dirty data, trigger
 timing and recursive cascade rollback. The script is opt-in.
 
@@ -133,10 +169,10 @@ The statement model accepts completed candidate writes. It omits VDBE fast
 paths, zero-counter skips, error-code selection, prepared statement lifetime,
 DDL, conflict handling and exact trigger-stack accounting.
 
-Next, derive incremental events from typed inserts and deletes on a fixed
-catalog, proving equality to `changes` for clean input and coherent
-comparisons. Parent scans and action matching require their own correspondence
-to child lookup, especially with mixed affinities.
+Next, generate plans for concrete catalog writes and discharge coherence
+for supported scalar comparisons. SQLite parent scans and action matching
+require their own correspondence to child lookup, especially with mixed
+affinities.
 
 ## References
 
