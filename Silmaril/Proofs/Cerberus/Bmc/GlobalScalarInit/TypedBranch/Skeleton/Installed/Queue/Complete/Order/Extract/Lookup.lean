@@ -137,22 +137,26 @@ structure Evidence (s : Bodies) (fs : Table) (c : Extension) : Prop where
   admitted : Admits s fs
   sat : Satisfied fs c families.flatten
 
-variable (h : Evidence s fs c)
-include h
-
-theorem truth {k : Nat} {x : T} (family : rs ∈ families) (ok : atF s rs k = some x) :
-    eval c x = true := by
+theorem atTruth (a : Admits s fs) (sat : Satisfied fs c rs)
+    {k : Nat} {x : T} (ok : atF s rs k = some x) : eval c x = true := by
   obtain ⟨r,hit,ok⟩ := Option.bind_eq_some_iff.mp ok
-  obtain ⟨t,typed,holds⟩ := h.sat r (List.mem_flatten.mpr ⟨rs,family,List.mem_of_getElem? hit⟩)
+  obtain ⟨t,typed,holds⟩ := sat r (List.mem_of_getElem? hit)
   obtain ⟨p,raw,eq⟩ := Option.bind_eq_some_iff.mp ok
   have clean : formula fs r.2 = some x := by
     unfold formula
-    rw [weaken (extendsTable h.admitted) _ _ _ _ raw]
+    rw [weaken (extendsTable a) _ _ _ _ raw]
     exact eq
   unfold resolve at typed
   rw [clean] at typed
   cases typed
   exact holds
+
+variable (h : Evidence s fs c)
+include h
+
+theorem truth {k : Nat} {x : T} (family : rs ∈ families) (ok : atF s rs k = some x) :
+    eval c x = true :=
+  atTruth h.admitted (fun r hr => h.sat r (List.mem_flatten.mpr ⟨rs,family,hr⟩)) ok
 
 theorem rfTruth {r : Nat × SE} {x : T} (mem : r ∈ inverse)
     (ok : resolve s.table r.2 = some x) : eval c x = true := by

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Defs
-import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Certificate
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Values
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
@@ -42,5 +42,40 @@ theorem latest (a : Admits s fs) (link : attachedOrder rs = true)
 certificate. The projection only reads fields of that interpretation. -/
 theorem recorded (p : project model chosen = some u) :
     Equations u.fixed u.choices u.layers := Proofs.recorded p
+
+theorem valuesAttached : attachedValues allRows = true :=
+  Proofs.valuesAttached
+
+theorem valueCoverage (link : attachedValues rs = true) :
+    (selectValues rs).map Prod.fst = 2 :: 18 :: slots ∧
+    (selectValues rs).length = 302 ∧ (2 :: 18 :: slots).Pairwise (· < ·) :=
+  Proofs.valueCoverage link
+
+theorem restrictValues (sat : Satisfied fs c rs) : Satisfied fs c (selectValues rs) :=
+  Proofs.restrictValues sat
+
+/-- The original 300 trees give exact equality for a specified
+writer and the interpreted range for an unspecified writer. -/
+theorem interpreted (a : Admits s fs) (link : attachedOrder rs = true)
+    (sat : Satisfied fs c (select rs)) (p : project fs c = some u)
+    (i : Rank) (active : u.fixed.active i = true) (rd : (u.fixed.kind i).isRead = true) :
+    ScalarAgreement (s.lower.eval c .e0 .e0) (s.upper.eval c .e0 .e0)
+      (u.row i).payload (u.row (u.choices.rf i)).payload :=
+  Proofs.interpreted a link sat p i active rd
+
+/-- The two signed int limit roots specialize the payload condition
+to the selected value obligation of the projected witness. -/
+theorem allows (a : Admits s fs) (link : attachedValues rs = true)
+    (sat : Satisfied fs c (selectValues rs)) (p : project fs c = some u)
+    (i : Rank) (active : u.fixed.active i = true) (rd : (u.fixed.kind i).isRead = true) :
+    u.fixed.value.Allows i (u.choices.rf i) :=
+  Proofs.allows a link sat p i active rd
+
+/-- Add the one-slot profile to obtain finite script satisfaction
+for the same interpretation’s selectors and clocks. -/
+theorem holds (a : Admits s fs) (link : attachedValues rs = true)
+    (sat : Satisfied fs c (selectValues rs)) (p : project fs c = some u)
+    (profile : Profile u.fixed 0) : (script u.fixed).Holds (encode u.choices) :=
+  Proofs.holds a link sat p profile
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

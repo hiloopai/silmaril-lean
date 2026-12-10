@@ -559,26 +559,62 @@ active pivots and uses the static partition to justify the candidate
 filters. Both full RF roots resolve with the payload condition intact.
 For an active load, substituting its inverse Event into the nested calls
 gives the writer role, location **from read to writer**, and writer
-activity. The proof discards the payload conjunct only after inversion.
+activity. Inversion also retains the [typed payload condition][extract-terms]
+from the same occurrence.
 
-[Order.captured][order-capture] now uses [this extraction][extract-cert]
-on the restriction of the full certificate. [Extract.latest][extract-thms]
-adds the one-slot profile and an active load. The closed application
-checks that profile and selected values separately and obtains the
-local finite script and E2→E3 and E5→E6. The [packet test][test] also
-changes the clocks while retaining satisfaction, distinguishes location
-direction on an asymmetric table, and rejects ambiguous RF typing,
-same-truth syntax substitutions, missing or moved rows and a changed
-inactive role.
+### Selected scalar values from 302 roots
+
+[Extract.interpreted][extract-thms] uses the same 300 roots. For each
+active read it relates the read to **the writer chosen by this model**.
+The [projection proof][extract-projection] uses the static role roots and
+the successful vertex lookup to recover `rval` for the load and `wval`
+for its selected store. Both must be base integers. Substituting the
+inverse Event into the nested writer call identifies the correct row.
+
+The [scalar lemma][extract-scalar] applies to any index. With a base
+writer the indexed value in a!4 is the whole value, so both tests
+in a!14 use the same unspecified bit. The array and pointer alternatives
+remain in the original typing. The read's obligation depends on the
+writer.
+
+| Writer payload | Required read payload |
+| --- | --- |
+| Specified integer n | Specified n, even if n lies outside the interpreted limits |
+| Unspecified | A specified integer between the interpreted limits, inclusive |
+
+[Extract.allows][extract-thms] specializes this result to
+[ValueFacts.Allows][value-facts]. [attachedValues][extract-defs] adds
+the exact signed int minimum and maximum trees at installed slots 2
+and 18. Their display positions are 75 and 10. [The proof][extract-values]
+uses satisfaction of both equalities to derive −2147483648 and
+2147483647 from the same table. The 302 labels are strictly increasing.
+All 1,714 labels are checked and the other 1,412 trees require no truth
+premise. No extra signature bindings or model choices are needed.
+
+[Extract.holds and Extract.latest][extract-thms] additionally require
+the one-slot profile. [Order.captured][order-capture] checks that
+profile separately. It restricts the full certificate to derive both
+[order equations][extract-cert] and selected values, obtaining the local
+finite script and latest writers E2→E3 and E5→E6 for the same selectors
+and clocks.
+
+The [packet test][test] widens each limit separately. The original 300
+roots can all hold while the signed value check and just the changed
+endpoint assertion fail. It also tests exact syntax, overload ambiguity,
+inactive reads, asymmetric locations, changed clocks and a stale writer
+with an equal payload. That writer passes the RF value test and fails
+the order constraints.
 
 ### Remaining source obligations
 
 Deriving the profile still requires active PO coverage, ASW exclusion
 and a common active slot. In particular E4 and E5 need complementary
 guards. Linking those guards to source activity requires the scalar
-and SSA computation. Linking payloads requires the loaded-value and
-range constraints and the selected RF payload condition. Neither
-matching values nor order identifies PNVI provenance.
+and SSA computation. Linking the projected integers to source literals
+and loads still needs the payload equations at 507–513 and the enabled
+conversion and comparison equations. The RF condition gives no value
+guarantee for an inactive read. It establishes neither the source C type
+of an unspecified writer nor PNVI provenance.
 
 [Checked.installedSources and installedReplay][order-core] specialize
 to the checked typed reader for arbitrary store prefixes and either
@@ -608,6 +644,11 @@ scheduler correctness follows.
 [extract-reduce]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Reduction.lean
 [extract-lookup]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Lookup.lean
 [extract-cells]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Cells.lean
+[extract-projection]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Projection.lean
+[extract-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Terms.lean
+[extract-scalar]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Scalar.lean
+[extract-values]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Values.lean
+[value-facts]: ../../Silmaril/Cerberus/Bmc/BaseWitness/Defs.lean
 [extract-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Certificate.lean
 [order-defs]: ../../Silmaril/Cerberus/Bmc/WitnessSmt/InstalledOrder/Defs.lean
 [order-thms]: ../../Silmaril/Cerberus/Bmc/WitnessSmt/InstalledOrder/Thms.lean

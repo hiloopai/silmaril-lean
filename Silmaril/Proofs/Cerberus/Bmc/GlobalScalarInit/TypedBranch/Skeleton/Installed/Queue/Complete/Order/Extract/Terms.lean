@@ -87,9 +87,30 @@ def frT (s : Bodies) (i j : Rank) : T :=
 def diagT (s : Bodies) (i : Rank) : T :=
   .neg (.conj (live s i) (anyT (pathT s (rel s.hb) (rel s.eco) i i)))
 
-def payloadPart : Option T → T
-  | some (.disj _ (.conj (.conj _ v) _)) => v
-  | _ => .lit false
+/-- Full typed payload condition of a!21 after simultaneous let
+substitution. The writer index is used only in the non-base branch. -/
+def condition (u v : Term .payload) (idx lower upper : Term .int) : T :=
+  let base := fun x => Term.unary .toBase x
+  let arr := fun x => Term.unary .toArray x
+  let intVal := fun x => Term.unary .toInt (base x)
+  let ptrVal := fun x => Term.unary .toPtr (base x)
+  let isInt := fun x => Term.conj (.unary .isBase x) (.unary .isInt (base x))
+  let isPtr := fun x => Term.conj (.unary .isBase x) (.unary .isPtr (base x))
+  let atIndex := Term.ite (.unary .isBase v) v
+    (.unary .base (.select (.unary .arrayValue (arr v)) idx))
+  let missing := fun x => Term.ite (isInt x) (.unary .unspecifiedInt (intVal x))
+    (.ite (isPtr x) (.unary .unspecifiedPtr (ptrVal x)) (.unary .unspecifiedArray (arr x)))
+  let spec := Term.ite (isInt u) (.unary .specifiedInt (intVal u))
+    (.ite (isPtr u) (.unary .specifiedPtr (ptrVal u)) (.unary .specifiedArray (arr u)))
+  let n := Term.unary .intValue (intVal u)
+  .ite (.disj (missing atIndex) (missing v))
+    (.conj (.conj spec (.le lower n)) (.le n upper)) (.eq u atIndex)
+
+def payloadT (s : Bodies) (i : Rank) : T :=
+  let w := Term.call₁ s.inv (e i)
+  let ptr := Term.call₀ (if i.val == 3 then s.ptr3 else s.ptr6)
+  let idx := Term.add (.index (.get ptr)) (.minus (.index (.call₁ s.addr w)))
+  condition (.call₁ s.rval (e i)) (.call₁ s.wval w) idx (.call₀ s.lower) (.call₀ s.upper)
 
 /-- Positions within a family. Only the grouped grids place all
 candidates before the explicit false complement. -/

@@ -20,7 +20,11 @@ theorem rowTerms (s : Bodies) : ∀ i,
     reify s.table [] 24 (un "co_clk!153" (ev (symbol i))) =
       some ⟨.int,Term.call₁ s.clock (e i)⟩ ∧
     reify s.table [] 24 (un "tid!163" (ev (symbol i))) =
-      some ⟨.int,Term.call₁ s.tid (e i)⟩ := by
+      some ⟨.int,Term.call₁ s.tid (e i)⟩ ∧
+    reify s.table [] 24 (un "rval!157" (ev (symbol i))) =
+      some ⟨.payload,Term.call₁ s.rval (e i)⟩ ∧
+    reify s.table [] 24 (un "wval!156" (ev (symbol i))) =
+      some ⟨.payload,Term.call₁ s.wval (e i)⟩ := by
   apply allRanks
   intro a
   cases a <;> repeat' first | apply And.intro | resolve_refl

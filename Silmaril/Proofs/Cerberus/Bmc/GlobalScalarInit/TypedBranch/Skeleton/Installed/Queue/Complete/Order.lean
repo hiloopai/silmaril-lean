@@ -1,8 +1,6 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Thms
-import Silmaril.Cerberus.Bmc.BaseWitness.Thms
-import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Proofs
@@ -22,8 +20,6 @@ private theorem projected : project model chosen = some v := by
 
 private theorem shape : Profile v.fixed 0 := by decide +kernel
 private theorem laws : Equations v.fixed v.choices v.layers := Extract.recorded projected
-private theorem values : ∀ i, v.fixed.active i = true → (v.fixed.kind i).isRead = true →
-    v.fixed.value.check i (v.choices.rf i) = true := by decide +kernel
 
 theorem instanceProof :
     ∃ u, project model chosen = some u ∧ Profile u.fixed 0 ∧ Equations u.fixed u.choices u.layers ∧
@@ -32,8 +28,9 @@ theorem instanceProof :
       (script u.fixed).Holds (encode u.choices) ∧
       (u.fixed.active 3 = true ∧ (u.fixed.kind 3).isRead = true ∧ u.choices.rf 3 = 2) ∧
       (u.fixed.active 6 = true ∧ (u.fixed.kind 6).isRead = true ∧ u.choices.rf 6 = 5) := by
-  have pass := passes shape laws fun i a r => (BaseWitness.value_iff _ _ _).mp (values i a r)
+  obtain ⟨_,a⟩ := Extract.admitted
+  have sat := Extract.restrictValues Complete.certified.2.2.2.1
   exact ⟨v,projected,shape,laws,fun _ a r => latest shape laws a r,
-    ((encode_represents _).script_holds_iff _).mpr pass,by decide +kernel⟩
+    Extract.holds a Extract.valuesAttached sat projected shape,by decide +kernel⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Proofs

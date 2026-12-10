@@ -19,6 +19,8 @@ structure RowFacts (s : Bodies) (c : Extension) (u : View) (i : Rank) : Prop whe
   writes : (u.fixed.kind i).isWrite = writer i
   load : eval c (roleT s .load (e i)) = (u.fixed.kind i).isRead
   store : eval c (roleT s .store (e i)) = (u.fixed.kind i).isWrite
+  payload : eval c (.call₁ (if reader i then s.rval else s.wval) (e i)) =
+    Payload.base (.integer (u.row i).payload)
 
 structure EdgeFacts (s : Bodies) (c : Extension) (u : View) (i j : Rank) : Prop where
   po : eval c (rel s.po i j) = u.fixed.structural .po i j
@@ -50,7 +52,7 @@ theorem edges (a : Admits s fs) (p : project fs c = some u) (i j : Rank) :
 
 private theorem invSymbol (v : Event) : symbol (rank v) = v := by cases v <;> rfl
 
-private theorem partition (i : Rank) : writer i = !reader i := by
+theorem partition (i : Rank) : writer i = !reader i := by
   revert i
   decide +kernel
 
@@ -62,7 +64,7 @@ theorem rows (h : Evidence s fs c) (p : project fs c = some u) (i : Rank) :
     split <;> rename_i h' <;> simp [tidT,h',eval,Term.eval,Term.run,Ty.equal] at tid ⊢ <;> exact tid
   have k : eval c (.call₁ s.kind (e i)) = (if reader i then Action.load else .store) := by
     exact (Complete.equality .kind _ _).mp kind
-  obtain ⟨act,ty,inv,clk,id⟩ := rowTerms s i
+  obtain ⟨act,ty,inv,clk,id,rv,wv⟩ := rowTerms s i
   have a := h.admitted
   have v := (projected p i).1
   simp only [vertex,lookup a c act,lookup a c ty,lookup a c inv,lookup a c clk,lookup a c id,
@@ -79,11 +81,15 @@ theorem rows (h : Evidence s fs c) (p : project fs c = some u) (i : Rank) :
     rw [k,partition]
     cases reader i <;> rfl
   cases r : reader i <;> rw [r] at v <;>
-    obtain ⟨_,_,eq⟩ := Option.bind_eq_some_iff.mp v <;>
+    obtain ⟨_,hit,eq⟩ := Option.bind_eq_some_iff.mp v <;>
     split at eq <;> try contradiction
   all_goals
     have row := (Option.some.inj eq).symm
-    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_⟩
+    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+    case refine_9 =>
+      simp only [r, Bool.false_eq_true, ite_true, ite_false, row]
+      first | rw [lookup a c rv] at hit | rw [lookup a c wv] at hit
+      exact Option.some.inj hit
     all_goals simp only [View.fixed,View.choices,Fixed.initial,Fixed.kind,row,load,store,partition,r]
     all_goals first | rfl | exact (invSymbol _).symm | cases init i <;> rfl
 

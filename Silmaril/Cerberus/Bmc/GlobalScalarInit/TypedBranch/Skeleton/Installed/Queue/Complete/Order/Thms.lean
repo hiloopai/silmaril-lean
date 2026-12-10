@@ -14,9 +14,9 @@ theorem inverseRanks :
     (∀ i, rank (symbol i) = i) ∧ (∀ e, symbol (rank e) = e) :=
   ⟨by decide +kernel, by intro e; cases e <;> rfl⟩
 
-/-- The equations follow from satisfaction of the attached installed
-roots via Extract.recorded. Profile and selected payload obligations
-are separately checked on the same projection. -/
+/-- Extract.recorded and Extract.holds derive the equations and
+selected values from attached root satisfaction. Only the order profile
+is checked separately for that transport on the same projection. -/
 theorem captured :
     Satisfied model chosen allRows ∧
     ∃ u, project model chosen = some u ∧ Profile u.fixed 0 ∧ Equations u.fixed u.choices u.layers ∧

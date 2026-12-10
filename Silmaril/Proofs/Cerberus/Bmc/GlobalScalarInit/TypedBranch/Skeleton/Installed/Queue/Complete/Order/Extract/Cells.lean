@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Defs
 public import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Projection
+public import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Scalar
 
 @[expose] public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Proofs
@@ -139,14 +140,15 @@ literal at its projected rank, also when nested inside another call.
 The payload condition is still present at the point of inversion. -/
 theorem read (i : Rank) (ai : u.fixed.active i = true) (rd : (u.fixed.kind i).isRead = true) :
     (u.fixed.kind (u.choices.rf i)).isWrite = true ∧
-    u.fixed.sameLoc i (u.choices.rf i) = true ∧ u.fixed.active (u.choices.rf i) = true := by
+    u.fixed.sameLoc i (u.choices.rf i) = true ∧ u.fixed.active (u.choices.rf i) = true ∧
+    eval c (payloadT s i) = true := by
   rw [(r i).reads] at rd
-  obtain ⟨root,mem,v,ok⟩ := rf_at s i rd
+  obtain ⟨root,mem,ok⟩ := rf_at s i rd
   have eq := rfTruth h mem ok
   let w := Term.call₁ s.inv (e i)
   let k := u.choices.rf i
   change (!eval c (live s i) || (eval c (roleT s .store w) &&
-    eval c (.call₂ s.loc (e i) w) && eval c v && eval c (.call₁ s.active w))) = true at eq
+    eval c (.call₂ s.loc (e i) w) && eval c (payloadT s i) && eval c (.call₁ s.active w))) = true at eq
   have hit : eval c w = eval c (e k) := (r i).inv
   have store : eval c (roleT s .store w) = eval c (roleT s .store (e k)) :=
     congrArg (fun a => (s.kind.eval c a .e0 == Action.store) || (s.kind.eval c a .e0 == Action.rmw)) hit
@@ -156,13 +158,38 @@ theorem read (i : Rank) (ai : u.fixed.active i = true) (rd : (u.fixed.kind i).is
     congrArg (fun a => s.active.eval c a .e0) hit
   rw [(r i).active,ai,store,loc,active,(r k).store,(d i k).loc,(r k).active] at eq
   simp only [Bool.not_true,Bool.false_or,Bool.and_eq_true] at eq
-  exact ⟨eq.1.1.1,eq.1.1.2,eq.2⟩
+  exact ⟨eq.1.1.1,eq.1.1.2,eq.2,eq.1.2⟩
+
+/-- The writer's field is selected by the actual inverse Event. Only
+the read and write roles justify the respective payload lookups. -/
+theorem agreement (i : Rank) (ai : u.fixed.active i = true) (rd : (u.fixed.kind i).isRead = true) :
+    ScalarAgreement (eval c (.call₀ s.lower)) (eval c (.call₀ s.upper))
+      (u.row i).payload (u.row (u.choices.rf i)).payload := by
+  obtain ⟨wr,_,_,holds⟩ := read h r d i ai rd
+  let k := u.choices.rf i
+  have rr := (r i).payload
+  have ww := (r k).payload
+  rw [(r i).reads] at rd
+  rw [(r k).writes] at wr
+  have no : reader k = false := by
+    rw [partition,Bool.not_eq_true'] at wr
+    exact wr
+  rw [ite_eq_left rd] at rr
+  rw [ite_eq_right (by simp [no])] at ww
+  have hit : eval c (.call₁ s.inv (e i)) = eval c (e k) := (r i).inv
+  have nested : eval c (.call₁ s.wval (.call₁ s.inv (e i))) = eval c (.call₁ s.wval (e k)) :=
+    congrArg (fun a => s.wval.eval c a .e0) hit
+  unfold payloadT at holds
+  exact (condition_iff _ _ _ rr (nested.trans ww)).mp holds
 
 omit r d in
 theorem laws (p : project fs c = some u) : Equations u.fixed u.choices u.layers := by
   have a := rows h p
   have b := edges h.admitted p
-  exact ⟨fun i => ⟨read h a b i,sign h a i,diagonal h a b i⟩,
+  refine ⟨fun i => ⟨?_,sign h a i,diagonal h a b i⟩,
     fun i j => ⟨cells h a b i j,distinct h a b i j⟩⟩
+  intro ai rd
+  obtain ⟨w,l,t,_⟩ := read h a b i ai rd
+  exact ⟨w,l,t⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Proofs

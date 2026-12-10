@@ -93,4 +93,19 @@ Only the selected rows need satisfy the interpretation. -/
 def attachedOrder (rs : Rows) : Bool :=
   decide (rs.map Prod.fst = List.range 1714 ∧ select rs = families.flatten)
 
+/-- Exact signed int bounds from the prelude, in installed order. -/
+def signedLimits : Rows := [(2,eqn lo (neg "2147483648")),(18,eqn hi (.atom "2147483647"))]
+
+def selectLimits (rs : Rows) : Rows := (rs.drop 2).take 1 ++ (rs.drop 18).take 1
+def selectValues (rs : Rows) := selectLimits rs ++ select rs
+
+def attachedValues (rs : Rows) : Bool :=
+  attachedOrder rs && decide (selectLimits rs = signedLimits)
+
+/-- What the RF payload conjunct says about two projected base integers.
+A specified writer forces exact equality even outside the limits. -/
+def ScalarAgreement (lower upper : Int) (read : Loaded Int) : Loaded Int → Prop
+  | .specified n => read = .specified n
+  | .unspecified _ => ∃ n, read = .specified n ∧ lower ≤ n ∧ n ≤ upper
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

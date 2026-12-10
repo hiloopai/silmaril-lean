@@ -84,15 +84,13 @@ theorem eco_at : ∀ i j, atF s eco (pos i j) = some (ecoT s i j) := by
 /-- Resolve the complete overloaded terms, keeping the very payload
 subterm chosen by the unique typing. No assertion truth is used. -/
 theorem rf_at : ∀ i, reader i = true →
-    ∃ r ∈ inverse, ∃ v, resolve s.table r.2 = some (rfRoot s i v) := by
+    ∃ r ∈ inverse, resolve s.table r.2 = some (rfRoot s i (payloadT s i)) := by
   apply allRanks
   intro a
   cases a <;> intro h <;> try exact absurd h (by decide)
-  · refine ⟨(424,wellFormed e3 (pointer e3)),.head _,
-      payloadPart (resolve s.table (wellFormed e3 (pointer e3))),?_⟩
+  · refine ⟨(424,wellFormed e3 (pointer e3)),.head _,?_⟩
     resolve_refl
-  · refine ⟨(425,wellFormed e6 (pointer e6)),.tail _ (.head _),
-      payloadPart (resolve s.table (wellFormed e6 (pointer e6))),?_⟩
+  · refine ⟨(425,wellFormed e6 (pointer e6)),.tail _ (.head _),?_⟩
     resolve_refl
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Proofs

@@ -820,6 +820,80 @@ private def extractionTests (ins ds : List SE) : IO Unit := do
       decide (WitnessSmt.InstalledOrder.Equations u.fixed u.choices u.layers) do
     throw (IO.userError "lost clock interpretation")
 
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
+private def selectedValueTests (ins ds : List SE) : IO Unit := do
+  let rows := ins.zipIdx.map Prod.swap
+  let roots := Extract.selectValues rows
+  unless Extract.attachedValues rows && roots.length == 302 &&
+      roots.map Prod.fst == 2 :: 18 :: Extract.slots && Complete.verify Complete.model chosen roots do
+    throw (IO.userError "selected value support")
+  let some low := ins[2]? | throw (IO.userError "lower limit")
+  let some high := ins[18]? | throw (IO.userError "upper limit")
+  let some unsigned := ins[24]? | throw (IO.userError "unsigned limit")
+  let rev := eqn (.atom "2147483647") Complete.hi
+  for changed in [(rows.set 2 (2,high)).set 18 (18,low),rows.set 18 (18,rev),
+      rows.set 18 (18,unsigned),rows.set 18 (18,low)] do
+    unless !Extract.attachedValues changed && Extract.attachedOrder changed &&
+        Complete.verify Complete.model chosen (Extract.selectLimits changed) do
+      throw (IO.userError "same-truth bound replacement")
+  let bad := eqn Complete.lo (bit false)
+  unless (Complete.resolve Complete.model bad).isNone &&
+      !Extract.attachedValues (rows.set 2 (2,bad)) && !Extract.attachedValues (rows.eraseIdx 2) &&
+      !Extract.attachedValues (rows.set 2 (18,low)) do
+    throw (IO.userError "ill-typed or missing signed limit")
+  let table := fun xs : List SE => (interpret (xs.zipIdx.map Prod.swap)).map (· ++ Complete.defaults)
+  let fields := fun r w =>
+    let reads := cases1 [(.e6,Complete.wrap (Complete.spec "31"))] (Complete.wrap r)
+    let writes := cases1 [(.e5,Complete.wrap (Complete.spec "31")),(.e2,Complete.wrap w)]
+      (Complete.wrap (Complete.spec "18"))
+    (ds.set 99 (onEvent "rval!157" "Loaded_ty" reads)).set 117 (onEvent "wval!156" "Loaded_ty" writes)
+  let rf := Extract.select rows |>.take 2
+  let noneVal := Complete.unspec
+  let int := un "specified_Int"
+  for (pos,displayPos,old,n) in [(2,75,neg "2147483648",neg "2147483649"),
+      (18,10,SE.atom "2147483647",SE.atom "2147483648")] do
+    let xs := fields (int n) noneVal
+    let some orig := xs[displayPos]? | throw (IO.userError "display limit")
+    let some fs := table (xs.set displayPos (exchange old n 8 orig)) |
+      throw (IO.userError "wider limits")
+    let some u := project fs chosen | throw (IO.userError "wider projection")
+    -- The 300 order roots permit a wider range. Exactly the added
+    -- endpoint fails, and the fixed signed value obligation fails too.
+    unless Complete.inventoryOK fs && u.choices.rf 3 == 2 &&
+        !u.fixed.value.check 3 2 &&
+        (roots.filter fun row => !Complete.verify fs chosen [row]).map Prod.fst == [pos] do
+      throw (IO.userError s!"missing range obligation at {pos}")
+    for (r,w,ok) in [(int n,noneVal,false),(int old,noneVal,true),(noneVal,noneVal,false),
+        (int n,int n,true),(int old,int n,false)] do
+      let some fixed := table (fields r w) | throw (IO.userError "scalar fields")
+      let some v := project fixed chosen | throw (IO.userError "scalar projection")
+      unless Complete.verify fixed chosen rf == ok && v.fixed.value.check 3 2 == ok do
+        throw (IO.userError s!"specified and unspecified scalar cases at {pos}")
+  -- Store E1 has the same integer as E2 here. Its stale selection
+  -- passes the RF payload test but fails the order constraints.
+  let inv := onEvent "rf_inv!155" "Event" (cases1 [(.e6,ev .e5)] (ev .e1))
+  let some stale := table ((fields (Complete.spec "18") (Complete.spec "18")).set 112 inv) |
+    throw (IO.userError "stale inverse")
+  let some v := project stale chosen | throw (IO.userError "stale projection")
+  unless v.choices.rf 3 == 1 && v.fixed.value.check 3 1 && Complete.verify stale chosen rf &&
+      !Complete.verify stale chosen (Extract.select rows) do
+    throw (IO.userError "equal scalar from stale writer")
+  let mismatch := ds.set 99 (onEvent "rval!157" "Loaded_ty" (Complete.wrap (Complete.spec "18")))
+  let some last := table mismatch |
+    throw (IO.userError "reload mismatch")
+  unless (rf.filter fun row => !Complete.verify last chosen [row]).map Prod.fst == [425] do
+    throw (IO.userError "second RF payload")
+  -- Disable just the reload in this RF-only check. Its value still
+  -- disagrees, but the implication no longer constrains the read.
+  let guards := onEvent "guard!162" "Bool" (cases1 [(.e4,bit false),(.e6,bit false)] (bit true))
+  let some off := table (mismatch.set 103 guards) | throw (IO.userError "reload guard")
+  let some inactive := project off chosen | throw (IO.userError "inactive reload projection")
+  unless !inactive.fixed.active 6 && !inactive.fixed.value.check 6 (inactive.choices.rf 6) &&
+      Complete.verify off chosen rf do
+    throw (IO.userError "inactive RF payload")
+
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
 open Silmaril.Logic.Smt (SE) in
 private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.Sample) : IO Unit := do
@@ -832,6 +906,7 @@ private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.
         (fun e => e.eval counter .e0 .e0)).map Prod.fst == [490,497] do
     throw (IO.userError "full queue truth or counter-completion")
   extractionTests ins ds
+  selectedValueTests ins ds
   queueSample fs m
   let some view := Complete.sample fs chosen | throw (IO.userError "loaded projection")
   let values := m.rows.filterMap fun r => r.cell.map fun c => (Int.ofNat r.aid,c.value)
