@@ -110,6 +110,12 @@ theorem cid_codec_reencodes (profile : CidProfile) (bytes : List UInt8) (link : 
     (read : (Cid.codec profile).parse? bytes = some link) : (Cid.codec profile).bytes link = bytes :=
   Silmaril.Proofs.Formats.Cbor.Drisl.Model.cid_codec_reencodes profile bytes link read
 
+/-- Strict encoded-key order already rules out duplicates at every depth. -/
+theorem interpret_of_sorted {Numeric Link : Type} (numeric : CborCodec Numeric)
+    (cid : CidCodec Link) (value : Value) (sorted : canonicalMaps value = true) :
+    interpretCbor? numeric cid value = readModel? numeric cid value :=
+  Silmaril.Proofs.Formats.Cbor.Drisl.Model.interpret_of_sorted numeric cid value sorted
+
 theorem parseCbor_eq_some_iff {Numeric Link : Type} (numeric : CborCodec Numeric) (cid : CidCodec Link)
     {bytes : List UInt8} {tree : RawJson (Scalar Numeric Link)} :
     parseCbor? numeric cid bytes = some tree ↔
