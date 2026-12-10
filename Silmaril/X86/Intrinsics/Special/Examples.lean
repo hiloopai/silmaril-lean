@@ -25,3 +25,13 @@ example : (ps.transform .rndScale 0x10 rc 0 0x3fb00000).value = 0x3fc00000 ∧
 example : (ps.fixup 3 0 0 0xa00 .scalar).value = 0x3f800000 ∧
     (ps.fixup 3 0 0 0xa00 .scalar).raised =
       { invalidOperation := true, divisionByZero := true } := by decide +kernel
+
+-- Beyond the exponent limit, directed overflow can deliver the largest finite number.
+private def big := FP.Special.scale .towardZero (1 : Binary16) 8192
+example : big.value.bits = 0x7bff ∧ big.flags = { overflow := true, inexact := true } :=
+  by decide +kernel
+
+-- Rounding down a tiny negative result reaches the least negative subnormal.
+private def tiny := FP.Special.scale .towardNegative (-1 : Binary32) (-8192)
+example : tiny.value.bits = 0x80000001 ∧ tiny.flags = { underflow := true, inexact := true } :=
+  by decide +kernel

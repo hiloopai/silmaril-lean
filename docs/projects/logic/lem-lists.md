@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -185,6 +185,60 @@ the following results.
 [hol]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml
 [zip]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L1790-L1818
 [ilist]: https://isabelle.in.tum.de/dist/library/HOL/HOL/List.html
+
+### Optional indexing and nth
+
+[Library.Lists.Index.Thms][indexProof] checks the [index][indexSrc]
+and [nth][nthSrc] bindings with their selected prover directives.
+The [literal imports][indexDefs] retain the Maybe datatype, the
+natural-number instances for Numeral, Eq and NumMinus, negation,
+structural equality, and the scalar failwith specification. Import
+lists are shortened to the required modules. The intervening warning
+in List_extra names foldl1, so the excerpt omits it. HOL4 renames
+index to list_index. Only Isabelle selects an external index printer.
+
+`imports_ok` starts a Standard link with full predicate quantification.
+`linked_ok` proves that continuing this link with the two parsed files
+succeeds. `exported_values` gives the named values in the returned
+development for **every** element carrier and distinguished point.
+The proof checks the recursive descent on the tail, resolves the
+numeric methods and identifies the constructors, tests and payload
+projection of the allocated Maybe. It evaluates the saved nth body,
+including the call to failwith at `"List_extra.nth"`. The printer
+checker uses the same scheme comparison as the scalar adapter so
+that equal nominal argument vectors can be compared in the kernel.
+
+- `index_value` identifies index with optional lookup through
+  `rep`, the isomorphism from Option to the allocated Maybe.
+  `index_is_none`, `index_list_eq` and `nth_index` give the
+  semantic versions of the source lemmas. Index returns Just of
+  nth exactly below the length. At or beyond the length, nth
+  returns the point of the element carrier.
+- `targets_iff` characterizes the fresh symbol satisfying the
+  translated recursive equations with the imports fixed. The HOL4
+  model construction in `Arms.Targets` requires separated type
+  operators and injective constant names. `after` preserves both
+  exported meanings through any checked extension.
+- `isabelle_index` characterizes agreement by the three
+  [LemExtraDefs.index equations][indexTarget]. `hol4_iff` and
+  `isabelle_iff` characterize agreement at a single list and index.
+  Given the cons equation for HD, [EL][elTarget] takes the index
+  first and returns HD [] outside the bounds. With the two cons
+  clauses of [List.nth][ilist], an invalid index reduces to the
+  value on [] at the index minus the list length. Each comparison
+  requires that remaining value to equal the point only when the
+  index is invalid. A Boolean example separates the completions.
+
+These results concern a Standard continuation with the stated imports
+and a comparison by defining equations. They leave the choice of a
+foreign result on invalid input open.
+
+[indexProof]: ../../../Silmaril/Logic/Lem/Library/Lists/Index/Thms.lean
+[indexDefs]: ../../../Silmaril/Logic/Lem/Library/Lists/Index/Defs.lean
+[indexSrc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L468-L489
+[nthSrc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L111-L127
+[indexTarget]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L75-L104
+[elTarget]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L239-L248
 
 ## Equality and sorting
 
@@ -376,9 +430,12 @@ parsed definition followed by the Isabelle inline. They check that
 the extension records a replacement of List.null. In an independent
 check at the original definition, removing the factory hints or
 changing the parsed operator to inequality prevents certification.
-The policy must supply a full predicate interpretation even though
-the verifier never runs the universal quantifier. The list adapter
-does not set Standard's default policy.
+[Standard.Prepared.verifyAt][standardVerify] includes both list
+verifiers. For null it supplies the visible factories, pattern tests
+and full predicate interpretation. The proof uses full quantification
+even though the verifier never runs the universal quantifier.
+
+[standardVerify]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
 
 [hooksAt]: ../../../Silmaril/Logic/Lem/Directives/Linker/Hooks.lean
 [nullAt]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Thms.lean

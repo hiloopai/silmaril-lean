@@ -154,6 +154,8 @@ def check (t : Surface.Target) (w : Frame) (s : Scope) (p : Publication) :
     let ⟨k, resolves⟩ ← s.visible.resolve l (components id)
     match found : site? t k with
     | some e =>
+      -- Nominal argument vectors can be equal only by extensionality.
+      letI := Library.Adapter.sameScheme
       if h : (t == dst) = true ∧ matchesSite t s id xs rhs k e = true ∧
           (w.lookup k).map Sigma.fst = some e.scheme ∧ p = publication k then
         return ⟨h.2.2.2.symm ▸ .rep h.1 resolves found h.2.1 h.2.2.1⟩
