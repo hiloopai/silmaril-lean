@@ -141,6 +141,20 @@ def Agrees {types : Core.TypeModel} (M : @Core.Model types F) (N : Model S) : Pr
   ∀ s c (σ : Fin s.arity → Ty O 0),
     HEq (N.value (L.key s c) _ (L.declared s c) σ) (M s c (params N.families σ))
 
+/-- Compare one primitive instance at the actual composed substitution. -/
+def AgreesAt {types : Core.TypeModel} (M : @Core.Model types F) (N : Model S)
+    (σ : Fin n → Ty O 0) (r : Core.Ref F n) : Prop :=
+  let τ := fun i => (ty B (r.args i)).subst σ
+  HEq (N.value (L.key _ r.sym) _ (L.declared _ r.sym) τ) (M _ r.sym (params N.families τ))
+
+/-- Obligations at the leaves of the typed term. -/
+def OnUses (P : Core.Ref F n → Prop) {d : Nat} {Γ : Core.Ctx n d} {a : Core.Ty n} :
+    Core.Term F Γ a → Prop
+  | .global r => P r
+  | .bool _ | .var _ => True
+  | .lam t => OnUses P t
+  | .app t u => OnUses P t ∧ OnUses P u
+
 /-- Injectivity is sufficient for realizing *arbitrary* source interpretations.
 Translation itself allows aliases if the imported values agree. -/
 def Link.name (x : Σ s, F.Const s) : QName := L.key x.1 x.2

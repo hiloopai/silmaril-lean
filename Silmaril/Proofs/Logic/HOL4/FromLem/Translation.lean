@@ -114,9 +114,9 @@ theorem denote_cast {Δ : List (Ty O 0)} {A C : Ty O 0} (e : A = C)
   cases e
   rfl
 
-private theorem eval_global (std : Standard B N.families) (globals : Agrees L M N)
+private theorem eval_global (std : Standard B N.families)
     (σ : Fin n → Ty O 0) (v : Slots B Γ Δ) (η : Env N.families (Δ.map (Fam.subst σ)))
-    (r : Core.Ref F n) :
+    (r : Core.Ref F n) (agrees : AgreesAt L M N σ r) :
     HEq (((translate L (.global r) v).subst σ).denote N η) (r.eval M (params N.families σ)) := by
   let c := reference L r
   let τ := fun i => (ty B (r.args i)).subst σ
@@ -124,7 +124,7 @@ private theorem eval_global (std : Standard B N.families) (globals : Agrees L M 
     funext fun i => pointed_ty std σ (r.args i)
   apply (specialized_cast (reference_type L r) (.const c (L.declared _ _)) σ η).trans
   apply (denote_cast (c.subst_type σ) (.const (c.subst σ) (L.declared _ _)) η).trans
-  apply (globals r.scheme r.sym τ).trans
+  apply agrees.trans
   rw [eq]
   exact (cast_heq _ _).symm
 
@@ -141,21 +141,22 @@ theorem lambda_heq {A B C D : Type} (ha : A = C) (hb : B = D)
   cases hb
   exact heq_of_eq (funext fun x => eq_of_heq (h x x (.refl _)))
 
-theorem eval_translate {a : Core.Ty n} (std : Standard B N.families) (globals : Agrees L M N)
-    (σ : Fin n → Ty O 0) (t : Core.Term F Γ a) (v : Slots B Γ Δ)
+theorem eval_uses {a : Core.Ty n} (std : Standard B N.families)
+    (σ : Fin n → Ty O 0) (t : Core.Term F Γ a) (ok : OnUses (AgreesAt L M N σ) t)
+    (v : Slots B Γ Δ)
     (ρ : Core.Env (params N.families σ) Γ) (η : Env N.families (Δ.map (Fam.subst σ)))
     (vars : ∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) :
     HEq (((translate L t v).subst σ).denote N η) (t.eval M (params N.families σ) ρ) := by
   induction t generalizing Δ with
   | bool => rfl
   | var i => exact vars i
-  | global r => exact eval_global std globals σ v η r
+  | global r => exact eval_global std σ v η r ok
   | @app d Γ a b f x hf hx =>
-      exact apply_heq (value_ty std σ a) (value_ty std σ b) (hf v ρ η vars) (hx v ρ η vars)
+      exact apply_heq (value_ty std σ a) (value_ty std σ b) (hf ok.1 v ρ η vars) (hx ok.2 v ρ η vars)
   | @lam d Γ a b body ih =>
       apply lambda_heq (value_ty std σ a) (value_ty std σ b)
       intro x y hxy
-      apply ih (v.push a) (ρ.push y) (@HOL.extendBoundEnv _ N.families.toHOL _ _ _ x η)
+      apply ih ok (v.push a) (ρ.push y) (@HOL.extendBoundEnv _ N.families.toHOL _ _ _ x η)
       intro i
       cases i using Fin.cases with
       | zero => exact hxy

@@ -36,6 +36,8 @@ inductive Fam (O : TypeOps) (n : Nat) : Nat → Type where
   | op (q : QName) (k : Nat) (visible : O q = some k) (ext : q.thy ≠ "min") : Fam O n k
   | arg {k : Nat} (f : Fam O n (k + 1)) (a : Fam O n 0) : Fam O n k
 
+deriving instance DecidableEq for Fam
+
 abbrev Ty (O : TypeOps) (n : Nat) := Fam O n 0
 
 variable {O : TypeOps} {n m : Nat}
@@ -60,6 +62,8 @@ structure Scheme (O : TypeOps) where
   params : Nat
   type : Ty O params
   covers : ∀ i, i ∈ type.vars
+
+deriving instance DecidableEq for Scheme
 
 /-- One visible scheme per qualified constant. -/
 structure Signature (O : TypeOps) where
