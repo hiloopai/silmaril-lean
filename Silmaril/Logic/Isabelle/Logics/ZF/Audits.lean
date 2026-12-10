@@ -1,7 +1,8 @@
 module
 
 import Silmaril.Logic.Isabelle.Logics.ZF.Examples
-import Silmaril.Logic.Isabelle.Logics.IFOL.Thms
+import Silmaril.Logic.Isabelle.Logics.IFOL.Kripke.Thms
+import Silmaril.Logic.Isabelle.Logics.FOL.Comparison.Thms
 meta import Lean.Util.CollectAxioms
 
 /-! Check Lean dependencies separately from the Isabelle object axioms. -/
@@ -11,6 +12,10 @@ namespace Silmaril.Logic.Isabelle.Logics
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   let checked := [``IFOL.all_ex_eq, ``IFOL.not_ex_all_eq, ``IFOL.locallySound, ``IFOL.axioms_ne_bot,
+    ``IFOL.kripkeSound, ``IFOL.not_derives_test, ``IFOL.fol_derives_test, ``IFOL.axioms_lt_fol,
+    ``IFOL.modelExpansive, ``FOL.modelExpansive, ``ZF.modelExpansive, ``FOL.axioms_ne_bot, ``ZF.axioms_ne_bot,
+    ``FOL.ofUFOL_subst, ``FOL.toUFOL_subst, ``FOL.ofUFOL_injective, ``FOL.seq_to_ofUFOL,
+    ``FOL.toUFOL_derives, ``FOL.derives_ofUFOL_iff, ``FOL.nd_pure_iff, ``FOL.sat_expand_nd,
     ``IFOL.inclusion, ``IFOL.fragmentIso, ``IFOL.derives_iff, ``FOL.code, ``FOL.holds_subst,
     ``FOL.roundtrip, ``FOL.ufol_roundtrip, ``FOL.sat_iff, ``FOL.sound, ``FOL.sat_expandUFOL,
     ``FOL.ufolIso, ``FOL.derives_iff, ``FOL.fragmentIso,
