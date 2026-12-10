@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Isabelle.Institution.Examples
+import Silmaril.Logic.Isabelle.Institution.AxiomLattice.Examples
 meta import Lean.Util.CollectAxioms
 
 /-! Check the transitive Lean axioms of the principal constructions and results.
@@ -19,7 +19,19 @@ run_elab do
     ``HOL.entails_iff, ``HOL.derivable_sound, ``Examples.objectIdentity, ``Examples.boolSubst,
     ``Examples.specializeRefl,
     ``Examples.hol_derives_truth, ``Examples.pure_not_derives_truth, ``Examples.hol_not_derives_falsity]
-  for name in checked do
+  let lattice := [``AxiomFamily.declarations, ``AxiomFamily.generatedTheory, ``AxiomFamily.atSignature_eq,
+    ``AxiomFamily.admissions, ``AxiomFamily.modelEquiv_restrict, ``AxiomFamily.modelExpansive_iff,
+    ``AxiomFamily.admitted_iSup, ``AxiomFamily.admitted_iInf_of_closed,
+    ``AxiomFamily.generatedTheory_iInf_of_closed, ``AxiomFamily.generatedTheory_le_iff_entails,
+    ``AxiomFamily.consequences_le_iff, ``AxiomFamily.roomSys_map_component,
+    ``AxiomFamily.conservative_iff_modelExpansive,
+    ``AxiomFamily.semanticClosure_eq_iff, ``AxiomFamily.closed_iInf, ``AxiomFamily.closed_iSup,
+    ``AxiomFamily.familyClosureIso, ``AxiomFamily.familyClosureIso_hom_app,
+    ``instancesHom, ``derives_mem_sup, ``HOL.judgmentTests_lt, ``HOL.rooms_eq_of_between,
+    ``HOL.judgmentTests_isIso, ``HOL.models_sup_iff, ``Examples.standard_tests,
+    ``Examples.both_mem_join, ``Examples.both_not_mem_union, ``Examples.testsAsOne_admitted,
+    ``Examples.admitted_inf_strict, ``Examples.generatedTheory_inf_strict]
+  for name in checked ++ lattice do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

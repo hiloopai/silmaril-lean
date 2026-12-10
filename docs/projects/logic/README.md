@@ -13,6 +13,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
 
 - **[Logics and institutions](logic.md)** — HOL, Metamath, ZF/ZFC, arithmetic, proof
   translations and Hets-style development graphs.
+- **[Axiom inclusion and the Isabelle extension functor](axiom-lattices.md)** — Raw presentations,
+  closed theories, model restriction and two HOL instances with the semantics of four rule schemas.
 - **[The logic graph](../logic-graph.md)** — Registries of institutions, comorphisms, morphisms,
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic

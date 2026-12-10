@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Institution.AxiomFamily.Lattice.Defs
+public import Silmaril.Logic.Consequence.Semantic.Thms
 import Silmaril.Proofs.Logic.Institution.AxiomFamily.Lattice.Closure
 
 @[expose] public section
@@ -33,7 +34,7 @@ theorem atSignature_eq :
       (generatedTheory_mono I S).functor ⋙ Theory.Fiber.inclusion I S ⋙ Theory.institution I :=
   rfl
 
-/-- The signature maps of the extension act on the closed sets used by the fiber. -/
+/-- The theory fiber records a component of the pointwise closure. -/
 theorem generatedTheory_val :
     (generatedTheory I S A).val = (semanticClosure I A).obj S := rfl
 
@@ -109,6 +110,19 @@ theorem modelEquiv_restrict {A B : AxiomFamily I} (h : A ≤ B)
       Admission.reduct (admitted_antitone I S h) (modelEquiv I S B M) :=
   Subtype.ext (congrArg (fun f => f.obj M) (restrict_forget I S h))
 
+/-- An object can be lifted back through restriction exactly when it models the stronger axioms. -/
+theorem mem_range_restrict {A B : AxiomFamily I} (h : A ≤ B) (M : ((institution I A).obj S).Mod) :
+    M ∈ Set.range (component I S h).mod.obj ↔ (forget I S A).obj M ∈ admitted I S B :=
+  ⟨fun ⟨N, e⟩ => e ▸ (congrArg (fun f => f.obj N ∈ admitted I S B)
+      (restrict_forget I S h)).mpr (models_axioms I S N),
+   fun hM => ⟨model I B S _ hM, (modelEquiv I S A).injective (modelEquiv_restrict I S h _)⟩⟩
+
+theorem modelExpansive_iff {A B : AxiomFamily I} (h : A ≤ B) :
+    Corridor.ModelExpansive (component I S h) ↔ admitted I S A = admitted I S B :=
+  ⟨fun he => le_antisymm (fun M hM => (mem_range_restrict I S h (model I A S M hM)).mp (he _))
+      (admitted_antitone I S h),
+   fun he M => (mem_range_restrict I S h M).mpr (he.le (models_axioms I S M))⟩
+
 /-- Premises contribute another join in the same theory fiber. -/
 theorem entails_iff_mem_sup (Γ : Set (I.obj S).Sen) (φ : (I.obj S).Sen) :
     ((institution I A).obj S).Entails Γ φ ↔
@@ -134,6 +148,30 @@ theorem entails_mono {A B : AxiomFamily I} (h : A ≤ B) {Γ : Set (I.obj S).Sen
     {φ : (I.obj S).Sen} (d : ((institution I A).obj S).Entails Γ φ) :
     ((institution I B).obj S).Entails Γ φ :=
   (generatedTheory_le_iff_entails I S A B).mp (generatedTheory_mono I S h) Γ φ d
+
+/-- View the extended rooms in the inclusion lattice of consequence relations. -/
+def consequences : AxiomFamily I →o Consequence.System (Set (I.obj S).Sen) (I.obj S).Sen where
+  toFun X := (Consequence.roomSys.obj ((institution I X).obj S)).rel
+  monotone' _ _ h _ _ d := entails_mono I S h d
+
+theorem consequences_le_iff :
+    consequences I S A ≤ consequences I S B ↔ admitted I S B ⊆ admitted I S A :=
+  (generatedTheory_le_iff_entails I S A B).symm.trans (generatedTheory_le_iff I S A B)
+
+/-- The original family arrow induces precisely the identity translation on judgments. -/
+theorem roomSys_map_component {A B : AxiomFamily I} (h : A ≤ B) :
+    Consequence.roomSys.map (component I S h) =
+      Consequence.Translation.ofLE ((consequences I S).monotone h) :=
+  Consequence.Translation.ext
+    ((congrArg Set.image (component_sen I S h)).trans (funext Set.image_id)) (component_sen I S h)
+
+/-- For these canonical inclusions, reflection of semantic consequence also forces expansion. -/
+theorem conservative_iff_modelExpansive {A B : AxiomFamily I} (h : A ≤ B) :
+    Consequence.Translation.Conservative (Consequence.roomSys.map (component I S h)) ↔
+      Corridor.ModelExpansive (component I S h) := by
+  rw [roomSys_map_component, modelExpansive_iff]
+  apply (Consequence.Translation.ofLE_conservative_iff ((consequences I S).monotone h)).trans
+  rw [le_antisymm_iff, le_antisymm_iff, consequences_le_iff, consequences_le_iff, and_comm]
 
 /-- Equality of the room functors, including their maps along changes of signature. -/
 theorem institution_eq_of_semanticClosure_eq (h : semanticClosure I A = semanticClosure I B) :

@@ -75,7 +75,8 @@ theorem rooms_eq_of_between {A : Axioms} (lo : judgmentTests ≤ A) (hi : A ≤ 
 
 /-- The functor sends this strict syntactic inclusion to an isomorphism. -/
 theorem judgmentTests_isIso : IsIso (family.{u}.map (homOfLE judgmentTests_le)) :=
-  AxiomFamily.isIso_comorphism Pure.inst.{u} judgmentTests_le (closure_eq_of_between le_rfl judgmentTests_le)
+  AxiomFamily.isIso_comorphism Pure.inst.{u} judgmentTests_le
+    (closure_eq_of_between le_rfl judgmentTests_le)
 
 /-- Adding further axioms to HOL retains exactly the ordinary truth judgments satisfying them. -/
 theorem models_sup_iff (A : Axioms) {S : HolSig} (M : Pure.Model.{u} S) :

@@ -27,6 +27,9 @@ def instancesHom : CompleteLatticeHom (Set Pure.Formula) Axioms where
 /-- Two closed instances of the HOL schemas at every signature. -/
 def HOL.judgmentTests : Axioms where
   obj S := {HOL.truthTest S, HOL.reflectionTest S}
-  map _ _ h := h.imp (fun e => by subst_vars; rfl) (fun e => by subst_vars; rfl)
+  map _ _ := by
+    rintro (rfl | rfl)
+    · exact .inl rfl
+    · exact .inr rfl
 
 end Silmaril.Logic.Isabelle
