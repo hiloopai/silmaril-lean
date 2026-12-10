@@ -90,4 +90,64 @@ theorem alternate {x : Key} (f : Extension u v) (b : SavedBody u.runtime u.looku
     ∃ c, v.inlineAt x = some c ∧ c.expansion = b.expansion.map f.hom :=
   preserves true f b h (fun _ => safe)
 
+theorem family_map {F G} (f : Hom F G) (xs : FamilyTable F) (k : Key) :
+    (mapFamilies f xs).lookup k = (xs.lookup k).map (·.map f) := by
+  induction xs with
+  | nil => rfl
+  | cons head xs ih =>
+    obtain ⟨x, a⟩ := head
+    cases eq : k == x <;> simp [List.lookup_cons, mapFamilies, eq] at ih ⊢
+    exact ih
+
+theorem family {k : Key} (f : Extension u v) (b : Numeric.Family u.frag)
+    (h : u.familyAt k = some b) : v.familyAt k = some (b.map f.hom) := by
+  induction f with
+  | id | note | replace => exact h
+  | add =>
+    change (mapFamilies Hom.left _).lookup k = _
+    unfold World.familyAt at h
+    rw [family_map, h]
+    rfl
+  | install =>
+    change (mapFamilies Hom.left _ ++ mapFamilies Hom.right _).lookup k = _
+    unfold World.familyAt at h
+    rw [List.lookup_append, family_map, h]
+    rfl
+  | comp e f ih ig => exact ig _ (ih _ h)
+
+theorem extend_valid {w : World} {k : Key} (s : Scheme) (t : Body w.frag s)
+    (ok : w.validFamilies) (fresh : w.familyAt k = none) :
+    (w.extend k s t).validFamilies := by
+  have same : (w.extend k s t).families.map Prod.fst = w.families.map Prod.fst := by
+    simp only [World.extend, mapFamilies, List.map_map, Function.comp_def]
+  simp only [World.validFamilies, Bool.and_eq_true, List.all_eq_true, same,
+    Option.isNone_iff_eq_none] at ok ⊢
+  refine ⟨ok.1, ?_⟩
+  intro x hx
+  obtain ⟨a, ha, eq⟩ := List.mem_map.mp hx
+  have ne : x ≠ k := by
+    intro e
+    have absent := List.lookup_eq_none_iff.mp fresh a ha
+    simp [eq, e] at absent
+  obtain ⟨hk, hl⟩ := ok.2 x hx
+  exact ⟨hk, by simp [World.extend, ne, hl]⟩
+
+theorem family_key {w : World} (ok : w.validFamilies) {k f} (h : w.familyAt k = some f) :
+    validKey k ∧ w.lookup k = none := by
+  obtain ⟨l, r, eq, _⟩ := List.lookup_eq_some_iff.mp h
+  have mem : k ∈ w.families.map Prod.fst := by simp [eq]
+  simpa using List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 k mem
+
+theorem batch_valid {w : World} {F : Fragment} (names : Key → Option (Entry F))
+    (M : @Model w.types F) (generic : [TypeModel] → Model F)
+    (ok : w.compatibleNames names) : (w.batch names M generic).validFamilies := by
+  have same : (w.batch names M generic).families.map Prod.fst = w.families.map Prod.fst := by
+    simp only [World.batch, mapFamilies, List.map_nil, List.append_nil, List.map_map, Function.comp_def]
+  simp only [World.compatibleNames, World.validFamilies, Bool.and_eq_true, List.all_eq_true, same,
+    Option.isNone_iff_eq_none] at ok ⊢
+  refine ⟨ok.1.1, ?_⟩
+  intro x hx
+  obtain ⟨hk, hl⟩ := ok.1.2 x hx
+  exact ⟨hk, by simp [World.batch, ok.2 x hx, hl]⟩
+
 end Silmaril.Logic.Lem.Elaboration.Proofs

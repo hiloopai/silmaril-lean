@@ -271,7 +271,7 @@ private def certified (t : Surface.Target) (input : String) :=
 -- rule and the termination directive require different source nodes.
 private theorem recursion_owns (t : Surface.Target) : OwnsRelations (Recursion.Source.policy t) := by
   rintro _ _ _ _ _ _ _ _ _ (h | ⟨_, bad⟩)
-  · rcases h with (⟨_, _, _, _, _, _, eq, _⟩ | ⟨_, _, _, _, _, _, eq, _⟩) <;> cases eq
+  · cases Recursion.Source.policy_form h
   · exact bad.elim
 
 example (t : Surface.Target) : OwnsRelations ((Recursion.Source.policy t).union (policy t) rfl) :=

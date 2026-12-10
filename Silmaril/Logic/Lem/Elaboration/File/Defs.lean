@@ -67,9 +67,9 @@ def startScope (reg : Registry) (f : Surface.File) (name : String) : Scope :=
 as declarations of that file. All module entries still come from imports. -/
 def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : Scope :=
   let s := startScope reg f name
-  let cs := (w.rules.map Rules.builtins).getD []
-  let symbols := {types := cs.map fun c => (c.name, c) : Symbols}
-  {s with adapted := w.rules.isSome, builtins := cs.map (·.name),
+  let seed := (w.rules.map Rules.initialTypes).getD {}
+  let symbols : Symbols := {types := seed.types.map (fun c => (c.name, c)), typeBindings := seed.typeBindings}
+  {s with adapted := w.rules.isSome, builtins := seed.typeNames,
           visible := .table [] [] s.visible.modules symbols}
 
 /-- The interface and code of one checked file over its predecessors. -/

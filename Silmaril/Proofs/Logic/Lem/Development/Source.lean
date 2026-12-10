@@ -182,7 +182,7 @@ private theorem code_presents {jobs : List Elaboration.Job} {z : World}
     rcases List.mem_cons.mp h with eq | mem
     · cases eq
       let f := rest.extension.comp tail
-      refine ⟨_, sig, b, f, fresh, ok, f.lookup (c := ⟨sig.scheme, .inr .fresh⟩) (by simp [World.extend]), ?_⟩
+      refine ⟨_, sig, b, f, fresh.1, ok, f.lookup (c := ⟨sig.scheme, .inr .fresh⟩) (by simp [World.extend]), ?_⟩
       rw [← inclusion_hom P f base]
       exact (inclusion P f base).laws (Or.inr ⟨_, .fresh, rfl⟩)
     · exact ih base tail mem
