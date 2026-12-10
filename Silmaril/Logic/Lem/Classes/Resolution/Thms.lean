@@ -9,6 +9,10 @@ namespace Silmaril.Logic.Lem.Classes
 variable {F : Core.Fragment} {n k : Nat} {rs : List (Entry F)} {g : Goal n}
   {p q : Evidence F g}
 
+theorem Profile.Valid.parameters_perm {r : Profile} (h : r.Valid) :
+    (parameters r.spec.plain).Perm (List.range r.spec.plain.arity) :=
+  Proofs.parameters_perm h
+
 theorem matchArgs_eq_some_iff {s : Core.Scheme} {a : Core.Ty n}
     (hc : ∀ i : Fin s.arity, i.val ∈ parameters s) (σ : Fin s.arity → Core.Ty n) :
     matchArgs s a = some σ ↔ s.body.subst σ = a := Proofs.match_iff hc σ

@@ -279,4 +279,36 @@ theorem unique {mode : RoundingMode} {neg : Bool} {x : ℚ} {a b : Result (Decim
   dsimp only at ra rb
   split at ra <;> simp_all
 
+-- Any equivalent representation at a coarser quantum supplies a factor of ten.
+theorem divisible_of_coarser (n m : Number) (eq : m.value = n.value)
+    (lt : n.exponent < m.exponent) : n.coefficient % 10 = 0 := by
+  rw [← scale m n.exponent lt.le, Number.value] at eq
+  have hc : m.coefficient * 10 ^ (m.exponent - n.exponent).toNat = n.coefficient := by
+    exact_mod_cast mul_right_cancel₀ (power_positive _).ne' eq
+  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero
+    (show (m.exponent - n.exponent).toNat ≠ 0 by omega)
+  rw [← hc, hk, pow_succ, ← mul_assoc, Nat.mul_mod_left]
+
+theorem roundWith_finest (mode : RoundingMode) (neg : Bool) (x : ℚ) (hx : 0 ≤ x)
+    (b : Bool) (n : Number) (hn : F.Fits n)
+    (eq : (roundWith F mode neg x).value = .finite b n hn)
+    (m : Number) (hm : F.Fits m) (he : m.value = n.value) : n.exponent ≤ m.exponent := by
+  have full : Dense F n := by
+    let d := down F x
+    let u := if d.value = x then d else step F d
+    let r := choose mode neg x d u
+    have hr : r = d ∨ r = u := Std.pickBy_cases _ _ _ _ _ _ _
+    obtain ⟨_, hd, hu⟩ := neighbors F x hx
+    change (if h : F.Fits r then ⟨.finite neg r h, finiteFlags F x r.value⟩
+      else overflow F mode neg).value = .finite b n hn at eq
+    split at eq
+    · have rn : r = n := (Decimal.finite.inj eq).2
+      rw [← rn]
+      rcases hr with h | h <;> rw [h] <;> assumption
+    · have max : Dense F F.maxFinite := Or.inr (by cases F <;> decide +kernel)
+      unfold overflow at eq
+      dsimp only at eq
+      split_ifs at eq <;> cases eq <;> exact max
+  exact le_of_not_gt fun lt => (finer_lt F n m full hm.1 lt).ne he
+
 end Silmaril.Proofs.Numeric.Ieee754.Decimal

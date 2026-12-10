@@ -79,6 +79,15 @@ theorem Installed.unique {ps : List (Key × Profile)} {rs ts : List (Entry w.fra
     (hr : Installed w ps rs) (ht : Installed w ps ts) : rs = ts :=
   Proofs.table_unique hr ht
 
+/-- Every reported ordinary override has a preceding symbol of the same class.
+A previously declared tuple must have the new tuple’s arity. -/
+theorem Reports.previous {p old} (h : Reports w ctx p (some old)) :
+    ∃ (k : Elaboration.Key) (sym : w.frag.Const old.builder.lower),
+      (k, old) ∈ ctx.factories ∧ w.lookup k = some ⟨_, sym⟩ ∧
+      old.cls = p.cls ∧ old.isDefault = false ∧
+      (old.tupleArity = none ∨ old.tupleArity = p.tupleArity) :=
+  Proofs.reports_previous h
+
 theorem Reports.unique {p x y} (hx : Reports w ctx p x) (hy : Reports w ctx p y) : x = y :=
   Proofs.reports_unique hx hy
 

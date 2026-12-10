@@ -4,6 +4,7 @@ Start with the [two-file example](lem-elaboration.md). Parsing a library file,
 linking its imports, evaluating its claims and proving them in a target
 theory are separate tasks. The [coverage audit][audit] runs the file linker
 and the pinned compiler on the same roots for HOL4 and Isabelle/HOL.
+The [language and proof map](lem-coverage.md) gives the hypotheses behind each step.
 
 ## Link named sources
 
