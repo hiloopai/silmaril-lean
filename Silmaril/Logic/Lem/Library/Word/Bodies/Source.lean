@@ -71,6 +71,7 @@ theorem signature_checked : (d.signature d.inputs).toOption.isSome := by cases d
 def binding := (bindings d.inputs false).head (by cases d <;> exact List.cons_ne_nil _ _)
 
 def names : Operation → Namespace
+  | .listBits | .left | .right => padNames
   | .read | .readList => visible true
   | .write | .writeList => writeNames true
   | _ => visible false
@@ -115,18 +116,22 @@ variable (r : Recurrence)
 def name : Recurrence → String
   | .accumulator => "integerFromBoolListAux"
   | .digits => "boolListFromNatural"
+  | .padding => "boolListFrombitSeqAux"
 
 def inputs : Recurrence → List Surface.File
   | .accumulator => Text.integerFromBoolListAux.val
   | .digits => Text.boolListFromNatural.val
+  | .padding => Text.boolListFrombitSeqAux.val
 
 def binding : Recurrence → Recursion.Source.Binding
   | .accumulator => aux
   | .digits => digitBinding
+  | .padding => padBinding
 
 def names : Recurrence → Namespace
   | .accumulator => visible true
   | .digits => writeNames false
+  | .padding => padNames
 
 def lower (b : Recursion.Source.Binding) := functional (r.parent s t) r.names b r.ty
 
