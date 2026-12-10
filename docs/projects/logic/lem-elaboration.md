@@ -309,6 +309,21 @@ ranges and open body. `World.install_family` identifies a fresh batch
 entry. `Extension.family` preserves its map through any extension.
 `Extension.family_eval` preserves the runtime value for every assignment
 satisfying the ranges and every assignment of ordinary type parameters.
+`DevelopmentWith.validFamilies` and `family_key` prove that the keys
+are well formed, unique in the table and absent from ordinary lookup
+in every certified development. `Code.defn` requires freshness in both
+tables. An adapter can use `World.compatibleNames` to check an ordinary
+batch before choosing its interpretation. `World.batch_validFamilies`
+proves this suffices even for noncomputable predicate interpretations.
+
+`Build.install_origin` traces each installation to an active declaration
+at its lexical path, including inside nested modules. Pending registrations
+on a source `val` must preserve its primary and ASCII spellings.
+`Build.familySpec_origin` connects a successful metadata lookup to that
+source occurrence, its defining namespace, the actual installation job
+and the exact final family profile. This identifies the original declaration
+node and path. It makes no claim about uniqueness of source positions.
+
 The adapter still has to establish admission, instance selection, and
 the meaning of a definition. The generic linker neither solves ranges
 nor generates source meanings for arbitrary primitive families.

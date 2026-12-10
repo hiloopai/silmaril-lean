@@ -19,6 +19,7 @@ def check (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (
   let _ := w.types
   let _ := k.observations
   let R := p.config w.frame ns ps k
+  let ty := ty <|> literalHint w ns ps ls Γ src
   let element := match ty with
     | some (.list a) => some a
     | _ => ty.bind R.sets.element?

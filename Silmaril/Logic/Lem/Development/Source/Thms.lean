@@ -21,13 +21,44 @@ theorem inclusion_hom : (inclusion P e C).hom = e.hom :=
 theorem surjective (h : Covers P e C) : Function.Surjective (inclusion P e C).reduct :=
   Proofs.surjective P e C h
 
-/-- Pure definition extensions uniquely expand even an open imported environment. -/
+theorem stock_no_install (h : u.rules = none) : installs e = false :=
+  Proofs.stock_no_install e h
+
+/-- Ordinary definitions uniquely expand even open imports under combined rules. -/
+theorem no_install_bijective (h : installs e = false) : Function.Bijective (inclusion P e C).reduct :=
+  Proofs.no_install_bijective P e C h
+
 theorem stock_bijective (h : u.rules = none) : Function.Bijective (inclusion P e C).reduct :=
-  Proofs.stock_bijective P e C h
+  no_install_bijective P e C (stock_no_install e h)
 
 theorem stock_models (h : u.rules = none) (base : C.admitted = Set.range (generic u)) :
     (follow P e C).admitted = Set.range (generic v) :=
   Proofs.stock_models P e C h base
+
+theorem runtime_reduct : (runtime v).reduct e.hom = runtime u :=
+  Proofs.runtime_reduct e
+
+/-- The designated runtime expands precisely when the initial contract admits it. -/
+theorem runtime_admitted : runtime v ∈ (follow pinned e C).admitted ↔ runtime u ∈ C.admitted :=
+  Proofs.runtime_admitted e C
+
+/-- After any pinned installation, the final model class is a singleton
+or empty, according to the starting contract. -/
+theorem installed_models (yes : installs e = true) (N : Interpretation v.frag) :
+    N ∈ (follow pinned e C).admitted ↔ runtime u ∈ C.admitted ∧ N = runtime v :=
+  Proofs.installed_models e C yes N
+
+theorem pinned_injective : Function.Injective (inclusion pinned e C).reduct :=
+  Proofs.pinned_injective e C
+
+/-- Exact coverage across a history with any number of pinned installations. -/
+theorem pinned_range (M : (Signature.mk u C).Model) :
+    M ∈ Set.range (inclusion pinned e C).reduct ↔ installs e = false ∨ M.val = runtime u :=
+  Proofs.pinned_range e C M
+
+theorem pinned_bijective_iff : Function.Bijective (inclusion pinned e C).reduct ↔
+    installs e = false ∨ C.admitted ⊆ {runtime u} :=
+  Proofs.pinned_bijective_iff e C
 
 theorem pinned_models (base : C.admitted = {runtime u}) :
     (follow pinned e C).admitted = {runtime v} :=
@@ -36,7 +67,7 @@ theorem pinned_models (base : C.admitted = {runtime u}) :
 /-- In the designated runtime even adapter installations expand uniquely. -/
 theorem pinned_bijective (base : C.admitted = {runtime u}) :
     Function.Bijective (inclusion pinned e C).reduct :=
-  Proofs.pinned_bijective e C base
+  (pinned_bijective_iff e C).mpr (.inr base.subset)
 
 theorem no_laws {F : Fragment} (A : Set (Interpretation F)) :
     (Contract.mk A ∅).admitted = A :=
@@ -135,6 +166,15 @@ theorem native_iff {a : Elaboration.DevelopmentWith r I fs} {k : Key} (n : Shall
     named a k = some (assertion n.claim) ∧
       (n.Holds ↔ (plain.room (adapted a)).Entails ∅ (assertion n.claim)) :=
   ⟨congrArg (Option.map assertion) n.found, (adapted_valid a n.claim).symm⟩
+
+/-- A native proof or refutation transfers to any room covering the pinned model. -/
+theorem native_target_iff {d : Elaboration.DevelopmentWith r I fs} {k : Key}
+    (n : Shallow.NamedClaim d k) {R : Institution.Room}
+    (c : Institution.Corridor (plain.room (adapted d)) R) (cover : c.ModelExpansive) :
+    n.Holds ↔ R.Entails ∅ (c.sen (assertion n.claim)) := by
+  have h := ((native_iff n).2).trans (c.entails_map_iff cover ∅ _)
+  rw [Set.image_empty] at h
+  exact h
 
 /-- A proved observation of the linker's own runtime decides validity at
 this key in the pinned model. In particular a false result refutes validity. -/

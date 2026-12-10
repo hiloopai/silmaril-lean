@@ -158,6 +158,11 @@ def World.validFamilies (w : World) : Bool :=
   let keys := w.families.map Prod.fst
   decide keys.Nodup && keys.all fun k => validKey k && (w.lookup k).isNone
 
+/-- Check a batch of ordinary names before choosing their implementation.
+No private or public slot may overlap a numeric family. -/
+def World.compatibleNames {F : Fragment} (w : World) (names : Key → Option (Entry F)) : Bool :=
+  w.validFamilies && (w.families.map Prod.fst).all (fun k => (names k).isNone)
+
 /-- Change expansion at exactly one canonical key. The symbol, runtime,
 original definition and metadata are untouched. -/
 def World.replace (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) : World :=

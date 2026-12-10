@@ -27,7 +27,8 @@ inductive Code : World → List Job → World → Type 1 where
   | done (w) : Code w [] w
   | defn {w v k ns spec e jobs} (sig : Signature)
       (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
-      (agreement : Admitted w ns e.val spec sig term.term) (fresh : w.lookup k = none)
+      (agreement : Admitted w ns e.val spec sig term.term)
+      (fresh : w.lookup k = none ∧ w.familyAt k = none)
       (rest : Code (w.extend k sig.scheme term.term) jobs v) :
       Code w (.definition k ns spec e :: jobs) v
   | claim {w v k ns kind e jobs} (term : Checked w ns [] [] Fin.elim0 e.val .bool)
@@ -38,7 +39,7 @@ variable {w v u : World} {jobs : List Job}
 def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
   | .install i _ rest => i.extension.comp rest.extension
   | .done _ => .id _
-  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh) rest.extension
+  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh.1) rest.extension
   | .claim _ rest => rest.extension
 
 /-- Keep the source scope and checked body at the point of declaration. -/

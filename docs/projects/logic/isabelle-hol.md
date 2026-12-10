@@ -44,6 +44,12 @@ file is a separate executable check.
 
 ## Write a checked object judgment
 
+The [Isabelle quotation interface](isabelle-quotations.md) accepts typed
+binders and named variables. For example,
+`isa%[S; p :: bool := 1, q :: bool := 0 | Trueprop (p = q ⟶ p ⟶ q)]`
+builds the same certificate as `transport` below. The individual
+constructors remain useful when composing existing certificates.
+
 ```lean
 module
 import Silmaril.Logic.Isabelle.HOL.Native.Derivation

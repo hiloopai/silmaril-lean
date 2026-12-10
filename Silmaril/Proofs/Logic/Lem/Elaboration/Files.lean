@@ -35,7 +35,7 @@ theorem code_defines {jobs : List Job} (code : Code w jobs v) (tail : Extension 
   | defn sig b agrees fresh rest ih =>
     rcases List.mem_cons.mp h with eq | mem
     · cases eq
-      exact defines_add sig b agrees fresh (rest.extension.comp tail)
+      exact defines_add sig b agrees fresh.1 (rest.extension.comp tail)
     · exact ih tail mem
 
 variable {target : Surface.Target} {reg out : Registry} {fs : List Surface.File}
@@ -48,6 +48,22 @@ theorem definitions (files : Files target reg w fs out v) (h : Job.definition k 
     rcases List.mem_append.mp h with h | h
     · exact code_defines a.code rest.extension h
     · exact ih h
+
+private theorem code_valid {jobs} (code : Code w jobs v) (ok : w.validFamilies) :
+    v.validFamilies := by
+  induction code with
+  | done => exact ok
+  | claim _ _ ih => exact ih ok
+  | defn _ _ _ fresh _ ih => exact ih (extend_valid _ _ ok fresh.2)
+  | install i supplied _ ih =>
+    have families := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp supplied).1).2
+    exact ih (Bool.and_eq_true_iff.mp families).1
+
+theorem files_valid (files : Files target reg w fs out v) (ok : w.validFamilies) :
+    v.validFamilies := by
+  induction files with
+  | nil => exact ok
+  | cons a _ ih => exact ih (code_valid a.code ok)
 
 private theorem installed {s d p} (i : CheckedInstallation w s d p)
     (ok : p.provided s w i.world) (tail : Extension i.world z) : Installed z s d p := by

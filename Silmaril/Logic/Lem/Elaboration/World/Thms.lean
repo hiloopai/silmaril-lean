@@ -95,4 +95,15 @@ theorem Extension.family_eval (f : Extension w v) (b : Numeric.Family w.frag)
     v.runtimeAt f.types_eq _ ((b.map f.hom).symbol ν ok) δ = w.runtime _ (b.symbol ν ok) δ :=
   @Numeric.Family.eval_map _ _ w.types b f.hom _ _ f.runtime_reduct ν ok δ
 
+/-- A batch of ordinary names can preflight family collisions independently
+of the reference and executable interpretations. -/
+theorem World.batch_validFamilies {F : Fragment} (names : Key → Option (Entry F))
+    (M : @Model w.types F) (generic : [TypeModel] → Model F)
+    (ok : w.compatibleNames names) : (w.batch names M generic).validFamilies :=
+  Proofs.batch_valid names M generic ok
+
+theorem World.family_key (ok : w.validFamilies) {k f} (found : w.familyAt k = some f) :
+    validKey k ∧ w.lookup k = none :=
+  Proofs.family_key ok found
+
 end Silmaril.Logic.Lem.Elaboration

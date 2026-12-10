@@ -96,6 +96,7 @@ private theorem range {b : Binder} {d : Domain M l.ctx a} {p : Pat M a}
   | name => exact noneNeeded fun _ => .name
   | list x hp => exact (one x).map fun _ hx => .list hx hp
   | set x hp => exact (one x).map fun _ hx => .set hx hp
+  | finite hd xs hp => exact (items xs).map fun _ hx => .finite hd hx hp
 
 private theorem query {seen : List String} {bs : List Binder} {q : Query a}
     (h : QueryOf R (linkedChild w ns ps) l seen bs q e) :
@@ -122,6 +123,7 @@ theorem premises {node : Surface.ExprNode} (h : From R (linkedChild w ns ps) l n
     | neg op x => exact (one x).map fun _ hx => .neg op hx
     | binary op x y => exact (one x).both (one y) fun _ hx hy => .binary op hx hy
     | list xs => exact (items xs).map fun _ hx => .list hx
+    | empty => exact noneNeeded fun _ => .empty
     | set xs => exact (items xs).map fun _ hx => .set hx
     | quant nonempty q => exact (query q).map fun _ hq => .quant nonempty hq
     | collect nonempty q => exact (query q).map fun _ hq => .collect nonempty hq

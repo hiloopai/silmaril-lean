@@ -1,0 +1,92 @@
+module
+
+public import Silmaril.Logic.Lem.Directives.Linker.Declaration
+
+/-! # Directive policy for the shared Lem linker -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Directives.Linker
+open Elaboration
+
+/-- Administrative settings may precede the definition of a specified
+local value. The canonical key must match that pending signature. -/
+def known (w : Frame) (s : Scope) (sym : Subject) : Bool :=
+  match sym.kind with
+  | .function => (w.lookup sym.key).isSome || s.pending.any fun (x, _) => s.key x == sym.key
+  | .ty | .mod => true
+  | .field => false
+
+def moduleRename (t : Surface.Target) : Surface.DeclNode → Bool
+  | .directive (.renameModule ts _) | .directive (.rename ts .mod ..) => raw t ts
+  | _ => false
+
+def renameFree (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (sym : Subject) : Bool :=
+  let previous := match d with
+    | .directive (.rename _ .mod p _) =>
+      sources s.visible p sym.key ++ within s.visible (components p) sym.key
+    | _ => annotations s.visible sym.key
+  sym.kind != .mod || !(previous.any (moduleRename t))
+
+/-- Administrative jobs and checked type representations must preserve the frame. -/
+inductive Preserves (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.Decl) :
+    Publication → Frame → Prop where
+  | spec {x y sig} : Plans t s d.val (.spec x y sig) → Preserves t w s d (specPub x y sig) w
+  | typeRep {k} : Plans t s d.val (.typeRep k) → Preserves t w s d (annotateKey k) w
+  | ignore : Plans t s d.val .ignore → Preserves t w s d {} w
+  | metadata {sym op} : Plans t s d.val (.admin sym op) → known w s sym →
+      renameFree t s d.val sym → Preserves t w s d (adminPub sym op) w
+
+/-- A stored symbol in the resulting frame must mean the value of the
+original closed, typed RHS in the preceding frame at every assignment. -/
+def Denotes (w v : Frame) (key : Key) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
+  ∃ (e : v.types = w.types) (c : v.frag.Const sig.scheme), v.lookup key = some ⟨sig.scheme, c⟩ ∧
+    v.runtimeAt e sig.scheme c = @Core.Term.value _ w.types _ _ w.runtime b
+
+def premise (w : Frame) (s : Scope) (sig : Signature) (e : Surface.Expr) (b : Body w.frag sig.scheme) :
+    DeclPremise w.frag := ⟨s.visible, sig.params, [], Fin.elim0, e.val, sig.result, b⟩
+
+/-- One closed RHS judgment, checked against the preceding lexical scope.
+The replacement case retains the whole frame, including symbol identity. -/
+inductive Installs (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.Decl) :
+    Publication → Frame → List (DeclPremise w.frag) → Prop where
+  | fresh {x count rhs sig v} (b : Body w.frag sig.scheme) :
+      Plans t s d.val (.template (s.key x) (some x) count rhs) →
+      w.lookup (s.key x) = none → count ≤ arity sig.result →
+      (s.pending.lookup x = none ∨ s.pending.lookup x = some sig) →
+      Denotes w v (s.key x) sig b →
+      Installs t w s d (templatePub (s.key x) (some x)) v [premise w s sig rhs b]
+  | replace {k count rhs sig} (b : Body w.frag sig.scheme) :
+      Plans t s d.val (.template k none count rhs) → count ≤ arity sig.result →
+      Denotes w w k sig b →
+      Installs t w s d (templatePub k none) w [premise w s sig rhs b]
+
+/-- A source template in the final development. Its body still lowers
+in the original scope and implements the symbol for every assignment. -/
+def Realized (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (p : Publication)
+    (v : World) : Prop :=
+  ∃ k x count rhs, TemplateAt t s d k x count rhs ∧ p = templatePub k x ∧
+    ∃ (sig : Signature) (b : Body v.frag sig.scheme),
+      count ≤ arity sig.result ∧ Lowers v s.visible sig.params [] Fin.elim0 rhs.val sig.result b.erase ∧
+      Denotes v.frame v.frame k sig b
+
+def rules (t : Surface.Target) : Rules where
+  target := t
+  reserved ns e := inlineHead t ns [] e
+  expression := Unfold t
+  step := Apply t
+  declaration := Preserves t
+  declarationStep := Installs t
+
+/-- For inversion of a composed policy on one source node. Other components
+may have arbitrarily many expression rules and unrelated declaration rules. -/
+structure Accounts (t : Surface.Target) (r : Rules) (d : Surface.DeclNode) : Prop where
+  direct : ∀ {w s l p v}, r.declaration w s ⟨l, d⟩ p v → Preserves t w s ⟨l, d⟩ p v
+  step : ∀ {w s l p v cs}, r.declarationStep w s ⟨l, d⟩ p v cs → Installs t w s ⟨l, d⟩ p v cs
+
+theorem Accounts.self {t d} : Accounts t (rules t) d := ⟨fun h => h, fun h => h⟩
+
+theorem Accounts.union {t d r q} (hr : Accounts t r d) (hq : Accounts t q d)
+    (eq : r.target = q.target) : Accounts t (r.union q eq) d :=
+  ⟨fun h => h.elim hr.direct hq.direct, fun h => h.elim hr.step hq.step⟩
+
+end Silmaril.Logic.Lem.Directives.Linker

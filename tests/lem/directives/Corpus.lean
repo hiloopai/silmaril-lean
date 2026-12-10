@@ -3,6 +3,10 @@ module
 public import Lean.Data.Json
 public import Silmaril.Logic.Lem.Directives.Tests
 meta import Silmaril.Logic.Lem.Directives.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Tests
+meta import Silmaril.Logic.Lem.Directives.Linker.Tests
+import Silmaril.Logic.Lem.Library.Adapter.Defs
+meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! Replay directive processing against resolution snapshots from pinned Lem. -/
 
@@ -72,6 +76,20 @@ private def checkConst (file : File) (slots : Slots) : IO Unit := do
   unless (← checked (Directives.Tests.testConst sig i)) && h.val.source?.isNone do
     throw <| IO.userError "const expansion or foreign override failed"
 
+open Elaboration Directives.Linker in
+private def checkDebug (t : Surface.Target) (src : String) : Check Bool :=
+  let D := Library.Scalar.types Core.TypeModel.unit
+  let combo := (adapter t D).combine (Library.Adapter.adapter t Core.TypeModel.unit) rfl
+  let client := "open import Debug let inline keep a b = a
+    assert p : keep true (print_endline \"ok\")
+    assert q : keep false (print_string \"ok\")"
+  (linkSourcesWith _ D combo.hooks [("probe.lem", client), ("debug.lem", src)]).map fun b => Id.run do
+    let some file := b.development.exports.lookup "Debug" | return false
+    let settings := presentation file.exports t ⟨.mod, ["Debug"]⟩
+    return settings.renamed == some "Lem_debug" &&
+      b.development.claims.map (·.run) == [true, false] &&
+      b.development.claims.all fun c => c.term.erase matches .bool _
+
 private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Event)) : IO Nat := do
   if ds.length != rows.length then
     throw <| IO.userError s!"{file.filename} declaration counts {ds.length} vs {rows.length}"
@@ -90,7 +108,20 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
         let next ← checked (Slot.install t sym (slots.getD (t, sym) {}) u)
         slots := slots.insert (t, sym) next
         installed := installed + 1
-  if file.filename == "library/function.lem" then checkConst file slots
+  if file.filename == "library/bool.lem" then
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (Directives.Linker.Tests.checkBool target file.source) do
+        throw <| IO.userError s!"Bool.lem representations failed for {repr target}"
+  if file.filename == "library/debug.lem" then
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (checkDebug target file.source) do
+        throw <| IO.userError s!"Debug.lem failed through the linker for {repr target}"
+  if file.filename == "library/function.lem" then
+    checkConst file slots
+    let block := String.intercalate "\n" ((file.source.splitOn "\n").drop 6)
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (Directives.Linker.Tests.checkFunction target block) do
+        throw <| IO.userError s!"Function.lem lines 7–78 failed through the linker for {repr target}"
   return installed
 
 private def inspect (directory : System.FilePath) (path : String)

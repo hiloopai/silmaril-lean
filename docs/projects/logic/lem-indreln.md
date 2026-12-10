@@ -115,6 +115,35 @@ the upstream `tc2` scheme. The common linker currently rejects inactive
 groups with generated symbols. External backend execution and general
 source pattern matching on witnesses remain outside this adapter.
 
+### Logical interpretation of predicate-only groups
+
+Import [`Source.Adapter.Logical.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean)
+and select `Indreln.Source.Adapter.logical` in a noncomputable
+development. It has the same arguments and policy as `adapter`.
+`logicalHooksIn` accepts the same rule inclusion as `hooksIn`.
+Both routes use `checkBatch` to check the active declaration, typed
+positive rules and entire publication.
+
+For a group without generated symbols, `logicalModel` interprets each
+quantified Core declaration in full function spaces. `least_eq_logical`
+identifies this table with the characteristic functions of the least
+rule-closed family. It needs neither decidable argument equality nor
+a terminating search. `Program.package_eq_logical` proves agreement
+of the entire primitive tables whenever an executable program exists.
+For a group requesting any witness, checker or function,
+`logical_generated` proves equality with the ordinary installer,
+including all failures. Both routes satisfy `source_relations`.
+
+`checkPlainJob` runs on a checked prefix and a planned declaration.
+Success carries a proof that `Elaboration.compileWith` on that job
+with the logical hooks succeeds, for any fuel and realizer.
+`Batch.logical_provided` proves that each advertised key and pending
+signature is supplied. The file tests certify the [upstream `tc`
+and `tc2` declarations][tc] as separate sources, including the
+preceding `val tc2`. They build evidence of a typed development for
+each prover target. This check neither evaluates the polymorphic
+predicates nor certifies the rest of `basic_defs.lem`.
+
 ## From a Lem declaration to a block
 
 The [Lem manual §7.6](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#inductive-relation-definitions)

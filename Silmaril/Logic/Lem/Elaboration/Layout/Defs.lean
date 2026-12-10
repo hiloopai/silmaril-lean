@@ -70,10 +70,19 @@ def requiresAdapter : Surface.DeclNode → Bool
   | .backendModules .. | .value (.inline ..) | .value (.transform ..) | .value (.recursive ..) => true
   | _ => false
 
+/-- Adapters may lower a signature, but a pending specification on a
+source val must retain its primary and ASCII spellings. -/
+def Publication.matchesSpec (p : Publication) : Surface.DeclNode → Bool
+  | .spec n ascii _ =>
+    p.pending.all (fun (x, y, _) => x == n.val && y == ascii) &&
+    p.pendingFamily.all (fun (x, y, _) => x == n.val && y == ascii)
+  | _ => true
+
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
-      p.valid s = true → Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
+      p.valid s = true → p.matchesSpec d = true →
+      Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
       Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []

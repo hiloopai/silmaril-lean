@@ -1,0 +1,97 @@
+module
+
+public import Silmaril.Logic.Lem.Directives.Linker.Agreement
+public import Silmaril.Logic.Lem.Directives.Linker.Defs
+
+/-! # Checking inline uses with the enclosing linker's expression hooks -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Directives.Linker
+open Core Elaboration
+
+variable {target : Surface.Target} {r : Rules} {w : World} {ns : Namespace}
+  {ps ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- The ordinary global is the comparison term. The stored body must
+implement this very symbol at its entire scheme. -/
+def unfoldRef (inc : (rules target).Included r) (hr : w.rules = some r)
+    {p : Surface.Path} {key : Key} (hl : ls.finIdxOf? p.root.val = none)
+    (hk : ns.Resolves (components p) key) (mark : marked target ns p key)
+    (ref : Ref w.frag ps.length) (h : w.lookup key = some ⟨ref.scheme, ref.sym⟩)
+    (b : Body w.frag ref.scheme)
+    (eq : @Term.value _ w.types _ _ w.runtime b = w.runtime _ ref.sym) :
+    Checked w ns ps ls Γ (.ident p) ref.type :=
+  letI := w.types
+  let v := insertBody (Γ := Γ) ref b
+  let ok : Same w.frame v (.global ref) := eval_insertBody w.runtime ref b eq
+  let rule := Unfold.global (w := w.frame) (ps := ps) ref v hl hk mark h ok
+  Checked.adapt v hr (inc.2.1 _ _ _ _ _ _ _ _ rule)
+
+def contract (inc : (rules target).Included r) (hr : w.rules = some r)
+    {f x : Surface.Expr} {a b : Ty ps.length}
+    (mark : inlineHead target ns ls f.val)
+    (fn : Checked w ns ps ls Γ f.val (.arr a b)) (arg : Checked w ns ps ls Γ x.val a) :
+    Checked w ns ps ls Γ (.app f x) b :=
+  letI := w.types
+  let v := Inline.apply fn.term arg.term
+  let ok : Same w.frame v (.app fn.term arg.term) :=
+    fun δ => Inline.eval_apply w.runtime δ fn.term arg.term
+  let rule := Apply.app (w := w.frame) (ps := ps) (f := f) (x := x) fn.term arg.term v mark ok
+  Checked.adaptStep v [fn.premise, arg.premise] hr (inc.2.2.2 _ _ _ _ _ _ _ _ _ rule)
+    (by simpa [Checked.premise] using And.intro fn.lowers arg.lowers)
+
+def hintExpr (w : World) (ns : Namespace) (ls : List String) (e : Surface.Expr) :=
+  resolveExpr (ordinaryWorld w) ns (4 * e.span.stop.offset + 1) ls e
+
+/-- Joint inference handles nested, partial and higher-order applications,
+including polymorphic arguments whose types neither child determines alone. -/
+def arrowHint (w : World) (ns : Namespace) (ps ls : List String)
+    (Γ : Ctx ps.length ls.length) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :
+    Option (Ty ps.length × Ty ps.length) := do
+  let u ← hintExpr w ns ls ⟨x.span, .app f x⟩
+  let ⟨b, t⟩ ← checkResolved Γ u hint
+  match t.term with
+  | .app (a := a) .. => return (a, b)
+  | _ => none
+
+/-- Marked arguments prevent joint inference from translating the whole
+application directly. Look through application spines and grouping only.
+The enclosing policy still checks each child. -/
+def hasInline (t : Surface.Target) (ns : Namespace) (ls : List String) : Surface.ExprNode → Bool
+  | .app f x => hasInline t ns ls f.val || hasInline t ns ls x.val
+  | .typed e _ | .paren e | .block e => hasInline t ns ls e.val
+  | .ident p => inlineHead t ns ls (.ident p)
+  | _ => false
+
+/-- Recover hints for an ordinary function taking an inline argument
+(e.g. `uncurry const`). This emits an ordinary application, without beta
+contraction or a new adapter rule. -/
+def ordinaryApp (t : Surface.Target) (go : Recur w ns ps) (ls : List String)
+    (Γ : Ctx ps.length ls.length) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :
+    Option (Check (Synth w ns ps ls Γ (.app f x))) := do
+  guard (hasInline t ns ls (.app f x))
+  let (a, b) ← arrowHint w ns ps ls Γ f x hint
+  return do
+    let fn ← requireType f.span (.arr a b) (← go ls Γ f (some (.arr a b)))
+    let arg ← requireType x.span a (← go ls Γ x (some a))
+    return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+
+def application (inc : (rules target).Included r) (hr : w.rules = some r)
+    (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
+    (f x : Surface.Expr) (hint : Option (Ty ps.length)) (mark : inlineHead target ns ls f.val) :
+    Check (Synth w ns ps ls Γ (.app f x)) := do
+  let check (e : Surface.Expr) (a : Ty ps.length) : Check (Checked w ns ps ls Γ e.val a) := do
+    requireType e.span a (← go ls Γ e (some a))
+  if let some (a, b) := arrowHint w ns ps ls Γ f x hint then
+    return ⟨b, contract inc hr mark (← check f (.arr a b)) (← check x a)⟩
+  if let some u := hintExpr w ns ls f then
+    if let some head := Inference.infer Γ u.val then
+      if !head.type.vars.isEmpty then
+        let ⟨a, arg⟩ ← go ls Γ x none
+        let some b := appliedType Γ u.val a hint
+          | reject f.span "undetermined inline application type"
+        return ⟨b, contract inc hr mark (← check f (.arr a b)) arg⟩
+  let ⟨.arr a b, fn⟩ ← go ls Γ f none | reject f.span "applied a non-function"
+  return ⟨b, contract inc hr mark fn (← check x a)⟩
+
+end Silmaril.Logic.Lem.Directives.Linker
