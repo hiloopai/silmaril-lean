@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Defs
+public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 import Silmaril.Proofs.Logic.Lem.Recursion.Spine.Ordered.Constant
 
 /-! # Recognizing and checking the original ordered clauses -/
@@ -65,6 +66,68 @@ def checkPair (go : Elaboration.Recur w s.visible ps) (d : PairShape s src) (a b
       simp [Template.premises, he]
       rintro _ (rfl | rfl | rfl) <;> first | exact c.lowers | exact z.lowers | exact u.lowers⟩
 
+def anonymous? : (i : Surface.Span) → (p : Surface.PatternNode) → (b : Bool) →
+    Option (PLift (Anonymous ⟨i, p⟩ b))
+  | _, .list [], false => some ⟨.nil⟩
+  | _, .cons ⟨_, .wild⟩ ⟨_, .wild⟩, true => some ⟨.cons⟩
+  | _, .paren ⟨j, q⟩, b => (anonymous? j q b).map fun h => ⟨.paren h.down⟩
+  | _, _, _ => none
+  termination_by structural _ p _ => p
+
+def testsPair? (p : Surface.Pattern) (l r : Bool) : Option (PLift (TestsPair p l r)) := do
+  match h : p.val with
+  | .tuple [u, v] =>
+    let ⟨hu⟩ ← anonymous? u.span u.val l
+    let ⟨hv⟩ ← anonymous? v.span v.val r
+    return ⟨u, v, h, hu, hv⟩
+  | _ => none
+
+def matrixShape (w : World) (s : Scope) (src : Source.Binding) (t : Ty ps.length) :
+    Check (Σ a b, Σ l : Focus a t, Σ r : Focus b t, MatrixShape s src l.index r.index) := do
+  let span := src.body.span
+  match fn : src.head, tree : src.body.val with
+  | .function f args, .cases (some e) [(p, nn), (q, nc), (k, cn), (m, cc)] =>
+    let some ⟨hp⟩ := testsPair? p false false | reject p.span "expected two empty lists"
+    let some ⟨hq⟩ := testsPair? q false true | reject q.span "expected empty and nonempty list tests"
+    let some ⟨hk⟩ := testsPair? k true false | reject k.span "expected nonempty and empty list tests"
+    match scr : e.val, row : m.val with
+    | .tuple [i, j], .tuple [u, v] =>
+      if w.rules.any (fun rule => [e, i, j].any (fun u => rule.reserved s.visible u.val)) then
+        reject span "reserved expression in recursive match"
+      match hi : ident i, hj : ident j, hu : u.val, hv : v.val with
+      | some l, some r, .cons x xs, .cons y ys =>
+        let find := fun z => focus? t ((args.map param).idxOf (some z))
+        let some ⟨a, left⟩ := find l | reject span "expected a left list parameter"
+        let some ⟨b, right⟩ := find r | reject span "expected a right list parameter"
+        match ht : param xs with
+        | some tl =>
+          if ok : args[left.index]?.bind param = some l ∧ args[right.index]?.bind param = some r ∧
+              left.index ≠ right.index ∧ Binders s (Source.name src) (args ++ [x, xs, y, ys]) then
+            return ⟨a, b, left, right, args, x, tl, y, ys, nn, nc, cn, cc, ⟨f, fn⟩,
+              ⟨e, i, j, l, r, p, q, k, m, tree, scr, hi, hj, ok.1, ok.2.1, ok.2.2.1,
+                hp, hq, hk, u, v, xs, row, hu, hv, ht, ok.2.2.2⟩⟩
+          else reject span "expected distinct list parameters and variable binders"
+        | none => reject xs.span "expected a tail variable"
+      | _, _, _, _ => reject m.span "expected two parameters and a final pair of cons patterns"
+    | _, _ => reject span "expected a pair of parameters and a pair of patterns"
+  | _, _ => reject span "expected all four list constructor pairs"
+
+def checkMatrix (go : Elaboration.Recur w s.visible ps) (left : Focus a t) (right : Focus b t)
+    (d : MatrixShape s src left.index right.index) : Check (Checked w s src ps t) := do
+  let fn := Source.name src
+  let arm := fun e => (bindParameters go d.args.length [fn] (one t) (d.rhs e) (some t)).bind
+    (Elaboration.requireType e.span t)
+  let nn ← arm d.nn
+  let nc ← arm d.nc
+  let cn ← arm d.cn
+  let st := Ty.arr a (branch b t)
+  let cc ← Elaboration.requireType d.cc.span st
+    (← bindParameters go (3 + d.args.length) [fn, d.tl] (rowCtx a t) d.step (some st))
+  return ⟨a, .matrix left right d nn.term nc.term cn.term cc.term, by
+    simp [Template.premises]
+    rintro _ (rfl | rfl | rfl | rfl) <;>
+      first | exact nn.lowers | exact nc.lowers | exact cn.lowers | exact cc.lowers⟩
+
 def nestedShape (w : World) (s : Scope) (src : Source.Binding) : Check (NestedShape s src) := do
   let span := src.body.span
   match fn : src.head, tree : src.body.val with
@@ -117,6 +180,9 @@ def handles (src : Source.Binding) : Bool :=
 def checkTemplate (src : Source.Binding) (go : Elaboration.Recur w s.visible ps) (t : Ty ps.length) :
     Check (Checked w s src ps t) := do
   match src.body.val with
+  | .cases (some ⟨_, .tuple _⟩) [_, _, _, _] =>
+    let ⟨_, _, l, r, d⟩ ← matrixShape w s src t
+    checkMatrix go l r d
   | .cases (some ⟨_, .tuple _⟩) _ =>
     let d ← pairShape w s src
     match h : t with

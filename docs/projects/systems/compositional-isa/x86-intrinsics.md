@@ -368,3 +368,41 @@ sequential sum nor an FMA chain is substituted for the specified reduction.
 lake build --wfail +Silmaril.X86.Intrinsics.Horizontal.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Horizontal.Examples
 ```
+
+### Scalar reduction sequences
+
+[Reduction.Defs](../../../../Silmaril/X86/Intrinsics/Reduction/Defs.lean)
+models the 124 `reduce_*` sequences in the
+[Intel Intrinsics Guide 3.6.9](https://www.intel.com/content/dam/develop/public/us/en/include/intrinsics-guide/data-latest.xml)
+(SHA-256 `6762a50652a35ef663fd532ed83b789d19bbc2ac7e94b1771f19d666d96c2c30`).
+The iform count excludes these multi-instruction sequences.
+
+| Elements | Width and Guide prerequisite | Operations |
+| --- | --- | --- |
+| epi8/16, epu8/16 | XMM/YMM, AVX512BW + VL | `words` add, mul, and, or, signed/unsigned min/max |
+| epi32/64, epu32/64 | ZMM, AVX512F | Same |
+| PS/PD | ZMM, AVX512F | `fp` add, mul, min, max |
+| PH | AVX512_FP16, add VL for XMM/YMM | Same, unmasked |
+
+Each stage pairs corresponding slots of the low and high halves using
+`Vec.gather` and `zipWith`. The low half comes first. For four inputs
+the order is (0 op 2) op (1 op 3). Integer arithmetic wraps. FP rounds
+at each node, uses x86 second-operand extrema and accumulates flags.
+This specifies the Guide's tree and a scalar flag profile. Compiler
+implementations can differ, especially on rounding order and NaNs.
+
+An inactive leaf contributes the operation's fill regardless of mask
+mode. Add and OR use zero, multiply uses one and AND uses all ones.
+Minimum uses the largest value and maximum the smallest. For PS/PD
+these are **finite** extrema in the pinned operation listings. This
+choice matters for infinities and empty masks. Integer min/max choose
+the extrema of the indicated signedness.
+
+[Reduction.Thms](../../../../Silmaril/X86/Intrinsics/Reduction/Thms.lean)
+projects each stage, proves the slot counts are powers of two and
+shows that changing inactive inputs preserves the scalar and its flags.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Reduction.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Reduction.Examples
+```

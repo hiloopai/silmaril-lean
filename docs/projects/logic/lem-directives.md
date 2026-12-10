@@ -159,6 +159,15 @@ declare ascii_rep function first = `keep`
 let inline keep x y = x
 ```
 
+`Preserves.promised_shape` traces the optional grouping of a signature such
+as ``val f [`foo`] : bool * bool * bool`` to its original type in the declaring
+scope. The primary and its aliases share that grouping. Signed templates
+and overrides check their body at the canonical scheme key. Applications
+pass the known operand grouping to the common checker before contraction,
+including when joint inference supplied the arrow. A nested pair and a
+triple can have the same Core carrier. They cannot be interchanged at
+these sites. Legacy callbacks decline when a grouping check is required.
+
 The source alias is visible immediately, but using its value before
 the definition fails. Put numeric family definitions under the primary
 spelling. Their aliases can be used after discharge. A nested block

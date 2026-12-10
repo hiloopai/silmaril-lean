@@ -8,6 +8,27 @@ public section
 namespace Silmaril.Logic.Lem.Directives.Linker.Proofs
 open Elaboration
 
+theorem promised_shape {t w s l x y src p v b}
+    (h : Preserves t w s ⟨l, .spec x (some y) src⟩ p v)
+    (found : (s.install p (.spec x (some y) src)).promisedKey x.val = some b) :
+    ∃ sig, SpecifiesIn s.visible src sig ∧ ∃ key : Shape.Scheme sig.scheme,
+      Shape.TypeOf s.visible sig.params src.body.val key.val ∧ b = ⟨sig.scheme, key⟩ := by
+  cases h with
+  | ignore h | metadata h _ _ => cases h
+  | typeRep h => cases h with | typeRep h => cases h
+  | spec h =>
+    cases h with
+    | spec _ hs shape =>
+      cases shape with
+      | none =>
+        simp [Scope.install, specPub, Scope.advance, Scope.promisedKey, Scope.specify] at found
+        obtain ⟨_, _, eq, _⟩ := List.lookup_eq_some_iff.mp found
+        have mem : (x.val, b) ∈ s.pendingKeys.filter (fun e => e.1 != x.val) := by rw [eq]; simp
+        simp at mem
+      | some k =>
+        refine ⟨_, hs, k.val, k.property, ?_⟩
+        simpa [Scope.install, specPub, Scope.advance, Scope.promisedKey, Scope.specify] using found.symm
+
 theorem published_alias (s : Scope) (d : Surface.DeclNode) (sym : Subject) (x : String) :
     let out := s.install (adminPub s sym (.ascii x true)) d
     out.visible.values.lookup x = some sym.key ∧ out.exports.values.lookup x = some sym.key := by

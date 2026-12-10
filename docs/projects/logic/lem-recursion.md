@@ -466,6 +466,48 @@ given separated type operators and injective names. `isabelle`
 computes the encoded value of the checked fold in its generated frame.
 These statements use the carriers allocated for this source slice.
 
+### Curried comparisons of two lists
+
+The [four comparison functions][comparisons] match two lists after
+one or two method arguments. For this form the [checker][orderedcheck]
+requires all four disjoint rows, in order. The first three test
+nil/nil, nil/cons and cons/nil without binding variables. The last
+binds both heads and tails. Parentheses around the tests are allowed.
+Each column must name a distinct parameter of list type. The columns
+can be in either order among other parameters. Each row retains all
+original parameters. Only the last has the four extra binders.
+
+`MatrixShape` records the source patterns, scopes and column positions.
+The decreasing argument is the **first column** of the match. Every
+recursive use must supply its bound tail at the corresponding argument
+position. Other arguments can change. The same residual list test
+also implements the second column of zip.
+[`matrixValue`][matrix] evaluates the original row selected by the two
+constructors, with an arbitrary candidate for the recursive name.
+[`Template.targets_iff`, `solution_iff` and `Plan.portable`][orderedthms]
+apply with standard data and lists. No law about the supplied methods
+is needed for the row equations or termination.
+
+[`Ordered.Compare.linked`][literalcomparison] identifies the literal
+`List.listEqualBy` together with the original [Boolean conjunction][booland]
+in both Standard links. At every element type it implements
+`Classes.Examples.listEqualBy`. By `structural_iff` the result recognizes
+mathematical equality of lists exactly when the method recognizes
+equality of elements. An always-true method can equate distinct
+singletons. `after` preserves the algorithm through checked extensions.
+`no_self` checks the saved body. `hol4_generated` and `isabelle`
+give its value in generated target interpretations. `hol4_body`
+requires standard types and agreement on the instances used by the body.
+
+The [clients][comparisonclient] exercise all three lexicographic
+comparisons, the ordering datatype and the checked Boolean operators.
+They test a reversed column order with a changing argument between
+the two lists. The lexicographic examples have the general row theorem
+and finite runtime checks. No order law, external printer contract or
+successful link of the entire List module follows. A different row
+order, overlapping patterns and implicit class parameters fall outside
+this four-row rule.
+
 ### Paired lists, reconstructed tails and wrappers
 
 For [`List.zip`][zip] and [`List_extra.zipSameLength`][zipsame], the
@@ -785,6 +827,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Partition.Thms +Silmaril.Logic.Lem.Library.Structural.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
@@ -898,6 +941,11 @@ This replay inspects generated scripts without running either prover.
 [isaundef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
 [holfail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
 [isafail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69
+[comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L87-L156
+[booland]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem#L35-L39
+[matrix]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Terms.lean
+[literalcomparison]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Compare/Thms.lean
+[comparisonclient]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Compare/Tests.lean
 [zip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L959-L967
 [zipsame]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L146-L156
 [splitat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L623-L647

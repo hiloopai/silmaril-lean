@@ -133,8 +133,11 @@ linker rejects unclaimed active directives and backend imports. -/
 def propose (t : Surface.Target) (s : Scope) (l : Surface.Span) :
     (d : Surface.DeclNode) → Option (Check (Proposal t s d))
   | .spec x (some y) ty => do
-    let ⟨sig, h⟩ ← (signatureIn s.visible (4 * ty.body.span.stop.offset + 1) ty).toOption
-    if ok : simpleAscii y then return .ok ⟨.spec x.val y sig, .spec ok h⟩
+    let fuel := 4 * ty.body.span.stop.offset + 1
+    let ⟨sig, h⟩ ← (signatureIn s.visible fuel ty).toOption
+    if ok : simpleAscii y then
+      let shape := Shape.specification fuel h
+      return .ok ⟨.spec x.val y sig (shape.map Subtype.val), .spec ok h shape⟩
     else return reject l "invalid specification ASCII name"
   | .value (.plain ts b) => aliasDefinition t s ts b
   | .value (.inline ts _) => some <| if active : selected t ts then binding l (.inline active)
