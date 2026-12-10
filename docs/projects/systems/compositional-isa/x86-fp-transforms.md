@@ -28,10 +28,17 @@ to positive zero. Bit 3 suppresses precision. These are mathematical
 flag conventions for the non-trapping profile.
 
 SCALEF limits finite exponents to ±4096 before rational exponentiation.
-This exceeds the binary64 span from the smallest positive subnormal
-through overflow. [Special.Thms](../../../../Silmaril/X86/Intrinsics/Special/Thms.lean)
-proves agreement with IEEE scaling inside that bound. Equivalence of
-clipping outside the bound is unproved. The FIXUP response for π/2
+[Special.Thms](../../../../Silmaril/X86/Intrinsics/Special/Thms.lean)
+proves that this clipping preserves the IEEE result and all five flags
+for binary16/32/64, for every integer exponent and rounding mode.
+For a nonzero finite value, both large positive exponents give magnitudes
+at least 2²⁰⁴⁸. Both large negative exponents give magnitudes strictly
+below half the least subnormal. Directed rounding can still deliver a
+subnormal in the latter case.
+
+`scale_finite_exponent` proves agreement with IEEE scaling by floor(y)
+for any finite y and non-NaN x in these formats. NaN payload choices
+and infinite exponents have separate rules. The FIXUP response for π/2
 uses the nearest binary32 or binary64 encoding. The immediate controls
 fault reporting independently of response selection. No result here
 asserts processor conformance or applies to arbitrary wider formats.
