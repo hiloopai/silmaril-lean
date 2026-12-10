@@ -54,12 +54,21 @@ theorem Derives.map_cut (d : Derives E Γ H p) (h : S ≤ T) {F : Set (Sentence 
     (he : ∀ φ ∈ E, Derives F [] [] φ.val) : Derives F Γ H p :=
   Proofs.Logic.Isabelle.Pure.map_cut h he d
 
+/-- Rules can change the bound environment but keep all free parameters fixed.
+For this valuation, global leaves only need to hold in the empty bound environment. -/
+theorem Derives.sound_at (d : Derives E Γ H p) (M : Model.{u} S)
+    (ρ : TypeValuation.{u}) (ν : FreeEnv M.object ρ) (π : Nat → Prop)
+    (hE : ∀ φ ∈ E, Holds M ρ ν π BoundEnv.empty φ.val)
+    (η : BoundEnv M.object ρ Γ) (hH : ∀ q ∈ H, Holds M ρ ν π η q) :
+    Holds M ρ ν π η p :=
+  Proofs.Logic.Isabelle.Pure.sound_at d M ρ ν π hE η hH
+
 /-- The model validates the global axioms at all valuations. Local hypotheses
 need hold only at the valuation of the conclusion. -/
 theorem Derives.sound (d : Derives E Γ H p) (M : Model.{u} S)
     (hM : ∀ φ ∈ E, Valid M φ) (ρ : TypeValuation.{u}) (ν : FreeEnv M.object ρ)
     (π : Nat → Prop) (η : BoundEnv M.object ρ Γ) (hH : ∀ q ∈ H, Holds M ρ ν π η q) :
     Holds M ρ ν π η p :=
-  Proofs.Logic.Isabelle.Pure.sound d M hM ρ ν π η hH
+  d.sound_at M ρ ν π (fun φ he => hM φ he ρ ν π) η hH
 
 end Silmaril.Logic.Isabelle.Pure

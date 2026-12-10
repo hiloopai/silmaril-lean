@@ -49,6 +49,23 @@ def instances (P : Pure.Formula → Prop) : Axioms where
   obj S := {φ : Pure.Sentence S | P φ.val}
   map _ _ hp := hp
 
+def Pure.Formula.pad (p : Pure.Formula) : Pure.Formula := .imp (.imp p p) p
+
+/-- A syntactically different, truth-preserving translation of every sentence. -/
+def Pure.Sentence.pad {S : HolSig} (p : Pure.Sentence S) : Pure.Sentence S :=
+  ⟨p.val.pad, ⟨p.property, p.property⟩, p.property⟩
+
+/-- A second endomorphism at every presentation. The model functor is the identity. -/
+def padding (A : Axioms) :
+    AxiomFamily.extension Pure.inst.{u} A ⟶ AxiomFamily.extension Pure.inst.{u} A where
+  Φ := 𝟭 HolSig
+  ρ :=
+    { app _ :=
+        { sen := Pure.Sentence.pad
+          mod := 𝟭 _
+          sat _ _ := ⟨fun h ρ ν π => h ρ ν π id, fun h ρ ν π _ => h ρ ν π⟩ }
+      naturality _ _ _ := Room.hom_ext rfl rfl }
+
 namespace HOL
 
 open Silmaril.Logic.Isabelle.Pure (Formula)
