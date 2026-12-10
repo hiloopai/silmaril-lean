@@ -1,34 +1,23 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.HOLCF.Defs
+public import Silmaril.Logic.Isabelle.Logics.HOLCF.Models
+public import Silmaril.Logic.Isabelle.Logics.HOL.Thms
 
 public section
 
 namespace Silmaril.Logic.Isabelle.Logics.HOLCF.Proofs
 
-open Institution.Metatheory (HolSig)
+open CategoryTheory
 
-private theorem chain_injective (p q : HOLLight.Tm) (xs ys : List HOLLight.Tm)
-    (h : HOL.chain xs p = HOL.chain ys q) : xs = ys ∧ p = q := by
-  induction xs generalizing ys with
-  | nil =>
-    cases ys with
-    | nil => exact ⟨rfl, Pure.Formula.trueprop.inj h⟩
-    | cons => cases h
-  | cons x xs ih =>
-    cases ys with
-    | nil => cases h
-    | cons y ys =>
-      obtain ⟨hxy, ht⟩ := Pure.Formula.imp.inj h
-      obtain ⟨he, hp⟩ := ih ys ht
-      exact ⟨congrArg₂ List.cons (Pure.Formula.trueprop.inj hxy) he, hp⟩
+universe u
 
-theorem translate_injective {S : HolSig} : Function.Injective (HOL.translate (S := S)) := by
-  intro a b h
-  obtain ⟨hs, hc⟩ := chain_injective a.concl b.concl a.hyps.toList b.hyps.toList
-    (congrArg Subtype.val h)
-  refine Institution.Metatheory.HOL.Seq.ext ?_ hc
-  ext x
-  rw [← Finset.mem_toList, ← Finset.mem_toList, hs]
+theorem fromNative_not_isIso : ¬ IsIso (show native.{u} ⟶ inst.{u} from fromNative) := by
+  intro h
+  let : Category.{0} inst.{u}.Sign := inst.{u}.cat
+  let f : native.{u} ⟶ inst.{u} := fromNative
+  let p : Pure.Sentence signature := ⟨.param 0, trivial⟩
+  have he := congrArg (fun g : inst.{u} ⟶ inst.{u} => ((g.ρ.app signature).sen p).val)
+    (IsIso.inv_hom_id f)
+  exact Logics.HOL.param_not_mem 0 ⟨((inv f).ρ.app signature).sen p, Subtype.ext he⟩
 
 end Silmaril.Logic.Isabelle.Logics.HOLCF.Proofs

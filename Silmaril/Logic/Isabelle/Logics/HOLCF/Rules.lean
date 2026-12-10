@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Isabelle.HOL.Quotation.Thms
 public import Silmaril.Logic.Isabelle.Logics.HOLCF.Signature
 
 @[expose] public section
@@ -9,8 +10,8 @@ public import Silmaril.Logic.Isabelle.Logics.HOLCF.Signature
 namespace Silmaril.Logic.Isabelle.Logics.HOLCF
 
 open HOLLight Syntax
-open HOL.Shallow.Quote (all eq imp propEq trueprop)
-open HOLLight.Shallow.Quote (lam)
+open HOL.Shallow.Quote (trueprop)
+open scoped Isabelle.HOL.Quotation
 
 universe u
 
@@ -30,93 +31,83 @@ def falseProp : HOL.Shallow.Quote.{u} signature Γ (fun _ _ _ _ _ => False) :=
 end Syntax
 
 local infixl:75 " ⬝ " => HOLLight.Shallow.Quote.app
-local infixr:25 " ⟹ᵢ " => imp
-local infix:50 " ≡ᵢ " => eq
 
 /-- A comparison expands to an application of the declared order predicate. -/
 def Syntax.le {Γ : List Ty} {s t : HOLLight.Shallow.Term.{u} signature.sig Γ D}
     (x : HOLLight.Shallow.Quote _ _ _ s) (y : HOLLight.Shallow.Quote _ _ _ t) :=
   trueprop (below ⬝ x ⬝ y)
 
-local infix:50 " ⊑ᵢ " => Syntax.le
+/-- HOLCF abbreviations expand inside the shared Isabelle quotation grammar. -/
+scoped macro:max "⊥" : isaExpr => `(isaExpr| ‹Syntax.bottom›)
 
-/-- Chain condition for the most recently bound sequence. -/
-def Syntax.chain {Γ : List Ty} : HOL.Shallow.Quote.{u} signature (seq :: Γ)
-    (fun M _ _ _ η => (read M).chain (η 0 seq rfl)) :=
-  all wfI (var wfSeq 1 ⬝ var wfI 0 ⊑ᵢ var wfSeq 1 ⬝ (suc ⬝ var wfI 0))
+scoped macro:50 x:isaExpr:51 " ⊑ " y:isaExpr:51 : isaExpr =>
+  `(isaExpr| ‹Syntax.below› $x $y)
 
-/-- Comparison at every input, using Cfun.cfun_below_iff. -/
-def Syntax.mapChain {Γ : List Ty} (i : ℕ) (h : Γ[i]? = some mapSeq := by rfl) :
-    HOL.Shallow.Quote.{u} signature Γ (fun M _ _ _ η => (read M).mapChain (η i mapSeq h)) :=
-  all wfI (all wfD
-    (rep ⬝ (var wfMaps (i + 2) h ⬝ var wfI 1) ⬝ var wfD 0 ⊑ᵢ
-      rep ⬝ (var wfMaps (i + 2) h ⬝ (suc ⬝ var wfI 1)) ⬝ var wfD 0))
+scoped macro:90 f:isaExpr:90 " · " x:isaExpr:91 : isaExpr =>
+  `(isaExpr| ‹Syntax.rep› $f $x)
 
-/-- Expand the function lub into a continuous abstraction of pointwise lubs. -/
-def Syntax.mapLub {Γ : List Ty} (i : ℕ) (h : Γ[i]? = some mapSeq := by rfl) :
-    HOLLight.Shallow.Quote.{u} signature.sig Γ C (fun M _ _ η => (read M).mapLub (η i mapSeq h)) :=
-  let f := Syntax.abs.{u} (Γ := Γ) ⬝
-    lam wfD (lub ⬝ lam wfI (rep ⬝ (var wfMaps (i + 2) h ⬝ var wfI 0) ⬝ var wfD 1))
-  f
+scoped macro:3 "Λ " x:ident ". " t:isaExpr:3 : isaExpr =>
+  `(isaExpr| ‹Syntax.abs› (λ$x :: ‹Syntax.D, Syntax.wfD›. $t))
+
+scoped macro:3 &"μ" x:ident ". " t:isaExpr:3 : isaExpr =>
+  `(isaExpr| ‹Syntax.fix› (Λ $x. $t))
+
+scoped macro "chainᵢ" "(" Y:isaExpr ")" : isaExpr =>
+  `(isaExpr| ⋀i :: ind. $Y i ⊑ $Y (‹Syntax.suc› i))
+
+scoped macro "cfunChainᵢ" "(" F:isaExpr ")" : isaExpr =>
+  `(isaExpr| ⋀i :: ind x :: ‹Syntax.D, Syntax.wfD›.
+    $F i · x ⊑ $F (‹Syntax.suc› i) · x)
+
+scoped macro "cfunLubᵢ" "(" F:isaExpr ")" : isaExpr =>
+  `(isaExpr| Λ x. ‹Syntax.lub› (λi :: ind. $F i · x))
 
 /-- These sentences quantify over actual object functions, predicates and sequences. -/
 def Law.quote (l : Law) :
     HOL.Shallow.Quote.{u} signature [] (fun M _ _ _ _ => (read M).law l) :=
   match l with
-  | .sucNeZero => all wfI (suc ⬝ var wfI 0 ≡ᵢ zero ⟹ᵢ falseProp)
-  | .sucInj => all wfI (all wfI
-      (suc ⬝ var wfI 1 ≡ᵢ suc ⬝ var wfI 0 ⟹ᵢ var wfI 1 ≡ᵢ var wfI 0))
-  | .natInd => all wfIPred (trueprop (var wfIPred 0 ⬝ zero) ⟹ᵢ
-      all wfI (trueprop (var wfIPred 1 ⬝ var wfI 0) ⟹ᵢ trueprop (var wfIPred 1 ⬝ (suc ⬝ var wfI 0))) ⟹ᵢ
-      all wfI (trueprop (var wfIPred 1 ⬝ var wfI 0)))
-  | .belowRefl => all wfD (var wfD 0 ⊑ᵢ var wfD 0)
-  | .belowTrans => all wfD (all wfD (all wfD
-      (var wfD 2 ⊑ᵢ var wfD 1 ⟹ᵢ var wfD 1 ⊑ᵢ var wfD 0 ⟹ᵢ var wfD 2 ⊑ᵢ var wfD 0)))
-  | .belowAntisym => all wfD (all wfD
-      (var wfD 1 ⊑ᵢ var wfD 0 ⟹ᵢ var wfD 0 ⊑ᵢ var wfD 1 ⟹ᵢ var wfD 1 ≡ᵢ var wfD 0))
-  | .minimal => all wfD (bottom ⊑ᵢ var wfD 0)
-  | .cpo => all wfSeq (chain ⟹ᵢ all wfD (propEq
-      (all wfI (var wfSeq 2 ⬝ var wfI 0 ⊑ᵢ var wfD 1))
-      (lub ⬝ var wfSeq 1 ⊑ᵢ var wfD 0)))
-  | .contDef => all wfEndo (propEq (trueprop (cont ⬝ var wfEndo 0))
-      (all wfSeq (chain ⟹ᵢ all wfD (propEq
-        (all wfI (var wfEndo 3 ⬝ (var wfSeq 2 ⬝ var wfI 0) ⊑ᵢ var wfD 1))
-        (var wfEndo 2 ⬝ (lub ⬝ var wfSeq 1) ⊑ᵢ var wfD 0)))))
-  | .admDef => all wfPred (propEq (trueprop (adm ⬝ var wfPred 0))
-      (all wfSeq (chain ⟹ᵢ all wfI (trueprop (var wfPred 2 ⬝ (var wfSeq 1 ⬝ var wfI 0))) ⟹ᵢ
-        trueprop (var wfPred 1 ⬝ (lub ⬝ var wfSeq 0)))))
-  | .repCont => all wfC (trueprop (cont ⬝ (rep ⬝ var wfC 0)))
-  | .repAbs => all wfEndo (trueprop (cont ⬝ var wfEndo 0) ⟹ᵢ
-      rep ⬝ (Syntax.abs ⬝ var wfEndo 0) ≡ᵢ var wfEndo 0)
-  | .absRep => all wfC (Syntax.abs ⬝ (rep ⬝ var wfC 0) ≡ᵢ var wfC 0)
-  | .iterateZero => all wfC (all wfD (iterate ⬝ var wfC 1 ⬝ var wfD 0 ⬝ zero ≡ᵢ var wfD 0))
-  | .iterateSuc => all wfC (all wfD (all wfI
-      (iterate ⬝ var wfC 2 ⬝ var wfD 1 ⬝ (suc ⬝ var wfI 0) ≡ᵢ
-        rep ⬝ var wfC 2 ⬝ (iterate ⬝ var wfC 2 ⬝ var wfD 1 ⬝ var wfI 0))))
-  | .fixDef => all wfC (fix ⬝ var wfC 0 ≡ᵢ lub ⬝ (iterate ⬝ var wfC 0 ⬝ bottom))
+  | .sucNeZero => isa%[signature | ⋀i :: ind. ‹suc› i ≡ ‹zero› ⟹ PROP ‹falseProp›]
+  | .sucInj => isa%[signature | ⋀i j :: ind. ‹suc› i ≡ ‹suc› j ⟹ i ≡ j]
+  | .natInd => isa%[signature | ⋀P :: ind ⇒ bool. P ‹zero› ⟹
+      (⋀i :: ind. P i ⟹ P (‹suc› i)) ⟹ (⋀i :: ind. P i)]
+  | .belowRefl => isa%[signature | ⋀x :: ‹D, wfD›. x ⊑ x]
+  | .belowTrans => isa%[signature | ⋀x y z :: ‹D, wfD›. x ⊑ y ⟹ y ⊑ z ⟹ x ⊑ z]
+  | .belowAntisym => isa%[signature | ⋀x y :: ‹D, wfD›. x ⊑ y ⟹ y ⊑ x ⟹ x ≡ y]
+  | .minimal => isa%[signature | ⋀x :: ‹D, wfD›. ⊥ ⊑ x]
+  | .cpo => isa%[signature | ⋀Y :: ‹seq, wfSeq›. chainᵢ(Y) ⟹ (⋀z :: ‹D, wfD›.
+      (⋀i :: ind. Y i ⊑ z) ≡ Trueprop (‹lub› Y ⊑ z))]
+  | .contDef => isa%[signature | ⋀f :: ‹endo, wfEndo›. Trueprop (‹cont› f) ≡
+      (⋀Y :: ‹seq, wfSeq›. chainᵢ(Y) ⟹ (⋀z :: ‹D, wfD›.
+        (⋀i :: ind. f (Y i) ⊑ z) ≡ Trueprop (f (‹lub› Y) ⊑ z)))]
+  | .admDef => isa%[signature | ⋀P :: ‹pred, wfPred›. Trueprop (‹adm› P) ≡
+      (⋀Y :: ‹seq, wfSeq›. chainᵢ(Y) ⟹ (⋀i :: ind. P (Y i)) ⟹ P (‹lub› Y))]
+  | .repCont => isa%[signature | ⋀F :: ‹C, wfC›. ‹cont› (‹rep› F)]
+  | .repAbs => isa%[signature | ⋀f :: ‹endo, wfEndo›. ‹cont› f ⟹ ‹rep› (‹Syntax.abs› f) ≡ f]
+  | .absRep => isa%[signature | ⋀F :: ‹C, wfC›. ‹Syntax.abs› (‹rep› F) ≡ F]
+  | .iterateZero => isa%[signature | ⋀F :: ‹C, wfC› x :: ‹D, wfD›. ‹iterate› F x ‹zero› ≡ x]
+  | .iterateSuc => isa%[signature | ⋀F :: ‹C, wfC› x :: ‹D, wfD› i :: ind.
+      ‹iterate› F x (‹suc› i) ≡ F · ‹iterate› F x i]
+  | .fixDef => isa%[signature | ⋀F :: ‹C, wfC›. ‹fix› F ≡ ‹lub› (‹iterate› F ⊥)]
 
 /-- The side conditions on abstraction, leastness and Scott induction are explicit. -/
 def Rule.quote (r : Rule) :
     HOL.Shallow.Quote.{u} signature [] (fun M _ _ _ _ => (read M).rule r) :=
   match r with
-  | .beta => all wfEndo (all wfD (trueprop (cont ⬝ var wfEndo 1) ⟹ᵢ
-      rep ⬝ (Syntax.abs ⬝ var wfEndo 1) ⬝ var wfD 0 ≡ᵢ var wfEndo 1 ⬝ var wfD 0))
-  | .mono => all wfC (all wfD (all wfD (var wfD 1 ⊑ᵢ var wfD 0 ⟹ᵢ
-      rep ⬝ var wfC 2 ⬝ var wfD 1 ⊑ᵢ rep ⬝ var wfC 2 ⬝ var wfD 0)))
-  | .lubApp => all wfMaps (all wfSeq (mapChain 1 ⟹ᵢ chain ⟹ᵢ
-      lub ⬝ lam wfI (rep ⬝ (var wfMaps 2 ⬝ var wfI 0) ⬝ (var wfSeq 1 ⬝ var wfI 0)) ≡ᵢ
-        rep ⬝ mapLub 1 ⬝ (lub ⬝ var wfSeq 0)))
-  | .fixCont => all wfMaps (mapChain 0 ⟹ᵢ
-      fix ⬝ mapLub 0 ≡ᵢ lub ⬝ lam wfI (fix ⬝ (var wfMaps 1 ⬝ var wfI 0)))
-  | .fixEq => all wfC (fix ⬝ var wfC 0 ≡ᵢ rep ⬝ var wfC 0 ⬝ (fix ⬝ var wfC 0))
-  | .fixLeastBelow => all wfC (all wfD
-      (rep ⬝ var wfC 1 ⬝ var wfD 0 ⊑ᵢ var wfD 0 ⟹ᵢ fix ⬝ var wfC 1 ⊑ᵢ var wfD 0))
-  | .iterateBelowFix => all wfC (all wfI
-      (iterate ⬝ var wfC 1 ⬝ bottom ⬝ var wfI 0 ⊑ᵢ fix ⬝ var wfC 1))
-  | .fixInd => all wfC (all wfPred (trueprop (adm ⬝ var wfPred 0) ⟹ᵢ
-      trueprop (var wfPred 0 ⬝ bottom) ⟹ᵢ
-      all wfD (trueprop (var wfPred 1 ⬝ var wfD 0) ⟹ᵢ
-        trueprop (var wfPred 1 ⬝ (rep ⬝ var wfC 2 ⬝ var wfD 0))) ⟹ᵢ
-      trueprop (var wfPred 0 ⬝ (fix ⬝ var wfC 1))))
+  | .beta => isa%[signature | ⋀f :: ‹endo, wfEndo› x :: ‹D, wfD›.
+      ‹cont› f ⟹ ‹Syntax.abs› f · x ≡ f x]
+  | .mono => isa%[signature | ⋀F :: ‹C, wfC› x y :: ‹D, wfD›.
+      x ⊑ y ⟹ F · x ⊑ F · y]
+  | .lubApp => isa%[signature | ⋀F :: ‹mapSeq, wfMaps› Y :: ‹seq, wfSeq›.
+      cfunChainᵢ(F) ⟹ chainᵢ(Y) ⟹ ‹lub› (λi :: ind. F i · Y i) ≡
+        cfunLubᵢ(F) · ‹lub› Y]
+  | .fixCont => isa%[signature | ⋀F :: ‹mapSeq, wfMaps›. cfunChainᵢ(F) ⟹
+      ‹fix› cfunLubᵢ(F) ≡ ‹lub› (λi :: ind. ‹fix› (F i))]
+  | .fixEq => isa%[signature | ⋀F :: ‹C, wfC›. ‹fix› F ≡ F · ‹fix› F]
+  | .fixLeastBelow => isa%[signature | ⋀F :: ‹C, wfC› x :: ‹D, wfD›.
+      F · x ⊑ x ⟹ ‹fix› F ⊑ x]
+  | .iterateBelowFix => isa%[signature | ⋀F :: ‹C, wfC› i :: ind.
+      ‹iterate› F ⊥ i ⊑ ‹fix› F]
+  | .fixInd => isa%[signature | ⋀F :: ‹C, wfC› P :: ‹pred, wfPred›.
+      ‹adm› P ⟹ P ⊥ ⟹ (⋀x :: ‹D, wfD›. P x ⟹ P (F · x)) ⟹ P (‹fix› F)]
 
 end Silmaril.Logic.Isabelle.Logics.HOLCF

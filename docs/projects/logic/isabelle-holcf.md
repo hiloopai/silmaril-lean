@@ -19,6 +19,29 @@ at the instance signature represents a pointed ω-cpo, the entire space of
 its continuous endomaps and the native least fixed point. This result uses
 full HOL function spaces, including all Boolean predicates.
 
+## Quote a recursive expression
+
+Open the [Isabelle quotation grammar](isabelle-quotations.md) and the
+HOLCF scope. `F · x` expands to `Rep_cfun F x`, `Λ x. t` abstracts the
+ordinary function with `Abs_cfun`, and `μ x. t` applies `fix` to that
+abstraction. These binders have domain `D`. The β rule requires continuity
+of the body function. The other abbreviations are `⊥`, `⊑`, `chainᵢ(Y)`,
+`cfunChainᵢ(F)` and `cfunLubᵢ(F)`.
+
+```lean
+module
+import Silmaril.Logic.Isabelle.Logics.HOLCF.Examples
+
+open Silmaril.Logic.Isabelle Silmaril.Logic.Isabelle.Logics.HOLCF
+open scoped Silmaril.Logic.Isabelle.HOL.Quotation Silmaril.Logic.Isabelle.Logics.HOLCF
+
+def recursiveId : Pure.Sentence signature := isa_deep%[signature | (μ x. x) ≡ ⊥]
+
+example (M : ((rooms.{0} axioms).obj signature).Mod) :
+    ((rooms.{0} axioms).obj signature).Sat M recursiveId :=
+  Examples.fixId_valid M
+```
+
 ## Read the declaration block
 
 The [signature][sig] has nullary type operators `D` (0) and `C` (1).
@@ -101,7 +124,10 @@ the fallback in both cases.
 - [`fragmentIso`][thms] identifies `native` with the unfolded institution
   restricted to the **image of the sequent translation**. All models
   remain. `factorization` recovers `fromNative` by including this image.
-  `param_not_represented` exhibits Pure syntax outside it.
+  `fromNative_not_isIso` uses a bare Pure parameter outside the image
+  to rule out invertibility of this comorphism on the full syntax.
+  `native_square` proves that the [shared HOL translation][hol_translation]
+  commutes with imposing the domain interpretation.
 - `nativeHOL_le` and `hol_le` give inclusions from the two HOL presentations.
   `derivable_sound` transfers HOL Light kernel derivability to semantic
   consequence. No converse kernel completeness or equivalence of proof
@@ -205,3 +231,4 @@ The four theory files at Mercurial revision `096842708b28` match the
 [proof]: ../../../Silmaril/Proofs/Logic/Isabelle/Logics/HOLCF/Domain.lean
 [kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
 [scott]: ../../../Silmaril/Semantics/Domain/ScottInduction.lean
+[hol_translation]: ../../../Silmaril/Logic/Isabelle/Logics/HOL/Thms.lean

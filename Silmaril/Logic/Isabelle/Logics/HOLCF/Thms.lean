@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Isabelle.Logics.HOLCF.Models
 public import Silmaril.Logic.Isabelle.Logics.HOLCF.Derivation
+public import Silmaril.Logic.Isabelle.Logics.HOL.Thms
 import Silmaril.Proofs.Logic.Isabelle.Logics.HOLCF.Sequents
 
 @[expose] public section
@@ -19,20 +20,11 @@ open Institution.Metatheory (HolSig)
 universe u
 variable {S T : HolSig}
 
-theorem translate_injective : Function.Injective (HOL.translate (S := S)) :=
-  Proofs.translate_injective
+noncomputable abbrev Represented (S : HolSig) := Set.range (Isabelle.HOL.translate (S := S))
 
-noncomputable abbrev Represented (S : HolSig) := Set.range (HOL.translate (S := S))
-
-/-- A bare Pure parameter is outside the image at every signature. -/
-theorem param_not_represented (S : HolSig) (n : ℕ) :
-    (⟨.param n, trivial⟩ : Pure.Sentence S) ∉ Represented S := by
-  rintro ⟨s, h⟩
-  have he : HOL.chain s.hyps.toList s.concl = .param n := congrArg Subtype.val h
-  cases hs : s.hyps.toList <;> simp [hs, HOL.chain] at he
-
-noncomputable def sentenceEquiv (S : HolSig) : Metatheory.HOL.Seq S ≃ Represented S :=
-  Equiv.ofInjective HOL.translate translate_injective
+/-- HOLCF shares its sentence translation and inverse with Isabelle/HOL. -/
+noncomputable abbrev sentenceEquiv (S : HolSig) : Metatheory.HOL.Seq S ≃ Represented S :=
+  Logics.HOL.sentenceEquiv.{0} S
 
 def fragmentRoom (S : HolSig) : Room.{0, u + 1, u + 1} where
   Sen := Represented S
@@ -40,9 +32,7 @@ def fragmentRoom (S : HolSig) : Room.{0, u + 1, u + 1} where
   Sat M p := ((rooms axioms).obj S).Sat M p.val
 
 def fragmentCorridor (f : S ⟶ T) : fragmentRoom.{u} S ⟶ fragmentRoom T where
-  sen p := ⟨p.val.map f.le, by
-    obtain ⟨s, he⟩ := p.property
-    exact ⟨s.map f.le, congrArg (Pure.Sentence.map f.le) he⟩⟩
+  sen := (Logics.HOL.corridor.{u} f).sen
   mod := ((rooms axioms).map f).mod
   sat M p := ((rooms axioms).map f).sat M p.val
 
@@ -101,5 +91,25 @@ noncomputable def fragmentIso : native.{u} ≅ fragment.{u} where
 
 theorem factorization : fragmentIso.{u}.hom ≫ embedFragment = fromNative :=
   Inst.CoHom.ext rfl (NatTrans.ext (funext fun _ => Room.hom_ext rfl rfl))
+
+/-- Keep the HOL sequent syntax and require the domain interpretation. -/
+def restrictNative : Logics.HOL.native.{u} ⟶ native.{u} where
+  Φ := 𝟭 HolSig
+  ρ := {
+    app _ := { sen := id, mod := Discrete.functor fun M => Discrete.mk M.val,
+               sat := fun _ _ => Iff.rfl }
+    naturality _ _ _ := Room.hom_ext rfl (CategoryTheory.Functor.ext (fun _ => rfl) fun _ _ _ =>
+      Subsingleton.elim (h := Discrete.instSubsingletonDiscreteHom _ _) _ _) }
+
+/-- Extending HOL by the instance and translating sequents commute. -/
+theorem native_square :
+    Logics.HOL.fromNative.{u} ≫ fromNativeHOL = restrictNative ≫ fromNative :=
+  Inst.CoHom.ext rfl (NatTrans.ext (funext fun _ => Room.hom_ext rfl
+    (CategoryTheory.Functor.ext (fun _ => rfl) fun _ _ _ =>
+      Subsingleton.elim (h := Discrete.instSubsingletonDiscreteHom _ _) _ _)))
+
+/-- A bare Pure parameter cannot be in the image of a HOL sequent. -/
+theorem fromNative_not_isIso : ¬ IsIso (show native.{u} ⟶ inst.{u} from fromNative) :=
+  Proofs.fromNative_not_isIso
 
 end Silmaril.Logic.Isabelle.Logics.HOLCF

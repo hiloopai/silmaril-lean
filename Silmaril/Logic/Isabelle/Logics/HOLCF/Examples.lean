@@ -11,6 +11,13 @@ namespace Silmaril.Logic.Isabelle.Logics.HOLCF.Examples
 
 open CategoryTheory Institution HOLLight
 
+universe u
+
+/-- The recursive binder applied to the identity denotes bottom in every admitted model. -/
+theorem fixId_valid (M : ((rooms.{u} axioms).obj signature).Mod) :
+    ((rooms.{u} axioms).obj signature).Sat M fixId.{u}.sentence :=
+  Proofs.fixId_valid M
+
 theorem derives_fixBottom :
     (logic.{0} axioms).Derives signature ∅ Derivation.fixBottom.{0}.sentence :=
   Derivation.fixBottomProof.derives
@@ -41,11 +48,11 @@ theorem not_derives_monotoneBeta :
   fun d => fails_beta (logic_sound axioms signature ∅ _ d _ (fun _ h => h.elim))
 
 /-- HOL leaves the new declarations unconstrained. -/
-theorem badFix_HOL : Discrete.mk (HOL.expand badFix) ∈
+theorem badFix_HOL : Discrete.mk (Isabelle.HOL.expand badFix) ∈
     (Pure.room signature).modelsOf (HOL.Native.theory.obj signature) :=
   HOL.Native.expand_models badFix
 
-theorem badFix_not_HOLCF : Discrete.mk (HOL.expand badFix) ∉
+theorem badFix_not_HOLCF : Discrete.mk (Isabelle.HOL.expand badFix) ∉
     (Pure.room signature).modelsOf (axioms.obj signature) :=
   fun h => Proofs.fails_unfolding (h Rule.fixEq.sentence (.inr ⟨le_rfl, .fixEq, rfl⟩))
 

@@ -14,19 +14,19 @@ universe u
 
 theorem valid_closed {P : HOLLight.Model.{u} signature.sig → Prop}
     (q : HOL.Shallow.Quote signature [] (fun M _ _ _ _ => P M))
-    (M : HOLLight.Model.{u} signature.sig) : Pure.Valid (HOL.expand M) q.sentence ↔ P M := by
+    (M : HOLLight.Model.{u} signature.sig) : Pure.Valid (Isabelle.HOL.expand M) q.sentence ↔ P M := by
   rw [q.valid_iff]
   exact ⟨fun h => h (fun _ => Carrier.unit) (fun _ _ => Classical.choice inferInstance)
     (fun _ => False), fun h _ _ _ => h⟩
 
 theorem law_valid (M : HOLLight.Model.{u} signature.sig) (l : Law) :
-    Pure.Valid (HOL.expand M) l.sentence ↔ (read M).law l := by
+    Pure.Valid (Isabelle.HOL.expand M) l.sentence ↔ (read M).law l := by
   have he : l.sentence = l.quote.{u}.sentence := by cases l <;> rfl
   rw [he]
   exact valid_closed _ M
 
 theorem rule_valid (M : HOLLight.Model.{u} signature.sig) (r : Rule) :
-    Pure.Valid (HOL.expand M) r.sentence ↔ (read M).rule r := by
+    Pure.Valid (Isabelle.HOL.expand M) r.sentence ↔ (read M).rule r := by
   have he : r.sentence = r.quote.{u}.sentence := by cases r <;> rfl
   rw [he]
   exact valid_closed _ M
@@ -51,10 +51,10 @@ theorem definitions_iff (M : Pure.Model.{u} S) :
   · intro h
     have hj : j = Carrier.Truth := (HOL.Native.models_iff ⟨m, j⟩).mp (fun p hp => h p (.inl hp))
     subst j
-    have laws := (atInstance_iff Law.sentence (HOL.expand m)).mp (fun p hp => h p (.inr hp))
+    have laws := (atInstance_iff Law.sentence (Isabelle.HOL.expand m)).mp (fun p hp => h p (.inr hp))
     exact ⟨rfl, fun k => of_laws fun l => (law_valid _ l).mp (laws k l)⟩
   · rintro ⟨rfl, h⟩
-    have hL := (atInstance_iff Law.sentence (HOL.expand m)).mpr fun k l =>
+    have hL := (atInstance_iff Law.sentence (Isabelle.HOL.expand m)).mpr fun k l =>
       (law_valid _ l).mpr ((h k).elim fun r => laws r l)
     exact fun p hp => hp.elim (HOL.Native.expand_models m p) (hL p)
 
@@ -64,8 +64,8 @@ theorem models_iff (M : Pure.Model.{u} S) :
   refine ⟨fun h => (definitions_iff M).mp (fun p hp => h p (.inl hp)), ?_⟩
   rcases M with ⟨m, j⟩
   rintro ⟨rfl, h⟩
-  have hd := (definitions_iff (HOL.expand m)).mpr ⟨rfl, h⟩
-  have hR := (atInstance_iff Rule.sentence (HOL.expand m)).mpr fun k r =>
+  have hd := (definitions_iff (Isabelle.HOL.expand m)).mpr ⟨rfl, h⟩
+  have hR := (atInstance_iff Rule.sentence (Isabelle.HOL.expand m)).mpr fun k r =>
     (rule_valid _ r).mpr ((h k).elim fun a => rules a r)
   exact fun p hp => hp.elim (hd p) (hR p)
 

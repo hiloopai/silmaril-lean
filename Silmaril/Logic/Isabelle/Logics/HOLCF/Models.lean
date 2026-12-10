@@ -81,14 +81,14 @@ theorem standard_rep [OmegaCompletePartialOrder D] [OrderBot D] :
 /-- A closed, monomorphic quotation agrees with its predicate on the chosen model. -/
 theorem valid_closed {P : HOLLight.Model.{u} signature.sig → Prop}
     (q : HOL.Shallow.Quote signature [] (fun M _ _ _ _ => P M))
-    (M : HOLLight.Model.{u} signature.sig) : Pure.Valid (HOL.expand M) q.sentence ↔ P M :=
+    (M : HOLLight.Model.{u} signature.sig) : Pure.Valid (Isabelle.HOL.expand M) q.sentence ↔ P M :=
   Proofs.valid_closed q M
 
 theorem law_valid (M : HOLLight.Model.{u} signature.sig) (l : Law) :
-    Pure.Valid (HOL.expand M) l.sentence ↔ (read M).law l := Proofs.law_valid M l
+    Pure.Valid (Isabelle.HOL.expand M) l.sentence ↔ (read M).law l := Proofs.law_valid M l
 
 theorem rule_valid (M : HOLLight.Model.{u} signature.sig) (r : Rule) :
-    Pure.Valid (HOL.expand M) r.sentence ↔ (read M).rule r := Proofs.rule_valid M r
+    Pure.Valid (Isabelle.HOL.expand M) r.sentence ↔ (read M).rule r := Proofs.rule_valid M r
 
 theorem definitions_iff (M : Pure.Model.{u} S) :
     Discrete.mk M ∈ (Pure.room S).modelsOf (definitions.obj S) ↔
@@ -127,7 +127,7 @@ noncomputable def domainInterpretation (D : Type u) [OmegaCompletePartialOrder D
 
 /-- Standard judgment expansion of an independently interpreted HOL model. -/
 def expand (M : NativeModel.{u} S) : ((rooms.{u} axioms).obj S).Mod :=
-  AxiomFamily.model Pure.inst.{u} axioms S (Discrete.mk (HOL.expand M.val))
+  AxiomFamily.model Pure.inst.{u} axioms S (Discrete.mk (Isabelle.HOL.expand M.val))
     ((models_iff _).mpr ⟨rfl, M.property⟩)
 
 theorem interpreted (M : ((rooms.{u} axioms).obj S).Mod) :

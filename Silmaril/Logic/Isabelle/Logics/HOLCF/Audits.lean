@@ -13,8 +13,8 @@ run_elab do
       ``ascending_iff, ``cont_iff, ``cfunIso, ``representation_iff, ``Representation.typedefEquiv,
       ``Representation.typedef_abs, ``rule_of_laws, ``domainInterpretation, ``models_iff, ``rules_isIso,
       ``modelEquiv, ``fromNative, ``modelExpansive, ``entails_iff, ``derivable_sound, ``fragmentIso,
-      ``factorization, ``param_not_represented, ``Derivation.betaProof, ``Examples.derives_fixBottom,
-      ``Examples.derives_contFixInd, ``Examples.successor_fix, ``Examples.not_derives_unguardedInd,
+      ``factorization, ``native_square, ``fromNative_not_isIso, ``Derivation.betaProof, ``Examples.derives_fixBottom,
+      ``Examples.derives_contFixInd, ``Examples.fixId_valid, ``Examples.successor_fix, ``Examples.not_derives_unguardedInd,
       ``Examples.not_derives_monotoneBeta, ``Examples.hol_lt, ``Examples.not_isIso_fromNativeHOL] do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do
