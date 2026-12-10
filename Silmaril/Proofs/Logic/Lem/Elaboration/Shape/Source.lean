@@ -75,7 +75,7 @@ theorem global_key {p : Surface.Path}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
     Grouping w ns ps ls Γ δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
-        ns.schemeKey key entry.1 = some x ∧ (∀ i, TupleShape.clear (σ i)) ∧ k = x.val.subst σ := by
+        Shape.originalScheme ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ := by
   constructor
   · intro h
     cases h with
@@ -127,5 +127,43 @@ theorem promised {t s out x ascii src b} (h : Action t s (.spec x ascii src) out
 theorem priority {α} (x a y b : Option α) :
     ((x <|> y.map (fun z => a.getD z)) <|> (a <|> b)) = ((x <|> a) <|> (y <|> b)) := by
   cases x <;> cases a <;> cases y <;> rfl
+
+theorem typed {e t} (amb : ¬ TupleShape.clear k) :
+    Grouping w ns ps ls Γ δ (.typed e t) k ↔
+      TypeOf ns ps t.val k ∧ Grouping w ns ps ls Γ δ e.val k := by
+  constructor
+  · intro h
+    cases h with
+    | clear hc => exact (amb hc).elim
+    | typed ht he => exact ⟨ht, he⟩
+  · rintro ⟨ht, he⟩
+    exact .typed ht he
+
+theorem list {e es} (amb : ¬ TupleShape.clear k) :
+    Grouping w ns ps ls Γ δ (.list (e :: es)) (.list k) ↔
+      Grouping w ns ps ls Γ δ e.val k ∧ ∀ i, Grouping w ns ps ls Γ δ (es.get i).val k := by
+  constructor
+  · intro h
+    cases h with
+    | clear hc => exact (amb hc).elim
+    | list he hs => exact ⟨he, hs⟩
+  · rintro ⟨he, hs⟩
+    exact .list he hs
+
+theorem groupPriority {α} (g x a h y b : Option α) :
+    ((g <|> h.map (fun z => (x <|> a).getD z)) <|> ((x <|> y.map (fun z => a.getD z)) <|> (a <|> b))) =
+      ((g <|> (x <|> a)) <|> (h <|> (y <|> b))) := by
+  rw [priority x a y b]
+  exact priority g (x <|> a) h (y <|> b)
+
+theorem installPriority {α β} (f : α → β) (k x : Option β) (a : Option α) (j y : Option β) (b : Option α) :
+    (((k <|> (x <|> a.map f)) <|> j) <|>
+      (((x <|> a.map f) <|> (y <|> b.map f)) <|> (a <|> b).map f)) =
+    ((k <|> (x <|> a.map f)) <|> (j <|> (y <|> b.map f))) := by
+  have eq : (((x <|> a.map f) <|> (y <|> b.map f)) <|> (a <|> b).map f) =
+      ((x <|> a.map f) <|> (y <|> b.map f)) := by
+    cases x <;> cases a <;> cases y <;> cases b <;> rfl
+  rw [eq]
+  cases k <;> cases x <;> cases a <;> cases j <;> rfl
 
 end Silmaril.Logic.Lem.Elaboration.Shape.Proofs

@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
+public import Silmaril.Logic.Lem.Elaboration.Shape.Instance.Thms
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 
 /-! # Evidence of source grouping at a checked expression type -/
 
@@ -10,9 +12,14 @@ namespace Silmaril.Logic.Lem.Elaboration.Shape
 open Core (Ctx Ty)
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
 
-/-- This determines grouping at an independently checked carrier.
-Local binders shadow canonical keys. Substitution of a bare global
-requires a uniquely recoverable key for each instance argument. -/
+/-- A missing scheme key can be recovered only when the entire
+unspecialized scheme has unique grouping. -/
+def originalScheme (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Scheme s) :=
+  ns.schemeKey k s <|> recover s.body
+
+/-- This records grouping at an independently checked carrier.
+Local binders shadow canonical keys. All occurrences of a scheme
+parameter share one valid source key. -/
 inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) (δ : Locals Γ) : Surface.ExprNode → Ty ps.length → Prop where
   | clear {e a} : TupleShape.clear a → Grouping w ns ps ls Γ δ e a
@@ -20,8 +27,8 @@ inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
       Grouping w ns ps ls Γ δ (.ident p) x.val
   | globalKey {p k entry x} (σ : Fin entry.1.arity → Ty ps.length) :
       ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
-      w.lookup k = some entry → ns.schemeKey k entry.1 = some x →
-      (∀ i, TupleShape.clear (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
+      w.lookup k = some entry → originalScheme ns k entry.1 = some x →
+      (∀ i, TupleShape.Valid (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
   | paren {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
   | block {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
   | typed {e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
@@ -49,7 +56,7 @@ def split {n} : Nat → Ty n → Option (List (Ty n))
   | _, _ => none
 
 def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
-    (δ : Locals Γ) (p : Surface.Path) (a : Ty ps.length) :
+    (δ : Locals Γ) (p : Surface.Path) (a : Ty ps.length) (hint : Option (TupleShape.Key a) := none) :
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ (.ident p) x} :=
   match hl : ls.finIdxOf? p.root.val with
   | some i =>
@@ -63,13 +70,18 @@ def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
     match found : w.lookup k with
     | none => none
     | some c =>
-      match hx : ns.schemeKey k c.1 with
+      match hx : originalScheme ns k c.1 with
       | none => none
       | some x => do
         let ⟨σ, _⟩ ← (arguments c.1 a p.root.span).toOption
         if known : ∀ i, TupleShape.clear (σ i) then
-          pack a (x.val.subst σ) (Grouping.globalKey σ hl hk found hx known)
-        else none
+          pack a (x.val.subst σ) (Grouping.globalKey σ hl hk found hx
+            (fun i => (TupleShape.ofClear _ (known i)).property.1))
+        else do
+          let target ← hint
+          let fit ← specialize x σ [] a (some target)
+          let τ := fun i => (fit.args i).val
+          pack a (x.val.subst τ) (Grouping.globalKey τ hl hk found hx (fun i => (fit.args i).property.1))
 
 /-- Propose a function carrier from a local, a monomorphic global
 or an annotation. The reader checks the original head at this type. -/
@@ -90,20 +102,58 @@ def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
     return b
   | _, _ => none
 
-def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
-    (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) →
-    Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
+/-- Collect original operands from right to left. Specialization solves
+the *entire* arrow, checking repeated slots against both grouped operands
+and the Core instance. There is no result key hint for an application. -/
+def spine (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (child : (t : Surface.ExprNode) → (a : Ty ps.length) →
+      Option {x : TupleShape.Key a // Of w ns ps ls Γ δ t x}) (b : Ty ps.length) :
+    Nat → (e : Surface.ExprNode) → (ds : List (Ty ps.length)) →
+    Option {x : TupleShape.Key b // Grouping w ns ps ls Γ δ e (ds.foldr Ty.arr x.val)}
   | 0, _, _ => none
-  | fuel+1, e, a =>
-    if h : TupleShape.clear a then some ⟨TupleShape.ofClear a h, .clear h⟩ else
-    let go := readNode w ns ps ls Γ δ fuel
+  | fuel+1, e, ds =>
+    let go := spine w ns ps ls Γ δ child b fuel
     match e with
-    | .ident p => reference w ns ps ls Γ δ p a
-    | .paren t => (go t.val a).map fun x => ⟨x.val, .paren x.property⟩
-    | .block t => (go t.val a).map fun x => ⟨x.val, .block x.property⟩
+    | .paren t => (go t.val ds).map fun x => ⟨x.val, .paren x.property⟩
+    | .block t => (go t.val ds).map fun x => ⟨x.val, .block x.property⟩
+    | .app f arg => do
+      let a ← headType w ns ps ls Γ fuel arg.val <|> parameterHint w ns fuel ls Γ arg
+      let ⟨k, h⟩ ← child arg.val a
+      let ⟨out, ho⟩ ← go f.val (k.val :: ds)
+      return ⟨out, .app ho h⟩
+    | .ident p =>
+      if free : ls.finIdxOf? p.root.val = none then do
+        let ⟨name, resolved⟩ ← (ns.resolve p.root.span (components p)).toOption
+        match found : w.lookup name with
+        | none => none
+        | some v =>
+          match hk : originalScheme ns name v.1 with
+          | none => none
+          | some f => do
+            let ty := (ds.map TupleShape.lower).foldr Ty.arr b
+            let ⟨σ, _⟩ ← (arguments v.1 ty p.root.span).toOption
+            let fit ← specialize f σ ds b none
+            have h := Grouping.globalKey (ps := ps) (Γ := Γ) (δ := δ)
+              (fun i => (fit.args i).val) free resolved found hk (fun i => (fit.args i).property.1)
+            return ⟨fit.result, fit.fits.1 ▸ h⟩
+      else none
+    | _ => none
+
+def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) → Option (TupleShape.Key a) →
+    Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
+  | 0, _, _, _ => none
+  | fuel+1, e, a, hint =>
+    if h : TupleShape.clear a then some ⟨TupleShape.ofClear a h, .clear h⟩ else
+    let recur := readExpected w ns ps ls Γ δ fuel
+    let go := fun t b => recur t b none
+    match e with
+    | .ident p => reference w ns ps ls Γ δ p a hint
+    | .paren t => (recur t.val a hint).map fun x => ⟨x.val, .paren x.property⟩
+    | .block t => (recur t.val a hint).map fun x => ⟨x.val, .block x.property⟩
     | .typed e t => do
       let ⟨k, hk⟩ ← annotation ns ps fuel t a
-      let ⟨x, hx⟩ ← go e.val a
+      let ⟨x, hx⟩ ← recur e.val a (some k)
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
     | .list (h :: ts) => do
       let .list b := a | none
@@ -126,7 +176,8 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
         pack a _ (Grouping.tuple ks width fun i => (xs i).property)
       else none
     | .app f arg => do
-      let ty ← headType w ns ps ls Γ fuel f.val
+      let some ty := headType w ns ps ls Γ fuel f.val
+        | spine w ns ps ls Γ δ go a (fuel+1) (.app f arg) []
       let x ← go f.val ty
       have h : Grouping w ns ps ls Γ δ f.val x.val.val := x.property
       match key : x.val.val with
@@ -141,6 +192,10 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
       let ⟨y, g⟩ ← go f.val a
       if eq : y = x then return ⟨x, .ite h (eq ▸ g)⟩ else none
     | _ => none
+
+def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (fuel : Nat) (e : Surface.ExprNode) (a : Ty ps.length) :=
+  readExpected w ns ps ls Γ δ fuel e a none
 
 def read (fuel : Nat) : Reader w ns ps ls Γ (Of w ns ps ls Γ) :=
   fun δ e a _ => readNode w ns ps ls Γ δ fuel e a

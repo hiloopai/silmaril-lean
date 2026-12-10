@@ -247,9 +247,9 @@ def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps :
     | none => result
     | some expected => do
       let t ← result
-      unless (Shape.keyAt t.1 expected).isSome do reject e.span "type mismatch for requested tuple grouping"
+      let some k := Shape.keyAt t.1 expected | reject e.span "type mismatch for requested tuple grouping"
       unless TupleShape.clear t.1 do
-        match t.2.shape (Shape.read (fuel+1)) δ with
+        match Shape.readExpected w ns ps ls Γ δ (fuel+1) e.val t.1 (some k) with
         | some actual =>
           if actual.val.val ≠ expected then reject e.span "conflicting source tuple grouping"
         | none =>

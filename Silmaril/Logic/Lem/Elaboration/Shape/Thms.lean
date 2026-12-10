@@ -92,7 +92,7 @@ theorem Shape.Grouping.global_iff {p : Surface.Path}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
-        ns.schemeKey key entry.1 = some x ∧ (∀ i, TupleShape.clear (σ i)) ∧ k = x.val.subst σ :=
+        Shape.originalScheme ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
   Shape.Proofs.global_key free amb
 
 theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
@@ -111,5 +111,28 @@ theorem Hooks.runExpression_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (h
     (a.orElse b).runExpression w hr hd ns ps go ls ctx δ e hint =
       (a.runExpression w hr hd ns ps go ls ctx δ e hint <|> b.runExpression w hr hd ns ps go ls ctx δ e hint) :=
   Shape.Proofs.priority _ _ _ _
+
+/-- An annotation cannot establish an ambiguous key by itself. -/
+theorem Shape.Grouping.typed_iff {e t} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.typed e t) k ↔
+      Shape.TypeOf ns ps t.val k ∧ Shape.Grouping w ns ps ls ctx δ e.val k :=
+  Shape.Proofs.typed amb
+
+theorem Shape.Grouping.list_iff {e es} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.list (e :: es)) (.list k) ↔
+      Shape.Grouping w ns ps ls ctx δ e.val k ∧ ∀ i, Shape.Grouping w ns ps ls ctx δ (es.get i).val k :=
+  Shape.Proofs.list amb
+
+theorem Hooks.runGroup_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (hd : w.types = D)
+    (go : RecurKeys w ns ps) (e : Surface.Expr) (hint group : Option (Ty ps.length)) :
+    (a.orElse b).runGroup w hr hd ns ps go ls ctx δ e hint group =
+      (a.runGroup w hr hd ns ps go ls ctx δ e hint group <|> b.runGroup w hr hd ns ps go ls ctx δ e hint group) :=
+  Shape.Proofs.groupPriority _ _ _ _ _ _
+
+theorem Hooks.runInstallKeys_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (hd : w.types = D)
+    (s : Scope) (d : Surface.Decl) (p : Publication) (go : (ps : List String) → RecurKeys w s.visible ps) :
+    (a.orElse b).runInstallKeys w hr hd s d p go =
+      (a.runInstallKeys w hr hd s d p go <|> b.runInstallKeys w hr hd s d p go) :=
+  Shape.Proofs.installPriority _ _ _ _ _ _ _
 
 end Silmaril.Logic.Lem.Elaboration

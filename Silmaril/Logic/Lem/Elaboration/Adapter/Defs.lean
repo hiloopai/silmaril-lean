@@ -155,8 +155,7 @@ def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
       (b.expressionKeys w hr hd ns ps go ls Γ δ e hint).map fun x =>
         (a.expression w hr hd ns ps go ls Γ e hint).getD x
   installKeys w hr hd s d p go :=
-    a.installKeys w hr hd s d p go <|> (b.installKeys w hr hd s d p go).map fun x =>
-      (a.runInstall w hr hd s d p (fun ps => (go ps).plain)).getD x
+    a.runInstallKeys w hr hd s d p go <|> b.installKeys w hr hd s d p go
   expressionGroup w hr hd ns ps go ls Γ δ e hint group :=
     a.expressionGroup w hr hd ns ps go ls Γ δ e hint group <|>
       (b.expressionGroup w hr hd ns ps go ls Γ δ e hint group).map fun x =>
