@@ -95,7 +95,7 @@ no production here.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Lexer.Thms +Silmaril.Logic.Lem.Surface.Tests'
 python3 tests/lem/check.py
 ```
 
@@ -125,8 +125,45 @@ prefix-name punctuation. Rejection comparisons check failure only. The Lean
 lexer runs before parsing, so error selection and wording can differ from
 upstream. The input is a Lean UTF-8 string. Fixity and line directive numbers
 use the nonnegative range of a 64-bit OCaml int. The implementation uses
-structural recursion with input-derived bounds. Budget sufficiency and parser
-soundness and completeness are unproved.
+structural recursion with input-derived bounds.
+
+### Physical token ranges
+
+The [lexer theorems](../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean)
+apply to arbitrary filenames and Lean strings, including empty input.
+`tokenize_stream` proves that every successful run partitions the characters
+into trivia and nonempty lexemes. The ranges are ordered and disjoint.
+There is exactly one EOF, at the physical end of the source. The number
+of other tokens is at most the number of Unicode scalar values.
+`tokenize_error` bounds both offsets and rules out the scanner's zero-width
+budget failure. The proof tracks the remaining character count through
+comments, directives, strings and escapes.
+
+For example, every symbol token selects its own bytes in the original file,
+even after a line directive.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Lexer.Thms
+
+open Silmaril.Logic.Lem.Surface.Lexer
+
+example {filename source ts t op} (h : tokenize filename source = .ok ts)
+    (ht : t ∈ ts.toList) (hk : t.kind = .sym op) :
+    source.toByteArray.extract t.span.start.offset t.span.stop.offset = op.toByteArray := by
+  obtain ⟨xs, hx, _, hs⟩ := (tokenize_stream h).slice ht (by simp [hk])
+  rw [hk] at hs
+  cases hs
+  exact hx.extract
+```
+
+The [source relations](../../../Silmaril/Logic/Lem/Surface/Lexer/Source/Defs.lean)
+also give identifier spellings, variable syntax, numeric spelling and decimal
+value. They check delimiters for skipped comments and directives. They do
+not specify longest match, escape decoding, nondecimal values, logical line
+and column numbers or the choice of diagnostic. The token stream theorem
+is one-way. Whole-file parser budget sufficiency and equivalence with
+the external parser remain open.
 
 ## Handoff to linking and elaboration
 
