@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Defs
+public import Silmaril.Logic.Lem.ToIsabelle.Basic.Standard
 public import Silmaril.Logic.Lem.Development.Targets.Instances
 import all Silmaril.Logic.Lem.Shallow.Notation
 
@@ -22,20 +23,9 @@ private theorem cmp_key : (cmp b q).key = Op.structural.key := by lem_rfl
 theorem found : (world b q).lookup Op.structural.key = some ⟨_, (cmp b q).symbol⟩ :=
   (congrArg _ (cmp_key b q).symm).trans (cmp b q).found
 
-private def published : Elaboration.Job → Bool
-  | .install _ _ p => decide (p = Library.Basic.structuralSite)
-  | _ => false
-
-private theorem present {js : List Elaboration.Job} (hit : js.any published) :
-    ∃ s d, Elaboration.Job.install s d Library.Basic.structuralSite ∈ js := by
-  obtain ⟨j, mem, yes⟩ := List.any_eq_true.mp hit
-  cases j with
-  | install s d p => exact ⟨s, d, (of_decide_eq_true yes : p = _) ▸ mem⟩
-  | definition | claim => cases yes
-
 /-- Recover the full law from the checked installation, including its continuation. -/
 theorem realized : Op.structural.Realized (world b q).frame := by
-  obtain ⟨_, _, job⟩ := present (js := (linked b q).development.files.jobs) (by lem_rfl)
+  obtain ⟨_, _, _, _, _, job, _⟩ := structural_job (jobs := (linked b q).development.files.jobs) (by lem_rfl)
   exact (Library.Basic.installed (linked b q).development (fun _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad)
     job).2.2
 

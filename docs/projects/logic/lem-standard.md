@@ -90,6 +90,15 @@ scoped type. Imported aliases keep its canonical key. Inactive methods may
 refer to the signature in their private checking context. Active references
 fail. Such a site has no replacement body and no runtime symbol.
 
+The [inline default rule](lem-directives.md#an-unavailable-inline-default)
+is already included. For a fresh local specification an unrestricted inline
+may refer directly to an unavailable key of a compatible type. The very
+next declaration in that lexical block must explicitly select this target
+and implement the same name. The linker checks its body against the original
+signature. This also works in a nested module in a later file. Files from
+carrier preparation cannot authorize a deferral. An implemented default
+still needs an agreement proof for its replacement.
+
 ## Mathematical numbers
 
 The fourth argument of `linkSources`, `linkFiles` and `prepare` selects
@@ -192,7 +201,7 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   representations through an alias fail. Foreign type printers and sorts
   are also reported. These sites supply no backend agreement equation.
 
-`Prepared.externalRules` excludes value bindings and expression steps.
+`Prepared.externalRules` excludes plain bindings and expression steps.
 `Prepared.external_iff` and `Prepared.cataloguePart` show that this
 restriction preserves the catalogue derivations. An external printer
 therefore cannot account for a source pattern binding.
@@ -261,6 +270,13 @@ See the [public statements][thms] for the precise hypotheses.
 - `Linked.replacement` needs a defined term-representation job outside
   `linked.foreignSites`. It yields the lowered right-hand side and the
   canonical symbol equation at every type assignment.
+- `Linked.inlineDefault` takes an unrestricted bare-reference job.
+  `OrdinaryInline` excludes the dedicated Bool policy, class metadata and
+  local class replacements at that job and at the selected sibling job,
+  if one exists. The result gives the original checked equation or
+  `Fallback.Discharged`. The latter identifies the source file, module
+  block, both spans, the override job and its typed equation at the full
+  promised scheme in the final runtime.
 - An active relation occurrence suffices for `Linked.relations`. For
   recursive groups, classes and instances apply the corresponding
   `declaredIn` theorem with the supplied `Prepared.governs…` proof.

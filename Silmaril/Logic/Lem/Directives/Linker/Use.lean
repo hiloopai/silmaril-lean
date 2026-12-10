@@ -43,16 +43,33 @@ def contract (inc : (rules target).Included r) (hr : w.rules = some r)
 def hintExpr (w : World) (ns : Namespace) (ls : List String) (e : Surface.Expr) :=
   resolveExpr (ordinaryWorld w) ns (4 * e.span.stop.offset + 1) ls e
 
-/-- Joint inference handles nested, partial and higher-order applications,
-including polymorphic arguments whose types neither child determines alone. -/
+/-- Joint inference must determine every omitted type argument. Read
+the arrow from the linked head before casting the whole term to the
+expected result. Such a cast can hide the application from the kernel
+when two nominal argument vectors agree only extensionally. -/
+def applicationTypes {F : Fragment} {n d} (Γ : Ctx n d) (u : Inference.Expr F d)
+    (hint : Option (Ty n)) : Option (Ty n × Ty n) := do
+  let p ← Inference.infer Γ u hint
+  guard p.residuals.isEmpty
+  let .app fn _ := p.link Ty.param (fun _ => .bool) | none
+  let ⟨.arr a b, _⟩ ← fn.infer Γ | none
+  return (a, b)
+
+/-- A unique instantiation of an application with the indicated
+domain and codomain, using only declarative Core typing. -/
+def DeterminedApplication {F : Fragment} {n d} (Γ : Ctx n d) (u : Inference.Expr F d)
+    (hint : Option (Ty n)) (a b : Ty n) : Prop :=
+  ∃ fn arg, Inference.forget (.app fn arg) = u ∧ HasType F Γ fn (.arr a b) ∧ HasType F Γ arg a ∧
+    (∀ c ∈ hint, b = c) ∧
+    ∀ l y, Inference.forget l = u → HasType F Γ l y → (∀ c ∈ hint, y = c) → l = .app fn arg
+
+/-- Resolve in the ordinary world to propose types for both children.
+The composed policy checks the original expressions at those types. -/
 def arrowHint (w : World) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :
     Option (Ty ps.length × Ty ps.length) := do
   let u ← hintExpr w ns ls ⟨x.span, .app f x⟩
-  let ⟨b, t⟩ ← checkResolved Γ u hint
-  match t.term with
-  | .app (a := a) .. => return (a, b)
-  | _ => none
+  applicationTypes Γ u.val hint
 
 /-- Marked arguments prevent joint inference from translating the whole
 application directly. Look through application spines and grouping only.

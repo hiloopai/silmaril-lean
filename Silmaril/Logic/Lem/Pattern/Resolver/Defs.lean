@@ -27,6 +27,10 @@ structure Member (M : Model F) (t : Ty n) where
   type : Ty n
   field : Field M t type
 
+/-- An offset at another carrier needs an introduction term and a
+certified inverse. The binder keeps the type of the input. -/
+abbrev Shift (M : Model F) (a : Ty n) := Σ make : Closed F (.arr a a), View M (.ctor make)
+
 /-- The caller supplies the name table and specializes overloaded operations. -/
 structure Resolver (M : Model F) (n : Nat) where
   data : Includes M Data.model
@@ -35,6 +39,7 @@ structure Resolver (M : Model F) (n : Nat) where
   member? : Surface.Path → (t : Ty n) → Option (Member M t) := fun _ _ => none
   annotation? : Surface.Ty → Option (Ty n) := fun _ => none
   constant? : Surface.Literal → (t : Ty n) → Option (Constant M t) := fun _ _ => none
+  offset? : Nat → (t : Ty n) → Option (Shift M t) := fun _ _ => none
   vector? : (t : Ty n) → Option (VectorInfo M t) := fun _ => none
   width? : Surface.Pattern → Option Nat := fun _ => none
 
@@ -150,7 +155,9 @@ private def check (l : Locals n) (src : Surface.Pattern) (t : Ty n) : Result (Pa
   | ⟨s, .lit v⟩ => R.literal s v t
   | ⟨s, .add name k⟩ => match t with
     | .nat => .ok (.via (View.offset R.primitives k) (.bind name.val))
-    | _ => fail s "numeric offset requires nat"
+    | a => match R.offset? k a with
+      | some ⟨_, v⟩ => .ok (.via v (.bind name.val))
+      | none => fail s "unresolved numeric offset"
   | ⟨_, .app id args⟩ => R.application l id (args.map fun p => check l p) t
   | ⟨s, .tuple ps⟩ => R.tuple s (ps.map fun p => check l p) t
   | ⟨_, .record fields⟩ => R.record t [] (fields.map fun f => (f.1, check l f.2))

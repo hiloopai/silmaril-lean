@@ -159,13 +159,15 @@ ML
 )
 echo "Three simultaneous bindings agree through the standard file linker."
 
-# Replay selected declarations with the complete Bool file. Each client
-# then runs unchanged against the complete upstream OCaml library.
+# Replay selected declarations with the complete Bool file. Check the same
+# assertions against the complete OCaml library and its own instances.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests
-for client in PatternTuples PatternComparisons; do
+for client in PatternTuples PatternComparisons PatternOffsets; do
   mkdir "$work/$client"
   lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "$lem/library"
-  lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" --client \
+  emit=(--client)
+  if [[ $client == PatternOffsets ]]; then emit+=("$lem/library"); fi
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "${emit[@]}" \
     >"$work/$client/use.lem"
   (
     cd "$work/$client"

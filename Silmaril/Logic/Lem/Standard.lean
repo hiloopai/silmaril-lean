@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Thms
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Thms
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Thms
 
 /-! # Lem file linking, with the standard feature adapters and prover targets
 

@@ -56,9 +56,30 @@ theorem Resolved.check_extension (i : Extension w v) (h : Resolved w ns ls src u
 
 namespace Scheduling.Isolation
 
+/-- Ordinary resolution uses only canonical names and the two intrinsic libraries. -/
+theorem ScopeMap.resolve (i : ScopeMap w v) (h : Resolved w ns ls src u) :
+    Resolved v ns ls src (u.map i.hom) :=
+  Proofs.resolve_scope i h
+
+theorem ScopeMap.claim_term (i : ScopeMap w v) (c : Claim v)
+    {z : Inference.Expr w.frag 0} {t : ClosedBool w.frag}
+    (h : Resolved w c.scope [] c.source.val z)
+    (ok : Inference.check Fin.elim0 z .bool = some t) (ordinary : Ordinary c) :
+    c.term = t.map i.hom :=
+  Proofs.scope_term i c h ok ordinary
+
+theorem unique_of_single {jobs : List Job} {k j} (one : claimJobs jobs k = [j]) : UniqueJob jobs k :=
+  Proofs.unique_of_single one
+
 section
 variable {t : Surface.Target} {reg out : Registry} {fs gs : List Surface.File}
   {f : Surface.File} {name : String} {w u v v' : World} {hooks : Hooks w.rules w.types} {n m : Nat}
+
+/-- Recover the same source and scope from unambiguous lookups in either order. -/
+theorem named_job_eq {b : Build t reg w fs} {c : Build t reg w gs} {k}
+    (perm : b.files.jobs.Perm c.files.jobs) (un : UniqueJob b.files.jobs k)
+    (h : Shallow.NamedClaim b k) (g : Shallow.NamedClaim c k) : h.claim.job = g.claim.job :=
+  Proofs.named_job_eq perm un h g
 
 /-- In particular every development from the empty registry has this invariant. -/
 theorem closed_files {out fs} (h : reg.Closed) (a : Files t reg w fs out v) : out.Closed :=
@@ -69,6 +90,12 @@ theorem hidden_scope (h : reg.Closed) (chain : Files t reg w fs out v)
     (hidden : Hidden fs f) :
     fileScope out v f name = fileScope reg w f name :=
   Proofs.hidden_scope h chain hidden
+
+/-- A hidden prefix cannot impose a variable-name restriction. -/
+theorem hidden_nameRules (h : reg.Closed) (chain : Files t reg w fs out v)
+    (hidden : Hidden fs f) (jobs : List Job) :
+    nameRules out f jobs = nameRules reg f jobs :=
+  Proofs.hidden_nameRules h chain hidden jobs
 
 /-- The executable layout yields the same scope and jobs or the same diagnostic. -/
 theorem hidden_layout (h : reg.Closed) (chain : Files t reg w fs out v)

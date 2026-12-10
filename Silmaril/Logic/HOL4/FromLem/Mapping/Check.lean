@@ -56,8 +56,12 @@ recover that very term, including all resolved symbols and type arguments. -/
 abbrev Annotated (p : Plan) (B : Library O) (S : Signature O) (t : Core.Term w.frag Γ a) :=
   {u : Core.Term (fragment p w B S) Γ a // u.map (forget p w B S) = t}
 
-def annotate (find : Lookup p w B S) {d : Nat} {Γ : Core.Ctx n d} {a : Core.Ty n}
-    (t : Core.Term w.frag Γ a) : Option (Annotated p B S t) :=
+/-- Recover each original symbol through the supplied erasure. The same
+traversal serves direct declarations and typed inline replacements. -/
+def annotateWith {F G : Core.Fragment} (erase : Core.Hom G F)
+    (find : ∀ s (c : F.Const s), Option {x : G.Const s // erase s x = c})
+    {d : Nat} {Γ : Core.Ctx n d} {a : Core.Ty n} (t : Core.Term F Γ a) :
+    Option {u : Core.Term G Γ a // u.map erase = t} :=
   match t with
   | .var i => some ⟨.var i, rfl⟩
   | .bool b => some ⟨.bool b, rfl⟩
@@ -65,12 +69,15 @@ def annotate (find : Lookup p w B S) {d : Nat} {Γ : Core.Ctx n d} {a : Core.Ty 
       let ⟨x, hx⟩ ← find s c
       return ⟨.global ⟨s, x, args⟩, by cases hx; rfl⟩
   | .lam t => do
-      let ⟨u, hu⟩ ← annotate find t
+      let ⟨u, hu⟩ ← annotateWith erase find t
       return ⟨.lam u, congrArg Core.Term.lam hu⟩
   | .app f x => do
-      let ⟨g, hg⟩ ← annotate find f
-      let ⟨y, hy⟩ ← annotate find x
+      let ⟨g, hg⟩ ← annotateWith erase find f
+      let ⟨y, hy⟩ ← annotateWith erase find x
       return ⟨.app g y, congrArg₂ Core.Term.app hg hy⟩
+
+def annotate (find : Lookup p w B S) (t : Core.Term w.frag Γ a) : Option (Annotated p B S t) :=
+  annotateWith (forget p w B S) find t
 
 /-- Check a fresh local in both worlds. An imported representation can
 never be authorized as a definition. -/

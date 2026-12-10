@@ -74,6 +74,42 @@ def probes(src):
     yield f, prefix + "let parse_vec s = [|#0; #0; #0; #0|] end"
 
 
+def kernel_comparison(src, work):
+    """Replay the original definitions with any certified full predicate model."""
+    def lines(name, ranges):
+        text = (src / "library" / name).read_text().splitlines(keepends=True)
+        return "".join(line for first, last in ranges for line in text[first - 1:last])
+
+    basic = lines("basic_classes.lem", [(55, 55), (86, 86), (166, 166), (173, 174), (196, 204)])
+    num = "open import Basic_classes\n" + lines("num.lem", [(243, 244), (251, 251), (276, 278)])
+    proof = work / "Comparison.lean"
+    proof.write_text(f"""module
+
+import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+
+open Silmaril.Logic.Lem Elaboration Shallow
+set_option maxRecDepth 131072
+set_option maxHeartbeats 80000000
+
+def basic := lem_files% ["basic_classes.lem" => {json.dumps(basic)}]
+def num := lem_files% ["num.lem" => {json.dumps(num)}]
+
+def present (t : Surface.Target) (q : (D : Core.TypeModel) → Standard.Predicates D) : Check Bool :=
+  (Standard.prepare t basic.val (some q)).bind fun p =>
+    let hooks := ((Directives.Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
+    (linkFilesWith _ p.types hooks basic.val).bind fun b =>
+      (linkAfter hooks b num.val).map fun c =>
+        (c.world.inlineAt ["Num", "natCompare"]).isSome &&
+        (c.world.inlineAt ["Num", "natEq"]).isSome && c.world.vacant ["Basic_classes", "defaultCompare"]
+
+example (q : (D : Core.TypeModel) → Standard.Predicates D) : present .hol q = .ok true := by lem_rfl
+example (q : (D : Core.TypeModel) → Standard.Predicates D) : present .isabelle q = .ok true := by lem_rfl
+""")
+    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", proof)
+    print("Kernel replay of the original natEq and natCompare passed on both targets.")
+
+
 def check(work, remote):
     src = fetch(work, remote)
     shutil.copy(DATA / "reference_directives.ml", src / "src")
@@ -84,7 +120,7 @@ def check(work, remote):
         "+Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.Fallback.Tests",
-        "+Silmaril.Logic.Lem.Standard.Defs", "+Silmaril.Logic.Lem.Shallow.Defs",
+        "+Silmaril.Logic.Lem.Shallow.Standard",
         "+Silmaril.Logic.Lem.Directives.Linker.Output.Tests",
         "+Silmaril.Logic.Lem.Recursion.Source.Hooks",
         "+Silmaril.Logic.Lem.Directives.Linker.Tests", "+Silmaril.Logic.Lem.Library.Adapter.Defs")
@@ -115,6 +151,7 @@ def check(work, remote):
     events = Counter(e["tag"] for rows in (original | supplement).values() if rows
                      for group in rows for e in group)
     print("Combined effects", dict(sorted(events.items())))
+    kernel_comparison(src, work)
 
 
 if __name__ == "__main__":

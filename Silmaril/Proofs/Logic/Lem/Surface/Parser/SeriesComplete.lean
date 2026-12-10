@@ -137,4 +137,33 @@ private theorem series_context {α sep} {item next : Nat → α → Nat → Prop
     obtain ⟨hj,he,hs⟩ := ih hb (fun _ _ _ hx h => hc _ _ _ hx (by omega))
     exact ⟨by omega,ht,.cons hr (hc _ _ _ hx hi hj he) hs⟩
 
+private theorem separated_covers {α op r} {xs : List α} (h : Separated ts op r i xs j)
+    (hp : ∀ a x b, r a x b → ∃ s, Covers ts a b s) : ∃ s, Covers ts i j s := by
+  obtain ⟨_,_,_,_,hh,hseq⟩ := h
+  obtain ⟨_,hc⟩ := hp _ _ _ hh
+  have extend {i k s xs} (hc : Covers ts i k s) (hs : Series (Separator ts op) r k xs j) :
+      ∃ s, Covers ts i j s := by
+    clear hseq
+    induction hs generalizing s with
+    | nil => exact ⟨_,hc⟩
+    | cons ha hx _ ih =>
+      obtain ⟨_,he⟩ := hp _ _ _ hx
+      exact ih (covers_join hc he (by have := ha.2; omega))
+  exact extend hc hseq
+
+private theorem separated_read {α op r xs} {p : P α} (h : Separated ts op r i xs j)
+    (hj : j < ts.size) (hf : ¬ SymbolAt ts j op)
+    (hl : ∀ a x b, r a x b → a < b)
+    (hp : ∀ a x b, r a x b → (SymbolAt ts b op ∨ b = j) → Reads p ts a x b) :
+    Reads (sepBy1 op p) ts i xs j := by
+  obtain ⟨x,ys,k,rfl,hx,hs⟩ := h
+  obtain ⟨_,he,hs⟩ := series_context (boundary := fun a => SymbolAt ts a op ∨ a = j)
+    (next := fun a x b => a < b ∧ Reads p ts a x b) hs
+    (by rintro _ _ _ _ ⟨hh,rfl⟩ hx; exact ⟨by omega,hl _ _ _ hx,.inl hh⟩) (.inr rfl)
+    (fun _ _ _ hx _ _ hh => ⟨hl _ _ _ hx,hp _ _ _ hx hh⟩)
+  have ht := many_complete (test := accept op) (p := p)
+    (by rintro _ _ _ _ ⟨hb,rfl⟩ ⟨hi,hv⟩; exact ⟨by omega,accept_yes hb,hv⟩) hs hj (accept_no hf)
+  rw [Reads,sepBy1,someItems,run_bind_ok (hp _ _ _ hx he),run_bind_ok ht]
+  rfl
+
 end Silmaril.Proofs.Logic.Lem.Surface.Parser

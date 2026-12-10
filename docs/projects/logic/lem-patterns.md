@@ -410,6 +410,22 @@ and offsets up to `unaryLimit` (64). Larger offsets and numerals still
 match. Unsupported refutable rows contribute no coverage evidence, but
 remain in their original positions in the compiled decision.
 
+For the [nominal `Num.natural` type][natural], both standard targets
+use the same unary observations and limit. Here `0 | x + 2 | x + 1`
+covers every input. On 27 the second row binds 25. Its binder retains
+the nominal type, including in a nested product.
+
+[`Pattern.NominalNat.extend`](../../../Silmaril/Logic/Lem/Pattern/NominalNat/Adapter.lean)
+uses the scalar library's numeral conversion, both order comparisons,
+addition and truncated subtraction. `observed` proves the required
+bits for the shared datatype and string table.
+[`matches_numeral` and `matches_offset`](../../../Silmaril/Logic/Lem/Pattern/NominalNat/Thms.lean)
+give the exact environment and arithmetic relation in any frame with
+the scalar import. For another nominal type, `Resolver.offset?` requires
+an introduction function and a proved inverse. The client must still
+justify that introduction as the intended shift. No law for arbitrary
+overloaded arithmetic follows from sharing a carrier.
+
 The [optional type adapter](../../../Silmaril/Logic/Lem/Pattern/Optional/Thms.lean)
 uses [Core's generated datatype operators](../../../Silmaril/Logic/Lem/Core/Datatype.lean).
 Given a realized declaration with a nullary constructor followed by a
@@ -580,7 +596,7 @@ The matching relation is specified on resolved shapes. The choice of
 constructor identities, record keys, literal
 meanings, widths and the semantics of the body callback remain client
 obligations. The pattern resolver checks expected types without inferring schemes
-or solving symbolic lengths. Numeric offsets on overloaded carriers, a
+or solving symbolic lengths. General overloaded numeric patterns, a
 complete coverage algorithm and a general correspondence with the external
 Lem translator remain open. See the separate [recursion](lem-recursion.md)
 and [target transfer](lem-targets.md) developments.
@@ -651,6 +667,13 @@ library. The Silmaril slices import only Bool and Basic_classes. They
 exclude the full predicate model, equality instances and other definitions
 in Maybe and Either.
 
+The [offset replay](../../../tests/lem/PatternOffsets.lean) selects the six
+original [`nat`][natTests] and [`natural`][naturalTests] assertions.
+Its Lean client supplies equality by mutual inequality on naturals and
+by recursive comparison of byte codes on strings. The OCaml replay uses
+the original library instances. The Lean client imports selected scalar
+declarations and runs all six assertions without modifying their text.
+
 [chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170
 [curry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L48-L56
 [digits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L27-L60
@@ -666,6 +689,9 @@ in Maybe and Either.
 [tc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1016-L1183
 [first]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L404-L456
 [offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1049-L1145
+[natural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L123-L128
+[natTests]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1779-L1801
+[naturalTests]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1832-L1854
 [failure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1610-L1648
 [profiles]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1957-L2046
 [hol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1183

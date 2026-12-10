@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Code.Defs
+public import Silmaril.Logic.Lem.NameRestriction.Defs
 
 /-! # Typed files and developments in dependency order -/
 
@@ -12,6 +12,7 @@ that this file re-exports. -/
 structure Interface where
   exports : Namespace
   requires : List String
+  restrictions : NameRestriction.Table := []
 
 abbrev Registry := List (String × Interface)
 
@@ -74,6 +75,12 @@ def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : 
           undefinedKeys := (w.rules.map fun r => Unavailable.sites r.target [name] [] f.decls).getD []
           visible := .table [] [] s.visible.modules symbols}
 
+/-- Use only the interfaces visible to this file, including transitive imports.
+Declarations contribute canonical keys, including those in nested modules. -/
+def nameRules (reg : Registry) (f : Surface.File) (jobs : List Job) : NameRestriction.Table :=
+  let names := accessible reg (f.imports.map components)
+  (reg.filter fun p => names.contains p.1).flatMap (·.2.restrictions) ++ jobs.flatMap NameRestriction.introduced
+
 /-- The interface and code of one checked file over its predecessors. -/
 structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surface.File)
     (v : World) where
@@ -85,11 +92,13 @@ structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surfa
   jobs : List Job
   layout : Layout t (fileScope reg w f name) f.decls finalScope jobs
   code : Code w jobs v
+  namesOK : nameRules reg f jobs ≠ [] → NameRestriction.CodeOK (nameRules reg f jobs) code
 
 variable {t : Surface.Target} {reg out : Registry} {w v : World} {f : Surface.File}
 
 def TypedFile.register (a : TypedFile t reg w f v) : Registry :=
-  (a.name, ⟨a.finalScope.exports, accessible reg a.finalScope.requests⟩) :: reg
+  (a.name, ⟨a.finalScope.exports, accessible reg a.finalScope.requests,
+    a.jobs.flatMap NameRestriction.introduced⟩) :: reg
 
 /-- Every file sees the global identities of all predecessors. Its source
 namespace is restricted separately by `startScope`. -/

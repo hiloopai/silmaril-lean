@@ -57,8 +57,9 @@ def known (σ : PartialSizes l k) : NumExpr l → Option (NumExpr k)
   | .add a b => NumExpr.add <$> known σ a <*> known σ b
   | .mul a b => NumExpr.mul <$> known σ a <*> known σ b
 
-/-- Isolate a missing summand using the caller's ranges. The selector
-still checks the original observations and all callee constraints. -/
+/-- Isolate a missing summand or divide by a known, positive factor
+under the caller's ranges. The selector still checks the original
+observations and all callee constraints. -/
 def isolate (σ : PartialSizes l k) (i : Fin l) (lhs : NumExpr l)
     (rhs : NumExpr k) (cs : List (Constraint k) := []) : Option (NumExpr k) :=
   match lhs with
@@ -66,6 +67,10 @@ def isolate (σ : PartialSizes l k) (i : Fin l) (lhs : NumExpr l)
     let diff := fun t => (known σ t).bind fun x => Solver.width? cs x rhs
     (diff a).bind (fun y => isolate σ i b y cs) <|>
     (diff b).bind (fun y => isolate σ i a y cs) <|> Solver.pivot? i (lhs, rhs)
+  | .mul a b =>
+    let divide := fun t => (known σ t).bind fun x => Solver.factor? cs x rhs
+    (divide a).bind (fun y => isolate σ i b y cs) <|>
+    (divide b).bind (fun y => isolate σ i a y cs) <|> Solver.pivot? i (lhs, rhs)
   | _ => Solver.pivot? i (lhs, rhs)
 
 def fromRanges (σ : PartialSizes l k) (i : Fin l) (c : Constraint l)

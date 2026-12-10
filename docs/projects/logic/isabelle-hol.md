@@ -179,6 +179,8 @@ transports the entire function to the object equality constant under a
 carrier bijection at the chosen assignment. `installed_compare` removes
 the outer comparison's slot and preserves the family judgment at all
 assignments. The operands can still contain linked references.
+[Inlining](#inlining-a-resolved-equality-instance) also handles partial
+applications and uses inside other expressions.
 
 Isabelle defines [`Pair_Rep a b`][product] by
 `λx y. x = a ∧ y = b`. The [object quotations](../../../Silmaril/Logic/Isabelle/HOL/Native/Product/Defs.lean)
@@ -338,11 +340,54 @@ uses the law for the converse. The diagonal claim follows by Boolean
 cases. The other claim fails at `true` in the second component of the
 pair. `outcomes` gives both results in the pinned Isabelle room.
 
+### Inlining a resolved equality instance
+
+To compile a term `t` using HOL equality directly, call
+[`Basic.Inline.checked w.symbolEq c A t`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Inline/Defs.lean)
+with the linked world `w`, its structural comparator `c` and the chosen
+Core type `A`. `Inline.sentence` wraps a Boolean result in `Trueprop`.
+The original locals become free names. Validity quantifies over them.
+
+The pass uses `sameRef` to compare the scheme, symbol and type arguments
+of each occurrence. It abstracts confirmed matches as a single local,
+compiles the abstraction with the ordinary HOL compiler, then substitutes
+the native equality constant for the bound variable. `residual` proves
+that the resulting binding keeps precisely the unmatched occurrences
+in order. This includes other instances of `c` and symbols the checker
+cannot compare. The pass uses no decision procedure for equality of
+the values in the program.
+
+The [correctness theorems](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Inline/Thms.lean)
+require a realization of `Op.structural` and lookup of `c` at its canonical
+key. For a [standard logical link](lem-standard.md) `d`,
+[`Basic.structural? d`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Standard.lean)
+returns the symbol with both proofs. It checks the specification job and
+its scope, then uses `Standard.Linked.structural`. An optional public
+spelling may resolve through a re-export. A missing installation, wrong
+key or wrong scheme yields `none`. The [audit](../../../Silmaril/Logic/Lem/ToIsabelle/Audits.lean)
+checks the standard link and comparator lookup on the same two files for
+any certified full predicate interpretation.
+
+`denote` preserves the whole value in any representation of the
+remaining slots. `valid_iff` reflects and preserves Boolean judgments,
+and `compare` relates the two translations at every type assignment.
+`named` first unfolds a linked claim up to the chosen references.
+`of_proof` transfers a native Isabelle derivation given its extra
+premises in the expansion of the residual binding.
+
+For [`coincides`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Functions/Inline.lean),
+`Functions.emitted_native` gives the two outer lambdas and the equality
+of the two inner abstractions. `native_value` needs only bijections for
+the ground carriers. The binding has no user constants.
+
 ```lean
 module
-import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Inline
 
 open Silmaril.Logic.Lem.ToIsabelle.Basic
+
+example : (Functions.nativeBinding Example.basis Example.full).refs = [] :=
+  Functions.noSlots _ _
 
 example : (Functions.diagonal Example.basis Example.full).Holds :=
   Functions.diagonal_holds _ _
@@ -361,6 +406,10 @@ generated `diagonal` proof uses `normalization_by_evaluation`. Its
 `Thm.full_prop_of` is identical to that of the independent proof.
 
 ```isabelle
+lemma definition_native:
+  "coincides = (\<lambda>(f :: 'a \<Rightarrow> 'b) g. (\<lambda>x. f x) = (\<lambda>y. g y))"
+  by (rule ext, rule ext, simp only: coincides_def)
+
 lemma comparison: "coincides f g \<longleftrightarrow> (\<forall>x. f x = g x)"
   by (simp add: coincides_def fun_eq_iff)
 
@@ -375,9 +424,13 @@ lemma failed:
   "\<not> coincides (\<lambda>b::bool. (b, False)) (\<lambda>b. (b, b))"
   by (simp add: comparison) (rule exI[of _ True], simp)
 
-thm_oracles coincides_def comparison applied diagonal failed
+thm_oracles coincides_def definition_native comparison applied diagonal failed
 ```
 
+Isabelle prints `definition_native` as `coincides = (=)`. Before eta
+contraction, the typed right-hand side from `Eta.thy`, abstracted over
+`f` and `g`, agrees up to bound names with the binders and `HOL.eq`
+in `Functions.nativeSyntax`.
 The Lean proof covers the checked definition and the linked judgments.
 It does not verify printing, Isabelle's tactic implementations or the
 full library in Lean.

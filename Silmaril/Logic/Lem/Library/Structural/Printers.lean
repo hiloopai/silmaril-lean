@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Structural.Views
+public import Silmaril.Logic.Lem.Library.Structural.Maybe.Tags.Defs
 public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 
 /-! # External printer sites in Maybe, Either, Tuple and their clients
@@ -109,15 +109,18 @@ inductive Site where
   | theory
   | ty (v : Variant)
   | term (key : Key) (p : Printer)
+  | comparison (r : Maybe.Comparison)
 
 def Site.variant : Site → Option Variant
   | .theory => none
   | .ty v => some v
+  | .comparison _ => some .maybe
   | .term key _ => Variant.required key.dropLast
 
 def Site.label : Site → String
   | .theory => "backend imports"
   | .ty v => "target_rep type " ++ v.head.name
+  | .comparison r => "target_rep " ++ r.name
   | .term k _ => "target_rep " ++ k.getLastD ""
 
 def Site.publication (x : Site) : Publication := {metadata := [x.label]}
@@ -138,6 +141,11 @@ def identify (t : Surface.Target) (s : Scope) (node : Surface.DeclNode) : Option
     | .directive (.termRep _ .function id xs (.replacement rhs)) => do
       let ⟨k, _⟩ ← (s.visible.resolve id.root.span (components id)).toOption
       guard (s.path == k.dropLast && !Directives.Linker.locked t s.visible id k)
+      if t == .isabelle && s.path == ["Maybe"] then
+        if let [x] := xs then
+          if let some r := Maybe.Comparison.read s.visible x.val rhs.val then
+            guard (k == r.subject && Directives.Linker.formalsOK s.visible [Directives.variablePattern x])
+            return .comparison r
       let p ← printer t k
       guard (!p.constructor || s.visible.constructorAt (components id) == some k)
       guard (xs.length == p.permutation.length && Directives.Linker.formalsOK s.visible (xs.map Directives.variablePattern))

@@ -12,6 +12,8 @@ run_elab do
       ``Linked.inputs_eq, ``declarations_iff, ``Linked.inactive_iff,
       ``Linked.specAlias, ``Linked.jobAlias, ``Linked.publication, ``Audit.exclusive,
       ``Linked.representation, ``Audit.locked,
+      ``classQualification_iff, ``numericQualification_iff, ``checkQualifications_iff,
+      ``Linked.retained, ``Linked.sharedQualifications,
       ``Linked.covered, ``Linked.aligned, ``Linked.definitions, ``installed_iff, ``resolves_iff, ``symbols_eq,
       ``Linked.publicKey, ``Linked.claimed, ``require_iff, ``declared_iff, ``Availability.swap,
       ``Availability.undefined, ``Linked.refuse, ``value_iff, ``family_iff,

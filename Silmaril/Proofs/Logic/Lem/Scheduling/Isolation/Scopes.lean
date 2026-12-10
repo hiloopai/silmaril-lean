@@ -57,17 +57,24 @@ theorem closed_files {out fs} (h : reg.Closed) (a : Files t reg w fs out v) : ou
   | nil => exact h
   | cons first _ ih => exact ih (closed_register h first)
 
-theorem scope_register (h : reg.Closed) (a : TypedFile t reg w g v)
-    (hidden : [a.name] ∉ f.imports.map components) :
-    fileScope a.register v f name = fileScope reg w f name := by
+private def visible (reg : Registry) (f : Surface.File) :=
+  reg.filter fun p => (accessible reg (f.imports.map components)).contains p.1
+
+private theorem visible_register (h : reg.Closed) (a : TypedFile t reg w g v)
+    (hidden : [a.name] ∉ f.imports.map components) : visible a.register f = visible reg f := by
   have fresh : a.name ∉ reg.map Prod.fst := by
     have ne := List.lookup_eq_none_iff.mp a.fresh
     simp only [List.mem_map, bne_iff_ne] at *
     grind only
   have no : a.name ∉ accessible reg (f.imports.map components) := fun hx => fresh (accessible_subset h hx)
-  have base : startScope a.register f name = startScope reg f name := by
-    unfold TypedFile.register startScope
-    simp only [accessible_cons hidden, List.filter_cons, List.contains_iff_mem, no, ↓reduceIte]
+  unfold visible TypedFile.register
+  simp only [accessible_cons hidden, List.filter_cons, List.contains_iff_mem, no, ↓reduceIte]
+
+theorem scope_register (h : reg.Closed) (a : TypedFile t reg w g v)
+    (hidden : [a.name] ∉ f.imports.map components) :
+    fileScope a.register v f name = fileScope reg w f name := by
+  have base : startScope a.register f name = startScope reg f name :=
+    congrArg (fun xs => ({path := [name], visible := publicNames xs} : Scope)) (visible_register h a hidden)
   unfold fileScope
   rw [base, a.code.extension.rules_eq]
 
@@ -81,6 +88,16 @@ theorem hidden_scope (h : reg.Closed) (chain : Files t reg w fs out v)
   | cons head tail ih =>
     rw [ih (closed_register h head) (fun g hg => hidden g (.tail _ hg))]
     exact scope_register h head (hidden _ (.head _) _ head.named)
+
+theorem hidden_nameRules (h : reg.Closed) (chain : Files t reg w fs out v)
+    (hidden : Hidden fs f) (jobs : List Job) :
+    nameRules out f jobs = nameRules reg f jobs := by
+  induction chain with
+  | nil => rfl
+  | cons head tail ih =>
+    rw [ih (closed_register h head) (fun g hg => hidden g (.tail _ hg))]
+    exact congrArg (fun xs : Registry => xs.flatMap (·.2.restrictions) ++ jobs.flatMap NameRestriction.introduced)
+      (visible_register h head (hidden _ (.head _) _ head.named))
 
 theorem hidden_layout (h : reg.Closed) (chain : Files t reg w fs out v)
     (hidden : Hidden fs f)
@@ -116,10 +133,10 @@ theorem layout_ok {r} {a : TypedFile t reg w f v}
     | error err => rw [he] at ok; cases ok
     | ok result =>
       obtain ⟨world, code⟩ := result
-      rw [he] at ok
-      cases ok
-      rw [hh]
-      rfl
+      simp only [he, bind, Except.bind] at ok
+      cases hc : NameRestriction.check (nameRules reg f j) (4 * f.source.utf8ByteSize + 1) code with
+      | error => rw [hc] at ok; cases ok
+      | ok _ => rw [hc] at ok; cases ok; rw [hh]; rfl
 
 theorem same_layout (chain : Files t reg w fs out u) (cl : reg.Closed)
     (hidden : Hidden fs f)

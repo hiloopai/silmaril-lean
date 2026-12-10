@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Carriers
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Pattern.Character.Defs
+public import Silmaril.Logic.Lem.Pattern.NominalNat.Adapter
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Defs
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Sites
 public import Silmaril.Logic.Lem.Sugar.Adapter.Standard
@@ -24,9 +25,12 @@ structure Views (f : Frame) where
   strings? : Option (Pattern.Linker.ImportAt f (Library.Scalar.model p.types) ×
     @Pattern.Includes f.types _ _ f.runtime (@Core.Lists.model f.types)) := none
 
-def Views.table {p : Prepared t} {f : Frame} (v : Views p f) :=
-  Library.Strings.Patterns.table (Datatype.Adapter.Coverage.table p.groups v.data.types)
+def Views.nominalTable {p : Prepared t} {f : Frame} (v : Views p f) :=
+  Pattern.NominalNat.table (Datatype.Adapter.Coverage.table p.groups v.data.types)
     (v.data.types.trans p.scalars.eq_types.symm)
+
+def Views.table {p : Prepared t} {f : Frame} (v : Views p f) :=
+  Library.Strings.Patterns.table v.nominalTable (v.data.types.trans p.scalars.eq_types.symm)
 
 @[instance_reducible] def Views.observations {p : Prepared t} {f : Frame} (v : Views p f) :=
   Datatype.Adapter.Coverage.observations v.table
@@ -47,7 +51,7 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
   letI := v.observations
   let ordinary := v.data.coveredWith v.table ns r
   let stringHead := fun cons => v.strings?.map fun (scalar, lists) =>
-    Library.Strings.Patterns.headAt scalar lists (Datatype.Adapter.Coverage.table p.groups v.data.types) r cons
+    Library.Strings.Patterns.headAt scalar lists v.nominalTable r cons
   let maybeHead := fun name => (p.groups.constructor? ["Maybe", name]).map fun ⟨g, id⟩ =>
     Datatype.Adapter.Coverage.head (n := n) v.table
       (includeThrough v.data.includes (Datatype.Adapter.inclusion (v.data.types.symm ▸ p.groups.realizes _ g.property))) id
@@ -60,7 +64,9 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
       | some ["Transform", "Some"] => maybeHead "Just"
       | _ => ordinary.head? id }
   match v.strings? with
-  | some (scalar, _) => Pattern.Character.extend scalar qualified
+  | some (scalar, _) =>
+    let numbers := Pattern.NominalNat.extend scalar (Datatype.Adapter.Coverage.table p.groups v.data.types) qualified
+    Pattern.Character.extend scalar numbers
   | none => qualified
 
 def Prepared.patterns : Pattern.Linker.Profile where

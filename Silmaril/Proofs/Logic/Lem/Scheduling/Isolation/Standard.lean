@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Scheduling.Isolation.Thms
+public import Silmaril.Logic.Lem.Scheduling.Isolation.Chains
 public import Silmaril.Logic.Lem.Standard.Defs
 
 public section
@@ -67,5 +67,30 @@ theorem standard_run (ok : Standard.linkAfter a l = .ok b) (ok' : Standard.linkA
   obtain ⟨_, _, _, hg, hr, rfl⟩ := continued ok'
   cases Except.ok.inj (parsed.symm.trans hf)
   exact after_run ind (parsed_perm perm hf hg) hl hr un h g det p₁ p₂
+
+variable {u : World} {px py : Key} {s : Core.Scheme}
+
+theorem standard_value (ok : Standard.linkAfter a l = .ok b) (ok' : Standard.linkAfter a r = .ok c)
+    (parsed : parseSources l = .ok xs) (ind : Independent xs) (perm : l.Perm r)
+    (chain : Shared a.development.world b.development.files.jobs b.development.world c.development.world u)
+    (x : Shallow.Value b.development px s) (y : Shallow.Value c.development py s) (key : x.key = y.key)
+    {sym : u.frag.Const s} (found : u.lookup x.key = some ⟨s, sym⟩) :
+    HEq x.apply y.apply := by
+  obtain ⟨fs, _, _, hf, hl, rfl⟩ := continued ok
+  obtain ⟨_, _, _, hg, hr, rfl⟩ := continued ok'
+  cases Except.ok.inj (parsed.symm.trans hf)
+  exact heq_of_eq (after_value_eq ind (parsed_perm perm hf hg) hl hr chain x y key found)
+
+theorem standard_shared_run (ok : Standard.linkAfter a l = .ok b) (ok' : Standard.linkAfter a r = .ok c)
+    (parsed : parseSources l = .ok xs) (ind : Independent xs) (perm : l.Perm r)
+    (chain : Shared a.development.world b.development.files.jobs b.development.world c.development.world u)
+    (un : UniqueJob b.development.files.jobs k)
+    (x : Shallow.NamedClaim b.development k) (y : Shallow.NamedClaim c.development k)
+    (det : Determined u x.claim.job) (p₁ : Ordinary x.claim) (p₂ : Ordinary y.claim) :
+    x.claim.run = y.claim.run := by
+  obtain ⟨fs, _, _, hf, hl, rfl⟩ := continued ok
+  obtain ⟨_, _, _, hg, hr, rfl⟩ := continued ok'
+  cases Except.ok.inj (parsed.symm.trans hf)
+  exact after_shared_run ind (parsed_perm perm hf hg) hl hr chain un x y det p₁ p₂
 
 end Silmaril.Logic.Lem.Elaboration.Scheduling.Isolation.Proofs
