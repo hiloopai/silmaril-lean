@@ -1,0 +1,110 @@
+module
+
+public import Silmaril.Logic.Lem.Indreln.Generation.Mode.Defs
+public import Silmaril.Logic.Lem.Indreln.Generation.Search.Thms
+
+public section
+
+namespace Silmaril.Logic.Lem.Indreln.Generation.Mode.Proofs
+
+open Core
+
+variable {F : Fragment} {n m : Nat} {σ : Signature n m} {T : TypeModel}
+  {δ : TyEnv n} {B : Block F σ} {i : Fin m} (mode : Mode (σ i).arity)
+  (M : Model F) (eqs : EqualArgs T σ δ)
+
+theorem fits_iff (ys : mode.Tuple T δ true) (xs : Args T σ δ i) :
+    Fits (mode.inputs ys) xs ↔ mode.project true xs = ys := by
+  constructor
+  · intro h
+    funext j hj
+    have e := congrFun h j
+    simpa [inputs, hj, project] using e.symm
+  · rintro rfl
+    funext j
+    unfold inputs
+    split <;> rfl
+
+variable {fuel : Nat} {ys : mode.Tuple T δ true} {rows : List (mode.Payload T δ B)}
+
+theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payload T δ B) :
+    a ∈ rows ↔ ∃ xs w, mode.project true xs = ys ∧ check M eqs w = some xs ∧ mode.pack xs w = a := by
+  unfold answers at h
+  cases he : run M eqs B fuel i (mode.inputs ys) with
+  | error _ => rw [he] at h; cases h
+  | ok ws =>
+      rw [he] at h
+      cases Except.ok.inj h
+      simp only [outputs, List.mem_filterMap, Option.map_eq_some_iff]
+      constructor
+      · rintro ⟨w, hw, xs, hx, rfl⟩
+        obtain ⟨zs, hz, hf⟩ := (run_iff M eqs he w).mp hw
+        cases Option.some.inj (hz.symm.trans hx)
+        exact ⟨_, w, (fits_iff mode _ _).mp hf, hx, rfl⟩
+      · rintro ⟨xs, w, hfit, hw, rfl⟩
+        exact ⟨w, (run_iff M eqs he w).mpr ⟨xs, hw, (fits_iff mode _ _).mpr hfit⟩, xs, hw, rfl⟩
+
+theorem outputs_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
+    (h : mode.answers M eqs B fuel ys = .ok rows) (zs : mode.Tuple T δ false) :
+    zs ∈ rows.map Prod.fst ↔
+      ∃ xs ∈ B.denotes M δ i, mode.project true xs = ys ∧ mode.project false xs = zs := by
+  constructor
+  · intro hm
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hm
+    obtain ⟨xs, w, hi, hw, rfl⟩ := (answers_iff mode M eqs h a).mp ha
+    exact ⟨xs, sound M eqs w hw, hi, rfl⟩
+  · rintro ⟨xs, hx, hi, rfl⟩
+    obtain ⟨w, hw⟩ := complete M eqs hc hx
+    exact List.mem_map.mpr ⟨_, (answers_iff mode M eqs h _).mpr ⟨xs, w, hi, hw, rfl⟩, rfl⟩
+
+private theorem selection {α : Type} (b : Bool) (xs : List α) (c : Choice) {v : Result α c}
+    (h : select b xs c = .ok v) :
+    observe c v ⊆ xs ∧ (observe c v = [] ↔ xs = []) ∧ (c = .list → observe c v = xs) := by
+  cases c with
+  | unique => cases h
+  | list => cases h; simp [observe]
+  | option => cases xs <;> cases h <;> simp [observe]
+  | pure =>
+      cases xs with
+      | nil => cases h
+      | cons x rest =>
+          cases rest with
+          | cons _ _ => cases h
+          | nil => cases b <;> cases h; simp [observe]
+
+theorem selected_rows {v : Result (mode.Payload T δ B) mode.choice}
+    (h : mode.execute M eqs B fuel ys = .ok v) :
+    ∃ rows, mode.answers M eqs B fuel ys = .ok rows ∧
+      observe mode.choice v ⊆ rows ∧ (observe mode.choice v = [] ↔ rows = []) ∧
+      (mode.choice = .list → observe mode.choice v = rows) := by
+  unfold execute at h
+  cases he : mode.answers M eqs B fuel ys with
+  | error _ => rw [he] at h; cases h
+  | ok xs =>
+      rw [he] at h
+      exact ⟨xs, rfl, selection _ xs mode.choice h⟩
+
+private theorem select_total {α : Type} (b : Bool) (xs : List α) (c : Choice)
+    (hc : c = .list ∨ c = .option) : ∃ v, select b xs c = .ok v := by
+  rcases hc with rfl | rfl <;> exact ⟨_, rfl⟩
+
+theorem execute_ordered (level : Fin m → Nat)
+    (hc : ∀ r ∈ B.rules, conjunctive r.premise = true) (hb : mode.Covered B)
+    (hd : ∀ r ∈ B.rules, ∀ j : Child r, level (child r j).rel < level r.head.rel)
+    (hs : mode.choice = .list ∨ mode.choice = .option) (hf : level i < fuel)
+    (xs : mode.Tuple T δ true) : ∃ v, mode.execute M eqs B fuel xs = .ok v := by
+  have all (r) (hr : r ∈ B.rules) :
+      conjunctive r.premise = true ∧ Covers r (mode.directions r.head.rel) := by
+    obtain ⟨k, rfl⟩ := List.mem_iff_get.mp hr
+    exact ⟨hc _ hr, hb k⟩
+  let R := orderedRanking (δ := δ) M mode.directions level all hd
+  have hi : R.domain i (mode.inputs xs) := by
+    intro j hj
+    simp only [directions, ↓reduceDIte] at hj
+    simp [inputs, hj]
+  obtain ⟨ws, hw⟩ := terminates M eqs R fuel _ hi hf
+  unfold execute answers
+  rw [hw]
+  exact select_total _ _ _ hs
+
+end Silmaril.Logic.Lem.Indreln.Generation.Mode.Proofs
