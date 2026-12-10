@@ -10,6 +10,9 @@ facts.
 - Truth of a call to a generated, nonrecursive Core declaration.
 - Truth of the expanded query in the induced sorted HOL model.
 
+Import [`Indreln.Source.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Thms.lean)
+to link a parsed declaration and use its checked witnesses and functions.
+
 ## From a Lem declaration to a block
 
 The [Lem manual §7.6](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#inductive-relation-definitions)
@@ -43,11 +46,108 @@ A linker must carry out the following steps.
    member must head a rule. These are restrictions of this interface. The
    scoped constructors already enforce typing and positivity.
 
-The [surface parser](lem-surface.md) accepts more expressions than this
-fragment. Resolving names and annotations, checking source polarity, choosing
-targets, and justifying any rewrite into these constructors remain linker
-obligations. Witness types, checkers and input/output function generation are
-outside this translation.
+## Linking a parsed declaration
+
+Pass a declaration from [`Surface.parseFileNamed`](lem-surface.md) to
+[`Source.linkDecl E w s target d`](../../../Silmaril/Logic/Lem/Indreln/Source/Check.lean).
+The [file compiler](../../../Silmaril/Logic/Lem/Elaboration/Defs.lean)
+supplies the earlier world `w`, lexical scope `s` and selected target.
+Inactive declarations belong to the compiler's target and shadowing policy.
+The hook returns a located diagnostic or an
+[`Export`](../../../Silmaril/Logic/Lem/Indreln/Source/Defs.lean) indexed by
+the original declaration and target. Its `linked` field contains the block,
+one derivation per source rule, the checked headers and all requested modes.
+
+- `E.types` supplies a type formation judgment and a resolver returning
+  proofs of that judgment. The default uses `Elaboration.TypeOf`.
+  Type parameters are explicit, rigid and identical across the group.
+  The reconstructed curried predicate type must equal the entire signature.
+  A pending value specification must match the resulting Core scheme.
+- [Ordinary expressions](../../../Silmaril/Logic/Lem/Indreln/Source/Expression/Defs.lean)
+  allow variables, earlier globals, Boolean literals, applications, binary
+  operators and grouping. The linker solves constraints jointly over the
+  head, premise and local annotations. It rejects residual local type
+  variables and rechecks each term with `Inference.check`. `TermLinks`
+  includes `Elaboration.Lowers` and unambiguous recovery at that local
+  context and expected type.
+- [`Positive` and `Saturated`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Defs.lean)
+  are grammars independent of the linking algorithm. A recursive call must
+  occupy a whole conjunct and supply every argument. The infix `&&`
+  denotes conjunction and must be unshadowed. Hidden occurrences, recursive
+  disjunction, binder shadowing and ambiguous locals are rejected.
+  `Linked.source_positive` and `all_conjunctive` follow from the linking
+  judgments. The linked block API also admits disjunction.
+- The client must supply occupied type names and canonical earlier relation
+  keys in `E`. Generated blocks reject references to these earlier relations
+  because their witness and function interfaces are unavailable. Other
+  blocks can call earlier relations in guards. Use `nextEnv` and
+  `nextScope` for successive declarations. `lookup_rel` and `lookup_old`
+  specify the new and preserved Core identities. `world` gives the
+  full-predicate interpretation. `executableWorld_eq` justifies replacing
+  it with `executableWorld` when a total plan is available.
+
+The hook alone does not compile a file, check preceding declarations or
+certify the surface parser. It exports predicates as Core symbols. The
+generated witness types and functions have a separate typed Lean interface.
+Their value names are reserved in the resulting scope to prevent accidental
+resolution to an earlier import.
+
+## Witnesses and functions
+
+The [pinned generator][witness] names each constructor
+`<rule label>_witness`. Its fields are the quantified locals followed by
+the child witnesses in conjunct order. [`Generation.Witness`](../../../Silmaril/Logic/Lem/Indreln/Generation/Defs.lean)
+indexes this family by member, including across mutual calls.
+`Linked.constructor?`, `checker?` and `function?` resolve requested names
+to typed indices. The linker checks collisions and the transitive
+requirements on witness types and checkers at every dependency edge.
+Generation is restricted to monomorphic groups.
+
+Given decidable equality on argument tuples, `check` evaluates guards and
+checks each child's entire tuple. `Generation.node_iff` characterizes a
+successful constructor. For a parsed block, `Linked.check_iff`,
+`check_core_iff` and `check_hol_iff` identify existence of a checked
+witness with membership, Core evaluation and internal HOL query truth.
+Soundness is by induction on the witness. Completeness uses simultaneous
+rule induction and does not require termination of search.
+
+The [mode grammar][modes] has one `input` or `output` per argument.
+The last direction may omit the result specification. A witness is
+appended to the projected outputs when requested. The
+[reader](../../../Silmaril/Logic/Lem/Indreln/Source/Requests/Defs.lean)
+checks the witness spelling and excludes bare `pure` and wrappers around
+`unit`, for which the pinned [converter][converter] gives inconsistent
+witness flags. Use the default or `unit` for pure choice without a witness.
+
+| [Choice][choices] | Behavior of `Linked.execute` |
+| --- | --- |
+| `list` | All results in reverse clause order, retaining multiplicities. |
+| `option` | First result, or none. All alternatives must finish in this interpreter. |
+| Default pure | A single successful result in a group with one rule per member. Failure or branching is an error. |
+| `unique` | Unsupported. The upstream choice operation is unimplemented. |
+
+[`Generation.run`](../../../Silmaril/Logic/Lem/Indreln/Generation/Search/Defs.lean)
+recovers locals from variable patterns in input positions, checks repeated
+inputs and guards, and enumerates the combinations of solutions to fully
+grounded subgoals. `Mode.Covered` decides whether these patterns suffice.
+Constructor inversion, binding new locals from premise outputs and
+equality-based scheduling in the [upstream generator][schedule] are outside
+this subset. Undetermined variables and exhausted depth produce errors.
+An empty successful list means no result exists. `run_iff` characterizes
+all checked witnesses on success. `Linked.list_iff` gives exact output
+membership and `execute_sound` covers every returned result and its optional
+witness. These are semantic guarantees, without a claim of identical traces
+or output multiplicities to every external backend.
+
+`Ranking` requires coverage on its domain and strict descent into the
+domain for every enabled child. Fuel greater than the rank suffices.
+`Mode.execute_ordered` proves total execution for list and option using
+syntactic coverage and a decreasing order on members.
+[`GroundPlan.ordered?`](../../../Silmaril/Logic/Lem/Indreln/Generation/Predicate/Thms.lean)
+checks coverage, a supplied member order and first-order tuple equality.
+For cyclic groups clients can provide a value-dependent ranking.
+`GroundPlan.model_eq` proves that search implements the quantified Core
+definitions when all ground inputs are admitted at every type assignment.
 
 ## Leastness and derivations
 
@@ -129,9 +229,20 @@ cover all inputs, including failed queries.
 | [`indreln2.lem`][arith] | The declared Peano type has a distinct nominal identity with carrier `Nat`. `Z` and `S` denote zero and successor. Multiplication calls the generated addition global. `hol_mul_iff` identifies the result with ordinary multiplication. |
 | [`basic_defs.lem`][tc] | The polymorphic `tc` base tests `r x x`. Transitivity adds no off-diagonal pairs. The exact result is `x = y ∧ r x x = true`. |
 
+The [parsed regressions](../../../Silmaril/Logic/Lem/Indreln/Source/Tests.lean)
+include `tc`, mutual calls, successive blocks, malformed inputs and every
+choice. The [Ott reduction test](../../../Silmaril/Logic/Lem/Indreln/Source/Examples/Tests.lean)
+parses the declaration from [`out10.lem`][out10].
+[`Examples.testReduce`](../../../Silmaril/Logic/Lem/Indreln/Source/Examples/Defs.lean)
+also accepts that declaration from the complete file. It supplies its own
+nominal type and interpretations of the earlier symbols. It executes all
+three witness constructors, rejects a false guard and a wrong child tuple,
+and checks that the requested pure evaluator fails the coverage criterion.
+
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Thms +Silmaril.Logic.Lem.Indreln.Source.Tests +Silmaril.Logic.Lem.Indreln.Source.Examples.Tests'
 ```
 
 [declaration]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1072-L1073
@@ -143,3 +254,9 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indrel
 [even]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/indreln.lem
 [arith]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/indreln2.lem
 [tc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_defs.lem
+[out10]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/textests/out10.lem
+[modes]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L435-L498
+[converter]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L312-L358
+[witness]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1482-L1799
+[choices]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1162-L1265
+[schedule]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1861-L2036
