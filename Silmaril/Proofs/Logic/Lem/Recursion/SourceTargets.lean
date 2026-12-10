@@ -59,7 +59,7 @@ theorem orderedRealized {s t span ts bs p w after}
   let _ := w.types
   let N := (w.extend (s.key (name src)) o.sig.scheme u).runtime
   have valid : o.code.arms.Valid N := (ok _ _ std.1 std.2 _).mpr rfl
-  exact ⟨src, o, u, rfl, ha, checked, cert, ok, (o.code.valid_iff N std.1 std.2).mp valid,
-    (o.code.arms.targets_iff w.lists N std.2).mpr valid⟩
+  exact ⟨src, o, u, rfl, ha, checked, cert, ok,
+    o.code.realize N std.1 std.2 o.code.runtime_laws valid⟩
 
 end Silmaril.Logic.Lem.Recursion.Source.Proofs
