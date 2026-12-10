@@ -141,6 +141,16 @@ theorem CBN.compile_diverges {m} (h : CBN.Diverges .nil m) (s : List (Object D P
 
 /-! ## Reference executions -/
 
+/-- The force installation agrees instruction for instruction with the
+reference program, including the closure body. -/
+theorem compile_forceDef (m : Comp Int64) :
+    compile m = Forsp.Examples.forceDef.foldr (fun v k => .pair v k) (Code.comp m .nil) :=
+  rfl
+
+/-- The closure created first by the shared recursion program has body Y. -/
+theorem Code.y_reference : Forsp.Examples.recursion.head? = some Code.y :=
+  rfl
+
 /-- Reference allocation does not perform input or output. -/
 theorem Allocations.reference_io {w u} (h : Allocations reference w u) :
     w.input = u.input ∧ w.output = u.output := by
