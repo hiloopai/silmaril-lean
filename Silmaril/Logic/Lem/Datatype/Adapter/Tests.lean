@@ -1,9 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Datatype.Adapter.Defs
-import Silmaril.Logic.Lem.Pattern.Linker.Defs
-meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
-meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
+import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+meta import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 
 /-! # Parsed files in the standard Lem linker and its designated runtime -/
 
@@ -210,16 +208,11 @@ private def importWidths (t : Surface.Target) : Check (List Bool) := do
 #guard (importWidths .isabelle).toOption == some [true, true, true]
 
 -- Use the real pattern linker on the same sized constructors and fields.
-private def profile (P : Prepared) : Pattern.Linker.Profile where
-  Evidence := Views P
-  observations v := v.observations
-  extend v ns _ := v.covered ns
-
 private def matchesWidth (arms : String) : Check (List Bool) := do
   let client := useWidths.2 ++ " assert result : match b with " ++ arms ++ " end"
   let files ← parseSources [("use.lem", client), widths]
   (prepare .hol .unit files).bind fun P =>
-    let hooks := (Pattern.Linker.attach (P.adapter .hol) (profile P) (fun i => P.views i)).hooks
+    let hooks := (P.withPatterns .hol).hooks
     (linkFilesWith _ P.types hooks files).map fun dev => dev.claims.map (·.run)
 
 private def alternativesWidth := "<| payload = M.Next x _ |> -> x | <| M.payload = End |> -> false"

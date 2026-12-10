@@ -116,7 +116,10 @@ private def sources : Elaboration.Sources := [("cell.lem", "
    checks every active declaration. New inductive heads need preparation
    before startup. `Prepared.rebase` accepts a table agreeing on all
    protected interpretations.
-3. For a pattern client, use `P.views i w hr hd` with the datatype component
+3. Import [`Datatype.Adapter.Patterns`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Patterns.lean)
+   and use `P.withPatterns target` for the combined datatype and pattern
+   linker. It installs `P.patternProfile` at each scope. To supply more
+   views, use `P.views i w hr hd` with the datatype component
    `i` and the two equalities supplied to either hook. A profile can use
    `Views P` as its evidence, `v.observations` for its shared observations
    and `v.covered ns` to extend its resolver. With independently chosen
@@ -254,10 +257,14 @@ and 23 upstream negative snippets must produce the expected diagnostics.
 These are regression checks on the type projection in supplied environments.
 
 The [standard linker replay](../../../tests/lem/DatatypeAdapter.lean) in the
-same command checks 81 groups and 11 observations. It uses all of
+same command checks 81 groups, 11 record observations and both branches
+of the first OCaml Light function. It uses all of
 [`basic_typedefs.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem),
-lines 1–304 of OCaml Light and lines 1–11 and 15–29 of
+lines 1–309 of OCaml Light and lines 1–11 and 15–29 of
 [`record_test.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/record_test.lem).
-It supplies empty pervasives interfaces, vector, integer and string carriers,
+The client checks the three nested widths in `Basic_typedefs.t32 2` and
+recovers the original strings through nullary and n-ary constructor
+declarations. The replay supplies empty pervasives interfaces, vector,
+integer and string carriers,
 and a fixture interpreting numerals as naturals. Sets, arithmetic, recursive
 OCaml Light functions and the real pervasives libraries are outside this replay.

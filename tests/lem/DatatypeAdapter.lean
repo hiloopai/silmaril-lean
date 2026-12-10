@@ -1,9 +1,9 @@
 module
 
-import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 import Silmaril.Logic.Lem.Numeric.Vector.Defs
+import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 import Silmaril.Logic.Lem.Core.Library.Thms
-meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
+meta import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 
 /-! Standard file-linker replay at the common upstream pin. The two empty
 pervasives imports and the monomorphic interpretation of numeral syntax
@@ -33,29 +33,47 @@ private def numbers (D : TypeModel) : Adapter natural D := fun _ i => {
 
 private def vector : Datatype.Source.Profile := ⟨[.ty, .length], ["a"], ["n"]⟩
 
+private abbrev stringHead : TypeCtor := ⟨[], "string", 0, 0⟩
+
 private def integer : TypeCtor := ⟨[], "integer", 0, 0⟩
 
 @[instance_reducible] private def types : TypeModel :=
   ((Numeric.Vector.types .unit).bind integer (fun _ _ => ⟨Int, 0⟩)).bind
-    ⟨[], "string", 0, 0⟩ (fun _ _ => ⟨String, ""⟩)
+    stringHead (fun _ _ => ⟨String, ""⟩)
 
-private def run (sources : Sources) : Check (Nat × List Bool × List Nat) := do
+private def run (sources : Sources) : Check (Nat × List Bool × List Nat × List (List String)) := do
   let fs ← parseSources sources
   let builtins := Numeric.vectorHead :: integer :: scalarTypes
   let env := Datatype.Source.Env.initial.external [] "vector" vector
-  (Datatype.Adapter.prepare .hol types fs builtins env).bind fun P =>
-    let hooks := ((P.adapter .hol).combine (numbers P.types) rfl).hooks
+  (Datatype.Adapter.prepareOver .hol types fs [stringHead] builtins env).bind fun p =>
+    let P := p.plan
+    let hooks := ((P.withPatterns .hol).combine (numbers P.types) rfl).hooks
     (linkFilesWith _ P.types hooks fs).bind fun b => do
       let _ := b.world.types
       let keys := ["before", "after", "first", "second", "third", "fourth"]
       let ns ← keys.mapM fun x => do
         let c ← b.exported ⟨⟨default, "Use"⟩, [⟨default, x⟩]⟩ .nat
         return (show Nat from c.term.value b.world.runtime Fin.elim0)
-      return (P.families.length, b.claims.map (·.run), ns)
+      let name : Ty 0 := .named stringHead Fin.elim0 Fin.elim0
+      have retained : b.world.types.interpret stringHead = types.interpret stringHead :=
+        (congrArg (fun D : TypeModel => D.interpret stringHead) b.files.extension.types_eq).trans
+          (p.agrees stringHead (by simp))
+      have repr : Val Fin.elim0 name = String :=
+        congrArg (fun f : stringHead.Meaning => (f Fin.elim0 _).carrier) retained
+      let names ← ["plain", "multiple"].mapM fun x => do
+        let c ← b.exported ⟨⟨default, "Use"⟩, [⟨default, x⟩]⟩ (.arr name (.list name))
+        let call := c.term.value b.world.runtime Fin.elim0
+        return cast (congrArg List repr) (call (cast repr.symm x))
+      return (P.families.length, b.claims.map (·.run), ns, names)
 
 private def client := "
 open import Record_test
 import Basic_typedefs Caml_typedef
+module B = Basic_typedefs
+module C = Caml_typedef
+val copy : B.t32 2 -> vector (vector (vector B.t29 34) 32) 64
+let copy x = x
+val before : C.idx
 let before = u.field_two
 let after = g.field_two
 let first = yy.field_two
@@ -69,6 +87,13 @@ assert retained2 : g.field_three
 assert reordered : zz_comm.field_three
 let term = Basic_typedefs.C2
 let ty = Caml_typedef.TC_bool
+let names (decl : C.constr_decl) : list C.capitalized_ident =
+  match C.aux_constr_names_constr_decl_of_constr_decl decl with
+  | [C.CN_id x] -> [x]
+  | _ -> []
+  end
+let plain (s : C.capitalized_ident) = names (C.CD_nullary (C.CN_id s))
+let multiple (s : C.capitalized_ident) = names (C.CD_nary (C.CN_id s) [C.TE_any])
 "
 
 public def main (args : List String) : IO Unit := do
@@ -78,11 +103,11 @@ public def main (args : List String) : IO Unit := do
   let records ← IO.FS.readFile (root ++ "/tests/backends/record_test.lem")
   let lines := records.splitOn "\n"
   let recordText := String.intercalate "\n" (lines.take 11 ++ (lines.drop 14).take 15)
-  let decls := String.intercalate "\n" ((caml.splitOn "\n").take 304)
+  let decls := String.intercalate "\n" ((caml.splitOn "\n").take 309)
   let empty := "let {ocaml} inactive = false"
   let data ← IO.ofExcept (run [("use.lem", client), ("basic_typedefs.lem", basic),
     ("caml_typedef.lem", decls), ("record_test.lem", recordText),
     ("pervasives.lem", empty), ("pervasives_extra.lem", empty)])
-  unless data == (81, [true, false, true, false, true], [4, 5, 2, 2, 2, 2]) do
+  unless data == (81, [true, false, true, false, true], [4, 5, 2, 2, 2, 2], [["plain"], ["multiple"]]) do
     throw (IO.userError s!"unexpected adapter observations {repr data}")
-  IO.println "81 linked groups, 11 record observations"
+  IO.println "81 linked groups, 11 record observations, 2 OCaml Light match branches"
