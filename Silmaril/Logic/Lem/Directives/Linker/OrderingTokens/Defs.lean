@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Plan
 public import Silmaril.Logic.Lem.Directives.Linker.Defs
+public import Silmaril.Logic.Lem.Library.Adapter.Source
 
 /-! # The HOL ordering representation in Basic_classes.lem
 
@@ -134,6 +135,7 @@ variable {w : World} {t : Surface.Target} {s : Scope} {d : Surface.Decl} {D : Ty
 
 def symbol (w : World) (o : Ordering) :
     Option {c : w.frag.Const sig.scheme // w.lookup (constructorKey o) = some ⟨sig.scheme, c⟩} :=
+  letI := Library.Adapter.sameScheme
   match h : w.lookup (constructorKey o) with
   | some ⟨a, c⟩ =>
     if eq : a = sig.scheme then some ⟨eq ▸ c, by cases eq; rfl⟩ else none

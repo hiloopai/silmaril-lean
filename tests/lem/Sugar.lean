@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Sugar.MaybeBlock.Defs
 import Silmaril.Logic.Lem.Sugar.Adapter.Standard
-meta import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Sugar.MaybeBlock.Defs
 meta import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 
 /-! The pinned collection examples use a single ground numeral interpretation.
@@ -11,28 +11,6 @@ This fixture admits a numeral only at an independently determined nat type. -/
 open Silmaril.Logic.Lem Core Elaboration
 
 private abbrev carriers := TypeModel.unit.bind Sugar.Sets.head Sugar.Sets.meaning
-
-private inductive Natural (f : Frame) {n d : Nat} (Γ : Ctx n d) :
-    Surface.ExprNode → (a : Ty n) → Term f.frag Γ a → Prop where
-  | numeral {raw k t} : (∀ δ ρ, @Term.eval _ f.types _ f.runtime δ _ _ _ t ρ = k) →
-      Natural f Γ (.lit (.num raw k)) .nat t
-
-private def literals (target : Surface.Target) : Rules where
-  target
-  expression f _ _ _ Γ := Natural f Γ
-
-private def numbers {D : TypeModel} (target : Surface.Target) : Elaboration.Adapter (literals target) D :=
-  fun _ c => {
-    expression w hr _ ns ps _ ls Γ src hint :=
-      match src, hint with
-      | ⟨_, .lit (.num raw k)⟩, some .nat =>
-        let _ := w.types
-        let i := w.dataIncludes hr rfl
-        let t : Term _ Γ .nat := (Data.numeral k).map i.hom
-        have h : Natural w.frame Γ (.lit (.num raw k)) .nat t :=
-          .numeral fun δ ρ => (i.eval δ (Data.numeral k) ρ).trans rfl
-        some (.ok ⟨.nat, Checked.adapt t hr (c.rules.2.1 _ ns ps ls _ _ _ _ h)⟩)
-      | _, _ => none }
 
 private def probes {r inputs} (d : DevelopmentWith r carriers inputs) : Check (List (List Bool)) := do
   let name := fun s => ({span := default, val := s} : Surface.Name)
@@ -53,15 +31,15 @@ private def profile : Sugar.Adapter.Profile where
 
 private def check (target : Surface.Target) (source : String) : Bool :=
   let c := Sugar.Adapter.standard target (Sugar.Sets.realizes_bind TypeModel.unit) profile
-  let hooks := ((numbers target).combine c rfl).hooks
+  let hooks := ((Sugar.MaybeBlock.numbers target).combine c rfl).hooks
   let results := (linkSourcesWith _ _ hooks [("sample.lem", source)]).bind fun d =>
     (probes d.development).map fun sets => (d.development.claims.map Claim.run, sets)
   let one := [false,true,false,false]
   let both := [false,true,true,false]
   results.toOption == some ([true,true,true,false,true,false,false,true,true,true,true,true], [both,one,one,both])
 
--- No custom hooks for the Maybe blocks. The standard linker installs the
--- instances and interprets the two scalar declarations at their exact keys.
+-- The standard linker installs the instances and interprets the scalar
+-- declarations at their exact keys.
 private def imports : Sources := [
   ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a"),
   ("num.lem", "
@@ -72,15 +50,25 @@ private def imports : Sources := [
     class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
     instance (NumAdd nat) let (+) = natAdd end")]
 
-private def blocks (target : Surface.Target) (source : String) (keys : List String) :
-    Check (List (List Nat)) :=
-  (Standard.linkSources target (("blocks.lem", source) :: imports)).bind fun linked => do
-    let d := linked.development
-    let _ := d.world.types
-    let name := fun s => ({span := default, val := s} : Surface.Name)
-    keys.mapM fun key => do
-      let e ← d.exported ⟨name "Blocks", [name key]⟩ (.list .nat)
-      return e.term.value d.world.runtime Fin.elim0
+private def readLists {r D inputs} (keys : List String) (d : DevelopmentWith r D inputs) :
+    Check (List (List Nat)) := do
+  let _ := d.world.types
+  let name := fun s => ({span := default, val := s} : Surface.Name)
+  keys.mapM fun key => do
+    let e ← d.exported ⟨name "Blocks", [name key]⟩ (.list .nat)
+    return e.term.value d.world.runtime Fin.elim0
+
+private def blocks (target : Surface.Target) (source : String) (keys : List String) :=
+  (Standard.linkSources target (("blocks.lem", source) :: imports)).bind fun d =>
+    readLists keys d.development
+
+-- Choose the existing carrier point for this run only. The completion
+-- is an unnamed primitive. M.return and M.bind come from the source.
+private def completed (target : Surface.Target) (source : String) (keys : List String) :=
+  (parseSources (("blocks.lem", source) :: imports)).bind fun fs =>
+    (Standard.prepare target fs).bind fun p =>
+      let hooks := (Sugar.Standard.cases p Silmaril.Logic.HOL.Pointed.point).hooks
+      (linkFilesWith _ _ hooks fs).bind (readLists keys)
 
 private def rejection (target : Surface.Target) (source : String) : Option String :=
   match Standard.linkSources target (("blocks.lem", source) :: imports) with

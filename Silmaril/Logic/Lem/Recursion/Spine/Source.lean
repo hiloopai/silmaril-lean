@@ -90,6 +90,16 @@ structure Plan (w : Elaboration.Frame) (s : Scope) (b : Source.Binding) where
   base : Term w.frag (one sig.result) sig.result
   step : Term w.frag ((one (.list elt)).push sig.result) (.arr elt (pos.stepType split.reuses))
 
+/-- Extend the declaration frame by a closed definition. The abstract
+model and the inline cache are not visible to declaration rules. -/
+def extendFrame (v : Elaboration.Frame) (k : Elaboration.Key) (sch : Scheme)
+    (u : Elaboration.Body v.frag sch) : Elaboration.Frame :=
+  let pr : World := {
+    frag := v.frag, data := v.data, lists := v.lists, lookup := v.lookup
+    types := v.types, runtime := v.runtime, bodyAt := v.bodyAt, families := v.families
+    model := fun [_] ty _ δ => (ty.body.denote δ).point }
+  { (pr.extend k sch u).frame with Note := v.Note, notes := v.notes }
+
 namespace Plan
 
 variable {v : Elaboration.Frame} (a : Plan v s b)
@@ -111,14 +121,8 @@ def cons : DeclPremise v.frag :=
   ⟨s.visible, a.sig.params, [Source.name b, a.split.tl], (one (.list a.elt)).push a.sig.result,
     a.split.stepRhs.val, .arr a.elt (a.pos.stepType a.split.reuses), a.step⟩
 
-/-- Definition extension on the fields visible to a declaration rule.
-The abstract model and inline cache do not occur in a frame. -/
 def output (u : Elaboration.Body v.frag a.sig.scheme) : Elaboration.Frame :=
-  let pr : World := {
-    frag := v.frag, data := v.data, lists := v.lists, lookup := v.lookup
-    types := v.types, runtime := v.runtime, bodyAt := v.bodyAt, families := v.families
-    model := fun [_] ty _ δ => (ty.body.denote δ).point }
-  { (pr.extend (s.key (Source.name b)) a.sig.scheme u).frame with Note := v.Note, notes := v.notes }
+  extendFrame v (s.key (Source.name b)) a.sig.scheme u
 
 end Plan
 

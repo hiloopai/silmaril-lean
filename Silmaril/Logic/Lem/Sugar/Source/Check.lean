@@ -203,7 +203,11 @@ private def actions (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n
     if total : p.irrefutable = true then
       let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) inputs.tail bs
       return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
-    else reject src.span "do pattern requires coverage"
+    else match hc : R.arbitrary? with
+      | none => reject src.span "do pattern requires coverage"
+      | some c =>
+        let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) inputs.tail bs
+        return ⟨b, .bindCase (m.op a b) action p c rest, .bindCase ha hp hc he⟩
 
 private def boolean (l : Locals n) (span : Surface.Span) (src : Surface.ExprNode) :
     Result (Checked R C l src .bool) :=

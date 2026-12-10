@@ -44,6 +44,7 @@ structure Kit (f : Frame) (views : ViewLaws) where
   primitives : @Includes f.types _ _ f.runtime (@Primitives.model f.types)
   sets : @Sets.Codec f.types _ f.runtime
   full? : Option (@Full f.types _ f.runtime) := none
+  arbitrary? : Option (f.frag.Const arbitraryScheme) := none
 
 /-- Check `t 'a` in the module itself, using the same rigid variable and
 declaration-time alias expansion as an ordinary signature. -/
@@ -98,7 +99,7 @@ def Profile.config (p : Profile) (f : Frame) (ns : Namespace) (ps : List String)
   letI := k.observations
   { ns, patterns := p.resolver f ns ps k, lists := k.lists, full? := k.full?
     sets := .nominal k.sets
-    monad? := p.resolveMonad f ns }
+    monad? := p.resolveMonad f ns, arbitrary? := k.arbitrary? }
 
 /-- These forms have no competing rule in the ordinary linker. -/
 def extensionOnly : Surface.ExprNode → Bool

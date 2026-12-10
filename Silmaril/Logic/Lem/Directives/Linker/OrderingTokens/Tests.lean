@@ -12,6 +12,12 @@ meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 namespace Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 open Core Elaboration
 
+-- The empty argument vectors are extensionally equal to Fin.elim0.
+private abbrev ctorScheme : Scheme := ⟨0, .named head (fun _ => 0) Ty.param⟩
+
+example (w : World) (o : Ordering) (b : Body w.frag ctorScheme) :
+    (symbol (w.extend (constructorKey o) ctorScheme b) o).isSome = true := by cases o <;> rfl
+
 private def run (text : String) (file := "basic_classes.lem") (t := Surface.Target.hol) :
     Check (List Bool) := do
   let fs ← parseSources [(file, text)]

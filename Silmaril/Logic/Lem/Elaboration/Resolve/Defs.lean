@@ -9,6 +9,11 @@ public import Silmaril.Logic.Lem.Inference.Defs
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
+/-- Expose registered schemes for proposing types, including those of
+reserved globals. Always check the proposal in the original world. -/
+def World.signatures (w : World) : World :=
+  {frag := w.frag, data := w.data, lists := w.lists, lookup := w.lookup, model := w.model}
+
 /-- The annotation-free part of lowering. This relation fixes every
 symbol before solving constraints, including the intrinsic syntax of lists,
 pairs and conditionals. Explicit annotations are never discarded. -/

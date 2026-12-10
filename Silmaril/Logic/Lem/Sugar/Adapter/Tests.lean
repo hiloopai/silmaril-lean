@@ -54,6 +54,17 @@ private def user := ("use.lem", "open import Base module B = Base
   let empty = [x | forall (x MEM []) | x]
   assert f : exists (x MEM empty). x")]).toOption == some [true, true, true, false, false, false]
 
+-- Types flow out of nested queries, names do not. The inner x shadows
+-- the outer x only after its domain has been checked.
+#guard (results [("nested.lem",
+  "assert a : exists x. exists (x MEM [x]). x
+   assert b : forall x. exists (y IN {z | if x then z else false}). y
+   assert c : exists x. exists (z MEM [y | forall (y MEM [x]) | true]). z")]).toOption ==
+    some [true, false, true]
+
+-- The inner use cannot determine the type of an unused outer name.
+#guard !(results [("shadow.lem", "assert q : forall x. exists x. x")]).isOk
+
 -- The recursive truth table observes both components at every depth.
 #guard (results [("pairs.lem",
   "let triples = {((a,b),c) | forall (a MEM [true;true]) (b IN {false}) (c IN {true}) | true}
