@@ -45,7 +45,10 @@ theorem source_bindings {inputs : List Surface.File} (b : DevelopmentWith (rules
   subst r
   rcases rule with bad | ⟨cs, ⟨c, rfl, spec⟩, children⟩
   · exact bad.elim
-  exact ⟨w, s, span, p, c, path, ok, fun x hx => (fresh x hx).1,
-    children _ (.head _), declaration_after spec f⟩
+  have rhs : Justified w s.visible c := children _ (.head _)
+  refine ⟨w, i.extension.comp f, s, span, p, c, path, ok, fun x hx => (fresh x hx).1,
+    rhs, ?_, declaration_after spec f⟩
+  rw [Term.erase_map]
+  exact Lowers.map (i.extension.comp f) rhs
 
 end Silmaril.Logic.Lem.Pattern.Linker.Proofs

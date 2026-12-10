@@ -77,8 +77,8 @@ recovers a rule and all its checked children from `Lowers` for any match,
 which `bindingRhs` returns `none`. `source_bindings` starts with an active
 plain binding in the actual input of a checked development. When
 `bindingRhs` returns `none`, it recovers `SourceBindings` for that source
-path in the final world. No premise asserts that elaboration produced a
-particular term or value. In a union of policies, other rules can authorize
+path, including the extension to the final world and the lowering of the
+RHS in both worlds. In a union of policies, other rules can authorize
 the same forms. `declaration_after` transports a known pattern rule and
 `SameScope.hol_iff` gives the encoded value of a moved term in Core's
 induced sorted HOL interpretation.
@@ -87,8 +87,8 @@ induced sorted HOL interpretation.
 
 Use `Elaboration.Adapter.combine` for independent features. The recursive
 checker invokes the combined hooks on the input and every arm. The
-pattern component requires `Rules.Included` and a faithful import of its
-unnamed Boolean, natural and list operations. `World.dataLaw` supplies
+pattern component requires `Rules.Included`, `Component.declarationStep`
+and a faithful import of its unnamed Boolean, natural and list operations. `World.dataLaw` supplies
 pair projections, conditionals and natural values. The standard profile
 resolves annotations in the current namespace and fails on visible
 constructors without certified operators.
