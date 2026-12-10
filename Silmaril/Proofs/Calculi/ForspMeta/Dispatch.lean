@@ -10,15 +10,6 @@ open Forsp
 
 variable {S D P W : Type}
 
-def answer (r : ListResult S D P W) : List (Val S D P W) := [.data (.result r)]
-
-def input (n : Nat) (c : ListConfig S D P W) (self : Val S D P W) : List (Val S D P W) :=
-  [.data (.num n), .data (.result (.more c)), self]
-
-def expect (n : Nat) (self : Val S D P W) : ListResult S D P W → Exit S D P W
-  | .more c => .call (self :: input n c self)
-  | r => .ret (answer r)
-
 variable [DecidableEq S] {g : Rules S W}
 
 private theorem symbol (n : Nat) (self : Val S D P W) (x rest i st k) :

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.World.Defs
+import Silmaril.Logic.Lem.Core.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Elaboration.Proofs
@@ -11,9 +12,82 @@ variable {u v : World}
 theorem runtimeAt {D : TypeModel} (f : Extension u v) (h : u.types = D) :
     @Model.reduct D _ _ f.hom (v.runtimeAt (f.types_eq.trans h)) = u.runtimeAt h := by
   induction f with
-  | id => rfl
+  | id | note | replace => rfl
   | add | install => cases h; rfl
   | comp e f ih ig =>
     exact (congrArg (@Model.reduct D _ _ e.hom) (ig (e.types_eq.trans h))).trans (ih h)
+
+theorem notes {r : Rules} (f : Extension u v) (hr : u.rules = some r) :
+    ∃ ns, v.notesFor (f.rules_eq.trans hr) = ns ++ u.notesFor hr := by
+  induction f with
+  | id | replace | add | install => exact ⟨[], rfl⟩
+  | note w n => exact ⟨[cast (congrArg NoteType hr) n], rfl⟩
+  | comp f g ih ig =>
+    obtain ⟨as, ha⟩ := ih hr
+    obtain ⟨bs, hb⟩ := ig (f.rules_eq.trans hr)
+    exact ⟨bs ++ as, by rw [hb, ha, List.append_assoc]⟩
+
+theorem saves (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) :
+    ∃ c, (w.extend k s t).bodyAt k = some c ∧
+      c.expansion = ⟨s, t.map Hom.left⟩ := by
+  simp only [World.extend, World.extendAt]
+  exact ⟨_, rfl, rfl⟩
+
+private def saved (alt : Bool) (w : World) :=
+  if alt then w.inlineAt else w.bodyAt
+
+private theorem preserves {x : Key} (alt : Bool) (f : Extension u v)
+    (b : SavedBody u.runtime u.lookup x) (h : saved alt u x = some b)
+    (safe : alt → x ∉ f.replaced) :
+    ∃ c, saved alt v x = some c ∧ c.expansion = b.expansion.map f.hom := by
+  induction f with
+  | id | note => exact ⟨b, h, congrArg (Sigma.mk b.scheme) (Term.map_id b.term).symm⟩
+  | replace w k _ =>
+    refine ⟨b, ?_, congrArg (Sigma.mk b.scheme) (Term.map_id b.term).symm⟩
+    cases alt with
+    | false => exact h
+    | true =>
+      have ne : k ≠ x := fun e => safe rfl (by simp [Extension.replaced, e])
+      simp only [saved, ↓reduceIte, World.replace, dite_eq_right ne]
+      exact h
+  | add w k s t fresh =>
+    have ne : x ≠ k := by
+      intro eq
+      subst x
+      have g := b.found
+      rw [fresh] at g
+      cases g
+    have same : saved alt (w.extend k s t) x = w.extendAt k s t (saved alt w) x := by
+      cases alt <;> rfl
+    simp only [same, World.extendAt, dite_eq_right ne, h, Option.map_some]
+    exact ⟨_, rfl, rfl⟩
+  | install w p _ =>
+    have hn : p.names x = none := by
+      cases hc : p.names x with
+      | none => rfl
+      | some c =>
+        have g := b.found
+        rw [p.fresh x c hc] at g
+        cases g
+    have same : saved alt (w.install p) x = w.batchAt p.names p.implementation (saved alt w) x := by
+      cases alt <;> rfl
+    simp only [same, World.batchAt, dite_eq_left hn, h, Option.map_some]
+    exact ⟨_, rfl, rfl⟩
+  | comp f g ih ig =>
+    obtain ⟨c, hc, eq⟩ := ih b h (fun a e => safe a (List.mem_append_left _ e))
+    obtain ⟨d, hd, deq⟩ := ig c hc (fun a e => safe a (List.mem_append_right _ e))
+    refine ⟨d, hd, ?_⟩
+    rw [deq, eq]
+    simp only [Extension.hom, Expansion.map, Term.map_comp]
+
+theorem body {x : Key} (f : Extension u v) (b : SavedBody u.runtime u.lookup x)
+    (h : u.bodyAt x = some b) :
+    ∃ c, v.bodyAt x = some c ∧ c.expansion = b.expansion.map f.hom :=
+  preserves false f b h (by simp)
+
+theorem alternate {x : Key} (f : Extension u v) (b : SavedBody u.runtime u.lookup x)
+    (h : u.inlineAt x = some b) (safe : x ∉ f.replaced) :
+    ∃ c, v.inlineAt x = some c ∧ c.expansion = b.expansion.map f.hom :=
+  preserves true f b h (fun _ => safe)
 
 end Silmaril.Logic.Lem.Elaboration.Proofs

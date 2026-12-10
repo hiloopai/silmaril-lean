@@ -50,12 +50,26 @@ private theorem lookup_filter (keep : String → Bool) (hx : keep x = true)
     · subst z; simp [hx]
     · cases h : keep z <;> simp [h, beq_false_of_ne e, List.lookup_cons, ih]
 
+private theorem survives {p : Publication} {d : Surface.DeclNode}
+    (valid : p.valid s = true) (hx : x ∉ p.values) (h : s.pending.lookup x = some sig) :
+    (s.install p d).pending.lookup x = some sig := by
+  have old := (lookup_filter (fun y => !p.values.contains y) (by simp [hx]) _).trans h
+  cases hp : p.pending with
+  | none => simpa only [Scope.install, hp] using old
+  | some item =>
+    obtain ⟨y, ascii, ty⟩ := item
+    have ne : x ≠ y := by
+      intro eq
+      subst y
+      simp [Publication.valid, hp, Scope.available, h] at valid
+    simpa [Scope.install, hp, Scope.specify, List.lookup_cons, beq_false_of_ne ne] using old
+
 @[expose] def Discharges (mode : Bool) (jobs : List Job) (k : Key) (sig : Signature) : Prop :=
   (∃ ns e, Job.definition k ns (some sig) e ∈ jobs) ∨
   (mode = true ∧ ∃ s d p x, Job.install s d p ∈ jobs ∧ x ∈ p.values ∧
     s.key x = k ∧ s.pending.lookup x = some sig)
 
-private theorem Discharges.widen {mode k xs} (h : Discharges mode xs k sig) (sub : xs ⊆ jobs) :
+theorem Discharges.widen {mode k xs} (h : Discharges mode xs k sig) (sub : xs ⊆ jobs) :
     Discharges mode jobs k sig := by
   rcases h with ⟨ns, e, hx⟩ | ⟨en, s, d, p, x, hx, g⟩
   · exact .inl ⟨ns, e, sub hx⟩
@@ -65,10 +79,10 @@ private theorem pending_step {d : Surface.DeclNode} (step : Action t s d u jobs)
     (h : s.pending.lookup x = some sig) :
     Discharges s.adapted jobs (s.key x) sig ∨ u.pending.lookup x = some sig := by
   cases step with
-  | @install _ span p enabled _ _ _ =>
+  | @install _ span p enabled _ _ valid =>
     by_cases hx : x ∈ p.values
     · exact .inl (.inr ⟨enabled, s, _, p, x, List.mem_cons_self .., hx, rfl, h⟩)
-    · exact .inr ((lookup_filter (fun y => !p.values.contains y) (by simp [hx]) _).trans h)
+    · exact .inr (survives valid hx h)
   | inactive => exact .inr ((unchanged Scope.reserve (fun _ _ => ⟨rfl, rfl⟩) _ s).2 ▸ h)
   | inactiveClaim | claim | alias => exact .inr h
   | @modules a _ ms _ =>
@@ -98,6 +112,28 @@ theorem discharge (block : Layout t s ds u jobs) (h : s.pending.lookup x = some 
       simp only [Scope.key, path_step hd, mode_step hd] at g
       exact g.widen (fun _ m => List.mem_append_right _ m)
   | nest _ _ _ _ ih => exact (ih h).widen (fun _ m => List.mem_append_right _ m)
+
+theorem registered {atScope decl p ascii} (block : Layout t s ds u jobs)
+    (job : Job.install atScope decl p ∈ jobs) (hp : p.pending = some (x, ascii, sig)) :
+    Discharges atScope.adapted jobs (atScope.key x) sig := by
+  induction block with
+  | done => cases job
+  | @step _ d _ _ _ _ _ hd hr ih =>
+    rcases List.mem_append.mp job with m | m
+    · obtain ⟨span, node⟩ := d
+      cases hd with
+      | install =>
+        cases List.mem_singleton.mp m
+        have found : (atScope.install p node).pending.lookup x = some sig := by
+          simp [Scope.install, hp, Scope.specify]
+        exact (discharge hr found).widen (fun _ h => List.mem_append_right _ h)
+      | value | claim => cases List.mem_singleton.mp m
+      | _ => cases m
+    · exact (ih m).widen (fun _ h => List.mem_append_right _ h)
+  | nest _ _ _ ib ir =>
+    rcases List.mem_append.mp job with m | m
+    · exact (ib m).widen (fun _ h => List.mem_append_left _ h)
+    · exact (ir m).widen (fun _ h => List.mem_append_right _ h)
 
 theorem specified {span n ascii ty}
     (block : Layout t s (⟨span, .spec n ascii ty⟩ :: ds) u jobs) (closed : s.adapted = false) :

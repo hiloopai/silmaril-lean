@@ -84,21 +84,32 @@ def Library.leibniz (L : Library M) (Q : Full M) (t : Term F Γ a) : Term F Γ (
   Term.letIn t (.lam (.app (Q.all (setTy a)) (.lam
     (lem_app% (L.binary .imp) [.app (.var 0) (.var 2), .app (.var 0) (.var 1)]))))
 
-/-- Full predicate semantics is classical in general. On Booleans the same
+/-- Full predicate semantics is classical in general. On products of Booleans the same
 operations can be compiled to truth tables without any logical primitive. -/
 inductive LogicAt (M : Model F) : Ty n → Type where
   | full {a : Ty n} (Q : Full M) : LogicAt M a
   | bool : LogicAt M .bool
+  | prod {a b : Ty n} (left : LogicAt M a) (right : LogicAt M b) : LogicAt M (.prod a b)
 
-def LogicAt.all (L : Library M) : {a : Ty n} → LogicAt M a → Term F Γ (.arr (setTy a) .bool)
+def LogicAt.all (L : Library M) {d : Nat} {Γ : Ctx n d} :
+    {a : Ty n} → LogicAt M a → Term F Γ (.arr (setTy a) .bool)
   | a, .full Q => Q.all a
   | _, .bool =>
     .lam (lem_app% (L.binary .conj) [.app (.var 0) (.bool false), .app (.var 0) (.bool true)])
+  | .prod a b, .prod left right =>
+    .lam (.app (left.all L) (.lam (.app (right.all L) (.lam
+      (.app (.var 2) (lem_app% ((Data.pair a b).map L.data.hom) [.var 1, .var 0]))))))
 
-def Library.singleton (L : Library M) :
+def Library.singleton (L : Library M) {d : Nat} {Γ : Ctx n d} :
     {a : Ty n} → LogicAt M a → Term F Γ a → Term F Γ (setTy a)
   | _, .full Q, t => L.leibniz Q t
   | _, .bool, t => .app (L.binary .equiv) t
+  | .prod a b, .prod left right, t =>
+    let fst := (Data.fst a b).map L.data.hom
+    let snd := (Data.snd a b).map L.data.hom
+    Term.letIn t (.lam (lem_app% (L.binary .conj)
+      [.app (L.singleton left (.app fst (.var 1))) (.app fst (.var 0)),
+       .app (L.singleton right (.app snd (.var 1))) (.app snd (.var 0))]))
 
 inductive Domain (M : Model F) (Γ : Ctx n d) (a : Ty n) where
   | unbounded (Q : LogicAt M a)
