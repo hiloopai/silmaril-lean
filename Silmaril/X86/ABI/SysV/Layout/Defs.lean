@@ -38,6 +38,21 @@ mutual
     deriving Repr, BEq
 end
 
+mutual
+  /-- Conservative type query, including all union arms and array element
+  types. No active-arm witness or memory observation is needed. -/
+  def Ty.containsPointer : Ty → Bool
+    | .pointer => true
+    | .array elem _ => elem.containsPointer
+    | .record _ _ fields => fields.containsPointer
+    | .scalar _ | .complex _ | .vector _ => false
+
+  def Members.containsPointer : Members → Bool
+    | .nil => false
+    | .member t rest => t.containsPointer || rest.containsPointer
+    | .bits _ _ _ _ rest => rest.containsPointer
+end
+
 def Members.ofList : List Ty → Members := List.foldr Members.member .nil
 
 def Ty.struct (fields : List Ty) (style : RecordStyle := {}) : Ty :=
@@ -183,18 +198,20 @@ mutual
   /-- Classify on the enclosing eightbyte grid. `origin` is the absolute
   bit position of its first eightbyte and `off` is relative to that origin.
   A group includes its leading partial eightbyte, so its cleaned classes
-  start at a grid boundary. Check alignment at the actual position
-  before normalization. The resulting Field is for classification only. -/
+  start at a grid boundary. Natural layout aligns groups during placement.
+  GNU packing can displace a group. Check its primitive fields at their
+  actual positions, allowing bit-fields to share unaligned units.
+  The resulting Field is for classification only. -/
   def ClassTree.place : ClassTree → Nat → Nat → Field
     | .atom object width, origin, off =>
         if fieldUnaligned ⟨origin + off, object, width⟩ then
           ⟨off, .memory object.size 1, none⟩
         else ⟨off, { object with align := 1 }, width⟩
-    | .group size alignment fields, origin, off =>
+    | .group size _ fields, origin, off =>
         let lead := off % 64
         let start := off - lead
         let extent := size + lead / 8
-        if (origin + off) % (8 * alignment) != 0 || extent > 64 then
+        if extent > 64 then
           ⟨start, .memory extent 1, none⟩
         else
           let children := fields.place (origin + start) lead

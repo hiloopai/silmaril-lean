@@ -162,6 +162,36 @@ def packedBits : Ty := .record .struct { packed := true }
 #guard layout packedBits == some ⟨9, 1, [.integer, .integer]⟩
 #guard offsets packedBits == some [0, 62]
 
+-- GNU packing displaces the four-byte child, but its only primitive
+-- is a one-bit field. Contrast an ordinary int at the same offset.
+def bitChild := Ty.record .struct {} (.bits .int .unsigned 1 true .nil)
+def bitParent := Ty.struct [char, bitChild] { packed := true }
+def getBit : Signature := { named := [bitParent, .int], result := some .int }
+def makeBit : Signature := { named := [.int], result := some bitParent }
+def checkBit : Signature := { named := [.int], mode := .variadic [bitParent, .int] }
+
+#guard layout bitChild == some ⟨4, 4, [.integer]⟩
+#guard offsets (.struct [char, bitChild]) == some [0, 32]
+#guard offsets bitParent == some [0, 8]
+#guard layout bitParent == some ⟨5, 1, [.integer]⟩
+#guard classes (.struct [char, .struct [.int]] { packed := true }) == some [.memory]
+#guard getBit.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 5, .register (.gp .rdi)⟩], [⟨0, 4, .register (.gp .rsi)⟩]]
+#guard makeBit.plan.toOption.map Plan.result == some (.direct [⟨0, 5, .gp .rax⟩])
+
+def fetchBit : Option (Nat × Nat × Nat × VaList × VaList) := do
+  let h : VaHandle [bitParent, .int] ← vaStart checkBit 2048 4096
+  let read : Reader := fun r => match r.source with
+    | .memory 4104 => some 0xffffffff0c
+    | .memory 4112 => some 7
+    | _ => none
+  let (v, next) ← vaArg h read ((), ((), ()), ())
+  let (i, _) ← vaArg next read ()
+  return (v.1.toNat, v.2.1.1.toNat, i.toNat, ← h.live, ← next.live)
+
+#guard fetchBit == some (12, 1, 7, ⟨8, 48, 2048, 4096⟩, ⟨16, 48, 2048, 4096⟩)
+example : layout bitParent = some ⟨5, 1, [.integer]⟩ := by decide +kernel
+
 def boolShape := (Ty.scalar .boolean).shape
 #guard (boolShape.decode () (.bits 64 0xff01)).isSome
 #guard (boolShape.decode () (.bits 64 2)).isNone

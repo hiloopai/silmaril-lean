@@ -76,6 +76,31 @@ def query (phase : Phase) (field : Field v.val) (role : Role)
 #guard (query .after .sret .address none).registers.complete
 #guard (variadic policy).inputs v ctx vargs ⟨Field.al, .write, .value⟩ == .empty
 
+-- The result buffer itself is known, but the pointers stored in it
+-- have no ABI-specified targets.
+#guard (query .after .result .pointee).memory == .unknown
+#guard (query .after .sret .pointee).memory.complete
+
+def wrapped := Ty.struct [.pointer]
+def nested := Ty.struct [.array (.union [.int, wrapped]) 2]
+def nestedSig : Signature :=
+  { named := [wrapped], mode := .variadic [nested], result := some nested }
+def nestedQuery (phase : Phase) (field : Field nestedSig) (role : Role) :=
+  locations nestedSig ctx phase ⟨field, direction phase, role⟩
+
+#guard regs (nestedQuery .before (.named ⟨0, by decide⟩) .value) == [(.gp .rdi, 0, 64)]
+#guard (nestedQuery .before (.named ⟨0, by decide⟩) .pointee).memory == .unknown
+#guard (nestedQuery .before (.extra ⟨0, by decide⟩) .pointee).memory == .unknown
+#guard (nestedQuery .after (.extra ⟨0, by decide⟩) .pointee).registers == .empty
+#guard (nestedQuery .after .result .pointee).memory == .unknown
+#guard target (.struct [.array (.union [.int, .double]) 2]) == .empty
+
+example : (nestedQuery .before (.named ⟨0, by decide⟩) .pointee).memory = .unknown := by
+  decide +kernel
+
+example (b : ByteRange) : (target nested).overlapsMem b = none :=
+  target_overlap_unknown nested (by decide) b
+
 def h : VaHandle [mixed] := ⟨{}, some ⟨8, 48, 1024, 4096⟩⟩
 #guard mem (vaLocations h) == [(4144, 8), (4104, 8)]
 #guard (vaLocations (vaEnd h)).memory == .unknown

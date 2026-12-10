@@ -83,6 +83,33 @@ static struct R check_realigned(int named, ...) {
     return r;
 }
 
+/* GNU packed outer record with a naturally aligned bit-field child. */
+struct bit_p { unsigned i : 1; };
+struct __attribute__((packed)) bit_r { char c; struct bit_p p; };
+_Static_assert(sizeof(struct bit_p) == 4 && _Alignof(struct bit_p) == 4, "bit-field unit");
+_Static_assert(sizeof(struct bit_r) == 5 && _Alignof(struct bit_r) == 1, "packed parent");
+_Static_assert(offsetof(struct bit_r, p) == 1, "displaced child");
+
+static int get_bit(struct bit_r r, int next) {
+    return r.c + r.p.i + next;
+}
+
+static struct bit_r make_bit(int x) {
+    return (struct bit_r){(char)x, {1}};
+}
+
+static void check_bit(int named, ...) {
+    va_list ap;
+    va_start(ap, named);
+    void *overflow = inspect(ap, 8, 48).overflow;
+    struct bit_r r = va_arg(ap, struct bit_r);
+    assert(r.c == 12 && r.p.i == 1);
+    assert(inspect(ap, 16, 48).overflow == overflow);
+    assert(va_arg(ap, int) == 7);
+    assert(inspect(ap, 24, 48).overflow == overflow);
+    va_end(ap);
+}
+
 /* Merge the inner union before combining it with the long double.
    Flattening merges X87 with SSE before seeing INTEGER. */
 union nested {
@@ -180,6 +207,9 @@ static void check_wide(int a, double d, v32 u, v64 v, ...) {
 
 int main(void) {
     struct mixed m = {2.0, 37};
+    struct bit_r bits = make_bit(12);
+    assert(get_bit(bits, 7) == 20);
+    check_bit(0, bits, 7);
     union U u = make(1);
     assert(take_u(u, 7) == 13);
     union reversed v = {.f = {4, 5, 6}};
