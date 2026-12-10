@@ -98,15 +98,26 @@ def implicitTypes {F : Fragment} {d : Nat} : Inference.Expr F d → Bool
   | .lam _ => true
   | .app f x => implicitTypes f || implicitTypes x
 
+def inferredMono {F : Fragment} {n d} (Γ : Ctx n d) (e : Inference.Expr F d) :
+    Option (Ty n) := do
+  let p ← Inference.infer Γ e
+  guard p.residuals.isEmpty
+  return Inference.Pattern.decode Ty.param (fun _ => .bool) p.type
+
+/-- A registered inline definition can constrain surrounding parameters
+even when a hook owns its elaboration. Consult only declared types for
+this proposal. No lowering from the temporary world can escape. -/
+def parameterHint (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
+    {n} (Γ : Ctx n ls.length) (e : Surface.Expr) : Option (Ty n) := do
+  let signatures : World :=
+    {frag := w.frag, data := w.data, lists := w.lists,
+     lookup := w.lookup, model := w.model}
+  inferredMono Γ (← resolveExpr signatures ns fuel ls e).val
+
 /-- Solve at a rigid instance, or infer a monotype when no variables remain. -/
 def checkResolved (Γ : Ctx ps.length ls.length) (u : {u // Resolved w ns ls e u})
     (hint : Option (Ty ps.length)) : Option (Synth w ns ps ls Γ e) := do
-  let a ← match hint with
-    | some a => some a
-    | none => do
-      let p ← Inference.infer Γ u.val
-      guard p.residuals.isEmpty
-      some (Inference.Pattern.decode Ty.param (fun _ => .bool) p.type)
+  let a ← hint <|> inferredMono Γ u.val
   match ok : Inference.check Γ u.val a with
   | none => none
   | some t => some ⟨a, t, (u.property.checked ok).1⟩
@@ -123,6 +134,16 @@ def appliedType {F : Fragment} {n d} (Γ : Ctx n d) (f : Inference.Expr F d)
   let cod := b.subst μ
   guard cod.vars.isEmpty
   return Inference.Pattern.decode Ty.param (fun _ => .bool) cod
+
+/-- Conversely the expected result can determine the entire argument,
+including overloaded components which cannot synthesize a type alone. -/
+def argumentType {F : Fragment} {n d} (Γ : Ctx n d) (f : Inference.Expr F d)
+    (b : Ty n) : Option (Ty n) := do
+  let rigid := Inference.Pattern.encode Inference.Pattern.rigid (n := n)
+  let g := Inference.generate (fun i => rigid (Γ i)) 1 f
+  let μ ← Inference.solve ((g.type, Inference.Pattern.arrow (.var 0) (rigid b)) :: g.constraints)
+  guard (μ 0).vars.isEmpty
+  return Inference.Pattern.decode Ty.param (fun _ => .bool) (μ 0)
 
 /-- The synthetic names cannot occur in source type annotations. The
 indices and their order are those of the solver's result scheme. -/

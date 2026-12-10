@@ -115,3 +115,34 @@ private def numbered := "open import Num
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (blocks t numbered ["values"]).toOption == some [[1,3,1,2,2,2]]
+
+-- A rigid result fixes the argument of a polymorphic head. A constant
+-- result supplies no evidence for an otherwise ambiguous numeral.
+private def boxed := "open import Num
+  val box : forall 'a. 'a -> list 'a
+  let box x = [x]
+  val pairs : list (nat * bool)
+  let pairs = box (1,true)
+  val values : list nat
+  let values = [n | forall ((n,b) MEM pairs) | b]"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (blocks t boxed ["values"]).toOption == some [[1]] &&
+  (rejection t (boxed.replace "(1,true)" "(true,1)")).isSome &&
+  (rejection t "open import Num let ignore x = true assert bad : ignore 1").isSome
+
+-- String_extra.lem:138. The selected inline body returns EQ even for
+-- different strings. Its declared type constrains both outer parameters.
+private def comparison : Sources := [
+  ("basic_classes.lem", "
+    type ordering = LT | EQ | GT
+    let orderingIsLess r = (match r with LT -> true | _ -> false end)"),
+  ("string_extra.lem", "open import Basic_classes
+    val stringCompare : string -> string -> ordering
+    let inline stringCompare x y = EQ
+    let stringLess x y = orderingIsLess (stringCompare x y)
+    assert less : stringLess \"a\" \"b\"")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ((Standard.linkSources t comparison).map fun d => d.development.claims.map Claim.run).toOption ==
+    some [false]
