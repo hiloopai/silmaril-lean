@@ -86,18 +86,31 @@ def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Nam
       else some (reject body.span "duplicate or constructor name in universal claim")
 
 /-- After the original policy declines the application, supply the
-constructor's proposed type to both children of the ordinary app rule. -/
+nullary argument's proposed type to both children of the ordinary app rule. -/
 def clauseHook (fuel : Nat) (w : World) (hook : ExpressionHook w) : ExpressionHook w :=
   fun ns ps go ls Γ e hint => hook ns ps go ls Γ e hint <|> do
     guard (ls.all dictionaryInput)
     match (dependent := true) e with
     | ⟨span, .app f x⟩ =>
-      let c ← constructorInput w ns fuel ⟨span, .app f x⟩
-      let [a] ← c.embed span ps | none
+      let c ← nullaryInput w ns fuel ⟨span, .app f x⟩
+      let [a, b] ← c.embed span ps | none
       return do
-        let fn ← requireType f.span (.arr a .bool) (← go ls Γ f (some (.arr a .bool)))
+        let fn ← requireType f.span (.arr a b) (← go ls Γ f (some (.arr a b)))
         let arg ← requireType x.span a (← go ls Γ x (some a))
-        return ⟨.bool, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+        return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+    | ⟨_, .binop l op r⟩ =>
+      let (s, c) ← observedInput w ns fuel l r <|> observedInput w ns fuel r l
+      let [_, b] ← c.embed s ps | none
+      -- Check the operator and both original operands individually. A
+      -- joint solve of the partial application would lose the payload.
+      let f : Surface.Expr := ⟨op.span, .ident ⟨op, []⟩⟩
+      let a := b.arr (b.arr .bool)
+      return do
+        let fn ← requireType op.span a (← go ls Γ f (some a))
+        let x ← requireType l.span b (← go ls Γ l (some b))
+        let y ← requireType r.span b (← go ls Γ r (some b))
+        return ⟨.bool, .app (.app fn.term x.term) y.term,
+          .binop (.app (.app fn.lowers x.lowers) y.lowers)⟩
     | _ => none
 
 def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
