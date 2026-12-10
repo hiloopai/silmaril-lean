@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Check
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Check
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Constructor
+public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 
 /-! # Checked datatype and record hooks for the standard Lem file linker -/
 

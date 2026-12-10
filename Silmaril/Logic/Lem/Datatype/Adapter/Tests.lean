@@ -1,7 +1,9 @@
 module
 
 import Silmaril.Logic.Lem.Datatype.Adapter.Defs
+import Silmaril.Logic.Lem.Pattern.Coverage.Thms
 meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
+meta import Silmaril.Logic.Lem.Pattern.Coverage.Thms
 
 /-! # Parsed files in the standard Lem linker and its designated runtime -/
 
@@ -84,29 +86,32 @@ private def patterns : Rules where
   target := .hol
   basis D := {frag := Pattern.Primitives.fragment, reference := @Pattern.Primitives.model D}
 
-private def matchTree (arms : List (Surface.Pattern × Surface.Expr))
+private def matchTree (total : Bool) (arms : List (Surface.Pattern × Surface.Expr))
     (P : Prepared) {fs : List Surface.File}
     (dev : DevelopmentWith ((P.rules .hol).union patterns rfl) P.types fs) :
     Check (Option Bool) := do
-  let _ := P.types
+  let _ := dev.world.types
   let ns := publicNames dev.exports
   let hr := dev.files.extension.rules_eq
   let hd := dev.files.extension.types_eq
-  let M := dev.world.runtimeAt hd
+  let M := dev.world.runtime
   let a := Component.left (a := P.rules .hol) (b := patterns) (D := P.types) rfl
-  let b := Component.right (a := P.rules .hol) (b := patterns) (D := P.types) rfl
-  let data := dev.world.dataIncludes hr hd
-  let R : Pattern.Resolver M 0 := P.resolver ns (a.includes hr hd)
-    {data := data, primitives := b.includes hr hd}
+  let b := Component.right (a := P.rules .hol) (b := patterns) (D := dev.world.types) rfl
+  let data := dev.world.dataIncludes hr rfl
+  let views := P.views a dev.world hr hd
+  let _ : @Pattern.Observations dev.world.types := views.observations
+  let common : Pattern.Resolver M 0 := {data := data, primitives := b.includes hr rfl}
+  let R : Pattern.Resolver M 0 := views.covered ns common
   let t : Ty 0 := .named ⟨["Main"], "outer", 0, 0⟩ Fin.elim0 Fin.elim0
   let v ← dev.exported ⟨⟨default,"Main"⟩, [⟨default,"a"⟩]⟩ t
   let body : Pattern.Resolver.Body dev.world.frag (.bool : Ty 0) := fun _ x =>
     match x.val with | .lit (.bool value) => .ok (.bool value) | _ => reject x.span "expected bool"
   let cs ← R.arms [] t .bool body arms
+  if total && !Pattern.covered cs then reject default "insufficient pattern coverage"
   let result := Pattern.compile (l := []) data v.term (.bool false) cs
   return result.run M Fin.elim0 (fun i => i.elim0)
 
-private def continuation (pat : String) : Check (Option Bool) := do
+private def continuation (pat : String) (total := false) : Check (Option Bool) := do
   let row ← Surface.parseFile s!"let test x = match x with {pat} -> true end"
   let some ⟨_, .value (.plain _ body)⟩ := row.decls.head? | reject default "expected definition"
   let .cases _ arms := body.body.val | reject default "expected match"
@@ -117,11 +122,22 @@ private def continuation (pat : String) : Check (Option Bool) := do
     let c := Component.left (a := P.rules .hol) (b := patterns) rfl
     let hooks := P.adapter .hol r c
     (linkFilesWith r P.types hooks [imported]).bind fun seed =>
-      (linkAfter hooks seed [main]).bind (matchTree arms P)
+      (linkAfter hooks seed [main]).bind (matchTree total arms P)
 
 #guard (continuation "<| Main.inner = <| Main.Q.subtree = Main.Q.Fork <| Base.M.item = true |> [] |> |>").toOption == some (some true)
 #guard (continuation "<| Main.inner = <| Main.Q.subtree = Base.M.Leaf |> |>").toOption == some none
 #guard !(continuation "<| Main.inner = <| Main.Q.item = true; Base.M.item = true |> |>").isOk
 #guard !(continuation "<| Main.inner = <| Main.subtree = Base.M.Leaf |> |>").isOk
+
+private def alternatives :=
+  "<| Main.inner = <| Main.Q.subtree = Base.M.Leaf |> |> -> false |
+   <| Main.inner = <| Main.Q.subtree = Base.M.Values _ |> |> -> false |
+   <| Main.inner = <| Main.Q.subtree = Base.M.Fork _ (_ :: _) |> |> -> false |
+   <| Main.inner = <| Main.Q.subtree = Base.M.Fork <| Main.Q.item = false |> [] |> |>"
+
+#guard !(continuation alternatives true).isOk
+#guard (continuation (alternatives ++
+  " -> false | <| Main.inner = <| Main.Q.subtree = Base.M.Fork <| Main.Q.item = true |> [] |> |>") true
+  ).toOption == some (some true)
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Tests

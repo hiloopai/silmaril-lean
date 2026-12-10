@@ -6,7 +6,7 @@ public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter.Branch.Proofs
 open Core
 
-private theorem app {A B C D : Type} (a : A = C) (b : B = D)
+theorem app {A B C D : Type} (a : A = C) (b : B = D)
     {f : A → B} {g : C → D} (e : HEq f g) {x : A} {y : C} (u : HEq x y) :
     HEq (f x) (g y) := by
   cases a; cases b; cases e; cases u
@@ -32,7 +32,7 @@ private theorem uncurry (ts : Fin k → Ty m) (r : Ty m) (σ : Fin m → Ty n) (
 variable (b : Branch D n) {F : Fragment} {M : @Model D F} (f : Pattern.Includes M b.law.model)
   {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ)
 
-private theorem op {a} (o : b.group.Op b.sizes b.index b.tag a) :
+theorem op {a} (o : b.group.Op b.sizes b.index b.tag a) :
     HEq ((Group.useOp f _ _ _ b.args o).eval M δ ρ) (b.law.evalOp (b.params δ) o) := by
   rw [Group.useOp, Term.eval_map, f.agrees]
   exact Group.Op.eval_term _ o _ _ _
