@@ -19,8 +19,8 @@ def continues (n : Nat) (t r : ListResult S D P W) : Prop :=
 theorem unfoldWithin (n : Nat) (c : ListConfig S D P W) (r : ListResult S D P W) :
     Within g rel (n + 1) c r ↔
       match dispatch g c with
-      | .inl t => continues g rel n t r
-      | .inr (p, rest) => ∃ a, rel p c.store a ∧ continues g rel n (resume rest c.kont a) r := by
+      | .transition t => continues g rel n t r
+      | .request p rest => ∃ a, rel p c.store a ∧ continues g rel n (resume rest c.kont a) r := by
   have next : Within g rel (n + 1) c r ↔ ∃ t, Step g rel c t ∧ continues g rel n t r := by
     rw [within_succ]
     constructor
@@ -34,8 +34,8 @@ theorem unfoldWithin (n : Nat) (c : ListConfig S D P W) (r : ListResult S D P W)
   rw [next]
   simp only [step_dispatch_iff]
   cases dispatch g c with
-  | inl t => simp
-  | inr req => cases req; grind
+  | transition t => simp
+  | request => grind
 
 private theorem independent (w : Word) (xs : List (Val S D P W))
     (h f : ListHandler S D P W) (hx : invocation (.word w) xs = none) :

@@ -37,9 +37,8 @@ theorem interactionRun (n : Nat) (r : Result S D P E K W) :
     | more c =>
       simp only [interact, runM, stepM]
       cases dispatch rules c with
-      | inl r => simp only [pure_bind, ih]; rfl
-      | inr req =>
-        cases req
+      | transition r => simp only [pure_bind, ih]; rfl
+      | request =>
         simp only [Interaction.handle, bind_assoc, pure_bind, ih]
         rfl
 
