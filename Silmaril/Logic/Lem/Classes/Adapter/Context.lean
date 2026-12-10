@@ -16,6 +16,7 @@ structure Context where
   methods : List (Key × (Σ c : Class, c.Field)) := []
   qualified : List (Key × Qualified) := []
   factories : List (Key × Profile) := []
+  inactive : List (Key × (Σ c : Class, c.Field)) := []
   replacements : List (Key × Key) := []
 
 def Context.preferred (ctx : Context) (k : Key) : Key :=

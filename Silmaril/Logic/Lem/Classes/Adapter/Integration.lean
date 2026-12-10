@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Classes.Adapter.Thms
 import Silmaril.Logic.Lem.Library.Adapter.Defs
+import Silmaril.Logic.Lem.Pattern.Linker.Defs
+meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
 meta import Silmaril.Logic.Lem.Classes.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
@@ -30,5 +32,65 @@ private def run (t : Surface.Target) : Elaboration.Check (List Bool) := do
 
 #guard (run .hol).toOption == some [true, false, true]
 #guard (run .isabelle).toOption == some [true, false, true]
+
+private def mixedRun (target : Surface.Target) (src : String) : Elaboration.Check (List Bool) :=
+  let D := Library.Scalar.types .unit
+  let a := ((Library.Adapter.adapter target .unit).combine (Pattern.Linker.adapter target D) rfl).combine
+    (adapter target D) rfl
+  (Elaboration.linkSourcesWith _ D a.hooks [("client.lem", src)]).map fun b =>
+    b.development.claims.map Elaboration.Claim.run
+
+private def pairs := "
+class (Ord 'a)
+  val (<) : 'a -> 'a -> bool
+  val (<=) : 'a -> 'a -> bool
+end
+instance (Ord bool)
+  let (<) x y = match x with true -> false | false -> y end
+  let (<=) x y = if x then y else true
+end
+let (&&) x y = if x then y else false
+let (||) x y = if x then true else y
+let pairLess (x1, x2) (y1, y2) = (x1 < y1) || ((x1 <= y1) && (x2 < y2))
+val pairLessEq : forall 'a 'b. Ord 'b, Ord 'a => ('a * 'b) -> ('a * 'b) -> bool
+let pairLessEq (x1, x2) (y1, y2) = (x1 < y1) || ((x1 <= y1) && (x2 <= y2))
+instance forall 'a 'b. Ord 'a, Ord 'b => (Ord ('a * 'b))
+  let (<) = pairLess
+  let (<=) = pairLessEq
+end
+assert first : (false, true) < (true, false)
+assert second : (true, false) < (true, true)
+assert equal : (true, true) <= (true, true)
+assert reversed : (true, false) < (false, true)
+"
+
+private def inactive := "
+class (C 'a) val {ocaml} hidden : 'a -> bool end
+instance (C bool) let hidden x = x end
+instance forall 'a. C 'a => (C (list 'a)) let hidden xs = hidden false end
+"
+
+private def twins := "
+class (L 'a) val left : 'a -> bool end
+class (R 'a) val right : 'a -> bool end
+instance (L bool) let left x = x end
+instance (R bool) let right x = false end
+val both : forall 'x. R 'x, L 'x => 'x -> bool
+let both x = match left x with true -> right x | false -> true end
+assert first : both true
+assert second : both false
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (mixedRun t pairs).toOption == some [true, true, true, false] &&
+  (mixedRun t twins).toOption == some [false, true] &&
+  (mixedRun t inactive).isOk &&
+  !(mixedRun t (inactive ++ "assert no : hidden true")).isOk &&
+  !(mixedRun t (inactive ++ "class (D 'a) val active : 'a -> bool end
+      instance (D bool) let active x = hidden x end")).isOk
+
+#guard !(mixedRun .hol (twins.replace "R 'x, L 'x =>" "L 'x =>")).isOk
+#guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
+#guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk
 
 end Silmaril.Logic.Lem.Classes.Adapter.Integration
