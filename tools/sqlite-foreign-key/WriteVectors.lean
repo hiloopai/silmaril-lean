@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Generate
+meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Generate
 meta import Lean.Data.Json
 
 /-! Observations of actual generated writes. Failed statements and failed
@@ -13,13 +14,13 @@ open Silmaril.SQLite.Relational.ForeignKey
 open Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
 open Lean (Json toJson)
 
-inductive Command where
+inductive Command (Op : Type) where
   | put (op : Op)
   | beginTx | commit | save | rollbackTo | release
   | force (on : Bool)
 
-def step (cfg : Config) (s : Connection Store) : Command → Except Refusal (Connection Store)
-  | .put op => write cfg s op
+def step {D O : Type} (e : Engine D O) (s : Connection D) : Command O → Except Refusal (Connection D)
+  | .put op => e.write s op
   | .beginTx => s.beginTx.elim (.error .unsupported) .ok
   | .commit => s.commit.elim (.error .foreignKey) .ok
   | .save => .ok (s.save "point")
@@ -27,7 +28,7 @@ def step (cfg : Config) (s : Connection Store) : Command → Except Refusal (Con
   | .release => (s.release "point").elim (.error .foreignKey) .ok
   | .force on => .ok (s.deferForeignKeys on)
 
-def status : Except Refusal (Connection Store) → String
+def status {D : Type} : Except Refusal (Connection D) → String
   | .ok _ => "ok"
   | .error .foreignKey => "fk"
   | .error .restricted => "restrict"
@@ -46,14 +47,17 @@ def observe (s : Connection Store) (result : String) : Json :=
     ("c", toJson (children.mergeSort fun a b => a.1 ≤ b.1)),
     ("bad", toJson (bad.mergeSort (· ≤ ·))), ("pending", toJson s.current.counters.pending)]
 
-def trace (cfg : Config) (ops : List Command) : List Json := Id.run do
-  let mut s : Connection Store := { current := { db := Store.empty }, enabled := true }
+def runTrace {D O : Type} (e : Engine D O) (db : D) (view : Connection D → String → Json)
+    (ops : List (Command O)) : List Json := Id.run do
+  let mut s : Connection D := { current := { db }, enabled := true }
   let mut observations := []
   for op in ops do
-    let x := step cfg s op
+    let x := step e s op
     s := x.toOption.getD s
-    observations := observe s (status x) :: observations
+    observations := view s (status x) :: observations
   return observations.reverse
+
+def trace (cfg : Config) := runTrace (engine cfg) Store.empty observe
 
 def actionTraces : List (List Json) := do
   let a ← [Action.noAction, .restrict, .cascade, .setNull, .setDefault]
@@ -79,4 +83,60 @@ def repairTrace : List Json :=
     .put (.updateChild 1 (.integer (-9))), .commit, .put (.insertParent (.integer (-9))),
     .commit, .put (.updateChild 1 (.integer 42))]
 
-#eval IO.println (toJson (actionTraces ++ [repairTrace])).compress
+namespace TwoKeys
+
+def rows (parent : Bool) (rs : List (TableRow model (Composite.schema parent))) : Json :=
+  let xs := rs.map fun r =>
+    let (a, b) := Composite.values r
+    ((show Int64 from r.rowId).toInt, a.map Int64.toInt, b.map Int64.toInt)
+  toJson (xs.mergeSort fun x y => x.1 ≤ y.1)
+
+def observe (s : Connection Composite.Store) (result : String) : Json :=
+  let d := s.current.db
+  let bad (rev : Bool) := ((Composite.rel rev).violations d.c.rows d.p.rows).map fun c =>
+    (show Int64 from c.rowId).toInt
+  Json.mkObj [
+    ("status", toJson result), ("tx", toJson s.tx.isSome), ("force", toJson s.force),
+    ("p", rows true d.p.rows), ("c", rows false d.c.rows),
+    ("bad", toJson [((bad true).mergeSort (· ≤ ·)), ((bad false).mergeSort (· ≤ ·))]),
+    ("pending", toJson s.current.counters.pending)]
+
+def trace (cfg : Composite.Config) := runTrace (Composite.engine cfg) Composite.empty observe
+
+def k (a b : Int64) : Composite.Tuple := (some a, some b)
+
+def actions : List (List Json) := do
+  let a ← [Action.noAction, .restrict, .cascade, .setNull, .setDefault]
+  let first ← [false, true]
+  let second ← [false, true]
+  let force ← [false, true]
+  let update ← [false, true]
+  let cfg : Composite.Config :=
+    ⟨⟨first, a, a⟩, { deferred := second }, k 9 9⟩
+  let op := Composite.Op.changeParent 1 (if update then some (k 3 4) else none)
+  return trace cfg [
+    .put (.insertParent 1 (k 1 2)), .put (.insertParent 2 (k 2 1)),
+    .put (.insertParent 3 (k 9 9)), .put (.insertParent 4 (none, some 4)),
+    .put (.insertParent 5 (none, some 4)), .put (.insertParent 6 (k 1 2)),
+    .put (.insertChild 1 (k 2 1)), .put (.insertChild 2 (k 2 1)),
+    .put (.insertChild 3 (none, some 2)), .put (.insertChild 4 (some 5, none)),
+    .beginTx, .force force, .save, .put op, .rollbackTo, .release, .put op, .commit]
+
+def transfer (force : Bool) : List Json :=
+  trace { passive := { deferred := true } } [
+    .beginTx, .force force, .put (.insertParent 1 (k 1 2)), .put (.insertChild 1 (k 2 1)),
+    .put (.changeChild 1 (some (k 1 2))), .commit, .put (.insertParent 2 (k 2 1)), .commit]
+
+/-- Both FKs initially point to the very same parent. -/
+def sameParent : List Json :=
+  trace { active := { onDelete := .cascade, onUpdate := .cascade }, passive := { deferred := true } } [
+    .put (.insertParent 1 (k 1 1)), .put (.insertChild 1 (k 1 1)),
+    .beginTx, .put (.changeParent 1 (some (k 1 2))), .commit,
+    .put (.changeParent 1 none), .commit]
+
+end TwoKeys
+
+#eval IO.println (Json.mkObj [
+  ("generated", toJson (actionTraces ++ [repairTrace])),
+  ("composite", toJson (TwoKeys.actions ++
+    [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent]))]).compress

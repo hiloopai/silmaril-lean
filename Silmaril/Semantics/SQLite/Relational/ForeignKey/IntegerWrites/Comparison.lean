@@ -7,8 +7,15 @@ public section
 
 namespace Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
 
+theorem coherentKey (t : TableSchema Affinity Unit) (k : Key t.Index) : Coherent model sem t k :=
+  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.coherentKey t k
+
+theorem admitted (v : SqlValue) (h : (DeclaredColumnType.strict .integer).accepts model v = true) :
+    v = .null ∨ ∃ k, v = .integer k :=
+  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.admitted v h
+
 theorem coherent : Coherent model sem parent parentKey :=
-  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.coherent
+  coherentKey parent parentKey
 
 theorem scalar_integer (a b : Int64) :
     compareChild (.strict .integer) none (.integer a) (.integer b) = some (decide (a = b)) :=

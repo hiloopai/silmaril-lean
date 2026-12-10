@@ -138,7 +138,16 @@ def edits(default):
         yield [added, remaining - added, removed - remaining, int(repaired)]
 
 
-def trace(db, statements):
+def one_key(db):
+    bad = sorted(row[1] for row in db.execute("PRAGMA foreign_key_check"))
+    return {
+        "p": [row[0] for row in db.execute("SELECT id FROM p ORDER BY id")],
+        "c": list(map(list, db.execute("SELECT rowid,k FROM c ORDER BY rowid"))),
+        "bad": bad, "pending": len(bad),
+    }
+
+
+def trace(db, statements, observe=one_key):
     observations = []
     for sql in statements:
         status = "ok"
@@ -150,15 +159,12 @@ def trace(db, statements):
                 "SQLITE_CONSTRAINT_TRIGGER": "restrict",
                 "SQLITE_CONSTRAINT_PRIMARYKEY": "local",
                 "SQLITE_CONSTRAINT_ROWID": "local",
+                "SQLITE_CONSTRAINT_UNIQUE": "local",
             }[err.sqlite_errorname]
-        bad = sorted(row[1] for row in db.execute("PRAGMA foreign_key_check"))
+        # Clean traces only. Pending is a diagnostic recount, not VDBE introspection.
         observations.append({
             "status": status, "tx": db.in_transaction,
-            "force": bool(value(db, "PRAGMA defer_foreign_keys")),
-            "p": [row[0] for row in db.execute("SELECT id FROM p ORDER BY id")],
-            "c": list(map(list, db.execute("SELECT rowid,k FROM c ORDER BY rowid"))),
-            # Clean traces only. This is a diagnostic recount, not VDBE introspection.
-            "bad": bad, "pending": len(bad),
+            "force": bool(value(db, "PRAGMA defer_foreign_keys")), **observe(db),
         })
     return observations
 
@@ -198,6 +204,61 @@ def generated(default):
         assert value(db, "SELECT typeof(k) FROM c WHERE rowid=5") == "integer"
         db.execute("INSERT INTO p VALUES(NULL)")
         assert value(db, "SELECT last_insert_rowid()") == 8
+
+
+def two_keys(db, action, first, second, statements):
+    def timing(deferred):
+        return "DEFERRABLE INITIALLY DEFERRED" if deferred else ""
+
+    db.execute("CREATE TABLE p(a INTEGER,b INTEGER,UNIQUE(a,b)) STRICT")
+    db.execute("CREATE TABLE c(x INTEGER DEFAULT 9,y INTEGER DEFAULT 9, "
+               f"FOREIGN KEY(x,y) REFERENCES p(b,a) ON DELETE {action} ON UPDATE {action} "
+               f"{timing(first)}, FOREIGN KEY(x,y) REFERENCES p(a,b) {timing(second)}) STRICT")
+    # Recover FK ids by parent column order rather than assuming catalog slot order.
+    ids = {parent: fk for fk, seq, _, _, parent, *_ in db.execute("PRAGMA foreign_key_list(c)")
+           if seq == 0}
+    assert set(ids) == {"a", "b"}
+
+    def observe(db):
+        def rows(table):
+            return [[i, [x, y]] for i, x, y in db.execute(f"SELECT rowid,* FROM {table} ORDER BY rowid")]
+
+        reports = db.execute("PRAGMA foreign_key_check").fetchall()
+        assert all(c == "c" and p == "p" and fk in ids.values() for c, _, p, fk in reports)
+        bad = [sorted(i for _, i, _, fk in reports if fk == ids[col]) for col in ("b", "a")]
+        return {"p": rows("p"), "c": rows("c"), "bad": bad, "pending": len(reports)}
+
+    return trace(db, statements, observe)
+
+
+def composite(default):
+    actions = ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"]
+    flags = list(product(range(2), repeat=4))
+    for action, (first, second, force, update) in product(actions, flags):
+        with database(default) as db:
+            op = "UPDATE p SET a=3,b=4 WHERE rowid=1" if update else "DELETE FROM p WHERE rowid=1"
+            yield two_keys(db, action, first, second, [
+                "INSERT INTO p VALUES(1,2)", "INSERT INTO p VALUES(2,1)",
+                "INSERT INTO p VALUES(9,9)", "INSERT INTO p VALUES(NULL,4)",
+                "INSERT INTO p VALUES(NULL,4)", "INSERT INTO p VALUES(1,2)",
+                "INSERT INTO c VALUES(2,1)", "INSERT INTO c VALUES(2,1)",
+                "INSERT INTO c VALUES(NULL,2)", "INSERT INTO c VALUES(5,NULL)",
+                "BEGIN", f"PRAGMA defer_foreign_keys={force}", "SAVEPOINT point", op,
+                "ROLLBACK TO point", "RELEASE point", op, "COMMIT",
+            ])
+    for force in range(2):
+        with database(default) as db:
+            yield two_keys(db, "NO ACTION", False, True, [
+                "BEGIN", f"PRAGMA defer_foreign_keys={force}",
+                "INSERT INTO p VALUES(1,2)", "INSERT INTO c VALUES(2,1)",
+                "UPDATE c SET x=1,y=2 WHERE rowid=1", "COMMIT", "INSERT INTO p VALUES(2,1)", "COMMIT",
+            ])
+    with database(default) as db:
+        yield two_keys(db, "CASCADE", False, True, [
+            "INSERT INTO p VALUES(1,1)", "INSERT INTO c VALUES(1,1)",
+            "BEGIN", "UPDATE p SET a=1,b=2 WHERE rowid=1", "COMMIT",
+            "DELETE FROM p WHERE rowid=1", "COMMIT",
+        ])
 
 
 def boundaries(default):
@@ -296,12 +357,16 @@ def boundaries(default):
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
-    vectors["generated"] = json.loads(Path(sys.argv[3]).read_text())
-    for cases in (names, indices, scalars, actions, edits, generated):
+    vectors.update(json.loads(Path(sys.argv[3]).read_text()))
+    for cases in (names, indices, scalars, actions, edits, generated, composite):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
-            assert lean == sqlite, (key, i, lean, sqlite)
+            if cases in (generated, composite):
+                for step, (left, right) in enumerate(zip(lean, sqlite, strict=True)):
+                    assert left == right, (key, i, step, left, right)
+            else:
+                assert lean == sqlite, (key, i, lean, sqlite)
         print(f"default={default}: {len(expected)} {key} agree")
     boundaries(default)
     print(f"default={default}: SQLite boundary controls passed")

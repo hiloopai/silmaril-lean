@@ -10,7 +10,7 @@ open Silmaril.SQLite.Relational
 open Silmaril.SQLite.Relational.ForeignKey
 open Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
 
-theorem coherent : Coherent model sem parent parentKey := by
+theorem coherentKey (t : TableSchema Affinity Unit) (k : Key t.Index) : Coherent model sem t k := by
   intro i _ c p q _ _ _ ep eq
   simp only [sem, decide_eq_true_eq] at *
   exact ep.symm.trans eq
@@ -22,7 +22,7 @@ theorem scalar_integer (a b : Int64) :
     Affinity.apply, Affinity.apply.applyNumeric, SelectWhere.checkedEqual, Except.toOption]
   split <;> simp_all
 
-private theorem admitted (v : SqlValue)
+theorem admitted (v : SqlValue)
     (h : (DeclaredColumnType.strict .integer).accepts model v = true) :
     v = .null ∨ ∃ k, v = .integer k := by
   cases v <;> simp [DeclaredColumnType.accepts, model, ValueModel.sqlValue,
@@ -54,6 +54,6 @@ theorem exclusive (cs : List Child) (ps : List Parent) (p : Parent)
     (valid : parent.TableValid model sem (p :: ps)) :
     Silmaril.Relational.ForeignKey.Exclusive rel cs ps p := by
   exact exclusive_of_valid pairs parentKey (by simp [pairs, parentKey, Key.columns])
-    (.inl rfl) coherent cs ps p valid
+    (.inl rfl) (coherentKey parent parentKey) cs ps p valid
 
 end Silmaril.Proofs.SQLite.Relational.ForeignKey.IntegerWrites

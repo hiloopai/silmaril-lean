@@ -9,6 +9,18 @@ namespace Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
 
 open Silmaril.Relational.ForeignKey (changes)
 
+theorem Engine.write_iff {DB Command : Type} (e : Engine DB Command) (s t : Connection DB)
+    (op : Command) :
+    e.write s op = .ok t ↔
+      ∃ x, e.generate s.enabled s.force s.current.db op = .ok x ∧
+        s.statement (e.after x) (changes e.edges s.current.db (e.after x)) = some t :=
+  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.Generic.write_iff e s t op
+
+theorem Engine.writeAll_local {DB Command : Type} (e : Engine DB Command) (s t : Connection DB)
+    (ops : List Command) (on : s.enabled = true) (ok : e.writeAll s ops = .ok t) :
+    LocalWrites e.edges e.editor 0 s t :=
+  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.Generic.writeAll_local e s t ops on ok
+
 variable (cfg : Config) (s t : Connection Store)
 
 theorem pick_miss {α : Type} (test : α → Bool) (xs : List α) :
@@ -36,11 +48,11 @@ theorem write_iff (op : Op) :
     write cfg s op = .ok t ↔
       ∃ x, generate cfg s.enabled s.force s.current.db op = .ok x ∧
         s.statement x.after (changes [link cfg.policy] s.current.db x.after) = some t :=
-  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.write_iff cfg s t op
+  (engine cfg).write_iff s t op
 
 theorem writeAll_local (ops : List Op) (on : s.enabled = true) (ok : writeAll cfg s ops = .ok t) :
     LocalWrites [link cfg.policy] (editor cfg) 0 s t :=
-  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.writeAll_local cfg s t ops on ok
+  (engine cfg).writeAll_local s t ops on ok
 
 theorem commit_holds (ops : List Op) (u : Connection Store)
     (initial : Tracks [link cfg.policy] s.current.counters s.current.db)
