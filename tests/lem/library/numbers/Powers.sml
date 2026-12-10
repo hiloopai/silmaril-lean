@@ -29,6 +29,27 @@ val _ = law "integer_word"
   (rw[lem_numTheory.int32FromInteger_def, lem_numTheory.int64FromInteger_def,
      integer_wordTheory.i2w_def, integerTheory.INT_ABS] >> gvs[])
 
+val _ = law "signed_cast"
+  ``!x : 'a word. (sw2sw x : 'b word) = i2w (w2i x)``
+  (gen_tac >> Cases_on `dimindex (:'a) <= dimindex (:'b)`
+   >- metis_tac[sw2sw_i2w, i2w_w2i, w2i_le, w2i_ge] >>
+   `dimindex (:'b) <= dimindex (:'a)` by decide_tac >>
+   `(sw2sw x : 'b word) = w2w x` by
+     (simp[fcpTheory.CART_EQ, wordsTheory.sw2sw, wordsTheory.w2w] >> rw[] >> decide_tac) >>
+   metis_tac[w2w_i2w, i2w_w2i])
+
+val _ = law "word_abs"
+  ``(!x. int32Abs x = n2w (Num (ABS (w2i x)))) /\
+     (!y. int64Abs y = n2w (Num (ABS (w2i y))))``
+  (REWRITE_TAC [GSYM word_abs_w2i, lem_numTheory.int32Abs_def, lem_numTheory.int64Abs_def,
+      wordsTheory.word_abs_def, GSYM wordsTheory.WORD_NOT_LESS,
+      prove (``!p x y. (if ~p then x else y) = if p then y else x``, Cases >> simp[])])
+
+val _ = law "minimum_abs"
+  ``w2i (sw2sw (int32Abs 2147483648w) : word64) = ~2147483648 /\
+     w2i (int64Abs (sw2sw (2147483648w : word32))) = 2147483648``
+  EVAL_TAC
+
 (* Keep the exponent unbounded when interpreting modular multiplication. *)
 val split_exp = prove (
   ``!b n:num. b ** n = (if n MOD 2 = 0 then 1 else b) * (b ** 2) ** (n DIV 2)``,
