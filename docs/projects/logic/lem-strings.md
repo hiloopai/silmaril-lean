@@ -92,17 +92,87 @@ takes a successful Standard link and a type-only publication in its
 jobs. It recovers the source specification and checked type and excludes
 both ordinary and numeric-family implementations throughout the chain.
 
+## Equations of parsed source definitions
+
+Import [Library.Strings.Source.Display][display]. The
+[source batch][batch] contains the original List append, the scalar
+conversion specifications, the String append and constructor bodies,
+and the polymorphic case function. The import headers select just
+the dependencies of these declarations. The proofs use the library,
+recursion, pattern and directive adapters over
+`Scalar.types TypeModel.unit`. The second link adds the class adapter,
+the original `Show string` instance and a client that resolves `show`.
+
+The only selection hypothesis is `t = .hol ∨ t = .isabelle`.
+[The source equations][equations] quantify over arbitrary byte lists.
+`append_eq` reduces the actual imported recursion to a fold and proves
+its invariant by induction. `case_eq` allows every result type assignment
+and both branch arguments. `pattern_agreement` identifies the values of
+any verified pattern kit with the parsed empty and cons constructors.
+`quote_eq` gives byte 34, the input unchanged, then byte 34.
+
+`append_realized` and `quote_realized` give the actual symbol, final
+lookup and assignment law for the two [typed observation theorems][obs].
+The observations use the closed Boolean test supplied by the caller
+and the expansion of the linked runtime. The HOL4 translation also
+takes a name supply. The observation specifications are never installed
+over the source definitions. These proofs concern the two specified
+links. The following replay exercises the combined Standard policy.
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests +Silmaril.Logic.Lem.Library.Transform.Thms +Silmaril.Logic.Lem.Standard.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Source.Display +Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests +Silmaril.Logic.Lem.Library.Transform.Thms +Silmaril.Logic.Lem.Standard.Tests'
+python3 -B tests/lem/library/strings/verify.py /path/to/lem standard
 ```
 
 The [regressions][tests] continue a linked source chain, run Show with
 embedded quote, zero and high bytes, distinguish a live Isabelle body
 from the HOL4 decimal external, and reject swapped or mistyped printers.
-The digit proof compares equations. It does not certify a successful
-whole-library link or external prover execution.
+The [replay][replay] checks the hashes of the pinned library files.
+It attempts all five original import closures and reports the first
+link failure for each selection. [Separate fixtures][fixtures] replay
+unaltered declaration ranges with imports cut down to their dependencies.
+Transform's import facade re-exports the needed original declarations.
+The runner checks option and pair display, concatenation, the comparison
+counterexample, nested option patterns, the reordered fold and HOL4
+unsigned display. The whole closures and the probes for list display,
+decimal recursion and replication are diagnostic. A passing slice does
+not establish a successful whole-library link.
+
+### Generated prover theories
+
+Use Python 3.12 or newer, build `bin/lem` at the [pin][pin] and follow
+the [HOL4 and Isabelle2026 setup][setup]. The runner checks the hashes
+of the generated theories and support files before making the
+compatibility changes below. It works in a temporary directory.
+
+```sh
+python3 -B tests/lem/library/strings/verify.py /path/to/lem hol
+python3 -B tests/lem/library/strings/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+Both runs build the complete Show_extra import closure and prove the
+28 unconditional String and 14 String_extra assertions. They check
+the names in source order and reject open assertions and oracle
+dependencies. Isabelle uses `code_simp` in place of `normalization`.
+HOL4 uses the current dynamic flag API and a proof-producing auxiliary
+runner. The generated definitions and assertion terms stay unchanged.
+
+The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
+codes, the empty separator, comparisons, list and string display,
+numeric dictionary agreement and the relation formatter. Set display
+has a distinct enumeration witness for finite sets. Its order is
+unspecified. HOL4 discharges the two helper termination conditions by
+the measure of the first argument and proves agreement with
+`num_to_dec_string` for every input. Isabelle proves the two live
+helper bodies agree and finishes the list recursion proofs.
+
+The pinned compiler rejects [Transform.List.find][find] on both
+selections because `find_non_pure` is unbound. The driver checks this
+diagnostic and reruns the compiler on the original blocks on either
+side of line 213. That check covers emission only. The prover runs
+check individual printed statements and do not verify the compiler.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [standard]: lem-standard.md
@@ -124,3 +194,12 @@ whole-library link or external prover execution.
 [kit]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Defs.lean
 [firstmatch]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean
 [absent]: ../../../Silmaril/Logic/Lem/Library/Transform/Thms.lean
+[display]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Display.lean
+[batch]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Defs.lean
+[equations]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Thms.lean
+[replay]: ../../../tests/lem/library/strings/verify.py
+[fixtures]: ../../../tests/lem/library/strings/standard.py
+[setup]: lem-numbers.md#all-generated-assertions
+[hdisplay]: ../../../tests/lem/library/strings/StringDisplayScript.sml
+[idisplay]: ../../../tests/lem/library/strings/String_Display.thy
+[find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
