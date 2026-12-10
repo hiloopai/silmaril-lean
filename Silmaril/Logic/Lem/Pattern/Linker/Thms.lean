@@ -32,4 +32,11 @@ theorem SameScope.hol_iff {l : Locals ps.length} (s : SameScope l ls Γ)
   intro free z
   rw [eval_iff, s.eval_mapped f]
 
+/-- Useful also when a larger policy admits steps of other adapters. -/
+theorem declaration_after {w z : World} {s : Scope} {d : Surface.Decl} {p : Publication}
+    {c : Premise w.frag []} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
+    declaration P w.frame s d p z.frame c := by
+  obtain ⟨lib, ev, src, rhs, hl, hd, a, pat, hp, u, hr, ht, pub, hc, binds⟩ := h
+  exact ⟨lib, ev, src, rhs, hl, f.types_eq.trans hd, a, pat, hp, u, hr, ht, pub, hc, binds.map f⟩
+
 end Silmaril.Logic.Lem.Pattern.Linker

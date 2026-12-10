@@ -87,6 +87,13 @@ def declaration (P : Profile) (f : Frame) (s : Scope) (d : Surface.Decl) (p : Pu
     lhs? s.visible d.val = some (src, rhs) ∧
       Destructures (P.resolver h lib s.visible []) s src rhs p v c
 
+/-- A source occurrence has a checked RHS before any of its names are
+defined. The simultaneous matching law holds in the final runtime. -/
+def SourceBindings (P : Profile) (v : World) (k : Key) (d : Surface.DeclNode) : Prop :=
+  ∃ (w : World) (s : Scope) (span : Surface.Span) (p : Publication) (c : Premise w.frag []),
+    s.path = k ∧ p.valid s ∧ (∀ x ∈ p.values, w.lookup (s.key x) = none) ∧
+    Justified w s.visible c ∧ declaration P w.frame s ⟨span, d⟩ p v.frame c
+
 def rulesWith (P : Profile) (target : Surface.Target) (D : TypeModel) : Rules where
   target := target
   basis := Basis.on (@Primitives.model D)
