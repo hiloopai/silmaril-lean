@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -109,6 +109,42 @@ total agreement also for TL and FRONT. This conclusion does not apply to
 an exception-raising implementation. It does not fix HD or LAST on an
 empty list in a foreign model. The [head and tail regression][extraTests]
 links the original pattern bodies and the scalar import on both targets.
+
+### Parsed selectors
+
+[Extra.Literal][selectors] checks both Standard links of the
+[head and tail bindings][rows], their domain warnings, the named
+failwith import and all three selected printers. The excerpt uses
+just the import needed by these two definitions. Pass `false` for
+HOL4 or `true` for Isabelle.
+
+- `linked_ok` proves source linking succeeds. `head_value` and
+  `tail_value` identify the exported functions at every type assignment.
+  The proof recovers the actual message and type substitution from
+  each saved body. `failure_point` obtains the semantics of the
+  failwith call from its public key and installation job. It applies
+  to any Standard link with that job.
+- `reconstruct_iff` strengthens the source lemma head_tail_cons.
+  Reconstruction holds exactly on nonempty lists. `after` transports
+  both values through any checked extension.
+- The [HOL4 clauses][hd-tl] and [Isabelle clauses][ilist] specify
+  head and tail on cons and tail on nil. With standard list
+  constructors, `equations_iff` and `isabelle_iff` characterize
+  every satisfying interpretation. The empty head can be any
+  element of its carrier. `completion_iff` shows exactly when an
+  independent selector agrees with the linked head everywhere.
+  Two Boolean completions disagree on nil.
+- `isabelle` proves satisfaction of the translated equations in
+  the model family induced by the Isabelle link. `hol4_instance`
+  preserves and reflects each equation at a ground type in a
+  standard agreeing model. With separated type operators and
+  injective constant names, `hol4_model` constructs one such model
+  satisfying every instance. These are comparisons with the defining
+  clauses. No particular foreign completion of HD on nil is assumed.
+
+[selectors]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Literal/Thms.lean
+[rows]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Literal/Defs.lean
+[hd-tl]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L132-L140
 
 [certify]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Defs.lean
 [fold]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Thms.lean
