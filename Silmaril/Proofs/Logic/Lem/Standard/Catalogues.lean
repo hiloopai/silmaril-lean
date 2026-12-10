@@ -10,7 +10,9 @@ variable {t : Surface.Target} (p : Prepared t)
 
 private theorem noValue {w s l b pub v}
     (h : p.catalogues.declaration w s ⟨l, .value b⟩ pub v) : False := by
-  rcases h with ((sites | basic | structural) | word) | coll
+  rcases h with (absent | missing) | ((sites | basic | structural) | word) | coll
+  · cases absent.1
+  · cases missing.1
   · cases sites.1
   · cases basic.2 <;> cases ‹Library.Basic.Specifies ..›
   · cases structural.1
@@ -27,7 +29,7 @@ public theorem external_iff (w s d pub v) :
 
 public theorem catalogues_included : p.catalogues.Included p.externalRules := by
   refine ⟨rfl, ?_, fun w s d pub v => (external_iff p w s d pub v).mpr, ?_⟩ <;>
-    intros <;> rcases ‹_ ∨ _› with ((no | no | no) | no) | no <;> contradiction
+    intros <;> rcases ‹_ ∨ _› with (no | no) | ((no | no | no) | no) | no <;> contradiction
 
 public theorem importReference {w ns ps ls Γ e a u}
     (h : p.importRules.expression w ns ps ls Γ e a u) :

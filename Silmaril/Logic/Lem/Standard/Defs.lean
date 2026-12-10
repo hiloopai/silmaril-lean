@@ -106,7 +106,7 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
-      intros; rcases ‹_ ∨ _› with ((no | no | no) | no) | no <;> contradiction
+      intros; rcases ‹_ ∨ _› with (no | no) | ((no | no | no) | no) | no <;> contradiction
     notes := .id
     primitives := (Component.refl (D := p.types) p.catalogues).primitives }
   (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans p.externalPart
@@ -151,12 +151,18 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
       (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
-    let lib := p.cataloguePart.trans i
+    let catalogues := p.cataloguePart.trans i
+    let same : (unavailableRules t).target = p.libraryRules.target := rfl
+    let absent := (Unavailable.adapter t p.types).combine
+      (Library.Collections.Unavailable.adapter t p.types p.collections) rfl
+    let missing := absent r ((Component.left same).trans catalogues)
+    let lib := (Component.right same).trans catalogues
     let keys := (Component.left h).trans lib
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
-    protectSites (size.orElse (num.orElse ((prim r keys).orElse (coll.orElse source))))
+    let imports := size.orElse (num.orElse ((prim r keys).orElse coll))
+    protectSites (missing.orElse (imports.orElse source))
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -169,11 +175,16 @@ def linkFiles (target : Surface.Target) (fs : List Surface.File) :
   let p ← prepare target fs
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
 
+section
+attribute [local irreducible] Prepared.rules
+
 /-- Retain the carrier choices, the exact parse and the common linker's
 complete typed file chain. -/
 structure Linked (target : Surface.Target) (sources : Sources) where
   prepared : Prepared target
   source : SourceDevelopmentWith prepared.rules prepared.types sources
+
+end
 
 variable {ss : Sources}
 

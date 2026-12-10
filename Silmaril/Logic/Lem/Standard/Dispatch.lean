@@ -10,7 +10,8 @@ public import Silmaril.Logic.Lem.Library.Basic.Defs
 public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Library.Structural.Adapter
-public import Silmaril.Logic.Lem.Library.Collections.Adapter.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
 
@@ -178,8 +179,14 @@ def foreignSite : Job → Bool
 def Prepared.printerRules (p : Prepared t) :=
   (Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
 
-def Prepared.catalogues (p : Prepared t) :=
+def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
+
+def unavailableRules (t : Surface.Target) :=
+  (Unavailable.rules t).union (Library.Collections.Unavailable.rules t) rfl
+
+def Prepared.catalogues (p : Prepared t) :=
+  (unavailableRules t).union p.libraryRules rfl
 
 /-- External catalogues own neither value bindings nor expression nodes.
 This presentation keeps those judgments stable as catalogues grow. -/

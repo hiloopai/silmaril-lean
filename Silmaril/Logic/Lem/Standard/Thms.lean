@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
@@ -137,13 +138,14 @@ theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
       d.prepared.Printer w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub :=
   Proofs.printer d job
 
-/-- Every term representation outside the explicitly reported foreign sites
+/-- Every defined term representation outside the reported foreign sites
 has a lowering of the original replacement and an equation at every assignment. -/
 theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
+    (defined : rep ≠ .undefined)
     (internal : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∉ d.foreignSites) :
     Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
-  apply Proofs.replacement d job
+  apply Proofs.replacement d job defined
   simpa [Linked.foreignSites, job, foreignSite] using internal
 
 /-- An active relation group retains its least predicates and all requested
@@ -159,7 +161,25 @@ def Linked.signature (d : Linked t ss) := Development.adapted d.development
 /-- One embedding preserves all old named claims and has bijective model reduct. -/
 theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
-  Proofs.continues ok
+  (Proofs.after ok).1
+
+/-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
+selected empty representation. Neither runtime table binds its canonical
+key, in the final world or in any preceding world. -/
+theorem linkSources_separated {d : Linked t ss} (ok : linkSources t ss = .ok d) :
+    d.development.separated :=
+  Proofs.sourcesSeparated ok
+
+theorem linkFiles_separated {fs p b} (ok : linkFiles t fs = .ok ⟨p, b⟩) : b.separated :=
+  Proofs.filesSeparated ok
+
+theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :
+    d.development.separated :=
+  Proofs.startSeparated ok
+
+theorem linkAfter_separated {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : next.development.separated :=
+  (Proofs.after ok).2
 
 /-- Both rooms use the same source declaration and admit exactly the
 reducts of the pinned linked contract. A false observation refutes validity. -/

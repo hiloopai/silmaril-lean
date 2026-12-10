@@ -463,6 +463,34 @@ private def badPrinter (t : Surface.Target) (old new : String) : Bool :=
 #guard badPrinter .hol "infix `IN`" "infix `UNION`"
 #guard badPrinter .isabelle "infix `\\<in>`" "infix `\\<union>`"
 
+-- The selected empty representation may be typechecked in an inactive
+-- method. It must never become an ordinary value, even through an alias.
+private def defaults : Sources := [
+  ("basic_classes.lem", "type ordering = LT | EQ | GT
+    val defaultCompare [`cmp`] : forall 'a. 'a -> 'a -> ordering
+    declare hol target_rep function defaultCompare =
+    declare isabelle target_rep function defaultCompare =
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end
+    default_instance forall 'a. (SetType 'a) let setElemCompare = cmp end"),
+  ("set.lem", "include import Basic_classes
+    val emptyBy : forall 'a. ('a -> 'a -> ordering) -> set 'a
+    val empty : forall 'a. SetType 'a => set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool
+    assert present : member true empty")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t defaults).toOption.any fun d =>
+    d.development.claims.map Claim.run == [false] && d.foreignSites.isEmpty &&
+    d.development.world.vacant ["Basic_classes", "defaultCompare"] &&
+    d.development.world.vacant ["Set", "emptyBy"] &&
+    ["Set.cmp", "Set.emptyBy"].all fun x =>
+      !(linkAfter d [("use.lem", "import Set let escape = " ++ x)]).isOk
+
+#guard !(run .hol (defaults.map fun (k, s) => (k, s.replace "{ocaml;coq}" ""))).isOk
+#guard !(run .isabelle (defaults.map fun (k, s) => (k, s.replace "ordering) -> set" "bool) -> set"))).isOk
+#guard !(run .hol [("bad.lem", "let f = true declare hol target_rep function f =")]).isOk
+#guard !(run .hol [("bad.lem", "val f : bool declare hol target_rep function f = let f = true")]).isOk
+
 #guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
   "full predicate interpretation"
 
