@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Surface.Defs
+import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -174,5 +175,30 @@ private def locations : Bool := Id.run do
     diag.message == "expected a type, found end of file"
 
 #guard locations
+
+-- After a preprocessor directive, columns count UTF-8 bytes from the
+-- physical line start. Even discarded splice indentation occupies columns.
+private def splicedLocations : Bool := Id.run do
+  let .ok ts := Lexer.tokenize "" "#0 \"源\"\n\"λ\\\n \tμ\" x" | return false
+  let [s,x,e] := ts.toList | return false
+  return s.kind == .literal (.str "λμ" "λμ") && s.gap == .adjacent &&
+    s.span == ⟨⟨"源",9,0,1⟩,⟨"源",19,1,6⟩⟩ && x.gap == .space &&
+    x.span.start == ⟨"源",20,1,7⟩ && e.span.stop == ⟨"源",21,1,8⟩
+
+#guard splicedLocations
+
+private def faultAt (source message : String) (lo hi : Nat) : Bool :=
+  match parseFile source with
+  | .ok _ => false
+  | .error d => d.span.start.offset == lo && d.span.stop.offset == hi && d.message == message
+
+#guard faultAt ";; (*😀(*λ*)" "unterminated comment" 3 15
+#guard faultAt "`λ\n" "unterminated backend name" 0 3
+#guard faultAt "\"λ" "unterminated string literal" 0 3
+#guard faultAt "\"😀\\q\"" "invalid string escape" 5 6
+#guard faultAt "\"λ\\256\"" "string escape exceeds 255" 3 7
+#guard faultAt "\"λ\\xFF\"" "string literal is not valid UTF-8" 0 8
+#guard faultAt " #4611686018427387904\n" "line directive number exceeds the OCaml int range" 1 2
+#guard faultAt ";; 😀" s!"invalid Lem token starting with {repr '😀'}" 3 7
 
 end Silmaril.Logic.Lem.Surface.Tests
