@@ -1,7 +1,7 @@
 Theory StringDisplay
 Ancestors
   lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
-  arithmetic ASCIInumbers numposrep integer lem_num_extra
+  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client
 
 Theorem byte_codes:
   (!c. CHR (ORD c) = c) /\
@@ -149,10 +149,29 @@ Proof
   rw [stringFromRelation_def, SUBSET_DEF, RES_FORALL_THM, IN_DEF] >> metis_tac []
 QED
 
+Theorem migration_option:
+  legacy_absent = NONE /\
+  (!x. legacy_present x = SOME x) /\
+  (!d. legacy_project d legacy_absent = d) /\
+  (!d. legacy_project d (legacy_present legacy_absent) = d) /\
+  (!d x. legacy_project d (legacy_present (legacy_present x)) = x)
+Proof
+  simp [legacy_absent_def, legacy_present_def, legacy_project_def]
+QED
+
+Theorem migration_list:
+  (!xs ys. legacy_both xs ys = xs ++ ys) /\
+  (!x xs. legacy_first (x::xs) = x) /\
+  (!x xs. legacy_rest (x::xs) = xs) /\
+  (!f xs z. legacy_folded f xs z = FOLDR f z xs)
+Proof
+  simp [legacy_both_def, legacy_first_def, legacy_rest_def, legacy_folded_def]
+QED
+
 val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
   then () else raise Fail "unexpected free name, hypothesis or oracle")
   [byte_codes, empty_separator, concat_boundary, byte_offset, comparisons, decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, display_set, display_relation]
+   quote_bytes, display_list, display_set, display_relation, migration_option, migration_list]

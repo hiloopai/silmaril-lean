@@ -61,4 +61,50 @@ theorem hol4_iff {O : HOL4.TypeOps} {H : HOL4.Signature O} {B : Library O}
   exact ⟨fun h => eq_of_heq (a.symm.trans ((heq_of_eq h).trans b)),
     fun h => eq_of_heq (a.trans ((heq_of_eq h).trans b.symm))⟩
 
+theorem isabelle_unique (N : ToIsabelle.Table (Scalar.types base) (r.extended s t))
+    (red : N.reduct Hom.left = ToIsabelle.encodeTable (r.parent s t).runtime) :
+    (r.isabelle s t).valid N ↔ N = ToIsabelle.encodeTable (r.candidate s t (r.reference base)) := by
+  constructor
+  · intro ok
+    have e := (isabelle_iff s t r N red).1 ok
+    funext σ c δ
+    cases c with
+    | inl c => exact congrFun (congrFun (congrFun red σ) c) δ
+    | inr c =>
+      cases c
+      rw [Subsingleton.elim δ empty]
+      exact e
+  · rintro rfl
+    exact (isabelle_iff s t r _ rfl).2 rfl
+
+open HOL4.FromLem.Family
+variable (V : Vocabulary 0) (f : Den base r.ty)
+
+theorem slot_agrees : HEq ((r.recursiveSlot s t V).closed (r.groundModel s t V f)) f := by
+  let _ := Scalar.types base
+  let M := r.candidate s t f
+  let u := (r.body s t).map (Hom.left (G := single ⟨0,r.ty⟩))
+  let v := r.lhs s t
+  have e : v.value M empty = f := eq_of_heq (Ref.eval_term _ _ M empty _)
+  let b := ToHOL.binding (r.rhs s t)
+  have h : Segment id b.refs 0 (ToHOL.refs u ++ ToHOL.refs v) :=
+    fun i x ok => by simpa [b, ToHOL.binding, rhs, ToHOL.refs, u, v] using ok
+  apply HEq.trans _ (heq_of_eq e)
+  exact eval_emit (l := r.layout s t V) b M empty v _ _ h.right _ _ _ (fun i => i.elim0)
+
+theorem ground_iff : (r.ground s t V).closed (r.groundModel s t V f) = true ↔ f = r.reference base := by
+  let _ := Scalar.types base
+  let M := r.candidate s t f
+  have a := slot_agrees s t r V f
+  have b := HOL4.FromLem.Family.body_agrees V (r.rhs s t) M empty
+  have e : (r.lhs s t).value M empty = f := eq_of_heq (Ref.eval_term _ _ M empty _)
+  change HEq _ (((r.body s t).map Hom.left).value M empty ((r.lhs s t).value M empty)) at b
+  rw [e] at b
+  unfold Term.value at b
+  erw [Term.eval_map] at b
+  rw [← fixed_iff s t r]
+  refine (HOL4.Term.denote_eq_iff _ _ _ _).trans ?_
+  exact ⟨fun h => eq_of_heq (b.symm.trans ((heq_of_eq h.symm).trans a)),
+         fun h => eq_of_heq (a.trans ((heq_of_eq h.symm).trans b.symm))⟩
+
 end Silmaril.Logic.Lem.Library.Word.Bodies.Recurrence.Proofs

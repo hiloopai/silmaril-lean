@@ -90,6 +90,39 @@ def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
   | .read => readSeqBody s t
   | .write => writeSeqBody s t
 
+abbrev Native : Operation → Type
+  | .fromList => List Bool → Option BitSeq
+  | .clean | .invert => BitSeq → BitSeq
+  | .shift => BitSeq → Nat → BitSeq
+  | .resize => Option Nat → BitSeq → BitSeq
+  | .readList => Bool × List Bool → Int
+  | .writeList => Int → Bool × List Bool
+  | .read => BitSeq → Int
+  | .write => Option Nat → Int → BitSeq
+
+/-- Read and write functions on any allocation via the constructor bijections. -/
+def view (d : Operation) : d.Native ≃ Den base d.ty :=
+  match d with
+  | .fromList => (Equiv.refl (List Bool)).arrowCongr (((iso s).optionCongr).trans (option s seq))
+  | .clean | .invert => (iso s).arrowCongr (iso s)
+  | .shift => (iso s).arrowCongr ((Equiv.refl Nat).arrowCongr (iso s))
+  | .resize => (option s .nat).arrowCongr ((iso s).arrowCongr (iso s))
+  | .readList | .writeList => Equiv.refl _
+  | .read => (iso s).arrowCongr (Equiv.refl Int)
+  | .write => (option s .nat).arrowCongr ((Equiv.refl Int).arrowCongr (iso s))
+
+def algorithm (d : Operation) : d.Native :=
+  match d with
+  | .fromList => BitSeq.fromBoolList
+  | .clean => BitSeq.clean
+  | .invert => BitSeq.complement
+  | .shift => BitSeq.shiftArithmetic
+  | .resize => BitSeq.resize
+  | .readList => fun x => BitSeq.integer x.1 x.2
+  | .writeList => fun i => ((BitSeq.infinite i).sign, (BitSeq.infinite i).low)
+  | .read => BitSeq.toInteger
+  | .write => BitSeq.fromInteger
+
 def reference (d : Operation) : Den base d.ty :=
   match d with
   | .fromList => fun xs => option s seq ((BitSeq.fromBoolList xs).map (iso s))
@@ -101,6 +134,8 @@ def reference (d : Operation) : Den base d.ty :=
   | .writeList => fun i => ((BitSeq.infinite i).sign, (BitSeq.infinite i).low)
   | .read => fun x => ((iso s).symm x).toInteger
   | .write => fun n i => iso s (BitSeq.fromInteger ((option s .nat).symm n) i)
+
+theorem view_algorithm (d : Operation) : d.view s d.algorithm = d.reference s := by cases d <;> rfl
 
 end Operation
 end Silmaril.Logic.Lem.Library.Word.Bodies
