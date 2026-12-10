@@ -40,14 +40,6 @@ abbrev Head.arity : Head n → Nat
 
 abbrev Pattern (n : Nat) := Mono (@Head.arity n)
 
-/-- Closed nominal applications must compute beneath the parameter
-binder. Keep the original open substitutions used by generalization. -/
-def groundArgs {k : Nat} (args : Fin k → Core.Ty m) : Fin k → Core.Ty m :=
-  if m = 0 then Core.unaryArgs args else args
-
-@[simp] theorem groundArgs_eq {k : Nat} (args : Fin k → Core.Ty m) :
-    groundArgs args = args := by simp [groundArgs]
-
 namespace Pattern
 
 def rigid (i : Fin n) : Pattern n := .con (.param i) Fin.elim0
@@ -71,7 +63,7 @@ def applyHead (δ : Fin n → Core.Ty m) : (h : Head n) → (Fin h.arity → Cor
   | .list, ts => .list (ts 0)
   | .prod, ts => .prod (ts 0) (ts 1)
   | .arr, ts => .arr (ts 0) (ts 1)
-  | .named c sizes, ts => .named c sizes (groundArgs ts)
+  | .named c sizes, ts => .named c sizes (Core.unaryArgs ts)
 
 /-- Interpret residual metavariables and optionally specialize the enclosing signature. -/
 def decode (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) : Pattern n → Core.Ty m
@@ -115,7 +107,7 @@ def generate {d : Nat} (Γ : Fin d → Pattern n) (start : Nat) : Expr F d → G
   | .bool b => ⟨start, .con .bool Fin.elim0, [], fun _ => .bool b⟩
   | .global (s := s) sym =>
       ⟨start + s.arity, instantiate s start, [],
-        fun ρ => .global ⟨s, sym, groundArgs fun i => ρ (start + i.val)⟩⟩
+        fun ρ => .global ⟨s, sym, Core.unaryArgs fun i => ρ (start + i.val)⟩⟩
   | .lam body =>
       let t := generate (Fin.cases (.var start) Γ) (start + 1) body
       ⟨t.next, Pattern.arrow (.var start) t.type, t.constraints,

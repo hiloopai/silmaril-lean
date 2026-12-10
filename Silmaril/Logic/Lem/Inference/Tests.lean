@@ -96,11 +96,11 @@ example :
 -- binder. Compare the functions themselves, with the argument still open.
 private def optionScheme : Core.Scheme := ⟨1, .named maybeHead Fin.elim0 Core.Ty.param⟩
 
-example (ρ : Nat → Core.Ty 0) (k : Nat) :
+example {m : Nat} (ρ : Nat → Core.Ty m) (k : Nat) :
     (generate (n := 0) Fin.elim0 k (.global (.sym : Single optionScheme _) : Expr ⟨Single optionScheme⟩ 0)).link ρ =
       .global ⟨optionScheme, .sym, fun _ => ρ k⟩ := rfl
 
-example (ρ : Nat → Core.Ty 0) :
+example {m : Nat} (ρ : Nat → Core.Ty m) :
     Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) =
       .named maybeHead Fin.elim0 (fun _ => ρ 0) := rfl
 

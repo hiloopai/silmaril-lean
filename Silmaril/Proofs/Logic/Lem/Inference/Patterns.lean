@@ -63,7 +63,7 @@ private theorem applyHead_inj (h : Head n) (as bs : Fin h.arity → Core.Ty m)
   cases h with
   | param | bool | nat => exact Fin.elim0 i
   | named c sizes =>
-    simp only [applyHead, groundArgs_eq] at he
+    simp only [applyHead, Core.unaryArgs_eq] at he
     exact congrFun (eq_of_heq (Core.Ty.named.inj he).2.2) i
   | list =>
     change Fin 1 at i
