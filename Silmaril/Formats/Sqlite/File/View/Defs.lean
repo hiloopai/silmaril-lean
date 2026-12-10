@@ -61,7 +61,8 @@ def le? (view : View) (offset width : Nat) : Option Nat :=
 
 `extent` is the observable byte count.  `byte?` uses zero-based offsets and
 returns `none` outside that extent.  `sub? v off n` is a bounded view of
-`[off, off+n)`, with no hidden materialization for lawful instances. -/
+`[off, off+n)`, with the same byte observations. Sharing the backing storage is an
+implementation choice, outside the scope of the laws below. -/
 class Ops (V : Type u) where
   extent : V → Nat
   byte? : V → Nat → Option UInt8
@@ -118,53 +119,20 @@ instance instMaterializeView : Materialize View where
   materialize := View.materialize
 
 instance instLawfulOpsView : LawfulOps View where
-  byte?_outOfBounds := by
-    intro view offset h
+  byte?_outOfBounds view offset h := by
     change view.length ≤ offset at h
-    change View.get? view offset = none
-    simp [View.get?, Nat.not_lt_of_ge h]
-  byte?_inBounds := by
-    intro view offset h
-    change offset < view.length at h
-    have withinSource : view.start + offset < view.source.data.size := by
-      have hb : view.start + view.length ≤ view.source.data.size := by
-        simpa [Bytes.length] using view.bounded
-      exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left h _) hb
-    refine ⟨view.source.data[view.start + offset]'withinSource, ?_⟩
-    change View.get? view offset = some (view.source.data[view.start + offset]'withinSource)
-    unfold View.get?
-    rw [ite_eq_left h, getElem?_pos view.source.data _ withinSource]
-  sub?_some := by
-    intro view part offset count h
-    change View.sub? view offset count = some part at h
-    unfold View.sub? at h
-    split at h
-    next bounded =>
-      cases h
-      constructor
-      · rfl
-      constructor
-      · exact bounded
-      · intro i hi
-        change View.get? (⟨view.source, view.start + offset, count,
-            by have := view.bounded; omega⟩ : View) i =
-          View.get? view (offset + i)
-        simp [View.get?, hi, show offset + i < view.length by omega, Nat.add_assoc]
-    next => cases h
-  sub?_of_le := by
-    intro view offset count h
-    change offset + count ≤ view.length at h
-    let part : View := ⟨view.source, view.start + offset, count, by have := view.bounded; omega⟩
-    refine ⟨part, ?_⟩
-    change View.sub? view offset count = some part
-    unfold View.sub?
-    rw [dite_eq_left h]
-  sub?_none := by
-    intro view offset count h
-    change view.length < offset + count at h
-    change View.sub? view offset count = none
-    unfold View.sub?
-    rw [dite_eq_right (by omega)]
+    exact ite_eq_right (Nat.not_lt_of_ge h)
+  byte?_inBounds view offset h := by
+    have inside : view.start + offset < view.source.data.size :=
+      Nat.lt_of_lt_of_le (Nat.add_lt_add_left h _) view.bounded
+    exact ⟨_, (ite_eq_left h).trans (getElem?_pos view.source.data _ inside)⟩
+  sub?_some {view part offset count} h := by
+    change view.sub? offset count = some part at h
+    change part.length = count ∧ offset + count ≤ view.length ∧
+      ∀ i, i < count → part.get? i = view.get? (offset + i)
+    grind [View.sub?, View.get?]
+  sub?_of_le view offset count h := ⟨_, dite_eq_left h⟩
+  sub?_none view offset count h := dite_eq_right (Nat.not_le_of_gt h)
 
 @[simp] theorem readBE?_view (view : View) (offset width : Nat) :
     readBE? view offset width = view.be? offset width := rfl
