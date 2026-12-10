@@ -4,6 +4,8 @@ import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 meta import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 import Silmaril.Logic.Lem.Elaboration.Defs
 meta import Silmaril.Logic.Lem.Elaboration.Defs
+import Silmaril.Logic.Lem.Library.Adapter.Defs
+meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Numeric.Tests
 meta import Silmaril.Logic.Lem.Numeric.Tests
 
@@ -63,5 +65,20 @@ private def boxCall (moduleName : String) (w₁ w₂ : Nat) : Option (Core.Ty 0 
 #guard (boxCall "A" 3 2).isNone
 #guard (boxCall "A" 0 0).isNone
 #guard (boxCall "B" 3 3).isNone
+
+-- The other component supplies the string literals. Evaluate the vector
+-- elements in the combined designated runtime after a later ordinary definition.
+private def scalarCase : Option (List UInt8) := do
+  let base := Vector.types D
+  let model := Library.Scalar.types base
+  let hooks := ((adapterAt .hol model (Vector.types_eq model rfl rfl)).combine
+    (Library.Adapter.adapter .hol base) rfl).hooks
+  let src := "val v : vector string 2 let v = [|\"A\";\"B\"|] let x = v.[1]"
+  let .ok d := linkSourcesWith _ _ hooks [("str.lem", src)] | none
+  let b := d.development
+  let x ← (b.exported ⟨⟨default,"Str"⟩,[⟨default,"x"⟩]⟩ Library.Scalar.string).toOption
+  return @Core.Term.value _ model _ _ (b.world.runtimeAt b.files.extension.types_eq) x.term Fin.elim0
+
+#guard scalarCase == some [66]
 
 end Silmaril.Logic.Lem.Numeric.Adapter.Tests
