@@ -1,4 +1,4 @@
-# Correctly rounded real constants
+# Real constants, rounding and enclosures
 
 Import [Constants.Defs](../../../../Silmaril/Numeric/Approx/Constants/Defs.lean)
 for values or [Constants.Thms](../../../../Silmaril/Numeric/Approx/Constants/Thms.lean)
@@ -93,11 +93,92 @@ For an exactly known rational tie, use the destination rational rounder
 directly. These open certificates do not handle singleton intervals or
 refine themselves when the requested precision exceeds their resolution.
 
+## Unum enclosures and posit rounding
+
+Import [Constants.Unum.Thms](../../../../Silmaril/Numeric/Approx/Constants/Unum/Thms.lean)
+for the additional theorems. The executable operations are in
+[Constants.Unum.Defs](../../../../Silmaril/Numeric/Approx/Constants/Unum/Defs.lean).
+
+```lean
+module
+import Silmaril.Numeric.Approx.Constants.Unum.Thms
+meta import Silmaril.Numeric.Approx.Constants.Unum.Defs
+open Silmaril.Numeric.Approx.Constants
+
+#eval (Constant.pi.bounds.typeI? ⟨1, 1⟩).map (·.kind)
+#eval (Constant.pi.posit 8).toRat?
+#eval (Constant.tau.bounds.posit? (n := 3) (by decide)).map (·.toRat?)
+#eval decide (Constant.tau.bounds.PositBest 3 3)
+#check Constant.pi.posit_nearest 32
+```
+
+### Type I and II return enclosures
+
+`i.typeI? E` and `i.typeII? E` use the rational midpoint to locate a
+candidate word. The check compares **both** interval endpoints with the
+boundaries of the decoded gap or ray. Equality at a boundary is allowed
+because `i.Contains` excludes its endpoints. A point, an empty interval
+or an interval extending past a boundary fails. No point is selected
+from the enclosure.
+
+Given a successful conversion `hw` on `c.bounds`, use
+`(Interval.typeI_spec hw).mem c.contains` or
+`(Interval.typeII_spec hw).mem c.contains`. The result is membership
+of the real target in the shared enclosure. `Interval.Covered.not_point`
+rules out singleton extraction. If both rational endpoint encodings
+are already available and agree, use `Interval.typeI_agree` or
+`Interval.typeII_agree` directly.
+
+- [Type I](unum-type-i.md) uses the maximum field widths of the environment.
+  `Constant.typeI_available` covers tag widths `(1,1)`, `(2,3)`, `(3,5)`
+  and `(4,6)`. In `(1,1)`, π is in the gap `(3, 7/2)` and τ is in the
+  ray above 6. The ray gives no finite upper bound. Finer fields may
+  require a tighter input interval. For π the `(2,7)` check fails.
+- [Type II](unum-type-ii.md) requires the caller's rational lattice.
+  Read the returned word with `E.decode`. `Interval.typeII_unique`
+  gives uniqueness in that environment. With the eight-bit table
+  `1, 2, …, 32`, π has code `0x45`, the gap `(3, 4)`.
+  With the four-bit table `1, 2`, it belongs to the ray above 2.
+
+### Type III has two different checks
+
+For [posit](unum-type-iii.md) widths **8, 16, 32, 64 and 128**, `c.posit n`
+is total for all five constants. `c.posit_spec n` proves standard rounding,
+`c.posit_nearest n` proves strict optimality by represented value, and
+`c.posit_error n` bounds the absolute error by less than
+`2^(c.binade - (n - 4))`. This half-spacing formula is specific to
+these targets and widths.
+
+For any width `n ≥ 2`, `i.posit? h` checks the positive standard rounding
+cell. It requires `0 ≤ i.lo < i.hi`. `Interval.posit_spec` gives the real
+target's strict position relative to the appended-bit thresholds, the
+decoded rational and its absolute error bound. The outer cells include
+saturation. `PositInterior.unique` proves uniqueness and
+`PositInterior.roundRat` connects the real cell to the standard rational
+rounder. A threshold at an excluded endpoint is harmless. For a known
+rational threshold tie, use `Posit.roundRat_threshold` for the even word.
+
+Separately, `decide (i.PositBest n p.bits.toNat)` checks the arithmetic
+midpoints around a positive candidate `p`. `Interval.posit_nearest` then
+compares it with **all** finite values, including zero and negative values.
+The candidate can differ from the standard result. At width 3, τ lies
+above the decision threshold 4 between 1 and 16, but below their
+arithmetic midpoint 8.5. Standard rounding selects 16. The
+[regressions](../../../../Silmaril/Numeric/Approx/Constants/Unum/Tests.lean)
+prove that 1 is strictly closer and is the unique nearest value.
+
+A failed distance check gives no optimality conclusion. An interval
+crossing a standard threshold gives `none`, as for π at width 160.
+These posit checks cover positive targets and candidates only. They
+do not refine the interval or claim an answer for a target at a tie.
+
 ## Check the proofs and regressions
 
 Run in Bash at the repository root with the pinned dependencies.
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Approx.Constants.{Defs,Thms,Tests} \
-  +Silmaril.Proofs.Numeric.Approx.Constants.{Binary,Decimal,Distance,Enclosures,Fixed,Formats}
+  +Silmaril.Proofs.Numeric.Approx.Constants.{Binary,Decimal,Distance,Enclosures,Fixed,Formats} \
+  +Silmaril.Numeric.Approx.Constants.Unum.{Defs,Thms,Tests} \
+  +Silmaril.Proofs.Numeric.Approx.Constants.Unum.{Enclosure,Rounding,Nearest,Formats}
 ```
