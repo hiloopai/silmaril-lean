@@ -59,7 +59,8 @@ original world and an extension mapping it into the final fragment.
 distinct module names fresh over the registry and supplied import roots.
 `schedule_iff` adds exactly the absence of a nonempty dependency cycle.
 `Schedule.build` needs one unit of file fuel per input. It gives the
-prescribed order or an error checking one file after a typed prefix.
+prescribed order, an error checking a file after a typed prefix or a
+runtime collision with an unavailable signature after the complete chain.
 [Standard][schedule-std] has the same guarantee after successful carrier
 preparation with valid built-ins on a supported target.
 

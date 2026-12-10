@@ -23,13 +23,13 @@ theorem linkSources_schedule {ss} {d : Linked t ss} (ok : Standard.linkSources t
   Scheduling.Proofs.sources_order ok
 
 /-- Carrier allocation is a separate obligation. After valid preparation
-any error in a schedulable batch comes from checking an individual file. -/
+a schedulable batch can fail only at a file or final availability check. -/
 theorem linkFiles_classify {plan : Prepared t} (s : Schedule [] xs order)
     (hp : Standard.prepare t xs = .ok plan) (hv : plan.rules.validTypes)
     (ht : t = .hol ∨ t = .isabelle) :
     match Standard.linkFiles t xs with
     | .ok b => b.2.order = order
-    | .error err => FileError t [] (World.start plan.rules plan.types) plan.hooks order err :=
+    | .error err => LinkError t [] (World.start plan.rules plan.types) plan.hooks order err :=
   Scheduling.Proofs.standard_classify s hp hv ht
 
 /-- Distinct module names make the machine width independent of file order. -/

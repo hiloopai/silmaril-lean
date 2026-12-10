@@ -131,7 +131,7 @@ private theorem with_classify {r : Rules} {D : Core.TypeModel} (hooks : Hooks (s
     {res} (run : linkFilesWith r D hooks xs = res) :
     match res with
     | .ok b => b.order = order
-    | .error e => FileError t [] (World.start r D) hooks order e := by
+    | .error e => LinkError t [] (World.start r D) hooks order e := by
   have target : r.target matches .hol | .isabelle | .ocaml | .coq | .lem := by
     rw [eq]
     rcases ht with rfl | rfl <;> rfl
@@ -149,7 +149,7 @@ theorem standard_classify {plan : Standard.Prepared t} (s : Schedule [] xs order
     (ht : t = .hol ∨ t = .isabelle) :
     match Standard.linkFiles t xs with
     | .ok b => b.2.order = order
-    | .error err => FileError t [] (World.start plan.rules plan.types) plan.hooks order err := by
+    | .error err => LinkError t [] (World.start plan.rules plan.types) plan.hooks order err := by
   unfold Standard.linkFiles
   rw [hp]
   simp only [bind, Except.bind]

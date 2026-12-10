@@ -63,12 +63,20 @@ theorem cycle_of_blocked (hv : validateAgainst reg xs = .ok ()) (ne : xs ≠ [])
 
 variable {t : Surface.Target} {w : World} {hooks : Hooks w.rules w.types} {n : Nat}
 
+/-- The recursive chain itself can fail only while elaborating an individual file. -/
+theorem Schedule.chain (s : Schedule (reg.map Prod.fst) xs order) (enough : xs.length ≤ n) :
+    match buildChain t reg w hooks n xs with
+    | .ok b => b.order = order
+    | .error err => FileError t reg w hooks order err := by
+  have h := Proofs.chain_classify (t := t) (hooks := hooks) s (s.perm.length_eq ▸ enough)
+  cases eq : buildChain t reg w hooks n xs <;> rw [eq] at h <;> exact h
+
 /-- One unit of file fuel per input suffices. Every remaining error is
-from a particular file following a typed prefix of the scheduled order. -/
+from checking a file or detecting a collision after the complete chain. -/
 theorem Schedule.build (s : Schedule (reg.map Prod.fst) xs order) (enough : xs.length ≤ n) :
     match buildWith t reg w hooks n xs with
     | .ok b => b.order = order
-    | .error err => FileError t reg w hooks order err := by
+    | .error err => LinkError t reg w hooks order err := by
   have h := Proofs.classify (t := t) (hooks := hooks) s (s.perm.length_eq ▸ enough)
   cases eq : buildWith t reg w hooks n xs <;> rw [eq] at h <;> exact h
 
@@ -85,7 +93,7 @@ theorem Schedule.linkAfter (s : Schedule (imports.exports.map Prod.fst) xs order
     (valid : r.validTypes) (target : r.target matches .hol | .isabelle | .ocaml | .coq | .lem) :
     match Elaboration.linkAfter adapter imports xs with
     | .ok b => b.order = imports.order ++ order
-    | .error e => FileError r.target imports.exports imports.world
+    | .error e => LinkError r.target imports.exports imports.world
         (Hooks.forward (w := World.start r D) adapter imports.files.extension) order e :=
   Proofs.after_classify s valid target
 

@@ -17,34 +17,34 @@ private def push {v} (h : xs.Perm (f :: ys)) (a : TypedFile t reg w f v)
   ⟨f :: b.order, h.trans (b.perm.cons _), b.exports, b.world, .cons a b.files⟩
 
 private theorem step (h : First (reg.map Prod.fst) xs f ys) :
-    buildWith t reg w hooks (n+1) xs =
+    buildChain t reg w hooks (n+1) xs =
       (elaborateFileWith t reg w hooks f (ready.mpr (first_deps h))).bind fun a =>
-        (buildWith t a.2.register a.1 (hooks.forward a.2.code.extension) n ys).map
+        (buildChain t a.2.register a.1 (hooks.forward a.2.code.extension) n ys).map
           (push (first_perm h) a.2) := by
   obtain ⟨p, hp, rfl, rfl⟩ := pick_of_first h
   cases xs with
   | nil => cases h
   | cons g gs =>
-    rw [buildWith, hp]
+    rw [buildChain, hp]
     simp only
     cases elaborateFileWith t reg w hooks p.file p.ready with
     | error => rfl
     | ok a =>
       obtain ⟨v, b⟩ := a
       simp only [bind, Except.bind]
-      cases buildWith t b.register v (hooks.forward b.code.extension) n p.rest <;> rfl
+      cases buildChain t b.register v (hooks.forward b.code.extension) n p.rest <;> rfl
 
 private theorem tail_schedule {v name} (a : TypedFile t reg w f v)
     (h : moduleName f = some name) (s : Schedule (name :: reg.map Prod.fst) ys order) :
     Schedule (a.register.map Prod.fst) ys order := by
   simpa [TypedFile.register, Option.some.inj (a.named.symm.trans h)] using s
 
-theorem classify (s : Schedule (reg.map Prod.fst) xs order) (enough : order.length ≤ n) :
-    match buildWith t reg w hooks n xs with
+theorem chain_classify (s : Schedule (reg.map Prod.fst) xs order) (enough : order.length ≤ n) :
+    match buildChain t reg w hooks n xs with
     | .ok b => b.order = order
     | .error err => FileError t reg w hooks order err := by
   induction order generalizing reg w xs n with
-  | nil => cases s; simp [buildWith]
+  | nil => cases s; simp [buildChain]
   | cons f fs ih =>
     cases s with
     | @cons _ _ _ rest name _ first hn _ tail =>
@@ -59,18 +59,18 @@ theorem classify (s : Schedule (reg.map Prod.fst) xs order) (enough : order.leng
           have next := ih (hooks := hooks.forward a.code.extension) (tail_schedule a hn tail)
             (Nat.le_of_succ_le_succ enough)
           simp only [Except.bind]
-          cases eq : buildWith t a.register v (hooks.forward a.code.extension) n rest with
+          cases eq : buildChain t a.register v (hooks.forward a.code.extension) n rest with
           | ok b => rw [eq] at next; exact congrArg (List.cons f) next
           | error e =>
             rw [eq] at next
             obtain ⟨pre, bad, post, path, r, u, cert, hr, err⟩ := next
             exact ⟨f :: pre, bad, post, congrArg (List.cons f) path, r, u, .cons a cert, hr, err⟩
 
-theorem build_eq (s : Schedule (reg.map Prod.fst) xs order)
+theorem chain_eq (s : Schedule (reg.map Prod.fst) xs order)
     (s' : Schedule (reg.map Prod.fst) ys order) (enough : order.length ≤ n) (p : xs.Perm ys) :
-    buildWith t reg w hooks n xs = (buildWith t reg w hooks n ys).map (Build.reindex p) := by
+    buildChain t reg w hooks n xs = (buildChain t reg w hooks n ys).map (Build.reindex p) := by
   induction order generalizing reg w n xs ys with
-  | nil => cases s; cases s'; simp [buildWith, Except.map, Build.reindex]
+  | nil => cases s; cases s'; simp [buildChain, Except.map, Build.reindex]
   | cons f fs ih =>
     cases s with
     | @cons _ _ _ rest name _ first hn _ tail =>
@@ -88,7 +88,36 @@ theorem build_eq (s : Schedule (reg.map Prod.fst) xs order)
             have perm := ((first_perm first).symm.trans (p.trans (first_perm first'))).cons_inv
             rw [ih (tail_schedule a hn tail) (tail_schedule a hn' tail')
               (Nat.le_of_succ_le_succ enough) perm]
-            cases buildWith t a.register v (hooks.forward a.code.extension) n rest' <;> rfl
+            cases buildChain t a.register v (hooks.forward a.code.extension) n rest' <;> rfl
+
+theorem classify (s : Schedule (reg.map Prod.fst) xs order) (enough : order.length ≤ n) :
+    match buildWith t reg w hooks n xs with
+    | .ok b => b.order = order
+    | .error err => LinkError t reg w hooks order err := by
+  have c := chain_classify (t := t) (hooks := hooks) s enough
+  unfold buildWith
+  cases eq : buildChain t reg w hooks n xs <;> rw [eq] at c
+  · exact .inl c
+  · rename_i b
+    change b.order = order at c
+    simp only [bind, Except.bind]
+    split_ifs
+    · exact c
+    · rename_i bad
+      obtain ⟨⟨k, e⟩, mem, clash⟩ := List.all_eq_false.mp (Bool.eq_false_iff.mpr bad)
+      exact .inr ⟨_, _, ⟨c ▸ b.files⟩, (k, e), mem, Bool.eq_false_iff.mpr clash⟩
+
+theorem build_eq (s : Schedule (reg.map Prod.fst) xs order)
+    (s' : Schedule (reg.map Prod.fst) ys order) (enough : order.length ≤ n) (p : xs.Perm ys) :
+    buildWith t reg w hooks n xs = (buildWith t reg w hooks n ys).map (Build.reindex p) := by
+  unfold buildWith
+  rw [chain_eq s s' enough p]
+  cases buildChain t reg w hooks n ys with
+  | error => rfl
+  | ok b =>
+    have eq : (Build.reindex p b).separated = b.separated := rfl
+    simp only [bind, Except.bind, Except.map, eq]
+    split_ifs <;> rfl
 
 theorem validated (s : Schedule (reg.map Prod.fst) xs order) : validateAgainst reg xs = .ok () :=
   validate.mpr (permutation_iff.mp ⟨_, schedule_ordered s⟩).1
@@ -119,7 +148,7 @@ theorem after_classify (s : Schedule (imports.exports.map Prod.fst) xs order)
     (valid : r.validTypes) (target : r.target matches .hol | .isabelle | .ocaml | .coq | .lem) :
     match linkAfter adapter imports xs with
     | .ok b => b.order = imports.order ++ order
-    | .error e => FileError r.target imports.exports imports.world
+    | .error e => LinkError r.target imports.exports imports.world
         (Hooks.forward (w := World.start r D) adapter imports.files.extension) order e := by
   unfold linkAfter
   simp only [valid, Bool.not_true, Bool.false_eq_true, ↓reduceIte, validated s, Except.bind]

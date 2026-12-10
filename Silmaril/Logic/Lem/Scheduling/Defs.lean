@@ -46,6 +46,13 @@ def FileError (t : Surface.Target) (reg : Registry) (w : World)
     ∃ imports v, ∃ (head : Files t reg w before imports v) (hr : Ready imports f),
       elaborateFileWith t imports v (hooks.forward head.extension) f hr = .error err
 
+/-- Either a file failed or a completed chain has a runtime symbol
+at the key of an unavailable signature. -/
+def LinkError (t : Surface.Target) (reg : Registry) (w : World)
+    (hooks : Hooks w.rules w.types) (order : List File) (err : Surface.Diagnostic) : Prop :=
+  FileError t reg w hooks order err ∨
+    ∃ out v, Nonempty (Files t reg w order out v) ∧ ∃ p ∈ out.unavailable, v.vacant p.1 = false
+
 end Silmaril.Logic.Lem.Elaboration.Scheduling
 
 namespace Silmaril.Logic.Lem.Elaboration
