@@ -48,6 +48,9 @@ global reference is justified by both scope lookup and its canonical identity. -
 inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
     (ls : List String) → Ctx ps.length ls.length → Surface.ExprNode →
     Ty ps.length → Linked w.frag ps.length ls.length → Prop where
+  | adapter {ls Γ e a} (u : World) (f : Extension u w) (r : Rules)
+      (b : Term u.frag Γ a) : u.rules = some r → r.expression u.frame ns ps ls Γ e a b →
+      Lowers w ns ps ls Γ e a (b.map f.hom).erase
   | var {ls Γ p i} : p.rest = [] → ls.finIdxOf? p.root.val = some i →
       Lowers w ns ps ls Γ (.ident p) (Γ i) (.var i)
   | global {ls Γ p k} (r : Ref w.frag ps.length) : ls.finIdxOf? p.root.val = none →

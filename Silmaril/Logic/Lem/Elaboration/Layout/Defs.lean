@@ -7,68 +7,6 @@ public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration
 
-structure Scope where
-  path : Key
-  visible : Namespace
-  exports : Namespace := .mk path [] []
-  requests : List Key := []
-  defined : List String := []
-  aliases : List String := []
-  inactiveNames : List String := []
-  modules : List String := []
-  pending : List (String × Signature) := []
-  labels : List String := []
-
-namespace Scope
-
-def key (s : Scope) (x : String) : Key := s.path ++ [x]
-
-def publish (s : Scope) (e : Namespace) : Scope :=
-  {s with visible := s.visible.overlay e, exports := s.exports.overlay e}
-
-def putModule (s : Scope) (x : String) (e : Namespace) : Scope :=
-  {s.publish (.mk [] [] [(x, e)]) with modules := x :: s.modules}
-
-def enter (s : Scope) (x : String) : Scope :=
-  {path := s.key x, visible := s.visible, labels := s.labels}
-
-def leave (s : Scope) (x : String) (child : Scope) : Scope :=
-  {s.putModule x child.exports with labels := child.labels}
-
-def available (s : Scope) (x : String) : Bool :=
-  !(s.defined.contains x || s.aliases.contains x || s.inactiveNames.contains x ||
-    (s.pending.lookup x).isSome)
-
-def validAlias (s : Scope) (x : String) : Option String → Bool
-  | none => true
-  | some y => match y.toList with
-    | [] => false
-    | c :: cs => c.isAlpha && cs.all (fun a => a.isAlphanum || a == '_') &&
-        y != x && s.available y
-
-/-- A specification's optional ASCII spelling refers to the *same* symbol. -/
-def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature) : Scope :=
-  let names := (x :: ascii.toList).map fun y => (y, s.key x)
-  {s.publish (.mk [] names []) with
-    pending := (x, sig) :: s.pending, aliases := ascii.toList ++ s.aliases}
-
-def bind (s : Scope) (x : String) : Scope :=
-  {s.publish (.mk [] [(x, s.key x)] []) with
-    defined := x :: s.defined
-    pending := s.pending.filter (fun e => e.1 != x)}
-
-def useModules (s : Scope) (a : Surface.ModuleAction) (ms : List Namespace) : Scope :=
-  let next := match a with
-    | .importOnly => s
-    | .openOnly | .openImport => {s with visible := ms.foldl Namespace.overlay s.visible}
-    | .includeOnly | .includeImport => ms.foldl publish s
-  match a with
-  | .importOnly | .openImport | .includeImport =>
-    {next with requests := ms.map Namespace.identity ++ s.requests}
-  | .openOnly | .includeOnly => next
-
-end Scope
-
 /-- Obligations in source order. Each captures exactly the names in scope there. -/
 inductive Job where
   | definition (key : Key) (ns : Namespace) (spec : Option Signature) (rhs : Surface.Expr)

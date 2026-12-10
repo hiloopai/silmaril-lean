@@ -1,0 +1,63 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+
+/-! # Extension points for the Lem source linker -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+
+/-- The callback is bounded by the enclosing checker's remaining depth.
+Changing local names and the matching context supports binding constructs. -/
+abbrev Recur (w : World) (ns : Namespace) (ps : List String) :=
+  (ls : List String) → (Γ : Ctx ps.length ls.length) →
+    (e : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ e.val)
+
+abbrev ExpressionHook (w : World) :=
+  (ns : Namespace) → (ps : List String) → Recur w ns ps →
+    (ls : List String) → (Γ : Ctx ps.length ls.length) →
+    (e : Surface.Expr) → Option (Ty ps.length) → Option (Check (Synth w ns ps ls Γ e.val))
+
+/-- Extend the independent lowering rules using the policy fixed at startup.
+An ordinary derivation of `Lowers` needs no policy entry. -/
+def Checked.adapt {w : World} {ns : Namespace} {ps ls : List String}
+    {Γ : Ctx ps.length ls.length} {e a} (b : Term w.frag Γ a) {r : Rules}
+    (policy : w.rules = some r) (proof : r.expression w.frame ns ps ls Γ e a b) :
+    Checked w ns ps ls Γ e a :=
+  ⟨b.map (Hom.id _), .adapter w (.id w) r b policy proof⟩
+
+/-- `none` declines a form. `some (.error ...)` commits to a diagnostic.
+Planning precedes checking. Installation sees the actual preceding symbols,
+the original declaration and the same publication as the lexical pass. -/
+structure Hooks (policy : Option Rules) (types : TypeModel) where
+  plan : Surface.Target → Scope → Surface.Decl → Option (Check Publication) := fun _ _ _ => none
+  install : (w : World) → w.rules = policy → w.types = types →
+    (s : Scope) → (d : Surface.Decl) → (p : Publication) →
+    ((ps : List String) → Recur w s.visible ps) → Option (Check (Installation w s d p)) :=
+    fun _ _ _ _ _ _ _ => none
+  expression : (w : World) → w.rules = policy → w.types = types → ExpressionHook w :=
+    fun _ _ _ _ _ _ _ _ _ _ => none
+
+def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
+  plan t s d := a.plan t s d <|> b.plan t s d
+  install w hr hd s d p go := a.install w hr hd s d p go <|> b.install w hr hd s d p go
+  expression w hr hd ns ps go ls Γ e hint :=
+    a.expression w hr hd ns ps go ls Γ e hint <|> b.expression w hr hd ns ps go ls Γ e hint
+
+/-- A combined policy admits independent derivations from either adapter.
+Targets must coincide. Hooks for a component can take its inclusion as a
+parameter and then be composed by `Hooks.orElse`. -/
+def Rules.union (a b : Rules) (_ : a.target = b.target) : Rules where
+  target := a.target
+  expression w ns ps ls Γ e t term :=
+    a.expression w ns ps ls Γ e t term ∨ b.expression w ns ps ls Γ e t term
+  declaration w s d p v := a.declaration w s d p v ∨ b.declaration w s d p v
+
+def Rules.Included (a b : Rules) : Prop :=
+  a.target = b.target ∧
+  (∀ w ns ps ls Γ e t term, a.expression w ns ps ls Γ e t term →
+    b.expression w ns ps ls Γ e t term) ∧
+  (∀ w s d p v, a.declaration w s d p v → b.declaration w s d p v)
+
+end Silmaril.Logic.Lem.Elaboration

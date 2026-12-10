@@ -59,12 +59,6 @@ def lowerType (ps : List String) :
       return ⟨.arr a b, .arr h g⟩
     | _ => reject span "unsupported type or type constructor arity"
 
-structure Signature where
-  params : List String
-  result : Ty params.length
-
-abbrev Signature.scheme (sig : Signature) : Scheme := ⟨sig.params.length, sig.result⟩
-
 def parameters : Option Surface.Quantification → Option (List String)
   | none => some []
   | some ⟨ps, [], []⟩ => ps.mapM fun p =>
