@@ -141,7 +141,10 @@ For the pinned development contract, [`Development.native_iff`][development]
 gives the exact named sentence and an equivalence between `.Holds` and
 entailment from the empty theory. `Development.adapted_models` proves
 that this contract admits precisely the designated runtime. The list
-example applies the equivalence in both directions. The original closed
+example applies the equivalence in both directions. It uses
+[`Development.linkAfter_continues`][continuation] with the successful
+underlying continuation. `Continues.native_iff` then preserves proofs
+and refutations at the same old key. The original closed
 contract instead requires truth for every type interpretation
 (`Development.closed_valid`). Neither result validates foreign backend
 implementations.
@@ -187,3 +190,4 @@ done
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
 [development]: ../../../Silmaril/Logic/Lem/Development/Source/Thms.lean
 [standard-thms]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
+[continuation]: ../../../Silmaril/Logic/Lem/Development/Continuation/Thms.lean
