@@ -13,7 +13,7 @@ set_option maxRecDepth 60000
 
 variable {base} (s : Representation.Shapes (Scalar.types base)) (t : Surface.Target)
 
-def bitSeqNotBody :=
+@[inline] def bitSeqNotBody :=
   (success ((Dependencies.withDest_init s t).check ((binding? Text.bitSeqNot "bitSeqNot").get (by lem_rfl))
     (seq.arr seq)) (by lem_rfl)).val
 
@@ -21,7 +21,7 @@ def bitSeqNot := (Dependencies.withDest_init s t).eval (bitSeqNotBody s t)
 
 def withBitSeqNot := (Dependencies.withDest_init s t).publish ["Word","bitSeqNot"] (bitSeqNotBody s t)
 
-def cleanBitSeqBody :=
+@[inline] def cleanBitSeqBody :=
   (success ((Dependencies.withDest_init s t).check ((binding? Text.cleanBitSeq "cleanBitSeq").get (by lem_rfl))
     (seq.arr seq)) (by lem_rfl)).val
 
@@ -29,7 +29,7 @@ def cleanBitSeq := (Dependencies.withDest_init s t).eval (cleanBitSeqBody s t)
 
 def withCleanBitSeq := (Dependencies.withDest_init s t).publish ["Word","cleanBitSeq"] (cleanBitSeqBody s t)
 
-def bitSeqArithmeticShiftRightBody :=
+@[inline] def bitSeqArithmeticShiftRightBody :=
   (success ((withCleanBitSeq s t).check ((binding? Text.bitSeqArithmeticShiftRight "bitSeqArithmeticShiftRight").get (by lem_rfl))
     (seq.arr (.arr .nat seq))) (by lem_rfl)).val
 
@@ -37,7 +37,7 @@ def bitSeqArithmeticShiftRight := (withCleanBitSeq s t).eval (bitSeqArithmeticSh
 
 def withBitSeqArithmeticShiftRight := (withCleanBitSeq s t).publish ["Word","bitSeqArithmeticShiftRight"] (bitSeqArithmeticShiftRightBody s t)
 
-def bitSeqFromBoolListBody :=
+@[inline] def bitSeqFromBoolListBody :=
   (success ((Dependencies.withDest_init s t).check ((binding? Text.bitSeqFromBoolList "bitSeqFromBoolList").get (by lem_rfl))
     (bits.arr (opt seq))) (by lem_rfl)).val
 
@@ -45,7 +45,7 @@ def bitSeqFromBoolList := (Dependencies.withDest_init s t).eval (bitSeqFromBoolL
 
 def withBitSeqFromBoolList := (Dependencies.withDest_init s t).publish ["Word","bitSeqFromBoolList"] (bitSeqFromBoolListBody s t)
 
-def resizeBitSeqBody :=
+@[inline] def resizeBitSeqBody :=
   (success ((withCleanBitSeq s t).check ((binding? Text.resizeBitSeq "resizeBitSeq").get (by lem_rfl))
     ((opt .nat).arr (seq.arr seq))) (by lem_rfl)).val
 

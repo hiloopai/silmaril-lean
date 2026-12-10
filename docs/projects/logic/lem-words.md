@@ -200,9 +200,9 @@ equality after reading the allocated constructor fields.
 This slice restricts [Basic_classes.Ord](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L142)
 and its natural-number instance to their four Boolean methods. For the
 [List dependencies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem),
-it supplies the missing signature of `dest_init_aux`, removes the unused
-`rec` marker from the `splitAt` wrapper, and keeps the ordinary bodies
-without target-specific inline replacements and printer directives.
+it supplies a type for `dest_init_aux` and keeps the original bindings,
+including the recursive marker on `splitAt`. It omits target-specific
+inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
 list helpers. The optional length match in `resizeBitSeq` begins with
 polymorphic `Nothing`. `Bodies.Site.resizeHint` supplies the expected
@@ -235,13 +235,68 @@ proof. List induction covers the switch to tail recursion in
 with an ordinary definition extension.
 
 [Operation.meaning](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
-gives equality of whole functions. For any HOL4 model or Isabelle/HOL
+gives equality of whole functions for these five operations and the four
+signed conversions below. For any HOL4 model or Isabelle/HOL
 table whose reduct agrees with the translated imports, `hol4_iff` and
 `isabelle_iff` characterize satisfaction of the translated defining
 equation by the new symbol having the reference meaning. They leave
 the new symbol unconstrained in the hypotheses. These results concern
 the displayed specializations. Equality with terms from an arbitrary
 whole-file Standard run or with pre-existing foreign symbols is open.
+
+### Signed integers in both directions
+
+[Conversions](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Conversions.lean)
+covers four more original bindings. The only carrier assumption is the
+same datatype allocation. The replay recompiles these four bodies and
+both recursive right-hand sides directly from the complete parsed Word
+file at the specialized sites. It substitutes arbitrary callbacks into
+the two equations, then checks signed transfers at six length tags.
+
+| Lem binding | Compiled value | All-input equation |
+|---|---|---|
+| `integerFromBoolList` | `readBits` | `readBits_signed` interprets the LSB-first list and explicit sign |
+| `boolListFromInteger` | `writeBits` | `writeBits_eq` recovers the sign and shortest prefix |
+| `integerFromBitSeq` | `readSeq` | `readSeq_eq` cleans the prefix before reading |
+| `bitSeqFromInteger` | `writeSeq` | `writeSeq_eq` resizes the unbounded sequence |
+
+`read_write_bits` is an exact round trip. In the other direction
+`write_read_bits` trims redundant sign bits. `read_write_unbounded`,
+`write_zero` and `read_write_finite` distinguish zero width from positive
+width. A request to write −5 into three bits reads back as 3. A zero
+request preserves the unbounded value.
+
+The auxiliaries have no separate `val` in the release.
+[`functional`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Integer.lean)
+checks the **whole** binding with its name locally bound at the required
+type. The resulting typed term maps any candidate function to the
+original right-hand side. The parenthesized patterns and parameter
+annotations are intact. `accumulator_fixed` verifies a closed Core List
+fold that iterates the checked term once per cons. `step_iff` proves
+that its only fixed point is the multiply-and-add fold.
+
+[`digitStep_eq`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Digits.lean)
+reads both arms of `boolListFromNatural` on every accumulator. The only
+recursive argument in the positive branch is strictly smaller. The
+executable `extract` runs the checked term by well-founded recursion
+on the remainder. `extract_fixed` proves that its guard on recursive
+access leaves the original equation unchanged. `digitStep_iff` proves
+uniqueness by strong induction. `withDigits_install` identifies the
+import with an ordinary certified primitive installation whose reference
+is the reversed accumulator followed by the binary digits.
+`used_eq` verifies that the three entries from the Num catalogue are
+independent of its prover profile and zero-divisor choices.
+`eqNatural_eq` proves the monomorphic comparison implements structural
+equality. Only division by two and nonnegative inputs to
+`naturalFromInteger` occur on the selected paths.
+
+[`Recurrence`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Recurrence.lean)
+also translates the two **recursive equations**, applying the compiled
+right-hand side to a fresh symbol. `Recurrence.isabelle_iff` fixes the
+old table. `Recurrence.hol4_iff` assumes the standard type interpretation
+and a linking of symbols to an arbitrary extension of the old runtime.
+Each equation is true exactly when the new value is the unique solution.
+These local certificates do not add general recursion rules to Standard.
 
 ## Reference conversions
 

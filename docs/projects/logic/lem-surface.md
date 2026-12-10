@@ -378,6 +378,28 @@ The positive grammar alone does not enforce greedy name and argument
 consumption. It does not establish typing, binding scope or equivalence
 with OCaml error behavior.
 
+The [converse](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Complete/Thms.lean)
+holds when `PatternEnd ts j` supplies EOF or a symbol other than
+`.`, `+`, `_`, `(`, `<|`, `[`, `[|` or `::`. This rules out
+continuations of a path, numeric pattern, application and cons.
+The positive grammar and this context determine both the tree and the
+endpoint. `pat_whole_iff` needs only successful tokenization.
+`patternP_complete` accepts any nesting budget at least the interval
+width. `atomicPats_complete` handles nonempty parameter sequences.
+`binding_complete` requires a parser for the grammatical right-hand
+side at its specified endpoint.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Patterns.Complete.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j p} (h : PatternSyntax ts .pat i p j)
+    (arrow : SymbolAt ts j "->") : Reads (patternP (j-i) false) ts i p j :=
+  patternP_complete h (Nat.le_refl _) (.inr ⟨_,arrow,by simp⟩)
+```
+
 ### Expressions and precedence
 
 The [expression grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Defs.lean)

@@ -37,5 +37,11 @@ example (t) : Compiled.resizeBitSeq shapes t (option shapes .nat (some (0 : Nat)
 example (t) (x : BitSeq) : Compiled.bitSeqNot shapes t (Compiled.bitSeqNot shapes t (iso shapes x)) = iso shapes x := by
   rw [invert_eq, invert_eq, BitSeq.complement_twice]
 
+example (t) : readSeq shapes t (writeSeq shapes t (option shapes .nat (some (3 : Nat))) (-5)) = 3 := by
+  erw [read_write_finite shapes t (-5) (n := 3) (by decide)]; decide
+
+example (t) (i : Int) : readSeq shapes t (writeSeq shapes t (option shapes .nat (some (0 : Nat))) i) = i := by
+  erw [write_zero, read_write_unbounded]
+
 end Examples
 end Silmaril.Logic.Lem.Library.Word.Bodies
