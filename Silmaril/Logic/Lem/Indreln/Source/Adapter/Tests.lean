@@ -26,6 +26,14 @@ private def src := "val P : bool -> bool
     assert yes : R true assert no : R false assert imported : A.P true"),
   ("a.lem", src)]).toOption == some [true, false, true]
 
+-- Adding the group preserves a preceding definition and its certified expansion.
+#guard (linkSourcesWith _ _ (hooks .hol Core.TypeModel.unit) [("a.lem", "let enabled = true
+  indreln [P : bool] rule : forall. enabled ==> P
+  assert accepted : P")]).toOption.any fun d =>
+    let w := d.development.world
+    (w.bodyAt ["A", "enabled"]).isSome && (w.inlineAt ["A", "enabled"]).isSome &&
+      d.development.claims.map Claim.run == [true]
+
 private def rejects (s why : String) : Bool :=
   match run [("x.lem", s)] with
   | .ok _ => false
@@ -219,7 +227,9 @@ private def exerciseGuarded : Except String Bool := do
 -- The shared policy preserves indreln ownership. The recursive function
 -- rule and the termination directive require different source nodes.
 private theorem recursion_owns (t : Surface.Target) : OwnsRelations (Recursion.Source.policy t) := by
-  rintro _ _ _ _ _ _ _ _ (⟨_, _, _, _, _, _, eq, _⟩ | ⟨_, _, _, _, _, _, eq, _⟩) <;> cases eq
+  rintro _ _ _ _ _ _ _ _ _ (h | ⟨_, bad⟩)
+  · rcases h with (⟨_, _, _, _, _, _, eq, _⟩ | ⟨_, _, _, _, _, _, eq, _⟩) <;> cases eq
+  · exact bad.elim
 
 example (t : Surface.Target) : OwnsRelations ((Recursion.Source.policy t).union (policy t) rfl) :=
   (recursion_owns t).union (policy_owns t) rfl

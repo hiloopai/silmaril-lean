@@ -57,7 +57,7 @@ theorem lookup_exact (ha : Advertised b) (c : Entry (fragment b)) :
 private theorem represents_frame (ha : Advertised b) (Y : @Model w.types (fragment b))
     (ok : Interprets b Y) : Represents b (frame b Y) := by
   refine ⟨rfl, Hom.id _, rfl, ok, fun c => ?_⟩
-  simp only [frame, lookup_exact b ha c]
+  simp only [frame, World.frame, World.batch, lookup_exact b ha c]
   rfl
 
 private theorem represents_map {u v : World} (ext : Elaboration.Extension u v)
@@ -68,6 +68,15 @@ private theorem represents_map {u v : World} (ext : Elaboration.Extension u v)
   · exact (congrArg (@Model.reduct w.types _ _ (Hom.left.comp f)) hr).trans he
   · exact (congrArg (fun M => Interprets b (@Model.reduct w.types _ _ (Hom.right.comp f) M)) hr).mpr hi
 
+theorem owns_union {l r : Rules} (hl : OwnsRelations l) (hr : OwnsRelations r)
+    (eq : l.target = r.target) : OwnsRelations (l.union r eq) := by
+  intro u s span ts rs rules p v d h
+  rcases h with ((g | g) | ⟨cs, g | g⟩)
+  · exact hl u s span ts rs rules p v (.inl g)
+  · exact eq.symm ▸ hr u s span ts rs rules p v (.inl g)
+  · exact hl u s span ts rs rules p v (.inr ⟨cs, g⟩)
+  · exact eq.symm ▸ hr u s span ts rs rules p v (.inr ⟨cs, g⟩)
+
 theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
     (a : Elaboration.DevelopmentWith r D inputs)
     (src : Elaboration.InSources inputs path (.relations ts rs rules)) (on : Elaboration.selected r.target ts) :
@@ -77,7 +86,8 @@ theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
   have hpol : some r = some r' :=
     a.files.extension.rules_eq.symm.trans (ext.rules_eq.trans (job.extension.rules_eq.trans hr))
   cases Option.some.inj hpol
-  obtain ⟨u, ⟨ts', rs', rules', he, _, b⟩, Y, _, _, ha, hi, hf⟩ := own _ _ _ _ _ _ _ _ hj
+  obtain ⟨u, ⟨ts', rs', rules', he, _, b⟩, Y, _, _, ha, hi, hf⟩ :=
+    own _ _ _ _ _ _ _ _ (hj.imp_right fun ⟨cs, h, _⟩ => ⟨cs, h⟩)
   cases he
   exact ⟨u, s, b, pathEq, ha, represents_map b ext (hf.symm ▸ represents_frame b ha Y hi)⟩
 

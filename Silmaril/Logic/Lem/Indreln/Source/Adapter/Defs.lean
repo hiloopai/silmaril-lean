@@ -75,15 +75,10 @@ def Advertised : Prop :=
 
 instance : Decidable (Advertised b) := by unfold Advertised; infer_instance
 
-def frame (Y : @Model w.types (fragment b)) : Frame where
-  frag := w.frag.sum (fragment b)
-  data := w.data.comp Hom.left
-  lists := w.lists.comp Hom.left
-  lookup k := match lookup b k with
-    | some c => some (c.map Hom.right)
-    | none => (w.lookup k).map (Entry.map Hom.left)
-  types := w.types
-  runtime := @Model.sum w.types _ _ w.runtime Y
+/-- The frame retains the designated runtime and earlier definitions.
+It is independent of the generic interpretation outside these carriers. -/
+def frame (Y : @Model w.types (fragment b)) : Frame :=
+  (w.batch (lookup b) Y (fun [_] ty _ δ => (ty.body.denote δ).point)).frame
 
 /-- Semantic requirements on a candidate batch, independent of a
 search plan and of the installer. -/
@@ -113,8 +108,10 @@ def Represents (v : Frame) : Prop :=
 /-- A combined policy may admit other rules for other source constructs.
 Admission of a relation group must still entail the inductive rules. -/
 def OwnsRelations (r : Rules) : Prop :=
-  ∀ w s span ts rs rules p v, r.declaration w s ⟨span, .relations ts rs rules⟩ p v →
-    Justified r.target w s ⟨span, .relations ts rs rules⟩ p v
+  ∀ w s span ts rs rules p v,
+    let d : Surface.Decl := ⟨span, .relations ts rs rules⟩
+    (r.declaration w s d p v ∨ ∃ cs, r.declarationStep w s d p v cs) →
+      Justified r.target w s d p v
 
 def Realized (v : World) (path : Key) (rs : List Surface.Relation) (rules : List Surface.Rule) : Prop :=
   ∃ (w : World) (s : Scope) (b : Linked (environment s) w s rs rules),

@@ -92,28 +92,19 @@ too, so a missing Core lowering cannot expose a shadowed import. -/
 def nextScope : Scope :=
   (List.ofFn b.block.names ++ extras rs b.block).foldl Scope.bind s
 
+def relationAt (k : Key) : Option (Entry (declarations b.sig)) :=
+  ((List.finRange rs.length).find? fun i => b.key i == k).map fun i => ⟨_, Symbol.rel i⟩
+
 def lookup (k : Key) : Option (Entry (w.frag.sum (declarations b.sig))) :=
-  match (List.finRange rs.length).find? (fun i => b.key i == k) with
-  | some i => some ⟨_, .inr (Symbol.rel i)⟩
+  match b.relationAt k with
+  | some c => some (c.map Hom.right)
   | none => (w.lookup k).map (Entry.map Hom.left)
 
-/-- Separating the signature from its model allows further executable
-linking with a client implementation of the new symbols. -/
+/-- The shared batch operation transports earlier definitions, inline
+expansions and typed notes to the extended signature. -/
 def worldWith (impl : [TypeModel] → Model (declarations b.sig))
-    (runtime : @Model w.types (declarations b.sig) := @impl w.types) : World where
-  frag := w.frag.sum (declarations b.sig)
-  data := w.data.comp Hom.left
-  lists := w.lists.comp Hom.left
-  lookup := b.lookup
-  model := fun [_] => w.model.sum impl
-  types := w.types
-  runtime := @Model.sum w.types _ _ w.runtime runtime
-  rules := w.rules
-  listsLaw := w.listsLaw
-  dataLaw := w.dataLaw
-  basis r hr :=
-    letI := w.types
-    Elaboration.includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
+    (runtime : @Model w.types (declarations b.sig) := @impl w.types) : World :=
+  w.batch b.relationAt runtime impl
 
 /-- This executable path needs no implementation hypothesis. Ground
 search, with a checked order or a proved measure, realizes the predicates. -/

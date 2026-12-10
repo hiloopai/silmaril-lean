@@ -40,7 +40,9 @@ type and constructor. The linker resolves headers, locals and earlier
 globals in the declaration's scope. Installation checks the complete
 list of new keys against the independent publication and rejects the
 whole batch on any error. Earlier relation keys are collected from
-imported and nested namespaces, including aliases.
+imported and nested namespaces, including aliases. Both installation
+paths use `Elaboration.World.batch` to retain earlier definitions,
+certified inline expansions and typed notes.
 
 ### What survives linking
 
@@ -50,9 +52,10 @@ imported and nested namespaces, including aliases.
   canonical value key, a symbol map preserving the previous runtime
   and `Interprets` for the new symbols. `policy_owns` discharges
   ownership for this adapter. `OwnsRelations.union` combines policies
-  when their other rules also entail the inductive semantics on
-  relation declarations. Excluding relation declarations suffices
-  for a component that handles a different source construct.
+  when each one's `declaration` and `declarationStep` rules on
+  relation nodes entail `Justified`. A component for another
+  source construct can discharge this by excluding relation nodes
+  from both judgments.
 - `Program.predicate_value` identifies each predicate with the least
   rule-closed family. `Interprets.hol_iff` identifies the corresponding
   expanded internal HOL declaration in the induced model.

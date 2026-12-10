@@ -33,12 +33,11 @@ theorem lookup_exact (ha : Advertised b) (c : Entry (fragment b)) :
   Proofs.lookup_exact b ha c
 
 theorem policy_owns (t : Surface.Target) : OwnsRelations (policy t) :=
-  fun _ _ _ _ _ _ _ _ h => h
+  fun _ _ _ _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
 
 theorem OwnsRelations.union {l r : Rules} (hl : OwnsRelations l) (hr : OwnsRelations r)
-    (eq : l.target = r.target) : OwnsRelations (l.union r eq) := by
-  intro u s span ts rs rules p v h
-  exact h.elim (hl _ _ _ _ _ _ _ _) (fun g => eq.symm ▸ hr u s span ts rs rules p v g)
+    (eq : l.target = r.target) : OwnsRelations (l.union r eq) :=
+  Proofs.owns_union hl hr eq
 
 /-- Every active source occurrence reaches the final executable model
 with the full set of typed symbols and their rule semantics. -/
@@ -126,13 +125,12 @@ def package (ha : Advertised b) : Primitives w where
   correct := rfl
   abstractModel := fun [T : TypeModel] => p.abstractModel T
 
-theorem installed (ha : Advertised b) : (w.install (p.package ha)).frame = frame b p.runtime := by
-  unfold World.frame World.install frame package; dsimp only
-  congr 1; funext k; cases lookup b k <;> rfl
+theorem installed (ha : Advertised b) : (w.install (p.package ha)).frame = frame b p.runtime :=
+  rfl
 
 theorem installed_lookup (ha : Advertised b) (c : Entry (fragment b)) :
     (w.install (p.package ha)).lookup (s.key (spelling b c)) = some (c.map Hom.right) := by
-  simp only [World.install, package, lookup_exact b ha c]
+  simp only [World.install, World.batch, package, lookup_exact b ha c]
 
 /-- Later declarations, including those in importing files, preserve
 all three generated meanings and predicate leastness. -/
