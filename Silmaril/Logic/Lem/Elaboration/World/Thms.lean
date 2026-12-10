@@ -40,6 +40,11 @@ theorem Extension.notes_suffix {r : Rules} (f : Extension w v) (hr : w.rules = s
     ∃ ns, v.notesFor (f.rules_eq.trans hr) = ns ++ w.notesFor hr :=
   Proofs.notes f hr
 
+/-- Ordinary definitions expose their exact expansion at introduction. -/
+theorem World.saves (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) :
+    ∃ c, (w.extend k s t).bodyAt k = some c ∧ c.expansion = ⟨s, t.map Hom.left⟩ :=
+  Proofs.saves w k s t
+
 theorem Extension.body {k : Key} (f : Extension w v) (b : SavedBody w.runtime w.lookup k)
     (h : w.bodyAt k = some b) :
     ∃ c, v.bodyAt k = some c ∧ c.expansion = b.expansion.map f.hom :=

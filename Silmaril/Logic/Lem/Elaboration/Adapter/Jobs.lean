@@ -80,10 +80,14 @@ private def works : Bool := Id.run do
   let dev := b.development
   let w := dev.world
   let some t := w.frame.bodyAt ["A", "x"] | return false
+  let value : Bool := if he : t.scheme = boolSig.scheme then
+    let expansion : Body w.frag boolSig.scheme := he ▸ t.term
+    @Term.value _ w.types _ _ w.runtime expansion Fin.elim0
+    else false
   let part := Component.left (D := TypeModel.unit) (a := rules) (b := {target := .hol, Note := Nat}) rfl
   let notes := part.readNotes (w := w) dev.files.extension.rules_eq
   let some m := dev.exports.lookup "B" | return false
-  return dev.claims.map Claim.run == [true, true, false] && t.scheme == boolSig.scheme &&
+  return dev.claims.map Claim.run == [true, true, false] && value &&
     notes.map Prod.fst == [["B"], ["A"]] && (w.lookup ["B", "orig"]).isNone &&
     m.exports.values.lookup "orig" == some ["A", "x"] &&
     (m.exports.symbols.sources.lookup ["A", "x"]).isSome &&
@@ -99,7 +103,7 @@ private def fails (text why : String) : Bool :=
 #guard fails "val missing : bool module N = struct let missing = true end" "no active definition"
 #guard fails "val x : bool val x : bool let x = true" "publication"
 #guard fails "let x = true declare ascii_rep function x = `other` let other = false" "ASCII alias"
-#guard fails "val x : bool declare ascii_rep function x = `other` let x = true" "declared signature"
+#guard fails "val x : bool declare ascii_rep function x = `other` let x = true" "no preceding"
 #guard fails "let inline bad = missing" "unbound value"
 #guard fails "val x : nat let inline x = true" "declared signature"
 
@@ -111,6 +115,10 @@ private def reserved := root.install {typeReservations := ["C"]} (.types [])
 #guard !({subjects := [[]]} : Publication).valid root
 #guard !({aliases := [("alias", ["Test", ""])]} : Publication).valid root
 #guard !({values := ["x"], pending := some ("x", none, boolSig)} : Publication).valid root
+#guard !({pending := some ("x", none, ⟨["a", "a"], .bool⟩)} : Publication).valid root
+#guard !({typeReservations := ["C"], types := [⟨["Test"], "C", 0, 0⟩]} : Publication).valid root
+#guard !({pending := some ("x", some "other", boolSig),
+          aliases := [("other", ["A", "x"])]} : Publication).valid root
 #guard !({aliases := [("bad", ["Private", "x"])]} : Publication).provided root .initial .initial
 
 end Silmaril.Logic.Lem.Elaboration.JobTests

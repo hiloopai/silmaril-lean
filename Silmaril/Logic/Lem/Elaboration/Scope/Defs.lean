@@ -230,7 +230,7 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.typeNames.all (fun x => !s.typeNames.contains x && !s.builtins.contains x &&
       !(["nat", "bool", "list"] : List String).contains x) &&
     p.subjects.all validKey && p.aliases.all (fun (x, k) => s.available x && validKey k) &&
-    p.pending.all (fun (x, ascii, _) => s.available x && s.validAlias x ascii)
+    p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup)
 
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
   let subjects := (p.typeNames ++ p.values ++ p.metadata).map s.key ++ p.subjects

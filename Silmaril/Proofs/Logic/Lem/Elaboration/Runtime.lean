@@ -27,6 +27,12 @@ theorem notes {r : Rules} (f : Extension u v) (hr : u.rules = some r) :
     obtain ⟨bs, hb⟩ := ig (f.rules_eq.trans hr)
     exact ⟨bs ++ as, by rw [hb, ha, List.append_assoc]⟩
 
+theorem saves (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) :
+    ∃ c, (w.extend k s t).bodyAt k = some c ∧
+      c.expansion = ⟨s, t.map Hom.left⟩ := by
+  simp only [World.extend]
+  exact ⟨_, rfl, rfl⟩
+
 theorem body {x : Key} (f : Extension u v) (b : SavedBody u.runtime u.lookup x)
     (h : u.bodyAt x = some b) :
     ∃ c, v.bodyAt x = some c ∧ c.expansion = b.expansion.map f.hom := by
