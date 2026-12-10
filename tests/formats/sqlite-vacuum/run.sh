@@ -385,6 +385,7 @@ grep -q "sidecar" "$scratch/sidecar.err"
 python3 tests/formats/sqlite-vacuum/deep.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/catalog.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/sql.py "$shell" "$lean_exe" "$scratch"
+python3 tests/formats/sqlite-vacuum/wal.py "$shell" "$lean_exe" "$scratch"
 build_shell "$shell-ext" -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_STAT4
 python3 tests/formats/sqlite-vacuum/extensions.py "$shell-ext" "$lean_exe" "$scratch"
 echo "sqlite-vacuum regression ok"
