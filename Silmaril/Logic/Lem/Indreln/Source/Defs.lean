@@ -95,16 +95,16 @@ def nextScope : Scope :=
 def relationAt (k : Key) : Option (Entry (declarations b.sig)) :=
   ((List.finRange rs.length).find? fun i => b.key i == k).map fun i => ⟨_, Symbol.rel i⟩
 
-def lookup (k : Key) : Option (Entry (w.frag.sum (declarations b.sig))) :=
-  match b.relationAt k with
-  | some c => some (c.map Hom.right)
-  | none => (w.lookup k).map (Entry.map Hom.left)
-
 /-- The shared batch operation transports earlier definitions, inline
 expansions and typed notes to the extended signature. -/
 def worldWith (impl : [TypeModel] → Model (declarations b.sig))
     (runtime : @Model w.types (declarations b.sig) := @impl w.types) : World :=
   w.batch b.relationAt runtime impl
+
+/-- The names in a batch are independent of its model. Use the same
+projection as `world` so that lookup lemmas apply there definitionally. -/
+def lookup : Key → Option (Entry (w.frag.sum (declarations b.sig))) :=
+  (b.worldWith (fun [_] ty _ δ => (ty.body.denote δ).point)).lookup
 
 /-- This executable path needs no implementation hypothesis. Ground
 search, with a checked order or a proved measure, realizes the predicates. -/

@@ -43,7 +43,7 @@ variable (b : Linked E w s rs rules)
 
 theorem lookup_rel (i : Fin rs.length) :
     b.lookup (b.key i) = some ⟨_, .inr (Symbol.rel i)⟩ := by
-  unfold Linked.lookup Linked.relationAt
+  simp only [Linked.lookup, Linked.worldWith, World.batch, Linked.relationAt]
   cases he : (List.finRange rs.length).find? (fun j => b.key j == b.key i) with
   | none => exact False.elim (List.find?_eq_none.mp he i (List.mem_finRange i) (by simp))
   | some j =>
@@ -56,7 +56,7 @@ theorem lookup_rel (i : Fin rs.length) :
 
 theorem lookup_old {k : Key} {e : Entry w.frag} (h : w.lookup k = some e) :
     b.lookup k = some (Entry.map Hom.left e) := by
-  unfold Linked.lookup Linked.relationAt
+  simp only [Linked.lookup, Linked.worldWith, World.batch, Linked.relationAt]
   cases he : (List.finRange rs.length).find? (fun j => b.key j == k) with
   | none => simp [h]
   | some j =>
