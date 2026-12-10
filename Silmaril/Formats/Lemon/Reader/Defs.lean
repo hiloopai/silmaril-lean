@@ -3,7 +3,7 @@ public import Silmaril.Formats.Lemon.Defs
 
 /-! Reader for the Lemon source profile used by SQLite. The profile and its
 differences from Lemon's full source reader are documented in
-`docs/projects/sqlite-lemon.md`. -/
+`docs/projects/databases/sqlite-lemon.md`. -/
 namespace Silmaril.Formats.Lemon
 
 private inductive Lexeme where

@@ -1,0 +1,341 @@
+# Using linked Lem functions and assertions in Lean
+
+[Shallow][defs] gives native Lean names to values and proof goals in a
+[Lem development][linker]. The [worked example][examples] imports the
+three-parameter [composition declarations][comb] verbatim, with a separate
+client file. It proves one assertion in two ways and refutes another.
+The imported excerpt is two complete declarations from `function.lem`.
+The example does not load the rest of the upstream library.
+
+## A first client
+
+```lean
+module
+
+public import Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
+
+@[expose] public section
+open Silmaril.Logic.Lem
+open scoped Shallow
+
+def files := lem_files% [
+  "client.lem" => "import Flip assert twice : Flip.neg (Flip.neg true)",
+  "flip.lem" => "let neg x = if x then false else true"]
+
+def linked := lem_standard% files .hol
+def ref := lem_export% linked.development ["Flip", "neg"] ⟨0, .arr .bool .bool⟩
+def neg : Bool → Bool := lem_at% ref []
+def twice := lem_claim% linked.development ["Client", "twice"]
+
+theorem neg_eq (x : Bool) : neg x = (if x then false else true) := by lem_rfl
+theorem body : twice.claim.run = neg (neg true) := by lem_rfl
+
+theorem proved : twice.Holds := by
+  rw [Shallow.NamedClaim.Holds, body, neg_eq, neg_eq]
+  rfl
+```
+
+Keep `import all` in the file that certifies literals. It makes the
+parser and adapter implementations available for kernel reduction. Consumers of the
+resulting declarations can use ordinary imports. Expose definitions if
+subsequent modules need to reduce them. Prove equations once and use
+`rw` or `simp` on those equations in larger proofs.
+
+## Standard imports
+
+[Shallow.Standard][standard-client] uses the [standard linker][standard].
+Application code needs no hook installation. The [list example][standard-examples]
+proves that a polymorphic pattern match implements Lean's `List.headD`
+on every list. Its client imports the function and contains both a true
+and a false assertion.
+
+| Scoped notation | Result |
+| --- | --- |
+| `lem_standard% files target` | A `Standard.Linked` from `Standard.linkFiles` on the certified syntax trees. |
+| `lem_standard% files target with Standard.fullPredicates` | Logical link with classical quantification and structural comparison. Use in a `noncomputable` section. |
+| `lem_resume% imports more` | A `Standard.Linked` on the original carriers, indexed by both batches of filename/text pairs. |
+| `lem_prepare% target (files.val ++ more.val)` | The entire batch's prepared table and policy in `.val`, with the exact successful preparation equation in `.property`. |
+| `lem_start% files prepared.val` | A prefix checked with the already prepared policy, carriers and hooks. |
+
+Use `lem_standard%` once for a complete development. To resume when
+later files introduce new carriers, prepare **all** the parsed inputs
+first, start the prefix with that table, then resume with the remaining
+batch. Preparation alone does not import a module. Source dependencies
+must still be available at each link. The example checks that a later
+`Flags.flag` declaration and its `selected` binding link only after
+preparing both files. It proves the later Boolean assertion separately.
+The `Maybe` example takes the upstream [datatype][maybe-type] and
+[eliminator][maybe-elim] declarations verbatim. Its preparation certificate
+checks that `Maybe.maybe` is allocated with one type parameter and no
+size parameters. `Maybe.linked_ok` certifies the HOL link, including
+the eliminator. A second check certifies successful Isabelle selection.
+For the HOL runtime, `maybe_nothing` and `maybe_just` prove the
+default and payload equations at every pair of pointed carriers.
+The inputs are built by the realized nominal constructors. The proof
+compares finite field layouts with the [structural library](lem-structural.md)
+and uses the allocator's own prior type heads.
+
+`Parsed.standard_ok` proves equality with `Standard.linkSources` given
+successful `Standard.linkFiles` on the exact parse. `Parsed.standardWith_ok`
+gives the equation for the explicit predicate model. Use
+`prepared.val.withPredicates (some Standard.fullPredicates)` to start
+a logical prefix with carriers prepared for a larger batch. `Parsed.resume_ok`
+proves equality with `Standard.linkAfter` given success of the underlying
+continuation. `Parsed.start_ok` identifies the prefix with
+`Standard.Prepared.start` under the supplied plan. Preparing only the
+prefix could choose different carriers. Each linked result exposes
+`.source.parsed`, `.prepared` and `.development`.
+
+The value and claim theorems below apply under the **combined** rules
+and designated runtime. Membership of a component in the policy does
+not establish that the component governs every accepted occurrence.
+To invoke a component theorem, discharge its own hypotheses for that
+node. [Standard.Thms][standard-thms] provides `Prepared.ownsRelations`,
+`governsRecursion`, `governsClass` and `governsInstance` for the
+corresponding declarations. Source occurrence and target selection
+remain hypotheses wherever the component theorem requires them.
+`Prepared.patternOrigin` needs a lowering in a world with the prepared
+rules and an expression satisfying `Pattern.Linker.needsStep`.
+`Prepared.governsSugar` covers the collection forms specified by
+`Sugar.Adapter.Governed`. Ordinary list literals have multiple lowerings.
+
+## Selection and explicit policies
+
+The smaller client uses `Shallow.Thms` and `Shallow.Notation` with
+`import all Silmaril.Logic.Lem.Shallow.Notation` for literal replay.
+It can select values and claims from any of the three source linkers.
+
+| [Scoped notation][notation] | Result |
+| --- | --- |
+| `lem_files% ["name.lem" => "text", …]` | A `Parsed` value indexed by the exact filename/text pairs, with proof of `parseSources`. |
+| `lem_basic% files target` | A closed `SourceDevelopment` for the original `linkSources`. |
+| `lem_link% files` | A `SourceDevelopmentWith` using HOL target selection, the unit type model and empty hooks. |
+| `lem_link% files with rules types hooks` | The same API with explicit `Rules`, `Core.TypeModel` and matching `Hooks`. An `Adapter` supplies `.hooks`. |
+| `lem_after% imports files hooks` | Continue from checked source imports under the same rules and carriers. The source index concatenates both batches. |
+| `lem_export% b path scheme` | A `Value` with public resolution, canonical key and world lookup at exactly this scheme. |
+| `lem_at% v [A, B, …]` | Apply the designated runtime to the symbol at these `HOL.Pointed` carriers, in parameter order. |
+| `lem_claim% b key` | A concrete `NamedClaim` with proof of lookup. Its `.Holds` is a separate proposition. |
+| `lem_goal% b key` | A `NamedObligation` from the complete list. Its `.Holds` universally closes the Core sentence. |
+
+Here `b` is the `.development` of the selected source linker. The public
+resolver handles module and value aliases. Each path component is a string,
+so `["Client", "F.comb"]` and `["Client", "F", "comb"]` are distinct.
+Claims use canonical labels and preserve the kind, source spans, scope
+and checked body. Inspect `.claim.kind` to distinguish an assertion,
+lemma or theorem. Target selection can remove a label.
+
+A scheme gives the number of parameters and a `Core.Ty` with zero-based
+parameter indices. For identity, use `⟨1, .arr (.param 0) (.param 0)⟩`.
+Then `lem_at% v [⟨Nat, 0⟩]` has type `Nat → Nat`. The type argument
+supplies a carrier and a point. Lean checks arity and the function type.
+For already constructed Core terms, [`lem_value%` and `lem_app%`][core]
+remain available.
+
+## Polymorphic claims
+
+Use `lem_goal%` for a claim with type parameters or when its form is
+unknown. The [standard example][standard-examples] proves a nested
+theorem and refutes an annotated assertion. The [manual client][manual]
+links this unedited theorem from [§6.4][lem-manual].
+
+```lem
+theorem append_empty: forall l. l ++ [] = l
+```
+
+The client imports the recursive list equations and locally binds `(=)`
+to the Basic_classes structural comparison. It explicitly combines the
+recursion and comparison adapters with full classical predicate
+quantification. This interpretation supplies equality even on carriers
+without an executable equality test. The client proves the interpretation
+of the exact imported symbols by kernel conversion and the structural
+comparison law. It makes no assumption about an arbitrary Eq dictionary.
+
+```lean
+def goal := lem_goal% linked.development ["Manual", "append_empty"]
+
+theorem append_empty : goal.Holds := by
+  lem_show ∀ (δ : TyEnv 1) (ρ : Fin 1 → List (δ 0).carrier),
+    cmp ⟨List (δ 0).carrier, []⟩ (append δ (ρ 0) []) (ρ 0) = true
+  intro δ ρ
+  rw [cmp_iff, append_eq, List.append_nil]
+```
+
+`lem_show` submits the proposed restatement to the kernel by reflexivity.
+Here `δ 0` is an arbitrary pointed carrier and `ρ 0` is the list
+bound to `l`. The example derives `append_eq` from the two ML equations.
+It also checks a lemma that is true when the result carrier is `Unit`
+and refutes it with the Boolean identity function.
+
+* `Build.obligations_eq` accounts for every selected claim job in order.
+  `Build.claimed` and `NamedObligation.origin` relate the complete list
+  to active source declarations. `Build.claims_eq` identifies the
+  concrete subset used by `lem_claim%`. `Claim.obligation_sentence`
+  and `Development.concrete_iff` recover its original sentence and truth.
+* In [claim checking][claim-check], a rigid annotation name has one slot
+  per claim in order of first occurrence. The whole Boolean expression
+  must check at those parameters. For an unannotated theorem or lemma
+  with a leading unrestricted `forall`, the solver can infer parameters
+  visible in the domains of distinct names. Parentheses and
+  `begin … end` may enclose the quantifier. The [certificate][closure]
+  retains source order, resolution and domain inference. The matrix
+  must lower at those rigid domains under the original policy.
+  Registered schemes, including inline definitions, can propose domains.
+  A hook refusal during checking still rejects the claim. Inspect
+  `goal.claim.body.params` and `.locals` for the two lists.
+* A class overload can propose its plain scheme when the declaration
+  at the resolved key agrees with the installed dictionary-taking
+  scheme. For each constrained argument the class adapter offers
+  dictionaries for the type parameters occurring in that argument.
+  These private inputs precede any source locals. Ordered instance search
+  checks each use. Truth quantifies over **all** such dictionaries.
+  The proposal can include unused inputs. A prerequisite from a
+  different class can still be missing. No dictionary laws are assumed.
+* Under a monomorphic Boolean binary operator, independent closed
+  universals can introduce fresh parameters. Occurrences are distinguished
+  by source offset. A predicate applied to a constructor can introduce
+  parameters visible in the constructor's type. The entire expression
+  checks again, including the operator and each quantifier. Full predicate
+  quantification is needed for unbounded domains. The
+  [Standard claims client](../../../Silmaril/Logic/Lem/Shallow/StandardClaims.lean)
+  proves `Tuple.fst_snd` on both selections with the original pair instance, checks the
+  three independent payload types of `Maybe.isJustNothing` and refutes
+  a claim with a user-defined `(&&)` that returns false.
+* The [length client](../../../Silmaril/Logic/Lem/Shallow/LengthClaims.lean)
+  links the original [`List.length_spec`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L80)
+  with the recursive definition and the natural number instances. Both
+  Standard selections certify two parameters and no outer term inputs.
+  The first parameter types the empty list in `length [] = 0`. The
+  second types `x` and the elements of `xs` under the nested universal.
+  This rule handles a closed list observation with a determined result
+  compared to a numeral on either side of a homogeneous Boolean-valued
+  operator. In a universal operand, each numeral contributes a fresh
+  unknown during domain inference. The original policy must still
+  check every literal and method at the resulting types.
+* `LengthClaims.Shared` proves the ML equations, agreement with Lean's
+  `List.length` and both selected claims using one shared scalar model
+  and full predicate quantification. These proofs use separate explicit
+  links of the same texts. Transport between propositionally equal
+  scalar models obstructs direct kernel conversion of the Standard
+  exports. The Standard certificates here establish linkage and scope.
+* Outside these forms inference requires an annotation-free resolvable
+  matrix and rejects ambiguous hidden instances. Monomorphic quantifiers,
+  existentials, restricted binders and expressions requiring adapters
+  remain subject to the ordinary expression policy. There is no general
+  inference across arbitrary nested quantifiers or class constraints.
+  The [Tuple example][tuple-claims] proves the original parenthesized
+  [`fst_snd`][fst-snd] for every pair of pointed carriers. It links
+  the two projection definitions and the [prover-specific inline
+  comparator][inline-comparator] using the manual client's predicate
+  model and the pattern and inline adapters.
+* `Development.obligation_origin` preserves satisfaction in the original
+  runtime. `adapted_sentence` identifies universal truth with validity
+  under the pinned contract. `closed_sentence` also varies the nominal
+  interpretation. `obligation_target_iff` transfers proofs and refutations
+  through a corridor with model expansion. The manual client uses the
+  existing HOL4 family expansion with a symbol supply and the Isabelle
+  expansion. These are semantic results for the translated development.
+* [Joint selection][joint] gives both obligations and matching scopes
+  when the declaration is selected by both provers. To equate target
+  entailments across distinct developments, `Linked.entails_agree`
+  needs sentences mapped from a common fragment, equal carrier
+  interpretations and agreement on its globals at every assignment.
+
+## What the proofs establish
+
+* [`Parsed.basic_ok` and `Parsed.link_ok`][thms] identify the staged
+  result with successful execution of the corresponding source linker.
+  `Parsed.after_ok` identifies the new development with the result of
+  `linkAfter` on the previous development. Each needs the success check
+  for that call. Earlier adapters are not rerun.
+* `Value.global_eq` relates the native value to the deep global at any
+  Core type substitution and carrier assignment. The transport uses
+  `Ty.denote_subst`. `Value.apply_eq` gives equal native values for
+  aliases with the same scheme and canonical key in the same build.
+* `NamedClaim.origin` identifies an active declaration in the inputs.
+  `NamedClaim.holds_iff` relates the goal to evaluation of the checked
+  body in its original runtime. The linker's `Claim.lowers` relates the
+  source to the final Core term. To use a handwritten Lean lemma, prove
+  an equation relating the imported function to the handwritten one,
+  rewrite the goal, then apply the lemma.
+
+The result concerns the designated runtime and the chosen source rules.
+An adapter's justification is relative to those rules. The shorthand `lem_link% files`
+installs no extensions. A successful link supplies no claim proof, and
+truth in one runtime alone does not establish validity over arbitrary
+primitive interpretations.
+
+For a standard link `d`, [`d.signature`][standard-thms] is the pinned
+development contract. [`Development.native_iff`][development] gives
+the exact named sentence and an equivalence between `.Holds` and
+entailment from the empty theory. `Development.adapted_models` proves
+that this contract admits precisely the designated runtime. The list
+example applies the equivalence in both directions. It uses
+[`Standard.linkAfter_continues`][standard-thms] with the certificate
+from `Parsed.resume_ok`. Given projections at the same old key,
+[`Continues.native_iff`][continuation] preserves proofs and refutations.
+The example reuses the proof of `Sequence.empty` after the import even
+though `Client.empty` is false. `Continues.claim` guarantees existence
+of the new projection.
+
+The original closed contract requires truth for every type interpretation
+(`Development.closed_valid`). To transfer a native goal along an arbitrary
+institution corridor, `Development.native_target_iff` requires model
+expansion. These results do not validate foreign backend implementations.
+
+## Replay and limits
+
+The elaborator runs `Surface.parseFileNamed` to propose a syntax tree.
+`lem_parse` checks equality of the entire result in the kernel. The
+notation module proves a reusable equivalence by unfolding the frontend
+calls that test character membership, string prefixes or string suffixes.
+Lean's string laws express these tests on lists of characters. This
+covers infix expressions and spaced operator names without expanding
+the equivalence proof for each literal. The grammar, tokenization and
+file scheduler all come from the common frontend. Keeping the checked
+tree as data avoids repeating the parse during link and lookup.
+`decide +kernel` checks success and `lem_rfl` submits reflexivity for
+kernel conversion. A wrong equation fails at declaration checking.
+For linker diagnostics inspect the `.error` of `linkFilesWith` or
+`linkAfter` on the parsed inputs.
+
+The macros require closed checks that reduce in the kernel. Large files,
+hidden definitions and non-definitional transports can block automatic
+replay. Transport of primitive symbols between equal carrier tables
+can block evaluation even for Boolean operators. Checking a new datatype
+declaration need not make every constructor observation reducible by `lem_rfl`.
+The explicit functions accept separately proved success witnesses.
+Use ordinary Lean proofs for equations that need reasoning. Literal
+imports read no ambient files. The examples exercise small batches with
+default heartbeat and recursion limits.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.Manual +Silmaril.Logic.Lem.Shallow.TupleClaims
+for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims; do
+  lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
+done
+```
+
+[defs]: ../../../Silmaril/Logic/Lem/Shallow/Defs.lean
+[thms]: ../../../Silmaril/Logic/Lem/Shallow/Thms.lean
+[notation]: ../../../Silmaril/Logic/Lem/Shallow/Notation.lean
+[examples]: ../../../Silmaril/Logic/Lem/Shallow/Examples.lean
+[core]: ../../../Silmaril/Logic/Lem/Core/Notation.lean
+[linker]: lem-elaboration.md
+[comb]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L38-L39
+[maybe-type]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
+[maybe-elim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L87
+[standard-client]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
+[standard-examples]: ../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean
+[standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
+[development]: ../../../Silmaril/Logic/Lem/Development/Source/Thms.lean
+[standard-thms]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
+[continuation]: ../../../Silmaril/Logic/Lem/Development/Continuation/Thms.lean
+[manual]: ../../../Silmaril/Logic/Lem/Shallow/Manual.lean
+[lem-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
+[closure]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Claims.lean
+[claim-check]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean
+[joint]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
+[tuple-claims]: ../../../Silmaril/Logic/Lem/Shallow/TupleClaims.lean
+[fst-snd]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L38
+[inline-comparator]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L77

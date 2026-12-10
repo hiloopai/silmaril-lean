@@ -5,7 +5,7 @@ public import Init.Data.BitVec.Lemmas
 /-! # H3 v4.4.1 cell words
 
 Field layout and validation rules from H3 v4.4.1. See
-`docs/projects/geodesy-h3.md` for the pinned source and the checked API contract.
+`docs/projects/numerics/geodesy-h3.md` for the pinned source and the checked API contract.
 -/
 
 @[expose] public section

@@ -17,7 +17,7 @@ The reference digests packaged with their lengths, for generic constructions (HM
 * `HashFn.sha1`: `Silmaril.Crypto.SHA1.digest`, 20-octet digests and 64-octet blocks (used by the
   WebSocket handshake; no security role, see `SHA1.Defs`).
 
-Other digests join here as they arrive (SHA-384/512 as planned in docs/projects/crypto.md).
+Other digests join here as they arrive (SHA-384/512 as planned in docs/projects/formats/crypto.md).
 -/
 
 namespace Silmaril.Crypto

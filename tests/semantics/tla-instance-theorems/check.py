@@ -31,7 +31,7 @@ REVISION = "bc1b506bdcad80bb518bf3776a9161c34ff0fc4c"
 # every push to tlapm main, so this URL is not immutable. Only the archives below are
 # accepted, by SHA-256; each maps to the tlapm commit `tlapm --version` must print.
 # Both reproduce every TLAPS verdict this script and tla-temporal-source compare.
-# Provenance: docs/projects/tla-instance-theorems.md#pinned-tools.
+# Provenance: docs/projects/logic/tla-instance-theorems.md#pinned-tools.
 TLAPM_URL = ("https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/"
              "tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz")
 TLAPM_ARCHIVES = {
@@ -230,7 +230,7 @@ def tlapm_unavailable(reason):
         f"Pass --tlapm-archive with a local copy of one of these x86-64 Linux archives:\n{known}\n"
         "or --tlapm-binary with a tlapm built from one of those commits. To admit a new archive, "
         "compare every TLAPS verdict and record its provenance as in "
-        "docs/projects/tla-instance-theorems.md#pinned-tools.")
+        "docs/projects/logic/tla-instance-theorems.md#pinned-tools.")
 
 
 def tlapm_version(tlapm):

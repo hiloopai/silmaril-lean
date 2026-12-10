@@ -1,0 +1,100 @@
+module
+
+public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Thms
+public import Silmaril.Logic.Lem.Datatype.Source.Groups.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Thms
+public import Silmaril.Logic.Lem.Elaboration.Defs
+
+/-! # Datatype carriers prepared before file linking -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Datatype.Adapter
+open Core Elaboration
+
+/-- A schema fixes the entire recursive family, including field order. -/
+structure Schema where
+  header : Header
+  group : Group header
+
+private local instance {n : Nat} {α : Type} [DecidableEq α] : DecidableEq (Fin n → α) :=
+  fun f g => decidable_of_iff (∀ i, f i = g i) funext_iff.symm
+
+deriving instance DecidableEq for Header
+deriving instance DecidableEq for Field
+deriving instance DecidableEq for Layout
+deriving instance DecidableEq for Body
+deriving instance DecidableEq for Group
+deriving instance DecidableEq for Schema
+
+def schema {path E ds} (b : Source.Batch path E ds) : Schema := ⟨_, b.group⟩
+
+def Schema.protectedHeads (g : Schema) := List.ofFn g.header.head ++ g.header.old
+
+/-- The environment remembers already allocated names. Visibility is
+recomputed from the lexical scope each time a group is checked. -/
+structure Family where
+  first : Key
+  before : Source.Env
+  schema : Schema
+
+structure Prepared where
+  types : TypeModel
+  builtins : List TypeCtor
+  ledger : Source.Env
+  families : List Family
+  realizes : ∀ g ∈ families, g.schema.group.Realizes types
+  covers : ∀ g ∈ families, g.schema.protectedHeads ⊆ ledger.heads
+
+def Prepared.empty (I : TypeModel) (E : Source.Env := .initial)
+    (builtins : List TypeCtor := scalarTypes) : Prepared :=
+  ⟨I, builtins, E, [], by simp, by simp⟩
+
+/-- The realization witness is propositional. The whole schema determines
+which group the operator belongs to. -/
+abbrev Primitive (D : TypeModel) (s : Scheme) :=
+  Σ g : {g : Schema // g.group.Realizes D}, g.val.group.Sym s
+
+theorem Primitive.ext {D : TypeModel} {s : Scheme} {x y : Primitive D s}
+    (h : x.1 = y.1) (e : x.2.code = y.2.code) : x = y := by
+  rcases x with ⟨g, x⟩; rcases y with ⟨k, y⟩; cases h
+  cases Group.Sym.code_inj e; rfl
+
+/-- Compare the codes without transporting a symbol along an extensional
+equality of field layouts before reading its tag or slot. -/
+def Primitive.decEq {D : TypeModel} (s : Scheme) : DecidableEq (Primitive D s) := fun x y =>
+  decidable_of_iff (x.1.val = y.1.val ∧ x.2.code = y.2.code)
+    ⟨fun h => Primitive.ext (Subtype.ext h.1) h.2, by rintro rfl; exact ⟨rfl, rfl⟩⟩
+
+/-- Every operation lives in the common basis, including all size instances
+and the unnamed pattern destructors. Its use still requires lexical resolution. -/
+def basis (D : TypeModel) : Basis D where
+  frag := ⟨Primitive D⟩
+  symbolEq := .ofDecidable Primitive.decEq
+  reference s c := c.1.property.model s c.2
+
+def inclusion {D : TypeModel} {H : Header} {G : Group H} (h : G.Realizes D) :
+    Pattern.Includes (basis D).reference h.model :=
+  ⟨fun _ c => ⟨⟨⟨H, G⟩, h⟩, c⟩, rfl⟩
+
+def fieldNames (ds : List Surface.TypeDef) : List String :=
+  ds.flatMap fun d => match d.body with | .record xs => Source.names xs | _ => []
+
+def constructorNames (ds : List Surface.TypeDef) : List String :=
+  ds.flatMap fun d => match d.body with | .variant xs => Source.names xs | _ => []
+
+/-- Fields have a separate namespace in Lem. A field prefix takes
+precedence over a module prefix when splitting projections. -/
+def localField (ns : Namespace) (x : String) : Option Key :=
+  ns.symbols.sources.findSome? fun (k, node) => match node with
+    | .types ds => if k.getLast? == some x && (fieldNames ds).contains x then some k else none
+    | _ => none
+
+def fieldAt (ns : Namespace) : Key → Option Key
+  | [] => none
+  | [x] => localField ns x
+  | x :: y :: xs => (ns.modules.lookup x).bind fun m => fieldAt m (y :: xs)
+
+def ctorKey (ns : Namespace) (p : Surface.Path) := ns.constructorAt (components p)
+def fieldKey (ns : Namespace) (p : Surface.Path) := fieldAt ns (components p)
+
+end Silmaril.Logic.Lem.Datatype.Adapter

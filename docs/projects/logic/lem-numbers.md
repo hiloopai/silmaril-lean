@@ -1,0 +1,499 @@
+# Lem number primitives
+
+Import `Silmaril.Logic.Lem.Library.Numbers.Thms`. The namespace is
+`Silmaril.Logic.Lem.Library.Numbers`. The [Lem sources][lem] are pinned at
+`3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`.
+
+## Source and target operations
+
+The executable catalogue extends [Scalar](../../../Silmaril/Logic/Lem/Library/Scalar/Defs.lean)
+on the shared [FixedTypes](../../../Silmaril/Logic/Lem/Library/Numbers/FixedTypes.lean)
+table. Source types remain distinct even when they use the same Lean carrier.
+
+| Source keys | HOL4 | Isabelle2026 |
+| --- | --- | --- |
+| `nat`, `natural` powers, division and remainder | Natural numbers. At zero the quotient is zero and the remainder is the dividend. | Same |
+| `int`, `integer` powers, absolute value and division | Unbounded integers. Floor quotient. Unspecified at zero. | Floor quotient. At zero the quotient is zero and the remainder is the dividend. |
+| Conversions among the four types | Embedding, identity, or absolute magnitude for `natFromInt` and `naturalFromInteger` | Same |
+| `int32`, `int64` | Modular arithmetic, signed ordering and conversion to integer, unsigned quotient and remainder | Same |
+| Word power and greater-than | Ordinary power body, primitive greater-than | Primitive power, ordinary greater-than bodies |
+| `Num_extra.integerDiv_t`, `integerRem_t`, `integerRem_f` | Floor quotient and divisor-signed remainder, including both names ending in `_t` | No representation or body |
+| `Num_extra.naturalOfString` | `toNum` | No representation or body |
+
+[Num][num] warns about negative inputs to magnitude conversions, but its
+prover mappings explicitly take the absolute value. [Num_extra][extra] labels
+two operations as truncating. Its HOL4 mappings give −7 divided by 3 a
+quotient of −3 and a remainder of 2. HOL4 parses decimal strings by mapping
+bytes through `UNHEX` and reducing each digit modulo ten. Consequently
+`"f?A1"` gives 5001. The ordinary signed string parser and its recursive
+helper are outside the primitive catalogue.
+
+The reference equations are in HOL4's [arithmetic][nat], [integer][int],
+[words][word], [integer_word][intword], [ASCIInumbers][ascii] and
+[numposrep][digits] theories. See also Isabelle2026's
+[Euclidean_Rings][idiv] and [Word][iword].
+
+## Using the policy
+
+Choose `Profile.isabelle` or `Profile.hol divZero modZero` before linking.
+The latter takes two functions from integers to integers. HOL4's
+`int_div_exists0` and `int_mod_exists0` constrain only nonzero divisors.
+All aliases share the same two functions. There is no default for them.
+
+`adapter p base` uses `rules p base` and `types base`. Compose it with
+`Library.Adapter.adapter p.target (FixedTypes.extend base)`. For a
+prepared table `D`, use `adapterAt p kept` when `Scalar.Realizes D` and
+`FixedTypes.Realizes D` hold. The [tests][tests] also compose with the
+directive and class adapters. Overloaded literals require an actual
+`Num.Numeral` instance. Unary `~` needs its own dictionary.
+
+The installer checks the local qualified key, scoped signature, exact
+scheme, publication and freshness. It adds a definition over an unnamed
+basis. It only publishes word types at their opaque declarations. Theory
+imports remain obligations and introduce no semantic symbols.
+
+- `installed` recovers the source specification and exact runtime value
+  from a recorded job and a catalogue lookup. `installedIn` also requires
+  that the other component cannot install that publication at that node.
+  `scalar_excludes` proves this from disjoint keys for a plain specification.
+- `Op.Realized.map` preserves the equation under any later linker extension.
+  `Op.shallow_eq` identifies a public projection by its canonical key.
+- `Op.hol4_iff` and `Op.isabelle_iff` characterize satisfaction of an
+  arbitrary closed Boolean observation of that symbol in the induced models.
+  They use the realized equation and the actual lookup. These theorems do
+  not certify backend text or execution in an external prover.
+- `Profile.division_iff` proves both directions of the quotient equation
+  with signed remainder bounds when the divisor is nonzero.
+  `signedMagnitude` relates the formula in the ordinary integer-to-word
+  bodies to modular conversion. `signedWord`, `wordDivision` and
+  `toNum_eq` give the signed view, unsigned division and decimal equations.
+
+## Signed conversion and word division
+
+[Division.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Thms.lean)
+compares dividing the words and then taking the signed view with
+dividing the two signed integers. Let `x` and `y` be the signed values
+at width `w ≥ 2`. The table gives necessary and sufficient conditions
+for agreement in each profile.
+
+| Divisor | Quotients agree | Remainders agree |
+| --- | --- | --- |
+| Positive | `x ≥ 0` or `y = 1` | `x ≥ 0` or `y` divides `2^w` |
+| Negative | `x = 0` or `x = y` | `x = 0` or `x = y` |
+| Zero | Integer quotient at zero is 0 | Integer remainder at zero is `x` |
+
+For a positive divisor above one the unsigned quotient fits in the
+nonnegative half of the word. A negative dividend therefore changes
+the sign of the result. The corresponding dividend representatives
+differ by `2^w`, which explains the divisibility condition for the
+remainder. A negative divisor occupies the upper half of the unsigned
+range, so the word quotient is zero or one. The remainder theorem
+also holds for widths below two.
+
+[Division.Examples](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Examples.lean)
+checks both routes in the same Lem client. It uses the original
+class and both instances for 32-bit `div` and 64-bit `mod`.
+For −1 and 2 the quotients are 2147483647 and −1. Both remainders
+are 1. Changing the divisor to 3 gives remainders 0 and 2.
+The equations hold for arbitrary HOL4 zero-divisor choices.
+
+[Division.Literals](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Literals.lean)
+checks `(~4294967297) div 2` at `int32`. The magnitude wraps to
+1 before negation. `high_eq` gives 2147483647. Two named assertions
+test whether the result is positive or negative. `hol4_iff` and
+`isabelle_iff` establish the first and refute the second in the
+development's target rooms for either profile and any HOL4 name supply.
+The native prover tests also check the underlying word equations at
+every width and the overflowing numeral example at 32 bits.
+
+## Signed decimal strings
+
+[Decimal.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean)
+compares the two signed conversion formulas in Num_extra. Both remove
+one optional ASCII minus. HOL4 then uses `naturalOfString`. The Isabelle
+body reverses the remaining byte list and evaluates the units-first
+recurrence `digit + 10 * rest`. Only the decimal characters have
+successful digit cases. The equations use one parameter for the integer
+result of the single `failwith` call. Isabelle's [support theory][failwith]
+declares the symbol and marks it for code abortion. Its logical value
+at that input and result type is unspecified.
+
+- `agrees_iff` proves agreement for every failure value exactly when
+  every remaining byte is a decimal digit. The empty string and a minus
+  alone both give zero. `failure_independent_iff` shows that changing the
+  failure value affects every magnitude containing a non-digit.
+- `fixed_iff` proves agreement at a given failure value exactly when
+  every non-digit in the magnitude has that decimal residue in HOL4.
+  `possible_iff` proves existence of a suitable failure value exactly
+  when all such residues are equal. Outside 0–9 all deviations have
+  the same sign. Inside that range one can compare digits modulo ten.
+- `scalar_iff` gives the exact condition in Scalar's interpretation,
+  where the integer point is zero. Each non-digit must also contribute
+  zero to HOL4's decimal accumulation. On `"f?A1"` the values are 1
+  and 5001.
+- [Extra](../../../Silmaril/Logic/Lem/Library/Numbers/Extra.lean)
+  proves these comparisons with the actual imported HOL4
+  `naturalOfString` symbol and the scalar `failwith` interpretation.
+  The adapter installs no substitute for the ordinary source bodies.
+- The same import exposes `Extra.division_iff` for the two names
+  ending in `_t`. It proves the division equation and divisor-signed
+  bounds for a nonzero divisor. `remF_eq` identifies the two remainder
+  functions everywhere. `at_zero` recovers the profile parameters.
+
+[Decimal.Source](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Source.lean)
+links the original digit branches in both profiles and the original
+HOL4 signed body with the String constructors and pattern registration.
+`Digits.equation` proves that the imported function is `ofChar 0`
+on every byte. The zero is Scalar's integer point. `HOL4.equation`
+proves the whole signed conversion formula on every byte string.
+`HOL4.fixed_iff` compares the imported parser with Isabelle's formula
+for an arbitrary failure value.
+
+The replay also proves the signed formulas for the generated
+[HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
+[Isabelle](../../../tests/lem/library/numbers/NumberLaws.thy)
+functions on all strings. HOL4's `UNHEX` has the ASCII ranges
+in `unhex`. Isabelle's `integerOfChar` uses 48–57 and the single
+failure case. The helper on reversed input is a left fold.
+`Extra.malformed` proves that **no** failure value can make the two
+formulas agree on `"f?A1"`. Both native provers check this example
+on their generated definitions. The HOL4 residues of `f` and `?`
+are 5 and 0. Isabelle applies the same function to the same message
+in both cases.
+
+## Rationals and mathematical reals
+
+Import `Numbers.Rational` for an executable extension of the catalogue.
+`Rational.catalogue p z base` adds 13 operations on Lean's reduced
+fractions. The [HOL4 fraction][frac] type admits only positive
+denominators. Its reciprocal at zero applies `abs_frac` to the excluded
+pair (0,0). Supply one rational `z` for this inverse. Division by zero
+multiplies the dividend by `z`. Isabelle takes `()` and gives zero.
+`Rational.divide_iff` characterizes division by any nonzero divisor.
+
+The projections use the reduced signed numerator and positive denominator
+embedded in the integers. `Rational.reconstruct` proves the reconstruction
+tested by Num for every rational. Isabelle uses [quotient_of][irat]. HOL4
+has [RATN and RATD][rat], with a natural denominator. Lem prints
+`Numerator` and `Denominator` instead. The model supplies the reduced
+projections. Both spellings remain free in the generated HOL4 assertions.
+The native replay below checks the effect of this difference.
+
+There is also a semantic difference at a zero denominator. HOL4's
+`rat_cons_def` passes the pair (0,0) to `abs_frac`, just as `rat_minv 0`
+does. Thus the `rat_cons` printer for `rationalFromFrac n 0` gives `z`.
+The ordinary Lem body divides two embedded integers and gives `n * z`.
+`Rational.hol_fraction_iff` proves that its division formula agrees
+with the interpretation of the signed pair in `rat_cons_def` exactly
+when `d ≠ 0`, `z = 0` or `n = 1`. `Rational.isabelle_fraction`
+gives unconditional agreement with Isabelle's `Fract_of_int_quotient`.
+[Fields.Fractions][fractions] checks the ordinary body, its actual
+`NumDivision` instance and the selected printers in the Lean kernel.
+In `Rational.Examples`, `hol_printer_iff` and `isabelle_printer`
+prove these same agreements directly for the exported function.
+`hol_printer_all_iff` characterizes agreement on all inputs by
+`z = 0`. `reconstruct` applies the parsed function to the imported
+numerator and denominator and returns the original fraction. With `z = 3`, the linked value of
+`rationalFromFrac 5 0` is 15. Its HOL4 printer would give 3.
+
+Import `Numbers.Fields.Thms` for `Fields.catalogue p z empty base`.
+It includes the rational catalogue and adds 13 operations on mathematical
+reals. The real interpretation is noncomputable. Both tables provide
+`.rules` and `.adapter` with the same installation and preservation
+theorems as the integer table. Neither adds floating-point types. Num
+prints unresolved `XXX` and `???` for those heads.
+
+- Isabelle's [div][irings] and [/][ifields] refer to the same field operation.
+  Its [sqrt][iroot] is odd. The model uses the negative square root of the
+  magnitude on negative inputs.
+- [HOL4 sqrt][real] selects a witness for a predicate that is empty for
+  every negative input. Supply a single real value for that empty choice.
+  `Fields.hol_sqrt_choice` recovers the source choice expression at
+  Lean's Hilbert choice for the empty predicate. Both targets have the same
+  unique nonnegative square root on nonnegative inputs.
+- [HOL4 flr and clg][floor] resolve to integer floor and ceiling at the
+  stated result types. [Fields.Examples][roots] links all real primitive
+  specifications, their printers and the ordinary `integerSqrt` and
+  `realFromFrac` bodies with symbolic choices for both targets.
+  `root_iff` proves the square
+  bounds for nonnegative input and candidate. `root_five` proves the value
+  in Num's `integer_test29`. Both ordinary functions retain their
+  original `val` declarations and are exported at the declared schemes.
+
+### Integer square roots on all inputs
+
+`Fields.Examples.root_eq` identifies the parsed `integerSqrt` with
+`Fields.integerRoot`. This computable function uses `Nat.sqrt` and takes
+the floor of HOL4's empty real choice as a parameter. It has no installation
+rule. Both profiles give the floor of the square root on nonnegative input.
+Isabelle at `-(n + 1)` gives `-(Nat.sqrt n + 1)`. HOL4 gives the same
+integer `k` for every negative input.
+
+`root_agrees_iff` gives the exact interval of agreement. At a negative
+input `i` it requires `k < 0` and `(k + 1)^2 < -i ≤ k^2`.
+`root_distinct` proves inequality of the imported functions for every
+choice of the parameters. Isabelle distinguishes −1 from −2.
+The [HOL4 proofs](../../../tests/lem/library/numbers/Roots.sml)
+and [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
+check the square bounds, the behavior on negative inputs and the resulting
+discrepancy directly on the generated definitions.
+
+## Powers
+
+[Powers.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Thms.lean)
+proves uniqueness in both directions for the two ordinary signed
+power recurrences. The solution uses a natural power of the base or,
+for a negative exponent, a natural power of its reciprocal.
+`real_iff` identifies the solution with integer exponentiation.
+`rational_iff` uses the profile's actual division rule.
+`rational_agrees_iff` proves that the two rational solutions agree
+at a given base and exponent exactly when the exponent is nonnegative,
+the base is nonzero or the selected HOL4 reciprocal of zero is zero.
+In particular, a negative power of rational zero in HOL4 can depend
+on this choice. The signed formulas install no functions.
+
+[Powers.Examples](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Examples.lean)
+links the two Isabelle word primitives in separate slices using the
+original `NumPow` class, instances and inactive HOL4 bodies.
+`modular32` and `modular64` give the values of clients of the overloaded
+operator for every base and natural exponent. The standard executable
+test uses both instances together. Raising two to the power 32
+distinguishes the two widths.
+
+The [HOL4 proofs](../../../tests/lem/library/numbers/Powers.sml)
+establish the reciprocal formulas and word power laws on the generated
+definitions. The exponent remains an unbounded natural number.
+The accumulator in `gen_pow_aux` is multiplied by the current base
+exactly for odd exponents. The proof splits the exponent into
+`e mod 2 + 2 * (e div 2)` and applies induction to `e div 2`.
+The [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
+also show that this algorithm computes powers in every multiplicative
+monoid. Both backends give the same modular word formula as Lean.
+The [Lean source rule](lem-recursion.md#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
+also checks the ordinary `gen_pow_aux` body, preserving the multiplication
+order even for operations without algebraic laws. The two signed
+power bodies still lack Lean source admission.
+
+## Printer sites and absent operations
+
+`Numbers.Sites.Thms` supplies a metadata component. Compose
+`Sites.adapter C D` **before** the general directive rules. The
+[standard linker](lem-standard.md) already includes this component.
+Its HOL4 profile uses zero for the rational inverse at zero, and uses
+zero and the dividend for signed quotient and remainder at zero.
+These are model choices.
+
+- A recognized numerical function printer needs the exact target token,
+  formal positions, scoped annotations, canonical key, live scheme and
+  saved body. The original target directive stays in the job.
+  `Records.body_after` transports that original body through any extension.
+  A matching printer cannot establish a semantic equation or replace an
+  ordinary definition. HOL4 overloads `~` for two scalar negations at
+  the stated signed schemes.
+- Type printers check the scoped type, backend head and word width.
+  To retain the two unused nominal float heads, explicitly select
+  `C.withFloatHeads`. This leaves their meanings to the supplied
+  type model and records the unresolved `XXX` or `???` text.
+- Isabelle's four unmapped Num_extra specifications can be recorded
+  at their verified schemes without publishing a value.
+  `Records.absent` gives absence from the runtime at the site.
+  A consumer that needs one of those functions will fail to link.
+- `Sites.preserves` proves frame identity for every accepted site.
+  `Sites.excludes` discharges the disjointness premise for all named
+  installations.
+
+## Replay
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
+lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
+```
+
+The replay hashes and parses both original files, rejects overlapping
+keys and selected ordinary definitions, and links a slice of specifications,
+printer sites, opaque declarations and theory imports. It checks 68 HOL4
+and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
+specifications without bodies against the kernel-checked real slice and
+the four unmapped Isabelle declarations. It compares the kernel
+examples' rational, real, word power, division and HOL4 Num_extra declarations against the original
+source spans.
+`Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
+and 16 Num_extra nodes on each target. These counts include nodes
+inactive at the selected target. The tests use the original classes,
+instances, overloaded negations, successors, conversions and fraction
+constructor. They check actual availability of the four Num_extra
+specifications. Deliberately false assertions distinguish unsigned
+division, floor division and a selected inverse of zero.
+
+A second standard replay uses the digit cases, the HOL4 signed
+parser, the original string pattern registration and the imported
+failure function. It checks all 256 bytes, both upstream signed
+examples, empty and malformed strings and a large integer. It also
+compares the two kernel excerpts with their pinned source spans.
+The String excerpt opens only List. The standard replay retains
+its actual imports.
+
+Full structural equality in Basic_classes requires predicate
+quantification. The helper in Num_extra puts the cons case first.
+The executable signed replay leaves out this recursive function,
+the Isabelle body which calls it and the two equality assertions.
+The recursive powers, full ordering instances, mathematical reals
+and upstream assertions also remain outside the executable Num replay.
+
+### Checking the mathematical interpretation
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Standard.Defs
+python3 tests/lem/library/numbers/replay.py /path/to/lem lean
+```
+
+This mode needs only the pinned source files. It checks the digest of
+the ten-file bundle, loads the complete Bool and Basic_classes files
+and checks Num with `Standard.linkFiles`, which includes the
+[adjacent inline override policy](lem-directives.md#an-unavailable-inline-default).
+The [test driver](../../../tests/lem/library/numbers/Link.lean) omits
+only the two signed recursive powers, their dependent functions,
+instances, directives and tests.
+
+| Target | Original Num nodes | Closed Num assertions | Primitive schemes |
+| --- | --- | --- | --- |
+| HOL4 | 1400/1428 | 359/367 | 111 |
+| Isabelle | 1400/1428 | 359/367 | 109 |
+
+Use `--focus` for a shorter check of the original numerical prelude
+and downstream power assertions. Both modes check the polymorphic
+schemes of [gen_pow_aux and gen_pow][genpow] and the monomorphic
+word powers. HOL4 must retain the ordinary word definitions.
+Isabelle records two primitive power printers. The driver checks the
+source locations and publications of selected printers and automatic
+termination requests, including those for the signed groups when
+selected. A directive cannot supply a termination proof.
+
+Use `--powers` followed by the exact set of groups to keep.
+The default is `gen_pow_aux`. Selecting it and both names below
+restores every Num declaration in the default replay. The driver reports
+the first failure separately on each target and exits with a failure if
+either link fails.
+
+| Source | Signature | First unsupported expression |
+| --- | --- | --- |
+| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Blocked at line 1507, which branches on zero and sign. The recursive results are multiplied or divided by the base. |
+| [realPowInteger][realpow] | `real -> integer -> real` | Blocked at line 1688, which uses the same scheme at the real type. |
+
+The natural absolute value of the exponent decreases in both recurrences.
+Each uses the actual arithmetic and comparison instances at its declaration site.
+
+The driver compares the entire ordered list of assertion keys and
+expression spans with the selected source. It also checks the scheme
+of every Num primitive and evaluates both directions of the signed
+word conversions and both ordinary absolute values around powers of
+two. Checking the assertions records their types and locations. It
+does not prove their truth. The independent prover runs below check
+the printed statements.
+
+The test-only [Logical](../../../tests/lem/library/numbers/Logical.lean)
+module exports `Silmaril.Logic.Lem.Tests.Numbers.reals t` and
+`predicates`. The kernel verifies `reals_eq` and `predicates_eq`
+against `Standard.fullReals t` and `Standard.fullPredicates`.
+The driver's `link_eq` covers the entire result on any list of files.
+Every real function comes from the published list at a checked index
+and type. The equality includes the function, key and observation.
+The interpreter can construct these tables without calling a real
+operation or quantifier. There is no external evaluator for either
+kind of function. Calling one fails. The script compiles this test
+module in a temporary directory and adds that directory to
+`LEAN_PATH` for the interpreter.
+
+### Native prover checks
+
+The [standalone tests](../../../tests/lem/library/numbers/) check signed
+division, fixed-width words and fractions against the reference
+theories. HOL4's `fraction_agrees_iff` quantifies over all integer
+numerators and denominators. Isabelle checks `Fract` and the root
+convention. Run these separately from the Lean replay with Isabelle2026
+and a configured [HOL4 checkout][rat] at
+`b92a6db59ff2b41870fb3481adec0323bdb8803f`.
+
+```sh
+isabelle build -d tests/lem/library/numbers Lem_Numbers_Check
+out=$(mktemp -d)
+cp tests/lem/library/numbers/Holmakefile tests/lem/library/numbers/NumbersCheckScript.sml "$out/"
+(cd "$out" && "$HOLDIR/bin/Holmake" NumbersCheckTheory.uo)
+```
+
+### All generated assertions
+
+[replay.py](../../../tests/lem/library/numbers/replay.py) builds both
+modules and their imports with the pinned Lem compiler in a temporary
+directory. It checks hashes of the ten original files, generated theories,
+auxiliaries and prover support files. It checks the list of assertion
+names against the original files in order. Use Python 3.12 or newer and
+build the compiler with `make bin/lem` in the Lem checkout. The Isabelle
+run also needs the [Word_Lib release][afp]. Its SHA-256 is
+`39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b`.
+
+```sh
+python3 tests/lem/library/numbers/replay.py /path/to/lem hol
+python3 tests/lem/library/numbers/replay.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+| Printed assertions | Isabelle2026 | HOL4 |
+| --- | --- | --- |
+| Num | 367 closed | 365 closed, 2 instantiated |
+| Num_extra | 2 closed | 2 closed |
+
+The Isabelle replay retains the generated definitions and statements.
+It replaces the assertion methods with proofs using simplification,
+`code_simp` and square-root bounds. It rejects open results and checks
+transitive oracle dependencies with `Thm_Deps.all_oracles`.
+
+The HOL4 replay sets `LEMLIB` so the compiler avoids reserved names.
+It ports the generated calls to `Lib.with_flag` to `HOLFlags.with_bflags`.
+[Assertions.sml](../../../tests/lem/library/numbers/Assertions.sml)
+replaces the auxiliary test runner and loads [Lem's support theory][lemhol].
+The tests prove `w2int w = w2i w` for every word width and identify
+both generated integer-to-word functions with `i2w`. They discharge the
+termination hypotheses of both signed power equations by the measure
+`Num (ABS e)`. Each saved assertion must have the expected closed
+conclusion, no hypotheses and no oracle tag other than `DISK_THM`.
+
+Only `rational_test28` and `rational_test29` require substitutions.
+The checker proves both with `RATN` and `int_of_num ∘ RATD` and refutes
+both with constant projections returning 0 and 1. Hence the universally
+quantified printed statements are false. These tests of the generated
+prover statements are independent of Lean linking. They do not verify
+the compiler or equate its printer choices with the ordinary source bodies.
+
+[afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
+[lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[genpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L381
+[ratpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1520
+[realpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1686-L1703
+[extra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem
+[nat]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/arithmeticScript.sml
+[int]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/integer/integerScript.sml
+[word]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml
+[intword]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/integer/integer_wordScript.sml
+[ascii]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml
+[digits]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/numposrepScript.sml
+[idiv]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Euclidean_Rings.thy
+[iword]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Library/Word.thy
+[tests]: ../../../Silmaril/Logic/Lem/Library/Numbers/Tests.lean
+
+[frac]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/rational/fracScript.sml
+[rat]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/rational/ratScript.sml
+[real]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/real/realScript.sml
+[floor]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/real/intrealScript.sml
+[irat]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Rat.thy
+[irings]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Rings.thy
+[ifields]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Fields.thy
+[iroot]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/NthRoot.thy
+[roots]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Examples.lean
+[fractions]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Fractions.lean
+[failwith]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69

@@ -1,0 +1,187 @@
+"""Check pinned numerical Lem sources in Lean or prove their generated assertions."""
+
+import argparse
+from collections import Counter
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+MODULES = "bool basic_classes function maybe num tuple list string assert_extra num_extra".split()
+COUNTS = {"num": 367, "num_extra": 2}
+# SHA-256 of the concatenated binary SHA-256 digests in the order below.
+SOURCES = "d852dce4b15c101f1f24bfbdbe4a748ef0433ece1a66343cc53e6abeea52e69a"
+GENERATED = {
+    "isa": "6131b5a814805408b221c7836c2bb60306b888878d283f96210f55b499526fb8",
+    "hol": "8ab80c9cb82bf6dab3ca70dcef08687381b67dc98f4b5e756b6a52ad4efaa441",
+}
+WORD_LIB = "39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b"
+
+
+def check_bundle(files, expected):
+    digest = sha256(b"".join(sha256(f.read_bytes()).digest() for f in files)).hexdigest()
+    if digest != expected:
+        raise SystemExit(f"unexpected file bundle starting with {files[0].name}: {digest}")
+
+
+def generate(src, target, dest):
+    lib = src / "library"
+    files = [lib / (n + ".lem") for n in MODULES]
+    check_bundle(files, SOURCES)
+    labels = {}
+    for n, count in COUNTS.items():
+        labels[n] = re.findall(r"^assert\s+(?:\{.*?\}\s+)?(\w+)\s*:",
+                               (lib / (n + ".lem")).read_text(), re.M)
+        if len(labels[n]) != count or len(set(labels[n])) != count:
+            raise SystemExit(f"unexpected source assertions in {n}")
+    dest.mkdir()
+    flags = ["-hol", "-hol_remove_matches"] if target == "hol" else ["-isa"]
+    for level in (["none"], ["auto", "-only_auxiliary", "-no_dep_reorder"]):
+        subprocess.run([src / "bin/lem", *flags, "-outdir", dest, "-wl", "ign",
+                        "-wl_auto_import", "err", "-wl_rename", "err", "-auxiliary_level",
+                        *level, *(f.name for f in files)], cwd=lib,
+                       env=dict(os.environ, LEMLIB=str(lib)), check=True)
+    names = MODULES + [n + "Auxiliary" for n in COUNTS]
+    if target == "hol":
+        paths = ["lem_" + n + "Script.sml" for n in names]
+        support = [src / "hol-lib/lemScript.sml"]
+    else:
+        paths = ["Lem_" + n + ".thy" for n in names]
+        support = [src / "isabelle-lib" / n for n in ("Lem.thy", "LemExtraDefs.thy")]
+    check_bundle([dest / n for n in paths] + support, GENERATED[target])
+    for f in support:
+        shutil.copy(f, dest)
+    return labels
+
+
+def hol(dest, labels):
+    # Port the dynamic flag call to the pinned HOL4 API.
+    for n in MODULES:
+        f = dest / ("lem_" + n + "Script.sml")
+        body = f.read_text()
+        body = body.replace("Lib.with_flag (computeLib.auto_import_definitions, false)",
+                            "HOLFlags.with_bflags [(computeLib.auto_import_definitions, false)]")
+        f.write_text(body)
+    roots = []
+    for n in labels:
+        name = "lem_" + n + "Auxiliary"
+        f = dest / (name + "Script.sml")
+        body = f.read_text().replace("open lemLib;", "open lemTheory;")
+        start = 'val _ = new_theory "' + name + '"'
+        proofs = (HERE / "Assertions.sml").read_text()
+        laws = ["Powers.sml", "Roots.sml"] if n == "num" else ["Decimal.sml"]
+        proofs += "".join((HERE / law).read_text() for law in laws)
+        f.write_text(body.replace(start, start + ";\n" + proofs))
+        roots.append(name + "Theory.uo")
+    includes = (HERE / "Holmakefile").read_text().strip()
+    (dest / "Holmakefile").write_text(includes + " $(HOLDIR)/src/real/analysis $(HOLDIR)/src/sort\n")
+    subprocess.run([Path(os.environ["HOLDIR"]) / "bin/Holmake", *roots], cwd=dest, check=True)
+    mapped = Counter()
+    for n, names in labels.items():
+        log = (dest / ".hol/logs" / ("lem_" + n + "AuxiliaryTheory")).read_text()
+        rows = re.findall(r"^PROVED (\w+) (.*)$", log, re.M)
+        if [k for k, _ in rows] != names:
+            raise SystemExit(f"missing or reordered HOL4 proofs in {n}")
+        mapped.update(",".join(sorted(aliases.split(","))) for _, aliases in rows)
+    if mapped != {"": 367, "Denominator,Numerator": 2}:
+        raise SystemExit(f"unexpected HOL4 interpretations: {mapped}")
+    print("HOL4 proved 367 closed assertions and 2 with RATN and integer RATD.")
+
+
+def isa_method(match):
+    statement, name = match.groups()
+    if name == "integer_test29":
+        method = ("unfolding integerSqrt_def by (rule floor_unique) "
+                  "(auto intro!: real_le_rsqrt real_less_lsqrt)")
+    elif name.startswith("integerOfString_test_"):
+        method = "by (simp add: integerOfString_def integerOfChar_def)"
+    else:
+        method = "by ((auto; fail) | code_simp)"
+    return statement + method
+
+
+def isabelle(dest, labels, archive):
+    if sha256(archive.read_bytes()).hexdigest() != WORD_LIB:
+        raise SystemExit("expected the Word_Lib release for Isabelle2026")
+    with tarfile.open(archive) as tf:
+        tf.extractall(dest.parent, filter="data")
+    if subprocess.check_output(["isabelle", "version"], text=True).strip() != "Isabelle2026":
+        raise SystemExit("expected Isabelle2026")
+    for n, names in labels.items():
+        f = dest / ("Lem_" + n + "Auxiliary.thy")
+        body = f.read_text().rstrip()
+        pattern = re.compile(r'^(lemma (\w+) *:\n".*?"\n)by \(\(auto; fail\) \| normalization\)',
+                             re.S | re.M)
+        if [m[2] for m in pattern.finditer(body)] != names or not body.endswith("\nend"):
+            raise SystemExit(f"unexpected Isabelle assertions in {n}")
+        body = pattern.sub(isa_method, body.removesuffix("end"))
+        audit = r"""ML \<open>
+  val proofs = @{thms %s}
+  fun closed th = null (Thm.hyps_of th) andalso Thm.nprems_of th = 0 andalso
+    null (Term.add_frees (Thm.prop_of th) []) andalso null (Term.add_vars (Thm.prop_of th) [])
+  val _ = if forall closed proofs andalso null (Thm_Deps.all_oracles proofs)
+          then () else error "open assertion or oracle"
+\<close>
+end
+""" % " ".join(names)
+        f.write_text(body + audit)
+    shutil.copy(HERE / "NumberLaws.thy", dest)
+    (dest / "ROOT").write_text("""session Lem_Number_Assertions = HOL +
+  sessions "HOL-Library" "HOL-Combinatorics" "Word_Lib"
+  theories Lem_numAuxiliary Lem_num_extraAuxiliary NumberLaws
+""")
+    subprocess.run(["isabelle", "build", "-d", dest.parent / "Word_Lib", "-d", dest,
+                    "Lem_Number_Assertions"], check=True)
+    print("Isabelle2026 proved 369 closed assertions without oracles.")
+
+
+def lean(src, tmp, options):
+    """Typecheck original sites. Mathematical operations have no evaluator."""
+    lib = src / "library"
+    check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
+    repo = HERE.parents[3]
+    here = HERE.relative_to(repo)
+    out = tmp / here / "Logical.olean"
+    out.parent.mkdir(parents=True)
+    run = ["lake", "env", "lean", "-DwarningAsError=true"]
+    subprocess.run([*run, "-o", out, here / "Logical.lean"], cwd=repo, check=True)
+    search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
+    subprocess.run([*run, "--run", here / "Link.lean", lib, *options], cwd=repo,
+                   env=dict(os.environ, LEAN_PATH=search), check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
+    parser.add_argument("target", choices=[*GENERATED, "lean"])
+    parser.add_argument("--focus", action="store_true",
+                        help="check power declarations, selected printers and downstream assertions in Lean")
+    parser.add_argument("--powers", nargs="*",
+                        choices=["gen_pow_aux", "rationalPowInteger", "realPowInteger"],
+                        help="select recursive groups for the Lean replay (default: gen_pow_aux)")
+    parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
+    args = parser.parse_args()
+    if args.target != "lean" and (args.powers is not None or args.focus):
+        parser.error("--powers and --focus apply only to the Lean replay")
+    if args.target == "isa" and not args.word_lib:
+        parser.error("isa requires --word-lib")
+    with tempfile.TemporaryDirectory() as tmp:
+        if args.target == "lean":
+            powers = ["gen_pow_aux"] if args.powers is None else args.powers
+            lean(args.lem.resolve(), Path(tmp), powers + (["--focus"] if args.focus else []))
+            return
+        dest = Path(tmp) / args.target
+        labels = generate(args.lem.resolve(), args.target, dest)
+        if args.target == "hol":
+            hol(dest, labels)
+        else:
+            isabelle(dest, labels, args.word_lib)
+
+
+if __name__ == "__main__":
+    main()

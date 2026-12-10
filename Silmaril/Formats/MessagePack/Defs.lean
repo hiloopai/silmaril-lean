@@ -6,7 +6,7 @@ import Silmaril.Prelude.Bytes.Digits.Defs
 
 The wire timeline counts Unix/POSIX-like seconds from 1970-01-01 00:00:00 UTC,
 with a nonnegative nanosecond offset within each second. See
-`docs/projects/messagepack-timestamp.md` for the pinned specification and profile.
+`docs/projects/numerics/messagepack-timestamp.md` for the pinned specification and profile.
 -/
 
 public section

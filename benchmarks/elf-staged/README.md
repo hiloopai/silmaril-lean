@@ -1,6 +1,6 @@
 # Staged ELF parsing on a multi-megabyte executable
 
-A benchmark and worked example for `Silmaril.Elf.Staged` (`docs/projects/elf.md`, section
+A benchmark and worked example for `Silmaril.Elf.Staged` (`docs/projects/systems/elf.md`, section
 "Staged parsing"). `run.sh` fetches the subject, checks its digest, runs every stage natively,
 emits a Lean module with kernel-checked stage certificates and times them one stage at a time.
 

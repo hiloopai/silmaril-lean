@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Kernel-check pinned Lem collection primitives and the ordinary comparison sources."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from check import HERE, REV, URL, fetch, run
+
+ROOTS = ("Set_helpers", "Set", "Set_extra", "Map", "Map_extra", "Relation")
+OWNERS = ("Basic_classes", "Maybe", *ROOTS)
+TARGETS = ("hol", "isabelle")
+LEAN = ("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true")
+
+
+def select(library):
+    spans = run(*LEAN, "--run", HERE / "library/Collections.lean", library, text=True)
+    sources = {name: (library / f"{name.lower()}.lem").read_bytes() for name in OWNERS}
+    sites = {t: {name: [] for name in OWNERS} for t in TARGETS}
+    for line in spans.splitlines():
+        target, name, kind, start, stop = line.split()
+        text = sources[name][int(start):int(stop)].decode()
+        if kind == "imports":
+            if not text.startswith("open import "):
+                raise ValueError(f"unexpected imports in {name}")
+            text = "open import " + " ".join(x for x in text.split()[2:] if x in OWNERS)
+        sites[target][name].append((kind, text))
+    return sites
+
+
+def slice_sources(sites, root):
+    emitted = {}
+
+    def emit(name):
+        if name in emitted:
+            return
+        decls = []
+        for kind, text in sites[name]:
+            if kind == "imports":
+                for dep in text.split()[2:]:
+                    emit(dep)
+            if name == root or kind in ("imports", "header"):
+                decls.append(text)
+        emitted[name] = "\n".join(decls)
+
+    emit(root)
+    return ",\n".join(
+        f'  "{name.lower()}.lem" => {json.dumps(text, ensure_ascii=False)}'
+        for name, text in emitted.items()
+    )
+
+
+def client(sources, root, target):
+    return f"""module
+import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Library.Collections.Client.Defs
+import Silmaril.Logic.Lem.Library.Collections.Client.Primitives
+
+namespace Silmaril.Logic.Lem.Library.Collections.Replay
+open Elaboration
+open scoped Shallow
+
+private def files := lem_files% [
+{sources}]
+
+private abbrev t := Surface.Target.{target}
+private def p := (Shallow.success (Standard.prepare t files.val) (by lem_rfl)).val
+private def ops := catalog.filter fun o => o.external t && o.slot.owner == "{root}"
+private theorem carriers : Carriers p.types := ⟨p.sets, p.maps⟩
+private noncomputable def hooks (i : Client.Primitives.Inputs p.types) :=
+  let lib := carriers.mathematical t p.results? (Client.Primitives.imports i)
+  let base := over lib p.adapter p.classes (some ⟨p.maps⟩)
+  ((Collections.Unavailable.adapter t p.types lib).combine base rfl).hooks
+
+private noncomputable def linked (i : Client.Primitives.Inputs p.types) :=
+  files.link _ _ (hooks i) (by lem_rfl)
+
+private def valid {{c reg w fs}} (b : Build c reg w fs) (o : Op) : Bool :=
+  let ns := publicNames b.exports
+  let k := o.slot.key
+  letI := Library.Adapter.sameScheme
+  if Collections.Unavailable.eligible c o then
+    b.world.vacant k && decide (ns.unavailable k = some o.slot.profile.plain)
+  else
+    b.files.jobs.any (Client.installs o) &&
+    (ns.resolve default k).toOption.map Subtype.val == some k &&
+    decide ((b.world.lookup k).map Sigma.fst = some o.profile.lower)
+
+example (i : Client.Primitives.Inputs p.types) : ops.all (valid (linked i).development) := by lem_rfl
+
+end Silmaril.Logic.Lem.Library.Collections.Replay
+"""
+
+
+def check_equality(work, library):
+    # Include both inline alternatives. Apart from imports and blank lines
+    # between declarations, these are the bytes in the public proof literal.
+    parts = {
+        "basic_classes.lem": ("", [(22, 25), (55, 60), (86, 86), (263, 265)]),
+        "set.lem": ("open import Basic_classes\n", [(48, 54)]),
+        "map.lem": ("open import Basic_classes Set\n", [(14, 14), (26, 32)]),
+    }
+    batch = []
+    for name, (prefix, ranges) in parts.items():
+        lines = (library / name).read_bytes().decode().splitlines()
+        text = prefix + "\n".join(
+            line for start, end in ranges for line in lines[start - 1:end] if line
+        )
+        batch.append(f"({json.dumps(name)}, {json.dumps(text, ensure_ascii=False)})")
+    path = work / "Equality.lean"
+    path.write_text(f"""module
+import Silmaril.Logic.Lem.Library.Collections.Client.Equality
+
+open Silmaril.Logic.Lem
+example : Shallow.Parsed [{", ".join(batch)}] := Library.Collections.Client.Equality.files
+""", encoding="utf-8")
+    run(*LEAN, path)
+    print("Verified the source text of the linked Set and Map comparison blocks", flush=True)
+
+
+def replay(work, library):
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Standard",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Primitives",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Equality")
+    check_equality(work, library)
+    sites = select(library)
+    for t in TARGETS:
+        for root in ROOTS:
+            path = work / f"{t}_{root}.lean"
+            src = slice_sources(sites[t], root)
+            path.write_text(client(src, root, t), encoding="utf-8")
+            run(*LEAN, path)
+            kinds = [k for k, _ in sites[t][root]]
+            print(f"{t} {root} checked {kinds.count('call')} callable and "
+                  f"{kinds.count('unavailable')} unavailable specifications", flush=True)
+    print(f"Replayed the primitive slices at Lem {REV}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        raise SystemExit("usage: python3 tests/lem/collection_sites.py [local-lem-repository]")
+    remote = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        try:
+            replay(work, fetch(work, remote) / "library")
+        except subprocess.CalledProcessError as err:
+            if err.stdout:
+                print(err.stdout if isinstance(err.stdout, str) else err.stdout.decode(), file=sys.stderr)
+            raise

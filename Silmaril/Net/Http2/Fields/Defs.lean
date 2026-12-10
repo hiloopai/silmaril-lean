@@ -31,7 +31,7 @@ checks:
 Not covered yet: the `:protocol` pseudo-header of extended CONNECT (RFC 8441, RFC 9220), the
 `host`/`:authority` consistency rule of §8.3.1, the cookie-crumb rule (§8.2.3), and the
 mapping to the version-independent `Silmaril.Net.Http.Request` (roadmap,
-docs/projects/http.md).
+docs/projects/systems/http.md).
 -/
 
 namespace Silmaril.Net.Http2

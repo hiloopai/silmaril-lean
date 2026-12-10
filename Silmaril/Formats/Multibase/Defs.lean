@@ -10,7 +10,7 @@ public import Silmaril.Formats.Base64.Defs
 
 The first Unicode scalar selects a case-sensitive registry entry. The selected
 profile fixes the payload alphabet, case, and padding. See
-`docs/projects/multibase.md` for the registry pin and coverage.
+`docs/projects/formats/multibase.md` for the registry pin and coverage.
 -/
 
 @[expose] public section

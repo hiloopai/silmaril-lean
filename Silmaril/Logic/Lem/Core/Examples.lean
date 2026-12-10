@@ -10,6 +10,8 @@ namespace Silmaril.Logic.Lem.Core.Examples
 
 def base := Data.fragment.sum Lists.fragment
 
+local instance : TypeModel := TypeModel.unit
+
 def model : Model base := Data.model.sum Lists.model
 
 abbrev lengthScheme : Scheme := ⟨1, .arr (.list (.param 0)) .nat⟩

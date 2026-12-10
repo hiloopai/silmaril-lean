@@ -6,7 +6,7 @@ import Init.Omega
 
 /-! Apache Thrift Compact Protocol value and header readers. Each reader takes a byte
 offset and returns the first unread offset on success. See
-`docs/projects/thrift-compact.md` for the wire specification and reader profile. -/
+`docs/projects/formats/thrift-compact.md` for the wire specification and reader profile. -/
 
 @[expose] public section
 

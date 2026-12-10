@@ -3,7 +3,7 @@
 This matrix concerns one logical database and one connection at a time. Each
 script reads stdin to EOF. Reopen checks start a fresh process after the first
 one exits. ATTACH/DETACH, VFS switching, WAL and concurrent connections are
-outside this suite. See the [query-family inventory](../../../docs/projects/sqlite-query-coverage.md)
+outside this suite. See the [query-family inventory](../../../docs/projects/databases/sqlite-query-coverage.md)
 for library and proof coverage.
 
 ## Executable baseline

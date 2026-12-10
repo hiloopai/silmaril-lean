@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.HOL.Semantics
+public import Silmaril.Logic.Lem.Core.Families.Defs
 
 /-!
 # Linked, total Lem expressions
@@ -22,11 +22,55 @@ inductive Ty (n : Nat) where
   | list (a : Ty n)
   | prod (a b : Ty n)
   | arr (a b : Ty n)
-  deriving DecidableEq, Repr
+  | named (c : TypeCtor) (sizes : Fin c.numArity → Nat) (args : Fin c.arity → Ty n)
 
 variable {n m d : Nat}
 
+/-- Compare finite argument vectors pointwise after comparing nominal heads. -/
+def Ty.decEq (x y : Ty n) : Decidable (x = y) := by
+  cases x <;> cases y
+  case param.param i j => exact decidable_of_iff (i = j) (by simp)
+  case bool.bool => exact isTrue rfl
+  case nat.nat => exact isTrue rfl
+  case list.list a b =>
+    letI := a.decEq b
+    exact decidable_of_iff (a = b) (by simp)
+  case arr.arr a b c d | prod.prod a b c d =>
+    letI := a.decEq c
+    letI := b.decEq d
+    exact decidable_of_iff (a = c ∧ b = d) (by simp)
+  case named.named c sizes args c' sizes' args' =>
+    exact if h : c = c' then by
+      subst c'
+      letI (i : Fin c.arity) : Decidable (args i = args' i) := (args i).decEq (args' i)
+      exact decidable_of_iff ((∀ i, sizes i = sizes' i) ∧ ∀ i, args i = args' i)
+        (by simp only [Ty.named.injEq, heq_eq_eq, true_and, funext_iff])
+    else isFalse (fun e => h (Ty.named.inj e).1)
+  all_goals exact isFalse (by intro h; cases h)
+termination_by structural x
+
+instance : DecidableEq (Ty n) := Ty.decEq
+
+def Ty.format : Ty n → Std.Format
+  | .param i => "param " ++ repr i
+  | .bool => "bool"
+  | .nat => "nat"
+  | .list a => "list (" ++ a.format ++ ")"
+  | .prod a b => "(" ++ a.format ++ " * " ++ b.format ++ ")"
+  | .arr a b => "(" ++ a.format ++ " -> " ++ b.format ++ ")"
+  | .named c sizes args => repr c ++ repr (List.ofFn sizes) ++
+      Std.Format.bracket "[" (Std.Format.joinSep (List.ofFn fun i => (args i).format) ", ") "]"
+
+instance : Repr (Ty n) := ⟨fun a _ => a.format⟩
+
+/-- Saturate a family at a numeric assignment. Subsequent type checking
+compares numeric values, without solving open arithmetic constraints. -/
+def Ty.specialize {k : Nat} (c : TypeCtor) (sizes : Fin c.numArity → NumExpr k)
+    (ν : Fin k → Nat) (args : Fin c.arity → Ty n) : Ty n :=
+  .named c (fun i => (sizes i).eval ν) args
+
 def Ty.subst (σ : Fin m → Ty n) : Ty m → Ty n
+  | .named c sizes args => .named c sizes (fun i => (args i).subst σ)
   | .param i => σ i
   | .bool => .bool
   | .nat => .nat
@@ -45,7 +89,10 @@ def prodCarrier (a b : HOL.Pointed) : HOL.Pointed :=
 def arrCarrier (a b : HOL.Pointed) : HOL.Pointed :=
   ⟨a.carrier → b.carrier, fun _ => b.point⟩
 
+variable [TypeModel]
+
 def Ty.denote (δ : TyEnv n) : Ty n → HOL.Pointed
+  | .named c sizes args => TypeModel.interpret c sizes (fun i => (args i).denote δ)
   | .param i => δ i
   | .bool => ⟨Bool, false⟩
   | .nat => ⟨Nat, 0⟩
@@ -138,6 +185,9 @@ inductive Term (F : Fragment) {n : Nat} : {d : Nat} → Ctx n d → Ty n → Typ
       Term F Γ b
 
 variable {Γ : Ctx n d} {a b : Ty n}
+
+/-- Use a resolved instance at a separately computed expected type. -/
+def Ref.term (r : Ref F n) (h : r.type = a) : Term F Γ a := h ▸ Term.global r
 
 def Term.erase {d : Nat} {Γ : Ctx n d} {a : Ty n} : Term F Γ a → Linked F n d
   | .var i => .var i

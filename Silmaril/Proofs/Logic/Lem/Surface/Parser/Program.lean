@@ -1,0 +1,205 @@
+module
+
+public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
+public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Directives.Thms
+import all Silmaril.Logic.Lem.Surface.Lexer.Defs
+import all Silmaril.Logic.Lem.Surface.Parser.Basic
+import all Silmaril.Logic.Lem.Surface.Parser.Declarations
+import all Silmaril.Logic.Lem.Surface.Parser.Types
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Length
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Chain
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Sequences
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Expressions
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Relations
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
+
+public section
+namespace Silmaril.Proofs.Logic.Lem.Surface.Parser
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser Lexer
+
+variable {ts : Array Token} {i j : Nat} {u : Cursor}
+
+theorem program_range {d} (h : ProgramItem ts i d j) : ∃ k, DeclRange ts i k j d.span := by
+  cases h with
+  | moduleItem hx => exact hx.range
+  | _ => exact ⟨_,‹DeclRange ..›⟩
+
+private theorem program_covers {d} (h : ProgramItem ts i d j) : ∃ s, Covers ts i j s :=
+  decl_covers (program_range h)
+
+theorem program_member {ds d} (h : Series Eq (ProgramItem ts) i ds j) (hm : d ∈ ds) :
+    ∃ a b, i ≤ a ∧ b ≤ j ∧ ProgramItem ts a d b :=
+  range_member (fun _ _ _ => program_range) h hm
+
+theorem program_ordered {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (h : Series Eq (ProgramItem ts) i ds j) :
+    ds.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) :=
+  range_ordered (fun _ _ _ => program_range) hs h
+
+private abbrev ProducesDecl (ts : Array Token) (i : Nat) (v : DeclNode) (j : Nat) :=
+  (∃ s, Covers ts i j s) ∧ ∀ s k, DeclRange ts i j k s → ProgramItem ts i ⟨s,v⟩ k
+
+private theorem claim_sound {c v} (hc : SymbolAt ts i (claimWord c))
+    (h : (claim c).run ⟨ts,i+1⟩ = .ok (v,u)) :
+    u.tokens = ts ∧ ProducesDecl ts i v u.index := by
+  unfold claim at h
+  obtain ⟨_,_,hf,h⟩ := step (fun _ _ _ => targets_sound) h
+  obtain ⟨_,_,hn,h⟩ := step (fun _ _ _ => name_sound) h
+  obtain ⟨ha,h⟩ := expectedStep h
+  obtain ⟨_,_,he,h⟩ := step (r := Full ts) (fun _ _ _ h => ⟨(expr_sound h).1,(expr_sound h).2.1⟩) h
+  cases h
+  have hs := covers_join (covers_one hc.choose_spec (by simp)) (expr_covers he)
+    (by have := targets_le hf; have := hn.covers.1; omega)
+  exact ⟨rfl,⟨_,hs⟩,fun _ _ => .claim hc hf hn ha he⟩
+
+private theorem actions_sound {act v} (ha : ActionSyntax ts i act j)
+    (h : (modules act).run ⟨ts,j⟩ = .ok (v,u)) :
+    u.tokens = ts ∧ ProducesDecl ts i v u.index := by
+  obtain ⟨_,hc⟩ := action_covers ha
+  obtain ⟨_,hb,_⟩ := nameStart_run ts j
+  rw [modules,run_bind_ok hb] at h
+  split at h
+  · obtain ⟨ps,w,hp,h⟩ := bind_inv h
+    obtain ⟨ht,hn,hg⟩ := some_series (test := nameStart)
+      (fun i => let ⟨b,hb,_⟩ := nameStart_run ts i; ⟨b,hb⟩) (fun _ _ _ => path_sound) hp
+    obtain ⟨_,hr⟩ := series_covers (fun _ _ _ h => let ⟨_,hr⟩ := path_covers h; ⟨_,hr⟩) hg hn
+    cases h
+    exact ⟨ht,⟨_,covers_join hc hr (Nat.le_refl _)⟩,fun _ _ hr => .moduleItem (.paths ha hn hg hr)⟩
+  · obtain ⟨_,_,hf,h⟩ := step (fun _ _ _ => targets_sound) h
+    obtain ⟨xs,w,hx,h⟩ := bind_inv h
+    obtain ⟨ht,hn,hg⟩ := some_series (fun _ => ⟨_,rfl⟩) (fun _ _ _ => backend_sound) hx
+    obtain ⟨_,hr⟩ := series_covers (by
+      rintro _ _ _ ⟨⟨_,hs⟩,rfl⟩; exact ⟨_,covers_one hs (by simp)⟩) hg hn
+    cases h
+    exact ⟨ht,⟨_,covers_join hc hr (targets_le hf)⟩,fun _ _ => .backends ha hf hn hg⟩
+
+private theorem class_produces {v} (h : u.tokens = ts ∧ ClassBlock ts i v u.index) :
+    u.tokens = ts ∧ ProducesDecl ts i v u.index :=
+  ⟨h.1,classBlock_covers h.2,fun _ _ => .classItem h.2⟩
+
+private theorem program_decl {p : P (List Decl)} {d}
+    (hp : ∀ i ds u, p.run ⟨ts,i⟩ = .ok (ds,u) →
+      u.tokens = ts ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds u.index)
+    (h : (declaration p).run ⟨ts,i⟩ = .ok (d,u)) :
+    u.tokens = ts ∧ ∀ k, (k = u.index ∨ Separator ts ";;" u.index k) → ProgramItem ts i d k := by
+  simp only [declaration,located,run_bind_ok current_run] at h
+  obtain ⟨y,⟨tt,j⟩,hy,h⟩ := bind_inv h
+  have hprod : tt = ts ∧ ProducesDecl ts i y j := by
+    rw [run_bind_ok peek_run] at hy
+    cases he : ts[i]? with
+    | none => rw [he] at hy; cases hy
+    | some v =>
+      obtain ⟨kind,s,g⟩ := v
+      simp only [he,Option.getD_some] at hy
+      split at hy <;> try rw [run_bind_ok next_run] at hy
+      · obtain ⟨_,_,hv,hy⟩ := step value_sound hy
+        cases hy
+        exact ⟨rfl,value_covers hv,fun _ _ => .value hv⟩
+      · obtain ⟨⟨x,a⟩,⟨tt',k⟩,hx,hy⟩ := bind_inv hy
+        obtain ⟨ht,m,l,hn,ha,hc,hk⟩ := specName_sound hx
+        change tt' = ts at ht
+        change k = l+1 at hk
+        subst tt' k
+        obtain ⟨⟨q,t⟩,w,ht,hy⟩ := bind_inv hy
+        cases hy
+        obtain ⟨hu,hg⟩ := scheme_sound ht
+        have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hg.covers.choose_spec
+          (by have := hn.covers.1; have := ascii_le ha; omega)
+        exact ⟨hu,⟨_,cr⟩,fun _ _ => .spec ⟨s,g,he⟩ hn ha hc hg⟩
+      · obtain ⟨_,_,hs,hy⟩ := step (sepBy_sound (fun _ _ _ => typeDef_sound)) hy
+        obtain ⟨_,hc⟩ := separated_covers hs (fun _ _ _ hd => hd.covers)
+        cases hy
+        have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hc (Nat.le_refl _)
+        exact ⟨rfl,⟨_,cr⟩,fun _ _ => .types ⟨s,g,he⟩ hs⟩
+      · obtain ⟨x,k,hn,hy⟩ := step (fun _ _ _ => name_sound) hy
+        split at hy <;> try cases hy
+        rename_i hu
+        obtain ⟨eq,hy⟩ := expectedStep hy
+        have hl := hn.covers.1
+        by_cases hb : SymbolAt ts (k+1) "struct"
+        · simp only [run_bind_ok (accept_yes hb),↓reduceIte] at hy
+          obtain ⟨ds,⟨tt',r⟩,hd,hy⟩ := bind_inv hy
+          obtain ⟨hend,hy⟩ := expectedStep hy
+          cases hy
+          obtain ⟨ht,hne,hds⟩ := hp _ _ _ hd
+          change tt = ts at ht
+          subst tt
+          have hj : k+2 < r := (series_covers (fun _ _ _ => program_covers) hds hne).choose_spec.1
+          have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) (covers_one hend.choose_spec (by simp)) (by omega)
+          exact ⟨rfl,⟨_,cr⟩,fun _ _ => .body ⟨s,g,he⟩ hn hu eq hb hne hds hend⟩
+        · simp only [run_bind_ok (accept_no hb),Bool.false_eq_true,↓reduceIte] at hy
+          obtain ⟨_,_,hg,hy⟩ := step (fun _ _ _ => path_sound) hy
+          cases hy
+          have cr := covers_join (covers_one ⟨g,he⟩ (by simp)) hg.covers.choose_spec (by omega)
+          exact ⟨rfl,⟨_,cr⟩,fun _ _ hr => .moduleItem (.alias ⟨s,g,he⟩ hn hu eq hg hr)⟩
+      · by_cases hi : SymbolAt ts (i+1) "import"
+        · rw [run_bind_ok (accept_yes hi)] at hy
+          exact actions_sound (.openImport ⟨s,g,he⟩ hi) hy
+        · rw [run_bind_ok (accept_no hi)] at hy
+          exact actions_sound (.openOnly ⟨s,g,he⟩) hy
+      · by_cases hi : SymbolAt ts (i+1) "import"
+        · rw [run_bind_ok (accept_yes hi)] at hy
+          exact actions_sound (.includeImport ⟨s,g,he⟩ hi) hy
+        · rw [run_bind_ok (accept_no hi)] at hy
+          exact actions_sound (.includeOnly ⟨s,g,he⟩) hy
+      · exact actions_sound (.importOnly ⟨s,g,he⟩) hy
+      · exact class_produces (classBlock_sound ⟨s,g,he⟩ hy)
+      · exact class_produces (inst_sound (b := false) ⟨s,g,he⟩ hy)
+      · exact class_produces (inst_sound (b := true) ⟨s,g,he⟩ hy)
+      · obtain ⟨_,_,ht,hy⟩ := step (fun _ _ _ => targets_sound) hy
+        obtain ⟨_,_,hr,hy⟩ := step (sepBy_sound relation_sound) hy
+        obtain ⟨_,_,hc,hy⟩ := step (sepBy_sound rule_sound) hy
+        cases hy
+        obtain ⟨_,ha⟩ := separated_covers hr (fun _ _ _ => relation_covers)
+        obtain ⟨_,hb⟩ := separated_covers hc (fun _ _ _ => rule_covers)
+        have hh := covers_join (covers_one ⟨g,he⟩ (by simp)) hb (by have := targets_le ht; have := ha.1; omega)
+        exact ⟨rfl,⟨_,hh⟩,fun _ _ => .relations ⟨s,g,he⟩ ht hr hc⟩
+      · obtain ⟨_,_,hd,hy⟩ := step (fun _ _ _ => directive_sound) hy
+        cases hy
+        have hc := covers_join (covers_one ⟨g,he⟩ (by simp)) hd.covers.choose_spec (Nat.le_refl _)
+        exact ⟨rfl,⟨_,hc⟩,fun _ _ => .directive ⟨s,g,he⟩ hd⟩
+      · exact claim_sound (c := .assertion) ⟨s,g,he⟩ hy
+      · exact claim_sound (c := .lemma) ⟨s,g,he⟩ hy
+      · exact claim_sound (c := .theorem) ⟨s,g,he⟩ hy
+      · cases hy
+  obtain ⟨rfl,⟨s,hc⟩,hh⟩ := hprod
+  rw [current_start hc,finish_cover hc] at h
+  cases h
+  exact ⟨rfl,fun _ hk => hh _ _ ⟨hc,hk⟩⟩
+
+private theorem program_block {ds}
+    (n : Nat) (h : (declarations n).run ⟨ts,i⟩ = .ok (ds,u)) :
+    u.tokens = ts ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds u.index := by
+  induction n generalizing ds i u with
+  | zero => rw [declarations] at h; cases h
+  | succ n ih =>
+    rw [declarations] at h
+    refine some_series ?_ ?_ h
+    · intro i; exact ⟨_,rfl⟩
+    intro i d u h
+    obtain ⟨v,⟨tt,j⟩,hv,h⟩ := bind_inv h
+    obtain ⟨he,hd⟩ := program_decl (fun _ _ _ => ih) hv
+    change tt = ts at he
+    subst tt
+    by_cases hs : SymbolAt ts j ";;"
+    · rw [run_bind_ok (accept_yes hs)] at h
+      cases h
+      exact ⟨rfl,hd _ (.inr ⟨hs,rfl⟩)⟩
+    · rw [run_bind_ok (accept_no hs)] at h
+      cases h
+      exact ⟨rfl,hd _ (.inl rfl)⟩
+
+theorem program_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
+    u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds (ts.size-1) :=
+  file_interval hs (fun _ _ _ => program_covers) (fun n _ _ _ => program_block n) h
+
+end Silmaril.Proofs.Logic.Lem.Surface.Parser

@@ -6,7 +6,7 @@ public import Silmaril.Logic.Temporal.TLA.Surface.Defs
 /-!
 # TLA+ Surface S-expression codec
 
-The version 1 schema is specified in `docs/projects/tla-surface-sexp.md`.
+The version 1 schema is specified in `docs/projects/logic/tla-surface-sexp.md`.
 The public roots are compilation units and expressions. The codec validates
 the wire shape and preserves unresolved Surface syntax.
 -/

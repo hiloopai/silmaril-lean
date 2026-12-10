@@ -1,0 +1,151 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+public import Silmaril.Logic.Lem.Elaboration.Code.Claims
+
+/-! # Typed definition chains and named Boolean claims -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+
+/-- Signature agreement for the explicit or monomorphic checker. -/
+def Agrees : Option Signature → Signature → Prop
+  | some required, actual => required = actual
+  | none, actual => actual.params = []
+
+/-- Independent evidence for a proposed scheme. The original source lowers
+at the rigid parameters of this type. This makes no principality claim. -/
+structure Proposed (w : World) (ns : Namespace) (e : Surface.ExprNode)
+    (sig : Signature) (b : Body w.frag sig.scheme) : Prop where
+  unannotated : Annotation.Source.node e = []
+  used : sig.UsesParams
+  lowers : Lowers w ns sig.params [] Fin.elim0 e sig.result b.erase
+
+/-- Only unsigned jobs admit generalization. A resolved principal scheme,
+rigid annotations and a checked proposal are separate justifications. -/
+def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
+    (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
+  Agrees spec sig ∨ (spec = none ∧
+    (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b))
+
+/-- A typed program indexed by its exact source obligations and endpoints. -/
+inductive Code : World → List Job → World → Type 1 where
+  | install {w v s d p jobs} (i : CheckedInstallation w s d p) (ok : p.provided s w i.world)
+      (rest : Code i.world jobs v) : Code w (.install s d p :: jobs) v
+  | done (w) : Code w [] w
+  | defn {w v k ns spec e jobs} (sig : Signature)
+      (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
+      (agreement : Admitted w ns e.val spec sig term.term)
+      (fresh : w.lookup k = none ∧ w.familyAt k = none)
+      (rest : Code (w.extend k sig.scheme term.term) jobs v) :
+      Code w (.definition k ns spec e :: jobs) v
+  | claim {w v k ns kind e jobs} (term : ClaimBody w ns e.val)
+      (rest : Code w jobs v) : Code w (.claim k ns kind e :: jobs) v
+
+variable {w v u : World} {jobs : List Job}
+
+def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
+  | .install i _ rest => i.extension.comp rest.extension
+  | .done _ => .id _
+  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh.1) rest.extension
+  | .claim _ rest => rest.extension
+
+/-- Keep the source scope and checked body at the point of declaration. -/
+structure Claim (w : World) where
+  key : Key
+  kind : Surface.ClaimKind
+  source : Surface.Expr
+  scope : Namespace
+  origin : World
+  checked : Checked origin scope [] [] Fin.elim0 source.val .bool
+  extension : Extension origin w
+
+def Claim.job (c : Claim w) : Job := .claim c.key c.scope c.kind c.source
+
+def Job.isClaim : Job → Bool
+  | .claim .. => true
+  | .definition .. | .install .. => false
+
+def Claim.term (c : Claim w) : ClosedBool w.frag := c.checked.term.map c.extension.hom
+
+def Claim.value [TypeModel] (c : Claim w) : Bool := c.term.value w.model Fin.elim0
+
+/-- Use the certified, target-specific interpretation, including named carriers. -/
+def Claim.run (c : Claim w) : Bool :=
+  @Term.value _ w.types _ _ w.runtime c.term Fin.elim0
+
+def Claim.map (f : Extension w v) (c : Claim w) : Claim v :=
+  {c with extension := c.extension.comp f}
+
+/-- All selected claims, including those requiring universal closure. -/
+structure Obligation (w : World) where
+  key : Key
+  kind : Surface.ClaimKind
+  source : Surface.Expr
+  scope : Namespace
+  origin : World
+  body : ClaimBody origin scope source.val
+  extension : Extension origin w
+
+def Obligation.job (c : Obligation w) : Job := .claim c.key c.scope c.kind c.source
+
+def Obligation.map (f : Extension w v) (c : Obligation w) : Obligation v :=
+  {c with extension := c.extension.comp f}
+
+def Claim.obligation (c : Claim w) : Obligation w :=
+  ⟨c.key, c.kind, c.source, c.scope, c.origin, .concrete c.checked, c.extension⟩
+
+def Obligation.concrete? (c : Obligation w) : Option (Claim w) :=
+  match c.body with
+  | .concrete t => some ⟨c.key, c.kind, c.source, c.scope, c.origin, t, c.extension⟩
+  | .schema .. => none
+
+def Code.obligations {w v : World} {jobs : List Job} : Code w jobs v → List (Obligation v)
+  | .install _ _ rest => rest.obligations
+  | .done _ => []
+  | .defn _ _ _ _ rest => rest.obligations
+  | .claim (k := k) (ns := ns) (kind := kind) (e := e) t rest =>
+    ⟨k, kind, e, ns, _, t, rest.extension⟩ :: rest.obligations
+
+/-- Concrete Boolean observations. A schema is never sampled at a default type. -/
+def Code.claims (code : Code w jobs v) : List (Claim v) :=
+  code.obligations.filterMap Obligation.concrete?
+
+/-- Extensional specification of a linked global. Its body lowers in a world
+where the key is still absent. The final symbol denotes that body's value at
+every type interpretation and parameter assignment. -/
+def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
+    (e : Surface.Expr) : Prop :=
+  ∃ (sig : Signature) (w : World) (b : Body w.frag sig.scheme)
+    (f : Extension w v) (c : v.frag.Const sig.scheme),
+    Admitted w ns e.val spec sig b ∧ w.lookup key = none ∧
+    Lowers w ns sig.params [] Fin.elim0 e.val sig.result b.erase ∧
+    Lowers v ns sig.params [] Fin.elim0 e.val sig.result (b.map f.hom).erase ∧
+    v.lookup key = some ⟨sig.scheme, c⟩ ∧
+    (∀ δ, v.runtimeAt f.types_eq sig.scheme c δ = @Term.value _ w.types _ _ w.runtime b δ) ∧
+    ∀ (D : TypeModel) (δ : TyEnv sig.scheme.arity),
+      letI := D
+      v.model sig.scheme c δ = b.value w.model δ
+
+/-- The actual installation satisfies its policy. Every advertised value
+survives subsequent files at the pending signature, when there was one. -/
+def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
+  ∃ (w : World) (i : CheckedInstallation w s d p) (f : Extension i.world v),
+    (∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
+      v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1) ∧
+    (∀ x ∈ p.families, w.familyAt (s.key x) = none ∧ ∃ b, i.world.familyAt (s.key x) = some b ∧
+      v.familyAt (s.key x) = some (b.map f.hom) ∧
+      ∀ sig ∈ s.pendingFamilies.lookup x, sig.profile = b.profile) ∧
+    ∀ a ∈ p.aliases,
+      (((w.lookup a.2).isSome ∨ a.2 ∈ p.values.map s.key) ∧
+        ∃ c, i.world.lookup a.2 = some c ∧ v.lookup a.2 = some (c.map f.hom)) ∨
+      (((w.familyAt a.2).isSome ∨ a.2 ∈ p.families.map s.key) ∧
+        ∃ b, i.world.familyAt a.2 = some b ∧ v.familyAt a.2 = some (b.map f.hom))
+
+/-- A source occurrence handled by the policy, including its publication
+and the evidence for the resulting typed world. -/
+def Adapted (v : World) (k : Key) (d : Surface.DeclNode) : Prop :=
+  ∃ s span p, s.path = k ∧ p.valid s ∧ Installed v s ⟨span, d⟩ p
+
+end Silmaril.Logic.Lem.Elaboration

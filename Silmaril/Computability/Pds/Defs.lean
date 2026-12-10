@@ -51,7 +51,7 @@ empty stack too; `target` therefore has the empty-group disjunct, and
 The reduction is stated for machines all of whose transitions pop exactly one stack symbol
 (`Machine.PopsOne`), which is the classical pushdown transition shape and the shape an
 alternating pushdown system has. **The normalization of the generalized pop is not proved
-here**; see [docs/projects/alternating-pushdown-systems.md](../../../docs/projects/alternating-pushdown-systems.md)
+here**; see [docs/projects/computability/alternating-pushdown-systems.md](../../../docs/projects/computability/alternating-pushdown-systems.md)
 for exactly what remains, and note that nothing in this module states a cost, a
 polynomial-time reduction, or any relation to a complexity class.
 -/

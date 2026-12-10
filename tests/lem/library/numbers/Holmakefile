@@ -1,0 +1,1 @@
+INCLUDES = $(HOLDIR)/src/integer $(HOLDIR)/src/n-bit $(HOLDIR)/src/string $(HOLDIR)/src/rational $(HOLDIR)/src/real

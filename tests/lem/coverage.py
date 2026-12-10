@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Audit actual Lem file developments against the pinned target-specific compiler."""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from check import HERE, REV, URL, fetch, run, type_errors
+from link import assertions
+from library import basic
+from library.consumer import replay
+
+TARGETS = {"hol": "-hol", "isabelle": "-isa"}
+MANUAL = "doc/built-doc/lem-manual.html"
+MANUAL_SHA = "8932a4e60d2b1bb09fbd2d8f0f40494972cad80ceb968b776e1e814ea565e567"
+
+
+class Displays(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.blocks = {}
+        self.inside = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "pre":
+            self.inside = True
+            self.blocks[len(self.blocks) + 1] = [self.getpos()[0], ""]
+
+    def handle_endtag(self, tag):
+        if tag == "pre":
+            self.inside = False
+
+    def handle_data(self, data):
+        if self.inside:
+            self.blocks[len(self.blocks)][1] += data
+
+
+def inputs(src, work):
+    paths = run("git", "ls-files", "*.lem", cwd=src, text=True).splitlines()
+    if len(paths) != 75:
+        raise SystemExit("unexpected upstream corpus")
+    roots = {name: {"group": name.split("/")[0]} for name in paths}
+    manual = (src / MANUAL).read_bytes()
+    p = Displays()
+    p.feed(manual.decode())
+    if sha256(manual).hexdigest() != MANUAL_SHA or len(p.blocks) != 54:
+        raise SystemExit("manual block selection needs review")
+
+    def add(group, blocks):
+        name = group + "/display" + "_".join(map(str, blocks)) + ".lem"
+        (src / group).mkdir(exist_ok=True)
+        (src / name).write_bytes("\n".join(p.blocks[b][1] for b in blocks).encode())
+        roots[name] = dict(group=group, blocks=blocks, html_lines=[p.blocks[b][0] for b in blocks])
+
+    # Exclude commands, Isabelle output and grammar. Keep the three templates separate.
+    for b in (7, 8, *range(11, 24), *range(41, 55)):
+        add("templates" if b in (15, 16, 17) else "manual", [b])
+    for related in ([8], [18], [19], [20, 21], [22], [23], [46, 47], [48, 49, 50]):
+        add("context", [11] + related)  # block 11 is open import Pervasives
+
+    (src / "negative").mkdir()
+    for i, file in enumerate(type_errors(src, work), 1):
+        name = f"negative/test{i:03d}.lem"
+        file.rename(src / name)
+        roots[name] = dict(group="negative", test=i)
+    # Preserve the canonical module name and every line up to an
+    # independently meaningful boundary. Never count these as full modules.
+    original = "library/basic_classes.lem"
+    lines = (src / original).read_bytes().splitlines(keepends=True)
+    for last in (25, 60):
+        name = f"prefix/{last}/basic_classes.lem"
+        (src / name).parent.mkdir(parents=True)
+        (src / name).write_bytes(b"".join(lines[:last]))
+        roots[name] = dict(group="prefix", original=original, lastLine=last)
+    roots.update(basic.clients(src))
+    return roots
+
+
+def reference(src, name, target):
+    # main.ml prints the environment after checking the closure, before backend
+    # transformation. A failed emitter is a separate outcome from rejection.
+    with tempfile.TemporaryDirectory() as out:
+        r = subprocess.run([src / "bin/lem", TARGETS[target], "-print_env", "-wl", "ign",
+                            "-outdir", out, name], cwd=src, env=dict(os.environ, LEMLIB="library"),
+                           capture_output=True, text=True, timeout=120)
+        message = r.stderr.strip().replace(str(src) + "/", "").replace(out, "<output>")
+    if "No translation for relation" in message:
+        message = message[message.index("No translation for relation"):]
+    modules = re.findall(r"^module (\w+) = struct$", r.stdout, re.M)
+    if modules:
+        result = dict(phase="checked", modules=sorted(modules), emitted=r.returncode == 0)
+        if r.returncode:
+            result["message"] = message
+    elif r.returncode == 1 and message:
+        phase = "rejected"
+        for fragment, label in (("Syntax error", "parse"), ("Unknown dependency", "dependency"),
+                                ("Circular build", "dependency"), ("Type error", "type")):
+            if fragment in message:
+                phase = label
+                break
+        result = dict(phase=phase, message=message)
+    else:
+        raise SystemExit(f"unexpected compiler exit {r.returncode}: {name} {target} {message}")
+    return result, r.stdout if name in ("library/num.lem", "library/string.lem") else ""
+
+
+def scalar_bindings(name, data, printed, catalog):
+    mod = Path(name).stem.capitalize()
+    values = {}
+    for key, ty in catalog:
+        if key[0] != mod:
+            continue
+        rows = [site for site in data["inventory"] if site["scope"] + site["name"] == key]
+        specs = [r for r in rows if r["kind"] == "valWithoutBody"]
+        reps = [r for r in rows if r["kind"] == "termRep"]
+        actual = re.findall(rf"^  val {re.escape(key[1])} : (.+)$", printed, re.M)
+        actual = [s.replace("(list char)", "list char") for s in actual]
+        if len(specs) != 1 or len(reps) != 1 or actual != [ty]:
+            raise SystemExit(f"missing or mismatched external {key}: {actual} vs {ty}")
+        values[key[1]] = dict(signature=ty, val=specs[0]["line"], representation=reps[0]["line"])
+    return values
+
+
+def replay_bool(src, work, row):
+    d = work / "ocaml"
+    d.mkdir()
+    run(src / "bin/lem", "-ocaml", "-wl", "ign", "-auxiliary_level", "all", "-outdir", d,
+        "library/bool.lem", cwd=src, env=dict(os.environ, LEMLIB="library"))
+    for target in TARGETS:
+        checked = row[target]["import"]
+        standard = row[target]["standard"]
+        expected = standard.get("claims", [])
+        if (standard["phase"] != "ok" or expected != checked.get("claims")
+                or expected != row[target]["library"].get("claims")):
+            raise SystemExit(f"incomplete standard Bool link for {target}")
+        sites = standard["installations"]
+        keys = [x for s in sites for x in s["values"]]
+        representations = [s for s in sites if s["subjects"]]
+        lines = [s["line"] for s in sites if s["subjects"] or "module rename" in s["metadata"]]
+        if (keys != ["not", "&&", "||", "-->", "<->", "xor"] or lines != checked["obligations"]
+                or [s["subjects"] for s in representations] != [[["Bool", k]] for k in keys[:-1]]
+                or any(s["foreign"] for s in sites)):
+            raise SystemExit(f"incorrect Bool installation sites for {target}")
+        if len(expected) != 22 or not all(x[1] for x in expected) or len(checked["obligations"]) != 6:
+            raise SystemExit(f"incomplete Bool import for {target}")
+        if checked["client"] != [True, False]:
+            raise SystemExit(f"Bool re-export client failed for {target}")
+        # The OCaml file name reflects the source's module rename.
+        assertions(d, [[["Lem_bool", label], value] for (_, label), value in expected])
+
+
+def summarize(rows):
+    totals = {}
+    for target in TARGETS:
+        for row in rows:
+            data = row[target]
+            counts = totals.setdefault((row["group"], target), Counter())
+            counts["roots"] += 1
+            counts["upstream-" + data["upstream"]["phase"]] += 1
+            counts["backend-failure"] += data["upstream"].get("emitted") is False
+            for mode in ("plain", "library", "standard"):
+                result = data[mode]
+                counts[mode + "-" + result["phase"]] += 1
+                if result.get("file") in row["closure"][1:]:
+                    counts[mode + "-blocked-in-dependency"] += 1
+                if result.get("rootJobs") == 0:
+                    counts[mode + "-no-root-jobs"] += 1
+                if result.get("jobs") == 0:
+                    counts[mode + "-no-jobs"] += 1
+                if result["phase"] == "ok" and data["upstream"].get("emitted") is False:
+                    counts[mode + "-reference-emission-failed"] += 1
+                if result["phase"] == "ok" and data["upstream"]["phase"] != "checked":
+                    counts[mode + "-reference-rejected"] += 1
+    return {group + "/" + t: dict(c) for (group, t), c in sorted(totals.items())}
+
+
+def audit(src, work, jobs):
+    revision = run("git", "rev-parse", "HEAD", text=True).strip()
+    dirty = bool(run("git", "status", "--porcelain"))
+    roots = inputs(src, work)
+    output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                 "--run", HERE / "Coverage.lean", src, *roots)
+    catalog, *rows = map(json.loads, output.splitlines())
+    if [r["path"] for r in rows] != list(roots) or len(catalog) != 37:
+        raise SystemExit("incomplete Lean audit")
+    tasks = [(row, target) for row in rows for target in TARGETS]
+    with ThreadPoolExecutor(jobs) as pool:
+        refs = pool.map(lambda pair: reference(src, pair[0]["path"], pair[1]), tasks)
+        for (row, target), (ref, printed) in zip(tasks, refs, strict=True):
+            name = row["path"]
+            data = row[target]
+            data["upstream"] = ref
+            if ref["phase"] == "checked":
+                mods = [Path(p).stem for p in row["closure"]]
+                if ref["modules"] != sorted(m[0].upper() + m[1:] for m in mods):
+                    raise SystemExit(f"reference module closure differs for {name} {target}")
+            if name in ("library/num.lem", "library/string.lem"):
+                data["scalarBindings"] = scalar_bindings(name, data, printed, catalog)
+    for row in rows:
+        name = row["path"]
+        row.update(roots[name])
+        source = (src / name).read_bytes()
+        row["sha256"] = sha256(source).hexdigest()
+        if name == "library/bool.lem":
+            replay_bool(src, work, row)
+        for t in TARGETS:
+            if row["group"] == "availability":
+                basic.verify(row, t)
+            if row.get("lastLine") == 25:
+                eq_sites = [s for s in row[t]["standard"].get("installations", []) if s["file"] == name]
+                aliases = [["isEqual", ["Basic_classes", "="]], ["isInequal", ["Basic_classes", "<>"]]]
+                if not any(s["line"] == 22 and s["values"] == ["=", "<>"] and s["aliases"] == aliases
+                           for s in eq_sites):
+                    raise SystemExit(f"incomplete Eq class prefix for {t}")
+                if [s["line"] for s in eq_sites if s["foreign"]] != ([10] if t == "hol" else []):
+                    raise SystemExit(f"missing or misselected Eq import for {t}")
+            if name == "library/assert_extra.lem" and row[t]["standard"].get("jobs") != 6:
+                raise SystemExit(f"incomplete standard Assert_extra link for {t}")
+            if name == "library/debug.lem" and row[t]["standard"].get("jobs") != 3:
+                raise SystemExit(f"incomplete standard Debug link for {t}")
+            if row.get("blocks") in ([42], [44]) and "equation" not in row[t]["import"]:
+                raise SystemExit(f"manual Boolean equation failed for {name} {t}")
+            for site in row[t].get("inventory", []):
+                if site["kind"] in ("termRep", "typeRep"):
+                    text = source[site["start"]:site["end"]].decode()
+                    site["quoted"] = re.findall(r"`([^`]*)`", text)
+    clients = replay(src, work, rows, TARGETS, catalog)
+    if revision != run("git", "rev-parse", "HEAD", text=True).strip():
+        raise SystemExit("Silmaril revision changed during the audit")
+    return dict(schema=2, lem=REV, manual=MANUAL_SHA, silmaril=revision,
+                dirty=dirty or bool(run("git", "status", "--porcelain")),
+                summary=summarize(rows), roots=rows, clients=clients)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    remote = str(args.repository.resolve()) if args.repository else URL
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        src = fetch(work, remote)
+        run("make", "bin/lem", cwd=src)
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests",
+            "+Silmaril.Logic.Lem.Library.Adapter.Tests", "+Silmaril.Logic.Lem.Library.Standard.Tests")
+        report = audit(src, work, args.jobs)
+    args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for group, counts in report["summary"].items():
+        print(group, counts)

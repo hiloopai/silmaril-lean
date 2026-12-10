@@ -34,5 +34,5 @@ PROVED here (proofs in `Silmaril/Proofs/Sim/Institution/Transfer.lean`, names in
   (G ≡ M → one problem per accessor kind, `AccessorAgrees`).
 
 Not proved: anything about a concrete Wasm module; the x86 instance is
-`Silmaril.Sim.X86.GInst` (`docs/projects/wasm-sim.md`). No `sorry`, axiom or `Task` here.
+`Silmaril.Sim.X86.GInst` (`docs/projects/systems/wasm-sim.md`). No `sorry`, axiom or `Task` here.
 -/

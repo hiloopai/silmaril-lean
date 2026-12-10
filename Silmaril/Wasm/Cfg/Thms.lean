@@ -13,7 +13,7 @@ dominators are as stated. Each is checked against the rules of `Silmaril.Wasm.Cf
 the comments.
 
 NOT YET PROVED: a general theorem relating `ofExpr` to an operational semantics of structured
-control (the next milestone; see `docs/projects/wasm-cfg.md`). These are kernel-checked facts
+control (the next milestone; see `docs/projects/wasm/wasm-cfg.md`). These are kernel-checked facts
 about specific extractions, not a correctness proof of the extractor.
 -/
 

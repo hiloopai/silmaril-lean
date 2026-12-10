@@ -11,7 +11,7 @@ through `toBytes`, the step on the `ByteArray` store.
 The whole interpreter also runs on `KMem`: `runI` executes 64 scattered `i32.store`s into a
 1 MiB memory and a load (194 steps), checked in the kernel (`scatterRun`). By `runI_toBytes`
 the run, read through `toBytes`, is `runI` on the `ByteArray` configuration, which the kernel
-cannot evaluate at this size (`docs/projects/wasm-memrep.md`).
+cannot evaluate at this size (`docs/projects/wasm/wasm-memrep.md`).
 -/
 
 @[expose] public section

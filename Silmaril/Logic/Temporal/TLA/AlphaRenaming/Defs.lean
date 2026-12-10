@@ -28,7 +28,7 @@ they do on one small fragment of Surface syntax:
 table and changes only the renamed binding's spelling, and keeps the lowered
 term, hence lowered satisfaction at every pair of endpoints. That the compiled
 passes agree with these definitions is checked only on fixtures, in `Examples`.
-See `docs/projects/tla-alpha-renaming.md`.
+See `docs/projects/logic/tla-alpha-renaming.md`.
 -/
 
 @[expose] public section

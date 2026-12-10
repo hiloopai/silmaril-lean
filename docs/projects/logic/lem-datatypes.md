@@ -1,0 +1,365 @@
+# Lem type groups
+
+Import [`Silmaril.Logic.Lem.Datatype`](../../../Silmaril/Logic/Lem/Datatype.lean)
+to check an ordered sequence of parsed declarations and build a model of the
+generated Core operations. The [worked example](../../../Silmaril/Logic/Lem/Datatype/Examples.lean)
+uses the following mutual group, a sized alias and a later wrapper.
+
+```text
+type packet ''n 'a = vector 'a (''n + 1)
+type cell ''w 'a = <| payload : 'a; next : term 'a ''w |>
+and term 'b ''k =
+  | End
+  | More of cell ''k 'b * nat * term 'b ''k * list (nat * term 'b ''k)
+  | Chunk of packet ''k 'b
+type box 'b = Box of term 'b 4
+```
+
+The example registers a vector interpretation, infers the type arguments
+of the exported symbols, updates a cell and puts the result inside a box.
+The [pattern compiler](lem-patterns.md) then extracts a number from a nested pair.
+
+```lean
+module
+import Silmaril.Logic.Lem.Datatype.Examples
+meta import Silmaril.Logic.Lem.Datatype.Examples
+
+open Silmaril.Logic.Lem.Datatype
+
+#guard (Examples.run
+  "Box (More <| payload = true; next = End |> k End [(n,End)]) -> n | _ -> 0").toOption
+  == some (some 42)
+```
+
+## Lower-level group interface
+
+The [Lem manual](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#type-definitions-1)
+describes types and definitions in §§7.3 and 7.7. The implementation follows
+the pinned [two passes](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2019-L2237)
+and [mixed argument grammar](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L235-L311).
+
+1. Supply a module path and [`Source.Env`](../../../Silmaril/Logic/Lem/Datatype/Source/Types/Defs.lean).
+   `initial` includes `bool`, `nat` and `list`. Use `external` for imported
+   nominal families. Keep the canonical heads in `heads` even when their
+   unqualified spellings are hidden. Reserve existing value and field names
+   in `ctors` and `fields`. Names are lists of components.
+2. Pass the payload of `Surface.DeclNode.types` to
+   [`Source.elaborate path env ds`](../../../Silmaril/Logic/Lem/Datatype/Source/Check.lean).
+   A successful [`Batch`](../../../Silmaril/Logic/Lem/Datatype/Source/Defs.lean)
+   carries a derivation of `DeclaresAll`, a `BodyOf` proof for each inductive
+   member and a finite constructor witness for each sort. Use `batch.env` for
+   subsequent declarations.
+3. For a sequence in one scope use [`Source.elaborateGroups`](../../../Silmaril/Logic/Lem/Datatype/Source/Groups/Defs.lean).
+   `Source.typeGroups file` selects only top-level type declarations. Use that
+   shortcut only if intervening declarations do not affect resolution.
+   `gs.install I` constructs the final type table. `gs.realizes I` proves it
+   realizes every group. Opaque declarations register names and use the
+   client's interpretation in `I`.
+4. `gs.entry? op sizes key` returns an ordinary `Elaboration.Entry` for
+   [Core inference](lem-inference.md). Use `.ctor` with the constructor name,
+   `.record` with the type name, and `.get` or `.set` with the field name.
+   Supply numeric arguments in numeric-slot order. A constructor takes one
+   curried argument per source slot. A setter takes the record then the
+   replacement. A field index from `Group.field?` identifies the single record
+   tag and slot. Record literal elaboration must reorder named assignments into
+   declaration order.
+5. [`gs.resolver`](../../../Silmaril/Logic/Lem/Datatype/Patterns/Groups.lean)
+   extends a `Pattern.Resolver` given an inclusion of the generated model and
+   functions resolving constructor and field keys. The scrutinee determines
+   all type and numeric arguments, including phantom parameters.
+
+## Standard file linker
+
+Import [`Datatype.Adapter.Thms`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)
+for the hooks and their preservation laws. The executable entry point is
+[`Datatype.Adapter.Defs`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Defs.lean).
+
+```lean
+module
+import Silmaril.Logic.Lem.Datatype.Adapter.Defs
+meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
+
+open Silmaril.Logic.Lem
+
+private def sources : Elaboration.Sources := [("cell.lem", "
+  type cell 'a = <| item : 'a; flag : bool |>
+  let old = <| flag = false; item = true |>
+  let new = <| old with flag = true |>
+  assert saved : new.item
+  assert set : new.flag
+  assert original : old.flag")]
+
+#guard ((Datatype.Adapter.linkSources .hol .unit sources).map
+  fun d => d.2.development.claims.map (·.run)).toOption == some [true, true, false]
+```
+
+### Composing adapters
+
+1. Call `Elaboration.parseSources`, then `Datatype.Adapter.prepare target I files`.
+   Supply the combined built-ins and external type profiles when using an
+   extended library. For each built-in with numeric parameters,
+   `initialEnv` checks the supplied profile and nominal identity.
+   `Prepared.mixedBuiltins` supplies the same bindings for field
+   formation and ordinary signatures. Components sharing a built-in
+   must agree on the full profile, including parameter names.
+   Preparation uses the common dependency order, imports,
+   module aliases and lexical scopes. It allocates carriers for the full set
+   of files, including those to be linked later. It grants no value visibility.
+   Given `hp : prepare t I files builtins E = .ok P`, `prepare_agrees hp`
+   proves agreement with `I` on `builtins ++ E.heads`. Use
+   `prepare_builtins hp` and `prepare_external hp` for the two restrictions.
+   Alternatively `prepareOver t I files heads builtins E` returns `.plan`
+   and `.agrees` on any explicit list of protected heads. Protection
+   introduces no lexical names. The [scalar client](../../../Silmaril/Logic/Lem/Datatype/Adapter/LibraryTests.lean)
+   uses this witness with `Library.Adapter.adapterAt` on both prover profiles.
+2. Compose `P.adapter target` on `P.types` with `Elaboration.Adapter.combine`.
+   Call `linkFilesWith` on the original files, or `linkAfter` with previously
+   linked imports under the same policy and carriers. Real linking still
+   checks every active declaration. New inductive heads need preparation
+   before startup. `Prepared.rebase` accepts a table agreeing on all
+   protected interpretations.
+3. Import [`Datatype.Adapter.Patterns`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Patterns.lean)
+   and use `P.withPatterns target` for the combined datatype and pattern
+   linker. It installs `P.patternProfile` at each scope. To supply more
+   views, use `P.views i w hr hd` with the datatype component
+   `i` and the two equalities supplied to either hook. A profile can use
+   `Views P` as its evidence, `v.observations` for its shared observations
+   and `v.covered ns` to extend its resolver. With independently chosen
+   observations use `v.extend ns` or `P.resolver` for checked destructors.
+4. For sized constructors, use `ns.constructorAt` to resolve the key
+   and `World.familyAt` to read the entire family. Only constructors
+   without length parameters have ordinary `World.lookup` entries.
+   `P.family? ns (i.includes hr hd) path` also returns a visible constructor as
+   a [`Numeric.Family`](../../../Silmaril/Logic/Lem/Numeric/Link/Family.lean).
+   `Group.erase_ctorScheme` identifies its specialized type. `family_after`
+   proves that its symbol computes the curried tree injection after any
+   further linked files. The datatype expression hook obtains sizes
+   from the expected type.
+
+Stored-body verifiers can use `World.symbolEq` to compare generated
+operators at a common scheme.
+[`basis_symbolEq_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Compare.lean)
+proves that comparison succeeds exactly for equal datatype symbols.
+It checks the schema, numeric arguments, member, constructor and
+operation, including the slot of a getter or setter.
+[`namedSymbolEq_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Declaration/Operators.lean)
+also checks the published key. The [world extension laws](../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean)
+preserve these comparisons across imports. A packed selector and a
+single-field getter remain distinct even if their types coincide.
+
+### Source guarantees
+
+- [`declared` and `declaredWithPatterns`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)
+  take a checked development and an occurrence of a type group in its
+  inputs. They recover a valid allocation at the original path and
+  the meanings of all constructors in the final designated runtime.
+  For other policies `declaredIn` needs `Governed P r ds` for the
+  particular group. Both direct and premise-based rules on this group
+  must entail `Declaration P`. `Governed.union` composes such proofs.
+  A library that independently handles an opaque declaration may require
+  its own theorem for that declaration. If a client has already
+  recovered a declaration rule, `Declaration.after` transports its
+  entire postcondition through any certified extension.
+- `Allocation` includes a fresh derivation of the whole group in the current
+  namespace. The recursive schema must match the allocation, and every type
+  binding must match the final ledger. `Allocation.binding` proves that
+  each declaration publishes its checked expansion in both the visible
+  and exported namespace. Given checked arguments of the declared
+  kinds, `Allocation.instantiates` proves the ordinary linker's typing
+  judgment by substitution into this body. `Prepared.advance_agrees`
+  and `retained` preserve the interpretations of earlier groups.
+- [`Declaration`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Declaration/Defs.lean)
+  requires the designated runtime to implement every visible constructor
+  on all assignments and fields. `Exposes.after` preserves lookup and
+  evaluation of ordinary constructors. `ExposesFamily.after` does the
+  same for numeric families, at every width and type assignment.
+  Evaluate claims with `Claim.run`. The linker's arbitrary-table
+  model has no such datatype guarantee.
+- [`Step`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Defs.lean)
+  requires child derivations through the common linker. Labels occupy a
+  separate namespace. Dotted selection commits to the shortest value prefix,
+  then resolves field prefixes in the original scope.
+  [`Projects`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Paths.lean)
+  requires each shorter prefix to be absent. `FirstPrefix.tokens` and
+  `FirstPrefix.unique` prove the split preserves the entire path and
+  has only one possible result. The checker verifies
+  a permutation of all supplied assignments. `Inputs.observe` and
+  `observe_after` specify the new value of each field and preservation of
+  every omitted field. `Inputs.unique` proves these equations determine
+  the entire record. Introduction requires every field.
+- [Linked record laws](../../../Silmaril/Logic/Lem/Datatype/Adapter/Observation/Thms.lean)
+  recover those equations for the actual lowered term in the final
+  designated runtime. `GovernsRecords.record` characterizes its value
+  by all its projections. `Inputs.written` gives a typed right-hand
+  side for each source assignment. `Inputs.unwritten` gives the
+  original record and its projection for each absent label.
+  `GovernsRecords.select` follows lexical splits to a single field
+  and its lowered operand. `Selection.excludesGlobal` rules out a
+  competing qualified value or constructor. `Projects.unique_terminal`
+  proves that all complete decompositions end at the same operand and
+  field. A direct `Step.get` requires both the field binding and
+  `Projects.Terminal`, which excludes skipping a shorter field prefix.
+- [`Coverage.unfolding`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Coverage/Thms.lean)
+  proves the observation equation on recursive carriers using finite path
+  length. The routes expose the tag, payload and record fields to the
+  existing sufficient coverage test. The last tag needs only a lower bound
+  because the number of alternatives is known.
+
+The [source tests](../../../Silmaril/Logic/Lem/Datatype/Adapter/Tests.lean)
+include changed declarations, reversed file order, a typed continuation,
+nested module aliases, reordered polymorphic fields, sized constructors,
+and exhaustive and incomplete matches through the pattern linker.
+Imported abbreviations retain their declaration-site meaning across
+shadowing. Ordinary signatures and annotations support mixed profiles
+at closed numeric arguments. For example, after `type word 'b ''n = code
+(''n + 1) 'b`, `word bool 3` checks against `code 4 bool` under the
+original binding of `code`. Definitions quantified over numeric
+parameters require a separate numeric policy. A sized record
+needs an expected type or an existing record to update. A phantom parameter
+can also require an annotation. Partial or inconsistent field assignments
+are rejected at construction.
+
+### Record laws for Standard clients
+
+The [Standard entry point](../../../Silmaril/Logic/Lem/Standard/Defs.lean)
+prepares the carriers and combines the hooks. Use
+[`GovernsRecords.standard` and `standardSelection`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Standard/Thms.lean)
+to retrieve field laws after any imports. For example, the following
+works for a record literal or an update in an arbitrary local context.
+
+```lean
+module
+import Silmaril.Logic.Lem.Datatype.Adapter.Standard.Thms
+
+open Silmaril.Logic.Lem Elaboration Datatype.Adapter
+
+example {target ss} (d : Standard.Linked target ss) {ns ps ls Γ old fs a}
+    (t : Checked d.development.world ns ps ls Γ (.record old fs) a) :
+    RecordValue (ps := ps) (ls := ls) d.prepared.groups d.development.world ns old fs t.term :=
+  (GovernsRecords.standard d.prepared).record d.development.files.extension.rules_eq t.lowers
+```
+
+For an explicit projection use `Selection.field`. For an identifier use
+`Selection.path` with its first visible value prefix. A qualified value
+name without such a prefix falls outside this rule. The
+[Standard regression](../../../Silmaril/Logic/Lem/Datatype/Adapter/Standard/Tests.lean)
+attaches `FieldValue` to all six assertions about an imported record
+with a vector field. It runs both profiles in a single batch and by
+`Standard.linkAfter`.
+
+For a custom policy, `Rules.Included` lets the datatype hook issue
+certificates. To recover equations from arbitrary `Lowers` derivations,
+prove `GovernsRecords` on the specified record forms. Its `union` law
+combines the restrictions of the components. The proof transports
+premises through the certified extension and uses injectivity of Core
+erasure to identify the final term.
+
+## Admission and semantic guarantees
+
+- [`Forms`](../../../Silmaril/Logic/Lem/Datatype/Source/Types/Defs.lean)
+  checks names relative to the visible table, argument kinds and arities.
+  Alias bodies see earlier declarations. Record and variant bodies see the
+  complete group. [`Arg.expand_erase`](../../../Silmaril/Logic/Lem/Datatype/Source/Types/Defs.lean)
+  relates alias expansion to simultaneous Core substitution at every numeric
+  assignment, using [`Numeric.Ty` and the shared length checker](lem-numeric.md).
+  `FieldOf` preserves that specialized type at the original slot.
+- [`Group.check_iff`](../../../Silmaril/Logic/Lem/Datatype/Model/Thms.lean)
+  characterizes acceptance by distinct heads, freshness relative to the
+  external heads and nonempty finite tree carriers at any pointed assignment.
+  A product needs both witnesses. A list can start empty. Each round keeps
+  existing witnesses and tries constructors using the previous round's
+  witnesses. If a round adds nothing, structural induction rules out every
+  missing sort. The number of members therefore bounds the search.
+- [`Groups.eval_extend`](../../../Silmaril/Logic/Lem/Datatype/Source/Groups/Thms.lean)
+  preserves old evaluation across the change of type table. `SchemesOver`
+  restricts old symbol types to the original heads. `TermOver` checks type
+  arguments, binder domains and application result types. Local values must
+  agree up to type transport. For one batch, [`eval_liftEnv`](../../../Silmaril/Logic/Lem/Datatype/Extension/Thms.lean)
+  constructs that transport from an old context. With the final table fixed,
+  `gs.model` takes a base term model and `gs.reduct` recovers it exactly.
+- [`Realizes.out`](../../../Silmaril/Logic/Lem/Datatype/Model/Defs.lean)
+  is a bijection from each nominal carrier to its tagged, typed fields.
+  The generated model satisfies injectivity, disjointness, exhaustiveness,
+  record reconstruction and update laws. [Mutual induction and fold uniqueness](../../../Silmaril/Logic/Lem/Datatype/Induction/Thms.lean)
+  traverse every recursive position in products and lists. The simultaneous
+  fold is a shallow Lean operation.
+- [Curried and tuple introduction](../../../Silmaril/Logic/Lem/Datatype/Operators/Thms.lean)
+  agree. [`payload_at`](../../../Silmaril/Logic/Lem/Datatype/Patterns/Thms.lean)
+  proves the test and selector jointly invert introduction at every instance.
+  A selector is total and its value on a miss is unused. The standard adapter adds
+  certified coverage routes to these primitive views. [`hol_read_write`](../../../Silmaril/Logic/Lem/Datatype/ToHOL/Thms.lean)
+  transfers the field equation to the induced internal HOL model.
+- [`Simple.ctor_type`, `encode_node` and `encode_bijective`](../../../Silmaril/Logic/Lem/Datatype/Simple/Thms.lean)
+  relate the [original simple API](lem-core.md#simple-inductive-datatypes)
+  to singleton groups. Its existing W-type fold implements the bijection.
+
+## Scope
+
+Independent fields can contain any Core type, including functions and
+applications of existing operators. Inductive members of one group must
+have equal counts of type and length parameters. Order between the two
+kinds and parameter names may differ. After alias expansion, references
+within the group must preserve each slot syntactically. Recursion is
+supported directly and inside lists and products. Changes of parameters,
+dependent indices, recursion under arrows or other nominal operators and
+open length constraints are rejected or outside the input grammar.
+
+The caller supplies name visibility, external carriers and any target
+representation laws. The [coverage map](lem-coverage.md#variable-names-on-nominal-types-77)
+describes the admitted name sections. Formation uses a configurable
+nesting limit in `lowerType`.
+The carrier and operator laws do not certify the upstream parser, other
+declarations in a file or an external HOL backend.
+
+## Reproduce
+
+```sh
+targets='+Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Adapter.Standard.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
+lake build --wfail $targets
+make check CHECK_TARGETS="$targets"
+python3 -B tests/lem/datatypes.py
+```
+
+The [replay](../../../tests/lem/datatypes.py) fetches Lem at
+[`3802cb04b5`](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+and accepts a local checkout as its optional argument. It accepts 163 groups
+with 178 declarations from eight files, including the entire top-level type
+projection of [OCaml Light](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem).
+It constructs a value and checks its tag for each of 478 introductions, using
+Boolean type arguments, width four and the field points.
+
+The first four groups of
+[`basic_type.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L3-L13)
+exercise mixed parameters and nested applications. The other two check
+the name sections of `t5` and `t6` on accepting and rejecting names.
+Changing just the pattern to an unsupported character class produces a
+diagnostic at the original type name. The last two groups
+of [the Coq fixture](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem)
+and 23 upstream negative snippets must produce the expected diagnostics.
+These are regression checks on the type projection in supplied environments.
+
+The [PPC machine type file](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefTypes.lem#L326-L369)
+contributes 55 groups, including the 29-field `instruction_instance`.
+The replay first elaborates the relation aliases and four imported PPC type
+files. It supplies unit carriers for six external library heads. This checks
+the datatype constructors independently of library operations.
+
+`Core.consArg` inspects an index directly. Looking up a field in a table
+built by `Source.collect` visits each preceding slot once, avoiding the
+repeated induction steps of nested `Fin.cases`. `Core.consArg_eq_cases`
+and `Source.collect_eq_gather` prove equality of the dependent tables and
+of the entire traversal result, including diagnostics. Scanning all slots
+can still take quadratic time.
+
+The [standard linker replay](../../../tests/lem/DatatypeAdapter.lean) in the
+same command checks 81 groups, 11 record observations and both branches
+of the first OCaml Light function. It uses all of
+[`basic_typedefs.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem),
+lines 1–309 of OCaml Light and lines 1–11 and 15–29 of
+[`record_test.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/record_test.lem).
+The client checks the three nested widths in `Basic_typedefs.t32 2` and
+recovers the original strings through nullary and n-ary constructor
+declarations. The replay supplies empty pervasives interfaces, vector,
+integer and string carriers,
+and a fixture interpreting numerals as naturals. Sets, arithmetic, recursive
+OCaml Light functions and the real pervasives libraries are outside this replay.

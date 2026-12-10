@@ -86,7 +86,7 @@ example : Dasl.Json.lookup cfgExample [.key "tls"] = none := by
 
 In `Dasl.Json`, canonical signed 64-bit integer literals decode to `i64`; any other valid RFC
 8259 number token (such as `1E+003` or `-0`) is preserved verbatim as UTF-8 `.bytes`. See
-[JSON as DASL values](../../projects/dasl-json.md) for producer/consumer module splits and
+[JSON as DASL values](../../projects/formats/dasl-json.md) for producer/consumer module splits and
 incremental build rules.
 
 ---
@@ -204,7 +204,7 @@ For byte-level specification of JSON Lines / NDJSON policies (without `JsonDemo`
 
 To load a JSON Schema 2020-12 document and validate JSON (or DRISL) instance bytes in one call,
 use `Silmaril.Formats.JsonSchema.Load.validateJsonText` (or `loadBytes` + `check`). See
-[JSON Schema 2020-12 over JSON and DASL](../../projects/json-schema.md).
+[JSON Schema 2020-12 over JSON and DASL](../../projects/formats/json-schema.md).
 
 ---
 

@@ -15,7 +15,7 @@ public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
 
 /-! The typed `TACTIC.COMPILE-SKELETON` slice. Source guards and witness
-coverage are recorded separately in `docs/projects/milawa-level11.md`. -/
+coverage are recorded separately in `docs/projects/logic/milawa-level11.md`. -/
 
 @[expose] public section
 
