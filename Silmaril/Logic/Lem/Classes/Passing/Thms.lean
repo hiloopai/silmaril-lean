@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Classes.Passing.Defs
 public import Silmaril.Logic.Lem.Classes.Resolution.Thms
 public import Silmaril.Logic.Lem.Classes.Dictionary.Thms
+import Silmaril.Logic.Lem.Inference.Thms
 import Silmaril.Proofs.Logic.Lem.Classes.Passing.Translation
 import Silmaril.Proofs.Logic.Lem.Classes.Passing.Requirements
 
@@ -50,6 +51,12 @@ theorem Backend.infer_plain_principal {v : Backend.Declaration F} (h : B.infer e
     (∃ t : Term (source F) Fin.elim0 a, Inference.forget t.erase = e) ↔
       ∃ σ, v.1.plain.body.subst σ = a :=
   (Proofs.infer_sound h).2 n a
+
+/-- Successful inference has determined all the hidden type arguments. -/
+theorem Backend.infer_unambiguous {v : Backend.Declaration F} (h : B.infer e = some v)
+    (a : Ty n) : Inference.Unambiguous Fin.elim0 e a := by
+  obtain ⟨_, ht, _⟩ := Option.bind_eq_some_iff.mp h
+  exact Inference.generalize_unambiguous ht a
 
 theorem Backend.factory_sound {p : Profile} {methods : p.cls.Field → Inference.Expr (source F) 0}
     {v : Body F p.builder.lower} (h : B.factory p methods = some v) :

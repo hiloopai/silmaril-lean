@@ -11,33 +11,34 @@ caller. Type formation and binding normalization reuse the Lem elaborator.
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Classes.Source
-open Elaboration (Check Key reject)
+open Elaboration (Check Key Namespace reject)
 
 abbrev Lookup := Surface.Path → Option Class
 
 /-- One class type parameter and one well-formed monotype per method. -/
-inductive Fields (param : String) : List Surface.Method → List (String × Core.Ty 1) → Prop where
-  | nil : Fields param [] []
-  | cons {m ms a as} : Elaboration.TypeOf [param] m.ty.val a → Fields param ms as →
-      Fields param (m :: ms) ((m.name.val, a) :: as)
+inductive FieldsIn (ns : Namespace) (param : String) : List Surface.Method → List (String × Core.Ty 1) → Prop where
+  | nil : FieldsIn ns param [] []
+  | cons {m ms a as} : Elaboration.TypeIn ns [param] m.ty.val a → FieldsIn ns param ms as →
+      FieldsIn ns param (m :: ms) ((m.name.val, a) :: as)
 
-def fields (fuel : Nat) (param : String) :
-    (ms : List Surface.Method) → Check {fs // Fields param ms fs}
+def fieldsIn (ns : Namespace) (fuel : Nat) (param : String) :
+    (ms : List Surface.Method) → Check {fs // FieldsIn ns param ms fs}
   | [] => .ok ⟨[], .nil⟩
   | m :: ms => do
-    let ⟨a, ha⟩ ← Elaboration.lowerType [param] fuel m.ty
-    let ⟨fs, hf⟩ ← fields fuel param ms
+    let ⟨a, ha⟩ ← Elaboration.lowerTypeIn ns [param] fuel m.ty
+    let ⟨fs, hf⟩ ← fieldsIn ns fuel param ms
     return ⟨(m.name.val, a) :: fs, .cons ha hf⟩
 
 /-- Retain the original target selectors and ASCII annotations for the linker. -/
-inductive ClassOf (scope : Key) : Surface.DeclNode → Class → Prop where
-  | mk (flag name p ms fs) : Fields p.val ms fs → (fs.map Prod.fst).Nodup →
-      ClassOf scope (.classDef flag name (.ty p) ms) ⟨scope ++ [name.val], fs, flag⟩
+inductive ClassIn (ns : Namespace) (scope : Key) : Surface.DeclNode → Class → Prop where
+  | mk (flag name p ms fs) : FieldsIn ns p.val ms fs → (fs.map Prod.fst).Nodup →
+      ClassIn ns scope (.classDef flag name (.ty p) ms) ⟨scope ++ [name.val], fs, flag⟩
 
-def readClass (fuel : Nat) (scope : Key) (d : Surface.Decl) : Check {c // ClassOf scope d.val c} :=
+def readClassIn (ns : Namespace) (fuel : Nat) (scope : Key) (d : Surface.Decl) :
+    Check {c // ClassIn ns scope d.val c} :=
   match d with
   | ⟨span, .classDef flag name (.ty p) ms⟩ => do
-    let ⟨fs, hf⟩ ← fields fuel p.val ms
+    let ⟨fs, hf⟩ ← fieldsIn ns fuel p.val ms
     if h : (fs.map Prod.fst).Nodup then
       return ⟨⟨scope ++ [name.val], fs, flag⟩, .mk flag name p ms fs hf h⟩
     else reject span "duplicate class method"
@@ -68,17 +69,18 @@ def withoutClasses (s : Surface.Scheme) : Surface.Scheme :=
   { s with quant := s.quant.map fun q => { q with classes := [] } }
 
 /-- The underlying type and class prefix refer to exactly the same parameter order. -/
-structure Signature (lookup : Lookup) (s : Surface.Scheme) where
+structure SignatureIn (ns : Namespace) (lookup : Lookup) (s : Surface.Scheme) where
   sig : Elaboration.Signature
-  specifies : Elaboration.Specifies (withoutClasses s) sig
+  specifies : Elaboration.SpecifiesIn ns (withoutClasses s) sig
   needs : List (Requirement sig.params.length)
   classes : Constraints lookup sig.params (predicates s) needs
   valid : Qualified.Valid ⟨sig.scheme, needs⟩
 
-def Signature.qualified {lookup s} (v : Signature lookup s) : Qualified := ⟨v.sig.scheme, v.needs⟩
+def SignatureIn.qualified {ns lookup s} (v : SignatureIn ns lookup s) : Qualified := ⟨v.sig.scheme, v.needs⟩
 
-def signature (lookup : Lookup) (fuel : Nat) (s : Surface.Scheme) : Check (Signature lookup s) := do
-  let ⟨sig, hs⟩ ← Elaboration.signature fuel (withoutClasses s)
+def signatureIn (ns : Namespace) (lookup : Lookup) (fuel : Nat) (s : Surface.Scheme) :
+    Check (SignatureIn ns lookup s) := do
+  let ⟨sig, hs⟩ ← Elaboration.signatureIn ns fuel (withoutClasses s)
   let ⟨qs, hq⟩ ← constraints lookup sig.params (predicates s)
   if h : Qualified.Valid ⟨sig.scheme, qs⟩ then return ⟨sig, hs, qs, hq, h⟩
   else reject s.body.span "duplicate constraint or explicit use of an inline class"
@@ -107,22 +109,22 @@ structure ParsedInstance where
 
 /-- A bijection by primary method name. The class, prerequisites and
 right-hand sides all come from the indicated declaration. -/
-inductive InstanceOf (lookup : Lookup) : Surface.DeclNode → ParsedInstance → Prop where
-  | mk {flag quant path arg defs c} (s : Signature lookup ⟨quant, arg⟩) (es) (bs : c.Field → Surface.Expr)
+inductive InstanceIn (ns : Namespace) (lookup : Lookup) : Surface.DeclNode → ParsedInstance → Prop where
+  | mk {flag quant path arg defs c} (s : SignatureIn ns lookup ⟨quant, arg⟩) (es) (bs : c.Field → Surface.Expr)
       (valid : Profile.Valid ⟨c, s.qualified, flag⟩) :
       lookup path = some c → Methods defs es →
       (c.methods.map Prod.fst).Nodup → (es.map Prod.fst).Perm (c.methods.map Prod.fst) →
       (∀ i, es.lookup (c.methods.get i).1 = some (bs i)) →
-      InstanceOf lookup (.instanceDef flag quant path arg defs) ⟨s.sig.params, _, valid, bs⟩
+      InstanceIn ns lookup (.instanceDef flag quant path arg defs) ⟨s.sig.params, _, valid, bs⟩
 
-def readInstance (lookup : Lookup) (fuel : Nat) (d : Surface.Decl) :
-    Check {v // InstanceOf lookup d.val v} :=
+def readInstanceIn (ns : Namespace) (lookup : Lookup) (fuel : Nat) (d : Surface.Decl) :
+    Check {v // InstanceIn ns lookup d.val v} :=
   match d with
   | ⟨span, .instanceDef flag quant path arg defs⟩ =>
     match hc : lookup path with
     | none => reject path.root.span "unknown instance class"
     | some c => do
-      let s ← signature lookup fuel ⟨quant, arg⟩
+      let s ← signatureIn ns lookup fuel ⟨quant, arg⟩
       let r : Profile := ⟨c, s.qualified, flag⟩
       if hv : r.Valid then
         let ⟨es, he⟩ ← methods span defs
@@ -137,6 +139,16 @@ def readInstance (lookup : Lookup) (fuel : Nat) (d : Surface.Decl) :
       else reject span "invalid instance head or prerequisites"
   | d => reject d.span "expected an instance declaration"
 
+-- Entry points in the initial type namespace.
+abbrev Fields := FieldsIn (.mk [] [] [])
+abbrev fields := fieldsIn (.mk [] [] [])
+abbrev ClassOf := ClassIn (.mk [] [] [])
+abbrev readClass := readClassIn (.mk [] [] [])
+abbrev Signature := SignatureIn (.mk [] [] [])
+abbrev signature := signatureIn (.mk [] [] [])
+abbrev InstanceOf := InstanceIn (.mk [] [] [])
+abbrev readInstance := readInstanceIn (.mk [] [] [])
+
 def visible (d : Surface.DeclNode) (target : Surface.Target) (name : String) (i : Nat) : Bool :=
   let ms := match d with | .classDef _ _ _ methods => methods | _ => []
   match ms[i]? with
@@ -145,7 +157,7 @@ def visible (d : Surface.DeclNode) (target : Surface.Target) (name : String) (i 
 
 /-- Return a field only for an unambiguous primary or ASCII name available
 on the chosen target. The linker supplies the class declaration. -/
-def method? {scope : Key} {d : Surface.DeclNode} (c : {c // ClassOf scope d c})
+def method? {ns : Namespace} {scope : Key} {d : Surface.DeclNode} (c : {c // ClassIn ns scope d c})
     (target : Surface.Target) (name : String) : Option c.val.Field :=
   match (List.finRange c.val.methods.length).filter (fun i => visible d target name i.val) with
   | [i] => some i
