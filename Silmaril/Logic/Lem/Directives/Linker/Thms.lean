@@ -1,0 +1,124 @@
+module
+
+public import Silmaril.Logic.Lem.Directives.Linker.Agreement
+public import Silmaril.Logic.Lem.Directives.Linker.Defs
+public import Silmaril.Logic.Lem.Directives.Linker.Presentation
+public import Silmaril.Logic.Lem.Elaboration.Thms
+import Silmaril.Proofs.Logic.Lem.Directives.Linker.Transport
+import Silmaril.Proofs.Logic.Lem.Directives.Linker.Source
+import Silmaril.Proofs.Logic.Lem.Directives.Linker.Publication
+import Silmaril.Proofs.Logic.Lem.Directives.Linker.Ordinary
+
+/-! # Directive correctness at the declaration site and after further linking -/
+
+public section
+namespace Silmaril.Logic.Lem.Directives.Linker
+open Core Elaboration
+variable {w u v : World} {k : Key} {sig : Signature} {t : Surface.Target}
+
+theorem Preserves.frame_eq {s d p before after} (h : Preserves t before s d p after) :
+    after = before := by cases h <;> rfl
+
+/-- The ASCII spelling denotes the original key in both namespaces. -/
+theorem published_alias (s : Scope) (d : Surface.DeclNode) (sym : Subject) (x : String) :
+    let out := s.install (adminPub sym (.ascii x true)) d
+    out.visible.values.lookup x = some sym.key ∧ out.exports.values.lookup x = some sym.key :=
+  Proofs.published_alias s d sym x
+
+/-- Readback sees the new operation first and preserves the previous ones. -/
+theorem Metadata.published {s d sym op} (m : Metadata s d sym op) (on : installs t d) :
+    operations (s.install (adminPub sym op) (.directive d)).visible t sym =
+      op :: operations s.visible t sym :=
+  Proofs.published_metadata m on
+
+theorem Denotes.map {b : Body w.frag sig.scheme} (h : Denotes w.frame u.frame k sig b)
+    (e : Extension w u) (f : Extension u v) :
+    Denotes v.frame v.frame k sig (b.map (e.comp f).hom) :=
+  Proofs.denotes_map e f h
+
+/-- The *same* canonical symbol works at every use site, including
+open terms under further binders. -/
+theorem Denotes.instances {b : Body v.frag sig.scheme} (h : Denotes v.frame v.frame k sig b) :
+    ∃ c : v.frag.Const sig.scheme, v.lookup k = some ⟨sig.scheme, c⟩ ∧
+      ∀ {n d} (Γ : Ctx n d) (args : Fin sig.scheme.arity → Ty n),
+        let ref : Ref v.frag n := ⟨sig.scheme, c, args⟩
+        Same v.frame (insertBody (Γ := Γ) ref b) (.global ref) := by
+  obtain ⟨_, c, hc, eq⟩ := h
+  exact ⟨c, hc, fun _ args => eval_insertBody v.runtime ⟨sig.scheme, c, args⟩ b eq.symm⟩
+
+theorem Installs.realized {s d p cs} (h : Installs t w.frame s d p u.frame cs)
+    (ok : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c)
+    (e : Extension w u) (f : Extension u v) : Realized t s d.val p v :=
+  Proofs.realized e f h ok
+
+/-- Every active directive in the input of a checked development is
+accounted for by preservation or by a source equation in the final world. -/
+theorem linked_directive {D : TypeModel} {inputs : List Surface.File} {dir : Surface.Directive}
+    (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k (.directive dir))
+    (on : active t (.directive dir)) :
+    ∃ (s : Scope) (span : Surface.Span) (p : Publication), s.path = k ∧ p.valid s ∧
+      ((∃ a, Preserves t a s ⟨span, .directive dir⟩ p a) ∨ Realized t s (.directive dir) p b.world) :=
+  Proofs.linked_effect b .self src on rfl
+
+/-- An active term representation, inline or transformation cannot be
+classified as administrative. No equation is assumed by the caller. -/
+theorem linked_template {D : TypeModel} {inputs : List Surface.File} {node}
+    (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k node)
+    (marked : isTemplate t node) :
+    ∃ s p, s.path = k ∧ p.valid s ∧ Realized t s node p b.world :=
+  Proofs.linked_template b .self src marked
+
+/-- Invert the declaration rules of a shared policy on this particular
+node. Inclusion alone is insufficient if other rules can authorize it. -/
+theorem linked_template_of {r : Rules} {D : TypeModel} {inputs : List Surface.File} {node}
+    (b : DevelopmentWith r D inputs) (covers : Accounts r.target r node)
+    (src : InSources inputs k node) (marked : isTemplate r.target node) :
+    ∃ s p, s.path = k ∧ p.valid s ∧ Realized r.target s node p b.world :=
+  Proofs.linked_template b covers src marked
+
+/-- Standalone directive rules cannot authorize a foreign expression. -/
+theorem no_quote {ns ps ls Γ text a b} (hr : w.rules = some (rules t)) :
+    ¬ Lowers w ns ps ls Γ (.backend text) a b :=
+  Proofs.no_quote hr
+
+/-- A checked development with an active backend import needs another
+adapter. This also applies inside a nested module. -/
+theorem no_backend_import {D : TypeModel} {inputs : List Surface.File} {act ts xs}
+    (src : InSources inputs k (.backendModules act ts xs)) (on : selected t ts) :
+    IsEmpty (DevelopmentWith (rules t) D inputs) :=
+  ⟨fun b => Proofs.no_backend_import b src on⟩
+
+theorem Same.map {n d : Nat} {Γ : Ctx n d} {a : Ty n} {b c : Term w.frag Γ a}
+    (eq : Same w.frame b c) (f : Extension w v) :
+    Same v.frame (b.map f.hom) (c.map f.hom) :=
+  Proofs.same_map f eq
+
+variable {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+  {e : Surface.ExprNode} {a : Ty ps.length} {b : Term w.frame.frag Γ a}
+
+/-- The same source expression has an adapter-free derivation at the
+same type and with the same value in every local environment. There is
+no premise about the result of running the checker or expander. -/
+theorem ordinary (hr : w.rules = some (rules t)) (h : Lowers w ns ps ls Γ e a b.erase) :
+    ∃ y : Term w.frag Γ a, Lowers (ordinaryWorld w) ns ps ls Γ e a y.erase ∧ Same w.frame b y :=
+  Proofs.ordinary hr h
+
+/-- The unexpanded reference has a derivation by the ordinary global rule
+and the same denotation at every assignment and local environment. -/
+theorem Unfold.ordinary (h : Unfold t w.frame ns ps ls Γ e a b) :
+    ∃ (r : Ref w.frag ps.length) (hr : r.type = a), Lowers w ns ps ls Γ e a (.global r) ∧
+      Same w.frame b (r.term hr) := by
+  cases h with
+  | global r _ hl hk _ found eq => exact ⟨r, rfl, .global r hl hk found, eq⟩
+
+/-- The two required judgments suffice to derive an ordinary application,
+including when a different adapter checked an argument. -/
+theorem Apply.ordinary {cs} (h : Apply t w.frame ns ps ls Γ e a b cs)
+    (checked : ∀ c ∈ cs, Lowers w ns ps c.locals c.ctx c.node c.type c.term.erase) :
+    ∃ (dom : Ty ps.length) (fn : Term w.frag Γ (.arr dom a)) (arg : Term w.frag Γ dom),
+      Lowers w ns ps ls Γ e a (.app fn.erase arg.erase) ∧ Same w.frame b (.app fn arg) := by
+  cases h with
+  | app fn arg _ _ eq =>
+    exact ⟨_, fn, arg, .app (checked _ (.head _)) (checked _ (.tail _ (.head _))), eq⟩
+
+end Silmaril.Logic.Lem.Directives.Linker

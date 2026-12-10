@@ -1,0 +1,58 @@
+module
+
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Operators
+public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Compare
+import Silmaril.Proofs.Logic.Lem.Datatype.Adapter.Declaration
+
+/-! # Check the actual scoped declaration and install its constructors -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Datatype.Adapter
+open Core Elaboration
+
+theorem exposes (w : World) {H : Header} {G : Group H} (ks : List Key)
+    (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (h : G.Realizes w.types)
+    (i : H.Index) (c : G.Tag i) (x : String)
+    (name : (G.body i).constructorName c = some x) (ok : Presents ks G i c) :
+    Exposes (w.install (primitives ks G w fresh h)).frame h i c x :=
+  Proofs.exposes w ks fresh h i c x name ok
+
+def Prepared.allocation (P : Prepared) (s : Scope) (ds : List Surface.TypeDef) :
+    Check (Allocation P s ds) := do
+  let some first := ds.head? | reject default "empty type declaration"
+  let key := s.key first.name.val
+  let some ⟨g, hg⟩ := P.families.attach.find? (fun f => f.val.first == key)
+    | reject first.name.span s!"no preallocated carriers for {repr key}"
+  unless availableTypes s ds do reject first.name.span "type name already declared"
+  let b ← Source.elaborate s.path (environment g.before s.visible ds) ds
+  letI : Decidable (Matches P.ledger b) := by unfold Matches; infer_instance
+  if h : schema b = g.schema ∧ Matches P.ledger b then return ⟨g, hg, b, h.1, h.2⟩
+  else reject first.name.span "datatype signature differs from the allocated carriers"
+
+def Prepared.plan (P : Prepared) : Planner := fun _ s d =>
+  match d.val with
+  | .types ds => some ((P.allocation s ds).map fun a => publication a.batch)
+  | _ => none
+
+def Prepared.install (P : Prepared) (r : Rules)
+    (admitDecl : ∀ w s d p v, Declaration P w s d p v → r.declaration w s d p v)
+    (w : World) (hr : w.rules = some r) (hd : w.types = P.types)
+    (s : Scope) (d : Surface.Decl) (p : Publication) :
+    Option (Check (Installation w s d p)) :=
+  match shape : d.val with
+  | .types ds => some <| (P.allocation s ds).bind fun a => do
+    if hp : p = publication a.batch then
+      let G := a.batch.group
+      let h : G.Realizes w.types := hd.symm ▸ a.realizes
+      let ks := p.values.map s.key
+      let .isTrue fresh := (inferInstance : Decidable (∀ k ∈ ks, (w.lookup k).isNone))
+        | reject d.span "duplicate constructor"
+      if all : ∀ i c, Presents ks G i c then
+        let e := Extension.install w (primitives ks G w fresh h) (by simp [hr])
+        return ⟨_, e, r, hr, admitDecl _ _ _ _ _
+          ⟨hd, rfl, ds, shape, a, hp, h, fun i c x hx => exposes w ks fresh h i c x hx (all i c)⟩⟩
+      else reject d.span "duplicate or inconsistent constructor identity"
+    else reject d.span "incorrect datatype publication"
+  | _ => none
+
+end Silmaril.Logic.Lem.Datatype.Adapter

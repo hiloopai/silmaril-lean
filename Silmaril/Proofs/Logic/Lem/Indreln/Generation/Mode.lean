@@ -44,6 +44,24 @@ theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payl
       · rintro ⟨xs, w, hfit, hw, rfl⟩
         exact ⟨w, (run_iff M eqs he w).mpr ⟨xs, hw, (fits_iff mode _ _).mpr hfit⟩, xs, hw, rfl⟩
 
+theorem answers_rowsAt (h : mode.answers M eqs B fuel ys = .ok rows) {d : Nat} (hd : fuel ≤ d) :
+    mode.rowsAt M B d ys = rows := by
+  unfold answers at h
+  cases he : run M eqs B fuel i (mode.inputs ys) with
+  | error _ => rw [he] at h; cases h
+  | ok ws =>
+    rw [he] at h
+    cases Except.ok.inj h
+    rw [rowsAt, run_derivations M eqs he hd, outputs, ← List.filterMap_eq_map']
+    apply List.filterMap_congr
+    intro w hw
+    obtain ⟨xs, hv, _⟩ := (run_iff M eqs he w).mp hw
+    have heq : conclusion M w = xs := by
+      cases w with
+      | node k ρ sub => exact ((node_iff M eqs k ρ sub xs).mp hv).2.2
+    rw [heq, hv]
+    rfl
+
 theorem outputs_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
     (h : mode.answers M eqs B fuel ys = .ok rows) (zs : mode.Tuple T δ false) :
     zs ∈ rows.map Prod.fst ↔
@@ -57,7 +75,7 @@ theorem outputs_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
     obtain ⟨w, hw⟩ := complete M eqs hc hx
     exact List.mem_map.mpr ⟨_, (answers_iff mode M eqs h _).mpr ⟨xs, w, hi, hw, rfl⟩, rfl⟩
 
-private theorem selection {α : Type} (b : Bool) (xs : List α) (c : Choice) {v : Result α c}
+theorem selection {α : Type} (b : Bool) (xs : List α) (c : Choice) {v : Result α c}
     (h : select b xs c = .ok v) :
     observe c v ⊆ xs ∧ (observe c v = [] ↔ xs = []) ∧ (c = .list → observe c v = xs) := by
   cases c with

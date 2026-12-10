@@ -51,6 +51,9 @@ def check(work, remote):
     groups, decls, ctors = map(sum, zip(*ROWS.values()))
     print(f"{groups} groups, {decls} declarations, {ctors} constructors, "
           f"{len(COQ) + len(ERRORS)} expected diagnostics")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Datatype.Adapter.Tests")
+    print(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+              "--run", HERE / "DatatypeAdapter.lean", src).decode().strip())
 
 
 if __name__ == "__main__":
