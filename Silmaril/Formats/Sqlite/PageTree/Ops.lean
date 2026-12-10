@@ -1,13 +1,13 @@
 module
 
 public import Silmaril.Formats.Sqlite.File.Defs
-public import Silmaril.Formats.Sqlite.PageTree.Thms
-public import Silmaril.Prelude.Sector.Storage.Thms
+public import Silmaril.Formats.Sqlite.PageTree.Defs
+public import Silmaril.Prelude.Sector.Storage.Defs
 
 /-!
 # SQLite generic view adapters for page-tree backends
 
-This module connects the draft `PageTree` store to the generic SQLite
+This module connects the `PageTree` store to the generic SQLite
 `File.View.Ops` / `Page.Ops` / `Image.Ops` interfaces from
 `Silmaril.Formats.Sqlite.File`.  The adapters are bounded views: `sub?` returns
 another view over the same backing object and does not materialize arrays or
