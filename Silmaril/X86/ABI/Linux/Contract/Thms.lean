@@ -97,4 +97,30 @@ theorem unresolved_overlap {m : Mode} {tree : Linux.Footprint m} {issue : Obliga
       some false :=
   Proofs.unresolved_overlap h i d r regs
 
+/-- Existentially hiding both trees and the limits leaves only the
+register constraint. In particular this says nothing about a frame. -/
+theorem full_step_iff (s : Signature) (b a : MState) :
+    full.Step s b a ↔ bare.Step s b.core a.core :=
+  Proofs.full_step_iff s b a
+
+/-- One way to justify the stronger assumption for a modeled store. -/
+theorem frame_of_writeBytes {m : Mode} {tree : Linux.Footprint m} {before after : Process.Memory}
+    (complete : (logicalWrites tree).complete = true) {span : ByteRange}
+    (known : span ∈ (logicalWrites tree).known) {bytes : Bytes} (fits : bytes.length ≤ span.size)
+    (h : before.writeBytes span.base bytes = some after) :
+    LogicalFrame tree before after :=
+  Proofs.frame_of_writeBytes complete known fits h
+
+theorem frame_byte {m : Mode} {tree : Linux.Footprint m} {before after : Process.Memory}
+    (frame : LogicalFrame tree before after) {probe : ByteRange}
+    (h : writeOverlap tree probe = some false) {p : Nat} (hp : probe.Contains p) :
+    after.bytes.get? p = before.bytes.get? p :=
+  Proofs.frame_byte frame h hp
+
+theorem frame_readWith {m : Mode} {tree : Linux.Footprint m} {before after : Process.Memory}
+    (frame : LogicalFrame tree before after) {probe : ByteRange}
+    (h : writeOverlap tree probe = some false) (access : Process.Access) :
+    after.readWith access probe.base probe.size = before.readWith access probe.base probe.size :=
+  Proofs.frame_readWith frame h access
+
 end Silmaril.X86.ABI.Linux.Contract

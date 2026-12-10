@@ -265,3 +265,42 @@ def token : ABI.Query Location := ⟨.result,.write,.pointee⟩
 #guard finish.memory.readBytes 0x100000010 8 == some (NativeBatch.le64 0x100000019)
 
 end ShadowStack
+
+namespace Framing
+
+-- The earlier readv observation changes the mapping list. Hiding the
+-- trees admits this state pair, while a frame would freeze the mappings.
+example : full.Step I386.readv before after ∧ ¬ LogicalFrame post.objects before.memory after.memory := by
+  refine ⟨⟨pre, post, {}, sample⟩, ?_⟩
+  intro h
+  cases h.2.1
+
+def readArgs : Arguments Native.read := decode Native.read ⟨0,fun i => [3,200,4][i.val]?.getD 0⟩
+def tree := (readArgs.post ⟨2,rfl⟩).objects
+def changed : ABI.ByteRange := ⟨200,2,by decide⟩
+def tailBytes : ABI.ByteRange := ⟨202,2,by decide⟩
+
+#guard writeOverlap tree changed == some true
+#guard writeOverlap tree tailBytes == some false
+#guard writeOverlap ShortBatch.output.objects tailBytes == some true
+#guard writeOverlap ShortBatch.output.objects ⟨500,1,by decide⟩ == none
+
+def buffer : Area .native :=
+  ⟨1,.output,.array "char __user *" 1,⟨200,2,by decide,by decide⟩,none,none⟩
+
+theorem shortTree : tree = [.object buffer []] := by rfl
+
+theorem locations : logicalWrites tree = .exact [changed] := by
+  simp only [shortTree, logicalWrites, ABI.Linux.Footprint.writes, ABI.Linux.Footprint.issues,
+    List.flatMap_cons, List.flatMap_nil, Effect.areas, Effect.issues, List.append_nil]
+  rw [WellFounded.fix_eq, WellFounded.fix_eq]
+  rfl
+
+-- Discharge the extra frame assumption from a separate modeled store.
+example (b a : Silmaril.Process.Memory) (h : b.writeBytes 200 [65,66] = some a) :
+    a.readBytes 202 2 = b.readBytes 202 2 := by
+  have frame : LogicalFrame tree b a := frame_of_writeBytes (span := changed)
+    (by rw [locations]; rfl) (by rw [locations]; exact List.mem_singleton_self _) (by decide) h
+  exact frame_readWith frame (probe := tailBytes) (by rw [writeOverlap, locations]; decide +kernel) .read
+
+end Framing

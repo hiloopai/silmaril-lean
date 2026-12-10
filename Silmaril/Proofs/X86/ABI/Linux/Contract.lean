@@ -67,4 +67,55 @@ theorem unresolved_overlap {m : Mode} {tree : Linux.Footprint m} {issue : Obliga
     | cons => rfl
   simp [ABI.Footprint.overlapsMem, Ranges.test, userObjects, hn]
 
+theorem full_step_iff (s : Signature) (b a : MState) :
+    full.Step s b a ↔ bare.Step s b.core a.core := by
+  constructor
+  · rintro ⟨p, r, k, hp, hr⟩
+    exact ⟨p.args, r.result, k, hp.1, hr.1⟩
+  · rintro ⟨x, y, k, hx, hy⟩
+    exact ⟨x.pre (.ofMemory b.memory .read) k,
+      x.post y (.ofMemory b.memory .read) (.written b.memory a.memory) k,
+      k, ⟨hx, rfl⟩, ⟨hy, rfl⟩⟩
+
+theorem frame_of_writeBytes {m : Mode} {tree : Linux.Footprint m} {before after : Process.Memory}
+    (complete : (logicalWrites tree).complete = true) {span : ByteRange}
+    (known : span ∈ (logicalWrites tree).known) {bytes : Bytes} (fits : bytes.length ≤ span.size)
+    (h : before.writeBytes span.base bytes = some after) :
+    LogicalFrame tree before after := by
+  have bounded := (Process.Memory.writesOnly_iff_writesWithin _ _ _ _).mp
+    (Process.Memory.writeBytes_writesOnly h)
+  refine ⟨complete, bounded.mono ?_⟩
+  intro p hp
+  refine ⟨span, known, ?_⟩
+  unfold ABI.Span.Contains ABI.Span.stop
+  omega
+
+private theorem outside_writes {m : Mode} {tree : Linux.Footprint m} {probe : ByteRange}
+    (h : writeOverlap tree probe = some false) {p : Nat} (hp : probe.Contains p) :
+    ¬ ∃ r ∈ (logicalWrites tree).known, r.Contains p := by
+  rintro ⟨r, mem, hr⟩
+  have overlap : r.Overlaps probe := by
+    unfold ABI.Span.Contains at hp hr
+    unfold ABI.Span.Overlaps
+    omega
+  have hit : (logicalWrites tree).known.any (fun t => decide (t.Overlaps probe)) = true :=
+    List.any_eq_true.mpr ⟨r, mem, decide_eq_true overlap⟩
+  simp [writeOverlap, Ranges.test, hit] at h
+
+theorem frame_byte {m : Mode} {tree : Linux.Footprint m} {before after : Process.Memory}
+    (frame : LogicalFrame tree before after) {probe : ByteRange}
+    (h : writeOverlap tree probe = some false) {p : Nat} (hp : probe.Contains p) :
+    after.bytes.get? p = before.bytes.get? p := by
+  exact frame.2.2 p (outside_writes h hp)
+
+theorem frame_readWith {m : Mode} {tree : Linux.Footprint m} {before after : Process.Memory}
+    (frame : LogicalFrame tree before after) {probe : ByteRange}
+    (h : writeOverlap tree probe = some false) (access : Process.Access) :
+    after.readWith access probe.base probe.size = before.readWith access probe.base probe.size := by
+  apply frame.2.readWith
+  intro offset bound
+  apply outside_writes h
+  unfold ABI.Span.Contains ABI.Span.stop
+  omega
+
 end Silmaril.X86.ABI.Linux.Contract.Proofs

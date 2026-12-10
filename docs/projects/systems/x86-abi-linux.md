@@ -104,6 +104,33 @@ ordinary continuation.
 They assert neither that the kernel took that step nor that missing payloads
 are accessible.
 
+### Opt-in byte preservation
+
+`full.Holds` checks specific trees against the two memories at fixed
+limits. `full.Step` existentially hides the trees and limits. Given a
+register observation, both trees can always be formed from the memory
+pair, even if some payloads are absent. The theorem `full_step_iff`
+therefore identifies `full.Step s b a` with `bare.Step s b.core a.core`.
+Neither requires the memories to agree outside the queried locations.
+
+If a client can independently justify preservation, it can add
+`LogicalFrame post.objects b.memory a.memory` to its premises. This
+requires resolved logical write ranges and the process library's
+[`Memory.WritesWithin`](../../../Silmaril/Process/Memory.lean) for their
+union. That predicate freezes mapping metadata and preserves backing bytes
+outside the union. It generally does not apply to operations that create,
+remove or change mappings.
+
+Use `writeOverlap post.objects probe` to test **all** logical outputs.
+With the frame and a result of `some false`, `frame_byte` preserves
+each backing entry in the probe and `frame_readWith` preserves checked
+reads across it. A negative answer for a single slot is insufficient.
+`frame_of_writeBytes` provides the assumption for a single checked store
+within a known output span. The examples derive preservation for a short
+read using such a store and separately prove that a valid readv step can
+violate the optional frame. The library makes no claim that Linux
+execution supplies this assumption.
+
 ## Register profile
 
 | Mode | Entry and selector | Operands, in order | Result | Ordinary instruction clobbers |

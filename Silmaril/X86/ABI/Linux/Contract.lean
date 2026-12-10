@@ -105,4 +105,20 @@ def full : ABI.Contract Signature MState MState width where
   inputs s _ p q := ⟨inputRegs s q, userObjects p.objects q⟩
   outputs _ _ _ r q := ⟨outputRegs r.result q, userObjects r.objects q⟩
 
+/-- Union of all modeled output locations, including nested objects.
+A disjointness test for just one field cannot exclude the other writes. -/
+def logicalWrites {m : Mode} (tree : Linux.Footprint m) : Ranges ByteRange :=
+  let all := byteRanges tree.writes
+  { all with complete := all.complete && tree.issues.isEmpty }
+
+def writeOverlap {m : Mode} (tree : Linux.Footprint m) (probe : ByteRange) : Option Bool :=
+  (logicalWrites tree).test fun r => decide (r.Overlaps probe)
+
+/-- Optional extra hypothesis for clients that can justify a frame.
+Requires resolved logical writes, unchanged mappings and preservation
+outside the combined write ranges. Neither contract asserts it. -/
+def LogicalFrame {m : Mode} (tree : Linux.Footprint m) (before after : Process.Memory) : Prop :=
+  (logicalWrites tree).complete = true ∧
+    before.WritesWithin after (fun p => ∃ r ∈ (logicalWrites tree).known, r.Contains p)
+
 end Silmaril.X86.ABI.Linux.Contract
