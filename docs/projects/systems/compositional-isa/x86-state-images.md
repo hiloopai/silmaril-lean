@@ -74,7 +74,8 @@ cross-thread association and those payloads are outside the register reader.
    alternate stacks, shadow-stack signal tokens and compat/x32 records.
 3. Treat instruction encodings, syscall/return conventions, ELF note framing,
    loader state and platform feature discovery as separate contracts.
-4. [thread_struct][thread] caches TLS, selectors/bases, debug/fault state,
+4. See [task storage](x86-kernel-images.md) for raw TLS, kernel frames and
+   two configurations of the task-local record. [thread_struct][thread] caches TLS, selectors/bases, debug/fault state,
    I/O permissions, PKRU and optional shadow-stack state. Its trailing
    `fpu` and `fpstate` involve pointers and dynamic storage. The scheduled-out
    PKRU cache need not be authoritative for the current thread. No stable
@@ -85,6 +86,8 @@ cross-thread association and those payloads are outside the register reader.
 ## Reproduce
 
 ```sh
+lake build --wfail +Silmaril.Machine.ArchFragment.X86.StateImage.Kernel.Checks
+python3 tests/state-image/kernel-layout.py
 m=Silmaril.Machine.ArchFragment.X86.StateImage
 lake build --wfail +$m.Linux.Checks
 git ls-files 'Silmaril/Machine/ArchFragment/X86/StateImage/*.lean' \
