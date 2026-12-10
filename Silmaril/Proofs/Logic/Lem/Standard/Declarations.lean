@@ -176,7 +176,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig := sites.1
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
-    | termPrinter => exact ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr orig))))⟩
+    | termPrinter => exact ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inl orig)))))⟩
     | typePrinter | warning => trivial
   · have orig := basic
     cases d; cases basic.2 with
@@ -194,7 +194,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     split at form <;> simp_all [owner, Prepared.Printer]
   · have orig := coll
     cases coll with
-    | imports => trivial
+    | imports | mapType => trivial
+    | printer => exact ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr orig)))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
       | spec _ _ key _ _ _ _ =>

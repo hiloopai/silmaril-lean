@@ -180,7 +180,8 @@ subject in the preceding frame. None of these sites changes that frame. -/
 def Prepared.Printer (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
   Library.Adapter.Declaration t a.types w s d p w ∨ Library.Lists.Records t w s d.val p ∨
     a.wordRules.declaration w s d p w ∨ Library.Basic.Declaration t w s d.val p w ∨
-    (Library.Structural.rules t).declaration w s d p w ∨ Library.Numbers.Sites.Records a.numbers w s d.val p
+    (Library.Structural.rules t).declaration w s d p w ∨ Library.Numbers.Sites.Records a.numbers w s d.val p ∨
+    Library.Collections.Declaration a.collections t w s d p w
 
 /-- These sites retain the original text. Their backend meaning requires
 independent validation before using it in place of a compiled Core symbol. -/

@@ -98,7 +98,10 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
 - [Set and Map](lem-collections.md) use the preceding class inventory,
   including inactive fields and ASCII aliases. Uniform operations use
   the characteristic-set and partial-map carriers. Map union prefers
-  the first operand on HOL and the second on Isabelle. Operations such
+  the first operand on HOL and the second on Isabelle. The Map type
+  printer requires `Prepared.maps` and the selected spelling (`fmap` for
+  HOL4 or `Map.map` for Isabelle). The function printers check the live
+  projected scheme, formals and operand order. Operations such
   as set fold that need an additional interpretation fail at their
   specification. Structural equality needs a full predicate model,
   also absent from the executable policy.
@@ -165,7 +168,8 @@ See the [public statements][thms] for the precise hypotheses.
   frame and an extension to the final world for every foreign term site.
   For example, `Library.Lists.Records.repAt` preserves the symbolic
   interpretation and `Library.Numbers.Sites.Records.body_after` preserves
-  the original checked body.
+  the original checked body. `Library.Collections.Declaration.printer_preserves`
+  recovers the canonical subject, the checked template and the unchanged frame.
 - `Linked.replacement` needs a term-representation job outside
   `linked.foreignSites`. It yields the lowered right-hand side and the
   canonical symbol equation at every type assignment.

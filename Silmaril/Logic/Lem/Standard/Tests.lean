@@ -352,7 +352,9 @@ private def sets : Sources := [
     instance (SetType bool) let setElemCompare x y = EQ end"),
   ("set.lem", "open import Basic_classes
     val empty : forall 'a. SetType 'a => set 'a
-    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool"),
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool
+    declare hol target_rep function member = infix `IN`
+    declare isabelle target_rep function member = infix `\\<in>`"),
   ("set_extra.lem", "open import Basic_classes Set
     val universal : forall 'a. SetType 'a => set 'a")]
 
@@ -364,6 +366,39 @@ private def sets : Sources := [
 #guard !(run .hol (sets.map fun (k, s) => (k, s.replace "[`member`]" "[`other`]"))).isOk
 #guard rejects "set_helpers" "val fold : forall 'a 'b. ('a -> 'b -> 'b) -> set 'a -> 'b -> 'b"
   "missing collection interpretation"
+
+-- The map printer uses the protected carrier. Lookup returns the
+-- imported source constructor even though the two backend templates differ.
+private def maps : Sources := [
+  ("map.lem", "open import Basic_classes Set Maybe
+    type map 'k 'v
+    declare hol target_rep type map = `fmap`
+    declare isabelle target_rep type map = `Map.map`
+    class (MapKeyType 'a) val {ocaml;coq} mapKeyCompare : 'a -> 'a -> ordering end
+    default_instance forall 'a. SetType 'a => (MapKeyType 'a)
+      let mapKeyCompare = setElemCompare
+    end
+    val empty : forall 'k 'v. MapKeyType 'k => map 'k 'v
+    val lookup : forall 'k 'v. MapKeyType 'k => 'k -> map 'k 'v -> maybe 'v
+    declare hol target_rep function lookup k m = `FLOOKUP` m k
+    declare isabelle target_rep function lookup k m = ``m k"),
+  ("use.lem", "open import Basic_classes Maybe Map
+    assert absent : match lookup true (Map.empty : map bool bool) with
+      Nothing -> true | Just x -> false end")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t (maps ++ maybe ++ sets)).toOption.any fun d =>
+    d.development.claims.map Claim.run == [true] && d.foreignSites.length == 5
+
+private def badPrinter (t : Surface.Target) (old new : String) : Bool :=
+  !(run t ((maps ++ maybe ++ sets).map fun (k, s) => (k, s.replace old new))).isOk
+
+#guard badPrinter .hol "`fmap`" "`Map.map`"
+#guard badPrinter .isabelle "`Map.map`" "`fmap`"
+#guard badPrinter .hol "`FLOOKUP` m k" "`FLOOKUP` k m"
+#guard badPrinter .isabelle "``m k" "``k m"
+#guard badPrinter .hol "infix `IN`" "infix `UNION`"
+#guard badPrinter .isabelle "infix `\\<in>`" "infix `\\<union>`"
 
 #guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
   "full predicate interpretation"

@@ -96,6 +96,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let h : p.primitiveRules.target = (Library.Collections.rules p.collections t).target := rfl
     let lib := p.cataloguePart.trans i
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) (cls.trans shared)
+      (some ⟨p.maps⟩)
     protectSites ((prim r ((Component.left h).trans lib)).orElse (coll.orElse (source r shared)))
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
