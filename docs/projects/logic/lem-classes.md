@@ -221,8 +221,8 @@ def sample : Elaboration.Sources := [("sample.lem", "
 ```
 
 A class reserves a type name. Each active method has one Core selector
-and optional ASCII spelling of the same canonical key. The dictionary
-contains all declared fields. When checking an inactive field,
+and optional ASCII spelling of the same canonical key. If any methods
+are active, the dictionary retains all declared fields. When checking an inactive field,
 `Context.fieldScope` and `fieldView` also make inactive methods of
 visible classes available for dictionary insertion. The extra keys
 never become exported values. An instance checks each field at its
@@ -293,6 +293,32 @@ fragment the guarantee is checking and evaluation at the proposed
 scheme. Recursive constrained declarations, mixed inactive-field
 references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
+
+### Classes without methods on the target
+
+The [SetType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269)
+and [MapKeyType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50)
+comparators are only available to OCaml and Coq. On HOL and Isabelle
+the adapter keeps each class identity, instance head and prerequisite.
+`active_empty` and `erased_iff` characterize exactly which class
+notes produce an empty dictionary. `Source.InstanceUsing` checks the
+complete list of named bodies against the original declaration. Its
+second lookup determines the types of the prerequisite dictionaries.
+
+[Inactive.lean](../../../Silmaril/Logic/Lem/Classes/Adapter/Inactive.lean)
+checks the original fields in a private signature. Forwarding a hidden
+method still requires the corresponding class. `InactiveFields.denotes`
+gives a unique source value for each interpretation of the private
+symbols, type assignment and set of prerequisite values, provided
+Core data is enabled. Alternatively, `Mixed.realizes` recovers each
+original field as a premise of the composed checker.
+
+The only term installed in either case abstracts the prerequisites
+and returns the Boolean tail of the empty dictionary. `installed_empty`
+proves that equation in every later world. No private name, field
+projection or interpretation of an unavailable comparison is exported.
+`checkInactive` accepts a read-only lookup of unavailable schemes.
+The file adapter currently supplies no such names.
 
 ### Numeric literals
 

@@ -38,6 +38,15 @@ def Declared (t : Surface.Target) (finish : World) (k : Key) (d : Surface.DeclNo
 open Core
 open Elaboration (DeclPremise)
 
+/-- No method value can be observed through this dictionary. Its
+only value after supplying any prerequisites is the empty tail. -/
+def EmptyInstalled (z : World) {D : TypeModel} (hd : z.types = D) (k : Key) (r : Profile) : Prop :=
+  letI := D
+  let s := (emptyProfile r).builder.lower
+  ∃ sym : z.frag.Const s, z.lookup k = some ⟨s, sym⟩ ∧
+    ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+      Curried.uncurry δ (r.spec.domains Ty.param) .bool (z.runtimeAt hd _ sym δ) ds = true
+
 /-- The denotation of a mixed definition at any later world. The local
 slot order is fixed, and every expression premise has a derivation in
 the policy in force before the declaration. -/
@@ -53,7 +62,7 @@ inductive Realizes (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
       Realizes w s d info z hd p note
   | factory (a : Source.ParsedInstance) (xs : Fields w a.profile)
       (cs : a.profile.cls.Field → DeclPremise w.frag) {old} (sym : z.frag.Const a.profile.builder.lower) :
-      Source.InstanceIn s.visible (lookupClass s.visible info.classes) d.val a →
+      info.Instance s.visible d.val a →
       Reports w info.context a.profile old →
       (∀ i, ChildOf s.visible a.params (slots a.profile.spec) (a.bodies i).val (xs i) (cs i) ∧
         (cs i).Lowered (w := w)) →
@@ -64,5 +73,13 @@ inductive Realizes (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
          Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
            (z.runtimeAt hd _ sym δ) ds) i = (xs i).eval w.runtime δ (Indreln.Binders.extend (fun j => j.elim0) ds)) →
       Realizes w s d info z hd (instanceNames d.span) (.factory (s.key (factoryName d.span)) a.profile old)
+  | inactive (a : Source.ParsedInstance) (xs : Fields w a.profile)
+      (cs : a.profile.cls.Field → DeclPremise w.frag) {old} :
+      info.Instance s.visible d.val a → a.profile.cls ∈ info.context.erased →
+      Reports w info.context (emptyProfile a.profile) old →
+      (∀ i, ChildOf s.visible a.params (slots a.profile.spec) (a.bodies i).val (xs i) (cs i) ∧
+        (cs i).Lowered (w := w)) →
+      EmptyInstalled z hd (s.key (factoryName d.span)) a.profile →
+      Realizes w s d info z hd (instanceNames d.span) (.factory (s.key (factoryName d.span)) (emptyProfile a.profile) old)
 
 end Silmaril.Logic.Lem.Classes.Adapter

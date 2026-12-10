@@ -38,7 +38,7 @@ def definitionNames (x : String) : Publication := { values := [x], metadata := [
 /-- Planning only has source scopes. When available, prefer the type
 names exported by the declaring module. Installation independently
 checks the proposed lowered signature against the frozen class. -/
-def proposedClass (ns : Namespace) (fuel : Nat) : Source.Lookup := fun path => do
+def proposedClass (t : Surface.Target) (ns : Namespace) (fuel : Nat) : Source.Lookup := fun path => do
   let xs := Elaboration.components path
   let k ← classKey ns xs
   let origin ← ns.moduleAt xs.dropLast
@@ -48,7 +48,7 @@ def proposedClass (ns : Namespace) (fuel : Nat) : Source.Lookup := fun path => d
     | _ => none
   let owner := ((ns.moduleAt k.dropLast).map (·.val)).getD origin.val
   let c ← (Source.readClassIn (ns.overlay owner) fuel k.dropLast ⟨path.root.span, d⟩).toOption
-  return c.val
+  return if (activeFields t d c.val).isEmpty then emptyClass c.val else c.val
 
 /-- An active inline binding can replace a locally defined overload,
 including via its declared ASCII spelling. Its canonical entry survives. -/
@@ -85,7 +85,7 @@ def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) (fuel : Nat) : Chec
     else reject d.span "duplicate or invalid method name"
   | .instanceDef .. => .ok (instanceNames d.span)
   | .spec x ascii ty => do
-    let a ← Source.signatureIn s.visible (proposedClass s.visible fuel) fuel ty
+    let a ← Source.signatureIn s.visible (proposedClass t s.visible fuel) fuel ty
     return signatureNames x.val ascii a
   | _ =>
     if let some (k, _) := replacement s d.val then .ok (replacementNames k)
