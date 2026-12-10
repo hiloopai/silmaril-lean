@@ -72,3 +72,54 @@ the [shared chain receipt](cerberus-bmc-chain-receipt.md#one-ordered-installed-l
 instead. A single joined cell does not
 certify payload bindings, RF/coherence or CAT agreement, whole assertion
 satisfaction, or blocking/enumeration completeness.
+
+## One input selecting one read
+
+[`Effectful.SelectedRead`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Thms.lean)
+covers a direct `if input then load else pure` with no let prefix.
+[`Source.expr`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Defs.lean)
+retains the annotations, polarity, location, payload, literal C type, symbolic
+pointer, memory order and pure alternative. `succeeds` proves that
+`CheckedMetadata.generate [s.input] 0 s.expr deps` returns a result for
+every instance. `partition` proves the corresponding partition check.
+
+For any program and positive pure fuel, `readout` assumes a Boolean binding
+`env.lookup s.input = some (boolean b)` and a matching model cell
+`ρ (Selected.tagName 0) = .bool b`. It proves that `Dynamics.evalUpdate`,
+the compiled guard and the sole decoded coordinate agree. The existing
+`InitializedGuardReadout.Trace` and the generated active IDs agree as follows.
+
+| Input and tag | Unique lexical trace | Active IDs |
+| --- | --- | --- |
+| true | the original polarized load at path `[0]` in `env` | `[0]` |
+| false | empty | `[]` |
+
+The static carrier always contains that one row, with its source polarity
+and order. The corresponding SMT event is an ordinary-thread-0 load and
+its fixed witness activity equals `b`. This result requires no SAT premise.
+
+`AtInput` conjoins satisfaction of the existing [selected script](cerberus-bmc-finite-valuations.md#model-selected-boolean-valuation)
+with the Boolean cell equation above. Given the environment binding,
+`holds_iff` characterizes this conjunction by sorted tags, the exact readout
+and a passing RF/clock witness decoded from the same model. `sat_iff` removes
+the model existential in favor of passing choices at the supplied bit.
+The reverse direction uses `Selected.extend` on the encoded choices.
+
+**The true input is unsatisfiable.** `no_writer` proves this for all supplied
+location and value facts. The active read requires an active RF source of
+write kind, and the only vertex is itself a load. The
+[regressions](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Tests.lean)
+exhibit a satisfying false-tag model even when a separately supplied Core
+environment takes the true arm. They also reject an integer tag that decodes
+to the fallback value false.
+
+A satisfiable active example needs a source-linked writer or initializer.
+This slice leaves source typing and well-formedness, address evaluation,
+payloads and concrete memory effects open. It supplies no race-freedom or
+native solver claim. The existing report theorem `Selected.extract_of_holds`
+can use `partition` on a satisfying model.
+
+```sh
+lake build --wfail +Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.SelectedRead.Tests \
+  +Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.SelectedRead.Audits
+```
