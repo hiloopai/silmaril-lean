@@ -76,12 +76,19 @@ one optional ASCII minus. HOL4 then uses `naturalOfString`. The Isabelle
 body reverses the remaining byte list and evaluates the units-first
 recurrence `digit + 10 * rest`. Only the decimal characters have
 successful digit cases. The equations use one parameter for the integer
-result of the single `failwith` call.
+result of the single `failwith` call. Isabelle's [support theory][failwith]
+declares the symbol and marks it for code abortion. Its logical value
+at that input and result type is unspecified.
 
 - `agrees_iff` proves agreement for every failure value exactly when
   every remaining byte is a decimal digit. The empty string and a minus
   alone both give zero. `failure_independent_iff` shows that changing the
   failure value affects every magnitude containing a non-digit.
+- `fixed_iff` proves agreement at a given failure value exactly when
+  every non-digit in the magnitude has that decimal residue in HOL4.
+  `possible_iff` proves existence of a suitable failure value exactly
+  when all such residues are equal. Outside 0–9 all deviations have
+  the same sign. Inside that range one can compare digits modulo ten.
 - `scalar_iff` gives the exact condition in Scalar's interpretation,
   where the integer point is zero. Each non-digit must also contribute
   zero to HOL4's decimal accumulation. On `"f?A1"` the values are 1
@@ -95,6 +102,18 @@ result of the single `failwith` call.
   ending in `_t`. It proves the division equation and divisor-signed
   bounds for a nonzero divisor. `remF_eq` identifies the two remainder
   functions everywhere. `at_zero` recovers the profile parameters.
+
+The replay also proves the signed formulas for the generated
+[HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
+[Isabelle](../../../tests/lem/library/numbers/NumberLaws.thy)
+functions on all strings. HOL4's `UNHEX` has the ASCII ranges
+in `unhex`. Isabelle's `integerOfChar` uses 48–57 and the single
+failure case. The helper on reversed input is a left fold.
+`Extra.malformed` proves that **no** failure value can make the two
+formulas agree on `"f?A1"`. Both native provers check this example
+on their generated definitions. The HOL4 residues of `f` and `?`
+are 5 and 0. Isabelle applies the same function to the same message
+in both cases.
 
 ## Rationals and mathematical reals
 
@@ -336,3 +355,4 @@ the compiler or equate its printer choices with the ordinary source bodies.
 [iroot]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/NthRoot.thy
 [roots]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Examples.lean
 [fractions]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Fractions.lean
+[failwith]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69

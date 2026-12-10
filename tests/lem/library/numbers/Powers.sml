@@ -1,6 +1,4 @@
 (* General theorems about the actual generated definitions. *)
-fun law name goal tac = save_thm (name, checked name (prove (goal, tac)))
-
 val succ_rules = intLib.ARITH_PROVE
   ``(&(SUC n) : int) > 0 /\ ~(-(&(SUC n):int) > 0) /\
     (&(SUC n) : int) - 1 = &n /\ -(&(SUC n):int) + 1 = -&n``

@@ -27,27 +27,6 @@ private theorem allowed {op} (hf : moduleFragment ts = true) (h : SymbolAt ts i 
   obtain ⟨s,g,ht⟩ := h
   exact List.all_eq_true.mp hf _ (by simpa using Array.mem_of_getElem? ht)
 
-private theorem some_series {α} {test : P Bool} {p : P α} {item : Nat → α → Nat → Prop}
-    (ht : ∀ i, ∃ b, test.run ⟨ts,i⟩ = .ok (b,⟨ts,i⟩))
-    (hp : ∀ i x u, p.run ⟨ts,i⟩ = .ok (x,u) → u.tokens = ts ∧ item i x u.index)
-    {xs} (h : (someItems test p).run ⟨ts,i⟩ = .ok (xs,u)) :
-    u.tokens = ts ∧ xs ≠ [] ∧ Series Eq item i xs u.index := by
-  unfold someItems at h
-  obtain ⟨x,⟨tt,j⟩,hx,h⟩ := bind_inv h
-  obtain ⟨he,hg⟩ := hp _ _ _ hx
-  change tt = ts at he
-  subst tt
-  obtain ⟨ys,w,hw,h⟩ := bind_inv h
-  have hr i b u (h : test.run ⟨ts,i⟩ = .ok (b,u)) :
-      u.tokens = ts ∧ (if b then i = u.index else i = u.index) := by
-    obtain ⟨_,he⟩ := ht i
-    rw [he] at h
-    cases h
-    simp
-  obtain ⟨he,hs,_⟩ := many_series (sep := Eq) hr hp hw
-  cases h
-  exact ⟨he,by simp,.cons rfl hg hs⟩
-
 private theorem series_covers {α} {item : Nat → α → Nat → Prop}
     (hc : ∀ i x j, item i x j → ∃ s, Covers ts i j s)
     {xs} (h : Series Eq item i xs j) (hne : xs ≠ []) : ∃ s, Covers ts i j s := by

@@ -1,5 +1,5 @@
 theory NumberLaws
-  imports Lem_num
+  imports Lem_num_extra
 begin
 
 declare rationalPowInteger.simps [simp del]
@@ -58,10 +58,33 @@ lemma binary_power: "gen_pow (1 :: 'a::monoid_mult) (*) b n = b ^ n"
 lemma word_power: "(b :: 'a::len word) ^ n = of_nat (unat b ^ n)"
   by simp
 
+lemma digit:
+  "integerOfChar c =
+   (if 48 \<le> (of_char c :: int) \<and> (of_char c :: int) \<le> 57 then of_char c - 48
+    else failwith ''integerOfChar: unexpected character'')"
+  by (cases c; simp add: integerOfChar_def; split if_splits; simp)
+
+lemma helper:
+  "integerOfStringHelper (rev xs) =
+   foldl (\<lambda>n c. integerOfChar c + 10 * n) 0 xs"
+  by (induction xs rule: rev_induct) simp_all
+
+lemma signed_decimal:
+  "integerOfString s =
+   (if s \<noteq> [] \<and> hd s = CHR ''-'' then
+      - foldl (\<lambda>n c. integerOfChar c + 10 * n) 0 (tl s)
+    else foldl (\<lambda>n c. integerOfChar c + 10 * n) 0 s)"
+  by (cases s) (auto simp add: integerOfString_def helper simp del: rev.simps split: char.splits bool.splits)
+
+lemma malformed:
+  "integerOfString ''f?A1'' \<noteq> 5001"
+  by (simp add: integerOfString_def integerOfChar_def; presburger)
+
 ML \<open>
-  val laws = @{thms rational_power real_power binary_power word_power}
+  val laws = @{thms rational_power real_power binary_power word_power
+                     digit helper signed_decimal malformed}
   val _ = if forall (null o Thm.hyps_of) laws andalso null (Thm_Deps.all_oracles laws)
-          then () else error "hypothesis or oracle in power laws"
+          then () else error "hypothesis or oracle in number laws"
 \<close>
 
 end

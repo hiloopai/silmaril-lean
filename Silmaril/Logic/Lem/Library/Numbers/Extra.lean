@@ -48,6 +48,12 @@ theorem signed_iff (s : List UInt8) :
   rw [naturalOfString_eq]
   exact agrees_iff s
 
+theorem fixed_signed_iff (z : Int) (s : List UInt8) :
+    Decimal.isabelle z s = signed s (naturalOfString q r (magnitude s)) ↔
+      ∀ c ∈ magnitude s, Digit c ∨ ((unhex c % 10 : Nat) : Int) = z := by
+  rw [naturalOfString_eq]
+  exact fixed_iff z s
+
 theorem scalar_signed_iff (base : TypeModel) (s : List UInt8) :
     let failure := Adapter.Symbol.failwith.instanceValue base (fun _ => Scalar.integer)
       Fin.elim0 "integerOfChar: unexpected character".toUTF8.data.toList
@@ -66,6 +72,14 @@ example (z : Int) : Decimal.isabelle z [45] = 0 ∧ Decimal.isabelle z [] = 0 :=
 
 example : Decimal.isabelle 0 "f?A1".toUTF8.data.toList = 1 ∧
     Decimal.hol "f?A1".toUTF8.data.toList = 5001 := by decide +kernel
+
+/-- No choice of the value for one failed character match makes this
+string agree. HOL4 reads 'f' and '?' as different decimal residues. -/
+theorem malformed (z : Int) :
+    Decimal.isabelle z "f?A1".toUTF8.data.toList ≠ Decimal.hol "f?A1".toUTF8.data.toList := by
+  change Decimal.isabelle z [102, 63, 65, 49] ≠ Decimal.hol [102, 63, 65, 49]
+  rw [Ne, fixed_iff]
+  simp [magnitude, Digit, unhex]; omega
 
 abbrev intBinary : Scheme := ⟨0, binary Scalar.integer⟩
 def divT : Int → Int → Int :=

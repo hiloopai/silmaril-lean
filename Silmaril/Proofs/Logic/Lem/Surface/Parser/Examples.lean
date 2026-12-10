@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+import Silmaril.Logic.Lem.Surface.Parser.Literals.Thms
+import Silmaril.Logic.Lem.Surface.Parser.Patterns.Thms
 import all Silmaril.Logic.Lem.Surface.Defs
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
@@ -35,6 +37,8 @@ run_elab do
       ``chainRight_sound, ``chainRight_complete, ``length_source_iff, ``length_whole_iff,
       ``many_series, ``name_sound, ``path_sound, ``ty_sound, ``Covers.bounds,
       ``file_modules, ``parseFileNamed_output, ``parseFileNamed_modules, ``Series.modules_ordered,
+      ``Lexer.readStringBytes?_iff, ``Lexer.Stream.string_bytes, ``string_literal,
+      ``PatternSyntax.covers, ``pat_sound, ``atomicPats_sound, ``binding_sound,
       ``nested] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

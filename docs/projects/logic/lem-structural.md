@@ -202,9 +202,69 @@ applies to selected recursive declarations in a successful Standard
 link. Runtime tests of `partitionEither` do not themselves prove
 agreement with Isabelle's `sum_partition` on arbitrary lists.
 
+## Checks in the two native kernels
+
+The optional [native replay](../../../tests/lem/structural_native.py)
+fetches the same pin and asks Lem for all auxiliary propositions.
+Use either or both flags. Put Isabelle2026 on the path and supply a
+built checkout of [HOL4][holthe].
+
+```sh
+python3 tests/lem/structural_native.py --isabelle --hol4 /path/to/HOL
+```
+
+The script copies verbatim propositions into temporary checking
+theories and supplies proofs. The source files, generated definitions
+and propositions remain unchanged. The counts exclude locally stated
+comparison laws.
+
+| Prover | Source assertions proved | Emitted propositions proved, including assertions |
+| --- | --- | --- |
+| Isabelle2026 | 64 of 64 | 88 of 90 |
+| HOL4 | 64 of 64 | 86 of 89 |
+
+Both kernels prove the emitted option map and bind equations.
+For [partitionEither][part], Isabelle proves the emitted equation
+against the original [sum_partition][sum-part]. HOL4 uses the emitted
+recursive definition `SUM_PARTITION`. In each theory induction gives
+the pair of lists obtained by filtering on each tag and then taking
+its payload. This preserves order and duplicates. Separate theorems
+exercise all comparison branches and Function's curry and uncurry.
+
+The limitations of the emitted propositions are reproducible.
+
+* Both targets emit a total `fromJust_def_lemma`. Instead of asserting
+  it, each kernel proves that it holds exactly when the selector on
+  None agrees with `failwith` at the original message.
+* Isabelle rejects `isJust_def_lemma` because of the unparenthesized
+  negation after equality. The separate `just_agrees` proves the
+  Boolean identity. Isabelle proves `THE_spec` as emitted.
+* HOL4 rejects the empty binder in `eitherEqual_def_lemma`. The
+  separate `sum_eq` proves equality for the two equality methods.
+  The test also resolves `$THE` to `option$THE`, checks its scheme,
+  and observes the rejection of the predicate application in
+  `THE_spec`.
+
+Isabelle checks the six declaration bodies in individual theories
+above the pinned `LemExtraDefs.thy` and the emitted ordering type
+and class record. Proof skipping is disabled. Every inspected theorem
+has no hidden hypotheses, extra sort hypotheses, pending unification
+pairs, premises or transitive oracles. HOL4 builds the emitted Bool,
+Basic_classes, Function, Tuple and Maybe scripts. It checks the three
+Either definitions and the pinned failure definition in a separate
+[theory](../../../tests/lem/library/structural/native.sml).
+Each checked theorem has no hypotheses and an empty or disk tag.
+
+These checks do not build the full upstream theory imports, run the
+generated proof suggestions, or identify the kernels with Lean.
+There is no specialized Lean theorem transporting the Standard
+partition export to either native implementation.
+
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [meq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L35-L52
 [eeq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L39-L57
+[part]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L128-L158
+[sum-part]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L729-L739
 [the]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L36-L41
 [theopt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L1115-L1143
 [holthe]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L176-L180
