@@ -37,6 +37,10 @@ assert local : let Q = a in Q.inner.item
 
 #guard (evaluate [src, base]).toOption == some [true, true, false, true, true]
 
+-- The local value masks the longer qualified spelling even when that
+-- spelling would denote a valid imported record.
+#guard !(evaluate [("main.lem", src.2 ++ " assert hidden : let Q = false in Q.head.seen"), base]).isOk
+
 private def records := "type r 'a = <| tag : bool; value : 'a |>
   type s = <| label : bool |>
   let a = <| value = true; tag = false |> "

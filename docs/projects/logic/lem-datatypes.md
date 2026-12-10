@@ -100,7 +100,9 @@ private def sources : Elaboration.Sources := [("cell.lem", "
    extended library. For each built-in with numeric parameters,
    `initialEnv` checks the supplied profile and nominal identity.
    `Prepared.mixedBuiltins` supplies the same bindings for field
-   formation and ordinary signatures. Preparation uses the common dependency order, imports,
+   formation and ordinary signatures. Components sharing a built-in
+   must agree on the full profile, including parameter names.
+   Preparation uses the common dependency order, imports,
    module aliases and lexical scopes. It allocates carriers for the full set
    of files, including those to be linked later. It grants no value visibility.
    Given `hp : prepare t I files builtins E = .ok P`, `prepare_agrees hp`
@@ -163,7 +165,11 @@ private def sources : Elaboration.Sources := [("cell.lem", "
 - [`Step`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Defs.lean)
   requires child derivations through the common linker. Labels occupy a
   separate namespace. Dotted selection commits to the shortest value prefix,
-  then resolves field prefixes in the original scope. The checker verifies
+  then resolves field prefixes in the original scope.
+  [`Projects`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Paths.lean)
+  requires each shorter prefix to be absent. `FirstPrefix.tokens` and
+  `FirstPrefix.unique` prove the split preserves the entire path and
+  has only one possible result. The checker verifies
   a permutation of all supplied assignments. `Inputs.observe` and
   `observe_after` specify the new value of each field and preservation of
   every omitted field. `Inputs.unique` proves these equations determine
