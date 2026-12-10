@@ -154,3 +154,25 @@ The candidate is narrower than snapshot INTO. For example, the integrated
 checker withholds a verdict on indexes, freelists and overflow. The test
 uses its two-table stock fixture and compares with plain SQLite VACUUM
 on a disposable copy. No command publishes this candidate in place.
+
+## Candidates from the whole-image checker
+
+[WholePlan.prepare](../../Silmaril/Formats/Sqlite/Vacuum/WholePlan/Defs.lean)
+is an additive pure API for ordinary rollback images. It takes a trusted
+`Integrity.Report.Schema`, source bytes and per-tree limits. Each
+`Verified` carries the successful scan of its actual bytes, an exact
+`WholeImage.run schema file .full .unlimited limits = .ok ⟨[], 0⟩`
+and a successful projection from that same scan. The projection binds
+each raw catalog row to its interpreted declaration, family and current
+root. It retains in-order raw contents without a second tree walk.
+`Verified.logical` uses the shared full predicate. `Candidate.preserved`
+separately requires `InPlace.Transition` across the decoded projections.
+A moved root is permitted. A changed row, even with two clean integrity
+reports, is refused. Stops and nonempty reports retain their types.
+
+The [checker scope](../../Silmaril/Formats/Sqlite/Integrity/WholeImage/README.md)
+includes restricted ascending integer/NULL indexes and spilled payloads.
+The supplied DDL interpretation, names and constraint semantics are trusted.
+This API has no command or file publisher. Its scratch regression compares
+the candidate with pinned SQLite in-place VACUUM and exercises a stale
+index, a changed valid payload, an unknown declaration and a resource stop.

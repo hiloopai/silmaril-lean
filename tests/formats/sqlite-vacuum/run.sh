@@ -405,4 +405,5 @@ SELECT id,typeof(y),hex(y) FROM u ORDER BY id;
 SQL
 done
 diff -u "$scratch/candidate.obs" "$scratch/inplace-ref.obs"
+python3 -I tests/formats/sqlite-vacuum/whole_plan.py "$shell"
 echo "sqlite-vacuum regression ok"
