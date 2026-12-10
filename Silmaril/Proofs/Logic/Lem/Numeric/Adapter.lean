@@ -14,6 +14,33 @@ variable {T : TypeModel} {w : Frame} {v : World} {s : Scope} {x : String}
   {rhs : Surface.Expr} {ns : Namespace} {path : Surface.Path} {sizes : List Nat}
   {args : List (Core.Ty 0)} {a : Core.Ty 0}
 
+private theorem vector_key {w : Elaboration.World} {ns ps ls Γ T r sp x xs hint δ go u} (o : Operations T w r)
+    (h : o.hookKeys ns ps go ls Γ δ ⟨sp, .vector (x :: xs)⟩ hint = some (.ok u)) :
+    ∃ k : TupleShape.Key u.1, Group w ns ps ls Γ δ (.vector (x :: xs)) k.val := by
+  simp only [Operations.hookKeys, Option.map_eq_some_iff, ↓reduceIte] at h
+  obtain ⟨_ | v, _, eq⟩ := h <;> simp only [Except.bind] at eq
+  · cases eq
+  · split at eq <;> cases eq
+    obtain ⟨k, _⟩ := Option.isSome_iff_exists.mp ‹_ = true›
+    exact ⟨k.val, k.property⟩
+
+/-- An ambiguous nonempty literal has one valid element key at every
+position, including when the vector is never consumed by a family. -/
+theorem vector_agreement {w : Elaboration.World} {ns ps ls Γ T r sp x xs hint δ go u} (o : Operations T w r)
+    (h : o.hookKeys ns ps go ls Γ δ ⟨sp, .vector (x :: xs)⟩ hint = some (.ok u))
+    (amb : ¬ TupleShape.clear u.1) :
+    ∃ k, TupleShape.Valid k ∧ u.1 = Vector.vec (TupleShape.lower k) (x :: xs).length ∧
+      ∀ i, Group w ns ps ls Γ δ ((x :: xs).get i).val k := by
+  obtain ⟨⟨k, valid, eq⟩, seen⟩ := vector_key o h
+  cases seen with
+  | shared g =>
+    cases g with
+    | clear hc => exact (amb (eq ▸ (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2.symm ▸ hc)).elim
+  | vector _ hz =>
+    have name : vectorHead.name ≠ "#tuple" := by decide
+    exact ⟨_, (TupleShape.valid_named name _ _).mp valid 0,
+      eq.symm.trans (TupleShape.lower_named name _ _), hz⟩
+
 theorem atKey {D : Core.TypeModel} {k : Key} {f : Family v.frag}
     (u : Imported v ns path sizes args a) (hd : v.types = D)
     (key : ns.Resolves (components path) k) (found : v.familyAt k = some f) :

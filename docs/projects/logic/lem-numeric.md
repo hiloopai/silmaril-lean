@@ -388,6 +388,50 @@ derivation. It handles size parameters absent from the type.
 | `Body.eval` | For that realization, every admitted size, type environment and ordered dictionary tuple gives the direct symbolic value of the body after uncurrying the installed symbol. |
 | `AtUse.denotes`, `Applies.denotes` | At a checked symbolic occurrence or ordinary call, the independent class semantics specifies exactly the evaluated value. This uses the adapted world's data law, the visible factory table and the lexical dictionaries. |
 
+### Tuple grouping in numeric calls
+
+A flat triple and a pair ending in a pair can have the same Core
+carrier. Their source arities can select different instances. For
+example, given a family with plain type `vector 'a ''w -> 'a -> bool`,
+`f [|flat|] nested` must fail even when there is no class constraint.
+The same element grouping is required at all positions of a nonempty
+literal, even in an unused local binding.
+
+- [`Operations.vector_agreement`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
+  recovers a valid common element key at every position of a successfully
+  checked nonempty vector whose carrier has ambiguous grouping.
+  [`readGroup`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Grouping.lean)
+  extends the common reader with vectors, strictly bounded indexing and
+  half-open slicing. Both access forms preserve the element key.
+- [`Calls.hookKeys_sound`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Call.lean)
+  and [`Constrained.expressionKeys_sound`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Call.lean)
+  yield an [`Application`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Spine.lean)
+  for the exact syntax, term and local keys on success. The identifier
+  rule alone cannot recover the surrounding application. This certificate
+  relates the original operands in order to the selected reference and to
+  the premises justified by the common checker.
+- `InstanceKeys.inst.fits` and `determined` constrain every occurrence
+  of each parameter to the same key. The unspecialized plain type at
+  the chosen size must itself have unique grouping.
+- [`Application.denotes`, `PlainHead.denotes` and `Constrained.Selection.native`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Application.lean)
+  characterize the value in every environment. For a fixed selection
+  the original factory trees determine the dictionary values.
+  `Constrained.Signature.invoke_denote` identifies application of those
+  dictionaries to the native family with invocation of the admitted
+  Core symbol at the substituted types. The choice of factory remains
+  local to the call.
+
+The key judgments are relative to the supplied lexical keys. Search
+can reject a valid call with an unknown grouping. An empty vector
+supplies no element key. The unkeyed qualified import rejects ambiguous
+class goals. A plain typed import specifies Core types and has no
+dictionary choice. The common result reader can still reject ambiguous
+vector-valued or family-valued subexpressions under an expected key.
+[Source regressions](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/KeyTests.lean)
+exercise both target selections with separate provider and caller files.
+
+### Dictionaries in symbolic bodies
+
 Dictionary search inside a symbolic body can use a sample assignment only
 after proving that the wanted type agrees at **every** admitted assignment.
 For a varying sized nominal head, [`default_priority`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Default.lean)
@@ -487,13 +531,14 @@ upstream acceptance or generated target code.
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Adapter.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Examples'
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
-lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.KeyTests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Matrix +Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Application
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Matrix
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 python3 -B tests/lem/numeric.py
