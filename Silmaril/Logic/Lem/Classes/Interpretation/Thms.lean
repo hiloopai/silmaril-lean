@@ -35,6 +35,19 @@ theorem Translates.eval_iff {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source 
   have hd := Proofs.denotes hm h ρ
   exact ⟨fun h' => h'.unique hd, fun he => he.symm ▸ hd⟩
 
+theorem Translates.retained {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a}
+    {u : Term F Δ a} {ts : List (Entry F)} (h : Translates ops rs r b t u)
+    (hs : Retains rs ts t) : Translates ops ts r b t u :=
+  Proofs.retain h hs
+
+/-- Two insertions into the same resolved body agree when every
+previously selected tree at a use site remains selected. -/
+theorem Translates.agree {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a}
+    {u v : Term F Δ a} {ts : List (Entry F)} (h : Translates ops rs r b t u)
+    (hv : Translates ops ts r b t v) (hs : Retains rs ts t)
+    (hm : M.reduct ops = Data.model) (ρ : Env δ Δ) : u.eval M δ ρ = v.eval M δ ρ :=
+  (hv.eval_iff hm ρ _).mp (((h.retained hs).eval_iff hm ρ _).mpr rfl)
+
 variable {B : Backend F} {q : Qualified} {e : Inference.Expr (source F) 0}
 
 theorem Implements.denotes {v : Body F q.lower} (h : Implements B q e v) (hm : M.reduct B.data = Data.model) :

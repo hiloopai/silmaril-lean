@@ -50,13 +50,29 @@ def proposedClass (ns : Namespace) (fuel : Nat) : Source.Lookup := fun path => d
   let c ← (Source.readClassIn (ns.overlay owner) fuel k.dropLast ⟨path.root.span, d⟩).toOption
   return c.val
 
+/-- An active inline binding can replace a locally defined overload,
+including via its declared ASCII spelling. Its canonical entry survives. -/
+def replacement (s : Scope) : Surface.DeclNode → Option (Elaboration.Key × Surface.Expr)
+  | .value (.inline _ b) => do
+    let (x, rhs) ← Elaboration.bindingRhs b
+    let k ← s.exports.values.lookup x.val
+    let primary ← k.getLast?
+    guard (s.key primary == k && s.defined.contains primary && overloaded s.exports [x.val])
+    return (k, rhs)
+  | _ => none
+
+def alternative (k : Elaboration.Key) : Elaboration.Key :=
+  k.dropLast ++ ["#inline:" ++ k.getLastD ""]
+
+def replacementNames (k : Elaboration.Key) : Publication := { subjects := [alternative k] }
+
 /-- Leave ordinary specifications and their bodies to the shared checker.
 Unspecialized uses of an overload may need generalization. -/
 def handles (s : Scope) (d : Surface.Decl) (fuel : Nat) : Bool :=
   match d.val with
   | .classDef .. | .instanceDef .. => true
   | .spec _ _ ty => !(Source.predicates ty).isEmpty
-  | _ => (binding d.val).any fun (x, rhs) =>
+  | _ => (replacement s d.val).isSome || (binding d.val).any fun (x, rhs) =>
       if (s.pending.lookup x.val).isSome then
         (s.visible.symbols.sources.lookup (s.key (qualifiedTag x.val))).isSome
       else !s.defined.contains x.val && implicitUse s.visible fuel rhs == some true
@@ -71,8 +87,10 @@ def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) (fuel : Nat) : Chec
   | .spec x ascii ty => do
     let a ← Source.signatureIn s.visible (proposedClass s.visible fuel) fuel ty
     return signatureNames x.val ascii a
-  | _ => match binding d.val with
-    | none => reject d.span "unsupported qualified binding"
-    | some (x, _) => .ok (definitionNames x.val)
+  | _ =>
+    if let some (k, _) := replacement s d.val then .ok (replacementNames k)
+    else match binding d.val with
+      | none => reject d.span "unsupported qualified binding"
+      | some (x, _) => .ok (definitionNames x.val)
 
 end Silmaril.Logic.Lem.Classes.Adapter

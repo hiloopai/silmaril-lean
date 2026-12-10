@@ -29,7 +29,7 @@ private theorem installs_notes {t s d info p n} (h : Installs t w s d info p v n
     (hw : w.rules = some r) (hv : v.rules = some r) : v.notesFor hv = w.notesFor hw := by
   cases h with
   | cls _ _ _ _ hs => exact projection_notes hs hw hv
-  | instanceDef | specification | value => rfl
+  | instanceDef | specification | replacement | value => rfl
 
 theorem read_step {t D s d info p n} (i : Component (rules t) r D)
     (hr : w.rules = some r) (f : Extension w v) (h : Installs t w s d info p v n) :
