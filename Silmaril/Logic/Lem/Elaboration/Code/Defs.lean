@@ -97,8 +97,14 @@ def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Pro
   ∃ (w : World) (i : CheckedInstallation w s d p) (f : Extension i.world v),
     (∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
       v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1) ∧
-    ∀ a ∈ p.aliases, ((w.lookup a.2).isSome ∨ a.2 ∈ p.values.map s.key) ∧
-      ∃ c, i.world.lookup a.2 = some c ∧ v.lookup a.2 = some (c.map f.hom)
+    (∀ x ∈ p.families, w.familyAt (s.key x) = none ∧ ∃ b, i.world.familyAt (s.key x) = some b ∧
+      v.familyAt (s.key x) = some (b.map f.hom) ∧
+      ∀ sig ∈ s.pendingFamilies.lookup x, sig.profile = b.profile) ∧
+    ∀ a ∈ p.aliases,
+      (((w.lookup a.2).isSome ∨ a.2 ∈ p.values.map s.key) ∧
+        ∃ c, i.world.lookup a.2 = some c ∧ v.lookup a.2 = some (c.map f.hom)) ∨
+      (((w.familyAt a.2).isSome ∨ a.2 ∈ p.families.map s.key) ∧
+        ∃ b, i.world.familyAt a.2 = some b ∧ v.familyAt a.2 = some (b.map f.hom))
 
 /-- A source occurrence handled by the policy, including its publication
 and the evidence for the resulting typed world. -/

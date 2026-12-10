@@ -6,6 +6,12 @@ by applying `Trueprop` and binding its locals. A nonrecursive definition
 becomes a named equation. These outputs can be inspected without running
 a model. The semantics uses the existing full-function HOL models.
 
+For [native Isabelle/HOL object terms and a parsed equality proof](isabelle-hol.md),
+use `Lem.ToIsabelle.Boolean`. It compiles resolved Bool operations
+without user constants. `Inlined.compare` proves agreement with the
+general compiler described here. The native theory admits the same
+standard models as the four-rule presentation used below.
+
 ## Use the shallow API
 
 Import [`Isabelle.HOL.Shallow.Thms`](../../../Silmaril/Logic/Isabelle/HOL/Shallow/Thms.lean).
@@ -326,13 +332,15 @@ backend-specific. The Lean binding retains the qualified source identity.
 
 ## Fidelity limits
 
-The compiler starts with typed Core. The two source examples use the
+The general compiler starts with typed Core. The import and relation examples use the
 file linker and the separate hook for inductive declarations. Parity and
 Peano multiplication start from typed groups. These examples do not
 verify Isabelle's function or inductive packages, the whole Lem front
 end or the Isar generator.
-Opaque types receive no Isabelle library laws. The symbol for choice and
-the encodings of Boolean operations come from the HOL Light object language.
+Opaque types receive no Isabelle library laws. The
+[native object API](isabelle-hol.md#what-the-theory-presents) explains
+which definitions are shared with HOL Light, the distinct expansion of
+conjunction, and the use of selection on the unique conditional branch.
 
 The [Pure kernel](https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/Pure/thm.ML)
 checks certified terms, performs conversion and tracks sorts. The Lean

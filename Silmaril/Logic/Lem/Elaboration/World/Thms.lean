@@ -74,4 +74,25 @@ theorem Extension.inlineAt {k : Key} (f : Extension w v) (b : SavedBody w.runtim
     ∃ c, v.inlineAt k = some c ∧ c.expansion = b.expansion.map f.hom :=
   Proofs.alternate f b h safe
 
+theorem mapFamilies_lookup {F G} (f : Hom F G) (xs : FamilyTable F) (k : Key) :
+    (mapFamilies f xs).lookup k = (xs.lookup k).map (·.map f) :=
+  Proofs.family_map f xs k
+
+theorem World.install_family (p : Primitives w) {k a} (fresh : w.familyAt k = none)
+    (named : p.families.lookup k = some a) :
+    (w.install p).familyAt k = some (a.map Hom.right) := by
+  unfold World.familyAt at fresh
+  simp [World.familyAt, World.install, World.batch, List.lookup_append, mapFamilies_lookup, fresh, named]
+
+/-- Every previously admitted assignment remains available at its original key. -/
+theorem Extension.family {k : Key} (f : Extension w v) {b : Numeric.Family w.frag}
+    (h : w.familyAt k = some b) : v.familyAt k = some (b.map f.hom) :=
+  Proofs.family f b h
+
+theorem Extension.family_eval (f : Extension w v) (b : Numeric.Family w.frag)
+    (ν : Numeric.Assignment b.lengths) (ok : Numeric.Satisfies b.scheme.ranges ν)
+    (δ : TyEnv b.arity) :
+    v.runtimeAt f.types_eq _ ((b.map f.hom).symbol ν ok) δ = w.runtime _ (b.symbol ν ok) δ :=
+  @Numeric.Family.eval_map _ _ w.types b f.hom _ _ f.runtime_reduct ν ok δ
+
 end Silmaril.Logic.Lem.Elaboration

@@ -51,8 +51,9 @@ theorem definitions (files : Files target reg w fs out v) (h : Job.definition k 
 
 private theorem installed {s d p} (i : CheckedInstallation w s d p)
     (ok : p.provided s w i.world) (tail : Extension i.world z) : Installed z s d p := by
-  obtain ⟨vals, names⟩ := Bool.and_eq_true_iff.mp ok
-  refine ⟨w, i, tail, ?_, ?_⟩
+  obtain ⟨supplied, names⟩ := Bool.and_eq_true_iff.mp ok
+  obtain ⟨vals, sized⟩ := Bool.and_eq_true_iff.mp supplied
+  refine ⟨w, i, tail, ?_, ?_, ?_⟩
   · intro x hx
     have g := List.all_eq_true.mp vals x hx
     simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at g
@@ -63,11 +64,24 @@ private theorem installed {s d p} (i : CheckedInstallation w s d p)
       intro sig hs
       have hp : s.pending.lookup x = some sig := hs
       simpa [hc, hp] using g.2
+  · intro x hx
+    have g := List.all_eq_true.mp (Bool.and_eq_true_iff.mp sized).2 x hx
+    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at g
+    cases hc : i.world.familyAt (s.key x) with
+    | none => simp [hc] at g
+    | some c =>
+      refine ⟨g.1, c, rfl, tail.family hc, ?_⟩
+      intro sig hs
+      have hp : s.pendingFamilies.lookup x = some sig := hs
+      simpa [hc, hp] using g.2
   · rintro ⟨x, k⟩ hx
     have g := List.all_eq_true.mp names (x, k) hx
     simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at g
-    obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp g.2
-    exact ⟨g.1, c, hc, lookup tail _ _ hc⟩
+    rcases g with g | g
+    · obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp g.2
+      exact .inl ⟨g.1, c, hc, lookup tail _ _ hc⟩
+    · obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp g.2
+      exact .inr ⟨g.1, c, hc, tail.family hc⟩
 
 private theorem code_installs {s d p jobs} (code : Code w jobs v) (tail : Extension v z)
     (h : Job.install s d p ∈ jobs) : Installed z s d p := by

@@ -1,0 +1,182 @@
+# Defined Lem developments
+
+Use [`Silmaril.Logic.Lem.Development`](../../../Silmaril/Logic/Lem/Development.lean)
+to reason about assertions in a linked environment. In [Core](lem-core.md), a
+model can assign independent meanings to all the declared symbols. In a
+development, the equation of each ordinary definition constrains that
+assignment. For example, over an open import the following file has a
+consequence from `B.p` to `B.q`.
+
+```lem
+import A
+val x : bool
+let x = A.input false
+assert p : A.input false
+assert q : x
+```
+
+[`Examples.Linked.verified`](../../../Silmaril/Logic/Lem/Development/Examples/Linked/Thms.lean)
+proves successful parsing and linking with an explicit interface for `A`.
+The [proof](../../../Silmaril/Proofs/Logic/Lem/Development/Linked.lean)
+checks the resulting environment and both named assertions by kernel conversion.
+The import contract permits either the constant true function or the identity.
+With the first implementation the premise holds. With the second the goal
+fails. The HOL proof uses the definition of `x` and equality modus ponens.
+
+The [closed example](../../../Silmaril/Logic/Lem/Development/Examples/Source.lean)
+uses two files in reverse dependency order. The definition `A.x = id true`
+establishes `B.p`, and an internal HOL certificate gives `B.q`. Both hold
+for every nominal type model. The separate [open term example](../../../Silmaril/Logic/Lem/Development/Examples/Thms.lean)
+has a conclusion universally quantified over a free Boolean. It also gives a
+countermodel if the defined symbol is assigned independently.
+
+## What the institution remembers
+
+A [signature](../../../Silmaril/Logic/Lem/Development/Defs.lean) pairs the
+linker's resolved `World` with a `Contract`. The contract has an import
+predicate and a presentation of HOL laws in the [induced sequent family](lem-targets.md).
+A model is a Core interpretation satisfying both. Model arrows are equalities.
+A sentence is a typed Core Boolean term closed over **all** its pointed type
+assignments and local environments. Carriers live in Lean's `Type`, include a
+distinguished element and use full function spaces. The model of nominal
+type operators can vary. There is no parametricity requirement on primitives.
+
+[`linked`](../../../Silmaril/Logic/Lem/Development/Source/Defs.lean) reads
+the checked extension history of an existing [file build](lem-elaboration.md).
+It pushes old laws forward, pulls import predicates back, and adds the equation
+of each fresh definition or the contract of each installed primitive batch.
+`append_contract` permits continuing from checked imports without replay.
+Notes and changes to a preferred inline expansion leave the original
+definitions, contracts and canonical symbols intact. `saved_holds` validates
+a saved body at the designated runtime. For a broader contract,
+`body_equation_iff` gives the separate equality to check in each model
+before using that replacement. In `Examples.Open.alternate_fails`, an
+inline body returning true agrees with the designated input but disagrees
+with the admitted identity function at false.
+`named` closes precisely the term of the claim returned by `Build.claim?`.
+`named_origin` locates it in an active declaration of the input files.
+`Claim.lowers` supplies the derivation in the claim's frozen scope. An
+assertion, lemma or theorem label by itself contributes no law.
+
+An embedding injects symbols at each scheme, preserves canonical keys and
+the data/list links, carries laws forward and respects imports under reduct.
+The functor to presentations is faithful on these embeddings. Reduct keeps
+the nominal model and reads the old symbols through the embedding.
+`Embedding.satisfaction` commutes with assertion renaming. `after_definition`
+preserves the name and value of a body at every assignment after further
+linking. For every ordinary definition job, `presents` returns a witness
+to the checked lowering of that right-hand side and membership of its
+translated equation in the final presentation.
+File visibility and source provenance remain in the build evidence.
+A manually supplied contract is a specification and can be inconsistent.
+
+## Which models expand?
+
+| Extension or contract | Exact scope |
+| --- | --- |
+| [Ordinary definitions](../../../Silmaril/Logic/Lem/Development/Definitions/Thms.lean) | `definition_iff` compares the whole table at the declared scheme, including phantom parameters. `define_image` and `define_unique` identify the existing definition extender as the unique solution over each admitted old model. |
+| [Stock linker](../../../Silmaril/Logic/Lem/Development/Source/Thms.lean) | `stock_bijective` allows an arbitrary starting contract when adapter rules are absent. `closed_models` fixes the stock primitives and ranges over all nominal interpretations. |
+| Designated adapter runtime | `pinned_models` and `pinned_bijective` start with the singleton runtime. Installation uses the batch's proof that its implementation equals its reference. `adapted_valid` reduces validity to `Claim.run = true` in this one model. `named_result` accepts a proved lookup in the linker's list of runtime results. |
+| [Relational imports](../../../Silmaril/Logic/Lem/Development/Primitives/Thms.lean) | For a relation `R M v` between the old interpretation and a fresh table, the reduct image is exactly the admitted `M` with some such `v`. A unique table gives unique expansion. `pinned_image` shows that one pinned step covers at most the designated old runtime. |
+| [Recursive groups](../../../Silmaril/Logic/Lem/Development/Recursive/Thms.lean) | `solutions` checks the actual clauses with the generated builtins fixed. Totality at every type assignment implies unique expansion. A successful structural check supplies the executable witness. Equations alone do not prove termination. |
+
+`Covers` gives a sufficient stepwise condition on a whole history. Surjective
+reduct gives preservation **and reflection** of old consequences. To refute
+the consequence of false from no assumptions, use `consistent` with a
+witness such as `closedModel` or `adaptedModel`.
+
+To [validate a reinterpretation](../../../Silmaril/Logic/Lem/Development/Primitives/Reinterpret.lean)
+across different carriers, `CoversInstances` checks representations of the
+instances used by a sentence. They respect application, Boolean truth and the
+linked primitive slots. In the [token example](../../../Silmaril/Logic/Lem/Development/Examples/Token.lean)
+the new implementation uses `ULift Bool`, reverses the bit and changes the
+reader accordingly. Two slot checks suffice. `reinterpret` first eliminates a batch of definitions.
+For consequence, `entails_of_represented` requires one reference model per
+candidate. It transports all premises to that reference and the goal back.
+A rule justified only in the designated runtime still needs independent
+validation if used with other primitive interpretations.
+
+The [shallow Lem notation](lem-shallow.md) returns a native goal indexed
+by a build and canonical key. `native_iff` identifies the named assertion
+and transfers either a proof or a refutation. For example, the client
+of the imported polymorphic composition operator has both kinds of result.
+
+```lean
+module
+public import Silmaril.Logic.Lem.Development.Source.Thms
+public import Silmaril.Logic.Lem.Shallow.Examples
+
+open Silmaril.Logic.Lem Development
+open Shallow.Examples (project yes no yes_holds no_false)
+
+example : (plain.room (adapted project.development)).Entails ∅ (assertion yes.claim) :=
+  (native_iff yes).2.mp yes_holds
+
+example : ¬ (plain.room (adapted project.development)).Entails ∅ (assertion no.claim) :=
+  fun h => no_false ((native_iff no).2.mpr h)
+```
+
+A [checked source recursion group](lem-recursion.md) supplies `q.group`
+and a structural proof `q.checked`. Apply `checked_admitted q.group
+q.checked` to its admitted imports. The group certificate also supplies
+the totality premise in `recursive_expansion`.
+
+## Targets and proof assumptions
+
+[`Target.lower`](../../../Silmaril/Logic/Lem/Development/Targets/Defs.lean)
+lifts an existing Core comorphism. It keeps the target sentences and admits
+exactly the target models whose reduct satisfies the development contract.
+`Target.expansive_iff` characterizes coverage by inclusion of the admitted
+source interpretations in the original reduct image. `Target.borrow` allows
+additional ambient target facts if each admitted premise model has a single
+expansion satisfying them all.
+
+The [instances](../../../Silmaril/Logic/Lem/Development/Targets/Instances.lean)
+give equivalence of semantic consequence for [HOL](lem-targets.md),
+[HOL4](logic-hol4.md) with a vocabulary supply, and
+[Isabelle/HOL](lem-isabelle.md). Each result uses coherent components or
+linked tables. There is no assertion of coverage of independent backend
+models or of proof completeness.
+
+```lean
+module
+public import Silmaril.Logic.Lem.Development
+public import Silmaril.Logic.Lem.Development.Examples.Thms
+
+open Silmaril.Logic.Lem
+open Development Development.Examples.Open
+
+example : (hol.I.obj env).Entails
+    (ToHOL.sentence '' {premise}) (ToHOL.sentence conclusion) :=
+  (hol_entails env _ _).mp consequence
+
+example : ¬ (Core.plain.room env.frag).Entails {premise} conclusion :=
+  definition_needed
+```
+
+[Finite proof transfer](../../../Silmaril/Logic/Lem/Development/Targets/Certificates.lean)
+uses the existing kernels. `Sequents.of_hol` and `Sequents.of_isabelle`
+require a validated conclusion and hypotheses that are either presented
+laws at the same binding or structurally linked premises. The Isabelle
+proof uses the declared HOL axiom package. `of_hol4` checks the emitted slots
+and requires hypotheses valid at every induced assignment of each admitted
+premise model. `certificate` accepts the linker's sorted HOL proofs.
+
+The [graph](../../../Silmaril/LogicGraph/Consequence/Lem/Development/Defs.lean)
+registers `logic.lem.development`, three restricted target institutions,
+their rooms and model-expansive comorphisms. The corridor from the bare
+Core room preserves consequence. Its failure to reflect consequence is
+registered at the open example.
+
+## Reproduce and interpret the checks
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.LogicGraph.Consequence.Coverage.Defs'
+```
+
+These semantic statements concern successfully linked Core terms with the
+given rules and model obligations. They do not certify unspecified adapters,
+all Lem syntax, the upstream compiler or external prover binaries. The
+[pinned compiler replays](lem.md) compare selected inputs, environments and
+emission results. Such finite checks establish neither universal semantic
+agreement nor coverage of alternative primitive implementations.
