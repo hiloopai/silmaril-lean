@@ -3,6 +3,8 @@
 Two translations of [abstract Forth](forth.md) use the same
 [Forsp transition system](../../../Silmaril/Calculi/Forsp/Spec.lean).
 They answer different questions about the primitive set.
+See the [shared core guide](../../../Silmaril/Calculi/Forsp/README.md)
+for the reference profile and its limits.
 
 | Source | Target | Guarantee |
 | --- | --- | --- |
@@ -85,6 +87,8 @@ extends the reference environment with nine closures whose bodies use only
 `ROT` has body `$a $b $c ^b ^a ^c` in reader notation. Local bindings
 disappear on return. Retrieval never forces the cell, even if it is a
 primitive, a closure, or a symbol named `quote`.
+The target spellings of `2DUP` and `2DROP` are `two-dup` and `two-drop`.
+The pinned C reader treats a nonzero numeric prefix as a number.
 
 [`Reference.bounded` and `Reference.eval_iff`](../../../Silmaril/Calculi/Forth/Reference/Thms.lean)
 cover every input stack and world. The bound allows two transitions to
@@ -94,6 +98,8 @@ ambient environment and world. Underflow is compared without the error
 store. The code is represented directly as objects with structural labels.
 No allocation or identity test occurs. The source name type is empty, so
 this theorem covers neither user dictionary calls nor conditionals.
+The pinned C executable aborts on short stacks. The Lean reference handler
+returns a structured underflow fault.
 
 ## Check
 
@@ -106,5 +112,5 @@ The [executions](../../../Silmaril/Calculi/Forth/Embedding/Examples.lean)
 cover recursive factorial, mutual recursion, shadowing, faults, suspension
 and a closure moved as data. For the reference distinction between
 resolution, forcing and retrieval, see [xorvoid's article](https://xorvoid.com/forsp.html),
-the [C evaluator](https://github.com/xorvoid/forsp/blob/0c2a5c3eb5029b262b2696f89cc5f5bd9a8910e3/forsp.c)
+the [C evaluator](https://github.com/xorvoid/forsp/blob/8b81fba32cb1036170f268f0b9131eddfdfecb65/forsp.c)
 and [stack-word examples](https://github.com/xorvoid/forsp/blob/0c2a5c3eb5029b262b2696f89cc5f5bd9a8910e3/examples/forsp.fp).

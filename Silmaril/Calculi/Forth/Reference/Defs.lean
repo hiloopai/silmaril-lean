@@ -38,8 +38,8 @@ def name : StackOp → String
   | .rot => "rot"
   | .nip => "nip"
   | .tuck => "tuck"
-  | .twoDup => "2dup"
-  | .twoDrop => "2drop"
+  | .twoDup => "two-dup"
+  | .twoDrop => "two-drop"
 
 def env : Forsp.Env String Int64 Prim :=
   let ops : List StackOp := [.dup, .drop, .swap, .over, .rot, .nip, .tuck, .twoDup, .twoDrop]
