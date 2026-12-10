@@ -32,10 +32,10 @@ theorem library_slots : (binding (curryCert true).term).refs = [pairRef true] :=
 theorem client_slots : (binding (testCert true).term).refs = [curryRef true, pairRef true] := by lem_rfl
 theorem claim_slots : (binding (claimCert true).term).refs = [testRef true] := by lem_rfl
 
-private theorem library_lookup :
+theorem library_lookup :
     (table true).find (((curryFields true).take 4).drop 2) (curryRef true).type = some (curryRef true) := by lem_rfl
 
-private theorem client_lookup :
+theorem client_lookup :
     (table true).find (((testFields true).take 4).drop 2) (testRef true).type = some (testRef true) := by lem_rfl
 
 /-- Only the three remaining schemes matter. Interpret them by pairing,
@@ -49,8 +49,7 @@ def operations : @Model (world true).types (world true).frag :=
     else fun δ => (s.body.denote δ).point
 
 def agrees (K : @Model (world true).types (world true).frag) (r : Ref (world true).frag 0) : Prop :=
-  letI := (world true).types
-  r.eval K Fin.elim0 = r.eval (world true).runtime Fin.elim0
+  slotAgrees (world true) K r
 
 theorem tuple_model : agrees operations (pairRef true) := by unfold agrees; lem_rfl
 theorem library_model : agrees operations (curryRef true) := by unfold agrees; lem_rfl

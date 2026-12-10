@@ -12,6 +12,16 @@ open Lists
 
 example : Directives.Linker.Output.moduleName .hol "ABC-x-Y" = "abc_x_Y" := by decide +kernel
 
+-- Even when a parameter is absent from the result type, an equation
+-- at one substitution cannot discharge the other occurrence.
+private def phantom : Core.Fragment := ⟨fun _ => Unit⟩
+private def instanceAt (A : Core.Ty 0) : Core.Ref phantom 0 := ⟨⟨1, .bool⟩, (), fun _ => A⟩
+private def identities : phantom.SymbolEq := fun _ _ _ => some ⟨rfl⟩
+
+example : (instanceAt .bool).type = (instanceAt .nat).type ∧
+    Equation.covers identities [instanceAt .bool] [instanceAt .bool] ∧
+    Equation.covers identities [instanceAt .bool] [instanceAt .nat] = false := by decide +kernel
+
 -- A different selection, an unbound index, missing or ambiguous
 -- occurrences, trailing symbols and a substituted proposition.
 #guard [false, true].all fun isa =>
@@ -49,7 +59,10 @@ run_elab do
       ``Curry.swap_rejected, ``Curry.reverse_rejected, ``Curry.self_rejected, ``Curry.instance_rejected,
       ``Curry.distinctCert, ``Curry.holDistinct, ``Curry.wrong_name, ``Curry.expansion_needed, ``Curry.matches_iff,
       ``Curry.holds, ``Curry.hol4_model, ``Curry.hol4_claim, ``Curry.hol4_witness,
-      ``Curry.isabelle_model, ``Curry.isabelle_claim] do
+      ``Curry.isabelle_model, ``Curry.isabelle_claim,
+      ``imports_eq_mixedTable, ``mixedSymbolEq, ``Equation.covers_subset, ``Equation.holds_iff, ``Equation.discharge,
+      ``Checked.mixedStep, ``Checked.inlineStep, ``Curry.hol_wrong_instance, ``Curry.hol_forward_rejected,
+      ``Curry.isa_wrong_instance, ``Curry.isa_forward_rejected, ``Curry.hol4_equations, ``Curry.isabelle_equations] do
     for ax in ← Lean.collectAxioms decl do
       unless allowed.contains ax do throwError "{decl} depends on unapproved axiom {ax}"
 

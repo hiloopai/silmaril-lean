@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Thms
-public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Thms
+public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback
 
 /-! # Native references in an elaborated HOL4 term -/
 
@@ -14,14 +14,17 @@ variable {O : HOL4.TypeOps} {p : Mapping.Plan} {w : Elaboration.World}
   {B : HOL4.FromLem.Library O} {S : HOL4.Signature O}
 
 /-- Use precisely the kernel identities of the mixed translation. -/
-def mixedName : {s : Scheme} → Basic.Lowering.Target p w B S s → Elaboration.Key
-  | _, .named r => [r.route.target.thy, r.route.target.name]
-  | _, .equality .. => ["min", "="]
-  | _, .pair _ => let q := (Basic.Product.comma (O := O)).key; [q.thy, q.name]
+def mixedName {s : Scheme} (c : Basic.Lowering.Target p w B S s) : Elaboration.Key :=
+  [c.name.thy, c.name.name]
 
 def mixedTable (rs : List (Ref (Basic.Lowering.fragment p w B S) 0)) :
     ImportsTable (Basic.Lowering.fragment p w B S) :=
   ⟨fun r => mixedName r.sym, rs⟩
+
+/-- A caller may resolve instances with the HOL4 assertion reader and
+use that same table for definitions and claims. -/
+theorem imports_eq_mixedTable (ids : w.Identities) (rs : List (Ref w.frag 0)) :
+    Basic.Lowering.imports p B S ids rs = mixedTable (Basic.Lowering.imports p B S ids rs).instances := rfl
 
 variable {reg fs} {b : Elaboration.Build .hol reg w fs} {a : Ty 0}
   {s : Subject b a} {retain : Selection} {xs : Fields} {expand : Bool}

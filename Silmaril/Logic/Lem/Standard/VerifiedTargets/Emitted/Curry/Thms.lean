@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.HOL4
-public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Isabelle
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Chain
 
 /-! # Composing the two defining equations in both targets -/
 
@@ -53,20 +52,32 @@ emitted instance of curry and the two primitive kernel operations. -/
 theorem hol4_claim (lib : (curryEquation B dp dc).closed N = true)
     (client : (testEquation B dp dc dt).closed N = true) :
     (Basic.Lowering.closed (holClaim B dt).mixed).closed N = true := by
-  have ok := (client_iff B dp dc dt N std pair lib).mp client
+  have ok := Equation.discharge (hol_ordered B dp dc dt std)
+    (List.forall_mem_cons.mpr ⟨eq_law false, List.forall_mem_singleton.mpr (tuple_ok B dp N pair)⟩)
+    (List.forall_mem_cons.mpr ⟨lib, List.forall_mem_singleton.mpr client⟩)
   exact (eq_of_heq ((holClaim B dt).hol4_mixed (Development.adaptedModel (build false)).property std
-    ((Mapping.onUses_iff _ _).mpr (by rw [claim_uses, List.forall_mem_singleton]; exact ok)))).trans (holds false)
+    ((Mapping.onUses_iff _ _).mpr ok))).trans (holds false)
 
-/-- The two actual equations and the coordinate law are jointly realizable. -/
+/-- The two different instances of the same polymorphic declaration
+and the dependent equation hold together in one interpretation. -/
+theorem hol4_equations (sep : B.Separated) :
+    ∃ N : HOL4.Model S, ∃ std : @HOL4.FromLem.Standard _ (world false).types B N.families,
+      (∀ r ∈ mkPair B dp distinctArgs :: holImports B dp, Required N Fin.elim0 r) ∧
+      ∀ d ∈ distinctStep B dp dc std :: holSteps B dp dc dt std, d.holds := by
+  obtain ⟨N, std, ok⟩ := mixed_model (S := S) plan (world false) sep
+    (by rw [(build false).files.extension.rules_eq]; rfl) (eq_law false)
+  exact ⟨N, std, fun r _ => ok _ r, (Equation.holds_iff (hol_all_ordered B dp dc dt std)
+    (fun r _ => ok _ r)).mpr ⟨fun d _ => ok _ d.lhs, fun r _ => ok _ r⟩⟩
+
+/-- Restrict the joint witness to the two equations used by the claim. -/
 theorem hol4_model (sep : B.Separated) :
     ∃ N : HOL4.Model S, @HOL4.FromLem.Standard _ (world false).types B N.families ∧
       (∀ x y, HEq (N.value _ _ dp (fun _ => .bool) x y) (x, y)) ∧
       (curryEquation B dp dc).closed N = true ∧ (testEquation B dp dc dt).closed N = true := by
-  obtain ⟨N, std, ok⟩ := mixed_model (S := S) plan (world false) sep
-    (by rw [(build false).files.extension.rules_eq]; rfl) (eq_law false)
-  have pair := (ok Fin.elim0 (mkPair B dp)).2
-  have lib := (library_iff B dp dc N std pair).mpr (ok _ _)
-  exact ⟨N, std, pair, lib, (client_iff B dp dc dt N std pair lib).mpr (ok _ _)⟩
+  obtain ⟨N, std, base, laws⟩ := hol4_equations B dp dc dt sep
+  rw [holImports, List.forall_mem_cons, List.forall_mem_cons, List.forall_mem_singleton] at base
+  rw [holSteps, List.forall_mem_cons, List.forall_mem_cons, List.forall_mem_singleton] at laws
+  exact ⟨N, std, base.2.2.2, laws.2⟩
 
 /-- The hypotheses on qualified declarations need only the product
 signature and two fresh constants. -/
@@ -87,12 +98,21 @@ open Lem.ToIsabelle.Basic
 attribute [local irreducible] equality claimCert
 variable (K : @Core.Model (world true).types (world true).frag)
 
+/-- Both substitutions share one independent interpretation of the
+three operations, even though their deep layouts differ. -/
+theorem isabelle_equations :
+    ∀ d ∈ isaDistinctStep operations :: isaSteps operations, d.holds := by
+  apply (Equation.holds_iff (isa_all_ordered operations)
+    (List.forall_mem_cons.mpr ⟨distinct_pair_model, List.forall_mem_singleton.mpr tuple_model⟩)).mpr
+  rw [isaSteps, List.forall_mem_cons, List.forall_mem_cons, List.forall_mem_singleton, claim_slots]
+  exact ⟨⟨distinct_library_model, library_model, client_model⟩, List.forall_mem_singleton.mpr client_model⟩
+
 theorem isabelle_claim (pair : agrees K (pairRef true)) (lib : libraryLaw K) (client : clientLaw K) :
     let x := (claimCert true).term
     Isabelle.Pure.Valid (Isabelle.HOL.expand ((binding x).model K Fin.elim0))
       (Inline.sentence (world true).symbolEq equality.val bits x) := by
-  have ok : ∀ r ∈ (binding (claimCert true).term).refs, agrees K r :=
-    claim_slots.symm ▸ List.forall_mem_singleton.mpr ((client_slot_iff K pair lib).mp client)
+  have ok := Equation.discharge (isa_ordered K) (List.forall_mem_singleton.mpr pair)
+    (List.forall_mem_cons.mpr ⟨lib, List.forall_mem_singleton.mpr client⟩)
   exact ((claimCert true).isabelle_inline_claim (Development.adaptedModel (build true)).property equality
     (Isabelle.HOL.model _) (transferSlots ((binding _).representation K Fin.elim0) ok)).mpr (holds true)
 

@@ -18,6 +18,10 @@ variable {reg w fs} {b : Elaboration.Build .isabelle reg w fs} {a : Ty 0}
   {s : Subject b a} {retain : Selection} {xs : Fields} {expand : Bool}
   {I : ImportsTable b.world.frag}
 
+def slotAgrees (v : Elaboration.World) (K : @Model v.types v.frag) (r : Ref v.frag 0) : Prop :=
+  letI := v.types
+  r.eval K Fin.elim0 = r.eval v.runtime Fin.elim0
+
 /-- Name and interpretation of the instance substituted by the HOL compiler. -/
 abbrev EqualityAt (v : Elaboration.World) (I : ImportsTable v.frag) (A : Ty 0) :=
   {c : v.frag.Const Op.structural.scheme //

@@ -50,6 +50,14 @@ types and cannot be certified with the first readback.
    result. The source [`matches_iff`][csource] characterizes every
    input. The assertion contributes no premise.
 
+The [dependency check][ordered] accepts the two equations used by the
+assertion. It also accepts the batch with **both** instances of
+`curry`. It fails if `matches` comes first, or if the only library
+equation is for `[bool, list bool, nat]`. Both pair constructors
+are available in the latter test. [`hol4_equations` and
+`isabelle_equations`][chain] give a joint interpretation of all
+three equations on each target.
+
 Reversing the equality operands in the generated client still lets both
 kernels prove the assertion. Lean rejects the changed RHS. It also
 rejects a well-typed swap of the pair coordinates and a self-reference.
@@ -129,6 +137,34 @@ infix certificate. The Lean source theorem concerns the infix client.
    structural equality after removing routes and applying the chosen
    comparison. Supply model equations for the original readback.
 
+## Discharging dependencies in a batch
+
+Use [`Equation.check`][rows] for an ordered list of ground definitions.
+Each row contains the declared instance, the references it
+uses and a proposition stating its native equation. The constructors
+prove the local equivalence from the checked body.
+
+| Target | Construct a row | Identity test | Final references to check |
+| --- | --- | --- | --- |
+| HOL4 | `Checked.mixedStep` | `mixedSymbolEq` | `Lem.ToHOL.refs c.term` |
+| Isabelle/HOL | `Checked.inlineStep` | `b.world.symbolEq` | `(Inline.binding b.world.symbolEq e.val A c.term).refs` |
+
+Start with the primitive instances whose laws have independent proofs.
+For each row, the checker looks for every dependency among those imports
+and earlier results. Only then does it add the declared instance.
+Finally it checks the references of the expression or assertion.
+`Directives.Linker.sameRef` tests the symbol, scheme and entire
+substitution. A symbol with an inconclusive identity test may be rejected.
+
+Given success and agreement at the initial imports, [`Equation.holds_iff`][batch]
+shows that all the native equations hold exactly when all declared and
+requested instances agree. Apply `Equation.discharge` to proofs of those
+equations. The resulting obligations feed `Mapping.onUses_iff` on HOL4
+or `transferSlots` on Isabelle. The [assertion proofs][chain] do this
+for the actual decoded claim. A successful dependency check alone does
+not prove any equation. An instance listed as an initial import still
+requires independent evidence, even if a later row defines it.
+
 ## What the kernel proves
 
 [`Checked.mappedValue`][api] applies in **any admitted source model**
@@ -137,6 +173,9 @@ use the designated runtime and its installation laws. Supply
 `(Development.adaptedModel b).property` for runtime admission.
 
 - [HOL4][mixed] uses `mixedTable` and `Basic.Lowering.forget`.
+  [`imports_eq_mixedTable`][names] identifies the table from the
+  [HOL4 assertion reader][hreader] with `mixedTable` at its resolved
+  instances. Both use the same qualified kernel names.
   `Checked.hol4_mixed` interprets the decoded expression in standard
   pointed carriers. The HOL4 term for `min$=` is the function
   `λx y. x = y`. `Required` checks named imports at the composed
@@ -234,6 +273,11 @@ conditions.
 [curry]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Defs.lean
 [csource]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Source.lean
 [chain]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Thms.lean
+[ordered]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Chain.lean
+[rows]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Chain/Defs.lean
+[batch]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Chain/Thms.lean
+[names]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Defs.lean
+[hreader]: ../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback.lean
 [cisa]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Isabelle.lean
 [closehol]: ../../../tests/lem/emitted/curry.sml
 [closeisa]: ../../../tests/lem/emitted/ObserveCurry.thy
