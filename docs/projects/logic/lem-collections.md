@@ -180,3 +180,35 @@ predicate and lookup test under unrestricted quantification. Its
 printer alone cannot justify an equation with bounded quantification.
 
 [all]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L231-L243
+
+## Specifications without a prover implementation
+
+At the pinned revision 15 comparison-parameterized declarations in
+[Set][set-by], seven in [Map][map-by] and two in [Relation][closure]
+have neither a selected source body nor a HOL4 or Isabelle printer.
+The shared linker reserves inactive *definitions*. These sites only
+have specifications.
+
+Compose `Unavailable.adapter t D lib` before the collection installer
+to retain such a specification as metadata when `lib` lacks the import.
+Use the same supply for both installers. The adapter checks the exact
+unconstrained source type, including the nominal ordering type, and
+rejects visible homonyms and duplicate sites. Its planner rejects
+conflicting active bindings. No callable symbol, alias or default is
+created. All selected ordinary equations still go to the source linker.
+
+[`eligible_iff` and `count`](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Thms.lean)
+characterize the 24 slots on both targets. Extrema, ordered conversion,
+off-domain parameters and operations with internal meanings stay with
+the collection installer. `candidate_missing` excludes supplied imports.
+`checked` and `preserves` give the source obligation, absent lookup and
+unchanged frame at installation. Absence need not persist through an
+arbitrary extension that adds a new symbol. The regression checks
+final lookup, rejection of uses and the retained jobs across files.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Unavailable.Tests'
+```
+
+[set-by]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L48-L73
+[map-by]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L26-L32
