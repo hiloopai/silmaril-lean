@@ -57,11 +57,29 @@ on a midpoint and the second nearest-even rounding gives 1.
 | 1 + (2⁻⁵³ + 2⁻⁶⁵) | x87 | 1 + 2⁻⁵² |
 | fused (1 + 2⁻²⁷)(1 − 2⁻²⁷) − 2⁻¹¹⁵ | binary128 | 1 − 2⁻⁵³ |
 
+## Two-word x87 values
+
+[Precision.Extended80.Thms](../../../../Silmaril/Numeric/Ieee754/Precision/Extended80/Thms.lean)
+connects full 64-bit precision to [X87Extended80](x87-extended80.md).
+In the `Precision.Extended80` namespace, `datum_rep` gives the grid and range
+of a finite hardware datum. `datum_dyadic` identifies its signed value as a
+canonical dyadic, including for pseudo-denormals. The carrier preserves the
+sign of zero.
+
+`encode_roundSpec` proves that packing a standard numeric delivery retains
+every field, produces a canonical image and decodes to the specified datum.
+Apply it to `Std.roundQ_spec` for any rounding direction or tininess policy.
+`nearest_error` gives the bounds above on the decoded value.
+`mul_via_storage` covers the exact binary64 × binary16 intermediate and
+subsequent binary64 conversion. The [two-word tests](../../../../Silmaril/Numeric/Ieee754/Precision/Extended80/Tests.lean)
+check the stored bits and flags at ties and range boundaries.
+
 The distance bounds concern finite values only. The product theorems use the
 standard default flags. They exclude NaN and infinite inputs, traps, x87
-precision control and noncanonical x87 encodings. No hardware instruction or
+precision control and noncanonical x87 arithmetic operands. No hardware instruction or
 performance claim follows.
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Ieee754.Precision.Binary.Thms +Silmaril.Numeric.Ieee754.Precision.Tests
+lake build --wfail +Silmaril.Numeric.Ieee754.Precision.Extended80.Tests
 ```

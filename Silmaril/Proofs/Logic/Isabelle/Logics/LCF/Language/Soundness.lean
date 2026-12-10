@@ -40,6 +40,7 @@ theorem law_sound {p : Form g} (h : Law p) : holds M p ρ := by
   | cond_tt => exact condFun_true _ _
   | cond_ff => exact condFun_false _ _
   | surj_pairing | fst | snd | inl_strict | inr_strict | beta | eta => rfl
+  | input_sub | sub_input => rfl
   | @inl_def a b => exact fun h e => h (congrArg (fun z : StrictSum (M.D a) (M.D b) => z.val.1) e)
   | @inr_def a b => exact fun h e => h (congrArg (fun z : StrictSum (M.D a) (M.D b) => z.val.2) e)
   | when_uu f h => exact when_bot (denote M f ρ) (denote M h ρ)
