@@ -131,13 +131,62 @@ covers all edges including side effects. An editor must construct the plan.
 This does not identify SQLite's internal counter instructions with the
 plan or infer coherence for arbitrary scalar callbacks.
 
+## Generated writes for STRICT integer keys
+
+[IntegerWrites](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Thms.lean)
+implements a fixed catalog with these two D2 tables.
+
+```sql
+CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT;
+CREATE TABLE c(k INTEGER REFERENCES p(id)) STRICT;
+```
+
+`Config` supplies the timing, update/delete actions and a constant default
+(integer or NULL) for this one FK. `Store` contains two checked tables.
+`Store.snapshot` exposes their actual rows at the declared names.
+`schema_valid`, `lookup` and `resolved` justify the selected key and
+column pairing. There is no projection from arbitrary DDL to this catalog.
+
+`write cfg connection op` takes a row operation. It needs no caller-supplied
+plan, scan certificate or replacement snapshot. Child inserts specify a
+rowid and key. Parent inserts specify the alias value. Updates and deletes
+address a single rowid. Missing targets and unchanged parent keys have no
+effect. Row order is immaterial. The generator uses a permutation to remove
+one occurrence, composes removal and insertion on update, and visits the
+old children for actions before testing the statement gate. Local validity
+checks may recheck a whole table. FK events use single-row lookups and
+parent scans. This is a correctness model without a performance guarantee.
+
+| Result | What it establishes |
+| --- | --- |
+| `coherent`, `scalar_integer`, `agrees`, `exclusive` | Equality agrees with the partial D1 scalar comparison on active stored keys. Parent validity supplies scan exclusivity. |
+| `checked_delta`, `move_events` | The generated signed delta equals the difference of two defined scalar recounts. The plan preserves the edge timing. |
+| `write_iff` | For a generated candidate the incremental statement gate accepts exactly the successors of the recount gate. |
+| `writeAll_local`, `commit_holds` | An enabled successful sequence produces a `LocalWrites` trace. With accurate initial counters and successful commit, the D2 catalog FK check passes. |
+
+`empty_tracks` discharges the initial condition for an empty store with
+zero counters. The trace theorem fixes the configuration and excludes
+interleaved controls, resets and disabled writes. Savepoint and PRAGMA
+behavior in the generated traces is tested separately. The proofs cover
+this editor's results. They do not prove the correctness of SQL parsing,
+the action schedule, or correspondence to SQLite bytecode.
+
+The input contract is stored signed 64-bit integers, plus NULL for the
+child. `.unsupported` covers other inputs, even on a missing update
+target. It is distinct from `.localConstraint`, early `.restricted`
+and statement-gate `.foreignKey`. On error retain the input connection.
+SQLite can accept numeric text by coercion and NULL by automatic rowid
+allocation. The model explicitly refuses both. No triggers, recursive
+edges, multirow statements, other constraints or conflict clauses are
+modeled by this editor.
+
 ## Reproduce
 
 From the project root on Linux with the pinned Lean toolchain, a C compiler,
 sha256sum and CPython 3.11+ dynamically linked to libsqlite3.so.0, run
 
 ```sh
-lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.Examples
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples
 tools/sqlite-foreign-key/check.sh
 ```
 
@@ -149,7 +198,11 @@ source ID, compile options and PRAGMA readback. Builds with OMIT_FOREIGN_KEY
 the profile. Each build compares 5 name cases, 6 index cases, 90 compound
 lookups, 40 action/savepoint traces and one incremental repair trace with
 Lean. The latter checks signed changes against diagnostic counts and
-observes failed and successful commits. Additional SQLite-only
+observes failed and successful commits. A further 41 generated write traces
+compare 732 observations per build, including rowids, key values, failure
+classes, transaction state, deferral and the rowids reported by
+foreign_key_check. Pending counts are compared to the diagnostic recount
+on these clean traces. Additional SQLite-only
 controls cover diagnostics, transaction repair, resets, dirty data, trigger
 timing and recursive cascade rollback. The script is opt-in.
 
@@ -169,8 +222,8 @@ The statement model accepts completed candidate writes. It omits VDBE fast
 paths, zero-counter skips, error-code selection, prepared statement lifetime,
 DDL, conflict handling and exact trigger-stack accounting.
 
-Next, generate plans for concrete catalog writes and discharge coherence
-for supported scalar comparisons. SQLite parent scans and action matching
+Next, extend generation to composite keys and multiple edges sharing
+a write, with per-component comparison proofs. SQLite parent scans and action matching
 require their own correspondence to child lookup, especially with mixed
 affinities.
 
