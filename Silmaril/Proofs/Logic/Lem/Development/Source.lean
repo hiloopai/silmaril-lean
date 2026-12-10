@@ -145,6 +145,15 @@ theorem named_origin (a : Build t reg u fs) {k : Key} {s : Sentence a.world.frag
   obtain ⟨path, ts, n, origin, key, active⟩ := a.claim_origin (List.mem_of_find?_eq_some hc)
   exact ⟨c, hc, eq, path, ts, n, origin, hk.symm.trans key, active⟩
 
+theorem lookup_run (cs : List (Claim v)) (key : Key) :
+    (cs.map fun c => (c.key, c.run)).lookup key = (cs.find? fun c => c.key == key).map Claim.run := by
+  induction cs with
+  | nil => rfl
+  | cons c rest ih =>
+    by_cases e : key = c.key
+    · simp [e]
+    · simp [List.lookup_cons, beq_eq_false_iff_ne.mpr e, Ne.symm e, ih]
+
 theorem assertion_iff (p : Claim v) (N : Interpretation v.frag) :
     (assertion p).holds N ↔ @Term.value _ N.types _ _ N.terms p.term Fin.elim0 = true := by
   let _ := N.types

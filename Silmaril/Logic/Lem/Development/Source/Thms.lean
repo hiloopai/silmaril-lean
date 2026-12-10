@@ -121,6 +121,15 @@ theorem adapted_valid (a : Elaboration.DevelopmentWith r I fs) (p : Claim a.worl
      (Set.mem_singleton_iff.mp ((Set.ext_iff.mp (adapted_models a) M.val).mp M.property)).symm ▸
      (assertion_iff p (runtime a.world)).mpr h⟩
 
+/-- A proved observation of the linker's own runtime decides validity at
+this key in the pinned model. In particular a false result refutes validity. -/
+theorem named_result (a : Elaboration.DevelopmentWith r I fs) {k : Key} {b : Bool}
+    (h : (a.claims.map fun c => (c.key, c.run)).lookup k = some b) :
+    ∃ p, named a k = some p ∧ ((plain.room (adapted a)).Entails ∅ p ↔ b = true) := by
+  rw [Proofs.lookup_run] at h
+  obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨assertion c, congrArg (Option.map assertion) hc, adapted_valid a c⟩
+
 theorem certificate (S : Signature) {ps : List (Claim S.world)} {p : Claim S.world}
     (h : Elaboration.Certificate ps p) :
     (plain.room S).Entails {q | q ∈ (ps.map Claim.term).map Term.close} (assertion p) :=
