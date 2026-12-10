@@ -81,7 +81,9 @@ witness such as `closedModel` or `adaptedModel`.
 To [validate a reinterpretation](../../../Silmaril/Logic/Lem/Development/Primitives/Reinterpret.lean)
 across different carriers, `CoversInstances` checks representations of the
 instances used by a sentence. They respect application, Boolean truth and the
-linked primitive slots. `reinterpret` first eliminates a batch of definitions.
+linked primitive slots. In the [token example](../../../Silmaril/Logic/Lem/Development/Examples/Token.lean)
+the new implementation uses `ULift Bool`, reverses the bit and changes the
+reader accordingly. Two slot checks suffice. `reinterpret` first eliminates a batch of definitions.
 For consequence, `entails_of_represented` requires one reference model per
 candidate. It transports all premises to that reference and the goal back.
 A rule justified only in the designated runtime still needs independent
@@ -137,7 +139,7 @@ registered at the open example.
 ## Reproduce and interpret the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.LogicGraph.Consequence.Coverage.Defs'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.LogicGraph.Consequence.Coverage.Defs'
 ```
 
 These semantic statements concern successfully linked Core terms with the
