@@ -19,6 +19,14 @@ variable (B : (D : Core.TypeModel) → Elaboration.Basis D) {D : Core.TypeModel}
 variable {O : TypeOps} {L : Library O} (K : KernelModel O)
   (h : Product.Laws (K.restrict (Product.sig L)) (.arr .bool .bool) .bool)
 
+open scoped Lem.Shallow in
+/-- The unavailable name still resolves at its original higher-order scheme. -/
+theorem pairBy_type :
+    let k := Lem.Library.Basic.Op.pairBy.key
+    let ns := Elaboration.publicNames (linked B q).development.exports
+    ((ns.resolve default k).toOption.map fun x => (x.val, ns.unavailable x.val)) =
+      some (k, some Lem.Library.Basic.Op.pairBy.scheme) := by lem_rfl
+
 /-- Both original typed claims use precisely the inspected global and
 the constructor in the linked world. -/
 theorem parsed (v : Bool) : (claim B q v).term = expected (eqRef B q) v :=
@@ -46,7 +54,9 @@ theorem function_kernel_iff (ν : @HOL.FreeEnv _ K.families.toHOL) (σ : Fin 2 �
     (∃ f, HOL.Eval HOL.emptyBound ν HOL.emptyBoundEnv (d.ref (Γ := []) σ).lower.tm
       (d.scheme.type.subst σ).lower f ∧ HEq f ((same B q).apply (params K.families σ))) ↔
         (kernelRoom O).Sat (.mk K) (d.equation σ).lower :=
-  Proofs.Logic.HOL4.FromLem.Basic.function_kernel_iff B q K ν σ
+  (functionDecl L).eval_heq_iff (Γ := []) K σ
+    (function_agrees B q ((K.restrict (functionDecl L).target).reduct (functionDecl L).inclusion) σ)
+    ν (@HOL.emptyBoundEnv _ K.families.toHOL)
 
 theorem run_value (v : Bool) : (claim B q v).run = v :=
   Proofs.Logic.HOL4.FromLem.Basic.run_value B q v

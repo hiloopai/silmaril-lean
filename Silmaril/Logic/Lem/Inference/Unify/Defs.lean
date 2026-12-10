@@ -63,7 +63,8 @@ def decompose : Mono ar → Mono ar → Option (Bindings ar)
   | t@(.con ..), .var x => orient x t
   | .con h ts, .con k us =>
       if e : h = k then
-        gather (fun i => decompose (ts i) (us (e ▸ i))) (List.finRange (ar h))
+        -- Only the bound changes. Keep the index reducible for extensionally equal heads.
+        gather (fun i => decompose (ts i) (us (i.cast (congrArg ar e)))) (List.finRange (ar h))
       else none
 
 def rewriteRest (σ : Subst ar) (bs : Bindings ar) : Equations ar :=

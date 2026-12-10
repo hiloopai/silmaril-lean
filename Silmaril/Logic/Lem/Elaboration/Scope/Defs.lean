@@ -196,8 +196,18 @@ structure Scope where
   adapted : Bool := false
   typeNames : List String := []
   builtins : List String := []
+  /-- The file being linked, even in a continuation over prepared imports. -/
+  sourceFile : Option Surface.File := none
+  /-- Original siblings in this lexical block, including inactive declarations. -/
+  block : List Surface.Decl := []
+  /-- Current declaration followed by its original siblings yet to be checked. -/
+  remaining : List Surface.Decl := []
 
 namespace Scope
+
+/-- Finish one original declaration, regardless of its number of bindings. -/
+abbrev advance (s out : Scope) : Scope :=
+  {out with sourceFile := s.sourceFile, block := s.block, remaining := s.remaining.tail}
 
 def key (s : Scope) (x : String) : Key := s.path ++ [x]
 
@@ -205,11 +215,12 @@ def publish (s : Scope) (e : Namespace) : Scope :=
   {s with visible := s.visible.overlay e, exports := s.exports.overlay e}
 
 def putModule (s : Scope) (x : String) (e : Namespace) : Scope :=
-  {s.publish (.table [] [] [(x, e)] {unavailable := e.symbols.unavailable}) with modules := x :: s.modules}
+  s.advance {s.publish (.table [] [] [(x, e)] {unavailable := e.symbols.unavailable}) with modules := x :: s.modules}
 
-def enter (s : Scope) (x : String) : Scope :=
+def enter (s : Scope) (x : String) (body : List Surface.Decl := []) : Scope :=
   {path := s.key x, visible := s.visible, labels := s.labels, adapted := s.adapted,
-   builtins := s.builtins, undefinedKeys := s.undefinedKeys}
+   builtins := s.builtins, undefinedKeys := s.undefinedKeys, sourceFile := s.sourceFile,
+   block := body, remaining := body}
 
 def leave (s : Scope) (x : String) (child : Scope) : Scope :=
   {s.putModule x child.exports with labels := child.labels}
@@ -233,7 +244,7 @@ def validAlias (s : Scope) (x : String) : Option String → Bool
 def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature)
     (source : Option Surface.Ty := none) (shape : Option Shape.Binding := none) : Scope :=
   let names := (x :: ascii.toList).map fun y => (y, s.key x)
-  {s.publish (.table [] names [] {schemeKeys := [(s.key x, shape)]}) with
+  s.advance {s.publish (.table [] names [] {schemeKeys := [(s.key x, shape)]}) with
     pendingKeys := shape.toList.map (x, ·) ++ s.pendingKeys.filter (fun e => e.1 != x)
     pendingTypes := source.toList.map (x, ·) ++ s.pendingTypes
     pending := (x, sig) :: s.pending, aliases := ascii.toList ++ s.aliases}
@@ -242,7 +253,7 @@ def promisedKey (s : Scope) (x : String) : Option Shape.Binding :=
   if (s.pending.lookup x).isSome then s.pendingKeys.lookup x else none
 
 def bind (s : Scope) (x : String) : Scope :=
-  {s.publish (.table [] [(x, s.key x)] [] {schemeKeys := [(s.key x, s.promisedKey x)]}) with
+  s.advance {s.publish (.table [] [(x, s.key x)] [] {schemeKeys := [(s.key x, s.promisedKey x)]}) with
     pendingKeys := s.pendingKeys.filter (fun e => e.1 != x)
     defined := x :: s.defined
     pendingTypes := s.pendingTypes.filter (fun e => e.1 != x)
@@ -253,7 +264,7 @@ def useModules (s : Scope) (a : Surface.ModuleAction) (ms : List Namespace) : Sc
     | .importOnly => s
     | .openOnly | .openImport => {s with visible := ms.foldl Namespace.overlay s.visible}
     | .includeOnly | .includeImport => ms.foldl publish s
-  match a with
+  s.advance <| match a with
   | .importOnly | .openImport | .includeImport =>
     {next with requests := ms.map Namespace.identity ++ s.requests}
   | .openOnly | .includeOnly => next
@@ -374,9 +385,10 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
   let specs := match p.pendingFamily, d with
     | some (x, _, _), .spec _ _ ty => (x, (s.visible, ty)) :: s.familySpecs
     | _, _ => s.familySpecs
-  {out with path := s.path, adapted := s.adapted, familySpecs := specs
-            pendingUndefined := (if p.awaitUndefined then declared else []) ++
-              s.pendingUndefined.filter (fun e => p.confirmsUndefined != some e.1)
-            pendingFamilies := p.pendingFamily.toList.map (fun (x, _, sig) => (x, sig)) ++ remaining}
+  s.advance {out with
+    path := s.path, adapted := s.adapted, familySpecs := specs
+    pendingUndefined := (if p.awaitUndefined then declared else []) ++
+      s.pendingUndefined.filter (fun e => p.confirmsUndefined != some e.1)
+    pendingFamilies := p.pendingFamily.toList.map (fun (x, _, sig) => (x, sig)) ++ remaining}
 
 end Silmaril.Logic.Lem.Elaboration

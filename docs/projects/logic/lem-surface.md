@@ -309,12 +309,35 @@ example {fn src ts i t u} (hl : Lexer.tokenize fn src = .ok ts)
   ⟨c.1, c.bounds (Lexer.tokenize_stream hl)⟩
 ```
 
-The grammar uses the lexer's `infixInfo` table to recognize operators.
-It admits positive productions without specifying all lookahead or
-ambiguity decisions. In particular, the choice between parenthesized
-length and type arguments depends on the first token inside the
-parentheses. Type completeness and agreement with upstream conflict
-resolution remain open.
+The grammar shares the lexer's `infixInfo` table. The
+[converse theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Boundary/Thms.lean)
+cover every grammatical name and each path followed by a real token
+other than a dot. `many_complete` lifts progress and success of a
+separator and item through an arbitrary sequence with final lookahead.
+
+For types, `TypeEnd ts j` requires EOF or a symbol other than
+`.`, `(`, `_`, `*` or `->` at index `j`. This sufficient boundary
+excludes continuations of a path, application, product or arrow.
+The proof distinguishes length and type arguments through arbitrary
+opening parentheses. `typeP_complete` allows any nesting budget
+`n ≥ j - i`. `ty` supplies the remaining array size.
+`ty_whole_iff` equates whole type parses and grammatical trees
+given only successful tokenization. For example, the grammar
+determines a unique located type even across different candidate
+endpoints satisfying the boundary.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Boundary.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k x y} (a : TypeSyntax ts .ty i x j) (b : TypeSyntax ts .ty i y k)
+    (hj : TypeEnd ts j) (hk : TypeEnd ts k) : x = y ∧ j = k :=
+  (ty_complete a hj).unique (ty_complete b hk)
+```
+
+Agreement with upstream conflict resolution remains a differential test.
 
 ### Patterns and binding heads
 

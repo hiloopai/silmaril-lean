@@ -78,7 +78,10 @@ new binders. Unsupported forms decline the entire proposal. -/
 def visit (outer : List String) (p : Surface.Pattern) : Visit n :=
   match p with
   | ⟨_, .wild⟩ => fun _ => pure []
-  | ⟨_, .lit (.bool _)⟩ => fun a => do unify a (encode rigid .bool); return []
+  | ⟨_, .lit lit⟩ => fun a => do
+    let some t := literalType? R lit | failure
+    unify a (encode rigid t)
+    return []
   | ⟨_, .paren q⟩ => visit outer q
   | ⟨_, .typed q ty⟩ => fun a => do
     let _ := w.types

@@ -1,5 +1,6 @@
 module
 
+import Silmaril.Logic.Lem.Surface.Parser.Boundary.Thms
 import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
 import Silmaril.Logic.Lem.Surface.Parser.Literals.Thms
 import Silmaril.Logic.Lem.Surface.Parser.Expressions.Thms
@@ -36,6 +37,7 @@ run_elab do
   for name in [``Lexer.tokenize_stream, ``Lexer.tokenize_error, ``Lexer.Slice.extract,
       ``chainRight_sound, ``chainRight_complete, ``length_source_iff, ``length_whole_iff,
       ``many_series, ``name_sound, ``path_sound, ``ty_sound, ``Covers.bounds,
+      ``Reads.unique, ``many_complete, ``name_complete, ``path_complete, ``typeP_complete, ``ty_whole_iff,
       ``file_modules, ``parseFileNamed_output, ``parseFileNamed_modules, ``Series.modules_ordered,
       ``Lexer.readStringBytes?_iff, ``Lexer.Stream.string_bytes, ``string_literal,
       ``PatternSyntax.covers, ``pat_sound, ``atomicPats_sound, ``binding_sound,

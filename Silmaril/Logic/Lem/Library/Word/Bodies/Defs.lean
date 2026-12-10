@@ -88,6 +88,7 @@ theorem specialize_eq {D : TypeModel} {a : Ty 0} (f : (δ : TyEnv 0) → @Val 0 
 def update (w : World) (N : @Model w.types w.frag) (h : N = w.runtime) : World :=
   letI := w.types
   {w with runtime := N, bodyAt := h.symm ▸ w.bodyAt, inlineAt := h.symm ▸ w.inlineAt,
+          observe := h.symm ▸ w.observe,
           dataLaw := by rw [h]; exact w.dataLaw,
           listsLaw := by rw [h]; exact w.listsLaw,
           basis := fun r hr => ⟨(w.basis r hr).hom, by rw [h]; exact (w.basis r hr).agrees⟩}

@@ -86,14 +86,15 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
       p.valid s = true → p.matchesSpec d = true →
       (Unavailable.required p d → Unavailable.Effect target s d p) →
+      (s.remaining.head?.map (·.span)).getD span = span →
       Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
       Action target s (.spec x ascii ty) (s.specify x.val ascii sig (some ty.body)) []
   | inactive {d xs} : active target d = false → reservations s d = some xs →
-      (xs.any s.aliases.contains) = false → Action target s d (xs.foldl Scope.reserve s) []
+      (xs.any s.aliases.contains) = false → Action target s d (s.advance (xs.foldl Scope.reserve s)) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →
-      Action target s (.claim k ts x e) {s with labels := x.val :: s.labels} []
+      Action target s (.claim k ts x e) (s.advance {s with labels := x.val :: s.labels}) []
   | modules {a ps ms} : ModuleGroup s.visible ps ms →
       Action target s (.modules a ps) (s.useModules a ms) []
   | alias {x p m} : x.val ∉ s.modules → s.visible.ContainsModule (components p) m →
@@ -105,7 +106,7 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
       Action target s (.value (.plain ts b)) (s.bind x.val)
         [.definition (s.key x.val) s.visible (s.pending.lookup x.val) e]
   | claim {k ts x e} : selected target (claimTargets k ts) = true → x.val ∉ s.labels →
-      Action target s (.claim k ts x e) {s with labels := x.val :: s.labels}
+      Action target s (.claim k ts x e) (s.advance {s with labels := x.val :: s.labels})
         [.claim (s.key x.val) s.visible k e]
 
 /-- Lexical occurrence in the original AST. Paths include enclosing module
@@ -116,6 +117,13 @@ inductive Occurs (d : Surface.DeclNode) : Key → List Surface.Decl → Key → 
   | nest {path span x body ds k} : Occurs d (path ++ [x.val]) body k →
       Occurs d path (⟨span, .moduleDef x body⟩ :: ds) k
 
+/-- An entire original declaration block. Only syntactic module definitions
+introduce child blocks. Imports and aliases do not change this path. -/
+inductive BlockIn (root : Key) (decls : List Surface.Decl) : Key → List Surface.Decl → Prop where
+  | root : BlockIn root decls root decls
+  | child {path ds span x body} : BlockIn root decls path ds →
+      ⟨span, .moduleDef x body⟩ ∈ ds → BlockIn root decls (path ++ [x.val]) body
+
 /-- A complete block discharges every pending specification in its own scope.
 A nested module publishes only its exports. Labels are unique throughout a file. -/
 inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Scope → List Job → Prop where
@@ -123,7 +131,7 @@ inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Sco
   | step {s d ds mid out xs ys} : Action target s d.val mid xs →
       Layout target mid ds out ys → Layout target s (d :: ds) out (xs ++ ys)
   | nest {s span x body ds inner out xs ys} : x.val ∉ s.modules →
-      Layout target (s.enter x.val) body inner xs → Layout target (s.leave x.val inner) ds out ys →
+      Layout target (s.enter x.val body) body inner xs → Layout target (s.leave x.val inner) ds out ys →
       Layout target s (⟨span, .moduleDef x body⟩ :: ds) out (xs ++ ys)
 
 end Silmaril.Logic.Lem.Elaboration

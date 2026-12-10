@@ -153,7 +153,7 @@ a proved route can match but contribute no coverage evidence.
 
 Ordinary definitions retain principal inference where the linker supports
 it. A single pattern can also suggest a complete input type from explicit
-annotations, Boolean literals, natural offsets, products, lists and
+annotations, Boolean literals, supported character literals, natural offsets, products, lists and
 fully applied constructors with visible monomorphic signatures.
 File patterns can use pending monomorphic signatures. Destructuring exports monomorphic
 symbols. This profile handles active plain bindings only. It leaves
@@ -161,6 +161,40 @@ recursive groups, overloaded expression literals and type declarations
 to other adapters. Inactive patterns with no supported lexical reservation
 are rejected. There is no default value for unproved coverage, even
 when a particular scrutinee would match.
+
+### Byte characters in both standard targets
+
+`Standard.linkSources` and `Standard.linkAfter` accept bare character
+literals and the same patterns nested in constructors. For example,
+
+```lem
+let dash = function #'-' -> true | _ -> false end
+let startsWithDash xs = match xs with #'-' :: _ -> true | _ -> false end
+```
+
+`Standard.Prepared.stringViews` supplies the scalar import even without
+a source import of String. A custom profile can use
+[`Pattern.Character.extend`](../../../Silmaril/Logic/Lem/Pattern/Character/Defs.lean)
+with that import and its resolver. The internal Core operation
+`Scalar.charCode` observes the byte as a natural. `Primitives.natEq`
+then tests it without looking up a source equality dictionary or
+`String_extra.ord`.
+
+[`resolves_iff` and `resolve_char`](../../../Silmaril/Logic/Lem/Pattern/Character/Thms.lean)
+characterize success at exactly `Scalar.char` and codes below 256.
+The [decoded code][chars] determines the pattern, including for
+equivalent escape spellings. `matches_code_at` proves the original
+code comparison and unchanged bindings in any frame with the stated
+scalar and primitive interpretations. This literal contributes no
+coverage evidence. Even a table listing every byte needs an independently
+proved cover, such as a final wildcard.
+
+The [replay](../../../Silmaril/Logic/Lem/Pattern/Character/Tests.lean)
+compares [the original `integerOfChar`][digits] to `Numbers.Decimal.ofChar 0`
+on all 256 bytes for each target. Zero is the scalar model's chosen
+integer result for `failwith`. Separate clients test the two original
+minus patterns and inspect the bound tail of a list or a registered
+`cons_string`. These clients do not implement the recursive parser.
 
 ### Inferring a type from all arms
 
@@ -186,7 +220,7 @@ has four independent parameters, two for each payload comparator.
 
 The collector assigns fresh variables to each use of a visible ordinary
 constructor scheme. It handles nested applications, tuples, lists, cons,
-Boolean literals, aliases, variables and wildcards. Each row starts with
+Boolean and supported character literals, aliases, variables and wildcards. Each row starts with
 the preceding locals and binds names only in its own body. The inputs
 share one type and the results share another. The inline checker's
 signature lookup also handles marked constructors and functions.
@@ -606,6 +640,8 @@ library. The Silmaril slices import only Bool and Basic_classes. They
 exclude the full predicate model, equality instances and other definitions
 in Maybe and Either.
 
+[chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170
+[digits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L27-L60
 [mbCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L69
 [eiCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L69
 [eiPatterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L79-L82

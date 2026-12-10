@@ -137,6 +137,27 @@ mapped primitives at every type assignment. `dependencies`, `toHOL` and
 `run_agree` require the two saved bodies or claim terms to be images of
 one typed term. Equal source text alone cannot supply that fact.
 
+Use `checked_agree` if each lowered body passes
+[`compareBodiesWith`][verifier] against its image of the common term.
+This allows one beta pass on each side, and checks typed global
+references with [each world's own comparator][symbols]. The conclusion
+is equality at every type assignment. `run_checked` specializes this
+to two actual claims and takes `Pattern.Includes` from a single model
+into the two designated runtimes. The inclusions supply agreement on
+primitives. No agreement on the bodies' values is assumed.
+
+[`Examples.checked`][example] verifies these two source assertions in
+the kernel, with no hypotheses.
+
+```lem
+assert {hol} left : (fun x -> x) (if true then true else false)
+assert {isabelle} right : if true then true else false
+```
+
+The common fragment is `Core.Data`. Its conditional has the designated
+interpretation in both linked worlds. The labels differ because Lem
+[reserves labels][labels] even on disjoint targets.
+
 `Linked.entails_agree` proves an iff for arbitrary sets of translated
 premises and a translated conclusion from the common fragment. The proof
 identifies the two runtime reducts, uses the [inhabited pinned model
@@ -150,11 +171,13 @@ Even a shared `bool` profile tells us nothing about the dictionary
 chosen inside a body. In the [tagged dispatch regression][tests],
 the HOL4 body calls `tag (true, true, true)` and the Isabelle body
 calls `tag (true, (true, true))`. The reference emits `T` and
-`False`. With search on erased Core types, Standard gave `true`
-for both, also through a list instance, and accepted the flat call
-with no triple instance. Linking and `entails_agree` do not certify
-source overload resolution. See the [tuple arity analysis][dispatch]
-for the prerequisite and missing-instance cases.
+`False`. With [source grouping for dictionary selection][dispatch],
+the joint run gives `true` and `false`, also when a list instance
+needs the element dictionary. Removing the triple instance makes
+both versions of the flat call fail. Search on erased Core types
+alone used to select the same factory for both. The comparison of
+lowered terms cannot replace the source grouping checks or resolve
+cases where the original shape cannot be determined.
 
 ## Limits and checks
 
@@ -207,7 +230,9 @@ fails. The proof audit permits only the repository's three standard axioms.
 [signatures]: ../../../Silmaril/Logic/Lem/CrossTarget/Signature.lean
 [availability]: ../../../Silmaril/Logic/Lem/CrossTarget/Availability.lean
 [absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
-[dispatch]: lem-coverage.md
+[dispatch]: lem-classes.md
+[symbols]: lem-symbols.md
+[verifier]: ../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean
 [example]: ../../../Silmaril/Logic/Lem/CrossTarget/Examples.lean
 [tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Tests.lean
 [replay]: ../../../tests/lem/cross_target.py
@@ -223,4 +248,5 @@ fails. The proof audit permits only the repository's three standard axioms.
 [add]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L164-L182
 [undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2722-L2741
 [emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L527
+[labels]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2634-L2646
 [bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
