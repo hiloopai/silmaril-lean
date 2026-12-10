@@ -55,7 +55,7 @@ lake build --wfail +$T.Observed.Projection.Model.Audits +$T.Observed.Projection.
 I=Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed
 lake build --wfail +$I.Audits +$I.Queue.Audits +$I.Queue.Relations.Audits +$I.Queue.Complete.Audits +tests.cerberus.BmcObservedPrefix
 G=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic
-lake build --wfail +Silmaril.Cerberus.Bmc.WitnessSmt.InstalledOrder.Audits +$G.Smt.InstalledOrder.Audits +$I.Queue.Complete.Order.Audits
+lake build --wfail +Silmaril.Cerberus.Bmc.WitnessSmt.InstalledOrder.Audits +$G.Smt.InstalledOrder.Audits +$I.Queue.Complete.Order.Extract.Audits +$I.Queue.Complete.Order.Audits
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 ```
 
@@ -213,6 +213,7 @@ the other 1,189 indices form its complement in the 1,714 installed positions.
 | Installed slots, inclusive | Count | Checked trees |
 |---|---:|---|
 | 179–423 | 245 | address, data and control dependencies, PO and asw |
+| 465–471, 479–485 | Thread IDs identify E0 as initial. Static kinds identify E3 and E6 as loads and the other five as stores, even when inactive. |
 | 426–457 | 32 | guarded coherence clock inequalities and clock facts |
 | 458–506 | 49 | aid, tid, guard, action kind, base, maximum and memory order |
 | 514–562 | 49 | same location, including inactive pairs |
@@ -504,6 +505,7 @@ pivot permutations and candidate filters.
 | Slots | Order obligations |
 | --- | --- |
 | 424–425 | For each active read, its total inverse Event selects an active write with same_loc(read, write). Payload is separate. |
+| 465–471, 479–485 | Thread IDs identify E0 as initial. Static kinds identify E3 and E6 as loads and the other five as stores, even when inactive. |
 | 426–457 | Create clock zero, all ordinary clocks positive even on inactive rows and reads. Distinct active writes at the same location cannot tie. |
 | 1613–1661, 1319–1367 | Guarded sb includes initial-to-ordinary edges. Ordinary hb uses the direct sb or sw step and the recursive left step through an active pivot. This uses hb!177, distinct from the final export. |
 | 1270–1318, 1221–1269, 1172–1220 | Guarded mo from strict integer write clocks, fr from inverse RF then mo with unequal endpoints, eco from RF, mo, fr and the two compositions with RF. |
@@ -522,17 +524,61 @@ nonreads have no selected-source guarantee. [passes][order-thms] adds
 only the selected value obligations to derive finite RC11 acceptance
 for the supplied choices.
 
-[Order.captured][order-capture] combines the 1,714-root satisfaction
-proof with independent kernel checks of this projection on the same
-completion. [project][order-project] reifies typed applications for all
-seven Events and all 49 pairs, checks this packet's aid assignment and
-retains every inverse result and clock. It checks neither an expected
-selector nor a CAT verdict. For these base integer payloads the closed
-proof also checks selected value obligations and obtains a satisfying
-local finite encoding, with E2→E3 and E5→E6. This is a conjunction on
-one interpretation. Deriving the equations from arbitrary satisfied
-syntax, including the static role partition, would require a separate
-resolution and denotation proof.
+### From ordered roots to order equations
+
+[Extract.equations][extract-thms] derives the equations over variable
+typed function bodies and completion choices for this seven-Event
+printer. Its four premises are
+
+* [Admits][extract-defs], which checks the table inventory and agreement
+  with 20 typed bindings, including arities. The bodies can vary. For
+  the two overloaded roots it conservatively requires lookup agreement
+  on every spelling in the trees, including binders and operators.
+* `attachedOrder rs = true`, which checks all 1,714 occurrence labels in
+  order and the complete trees at the 300 positions above. This counts
+  286 order roots and 14 partition roots. The comparison precedes let
+  substitution and preserves repeated occurrences.
+* `Satisfied fs c (select rs)`, which requires resolution and truth at
+  those positions only. The other 1,414 trees need no truth premise.
+* [project fs c = some u][order-project], which reads the same
+  interpretation at all seven Events and 49 pairs. It checks aid
+  assignment, memory orders, supported thread IDs and load/store forms,
+  base integer payloads and field availability. It accepts no expected
+  selector or CAT verdict as input.
+
+[Resolution][extract-resolve] checks the typed templates with symbolic
+bodies. A [small tactic][extract-reduce] submits reflexivity proofs to
+the kernel. The grouped mo and fr grids include explicit false cells.
+The eco binder order has to recover the correct pivot in each composition.
+[Lookup transport][extract-lookup] extends the deterministic resolutions
+and preserves the full overload search for RF. Truth at each occurrence
+then applies to the same typed term by injectivity of `some`.
+
+[Cell inversion][extract-cells] turns disjunctions into searches through
+active pivots and uses the static partition to justify the candidate
+filters. Both full RF roots resolve with the payload condition intact.
+For an active load, substituting its inverse Event into the nested calls
+gives the writer role, location **from read to writer**, and writer
+activity. The proof discards the payload conjunct only after inversion.
+
+[Order.captured][order-capture] now uses [this extraction][extract-cert]
+on the restriction of the full certificate. [Extract.latest][extract-thms]
+adds the one-slot profile and an active load. The closed application
+checks that profile and selected values separately and obtains the
+local finite script and E2→E3 and E5→E6. The [packet test][test] also
+changes the clocks while retaining satisfaction, distinguishes location
+direction on an asymmetric table, and rejects ambiguous RF typing,
+same-truth syntax substitutions, missing or moved rows and a changed
+inactive role.
+
+### Remaining source obligations
+
+Deriving the profile still requires active PO coverage, ASW exclusion
+and a common active slot. In particular E4 and E5 need complementary
+guards. Linking those guards to source activity requires the scalar
+and SSA computation. Linking payloads requires the loaded-value and
+range constraints and the selected RF payload condition. Neither
+matching values nor order identifies PNVI provenance.
 
 [Checked.installedSources and installedReplay][order-core] specialize
 to the checked typed reader for arbitrary store prefixes and either
@@ -556,6 +602,13 @@ theorem leaves byte parsing, native generation and general derivation
 of source guards and payloads from installed terms open. No solver or
 scheduler correctness follows.
 
+[extract-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Defs.lean
+[extract-thms]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Thms.lean
+[extract-resolve]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Resolve.lean
+[extract-reduce]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Reduction.lean
+[extract-lookup]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Lookup.lean
+[extract-cells]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Cells.lean
+[extract-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Certificate.lean
 [order-defs]: ../../Silmaril/Cerberus/Bmc/WitnessSmt/InstalledOrder/Defs.lean
 [order-thms]: ../../Silmaril/Cerberus/Bmc/WitnessSmt/InstalledOrder/Thms.lean
 [order-capture]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Thms.lean

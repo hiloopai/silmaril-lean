@@ -1,0 +1,96 @@
+module
+
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Defs
+
+@[expose] public section
+namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
+open Packet Relations Event Silmaril.Logic.Smt
+
+/-- Open typed bodies. The small table is used for symbolic resolution
+only. An admissible full table must preserve each of these lookups. -/
+structure Bodies where
+  active : Term .bool
+  kind : Term .kind
+  inv : Term .event
+  mo : Term .bool
+  fr : Term .bool
+  eco : Term .bool
+  sb : Term .bool
+  sw : Term .bool
+  hb : Term .bool
+  loc : Term .bool
+  po : Term .bool
+  clock : Term .int
+  tid : Term .int
+  addr : Term .addr
+  rval : Term .payload
+  wval : Term .payload
+  ptr3 : Term .ptr
+  ptr6 : Term .ptr
+  lower : Term .int
+  upper : Term .int
+
+def Bodies.table (s : Bodies) : Table := [
+  ("guard!162",⟨.one,⟨.bool,s.active⟩⟩),
+  ("etype!161",⟨.one,⟨.kind,s.kind⟩⟩),
+  ("rf_inv!155",⟨.one,⟨.event,s.inv⟩⟩),
+  ("mo!176",⟨.two,⟨.bool,s.mo⟩⟩),
+  ("fr!175",⟨.two,⟨.bool,s.fr⟩⟩),
+  ("eco!174",⟨.two,⟨.bool,s.eco⟩⟩),
+  ("sb!183",⟨.two,⟨.bool,s.sb⟩⟩),
+  ("sw!178",⟨.two,⟨.bool,s.sw⟩⟩),
+  ("hb!177",⟨.two,⟨.bool,s.hb⟩⟩),
+  ("same_loc!154",⟨.two,⟨.bool,s.loc⟩⟩),
+  ("po!152",⟨.two,⟨.bool,s.po⟩⟩),
+  ("co_clk!153",⟨.one,⟨.int,s.clock⟩⟩),
+  ("tid!163",⟨.one,⟨.int,s.tid⟩⟩),
+  ("addr!159",⟨.one,⟨.addr,s.addr⟩⟩),
+  ("rval!157",⟨.one,⟨.payload,s.rval⟩⟩),
+  ("wval!156",⟨.one,⟨.payload,s.wval⟩⟩),
+  ("_501_518!79",⟨.zero,⟨.ptr,s.ptr3⟩⟩),
+  ("_506_570!131",⟨.zero,⟨.ptr,s.ptr6⟩⟩),
+  ("|ivmin(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!8|",⟨.zero,⟨.int,s.lower⟩⟩),
+  ("|ivmax(\"(basic_ty (integer_bty (signed_ity int_ibty)))\")!24|",⟨.zero,⟨.int,s.upper⟩⟩)]
+
+mutual
+/-- All spellings in a tree, including binders and operators. -/
+def atoms : SE → List String
+  | .atom n => [n]
+  | .list xs => atomsList xs
+
+def atomsList : List SE → List String
+  | [] => []
+  | x :: xs => atoms x ++ atomsList xs
+end
+
+def rfNames := (inverse.flatMap fun r => atoms r.2).eraseDups
+
+/-- Signature only. Preserve all 20 bindings and their typed bodies.
+For overloaded resolution also exclude extra lookups anywhere in
+the two RF trees, even in unsuccessful alternatives. -/
+structure Admits (s : Bodies) (fs : Table) : Prop where
+  inventory : inventoryOK fs = true
+  bindings : s.table.map (fun p => fs.lookup p.1) = s.table.map (fun p => some p.2)
+  scope : rfNames.map (fun n => fs.lookup n) = rfNames.map (fun n => s.table.lookup n)
+
+def tids := (fields.drop 7).take 7
+def roles := (fields.drop 21).take 7
+def diagonals := constraints.drop 14
+
+/-- In installed order. Include the explicit false complements. -/
+def families : List Rows := [inverse,coherence,tids,roles,diagonals,eco,
+  fromRead,modification,happensBefore,sequenced]
+
+def slots := List.range' 424 34 ++ List.range' 465 7 ++ List.range' 479 7 ++
+  List.range' 724 7 ++ List.range' 1172 196 ++ List.range' 1613 49
+
+def select (rs : Rows) : Rows :=
+  let cut := fun i k => (rs.drop i).take k
+  cut 424 34 ++ cut 465 7 ++ cut 479 7 ++ cut 724 7 ++ cut 1172 196 ++ cut 1613 49
+
+/-- Exact occurrence labels and complete trees before let substitution.
+Only the selected rows need satisfy the interpretation. -/
+def attachedOrder (rs : Rows) : Bool :=
+  decide (rs.map Prod.fst = List.range 1714 ∧ select rs = families.flatten)
+
+end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

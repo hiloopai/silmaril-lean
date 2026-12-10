@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Thms
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order
 
 public section
@@ -14,9 +14,9 @@ theorem inverseRanks :
     (∀ i, rank (symbol i) = i) ∧ (∀ e, symbol (rank e) = e) :=
   ⟨by decide +kernel, by intro e; cases e <;> rfl⟩
 
-/-- Closed conjunction on one interpretation. Independently project
-and check the semantic equations alongside the installed syntax proof.
-No generic assertion-to-field decoder theorem is assumed. -/
+/-- The equations follow from satisfaction of the attached installed
+roots via Extract.recorded. Profile and selected payload obligations
+are separately checked on the same projection. -/
 theorem captured :
     Satisfied model chosen allRows ∧
     ∃ u, project model chosen = some u ∧ Profile u.fixed 0 ∧ Equations u.fixed u.choices u.layers ∧

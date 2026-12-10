@@ -752,6 +752,74 @@ private def overloadTests : IO Unit := do
   let b := Cells.const (.integer (.specified 1))
   if (a.store 0 b.fallback).equal b then throw (IO.userError "lost array default")
 
+open Silmaril.Logic.Smt (SE) in
+private def exchange (a b : SE) : Nat → SE → SE
+  | 0,x => x
+  | k+1,x => if x = a then b else match x with
+    | .list xs => .list (xs.map (exchange a b k))
+    | _ => x
+
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
+private def extractionTests (ins ds : List SE) : IO Unit := do
+  let rows := ins.zipIdx.map Prod.swap
+  let selected := Extract.select rows
+  let fs := Complete.model
+  unless Extract.attachedOrder rows && selected.length == 300 &&
+      selected.map Prod.fst == Extract.slots && Complete.verify fs chosen selected do
+    throw (IO.userError "ordered equation support")
+  let replace := fun i v => rows.set i (i,v)
+  let some x := ins[424]? | throw (IO.userError "RF occurrence")
+  let some y := ins[425]? | throw (IO.userError "RF occurrence")
+  let some z := ins[1234]? | throw (IO.userError "fr candidate")
+  let some hb := ins[1319]? | throw (IO.userError "ordinary hb")
+  let some eco := ins[1172]? | throw (IO.userError "eco pivot")
+  let r := ev .e3
+  let w := un "rf_inv!155" r
+  let backwards := exchange (loc r w) (loc w r) 32 x
+  -- Both directions happen to hold here. Duplicate one pivot on
+  -- the eco diagonal at E6 and substitute the other hb binding.
+  for (i,t) in [(424,backwards),(424,Complete.wellFormed .e3 (pointer .e6)),
+      (1172,exchange (ev .e1) (ev .e2) 32 eco),
+      (1319,exchange (.atom "hb!177") (.atom "hb!145") 32 hb),(1235,z)] do
+    unless (Complete.resolve fs t).any (fun e => e.eval chosen .e0 .e0) &&
+        !Extract.attachedOrder (replace i t) do
+      throw (IO.userError s!"same-truth substitution at {i}")
+  let swapped := (replace 424 y).set 425 (425,x)
+  for bad in [swapped,replace 425 x,rows.eraseIdx 1235,rows.eraseIdx 465,
+      rows.set 424 (425,x),replace 479 (bit true)] do
+    if Extract.attachedOrder bad then throw (IO.userError "moved or lost ordered root")
+  -- Remove the two integer uses of a!20, retaining the overloaded
+  -- getter. Two complete typings now survive in the actual RF tree.
+  let ambiguous := exchange (bin ">=" (Complete.varAt 20) Complete.lo) (bit true) 32
+    (exchange (bin "<=" (Complete.varAt 20) Complete.hi) (bit true) 32 x)
+  unless ((Complete.alternatives fs [] 24 ambiguous).filterMap (expect .bool)).length == 2 &&
+      (Complete.resolve fs ambiguous).isNone && !Extract.attachedOrder (replace 424 ambiguous) do
+    throw (IO.userError "RF getter ambiguity")
+  let altered := fun i t => (interpret ((ds.set i t).zipIdx.map Prod.swap)).map (· ++ Complete.defaults)
+  let some asym := altered 134 (relation "same_loc!154" (cases2 [(.e3,.e2)] false)) |
+    throw (IO.userError "alternate location table")
+  unless (Complete.resolve asym x).any (fun e => !e.eval chosen .e0 .e0) &&
+      (Complete.resolve asym backwards).any (fun e => e.eval chosen .e0 .e0) do
+    throw (IO.userError "read-to-writer orientation")
+  -- Even an inactive writer must have the installed static role.
+  let some role := altered 132 (onEvent "etype!161" "EventType"
+    (cases1 [(.e3,.atom "Load"),(.e4,.atom "Load"),(.e6,.atom "Load")] (.atom "Store"))) |
+    throw (IO.userError "alternate role")
+  unless (project role chosen).isSome &&
+      (selected.filter fun row => !Complete.verify role chosen [row]).map Prod.fst == [483] do
+    throw (IO.userError "inactive role partition")
+  -- A genuinely different definition can still satisfy the same roots.
+  let clocks := onEvent "co_clk!153" "Int"
+    (cases1 [(.e5,.atom "6"),(.e2,.atom "4"),(.e0,.atom "0")] (.atom "2"))
+  let some alt := altered 94 clocks | throw (IO.userError "alternate clocks")
+  let some u := project alt chosen | throw (IO.userError "alternate projection")
+  unless Complete.verify alt chosen selected && u.choices.clock 2 == 4 &&
+      u.choices.clock 4 == 2 && u.choices.clock 5 == 6 &&
+      decide (WitnessSmt.InstalledOrder.Equations u.fixed u.choices u.layers) do
+    throw (IO.userError "lost clock interpretation")
+
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
 open Silmaril.Logic.Smt (SE) in
 private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.Sample) : IO Unit := do
@@ -763,6 +831,7 @@ private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.
       (Complete.allRows.filter fun r => !(Complete.resolve fs r.2).any
         (fun e => e.eval counter .e0 .e0)).map Prod.fst == [490,497] do
     throw (IO.userError "full queue truth or counter-completion")
+  extractionTests ins ds
   queueSample fs m
   let some view := Complete.sample fs chosen | throw (IO.userError "loaded projection")
   let values := m.rows.filterMap fun r => r.cell.map fun c => (Int.ofNat r.aid,c.value)

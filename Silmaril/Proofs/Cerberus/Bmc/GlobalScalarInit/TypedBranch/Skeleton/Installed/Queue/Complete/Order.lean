@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Thms
 import Silmaril.Cerberus.Bmc.BaseWitness.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 
@@ -21,7 +21,7 @@ private theorem projected : project model chosen = some v := by
   rfl
 
 private theorem shape : Profile v.fixed 0 := by decide +kernel
-private theorem laws : Equations v.fixed v.choices v.layers := by decide +kernel
+private theorem laws : Equations v.fixed v.choices v.layers := Extract.recorded projected
 private theorem values : ∀ i, v.fixed.active i = true → (v.fixed.kind i).isRead = true →
     v.fixed.value.check i (v.choices.rf i) = true := by decide +kernel
 
