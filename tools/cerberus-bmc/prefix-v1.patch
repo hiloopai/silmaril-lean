@@ -1,0 +1,439 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 3c632cf..fa178aa 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -87,9 +87,11 @@ module BmcM = struct
+   let do_inlining : unit eff =
+     get >>= fun st ->
+     let initial_state = BmcInline.mk_initial st.file in
++    Prefix_observer.roots "prepared" st.fn_to_check st.file;
+     let (file, final_state) =
+       BmcInline.run initial_state (BmcInline.inline st.file st.fn_to_check) in
+     bmc_debug_print 7 "Done BmcInline phase";
++    Prefix_observer.roots "Inline" st.fn_to_check file;
+     put {st with file = file;
+                  inline_pexpr_map = Some final_state.inline_pexpr_map;
+                  inline_expr_map  = Some final_state.inline_expr_map;
+@@ -106,6 +108,7 @@ module BmcM = struct
+       BmcSSA.run initial_state (BmcSSA.ssa st.file st.fn_to_check) in
+
+     bmc_debug_print 7 "Done BmcSSA phase";
++    Prefix_observer.roots "SSA" st.fn_to_check file;
+     put {st with file = file;
+                  inline_pexpr_map = Some final_state.inline_pexpr_map;
+                  inline_expr_map  = Some final_state.inline_expr_map;
+@@ -523,6 +526,7 @@ let find_function (f_name: string)
+  *)
+ let bmc (core_file  : unit file)
+         (ail_opt    : GenTypes.genTypeCategory AilSyntax.ail_program option) =
++  let core_file = Prefix_observer.construct core_file in
+   match Core_typing.typecheck_program core_file with
+   | Result typed_core -> begin
+       Stdlib.Option.iter (fun path -> Typed_profile_export.export path typed_core)
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+index 7ef9377..3e3d109 100644
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -16,6 +16,7 @@ open Cerb_util
+ open Z3
+
+ module Caux = Core_aux
++module Obs = Prefix_observer
+
+ (* CONTENTS
+  * - BmcInline
+@@ -131,10 +132,12 @@ module BmcInline = struct
+   (* inline maps *)
+   let add_inlined_pexpr (id: int) (pexpr: typed_pexpr) : unit eff =
+     get >>= fun st ->
++    Obs.log "inline_pe" (fun () -> [string_of_int id; Typed_profile_export.pe Branch pexpr]);
+     put {st with inline_pexpr_map = Pmap.add id pexpr st.inline_pexpr_map}
+
+   let add_inlined_expr (id: int) (expr: unit typed_expr) : unit eff =
+     get >>= fun st ->
++    Obs.log "inline_expr" (fun () -> [string_of_int id; Typed_profile_export.expr Branch expr]);
+     put {st with inline_expr_map = Pmap.add id expr st.inline_expr_map}
+
+   let add_fn_call (id: int) (fn_sym: sym_ty) : unit eff =
+@@ -192,6 +195,7 @@ module BmcInline = struct
+   (* ======== Inline functions ======= *)
+   let rec inline_pe (Pexpr(annots, bTy, pe_)) : typed_pexpr eff =
+     get_fresh_id  >>= fun id ->
++    Obs.log "pure" (fun () -> [string_of_int id]);
+     (match pe_ with
+     | PEsym _  -> return pe_
+     | PEimpl const ->
+@@ -306,6 +310,12 @@ module BmcInline = struct
+               args inlined_pes (Pmap.empty sym_cmp) in
+           (* Get the new function body to work with *)
+           let pexpr_to_call = unsafe_substitute_pexpr sub_map fun_expr in
++          Obs.log "call" (fun () ->
++            let open Typed_profile_export in
++            [nat id; nat depth; nat !!bmc_conf.max_core_call_depth;
++             call (name, inlined_pes) (pe Branch);
++             node (match name with Sym _ -> "Fun" | Impl _ -> "IFun")
++               [bt Branch ty; params Branch args; pe Branch fun_expr]; pe Branch pexpr_to_call]);
+           increment_run_depth name >>
+           inline_pe pexpr_to_call >>= fun inlined_pexpr_to_call ->
+           decrement_run_depth name >>
+@@ -413,6 +423,7 @@ module BmcInline = struct
+
+   let rec inline_e (Expr(annots, e_)) : (unit typed_expr) eff =
+     get_fresh_id >>= fun id ->
++    Obs.log "effect" (fun () -> [string_of_int id]);
+     (match e_ with
+     | Epure pe ->
+         inline_pe pe >>= fun inlined_pe ->
+@@ -593,6 +604,7 @@ module BmcInline = struct
+         let sub_map = List.fold_right (fun (sym, (cbt, pe)) map ->
+           Pmap.add sym pe map) varlist (Pmap.empty sym_cmp) in
+         let to_check = unsafe_substitute_expr sub_map e in
++        Obs.log "save" (fun () -> [string_of_int id; Typed_profile_export.expr Branch to_check]);
+         inline_e to_check >>= fun inlined_to_check ->
+         add_inlined_expr id inlined_to_check >>
+         return (Esave(name, varlist, e))
+@@ -624,6 +636,10 @@ module BmcInline = struct
+               (fun sym pe map -> Pmap.add sym pe map)
+               cont_syms pelist (Pmap.empty sym_cmp) in
+           let cont_to_check = unsafe_substitute_expr sub_map cont_expr in
++          Obs.log "run" (fun () ->
++            let open Typed_profile_export in
++            [nat id; nat depth; nat !!bmc_conf.max_run_depth; sym label; list sym cont_syms;
++             list (pe Branch) pelist; expr Branch cont_expr; expr Branch cont_to_check]);
+           increment_run_depth (Sym label) >>
+           inline_e cont_to_check >>= fun inlined_cont_to_check ->
+           decrement_run_depth (Sym label) >>
+@@ -749,10 +765,12 @@ module BmcSSA = struct
+
+   let update_inline_pexpr (uid: int) (pexpr: typed_pexpr) : unit eff =
+     get >>= fun st ->
++    Obs.log "ssa_pe" (fun () -> [string_of_int uid; Typed_profile_export.pe Branch pexpr]);
+     put {st with inline_pexpr_map = Pmap.add uid pexpr st.inline_pexpr_map}
+
+   let update_inline_expr (uid: int) (expr: (unit typed_expr)) : unit eff =
+     get >>= fun st ->
++    Obs.log "ssa_expr" (fun () -> [string_of_int uid; Typed_profile_export.expr Branch expr]);
+     put {st with inline_expr_map = Pmap.add uid expr st.inline_expr_map}
+
+
+@@ -762,6 +780,7 @@ module BmcSSA = struct
+               | SD_Id s -> s ^ "_" ^ (string_of_int n)
+               | _ -> "_" ^ (string_of_int n) in
+     get_fresh_sym (Some str) >>= fun new_sym ->
++    Obs.rename "bind" sym new_sym;
+     add_to_sym_table sym new_sym >>
+     return new_sym
+
+@@ -785,6 +804,7 @@ module BmcSSA = struct
+     (match pe_ with
+     | PEsym sym ->
+         lookup_sym sym >>= fun ssad_sym ->
++        Obs.rename "use" sym ssad_sym;
+         return (PEsym ssad_sym)
+     | PEimpl _ ->
+         get_inline_pexpr uid >>= fun inlined_pe ->
+@@ -1194,14 +1214,25 @@ module BmcZ3 = struct
+
+   let add_expr (uid: int) (expr: Expr.expr) : unit eff =
+     get >>= fun st ->
++    Obs.terms "term" uid [expr];
+     put {st with expr_map = Pmap.add uid expr st.expr_map}
+
+   let add_guards (uid: int) (guards: Expr.expr list) : unit eff =
+     get >>= fun st ->
++    Obs.terms "guards" uid guards;
+     put {st with case_guard_map = Pmap.add uid guards st.case_guard_map}
+
++  let intermediate = function
++    | ICreate (aids, _, ct, _, alloc) ->
++      let open Typed_profile_export in node "create" [list nat aids; ctype ct; int alloc]
++    | (ILoad (aid,ct,_,p,v,NA) | IStore (aid,ct,_,p,v,NA)) as a ->
++      let open Typed_profile_export in
++      node (match a with ILoad _ -> "load" | _ -> "store") [nat aid; ctype ct; Obs.term p; Obs.term v]
++    | _ -> failwith "prefix: intermediate"
++
+   let add_action (uid: int) (action: intermediate_action) : unit eff =
+     get >>= fun st ->
++    Obs.log "intermediate" (fun () -> [string_of_int uid; intermediate action]);
+     put {st with action_map = Pmap.add uid action st.action_map}
+
+   let get_file : (unit typed_file) eff =
+@@ -1991,6 +2022,7 @@ module BmcDropCont = struct
+
+   let add_to_drop_cont_map (uid: int) (drop_cont: Expr.expr) : unit eff =
+     get >>= fun st ->
++    Obs.terms "drop" uid [drop_cont];
+     put {st with drop_cont_map = Pmap.add uid drop_cont st.drop_cont_map}
+
+   (* Z3 stuff *)
+@@ -4451,13 +4483,13 @@ module BmcConcActions = struct
+     get >>= fun st ->
+     match Pmap.lookup uid st.case_guard_map with
+     | None -> failwith (sprintf "Error: BmcConcActions case guard not found %d" uid)
+-    | Some es -> return es
++    | Some es -> Obs.terms "read_guards" uid es; return es
+
+   let get_drop_cont (uid: int) : Expr.expr eff =
+     get >>= fun st ->
+     match Pmap.lookup uid st.drop_cont_map with
+     | None -> failwith (sprintf "BmcConcActions: Uid %d not found in drop_cont_map" uid)
+-    | Some expr -> return expr
++    | Some expr -> Obs.terms "read_drop" uid [expr]; return expr
+
+   let get_meta (alloc_id: int) : allocation_metadata eff =
+     get >>= fun st ->
+@@ -4497,6 +4529,7 @@ module BmcConcActions = struct
+   let add_action_to_bmc_action_map (aid: aid) (action: bmc_action)
+                                    : unit eff =
+     get >>= fun st ->
++    Obs.log "map" (fun () -> [string_of_int aid; Obs.row action]);
+     put {st with bmc_action_map = Pmap.add aid action st.bmc_action_map}
+
+   let get_bmc_action_map : ((aid, bmc_action) Pmap.map) eff =
+@@ -4885,6 +4918,10 @@ module BmcConcActions = struct
+         get_action uid >>= fun interm_action ->
+         intermediate_to_bmc_actions interm_action pol uid >>= fun emitted ->
+         observe path uid loc op interm_action emitted;
++        let source = expr in
++        Obs.log "emit" (fun () ->
++          let open Typed_profile_export in
++          [nat uid; Typed_profile_export.expr Branch source; BmcZ3.intermediate interm_action; list Obs.row emitted]);
+         return emitted
+     | Ecase (pe, cases) ->
+         descend_list (List.map snd cases) >>= fun case_actions ->
+@@ -4904,6 +4941,8 @@ module BmcConcActions = struct
+           | [g1;g2] -> (g1,g2)
+           | _ -> assert false) in
+         observe_if path uid cond guard1 guard2;
++        Obs.log "branch" (fun () -> [string_of_int uid; string_of_int (get_id_pexpr cond);
++          Obs.term guard1; Obs.term guard2]);
+         return ((List.map (guard_action guard1) e1_actions) @
+                 (List.map (guard_action guard2) e2_actions))
+     | Eccall _ ->
+@@ -4933,7 +4972,7 @@ module BmcConcActions = struct
+         descend 0 inline_expr
+     | Erun _ ->
+         get_inline_expr uid >>= fun inline_expr ->
+-        do_actions_e observers None inline_expr
++        if Obs.enabled then descend 0 inline_expr else do_actions_e observers None inline_expr
+     | Epar elist ->
+         get_tid >>= fun old_tid ->
+         mapM (fun e ->
+@@ -4947,12 +4986,13 @@ module BmcConcActions = struct
+         assert false
+     ) >>= fun actions ->
+     let aids = List.map aid_of_bmcaction actions in
++    Obs.visit path uid expr_ aids;
+     add_aids_to_bmc_actions uid aids >>
+     return actions
+
+   let do_actions_globs observe (gname, glb) =
+     match glb with
+-    | GlobalDef(_, e) -> do_actions_e (observe "global" gname, (fun _ _ _ _ _ -> ())) (Some []) e
++    | GlobalDef(_, e) -> Obs.owner "global" gname; do_actions_e (observe "global" gname, (fun _ _ _ _ _ -> ())) (Some []) e
+     | GlobalDecl _ -> return []
+
+   let do_actions_param ((sym,cbt): (sym_ty * core_base_type))
+@@ -5752,6 +5792,7 @@ module BmcConcActions = struct
+     (match Pmap.lookup fn_to_check file.funs with
+      | Some (Proc(annot, _, bTy, params, e)) ->
+          do_actions_params params fn_to_check >>= fun actions_params ->
++         Obs.owner "reader" fn_to_check;
+          do_actions_e (observe "reader" fn_to_check, observe_if) (Some []) e >>= fun actions ->
+          do_taint_e e   >>= fun (_, deps) ->
+          do_po_e e      >>= fun po ->
+@@ -5766,6 +5807,9 @@ module BmcConcActions = struct
+     let po = ((compute_po (List.concat globs_actions) fn_actions))
+               @ (List.concat globs_po) @ fn_po in
+     get_assertions >>= fun assertions ->
++    get >>= fun before ->
++    Obs.finish actions po fn_deps.addr fn_deps.data fn_deps.ctrl
++      before.bmc_action_map before.parent_tids;
+     mk_preexec actions po fn_deps >>= fun preexec ->
+     capture_skeleton fn_to_check actions po fn_deps preexec;
+     capture actions;
+diff --git a/backend/bmc/prefix_observer.ml b/backend/bmc/prefix_observer.ml
+new file mode 100644
+index 0000000..b4a922d
+--- /dev/null
++++ b/backend/bmc/prefix_observer.ml
+@@ -0,0 +1,83 @@
++(* One process, one explicitly constructed Core input. No retranslation. *)
++open Cerb_frontend
++open Core
++open Typed_profile_export
++
++let output = Option.map (fun path ->
++  open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path)
++  (Sys.getenv_opt "SILMARIL_BMC_PREFIX_V1")
++let enabled = Option.is_some output
++let log tag fields = Option.iter (fun oc ->
++  output_string oc (node tag (fields ())); output_char oc '\n') output
++
++let construct (file : unit file) =
++  if not enabled then file else
++  match file.globs, Pmap.bindings_list file.funs with
++  | [(g,GlobalDef (_,init))], [(r,Proc (l,m,t,[],body))] when is_named "read_g" r ->
++    let ty = Ctype.Ctype ([], Basic (Integer (Signed Int_))) in
++    let v = Vloaded (LVspecified (OVinteger (Impl_mem.integer_ival (Nat_big_num.of_int 18)))) in
++    let op = Store0 (false, Pexpr ([],(),PEval (Vctype ty)), Pexpr ([],(),PEsym g),
++                     Pexpr ([],(),PEval v), Cmm_csem.NA) in
++    let a = Action (Cerb_location.other "prefix-18", (), op) in
++    let left = Expr ([], Ebound (Expr ([], Eaction (Paction (Pos,a))))) in
++    let wrapped = Expr ([], Esseq (Pattern ([],CaseBase (None,BTy_unit)),left,body)) in
++    let raw = effect (fun () -> unit) Branch in
++    log "prefix_v1" (fun () -> [str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a";
++      sym g; raw init; sym r; raw body; raw wrapped]);
++    {file with funs = Pmap.add r (Proc (l,m,t,[],wrapped)) file.funs}
++  | _ -> reject "prefix input"
++
++let roots phase fn (file : unit typed_file) =
++  log phase (fun () -> [sym fn; list (pair sym global) file.globs;
++    list (pair sym (decl Branch)) (Pmap.bindings_list file.funs)])
++
++let rename tag x y = log tag (fun () -> [sym x; sym y])
++
++(* Keep references alive so Z3 cannot recycle observed AST IDs. *)
++let seen = Hashtbl.create 128
++let rec term e =
++  let open Z3 in
++  let ast = Expr.ast_of_expr e in
++  let i = AST.get_id ast in
++  if not (Hashtbl.mem seen i) then begin
++    Hashtbl.add seen i e;
++    let tag, args = match AST.get_ast_kind ast with
++      | Z3enums.APP_AST ->
++        let d = Expr.get_func_decl e in
++        let op = match FuncDecl.get_decl_kind d with
++          | OP_TRUE -> "true" | OP_FALSE -> "false" | OP_NOT -> "not"
++          | OP_AND -> "and" | OP_OR -> "or" | _ -> "app" in
++        node op [nat (FuncDecl.get_id d); str (FuncDecl.to_string d)], Expr.get_args e
++      | NUMERAL_AST -> node "number" [str (Expr.to_string e)], []
++      | _ -> reject "AST" in
++    log "ast" (fun () -> [nat i; str (Sort.to_string (Expr.get_sort e)); tag; list term args])
++  end;
++  nat i
++let terms tag uid es = log tag (fun () -> [nat uid; list term es])
++
++let row (Bmc_conc.BmcAction (pol,guard,action)) =
++  let open Bmc_types in
++  let fields kind aid tid p v ct =
++    node kind [nat aid; int tid; leaf (if pol = Pos then "pos" else "neg");
++      term guard; term p; term v; ctype ct; leaf "NA"] in
++  match action with
++  | Load (a,t,C_mem_order NA,p,v,ct) -> fields "load" a t p v ct
++  | Store (a,t,C_mem_order NA,p,v,ct) -> fields "store" a t p v ct
++  | _ -> reject "emission"
++
++let current = ref None
++let owner scope root = if enabled then current := Some (leaf scope, sym root)
++let visit path uid op aids = log "visit" (fun () ->
++  let scope,root = Option.get !current in
++  let tag = match op with
++    | Eaction _ -> "action" | Esseq _ -> "sseq" | Ewseq _ -> "wseq"
++    | Ebound _ -> "bound" | Ecase _ -> "case" | End _ -> "nd"
++    | Eif _ -> "if" | Epure _ -> "pure" | Eunseq _ -> "unseq"
++    | Esave _ -> "save" | Erun _ -> "run" | _ -> reject "visit" in
++  [scope; root; list nat (List.rev (Option.get path)); nat uid; leaf tag; list nat aids])
++
++let finish actions po addr data ctrl map parents =
++  let edges = list (pair int int) in
++  log "before_mk_preexec" (fun () -> [list row actions; edges po; edges addr; edges data;
++    edges ctrl; list (pair nat row) (Pmap.bindings_list map); edges (Pmap.bindings_list parents)]);
++  Option.iter close_out output
+diff --git a/backend/bmc/typed_profile_export.ml b/backend/bmc/typed_profile_export.ml
+index f70b50f..dd9c658 100644
+--- a/backend/bmc/typed_profile_export.ml
++++ b/backend/bmc/typed_profile_export.ml
+@@ -55,9 +55,10 @@ let sym (Symbol.Symbol (d,n,sd)) =
+   node "Symbol" [str d; nat n; sd]
+
+ let signed_int = node "Signed" [leaf "Int_"]
+-let int_type = function IntegerType.Signed Int_ -> signed_int | _ -> reject "integer type"
++let int_type = function IntegerType.Signed Int_ -> signed_int | IntegerType.Bool -> leaf "Bool" | _ -> reject "integer type"
+ let attrs = function Annot.Attrs [] -> node "Attrs" [list str []] | _ -> reject "attributes"
+ let annot = function
++  | Annot.Abmc (Abmc_id i) -> node "Uid" [nat i]
+   | Annot.Astd s -> node "Astd" [str s]
+   | Aloc l -> node "Aloc" [loc l]
+   | Auid s -> node "Auid" [str s]
+@@ -83,6 +84,7 @@ let rec bt profile = function
+   | BTy_loaded t -> node "BTy_loaded" [obj t]
+   | _ -> reject "base type"
+ let ctor profile = function
++  | Civmin -> leaf "Civmin" | Civmax -> leaf "Civmax"
+   | Ctuple when profile = Branch -> leaf "Ctuple"
+   | Civalignof -> leaf "Civalignof" | Cspecified -> leaf "Cspecified" | Cunspecified -> leaf "Cunspecified"
+   | _ -> reject "pure constructor"
+@@ -102,10 +104,12 @@ let rec pat profile (Pattern (ann,p)) =
+     | CaseCtor (c,ps) -> node "CaseCtor" [ctor profile c; list (pat profile) ps]]
+ let call (s,args) rec_pe = match s with
+   | Sym s -> node "PEcall" [node "Sym" [sym s]; list rec_pe args]
++  | Impl Implementation.Integer__conv_nonrepresentable_signed_integer ->
++    node "PEcall" [node "Impl" [leaf "Integer__conv_nonrepresentable_signed_integer"]; list rec_pe args]
+   | _ -> reject "implementation call"
+-let rec pe profile (Pexpr (ann,t,p)) =
+-  let pe = pe profile in
+-  node "Pexpr" [anns ann; bt profile t; match p with
++let rec pure render profile (Pexpr (ann,t,p)) =
++  let pe = pure render profile in
++  node "Pexpr" [anns ann; render t; match p with
+     | PEval Vtrue when profile = Branch -> node "PEval" [leaf "Vtrue"]
+     | PEval Vfalse when profile = Branch -> node "PEval" [leaf "Vfalse"]
+     | PEval (Vobject (OVinteger iv)) when profile = Branch ->
+@@ -114,6 +118,13 @@ let rec pe profile (Pexpr (ann,t,p)) =
+          node "PEval" [node "Vobject" [node "OVinteger" [node "$iv" [Nat_big_num.to_string n]]]]
+        | _ -> reject "object integer other than a provenance-free literal")
+     | PEop (OpEq,l,r) when profile = Branch -> node "PEop" [leaf "OpEq"; pe l; pe r]
++    | PEop (op,l,r) ->
++      let tag = match op with
++        | OpLe -> "OpLe" | OpAnd -> "OpAnd" | OpSub -> "OpSub"
++        | OpAdd -> "OpAdd" | OpRem_f -> "OpRem_f" | _ -> reject "operator" in
++      node "PEop" [leaf tag; pe l; pe r]
++    | PEis_unsigned x -> node "PEis_unsigned" [pe x]
++    | PElet (p,x,y) -> node "PElet" [pat profile p; pe x; pe y]
+     | PEnot p when profile = Branch -> node "PEnot" [pe p]
+     | PEif (c,l,r) when profile = Branch -> node "PEif" [pe c; pe l; pe r]
+     | PEsym s -> node "PEsym" [sym s]
+@@ -127,9 +138,9 @@ let prefix = function
+   | Symbol.PrefSource (l,ss) -> node "PrefSource" [loc l; list sym ss]
+   | _ -> reject "allocation prefix"
+ let unit = leaf "$unit"
+-let action profile = function
++let action render profile = function
+   | Paction (pol, Action (l,(),op)) when pol = Pos || profile = Branch ->
+-    let pe = pe profile in
++    let pe = pure render profile in
+     node "Paction" [leaf (if pol = Pos then "Pos" else "Neg"); node "Action" [loc l; unit; (match op with
+       | Create (a,t,p) -> node "Create" [pe a; pe t; prefix p]
+       | Store0 (false,t,p,v,Cmm_csem.NA) -> node "Store" [bool false; pe t; pe p; pe v; leaf "NA"]
+@@ -137,10 +148,10 @@ let action profile = function
+       | _ -> reject "action")]]
+   | _ -> reject "action polarity"
+ let pass = function By_value -> leaf "By_value" | _ -> reject "pass mode"
+-let save_arg profile = pair sym (pair (pair (bt profile) (opt (pair ctype pass))) (pe profile))
+-let rec expr profile (Expr (ann,e)) =
+-  let pe = pe profile in
+-  let expr = expr profile in
++let save_arg render profile = pair sym (pair (pair (bt profile) (opt (pair ctype pass))) (pure render profile))
++let rec effect render profile (Expr (ann,e)) =
++  let pe = pure render profile in
++  let expr = effect render profile in
+   let pat = pat profile in
+   node "Expr" [anns ann; match e with
+     | Eif (c,l,r) when profile = Branch -> node "Eif" [pe c; expr l; expr r]
+@@ -151,10 +162,12 @@ let rec expr profile (Expr (ann,e)) =
+     | Esseq (p,l,r) -> node "Esseq" [pat p; expr l; expr r]
+     | Ewseq (p,l,r) -> node "Ewseq" [pat p; expr l; expr r]
+     | Ebound e -> node "Ebound" [expr e]
+-    | Eaction a -> node "Eaction" [action profile a]
+-    | Esave (s,args,e) -> node "Esave" [pair sym (bt profile) s; list (save_arg profile) args; expr e]
++    | Eaction a -> node "Eaction" [action render profile a]
++    | Esave (s,args,e) -> node "Esave" [pair sym (bt profile) s; list (save_arg render profile) args; expr e]
+     | Erun ((),s,args) -> node "Erun" [unit; sym s; list pe args]
+     | _ -> reject "effect expression"]
++let pe profile = pure (bt profile) profile
++let expr profile = effect (bt profile) profile
+ let params profile = list (pair sym (bt profile))
+ let decl profile = function
+   | Proc (l,m,t,ps,e) -> node "Proc" [loc l; opt nat m; bt profile t; params profile ps; expr profile e]
