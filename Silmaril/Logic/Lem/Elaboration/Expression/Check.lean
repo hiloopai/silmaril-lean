@@ -18,6 +18,23 @@ def requireType (span : Surface.Span) (a : Ty ps.length) (v : Synth w ns ps ls �
   if h : v.1 = a then .ok (h ▸ v.2)
   else reject span s!"type mismatch, expected {repr a}, found {repr v.1}"
 
+/-- Keep the synthesized term at its own type. A nominal argument vector
+can agree with the annotation only pointwise. Moving the type derivation
+along that equality leaves the term available for kernel reduction. -/
+def checkAscription {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.length}
+    (ha : TypeIn ns ps ty.val a) (v : Synth w ns ps ls Γ src.val) :
+    Check (Synth w ns ps ls Γ (.typed src ty)) :=
+  if h : v.1 = a then .ok ⟨v.1, v.2.term, .typed (h.symm ▸ ha) v.2.lowers⟩
+  else reject src.span s!"type mismatch, expected {repr a}, found {repr v.1}"
+
+theorem checkAscription_eq {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.length}
+    (ha : TypeIn ns ps ty.val a) (v : Synth w ns ps ls Γ src.val) :
+    checkAscription ha v = (requireType src.span a v).bind
+      (fun u => .ok ⟨a, u.term, .typed ha u.lowers⟩) := by
+  rcases v with ⟨b, u⟩; by_cases h : b = a
+  · subst b; simp [Except.bind, checkAscription, requireType]
+  · simp [Except.bind, checkAscription, requireType, h, reject]
+
 def instanceArgs (s : Scheme) (hint : Option (Ty ps.length)) (span : Surface.Span) :
     Check (Fin s.arity → Ty ps.length) := do
   if h : s.arity = 0 then return fun i => Fin.elim0 (Fin.cast h i)
@@ -97,8 +114,7 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel ty
       let key := (Shape.annotation ns ps fuel ty a).map fun x => x.val.val
       if !TupleShape.clear a && key.isNone then reject ty.span "unknown tuple grouping in annotation"
-      let v ← requireType e.span a (← recur ls Γ δ e (some a) key)
-      return ⟨a, v.term, .typed ha v.lowers⟩
+      checkAscription ha (← recur ls Γ δ e (some a) key)
     | .app f x => do
       if let some u := resolveExpr w ns fuel ls f then
         if let some p := (if implicitTypes u.val then Inference.infer Γ u.val else none) then

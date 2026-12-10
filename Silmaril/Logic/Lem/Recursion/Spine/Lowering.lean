@@ -14,6 +14,11 @@ open Core
 variable {n : Nat} {F : Fragment} {a t : Ty n} (e : Arms F a t)
   (data : Hom Data.fragment F) (lists : Hom Lists.fragment F)
 
+theorem Focus.close_eval {I : TypeModel} {d : Nat} {Γ : Ctx n d}
+    (p : Focus a t) (u : Term F Γ (.arr (.list a) t)) (M : Model F) (δ : TyEnv n) (ρ : Env δ Γ) :
+    (p.close u).eval M δ ρ = p.diagonal (u.eval M δ ρ) :=
+  Proofs.close M δ p u ρ
+
 /-- At arbitrary carriers the closed definition and the original
 equations admit exactly the same fresh interpretations. -/
 def Arms.Implements (u : Term F Fin.elim0 t) : Prop :=

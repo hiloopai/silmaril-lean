@@ -58,3 +58,36 @@ No universal accuracy or hardware identity is asserted for this candidate.
 lake build --wfail +Silmaril.X86.Intrinsics.Estimate.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Estimate.Examples
 ```
+
+## Executable accuracy certificates
+
+[EstimateCheck.Defs](../../../../Silmaril/X86/Intrinsics/EstimateCheck/Defs.lean)
+adds `representative op` for all three targets. Use it as the candidate
+argument of `eval` or `run`. For a non-integral EXP2 input, write it as
+its floor plus a fraction. Multiply the successive binary64 square
+roots of two corresponding to the set bits among the first 32
+fractional places. Scale by the integral power of two and convert.
+This is one executable choice, with no claim about processor bits.
+
+`check op x z` tests a finished estimate z from **any** candidate.
+[EstimateCheck.Thms](../../../../Silmaril/X86/Intrinsics/EstimateCheck/Thms.lean)
+proves that a successful check establishes `admissible` and hence
+the enclosure. Use `check_sound` with `active_enclosure` on a selected
+slot. Only rational comparisons and integer powers enter the check.
+
+* For reciprocal, compare directly against the exact rational.
+* For inverse root, require x > 0 and z ≥ 0, then bound z² x
+  between (1 − ε)² and (1 + ε)².
+* For EXP2 write x = m/n in lowest terms. Require z ≥ 0 and bound
+  zⁿ between (1 − ε)ⁿ 2ᵐ and (1 + ε)ⁿ 2ᵐ.
+  The checker declines n > 32 or |m| > 32768 to limit integer size.
+
+Every test uses strict bounds, including for the legacy inclusive
+tolerance. False means uncertified. A successful check certifies the
+real error, without checking exceptional delivery, flags or opcode
+legality. There is no proof that the representative always passes.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.EstimateCheck.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.EstimateCheck.Examples
+```
