@@ -178,6 +178,24 @@ world where each import or literal was lowered. The kernel checks
 both fold equations for both targets. Induction on the input list
 then handles the singleton branch and the actual imported right fold.
 
+### Transform's right fold
+
+[Transform.Fold.linked_ok][migrationdefs] checks a Standard batch
+containing [List's recursive binding and printers][listfold] and
+[the nested migration alias][migrationline]. Only the import facade
+and enclosing module are reduced. With either prover selection,
+[`swapped`][migrationlaw] gives
+`Transform.List.fold_right f xs z = List.foldr f z xs` in Lem order.
+`fold_right` identifies this value with Lean's right fold by reusing
+the [compiled List equation][listlaw]. The two type parameters are
+independent, and there are no restrictions on the function or seed.
+
+`targets` compares the linked alias with a lambda that reorders the
+arguments of the original linked global. Both typed translations
+hold at every common type substitution in the induced models.
+The HOL4 translation takes a vocabulary. The prover runs below
+separately check the printer's choice of argument order.
+
 ## Verification
 
 ```sh
@@ -188,6 +206,7 @@ make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Source.Display \
 +Silmaril.Logic.Lem.Library.Strings.Tests \
++Silmaril.Logic.Lem.Library.Transform.Fold.Thms \
 +Silmaril.Logic.Lem.Library.Transform.Options.Thms \
 +Silmaril.Logic.Lem.Library.Transform.Thms \
 +Silmaril.Logic.Lem.Recursion.Ranked.Tests \
@@ -253,8 +272,19 @@ inversion and digit theorems.
 The pinned compiler rejects [Transform.List.find][find] on both
 selections because `find_non_pure` is unbound. The driver checks this
 diagnostic and reruns the compiler on the original blocks on either
-side of line 213. That check covers emission only. The prover runs
-check individual printed statements and do not verify the compiler.
+side of line 213. That check covers emission only.
+
+Standard and both backends also run the same [migration client][client].
+It uses the option and list aliases from a smaller slice of Transform.
+Its facade re-exports the real List, Maybe, Num and List_extra modules.
+The native run generates the client separately so Transform's pattern
+declaration cannot change match compilation in the original libraries.
+Each prover checks all three branches of nested option projection,
+both option constructors, append, head and tail on nonempty lists,
+and the fold for every input. HOL4 prints `FOLDR f z xs`. Isabelle
+prints `List.foldr f xs z`. Standard folds two distinct Booleans into
+a nonempty list accumulator and checks the order and seed. These checks
+cover the selected declarations and do not verify the compiler.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [standard]: lem-standard.md
@@ -295,3 +325,9 @@ check individual printed statements and do not verify the compiler.
 [joined]: ../../../Silmaril/Logic/Lem/Library/Strings/Concat/Thms.lean
 [joinbatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Concat/Defs.lean
 [joinproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/Concat.lean
+[migrationdefs]: ../../../Silmaril/Logic/Lem/Library/Transform/Fold/Defs.lean
+[migrationlaw]: ../../../Silmaril/Logic/Lem/Library/Transform/Fold/Thms.lean
+[migrationline]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L209
+[listfold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L339-L349
+[listlaw]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Literal/Thms.lean
+[client]: ../../../tests/lem/library/strings/migration_client.lem

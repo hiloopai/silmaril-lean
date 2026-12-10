@@ -21,7 +21,9 @@ private def report (ss : Elaboration.Sources) (t : Surface.Target) (names : List
   | .error e => Json.mkObj [("error", toJson (toString e))]
   | .ok d =>
     let failed := d.development.claims.filter fun q => !q.run
+    let probe := d.development.claims.filter fun q => q.key.head? == some "Probe"
     Json.mkObj [("claims", toJson d.development.claims.length), ("failed", toJson (failed.map (·.key))),
+      ("probe", toJson (probe.map (·.key))),
       ("sites", toJson d.foreignSites.length), ("bytes", toJson (names.map fun n => (bytes d n).toOption)),
       ("unavailable", toJson (d.development.exports.unavailable.map Prod.fst))]
 

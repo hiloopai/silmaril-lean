@@ -24,6 +24,10 @@ GENERATED = {
     "isa": "28a887eacb8420603aecae0bd3fadb1fc1de6b3453d879407dcf845a1f0c0ef6",
     "hol": "6805cc304f62b8edb9f0f9e5033067144f63d16d64c1828a7284212fbadf8814",
 }
+MIGRATION = {
+    "isa": "6f77a2598928157e0eb14390e9fc684a3d5d1efb6efa102b7c7f34cbdc8201ed",
+    "hol": "601fafc75c3341aff1271d5078a175bd0ad009f0a993c096c472cd8311c2d6f1",
+}
 
 
 def generate(src, dest, target):
@@ -60,6 +64,24 @@ def generate(src, dest, target):
     check_bundle(paths + support, GENERATED[target])
     for path in support:
         shutil.copy(path, dest)
+    # Generate just the client and its two facades. Keeping the imported
+    # files local selects the very same theory names as the run above.
+    # Generating everything together changes Lem's match compilation in
+    # several unrelated theories because Transform adds option patterns.
+    from standard import migration as migration_sources
+    fixture = dest / "client"
+    fixture.mkdir()
+    for n in MODULES:
+        shutil.copy(lib / (n + ".lem"), fixture)
+    batch = migration_sources(lib)
+    for name, text in batch:
+        (fixture / name).write_text(text)
+    subprocess.run([*cmd, "-wl_rename", "err", *(name for name, _ in batch)],
+                   cwd=fixture, env=env, check=True)
+    names = ("lem_pervasives_extra", "migration_client", "pervasives_extra")
+    paths = [dest / (n.capitalize() + ".thy" if target == "isa" else n + "Script.sml")
+             for n in names]
+    check_bundle(paths, MIGRATION[target])
     return labels
 
 
@@ -140,7 +162,7 @@ def main():
             isabelle(dest, labels, args.word_lib)
         else:
             hol(dest, labels)
-        print(f"{args.target}: proved 42 closed assertions and the display laws without oracles.")
+        print(f"{args.target}: proved 42 closed assertions and the display and migration laws without oracles.")
 
 
 if __name__ == "__main__":
