@@ -33,13 +33,15 @@ def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
   | [] => .ok ⟨w, .done w⟩
   | .install s d p :: jobs => do
     let recur := fun ps => synthWith w (hooks.expression w rfl rfl) s.visible ps fuel
-    let some result := hooks.install w rfl rfl s d p recur
+    let some result := hooks.runInstall w rfl rfl s d p recur
       | reject d.span "planned declaration has no typed installer"
     let i ← result
     if ok : p.provided s w i.world then
       let ⟨v, rest⟩ ← compileWith fuel i.world (hooks.forward i.extension) jobs
       return ⟨v, .install i ok rest⟩
-    else reject d.span "adapter failed to supply a fresh symbol at its declared signature"
+    else if !p.providedValues s w i.world then
+      reject d.span "adapter failed to supply a fresh symbol at its declared signature"
+    else reject d.span "alias has no preceding or newly published canonical value"
   | .definition k ns spec e :: jobs =>
     match h : w.lookup k with
     | some _ => reject e.span s!"duplicate global identity {repr k}"

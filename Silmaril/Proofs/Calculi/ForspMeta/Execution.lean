@@ -39,9 +39,8 @@ private theorem loopMatches (n : Nat) (c : ListConfig S D P W) (out : HResult S 
       rw [dispatches]
       simp only [unfoldWithin]
       cases dispatch g c with
-      | inl r => exact follow r
-      | inr req =>
-        obtain ⟨p, rest⟩ := req
+      | transition r => exact follow r
+      | request p rest =>
         refine ⟨_, fun a _ => follow (resume rest c.kont a), ?_⟩
         constructor
         · rintro ⟨a, ha, r, hr, he⟩

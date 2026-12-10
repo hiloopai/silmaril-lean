@@ -15,6 +15,7 @@ import tempfile
 
 from check import HERE, REV, URL, fetch, run, type_errors
 from link import assertions
+from library.consumer import replay
 
 TARGETS = {"hol": "-hol", "isabelle": "-isa"}
 MANUAL = "doc/built-doc/lem-manual.html"
@@ -124,7 +125,15 @@ def replay_bool(src, work, row):
         "library/bool.lem", cwd=src, env=dict(os.environ, LEMLIB="library"))
     for target in TARGETS:
         checked = row[target]["import"]
-        expected = checked.get("claims", [])
+        standard = row[target]["standard"]
+        expected = standard.get("claims", [])
+        if standard["phase"] != "ok" or expected != checked.get("claims"):
+            raise SystemExit(f"incomplete standard Bool link for {target}")
+        sites = standard["installations"]
+        keys = [x for s in sites for x in s["values"]]
+        metadata = [s["line"] for s in sites if s["metadata"]]
+        if keys != ["not", "&&", "||", "-->", "<->", "xor"] or metadata != checked["obligations"]:
+            raise SystemExit(f"incorrect Bool installation sites for {target}")
         if len(expected) != 22 or not all(x[1] for x in expected) or len(checked["obligations"]) != 6:
             raise SystemExit(f"incomplete Bool import for {target}")
         if checked["client"] != [True, False]:
@@ -142,11 +151,15 @@ def summarize(rows):
             counts["roots"] += 1
             counts["upstream-" + data["upstream"]["phase"]] += 1
             counts["backend-failure"] += data["upstream"].get("emitted") is False
-            for mode in ("plain", "withBool"):
-                if mode in data:
-                    counts[mode + "-" + data[mode]["phase"]] += 1
-                    if data[mode].get("jobs") == 0:
-                        counts[mode + "-no-jobs"] += 1
+            for mode in ("plain", "standard"):
+                result = data[mode]
+                counts[mode + "-" + result["phase"]] += 1
+                if result.get("file") in row["closure"][1:]:
+                    counts[mode + "-blocked-in-dependency"] += 1
+                if result.get("jobs") == 0:
+                    counts[mode + "-no-jobs"] += 1
+                if result["phase"] == "ok" and data["upstream"]["phase"] != "checked":
+                    counts[mode + "-reference-rejected"] += 1
     return {group + "/" + t: dict(c) for (group, t), c in sorted(totals.items())}
 
 
@@ -178,6 +191,10 @@ def audit(src, work, jobs):
         if name == "library/bool.lem":
             replay_bool(src, work, row)
         for t in TARGETS:
+            if name == "library/assert_extra.lem" and row[t]["standard"].get("jobs") != 6:
+                raise SystemExit(f"incomplete standard Assert_extra link for {t}")
+            if name == "library/debug.lem" and row[t]["standard"].get("jobs") != 3:
+                raise SystemExit(f"incomplete standard Debug link for {t}")
             if row.get("blocks") in ([42], [44]) and "equation" not in row[t]["import"]:
                 raise SystemExit(f"manual Boolean equation failed for {name} {t}")
             for site in row[t].get("inventory", []):
@@ -185,7 +202,7 @@ def audit(src, work, jobs):
                     text = source[site["start"]:site["end"]].decode()
                     site["quoted"] = re.findall(r"`([^`]*)`", text)
     return dict(lem=REV, manual=MANUAL_SHA, silmaril=run("git", "rev-parse", "HEAD", text=True).strip(),
-                summary=summarize(rows), roots=rows)
+                summary=summarize(rows), roots=rows, clients=replay(src, work, rows, TARGETS, catalog))
 
 
 if __name__ == "__main__":
@@ -199,7 +216,8 @@ if __name__ == "__main__":
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests")
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests",
+            "+Silmaril.Logic.Lem.Library.Adapter.Tests")
         report = audit(src, work, args.jobs)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for group, counts in report["summary"].items():

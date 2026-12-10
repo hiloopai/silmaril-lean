@@ -1,9 +1,11 @@
 module
 
 public import Silmaril.Calculi.ForspMeta.Choice
+public import Silmaril.Calculi.ForspMeta.Walk
 public import Silmaril.Calculi.Forsp.Thms
 import Silmaril.Proofs.Calculi.ForspMeta.Choice
 import Silmaril.Proofs.Calculi.ForspMeta.Enumerate
+import Silmaril.Proofs.Calculi.ForspMeta.Dispatch
 import Silmaril.Proofs.Calculi.ForspMeta.Execution
 import Silmaril.Proofs.Calculi.ForspMeta.Relation
 
@@ -29,6 +31,16 @@ theorem load_interpreter :
   run_more_iff.mpr rfl
 
 theorem budget_eq : budget n = 13 + (n + 1) * 134 := rfl
+
+/-- The dispatch block exposes exactly one local result or one guest request
+and its reply continuation. The slot `n` and the callee `self` are opaque
+to `tick`. This also applies to loops without a guest budget. -/
+theorem walk_tick (self : Val S D P W) :
+    walk g Program.tick [.data (.result (.more c)), .data (.num n), self] =
+      match dispatch g c with
+      | .transition r => expect n self r
+      | .request p rest => .ask p c.store fun a => expect n self (resume rest c.kont a) :=
+  Proofs.dispatches c n self
 
 /-! ## Arbitrary primitive relations -/
 
