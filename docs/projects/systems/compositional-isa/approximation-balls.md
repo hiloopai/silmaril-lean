@@ -71,14 +71,50 @@ tests membership using rational arithmetic. `contains_iff` proves agreement
 with `toValue x ∈ enclose b`, including rejection of all special values.
 The test makes no assumption that the carriers share an encoding.
 
+## Read, compute and round outward
+
+Import [Ball.Binary.Thms](../../../../Silmaril/Numeric/Approx/Ball/Binary/Thms.lean)
+for binary radius storage and the [format instances](approximation-formats.md).
+These include binary interchange, decimal floating point, supported x87
+register images, F32, F64 and fixed-point values.
+
+1. Use `b.toRat?` to read both scalar fields. It succeeds exactly when
+   both represent the returned rationals and the radius is nonnegative.
+   `enclose_toRat?` gives equality of the two enclosures.
+2. Use `addRat` or `mulRat` on these exact balls. `addRat_mem` and
+   `mulRat_mem` apply to arbitrary **real** members of the input enclosures.
+3. Choose the next center `c` and the binary radius format `F`. Call
+   `src.withBinaryRadius? F c`. The supplied center is preserved bit for bit.
+   If its exact value is `q`, the required radius is
+   `src.radius + |src.center - q|`. The call returns `none` for a special
+   center, a negative source radius or a required radius above
+   `F.fmt.maxFinite`. Otherwise it rounds the required radius once toward
+   positive infinity using `Binary.ofRatWith`.
+
+`enclose_subset_withBinaryRadius?` proves containment on success.
+`withBinaryRadius?_readback` guarantees another exact read and bounds the
+displacement plus original radius by the decoded radius. The conversion
+returns the encoded fields without IEEE flags. It does not select or
+certify a particular center rounding mode.
+
+For a complex or vector center, use `Ball.ratRadius?` on the radius alone.
+`ratRadius?_eq_some_iff` certifies its exact finite value and sign.
+`binaryRadius_outward` and `widen` justify directed storage of a rational
+upper bound in any center space. An irrational radius needs a proved
+rational upper bound for this conversion.
+
 ## Verify
 
 Run the [examples](../../../../Silmaril/Numeric/Approx/Ball/Examples.lean)
-and proof modules with the repository's pinned dependencies.
+and [binary examples](../../../../Silmaril/Numeric/Approx/Ball/Binary/Examples.lean)
+with the proof modules and the repository's pinned dependencies.
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Approx.Ball.Defs \
   +Silmaril.Proofs.Numeric.Approx.Ball.Arithmetic \
   +Silmaril.Proofs.Numeric.Approx.Ball.Membership \
-  +Silmaril.Numeric.Approx.Ball.Thms +Silmaril.Numeric.Approx.Ball.Examples
+  +Silmaril.Numeric.Approx.Ball.Thms +Silmaril.Numeric.Approx.Ball.Examples \
+  +Silmaril.Numeric.Approx.Ball.Binary.Defs \
+  +Silmaril.Proofs.Numeric.Approx.Ball.Binary.Storage \
+  +Silmaril.Numeric.Approx.Ball.Binary.Thms +Silmaril.Numeric.Approx.Ball.Binary.Examples
 ```

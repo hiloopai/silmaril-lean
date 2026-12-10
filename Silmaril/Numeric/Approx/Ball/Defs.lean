@@ -40,6 +40,19 @@ def contains [GeneralView C] [GeneralExactView C ℚ] [GeneralView R] [GeneralEx
   | .num (.some (.some c)), .num (.some (.some r)), .num (.some (.some z)) => decide (|z - c| ≤ r)
   | _, _, _ => false
 
+/-- Read a finite, nonnegative radius without rounding, for any center space. -/
+def ratRadius? [GeneralView R] [GeneralExactView R ℚ] (r : R) : Option ℚ :=
+  match toGeneralExact (κ := ℚ) r with
+  | .num (.some (.some q)) => if 0 ≤ q then some q else none
+  | _ => none
+
+/-- Read back a scalar ball for the next exact arithmetic step. -/
+def toRat? [GeneralView C] [GeneralExactView C ℚ] [GeneralView R] [GeneralExactView R ℚ]
+    (b : Ball C R) : Option (Ball ℚ ℚ) :=
+  match toGeneralExact (κ := ℚ) b.center, ratRadius? b.radius with
+  | .num (.some (.some c)), some r => some ⟨c, r⟩
+  | _, _ => none
+
 /-- Image bound for a map with Lipschitz constant at most `L`. -/
 def map (b : Ball X ℝ) (f : X → Y) (L : ℝ) : Ball Y ℝ :=
   ⟨f b.center, L * b.radius⟩

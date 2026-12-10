@@ -113,10 +113,45 @@ theorem mem_enclose_real [RealView C] [RealView R] {b' : Ball C R} {z : ℝ} :
   rw [enclose_real]
   simp [mem_points, Real.dist_eq, interpret]
 
+/-- Scalar enclosure membership can be composed using the ambient space laws. -/
+theorem finite_mem_enclose [RealView C] [RealView R] {b' : Ball C R} {z : ℝ} :
+    Value.finite z ∈ enclose b' ↔ z ∈ (b'.interpret toReal).points dist := by
+  rw [enclose_real]
+  simp
+
+theorem addRat_mem {p q : Ball ℚ ℚ} {u v : ℝ}
+    (hu : Value.finite u ∈ enclose p) (hv : Value.finite v ∈ enclose q) :
+    Value.finite (u + v) ∈ enclose (p.addRat q) := by
+  rw [finite_mem_enclose, interpret_addRat]
+  exact add_mem (finite_mem_enclose.mp hu) (finite_mem_enclose.mp hv)
+
+theorem mulRat_mem {p q : Ball ℚ ℚ} {u v : ℝ}
+    (hu : Value.finite u ∈ enclose p) (hv : Value.finite v ∈ enclose q) :
+    Value.finite (u * v) ∈ enclose (p.mulRat q) := by
+  rw [finite_mem_enclose, interpret_mulRat]
+  exact mul_mem (finite_mem_enclose.mp hu) (finite_mem_enclose.mp hv)
+
 theorem contains_iff [GeneralView C] [GeneralExactView C ℚ] [GeneralView R] [GeneralExactView R ℚ]
     [GeneralView X] [GeneralExactView X ℚ] (b' : Ball C R) (z : X) :
     b'.contains z = true ↔ toValue z ∈ enclose b' :=
   Proofs.Numeric.Approx.Ball.contains_iff b' z
+
+theorem ratRadius?_eq_some_iff [GeneralView R] [GeneralExactView R ℚ] (r : R) (q : ℚ) :
+    ratRadius? r = some q ↔ toValue r = Value.finite q ∧ 0 ≤ q :=
+  Proofs.Numeric.Approx.Ball.ratRadius?_eq_some_iff r q
+
+theorem toRat?_eq_some_iff [GeneralView C] [GeneralExactView C ℚ]
+    [GeneralView R] [GeneralExactView R ℚ] (b' : Ball C R) (q : Ball ℚ ℚ) :
+    b'.toRat? = some q ↔ toValue b'.center = Value.finite q.center ∧
+      toValue b'.radius = Value.finite q.radius ∧ 0 ≤ q.radius :=
+  Proofs.Numeric.Approx.Ball.toRat?_eq_some_iff b' q
+
+theorem enclose_toRat? [GeneralView C] [GeneralExactView C ℚ]
+    [GeneralView R] [GeneralExactView R ℚ] {b' : Ball C R} {q : Ball ℚ ℚ}
+    (h : b'.toRat? = some q) : enclose b' = enclose q := by
+  obtain ⟨hc, hr, _⟩ := (toRat?_eq_some_iff _ _).mp h
+  rw [enclose_finite b' hc hr, enclose_real]
+  rfl
 
 theorem enclose_zero [RealView C] (c : C) :
     enclose (Ball.mk c (0 : ℝ)) = {toValue c} := by
