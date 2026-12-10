@@ -1,12 +1,14 @@
 # Adaptive 3D orientation, in-circle and in-sphere tests
 
-Use [`Geometry.decideGrid`](../../../../Silmaril/Numeric/Expansion/Integration/Geometry/Defs.lean)
-on a query such as `.insphere a b c d e`. All coordinates are packed binary
+Use [`Geometry.decide64`](../../../../Silmaril/Numeric/Expansion/Integration/Geometry/Binary64/Defs.lean)
+for all three stages on binary64, or [`Geometry.decideGrid`](../../../../Silmaril/Numeric/Expansion/Integration/Geometry/Defs.lean)
+for two stages on any interchange format. Pass a query such as
+`.insphere a b c d e`. All coordinates are packed binary
 words of the same IEEE interchange format. The result is `none` exactly when
 an input is infinite or NaN. Both signed zeros denote zero. Otherwise the
-result records a sign (`.lt`, `.eq`, `.gt`) and a path (`.filter` or `.exact`).
+result records a sign (`.lt`, `.eq`, `.gt`) and a path (`.filter`, `.refinement` or `.exact`).
 [`Geometry.adaptive`](../../../../Silmaril/Numeric/Expansion/Integration/Geometry/Expansion.lean)
-adds a partial expansion stage (`.refinement`) for a supplied backend.
+accepts a custom expansion backend.
 
 ## Order and meaning
 
@@ -27,7 +29,7 @@ last point. Odd permutations negate the determinant. `orient3d_normal`
 identifies the first polynomial with −((b−a) × (c−a)) · (d−a).
 Given a center equidistant from the defining points, `incircle_power` and
 `insphere_power` factor the determinant into the defining orientation times
-the squared radius minus the squared distance to the test point. In the
+(squared radius − squared distance to the test point). In the
 nondegenerate case zero means on the plane, circle or sphere. The API
 returns the algebraic sign even for degenerate defining points. It does
 not construct a center or assume a unique circle or sphere in that case.
@@ -93,6 +95,30 @@ These are conservative bounds. Wide exponent gaps, large offsets and
 cancellation can force a miss. Expansion products use repeated sums and
 can be expensive. There is no runtime or fixed machine-word claim.
 
+## Binary64 products and leading sign
+
+`decide64 q` defaults to `.split`. Use `decide64 q .fused` to select
+an explicitly fused product residual throughout the expansion. Both
+modes use the [packed backend](expansion-packed.md) and its guarded
+unordered TwoSum. Splitting requires a conservative exponent window
+for nonzero products. The fused transform instead checks a finite
+rounded head and alignment to the least subnormal quantum. Neither
+mode retries with the other.
+
+The [binary64 contracts](../../../../Silmaril/Numeric/Expansion/Integration/Geometry/Binary64/Thms.lean)
+discharge all backend laws. On success, emptiness gives zero and the
+last word's sign bit gives the strict sign. No final normalization,
+band scan or exact sum is needed. The list routines still observe
+component values for zero elimination, and packed arithmetic uses the
+library's IEEE model. The algorithm has no hardware FMA requirement.
+
+`decide64_spec` is unconditional. `decide64_sign` proves agreement
+with the grid decision for either mode. `decide64_exact_iff` characterizes
+the grid path by finiteness, an inconclusive filter and a rejected
+expansion. For instance, the least subnormal times one is outside the
+split window but the fused product succeeds. Its square is below the
+binary64 lattice and forces fallback if the plan needs it.
+
 ## Proof boundary and checks
 
 `decideGrid_spec` is unconditional for all packed queries. `adaptive_spec`
@@ -105,9 +131,13 @@ The [kernel examples](../../../../Silmaril/Numeric/Expansion/Integration/Geometr
 check paths as well as signs, including a rounded center of the wrong sign,
 one-ULP neighbors on each side of the unit circle and sphere, subnormal
 powers, an overflowing coordinate difference, degeneracies and specials.
+The [binary64 examples](../../../../Silmaril/Numeric/Expansion/Integration/Geometry/Binary64/Tests.lean)
+also check a surviving −2⁻¹⁰⁴ residual, squared tangential displacements,
+empty expansions and the two product guards.
 
 ```sh
-lake build --wfail +Silmaril.Numeric.Expansion.Integration.Geometry.Tests
+lake build --wfail +Silmaril.Numeric.Expansion.Integration.Geometry.Tests \
+  +Silmaril.Numeric.Expansion.Integration.Geometry.Binary64.Tests
 ```
 
 ## References

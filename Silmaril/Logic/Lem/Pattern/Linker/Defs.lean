@@ -81,6 +81,34 @@ def Origin (P : Profile) (v : World) (ns : Namespace) (ps ls : List String) (Γ 
     code = (t.map f.hom).erase ∧ step P w.frame ns ps ls Γ node a t cs ∧
     ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase
 
+/-- A required pattern node, possibly beneath leading function parameters
+or transparent source wrappers. -/
+inductive Encloses : Surface.ExprNode → Prop where
+  | here {e} : needsStep e → Encloses e
+  | lam {p qs rhs} : Encloses (curry qs rhs).val → Encloses (.lambda (p :: qs) rhs)
+  | paren {e} : Encloses e.val → Encloses (.paren e)
+  | block {e} : Encloses e.val → Encloses (.block e)
+  | typed {e ty} : Encloses e.val → Encloses (.typed e ty)
+
+/-- An ordinary binder contributes an actual Core lambda. The suffix
+must reach a pattern origin, possibly before all simple binders are stripped. -/
+inductive EnclosedOrigin (P : Profile) (v : World) (ns : Namespace) (ps : List String) :
+    List String → Surface.ExprNode → {n d : Nat} → {Γ : Ctx n d} → {a : Ty n} →
+      Term v.frag Γ a → Prop where
+  | here {ls Γ e a} {u : Term v.frag Γ a} :
+      Origin P v ns ps ls Γ e a u.erase → EnclosedOrigin P v ns ps ls e u
+  | lam {ls p qs rhs x a b} {Γ : Ctx ps.length ls.length} {u : Term v.frag (Γ.push a) b} :
+      distinct (p :: qs) → DomainIn ns ps p x a →
+      EnclosedOrigin P v ns ps (x :: ls) (curry qs rhs).val u →
+      EnclosedOrigin P v ns ps ls (.lambda (p :: qs) rhs) (.lam u)
+  | paren {ls e} {Γ : Ctx ps.length ls.length} {a} {u : Term v.frag Γ a} :
+      EnclosedOrigin P v ns ps ls e.val u → EnclosedOrigin P v ns ps ls (.paren e) u
+  | block {ls e} {Γ : Ctx ps.length ls.length} {a} {u : Term v.frag Γ a} :
+      EnclosedOrigin P v ns ps ls e.val u → EnclosedOrigin P v ns ps ls (.block e) u
+  | typed {ls e ty} {Γ : Ctx ps.length ls.length} {a} {u : Term v.frag Γ a} :
+      TypeIn ns ps ty.val a → EnclosedOrigin P v ns ps ls e.val u →
+      EnclosedOrigin P v ns ps ls (.typed e ty) u
+
 def declaration (P : Profile) (f : Frame) (s : Scope) (d : Surface.Decl) (p : Publication)
     (v : Frame) (c : Premise f.frag []) : Prop :=
   ∃ (lib : Imports f) (h : P.Evidence f) (src : Surface.Pattern) (rhs : Surface.Expr),
@@ -108,6 +136,33 @@ def rulesWith (P : Profile) (target : Surface.Target) (D : TypeModel) : Rules wh
 def rules := rulesWith .standard
 
 variable {P : Profile} {target : Surface.Target} {D : TypeModel} {r : Rules} {w : World}
+
+/-- Invert a composed policy at a specific node. A direct rule has no
+child premises and therefore cannot justify a pattern expression. -/
+structure GovernedExpr (P : Profile) (r : Rules) (e : Surface.ExprNode) : Prop where
+  direct {f ns ps ls Γ a t} : ¬ r.expression f ns ps ls Γ e a t
+  children {f ns ps ls Γ a t cs} : r.step f ns ps ls Γ e a t cs → step P f ns ps ls Γ e a t cs
+
+/-- A destructuring job must justify exactly its original RHS in the
+preceding world, including when it publishes no values. -/
+structure Governed (P : Profile) (r : Rules) (d : Surface.DeclNode) : Prop where
+  direct {f s span p v} : ¬ r.declaration f s ⟨span, d⟩ p v
+  children {f s span p v cs} : r.declarationStep f s ⟨span, d⟩ p v cs →
+    ∃ c, cs = [⟨s.visible, [], c⟩] ∧ declaration P f s ⟨span, d⟩ p v c
+
+theorem GovernedExpr.self {e} : GovernedExpr P (rulesWith P target D) e :=
+  ⟨fun h => h, fun h => h⟩
+
+theorem Governed.self {d} : Governed P (rulesWith P target D) d :=
+  ⟨fun h => h, fun h => h⟩
+
+theorem GovernedExpr.union {q e} (hr : GovernedExpr P r e) (hq : GovernedExpr P q e)
+    (eq : r.target = q.target) : GovernedExpr P (r.union q eq) e :=
+  ⟨fun h => h.elim hr.direct hq.direct, fun h => h.elim hr.children hq.children⟩
+
+theorem Governed.union {q d} (hr : Governed P r d) (hq : Governed P q d)
+    (eq : r.target = q.target) : Governed P (r.union q eq) d :=
+  ⟨fun h => h.elim hr.direct hq.direct, fun h => h.elim hr.children hq.children⟩
 
 /-- A component supplies a reference embedding, even in a larger policy. -/
 def imports (i : Component (rulesWith P target D) r D) (hr : w.rules = some r) (hd : w.types = D) :

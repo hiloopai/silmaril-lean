@@ -24,15 +24,15 @@ structure Body (w : Frame) (ns : Namespace)
   checked : Source.CheckedIn (resolution w ns sig) [] rhs.val sig.scheme.body
 
 def checkBody (w : Frame) (ns : Namespace)
-    (rhs : Surface.Expr) (spec : Option (Namespace × Surface.Scheme)) (fuel : Nat) :
-    Check (Body w ns rhs spec) := do
+    (rhs : Surface.Expr) (spec : Option (Namespace × Surface.Scheme)) (fuel : Nat)
+    (reserved : Surface.Path → Bool := fun _ => false) : Check (Body w ns rhs spec) := do
   let formation : Check {sig // Profile rhs sig spec} := match spec with
     | none => infer w ns rhs fuel
     | some (scope, ty) => Source.signatureIn scope fuel ty
   let sig ← formation
   let some ⟨ν, ok⟩ := witness? sig.val.scheme.ranges
     | reject rhs.span "no witness for numeric constraints"
-  let term ← Source.checkIn (resolve w ns sig.val) fuel rhs
+  let term ← Source.checkIn (resolveGuarded w ns sig.val reserved) fuel rhs
   return ⟨sig.val, sig.property, ⟨ν, ok⟩, term⟩
 
 end Silmaril.Logic.Lem.Numeric.Adapter

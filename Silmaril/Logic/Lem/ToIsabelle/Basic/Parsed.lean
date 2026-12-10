@@ -55,21 +55,6 @@ let viaNe x y = isInequal x y
 assert counter : unsafe_structural_equality (false, true) (false, false)
 "]
 
-abbrev table := Core.TypeModel.unit
-
-/-- Give only the comparison installer access to full predicate quantification. -/
-noncomputable def logic : Rules :=
-  { Library.Basic.rules .isabelle with basis := Basis.on (@Indreln.Compile.quantifierModel table) }
-
-noncomputable def logical : Elaboration.Adapter logic table := fun _ i =>
-  Library.Basic.hooks (t := .isabelle) i.rules
-    (some (Elaboration.includeThrough i.primitives (Basis.onSelf (@Indreln.Compile.quantifierModel table))))
-
-noncomputable def policy := logic.union (Classes.Adapter.rules .isabelle) rfl
-
-noncomputable def hooks : Elaboration.Hooks (some policy) table :=
-  (logical.combine (Classes.Adapter.adapter .isabelle table 48) rfl).hooks
-
 abbrev scheme : Core.Scheme := ⟨2, .arr (.param 0) (.arr (.param 1) (.arr (.param 1) .bool))⟩
 
 abbrev fn : Core.Ty 1 := Op.structural.scheme.body
@@ -77,9 +62,44 @@ abbrev fn : Core.Ty 1 := Op.structural.scheme.body
 /-- The leading product stores the two methods and the dictionary terminator. -/
 abbrev viaScheme : Core.Scheme := ⟨1, .arr (.prod fn (.prod fn .bool)) fn⟩
 
-noncomputable def imported := lem_link% library with policy table hooks
-noncomputable def products := lem_after% imported client hooks
-noncomputable def via := lem_after% imported qualified hooks
+/-! Check both clients before choosing the interpretation of the unnamed
+primitives. Only the symbol map of `full` is used to build the equality
+body. Its agreement proof is erased by the compiler. -/
+
+namespace Checked
+variable (b : (D : Core.TypeModel) → Basis D) {D : Core.TypeModel}
+  (full : @Sugar.Full D _ (b D).reference)
+
+def logic : Rules := { Library.Basic.rules .isabelle with basis := b }
+
+def logical : Elaboration.Adapter (logic b) D := fun _ i =>
+  Library.Basic.hooks (t := .isabelle) i.rules
+    (some ⟨full.hom.comp i.primitives.hom, (Elaboration.includeThrough i.primitives full).agrees⟩)
+
+def policy := (logic b).union (Classes.Adapter.rules .isabelle) rfl
+
+def hooks : Elaboration.Hooks (some (policy b)) D :=
+  ((logical b full).combine (Classes.Adapter.adapter .isabelle D 48) rfl).hooks
+
+def imported := library.link (policy b) D (hooks b full) (by lem_rfl)
+def products := client.after (imported b full) (hooks b full) (by lem_rfl)
+def via := qualified.after (imported b full) (hooks b full) (by lem_rfl)
+
+end Checked
+
+abbrev table := Core.TypeModel.unit
+
+noncomputable abbrev basis := Basis.on (@Indreln.Compile.quantifierModel table)
+noncomputable abbrev full := Basis.onSelf (@Indreln.Compile.quantifierModel table)
+
+noncomputable def logic := Checked.logic basis
+noncomputable def logical : Elaboration.Adapter logic table := Checked.logical basis full
+noncomputable def policy := Checked.policy basis
+noncomputable def hooks : Elaboration.Hooks (some policy) table := Checked.hooks basis full
+
+noncomputable def imported := Checked.imported basis full
+noncomputable def products := Checked.products basis full
+noncomputable def via := Checked.via basis full
 
 noncomputable def eqRef := lem_export% imported.development Op.structural.key Op.structural.scheme
 noncomputable def pairRef := lem_export% products.development ["Products", "sameRight"] scheme

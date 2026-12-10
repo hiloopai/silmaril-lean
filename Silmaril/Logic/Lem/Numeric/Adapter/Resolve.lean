@@ -27,9 +27,12 @@ inductive Reference (w : Frame)
 
 def resolution (w : Frame)
     (ns : Namespace) (s : Source.Signature) : Source.Resolution w.frag s :=
-  ⟨ns, Reference w ns⟩
+  { ns, valid := Reference w ns }
 
-def resolve (w : Frame) (ns : Namespace) (s : Source.Signature) :
+/-- A reserved ordinary symbol may have a different source scheme.
+Sized constructors, in contrast, are published in the family table. -/
+def resolveGuarded (w : Frame) (ns : Namespace) (s : Source.Signature)
+    (reserved : Surface.Path → Bool) :
     Source.Resolve (resolution w ns s) := fun path ex => do
   let sp := path.root.span
   let ⟨x, hx⟩ ← ns.resolve sp (components path)
@@ -39,6 +42,7 @@ def resolve (w : Frame) (ns : Namespace) (s : Source.Signature) :
     let g := p.global inst.types inst.sizes inst.admitted
     return ⟨g, .numeric inst.types inst.sizes hx h inst.admitted (fun _ _ => rfl)⟩
   | none =>
+    if reserved path then reject sp "reserved ordinary symbol in numeric body"
     match he : w.lookup x with
     | none => reject sp s!"no preceding definition of {repr x}"
     | some e =>
@@ -46,5 +50,9 @@ def resolve (w : Frame) (ns : Namespace) (s : Source.Signature) :
       let inst ← select scheme s.scheme.ranges (observe scheme.body ex) sp
       let g := Global.ofEntry e inst.types
       return ⟨g, .ordinary inst.types hx he (fun _ _ => rfl)⟩
+
+def resolve (w : Frame) (ns : Namespace) (s : Source.Signature) :
+    Source.Resolve (resolution w ns s) :=
+  resolveGuarded w ns s (fun _ => false)
 
 end Silmaril.Logic.Lem.Numeric.Adapter

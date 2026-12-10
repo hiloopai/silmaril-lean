@@ -88,19 +88,58 @@ instead buffers raw words modulo $2^{64}$ in 4,096 sign/exponent slots
 with bounded counts. On transfer the key and count recover the fraction
 sum, and normals regain their implicit bits.
 
-A future bin transfer can target `merge_spec` with a valid small block
-whose count is the number of buffered inputs and whose integer is the
-aligned signed subtotal. Its summary must include the original signs.
-A full 4,096-term bin can require 65 significand bits before alignment,
-so a transfer needs a separate split and budget proof. The table, modular
-recovery and transfer are outside the current implementation. Dot products
-also need a wider grid.
+## Transfer from a buffered bin
+
+The [transfer API](../../../../Silmaril/Numeric/Superaccumulator/Overlap/Transfer/Thms.lean)
+accepts a [shared wrapping batch](superaccumulator-buffered.md).
+`Transfer.flush? sink key batch` returns an updated packed sink and an
+empty batch. It checks that the key is a finite 12-bit key, the batch
+contains at most 4,096 words and the combined count fits. The caller
+must establish the sink invariant and `Buffered.Batch.Rep` for that key.
+The raw word alone cannot verify which inputs were buffered.
+
+For $n$ words with key $i$, adding $(4096-n)i2^{52}$ to the raw word
+modulo $2^{64}$ recovers the sum $F$ of fraction fields. The transfer
+performs the correction in `BitVec 64`. Restore the implicit bits in
+two pieces $u=F\bmod R$ and $v=\lfloor F/R\rfloor+h$, where $h=n2^{20}$
+for normals and zero otherwise. By `halves_spec`, $u<R$, $v<2R$ and
+$u+Rv$ is the shared coefficient, which can need 65 bits.
+
+For the same offset $r$ and divisor $d$ as the scalar split, the three
+unsigned digits are
+
+$$
+(u\bmod d)2^r,\qquad
+\lfloor u/d\rfloor+(v\bmod d)2^r,\qquad
+\lfloor v/d\rfloor.
+$$
+
+`digits_eq` proves equality to `Buffered.Batch.limbs` for every offset
+below 32, without constructing the widened coefficient or shifting it
+in the executable path. All three digits are below $R$.
+`inject_triple` identifies the three updates, including the highest
+possible triple at 63–65. `inject_spec` proves safety of the intermediate
+list and the final bound. Even charging $2R$ for the two pair updates
+uses less headroom than the per-deposit allowance $2^{52}-1$.
+
+An empty batch leaves the sink untouched. A nonempty batch consumes
+**one** pending deposit, sweeping first if due. It adds **all $n$**
+inputs to the capacity count. `transfer_spec` and `flush_batch` preserve
+validity and refine dense state merge, including the finite sign even
+when every input is zero.
+
+This interface consumes one batch. The existing buffered map driver
+still commits to a dense integer. A future driver using this sink must
+track committed and pending input counts separately, route specials,
+and remove each batch exactly once. The proofs do not cover that
+integration, xsum's occupancy bitmaps or a wider dot-product grid.
 
 ## Check
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Superaccumulator.Overlap.Tests \
-  +Silmaril.Numeric.Superaccumulator.Overlap.Packed.Tests
+  +Silmaril.Numeric.Superaccumulator.Overlap.Packed.Tests \
+  +Silmaril.Numeric.Superaccumulator.Overlap.Transfer.Tests
 ```
 
 The kernel examples exercise the split boundary, worst negative update,
@@ -108,3 +147,6 @@ carry and borrow chains, the budget transition, count rejection, nested
 merges, subnormal cancellation, midpoint rounding, overflow and invalid
 operations. The schedule example seeds the 2,046-term unswept prefix
 directly. The fold theorem covers actual streams of any admitted length.
+The transfer examples include partial wraparound, a full 65-bit
+coefficient, a sweep at the budget ceiling, both count boundaries,
+invalid keys, negative zero and cancellation at the highest key shift.

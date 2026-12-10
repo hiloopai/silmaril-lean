@@ -11,6 +11,12 @@ namespace Silmaril.Logic.Lem.Pattern.Resolver
 
 open Core
 
+/-- Visible tuple groups have exactly the same arity, with no truncated component checks. -/
+theorem agreesOnTuples_tuple_iff {s t : Surface.Span} {ps ts} :
+    agreesOnTuples ⟨s, .tuple ps⟩ ⟨t, .tuple ts⟩ = true ↔
+      ps.length = ts.length ∧ ∀ pair ∈ ps.zip ts, agreesOnTuples pair.1 pair.2 = true :=
+  Proofs.agreesOnTuples_tuple_iff
+
 variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat} {R : Resolver M n}
   {l : Locals n} {a r : Ty n} {body : Body F r}
   {rows : List (Surface.Pattern × Surface.Expr)} {cs : List (Clause M l a r)}
@@ -22,6 +28,14 @@ theorem resolve_tuple (R : Resolver M n) (l : Locals n) (s : Surface.Span)
     R.resolve l ⟨s, .tuple ((p :: ps) ++ [last])⟩ a =
       R.resolve l ((p :: ps).foldr (fun x y => ⟨s, .tuple [x, y]⟩) last) a :=
   Proofs.resolve_tuple R l s p last ps a
+
+/-- An annotation requires visible agreement on tuple arities and the
+expected Core type. It leaves the resolved pattern and scope unchanged. -/
+theorem resolve_typed_iff (R : Resolver M n) (l : Locals n) (s : Surface.Span)
+    (p : Surface.Pattern) (ty : Surface.Ty) (v : {t : Pat M a // t.Linear}) :
+    R.resolve l ⟨s, .typed p ty⟩ a = .ok v ↔
+      Resolver.agreesOnTuples p ty = true ∧ R.annotation? ty = some a ∧ R.resolve l p a = .ok v :=
+  Proofs.resolve_typed_iff R l s p ty v
 
 /-- Both components resolve in the original scope. The combined pattern
 must be linear, and its bindings are threaded by `Pat.matches_pair`. -/

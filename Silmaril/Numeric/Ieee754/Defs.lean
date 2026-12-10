@@ -92,6 +92,39 @@ instance : OfScientific (Binary F) where
 /-- Negation toggles only the sign bit, including on zeros and signaling NaNs. -/
 instance : Neg (Binary F) := ⟨fun x => ⟨x.bits ^^^ BitVec.ofNat _ (2 ^ (F.w + F.t))⟩⟩
 
+/-! ## Arithmetic with a designated destination
+
+Each `To` operation decodes its operands in their own formats, then delivers
+once to `D`. The optional last argument sets the rounding direction.
+The result includes all five flags even when using the default direction. -/
+
+def addTo {G : Std.Interchange} (D : Std.Interchange) (x : Binary F) (y : Binary G)
+    (mode : RoundingMode := .nearestTiesToEven) : Result (Binary D) :=
+  deliver D mode (Std.exactAdd mode x.datum y.datum)
+
+def subTo {G : Std.Interchange} (D : Std.Interchange) (x : Binary F) (y : Binary G)
+    (mode : RoundingMode := .nearestTiesToEven) : Result (Binary D) :=
+  deliver D mode (Std.exactSub mode x.datum y.datum)
+
+def mulTo {G : Std.Interchange} (D : Std.Interchange) (x : Binary F) (y : Binary G)
+    (mode : RoundingMode := .nearestTiesToEven) : Result (Binary D) :=
+  deliver D mode (Std.exactMul x.datum y.datum)
+
+def divTo {G : Std.Interchange} (D : Std.Interchange) (x : Binary F) (y : Binary G)
+    (mode : RoundingMode := .nearestTiesToEven) : Result (Binary D) :=
+  deliver D mode (Std.exactDiv x.datum y.datum)
+
+def fmaTo {G H : Std.Interchange} (D : Std.Interchange) (x : Binary F) (y : Binary G) (z : Binary H)
+    (mode : RoundingMode := .nearestTiesToEven) : Result (Binary D) :=
+  deliver D mode (Std.exactFma true mode x.datum y.datum z.datum)
+
+def sqrtTo (D : Std.Interchange) (x : Binary F)
+    (mode : RoundingMode := .nearestTiesToEven) : Result (Binary D) :=
+  let p := Std.sqrtQ D.fmt .afterRounding mode x.datum
+  ⟨ofFields D (D.encode p.1), p.2⟩
+
+/-! ## Same-format arithmetic -/
+
 def addWith (mode : RoundingMode) (x y : Binary F) : Result (Binary F) :=
   deliver F mode (Std.exactAdd mode x.datum y.datum)
 
@@ -193,6 +226,20 @@ def logBResult (x : Binary F) : Result (Binary F) :=
   deliver F .nearestTiesToEven (exactLogB x.datum)
 
 def logB (x : Binary F) : Binary F := (logBResult x).value
+
+/-- Integer-result logB, with an explicit invalid-result policy. The exponent
+is checked directly without rounding it to the input's floating format. -/
+def logBInt (policy : Std.IntOverflowPolicy) (t : Std.IntFormat) (x : Binary F) : Result ℤ :=
+  let invalid : Std.IntInvalid → Result ℤ := fun reason => ⟨policy t reason, { invalidOperation := true }⟩
+  match x.datum with
+  | .nan _ => invalid .nan
+  | .inf _ => invalid .posOverflow
+  | .fin _ m =>
+    if m = 0 then invalid .negOverflow else
+    let e := Std.Grid.floorLog2 m
+    if e < t.lo then invalid .negOverflow
+    else if t.hi < e then invalid .posOverflow
+    else .pure e
 
 /-- Quiet or signaling numeric comparison. `none` means unordered. -/
 def compareOp (signaling : Bool) (x y : Binary F) : Result (Option Ordering) :=

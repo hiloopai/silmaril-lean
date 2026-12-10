@@ -187,13 +187,66 @@ equality in other models or authorize changing an existing datatype.
 Foreign type strings, length parameters, recursive substitutions and
 forward dependencies are excluded.
 
+### Applying type mappings in Core
+
+After checking the source, use
+[`Carriers.Expansion.table q.bindings`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Types.lean).
+It expands the RHS of each selected mapping using the older mappings,
+then substitutes the rewritten arguments at each occurrence. Unlisted
+heads retain their numeric indices. `selected` and `unlisted` give
+these exact syntax equations. `type_subst` proves that the
+result commutes with instantiation of a polymorphic scheme.
+
+With `open Directives.Linker.Carriers` and a development `b` over
+`q.groups.types`, the following expressions translate a typed body
+with no free term variables and interpret its globals.
+
+```lean
+let r := Expansion.table q.bindings
+let out := Expansion.term r (Δ := Fin.elim0) (fun i => i.elim0) body
+let M := Expansion.model (Expansion.linked q b) b.world.runtime
+out.value M
+```
+
+[`term`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Defs.lean)
+preserves binder positions and rewrites lambda domains, global schemes
+and every type argument. For open terms choose `Δ i := Expansion.type r (Γ i)`.
+The resulting fragment keeps the original symbol **and scheme** even
+when two schemes now have identical bodies. `ref_original` recovers
+that pair. Type arguments at different instances can coincide after
+expansion. The source namespace and source typing are unchanged.
+
+[`Expansion.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Thms.lean)
+derives carrier agreement from the prepared bindings, including in a
+larger policy over the same model. `eval` proves equality of values up
+to the carrier equality for every type assignment and corresponding
+local environments. `env` constructs the translated environment.
+`eval_inline` first applies the capture-avoiding term templates and
+requires `Inline.Represents` for the primitive instances. For definition
+batches `Inline.represents_definitions` supplies this premise.
+
+The [target proofs](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Targets.lean)
+give equivalence for open equations on independent HOL and Isabelle/HOL
+models with `ToHOL.Representation` for the **expanded** operands.
+`hol4` gives equivalence for the universal closure of a Boolean term
+in the induced family. The [tests](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Tests.lean)
+run two rewritten client functions with equal target schemes and
+opposite results. A counterexample rules out carrier agreement in
+an arbitrary model. This pass allocates no printer names.
+
+```sh
+E=Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion
+make check CHECK_TARGETS="+$E.Tests +$E.Targets"
+```
+
 The corpus test links the unchanged
 [Cmm.lem lines 174–197](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197)
 on HOL and OCaml. Those six sites are all the non-quoted type
 representations in the parsed corpus. They use the earlier variant
 declarations and the scalar library's string carrier. The third
 subject is `cvalue`, whose RHS in the original is `location_hol`
-or `location_ocaml string`. The test preserves these exact choices.
+or `location_ocaml string`. The test checks both the stored RHS and
+the expansion of each saturated head against these exact choices.
 The remainder of Cmm.lem and the behavior of external backends are
 outside this test.
 ## Names and compile messages

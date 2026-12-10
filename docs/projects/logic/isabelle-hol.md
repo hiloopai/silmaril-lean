@@ -210,6 +210,14 @@ derive `Trueprop (Pair_Rep x y = Pair_Rep x z)`. Reflexivity, equality
 reflection and Pure substitution suffice. `result_iff` identifies the
 conclusion at each assignment with equality of the two pairs.
 
+The [rule quotations](../../../Silmaril/Logic/Isabelle/HOL/Native/Rules.lean),
+product quotations, `pairByQuote` and this proof tree are executable. Their
+runtime data are terms, formulas and inference steps. The
+[audit](../../../Silmaril/Logic/Lem/ToIsabelle/Audits.lean) builds the
+tree and checks its substitution step and exact conclusion, including the
+indices under the four lambdas. No carrier, equality test or choice
+procedure is needed to construct them.
+
 ### Transfer to parsed library clients
 
 The [linked example](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Parsed.lean)
@@ -217,7 +225,13 @@ checks selected Eq declarations, Isabelle infix directives, both class
 overrides and the unavailable pair specification. The small Bool import
 uses a conditional for `not`. `not_eq` proves agreement with the shared
 Bool operation. The example omits the default instance and tuple factories.
-Its clients include the following declarations.
+`Example.Checked.imported`, `products` and `via` check linkage with
+the type table and primitive basis left abstract. They take a
+`Sugar.Full` inclusion in that basis. Its symbol map builds the body and
+its proof requires agreement with full predicate quantification. The
+specialized example supplies `Indreln.Compile.quantifierModel` afterwards.
+Applying the resulting equality to arbitrary functions is noncomputable.
+One client includes the following declarations.
 
 ```lem
 open import Basic_classes
@@ -259,7 +273,15 @@ For external replay, generate Bool and Basic_classes in separate Lem
 invocations with auxiliary levels `all` and `auto` respectively.
 At `all` the generated Basic_classes inequality lemma contains a malformed
 chain of equalities. Isabelle2026 checked the generated client definitions
-and the two product assertions. The `QualifiedAuxiliary` proof of the
+and the two product assertions. On that release the generated
+`by ((auto; fail) | normalization)` uses the
+`normalization_by_evaluation` oracle for both product assertions and
+`ordering_cases_0` through `ordering_cases_2`. Disabling `quick_and_dirty`
+and `skip_proofs` does not exclude this oracle. In a separate session
+with the same definitions and statements, use
+`by (simp add: sameRight_def fun_eq_iff)` for the product claims and
+`by (simp add: ordering_cases_def)` for the ordering claims.
+`thm_oracles` then lists no dependencies. The `QualifiedAuxiliary` proof of the
 deliberately false `counter` fails with the remaining goal `False`.
 
 ## Reproduce the checks

@@ -175,6 +175,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/Pattern
   ocamlfind ocamlopt -package zarith -linkpkg -I "$lib" -I "$lib/num_impl_zarith" \
     "$lib/extract.cmxa" use.ml useAuxiliary.ml -o compare
   ./compare >results
-  test "$(grep -c ': ok$' results)" = 48
+  awk '$1 == "assert" {print $2 ": ok"}' use.lem >expected
+  diff -u expected results
 )
-echo "All 48 comparison probes agree with the pinned OCaml implementation."
+echo "All 98 comparison probes agree with the pinned OCaml implementation."

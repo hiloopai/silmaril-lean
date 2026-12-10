@@ -99,17 +99,18 @@ def elements {a : s.params.Ty}
 
 /-- Hints propagate from signatures and annotations. Synthesis alone never
 asserts that the result has the hinted type. -/
-def synthIn (resolve : Resolve gs) :
+def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
+    Expected s.params.Ty → Check (SynthIn gs ls (.ident p))) :
     Nat → (ls : Locals s) → (e : Surface.Expr) → Expected s.params.Ty → Check (SynthIn gs ls e.val)
   | 0, _, e, _ => reject e.span "expression depth exhausted"
   | fuel+1, ls, ⟨sp, node⟩, ex =>
-    let recur := synthIn resolve fuel ls
+    let recur := synthWith name fuel ls
     let hint := ex.hint Ty.arr
     let go := fun e result => recur e { result }
     let check := fun (a : s.params.Ty) (e : Surface.Expr) => do
       requireType e.span a (← go e (some a))
     match node with
-    | .ident p => identifierIn resolve ls p ex
+    | .ident p => name ls p ex
     | .lit (.bool b) => .ok ⟨.bool, .leaf fun _ _ => .bool b, .bool⟩
     | .lit (.bit b) => .ok ⟨.bit, .bit b, .bit⟩
     | .lit (.num ..) => reject sp "unsupported Num.Numeral instance"
@@ -138,7 +139,7 @@ def synthIn (resolve : Resolve gs) :
       if h : distinct (p :: rest) then do
         let (dom, cod) := match hint with | some (.arr a b) => (some a, some b) | _ => (none, none)
         let ⟨(x, a), ha⟩ ← domainIn gs.ns s.params fuel p dom
-        let ⟨b, t, ht⟩ ← synthIn resolve fuel ((x, a) :: ls) (curry rest e) { result := cod }
+        let ⟨b, t, ht⟩ ← synthWith name fuel ((x, a) :: ls) (curry rest e) { result := cod }
         return ⟨.arr a b, .lam t, .lam h ha ht⟩
       else reject p.span "duplicate parameter"
     | .letIn b body =>
@@ -147,7 +148,7 @@ def synthIn (resolve : Resolve gs) :
       | some (x, rhs) =>
         if free : gs.ns.constructorAt [x.val] = none then do
           let ⟨a, u, hu⟩ ← go rhs none
-          let ⟨t, v, hv⟩ ← synthIn resolve fuel ((x.val, a) :: ls) body ex
+          let ⟨t, v, hv⟩ ← synthWith name fuel ((x.val, a) :: ls) body ex
           return ⟨t, .app (.lam v) u, .letIn h free hu hv⟩
         else reject x.span "constructor pattern in numeric binding"
     | .ite x y z => do
@@ -175,6 +176,8 @@ def synthIn (resolve : Resolve gs) :
     | .access x first last => do
       access x first last (← go x none) hint
     | _ => reject sp "unsupported expression in numeric signature"
+
+def synthIn (resolve : Resolve gs) := synthWith (identifierIn resolve)
 
 def synth (refs : Globals F s) (fuel : Nat) (ls : Locals s) (e : Surface.Expr) (hint : Option s.params.Ty) :
     Check (Synth refs ls e.val) :=
