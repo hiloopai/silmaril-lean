@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.LogicGraph.Consequence.Concrete.Defs
+public import Silmaril.LogicGraph.Consequence.Isabelle.Catalogue.Defs
 public import Silmaril.Logic.Lem.ToIsabelle.Thms
 
 @[expose] public section
@@ -38,6 +38,13 @@ silmaril comorphism logic.isabelle.hol.from_hol := Silmaril.Logic.Isabelle.HOL.f
   (title := "Translate HOL sequents to implications between Trueprop judgments")
 silmaril corridor logic.isabelle.hol.sequent := Silmaril.Logic.Isabelle.HOL.sequentCorridor
   (facts := [Silmaril.Logic.Isabelle.HOL.modelExpansive])
+
+/-- The extra supported HOL schemas already hold in the four-rule models. -/
+abbrev nativeRules := Logic.Isabelle.family.{u}.map (CategoryTheory.homOfLE Logic.Isabelle.HOL.Native.includes)
+
+silmaril comorphism logic.isabelle.hol.to_rules := nativeRules
+  (from := "logic.isabelle.hol.institution") («to» := "logic.isabelle.hol.rules")
+  (title := "Adjoin the supported HOL.thy rules without changing the admitted models")
 
 abbrev inducedInstitution := ToIsabelle.family.institution
 abbrev inducedRoom (F : Core.Fragment) := ToIsabelle.family.plain.room F

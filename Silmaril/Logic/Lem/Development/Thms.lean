@@ -17,6 +17,16 @@ theorem Embedding.satisfaction (f : Embedding S T) (N : T.Model) (p : Sentence S
     (p.map f.hom).holds N.val ↔ p.holds (f.reduct N).val :=
   p.holds_map _ _
 
+/-- The canonical family retains its scheme and every admissible
+numeric assignment, including assignments with the same erased type. -/
+theorem Embedding.family_value (f : Embedding S T) {k : Elaboration.Key} {a : Numeric.Family S.frag}
+    (h : S.world.familyAt k = some a) (N : T.Model) :
+    T.world.familyAt k = some (a.map f.hom) ∧
+      ∀ (ν : Numeric.Assignment a.lengths) (ok : Numeric.Satisfies a.scheme.ranges ν)
+        (δ : TyEnv a.arity),
+        N.val.terms _ ((a.map f.hom).symbol ν ok) δ = (f.reduct N).val.terms _ (a.symbol ν ok) δ :=
+  ⟨f.families k a h, fun _ _ _ => rfl⟩
+
 /-- Use a table expansion theorem directly, without choosing representatives. -/
 theorem Embedding.bijective_of_unique (f : Embedding S T)
     (h : ∀ M ∈ S.contract.admitted, ∃! N ∈ T.contract.admitted, N.reduct f.hom = M) :

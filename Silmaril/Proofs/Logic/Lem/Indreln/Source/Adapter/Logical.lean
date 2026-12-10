@@ -35,8 +35,11 @@ theorem logical_provided (g : Batch t w s d pub) (hp : (policy t).Included r)
   have hn : pub.values = (symbols b).map (spelling b) :=
     (congrArg Publication.values g.published).trans ha.1.symm
   have he : pub.aliases = [] := congrArg Publication.aliases g.published
-  simp only [Publication.provided, he, List.all_nil, Bool.and_true, Publication.providedValues, hn,
-    List.all_eq_true]
+  have hf : pub.families = [] := congrArg Publication.families g.published
+  have valid : (g.logical hp hr plain).world.validFamilies :=
+    World.batch_validFamilies _ _ _ g.compatible
+  simp only [Publication.provided, Publication.providedFamilies, valid, he, hf, List.all_nil, Bool.and_true,
+    Publication.providedValues, hn, List.all_eq_true]
   intro x hx
   obtain ⟨c, _, rfl⟩ := List.mem_map.mp hx
   have hl : (g.logical hp hr plain).world.lookup (s.key (spelling b c)) = some (c.map Hom.right) := by

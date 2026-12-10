@@ -27,7 +27,8 @@ inductive Code : World → List Job → World → Type 1 where
   | done (w) : Code w [] w
   | defn {w v k ns spec e jobs} (sig : Signature)
       (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
-      (agreement : Admitted w ns e.val spec sig term.term) (fresh : w.lookup k = none)
+      (agreement : Admitted w ns e.val spec sig term.term)
+      (fresh : w.lookup k = none ∧ w.familyAt k = none)
       (rest : Code (w.extend k sig.scheme term.term) jobs v) :
       Code w (.definition k ns spec e :: jobs) v
   | claim {w v k ns kind e jobs} (term : Checked w ns [] [] Fin.elim0 e.val .bool)
@@ -38,7 +39,7 @@ variable {w v u : World} {jobs : List Job}
 def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
   | .install i _ rest => i.extension.comp rest.extension
   | .done _ => .id _
-  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh) rest.extension
+  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh.1) rest.extension
   | .claim _ rest => rest.extension
 
 /-- Keep the source scope and checked body at the point of declaration. -/
@@ -97,8 +98,14 @@ def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Pro
   ∃ (w : World) (i : CheckedInstallation w s d p) (f : Extension i.world v),
     (∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
       v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1) ∧
-    ∀ a ∈ p.aliases, ((w.lookup a.2).isSome ∨ a.2 ∈ p.values.map s.key) ∧
-      ∃ c, i.world.lookup a.2 = some c ∧ v.lookup a.2 = some (c.map f.hom)
+    (∀ x ∈ p.families, w.familyAt (s.key x) = none ∧ ∃ b, i.world.familyAt (s.key x) = some b ∧
+      v.familyAt (s.key x) = some (b.map f.hom) ∧
+      ∀ sig ∈ s.pendingFamilies.lookup x, sig.profile = b.profile) ∧
+    ∀ a ∈ p.aliases,
+      (((w.lookup a.2).isSome ∨ a.2 ∈ p.values.map s.key) ∧
+        ∃ c, i.world.lookup a.2 = some c ∧ v.lookup a.2 = some (c.map f.hom)) ∨
+      (((w.familyAt a.2).isSome ∨ a.2 ∈ p.families.map s.key) ∧
+        ∃ b, i.world.familyAt a.2 = some b ∧ v.familyAt a.2 = some (b.map f.hom))
 
 /-- A source occurrence handled by the policy, including its publication
 and the evidence for the resulting typed world. -/

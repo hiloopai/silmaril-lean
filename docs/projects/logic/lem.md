@@ -238,6 +238,33 @@ their typed interfaces. These additional experiments have their own
   compiler correctness or universal validity for arbitrary primitive
   interpretations follows.
 
+## Logical comparisons
+
+[Basic_classes](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L44-L66)
+uses structural equality even on functions. [Library.Basic.hooks](../../../Silmaril/Logic/Lem/Library/Basic/Defs.lean)
+takes inclusion of `Basic.rules t` and an optional full quantifier in
+the initial basis. A qualified specification at the original scheme
+selects a Leibniz equality term. The checker constructs the term from
+symbol maps without executing the quantifier. Neither infix token
+replaces the definition. The model used to interpret arbitrary predicates
+is classical. A missing quantifier is diagnosed at installation.
+
+[Basic.installed](../../../Silmaril/Logic/Lem/Library/Basic/Thms.lean)
+takes membership of the structural installation and governance of that
+publication, including rules with expression premises. It gives the
+scoped specification and the law in the final world. `Op.Realized.shallow`
+uses a typed import at that key. The [kernel replay](../../../Silmaril/Logic/Lem/Library/Basic/Tests.lean)
+checks a function-valued client on both targets with the quantifier
+abstract, then proves the re-exported equality law on `Nat → Bool`.
+
+The compiler rejects active calls to
+[`pairEqualBy`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L312-L324)
+as unbound on both targets. The adapter checks the signature and keeps
+a metadata site. It adds no prover value. The separate Core term
+`Basic.pairBy` satisfies `pairBy_law` for any two comparators. Instance
+selection and agreement of a custom comparator with equality require
+additional evidence.
+
 ## Related developments
 
 | Source need | Interfaces and remaining integration |

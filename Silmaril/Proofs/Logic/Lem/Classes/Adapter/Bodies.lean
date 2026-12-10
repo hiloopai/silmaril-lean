@@ -81,4 +81,55 @@ theorem mixed {s d info p v note cs z} (h : Mixed w s d info p v note cs)
     erw [he δ, Term.value, eval_abstractArgs, Dictionary.get_pack _ _ _ _ (w.dataLaw enabled)]
     rfl
 
+section
+open Elaboration (Key Extension)
+variable {z : World} {keys : List (Key × Profile)} {before : List (Entry w.frag)}
+  {n d m : Nat} {Γ : Ctx n d} {Δ : Ctx n m} {a : Ty n}
+
+theorem installed_map (e : Extension w z) (h : Installed w keys before) :
+    Installed z keys (before.map (Entry.map e.hom)) := by
+  induction h with
+  | nil => exact .nil
+  | cons k r hk _ ih => exact .cons k (r.map e.hom) (e.lookup hk) ih
+
+theorem reinsert_after (e : Extension w z) (enabled : w.rules.isSome)
+    (B : Backend z.frag) (data : B.data = z.data)
+    (h₁ : Installed w keys before) (h₂ : Installed z keys B.instances)
+    {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source w.frag) Γ a} {u : Term w.frag Δ a}
+    (old : Translates w.data before r b t u) (hd : B.Decided (t.map (Symbol.map e.hom))) :
+    letI := w.types
+    ∃ v, B.translate r b (t.map (Symbol.map e.hom)) = some v ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Δ), u.eval w.runtime δ ρ = v.eval (z.runtimeAt e.types_eq) δ ρ := by
+  let _ := w.types
+  have eq := table_unique (installed_map e h₁) h₂
+  have hs : Retains (before.map (Entry.map e.hom)) B.instances (t.map (Symbol.map e.hom)) := by
+    rw [eq]; exact Retains.refl
+  obtain ⟨v, hv⟩ := B.reinsert e.hom old hs hd
+  refine ⟨v, hv, fun δ ρ => ?_⟩
+  have law {D : TypeModel} (hD : z.types = D) : @Model.reduct D _ _ z.data (z.runtimeAt hD) = @Data.model D := by
+    cases hD
+    exact z.dataLaw (by rwa [e.rules_eq])
+  have h := Translates.agree_map e.hom (z.runtimeAt e.types_eq) old (B.translate_sound hv) hs
+    (by rw [e.runtime_reduct]; exact w.dataLaw enabled) (by rw [data]; exact law _) ρ
+  rwa [Term.eval_map, e.runtime_reduct] at h
+
+end
+
+theorem converted {base} {hd : w.types = Library.Scalar.types base} {lib : Library.Adapter.Imports base w hd}
+    {n d k} {Γ : Ctx n d} {a : Ty n} {u : Term w.frag Γ a}
+    {b : Bindings Γ} (h : Converted ctx ns lib b k u) (enabled : w.rules.isSome) :
+    letI := Library.Scalar.types base
+    ∃ rs, Installed w ctx.factories rs ∧ ∃ p : Evidence w.frag ⟨numeralClass, a⟩, Selected rs p ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Γ), ∃ v : Val δ (numeralClass.dict a),
+        p.interpret (w.runtimeAt hd) δ (fun r => (b.env r).map fun t => t.eval (w.runtimeAt hd) δ ρ) = some v ∧
+        u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k := by
+  let _ := Library.Scalar.types base
+  have data {D : TypeModel} (hD : w.types = D) : @Model.reduct D _ _ w.data (w.runtimeAt hD) = @Data.model D := by
+    cases hD
+    exact w.dataLaw enabled
+  obtain ⟨_, _, rs, hr, p, dict, hp, hb, rfl⟩ := h
+  refine ⟨rs, hr, p, hp, fun δ ρ => ⟨dict.eval (w.runtimeAt hd) δ ρ, hb.interpret ρ, ?_⟩⟩
+  erw [Library.Adapter.eval_applyNumeral, Dictionary.project_eval _ _ _ _ (data hd)]
+  rfl
+
 end Silmaril.Logic.Lem.Classes.Adapter.Proofs

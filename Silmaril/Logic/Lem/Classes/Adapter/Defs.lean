@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
+public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 
 /-! # Type classes in the standard Lem file linker -/
 
@@ -45,6 +46,11 @@ inductive ExpressionRule :
       {ns ps ls Γ e a t} :
       Expression w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ e a t →
       ExpressionRule w.frame ns ps ls Γ e a t
+  | numeral {policy base} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {hd : w.types = Library.Scalar.types base} (lib : Library.Adapter.Imports base w hd)
+      {ns ps ls Γ raw k a t} :
+      Converted (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns lib (dictionaries ls Γ) k t →
+      ExpressionRule w.frame ns ps ls Γ (.lit (.num raw k)) a t
 
 /-- The typed log must grow by the very note whose publication and
 definition(s) have been justified in the preceding scope. -/
@@ -99,6 +105,22 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     let ctx := (inventory (inc.readNotes hr) ns).context
     expressionWith w ctx ns ps ls Γ e hr
       (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
+
+/-- Compose with the regular hooks in a policy containing both
+components. The scalar inclusion identifies the payload's exact model. -/
+def numerals {t policy D base} (cls : Component (rules t) policy D)
+    (scalar : Component (Library.Adapter.rules t base) policy D)
+    (types : D = Library.Scalar.types base) (fuel := 512) : Elaboration.Hooks (some policy) D where
+  expression w hr hd ns ps _ ls Γ e hint :=
+    match e with
+    | ⟨span, .lit (.num _ k)⟩ => some <| do
+      let some a := hint | reject span "numeric literal needs a determined type"
+      let i : Component (Library.Adapter.rules t base) policy (Library.Scalar.types base) := types ▸ scalar
+      let lib := Elaboration.includeThrough (i.includes hr (hd.trans types)) (Library.Adapter.ownBasis t base)
+      let ctx := (inventory (cls.readNotes hr) ns).context
+      let ⟨u, h⟩ ← convert ctx ns lib (dictionaries ls Γ) span fuel k a
+      return ⟨a, Elaboration.Checked.adapt u hr (cls.rules.2.1 _ _ ps ls _ _ _ _ (.numeral w hr cls.notes lib h))⟩
+    | _ => none
 
 def adapter (t : Surface.Target) (D : Core.TypeModel) (fuel := 512) :
     Elaboration.Adapter (rules t) D := fun _ inc => hooks inc fuel

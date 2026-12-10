@@ -75,7 +75,7 @@ def prepareFiles (target : Surface.Target) (builtins : List TypeCtor) :
   | n+1, P, reg, f :: fs => do
     let some p := pick reg (f :: fs) | reject (origin f) "cyclic datatype dependencies"
     let some name := moduleName p.file | reject (origin p.file) "invalid module name"
-    let w := World.start {target, builtins} P.plan.types
+    let w := World.start {target, builtins, typeBindings := P.plan.mixedBuiltins} P.plan.types
     let start := fileScope reg w p.file name
     let (P', s) ← prepareScope target (4 * p.file.source.utf8ByteSize + 1) P start p.file.decls
     prepareFiles target builtins n P' ((name, ⟨s.exports, accessible reg s.requests⟩) :: reg) p.rest
@@ -84,7 +84,11 @@ def initialEnv (builtins : List TypeCtor) (external : Source.Env) : Check Source
   unless validBuiltins builtins do reject default "invalid datatype built-ins"
   let mut E := external
   for c in builtins do
-    if (E.visible.lookup [c.name]).isNone then
+    if let some e := E.visible.lookup [c.name] then
+      let binding : Publication := {types := [c], typeBindings := [(c.name, e)]}
+      unless binding.validBindings {path := [], visible := .mk [] [] []} do
+        reject default s!"invalid built-in type profile for {c.name}"
+    else
       if c.numArity != 0 then reject default s!"missing numeric profile for {c.name}"
       let names := (List.range c.arity).map toString
       E := E.external [] c.name ⟨List.replicate c.arity .ty, names, []⟩

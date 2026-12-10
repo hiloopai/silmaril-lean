@@ -281,13 +281,49 @@ linker, an enabled data model and any subsequent extension.
 
 To infer definitions like `pairLess`, `propose` splits tuple formals,
 uses the existing unifier and class requirements, and groups the
-resulting argument types again. The shared checker checks the
+resulting argument types again. For a partial application such as
+`let indirect = via (<)`, the formal list is empty. The inference-only
+`hintWorld` also exposes the schemes of ordinary names reserved by
+other components. This lets the unifier see the types of the Boolean
+operators in `pairLess` even when their uses require checked expansion
+of the target replacements from `Bool`. The shared checker checks the
 **original** syntax under that proposal. The principal and minimal
 scheme results apply to the direct resolver fragment. For the mixed
 fragment the guarantee is checking and evaluation at the proposed
 scheme. Recursive constrained declarations, mixed inactive-field
-references and numeric constraints remain outside these rules.
+references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
+
+### Numeric literals
+
+The [typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L910-L920)
+adds a `Num.Numeral` constraint. The
+[transformation](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L735-L749)
+can apply `Num.fromNumeral` to the raw payload. The class hook checks
+the canonical [inline class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L33-L35),
+its visible declaration, its installed selector and the ordered
+instance evidence. Local shadowing of the spelling `fromNumeral`
+cannot redirect this lookup.
+
+For a combined policy use `(Classes.Adapter.numerals cls scalar hd).orElse hooks`.
+Both components project into the same policy at carrier model `D`.
+The equality `hd : D = Library.Scalar.types base` identifies the
+scalar payload model. For a prepared carrier table with
+`h : Library.Scalar.Realizes D`, use `base := D` and `h.eq_types.symm`.
+See [the integration tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Integration.lean)
+for an executable example. This hook uses the ordinary class policy
+and introduces no primitive or type family.
+
+Application constraints can propagate the expected result or another
+operand's type to a numeric literal. The shared checker then checks
+both original operands. No default type is guessed. Structured
+targets can use declared dictionaries to discharge prerequisites.
+A residual `Numeral 'a` is an error. `Converted.denotes` gives the
+selected evidence and proves that the emitted term applies its
+interpreted field to the exact parsed natural number, for every type
+assignment and local environment in the enabled scalar model.
+Numeric patterns, length arithmetic and backend-specific literal
+printing are outside this rule.
 
 ## Examples
 
@@ -365,6 +401,30 @@ of two translations in a model interpreting Core data, provided the later
 table retains the earlier selected trees at each specialized use site.
 This condition concerns just the goals occurring in the term. It excludes
 a change of resolved function or a conflicting choice at such a site.
+
+### Transport through typed imports
+
+Use `Evidence.map f` to rename factory symbols through a Core
+signature morphism. `Derivable.map_iff` and `Selected.map` show that
+ordered search preserves its choice, including the reasons for skipping
+earlier candidates. The morphism need not be injective. In a model of
+the larger signature, `Evidence.interpret_map` gives the same value
+as in the reduct.
+
+For a changed table, `Backend.reinsert` guarantees that running
+dictionary insertion again on the transported source body succeeds
+if the table retains the choices at its use sites and search decides
+those uses. `Translates.agree_map` proves equality of evaluation when
+both interpretations realize Core data.
+
+`Classes.Adapter.reinsert_after` specializes these results to the
+linker. The earlier and later tables must represent the same ordered
+canonical factory keys and profiles. Any checked extension of an
+enabled world preserves their interpretations. Given an earlier
+translation, the later world's data operations and a sufficient search
+budget, **a later translation exists** and agrees on every type and
+local environment. A changed source symbol, such as an inline
+replacement, is outside this guarantee.
 
 ## Build
 

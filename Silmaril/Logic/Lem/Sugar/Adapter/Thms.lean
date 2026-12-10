@@ -13,8 +13,20 @@ open Core Pattern Source
 required schemes, even if the module or the operations were re-exported. -/
 theorem Profile.exports {p : Profile} {f : Elaboration.Frame} {ns : Elaboration.Namespace}
     {path : Surface.Path} {m : MonadInfo f.frag}
-    (h : p.resolveMonad f ns path = some m) : Exports p f ns path m :=
+    (h : p.resolveMonad f ns path = some m) : Exports f ns path m :=
   Proofs.exports h
+
+/-- Invert the independent source judgment from a checked step. The module
+types the unary application and exports both operations. The result and
+every action are checked under that same type operator. -/
+theorem Profile.fromDo {p : Profile} {f : Elaboration.Frame} {ns : Elaboration.Namespace} {ps : List String}
+    {k : Kit f p.views} {C : Child f.frag ps.length} {l : Locals ps.length} {a : Ty ps.length}
+    {e : @Expr f.types k.observations _ _ f.runtime l a}
+    {path : Surface.Path} {bs : List (Surface.Pattern × Surface.Expr)} {r : Surface.Expr}
+    (h : From (O := k.observations) (p.config f ns ps k) C l (.doBlock path bs r) e) :
+    ∃ m b, Exports f ns path m ∧ ∃ eq : a = applyT m.t b,
+      DoOf (O := k.observations) (p.config f ns ps k) C m b r l bs (eq ▸ e) :=
+  Proofs.fromDo h
 
 variable {n : Nat} {F : Fragment} {a : Ty n}
 
@@ -59,12 +71,29 @@ theorem Meaning.transport {v : Elaboration.World} (f : Elaboration.Extension w v
     (h : Meaning p w.frame ns ps ls Γ node b t cs) : Transported p f ns ps ls Γ node b t cs :=
   Proofs.transport f h
 
-/-- Invert the generic linker judgment for a standalone policy. Ordinary list
-literals also have native lowering rules and do not require an adapter step. -/
+theorem Governed.self {target : Surface.Target} {basis : (D : TypeModel) → Elaboration.Basis D} :
+    Governed p {rules target p with basis} :=
+  fun _ _ _ _ _ _ _ _ _ => ⟨id, fun _ => id⟩
+
+theorem Governed.union {r s : Elaboration.Rules} (h : Governed p r) (k : Governed p s)
+    (eq : r.target = s.target) : Governed p (r.union s eq) := fun f ns ps ls Γ x hx a t =>
+  let l := h f ns ps ls Γ x hx a t
+  let u := k f ns ps ls Γ x hx a t
+  ⟨fun e => e.elim l.1 u.1, fun cs e => e.elim (l.2 cs) (u.2 cs)⟩
+
+/-- Recover the source rule and complete value relation in a combined
+policy. List literals may also use native rules. -/
+theorem origin_of_governed {r : Elaboration.Rules} (owns : Governed p r)
+    {code : Linked w.frag ps.length ls.length} (h : Elaboration.Lowers w ns ps ls Γ node b code)
+    (hr : w.rules = some r) (hs : extensionOnly node = true) :
+    Origin p w ns ps ls Γ node b code :=
+  Proofs.origin owns h hr hs
+
+/-- The standalone policy governs higher expressions for any primitive basis. -/
 theorem origin {target : Surface.Target} {basis : (D : TypeModel) → Elaboration.Basis D}
     {code : Linked w.frag ps.length ls.length} (h : Elaboration.Lowers w ns ps ls Γ node b code)
     (hr : w.rules = some {rules target p with basis}) (hs : extensionOnly node = true) :
     Origin p w ns ps ls Γ node b code :=
-  Proofs.origin h hr hs
+  origin_of_governed .self h hr hs
 
 end Silmaril.Logic.Lem.Sugar.Adapter

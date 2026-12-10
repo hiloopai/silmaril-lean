@@ -53,6 +53,7 @@ structure Embedding (S T : Signature) where
   hom : Core.Hom S.frag T.frag
   injective : ∀ s, Function.Injective (hom s)
   names : ∀ k c, S.world.lookup k = some c → T.world.lookup k = some (c.map hom)
+  families : ∀ k a, S.world.familyAt k = some a → T.world.familyAt k = some (a.map hom)
   data : S.world.data.comp hom = T.world.data
   lists : S.world.lists.comp hom = T.world.lists
   laws : Set.MapsTo (Lem.ToHOL.family.map hom) S.contract.laws T.contract.laws
@@ -72,6 +73,7 @@ def id (S : Signature) : Embedding S S where
   hom := .id _
   injective _ := Function.injective_id
   names _ _ h := h
+  families _ _ h := h
   data := rfl
   lists := rfl
   laws := Presentation.mapsTo_id S.presentation
@@ -81,6 +83,7 @@ def comp (f : Embedding S T) (g : Embedding T U) : Embedding S U where
   hom := f.hom.comp g.hom
   injective s := (g.injective s).comp (f.injective s)
   names k c h := g.names k _ (f.names k c h)
+  families k a h := g.families k _ (f.families k a h)
   data := (congrArg (Core.Hom.comp · g.hom) f.data).trans g.data
   lists := (congrArg (Core.Hom.comp · g.hom) f.lists).trans g.lists
   laws := Presentation.Hom.mapsTo_comp f.presentation g.presentation
