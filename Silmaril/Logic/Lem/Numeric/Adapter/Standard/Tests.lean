@@ -171,11 +171,11 @@ private def cell : Surface.Path := ⟨⟨default, "Matrix"⟩, [⟨default, "cel
 private abbrev profile : FamilyProfile := ⟨1, 4,
   ⟨[.le (.add (.var 2) (.lit 1)) (.var 1), .le (.add (.var 3) (.lit 1)) (.var 0)],
     .arr (.named vectorHead ([.mul (.var 0) (.var 1)] : List (Core.NumExpr 4)).get
-      ([.param 0] : List (Ty 1 4)).get) (.param 0)⟩⟩
+      (Datatype.Template.arguments ([.param 0] : List (Ty 1 4)))) (.param 0)⟩⟩
 
 private theorem admitted (s w i j : Nat) (a b : Core.Ty 0) :
     InstanceType profile [s, w, i, j] [a] b ↔ i < w ∧ j < s ∧ b = .arr (Vector.vec a (s * w)) a := by
-  simp only [InstanceType, profile, Satisfies]
+  simp only [InstanceType, profile, Satisfies, Datatype.Template.arguments_eq]
   simp only [List.forall_mem_cons, and_assoc]
   simp [Constraint.holds, Ty.erase, Core.NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Vector.vec]
 
