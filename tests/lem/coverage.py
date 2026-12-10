@@ -183,6 +183,8 @@ def summarize(rows):
 
 
 def audit(src, work, jobs):
+    revision = run("git", "rev-parse", "HEAD", text=True).strip()
+    dirty = bool(run("git", "status", "--porcelain"))
     roots = inputs(src, work)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  "--run", HERE / "Coverage.lean", src, *roots)
@@ -230,8 +232,12 @@ def audit(src, work, jobs):
                 if site["kind"] in ("termRep", "typeRep"):
                     text = source[site["start"]:site["end"]].decode()
                     site["quoted"] = re.findall(r"`([^`]*)`", text)
-    return dict(schema=2, lem=REV, manual=MANUAL_SHA, silmaril=run("git", "rev-parse", "HEAD", text=True).strip(),
-                summary=summarize(rows), roots=rows, clients=replay(src, work, rows, TARGETS, catalog))
+    clients = replay(src, work, rows, TARGETS, catalog)
+    if revision != run("git", "rev-parse", "HEAD", text=True).strip():
+        raise SystemExit("Silmaril revision changed during the audit")
+    return dict(schema=2, lem=REV, manual=MANUAL_SHA, silmaril=revision,
+                dirty=dirty or bool(run("git", "status", "--porcelain")),
+                summary=summarize(rows), roots=rows, clients=clients)
 
 
 if __name__ == "__main__":
@@ -246,7 +252,7 @@ if __name__ == "__main__":
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests",
-            "+Silmaril.Logic.Lem.Library.Adapter.Tests", "+Silmaril.Logic.Lem.Library.Standard.Thms")
+            "+Silmaril.Logic.Lem.Library.Adapter.Tests", "+Silmaril.Logic.Lem.Library.Standard.Tests")
         report = audit(src, work, args.jobs)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for group, counts in report["summary"].items():

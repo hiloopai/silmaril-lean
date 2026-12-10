@@ -46,12 +46,27 @@ The [scalar proofs](../../../Silmaril/Logic/Lem/Library/Standard/Thms.lean)
 cover any prepared standard policy. `Adapter.checkedStandardLiteral`
 requires a checked expression, matching world rules and carriers, and
 a unit, bit, character or string node. The bit equation also holds
-when the vector adapter supplied the term. Overloaded numeral nodes
-instead use the class rule and the method selected at their type.
+when the vector adapter supplied the term. `Adapter.checkedStandardNumeral`
+takes a checked number under the prepared rules. It finds the original
+class rule and the extension mapping its term to the checked term.
+`Adapter.numeralOrigin` recovers an inventory from a projection of the
+notes at that frame. [`Classes.Adapter.Converted.denotes`][converted]
+then gives the selected dictionary and the application of its conversion
+method to the exact payload. Selection concerns the original inventory.
+An override can change how a new occurrence is elaborated.
 `Adapter.standardShallow` requires a specification job publishing the
 primitive, the canonical owner and a typed import at the same key.
 It gives the library meaning for every type assignment, including
-imports through re-exports. These results use the designated runtime.
+imports through re-exports. The [kernel replay][std-example] derives
+natural-number order for all inputs of a re-exported `Num.natLess`.
+These results use the designated runtime.
+
+For a closed claim, [`Standard.Linked.named_targets`][standard-laws]
+takes the qualified key and its Boolean observation in the linked claim
+list. It gives the named assertion and characterizes its validity in
+the source institution and both target institutions, for any HOL4
+vocabulary supply. The admissible models reduce to the designated
+runtime. A false observation refutes validity under that contract.
 
 ## Compose a smaller policy
 
@@ -76,7 +91,7 @@ method and payload. The library hooks leave numeric syntax to that handler.
 ## Reproduce the audit
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests +Silmaril.Logic.Lem.Library.Adapter.Tests +Silmaril.Logic.Lem.Library.Basic.Tests +Silmaril.Logic.Lem.Library.Standard.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests +Silmaril.Logic.Lem.Library.Adapter.Tests +Silmaril.Logic.Lem.Library.Basic.Tests +Silmaril.Logic.Lem.Library.Standard.Tests'
 python3 -B tests/lem/check.py
 python3 -B tests/lem/link.py
 python3 -B tests/lem/coverage.py --out /tmp/lem-coverage.json
@@ -124,7 +139,8 @@ jq -r '.roots[] | select(.group=="library") |
   run either external prover.
 - Each root's lexical inventory records selected backend imports, representation
   sites with quoted text, explicitly undefined replacements, opaque types,
-  claims, termination and pattern directives. `valWithoutBody` means no selected simple binding of the
+  sort constraints, compiler messages, claims, termination and pattern
+  directives. `valWithoutBody` means no selected simple binding of the
   spelling or its ASCII alias in the same block. This is a candidate list.
   Destructuring, instances, inherited names and embedded foreign expressions
   need further analysis. Look up dependency inventories by path.
@@ -340,6 +356,9 @@ additional evidence.
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L907-L938
 
 [adapter]: ../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean
+[converted]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Thms.lean
+[std-example]: ../../../Silmaril/Logic/Lem/Library/Standard/Tests.lean
+[standard-laws]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [shallow]: ../../../Silmaril/Logic/Lem/Shallow/Defs.lean
 [ex]: ../../../Silmaril/Logic/Lem/Library/Adapter/Tests.lean
 [adapter-laws]: ../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean

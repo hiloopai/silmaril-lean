@@ -133,6 +133,10 @@ private partial def inventory (t : Surface.Target) (scope : Key) (ds : List Surf
     | .directive (.termRep _ _ p _ .undefined) => rows := rows.push (site "undefined" (components p))
     | .directive (.termRep _ _ p ..) => rows := rows.push (site "termRep" (components p))
     | .directive (.typeRep _ p ..) => rows := rows.push (site "typeRep" (components p))
+    | .directive (.sorts _ p sorts) => rows := rows.push ((site "sorts" (components p)).mergeObj
+        (Json.mkObj [("sorts", toJson sorts)]))
+    | .directive (.compileMessage _ p msg) => rows := rows.push ((site "compileMessage" (components p)).mergeObj
+        (Json.mkObj [("message", toJson msg)]))
     | .directive (.termination _ p _) => rows := rows.push (site "termination" (components p))
     | .directive (.patternMatch _ _ p ..) => rows := rows.push (site "patternMatch" (components p))
     | .types defs => for x in defs do
