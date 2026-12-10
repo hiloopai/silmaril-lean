@@ -324,6 +324,46 @@ the Isabelle body which calls it and the two equality assertions.
 The recursive powers, full ordering instances, mathematical reals
 and upstream assertions also remain outside the executable Num replay.
 
+### Checking the mathematical interpretation
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Standard.Defs +Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+python3 tests/lem/library/numbers/replay.py /path/to/lem lean
+```
+
+This mode needs only the pinned source files. It checks the digest of
+the ten-file bundle, loads the complete Bool and Basic_classes files
+and checks Num with the standard adapter and the [adjacent inline
+override policy](lem-directives.md#an-unavailable-inline-default).
+The [test driver](../../../tests/lem/library/numbers/Link.lean) omits
+the three recursive powers, their dependent functions, instances,
+directives and tests. Isabelle's two primitive word powers stay in.
+
+| Target | Original Num nodes | Closed Num assertions | Primitive schemes |
+| --- | --- | --- | --- |
+| HOL4 | 1383/1428 | 357/367 | 111 |
+| Isabelle | 1395/1428 | 359/367 | 109 |
+
+The driver compares the entire ordered list of assertion keys and
+expression spans with the selected source. It also checks the scheme
+of every Num primitive and evaluates both directions of the signed
+word conversions and both ordinary absolute values around powers of
+two. Checking the assertions records their types and locations. It
+does not prove their truth. The independent prover runs below check
+the printed statements.
+
+The test-only [Logical](../../../tests/lem/library/numbers/Logical.lean)
+module exports `Silmaril.Logic.Lem.Tests.Numbers.reals t` and
+`predicates`. The kernel verifies `reals_eq` and `predicates_eq`
+against `Standard.fullReals t` and `Standard.fullPredicates`.
+Every real function comes from the published list at a checked index
+and type. The equality includes the function, key and observation.
+The interpreter can construct these tables without calling a real
+operation or quantifier. There is no external evaluator for either
+kind of function. Calling one fails. The script compiles this test
+module in a temporary directory and adds that directory to
+`LEAN_PATH` for the interpreter.
+
 ### Native prover checks
 
 The [standalone tests](../../../tests/lem/library/numbers/) check signed

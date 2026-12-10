@@ -1,0 +1,92 @@
+module
+
+import tests.lem.library.numbers.Logical
+meta import tests.lem.library.numbers.Logical
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+meta import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+
+/-! # Check original Num declarations in the mathematical interpretation -/
+
+open Silmaril.Logic.Lem Core Elaboration Library Library.Numbers
+open Tests.Numbers (reals predicates)
+
+-- Only the three recursive powers and their dependent declarations
+-- are left out. Isabelle's word powers do not use gen_pow.
+private def powers (t : Surface.Target) (d : Surface.Decl) : Bool :=
+  let i := d.span.start.line
+  (366 ≤ i && i ≤ 381) || (1505 ≤ i && i ≤ 1520) || (1686 ≤ i && i ≤ 1703) ||
+  (1990 ≤ i && i ≤ 1993) || (2028 ≤ i && i ≤ 2031) ||
+  (t == .hol && ((903 ≤ i && i ≤ 911) || (1096 ≤ i && i ≤ 1104) || i == 1895 || i == 1925))
+
+private def labels (t : Surface.Target) (owner : String) (f : Surface.File) :=
+  f.decls.filterMap fun d => match d.val with
+    | .claim .assertion ts name e =>
+      if selected t ts then some ([owner, name.val], e.span.start.offset, e.span.stop.offset) else none
+    | _ => none
+
+-- Recover the original casts and absolute values through the public
+-- interface. They use the Ord and NumNegate factories, but do not call
+-- the comparator field, structural equality or a mathematical real.
+private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) : Check Unit := do
+  let h := Numbers.Realizes.eq_types ⟨p.scalars, p.words⟩
+  let rt := d.world.runtimeAt (d.files.extension.types_eq.trans h.symm)
+  let get (name : String) (a b : Ty 0) : Check (@Val 0 (types p.types) Fin.elim0 (.arr a b)) :=
+    (d.exported ⟨⟨default, "Num"⟩, [⟨default, name⟩]⟩ (.arr a b)).map
+      (fun u => @Term.value _ (types p.types) _ _ rt u.term Fin.elim0)
+  let a := FixedTypes.int32 (n := 0)
+  let b := FixedTypes.int64 (n := 0)
+  let f : Int → BitVec 32 ← get "int32FromInteger" Scalar.integer a
+  let g : Int → BitVec 64 ← get "int64FromInteger" Scalar.integer b
+  let up : BitVec 32 → BitVec 64 ← get "int64FromInt32" a b
+  let down : BitVec 64 → BitVec 32 ← get "int32FromInt64" b a
+  let abs32 : BitVec 32 → BitVec 32 ← get "int32Abs" a a
+  let abs64 : BitVec 64 → BitVec 64 ← get "int64Abs" b b
+  for n in [0, 31, 32, 63, 64, 96] do
+    for sign in [-1, 1] do
+      for offset in [-1, 0, 1] do
+        let i := sign * (2 : Int)^n + offset
+        let x := f i
+        let y := g i
+        unless x == BitVec.ofInt 32 i && y == BitVec.ofInt 64 i &&
+            up x == x.signExtend 64 && down y == y.signExtend 32 &&
+            abs32 x == x.abs && abs64 y == y.abs do
+          reject default s!"incorrect word conversion at {i}"
+
+private def checkNum (t : Surface.Target) (bool cls num : Surface.File) : Check (Nat × Nat × Nat) :=
+  let f := { num with decls := num.decls.filter fun d => !powers t d }
+  let fs := [bool, cls, f]
+  (Standard.prepare t fs (some predicates) (some (reals t))).bind fun p =>
+  let hooks := ((Directives.Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
+  (linkFilesWith _ _ hooks fs).bind fun d => do
+    unless d.separated do reject default "overlapping registry"
+    let claims := d.claims.filter (fun c => c.key.head? == some "Num")
+    let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
+    unless actual == labels t "Num" f && (labels t "Num" num).length == 367 &&
+        claims.length == (if t == .hol then 357 else 359) do
+      reject default s!"unexpected assertion set ({claims.length})"
+    let ops := (p.numbers.operations.filter (·.owner == "Num")).map (fun op => (op.key, op.ty))
+    let scalars := (Scalar.externals.filter (fun e => e.key.head? == some "Num")).map (fun e => (e.key, e.ty))
+    let specs := ops ++ scalars
+    unless (specs.map Prod.fst).eraseDups.length == specs.length &&
+        specs.length == (if t == .hol then 111 else 109) do
+      reject default "unexpected primitive catalogue"
+    for (key, ty) in specs do
+      letI := Library.Adapter.sameScheme
+      unless decide ((d.world.lookup key).map Sigma.fst = some ⟨0, ty⟩) do
+        reject default s!"missing or mistyped {key}"
+    casts p d
+    return (f.decls.length, claims.length, specs.length)
+
+public def main (args : List String) : IO Unit := do
+  let [dir] := args | throw (IO.userError "expected a pinned Lem library directory")
+  let read (name : String) := do
+    let path := System.FilePath.mk dir / name
+    IO.ofExcept ((Surface.parseFileNamed name (← IO.FS.readFile path)).mapError toString)
+  let bool ← read "bool.lem"
+  let cls ← read "basic_classes.lem"
+  let num ← read "num.lem"
+  for t in [Surface.Target.hol, .isabelle] do
+    let (nodes, claims, prim) ← IO.ofExcept ((checkNum t bool cls num).mapError toString)
+    IO.println s!"{repr t} checked {nodes}/{num.decls.length} Num nodes, {claims}/367 assertions and {prim} primitive schemes"
