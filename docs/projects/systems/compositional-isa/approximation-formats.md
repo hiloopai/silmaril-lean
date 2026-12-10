@@ -78,6 +78,49 @@ These laws give no error estimate for overflow, flushing subnormals, or
 arbitrary arithmetic on the carriers. The x87 rounding law concerns
 value-level delivery and makes no claim about an instruction sequence.
 
+## Opt in to dyadic, decimal and double-double views
+
+Import [`Silmaril.Numeric.Approx.Formats.ExactViews.Thms`](../../../../Silmaril/Numeric/Approx/Formats/ExactViews/Thms.lean)
+for the additional instances and conversion laws. The namespace remains
+`Silmaril.Numeric.Approx.Formats`.
+
+* For `Binary F`, `F32`, `F64` or `Supported80`, use
+  `(Approx.toGeneralExact x : Approx.General Dyadic)` or
+  `(Approx.toGeneralExact x : Approx.General Exact.Decimal)`.
+  The finite branch uses the [checked dyadic projection](exact-values.md).
+  `binary_dyadic` and `extended_dyadic` prove it always succeeds there.
+  The decimal view embeds that dyadic exactly.
+* For `Ieee754.Decimal F`, the general decimal view uses the carrier's
+  `toExact?` on its finite branch. There is no general dyadic view of
+  decimal data since values such as 0.1 have no finite binary expansion.
+* For a [double-double pair](double-double.md), call
+  `FiniteDoubleDouble.ofRaw?`. A nonfinite word in either position causes
+  rejection. Success keeps both words unchanged and gives a `RealView`
+  of their exact sum, with `ExactView` instances for ℚ, `Dyadic` and
+  `Exact.Decimal`. The `raw_toRat?`, `raw_toDyadic?` and `raw_toDecimal?`
+  laws agree with the pair's public projections. No normalization or
+  fixed precision is assumed. For example, the words 1 and 2⁻²⁰⁰ retain
+  both nonzero bits in the exact sum.
+
+The general projections preserve both infinities and the unordered NaN
+observation. `GeneralExactView.coherent` proves agreement with
+`Approx.toValue`. The original carriers retain the representation details.
+
+### Additional error contracts
+
+`decimal_error F mode` applies to `Ieee754.Decimal.ofRatWith` when
+the input magnitude is at most the largest finite decimal. The input
+quantum is 10 raised to `Decimal.qexp F |q|`, clamped at the subnormal
+cutoff. `decimalBudget` gives half a quantum in either nearest mode
+and one quantum in the three directed modes. The common contract uses
+a non-strict inequality. The underlying `Decimal.RoundSpec.error`
+also proves strict directed bounds and the direction of rounding.
+
+`doubleDouble_error` applies to `DoubleDouble.Checked.ofRat` followed
+by `FiniteDoubleDouble.ofRaw?` when |q| is at most the largest finite
+binary64 magnitude. The budget is max(2⁻¹⁰⁶ |q|, 2⁻¹⁰⁷⁵).
+This is a conversion guarantee. It assigns no uniform spacing to pairs.
+
 ## Check
 
 The [regressions](../../../../Silmaril/Numeric/Approx/Formats/Tests.lean)
@@ -88,4 +131,12 @@ run the following in Bash.
 ```sh
 lake build --wfail +Silmaril.Numeric.Approx.Formats.{Defs,Thms,Tests} \
   +Silmaril.Proofs.Numeric.Approx.Formats.{Grid,Encoding,Values,Image,Rounding}
+```
+
+Check the downstream [exact-view regressions](../../../../Silmaril/Numeric/Approx/Formats/ExactViews/Tests.lean)
+and both proof modules with the following command.
+
+```sh
+lake build --wfail +Silmaril.Numeric.Approx.Formats.ExactViews.{Defs,Thms,Tests} \
+  +Silmaril.Proofs.Numeric.Approx.Formats.ExactViews.{Scalar,Conversion}
 ```
