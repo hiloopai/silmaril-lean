@@ -1,5 +1,73 @@
 # Lem directives and typed expansion
 
+## Processing a parsed declaration
+
+[Selection and data](../../../Silmaril/Logic/Lem/Directives/Defs.lean) ·
+[Operand checks](../../../Silmaril/Logic/Lem/Directives/Check.lean) ·
+[Installation](../../../Silmaril/Logic/Lem/Directives/Process.lean) ·
+[Core adapter](../../../Silmaril/Logic/Lem/Directives/Elaborate.lean) ·
+[Theorems](../../../Silmaril/Logic/Lem/Directives/Thms.lean) ·
+[Parsed examples](../../../Silmaril/Logic/Lem/Directives/Tests.lean)
+
+The entry point is `Silmaril.Logic.Lem.Directives.prepare`. A
+[file linker](lem-elaboration.md) can call it at each declaration as follows.
+
+1. Supply a `Resolver` for the visible scope, the current module key and
+   the located `Surface.Decl`. Include any just-declared symbols. Keep
+   component boundaries and distinguish fields from functions. The adapter
+   `resolver w ns` handles existing values and modules. Every qualifier in
+   a directive denotes a module, even if a value has the same spelling.
+   Pending signatures, instance implementations and type constructors need
+   entries from the caller. The arity counts curried domains after expanding
+   abbreviations, or type and length parameters for a constructor.
+2. For each returned update, publish `Update.alias?` in the declaring
+   scope after checking for clashes. It points to the original identity.
+   Do this independently of target filtering. Ordinary declarations and
+   nested scopes still belong to the linker.
+3. Replay updates in source order with `collect t subject updates`, or
+   apply `Slot.install` incrementally for each destination. Keep the
+   declaration-site context for elaboration. `install_inactive` proves
+   unrelated updates leave a slot unchanged. `install_admin` proves
+   that successful administrative updates leave its obligations unchanged.
+4. Check a selected term template with `Template.check` before later
+   bindings can shadow names. The result contains the source expression,
+   a Core term and the linker's `Lowers` derivation. For a fresh declaration
+   use `Template.Checked.definitions` and `Template.Checked.eval`. For an
+   existing value use `Template.checkExisting` with the canonical key and
+   signature. Its result certifies the symbol lookup and exact scheme.
+   **Replacement still needs an equation** relating that symbol to the body.
+
+This is a per-declaration API. The file linker's current accepted grammar
+and rejection of unsupported declarations are unchanged.
+
+### Selection and effects
+
+The reference is [Lem at 3802cb0](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd).
+Compare its [target sets](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L120-L172),
+[display and rename lists](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast.ml#L343-L363),
+[inline bindings and instance methods](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2449-L2586)
+and [declaration checks](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2698-L3145).
+
+| Operation | Processing |
+| --- | --- |
+| Ordinary availability | Reuse `Elaboration.selected`. Concrete lists may include `lem`. Implicit, negated and `non_exec` sets exclude `lem`. Only OCaml is executable. `claimTargets` defaults lemmas and theorems to `non_exec`, assertions to all ordinary targets. |
+| Rename and display | `raw` admits implicit `lem` for renaming. `displayed` retains everything for Lem, TeX and HTML. Neither test creates source bindings. A module rename capitalizes the name and rejects a second rename. |
+| ASCII, messages, termination | ASCII spellings match `[A-Za-z][A-Za-z0-9_]*`. Unrestricted function and field spellings introduce aliases. Specification and class-method aliases cover all seven targets. Messages and termination settings use the latest update. An automatic setting proves no termination property. `set_flag` has no effect. |
+| Term representations | `termRep_ok_iff` characterizes the exact output, including canonical subject, single target, distinct formals within the domain count, zero formals for infix and one expression per literal `%e` for special formats. Undefined entries are unavailable. |
+| Inline and transform | Formals must be variable candidates. Only an unrestricted inline or transformation may be overridden. `lem_transform` includes Lem and forbids target restrictions. Unrestricted plain instance methods are implicitly inlined under their implementation identities. |
+| Types, sorts and patterns | Check parameter count, bound type and length variables, and the bare backend constructor exception. A sort list may be partial and may occur once. Resolve a family and its optional eliminator, checking distinct constructor identities and the extra fallback argument for an inexhaustive family. |
+| Modules | `Surface.File.imports` requests source modules. `mem_backendImports_iff` characterizes the ordered, top-level backend import requests from import, open-import and include-import. Backend names remain opaque. |
+
+Preparation checks operands before target filtering. The duplicate-formal
+and duplicate-constructor checks are conservative. Resolution, type-argument
+kinds, constructor/variable disambiguation, full constructor and eliminator
+types, pattern coverage, carrier interpretations, target sorts and imported
+theories need further evidence. The processor records those requests and
+does not assert their validity. The adapter accepts the linker's expression
+fragment. An infix printer, special format, backend quotation or missing RHS
+cannot supply a Core term. Nested backend expressions fail elaboration too.
+Foreign operations need a separately supplied typed interpretation and proof.
+
 ## Typed expansion
 
 [Definitions](../../../Silmaril/Logic/Lem/Directives/Inline/Defs.lean) ·
@@ -30,7 +98,14 @@ Use `expand (definitions defs) t` to eliminate one nonrecursive batch.
 for **every** old interpretation, type assignment and environment. There is
 no agreement premise. Apply this operation from newest batch to oldest.
 
-For other replacements, supply `Templates F G n` and prove `Represents`
+For selected existing symbols, use a partial table `Rules F` of closed
+bodies at their declared schemes. `Rules.Agrees` requires equality at
+each replaced primitive for every assignment of its type parameters.
+`represents_rules` derives agreement at every instance. `eval_rules` proves
+equality on all open terms and `Rules.target_iff` transfers satisfaction
+through any target corridor whose reduct satisfies the equations.
+
+For replacements across fragments, supply `Templates F G n` and prove `Represents`
 at the primitive instances. This compares the value of each closed replacement
 with the source primitive on common type carriers for every type assignment.
 `eval_expand` then handles arbitrary higher-order open expressions.
@@ -49,8 +124,47 @@ of the eliminated premises is equivalent to source consequence **in the
 definition extensions**. It says nothing about independent interpretations
 of the eliminated symbols, foreign code, or termination of recursive programs.
 
-## Check
+The [target theorems](../../../Silmaril/Logic/Lem/Directives/Inline/Targets.lean)
+specialize this result to [HOL](lem-targets.md) and the
+[HOL4 family](logic-hol4.md). `isabelle_equations_iff` equates inlining with
+using the named definition equations in the coherent Isabelle/HOL family.
+`hol4_of_proves` borrows a kernel proof with a separated library, injective
+names for the retained symbols, fresh conclusion parameters and hypotheses
+drawn from ground instances of the translated premises.
+
+## Checks and corpus limits
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Inline.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
+python3 -B tests/lem/directives.py
 ```
+
+The optional [corpus replay](../../../tests/lem/directives.py) needs Python
+3.10+, Git, Make, OCaml 4.10+ with ocamlbuild, ocamlfind, Zarith and Yojson.
+It fetches the pin in a temporary directory. An optional argument selects
+a local Git repository containing the same commit. The
+[reference adapter](../../../tests/lem/directives/reference_directives.ml)
+loads dependencies and calls the unmodified type checker with an empty set
+of requested backends. It supplies canonical identities and arities from
+the typed AST. The [Lean driver](../../../tests/lem/directives/Corpus.lean)
+compares subjects, operation kinds and destinations, then installs updates
+in order within each file. It checks the actual polymorphic `const` from
+[`library/function.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L27-L31)
+under a same-typed binder for Isabelle and refuses the HOL override as source.
+
+Of 75 files, 73 parse, with 7,290 declarations including nested modules.
+The reference checker accepts 58 of them.
+
+| Reference lookup data | Explicit directives | Updates including implicit effects | Target installations |
+| --- | ---: | ---: | ---: |
+| Unchanged inputs | 2,203 | 3,131 | 7,814 |
+| Supplementary lookups for four rejected inputs | 7 | 63 | 401 |
+
+The second row uses separate OCaml probes while Lean reads the unchanged
+files. `library/transform.lem` needs the spelling `findNonPure` in place of
+`find_non_pure`. The warning test uses a prefix. Two class tests use
+prefixes with a numeric annotation or explicit bit literals. The remaining
+eleven type errors have no directive effects. Neither the probes nor the
+replay establish whole-file typing, correctness of resolution, or semantic
+agreement of the 1,337 term and 708 type representations. See the
+[surface comparison](lem-surface.md) for the two syntax errors.

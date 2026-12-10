@@ -45,4 +45,19 @@ example {T : TypeModel} (M : Model F) : ¬ Represents (definitions (n := 0) defs
   have e := eval_expand _ Fin.elim0 h capture (fun i => i.elim0)
   exact Bool.noConfusion (congrFun (congrFun e true) false)
 
+/-- Replace just the existing polymorphic symbol, keeping the old fragment
+opaque. The replacement body includes a local beta redex. -/
+def rules : Rules (F.sum extra)
+  | _, .inl _ => none
+  | _, .inr .keep => some (.lam (.lam (.letIn (.var 1) (.var 0))))
+
+theorem agrees {T : TypeModel} (M : Model F) : rules.Agrees (defs.extend M) := by
+  rintro s (c | c) body h
+  · cases h
+  · cases c; cases h; rfl
+
+example {T : TypeModel} (M : Model F) :
+    (expand rules.templates capture).value (defs.extend M) Fin.elim0 true false = true :=
+  congrFun (congrFun (eval_rules _ _ rules (agrees M) capture (fun i => i.elim0)) true) false
+
 end Silmaril.Logic.Lem.Directives.Inline.Tests

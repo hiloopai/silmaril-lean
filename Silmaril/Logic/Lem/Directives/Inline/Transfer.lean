@@ -20,6 +20,21 @@ theorem hol_eval_iff {T : TypeModel} {rep : Templates F G n} {M : Model F} {N : 
       y = ToHOL.encode G δ a (t.eval M δ ρ) := by
   rw [ToHOL.eval_iff, eval_expand M δ h]
 
+def Rules.sentence (rules : Rules F) (p : Sentence F) : Sentence F :=
+  (expand rules.templates p.body).close
+
+theorem Rules.holds_iff (rules : Rules F) (M : Interpretation F)
+    (h : rules.Agrees M.terms) (p : Sentence F) :
+    (rules.sentence p).holds M ↔ p.holds M := by
+  simp only [Rules.sentence, Term.close, Sentence.holds, eval_rules _ _ rules h]
+
+/-- Any target satisfying the corridor law validates the rewrite at a model
+where the selected definitions agree with the primitives of its reduct. -/
+theorem Rules.target_iff (rules : Rules F) {R : Room} (c : Corridor (plain.room F) R)
+    (N : R.Mod) (h : rules.Agrees (Interpretation.terms (c.mod.obj N))) (p : Sentence F) :
+    R.Sat N (c.sen (rules.sentence p)) ↔ R.Sat N (c.sen p) :=
+  (c.sat N _).trans ((rules.holds_iff _ h p).trans (c.sat N p).symm)
+
 variable (defs : Definitions F G)
 
 def eliminate (p : Sentence (F.sum G)) : Sentence F :=
