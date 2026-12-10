@@ -6,6 +6,8 @@ import Silmaril.Logic.Lem.Library.Numbers.Extra
 meta import Silmaril.Logic.Lem.Library.Numbers.Extra
 import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
+import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
+meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 
 /-! # Replay the integer, word and rational specifications from the original source files -/
 
@@ -29,12 +31,28 @@ private def checkReal (f : Surface.File) : Check Unit := do
   let sites := f.decls.filter fun d => match d.val with
     | .types [x] => heads.contains x.name.val
     | .directive (.typeRep dst x ..) => (dst matches .hol | .isabelle) && heads.contains x.root.val
-    | .spec x .. => realKeys.contains x.val
+    | .spec x .. => realKeys.contains x.val || ordinary.contains x.val
     | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && realKeys.contains x.root.val
     | .value .. => (inactiveBindings d.val).any (·.any ordinary.contains)
     | _ => false
   unless realKeys.length == 13 && sites.map (declarationText f) == checked.decls.map (declarationText checked) do
     reject default "kernel replay differs from the original real declarations"
+
+private def checkRational (f : Surface.File) : Check Unit := do
+  let [checked] := Rational.Examples.source.val | reject default "missing fraction replay"
+  let keys := ["rationalFromInt", "rationalDiv", "rationalFromFrac",
+    "rationalNumerator", "rationalDenominator"]
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => x.val == "NumDivision"
+    | .types [x] => ["int", "integer", "rational"].contains x.name.val
+    | .spec x .. => keys.contains x.val
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ =>
+      cls.root.val == "NumDivision" && a.root.val == "rational"
+    | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && keys.contains x.root.val
+    | .value .. => inactiveBindings d.val == some ["rationalFromFrac"]
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default "kernel replay differs from the original fraction declarations"
 
 private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface.File) : Check Surface.File := do
   let C := (Rational.catalogue p z .unit).withFloatHeads
@@ -202,6 +220,7 @@ public def main (args : List String) : IO Unit := do
   let num ← source path "num.lem" "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22"
   let ext ← source path "num_extra.lem" "ceae0f3ab2d04641c9b97ca276328f33c0774e71c6db63f4f2fea82519ea1c89"
   IO.ofExcept ((checkReal num).mapError toString)
+  IO.ofExcept ((checkRational num).mapError toString)
   let run (p : Profile) (z : p.choice Rat) (n : Nat) := do
     let installed ← IO.ofExcept ((audit p z num ext).mapError toString)
     unless installed == n do throw (IO.userError "catalogue size changed")

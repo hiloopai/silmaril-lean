@@ -65,10 +65,37 @@ match proves semantic agreement with a backend library.
   the Lem target only. The seven bitwise specifications have no body.
   None of these eight names has a prover interpretation here.
 
+## Pattern declarations
+
+The [two exhaustive families][patterns] name the constructors in source
+order. Standard requires the matching family in the current namespace,
+the original constructor bodies, their dependencies at definition time
+and live schemes at the declaration. A qualified use or re-export
+resolves the canonical key. Transform's option patterns reuse the same
+datatype tags, payloads and selectors as `Maybe.Nothing` and
+`Maybe.Just`.
+
+For [String][string] the [pattern kit][kit] uses only the existing
+scalar conversions, list operations, pair operations and pattern tests.
+`Kit.empty_test` and `Kit.cons_test` prove inversion at every assignment
+and environment in any model including those primitives. The
+`empty_route` and `cons_route` lemmas justify coverage, including
+successive matches on a tail. The fixed observations on the scalar
+heads extend the existing datatype coverage table.
+[Standard's first-match theorem][firstmatch] applies to the resulting
+cases. The checker requires a live `string_case` at the expected type.
+It compiles patterns with the verified selectors and never assumes that
+an arbitrary replacement body implements case analysis.
+
+For the eight prover-unavailable names, [Transform.unavailable][absent]
+takes a successful Standard link and a type-only publication in its
+jobs. It recovers the source specification and checked type and excludes
+both ordinary and numeric-family implementations throughout the chain.
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Standard.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests +Silmaril.Logic.Lem.Library.Transform.Thms +Silmaril.Logic.Lem.Standard.Tests'
 ```
 
 The [regressions][tests] continue a linked source chain, run Show with
@@ -92,3 +119,8 @@ whole-library link or external prover execution.
 [obs]: ../../../Silmaril/Logic/Lem/Library/Numbers/Thms.lean
 [sites]: ../../../Silmaril/Logic/Lem/Library/Lists/Sites.lean
 [tests]: ../../../Silmaril/Logic/Lem/Library/Strings/Tests.lean
+[string]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string.lem
+[patterns]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Sites.lean
+[kit]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Defs.lean
+[firstmatch]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean
+[absent]: ../../../Silmaril/Logic/Lem/Library/Transform/Thms.lean

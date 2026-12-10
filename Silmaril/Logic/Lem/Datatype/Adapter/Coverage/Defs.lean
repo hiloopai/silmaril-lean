@@ -18,10 +18,17 @@ structure Location (D : TypeModel) (c : TypeCtor) where
   head : schema.header.head index = c
   deriving DecidableEq
 
-abbrev Table (D : TypeModel) := (c : TypeCtor) → Option (Location D c)
+/-- Fixed carrier observations do not depend on recursive argument codes. -/
+structure Table (D : TypeModel) where
+  lookup : (c : TypeCtor) → Option (Location D c)
+  fixed : (c : TypeCtor) → (ν : Sizes c.numArity) → (δ : TyEnv c.arity) →
+    (D.interpret c ν δ).carrier → Bits := fun _ _ _ _ => .zero
 
-def table (P : Prepared) (hd : D = P.types) : Table D := fun c =>
-  P.families.attach.findSome? fun g =>
+instance : CoeFun (Table D) (fun _ => (c : TypeCtor) → Option (Location D c)) := ⟨Table.lookup⟩
+instance : Coe ((c : TypeCtor) → Option (Location D c)) (Table D) := ⟨fun f => {lookup := f}⟩
+
+def table (P : Prepared) (hd : D = P.types) : Table D where
+  lookup c := P.families.attach.findSome? fun g =>
     (List.finRange g.val.schema.header.names.length).findSome? fun i =>
       if e : g.val.schema.header.head i = c then
         some ⟨g.val.schema, hd.symm ▸ P.realizes _ g.property, i, e⟩
@@ -60,7 +67,7 @@ def member (O : @Observations D) : Reader D (H.head i) := fun ν δ κ x =>
 
 @[instance_reducible] def step (T : Table D) (O : @Observations D) : @Observations D where
   named c := match T c with
-    | none => fun _ _ _ _ => .zero
+    | none => fun ν δ _ => T.fixed c ν δ
     | some loc => loc.head ▸ member loc.valid loc.index O
 
 @[instance_reducible] def iterations (T : Table D) : Nat → @Observations D

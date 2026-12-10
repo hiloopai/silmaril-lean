@@ -12,8 +12,7 @@ namespace Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 open Core Elaboration
 open scoped Shallow
 
--- The ordinary definition is inferred from its body. Export at the
--- exact source scheme. No primitive for integerSqrt is installed.
+-- Both ordinary bodies are checked at their declared schemes.
 def roots := lem_files% ["num.lem" => "
 type integer
 declare isabelle target_rep type integer = `int`
@@ -51,6 +50,7 @@ declare isabelle target_rep function realMult = infix `*`
 val realDiv : real -> real -> real
 declare hol      target_rep function realDiv = infix `/`
 declare isabelle target_rep function realDiv = infix `div`
+val realFromFrac : integer -> integer -> real
 let realFromFrac n d = realDiv (realFromInteger n) (realFromInteger d)
 val realSqrt : real -> real
 declare hol      target_rep function realSqrt = `sqrt`
@@ -61,6 +61,7 @@ declare hol      target_rep function realCeiling = `clg`
 val realFloor : real -> integer
 declare isabelle target_rep function realFloor = `floor`
 declare hol      target_rep function realFloor = `flr`
+val integerSqrt : integer -> integer
 let integerSqrt i = realFloor (realSqrt (realFromInteger i))"]
 
 noncomputable section

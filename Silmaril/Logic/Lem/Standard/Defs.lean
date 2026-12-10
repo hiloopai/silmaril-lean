@@ -118,13 +118,17 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
   let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
-  let terms := (p.withViews a).combine (Classes.Adapter.adapter t p.types) rfl
   let h : p.coreRules.target = p.termRules.target := rfl
   let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
     Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
-  let numbers := Classes.Adapter.numerals (p.classPart.trans i)
-    (lib.trans ((Component.left h).trans i)) p.scalars.eq_types.symm
-  let bindings := qualified.orElse (terms r ((Component.right h).trans i))
+  let scalar := lib.trans ((Component.left h).trans i)
+  let cls := p.classPart.trans i
+  let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
+  let syntaxPart := (Component.left (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
+    ((Component.right h).trans i)
+  let casesPart := p.viewHooks a syntaxPart (p.stringViews scalar)
+  let classes := Classes.Adapter.adapter t p.types
+  let bindings := qualified.orElse (casesPart.orElse (classes r cls))
   numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
 
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=

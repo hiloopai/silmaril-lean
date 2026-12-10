@@ -48,6 +48,21 @@ supply a proof for the actual candidate and resolved symbol at **every**
 type assignment of the scheme. Failure to prove equality is a diagnostic.
 The default adapter supplies no interpretations for foreign tokens.
 
+For fragments with recognizable globals, use
+[`compareBodiesWith cmp t u`](../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean).
+`cmp : SymbolEq F` takes two symbols of one scheme and either proves
+their equality or declines. `sameRef` compares the schemes and every
+type argument, including unused parameters. `sameSyntaxWith` also
+checks the lambda domains, variable indices, literals and applications.
+[`compareBodiesWith_iff`](../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean)
+characterizes acceptance by equality after one beta pass and successful
+self-comparison of the symbols occurring in the result. The certificate
+equates the original bodies in **all** type models and interpretations.
+The [counterexample](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
+uses one symbol of scheme `forall 'a. bool` whose value distinguishes
+singleton carriers. Comparing just the instantiated result types would
+accept an unsound equation.
+
 The [optional example policy](../../../Silmaril/Logic/Lem/Directives/Linker/Combinators.lean)
 interprets four HOL spellings and two Isabelle spellings in Function.lem as typed identity,
 constant, composition and argument exchange. Their lambda terms satisfy the

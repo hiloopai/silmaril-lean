@@ -4,6 +4,8 @@ public import Silmaril.Logic.Lem.Directives.Linker.Agreement
 public import Silmaril.Logic.Lem.Directives.Linker.Defs
 public import Silmaril.Logic.Lem.Directives.Linker.Presentation
 public import Silmaril.Logic.Lem.Elaboration.Thms
+public import Silmaril.Logic.Lem.ToHOL.Defs
+import Silmaril.Proofs.Logic.Lem.Directives.Linker.Comparison
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Transport
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Source
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Publication
@@ -15,6 +17,21 @@ public section
 namespace Silmaril.Logic.Lem.Directives.Linker
 open Core Elaboration
 variable {w u v : World} {k : Key} {sig : Signature} {t : Surface.Target}
+
+/-- Exact typed syntax, including only the symbols at actual occurrences.
+No decision procedure is required for the rest of the fragment. -/
+theorem sameSyntaxWith_iff {F : Fragment} {n d} {Γ : Ctx n d} {a} (cmp : SymbolEq F)
+    (x y : Term F Γ a) :
+    (sameSyntaxWith cmp x.erase y.erase).isSome ↔
+      x = y ∧ ∀ r ∈ ToHOL.refs x, (cmp r.scheme r.sym r.sym).isSome :=
+  Proofs.syntax_iff cmp x y
+
+/-- Exact acceptance after one beta pass. The returned certificate
+proves denotational equality of the original bodies in every model. -/
+theorem compareBodiesWith_iff {F : Fragment} {s : Scheme} (cmp : SymbolEq F) (x y : Body F s) :
+    (compareBodiesWith cmp x y).isSome ↔
+      beta x = beta y ∧ ∀ r ∈ ToHOL.refs (beta x), (cmp r.scheme r.sym r.sym).isSome :=
+  Proofs.compare_iff cmp x y
 
 theorem Preserves.frame_eq {s d p before after} (h : Preserves t before s d p after) :
     after = before := by cases h <;> rfl

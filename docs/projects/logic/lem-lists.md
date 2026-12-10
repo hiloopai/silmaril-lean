@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Extra.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Extra.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -223,3 +223,19 @@ Standard's default automatic verifier is a separate procedure.
 [same]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Thms.lean
 [isource]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Literal/Defs.lean
 [icert]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Literal/Thms.lean
+
+[Inline.Null.certificate][ncert] discharges the Isabelle empty-list test.
+The [excerpt][nsource] links the original two-row negation, Eq class,
+default instance, both selected equality overrides and both cases of
+null. In the subsequent scope the existing expression hooks check
+the right side of the parsed inline. Kernel reduction identifies its
+value on any list with the [proved structural comparison][neq]
+at the list carrier. `test` characterizes the result, `ordinary`
+evaluates the two pattern cases, and `after` retains their agreement
+at the canonical symbol. Full Boolean predicate quantification supplies
+the equality interpretation. The proof neither enumerates the element
+type nor assumes an equality law for a user-defined instance.
+
+[nsource]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Null/Defs.lean
+[ncert]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Null/Thms.lean
+[neq]: ../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Thms.lean

@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Lists.Sites
+public import Silmaril.Logic.Lem.Library.Strings.Pattern.Sites
+public import Silmaril.Logic.Lem.Library.Transform.Defs
 public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 
 /-! # Keep checked list printer obligations on the existing definitions -/
@@ -74,6 +76,13 @@ inductive Records (t : Surface.Target) (w : Frame) (s : Scope) :
     Surface.DeclNode → Publication → Prop where
   | imports {ts ns} : selected t ts → ns ∈ imports t s.path →
       Records t w s (.backendModules .openImport ts ns) (importPub ns)
+  | missing {x ty sig} : Transform.unavailable? t (s.key x.val) = some sig.scheme →
+      SpecifiesIn s.visible ty sig → w.lookup (s.key x.val) = none →
+      Records t w s (.spec x none ty) (Unavailable.specPub x.val none sig)
+  | patterns {ts ex id ps cs elim} : (t == .hol || t == .isabelle) →
+      Strings.Patterns.family s.path (.directive (.patternMatch ts ex id ps cs elim)) →
+      Strings.Patterns.checked w s →
+      Records t w s (.directive (.patternMatch ts ex id ps cs elim)) Strings.Patterns.publication
   | stringType {dst x span} : (t == dst) → (t == .hol || t == .isabelle) →
       s.path = ["String"] → x.val ∈ ["char", "string"] →
       TypeIn s.visible [] (.app ⟨x, []⟩ []) (Scalar.atom [] x.val) →
@@ -89,10 +98,18 @@ def rules (t : Surface.Target) : Rules where
 
 def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option (Check Publication) := do
   guard (active t d.val)
+  unless Strings.Patterns.importsOK s d.val do
+    return reject d.span "shadowed constructor dependency"
   match d.val with
   | .backendModules .openImport _ ns =>
     guard ((imports t s.path).contains ns)
     return .ok (importPub ns)
+  | .spec x none _ =>
+    guard (Transform.unavailable? t (s.key x.val)).isSome
+    return (← Unavailable.propose t s false d.val).map Subtype.val
+  | .directive (.patternMatch ..) =>
+    guard (Strings.Patterns.family s.path d.val)
+    return .ok Strings.Patterns.publication
   | .directive (.typeRep _ ⟨x, []⟩ [] ⟨_, .backend _ []⟩) =>
     guard (s.path == ["String"] && ["char", "string"].contains x.val)
     return .ok (typePublication x.val)
@@ -109,6 +126,21 @@ def check (t : Surface.Target) (w : Frame) (s : Scope) (p : Publication) :
     if h : selected t ts = true ∧ ns ∈ imports t s.path ∧ p = importPub ns then
       .ok ⟨h.2.2.symm ▸ .imports h.1 h.2.1⟩
     else reject l "unexpected list theory import"
+  | ⟨l, .spec x none ty⟩ => do
+    let ⟨sig, typed⟩ ← signatureIn s.visible (4 * ty.body.span.stop.offset + 1) ty
+    match fresh : w.lookup (s.key x.val) with
+    | none =>
+      if h : Transform.unavailable? t (s.key x.val) = some sig.scheme ∧
+          p = Unavailable.specPub x.val none sig then
+        return ⟨h.2.symm ▸ .missing h.1 typed fresh⟩
+      else reject l "incorrect unavailable Transform specification"
+    | some _ => reject l "live Transform specification"
+  | ⟨l, .directive (.patternMatch ts ex id ps cs elim)⟩ =>
+    if h : (t == .hol || t == .isabelle) = true ∧
+        Strings.Patterns.family s.path (.directive (.patternMatch ts ex id ps cs elim)) = true ∧
+        Strings.Patterns.checked w s = true ∧ p = Strings.Patterns.publication then
+      .ok ⟨h.2.2.2.symm ▸ .patterns h.1 h.2.1 h.2.2.1⟩
+    else reject l "pattern_match requires the pinned constructor bodies and live schemes"
   | ⟨l, .directive (.typeRep dst ⟨x, []⟩ [] ⟨span, .backend name []⟩)⟩ => do
     let ⟨a, ha⟩ ← lowerTypeIn s.visible [] 2 ⟨x.span, .app ⟨x, []⟩ []⟩
     if ok : (t == dst) = true ∧ (t == .hol || t == .isabelle) = true ∧
