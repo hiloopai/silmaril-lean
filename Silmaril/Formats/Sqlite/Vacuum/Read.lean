@@ -5,6 +5,7 @@ public import Silmaril.Formats.Sqlite.BTree.Rowid.Defs
 public import Silmaril.Formats.Sqlite.BTree.Wire.Tree.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Freelist.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
+public import Silmaril.Formats.Sqlite.File.Write.Defs
 
 /-! # Reading and interpreting admitted VACUUM sources
 
@@ -119,9 +120,15 @@ def readObject (image : File.Image) (row : SchemaRow) : Except Error Object := d
 def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
   require (image.header.writeVersion == 1 && image.header.readVersion == 1)
     (.unsupported "WAL-mode or non-rollback journal headers are refused")
-  require (image.header.reserved == 0) (.unsupported "reserved page bytes are refused")
+  if image.header.reserved != 0 then
+    for n in [1:image.pageCount+1] do
+      let page ← fromOption .malformed (image.page? n)
+      let tail ← fromOption .malformed (page.sub? image.header.usableSize image.header.reserved)
+      require (tail.materialize.toList.all (· == 0))
+        (.unsupported "nonzero reserved tail requires a codec-specific policy")
   require (!image.header.autoVacuum) (.unsupported "auto_vacuum pointer-map databases are refused")
-  require (image.header.schemaFormat == 4) (.unsupported "only schema format 4 is admitted")
+  require (image.header.schemaFormat == 4 || image.header.schemaFormat == 0)
+    (.unsupported "legacy schema format is not admitted")
   require (image.pageCount == image.physicalPageCount) (.unsupported "trailing physical pages are refused")
 
 def requireOwned (image : File.Image) (trees : List Tree) : Except Error Unit := do
@@ -131,12 +138,20 @@ def requireOwned (image : File.Image) (trees : List Tree) : Except Error Unit :=
   | .corrupt diagnostics => throw (.invalidOwnership diagnostics)
   | .unsupported gap => throw (.unsupported s!"unsupported page ownership frame: {reprStr gap}")
 
+/-- SQLite opens a zero-byte file as an empty database. Model its initial
+state with the pinned default page size and an uninitialized catalog. -/
+def emptySource : Bytes :=
+  let header := File.Write.headerFor 1 { schemaCookie := 0, sqliteVersion := 3054001 }
+  let header := writeAt 16 2 4096 (writeAt 44 4 0 (writeAt 56 4 0 header))
+  Bytes.ofList (header ++ [13, 0, 0, 0, 0, 16, 0, 0] ++ List.replicate (4096 - 108) 0)
+
 def decodeSupported (source : Bytes) : Except Error Supported := do
-  let image ← fromOption Error.malformed (File.parse? source)
+  let image ← fromOption Error.malformed (File.parse? (if source.length == 0 then emptySource else source))
   noSideEffectsHeader image
   let headerPrefix ← firstPageHeader image
   let catalog ← readRowidTable image 1
   let .table rows := catalog.contents | throw .malformed
+  require (image.header.schemaFormat != 0 || rows.isEmpty) .malformed
   let objects ← rows.mapM fun cell => do
     let row ← fromOption (.unsupported "unreadable catalog row") (schemaRow? image.header.encoding cell)
     readObject image row

@@ -101,30 +101,6 @@ SELECT id, typeof(v), quote(v) FROM t ORDER BY id;
 SQL
 }
 
-zero="$scratch/zero.db"
-: > "$zero"
-zero_hash=$(sha256sum "$zero" | awk '{print $1}')
-if "$lean_exe" into "$zero" "$scratch/zero-out.db" >"$scratch/zero.out" 2>"$scratch/zero.err"; then
-  echo "zero-byte empty source unexpectedly succeeded" >&2
-  exit 1
-fi
-[[ "$zero_hash" == "$(sha256sum "$zero" | awk '{print $1}')" ]] || { echo "zero-byte source refusal mutated source" >&2; exit 1; }
-[[ ! -e "$scratch/zero-out.db" ]] || { echo "zero-byte source refusal created destination" >&2; exit 1; }
-grep -q "malformed" "$scratch/zero.err"
-
-schemaless="$scratch/schemaless.db"
-"$shell" "$schemaless" >/dev/null <<'SQL'
-PRAGMA page_size=512;
-PRAGMA user_version=1;
-SQL
-schemaless_hash=$(sha256sum "$schemaless" | awk '{print $1}')
-if "$lean_exe" into "$schemaless" "$scratch/schemaless-out.db" >"$scratch/schemaless.out" 2>"$scratch/schemaless.err"; then
-  echo "newly initialized schemaless source unexpectedly succeeded" >&2
-  exit 1
-fi
-[[ "$schemaless_hash" == "$(sha256sum "$schemaless" | awk '{print $1}')" ]] || { echo "schemaless source refusal mutated source" >&2; exit 1; }
-[[ ! -e "$scratch/schemaless-out.db" ]] || { echo "schemaless source refusal created destination" >&2; exit 1; }
-grep -Eq "UTF-8|schema format|unsupported" "$scratch/schemaless.err"
 
 before_hash=$(sha256sum "$src" | awk '{print $1}')
 observe "$src" > "$scratch/source-before.obs"

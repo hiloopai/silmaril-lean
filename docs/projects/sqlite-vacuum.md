@@ -34,12 +34,12 @@ See `sqlite3Vacuum`, `sqlite3RunVacuum` and `xferOptimization`.
 
 | Format boundary | Executable contract |
 | --- | --- |
-| Header | Same page size and encoding, format 4, no reserve, no pointer maps or trailing pages. Schema cookie increments modulo 2^32 |
+| Header | Same encoding, format 4 or empty catalog sentinel. Only zero-filled reserved tails. No pointer maps or trailing pages. Schema cookie increments modulo 2^32 |
 | Catalog | Rowid tables including sequence and statistics, views, triggers. Rewrite only rooted objects' root fields. Nullable index SQL is preserved. Rootless virtual tables are refused |
 | Rowid trees | Shared cursor, signed rowids and raw record bytes. Balanced interior levels up to depth 20. Shared local payload formula and linked overflow for tables and catalog |
 | Index trees | Shared whole-tree assembly, ordered records including interior payloads, WITHOUT ROWID primary trees and secondary indexes. Limits per tree include depth 20, 1,048,576 pages and 64 MiB per payload |
 | Ownership | Shared freelist scanner and ownership classifier cover the catalog, trees, overflow and free pages. Rebuild omits free pages |
-| Empty source | Previously populated empty catalog supported. Zero-byte and uninitialized format sentinels refused |
+| Empty source | Zero bytes model an uninitialized 4096-byte database. Format 0 requires an empty catalog |
 
 ## Evidence and limits
 
@@ -76,3 +76,11 @@ input order. It neither evaluates expressions nor repairs stale indexes.
 Tests include forced index reads, composite descending primary keys,
 NOCASE, partial and expression indexes, spilled interior records, a
 cycle refusal and writes to the rebuilt tables.
+
+`into --page-size N --reserve R SOURCE DEST` requests output geometry.
+Omitted options inherit the input values. N must be a power of two
+from 512 through 65536. R ranges from 0 through 255. For N of 512
+and R above 32 the actual size becomes 1024, following
+`sqlite3BtreeSetPageSize`. Tree layout and spill use the usable size.
+Nonzero input tails are refused because extensions may store metadata there.
+These options do not implement URI parsing or connection PRAGMA state.

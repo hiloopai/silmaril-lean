@@ -20,10 +20,10 @@ structure Result where
   outputObservation : Observation
   verified : outputObservation = sourceObservation
 
-def compactInto (source : Bytes) : Except Error Result := do
+def compactInto (source : Bytes) (opt : Options := {}) : Except Error Result := do
   let input ← decodeSupported source
   let sourceObservation := input.observation
-  let outputBytes ← encodeSupported input
+  let outputBytes ← encodeSupported input opt
   let output ← decodeSupported outputBytes
   let outputObservation := output.observation
   if h : outputObservation = sourceObservation then
