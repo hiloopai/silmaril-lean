@@ -36,6 +36,15 @@ multiple witnesses give Nothing. `Description.installed` transports
 the meaning to the final world if no other policy can install at that
 site. There is no executable search of arbitrary function spaces.
 
+[Description.adapterWith](../../../Silmaril/Logic/Lem/Library/Structural/Logical.lean)
+takes an `Operator` certified equal to the classical `unique` function.
+Use `full` for the canonical operator. A checker can carry the operator
+without evaluating predicates. `frame_eq` proves equality of the entire
+installed frame with that of the classical adapter. The optional generic
+model for other type tables defaults to the carrier point. It has no
+effect on the designated runtime. `realizedWith` identifies the
+installed meaning there.
+
 [FunctionExtra](../../../Silmaril/Logic/Lem/Library/Structural/FunctionExtra.lean)
 links the actual specification, imports and printer sites, with the
 nominal Maybe declaration and four module headers as dependencies.
@@ -46,7 +55,8 @@ of the entire dependent structures. This permits kernel replay even
 when the vectors agree only extensionally.
 
 `Description.Source.equation` identifies the export with `meaning`.
-`spec` and `missing` specialize the two laws above. They use
+`spec` and `missing` specialize the two laws above. `empty` covers the
+constant-false predicate and `multiple` covers any two distinct witnesses. They use
 `Maybe.Source.check.law` or any realization of that same schema.
 `isabelle_eval` evaluates the
 [checked Isabelle/HOL term](../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean)

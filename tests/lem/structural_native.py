@@ -41,6 +41,12 @@ ISA_PROOFS = {
 }
 
 ISA_EXTRA = {
+    "function_extra": r"""
+lemma description_empty: "The_opt (\<lambda>_. False) = None" by (simp only: The_opt_eq_none; blast)
+lemma description_multiple: "p x \<and> p y \<and> x \<noteq> y \<longrightarrow> The_opt p = None"
+  by (simp only: The_opt_eq_none; blast)
+lemma description_single: "The_opt (\<lambda>y. x = y) = Some x" by (simp only: The_opt_eq_some; blast)
+""",
     "function": r"""
 lemma function_curry: "curry f a b = f (a,b)" by (simp add: curry_def)
 lemma function_uncurry: "uncurry f x = case_prod f x" by (cases x) simp
