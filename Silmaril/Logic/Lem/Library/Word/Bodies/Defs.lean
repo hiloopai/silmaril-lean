@@ -49,10 +49,10 @@ def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun n
     some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
   hook ns ps go ls Γ e hint
 
-def check (signed := false) : Check (Body v.world.frag ⟨0,a⟩) := do
+def check (signed := false) (ns := visible signed) : Check (Body v.world.frag ⟨0,a⟩) := do
   let some (_, rhs) := bindingRhs b | reject b.body.span "expected a function binding"
   let hook := if Recursion.Source.name b == "resizeBitSeq" then resizeHint v.hook else v.hook
-  let u ← checkBodyWith 80 v.world hook (visible signed) (plain a) rhs
+  let u ← checkBodyWith 80 v.world hook ns (plain a) rhs
   return u.term
 
 def eval {a : Ty 0} (u : Body v.world.frag ⟨0,a⟩) : @Val 0 (Scalar.types base) empty a :=
