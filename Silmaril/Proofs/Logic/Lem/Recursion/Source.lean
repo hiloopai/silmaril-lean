@@ -24,7 +24,7 @@ private theorem revalue (q : Accepted w s bs) {ns ps ls Γ e a l}
   | global r x y z =>
     have same : q.world.lookup = q.header.declarations.lookup := by
       funext k
-      dsimp only [Accepted.world, Elaboration.World.batch, Header.declarations]
+      dsimp only [Accepted.world, Elaboration.World.batch, Header.declarations, Header.provisional]
       split <;> simp_all
     exact .global (w := q.world) r x y (by rw [same]; exact z)
   | _ => constructor <;> assumption
