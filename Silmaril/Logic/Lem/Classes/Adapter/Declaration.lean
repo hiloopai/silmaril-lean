@@ -201,7 +201,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         | some sym =>
           if fresh : (w.lookup (alternative k)).isNone then
             have hf := Option.isNone_iff_eq_none.mp fresh
-            (definition w info.context s.visible e (some req) fuel).bind fun ⟨out, ho⟩ =>
+            (definition w info.context s.visible e (some req) fuel (some k)).bind fun ⟨out, ho⟩ =>
               .ok ⟨_, .add w (alternative k) _ out.2 hf, _, _, .replacement k e req out sym.val hr hs sym.property hf ho⟩
           else reject d.span "duplicate inline replacement"
     | none =>
@@ -211,7 +211,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         let k := s.key (primary s x)
         if fresh : (w.lookup k).isNone then
           have hf := Option.isNone_iff_eq_none.mp fresh
-          (definition w info.context s.visible e (info.spec s (primary s x)) fuel).bind fun ⟨out, ho⟩ =>
+          (definition w info.context s.visible e (info.spec s (primary s x)) fuel (some k)).bind fun ⟨out, ho⟩ =>
             .ok ⟨_, .add w k _ out.2 hf, _, _, .value x e out h hf ho⟩
         else reject d.span "duplicate qualified definition"
 

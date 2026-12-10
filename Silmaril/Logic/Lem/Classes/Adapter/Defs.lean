@@ -31,7 +31,7 @@ def retranslate (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl) (f
     match hs : info.original s (s.key (primary s x)) with
     | none => reject d.span "missing original qualified binding"
     | some (ps, q) => do
-      let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel
+      let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel (some (s.key (primary s x)))
       have eq : q = out.1 := by
         obtain ⟨_, _, _, _, _, _, ha, _⟩ := ho
         exact ha.1

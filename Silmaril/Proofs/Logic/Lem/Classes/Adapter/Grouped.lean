@@ -42,6 +42,23 @@ theorem scheme_unique {ctx ns k s} {x y : Elaboration.Shape.Scheme s}
     · cases Option.some.inj (hs.symm.trans js)
       exact Subtype.ext (formals_unique a b)
 
+theorem selected_tree {ctx : Context} {ns : Elaboration.Namespace} {name : Elaboration.Key}
+    {n d} {Γ : Ctx n d} {s : Scheme} {env : Given F Γ} {rs : List (Entry F)}
+    {body : Elaboration.Shape.Scheme s} {σ : Fin s.arity → Ty n} {ds b expected}
+    (declared : SchemeAt ctx ns name body)
+    (inst : Elaboration.Shape.Specialization body σ ds b expected)
+    (r : Requirement s.arity) {t} (h : ChosenAt env rs (r.at σ) (inst.args r.param) t) :
+    ∃ p : Evidence F (r.at σ), Builds env p t ∧
+      ∀ (other : Elaboration.Shape.Scheme s) τ a, SchemeAt ctx ns name other →
+        Elaboration.Shape.Fits other.val ds (expected.map Subtype.val) τ a →
+        ∀ q : Evidence F (r.at σ), Grouping.Choice rs (τ r.param) q ↔ q = p := by
+  obtain ⟨p, chosen, built⟩ := h
+  refine ⟨p, built, ?_⟩
+  intro other τ a origin fit q
+  cases scheme_unique declared origin
+  rw [inst.determined τ a fit]
+  exact ⟨fun hq => hq.unique chosen, fun eq => eq ▸ chosen⟩
+
 theorem chosen_eval {env : Given F Γ} {rs g k t} (h : ChosenAt env rs g k t)
     (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (x) :
     ValueAt M δ ρ env rs g k x ↔ x = t.eval M δ ρ := by

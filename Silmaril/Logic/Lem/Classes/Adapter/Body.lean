@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Expression
+public import Silmaril.Logic.Lem.Classes.Grouping.Thms
 
 /-! # Checking qualified globals and instance methods at their lexical scope -/
 
@@ -16,15 +17,15 @@ inductive TypedAt (v : World) (ns : Namespace) (ps : List String) (e : Surface.E
   | mk {a : Ty ps.length} {t} : Elaboration.Lowers v ns ps [] Fin.elim0 e a t.erase → TypedAt v ns ps e a t
 
 def checkAt (v : World) (ns : Namespace) (ps : List String) (rhs : Surface.Expr) (fuel : Nat)
-    {n : Nat} (a : Ty n) : Check {t // TypedAt v ns ps rhs.val a t} :=
+    {n : Nat} (a : Ty n) (key : Option (TupleShape.Key a) := none) : Check {t // TypedAt v ns ps rhs.val a t} :=
   if h : n = ps.length then
-    match n, h, a with
-    | _, rfl, a => do
+    match n, h, a, key with
+    | _, rfl, a, key => do
       let hook : Elaboration.ExpressionHook v := fun env _ _ _ _ e _ =>
         if v.rules.any (fun r => r.reserved env e.val) then
           some (reject e.span "another adapter owns this syntax in a qualified body")
         else none
-      let t ← Elaboration.checkBodyWith fuel v hook ns ⟨ps, a⟩ rhs
+      let t ← Elaboration.checkBodyKeys fuel v hook.withoutKeys ns ⟨ps, a⟩ rhs key
       return ⟨t.term, .mk t.lowers⟩
   else reject rhs.span "inconsistent type parameter scope"
 
@@ -56,14 +57,16 @@ def Defines (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
     Admitted w ctx ns rhs spec B q t ∧ Inserts B q t u ∧ abstractArgs (q.domains Ty.param) u = out.2
 
 def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
-    (spec : Option Spec) (fuel : Nat) : Check {out // Defines w ctx ns rhs spec out} := do
+    (spec : Option Spec) (fuel : Nat) (name : Option Elaboration.Key := none) :
+    Check {out // Defines w ctx ns rhs spec out} := do
   let some ⟨rs, hr⟩ := load w ctx.factories | reject rhs.span "invalid class instance table"
   let B : Backend w.frag := ⟨w.data, rs, fuel⟩
   let v := Link.view w (ctx.names w)
   match hs : spec with
   | some (ps, q) =>
     if hv : q.Valid then do
-      let ⟨t, ht⟩ ← checkAt v ns ps rhs fuel q.plain.body
+      let key := if TupleShape.clear q.plain.body then none else name.bind (ns.schemeKey · q.plain)
+      let ⟨t, ht⟩ ← checkAt v ns ps rhs fuel q.plain.body key
       let ⟨hc⟩ ← requireClear rhs.span (clearUses t)
       match h : B.body q t with
       | none => reject rhs.span "unsatisfied class constraints or exhausted search"
@@ -106,6 +109,18 @@ def Constructs (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedIn
     B.data = w.data ∧ Installed w ctx.factories B.instances ∧ (∀ i, FieldOf w ctx ns v B i (xs i)) ∧
     abstractArgs (v.profile.spec.domains Ty.param) (Dictionary.pack B.data xs) = out
 
+/-- Specialize the original method at the source instance head. In
+particular, a pair ending in the class parameter stays a pair even
+when the parameter is itself instantiated at a tuple. -/
+def fieldKey (ns : Namespace) (p : Profile) (i : p.cls.Field) :
+    Option (TupleShape.Key (p.cls.field p.spec.plain.body i)) := do
+  guard (!TupleShape.clear (p.cls.field p.spec.plain.body i))
+  let s := (p.cls.signature i).plain
+  let k ← ns.schemeKey (methodKey p.cls i) s <|> Elaboration.Shape.recover s.body
+  if h : TupleShape.Ordinary p.spec.plain.body then
+    return k.subst fun _ => ⟨_, Grouping.index_carrier p h⟩
+  else none
+
 def factory (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInstance)
     (span : Surface.Span) (fuel : Nat) : Check {out // Constructs w ctx ns v out} := do
   let some ⟨rs, hr⟩ := load w ctx.factories | reject span "invalid class instance table"
@@ -114,7 +129,7 @@ def factory (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInsta
     let ty := v.profile.cls.field v.profile.spec.plain.body i
     let view := ctx.fieldView w v.profile.cls i
     let scope := ctx.fieldScope ns v.profile.cls i
-    let ⟨t, ht⟩ ← (checkAt view scope v.params (v.bodies i) fuel ty).toOption
+    let ⟨t, ht⟩ ← (checkAt view scope v.params (v.bodies i) fuel ty (fieldKey ns v.profile i)).toOption
     let ⟨hc⟩ ← (requireClear span (clearUses t)).toOption
     match h : B.body v.profile.spec t with
     | none => none
