@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Calculi.ForspControlCategory.Institution.Defs
+public import Silmaril.Calculi.ForspControlCategory.Category.Thms
 import Silmaril.Proofs.Calculi.ForspControlCategory.Institution
+import Silmaril.Proofs.Calculi.ForspControlCategory.Judgments
 
 /-! # The finite-success compiler comorphism and the Forsp model restriction -/
 
@@ -98,5 +100,25 @@ def restriction (α : Type) : alphabets α ⋙ ForspCategory.rooms ⟶ targetRoo
   app _ := ⟨id, Discrete.functor (fun M => Discrete.mk (Profile.model M)), fun _ _ => Iff.rfl⟩
   naturality _ _ f := Corridor.ext rfl
     (Discrete.functor_ext fun M => congrArg Discrete.mk (M.model_reduct f).symm)
+
+/-! ## Satisfaction at the interfaces of the program category -/
+
+variable {m n : Nat} {a b : Entries Φ m} (M : Profile α Φ)
+
+theorem Profile.behavior_compile (ha : Bounded M.native.input M.native.instr a n) :
+    (M.atPorts m n).behavior (compile a) = (sourceRel M.native.input M.native.instr a n).rel :=
+  Proofs.behavior_compile M ha
+
+theorem Profile.ports_eq (ha : Bounded M.native.input M.native.instr a n)
+    (hb : Bounded M.native.input M.native.instr b n) :
+    (M.atPorts m n).Sat (.eq (compile a) (compile b)) ↔ sourceArrow ha = sourceArrow hb :=
+  Proofs.ports_eq M ha hb
+
+theorem Profile.ports_le (ha : Bounded M.native.input M.native.instr a n)
+    (hb : Bounded M.native.input M.native.instr b n) :
+    (M.atPorts m n).Sat (.le (compile a) (compile b)) ↔
+      (sourceArrow ha).val.rel ⊆ (sourceArrow hb).val.rel := by
+  change (M.atPorts m n).behavior _ ⊆ (M.atPorts m n).behavior _ ↔ _
+  rw [M.behavior_compile ha, M.behavior_compile hb]; rfl
 
 end Silmaril.Calculi.ForspControlCategory

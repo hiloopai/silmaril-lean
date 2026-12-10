@@ -70,6 +70,14 @@ def Profile.model (M : Profile α Φ) : ForspCategory.Model (signature α Φ) :=
   ⟨Name, Data α M.ops, Prim, M.base.W, rules, M.rel, alphabetMap α M.names,
     _, _, entryView α M.ops M.base.W⟩
 
+/-- Change only the observation to the tagged calling convention of
+the category. Keep the same underlying machine and interpretation. -/
+def Profile.atPorts (M : Profile α Φ) (m n : Nat) : ForspCategory.Model (signature α Φ) :=
+  { M.model with
+    I := Port α M.base.W m
+    O := Port α M.base.W n
+    view := ⟨fun i st => st = frame [] i, fun _ _ r o => r = .ok (frame [] o)⟩ }
+
 def Native.profile (M : Native α Φ) : Profile α Φ :=
   ⟨Φ, id, M, spec M.input M.instr, spec_exact⟩
 
