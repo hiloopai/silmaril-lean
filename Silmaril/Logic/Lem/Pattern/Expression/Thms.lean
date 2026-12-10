@@ -88,7 +88,7 @@ theorem Context.match_spec (h : C.synth (fuel+1) l ⟨s, .cases (some e) rows⟩
 
 theorem Context.let_spec {b : Surface.Binding Surface.Expr}
     (h : C.synth (fuel+1) l ⟨s, .letIn b e⟩ hint = .ok ⟨r, t⟩) :
-    let (p, rhs) := localBinding b
+    let (p, rhs) := localBinding C.resolver b
     ∃ u : Typed F l, C.synth fuel l rhs (annotated C.resolver p) = .ok u ∧
       ∃ m : Matrix C.resolver l u.1 r (C.check fuel r) [(p, e)], t = m.atInput u.2 :=
   Proofs.let_spec h

@@ -88,11 +88,11 @@ theorem match_spec (h : C.synth (fuel+1) l ⟨s, .cases (some e) rows⟩ hint = 
 
 theorem let_spec {b : Surface.Binding Surface.Expr}
     (h : C.synth (fuel+1) l ⟨s, .letIn b e⟩ hint = .ok ⟨r, t⟩) :
-    let (p, rhs) := localBinding b
+    let (p, rhs) := localBinding C.resolver b
     ∃ u : Typed F l, C.synth fuel l rhs (annotated C.resolver p) = .ok u ∧
       ∃ m : Matrix C.resolver l u.1 r (C.check fuel r) [(p, e)], t = m.atInput u.2 := by
-  let p := (localBinding b).1
-  let rhs := (localBinding b).2
+  let p := (localBinding C.resolver b).1
+  let rhs := (localBinding C.resolver b).2
   change (C.synth fuel l rhs (annotated C.resolver p) >>= fun u =>
     matchInput C.resolver (C.synth fuel) l u [(p, e)] s hint) = _ at h
   obtain ⟨u, hu, hm⟩ := bound h

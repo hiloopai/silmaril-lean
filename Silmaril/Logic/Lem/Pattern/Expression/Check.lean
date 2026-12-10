@@ -138,11 +138,14 @@ def application (go : Lower F n) (l : Locals n) (f x : Surface.Expr)
 
 /-- A local pattern encloses only the continuation. A local function
 annotation belongs on the result, under the parameters. -/
-def localBinding (b : Surface.Binding Surface.Expr) : Surface.Pattern × Surface.Expr :=
+def localBinding (R : Resolver M n) (b : Surface.Binding Surface.Expr) : Surface.Pattern × Surface.Expr :=
   let rhs := Elaboration.annotate b.annotation b.body
   match b.head with
   | .value p => (p, rhs)
-  | .function name ps => (⟨name.span, .app ⟨name, []⟩ []⟩, Elaboration.curry ps rhs)
+  | .function name ps =>
+    let id : Surface.Path := ⟨name, []⟩
+    if (R.head? id).isSome then (⟨name.span, .app id ps⟩, rhs)
+    else (⟨name.span, .app id []⟩, Elaboration.curry ps rhs)
 
 def Context.synth (C : Context (O := O) M n) : Nat → Lower F n
   | 0, _, e, _ => reject e.span "expression depth exhausted"
@@ -161,8 +164,8 @@ def Context.synth (C : Context (O := O) M n) : Nat → Lower F n
       let (ts, r) ← domains R (p :: ps) hint
       function R go l ts [(params p ps, e)] s r
     | .letIn b e => do
-      let p := (localBinding b).1
-      let rhs := (localBinding b).2
+      let p := (localBinding R b).1
+      let rhs := (localBinding R b).2
       let u ← go l rhs (annotated R p)
       matchInput R go l u [(p, e)] s hint
     | .paren e | .block e => go l e hint
@@ -201,6 +204,9 @@ def Context.check (fuel : Nat) (r : Ty n) : Resolver.Body F r := expect (C.synth
 def Context.binding (fuel : Nat) (b : Surface.Binding Surface.Expr) (r : Ty n) :
     Result (Surface.Name × Closed F r) := do
   let some (name, rhs) := Elaboration.bindingRhs b | reject b.body.span "expected a named definition"
+  if let some h := C.resolver.head? ⟨name, []⟩ then
+    if h.arity == 0 || (b.head matches .function ..) then
+      reject name.span "expected a name, found a constructor pattern"
   return (name, ← C.check fuel r [] rhs)
 
 /-- Keep the result annotation inside the parameters of its own row. -/

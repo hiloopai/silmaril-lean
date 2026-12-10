@@ -124,4 +124,11 @@ private def optionalRows := "Absent -> false | Present false -> true | Present t
 #guard (Optional.Examples.eval "let ok = match Present true with
   Present x -> x end").toOption.isNone
 
+-- An unparenthesized constructor in a local let is a pattern, even though
+-- the parser classifies its head as a function.
+#guard match Optional.Examples.eval "let ok = let Present x = Present true in x" with
+  | .error e => e.message == "pattern coverage unproved"
+  | .ok _ => false
+#guard (Optional.Examples.eval "let Absent = false").toOption.isNone
+
 end Silmaril.Logic.Lem.Pattern.Tests
