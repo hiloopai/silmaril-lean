@@ -38,7 +38,7 @@ inductive Field (H : Header) where
 variable {H : Header}
 
 def Field.type (ν : Sizes H.lengths) : Field H → Ty H.params
-  | .atom a => a.val.type ν
+  | .atom a => a.val.erase ν
   | .member i => H.self ν i
   | .prod a b => .prod (a.type ν) (b.type ν)
   | .list a => .list (a.type ν)

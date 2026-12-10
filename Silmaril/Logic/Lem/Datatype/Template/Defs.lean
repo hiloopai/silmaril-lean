@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Core.Defs
+public import Silmaril.Logic.Lem.Numeric.Defs
 
 /-! # Alias bodies with open numeric parameters -/
 
@@ -10,47 +10,19 @@ namespace Silmaril.Logic.Lem.Datatype
 
 open Core
 
-abbrev Sizes (l : Nat) := Fin l → Nat
-
-/-- Before numeric specialization, nominal applications carry expressions. -/
-inductive Template (n l : Nat) where
-  | param (i : Fin n)
-  | bool | nat
-  | list (a : Template n l)
-  | prod (a b : Template n l)
-  | arr (a b : Template n l)
-  | named (c : TypeCtor) (sizes : Fin c.numArity → NumExpr l)
-      (args : Fin c.arity → Template n l)
+abbrev Sizes := Numeric.Assignment
+abbrev Template := Numeric.Ty
 
 namespace Template
 
-variable {n l m k : Nat}
-
-def type (ν : Sizes l) : Template n l → Ty n
-  | .param i => .param i
-  | .bool => .bool
-  | .nat => .nat
-  | .list a => .list (a.type ν)
-  | .prod a b => .prod (a.type ν) (b.type ν)
-  | .arr a b => .arr (a.type ν) (b.type ν)
-  | .named c ns ts => .specialize c ns ν fun i => (ts i).type ν
-
-/-- Simultaneous substitution, including the numeric arguments of nested applications. -/
-def subst (σ : Fin n → Template m k) (τ : Fin l → NumExpr k) : Template n l → Template m k
-  | .param i => σ i
-  | .bool => .bool
-  | .nat => .nat
-  | .list a => .list (a.subst σ τ)
-  | .prod a b => .prod (a.subst σ τ) (b.subst σ τ)
-  | .arr a b => .arr (a.subst σ τ) (b.subst σ τ)
-  | .named c ns ts => .named c (fun i => (ns i).subst τ) fun i => (ts i).subst σ τ
+variable {n l : Nat}
 
 /-- The old model suffices for these fields, including both sides of every arrow. -/
 def Uses (old : List TypeCtor) : Template n l → Prop
   | .param _ | .bool | .nat => True
-  | .list a => a.Uses old
-  | .prod a b | .arr a b => a.Uses old ∧ b.Uses old
-  | .named c _ ts => c ∈ old ∧ ∀ i, (ts i).Uses old
+  | .list a => Uses old a
+  | .prod a b | .arr a b => Uses old a ∧ Uses old b
+  | .named c _ ts => c ∈ old ∧ ∀ i, Uses old (ts i)
 
 instance decUses (old : List TypeCtor) (t : Template n l) : Decidable (t.Uses old) :=
   match t with
@@ -59,10 +31,10 @@ instance decUses (old : List TypeCtor) (t : Template n l) : Decidable (t.Uses ol
   | .prod a b | .arr a b =>
     letI := decUses old a
     letI := decUses old b
-    inferInstanceAs (Decidable (a.Uses old ∧ b.Uses old))
+    inferInstanceAs (Decidable (Uses old a ∧ Uses old b))
   | .named c _ ts =>
     letI (i : Fin c.arity) := decUses old (ts i)
-    inferInstanceAs (Decidable (c ∈ old ∧ ∀ i, (ts i).Uses old))
+    inferInstanceAs (Decidable (c ∈ old ∧ ∀ i, Uses old (ts i)))
 
 def param? : Template n l → Option (Fin n)
   | .param i => some i

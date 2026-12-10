@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Template.Defs
-public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
+public import Silmaril.Logic.Lem.Numeric.Source.Defs
+public import Silmaril.Logic.Lem.Numeric.Thms
 
 /-! # Type names, mixed profiles and formation after abbreviation expansion -/
 
@@ -40,7 +41,7 @@ def Profile.head (p : Profile) (path : Key) (name : String) : TypeCtor :=
   ⟨path, name, p.types.length, p.lengths.length⟩
 
 def Profile.nominal (p : Profile) (path : Key) (name : String) : Entry :=
-  ⟨p, .named (p.head path name) NumExpr.var Template.param⟩
+  ⟨p, .named (p.head path name) NumExpr.var Numeric.Ty.param⟩
 
 /-- The client supplies visible spellings and a ledger of canonical identities. -/
 structure Env where
@@ -89,6 +90,13 @@ def expand (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params) : p.Ty :=
   e.body.subst (fun i => (types xs).get (i.cast ok.types.symm))
     (fun i => (lengths xs).get (i.cast ok.lengths.symm))
 
+theorem expand_erase (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
+    (ν : Sizes p.lengths.length) :
+    (expand e xs ok).erase ν =
+      (e.body.erase (fun i => ((lengths xs).get (i.cast ok.lengths.symm)).eval ν)).subst
+        (fun i => ((types xs).get (i.cast ok.types.symm)).erase ν) :=
+  Numeric.Ty.erase_subst _ _ _ _
+
 end Arg
 
 /-- A right-associated product with at least two components. -/
@@ -96,17 +104,10 @@ def product {p : Profile} (a b : p.Ty) : List p.Ty → p.Ty
   | [] => .prod a b
   | c :: cs => .prod a (product b c cs)
 
-inductive LengthOf (p : Profile) : Surface.LengthNode → p.Num → Prop where
-  | var (i : Fin p.lengths.length) : LengthOf p (.var (p.lengths.get i)) (.var i)
-  | const (n) : LengthOf p (.const n) (.lit n)
-  | paren {x a} : LengthOf p x.val a → LengthOf p (.paren x) a
-  | plus {x y a b} : LengthOf p x.val a → LengthOf p y.val b → LengthOf p (.plus x y) (.add a b)
-  | times {x y a b} : LengthOf p x.val a → LengthOf p y.val b → LengthOf p (.times x y) (.mul a b)
-
 /-- Source formation relative to the visible type table. No search or fuel occurs in the rules. -/
 inductive Forms (E : Env) (p : Profile) : Surface.TypeNode → Arg p → Prop where
   | var (i : Fin p.types.length) : Forms E p (.var (p.types.get i)) (.ty (.param i))
-  | length {x a} : LengthOf p x.val a → Forms E p (.length x) (.length a)
+  | length {x a} : Numeric.Source.LengthOf p.lengths x.val a → Forms E p (.length x) (.length a)
   | paren {x t} : Forms E p x.val t → Forms E p (.paren x) t
   | arrow {x y a b} : Forms E p x.val (.ty a) → Forms E p y.val (.ty b) →
       Forms E p (.arrow x y) (.ty (.arr a b))

@@ -24,11 +24,9 @@ type box 'b = Box of term 'b 4
 
 def vector : Source.Profile := ⟨[.ty, .length], ["a"], ["n"]⟩
 
-def initial := Source.Env.initial.external ["Library"] "vector" vector
+def initial := Source.Env.initial.external [] "vector" vector
 
-@[instance_reducible] def types : TypeModel :=
-  TypeModel.unit.bind (vector.head ["Library"] "vector")
-    (fun ν δ => ⟨Fin (ν (0 : Fin 1)) → (δ (0 : Fin 1)).carrier, fun _ => (δ (0 : Fin 1)).point⟩)
+@[instance_reducible] def types : TypeModel := Numeric.Vector.types TypeModel.unit
 
 abbrev base := (Data.fragment.sum Lists.fragment).sum Pattern.Primitives.fragment
 

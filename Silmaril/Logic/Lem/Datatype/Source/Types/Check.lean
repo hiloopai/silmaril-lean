@@ -18,27 +18,6 @@ def collect : {k : Nat} → {A : Fin k → Type} →
     let xs ← collect (fun i => f i.succ)
     return Fin.cases x xs
 
-def lowerLength (p : Profile) : (x : Surface.Length) → Check {a // LengthOf p x.val a}
-  | ⟨s, .var x⟩ =>
-    if h : p.lengths.idxOf x < p.lengths.length then
-      let i : Fin p.lengths.length := ⟨_, h⟩
-      have e : p.lengths.get i = x := List.getElem_idxOf h
-      .ok ⟨.var i, e ▸ LengthOf.var i⟩
-    else reject s s!"unbound length variable {x}"
-  | ⟨_, .const n⟩ => .ok ⟨.lit n, .const n⟩
-  | ⟨_, .paren x⟩ => do
-    let ⟨a, ha⟩ ← lowerLength p x
-    return ⟨a, .paren ha⟩
-  | ⟨_, .plus x y⟩ => do
-    let ⟨a, ha⟩ ← lowerLength p x
-    let ⟨b, hb⟩ ← lowerLength p y
-    return ⟨.add a b, .plus ha hb⟩
-  | ⟨_, .times x y⟩ => do
-    let ⟨a, ha⟩ ← lowerLength p x
-    let ⟨b, hb⟩ ← lowerLength p y
-    return ⟨.mul a b, .times ha hb⟩
-termination_by x => sizeOf x
-
 variable {E : Env} {p : Profile}
 
 private def asType {x : Surface.Ty} : {a // Forms E p x.val a} →
@@ -64,7 +43,7 @@ def lowerArg (E : Env) (p : Profile) :
         .ok ⟨.ty (.param i), e ▸ Forms.var i⟩
       else reject s s!"unbound type variable {x}"
     | .length x => do
-      let ⟨a, ha⟩ ← lowerLength p x
+      let ⟨a, ha⟩ ← Numeric.Source.length p.lengths x
       return ⟨.length a, .length ha⟩
     | .paren x => do
       let ⟨a, ha⟩ ← lowerArg E p k x

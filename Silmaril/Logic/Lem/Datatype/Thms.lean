@@ -15,7 +15,7 @@ variable (H : Header)
 
 /-- Classification preserves the whole field type at every numeric specialization. -/
 abbrev Classified (t : Template H.params H.lengths) :=
-  {s : Field H // ∀ ν, s.type ν = t.type ν}
+  {s : Field H // ∀ ν, s.type ν = t.erase ν}
 
 private def direct (i : H.Index) (ns : Fin H.lengths → NumExpr H.lengths)
     (ts : Fin H.params → Template H.params H.lengths) :
@@ -24,7 +24,7 @@ private def direct (i : H.Index) (ns : Fin H.lengths → NumExpr H.lengths)
     if ht : ∀ j, (ts j).param? = some j then
       some ⟨.member i, fun ν => by
         have h := fun j => Template.param?_eq (ht j)
-        simp only [type, Template.type, Ty.specialize, hn, h, NumExpr.eval, Header.self]⟩
+        simp only [type, Numeric.Ty.erase, Ty.specialize, hn, h, NumExpr.eval, Header.self]⟩
     else none
   else none
 
@@ -45,7 +45,7 @@ def classify (t : Template H.params H.lengths) : Option (Classified H t) :=
       let x ← classify a
       let y ← classify b
       return ⟨.prod x.val y.val, fun ν => by
-        simp only [type, Template.type, x.property ν, y.property ν]⟩
+        simp only [type, Numeric.Ty.erase, x.property ν, y.property ν]⟩
     | .named c ns ts => (List.finRange H.names.length).findSome? (named H c ns ts)
     | _ => none
 

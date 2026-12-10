@@ -33,7 +33,7 @@ def Aligned.cast {H : Header} {p : Profile} (h : Aligned H p) (t : p.Ty) :
 variable {H : Header} {p : Profile}
 
 def FieldOf (E : Env) (h : Aligned H p) (x : Surface.Ty) (f : Field H) : Prop :=
-  ∃ t, Forms E p x.val (.ty t) ∧ ∀ ν, f.type ν = (h.cast t).type ν
+  ∃ t, Forms E p x.val (.ty t) ∧ ∀ ν, f.type ν = (h.cast t).erase ν
 
 def LayoutOf (E : Env) (h : Aligned H p) (xs : List Surface.Ty) (b : Layout H) : Prop :=
   ∃ e : b.arity = xs.length, ∀ j, FieldOf E h (xs.get (j.cast e)) (b.field j)

@@ -15,14 +15,14 @@ open Core
 variable {H : Header}
 
 abbrev Header.values (I : TypeModel) (ν : Sizes H.lengths) (δ : TyEnv H.params)
-    (a : H.Atom) := @Val _ I δ (a.val.type ν)
+    (a : H.Atom) := @Val _ I δ (a.val.erase ν)
 
 namespace Group
 variable {G : Group H}
 
 def Checked.meaning (ok : G.Checked) (I : TypeModel) (i : H.Index) : (H.head i).Meaning :=
   fun ν δ => ⟨G.Tree (H.values I ν δ) (.member i),
-    (ok.seed i).map fun a _ => (@Ty.denote _ I δ (a.val.type ν)).point⟩
+    (ok.seed i).map fun a _ => (@Ty.denote _ I δ (a.val.erase ν)).point⟩
 
 /-- All carriers are built over the same input table, independently of installation order. -/
 @[instance_reducible] def Checked.install (ok : G.Checked) (I : TypeModel) : TypeModel :=

@@ -11,17 +11,10 @@ open Core
 variable {n d : Nat}
 
 /-- Embed an already specialized Core type as a template with no length variables. -/
-def Template.closed : Ty n → Template n 0
-  | .param i => .param i
-  | .bool => .bool
-  | .nat => .nat
-  | .list a => .list (closed a)
-  | .prod a b => .prod (closed a) (closed b)
-  | .arr a b => .arr (closed a) (closed b)
-  | .named c ns ts => .named c (fun i => .lit (ns i)) fun j => closed (ts j)
+abbrev Template.closed (t : Ty n) : Template n 0 := Numeric.Ty.ofCore Numeric.Ty.param t
 
-theorem Template.type_closed (t : Ty n) : (closed t).type Fin.elim0 = t := by
-  induction t <;> simp only [closed, type, Ty.specialize, NumExpr.eval, *]
+theorem Template.type_closed (t : Ty n) : (closed t).erase Fin.elim0 = t := by
+  simp only [closed, Numeric.Ty.erase_ofCore, Numeric.Ty.erase, Ty.subst_id]
 
 def Supported (old : List TypeCtor) (t : Ty n) : Prop := (Template.closed t).Uses old
 

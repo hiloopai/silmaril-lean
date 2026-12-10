@@ -50,7 +50,7 @@ private def specialized : Bool := (do
   let file ← (Surface.parseFile Examples.declarations).toOption
   let gs ← (Source.elaborateGroups ["Demo"] Examples.initial (Source.typeGroups file)).toOption
   let chunk ← gs.entry? (F := Data.fragment) .ctor [4] ["Demo","Chunk"]
-  let vector : Ty 1 := .named ⟨["Library"], "vector", 1, 1⟩ (fun _ => 5) Ty.param
+  let vector : Ty 1 := .named Numeric.vectorHead (fun _ => 5) Ty.param
   let term : Ty 1 := .named ⟨["Demo"], "term", 1, 1⟩ (fun _ => 4) Ty.param
   let other ← gs.entry? (F := Data.fragment) .ctor [3] ["Demo","Chunk"]
   return decide (chunk.1 = ⟨1, .arr vector term⟩ ∧ chunk.1 ≠ other.1) &&

@@ -78,9 +78,10 @@ to carry this requirement through its worlds, imports and scope changes.
 - [`Forms`](../../../Silmaril/Logic/Lem/Datatype/Source/Types/Defs.lean)
   checks names relative to the visible table, argument kinds and arities.
   Alias bodies see earlier declarations. Record and variant bodies see the
-  complete group. [`Template.type_subst`](../../../Silmaril/Logic/Lem/Datatype/Template/Thms.lean)
+  complete group. [`Arg.expand_erase`](../../../Silmaril/Logic/Lem/Datatype/Source/Types/Defs.lean)
   relates alias expansion to simultaneous Core substitution at every numeric
-  assignment. `FieldOf` preserves that specialized type at the original slot.
+  assignment, using [`Numeric.Ty` and the shared length checker](lem-numeric.md).
+  `FieldOf` preserves that specialized type at the original slot.
 - [`Group.check_iff`](../../../Silmaril/Logic/Lem/Datatype/Model/Thms.lean)
   characterizes acceptance by distinct heads, freshness relative to the
   external heads and nonempty finite tree carriers at any pointed assignment.

@@ -46,7 +46,7 @@ theorem Realizes.congr {I J : TypeModel} (h : G.Realizes I) (e : Agrees H.old J 
 /-- A finite recipe is independent of the choice of external pointed carriers. -/
 theorem seed_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) (s : Field H) :
     Nonempty (G.Seed s) ↔ Nonempty (G.Tree (H.values I ν δ) s) :=
-  ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.type ν)).point)),
+  ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.erase ν)).point)),
     Nonempty.map (Tree.map (fun _ _ => ()))⟩
 
 /-- At most one round per member suffices, even for mutual dependencies. -/
