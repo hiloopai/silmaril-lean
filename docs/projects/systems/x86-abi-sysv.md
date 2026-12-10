@@ -1,7 +1,7 @@
 # System V AMD64 calls on LP64
 
-Import [SysV.Defs](../Silmaril/X86/ABI/SysV/Defs.lean) for executable operations
-or [SysV.Thms](../Silmaril/X86/ABI/SysV/Thms.lean) for the public proof interface.
+Import [SysV.Defs](../../../Silmaril/X86/ABI/SysV/Defs.lean) for executable operations
+or [SysV.Thms](../../../Silmaril/X86/ABI/SysV/Thms.lean) for the public proof interface.
 The namespace is `Silmaril.X86.ABI.SysV`. The model covers prototyped fixed
 and variadic calls. An entry contract determines the explicit argument values
 up to application-supplied union choices. Under the save-area and address
@@ -27,13 +27,13 @@ def answer : ReturnValue sig := ⟨pairValue⟩
 integer to RSI. The integer's eightbyte mask is `0xffffffff`.
 `answer.ranges` uses XMM0 and RAX. With save base 4096,
 `vaRanges` reports eight bytes at 4144 followed by eight at 4104, in
-object order. The [executable example](../Silmaril/X86/ABI/SysV/Examples/Thms.lean)
+object order. The [executable example](../../../Silmaril/X86/ABI/SysV/Examples/Thms.lean)
 reads these slices with nonzero padding and advances the GP/FP offsets from
 8/48 to 16/64. The address 0xdead can remain unmapped.
 
 ## Types and representations
 
-[Layout.Defs](../Silmaril/X86/ABI/SysV/Layout/Defs.lean) works independently
+[Layout.Defs](../../../Silmaril/X86/ABI/SysV/Layout/Defs.lean) works independently
 of a signature, memory, tag lookup or machine execution. `Ty.layout` returns
 size and alignment in bytes, cleaned classes, immediate member offsets in
 bits, a value shape and leaf positions for enclosing aggregates. Keeping
@@ -67,9 +67,9 @@ All eight low bits of a Boolean must represent 0 or 1. `decode_sound` and
 
 ## Planning and observing a call
 
-[Plan.Defs](../Silmaril/X86/ABI/SysV/Plan/Defs.lean) reuses the native
-[merge, cleanup, aggregate, chunks and planReturn](../Silmaril/Machine/SystemV/Abi/Defs.lean)
-and the [integer convention](../Silmaril/X86/CallingConvention.lean).
+[Plan.Defs](../../../Silmaril/X86/ABI/SysV/Plan/Defs.lean) reuses the native
+[merge, cleanup, aggregate, chunks and planReturn](../../../Silmaril/Machine/SystemV/Abi/Defs.lean)
+and the [integer convention](../../../Silmaril/X86/CallingConvention.lean).
 It exposes the allocation cursor between arguments. Both register demands
 are checked before either bank advances. SSEUP continues in the previous
 vector register. x87 arguments spill, while x87 results use ST0 and, for
@@ -90,8 +90,8 @@ includes its byte offset. Memory intervals are half-open. The queried
 storage may include padding. `gather` scatters observations into the
 original object positions and tracks which bits were supplied.
 
-[Call.Defs](../Silmaril/X86/ABI/SysV/Call/Defs.lean) uses
-[the native FFI state, return and frame](../Silmaril/Machine/SystemV/Abi/Ffi/Defs.lean)
+[Call.Defs](../../../Silmaril/X86/ABI/SysV/Call/Defs.lean) uses
+[the native FFI state, return and frame](../../../Silmaril/Machine/SystemV/Abi/Ffi/Defs.lean)
 over x86 machine state and `Process.Memory`. `Precondition` requires a
 successful plan, RIP, return link, stack alignment and bounds, arguments,
 direction flag, x87 mode, consistent FS base and applicable AL. Indirect
@@ -110,7 +110,7 @@ does not grant a function arbitrary writes to caller memory.
 
 ## Variadic calls
 
-[Varargs.Defs](../Silmaril/X86/ABI/SysV/Varargs/Defs.lean) uses the native
+[Varargs.Defs](../../../Silmaril/X86/ABI/SysV/Varargs/Defs.lean) uses the native
 `VaList.next` byte-offset algorithm. The signature separates named formals
 from a list of promoted actual types. This list indexes the verification
 and traversal APIs. It is absent from the physical cursor.
@@ -147,9 +147,9 @@ overflow pointer excludes high-address frame padding.
 
 ## Shared ABI client
 
-Import [SysV.Contract.Defs](../Silmaril/X86/ABI/SysV/Contract/Defs.lean) or
-[SysV.Contract.Thms](../Silmaril/X86/ABI/SysV/Contract/Thms.lean) for the
-client of [ABI.Contract](../Silmaril/X86/ABI/Contract/Defs.lean).
+Import [SysV.Contract.Defs](../../../Silmaril/X86/ABI/SysV/Contract/Defs.lean) or
+[SysV.Contract.Thms](../../../Silmaril/X86/ABI/SysV/Contract/Thms.lean) for the
+client of [ABI.Contract](../../../Silmaril/X86/ABI/Contract/Defs.lean).
 In the namespace `Silmaril.X86.ABI.SysV.Contract`, `sysv policy` is indexed
 by `Signature`. `fixed policy` and `variadic policy` restrict the index
 to the corresponding signature subtype. All three use the same
@@ -162,7 +162,7 @@ remain fixed when `ABI.Contract.Relates` hides the call context.
 
 For inputs use the read direction, for outputs the write direction.
 Other phase/direction combinations have no boundary effects. The
-[client examples](../Silmaril/X86/ABI/SysV/Contract/Examples/Thms.lean)
+[client examples](../../../Silmaril/X86/ABI/SysV/Contract/Examples/Thms.lean)
 exercise `inputs`, `outputs`, `locations` and overlap tests.
 
 | Field | Role and storage |
@@ -199,7 +199,7 @@ as `entry_reads`.
 
 ## Evidence and scope
 
-The [public theorems](../Silmaril/X86/ABI/SysV/Thms.lean) establish bank
+The [public theorems](../../../Silmaril/X86/ABI/SysV/Thms.lean) establish bank
 limits, rollback, stack alignment, ordered nonoverlapping spills,
 prefix independence and exact caller/callee agreement for one step and
 arbitrary lists. `vaArg_ranges` connects the queried memory slices to the
@@ -253,7 +253,7 @@ gcc -std=c11 -O0 -Wall -Wextra -Werror tests/x86/abi-sysv/crosscheck.c -o /tmp/s
 ```
 
 On a host supporting AVX-512F, repeat the GCC command with `-mavx512f`
-and run the resulting binary. The [native probe](../tests/x86/abi-sysv/crosscheck.c)
+and run the resulting binary. The [native probe](../../../tests/x86/abi-sysv/crosscheck.c)
 passed with GCC 14.2.0 on x86-64, both with and without that option.
 Disassembly of the wide call showed EAX set to 4. The probe checks selected
 layouts, materialized offsets, stack advancement, copy independence and values.

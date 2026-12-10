@@ -48,6 +48,10 @@ CHECK_TARGETS += sqlite-result-text-regression +Silmaril.Formats.Sqlite.ResultIn
 CHECK_TARGETS += sqlite-result-text-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Checks
 CHECK_TARGETS += sqlite-projection-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection.Checks
 CHECK_TARGETS += +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose
+X86_ABI_TARGETS := +Silmaril.X86.ABI +Silmaril.X86.ABI.Examples +Silmaril.X86.ABI.Contract.Examples \
+	+Silmaril.X86.ABI.SysV.Examples.Thms +Silmaril.X86.ABI.SysV.Contract.Examples.Thms
+X86_ABI_SCOPE := Silmaril +Silmaril.X86.ABI +Silmaril.X86.ABI.% +Silmaril.Proofs.X86.ABI.%
+X86_ABI_TESTS := tests/x86/abi-indexed tests/x86/abi-linux tests/x86/abi-sysv
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.ModuleTranslation.Link.Checks \
 	+Silmaril.Proofs.Elf.Link.Translation.Checks
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteJulianDay.Thms
@@ -138,7 +142,7 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
 	'tools/sqlite-call-graph/**' 'references.bib' \
-	policy.toml regions.toml
+	policy.toml regions.toml $(foreach dir,$(X86_ABI_TESTS),'$(dir)/**')
 
 # Inputs of standalone check recipes that no Lake target reads. A change to them selects
 # every target, so the recipe that consumes them runs.
@@ -148,7 +152,12 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
-		cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS); \
+		targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS)) || exit; \
+		if ! git diff --quiet "$(BASE)" -- $(X86_ABI_TESTS); then \
+			case " $$targets " in *" Silmaril "*|*" +Silmaril.X86.ABI "*) ;; \
+				*) targets="$${targets:+$$targets }+Silmaril.X86.ABI" ;; esac; \
+		fi; \
+		printf '%s\n' "$$targets"; \
 	else \
 		echo $(CHECK_TARGETS); \
 	fi
@@ -443,8 +452,24 @@ datetime-interop-check:
 check-runtime: check-runtime-core
 	$(MAKE) check-runtime-rvsdg
 
+# The standalone Linux scripts and C probe are outside Lake's module graph.
+.PHONY: x86-abi-check
+x86-abi-check:
+	$(CHECK_GROUP_BUILD) $(X86_ABI_TARGETS)
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-indexed/Axioms.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-linux/Contract.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/x86/abi-linux/Regression.lean
+	@set -eu; if [ "$$(uname -sm)" = "Linux x86_64" ]; then \
+		d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
+		probe() { $(CC) -std=c11 -O0 -Wall -Wextra -Werror "$$@" tests/x86/abi-sysv/crosscheck.c -o "$$d/probe"; "$$d/probe"; }; \
+		probe; echo 'System V native probe passed'; \
+		if grep -qw avx512f /proc/cpuinfo; then probe -mavx512f; echo 'System V AVX-512F probe passed'; \
+		else echo 'Skipping AVX-512F probe on this CPU'; fi; \
+	else echo 'Skipping native System V probe outside Linux x86-64'; fi
+
 check-runtime-core:
 	$(MAKE) process-gates
+	$(if $(filter $(X86_ABI_SCOPE),$(CHECK_TARGETS)),$(MAKE) x86-abi-check)
 	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.% +Silmaril.Proofs.Servers.Redis.Trace,$(CHECK_TARGETS)),\
 		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/Demo.lean)
 	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.Typed.% +Silmaril.Proofs.Servers.Redis.Trace.Typed,$(CHECK_TARGETS)),\
@@ -1088,6 +1113,7 @@ help:
 	@echo 'make demo-process  Build the public process headers and theorem slice'
 	@echo 'make demo-sha256   Build the sha256-cli and GNU sha256sum-min end-to-end proofs'
 	@echo 'make process-check Run process facts, layout, catalogue and probe gates'
+	@echo 'make x86-abi-check Run Linux and System V ABI regressions and the native x86-64 probe'
 	@echo 'make stage    Stage already-built tools without compiling'
 
 # The Cerberus oracle replays over benchmarks/cerberus-elaboration/oracle (docs/projects/cerberus.md).
