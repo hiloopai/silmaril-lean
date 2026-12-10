@@ -26,9 +26,9 @@ the earlier assumptions.
   the represented language and `0` rejected. A three-phase finite-stack wrapper strips the
   sentinel in exactly `2 m + 4` transitions and hands over to any raw `Program` with its answer,
   so a raw decider of either clock kind gives `HasTimeDecider` for the binary encoding, and
-  `Complexity.EXPTIME` in particular. For the PDS raw language the class statement is
-  conditional on the unproved raw solver (`Task.rawSolver`). An unconditional instance covers
-  the unary reader.
+  `Complexity.EXPTIME` in particular. For the PDS raw language this stage assumes
+  `Task.rawSolver`, proved by the raw solver above. An unconditional instance covers the unary
+  reader.
 - **[Obligation-set dynamic program](../pds-obligation-table.md)** — One canonical obligation
   table per suffix computed right to left, an incremental fold that deduplicates at every step
   instead of materializing a Cartesian product, proved equal to the original semantics, with
@@ -175,7 +175,7 @@ the earlier assumptions.
   `4·|bits|+7`. No validity check runs on the machine. A fifth tranche physically assembles the
   regions with their marks into `Store.queryFrame` on one stack, reaching a handoff with every
   other stack empty in at most `5·|bits|+24` transitions and with a frame of at most
-  `(|bits|+12)/2` symbols. Composition with `wProgram` is the next phase.
+  `(|bits|+12)/2` symbols. The raw solver composes the packer with `wProgram`.
 - **[A mutable work store](../pds-store.md)** — A FinTM2 stores encoded edges, generates
   candidates from a frozen table and decides a prepared reachability query. See the
   [implementation stages and bounds](work-store.md) for the individual runs, regressions and

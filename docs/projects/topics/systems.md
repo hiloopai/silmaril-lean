@@ -9,6 +9,12 @@
 
 ## Instruction sets and processes
 
+Start with [Linux process semantics](../process.md) for x86-64 and RISC-V, or the
+[BPF guide](../bpf/README.md) for filter semantics. Related models include
+[ACL2 x86isa](../acl2-x86isa.md) and [Maurer machines](../../maurer-machines.md).
+The Sail guides cover [source typing](../sail/sail-source.md), [records](../sail/sail-records.md),
+[kinds](../sail/sail-2017-kinds.md) and [effects](../sail/sail-2017-effects.md).
+
 - **[Compositional ISA](../compositional-isa/README.md)** — ISA-neutral register fragments and
   typed register layouts, with compositional simulations, instruction promotion from typed
   footprints, and register-only x86-64 and RV64I examples.
@@ -55,6 +61,9 @@
   theorems for the tcache paths of glibc 2.39's `malloc` and `free`.
 
 ## Concurrency
+
+See [SPARC TSO](../sparc-tso-pomsets.md) for a memory model and
+[multithreaded validation](../../mt-validation.md) for experiments.
 
 - **[Finite concurrent traces](../concurrent-traces.md)** — Swap congruence, trace monoid,
   saturated word languages, renamings and synchronization observations.

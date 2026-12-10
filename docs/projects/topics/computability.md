@@ -8,6 +8,10 @@
 
 ## Languages and automata
 
+See [acceptance](../../accept.md) for the shared definitions of languages, checkers and
+verdicts. The [cellular automata](../cellular-automata.md), [Life](../life-universality.md) and
+[Rule 110](../rule110.md) guides cover discrete dynamics.
+
 - **[Languages](../languages.md)** — Named languages over typed domains (bytes, Unicode,
   numbers, trees): Lean definitions, formats, interpreted Wasm artifacts, set operations,
   regular expressions over monoids, measure restrictions; the standard membership, inclusion,
@@ -51,6 +55,10 @@
   through validation, saturation and the EXPTIME upper bound.
 
 ## Machines and complexity
+
+See also the [complexity classes](../complexity-classes.md),
+[binary lambda encodings](../binary-lambda-encodings.md) and [Collatz17](../collatz17.md)
+guides.
 
 - **[Busy Beaver machines](../busy-beaver.md)** — Checked machine notation, exact first-halt
   time, and proved CSLib configuration-graph and Mathlib TM0 bridges.

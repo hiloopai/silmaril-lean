@@ -83,6 +83,10 @@ translations provide the common API for composing transformations across
 representations. Selected APIs separate definitions and theorem statements from
 longer proofs under `Silmaril/Proofs/`.
 
+Browse the [documentation home](docs/README.md) for setup and reference material,
+or find a development in the [project index by topic](docs/projects/README.md).
+Some starting points are listed below.
+
 - [Wasm catalogue](docs/projects/wasm-catalog.md): semantic models, verified checkers and binaries, emulators, tools and bridges
 - [Wasm tools and demo walkthrough](docs/projects/wasm.md)
 - [WAT quotations in Lean](docs/projects/wasm-wat.md): `wat1!`, `watLime!`, `wat3!` and expression forms
@@ -107,12 +111,11 @@ longer proofs under `Silmaril/Proofs/`.
 
 ## Coming next
 
-Wasm led the first release. Further releases will add game semantics, broader
-x86 and RISC-V coverage, C semantics and compilers, and more. These will
-arrive in follow-up releases with their own guides, examples and proof contracts.
-The [project index](docs/projects/README.md) tracks the public developments;
-the [x86 roadmap](docs/projects/x86.md) describes the path from assembly proofs
-to whole-program input/output specifications.
+Wasm led the first release. The guides for [game semantics](docs/projects/games.md),
+[x86 and RISC-V](docs/projects/topics/systems.md#instruction-sets-and-processes)
+and [C semantics and compilers](docs/projects/topics/compilers.md) track current
+coverage and plans for further releases. The [x86 roadmap](docs/projects/x86.md)
+describes the path from assembly proofs to whole-program input/output specifications.
 
 Original contributions use [MIT](LICENSE). Upstream-derived material retains
 its applicable terms and [notices](NOTICES). Dependencies are pinned public

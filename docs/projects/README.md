@@ -15,3 +15,5 @@ Choose a topic for project guides, checked results and work still planned.
 All projects share the root `Silmaril` library. Run `sil --help` to list the implemented tool
 families. When adding a project, link its guide from the relevant topic. Include definitions,
 theorem statements, examples, build commands, source citations and assumptions.
+
+See the [documentation home](../README.md) for setup, library conventions and reference material.

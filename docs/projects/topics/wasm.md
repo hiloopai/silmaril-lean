@@ -9,6 +9,9 @@
 
 ## Tools and specification
 
+For hands-on examples, see [WAT quotations](../wasm-wat.md), the
+[Binaryen tools](../wasm-binaryen-tooling.md) and [benchmarks](../wasm-benchmarks.md).
+
 - **[WebAssembly](../wasm.md)** — Seven native tools, binary/text models, execution models and
   scoped transformation proofs.
 - **[Wasm catalogue](../wasm-catalog.md)** · [spec library](../wasm-spec-library.md) — Every
@@ -28,6 +31,10 @@
   separately and a pinned Wasmtime oracle.
 
 ## Execution and logic
+
+The [execution models](../wasm-semantics.md) and [syntax profiles](../wasm-profiles.md) explain
+the differences between Wasm versions. For x86 emulation, see
+[Machines and systems](systems.md#instruction-sets-and-processes).
 
 - **[Wasm institutions guide](../wasm-institutions-guide.md)** — Defining a logic from an
   observational semantics, comorphisms and borrowing, typed logic graphs, and the Wasm, game,
@@ -77,9 +84,9 @@
   custom descriptors) with the pinned reference compiler's committed baseline, independent
   wasm-tools validation and WAT round trips, declared tool limits, and a runner for any other
   Wax compiler with strict expected-failure lists.
-- **[Wax decompiler](../wasm-wax-decompile.md)** — Wasm to Wax (ocsigen/wax 0.3.0) from abstract
-  syntax or bytes: certified decoding with exact rejection classes, the loss policy and staged
-  round-trip claims.
+- **[Wax decompiler](../wasm-wax-decompile.md#lean-implementation)** — Wasm to Wax
+  (ocsigen/wax 0.3.0) from abstract syntax or bytes: certified decoding with exact rejection
+  classes, the loss policy and staged round-trip claims.
 - **[Wax decompiler names](../wasm-wax-names.md)** — Reading the Wasm `name` custom section
   (Core 3.0 and extended subsections) as optional metadata, with stated acceptance,
   skipped-subsection classification and soundness against the spec grammar; verified Wax

@@ -28,12 +28,13 @@ end-to-end complexity bound.
   table, no product or subset enumeration, feeding the candidate loop into a complete machine
   round.
 
-- The **canonical join both remaining recursions fold, folded by the machine itself**:
-  alternatives as fixed-width declaration masks, the union as a bitwise or in one lockstep pass,
-  every pair deduplicated into an accumulator that canonicality caps at `2 ^ states.length` —
-  and a loop that carries that accumulator from each operand store to the next over a framed
-  sequence, starting from the singleton zero mask and halting on the sequence's actual end,
-  proved member for member against `Obligation.joinAll` with the cap preserved at every step.
+- The machine computes the **canonical join** used by both remaining recursions. It represents
+  alternatives as fixed-width declaration masks, takes their union by bitwise OR in one
+  lockstep pass and deduplicates the results in an accumulator. Canonicality bounds its size
+  by `2 ^ states.length`. A loop carries the accumulator from each operand store to the next
+  over a framed sequence, starting from the singleton zero mask and halting at the sequence's
+  end. Its result agrees member for member with `Obligation.joinAll`, with the cap preserved
+  at every step.
 
 - A **machine gather** that reads those operand stores out of a frozen positional layer — one
   store per declared state, selected by an obligation mask, with the layer put back symbol for
@@ -42,7 +43,7 @@ end-to-end complexity bound.
 
 - A **per-state loop** that builds a declared state's whole next-layer entry in one run — one
   gather and fold per outgoing edge of `edgesFrom`, each deduplicated into an accumulator
-  canonicality holds at `2 ^ |states|` at every step, with the frozen layer left intact and
+  whose size canonicality bounds by `2 ^ |states|` at every step, with the frozen layer left intact and
   membership proved against `Obligation.layer` so the entry's order is free.
 
 - A **layer driver** that runs that loop over every declaration in one machine run, emitting one

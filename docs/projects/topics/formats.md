@@ -8,6 +8,13 @@
 
 ## Text and markup
 
+Start with the [parsing prelude](../../formats/standard-parsing-prelude.md) for public Lean
+entry points, [JSON and jq](../../formats/json/README.md) for structured text, or
+[encoding primitives](../encodings.md) for byte encodings. The [tokenization](../tokenization.md)
+guides cover the [tiktoken reader](../tokenization/tiktoken-format.md),
+[vocabularies](../tokenization/tiktoken-vocabulary.md) and
+[byte pair encoding](../tokenization/ordinary-rank-spans.md).
+
 - **[Format languages](../format-languages.md)** — Byte languages of UTF-8, JSON (RFC 8259,
   depth-bounded), JSON Lines and NDJSON, JSON event streams, well-formed CBOR, CBOR values and
   the DRISL / ATProto-core profiles, each with a proved decision procedure, named assumptions
@@ -34,6 +41,10 @@
 
 ## Binary formats and compression
 
+For individual decoders, see [Brotli](../brotli-stream.md), [LZ4](../lz4-linked-frame.md) and
+[Zstandard](../zstd-checked-frame.md). For columnar formats, see
+[Databases and analytics](databases.md#tables-and-columnar-data).
+
 - **[ASN.1 and DER](../asn1.md)** — The X.690 DER tag-length-value relation with a sound and
   complete decoder, schema codecs with lawfulness theorems, and the universal and time types of
   the X.509 profile.
@@ -48,6 +59,9 @@
   inflater model proved sound and complete, and the xxHash checksums.
 
 ## Collections and content addressing
+
+See the [content addressing guide](../../content-addressing.md) for DASL, AT Protocol, content
+arenas and Git.
 
 - **[Finite maps and sets](../finmaps.md)** — Kernel-reducible byte tries (`BytesMap`), range
   maps over `Nat` (`NatRangeMap`) and bit-mask sets (`NatBitSet`) with canonical forms,

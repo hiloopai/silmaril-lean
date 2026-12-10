@@ -8,6 +8,9 @@
 
 ## Institutions and consequence
 
+For the public Lean interface, see the [institution facade](../logic-inst.md). For concrete
+interpretations and consistency claims, see [formal rows](../formal-rows.md).
+
 - **[Logics and institutions](../logic.md)** — HOL, Metamath, ZF/ZFC, arithmetic, proof
   translations and Hets-style development graphs.
 - **[The logic graph](../logic-graph.md)** — Registries of institutions, comorphisms, morphisms,
@@ -28,6 +31,8 @@
   Systems page.
 
 ## Calculi and specification languages
+
+For a model of strategies and effects, see [game semantics](../games.md).
 
 - **[Lambda calculi](../lambda-cube.md)** — Eight cube corners, STLC categorical semantics,
   System F/Fω parametricity and institution graphs.
@@ -60,6 +65,9 @@
   named TLA+ syntax for modules, expressions and proofs.
 
 ## Proof search and checking
+
+For the broader prover developments, see the [ACL2 roadmap](../acl2-standard-roadmap.md),
+[Metamath](../metamath.md) and [Milawa Level 11](../milawa-level11.md).
 
 - **[SMT-LIB institutions](../logic-smt.md)** — SMT-LIB logics as institutions (UFLIA scripts,
   elaboration, model maps, quantified binders and renaming, sort maps, real arithmetic sources)

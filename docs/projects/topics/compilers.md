@@ -9,6 +9,10 @@
 
 ## Source languages
 
+For syntax and implementation details, see the
+[Rust syntax inventory](../rust-syntax-coverage.md) and the
+[closed Python integer fragment](../python-core.md).
+
 - **[C semantics (Cerberus)](../cerberus.md)** — A Lean port of the Cerberus C semantics: C
   frontend, Cabs and typed Ail, Core dynamics and memory models, the Ail-to-Core elaboration
   with correctness theorems for restricted sources, the Core institution, and the `cerb-lean`,
@@ -31,6 +35,9 @@
 
 ## Compilation and validation
 
+[Open the Compiler Explorer](../compiler-explorer.md#open-the-explorer) to browse checked
+examples. For Wasm tools, see [WebAssembly](wasm.md).
+
 - **[Compiler foundations](../compilers.md)** — Semantic contracts, passes, checked
   transformations, translations and compiler categories.
 - **[C compiler](../ccomp.md)** — `ccomp`'s IRs (Mir, RTL, Lir), behaviours and refinement,
@@ -46,6 +53,9 @@
   at `-O0` and `-O2`.
 
 ## Intermediate representations
+
+The [IR registry](../ir-registry.md) maps the representations. For a worked optimization, see
+[conditional constant propagation on a loop](../rice-loop-sccp.md).
 
 - **[SSA calculi and λRTL](../ssa.md)** — The let family, λSSA, λRTL with loops, versioning,
   nameless presentations and institutions; a flat CFG with a sound validator; the SSA-form

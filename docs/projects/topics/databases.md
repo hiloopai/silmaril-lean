@@ -9,6 +9,9 @@
 
 ## Tables and columnar data
 
+See also [typed CSV](../typed-csv.md), [Hive partitions](../hive-typed-partitions.md),
+[Xarray](../xarray.md) and [datetime interoperability](numerics.md#dates-and-time).
+
 - **[Relational foundations](../relational.md)** — Typed tables and catalogs, aligned row/column
   round trips, materialized and finite stream query observations, and refinement with explicit
   or catastrophic undefined behaviour.
@@ -21,6 +24,10 @@
   and operations, additive noise, and error-budget candidates for continuous and smooth curves.
 
 ## SQLite queries and execution
+
+Start with the [SQLite layer map](../sqlite.md), then use the
+[3.54.1 coverage inventory](../sqlite-coverage-3-54-1.md) and the
+[relational semantics guide](../sqlite-track-d/README.md) to find the relevant contracts.
 
 - **SQLite architecture** · [Architecture](../sqlite-track-e/architecture.md) ·
   [Coverage](../sqlite-track-e/coverage-v1.md) — Checked graph of the upstream figure and public
@@ -43,6 +50,9 @@
 
 ## SQLite storage and file operations
 
+Follow a read across layers with the [interaction map](../track-a-reading-map.md) and the
+[read bridge](../sqlite-track-b/read-bridge.md).
+
 - **[SQLite tables over numbered pages](../sqlite-page-database.md)** — Typed table and database
   representations over fixed-size page arrays, ordered replay and trace projection laws.
 - **[Abstract SQLite VFS](../sqlite-vfs.md)** — Dependent read-only and bounded read-write file
@@ -56,6 +66,9 @@
   ELF.
 
 ## Redis
+
+The [project overview](../redis/README.md) links the roadmap and examples. The
+[reference inventory](../redis-c1/README.md) records the upstream evidence.
 
 - **[Redis](../redis.md)** — A single-server command model with binary-safe strings and lists,
   atomic and concurrent outcomes, feature subsets and byte-KV correspondence, a checked argument

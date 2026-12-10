@@ -124,7 +124,7 @@ No papers or upstream source files are bundled in this repository (per [`AGENTS.
   - [x] Documented exact `Servers` region placement (`Silmaril/Servers/Redis/`), module paths, and target `lake build --wfail` commands in [README.md](README.md).
   - [x] Replaced **Proposed** multibulk/argv/store/reply shapes in [protocol-and-data.md](protocol-and-data.md) with verified `Defs.lean`/`Thms.lean`/`Checks.lean` declarations and documented pinned Redis `8.12.0` differences.
   - [x] Documented the checked `Outcomes` (`QueryRel`) lattice, feature-fragment and `Kv` embeddings, and `History.Valid` well-formedness constraints in [semantics-and-vm.md](semantics-and-vm.md).
-  - [x] Confirmed [`docs/projects/README.md`](../README.md) already lists Redis (landed in #5848).
+  - [x] Listed Redis in the project index (#5848), now under [Databases and analytics](../topics/databases.md#redis).
 - [x] **C1 reference coverage inventory (#5852) reconciled:**
   - [x] Cross-linked [`docs/projects/redis-c1/README.md`](../redis-c1/README.md), `reference.json`, `inventory.json`, and `coverage.toml` with the pinned Redis `8.12.0` GA commit (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`).
 - [x] **History, SC, blocks, server room, and game bridges (#5910) reconciled:**
