@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Expression
-public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 
 /-! # Checking qualified globals and instance methods at their lexical scope -/
 

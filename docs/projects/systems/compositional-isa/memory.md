@@ -1,64 +1,81 @@
 # Memory requests, effects and execution
 
-**Design proposal.** Keep register storage local to an instruction. Let it
-issue typed requests to a memory handler, then continue using each reply.
-A scheduler chooses when threads and the handler can step. From these
-executions we can derive ordered traces and sets of possible effects. The
-register-only [architecture guide](arch-fragments.md) covers none of these
-memory executions.
+**Checked for finite request executions.** [Logged][logged] instruments a
+total deterministic handler and separately defines a one-request transition
+for interleaving. [Byte][byte] uses the existing Sail V2 x86 commands for
+mapped byte RAM. [The bridge laws][byte-laws] compare individual byte
+accesses with SC and lift finite SC request schedules to x86-TSO.
+Instruction decoding, block and region equivalence, and general Sail
+lowering remain open. Run the [regressions][checks] with
+
+```sh
+lake build --wfail +Silmaril.Machine.MemInterface.Logged.Byte.Checks
+```
+
+## Execution boundaries
+
+For [`I : Interface`][interface], each command `c : I.Cmd` has its own
+reply type `I.Reply c`. [`FreeI I A`][free] has two forms, `ret a` and
+`request c k`. A reply `r` selects the residual computation `k r`.
+The runners here use commands and replies in `Type`.
+
+| API | State and step | Run boundary |
+| --- | --- | --- |
+| [`StepModel I`][step] | `H.step s c : I.Reply c × H.State` | [`Supported.run`][supported] follows one tree to `ret` and returns the result and state. |
+| [`V2.Sail.MemStep cfg S`][interp] | `step c s : V2.Reply cfg c × S` | `FreeI.interp` in `StateM S` retains the successor even on abort. The checks apply erasure with `H := ⟨S, fun s c => step c s⟩`. |
+| [`Interleaving.Handler I Tid S`][logged] | `H t c s r s' : Prop` | `Step H` advances one thread by one reply. [`Trace.Runs`][runs] can end at any finite prefix. |
+| [`scHandler` / `xTsoHandler`][bridge] | x86 V2 relations on `Mem` / `XState Tid` | Successful TSO events may include finite silent flushes. A read abort leaves the state unchanged. |
 
 ## One thread with reads, writes and FAIL
 
-Start with [`MemInterface.Interface`][interface]. For a command `c : I.Cmd`,
-the type of its answer is `I.Reply c`. The existing [`FreeI I A`][free]
-has two forms, `ret a` and `request c k`, where `k` chooses the rest of the
-computation from the reply. Use it for finite instruction executions. A
-[deterministic handler][step] takes a state and command and returns a reply
-and successor state. A relational handler can allow several such pairs.
+`Byte.ram` selects 64-bit addresses, canonical ordinary read and write
+descriptors, one byte and zero tags. `Byte.mapped` uses the existing
+`Mem := Nat → Option (BitVec 8)`. A read returns the mapped byte. A
+write replaces it and returns unit. Either access to a hole replies
+`.error ()` without changing memory.
 
-For a first experiment, use a partial byte map and the following policy.
+- An abort is a reply. A client can recover. `load` and `store` turn it
+  into FAIL with the access and address as reason.
+- `Outcome E A := UB (Except E A)` distinguishes success, FAIL and UB.
+  [`run_andThen`][logged-laws] resumes only on success, preserving the
+  reached state and log on either stop. This is a thread-local rule.
+  Connecting UB to a [prefix-preserving refinement policy][ub] is open.
+- A blocked request is still pending. `Interleaving.Blocked` requires an
+  explicit waiting policy and no handler reply in the current state.
+  A returned outcome cannot be blocked. Another thread may enable the
+  request later. There is no progress guarantee. Unsupported commands
+  lie outside the selected signature and impossible paths have no witness.
+  The total sequential handler cannot block.
 
-- A read returns the mapped byte. A write replaces a mapped byte and returns
-  unit. Either access to a hole returns an abort and leaves memory unchanged.
-- Represent `FAIL reason` as a terminal result in `A`. An abort is a reply
-  that the instruction can handle or convert to `FAIL`. Stop sequencing on
-  `FAIL` and retain the handler state and log. There is no implicit rollback.
-- A blocked request waits for another transition to enable it. An unsupported
-  command lies outside the chosen signature. An impossible path has no run.
-  Give undefined behavior (UB) a separate outcome and refinement policy.
-  An empty transition relation alone cannot distinguish these cases.
-
-For example, read `x` yielding 7, write 7 to `y`, then read a hole `z` and
-convert the abort to `FAIL`. The log contains all three command/reply pairs.
-The successful read and write survive, and `y` still holds 7. A return type
-that discards the log and state on error would lose this prefix.
+The [checked program][checks] reads 7 at address 0, stores 7 at address 1,
+then reads a hole at 2. It returns FAIL for the read at 2. The log contains
+all three exchanges in order, including the abort. Address 1 still holds 7.
+A suffix store of 99 never executes. Separate checks cover an aborted store,
+recovery from an abort, a same-value store and a UB stop. A test-only
+waiting policy blocks a read until another thread changes the byte.
 
 ### Exact erasure and effect sets
 
-Instrument the **same** handler `H` by appending each command and reply to
-a log in its state. With `erase` dropping only the log, the proposed law is
+`Exchange I := Sigma I.Reply` pairs each command with its typed reply.
+The reference handler `instrument H` appends exchanges in order. Repeated
+list append takes quadratic time in the trace length. [`run_erase`][logged-laws]
+proves, for any initial log `xs`,
 
 ```text
-erase (run loggedH program (memory, [])) = run H program memory
+Prod.map id Prod.fst (run (instrument H) p (s, xs)) = run H p s
 ```
 
-The one-step projection preserves replies, so both runs choose the same
-continuations, including on abort. This is an application to prove using
-[`Supported.run_translate`][supported] with the identity interface map.
-For register instructions, take `A` to be the local register outcome and
-embed `localStep` using `ret`. Prove that putting back the registers on
-success recovers `Arch.sem`, with faults unchanged, empty log and untouched
-memory. In the [extended RV64 machine][rv-ext], even a load into `x0` can
-fault. Discarding the destination write does not make that step request-free.
+The projection is a `StepHom`. [`Supported.run_translate`][supported]
+with the identity map gives identical return values and final handler states,
+even for reply-dependent commands. `run_prefix` gives the final log as
+`xs` followed by the log produced starting at `s` with an empty log.
 
-Project the log to sets of locations successfully read and written. In the
-example these are `{x}` and `{y}`. Record the failed attempt and terminal
-separately. Concatenation becomes componentwise union. Joining over admitted
-runs and their prefixes gives **may** effects, including effects before
-failure or during divergence. [Region effect envelopes][effects] support
-such bounds and distinguish reachable halts. Sets forget order, multiplicity,
-read values and dependencies. They cannot determine which executions are
-possible.
+`effects Byte.observe` collects successful locations tagged by direction.
+The checked set is exactly `{Access.read 0, Access.write 1}`. Failed attempts
+remain in the trace. `effects_append` turns concatenation into union and
+`effects_prefix` preserves earlier observations even on later failure.
+The sets forget order, multiplicity, values and dependencies. The handler
+and the pending computations determine which paths are possible.
 
 [Maurer input and output regions][maurer] describe semantic dependence and
 possible changes on admissible states. Writing a byte back unchanged still
@@ -104,25 +121,64 @@ model flushes whole spans atomically, even across cache lines, and uses
 unbounded addresses. Hardware tearing, wraparound and fairness are outside
 that model.
 
-- **One thread to SC.** First restrict to mapped ordinary RAM, identical
-  widths, byte order and permissions, and no interference. Prove equality
-  of replies and final memory under matching failure rules. The write-hole
-  policy above differs from the bridge. For a single TSO thread starting
-  with an empty buffer, relate SC memory to the thread's buffered read
-  view. Require a final drain before comparing shared heaps.
-- **SC to TSO.** [`sc_to_tso_handler`][bridge-laws] embeds one SC command
-  with the same reply and empty buffers at both endpoints.
-  [`of_sc_x`][tso-laws] embeds finite SC memory-event executions.
-  To lift this to programs, relate thread states and continuations, match
-  initial memory and terminal outcomes, and show the scheduler admits the
-  necessary flushes. The target inclusion is SC behaviors ⊆ TSO behaviors
-  after hiding flushes. Store buffering rules out the converse in general.
+**Checked at the command boundary.** [`Byte.read_sc`][byte-laws] shows
+that SC admits the reply and successor of `Byte.read`, including a hole
+abort. `Byte.write_sc_iff` proves the same for `Byte.write` exactly when
+the byte is mapped.
 
-A [block](blocks-and-regions.md) must allow scheduling at every cut the
-instruction model admits, including between requests of one instruction
-when permitted. Coalescing a path into one atomic step can remove runs.
-Splitting a locked operation can add runs. Preserve the cuts and atomic
-groups or prove equivalence under an explicit restriction on interference.
+**Checked for finite interleavings.** `Interleaving.Step` keeps all pending
+trees and one shared handler state. It replaces just `ps t = request c k`
+with `k r` and emits `(t, ⟨c, r⟩)`. [`runs_map`][logged-laws] lifts a
+reply-preserving state map through every finite path. Applying
+[`sc_to_tso_handler`][bridge-laws] gives
+[`Interleaving.sc_to_tso`][byte-laws] on the full x86 interface for paths
+admitted by SC. It preserves the exact thread-labelled trace and residual
+trees, with `xembed` supplying empty buffers at the endpoints. The
+[regression][checks] interleaves a store between two reads of the same
+byte. The reader sees 0 then 7 under both handlers. [`of_sc_x`][tso-laws]
+is the separate inclusion for byte memory-event executions.
+
+**Next steps for SC and TSO.**
+
+1. Relate complete single-thread `Byte.mapped` runs to SC paths after
+   `Supported.translate` along `inclusion ordinary`. Require mapped
+   stores at each reached state and prove the converse by uniqueness of
+   SC replies and successors on this subset.
+2. For a single TSO thread with initially empty buffers, relate SC memory
+   to the buffered read view. Specify flush-only steps and a final drain
+   before comparing shared heaps. The request scheduler has no separate
+   flush transition. The finite inclusion proves neither equivalence nor
+   any property of arbitrary drain schedules, blocking or fairness.
+
+## Memory along blocks and regions
+
+A control-flow region groups instruction paths. Ownership of an address
+range is a separate property. It needs permissions and a frame law for
+writes, including delayed TSO flushes. A set of observed locations alone
+grants no ownership or exclusivity.
+
+The checked composition boundary is [`Trace.Runs.append`][runs] applied to
+`Step H`. Match the entire intermediate state (residual trees and handler
+state), concatenate the thread-labelled exchanges, then project effects by
+union. For selected byte exchanges, use `fun e => Byte.observe e.2` to
+collect locations across threads. Running a whole tree with `Supported.run`
+hides scheduling cuts. It is suitable for isolated sequential execution.
+
+The following [block and region](blocks-and-regions.md) work remains open.
+
+1. Carry local registers and the PC in the thread computation. Embed a
+   request-free `localStep` using `ret` and prove agreement with
+   [`Arch.sem`](arch-fragments.md), with an empty log and untouched memory.
+   In [extended RV64][rv-ext], even a load into `x0` can fault.
+2. Wire instruction retirement and typed block exits into resumable
+   continuations. Prove expansion and contraction of paths at each
+   permitted scheduling cut, including within instructions and on early
+   failure. Preserve locked groups. A block must never introduce atomicity
+   by hiding an intervening writer or split a required atomic operation.
+3. Iterate internal transfers to first exit or halt. Prove that the wiring
+   preserves traces and handler states across entries. Join successful
+   observations over reachable prefixes using [region effect envelopes][effects],
+   including prefixes of divergence. Record reachable halts separately.
 
 ## Lowering a supported part of Sail
 
@@ -141,7 +197,8 @@ signature. [`Supported.translate`][supported] covers finite trees with
 one target request per source request and a total reply map.
 [Partial][partial] and [relational][relational] adapters distinguish an
 unmapped request from a mapped request with no adapted reply. They describe
-individual exchanges. Multi-step lowering needs a path simulation with
+individual exchanges. [PartialGraph][partial-graph] embeds partial adapters
+into relational ones. Multi-step lowering needs a path simulation with
 explicit atomicity and scheduling rules.
 
 - [Tiny x86][tiny] uses tag-free little-endian accesses and exits on an
@@ -158,13 +215,23 @@ explicit atomicity and scheduling rules.
   observable outcomes or exclude them explicitly. Tag counts alone supply
   no capability semantics.
 
-The existing [Sail memory dialect][dialect] proves typing and sequential
-evaluation laws for byte loads, byte stores and fences. Its `MemOp.run`
-returns `none` for malformed operands or aborts. The [request interpreter][interp]
-retains the reply and successor state even on abort. Use that level for
-logging, and prove the projection to the coarser dialect separately.
-Concurrent adequacy and general Sail translation remain open.
+**Next steps for Sail.** The existing [Sail memory dialect][dialect] proves
+typing and sequential evaluation laws for byte loads, byte stores and
+fences. `MemBlock.toRegion_eval_iff` covers one normal exit at label 0.
+First prove that projecting the logged request interpreter to successful
+results recovers `MemOp.run`, which returns `none` for malformed operands
+or aborts. Then extend the proof to `MemBlock` and a supported source
+model. Keep failure prefixes in the richer semantics. Concurrent adequacy
+and general Sail translation remain open.
 
+[logged]: ../../../../Silmaril/Machine/MemInterface/Logged/Defs.lean
+[logged-laws]: ../../../../Silmaril/Machine/MemInterface/Logged/Thms.lean
+[byte]: ../../../../Silmaril/Machine/MemInterface/Logged/Byte/Defs.lean
+[byte-laws]: ../../../../Silmaril/Machine/MemInterface/Logged/Byte/Thms.lean
+[checks]: ../../../../Silmaril/Machine/MemInterface/Logged/Byte/Checks.lean
+[runs]: ../../../../Silmaril/Machine/Trace.lean
+[ub]: ../../../../Silmaril/Machine/UBTrace/Thms.lean
+[partial-graph]: ../../../../Silmaril/Machine/MemInterface/PartialGraph/Thms.lean
 [interface]: ../../../../Silmaril/Machine/MemInterface/Defs.lean
 [free]: ../../../../Silmaril/Machine/MemInterface/V2/Free/Defs.lean
 [step]: ../../../../Silmaril/Machine/MemInterface/V2/StepCat/Defs.lean

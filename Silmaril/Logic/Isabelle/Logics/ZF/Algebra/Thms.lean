@@ -9,7 +9,13 @@ import Silmaril.Proofs.Logic.Isabelle.Logics.ZF.Algebra.Basic
 
 namespace Silmaril.Logic.Isabelle.Logics.ZF
 
-variable {M : Type*} [Membership M M] [Nonempty M]
+variable {M : Type*} [Membership M M]
+
+/-- Foundation identifies the image of the nowhere-defined relation with zero. -/
+theorem Algebra.not_mem_empty (A : Algebra M) (x : M) : x ∉ A.empty :=
+  Proofs.Logic.Isabelle.Logics.ZF.Algebra.not_mem_empty A x
+
+variable [Nonempty M]
 
 /-- Four variables suffice because the native semantic schemes accept arbitrary predicates. -/
 theorem algebra_nonempty (h : SetTheory.ZF M (Fin 4)) : Nonempty (Algebra M) :=

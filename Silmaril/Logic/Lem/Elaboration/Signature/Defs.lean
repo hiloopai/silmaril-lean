@@ -8,11 +8,22 @@ public import Silmaril.Logic.Lem.Elaboration.World.Defs
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
-abbrev Check := Except Surface.Diagnostic
+/-- The ordinary checker has rigid type parameters and no free lengths. -/
+abbrev rigidProfile (ps : List String) : Datatype.Source.Profile := ⟨ps.map (fun _ => .ty), ps, []⟩
 
-def reject {α : Type _} (s : Surface.Span) (msg : String) : Check α :=
-  .error ⟨s, msg⟩
+def sizeArg : Surface.TypeNode → Option Surface.Length
+  | .length x => some x
+  | .paren x => sizeArg x.val
+  | _ => none
 
+/-- The declarative specialization substitutes evaluated lengths first,
+then instantiates the resulting Core scheme. -/
+def bindingType {ps} (e : Datatype.Source.Entry) (args : List (Datatype.Source.Arg (rigidProfile ps)))
+    (ok : Datatype.Source.Arg.Fits args e.params) : Ty ps.length :=
+  (e.body.erase (fun i => ((Datatype.Source.Arg.lengths args).get (i.cast ok.lengths.symm)).eval Fin.elim0)).subst
+    (fun i => ((Datatype.Source.Arg.types args).get (i.cast ok.types.symm)).erase Fin.elim0)
+
+mutual
 /-- Type formation in the visible Lem type namespace. Variables are rigid. -/
 inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
   | var (i : Fin ps.length) : TypeIn ns ps (.var (ps.get i)) (.param i)
@@ -31,6 +42,21 @@ inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty p
       (∀ i, TypeIn ns ps (ts.get (i.cast h)).val (args i)) →
       TypeIn ns ps (.app p ts) (.named c sizes args)
 
+  | binding {p ts e args} : ns.typeBindingAt (components p) = some e → TypeArgs ns ps ts args →
+      (ok : Datatype.Source.Arg.Fits args e.params) →
+      TypeIn ns ps (.app p ts) (bindingType e args ok)
+
+/-- Keep the interleaving of numeric and ordinary arguments until the
+entry's declared profile is checked. -/
+inductive TypeArgs (ns : Namespace) (ps : List String) :
+    List Surface.Ty → List (Datatype.Source.Arg (rigidProfile ps)) → Prop where
+  | nil : TypeArgs ns ps [] []
+  | ty {t a ts args} : TypeIn ns ps t.val a → TypeArgs ns ps ts args →
+      TypeArgs ns ps (t :: ts) (.ty (Numeric.Ty.ofCore .param a) :: args)
+  | size {t x n ts args} : sizeArg t.val = some x → Numeric.Source.LengthOf [] x.val n →
+      TypeArgs ns ps ts args → TypeArgs ns ps (t :: ts) (.length n :: args)
+end
+
 abbrev TypeOf := TypeIn (.mk [] [] [])
 
 /-- Traverse a dependent, finite collection in source order. -/
@@ -42,7 +68,7 @@ def gather : {k : Nat} → {α : Fin k → Type} →
     let rest ← gather fun i => f i.succ
     return Fin.cases a rest
 
-def namedType (ns : Namespace) (ps : List String)
+def nominalType (ns : Namespace) (ps : List String)
     (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a})
     (p : Surface.Path) (ts : List Surface.Ty) :
     Check {a // TypeIn ns ps (.app p ts) a} :=
@@ -56,6 +82,35 @@ def namedType (ns : Namespace) (ps : List String)
         return ⟨.named c sizes (fun i => (xs i).1), .named found numeric arity (fun i => (xs i).2)⟩
       else reject p.root.span "type constructor arity mismatch"
     else reject p.root.span "unsupported numeric type argument"
+
+def typeArguments (ns : Namespace) (ps : List String)
+    (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a}) :
+    (ts : List Surface.Ty) → Check {args // TypeArgs ns ps ts args}
+  | [] => .ok ⟨[], .nil⟩
+  | t :: ts =>
+    match h : sizeArg t.val with
+    | some x => do
+      let ⟨n, hn⟩ ← Numeric.Source.length [] x
+      let ⟨args, hs⟩ ← typeArguments ns ps go ts
+      return ⟨.length n :: args, .size h hn hs⟩
+    | none => do
+      let ⟨a, ha⟩ ← go t
+      let ⟨args, hs⟩ ← typeArguments ns ps go ts
+      return ⟨.ty (Numeric.Ty.ofCore .param a) :: args, .ty ha hs⟩
+
+def namedType (ns : Namespace) (ps : List String)
+    (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a})
+    (p : Surface.Path) (ts : List Surface.Ty) :
+    Check {a // TypeIn ns ps (.app p ts) a} :=
+  match found : ns.typeBindingAt (components p) with
+  | none => nominalType ns ps go p ts
+  | some e => do
+    let ⟨args, hs⟩ ← typeArguments ns ps go ts
+    if ok : Datatype.Source.Arg.Fits args e.params then
+      let a := (Datatype.Source.Arg.expand e args ok).erase Fin.elim0
+      have eq : a = bindingType e args ok := Datatype.Source.Arg.expand_erase e args ok Fin.elim0
+      return ⟨a, eq.symm ▸ TypeIn.binding found hs ok⟩
+    else reject p.root.span s!"wrong argument kinds or arity for {repr (components p)}"
 
 def lowerTypeIn (ns : Namespace) (ps : List String) :
     Nat → (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a}

@@ -15,6 +15,23 @@ variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat} {R : 
   {l : Locals n} {a r : Ty n} {body : Body F r}
   {rows : List (Surface.Pattern × Surface.Expr)} {cs : List (Clause M l a r)}
 
+/-- At any expected type, a flat tuple resolves exactly as a right fold of
+binary tuples. Sharing the original span also preserves diagnostics. -/
+theorem resolve_tuple (R : Resolver M n) (l : Locals n) (s : Surface.Span)
+    (p last : Surface.Pattern) (ps : List Surface.Pattern) (a : Ty n) :
+    R.resolve l ⟨s, .tuple ((p :: ps) ++ [last])⟩ a =
+      R.resolve l ((p :: ps).foldr (fun x y => ⟨s, .tuple [x, y]⟩) last) a :=
+  Proofs.resolve_tuple R l s p last ps a
+
+/-- Both components resolve in the original scope. The combined pattern
+must be linear, and its bindings are threaded by `Pat.matches_pair`. -/
+theorem resolve_pair_iff (R : Resolver M n) (l : Locals n) (s : Surface.Span)
+    {b : Ty n} (p q : Surface.Pattern) (v : {t : Pat M (.prod a b) // t.Linear}) :
+    R.resolve l ⟨s, .tuple [p, q]⟩ (.prod a b) = .ok v ↔
+      ∃ x y, R.resolve l p a = .ok x ∧ R.resolve l q b = .ok y ∧
+        v.val = Pat.pair R.data x.val y.val :=
+  Proofs.resolve_pair_iff R l s p q v
+
 /-- Resolution keeps the order and checks each body in exactly its own pattern scope. -/
 theorem arms_spec (h : R.arms l a r body rows = .ok cs) :
     rows.length = cs.length ∧ ∀ (i : Nat) c, cs[i]? = some c →

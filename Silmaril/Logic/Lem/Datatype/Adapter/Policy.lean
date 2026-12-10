@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Thms
-public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Family
 
 /-! # Shared policy and automatic pattern views for the designated runtime -/
 
@@ -27,6 +26,7 @@ def Prepared.sized (P : Prepared) (ns : Namespace) (p : Surface.Path) : Bool :=
 def Prepared.rules (P : Prepared) (target : Surface.Target) : Rules where
   target
   builtins := P.builtins
+  typeBindings := P.mixedBuiltins
   basis
   declaration := Declaration P
   step := Step P

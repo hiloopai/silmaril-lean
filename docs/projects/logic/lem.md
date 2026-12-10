@@ -138,8 +138,8 @@ On each target the standard linker checks the full [Bool][upbool] (34 jobs),
 library root stops at the module rename in [Basic_classes][basic] on line 7.
 This is a dependency failure for 26 roots. All 12 examples and the
 170 parsed negative snippets also stop in dependencies. Those failures
-do not test the invalid forms in the snippets. The Basic_classes HOL4
-import and Eq class come next. The declaration and instance
+do not test the invalid forms in the snippets. The library can record
+the HOL4 import on line 10. The declaration and instance
 checks in the related developments still need to run together on these files.
 The library inventory contains 251 / 247 candidate bodyless specifications,
 328 / 326 term representations and 35 / 14 backend imports.
@@ -168,7 +168,8 @@ their typed interfaces. These additional experiments have their own
   runtime to the generated OCaml functions with the pinned Zarith and
   string helpers and to independently computed expectations. Inputs stay
   within the machine integer range. These slices omit other declarations
-  and imports. In particular they do not test source number syntax.
+  and ordinary Lem imports. They retain the selected HOL4 and Isabelle
+  theory imports. They do not test source number syntax.
 - `failure` uses unmodified Assert_extra at two result types. The
   [HOL4 helper][hol-fail] returns `ARB`, the [Isabelle helper][isa-fail]
   declares a constant, and OCaml raises. The replay checks OCaml emission
@@ -216,8 +217,11 @@ their typed interfaces. These additional experiments have their own
   [Adapter.hol4_run_iff and Adapter.isabelle_run_iff][targets] identify
   satisfaction of a closed linked claim in the induced target models with
   its runtime Boolean result. No premise asserts the claim is true.
-- Module renames, selected library replacements and Assert_extra's
-  backend imports are retained as metadata jobs. Replacement checks use
+- Module renames, selected library replacements and the theory imports
+  in Assert_extra, Basic_classes, Num and String are retained as metadata
+  jobs. `Declaration.imports_iff` characterizes the selected open imports
+  by exact scope, target and ordered names. The published metadata adds
+  no symbols and the frame is unchanged. Replacement checks use
   the resolved key, scheme and directive operand rules. Foreign text
   supplies no evidence of a definition or of backend agreement.
 - The [initial scalar heads][initial] are unqualified. `Num.natural`,

@@ -37,7 +37,7 @@ theorem arbitrary_sequent (f : Context) (b : Formula) : system.derives [] (.seq 
   apply infer (d := system) (Step.cut [] [.bang .zero] [] [] f [] [] [] f .zero b)
   simpa using And.intro hc (And.intro hz hb)
 
-private theorem useRule {r ps c} (h : Step r ps c) (hr : r ≠ .context4b)
+theorem useRule {r ps c} (h : Step r ps c) (hr : r ≠ .context4b)
     (hp : ∀ p ∈ ps, restricted.derives [] p) : restricted.derives [] c :=
   infer (d := restricted) (r := r) ⟨hr, h⟩ hp
 

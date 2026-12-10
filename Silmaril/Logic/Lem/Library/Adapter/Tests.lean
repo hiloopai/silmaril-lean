@@ -65,9 +65,63 @@ assert at_bool : failwith \"y\"")
 #guard (run .isabelle [failure]).toOption == some [false]
 #guard rejects "assert_extra" "val failwith : string -> bool" "no matching external"
 #guard rejects "assert_extra" "open import {hol} `otherTheory`" "unsupported active backend"
+#guard rejects "string" "open import {hol} `stringTheory` `lemTheory`" "unsupported active backend"
+#guard rejects "num" "open import {hol} `integerTheory`" "unsupported active backend"
+#guard rejects "test" "open import {hol} `ternaryComparisonsTheory`" "unsupported active backend"
+#guard rejects "basic_classes" "open import {hol} `ternaryComparisonsTheory` assert x : LESS"
+  "unbound value"
+
+private def basicImport := ("basic_classes.lem", "open import {hol} `ternaryComparisonsTheory`")
+
+#guard match linkSourcesWith (rules .hol .unit) (Scalar.types .unit) (standard .hol .unit) [basicImport] with
+  | .ok b => match b.development.files.jobs with
+    | [.install _ _ p] => p == importSite
+    | _ => false
+  | .error _ => false
+
+#guard match linkSourcesWith (rules .isabelle .unit) (Scalar.types .unit) (standard .isabelle .unit) [basicImport] with
+  | .ok b => b.development.files.jobs.isEmpty
+  | .error _ => false
+
 #guard rejects "bool" "declare {hol} rename module = foo declare {hol} rename module = bar" "duplicate"
 #guard rejects "string" "val stringLength : string -> nat
   declare hol target_rep function stringLength x y = `LENGTH`" "invalid library representation"
+
+-- Obtain the preceding scope from the actual installation job.
+private def printerSite (t : Surface.Target) (k : Scalar.Number) : Option (Scope × Surface.Decl) := do
+  let target := if t == .hol then "hol" else "isabelle"
+  let ty := k.name
+  let text := (if k == .nat then "" else "type " ++ ty ++ "\n") ++
+    s!"val {ty}FromNumeral : numeral -> {ty}\ndeclare {target} target_rep function {ty}FromNumeral x = (``x : {ty})"
+  let some b := (linkSourcesWith (rules t .unit) (Scalar.types .unit) (standard t .unit) [("num.lem", text)]).toOption | none
+  b.development.files.jobs.findSome? fun
+    | .install s d _ => if d.val matches .directive (.termRep ..) then some (s, d) else none
+    | _ => none
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  [Scalar.Number.nat, .natural, .int, .integer].all fun k =>
+    (printerSite t k).any fun (s, d) => numeralPrinter t s d (.scalar (.fromNumeral k))
+
+private def printerMisses : Bool := Id.run do
+  let some (s, d) := printerSite .hol .nat | return false
+  let e := Symbol.scalar (.fromNumeral .nat)
+  if numeralPrinter .isabelle s d e || numeralPrinter .ocaml s d e ||
+      numeralPrinter .hol s d (.scalar (.fromNumeral .natural)) ||
+      numeralPrinter .hol {s with path := ["Other"]} d e ||
+      numeralPrinter .hol {s with exports := .mk [] [] []} d e then return false
+  let some f := (Surface.parseFileNamed "num.lem" "val natFromNumeral : nat -> nat").toOption | return false
+  let [fake] := f.decls | return false
+  let wrong := {s.exports.symbols with sources := [(e.key, fake.val)]}
+  if numeralPrinter .hol {s with exports := .table [] [] [] wrong} d e then return false
+  for rhs in ["x = (``x : bool)", "x = (``y : nat)", "x = (`other` x : nat)",
+              "x = (x : nat)", "x y = (``x : nat)", "x = (``x x : nat)", "x = (``A.x : nat)"] do
+    let text := "declare hol target_rep function natFromNumeral " ++ rhs
+    let some f := (Surface.parseFileNamed "num.lem" text).toOption | return false
+    let [d] := f.decls | return false
+    if numeralPrinter .hol s d e then return false
+  return true
+
+#guard printerMisses
 
 -- Misleading backend text is stored as an obligation and cannot change an equation.
 private def dubious := ("bool.lem", "

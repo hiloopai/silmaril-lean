@@ -1,0 +1,90 @@
+module
+
+public import Silmaril.Logic.Lem.Recursion.Spine.Source
+public import Silmaril.Logic.Lem.Recursion.Targets.Defs
+public import Silmaril.Logic.Lem.Development.Source.Thms
+
+/-! # Target equations in the declared argument order -/
+
+@[expose] public section
+
+namespace Silmaril.Logic.Lem.Recursion.Spine
+
+open Core Indreln.Binders
+open Directives.Inline (shift)
+
+variable {n : Nat} {F : Fragment} {a t : Ty n}
+
+/-- Remove just the focused argument. All other quantification
+is represented by equality at a (possibly higher-order) function type. -/
+def Focus.rest : {t : Ty n} → Focus a t → Ty n
+  | _, .here b => b
+  | _, .next b r => .arr b r.rest
+
+def Focus.fill {d : Nat} {Γ : Ctx n d} : {t : Ty n} → (p : Focus a t) →
+    Term F Γ (.list a) → Term F Γ t → Term F Γ p.rest
+  | _, .here _, xs, f => .app f xs
+  | _, .next b r, xs, f =>
+    .lam (r.fill (rename (shift Γ b) xs) (.app (rename (shift Γ b) f) (.var 0)))
+
+inductive Arm where
+  | nil | cons
+
+def Arm.type (a b : Ty n) : Arm → Ty n
+  | .nil => b
+  | .cons => .arr a (.arr (.list a) b)
+
+namespace Arms
+
+variable (e : Arms F a t) (l : Hom Lists.fragment F)
+
+def sides (j : Arm) :
+    let T := Term (F.sum (decl t)) Fin.elim0 (j.type a e.pos.rest)
+    T × T :=
+  match j with
+  | .nil =>
+    let xs := (Lists.nil a).map (l.comp Hom.left)
+    (e.pos.fill xs (self t), e.pos.fill xs e.nil)
+  | .cons =>
+    let xs : Term (F.sum (decl t)) (stepCtx a) (.list a) :=
+      .app (.app ((Lists.cons a).map (l.comp Hom.left)) (.var 1)) (.var 0)
+    (.lam (.lam (e.pos.fill xs (self t))), .lam (.lam (e.pos.fill xs e.cons)))
+
+def hol (j : Arm) := ToHOL.equation (e.sides l j).1 (e.sides l j).2
+
+def isabelle (j : Arm) := ToIsabelle.comparison (e.sides l j).1 (e.sides l j).2
+
+open HOL4.FromLem
+
+def hol4 {O : HOL4.TypeOps} {H : HOL4.Signature O} {B : Library O}
+    (L : Link B (F.sum (decl t)) H) (j : Arm) (σ : Fin n → HOL4.Ty O 0) : HOL4.Sentence H :=
+  .eq ((closed L (e.sides l j).1).subst σ) ((closed L (e.sides l j).2).subst σ)
+
+/-- Simultaneous satisfaction of the equations with the *original*
+recursive references, in each of the three existing target semantics. -/
+def Targets {I : TypeModel} (N : Model (F.sum (decl t))) : Prop :=
+  (∀ j, ToHOL.family.holds ⟨I, N⟩ (e.hol l j)) ∧
+  (∀ j, ToIsabelle.family.holds ⟨I, N⟩ (e.isabelle l j)) ∧
+  ∀ (O : HOL4.TypeOps) (H : HOL4.Signature O) (B : Library O) (L : Link B (F.sum (decl t)) H),
+    B.Separated → Function.Injective L.name →
+    ∃ X : HOL4.Model H, HOL4.FromLem.Standard B X.families ∧ Agrees L N X ∧
+      ∀ j σ, (HOL4.room H).Sat (.mk X) (e.hol4 l L j σ)
+
+end Arms
+variable {w : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding}
+
+/-- Scope and rank-one typing of the arms in the installed world. -/
+def Origin.Forms (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme) : Prop :=
+  Elaboration.Lowers (o.world u) s.visible o.sig.params [] Fin.elim0
+    (o.split.rhs o.split.base).val o.sig.result o.arms.nil.erase ∧
+  Elaboration.Lowers (o.world u) s.visible o.sig.params [o.split.tl, o.split.hd] (stepCtx o.elt)
+    (o.split.rhs o.split.step).val o.sig.result o.arms.cons.erase
+
+def Realized (s : Elaboration.Scope) (bs : List Source.Binding) (after : Elaboration.Frame) : Prop :=
+  ∃ (w : Elaboration.World) (b : Source.Binding) (o : Origin w s b)
+    (u : Elaboration.Body w.frag o.sig.scheme), bs = [b] ∧ after = (o.world u).frame ∧
+    o.Forms u ∧ Nonempty (Compiled o.arms) ∧ o.arms.Implements w.data w.lists u ∧
+    letI := w.types
+    o.arms.Valid (o.world u).runtime ∧ o.arms.Targets w.lists (o.world u).runtime
+
+end Silmaril.Logic.Lem.Recursion.Spine

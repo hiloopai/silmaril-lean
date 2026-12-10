@@ -7,7 +7,7 @@ one boxed value and leaves the world in the store. The correspondence covers
 every successful final store, even with nested mutually recursive CFGs and
 partial, stateful, nondeterministic instructions.
 
-The new code is in `Silmaril.Calculi.ForspControlCategory`. The
+The bridge is in `Silmaril.Calculi.ForspControlCategory`. The
 [original compiler guide](../../../docs/projects/compilers/forsp-control.md)
 describes the library words, closures and register effects.
 
@@ -109,8 +109,10 @@ uses the entire register file as the world. The result holds for any
 `Option` value algebra. First-match lookup, backward jumps and overwrites
 are preserved without freshness assumptions. Reflection of graph equations
 and refinements requires injective external label numbering. The
-[RTL/SSA normalization and institutional square](../../../docs/projects/compilers/rtl-ssa-adequacy.md)
-is a separate comparison.
+[normalized compiler](Normalized/README.md) takes a different route via
+the admitted positional λSSA graph. Its world is the primitive state.
+It supports nondeterministic operations and typed input records, and
+observes the exit and payload without the final register file.
 
 ## Limits and checks
 
@@ -118,8 +120,8 @@ Absence of success does not distinguish a fault, a blocked instruction
 or an infinite run. No theorem equates the full trees, compares transition
 counts or proves contextual equivalence in unrestricted Forsp. There is no
 converse here for the simple Boolean expression language, the let calculi
-or the separate structured RTL loop compiler. Typed syntax, arbitrary
-target profiles and the C interpreter are outside this comparison.
+or the separate structured RTL loop compiler. The target is untyped Forsp. Unrestricted
+target models and the C interpreter are outside this comparison.
 
 The [examples](Examples/Thms.lean) exercise both branches of a two-port
 pipeline, a changed world and a preserved ambient input. They prove a
@@ -128,6 +130,7 @@ show strict refinement due solely to nondeterministic world changes and
 exhibit the failure of equation reflection when exit numbers collide.
 
 Run from the repository root with the pinned Lean toolchain and dependencies.
+The [normalized compiler](Normalized/README.md#checks) has a separate test root.
 
 ```sh
 lake build --wfail +Silmaril.Calculi.ForspControlCategory.Examples.Thms
