@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Resolution.Thms
+public import Silmaril.Logic.Lem.TupleShape.Defs
 
 /-! # Tuple arities during Lem dictionary search
 
@@ -14,22 +15,7 @@ open Core
 
 variable {F : Fragment} {n : Nat}
 
-/-- This spelling is outside the Lem identifier grammar. -/
-def tupleHead (k : Nat) : TypeCtor := ⟨[], "#tuple", k, 0⟩
-
-def tuple (ts : List (Ty n)) : Ty n :=
-  match ts with
-  | [a, b] => .prod a b
-  | ts => .named (tupleHead ts.length) Fin.elim0 ts.get
-
-/-- Can the grouping be recovered from this Core type alone? Also
-exclude a collision with a private search head. -/
-def clear : Ty n → Bool
-  | .prod _ (.prod ..) => false
-  | .prod a b | .arr a b => clear a && clear b
-  | .list a => clear a
-  | .named c _ ts => c.name != "#tuple" && (List.ofFn fun i => clear (ts i)).all id
-  | _ => true
+export TupleShape (tupleHead tuple clear)
 
 /-- Only used on instance heads, which the source reader requires
 to be flat. Preserve the written permutation of their parameters. -/
@@ -37,9 +23,13 @@ def components : Ty n → List (Ty n)
   | .prod a b => a :: components b
   | t => [t]
 
+def indexHead (a : Ty n) : Ty n :=
+  if a matches .prod .. then tuple (components a) else a
+
 def index (r : Profile) : Profile :=
-  let a := r.spec.plain.body
-  { r with spec.plain.body := if a matches .prod .. then tuple (components a) else a }
+  { r with spec.plain.body := indexHead r.spec.plain.body }
+
+def carrier (g : Goal n) : Goal n := ⟨g.cls, TupleShape.lower g.arg⟩
 
 def origins (F : Fragment) : Fragment := ⟨fun _ => Entry F⟩
 
@@ -50,13 +40,13 @@ def indexed (r : Entry F) (h : (index r.profile).Valid) : Entry (origins F) :=
 inductive Table : List (Entry F) → List (Entry (origins F)) → Prop where
   | nil : Table [] []
   | cons (r : Entry F) (valid : (index r.profile).Valid) {rs keys} :
-      (r.profile.tupleArity.isSome || clear r.profile.spec.plain.body) →
+      TupleShape.Ordinary r.profile.spec.plain.body →
       Table rs keys → Table (r :: rs) (indexed r valid :: keys)
 
 def table : (rs : List (Entry F)) → Option {keys // Table rs keys}
   | [] => some ⟨[], .nil⟩
   | r :: rs => do
-    if h : (r.profile.tupleArity.isSome || clear r.profile.spec.plain.body) ∧ (index r.profile).Valid then
+    if h : TupleShape.Ordinary r.profile.spec.plain.body ∧ (index r.profile).Valid then
       let ⟨keys, hk⟩ ← table rs
       return ⟨indexed r h.2 :: keys, .cons r h.2 h.1 hk⟩
     else none
