@@ -22,6 +22,27 @@ theorem checkedStandardLiteral {w : World} (hr : w.rules = some plan.rules) (hd 
     Literal (w.runtimeAt (hd.trans plan.scalars.eq_types.symm)) Γ node a u.term :=
   checkedLiteralIn hr (hd.trans plan.scalars.eq_types.symm) u lit (standardLiteral plan lit)
 
+/-- A checked number comes from the class rule in some preceding world.
+The mapped term retains that selection even after an override. -/
+theorem checkedStandardNumeral {ns ps ls Γ a} {z : World} (hr : z.rules = some plan.rules) {raw k}
+    (u : Checked z ns ps ls Γ (.lit (.num raw k)) a) :
+    ∃ (v : World) (f : Extension v z) (b : Term v.frag Γ a), u.term = b.map f.hom ∧
+      Classes.Adapter.ExpressionRule v.frame ns ps ls Γ (.lit (.num raw k)) a b :=
+  Proofs.checkedStandardNumeral plan hr u
+
+open Classes.Adapter in
+/-- Recover the inventory, dictionary insertion and exact payload at the
+same runtime frame. Apply `Classes.Adapter.Converted.denotes` there
+and `Extension.runtimeAt_reduct` for the subsequent files. -/
+theorem numeralOrigin {w : Frame} {ns ps ls Γ a b} {raw k}
+    (h : ExpressionRule w ns ps ls Γ (.lit (.num raw k)) a b) :
+    ∃ (v : World) (p : Rules) (hr : v.rules = some p) (m : NoteMap Note p.Note)
+      (base : TypeModel) (hd : v.types = Scalar.types base) (lib : Imports base v hd)
+      (same : w = v.frame),
+      Converted (inventory ((v.notesFor hr).filterMap m.get?) ns).context ns lib
+        (dictionaries ls Γ) k (cast (congrArg (fun f : Frame => Term f.frag Γ a) same) b) :=
+  Proofs.numeralOrigin h
+
 /-- Recover the native equation of a primitive import, including through
 a public re-export. The job must publish a value immediately. -/
 theorem standardShallow {ss path s span x ascii ty} {e : Symbol} (d : Standard.Linked t ss)

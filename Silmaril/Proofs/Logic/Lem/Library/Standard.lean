@@ -31,7 +31,7 @@ variable {w : Frame} {ns : Namespace} {ps ls : List String}
   {l : Surface.Literal} {cs : List (Premise w.frag ps)}
 
 private theorem noClass (lit : reserved (.lit l) = true)
-    (cls : (Classes.Adapter.rules t).expression w ns ps ls Γ (.lit l) a b) : False := by
+    (cls : Classes.Adapter.ExpressionRule w ns ps ls Γ (.lit l) a b) : False := by
   cases cls with
   | numeral => cases lit
   | mk w hr m h =>
@@ -58,6 +58,27 @@ private theorem numericLiteral
       congrArg (fun sizes => Ty.named Numeric.bitHead sizes (fun _ => .bool)) (funext fun i => i.elim0)
     exact ⟨hd, bitLiteral hd value eq (bitAt hv hd (fun δ ρ => heq_of_eq (law δ ρ)))⟩
 
+private theorem literalCases
+    (rule : plan.rules.expression w ns ps ls Γ (.lit l) a b ∨
+      ∃ cs, plan.rules.step w ns ps ls Γ (.lit l) a b cs) :
+    (rules t plan.types).expression w ns ps ls Γ (.lit l) a b ∨
+      Classes.Adapter.ExpressionRule w ns ps ls Γ (.lit l) a b := by
+  rcases rule with h | ⟨cs, h⟩
+  -- Split direct and premise-based rules independently of their order in
+  -- the union. The scalar equation passes through unchanged.
+  repeat' first
+    | exact .inl h
+    | exact .inr h
+    | exact False.elim h
+    | change _ ∨ _ at h
+      rcases h with h | h
+  all_goals solve
+    | cases h
+    | exact .inl (numericLiteral plan h)
+    | exact (noPattern plan h).elim
+    | cases h with | split _ bad => cases bad
+    | cases h.1
+
 theorem standardLiteral {node} (lit : reserved node = true) :
     GovernedLiteral plan.rules plan.types node := by
   have form : ∃ l, node = .lit l := by
@@ -66,20 +87,43 @@ theorem standardLiteral {node} (lit : reserved node = true) :
     | _ => cases lit
   obtain ⟨l, rfl⟩ := form
   intro w ns ps ls Γ a b rule
-  rcases rule with h | ⟨cs, h⟩
-  -- Split direct and premise-based rules independently of their order in
-  -- the union. The scalar equation passes through unchanged.
-  repeat' first
-    | exact h
-    | exact False.elim h
-    | change _ ∨ _ at h
-      rcases h with h | h
-  all_goals solve
-    | cases h
-    | exact numericLiteral plan h
-    | exact (noClass lit h).elim
-    | exact (noPattern plan h).elim
-    | cases h with | split _ bad => cases bad
-    | cases h.1
+  exact (literalCases plan rule).resolve_right (noClass lit)
+
+private theorem numeralRule {raw k}
+    (rule : plan.rules.expression w ns ps ls Γ (.lit (.num raw k)) a b ∨
+      ∃ cs, plan.rules.step w ns ps ls Γ (.lit (.num raw k)) a b cs) :
+    Classes.Adapter.ExpressionRule w ns ps ls Γ (.lit (.num raw k)) a b := by
+  rcases literalCases plan rule with ⟨_, bad⟩ | h
+  · cases bad
+  · exact h
+
+open Classes.Adapter in
+theorem numeralOrigin {raw k}
+    (h : ExpressionRule w ns ps ls Γ (.lit (.num raw k)) a b) :
+    ∃ (v : World) (p : Rules) (hr : v.rules = some p) (m : NoteMap Note p.Note)
+      (base : TypeModel) (hd : v.types = Scalar.types base) (lib : Imports base v hd)
+      (same : w = v.frame),
+      Converted (inventory ((v.notesFor hr).filterMap m.get?) ns).context ns lib
+        (dictionaries ls Γ) k (cast (congrArg (fun f : Frame => Term f.frag Γ a) same) b) := by
+  cases h with
+  | numeral v hr m lib ok => exact ⟨v, _, hr, m, _, _, lib, rfl, ok⟩
+  | mk _ _ _ law =>
+    obtain ⟨_, _, _, resolved, _⟩ := law
+    cases resolved
+
+theorem checkedStandardNumeral {z : World} (hr : z.rules = some plan.rules) {raw k}
+    (u : Checked z ns ps ls Γ (.lit (.num raw k)) a) :
+    ∃ (v : World) (f : Extension v z) (b : Term v.frag Γ a), u.term = b.map f.hom ∧
+      Classes.Adapter.ExpressionRule v.frame ns ps ls Γ (.lit (.num raw k)) a b := by
+  obtain ⟨u, hu⟩ := u
+  dsimp only
+  generalize he : u.erase = code at hu
+  cases hu with
+  | adapter v f r b hr' proof =>
+    cases Option.some.inj (hr'.symm.trans (f.rules_eq.symm.trans hr))
+    exact ⟨v, f, b, Term.erase_injective he, numeralRule plan (.inl proof)⟩
+  | step v f r b cs hr' proof _ =>
+    cases Option.some.inj (hr'.symm.trans (f.rules_eq.symm.trans hr))
+    exact ⟨v, f, b, Term.erase_injective he, numeralRule plan (.inr ⟨cs, proof⟩)⟩
 
 end Silmaril.Logic.Lem.Library.Adapter.Proofs
