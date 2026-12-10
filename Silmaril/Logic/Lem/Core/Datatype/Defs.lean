@@ -61,7 +61,18 @@ abbrev Base := {i : D.Index // (D.ctor i).children = 0}
 
 def base? : Option D.Base :=
   let candidates := (List.finRange D.ctors.length).find? (fun i => (D.ctor i).children == 0)
-  candidates.attach.map (fun ⟨i, h⟩ => ⟨i, by have e := List.find?_some h; exact eq_of_beq e⟩)
+  candidates.attach.map fun ⟨i, h⟩ =>
+    ⟨i, by have e := List.find?_some h; exact eq_of_beq e⟩
+
+/-- Local checks independent of the surrounding module namespace. -/
+structure Checked where
+  base : D.Base
+  uniqueNames : (D.ctors.map Constructor.name).Nodup
+
+def check? : Option D.Checked :=
+  if h : (D.ctors.map Constructor.name).Nodup then
+    D.base?.map fun i => ⟨i, h⟩
+  else none
 
 def point (i : D.Base) (δ : TyEnv D.params) : D.Tree δ :=
   D.node i.val (fun j => (δ ((D.ctor i.val).fields.get j)).point)

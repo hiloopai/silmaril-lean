@@ -14,6 +14,11 @@ variable (D : Decl) {δ : TyEnv D.params} {B : Type}
 theorem base_iff (δ : TyEnv D.params) : D.base?.isSome ↔ Nonempty (D.Tree δ) :=
   Proofs.base_iff D δ
 
+theorem check_iff (δ : TyEnv D.params) :
+    D.check?.isSome ↔ (D.ctors.map Constructor.name).Nodup ∧ Nonempty (D.Tree δ) := by
+  unfold check?
+  split <;> simp [*, D.base_iff δ]
+
 theorem realizes_install (i : D.Base) (I : TypeModel) : D.Realizes (D.install i I) := by
   intro δ
   rw [install, TypeModel.bind_self]
