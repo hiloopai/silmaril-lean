@@ -1689,14 +1689,14 @@ mod tests {
     fn package_project_docs_copies_markdown_and_blocks_escapes() {
         let proj = tempfile::tempdir().unwrap();
         let out = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(proj.path().join("docs/projects/rvsdg")).unwrap();
+        std::fs::create_dir_all(proj.path().join("docs/projects/compilers/rvsdg")).unwrap();
         std::fs::write(
             proj.path().join("docs/projects/README.md"),
-            "# Index\n[RVSDG](rvsdg/overview.md)\n[Root](../../README.md)\n[Escape](../../../secret.md)\n",
+            "# Index\n[RVSDG](compilers/rvsdg/overview.md)\n[Root](../../README.md)\n[Escape](../../../secret.md)\n",
         )
         .unwrap();
         std::fs::write(
-            proj.path().join("docs/projects/rvsdg/overview.md"),
+            proj.path().join("docs/projects/compilers/rvsdg/overview.md"),
             "# RVSDG\n",
         )
         .unwrap();
@@ -1721,7 +1721,7 @@ mod tests {
         assert!(out.path().join("_docs/projects/README.md").is_file());
         assert!(
             out.path()
-                .join("_docs/projects/rvsdg/overview.md")
+                .join("_docs/projects/compilers/rvsdg/overview.md")
                 .is_file()
         );
         assert!(out.path().join("_docs/projects/arch.png").is_file());

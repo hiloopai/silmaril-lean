@@ -57,7 +57,7 @@ const ProjectDocs = (() => {
     return count === 0 ? base : `${base}-${count}`;
   }
 
-  // Normalize a relative path against a base directory (e.g. "projects/rvsdg/README.md" + "../ssa.md" -> "projects/ssa.md").
+  // Normalize a relative path against a base directory (e.g. "projects/compilers/rvsdg/README.md" + "../ssa.md" -> "projects/compilers/ssa.md").
   // Returns `{ kind: "docs", docPath, repoPath }` when the target stays inside `docs/`,
   // `{ kind: "repo", docPath: null, repoPath }` when it climbs out of `docs/` into the repository root,
   // or `null` when it climbs above the repository root or contains hidden/invalid segments.
