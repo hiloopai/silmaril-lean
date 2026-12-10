@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Numeric.Superaccumulator.Buffered.Defs
-public import Silmaril.Numeric.Superaccumulator.Overlap.Packed.Defs
+public import Silmaril.Numeric.Superaccumulator.Overlap.Transfer.Defs
 
 /-! # Two-level binary64 sums with local transfers into overlapping chunks -/
 
@@ -19,10 +18,10 @@ def deposit3 : List ℤ → ℕ → ℤ → ℤ → ℤ → List ℤ
   | cs, _, _, _, _ => cs
 
 /-- One nonempty batch consumes one carry-budget slot and accounts for
-`b.used` original inputs. Only the local split (at most 96 bits) is formed. -/
+`b.used` original inputs. Mask before shifting to avoid forming a wide subtotal. -/
 def transfer (s : Block) (i : ℕ) (b : Batch) : Block :=
   let a := prepare s
-  let t := b.limbs i (keyShift i % 32)
+  let t := Transfer.digits b i (keyShift i % 32)
   let sign := Superaccumulator.Overlap.signed (negative i)
   ⟨deposit3 a.chunks (keyShift i / 32) (sign t.lo) (sign t.mid) (sign t.hi),
    s.count + b.used, a.pending + 1⟩

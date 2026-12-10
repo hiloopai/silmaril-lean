@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.Numeric.Superaccumulator.Buffered.Overlap.Defs
-import Silmaril.Numeric.Superaccumulator.Buffered.Thms
-import Silmaril.Numeric.Superaccumulator.Overlap.Thms
+import Silmaril.Numeric.Superaccumulator.Overlap.Transfer.Thms
 import Mathlib.Tactic.Ring
 
 /-! # Signed limb placement, word safety and the magnitude of a batch -/
@@ -16,24 +15,19 @@ open Silmaril.Numeric.Superaccumulator.Buffered Silmaril.Numeric.Superaccumulato
 
 variable {i f : ℕ} {b : Batch} {s : Block}
 
-set_option exponentiation.threshold 2045 in
+/-- Read the magnitude invariant of the shared transfer into an empty sink. -/
 theorem batch_bound (hb : b.Rep i f) (he : exponent i ≠ 2047) :
     within (b.grid i) (b.used * maxTerm) := by
-  have hm : b.coefficient i ≤ b.used * (2 ^ 53 - 1) := calc
-    _ ≤ b.used * (2 ^ 52 - 1 + leading i) := coefficient_le hb
-    _ ≤ _ := Nat.mul_le_mul_left _ (by unfold leading; split <;> omega)
-  have hs : (2 : ℕ) ^ keyShift i ≤ 2 ^ 2045 :=
-    Nat.pow_le_pow_right (by decide) (keyShift_le he).1
-  have h := Nat.mul_le_mul hm hs
-  rw [Nat.mul_assoc] at h
-  have hv : (b.coefficient i : ℤ) * 2 ^ keyShift i ≤ b.used * maxTerm := by
-    have hz := Int.ofNat_le.mpr h
-    simpa only [maxTerm, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using hz
-  have hz : (0 : ℤ) ≤ (b.coefficient i : ℤ) * 2 ^ keyShift i := by positivity
-  unfold within Batch.grid align
-  split
-  · rw [neg_mul]; omega
-  · omega
+  have hc : empty.count + b.used ≤ capacity := by
+    simpa [empty] using hb.1.trans (show limit ≤ capacity by decide)
+  obtain ⟨hv, hz⟩ := Transfer.transfer_spec (a := {}) hb he empty_valid hc
+  have h₀ : ({} : Packed.Acc).read = {} := by decide +kernel
+  rw [h₀, Silmaril.Numeric.Superaccumulator.empty_merge] at hz
+  have hm := hv.magnitude
+  change within (Transfer.transfer {} i b).read.total
+    ((Transfer.transfer {} i b).read.count * maxTerm) at hm
+  rw [hz] at hm
+  exact hm
 
 theorem limbs_exact (hb : b.Rep i f) :
     let t := b.limbs i (keyShift i % 32)
@@ -50,47 +44,21 @@ theorem limbs_exact (hb : b.Rep i f) :
   · rw [← h]
     ring
 
-private theorem deposit_spec (cs : List ℤ) (j : ℕ) (l m h : ℤ) (p : ℕ)
-    (hj : j + 2 < cs.length) (hb : bounded cs (room p))
-    (hl : within l (radix - 1)) (hm : within m (radix - 1)) (hh : within h (radix - 1)) :
-    let ds := deposit3 cs j l m h
-    ds.length = cs.length ∧ bounded ds (room (p + 1)) ∧
-      value ds = value cs + radix ^ j * (l + radix * (m + radix * h)) := by
-  have keep {v} (hv : within v (room p)) : within v (room (p + 1)) := by
-    unfold within room at *
-    omega
-  have grow {v d} (hv : within v (room p)) (hd : within d (radix - 1)) :
-      within (v + d) (room (p + 1)) := by
-    unfold within room radix at *
-    omega
+/-- The fused traversal changes exactly the same digits as the two deposits. -/
+private theorem deposit3_eq_inject (cs : List ℤ) (j : ℕ) (neg : Bool) (t : Limbs)
+    (hj : j + 2 < cs.length) :
+    deposit3 cs j (signed neg t.lo) (signed neg t.mid) (signed neg t.hi) =
+      Transfer.inject cs j neg t := by
   induction j generalizing cs with
   | zero =>
     match cs with
     | [] | [_] | [_, _] => simp at hj
-    | a :: b :: c :: cs =>
-      refine ⟨rfl, ?_, ?_⟩
-      · intro v hv
-        simp only [deposit3, List.mem_cons] at hv
-        rcases hv with rfl | rfl | rfl | hv
-        · exact grow (hb a (by simp)) hl
-        · exact grow (hb b (by simp)) hm
-        · exact grow (hb c (by simp)) hh
-        · exact keep (hb v (by simp [hv]))
-      · simp only [deposit3, value, pow_zero]
-        ring
+    | _ :: _ :: _ :: _ => simp [deposit3, Transfer.inject, deposit]
   | succ j ih =>
     cases cs with
     | nil => simp at hj
     | cons a cs =>
-      obtain ⟨hn, hd, hv⟩ := ih cs (by simp at hj; omega) (fun v h => hb v (by simp [h]))
-      refine ⟨by simp [deposit3, hn], ?_, ?_⟩
-      · intro v hm
-        rw [deposit3] at hm
-        rcases List.mem_cons.mp hm with rfl | hm
-        · exact keep (hb _ (by simp))
-        · exact hd v hm
-      · simp only [deposit3, value, hv, pow_succ]
-        ring
+      simp only [deposit3, ih cs (by simp at hj; omega), Transfer.inject, deposit]
 
 private theorem prepare_spec (h : Valid s) :
     Valid (prepare s) ∧ (prepare s).pending < budget ∧
@@ -100,24 +68,30 @@ private theorem prepare_spec (h : Valid s) :
   · exact ⟨(normalize_spec h).1, by simp [normalize, budget], (normalize_spec h).2.2⟩
   · exact ⟨h, by have := h.pending; omega, rfl⟩
 
+private theorem chunks_eq (hs : Valid s) (he : exponent i ≠ 2047) :
+    (transfer s i b).chunks = Transfer.inject (prepare s).chunks (keyShift i / 32)
+      (negative i) (Transfer.digits b i (keyShift i % 32)) := by
+  apply deposit3_eq_inject
+  rw [(prepare_spec hs).1.length]
+  have := (keyShift_le he).1
+  unfold width
+  omega
+
+theorem packed_transfer_eq {a : Packed.Acc} (ha : Valid a.block)
+    (he : exponent i ≠ 2047) (hn : b.used ≠ 0) :
+    Transfer.transfer a i b = ⟨transfer a.block i b, a.summary.merge (.finite (negative i))⟩ := by
+  simp only [Transfer.transfer, hn, ↓reduceIte, ← chunks_eq ha he]
+  rfl
+
 theorem transfer_spec (hs : Valid s) (hb : b.Rep i f) (he : exponent i ≠ 2047)
     (hc : s.count + b.used ≤ capacity) :
     Valid (transfer s i b) ∧ value (transfer s i b).chunks = value s.chunks + b.grid i := by
   obtain ⟨ha, hp, hv⟩ := prepare_spec hs
-  have hi : keyShift i / 32 + 2 < (prepare s).chunks.length := by
-    rw [ha.length]
-    have := (keyShift_le he).1
-    unfold width
-    omega
-  have delta {d : ℕ} (h : d < 2 ^ 32) : within (signed (negative i) d) (radix - 1) := by
-    unfold within signed radix
-    split <;> omega
-  obtain ⟨hl, hm, hh, _⟩ := limbs_spec hb (Nat.mod_lt (keyShift i) (by decide : 0 < 32))
-  obtain ⟨hn, hd, hz⟩ := deposit_spec _ _ _ _ _ _ hi ha.digits (delta hl) (delta hm) (delta hh)
-  have val : value (transfer s i b).chunks = value s.chunks + b.grid i := by
-    simp only [transfer, hz, hv, limbs_exact hb]
-  refine ⟨⟨hn.trans ha.length, hc, hp, hd, ?_⟩, val⟩
-  rw [val]
+  obtain ⟨_, hn, hd, hz⟩ := Transfer.inject_spec hb he ha hp
+  rw [← chunks_eq hs he] at hn hd hz
+  rw [hv] at hz
+  refine ⟨⟨hn, hc, hp, hd, ?_⟩, hz⟩
+  rw [hz]
   have := batch_bound hb he
   have := hs.magnitude
   simp only [transfer, Nat.cast_add, add_mul, within] at *
