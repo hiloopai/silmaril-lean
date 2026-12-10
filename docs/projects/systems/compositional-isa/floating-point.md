@@ -151,7 +151,7 @@ claim of complete conformance.
 | Required character conversions (§5.12) | Exact scientific literal input | [Binary64 decimal text][decimal] is separate. General decimal and hexadecimal character sequences in both directions remain open. |
 | Recommended extrema (§9.6) | Open | [Std.minMax][isa] distinguishes 2019 minimum/maximum and minimumNumber/maximumNumber from the 2008 and x86 rules. Magnitude variants also need implementation. |
 | Recommended dynamic rounding controls (§9.3) | Explicit mode arguments only | [Environment][env] stores a direction. The scalar operators do not consult ambient state. |
-| Other recommended operations (clause 9) | Open | Elementary functions including reciprocal square root, reductions, augmented arithmetic and NaN payload operations lack a general Std/Binary interface. Raw bits expose payloads. |
+| Other recommended operations (clause 9) | Open | Elementary functions including reciprocal square root, reductions, augmented arithmetic and NaN payload operations lack a general Std/Binary interface. [Libm][libm] specifies some binary64 functions. Raw bits expose payloads. |
 
 Decimal-only operations such as quantize and sameQuantum belong with decimal
 arithmetic. Language-level expression evaluation, alternate exception handling
@@ -161,12 +161,14 @@ and reproducibility rules are outside this scalar API.
 
 | Area | Reusable implementation or proof | Remaining work |
 | --- | --- | --- |
-| Binary representations | `Binary F` with `Binary16/32/64/128`, `BFloat16`, `Float8E5M2` as definitional aliases. `Binary32.equivF32` and `Binary64.equivF64` have both inverse laws. | Extended formats with explicit integer bits and different special encodings need separate carriers. |
-| Decimal and exact numbers | [Dyadic interpretation][exact], [binary64 decimal text][decimal] and [binary64 quantization error][quant] within an adjacent finite bracket. `Std.RoundSpec` works over ordered fields with floor, including the reals. | Decimal32/64/128 arithmetic, cohorts and interchange codecs. Connect the separate exact dyadic/decimal development to rational and real values. No general equality to the older binary64 rounder here. |
-| Quantized scalars | [LowPrecision][low] has F16, BF16, E5M2, E4M3FN, both FNUZ variants and E2M1. [Casts][casts] distinguishes default overflow and finite saturation, including a missing NaN result for E2M1. | Prove carrier and cast agreement, then add policy-specific operators for non-IEEE encodings. Block scales, packed tensors and vendor accumulation rules are separate. |
+| Binary representations | `Binary F` with `Binary16/32/64/128`, `BFloat16`, `Float8E5M2` as definitional aliases. `Binary32.equivF32` and `Binary64.equivF64` have both inverse laws. | Use a separate carrier for explicit integer bits, as in [X87Extended80][extended]. |
+| Decimal and exact numbers | [Exact dyadics and finite decimals][values] have rational and real value maps. [Decimal32/64/128][decfp] model cohorts and single rounding. [Legacy dyadic interpretation][exact] and [binary64 decimal text][decimal] are separate. | Decimal arithmetic, BID/DPD interchange codecs and cross-radix conversion laws. |
+| Precision | [Packed error bound][prec] for in-range nearest-even rational conversion. For finite binary64 operands, the product is exact in binary128 and conversion back agrees with direct multiplication on bits and flags. [Legacy binary64 quantization][quant] uses an adjacent finite bracket. | Extend error bounds to directed modes and composed operations. The product theorem does not justify arbitrary double rounding. |
+| Quantized scalars | [LowPrecision][low] has F16, BF16, E5M2, E4M3FN, both FNUZ variants and E2M1. [Casts][casts] distinguishes default overflow and finite saturation, including a missing NaN result for E2M1. [FixedPoint][fixed] covers Q-format words and rescaling. | Prove carrier and cast agreement, then add policy-specific operators for non-IEEE encodings. Block scales, packed tensors and vendor accumulation rules are separate. |
 | Policies and value spaces | The two `*_opSpec_iff` laws fix NaNs and tininess. [Numeric.Float][profiles] models flushing, flags and architecture choices. [CoreFloat][core] relates Lean's builtins to legacy carriers with NaN canonicalization. | Other typed policies, canonical-NaN quotient, no-NaN and finite subtypes, maps and inverse laws. Arithmetic may leave a subtype. Signaling flags and payload-sensitive policies may fail to descend to a quotient. |
-| Integers and boxing | [`nat32_toRat`][nat] assumes `n < 2^24`. [JSON integer profiles][json] distinguish the safe range from exact representability. [RV register boxing][rvbox] inserts high ones and checks them on reads. | Generic precision/range proofs and a tagged binary64 quiet-NaN codec for 48-bit integers. RV single-in-double boxing has a different contract. |
-| x86 and x87 | [`addss_value_std`][addss] covers finite inputs with DAZ clear, FZ inactive and no exponent overflow. [x87 arithmetic][x87] has its own significand, precision control and unsupported encodings. | Bit and flag agreement for SSE and a separate proof for the x87 hardware reading, rounding precision and faults. |
+| Integers | [Integers][integers] proves exact spacing, injectivity on exact inputs and the sharp nearest-even safe radius when `prec ≤ emax`. See also [legacy binary32][nat] and [JSON profiles][json]. | Connect bounded integer destinations and their invalid-result policies. |
+| Boxing | [NaNBox48][box] recovers uninterpreted 48-bit words with prefix `0x7ff9`, rejects other prefixes and proves that adding zero destroys the tag. [RV register boxing][rvbox] uses high ones. | Applications must reserve the tagged NaNs and specify any signed interpretation. Keep the RV and binary64 contracts separate. |
+| x86 and x87 | [`addss_value_std`][addss] covers finite inputs with DAZ clear, FZ inactive and no exponent overflow. [X87Extended80][extended] proves lossless field and word round trips and classifies unsupported encodings. [x87 arithmetic][x87] has precision control. | Bit and flag agreement for SSE and a separate proof for the x87 hardware reading, rounding precision and faults. |
 | RV, Wasm and Lean | [RV F/D][rv] uses `Profile.riscvFD`. [Wasm numerics][wasm] has functions and result relations. [Std.WasmBridge][wb] includes the SSE and RV NaN choices. [CoreBridge][cb] and [ProfileBridge][pb] give conditional value results. | Preserve RV flag updates and boxing, Wasm nondeterminism and traps. Value agreement identifying zeros does not imply bit or flag agreement. No consumer migration here. |
 
 ### First consumer proof to try
@@ -194,12 +196,9 @@ has been switched.
    policies. Extend directed bounds to signed arithmetic and infinity cases.
 3. Prove quotient and subtype maps under explicit preservation hypotheses.
    Connect signed finite values through rationals to the exact-number APIs.
-   Prove integer exactness, injectivity and safe limits separately. For 48-bit
-   boxing specify signedness, reserved tags, payload recovery and malformed
-   inputs, and prove disjointness from admitted numeric encodings.
-4. Extend the format family for saturation and finite-only formats. For decimal
-   interchange specify radix, quantum, cohorts and BID/DPD encoding before
-   reusing any binary rounding results.
+4. Extend the format family for saturation and finite-only formats. Keep
+   decimal cohort rules explicit when connecting decimal arithmetic to
+   interchange encodings and binary conversion.
 5. Migrate one consumer operation per proof. Alongside RV widening, candidates
    include ADDSS under the existing hypotheses, Wasm by relation inclusion
    and x87 with explicit precision and exceptional encodings.
@@ -219,6 +218,14 @@ has been switched.
 [inspect]: ../../../../Silmaril/Numeric/Ieee754/Inspection.lean
 [widen]: ../../../../Silmaril/Numeric/Ieee754/ConversionCorrectness.lean
 [lps]: ../../../../Silmaril/RiscV/LPS/Fpu.lean
+[libm]: ../../numerics/libm.md
+[values]: ../../../../Silmaril/Numeric/Exact/Thms.lean
+[decfp]: ../../numerics/ieee754-decimal.md
+[prec]: ../../../../Silmaril/Numeric/Ieee754/Precision/Binary/Thms.lean
+[fixed]: ../../numerics/fixed-point.md
+[integers]: ../../../../Silmaril/Numeric/Ieee754/Integers/Thms.lean
+[box]: ../../../../Silmaril/Numeric/Ieee754/NaNBox48/Thms.lean
+[extended]: ../../../../Silmaril/Numeric/Ieee754/X87Extended80/Thms.lean
 [exact]: ../../../../Silmaril/Numeric/Ieee754/Exact.lean
 [decimal]: ../../../../Silmaril/Numeric/Ieee754/DecimalRepr.lean
 [quant]: ../../../../Silmaril/Numeric/Ieee754/Quantization/Thms.lean
