@@ -16,6 +16,25 @@ variable {D : TypeModel} {t : Surface.Target} {lib : Supply D}
 theorem key_injective {o q : Op} (h : o.slot.key = q.slot.key) : o = q :=
   Proofs.key_injective h
 
+/-- The selected spelling is an obligation on the checked opaque
+carrier. HOL4 finite-map representation still requires finite domain. -/
+theorem Declaration.mapType_preserves {w v : Frame} {s span dst id args rhs p}
+    (law : Declaration lib t w s ⟨span, .directive (.typeRep dst id args rhs)⟩ p v) :
+    v = w ∧ Maps w.types ∧ p = mapSite := by
+  cases law with
+  | mapType _ _ _ _ _ _ maps _ => exact ⟨rfl, maps, rfl⟩
+  | op _ _ _ _ _ _ src => cases src
+
+/-- No definition, including an ordinary source equation, is replaced. -/
+theorem Declaration.printer_preserves {w v : Frame} {s span dst id xs rhs p}
+    (law : Declaration lib t w s ⟨span, .directive (.termRep dst .function id xs rhs)⟩ p v) :
+    v = w ∧ ∃ k e pr, s.visible.Resolves (components id) k ∧ printer? t k = some pr ∧
+      printerSlot? k = some e ∧ matchesSite t s id xs rhs e pr = true ∧
+      (w.lookup k).map Sigma.fst = some e.selected.lower ∧ p = Lists.publication k := by
+  cases law with
+  | printer _ hk hp he _ shape found _ => exact ⟨rfl, _, _, _, hk, hp, he, shape, found, rfl⟩
+  | op _ _ _ _ _ _ src => cases src
+
 /-- The component rule fixes both the source and the runtime interpretation. -/
 theorem named {w v : Frame} {s span x ascii ty p o}
     (h : Declaration lib t w s ⟨span, .spec x ascii ty⟩ p v) (key : s.key x.val = o.slot.key) :

@@ -13,6 +13,9 @@ theorem number_injective : Function.Injective Judgment.number :=
 
 @[expose] def code : Judgment ↪ ℕ := ⟨Judgment.number, number_injective⟩
 
+theorem sound_descriptions : system.LocallySound valid :=
+  Silmaril.Proofs.Logic.Isabelle.Logics.LK0.FirstOrder.sound_descriptions
+
 theorem locallySound : system.LocallySound sat :=
   Silmaril.Proofs.Logic.Isabelle.Logics.LK0.FirstOrder.locallySound
 

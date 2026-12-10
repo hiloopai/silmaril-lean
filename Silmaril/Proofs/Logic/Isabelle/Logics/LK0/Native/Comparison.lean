@@ -40,16 +40,20 @@ theorem formula_injective : Function.Injective (@formula k) := by
     exact funext fun i => term_injective (congrFun (eq_of_heq h) i)
   all_goals grind
 
-theorem eval_read {t} (M : Model) (ρ : Fin k → M.carrier) (e : Expr t k) (h : ordinary e) :
-    eval M ρ (Native.read e h) = e.eval M ρ := by
+theorem interpret_read {t} (M : DescriptionModel) (ρ : Fin k → M.base.carrier) (e : Expr t k) (h : ordinary e) :
+    eval M.base ρ (Native.read e h) = e.interpret M ρ := by
   induction e
   case the => exact False.elim h
-  all_goals simp only [Native.read, eval, FOL.eval, FOL.holds, FOL.Formula.neg, Expr.eval] at *
+  all_goals simp only [Native.read, eval, FOL.eval, FOL.holds, FOL.Formula.neg, Expr.interpret] at *
   case neg p ih => exact congrArg Not (ih ρ h)
   case all p ih => exact propext (forall_congr' fun x => (ih (Fin.cons x ρ) h).to_iff)
   case ex p ih => exact propext (exists_congr fun x => (ih (Fin.cons x ρ) h).to_iff)
   all_goals simp only [*]
   all_goals rfl
+
+theorem eval_read {t} (M : Model) (ρ : Fin k → M.carrier) (e : Expr t k) (h : ordinary e) :
+    eval M ρ (Native.read e h) = e.eval M ρ :=
+  interpret_read (DescriptionModel.fixed M) ρ e h
 
 theorem holds_formula (M : Model) (ρ : Fin k → M.carrier) (p : UFOL.Formula signature k) :
     (formula p).eval M ρ ↔ p.Holds M ρ := by
@@ -58,8 +62,9 @@ theorem holds_formula (M : Model) (ρ : Fin k → M.carrier) (p : UFOL.Formula s
 
 theorem validIn (M : Model) (j : Silmaril.Consequence.FirstOrder.ND.Seq signature) :
     FirstOrder.sat M (judgment j) ↔ j.ValidIn M := by
-  cases j
-  simp [judgment, FirstOrder.sat, FirstOrder.seq, FirstOrder.claim, FirstOrder.Fact.holds, Holds,
+  change (∀ ρ, (∀ p ∈ ([] : List (FirstOrder.Fact j.k)), p.holds M ρ) →
+    Holds (Expr.eval M ρ) (j.ctx.map formula, [formula j.goal])) ↔ _
+  simp [Holds,
     holds_formula, Silmaril.Consequence.FirstOrder.ND.Seq.ValidIn]
 
 end Silmaril.Proofs.Logic.Isabelle.Logics.LK0.Native

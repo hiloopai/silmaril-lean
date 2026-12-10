@@ -6,21 +6,21 @@ public section
 
 namespace Silmaril.Proofs.Logic.Isabelle.Logics.LK0.FirstOrder
 
-open Silmaril.Logic.Isabelle.Logics.LK0 (Expr Model Holds Ops ops)
+open Silmaril.Logic.Isabelle.Logics.LK0 (Expr DescriptionModel Model Holds Ops ops)
 open Silmaril.Logic.Isabelle.Logics.LK0.FirstOrder
 
-variable {k : ℕ} (M : Model) (ρ : Fin k → M.carrier) (x : M.carrier)
+variable {k : ℕ} (M : DescriptionModel) (ρ : Fin k → M.base.carrier) (x : M.base.carrier)
 
 private theorem holds_shift (s : Seq k) :
-    Holds (Expr.eval M (Fin.cons x ρ)) (shiftSeq s) = Holds (Expr.eval M ρ) s := by
-  simp [Holds, shiftSeq, shiftSide, Expr.eval_shift]
+    Holds (Expr.interpret M (Fin.cons x ρ)) (shiftSeq s) = Holds (Expr.interpret M ρ) s := by
+  simp [Holds, shiftSeq, shiftSide, Expr.interpret_shift]
 
 private theorem fact_shift (a : Fact k) :
-    a.shift.holds M (Fin.cons x ρ) = a.holds M ρ := by
-  cases a <;> simp [Fact.shift, Fact.holds, holds_shift, Expr.eval_shift]
+    a.shift.interpret M (Fin.cons x ρ) = a.interpret M ρ := by
+  cases a <;> simp [Fact.shift, Fact.interpret, holds_shift, Expr.interpret_shift]
 
 private theorem hyps_shift (γ : List (Fact k)) :
-    (∀ p ∈ γ.map Fact.shift, p.holds M (Fin.cons x ρ)) ↔ ∀ p ∈ γ, p.holds M ρ := by
+    (∀ p ∈ γ.map Fact.shift, p.interpret M (Fin.cons x ρ)) ↔ ∀ p ∈ γ, p.interpret M ρ := by
   simp [fact_shift]
 
 private theorem some_append {F : Type} {v : F → Prop} (a b : List F) :
@@ -30,56 +30,56 @@ private theorem some_append {F : Type} {v : F → Prop} (a b : List F) :
 private theorem some_cons {F : Type} {v : F → Prop} (a : F) (b : List F) :
     (∃ p ∈ a :: b, v p) ↔ v a ∨ (∃ p ∈ b, v p) := by simp
 
-theorem locallySound : system.LocallySound sat := by
+theorem sound_descriptions : system.LocallySound valid := by
   intro M r ps c hs hp
   cases hs <;>
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true,
-      sat, seq, claim] at hp ⊢ <;> intro ρ hg
+      valid, seq, claim] at hp ⊢ <;> intro ρ hg
   case prop γ r ps c h =>
     rw [List.forall_mem_map] at hp
-    exact Silmaril.Logic.Isabelle.Logics.LK0.step_sound (Expr.classicalValuation M ρ) h
+    exact Silmaril.Logic.Isabelle.Logics.LK0.step_sound (Expr.interpretation_classical M ρ) h
       (fun s hm => hp s hm ρ hg)
   case allR γ h e p f =>
     have hx := fun x => hp (Fin.cons x ρ) ((hyps_shift M ρ x γ).mpr hg)
-    simp only [Fact.holds, Holds, some_append, some_cons] at hx ⊢
-    simp [shiftSide, Expr.eval_shift, Expr.eval] at hx ⊢
+    simp only [Fact.interpret, Holds, some_append, some_cons] at hx ⊢
+    simp [shiftSide, Expr.interpret_shift, Expr.interpret] at hx ⊢
     grind
   case exL γ h p g e =>
     have hx := fun x => hp (Fin.cons x ρ) ((hyps_shift M ρ x γ).mpr hg)
-    simp only [Fact.holds, Holds, List.forall_mem_append, List.forall_mem_cons] at hx ⊢
-    simp [shiftSide, Expr.eval_shift, Expr.eval] at hx ⊢
+    simp only [Fact.interpret, Holds, List.forall_mem_append, List.forall_mem_cons] at hx ⊢
+    simp [shiftSide, Expr.interpret_shift, Expr.interpret] at hx ⊢
     grind
   case allL γ h p g e a =>
     specialize hp ρ hg
-    simp only [Fact.holds, Holds, List.forall_mem_append, List.forall_mem_cons,
-      Expr.eval, Expr.eval_inst] at hp ⊢
+    simp only [Fact.interpret, Holds, List.forall_mem_append, List.forall_mem_cons,
+      Expr.interpret, Expr.interpret_inst] at hp ⊢
     exact fun ⟨hh, ha, hg⟩ => hp ⟨⟨hh, ha _, hg⟩, ha, by simp⟩
   case exR =>
     specialize hp ρ hg
-    simp only [Fact.holds, Holds, some_append, some_cons,
-      Expr.eval, Expr.eval_inst] at hp ⊢
+    simp only [Fact.interpret, Holds, some_append, some_cons,
+      Expr.interpret, Expr.interpret_inst] at hp ⊢
     grind
   case refl γ h e a f => exact fun _ => ⟨.eq a a, by simp, rfl⟩
   case subst =>
     specialize hp ρ hg
-    simp only [Fact.holds, Holds, List.forall_mem_append, List.forall_mem_cons] at hp ⊢
-    simp [instSide, Expr.eval_inst, Expr.eval] at hp ⊢
+    simp only [Fact.interpret, Holds, List.forall_mem_append, List.forall_mem_cons] at hp ⊢
+    simp [instSide, Expr.interpret_inst, Expr.interpret] at hp ⊢
     grind
   case the γ h e p a f =>
     have h₁ := hp.1 ρ hg
     have h₂ := fun x => hp.2 (Fin.cons x ρ) ((hyps_shift M ρ x γ).mpr hg)
-    simp only [Fact.holds, Holds, some_append, some_cons, List.forall_mem_append,
+    simp only [Fact.interpret, Holds, some_append, some_cons, List.forall_mem_append,
       List.forall_mem_cons] at h₁ h₂ ⊢
-    simp [shiftSide, Expr.eval_inst, Expr.eval_shift, Expr.eval] at h₁ h₂ ⊢
+    simp [shiftSide, Expr.interpret_inst, Expr.interpret_shift, Expr.interpret] at h₁ h₂ ⊢
     intro hh
-    by_cases he : ∃ q ∈ e, q.eval M ρ
+    by_cases he : ∃ q ∈ e, q.interpret M ρ
     · exact Or.inl he
-    by_cases hf : ∃ q ∈ f, q.eval M ρ
+    by_cases hf : ∃ q ∈ f, q.interpret M ρ
     · exact Or.inr (Or.inr hf)
     right
     left
-    apply Expr.describe_spec M (fun x => p.eval M (Fin.cons x ρ))
-    exact ⟨a.eval M ρ, by grind, by grind⟩
+    apply Expr.select_spec M (fun x => p.interpret M (Fin.cons x ρ))
+    exact ⟨a.interpret M ρ, by grind, by grind⟩
   case hyp γ p h => exact hg p h
   case weaken γ δ p h => exact hp ρ (fun q hq => hg q (h hq))
   case metaCut => exact hp.2 ρ ⟨hp.1 ρ hg, hg⟩
@@ -89,24 +89,32 @@ theorem locallySound : system.LocallySound sat := by
     rw [← Fin.cons_self_tail ρ] at hg
     exact (hyps_shift ..).mp hg
   case theCong γ p q =>
-    exact congrArg (Expr.describe M) (funext fun x =>
+    exact congrArg M.select (funext fun x =>
       hp (Fin.cons x ρ) ((hyps_shift M ρ x γ).mpr hg))
   case seqRefl => rfl
   case seqSym => exact (hp ρ hg).symm
   case seqUse => exact Eq.mp (hp.1 ρ hg) (hp.2 ρ hg)
   all_goals
     specialize hp ρ hg
-    simp [Fact.holds, Holds, Ops.iff, ops, Expr.eval] at hp ⊢
+    simp [Fact.interpret, Holds, Ops.iff, ops, Expr.interpret] at hp ⊢
     grind
+
+theorem locallySound : system.LocallySound sat :=
+  fun M => sound_descriptions (DescriptionModel.fixed M)
+
+private theorem fixed_hyps_shift (M : Model) (ρ : Fin k → M.carrier) (x : M.carrier)
+    (γ : List (Fact k)) :
+    (∀ p ∈ γ.map Fact.shift, p.holds M (Fin.cons x ρ)) ↔ ∀ p ∈ γ, p.holds M ρ :=
+  hyps_shift (DescriptionModel.fixed M) ρ x γ
 
 private theorem available_shift (A : Set Model) (γ : List (Fact k)) :
     available A (γ.map Fact.shift) ↔ available A γ := by
   constructor
   · intro h M hm ρ
     let a := Classical.choice M.nonempty
-    exact (hyps_shift M ρ a γ).mp (h M hm (Fin.cons a ρ))
+    exact (fixed_hyps_shift M ρ a γ).mp (h M hm (Fin.cons a ρ))
   · intro h M hm ρ
-    rw [← Fin.cons_self_tail ρ, hyps_shift]
+    rw [← Fin.cons_self_tail ρ, fixed_hyps_shift]
     exact h M hm _
 
 private theorem premises {A r ps c} (h : Step r ps c)
