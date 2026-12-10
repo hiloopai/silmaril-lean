@@ -54,14 +54,16 @@ theorem operands {v : OperandBodies} (a : OperandAdmits s d v fs) (link : attach
   obtain ⟨ps,extra⟩ := operandSupports link sat
   exact derive a (Bool.and_eq_true_iff.mp link).1 ps extra p
 
-private def loadBody (x : Silmaril.Logic.Smt.SE) (t : Ty) : Option (Term t) := do
+def loadBody (x : Silmaril.Logic.Smt.SE) (t : Ty) : Option (Term t) := do
   let .atom name := x | none
   body name t
 
-private def loadConversion (k : Nat) : Option Conversion := do
-  return ⟨← loadBody (nVar k) .int,← loadBody (delta (k+1)) .int,
-    ← loadBody (remVar (k+2)) .int,← loadBody (delta (k+3)) .int,
-    ← loadBody (remVar (k+4)) .int⟩
+def loadNamed (x : Silmaril.Logic.Smt.SE) (d : Nat) : Option Conversion := do
+  return ⟨← loadBody x .int,← loadBody (delta d) .int,
+    ← loadBody (remVar (d+1)) .int,← loadBody (delta (d+2)) .int,
+    ← loadBody (remVar (d+3)) .int⟩
+
+private def loadConversion (k : Nat) := loadNamed (nVar k) (k+1)
 
 private def loadOperands : Option OperandBodies := do
   return ⟨← loadBody firstLoad .lint,← loadBody lastLoad .lint,

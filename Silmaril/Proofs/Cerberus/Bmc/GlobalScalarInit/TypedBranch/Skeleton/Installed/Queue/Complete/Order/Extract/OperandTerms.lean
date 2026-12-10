@@ -15,25 +15,32 @@ def operandAt (s : Bodies) (d : SiteBodies) (v : OperandBodies) (k : Nat) :=
   operandRows[k]?.bind fun r => resolve (operandTable s d v) r.2
 
 /-- Transport complete resolution, including failures of alternative typings. -/
-theorem operandTruth (a : OperandAdmits s d v fs) (sat : Satisfied fs c operandRows)
-    {k : Nat} {x : T} (ok : operandAt s d v k = some x) : eval c x = true := by
+theorem resolvedTruth {gs : Table} (ext : Extends gs fs)
+    (scope : (rs.flatMap fun r => atoms r.2).eraseDups.all
+      (fun n => (gs.lookup n).isSome || (fs.lookup n).isNone) = true)
+    (sat : Satisfied fs c rs) {k : Nat} {x : T}
+    (ok : (rs[k]?.bind fun r => resolve gs r.2) = some x) : eval c x = true := by
   obtain ⟨r,hit,ok⟩ := Option.bind_eq_some_iff.mp ok
   have mem := List.mem_of_getElem? hit
   obtain ⟨t,typed,holds⟩ := sat r mem
-  have ext : Extends (operandTable s d v) fs := by
-    apply extendsBindings a.profile.order.inventory
-    simp only [operandTable,List.map_append,a.bindings,a.profile.sites,a.profile.order.bindings]
-  have agree : Agree fs (operandTable s d v) r.2 := by
+  have agree : Agree fs gs r.2 := by
     intro n hn
-    cases h : (operandTable s d v).lookup n with
+    cases h : gs.lookup n with
     | some f => exact ext.lookup n f h
     | none =>
-      have fresh := List.all_eq_true.mp a.scope n
+      have fresh := List.all_eq_true.mp scope n
         (List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨r,mem,hn⟩))
       simpa [h] using fresh
   rw [resolve_eq _ agree,ok] at typed
   cases typed
   exact holds
+
+theorem operandTruth (a : OperandAdmits s d v fs) (sat : Satisfied fs c operandRows)
+    {k : Nat} {x : T} (ok : operandAt s d v k = some x) : eval c x = true := by
+  have ext : Extends (operandTable s d v) fs := by
+    apply extendsBindings a.profile.order.inventory
+    simp only [operandTable,List.map_append,a.bindings,a.profile.sites,a.profile.order.bindings]
+  exact resolvedTruth (k := k) ext a.scope sat ok
 
 def got (arg : Term .lint) (k : Conversion) : T :=
   .conj (.unary .specifiedInt (.call₀ arg)) (.eq (.call₀ k.n) (.unary .intValue (.call₀ arg)))

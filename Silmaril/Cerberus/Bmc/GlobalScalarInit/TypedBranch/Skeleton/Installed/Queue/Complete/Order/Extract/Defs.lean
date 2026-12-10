@@ -220,12 +220,15 @@ structure OperandBodies where
   yes : Conversion
   no : Conversion
 
-def Conversion.table (v : Conversion) (k : Nat) : Table :=
+def Conversion.named (v : Conversion) (name : String) (d : Nat) : Table :=
   let entry := fun (stem : String) (j : Nat) (x : Term .int) =>
     (stem ++ "_" ++ decimal 3 j ++ "!" ++ decimal 3 (j-439),
       (⟨.zero,⟨.int,x⟩⟩ : Binding))
-  [entry "n_457" k v.n,entry "dlt_395" (k+1) v.du,entry "r_396" (k+2) v.ru,
-    entry "dlt_395" (k+3) v.ds,entry "r_396" (k+4) v.rs]
+  [(name,⟨.zero,⟨.int,v.n⟩⟩),entry "dlt_395" d v.du,entry "r_396" (d+1) v.ru,
+    entry "dlt_395" (d+2) v.ds,entry "r_396" (d+3) v.rs]
+
+def Conversion.table (v : Conversion) (k : Nat) : Table :=
+  v.named ("n_457_" ++ decimal 3 k ++ "!" ++ decimal 3 (k-439)) (k+1)
 
 def OperandBodies.table (v : OperandBodies) : Table := [
   ("load__501_518!139",⟨.zero,⟨.lint,v.first⟩⟩),
@@ -275,17 +278,22 @@ def operandSlots := [2,18,99,113,115,128,130,156,168,170,173,174] ++ List.range'
 def unspecifiedInt : Term .lint :=
   .unary .unspecified (.unary .basic (.unary .integer (.unary .signed (.lit .int))))
 
-/-- The typed right hand side of converted, after simultaneous let
-substitution. Argument specifiedness and range of n are separate tests. -/
-def Conversion.term (k : Conversion) (s : Bodies) (unsigned : Term .bool)
-    (arg : Term .lint) : Term .lint :=
+/-- Integer subterm shared by comparison and store conversions. -/
+def Conversion.narrow (k : Conversion) (s : Bodies) (unsigned : Term .bool) : Term .int :=
   let n := Term.call₀ k.n
   let hi := Term.call₀ s.upper
   let step := fun r d => Term.ite (.le (.call₀ r) hi) (.call₀ r)
     (.add (.call₀ r) (.mul (.minus (.lit 1)) (.call₀ d)))
   let adjust := Term.ite (.call₀ unsigned) (step k.ru k.du) (step k.rs k.ds)
   let fits := Term.conj (.le (.call₀ s.lower) n) (.le n hi)
-  .ite (.unary .specifiedInt (.call₀ arg)) (.unary .specified (.ite fits n adjust)) unspecifiedInt
+  .ite fits n adjust
+
+/-- The typed right hand side of converted, after simultaneous let
+substitution. Argument specifiedness and range of n are separate tests. -/
+def Conversion.term (k : Conversion) (s : Bodies) (unsigned : Term .bool)
+    (arg : Term .lint) : Term .lint :=
+  .ite (.unary .specifiedInt (.call₀ arg))
+    (.unary .specified (k.narrow s unsigned)) unspecifiedInt
 
 /-- All seven installed equalities hold even at a disabled store.
 The two arm arguments are connected to literals only when enabled. -/
@@ -309,5 +317,77 @@ structure ReaderValues (u : View) (b : Bool) : Prop where
   reloadSource : u.choices.rf 6 = (if b then 4 else 5)
   guardRead : (u.row 3).payload = .specified 18
   reload : (u.row 6).payload = .specified (if b then 23 else 31)
+
+/-- A comparison has two Loaded_Int arguments and two independent
+integer fetches, each with its own two possible adjustments. -/
+structure CompareBodies where
+  x : Term .lint
+  y : Term .lint
+  left : Conversion
+  right : Conversion
+
+structure DecisionBodies where
+  inner : CompareBodies
+  outer : CompareBodies
+  tested : Term .lint
+  number : Term .int
+  seq1 : Term .bool
+
+def CompareBodies.table (p : CompareBodies) (x y a b : String) (d : Nat) : Table :=
+  [(x,⟨.zero,⟨.lint,p.x⟩⟩),(y,⟨.zero,⟨.lint,p.y⟩⟩)] ++
+    p.left.named a d ++ p.right.named b (d+4)
+
+def DecisionBodies.table (w : DecisionBodies) : Table :=
+  [("_489_543!104",⟨.zero,⟨.lint,w.tested⟩⟩),("_490_544!105",⟨.zero,⟨.int,w.number⟩⟩),
+   ("seq_1!141",⟨.zero,⟨.bool,w.seq1⟩⟩)] ++
+  w.inner.table "_496_519!80" "_497_520!81" "_498_521!82" "_499_522!83" 523 ++
+  w.outer.table "_491_531!92" "_492_532!93" "_493_533!94" "_494_534!95" 535
+
+/-- Select the same complete trees from the installed queue (base 0)
+and the original comparison templates (base 132). -/
+def decisionCuts (rs : Rows) (base : Nat := 0) : Rows :=
+  let cut := fun i k => (rs.drop (i-base)).take k
+  cut 134 2 ++ cut 145 1 ++ cut 155 1 ++ cut 157 3
+
+def decisionRows := decisionCuts comparisons 132
+def decisionNames := (decisionRows.flatMap fun r => atoms r.2).eraseDups
+
+def decisionTable (s : Bodies) (d : SiteBodies) (v : OperandBodies) (w : DecisionBodies) :=
+  w.table ++ operandTable s d v
+
+/-- Additional bindings and absent lookups only. Neither the flag nor
+the numeric results are constrained by this signature. -/
+structure DecisionAdmits (s : Bodies) (d : SiteBodies) (v : OperandBodies)
+    (w : DecisionBodies) (fs : Table) : Prop where
+  operands : OperandAdmits s d v fs
+  bindings : w.table.map (fun p => fs.lookup p.1) = w.table.map (fun p => some p.2)
+  scope : decisionNames.all (fun n =>
+    ((decisionTable s d v w).lookup n).isSome || (fs.lookup n).isNone) = true
+
+def attachedDecision (rs : Rows) := attachedOperands rs && decide (decisionCuts rs = decisionRows)
+
+def selectDecision (rs : Rows) : Rows :=
+  let cut := fun i k => (rs.drop i).take k
+  (selectLimits rs ++ cut 99 1 ++ cut 113 1 ++ cut 115 1 ++ cut 128 1) ++
+    (cut 130 1 ++ cut 134 2 ++ cut 145 1 ++ cut 155 1 ++ cut 156 1 ++ cut 157 3) ++
+    (cut 168 1 ++ cut 170 1 ++ cut 173 2 ++ cut 326 98 ++ cut 424 34) ++
+    (cut 465 7 ++ cut 472 7 ++ cut 479 7 ++ cut 486 14 ++ cut 507 7) ++
+    (cut 514 49 ++ cut 724 7 ++ cut 1172 196 ++ cut 1613 49)
+
+def decisionSlots := [2,18,99,113,115,128,130,134,135,145] ++ List.range' 155 5 ++
+  [168,170,173,174] ++ List.range' 326 132 ++ List.range' 465 35 ++ List.range' 507 56 ++
+  List.range' 724 7 ++ List.range' 1172 196 ++ List.range' 1613 49
+
+/-- Model-side observations before return conversion. ReaderValues
+also identifies the active arm, selected writers and projected payloads. -/
+structure Decided (d : SiteBodies) (v : OperandBodies) (w : DecisionBodies)
+    (c : Extension) (u : View) : Prop where
+  first : v.first.eval c e0 e0 = .specified 18
+  comparison : w.outer.x.eval c e0 e0 = .specified 0
+  tested : w.tested.eval c e0 e0 = .specified 1
+  number : w.number.eval c e0 e0 = 1
+  flag : d.branch.eval c e0 e0 = false
+  reads : ReaderValues u false
+  last : v.last.eval c e0 e0 = .specified 31
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

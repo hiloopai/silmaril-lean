@@ -41,7 +41,7 @@ theorem inRange {arg : Term .lint} {k : Conversion} {z : Int} (bit : T)
     (lo : eval c s.lower ≤ z) (hi : z ≤ eval c s.upper) :
     eval c (k.term s bit arg) = .specified z := by
   unfold eval Term.eval at *
-  simp [Conversion.term,Term.run,spec,Unary.act,Loaded.spec,num,lo,hi]
+  simp [Conversion.term,Conversion.narrow,Term.run,spec,Unary.act,Loaded.spec,num,lo,hi]
 
 theorem literals (a : OperandAdmits s d v fs) (sat : Satisfied fs c operandRows)
     (h : Sites s d fs c) (bs : Satisfied fs c signedLimits) (eq : PayloadEquations s d v c u) :

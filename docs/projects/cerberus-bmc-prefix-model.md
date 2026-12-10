@@ -697,9 +697,9 @@ remainder or signedness equation. Independently, latest-write uniqueness
 fixes E2 → E3 and either E4 → E6 or E5 → E6 from ranks and the mask.
 The selected scalar agreement gives specified 18 and specified 23
 if the interpreted flag is true, 31 otherwise. `primitiveLoads`
-transfers these facts to the named loads. [Order.capturedOperands][order-capture]
-specializes the proof using the recorded inactivity of E4 to determine
-the sample flag. The comparison is outside this implication.
+transfers these facts to the named loads. The comparison is outside
+this implication. [Order.capturedOperands][order-capture] now uses the
+stronger decision result below to specialize the flag.
 
 The [conversion tree][all-roots] first tests whether the argument
 is specified. If so, the range test examines the separate SSA integer.
@@ -721,6 +721,66 @@ the original aids. These are alternate interpretations for tests.
 They carry no claim of preserving the displayed definitions or of
 satisfying the omitted comparison and return equations.
 
+### Installed decision from 494 roots
+
+[Extract.decision][extract-thms] extends the conditional result to
+**every** admissible table and completion satisfying the 494 selected
+occurrences on the same successful projection. It derives flag false,
+E4 inactive, E5 active, E6 selecting E5 and the specified primitive reload
+31. [Order.capturedDecision][order-capture] applies this to the full
+certificate. No sample activity bit is used to obtain the flag.
+
+[Attachment and restriction][decision-cert] interleave the following
+seven original positions with the 487. Slot 156 stays in the earlier
+support exactly once. All 1,714 position labels are checked. The other
+1,220 trees need no truth premise. The table shows the order of proof,
+which differs from the installed order.
+
+| Slot | Consequence |
+| --- | --- |
+| 157 | Bind the inner arguments to the primitive guard load and specified 17 |
+| 155 | Both are specified, enabling the integer fetches of 18 and 17 |
+| 158 | The inner equality yields specified 0 and the second conjunct binds the outer right argument to specified 0 |
+| 145 | Both outer fetches yield 0 |
+| 159 | The outer equality yields specified 1 |
+| 134 | Fetch 1 from the specified test result |
+| 135 | Negating equality of that integer with 1 yields false |
+
+The guard load comes from E2 → E3, the prefix store at 511, the RF
+payload agreement and the primitive binding at 507. All four facts come
+from the earlier implication before the flag is determined. The
+[comparison proof][decision-proof] works for specified in-range integers
+z and k. When the range includes 0 and 1, the two comparisons and final
+negation give the Boolean equality of z and k. Slots 2 and 18 supply
+the limits here. No equation fixing signedness, widths, remainders or
+the sequence bit is needed for this path.
+
+[DecisionAdmits][extract-defs] adds 27 nullary bindings to the previous
+49. The ten displayed bodies are five Loaded_Int arguments or results
+and their five Int fetches. The other seventeen are the eight pairs
+of width and remainder symbols and seq_1!141. [Typed resolution][decision-terms]
+uses the same first load, limits, unsigned bit and branch binding.
+It preserves negative lookups and checks every alternative, including
+both getter sorts, simultaneous let scopes, adjustment terms and
+the unspecified fallback. The unused sequence arm must still type
+check. The [printed trees][all-roots] are compared before substitution.
+
+The [packet tests][test] use the alternate true-arm projection above.
+With the original comparison bindings only 135 fails. For each of
+the other six positions, a separate change to comparison bindings
+makes exactly that position false. Every run checks the signature,
+inventory, projection, successful typing of all 494 and truth of the
+other 493. These executable counterexamples show the contribution of
+each added occurrence relative to this support. They do not prove
+global minimality or preserve every displayed definition.
+
+Changing the literal to 18 and synchronizing its bindings can make
+the altered selection true, but attachment rejects it. An unspecified
+E4 store remains possible on the false arm. Without 157 an unspecified
+inner argument can propagate through both comparisons and disable the
+fetches, in which case flipping seq_1 changes the outcome at 135.
+The enabled specified comparison ignores that bit.
+
 ### Remaining source obligations
 
 Successful projection still checks the aid permutation, NA orders,
@@ -728,8 +788,8 @@ field availability and base-integer payload shape. Setting every aid
 to zero preserves the 487 trees' truth and prevents projection.
 The installed sites and bindings still need an independent map to
 the typed Core sites, operand literals, representable range and
-initialized slot. Deriving source activity also requires the SSA
-comparison and its correspondence to the source decision. The named
+initialized slot. Deriving source activity still requires relating the
+installed SSA comparison to the source decision. The named
 return conversion is separate. No inactive Core payload is required.
 The RF condition gives no value
 guarantee for an inactive read. It establishes neither the source C type
@@ -757,6 +817,9 @@ theorem leaves byte parsing, native generation and general derivation
 of source guards and payloads from installed terms open. No solver or
 scheduler correctness follows.
 
+[decision-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/DecisionCertificate.lean
+[decision-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/DecisionTerms.lean
+[decision-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Decision.lean
 [operand-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/OperandCertificate.lean
 [operand-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/OperandTerms.lean
 [operand-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Operands.lean

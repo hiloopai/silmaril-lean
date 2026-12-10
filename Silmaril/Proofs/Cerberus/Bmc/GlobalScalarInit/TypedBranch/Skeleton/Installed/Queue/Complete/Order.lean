@@ -18,20 +18,20 @@ private theorem projected : project model chosen = some v := by
   rw [dite_eq_left total]
   rfl
 
+theorem decisionProof :
+    ∃ u s d v w, project model chosen = some u ∧ Extract.DecisionAdmits s d v w model ∧
+      Extract.PayloadEquations s d v chosen u ∧ Extract.Decided d v w chosen u := by
+  obtain ⟨s,d,b,w,a⟩ := Extract.decisionAdmitted
+  have sat := Extract.restrictDecision Complete.certified.2.2.2.1
+  exact ⟨v,s,d,b,w,projected,a,Extract.decision a Extract.decisionAttached sat projected⟩
+
 theorem readerProof :
     ∃ u s d v, project model chosen = some u ∧ Extract.OperandAdmits s d v model ∧
       Extract.PayloadEquations s d v chosen u ∧ d.branch.eval chosen .e0 .e0 = false ∧
       Extract.ReaderValues u false ∧ v.first.eval chosen .e0 .e0 = .specified 18 ∧
       v.last.eval chosen .e0 .e0 = .specified 31 := by
-  obtain ⟨s,d,b,a⟩ := Extract.operandsAdmitted
-  have sat := Extract.restrictOperands Complete.certified.2.2.2.1
-  obtain ⟨eq,reads⟩ := Extract.operands a Extract.operandsAttached sat projected
-  have loads := Extract.primitiveLoads eq reads
-  -- The displayed activity determines the sample flag separately.
-  have off : v.fixed.active 4 = false := by decide +kernel
-  have flag : d.branch.eval chosen .e0 .e0 = false := (reads.active 4).symm.trans off
-  rw [flag] at reads loads
-  exact ⟨v,s,d,b,projected,a,eq,flag,reads,loads⟩
+  obtain ⟨u,s,d,b,_,p,a,eq,h⟩ := decisionProof
+  exact ⟨u,s,d,b,p,a.operands,eq,h.flag,h.reads,h.first,h.last⟩
 
 theorem instanceProof :
     ∃ u, project model chosen = some u ∧ Profile u.fixed 0 ∧ Equations u.fixed u.choices u.layers ∧

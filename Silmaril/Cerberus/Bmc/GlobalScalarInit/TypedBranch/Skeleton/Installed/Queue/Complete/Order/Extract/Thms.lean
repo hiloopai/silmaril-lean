@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Defs
-import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.OperandCertificate
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.DecisionCertificate
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
@@ -157,5 +157,36 @@ theorem primitiveLoads {v : OperandBodies} (eq : PayloadEquations s d v c u)
     v.first.eval c .e0 .e0 = .specified 18 ∧
     v.last.eval c .e0 .e0 = .specified (if d.branch.eval c .e0 .e0 then 23 else 31) :=
   ⟨eq.first.symm.trans reads.guardRead,eq.last.symm.trans reads.reload⟩
+
+theorem decisionAttached : attachedDecision allRows = true :=
+  Proofs.decisionAttached
+
+theorem decisionAdmitted : ∃ s d v w, DecisionAdmits s d v w model :=
+  Proofs.decisionAdmitted
+
+theorem decisionCoverage (link : attachedDecision rs = true) :
+    (selectDecision rs).map Prod.fst = decisionSlots ∧ decisionSlots.Pairwise (· < ·) ∧
+    (selectDecision rs).length = 494 :=
+  Proofs.decisionCoverage link
+
+theorem restrictDecision (sat : Satisfied fs c rs) : Satisfied fs c (selectDecision rs) :=
+  Proofs.restrictDecision sat
+
+theorem decisionSupports (link : attachedDecision rs = true)
+    (sat : Satisfied fs c (selectDecision rs)) :
+    Satisfied fs c (selectOperands rs) ∧ Satisfied fs c decisionRows :=
+  Proofs.decisionSupports link sat
+
+/-- Original 487 plus seven comparison rows. The guard read, both
+comparisons, the flag and the reload are conclusions on the same view. -/
+theorem decision {v : OperandBodies} {w : DecisionBodies} (a : DecisionAdmits s d v w fs)
+    (link : attachedDecision rs = true) (sat : Satisfied fs c (selectDecision rs))
+    (p : project fs c = some u) : PayloadEquations s d v c u ∧ Decided d v w c u :=
+  Proofs.decision a link sat p
+
+theorem Decided.selected {v : OperandBodies} {w : DecisionBodies} (h : Decided d v w c u) :
+    u.fixed.active 4 = false ∧ u.fixed.active 5 = true ∧ u.choices.rf 6 = 5 ∧
+    (u.row 6).payload = .specified 31 :=
+  ⟨h.reads.active 4,h.reads.active 5,h.reads.reloadSource,h.reads.reload⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

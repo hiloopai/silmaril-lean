@@ -26,8 +26,13 @@ theorem captured :
       (u.fixed.active 6 = true ∧ (u.fixed.kind 6).isRead = true ∧ u.choices.rf 6 = 5) :=
   ⟨Complete.certified.2.2.2.1,Proofs.instanceProof⟩
 
-/-- For the recorded interpretation only, read the flag from the
-activity mask and specialize the conditional result to 31. -/
+/-- Specialize the decision implication to the full certificate. -/
+theorem capturedDecision :
+    ∃ u s d v w, project model chosen = some u ∧ Extract.DecisionAdmits s d v w model ∧
+      Extract.PayloadEquations s d v chosen u ∧ Extract.Decided d v w chosen u :=
+  Proofs.decisionProof
+
+/-- The original operand readout, now using the derived flag. -/
 theorem capturedOperands :
     ∃ u s d v, project model chosen = some u ∧ Extract.OperandAdmits s d v model ∧
       Extract.PayloadEquations s d v chosen u ∧ d.branch.eval chosen .e0 .e0 = false ∧

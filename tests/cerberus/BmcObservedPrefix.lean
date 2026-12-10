@@ -976,6 +976,82 @@ private def profileTests (ins ds : List SE) : IO Unit := do
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
   Skeleton.Installed.Queue.Complete.Order in
 open Silmaril.Logic.Smt (SE) in
+private def decisionTests (ins ds alt disabled : List SE) : IO Unit := do
+  let rows := ins.zipIdx.map Prod.swap
+  let roots := Extract.selectDecision rows
+  unless Extract.attachedDecision rows && roots.length == 494 &&
+      roots.map Prod.fst == Extract.decisionSlots && Complete.verify Complete.model chosen roots do
+    throw (IO.userError "decision support")
+  for i in Extract.decisionRows.map Prod.fst do
+    if Extract.attachedDecision (rows.eraseIdx i) then throw (IO.userError s!"lost decision {i}")
+  let some a := ins[145]? | throw (IO.userError "outer fetch")
+  let some b := ins[155]? | throw (IO.userError "inner fetch")
+  let some x := ins[158]? | throw (IO.userError "inner result")
+  for bad in [rows.set 145 (145,b),(rows.set 145 (145,b)).set 155 (155,a),
+      rows.set 158 (158,exchange a1 (Complete.varAt 7) 32 x)] do
+    unless Extract.attachedOperands bad && !Extract.attachedDecision bad &&
+        Complete.verify Complete.model chosen (Extract.decisionCuts bad) do
+      throw (IO.userError "true decision substitution")
+  -- Even the unselected seq_1 path needs a well-typed Boolean.
+  let some flag := ins[135]? | throw (IO.userError "branch")
+  for (i,t) in [(135,exchange (.atom "seq_1!141") (.atom "0") 16 flag),
+      (155,exchange Complete.inner.a (bit false) 16 b)] do
+    unless !Extract.attachedDecision (rows.set i (i,t)) && (Complete.resolve Complete.model t).isNone do
+      throw (IO.userError "ill-typed decision alternative")
+  -- Require resolution even for the failing rows. An absent or
+  -- ill-typed interpretation cannot count as a counterexample.
+  let signature := fun (fs : Table) => fs.map fun (n,b) => (n,b.arity,b.body.1)
+  let check := fun (xs : List SE) (defaults : Table) (support : Rows) (bad : List Nat) => do
+    let some fs := (interpret (xs.zipIdx.map Prod.swap)).map (· ++ defaults) |
+      throw (IO.userError "comparison definitions")
+    let some u := project fs chosen | throw (IO.userError "comparison projection")
+    let some bits := support.mapM (fun r => (Complete.resolve fs r.2).map
+        fun e => (r.1,e.eval chosen .e0 .e0)) | throw (IO.userError "comparison typing")
+    let actual := (bits.filter fun r => !r.2).map Prod.fst
+    unless Complete.inventoryOK fs && signature fs == signature Complete.model && actual == bad do
+      throw (IO.userError s!"expected decision failures {bad}, got {actual}")
+    pure u
+  let defaults := Complete.defaults
+  let flipped := defaults.map fun (n,b) =>
+    if n == "seq_1!141" then (n,⟨.zero,⟨.bool,.lit true⟩⟩) else (n,b)
+  let changed := flipped.map fun (n,b) =>
+    if n == "dlt_395_523!84" then (n,⟨.zero,⟨.int,.lit 99⟩⟩) else (n,b)
+  let _ ← check ds changed roots []
+  let _ ← check disabled defaults roots []
+  -- Use the existing true-mask interpretation. Mutate only comparison
+  -- bindings and check a single false position among all 494 each time.
+  let loaded := fun n z => decl n [] "Loaded_Int" (Complete.spec z)
+  let int := fun n z => decl n [] "Int" (.atom z)
+  let z0 := alt.set 48 (int "_490_544!105" "0")
+  let test0 := z0.set 14 (loaded "_489_543!104" "0")
+  let fetch1 := test0.set 88 (int "_493_533!94" "1")
+  let outer1 := fetch1.set 27 (loaded "_491_531!92" "1")
+  let fetch17 := outer1.set 85 (int "_498_521!82" "17")
+  let inner17 := fetch17.set 36 (loaded "_496_519!80" "17")
+  for (i,xs) in [(135,alt),(134,z0),(159,test0),(145,fetch1),(158,outer1),(155,fetch17),(157,inner17)] do
+    let u ← check xs defaults roots [i]
+    unless u.fixed.active 4 && !u.fixed.active 5 && u.choices.rf 6 == 4 &&
+        (u.row 3).payload == .specified 18 && (u.row 6).payload == .specified 23 do
+      throw (IO.userError s!"changed omitted-root projection at {i}")
+  -- A comparison against 18 would make the true arm consistent.
+  let some args := ins[157]? | throw (IO.userError "comparison literal")
+  let wrong := exchange (Complete.spec "17") (Complete.spec "18") 16 args
+  let equal := (outer1.set 61 (loaded "_497_520!81" "18")).set 26 (int "_499_522!83" "18")
+  let moved := rows.set 157 (157,wrong)
+  if Extract.attachedDecision moved then throw (IO.userError "changed comparison literal")
+  let _ ← check equal defaults roots [157]
+  let _ ← check equal defaults (Extract.selectDecision moved) []
+  -- Without 157, an unspecified left argument propagates through both
+  -- comparisons and disables the fetches. Now the sequence bit matters.
+  let undef := fun n => decl n [] "Loaded_Int" Complete.unspec
+  let xs := ((alt.set 36 (undef "_496_519!80")).set 27 (undef "_491_531!92")).set 14
+    (undef "_489_543!104")
+  let _ ← check xs defaults roots [157]
+  let _ ← check xs flipped roots [135,157]
+
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
 private def operandTests (ins ds : List SE) : IO Unit := do
   let rows := ins.zipIdx.map Prod.swap
   let roots := Extract.selectOperands rows
@@ -1031,7 +1107,8 @@ private def operandTests (ins ds : List SE) : IO Unit := do
   let n23 := decl "n_457_548!109" [] "Int" (.atom "23")
   let _ ← check (changed.set 92 n23) roots []
   let off := ds.set 62 (decl "_503_547!108" [] "Loaded_Int" Complete.unspec)
-  let u ← check (put off Complete.unspec (spec "31")) roots []
+  let disabled := put off Complete.unspec (spec "31")
+  let u ← check disabled roots []
   unless (u.row 4).payload == .unspecified signedInt do throw (IO.userError "undefined arm")
   -- The initializer needs both its literal and the numeric fetch.
   let init := ds.set 58 (decl "_510_512!73" [] "Loaded_Int" (spec "16"))
@@ -1056,6 +1133,7 @@ private def operandTests (ins ds : List SE) : IO Unit := do
   let alt := (alt.set 37 (decl "_504_558!119" [] "Ptr_PNVI" (.atom "null_pnvi"))).set 62
     (decl "_503_547!108" [] "Loaded_Int" (spec "23"))
   let alt := last (put (alt.set 92 n23) (spec "23") (spec "31")) "23"
+  decisionTests ins ds alt disabled
   let u ← check alt roots []
   unless u.fixed.active 4 && !u.fixed.active 5 && u.choices.rf 3 == 2 && u.choices.rf 6 == 4 &&
       (u.row 3).payload == .specified 18 && (u.row 6).payload == .specified 23 do
