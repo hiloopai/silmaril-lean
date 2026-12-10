@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Numeric.Link.Family
 public import Silmaril.Logic.Lem.Numeric.Expression.Defs
 public import Silmaril.Logic.Lem.Numeric.Solver.Thms
 public import Silmaril.Logic.Lem.Elaboration.World.Defs
@@ -12,13 +13,6 @@ namespace Silmaril.Logic.Lem.Numeric
 open Core (Fragment Hom NumExpr Ref)
 
 variable {F : Fragment} {k l n m d : Nat}
-
-/-- Even two assignments with identical Core types may give different bodies.
-Keep the assignment in the identity and allow only admitted instances. -/
-inductive Scheme.Instance (s : Scheme n k) : Core.Scheme → Type where
-  | mk (ν : Assignment k) (ok : Satisfies s.ranges ν) : s.Instance ⟨n, s.body.erase ν⟩
-
-def Scheme.fragment (s : Scheme n k) : Fragment := ⟨s.Instance⟩
 
 abbrev Scheme.Body (s : Scheme n k) (F : Fragment) :=
   Expr F s.ranges (fun _ => Fin.elim0) s.body

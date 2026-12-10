@@ -44,9 +44,28 @@ private def shadow : Sources := [
   ("b.lem", "open import A let before = x let x = false
     assert old : before assert now : x"), base]
 
+private def inferred : Sources := [
+  ("client.lem", "import Mid
+    let twice = Mid.F.compose Mid.neg Mid.neg
+    assert yes : Mid.F.id (twice true)
+    assert local_id : let keep = Mid.F.id in keep true
+    assert no : twice false"),
+  ("mid.lem", "open import Base module F = Base.Util
+    let neg b = if b then false else true"),
+  ("base.lem", "module Util = struct
+    let id x = x
+    let compose f g = fun x -> f (g x)
+    end")]
+
+private def inferredOps := "let (++) x y = if x then false else y
+  let (^^) x y = if x then false else y
+  assert l : true ++ true ++ true
+  assert r : true ^^ true ^^ true"
+
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
   (chain, [(["C", "alias"], true), (["C", "included"], true), (["C", "transitive"], true)]),
   (one poly, [(["Test", "yes"], true)]),
   (one different, [(["Test", "main"], false)]),
@@ -55,6 +74,7 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   (one "let outer = false assert inner : let outer = true in outer
       assert outer_value : outer", [(["Test", "inner"], true), (["Test", "outer_value"], false)])]
 
+#guard (values (one inferredOps)).toOption == some [(["Test", "l"], true), (["Test", "r"], false)]
 #guard accepted.all fun (ss, expected) => (values ss .ocaml).toOption == some expected
 
 #guard (values (one different)).toOption == some
@@ -64,6 +84,15 @@ public def accepted : List (Sources × List (Key × Bool)) := [
 #guard (values (one different) .isabelle).toOption ==
   some [(["Test", "proof"], false), (["Test", "aux"], false), (["Test", "main"], false)]
 #guard !(linkSources .tex (one "assert x : true")).isOk
+
+-- An inactive inline spelling must preserve the local ASCII alias.
+#guard (values (one "val (-->) [`imp`] : bool -> bool -> bool
+  let (-->) x y = if x then y else true
+  let inline {ocaml;coq} imp x y = false
+  assert a : imp false false assert b : true --> false")).toOption ==
+    some [(["Test", "a"], true), (["Test", "b"], false)]
+#guard fails [base, ("b.lem", "open import A let inline {ocaml} x = false assert p : x")] "no preceding"
+#guard fails (one (poly ++ " let {ocaml} same = false")) "ASCII alias"
 
 -- No string flattening. A dot in an escaped identifier is part of one component.
 #guard (values (one "module M = struct let x = false end let \\\\M.x = true
@@ -151,9 +180,25 @@ public def rejected : List (Sources × String) := [
 #guard fails (one "let {hol} x = true let non_exec x = false") "duplicate active"
 #guard fails (one "val x : bool val x : bool let x = true") "duplicate or late"
 #guard fails (one "val f : forall 'a 'a. 'a -> 'a let f x = x") "duplicate quantified"
-#guard fails (one (poly ++ " assert bad : id true")) "complete type instance"
+#guard (values (one (poly ++ " assert implicit : id true"))).toOption ==
+  some [(["Test", "yes"], true), (["Test", "implicit"], true)]
 #guard fails (one "let f (x:bool) (x:bool) = x") "duplicate parameter"
 #guard fails (one "let f (x:bool) = x assert p : f [true]") "type mismatch"
+
+-- Fresh instances within a single body, including a generalized empty list.
+#guard (values (one "let id x = x let empty = []
+  let both x y = (id x, id y)
+  val test : bool * list (list bool) let test = both true [empty]
+  val wrapped : forall 'a. 'a -> 'a let wrapped x = id x
+  assert mixed : wrapped (true : bool)")).toOption == some [(["Test", "mixed"], true)]
+#guard fails (one "let loop x = x x") "inconsistent type constraints"
+#guard fails (one "let k x = true let bad = k []") "ambiguous hidden type"
+#guard fails (one "let id x = x let bad = (id : bool -> nat)") "inconsistent type instance"
+#guard fails (one "let id x = x assert bad : id (true : nat)") "type mismatch"
+#guard fails (one "let bad = let id = fun x -> x in (id true, id [true])") "inconsistent"
+#guard fails (one "val phantom : forall 'a. bool let phantom = true let bad = phantom") "ambiguous"
+#guard fails (one "let f x x = x") "duplicate parameter"
+#guard fails (one "let id x = x assert bad : let id = false in id true") "non-function"
 
 -- An active unsupported form fails at the source span, even if unused.
 #guard fails (one "let rec f x = f x") "recursive"

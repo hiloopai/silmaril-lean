@@ -52,6 +52,47 @@ The first two both run `(1 $x (x 3 $x x) $f 2 $x f x)`, leaving
 `[2, 3, 1]` top first. The thunk sees its captured 1, binds 3 locally,
 then returns to the caller's 2.
 
+## Partial and nondeterministic primitives
+
+[Choice](Choice.lean) runs `(ask)`. After name resolution the primitive
+can continue with world 1 or fault with world 2. Disabling it allows no
+reply. Run this after the build above to see the results and their worlds.
+
+```sh
+lake env lean --stdin <<'LEAN'
+import Silmaril.Calculi.ForspMeta.Choice
+open Silmaril.Calculi.ForspMeta
+def report (enabled : Bool) (n : Nat) :=
+  (interpretAll Choice.lang (Choice.replies enabled) n Choice.program).map fun
+    | .more c => ("suspended", c.store.world)
+    | .done s => ("done", s.world)
+    | .error _ s => ("fault", s.world)
+#eval report true 2
+#eval report true 3
+#eval report false 1
+#eval report false 2
+LEAN
+```
+
+| Enabled | Guest budget | Outcomes |
+| --- | ---: | --- |
+| Yes | 2 | Suspended at the return (1), fault (2) |
+| Yes | 3 | Done (1), fault (2) |
+| No | 1 | Suspended before the invocation (0) |
+| No | 2 | Empty set |
+
+`Choice.outcomes` characterizes all host outcomes from budget 2 onward.
+At each invocation [liftPrim](Spec.lean) relates the request to one
+allowed reply. Choices can change on repeated requests with the same
+store. A blocked request has no successor. This is distinct from an
+explicit guest fault, which has a transition and an observable store.
+
+For finite lists of replies, [interpretAll](Enumerate.lean) traverses
+the core's host request tree. `mem_interpretAll` equates list membership
+with guest reachability. Paths can yield duplicate answers and the
+number of paths can grow exponentially. The general theorem needs
+neither enumeration nor decidability of the primitive relation.
+
 ## What executes
 
 `start n c` prepends two input instructions to `interpreter`. They quote
@@ -80,11 +121,17 @@ action from any primitive. The runtime imports no proofs.
 - `Realizes` relates an arbitrary bounded guest semantics to the decoded
   successful executions of a Forsp host. `Realizes.comp` composes two
   such relations, including their input maps, fuel bounds and observations.
-- `realizes` instantiates the relation with the core's independent
+- `realizes_rel` instantiates the relation with the core's independent
   [Step and Runs rules](../Forsp/Spec.lean) on both sides via `Within`.
   Guest symbols need decidable equality. Literal, primitive and world
-  types are arbitrary. The interpreter theorem uses the graph of a total
-  deterministic list handler and arbitrary allocation rules.
+  types, allocation rules and the guest primitive relation are arbitrary.
+- `host_within_iff` gives the entire host outcome set at any sufficient
+  budget. It is exactly the image under `returned` of the guest outcomes.
+  Each guest success, fault or suspended configuration is encoded in a
+  normal host return. If the guest set is empty, the host set is empty.
+- `liftPrim_graph` recovers the ordinary handler exactly on graphs.
+  `realizes` and the following results specialize to total deterministic
+  handlers.
 - `simulation` and `observation` guarantee a normal host return with
   exactly the guest result for any host fuel at least `13 + 134 * (n + 1)`.
   This upper bound counts machine transitions. Primitive work and memory
@@ -99,8 +146,11 @@ action from any primitive. The runtime imports no proofs.
 
 The [proofs](../../Proofs/Calculi/ForspMeta/) first certify the expansion
 of words and branches using core executions. A finite walk through the
-dispatch tree stops at a call or return. Case analysis on `Step` identifies
-the exit and induction on the guest budget supplies each recursive call.
+dispatch tree records each request and its reply continuation, stopping
+at recursive calls and returns. The core's `step_dispatch_iff` connects
+dispatch to `Step`. Induction on the guest budget then identifies the
+outcomes of each recursive call. This one proof also supplies the total
+handler simulation.
 
 ## Reference text demo
 

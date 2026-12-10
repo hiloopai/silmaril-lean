@@ -1,0 +1,144 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Thms
+
+/-! # Resolve the implicit fragment before inferring global instances -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+open Core
+
+/-- Decline syntax requiring annotations, a specialized adapter, or a
+diagnostic from the ordinary checker. This pass never guesses a symbol. -/
+def resolveExpr (w : World) (ns : Namespace) :
+    Nat → (ls : List String) → (e : Surface.Expr) → Option {u // Resolved w ns ls e.val u}
+  | 0, _, _ => none
+  | k+1, ls, ⟨span, node⟩ =>
+    if w.rules.any (fun r => r.reserved ns node) then none else
+    let go := resolveExpr w ns k ls
+    match node with
+    | .ident p =>
+      match hl : ls.finIdxOf? p.root.val with
+      | some i => if hp : p.rest = [] then some ⟨.var i, .var hp hl⟩ else none
+      | none => do
+        let ⟨key, hk⟩ ← (ns.resolve p.root.span (components p)).toOption
+        match h : w.lookup key with
+        | none => none
+        | some ⟨_, c⟩ => some ⟨.global c, .global c hl hk h⟩
+    | .lit (.bool b) => some ⟨.bool b, .bool⟩
+    | .paren e => do
+      let ⟨u, h⟩ ← go e
+      return ⟨u, .paren h⟩
+    | .block e => do
+      let ⟨u, h⟩ ← go e
+      return ⟨u, .block h⟩
+    | .app f x => do
+      let ⟨u, h⟩ ← go f
+      let ⟨v, g⟩ ← go x
+      return ⟨.app u v, .app h g⟩
+    | .binop l op r => do
+      let ⟨u, h⟩ ← go ⟨span, operatorApp l op r⟩
+      return ⟨u, .binop h⟩
+    | .cons l r => do
+      let ⟨u, h⟩ ← go ⟨span, operatorApp l ⟨l.span, "::"⟩ r⟩
+      return ⟨u, .cons h⟩
+    | .lambda (p :: rest) e =>
+      if hd : distinct (p :: rest) then
+        match hp : simple p with
+        | some (x, none) =>
+          if hc : ns.constructorAt [x.val] = none then do
+            let ⟨u, hu⟩ ← resolveExpr w ns k (x.val :: ls) (curry rest e)
+            return ⟨.lam u, .lam hd hp hc hu⟩
+          else none
+        | _ => none
+      else none
+    | .letIn b e =>
+      match hb : bindingRhs b with
+      | none => none
+      | some (x, rhs) =>
+        if hc : ns.constructorAt [x.val] = none then do
+          let ⟨u, hu⟩ ← go rhs
+          let ⟨v, hv⟩ ← resolveExpr w ns k (x.val :: ls) e
+          return ⟨.letIn u v, .letIn hb hc hu hv⟩
+        else none
+    | .ite c t f => do
+      let ⟨_, hc⟩ ← go c
+      let ⟨_, ht⟩ ← go t
+      let ⟨_, hf⟩ ← go f
+      return ⟨_, .ite hc ht hf⟩
+    | .tuple [l, r] => do
+      let ⟨_, hl⟩ ← go l
+      let ⟨_, hr⟩ ← go r
+      return ⟨_, .pair hl hr⟩
+    | .list [] => some ⟨_, .nil⟩
+    | .list (h :: ts) => do
+      let ⟨_, hh⟩ ← go h
+      let ⟨_, ht⟩ ← go ⟨span, .list ts⟩
+      return ⟨_, .list hh ht⟩
+    | _ => none
+
+variable {w : World} {ns : Namespace} {ps ls : List String} {e : Surface.ExprNode}
+
+/-- Preserve the explicit checker and its canonical empty instances for
+subtrees in which there are no type arguments or lambda domains to solve. -/
+def implicitTypes {F : Fragment} {d : Nat} : Inference.Expr F d → Bool
+  | .var _ | .bool _ => false
+  | .global (s := s) _ => s.arity != 0
+  | .lam _ => true
+  | .app f x => implicitTypes f || implicitTypes x
+
+/-- Solve at a rigid instance, or infer a monotype when no variables remain. -/
+def checkResolved (Γ : Ctx ps.length ls.length) (u : {u // Resolved w ns ls e u})
+    (hint : Option (Ty ps.length)) : Option (Synth w ns ps ls Γ e) := do
+  let a ← match hint with
+    | some a => some a
+    | none => do
+      let p ← Inference.infer Γ u.val
+      guard p.residuals.isEmpty
+      some (Inference.Pattern.decode Ty.param (fun _ => .bool) p.type)
+  match ok : Inference.check Γ u.val a with
+  | none => none
+  | some t => some ⟨a, t, (u.property.checked ok).1⟩
+
+/-- In a mixed application, constrain the inferred head by the monotype
+of a checked argument. Reserve variable zero for the result. The caller
+checks the proposed arrow again, including every hidden instance. -/
+def appliedType {F : Fragment} {n d} (Γ : Ctx n d) (f : Inference.Expr F d)
+    (a : Ty n) (hint : Option (Ty n)) : Option (Ty n) := do
+  let rigid := Inference.Pattern.encode Inference.Pattern.rigid (n := n)
+  let g := Inference.generate (fun i => rigid (Γ i)) 1 f
+  let b := (hint.map rigid).getD (.var 0)
+  let μ ← Inference.solve ((g.type, Inference.Pattern.arrow (rigid a) b) :: g.constraints)
+  let cod := b.subst μ
+  guard cod.vars.isEmpty
+  return Inference.Pattern.decode Ty.param (fun _ => .bool) cod
+
+/-- The synthetic names cannot occur in source type annotations. The
+indices and their order are those of the solver's result scheme. -/
+def inferredNames (n : Nat) : List String := (List.range n).map fun i => "#" ++ toString i
+
+def asSignature (ps : List String) (s : Scheme) (h : s.arity = ps.length) :
+    {sig : Signature // sig.scheme = s} :=
+  match s, h with
+  | ⟨_, a⟩, rfl => ⟨⟨ps, a⟩, rfl⟩
+
+structure Generalized (w : World) (ns : Namespace) (e : Surface.ExprNode) where
+  sig : Signature
+  body : Checked w ns sig.params [] Fin.elim0 e sig.result
+  principal : Principal w ns e sig.scheme body.term
+
+def generalizeResolved (span : Surface.Span) (u : {u // Resolved w ns [] e u}) :
+    Check (Generalized w ns e) :=
+  match ok : Inference.generalize u.val with
+  | none =>
+    if (Inference.infer (n := 0) Fin.elim0 u.val).isSome then
+      reject span "ambiguous hidden type in inferred definition"
+    else reject span "inconsistent type constraints in inferred definition"
+  | some ⟨s, t⟩ =>
+    let sig := asSignature (inferredNames s.arity) s (by simp [inferredNames])
+    let b : {b : Body w.frag s // Principal w ns e s b} := ⟨t, u.property.principal ok⟩
+    let x : {b : Body w.frag sig.val.scheme // Principal w ns e sig.val.scheme b} :=
+      sig.property.symm ▸ b
+    .ok ⟨sig.val, ⟨x.val, x.property.1.lowers x.val.erase_typed rfl⟩, x.property⟩
+
+end Silmaril.Logic.Lem.Elaboration

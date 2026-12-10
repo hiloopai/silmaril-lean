@@ -85,6 +85,53 @@ predicate subtypes. Polymorphic assertions range over syntactic ground instances
 Primitive interpretations can distinguish different instance types even if
 their carriers agree. There is no parametricity premise or theorem.
 
+## Ground type definitions
+
+HOL4's [type introduction rule][tyrule] requires a theorem of nonemptiness
+with no hypotheses and a closed predicate. It returns an existential
+representation theorem. [The derived bijection rule][bij] names two
+functions satisfying inverse and image laws. The Lean
+[`TypeDefinition`](../../../Silmaril/Logic/HOL4/TypeDefinition/Defs.lean)
+models the ground case of these two steps together.
+
+The type table `O` already reserves a nullary slot for the new name.
+Every parent scheme must avoid this slot. `TypeDefinition.check` checks
+the slot, predicate and two distinct fresh constant names. For concrete
+inputs, `hol4_type%["one"$"one", "rep_one", "abs_one" using old := yes]`
+builds a checked proposal. To apply the rule, also prove `Admissible E`.
+For example, `admissible_of_witness` accepts a closed term whose membership
+follows from the parent assumptions. A proof with no hypotheses suffices
+for the empty theory.
+
+The [semantic results](../../../Silmaril/Logic/HOL4/TypeDefinition/Thms.lean)
+give the following guarantees.
+
+- In any model of the two equations, `REP` is injective and its image
+  equals the predicate. `ABS` is its left inverse.
+- `expands_iff` gives existence exactly when the subset is nonempty.
+  The construction installs the subset as the carrier, projects values
+  with `REP`, and uses a witness for `ABS` outside the subset. The
+  equations leave that last choice open.
+- `conservative` preserves and reflects consequence when the assumptions
+  and conclusion avoid the new type and admissibility holds.
+  `conservative_lower` gives the same result in the sorted HOL room.
+  [Old-term preservation](../../../Silmaril/Logic/HOL4/TypeDefinition/Old/Thms.lean)
+  covers choice, binders and whole instantiated constant types. Only old
+  instances are held fixed. An old polymorphic symbol at the new type
+  requires separate evidence for any laws to be imposed there.
+
+The [regression](../../../Silmaril/Logic/HOL4/TypeDefinition/Examples.lean)
+uses the Boolean identity predicate and choice-defined inhabitant of
+[HOL4's `one`][one]. It proves that every value equals the inhabitant and
+constructs a model of the equations. The two representation names here
+are private, since the upstream proof uses the existential theorem directly.
+The checker rejects duplicate names and a predicate mentioning the reserved
+type. The empty subset has no model of the equations.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.TypeDefinition.Examples
+```
+
 ## From linked Lem to HOL4
 
 Import [`Silmaril.Logic.HOL4.FromLem`](../../../Silmaril/Logic/HOL4/FromLem.lean)
@@ -396,7 +443,7 @@ law as `times_succ`. These script checks are independent of the Lean proofs.
 The linked input must account for imported symbols and target renamings.
 A full frontend must validate identifier syntax, free-variable identity by
 name **and type**, ancestry and instances. This increment omits HOL4 closures,
-primitive implication, general specifications, new type definitions, datatypes,
+primitive implication, general specifications, polymorphic subset definitions, datatypes,
 general recursion, the implementation of inductive packages, oracle tags and proof-trace replay.
 Lem can emit `Hol_defn` and [auxiliary termination stubs containing
 `cheat`][termination]. Such output discharges no obligation here.
@@ -425,3 +472,6 @@ separate evidence before using their equations.
 [pair]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/pairScript.sml#L42-L58
 [renames]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/rename_top_level.ml#L118-L180
 [indreln2]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/indreln2.lem
+[tyrule]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/thm/std-thm.ML#L1346-L1376
+[bij]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/1/Drule.sml#L2260-L2315
+[one]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/oneScript.sml#L38-L94

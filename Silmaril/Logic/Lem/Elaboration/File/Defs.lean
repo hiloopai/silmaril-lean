@@ -63,6 +63,15 @@ def startScope (reg : Registry) (f : Surface.File) (name : String) : Scope :=
   let names := accessible reg (f.imports.map components)
   {path := [name], visible := publicNames (reg.filter fun p => names.contains p.1)}
 
+/-- Named built-ins are visible in every adapted file but are not exported
+as declarations of that file. All module entries still come from imports. -/
+def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : Scope :=
+  let s := startScope reg f name
+  let cs := (w.rules.map Rules.builtins).getD []
+  let symbols := {types := cs.map fun c => (c.name, c) : Symbols}
+  {s with adapted := w.rules.isSome, builtins := cs.map (·.name),
+          visible := .table [] [] s.visible.modules symbols}
+
 /-- The interface and code of one checked file over its predecessors. -/
 structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surface.File)
     (v : World) where
@@ -72,7 +81,7 @@ structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surfa
   ready : Ready reg f
   finalScope : Scope
   jobs : List Job
-  layout : Layout t (startScope reg f name) f.decls finalScope jobs
+  layout : Layout t (fileScope reg w f name) f.decls finalScope jobs
   code : Code w jobs v
 
 variable {t : Surface.Target} {reg out : Registry} {w v : World} {f : Surface.File}
@@ -103,6 +112,12 @@ def Files.jobs {reg out : Registry} {w v : World} {fs : List Surface.File} :
   | .nil .. => []
   | .cons a tail => a.jobs ++ tail.jobs
 
+def Files.append {a b c : Registry} {u v z : World} {xs ys : List Surface.File}
+    (head : Files t a u xs b v) (tail : Files t b v ys c z) : Files t a u (xs ++ ys) c z :=
+  match head with
+  | .nil .. => tail
+  | .cons x more => .cons x (more.append tail)
+
 /-- No supplied input may be dropped or duplicated by scheduling. -/
 structure Build (t : Surface.Target) (reg : Registry) (w : World) (inputs : List Surface.File) where
   order : List Surface.File
@@ -110,6 +125,15 @@ structure Build (t : Surface.Target) (reg : Registry) (w : World) (inputs : List
   exports : Registry
   world : World
   files : Files t reg w order exports world
+
+def Build.append {xs ys} (a : Build t reg w xs) (b : Build t a.exports a.world ys) :
+    Build t reg w (xs ++ ys) :=
+  ⟨a.order ++ b.order, a.perm.append b.perm, b.exports, b.world, a.files.append b.files⟩
+
+/-- The import environment must itself be a checked development, including
+the derivation of every module interface under the same rules and target. -/
+abbrev DevelopmentWith (r : Rules) (D : Core.TypeModel) (inputs : List Surface.File) :=
+  Build r.target [] (World.start r D) inputs
 
 abbrev Development (t : Surface.Target) (inputs : List Surface.File) :=
   Build t [] World.initial inputs

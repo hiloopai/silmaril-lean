@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Surface.Syntax.Defs
+public import Silmaril.Logic.Lem.Core.Defs
 
 /-! # Visible and exported Lem names -/
 
@@ -12,23 +13,40 @@ abbrev Key := List String
 
 def components (p : Surface.Path) : Key := p.root.val :: p.rest.map (·.val)
 
+/-- Constructor tags follow canonical keys even when visible spellings change.
+The source declarations allow specialized adapters to recover their metadata. -/
+structure Symbols where
+  types : List (String × Core.TypeCtor) := []
+  constructors : List Key := []
+  sources : List (Key × Surface.DeclNode) := []
+
 inductive Namespace where
-  | mk (identity : Key) (values : List (String × Key)) (modules : List (String × Namespace))
+  | table (identity : Key) (values : List (String × Key))
+      (modules : List (String × Namespace)) (symbols : Symbols)
 
 namespace Namespace
 
+def mk (identity : Key) (values : List (String × Key)) (modules : List (String × Namespace)) :=
+  table identity values modules {}
+
 def identity : Namespace → Key
-  | .mk path _ _ => path
+  | .table path _ _ _ => path
 
 def values : Namespace → List (String × Key)
-  | .mk _ vs _ => vs
+  | .table _ vs _ _ => vs
 
 def modules : Namespace → List (String × Namespace)
-  | .mk _ _ ms => ms
+  | .table _ _ ms _ => ms
+
+def symbols : Namespace → Symbols
+  | .table _ _ _ info => info
 
 /-- Leftmost lookup. Lem's environment union gives precedence to the second operand. -/
 def overlay (before incoming : Namespace) : Namespace :=
-  .mk before.identity (incoming.values ++ before.values) (incoming.modules ++ before.modules)
+  .table before.identity (incoming.values ++ before.values) (incoming.modules ++ before.modules)
+    ⟨incoming.symbols.types ++ before.symbols.types,
+     incoming.symbols.constructors ++ before.symbols.constructors,
+     incoming.symbols.sources ++ before.symbols.sources⟩
 
 /-- Module paths consult only the module namespace. -/
 inductive ContainsModule : Namespace → Key → Namespace → Prop where
@@ -68,6 +86,24 @@ def resolve (e : Namespace) (span : Surface.Span) :
         let ⟨v, h⟩ ← resolve m span (y :: xs)
         return ⟨v, .child hv hm h⟩
 
+/-- Types have a separate namespace. Value prefixes cannot hide them. -/
+def typeAt (ns : Namespace) : Key → Option Core.TypeCtor
+  | [] => none
+  | [x] => ns.symbols.types.lookup x
+  | x :: y :: xs => (ns.modules.lookup x).bind fun m => m.typeAt (y :: xs)
+
+/-- Constructor lookup follows the same shadowing rules as expression lookup. -/
+def constructorAt (ns : Namespace) : Key → Option Key
+  | [] => none
+  | [x] => do
+    let k ← ns.values.lookup x
+    guard (ns.symbols.constructors.contains k)
+    return k
+  | x :: y :: xs => do
+    guard (ns.values.lookup x).isNone
+    let m ← ns.modules.lookup x
+    m.constructorAt (y :: xs)
+
 end Namespace
 
 /-- The implicit target set excludes the explicit Lem translation target.
@@ -81,5 +117,114 @@ def selected (target : Surface.Target) : Surface.Targets → Bool
 def claimTargets : Surface.ClaimKind → Surface.Targets → Surface.Targets
   | .lemma, .all | .theorem, .all => .nonExec
   | _, ts => ts
+
+structure Signature where
+  params : List String
+  result : Core.Ty params.length
+
+abbrev Signature.scheme (sig : Signature) : Core.Scheme := ⟨sig.params.length, sig.result⟩
+
+/-- Initial unqualified named types of Lem's scalar syntax. Their
+carriers and primitive values are supplied by the selected policy. -/
+def scalarTypes : List Core.TypeCtor :=
+  ["unit", "bit", "char", "string", "numeral"].map fun x => ⟨[], x, 0, 0⟩
+
+def validBuiltins (cs : List Core.TypeCtor) : Bool :=
+  decide (cs.map (·.name)).Nodup && cs.all (fun c =>
+    c.modulePath.isEmpty && !c.name.isEmpty && !(["nat", "bool", "list"] : List String).contains c.name)
+
+structure Scope where
+  path : Key
+  visible : Namespace
+  exports : Namespace := .mk path [] []
+  requests : List Key := []
+  defined : List String := []
+  aliases : List String := []
+  inactiveNames : List String := []
+  modules : List String := []
+  pending : List (String × Signature) := []
+  labels : List String := []
+  adapted : Bool := false
+  typeNames : List String := []
+  builtins : List String := []
+
+namespace Scope
+
+def key (s : Scope) (x : String) : Key := s.path ++ [x]
+
+def publish (s : Scope) (e : Namespace) : Scope :=
+  {s with visible := s.visible.overlay e, exports := s.exports.overlay e}
+
+def putModule (s : Scope) (x : String) (e : Namespace) : Scope :=
+  {s.publish (.mk [] [] [(x, e)]) with modules := x :: s.modules}
+
+def enter (s : Scope) (x : String) : Scope :=
+  {path := s.key x, visible := s.visible, labels := s.labels, adapted := s.adapted, builtins := s.builtins}
+
+def leave (s : Scope) (x : String) (child : Scope) : Scope :=
+  {s.putModule x child.exports with labels := child.labels}
+
+def available (s : Scope) (x : String) : Bool :=
+  !(s.defined.contains x || s.aliases.contains x || s.inactiveNames.contains x ||
+    (s.pending.lookup x).isSome)
+
+def validAlias (s : Scope) (x : String) : Option String → Bool
+  | none => true
+  | some y => match y.toList with
+    | [] => false
+    | c :: cs => c.isAlpha && cs.all (fun a => a.isAlphanum || a == '_') &&
+        y != x && s.available y
+
+/-- A specification's optional ASCII spelling refers to the *same* symbol. -/
+def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature) : Scope :=
+  let names := (x :: ascii.toList).map fun y => (y, s.key x)
+  {s.publish (.mk [] names []) with
+    pending := (x, sig) :: s.pending, aliases := ascii.toList ++ s.aliases}
+
+def bind (s : Scope) (x : String) : Scope :=
+  {s.publish (.mk [] [(x, s.key x)] []) with
+    defined := x :: s.defined
+    pending := s.pending.filter (fun e => e.1 != x)}
+
+def useModules (s : Scope) (a : Surface.ModuleAction) (ms : List Namespace) : Scope :=
+  let next := match a with
+    | .importOnly => s
+    | .openOnly | .openImport => {s with visible := ms.foldl Namespace.overlay s.visible}
+    | .includeOnly | .includeImport => ms.foldl publish s
+  match a with
+  | .importOnly | .openImport | .includeImport =>
+    {next with requests := ms.map Namespace.identity ++ s.requests}
+  | .openOnly | .includeOnly => next
+
+end Scope
+
+/-- Names promised by an atomic adapter job. Values discharge matching
+pending signatures. Constructor names must also occur in values. -/
+structure Publication where
+  values : List String := []
+  types : List Core.TypeCtor := []
+  constructors : List String := []
+  metadata : List String := []
+  deriving DecidableEq
+
+def Publication.valid (p : Publication) (s : Scope) : Bool :=
+  decide p.values.Nodup && decide (p.types.map (·.name)).Nodup &&
+    p.values.all (fun x => !s.defined.contains x && !s.aliases.contains x) &&
+    p.constructors.all p.values.contains &&
+    p.types.all (fun c => c.modulePath == s.path && !s.typeNames.contains c.name &&
+      !s.builtins.contains c.name &&
+      !(["nat", "bool", "list"] : List String).contains c.name)
+
+def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
+  let names := p.types.map (·.name)
+  let symbols : Symbols := {
+    types := p.types.map fun c => (c.name, c)
+    constructors := p.constructors.map s.key
+    sources := (names ++ p.values ++ p.metadata).map fun x => (s.key x, d)}
+  let added := Namespace.table [] (p.values.map fun x => (x, s.key x)) [] symbols
+  {s.publish added with
+    typeNames := names ++ s.typeNames
+    defined := p.values ++ s.defined
+    pending := s.pending.filter (fun e => !p.values.contains e.1)}
 
 end Silmaril.Logic.Lem.Elaboration
