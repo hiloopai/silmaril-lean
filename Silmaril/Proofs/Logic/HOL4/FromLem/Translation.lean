@@ -29,7 +29,7 @@ theorem named_inj (sep : B.Separated) {x y : Nominal}
   simp only [ty, head_saturate, head, Option.some.injEq] at h'
   exact sep.inj h'
 
-private theorem carrier (H : Families O) (A : Ty O 0) : (pointed H A).carrier = Value H A := by
+theorem carrier (H : Families O) (A : Ty O 0) : (pointed H A).carrier = Value H A := by
   let _ := H.toHOL
   cases A with
   | var i => exact i.elim0

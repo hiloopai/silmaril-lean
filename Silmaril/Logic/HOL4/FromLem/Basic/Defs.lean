@@ -44,6 +44,11 @@ private theorem comparator_heq {X Y : Type} (e : X = Y) (f : X → X → Bool) (
   exact ⟨fun k => eq_of_heq k ▸ h, fun k => heq_of_eq (funext fun x => funext fun y =>
     Bool.eq_iff_iff.mpr ((h x y).trans (k x y).symm))⟩
 
+/-- Given the operand carrier, the equality law alone characterizes the curried value. -/
+theorem eqT_heq_iff {X : Type} (e : Value N.families A = X) (g : X → X → Bool) :
+    HEq ((eqT A).denote N η) g ↔ ∀ x y, g x y = true ↔ x = y :=
+  comparator_heq e _ g (eqT_true N A η)
+
 variable {T : Core.TypeModel} {B : Library O} (K : KernelModel O) (std : Standard B K.families)
   (σ : Fin n → Ty O 0) (a : Core.Ty n)
   (ν : @HOL.FreeEnv _ K.families.toHOL) (ρ : Env K.families Δ)
@@ -56,7 +61,7 @@ theorem kernel_iff (f : Core.Val (params K.families σ) a → Core.Val (params K
     HEq ((eqT (S := S) ((ty B a).subst σ)).lower.typing.value ν ρ) f ↔
       ∀ x y, f x y = true ↔ x = y := by
   rw [Term.value_lower]
-  exact comparator_heq (value_ty std σ a) _ f (eqT_true (K.restrict S) _ ρ)
+  exact eqT_heq_iff (K.restrict S) _ ρ (value_ty std σ a) f
 
 include std in
 /-- Class dispatch selects the comparator. Its signature alone grants no equality law. -/
