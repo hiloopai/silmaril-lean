@@ -36,7 +36,8 @@ abstract numerics, GLSL ES, extension scalar types and host-shareability rules.
 
 ## Values
 
-`Vec n R` is a finite coordinate function. At three lanes it is exactly
+`Shader.Vec n R` abbreviates [Numeric.Vec R n](../../../Silmaril/Numeric/Vec/Defs.lean),
+a finite coordinate function. Splat and swizzle use its broadcast and gather. At three lanes it is exactly
 [Vec3](../../../Silmaril/Prelude/Vec3/Defs.lean), including its dot and
 right-handed cross product. The usual function norm on real triples is a
 supremum norm. Use [Geometry3](../../../Silmaril/Prelude/Geometry3/Defs.lean)
@@ -74,13 +75,36 @@ shader storage blocks here. [X86.Datatype.Packed](../../../Silmaril/X86/Datatype
 handles complete low-lane-first bit tilings separately. Padded offsets do
 not imply such a tiling.
 
+## Hamilton rotations
+
+[Rotation](../../../Silmaril/Numeric/Graphics/Rotation/Thms.lean) uses
+[Mathlib's quaternions](https://github.com/leanprover/downstream-lean4/blob/569134c2fc750d92baa85d50cd925a7e20a93dd2/mathlib4/Mathlib/Algebra/Quaternion.lean).
+Neither language has a quaternion primitive. `Quaternion.equivTuple`
+places the scalar first in **(w, x, y, z)** order. Multiplication is
+Hamilton's product, `star` is conjugation, and `Quaternion.normSq` is
+the sum of the four squared components. `embed_mul` identifies the
+product of pure vectors with minus their dot product and their right-handed
+cross product. Over an ordered field, `inverse?` rejects zero and otherwise
+returns the conjugate divided by the squared norm with two-sided cancellation.
+
+`act q v` extracts the vector part of `q * embed v * star q`. Its
+scalar part vanishes. The squared Euclidean length scales by
+`(Quaternion.normSq q)^2`. `rotate?` requires squared norm exactly one.
+In that case length is preserved, conjugation undoes the action and the
+column-major `toMat3 q` is orthogonal. Its columns are the images of the
+coordinate axes. Matrix application agrees with the sandwich, and
+`toMat3 (p * q)` acts by q first, then p. Negating q leaves the action
+unchanged. These identities hold over commutative rings. The executable
+rational example cycles the three axes. No normalization, interpolation
+or extraction of a quaternion from a matrix is implied.
+
 ## Check
 
 From the repository root with the pinned toolchain and dependencies, run
 
 ```bash
-lake build --wfail Silmaril.Numeric.Graphics.Shader.Examples
-for file in Silmaril/{Numeric,Proofs/Numeric}/Graphics/Shader/*.lean; do
+lake build --wfail Silmaril.Numeric.Graphics.{Shader,Rotation}.Examples
+for file in Silmaril/{Numeric,Proofs/Numeric}/Graphics/{Shader,Rotation}/*.lean; do
   mod=${file%.lean}
   SILMARIL_REPLAY_MODULE=${mod//\//.} lake env lean tools/compiler-explorer/Replay.lean || exit 1
 done
