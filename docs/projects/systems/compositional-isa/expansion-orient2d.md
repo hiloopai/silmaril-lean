@@ -10,10 +10,14 @@ identifies its sign with that of the rational determinant of their decoded
 coordinates. Positive means counterclockwise. Both signed zeros denote zero.
 NaN or infinity in any coordinate gives `none`.
 
+For a ready-to-use binary64 predicate, call [`Orient2d.Packed.orient2d`](#packed-binary64)
+with product mode `.split` or `.fused`. Its sign theorem has no backend hypotheses.
+
 ## Decision order
 
 `orient2d_path` characterizes the outer decision independently of the backend
-laws. The [rounded coordinate filter](adaptive-orient2d.md) runs first. Only
+laws. The generic entry point runs the [rounded coordinate filter](adaptive-orient2d.md)
+first. Only
 on a miss does `Predicate.orient2dWith` call `refine k`. If a required
 conversion, sum or product fails, the predicate computes the determinant
 on the full integer grid. This includes overflow and unrepresentable
@@ -67,10 +71,11 @@ The algorithm follows Jonathan Richard Shewchuk,
 Predicates](https://doi.org/10.1007/PL00009321), *Discrete & Computational
 Geometry* 18 (1997), 305–363, and
 [`orient2dadapt` in predicates.c](https://www.cs.cmu.edu/afs/cs/project/quake/public/code/predicates.c).
-It uses the same head, mixed and tail product groups. Here the initial
-filter rounds on a common grid, the subtraction tails are recovered together
-with the heads, and a bit-position guard replaces the floating error constants
-and approximate first-order correction. The mixed terms are accumulated
+It uses the same head, mixed and tail product groups. The generic entry point
+rounds on a common grid first. The packed entry point uses Shewchuk's
+first error coefficient. Both recover the subtraction tails together with
+the heads and replace the later floating error constants and approximate
+first-order correction with a bit-position guard. The mixed terms are accumulated
 exactly by repeated grow. The integer fallback extends the decision to all
 finite exponents. No claim is made about the C program's execution or timing.
 
@@ -81,15 +86,54 @@ separation and valid bit bands. Nearest rounding of the heads is a backend
 choice. The generic proof uses only the pair identities and separation.
 The test-only backend rounds each scalar and residual using the binary64
 nearest-even reference grid and checks the pair contracts. It uses rational
-scalar operations and proves `Laws` for all inputs. A packed implementation
-can instantiate the same contracts without changing the predicate proof.
+scalar operations and proves `Laws` for all inputs.
+
+## Packed binary64
+
+[Packed definitions](../../../../Silmaril/Numeric/Expansion/Integration/Orient2d/Packed/Defs.lean) ·
+[Theorems](../../../../Silmaril/Numeric/Expansion/Integration/Orient2d/Packed/Thms.lean) ·
+[Kernel examples](../../../../Silmaril/Numeric/Expansion/Integration/Orient2d/Packed/Tests.lean)
+
+In `Silmaril.Numeric.Expansion.Orient2d.Packed`, `orient2d mode a b c`
+uses the [packed rounded filter](adaptive-orient2d.md). It compares the
+magnitude of the rounded determinant strictly against the rounded threshold
+using Shewchuk's coefficient $(3+16u)u$, with $u=2^{-53}$. An uncertain
+comparison or filter range failure proceeds to the expansion. To use the
+common-grid filter with the same packed refinement, call
+`Predicate.orient2dWith (Packed.refine mode) a b c` in `Orient2d`.
+
+`backend_laws` discharges all generic hypotheses using the
+[packed arithmetic contracts](expansion-packed.md).
+`differences_accept_iff` characterizes translation in both modes.
+For each input pair $x,c$, both words, the rounded head $h=R(x+(-c))$
+and the virtual addend $R(h-x)$ must be finite. Subsequent TwoSum calls
+have the same guards. For a required nonzero product the modes differ.
+
+- `.split` uses separately rounded Dekker products. Each biased exponent
+  must be in $[1,2017]$ and their sum in $[1076,3067]$.
+- `.fused` uses a rounded product and explicit fused residual. The head
+  must be finite and the occupied low bits must satisfy $L(x)+L(y)≥-1074$.
+
+`expand_spec` proves finiteness and normality of the returned words,
+the stage limit, exact value at the full stage and the decoded orientation
+at every exit. The packed sign reads only emptiness and the leading sign
+bit. The generic accumulation and guard still use rational observations
+for zero tests. This is the executable Lean IEEE model. There is no
+corresponding claim about hardware flags or instruction selection.
+
+`orient2d_path` describes the outer decision. `orient2d_spec` applies
+`Predicate.Packed.orient2dWith_spec` with the proved `refine_sound`.
+`modes_agree` gives identical signs or rejection for arbitrary packed
+inputs. Paths can differ. For example, a nonzero least-subnormal tail
+times one fails the split guard but fits the fused guard. A required
+least-subnormal squared forces the integer fallback in either mode.
 
 ## Reproduce
 
 ```bash
-lake build --wfail +Silmaril.Numeric.Expansion.Integration.Orient2d.Tests
-for m in Silmaril.Numeric.Expansion.Integration.Orient2d.{Defs,Thms,Tests} \
-         Silmaril.Proofs.Numeric.Expansion.Integration.Orient2d.{Guard,Stages,Correctness}; do
+lake build --wfail +Silmaril.Numeric.Expansion.Integration.Orient2d.{Tests,Packed.Tests}
+for m in Silmaril.Numeric.Expansion.Integration.Orient2d.{Defs,Thms,Tests,Packed.{Defs,Thms,Tests}} \
+         Silmaril.Proofs.Numeric.Expansion.Integration.Orient2d.{Guard,Stages,Correctness,Packed.Correctness}; do
   lake env leanchecker "$m" || exit 1
 done
 ```
