@@ -66,6 +66,20 @@ private def warning (old : Option (Entry F)) : Option (Option String) := do
 #guard warning (basic "old") == some (some "old")
 #guard warning defaultEq == some none
 
+/-- Different tuple arities must not create a spurious warning or
+hide an older candidate of the correct arity. -/
+private def tupleWarning (includeOld : Bool) : Option (Option String) := do
+  let pair ← mk "pair" ⟨eqC, ⟨⟨2, .prod (.param 0) (.param 1)⟩, []⟩, false⟩
+  let p : Profile := ⟨eqC, ⟨⟨3, .prod (.param 0) (.prod (.param 1) (.param 2))⟩, []⟩, false⟩
+  let ts ← if includeOld then (mk "older triple" p).map List.singleton else some []
+  let entry ← mk "triple" p
+  let (rs, previous) ← register (pair :: ts) 8 entry
+  guard (rs.length == ts.length + 2)
+  return previous.map (·.factory)
+
+#guard tupleWarning false == some none
+#guard tupleWarning true == some (some "older triple")
+
 private def legal (s : Core.Scheme) (fallback := false) : Bool :=
   decide (Profile.Valid ⟨eqC, ⟨s, []⟩, fallback⟩)
 

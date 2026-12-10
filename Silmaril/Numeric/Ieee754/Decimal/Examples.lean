@@ -101,3 +101,63 @@ example : ∃ r, (-5e-102 : Decimal32).datum = .fin true r ∧ 0 ≤ r ∧
     |-r - -(5 * 10 ^ (-102 : Int))| ≤ Decimal.power (-101) / 2 := by
   rw [← show Decimal.qexp .decimal32 (5 * 10 ^ (-102 : Int)) = -101 by decide +kernel]
   exact Decimal.neg_ofScientific_error (F := .decimal32) 5 true 102 (by decide +kernel)
+
+/-! ## Arithmetic, including structural equality of cohort members -/
+
+open Decimal
+
+example : (1.20 : Decimal32) + 3 = 4.20 := by decide +kernel
+example : (1.2 : Decimal64) - 1.200 = 0.000 := by decide +kernel
+example : (1.20 : Decimal128) * 3.0 = 3.600 := by decide +kernel
+example : (2.400 : Decimal32) / 2.0 = 1.20 := by decide +kernel
+example : (1 : Decimal32) / 8 = 0.125 := by decide +kernel
+example : addWith .nearestTiesToEven (9999999 : Decimal32) 1 =
+    .pure 1.000000e7 := by decide +kernel
+example : mulWith .nearestTiesToEven (1e90 : Decimal32) 1e2 =
+    .pure 100e90 := by decide +kernel
+example : divWith .towardNegative (-1 : Decimal32) 3 =
+    ⟨-0.3333334, { inexact := true }⟩ := by decide +kernel
+example : divWith .towardPositive (-1 : Decimal32) 3 =
+    ⟨-0.3333333, { inexact := true }⟩ := by decide +kernel
+example : addWith .nearestTiesToAway (1 : Decimal32) 5e-7 =
+    ⟨1.000001, { inexact := true }⟩ := by decide +kernel
+
+-- The rounded product would erase the residual or overflow before cancellation.
+example : fmaWith .nearestTiesToEven (1.000001 : Decimal32) 0.999999 (-1) =
+    .pure (-1e-12) := by decide +kernel
+example : (1.000001 : Decimal32) * 0.999999 - 1 = 0.000000 := by decide +kernel
+example : fmaWith .towardZero (9.999999e96 : Decimal32) 2 (-9.999999e96) =
+    .pure 9.999999e96 := by decide +kernel
+example : fma (1.20 : Decimal32) 3.0 2 = 5.600 := by decide +kernel
+
+-- Direction-dependent cancellation, same-sign zeros, clamped zero and exact subnormal.
+example : subWith .towardNegative (1.0 : Decimal32) 1.00 = .pure (-0.00) := by decide +kernel
+example : (-0.0 : Decimal32) + (-0.00) = -0.00 := by decide +kernel
+example : (-0e-398 : Decimal64) * 0.01 = -0e-398 := by decide +kernel
+example : mulWith .towardZero (1e-100 : Decimal32) 0.1 = .pure 1e-101 := by decide +kernel
+example : divWith .nearestTiesToEven (-1e-101 : Decimal32) 2 =
+    ⟨-0e-101, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : divWith .nearestTiesToEven (1999999e-101 : Decimal32) 2 =
+    ⟨1.000000e-95, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : mulWith .towardZero (-9.999999e96 : Decimal32) 2 =
+    ⟨-9.999999e96, { overflow := true, inexact := true }⟩ := by decide +kernel
+
+private def pinf : Decimal32 := .inf false
+private def qnan : Decimal32 := .nan true false ⟨17, by decide⟩
+private def invalid : Result Decimal32 := ⟨canonicalNaN _, { invalidOperation := true }⟩
+
+example : addWith .towardZero pinf (-pinf) = invalid := by decide +kernel
+example : mulWith .towardZero pinf 0 = invalid := by decide +kernel
+example : divWith .towardZero (0 : Decimal32) 0 = invalid := by decide +kernel
+example : divWith .towardZero pinf pinf = invalid := by decide +kernel
+example : divWith .towardZero pinf (-0) = .pure (-pinf) := by decide +kernel
+example : divWith .towardZero (1 : Decimal32) (-0) =
+    ⟨-pinf, { divisionByZero := true }⟩ := by decide +kernel
+example : divWith .towardZero (-1) pinf = .pure (-0e-101) := by decide +kernel
+example : negate snan = .pure (.nan false true ⟨999999, by decide⟩) := by decide +kernel
+example : subWith .towardZero 1 snan =
+    ⟨.nan true false ⟨999999, by decide⟩, { invalidOperation := true }⟩ := by decide +kernel
+example : addWith .towardZero qnan snan = ⟨qnan, { invalidOperation := true }⟩ := by decide +kernel
+example : mulWith .towardZero snan 1 { nan := .canonical } = invalid := by decide +kernel
+example : fmaWith .towardZero pinf 0 qnan = ⟨qnan, { invalidOperation := true }⟩ := by decide +kernel
+example : fmaWith .towardZero pinf 0 qnan { infZeroQNaN := false } = .pure qnan := by decide +kernel

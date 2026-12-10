@@ -90,12 +90,13 @@ def prior {F : Fragment} {n : Nat} {g : Goal n} (e : Evidence F g) : Option Prof
 def Reports (w : World) (ctx : Context) (p : Profile) (old : Option Profile) : Prop :=
   let g := Goal.mk p.cls p.spec.plain.body
   ∃ rs, Installed w ctx.factories rs ∧
-    ((¬ Derivable rs g ∧ old = none) ∨ ∃ e : Evidence w.frag g, Selected rs e ∧ old = prior e)
+    ((¬ Derivable (overlapTable rs p) g ∧ old = none) ∨
+      ∃ e : Evidence w.frag g, Selected (overlapTable rs p) e ∧ old = prior e)
 
 def overlap (w : World) (ctx : Context) (p : Profile) (span : Surface.Span) (fuel : Nat) :
     Check {old // Reports w ctx p old} := do
   let some ⟨rs, hr⟩ := load w ctx.factories | reject span "invalid class instance table"
-  match h : resolve rs fuel ⟨p.cls, p.spec.plain.body⟩ with
+  match h : resolve (overlapTable rs p) fuel ⟨p.cls, p.spec.plain.body⟩ with
   | .exhausted => reject span "instance overlap search exhausted"
   | .missing => return ⟨none, rs, hr, .inl ⟨resolve_missing h, rfl⟩⟩
   | .found e => return ⟨prior e, rs, hr, .inr ⟨e, resolve_selected h, rfl⟩⟩
