@@ -10,7 +10,7 @@ clauses to [Core terms](lem-core.md). The compiler has two interfaces.
 - `compileTotal D input clauses coverage` returns a single term.
   `coverage : Covers clauses` proves there is a winner for every type
   assignment, outer environment and input. `compileTotal?` supplies the
-  proof automatically if it finds an irrefutable row. Its `none` means
+  proof automatically when `covered clauses` succeeds. Its `none` means
   coverage still needs a proof.
 
 ## Try an overlapping match
@@ -39,6 +39,44 @@ In the last test, parsing and checking succeed but the match fails.
 by cases on the packet carrier. Neither row is a catch-all. `count` compiles
 them into a closed function. `headOr_eq` proves the behavior of a polymorphic
 list function on every list, including the empty one.
+
+## Automatic coverage
+
+[Algorithm](../../../Silmaril/Logic/Lem/Pattern/Coverage/Defs.lean) ·
+[Soundness](../../../Silmaril/Logic/Lem/Pattern/Coverage/Thms.lean) ·
+[Generated datatype example](../../../Silmaril/Logic/Lem/Pattern/Optional/Examples.lean)
+
+`covered_sound` proves `Covers` from the executable check. The checker
+accepts an irrefutable row or proves that the rows jointly cover every
+assignment to their finite set of Boolean tests. For instance,
+`[] | [true] | [false] | _ :: _ :: _` covers a Boolean list.
+`(true, true) | (false, false)` leaves both mixed pairs open.
+Each split specializes **whole rows** at the same path through the input.
+
+A view can provide a `Route`. Its proof says that a conjunction of tests
+suffices for the decomposition and that the payload's observations agree
+with the subtree at a specified path. `Pat.cube_sound` composes these proofs.
+`Cube.covers_sound` justifies the splits. Built-in routes handle both
+product projections, Boolean literals, nil and cons, and natural numerals
+and offsets up to `unaryLimit` (64). Larger offsets and numerals still
+match. Unsupported refutable rows contribute no coverage evidence, but
+remain in their original positions in the compiled decision.
+
+The [optional type adapter](../../../Silmaril/Logic/Lem/Pattern/Optional/Thms.lean)
+uses [Core's generated datatype operators](../../../Silmaril/Logic/Lem/Core/Datatype.lean).
+Given a realized declaration with a nullary constructor followed by a
+constructor carrying its sole type parameter, it derives both tests and
+the payload selector from the actual case term. A supplied term provides
+the selector's value on a miss. `Optional.cases`, `cases_empty` and
+`cases_wrap` prove exhaustiveness and computation. `Optional.head`
+specializes either constructor for the resolver. Install
+`Optional.observations` and use `Optional.tracks` to certify nested
+decompositions, such as `Absent | Present false | Present true`.
+
+Observations are shared across all rows and used only in the proofs.
+The default for other nominal heads reveals no information. Splitting
+can take exponential time and considers even unrealizable assignments.
+A negative result leaves the explicit `Covers` interface available.
 
 ## From source to scoped clauses
 

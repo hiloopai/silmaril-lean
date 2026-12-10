@@ -48,6 +48,31 @@ def Term.subst (σ : Fin n → Ty O m) {Γ : List (Ty O n)} {A : Ty O n} :
   | .eq x y => .eq (x.subst σ) (y.subst σ)
   | .choice p => .choice (p.subst σ)
 
+theorem Fam.subst_ground {O : TypeOps} {k : Nat} (t : Fam O 0 k) (τ : Fin 0 → Ty O 0) :
+    t.subst τ = t := by
+  induction t <;> simp_all [Fam.subst]
+  rename_i i
+  exact i.elim0
+
+section Ground
+
+variable {O : TypeOps} {S : Signature O} {Γ : List (Ty O 0)} {a : Ty O 0} (τ : Fin 0 → Ty O 0)
+
+private theorem list_ground (xs : List (Ty O 0)) : xs.map (Fam.subst τ) = xs := by
+  exact (List.map_congr_left fun x _ => Fam.subst_ground x τ).trans (List.map_id xs)
+
+private theorem var_ground (v : Var Γ a) : HEq (v.subst τ) v := by
+  induction v <;> simp only [Var.subst] <;> grind [Fam.subst_ground, list_ground]
+
+private theorem inst_ground (c : Instance O 0) : c.subst τ = c := by
+  cases c
+  simp only [Instance.subst, Fam.subst_ground]
+
+theorem Term.subst_ground (t : Term S Γ a) : HEq (t.subst τ) t := by
+  induction t <;> simp only [Term.subst] <;> grind [var_ground, inst_ground, Fam.subst_ground, list_ground]
+
+end Ground
+
 /-- The result packages sorted syntax and a derivation of `HOL.HasType`.
 Instantiate schematic terms with `Term.subst` before lowering. -/
 def Term.lower {Γ : List (Ty O 0)} {A : Ty O 0} :

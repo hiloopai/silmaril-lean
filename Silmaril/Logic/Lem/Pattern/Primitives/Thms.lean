@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Primitives.Defs
 public import Silmaril.Logic.Lem.Pattern.Thms
+public import Silmaril.Logic.Lem.Pattern.Observation.Thms
 
 /-! # Certified primitives and derived patterns -/
 
@@ -30,29 +31,40 @@ theorem cons_iff {α : Type} (point : α) (xs : List α) (y : α × List α) :
 
 end Primitives
 
-variable [TypeModel] {F : Fragment} {M : Model F} {n : Nat} {a b : Ty n}
+variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat} {a b : Ty n}
   (D : Includes M Data.model) (P : Includes M Primitives.model)
 
 def Field.fst (a b : Ty n) : Field M (.prod a b) a where
   get := (Data.fst a b).map D.hom
   select u := .app ((Data.fst a b).map D.hom) u
+  route? := some ⟨[], [false], fun δ x _ =>
+    ⟨x.1, by simp only [Shape.rel, Term.value, Includes.eval, Data.eval_fst], fun _ => rfl⟩⟩
   law _ _ _ := rfl
 
 def Field.snd (a b : Ty n) : Field M (.prod a b) b where
   get := (Data.snd a b).map D.hom
   select u := .app ((Data.snd a b).map D.hom) u
+  route? := some ⟨[], [true], fun δ x _ =>
+    ⟨x.2, by simp only [Shape.rel, Term.value, Includes.eval, Data.eval_snd], fun _ => rfl⟩⟩
   law _ _ _ := rfl
 
 def Constant.bool (v : Bool) : Constant M (.bool : Ty n) where
   value := .bool v
   test u := .app ((Primitives.boolEq v).map P.hom) u
+  route? := some ⟨[([], v)], [], fun _ x h => ⟨x, ⟨h _ (.head _), rfl⟩, fun _ => rfl⟩⟩
   law δ ρ u := by
     simp only [Term.eval, Includes.eval]
     exact decide_eq_true_iff (p := (show Bool from u.eval M δ ρ) = v)
 
+/-- Bound unary expansion during coverage checking. Larger patterns still match normally. -/
+def unaryLimit : Nat := 64
+
 def Constant.nat (k : Nat) : Constant M (.nat : Ty n) where
   value := (Data.numeral k).map D.hom
   test u := .app ((Primitives.natEq k).map P.hom) u
+  route? := if k > unaryLimit then none else some ⟨Cube.numeral k, [], fun δ x h => by
+    simp only [Shape.rel, Term.value, Includes.eval, Data.eval_numeral]
+    exact ⟨x, ⟨Cube.numeral_sound k x h, rfl⟩, fun _ => rfl⟩⟩
   law δ ρ u := by
     simp only [Term.value, Term.eval, Includes.eval]
     exact decide_eq_true_iff (p := (show Nat from u.eval M δ ρ) = k)
@@ -60,6 +72,8 @@ def Constant.nat (k : Nat) : Constant M (.nat : Ty n) where
 def View.offset (k : Nat) : View M (.offset (n := n) k) where
   test u := .app ((Primitives.atLeast k).map P.hom) u
   select u := .app ((Primitives.subtract k).map P.hom) u
+  route? := if k > unaryLimit then none else
+    some ⟨Cube.successors k, List.replicate k false, fun _ x h => Cube.successors_sound k x h⟩
   law δ ρ u y := by
     simp only [Term.eval, Includes.eval]
     exact Primitives.offset_iff k (u.eval M δ ρ) y
@@ -67,6 +81,9 @@ def View.offset (k : Nat) : View M (.offset (n := n) k) where
 def View.nil (a : Ty n) : View M (.nil a) where
   test u := .app ((Primitives.empty a).map P.hom) u
   select u := u
+  route? := some ⟨[([], false)], [], fun _ xs h => match xs with
+    | [] => ⟨[], ⟨rfl, rfl⟩, fun _ => rfl⟩
+    | _ :: _ => Bool.noConfusion (h _ (.head _))⟩
   law δ ρ u _ := by
     simp only [Term.eval, Includes.eval]
     exact and_congr_left fun _ => List.isEmpty_iff.symm
@@ -74,6 +91,9 @@ def View.nil (a : Ty n) : View M (.nil a) where
 def View.cons (a : Ty n) : View M (.cons a) where
   test u := .app ((Primitives.nonempty a).map P.hom) u
   select u := .app ((Primitives.uncons a).map P.hom) u
+  route? := some ⟨[([], true)], [false], fun _ xs h => match xs with
+    | [] => Bool.noConfusion (h _ (.head _))
+    | x :: xs => ⟨(x, xs), rfl, fun _ => rfl⟩⟩
   law δ ρ u y := by
     simp only [Term.eval, Includes.eval]
     exact Primitives.cons_iff (a.denote δ).point (u.eval M δ ρ) y

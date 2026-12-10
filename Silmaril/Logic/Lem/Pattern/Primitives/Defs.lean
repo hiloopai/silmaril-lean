@@ -10,7 +10,7 @@ namespace Silmaril.Logic.Lem.Pattern
 
 open Core
 
-variable [TypeModel] {F : Fragment} {M : Model F} {n d : Nat} {a b : Ty n} {Γ : Ctx n d}
+variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n d : Nat} {a b : Ty n} {Γ : Ctx n d}
 
 /-- A field (including a tuple component) is always defined. -/
 structure Field (M : Model F) (a b : Ty n) where
@@ -19,20 +19,25 @@ structure Field (M : Model F) (a b : Ty n) where
   law : ∀ {d} {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Γ a),
     (select u).eval M δ ρ = get.value M δ (u.eval M δ ρ)
 
+  route? : Option (Route M (.field get)) := none
+
 def Field.view (f : Field M a b) : View M (.field f.get) where
   test := fun _ => .bool true
   select := f.select
+  route? := f.route?
   law δ ρ u _ := by rw [f.law δ ρ u]; exact ⟨fun h => ⟨rfl, h⟩, And.right⟩
 
 /-- Literal and nullary constructor patterns compare with the actual closed value. -/
 structure Constant (M : Model F) (a : Ty n) where
   value : Closed F a
+  route? : Option (Route M (.literal value)) := none
   test : Op F a .bool
   law : ∀ {d} {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Γ a),
     (test u).eval M δ ρ = true ↔ u.eval M δ ρ = value.value M δ
 
 def Constant.view (c : Constant M a) : View M (.literal c.value) where
   test := c.test
+  route? := c.route?
   select := fun u => u
   law δ ρ u _ := by rw [c.law δ ρ u]; rfl
 

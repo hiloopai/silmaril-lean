@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Logic.Isabelle.Institution.AxiomLattice.Thms
-public import Silmaril.Logic.Isabelle.Institution.Examples
+public import Silmaril.Logic.Isabelle.Derivation.Lattice.Examples
+public import Silmaril.Logic.Isabelle.Derivation.Examples
 
 @[expose] public section
 
@@ -52,10 +53,10 @@ theorem testsAsOne_inf : HOL.judgmentTests ⊓ testsAsOne = ⊥ := by
   apply bot_unique
   rintro S φ ⟨rfl | rfl, e⟩ <;> cases e
 
-def accepting : Pure.Model.{0} initial := ⟨Model.standard, fun _ => True⟩
+abbrev accepting := Derivation.Examples.accepting.{0}
 
 theorem accepting_truthOnly : Discrete.mk accepting ∈ admitted Pure.inst initial truthOnly :=
-  (admitted_singleton_iff accepting truth).mpr fun _ _ _ => ⟨_, Eval.truth, trivial⟩
+  Derivation.Examples.accepts_truth
 
 theorem rejecting_reflectionOnly :
     Discrete.mk rejecting ∈ admitted Pure.inst initial reflectionOnly :=
@@ -106,5 +107,58 @@ theorem generatedTheory_inf_strict :
   rw [(generatedTheory_eq_iff _ _ _ _).mpr (testsAsOne_admitted initial), inf_idem,
     lt_iff_le_not_ge, generatedTheory_le_iff, generatedTheory_le_iff]
   simpa only [testsAsOne_admitted, Set.union_self, lt_iff_le_not_ge] using admitted_inf_strict
+
+/-! ## Comparing the deductive and standard semantic theories -/
+
+open Derivation.Examples (conditionalTruth conditional_included conditional_lt conditional_models)
+
+/-- The two strictly ordered deductive theories have the same image. -/
+theorem conditional_identified :
+    SemanticTheory.ofDeductive.{u} (Derivation.generated conditionalTruth) =
+      SemanticTheory.ofDeductive.{u} (Derivation.generated truthOnly) := by
+  rw [SemanticTheory.ofDeductive_generated, SemanticTheory.ofDeductive_generated]
+  exact Subtype.ext ((semanticClosure_eq_iff Pure.inst.{u} _ _).mpr conditional_models)
+
+theorem ofDeductive_not_injective : ¬ Function.Injective SemanticTheory.ofDeductive.{u} :=
+  fun h => conditional_lt.ne (h conditional_identified)
+
+/-- Pure reflexivity is a theorem absent from the conditional presentation. -/
+theorem conditional_lt_deductive : conditionalTruth < Derivation.closure conditionalTruth := by
+  let r : Pure.Sentence initial := ⟨.eq .bool Tm.truth Tm.truth, HasType.truth, HasType.truth⟩
+  exact lt_iff_le_not_ge.mpr ⟨Derivation.closure.le_closure _, fun h =>
+    Pure.Formula.noConfusion (h initial ((Derivation.mem_closure _ _ r).mpr (.refl HasType.truth)))⟩
+
+/-- Truth itself is a semantic consequence absent from the deductive closure. -/
+theorem conditional_lt_semantic :
+    Derivation.closure conditionalTruth < semanticClosure Pure.inst.{u} conditionalTruth := by
+  rw [(semanticClosure_eq_iff Pure.inst.{u} conditionalTruth truthOnly).mpr conditional_models]
+  exact lt_of_lt_of_le conditional_lt (deductiveClosure_le_semanticClosure truthOnly)
+
+/-- Strict deductive inclusion becomes an invertible institution comorphism. -/
+theorem conditional_isIso :
+    IsIso (Derivation.deductiveFamily.{u}.map
+      (homOfLE (show Derivation.Deductive.mk conditionalTruth ≤ ⟨truthOnly⟩ from conditional_included))) :=
+  (deductiveFamily_map_isIso_iff _).mpr conditional_identified
+
+/-- The mixed consequence of the two tests separates truth alone from HOL. -/
+theorem truthOnly_semantic_lt :
+    semanticClosure Pure.inst.{0} truthOnly < semanticClosure Pure.inst.{0} HOL.axioms :=
+  lt_iff_le_not_ge.mpr ⟨(semanticClosure Pure.inst).monotone truthOnly_le, fun h =>
+    both_not_mem_union (.inl (h initial ((semanticClosure Pure.inst).monotone
+      (split_tests.le.trans HOL.judgmentTests_le) initial both_mem_join)))⟩
+
+theorem padded_semantic_lt :
+    SemanticTheory.ofDeductive.{0} (Derivation.generated Derivation.Examples.paddedTruth) <
+      SemanticTheory.ofDeductive.{0} (Derivation.generated HOL.axioms) := by
+  rw [Derivation.Examples.same_theory, SemanticTheory.ofDeductive_generated,
+    SemanticTheory.ofDeductive_generated]
+  exact truthOnly_semantic_lt
+
+/-- The strict inclusion from padded truth into HOL remains noninvertible. -/
+theorem padded_not_isIso :
+    ¬ IsIso (Derivation.deductiveFamily.{0}.map
+      (homOfLE (show Derivation.Deductive.mk Derivation.Examples.paddedTruth ≤ ⟨HOL.axioms⟩ from
+        Derivation.included_iff_generated.mpr Derivation.Examples.strict.le))) :=
+  fun h => padded_semantic_lt.ne ((deductiveFamily_map_isIso_iff _).mp h)
 
 end Silmaril.Logic.Isabelle.Examples

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Pattern.Defs
+public import Silmaril.Logic.Lem.Pattern.Coverage.Thms
 public import Silmaril.Logic.Lem.Core.Library.Thms
 import Silmaril.Proofs.Logic.Lem.Pattern.Compile
 
@@ -12,9 +12,10 @@ namespace Silmaril.Logic.Lem.Pattern
 
 open Core
 
-variable [TypeModel] {F G : Fragment} {n d : Nat} {a r : Ty n} {Γ : Ctx n d}
+variable [TypeModel] [Observations] {F G : Fragment} {n d : Nat} {a r : Ty n} {Γ : Ctx n d}
   {M : Model F} {N : Model G} (D : Includes M Data.model) (δ : TyEnv n) {l : Locals n}
 
+omit [Observations] in
 @[simp] theorem Includes.eval (I : Includes M N) (t : Term G Γ a) (γ : Env δ Γ) :
     (t.map I.hom).eval M δ γ = t.eval N δ γ := by rw [Term.eval_map, I.agrees]
 
@@ -70,10 +71,6 @@ theorem first_exists_iff (ρ : Env δ l.ctx) (x : Val δ a) (cs : List (Clause M
 variable (ρ : Env δ l.ctx) (u : Term F l.ctx a) (fallback : Term F l.ctx r)
   {cs : List (Clause M l a r)} {i : Nat} {y : Val δ r}
 
-theorem covers_of_hasCatchAll (h : hasCatchAll cs = true) : Covers cs := by
-  obtain ⟨c, hc, hp⟩ := List.any_eq_true.mp h
-  exact fun δ ρ x => (first_exists_iff δ ρ x cs).mpr ⟨c, hc, c.pat.matches_of_irrefutable δ x ρ hp⟩
-
 theorem compile_hit (h : First δ ρ (u.eval M δ ρ) cs i y) :
     (compile D u fallback cs).defined.eval M δ ρ = true ∧
       (compile D u fallback cs).value.eval M δ ρ = y :=
@@ -126,13 +123,13 @@ theorem compileTotal_iff (h : Covers cs) :
 /-- Automatic admission is deliberately conservative. Clients can provide another proof. -/
 @[expose] def compileTotal? (D : Includes M Data.model) (u : Term F l.ctx a)
     (cs : List (Clause M l a r)) : Option (Term F l.ctx r) :=
-  if h : hasCatchAll cs = true then some (compileTotal D u cs (covers_of_hasCatchAll h))
+  if h : covered cs = true then some (compileTotal D u cs (covered_sound h))
   else none
 
 theorem compileTotal?_sound {t : Term F l.ctx r} (h : compileTotal? D u cs = some t) :
     Covers cs ∧ ∃ i, First δ ρ (u.eval M δ ρ) cs i (t.eval M δ ρ) := by
   unfold compileTotal? at h
   split at h <;> cases h
-  exact ⟨covers_of_hasCatchAll ‹_›, (compileTotal_iff D δ ρ u _).mp rfl⟩
+  exact ⟨covered_sound ‹_›, (compileTotal_iff D δ ρ u _).mp rfl⟩
 
 end Silmaril.Logic.Lem.Pattern

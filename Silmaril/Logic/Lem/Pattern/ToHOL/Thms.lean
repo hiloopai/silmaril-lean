@@ -11,7 +11,7 @@ namespace Silmaril.Logic.Lem.Pattern
 
 open Core Core.ToHOL
 
-variable [TypeModel] {F : Fragment} {n : Nat} {a r : Ty n} {l : Locals n}
+variable [TypeModel] [Observations] {F : Fragment} {n : Nat} {a r : Ty n} {l : Locals n}
   {M : Model F} {cs : List (Clause M l a r)}
 
 /-- The total match has exactly the encoded value of its first matching clause. -/

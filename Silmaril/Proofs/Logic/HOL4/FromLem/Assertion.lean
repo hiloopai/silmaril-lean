@@ -17,12 +17,13 @@ private theorem forall_heq {A C : Type} (e : A = C) {p : A → Prop} {q : C → 
   cases e
   exact forall_congr' (fun x => agree x x (.refl _))
 
-private theorem quantify_iff (std : Standard B N.families) (σ : Fin n → Ty O 0)
-    (Γ : Core.Ctx n d) (body : ∀ Δ, Slots B Γ Δ → Term S Δ .bool)
-    (p : Core.Env (params N.families σ) Γ → Prop)
+theorem closeGround_iff {δ : Core.TyEnv n} (σ : Fin n → Ty O 0)
+    (val : ∀ a, Value N.families ((ty B a).subst σ) = Core.Val δ a)
+    (Γ : Core.Ctx n d) (body : ∀ Δ, Slots B Γ Δ → Term S (Δ.map (Fam.subst σ)) .bool)
+    (p : Core.Env δ Γ → Prop)
     (agree : ∀ Δ v ρ η, (∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) →
-      (((body Δ v).subst σ).denote N η = true ↔ p ρ)) :
-    ((quantify Γ body).subst σ).closed N = true ↔ ∀ ρ, p ρ := by
+      ((body Δ v).denote N η = true ↔ p ρ)) :
+    (closeGround σ Γ body).closed N = true ↔ ∀ ρ, p ρ := by
   induction d with
   | zero =>
       constructor
@@ -30,15 +31,15 @@ private theorem quantify_iff (std : Standard B N.families) (σ : Fin n → Ty O 
       · exact fun h => (agree _ _ _ _ (fun i => i.elim0)).2 (h (fun i => i.elim0))
   | succ d ih =>
       let tail : Core.Ctx n d := fun i => Γ i.succ
-      let more : ∀ Δ, Slots B tail Δ → Term S Δ .bool := fun Δ v =>
-        Term.all (ty B (Γ 0)) (body (_ :: Δ) (Fin.cases .here fun i => .there (v i)))
-      let rest (ρ : Core.Env (params N.families σ) tail) :=
+      let more : ∀ Δ, Slots B tail Δ → Term S (Δ.map (Fam.subst σ)) .bool := fun Δ v =>
+        Term.all ((ty B (Γ 0)).subst σ) (body (_ :: Δ) (Fin.cases .here fun i => .there (v i)))
+      let rest (ρ : Core.Env δ tail) :=
         ∀ x, p (Fin.cases x ρ)
-      change ((quantify tail more).subst σ).closed N = true ↔ _
+      change (closeGround σ tail more).closed N = true ↔ _
       refine (ih tail more rest ?_).trans ?_
       · intro Δ v ρ η vars
         refine (Term.denote_all_iff _ N η).trans ?_
-        apply forall_heq (value_ty std σ (Γ 0))
+        apply forall_heq (val (Γ 0))
         intro x y hxy
         apply agree
         intro i
@@ -58,7 +59,9 @@ theorem assertion_iff (std : Standard B N.families) (globals : Agrees L M N)
     (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) :
     (room S).Sat (.mk N) (assertion L p σ) ↔
       ∀ ρ, p.body.eval M (params N.families σ) ρ = true := by
-  apply quantify_iff std
+  unfold assertion
+  erw [quantify_subst σ p.ctx (fun _ v => translate L p.body v)]
+  apply closeGround_iff σ (value_ty std σ)
   intro Δ v ρ η vars
   exact Iff.of_eq (congrArg (· = true) (eq_of_heq (eval_translate std globals σ p.body v ρ η vars)))
 

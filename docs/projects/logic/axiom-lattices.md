@@ -69,9 +69,10 @@ families, and applying `family I`. Its forward component is the canonical
 comorphism induced by `A ≤ semanticClosure I A`.
 
 Equal admitted classes at every signature give equal closures and equal
-room functors, including signature reducts. For a raw inclusion with equal
-closures, `isIso_comorphism` proves the given comorphism invertible. These
-statements require no completeness or consistency assumption and assert no
+room functors, including signature reducts. By `isIso_comorphism_iff`,
+the comorphism of a raw inclusion is invertible exactly when the closures
+agree. An inverse supplies a lift of every weak model. These statements
+require no completeness or consistency assumption and assert no
 preservation of products or coproducts in unrestricted `CoIns`.
 
 ### Which models lift through an inclusion?
@@ -135,23 +136,81 @@ Choosing each conjunct in turn recovers both tests.
   (`admitted_inf_strict`) and loses common consequences
   (`generatedTheory_inf_strict`).
 
-`derives_mem_sup` uses [Pure soundness](isabelle-institutions.md#what-soundness-assumes)
-to put each derivable conclusion in the corresponding semantic theory.
-The same raw families can be interpreted in two ways.
+## Comparing deductive and semantic closure
 
-* With [closed Pure theorem sets as models](derivation-translations.md),
-  `semanticClosure_syntacticRooms` identifies the entire closure operator
-  with `Derivation.closure`.
-* With the standard Pure models, `deductiveClosure_le_semanticClosure`
-  gives inclusion. Declaring every deductive theorem as an axiom induces
-  an invertible arrow (`deductiveClosure_isIso`). The
-  [conditional truth example](../../../Silmaril/Logic/Isabelle/Derivation/Lattice/Examples.lean)
-  separates deductive and semantic equivalence.
+Write `D` for [`Derivation.closure`](derivation-translations.md#what-gets-larger)
+and `C` for `AxiomFamily.semanticClosure Pure.inst` in a fixed model universe.
+The [comparison](../../../Silmaril/Logic/Isabelle/Institution/AxiomLattice/Comparison/Thms.lean)
+holds for every stable family `A`.
 
-Equality of standard semantic theories alone supplies no reverse proof
-translation or completeness theorem. The two tests characterize models
-within the embedded fragment. This result does not axiomatize the full
-Isabelle/HOL proof system.
+| Law | Lean API |
+| --- | --- |
+| `A ≤ D A ≤ C A` | `Derivation.closure.le_closure`, `deductiveClosure_le_semanticClosure` |
+| `D (D A) = D A` and `C (C A) = C A` | `ClosureOperator.idempotent` |
+| `C (D A) = C A` | `semanticClosure_deductiveClosure` |
+| `D (C A) = C A` | `deductiveClosure_semanticClosure` |
+
+The first bound uses axiom introduction. The second uses
+[Pure soundness](isabelle-institutions.md#what-soundness-assumes).
+With additional premises, `derives_mem_sup` bounds provable conclusions
+by the join with the premise theory. Changing the models to deductively
+closed theorem sets gives equality of the closure operators
+(`semanticClosure_syntacticRooms`).
+
+### The two closed lattices
+
+Every family closed for standard models is deductively closed.
+`SemanticTheory.toDeductive` embeds it into `Derivation.ClosedTheory`
+without changing its sentences. `SemanticTheory.ofDeductive` takes
+standard semantic closure. Their Galois insertion `SemanticTheory.gi`
+says that for a deductive theory `T` and a semantic theory `U`,
+
+```text
+ofDeductive T ≤ U   ↔   T ≤ toDeductive U
+ofDeductive (toDeductive U) = U
+```
+
+Thus `ofDeductive` preserves arbitrary joins and `toDeductive` preserves
+arbitrary meets. The other round trip fixes `T` exactly when its sentences
+are already semantically closed. No assumption of completeness is needed.
+
+Starting from a raw presentation one can take semantic closure directly, or
+pass through the derivability preorder, generate deductive theorems and then
+apply `ofDeductive`. These routes agree as functors
+(`SemanticTheory.generation_eq`). On the derivability preorder,
+`deductiveFamilyIso` compares `Derivation.deductiveFamily` with taking
+those two closures and applying the original institution functor to the
+result. Its forward arrow comes from `A ≤ D A ≤ C (D A)`.
+
+By `deductiveFamily_map_isIso_iff`, the comorphism of a derivability
+inclusion is invertible exactly when the two closed semantic theories
+coincide. The declarations need not be comparable. This criterion concerns
+the canonical inclusion of judgments on fixed syntax. Arbitrary proof
+translations need not admit model reducts.
+
+### Two strictness tests
+
+The [proof translation examples](derivation-translations.md#separating-examples)
+give two different outcomes. Write `t` for `Trueprop True`.
+
+* For the single axiom `p ⟹ t` with free proposition parameter `p`,
+  both steps of `A < D A < C A` are strict. Pure reflexivity supplies
+  a missing declaration. Setting `p` to true in the model semantics forces
+  `t`, which the fragment cannot derive from this axiom. The resulting
+  deductive theory lies strictly below that of `t` alone, yet their semantic
+  images coincide. The induced comorphism is invertible
+  (`Examples.conditional_isIso`). The left adjoint is therefore noninjective.
+* Padded truth `(t ⟹ t) ⟹ t` has the same deductive theory as `t`.
+  Its strict deductive inclusion into HOL stays strict after semantic closure
+  (`Examples.padded_semantic_lt`), and the induced comorphism has no inverse
+  (`Examples.padded_not_isIso`). The model accepting both Booleans
+  separates the theories at the initial signature in model universe zero.
+
+The [conditional counterexample](../../../Silmaril/Logic/Isabelle/Derivation/Lattice/Examples.lean)
+depends on the absence of schematic instantiation from the stated rules.
+Standard semantic equivalence supplies no general reverse proof translation.
+The two HOL tests characterize models within the embedded fragment.
+They do not axiomatize the full Isabelle/HOL proof system.
 
 ## Run the checks
 
@@ -166,6 +225,10 @@ example (S : Metatheory.HolSig) (F : ℕ → Axioms) :
       ⨆ i, AxiomFamily.generatedTheory Pure.inst.{0} S (F i) :=
   map_iSup _ F
 
+example (T : Derivation.ClosedTheory) (U : SemanticTheory.{0}) :
+    SemanticTheory.ofDeductive T ≤ U ↔ T ≤ SemanticTheory.toDeductive U :=
+  SemanticTheory.gi.gc T U
+
 example : IsIso (family.{0}.map (homOfLE HOL.judgmentTests_le)) :=
   HOL.judgmentTests_isIso
 ```
@@ -174,5 +237,6 @@ Build the examples and run the [transitive axiom audit](../../../Silmaril/Logic/
 with the pinned toolchain.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Isabelle.Institution.Audits
+lake build --wfail +Silmaril.Logic +Silmaril.Logic.Isabelle.Institution.Audits \
+  +Silmaril.Logic.Isabelle.Derivation.Audits
 ```
