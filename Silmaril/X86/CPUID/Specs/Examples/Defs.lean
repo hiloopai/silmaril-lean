@@ -52,4 +52,38 @@ def info : CpuInfo :=
   ⟨"GenuineIntel", "Intel Core Processor (Haswell, no TSX)", "Haswell",
     4, 8, 16, some 32, some 32, some 256, some 0⟩
 
+namespace Maxval
+
+/-- Synthetic snapshots for the selected Goldmont fields only. -/
+def enumeration : QueryPolicy where
+  subleaves l := if l == 4 then .upTo 3 else if l == 7 then .upTo 0 else .ignored
+
+def state (on : Bool) : MSRState :=
+  fun addr => if addr == GoldmontMaxval.miscEnable then some (if on then 0x400000 else 0) else none
+
+def bounds : Maxima := ⟨2, some 0x80000001⟩
+
+def descriptors : CPUIDWords := ⟨1, 0, 0, 0⟩
+
+def capped : Oracle := fun q =>
+  if enumeration.inRange bounds q.leaf then
+    match q.leaf.toNat with
+    | 0 => Leaf0.toWords ⟨2, .genuineIntel⟩
+    | 1 => ⟨0x506c9, 0, 0, 0⟩
+    | 0x80000000 => ⟨0x80000001, 0, 0, 0⟩
+    | 0x80000001 => ⟨0, 0, 0, 0x100000⟩
+    | _ => descriptors
+  else descriptors
+
+def fallback (q : CPUIDQuery) : Fallback :=
+  if enumeration.inRange bounds q.leaf then .unspecified else .alias ⟨2, 0⟩
+
+def unrestricted : Oracle := fun q =>
+  match q.leaf.toNat with
+  | 0 => Leaf0.toWords ⟨7, .genuineIntel⟩
+  | 4 => cacheTable q.subleaf
+  | 7 => zeroWords
+  | _ => capped q
+
+end Maxval
 end Silmaril.X86.CPUID.Specs.Examples

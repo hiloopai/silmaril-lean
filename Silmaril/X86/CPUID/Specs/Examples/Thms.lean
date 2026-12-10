@@ -42,4 +42,34 @@ theorem no_joint_projection (q : CPUIDQuery) (w : CPUIDWords) :
   fun ⟨_, h, _⟩ => haswellV1_incompatible_clear (s := msrs 2) rfl h.1
     (haswellV2_tsxEffect _ h.2)
 
+namespace Maxval
+
+theorem capped_fallback (q : CPUIDQuery) : (fallback q).holds capped q := by
+  by_cases hr : enumeration.inRange bounds q.leaf = true <;>
+    simp [fallback, Fallback.holds, hr, capped]
+
+theorem capped_lawful : Lawful enumeration bounds fallback capped :=
+  ⟨rfl, rfl, rfl, fun _ => rfl, fun _ _ _ _ => rfl, fun q _ => capped_fallback q⟩
+
+theorem capped_admitted :
+    constrain (GoldmontMaxval.Matches enumeration unrestricted) (state true)
+      (Lawful enumeration bounds fallback) capped :=
+  ⟨capped_lawful, rfl, by decide, rfl, rfl, rfl, rfl⟩
+
+theorem unrestricted_admitted :
+    GoldmontMaxval.Matches enumeration unrestricted (state false) unrestricted :=
+  ⟨rfl, by decide, rfl, rfl, rfl, rfl⟩
+
+theorem unrestricted_rejected :
+    ¬ GoldmontMaxval.Matches enumeration unrestricted (state true) unrestricted :=
+  fun h => (by decide : (7 : UInt32) ≠ 2) h.maximum
+
+/-- Every cache subleaf is inaccessible, even though raw CPUID aliases
+a nonzero leaf-2 result. -/
+theorem cache_hidden (i : UInt32) :
+    enumeration.read? capped ⟨4, i⟩ = none ∧ capped ⟨4, i⟩ ≠ zeroWords :=
+  ⟨capped_admitted.2.read_hidden rfl rfl (by decide : (2 : UInt32) < 4),
+    (by decide : descriptors ≠ zeroWords)⟩
+
+end Maxval
 end Silmaril.X86.CPUID.Specs.Examples

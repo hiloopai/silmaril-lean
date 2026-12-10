@@ -92,4 +92,52 @@ example : ¬ (CpuInfo.compatible { info with l2_cache := some 0 } extraction) c 
   have : x = info := CpuInfo.indicated_unique hx indicated
   subst x; exact (by decide : info.l2_cache ≠ some 0) (h.2 .l2 (by decide))
 
+section WholeLeaves
+open Examples.Maxval GoldmontMaxval
+
+example : enumeration.read? unrestricted ⟨4, 2⟩ = some (cacheTable 2) := rfl
+example : enumeration.read? capped ⟨2, 0⟩ = some descriptors := rfl
+example : capped ⟨4, 2⟩ = capped ⟨2, 0⟩ := rfl
+example : enumeration.read? capped ⟨3, 0⟩ = none := rfl
+example : FeatureNeed.nx.present enumeration capped := rfl
+example : ¬ Matches enumeration unrestricted (state false) capped :=
+  fun h => (by decide : (2 : UInt32) ≠ 7) h.maximum
+example : ¬ Matches enumeration unrestricted (fun _ => none) capped :=
+  fun h => Bool.noConfusion h.known
+example : profile policy c = false := rfl
+
+/-- An advertised subleaf 7.1 must be readable, with the removal bit clear. -/
+private def withSubleaf (removed : Bool) : Oracle := fun q =>
+  if q = ⟨7, 0⟩ then ⟨1, 0, 0, 0⟩
+  else if q = ⟨7, 1⟩ then ⟨0, if removed then 8 else 0, 0, 0⟩
+  else unrestricted q
+
+private def withPolicy : QueryPolicy :=
+  { enumeration with subleaves := fun l => if l == 7 then .upTo 1 else enumeration.subleaves l }
+
+example : profile withPolicy (withSubleaf false) := rfl
+example : profile enumeration (withSubleaf false) = false := rfl
+example : ¬ Matches withPolicy (withSubleaf true) (state true) capped :=
+  fun h => Bool.noConfusion h.baseline
+
+/-- Synthetic positive gate on multiple leaves. The address is a parameter. -/
+private def positive (addr : UInt32) := LeafGate.requiresBit (fun l => l == 4 || l == 7) addr 1
+
+example (addr : UInt32) :
+    ((positive addr).restrict (fun _ => some 2) enumeration).read? unrestricted ⟨4, 2⟩ =
+      some (cacheTable 2) := rfl
+example (addr : UInt32) :
+    ((positive addr).restrict (fun _ => some 2) enumeration).read? unrestricted ⟨4, 4⟩ =
+      none := rfl
+example (addr : UInt32) :
+    ((positive addr).restrict (fun _ => some 0) enumeration).read? unrestricted ⟨4, 2⟩ =
+      none := rfl
+example (addr : UInt32) :
+    ((positive addr).restrict (fun _ => none) enumeration).read? unrestricted ⟨7, 0⟩ =
+      none := rfl
+example (addr : UInt32) :
+    ((positive addr).restrict (fun _ => none) enumeration).read? unrestricted ⟨2, 0⟩ =
+      some descriptors := rfl
+
+end WholeLeaves
 end Silmaril.X86.CPUID.Specs.Tests

@@ -21,7 +21,7 @@ example :
 ```
 
 The [synthetic tables](../../../Silmaril/X86/CPUID/Specs/Examples/Defs.lean)
-satisfy selected constraints. Neither is a dump of a physical or virtual CPU.
+satisfy selected constraints. They are independent of any processor dump.
 Build the library and the separate regression root, which includes the
 [witness proofs](../../../Silmaril/X86/CPUID/Specs/Examples/Thms.lean), with
 
@@ -108,6 +108,69 @@ with support. `clearBitWhen` constrains any selected output bit on a supported
 query when the state predicate holds. `constrain` intersects a bundle set
 with a state-dependent effect. It is monotone, idempotent and distributes
 over intersection.
+
+### Whole leaves and Limit CPUID Maxval
+
+[`LeafGate.requiresBit group addr bit`](../../../Silmaril/X86/CPUID/Specs/Visibility/Defs.lean)
+is a positive gate on any group of input leaves. Inside the group,
+`(gate.restrict s p).supports c q` requires **both** a known, set MSR bit
+and support under `p`. Outside the group, support is unchanged. The filter
+treats every subleaf of a leaf alike. This view retains the raw maximum
+probes and replies. `gate.respected p s` selects bundles whose existing
+support already obeys the filter.
+
+[The restriction laws](../../../Silmaril/X86/CPUID/Specs/Visibility/Thms.lean)
+relate filtered reads to `visibleRead?`. Applying two filters in succession
+restricts the policy by their intersection. Repeating one has no further
+effect. A bundle respects the intersection exactly when it respects each gate.
+
+**Intel Atom Goldmont, display family 06h, model 5Ch.**
+`GoldmontMaxval.Matches p u s c` relates a supplied unrestricted snapshot
+`u` to a candidate `c` under the same enumeration. Use it for a core
+known to implement Limit CPUID Maxval. The model checks GenuineIntel,
+family and model, equal leaf-1 signatures, an unrestricted basic maximum
+above 2, and a known `IA32_MISC_ENABLE` value (address `0x1a0`).
+
+| Bit 22 | Required candidate `0.0:EAX` | Supported basic queries |
+| --- | --- | --- |
+| Clear | Unrestricted maximum | Those supported in `u` |
+| Set | 2 | Those supported in `u` with leaf ≤ 2 |
+
+The removal flag `7.1:EBX[3]` (`CPUIDMAXVAL_LIM_RMV`) rules out this
+profile. The check uses **the unrestricted snapshot**, as well as the
+candidate wherever applicable. If the basic maximum reaches 7, the policy
+must allow 7.0. If 7.0 advertises 7.1, that query must also be readable and
+the flag clear. An unadvertised subleaf supplies no evidence of removal.
+The processor identity and the supplied support assumption matter here.
+The model does not infer MSR writability from a missing CPUID flag.
+
+`constrain (GoldmontMaxval.Matches p u) s B` intersects any bundle set B
+with the checks above. `Matches.support_iff` proves the table for **every**
+basic query from the reported maximum. `constrain_respects` proves a further
+intersection with the visibility constraint leaves this set unchanged.
+Extended and custom windows retain their own range rules. No equality of
+other replies across snapshots or particular fallback value is required.
+
+In the [synthetic example](../../../Silmaril/X86/CPUID/Specs/Examples/Thms.lean),
+the unrestricted maximum is 7 and leaf 4 describes caches. With the limit
+active, a lawful candidate reports 2 and returns a nonzero leaf-2 alias
+at every leaf-4 subleaf, yet every checked read there returns `none`.
+The candidate still advertises NX in the extended window. Keeping the
+unrestricted maximum while setting the bit is rejected.
+
+Intel SDM revision 093US (September 2026) gives the scope and exact limit.
+
+* [Vol. 4 §2.5, table 2-12](https://cdrdv2-public.intel.com/929363/335592-093-sdm-vol-4.pdf#page=154)
+  identifies model 06_5Ch and lists bit 22 with core scope on p. 2-147.
+  [Table 2-2, p. 2-23](https://cdrdv2-public.intel.com/929363/335592-093-sdm-vol-4.pdf#page=33)
+  gives the applicability conditions and describes the maximum in EAX[7:0].
+* [Vol. 1 §21.1.3 and table 21-2, pp. 21-2–3](https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf#page=440)
+  identify legacy leaves 0, 1 and 2 and the full EAX[31:0] field. They
+  describe the highest-basic-leaf fallback and caution against relying
+  on out-of-range data. [Table 21-23, p. 21-32](https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf#page=470)
+  defines the removal flag.
+
+### Individual bits and TSX
 
 [Intel's IA32_TSX_CTRL table](https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/technical-documentation/intel-tsx-asynchronous-abort.html)
 specifies address `0x122` and bit 1, `TSX_CPUID_CLEAR`. When set, HLE and RTM
