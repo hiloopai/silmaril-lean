@@ -145,12 +145,39 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 	scripts/multipart-jsonl tools/multipart-jsonl tests/automata/life-universality
 
+REDIS_ARGREP_PROBE := tests/servers/redis-data/probe_array_argrep.py
+REDIS_ARGREP_CHECK_MODULE := Silmaril.Servers.Redis.Data.Arrays.Grep.Checks
+REDIS_ARGREP_CHECK_FILE := $(subst .,/,$(REDIS_ARGREP_CHECK_MODULE)).lean
+
+# CI's redis-argrep path filter selects a separate Docker-backed job for these
+# Python inputs when the probe exists. Keep the ordinary Lake fallback otherwise.
+ifeq ($(REDIS_ARGREP_SELECTED),true)
+ifneq ($(wildcard $(REDIS_ARGREP_PROBE)),)
+scope: SCOPE_EXCLUDE += $(REDIS_ARGREP_PROBE) tests/servers/redis-data/probe_array_arscan.py tests/servers/redis-data/check.py
+endif
+endif
+
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
-		cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS); \
+		targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS)) || exit $$?; \
+		if [ "$(REDIS_ARGREP_SELECTED)" = true ] && [ -f "$(REDIS_ARGREP_CHECK_FILE)" ]; then \
+			case " $$targets " in \
+				*" Silmaril "*|*" +$(REDIS_ARGREP_CHECK_MODULE) "*) ;; \
+				*) targets="$${targets:+$$targets }+$(REDIS_ARGREP_CHECK_MODULE)" ;; \
+			esac; \
+		fi; \
+		printf '%s\n' "$$targets"; \
 	else \
 		echo $(CHECK_TARGETS); \
+	fi
+
+.PHONY: redis-argrep-check
+redis-argrep-check:
+	@if [ -e "$(REDIS_ARGREP_PROBE)" ] || [ -e "$(REDIS_ARGREP_CHECK_FILE)" ]; then \
+		exec $(PYTHON) -E -s -B "$(REDIS_ARGREP_PROBE)"; \
+	else \
+		echo 'Redis ARGREP suite is absent from this checkout'; \
 	fi
 
 # With the pool bucket, start from main's published seed (the whole recorded

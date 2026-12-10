@@ -7,6 +7,10 @@ on:
         type: boolean
         default: false
         description: Allow a manual cache seed to finish a cold build
+      redis-argrep:
+        type: boolean
+        default: false
+        description: The independent Redis ARGREP job covers its Python inputs
       wax-full-text:
         type: boolean
         default: false
@@ -20,6 +24,7 @@ permissions:
   contents: read
 
 env:
+  REDIS_ARGREP_SELECTED: ${{ inputs.redis-argrep }}
   # These paths use source gates, the dedicated SQLite replay, the named
   # bag's standalone check, or explicit per-benchmark target injection below.
   # Lake does not consume them as module inputs. The SQLite replay's workflow and

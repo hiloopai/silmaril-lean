@@ -35,6 +35,7 @@ jobs:
       # A main push with no checked and published commit in view selects Lean regardless.
       lean: ${{ steps.paths.outputs.lean == 'true' || steps.paths.outputs.wax-full-text == 'true' || steps.base.outputs.force == 'true' }}
       probes: ${{ steps.paths.outputs.probes }}
+      redis-argrep: ${{ steps.paths.outputs.redis-argrep }}
       environments: ${{ steps.paths.outputs.environments }}
       rust: ${{ steps.paths.outputs.rust }}
       project: ${{ steps.paths.outputs.project }}
@@ -86,19 +87,26 @@ jobs:
     needs: changes
     if: >-
       !github.event.pull_request.draft &&
-      (needs.changes.outputs.lean == 'true' || github.event_name == 'workflow_dispatch')
+      (needs.changes.outputs.lean == 'true' || needs.changes.outputs.redis-argrep == 'true' ||
+      github.event_name == 'workflow_dispatch')
     uses: ./.github/workflows/ci-lean.yml
     permissions:
       contents: read
       id-token: write
     with:
       seed: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
+      redis-argrep: ${{ needs.changes.outputs.redis-argrep == 'true' || github.event_name == 'workflow_dispatch' }}
       wax-full-text: ${{ needs.changes.outputs.wax-full-text == 'true' }}
 
   probes:
     needs: changes
     if: needs.changes.outputs.probes == 'true' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/lps-probes.yml
+
+  redis-argrep:
+    needs: changes
+    if: needs.changes.outputs.redis-argrep == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci-redis-argrep.yml
 
   environments:
     needs: changes
@@ -127,7 +135,7 @@ jobs:
 
   result:
     name: CI
-    needs: [changes, helpers, lean, probes, environments, rust, project, wast-oracle, wax-conformance]
+    needs: [changes, helpers, lean, probes, redis-argrep, environments, rust, project, wast-oracle, wax-conformance]
     if: always() && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -140,8 +148,9 @@ jobs:
           jq -e '
             . as $jobs |
             .changes.result == "success" and .helpers.result == "success" and
-            all(["lean", "probes", "environments", "rust", "project", "wast-oracle", "wax-conformance"][]; . as $name |
-              if $jobs.changes.outputs[$name] == "true" or env.FORCE_ALL == "true"
+            all(["lean", "probes", "redis-argrep", "environments", "rust", "project", "wast-oracle", "wax-conformance"][]; . as $name |
+              if $jobs.changes.outputs[$name] == "true" or env.FORCE_ALL == "true" or
+                ($name == "lean" and $jobs.changes.outputs["redis-argrep"] == "true")
               then $jobs[$name].result == "success"
               else $jobs[$name].result == "skipped" or $jobs[$name].result == "success"
               end)
