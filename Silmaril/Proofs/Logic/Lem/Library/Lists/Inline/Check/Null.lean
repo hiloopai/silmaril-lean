@@ -8,8 +8,9 @@ namespace Silmaril.Logic.Lem.Library.Lists.Inline.Check.Proofs
 open Core Elaboration Literal
 variable {w : World} {k : Key}
 
-theorem selected (hw : w.rules.isSome) (f : Factory w k) (e : Equality w) (ne : Inequality w)
-    (hf : @Term.value _ w.types _ _ w.runtime (defaultEq e ne) = f.value) :
+theorem selected (hw : w.rules.isSome) (f : Factory w k) (e : Equality w) (eq : Closed w.frag methodTy)
+    (rest : Closed w.frag restTy) (he : @Term.value _ w.types _ _ w.runtime eq = e.value)
+    (hf : @Term.value _ w.types _ _ w.runtime (withFirst w eq rest) = f.value) :
     @Term.value _ w.types _ _ w.runtime (selectedEq f) = @Term.value _ w.types _ _ w.runtime (atList e) := by
   let _ := w.types
   funext δ
@@ -17,9 +18,9 @@ theorem selected (hw : w.rules.isSome) (f : Factory w k) (e : Equality w) (ne : 
   erw [Classes.Dictionary.project_eval w.runtime δ _ w.data (w.dataLaw hw)]
   let τ : TyEnv 1 := fun _ => elt.list.denote δ
   change Classes.Dictionary.get (ts := fun _ : Fin 2 => Basic.cmpTy elt) τ (f.value τ) 0 = e.value τ
-  rw [← hf, defaultEq]
-  unfold Term.value
-  erw [Classes.Dictionary.get_pack w.runtime τ _ w.data (w.dataLaw hw)]
+  rw [← hf, ← he]
+  simp only [withFirst, Term.value, Term.eval]
+  erw [Term.eval_map, w.dataLaw hw]
   rfl
 
 private theorem isEmpty (p : NullImports w) (hw : w.rules.isSome) (δ : TyEnv 1) :

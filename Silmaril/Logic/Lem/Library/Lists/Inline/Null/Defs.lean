@@ -30,6 +30,7 @@ val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
 declare isabelle target_rep function unsafe_structural_equality = infix `=`
 val unsafe_structural_inequality : forall 'a. 'a -> 'a -> bool
 let unsafe_structural_inequality x y = not (unsafe_structural_equality x y)
+declare isabelle target_rep function unsafe_structural_inequality = infix `\\<noteq>`
 default_instance forall 'a. (Eq 'a)
   let (=) = unsafe_structural_equality
   let (<>) = unsafe_structural_inequality

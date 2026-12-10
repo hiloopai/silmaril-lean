@@ -21,6 +21,12 @@ structure NullImports (w : World) where
   patterns : @Pattern.Includes w.types _ _ w.runtime (@Pattern.Primitives.model w.types)
   full : @Sugar.Full w.types _ w.runtime
 
+def NullImports.ofRuntime {D : TypeModel} (hd : w.types = D)
+    (tests : @Pattern.Includes w.types _ _ w.runtime (@Pattern.Primitives.model w.types))
+    (full : @Sugar.Full D _ (w.runtimeAt hd)) : NullImports w := by
+  cases hd
+  exact ⟨tests, full⟩
+
 def NullImports.source (p : NullImports w) (hw : w.rules.isSome) : Closed w.frag (elt.list.arr .bool) :=
   letI := w.types
   let D : Pattern.Includes w.runtime Data.model := ⟨w.data, w.dataLaw hw⟩
@@ -36,12 +42,25 @@ def NullImports.structural (p : NullImports w) (hw : w.rules.isSome) :=
 def atList (e : Equality w) : Closed w.frag (Basic.cmpTy elt.list) :=
   (Ref.mk ⟨1, Basic.cmpTy elt⟩ e.sym (fun _ => elt.list)).term rfl
 
-abbrev Inequality (w : World) := Symbol w ["Basic_classes", "unsafe_structural_inequality"] (Basic.cmpTy elt)
 abbrev Factory (w : World) (k : Key) := Symbol w k (eqClass.dict elt)
+abbrev methodTy := Basic.cmpTy elt
+abbrev restTy := methodTy.prod .bool
 
-def defaultEq (e : Equality w) (ne : Inequality w) : Closed w.frag (eqClass.dict elt) :=
-  Classes.Dictionary.pack w.data (k := 2) (ts := fun _ => Basic.cmpTy elt)
-    (fun i => if i = 0 then e.term else ne.term)
+/-- Both methods can have their own printer directives. Only the first
+projection contributes to the equality test. -/
+def withFirst (w : World) (eq : Closed w.frag methodTy) (rest : Closed w.frag restTy) :
+    Closed w.frag (eqClass.dict elt) :=
+  .app (.app ((Data.pair methodTy restTy).map w.data) eq) rest
+
+/-- A candidate for the second component. It acquires no meaning until
+the verifier compares the complete dictionary against the stored body. -/
+def rest? (w : World) (k : Key) : Option (Closed w.frag restTy) := do
+  let old ← w.bodyAt k
+  if h : old.scheme = ⟨1, eqClass.dict elt⟩ then
+    let term : Body w.frag ⟨1, eqClass.dict elt⟩ := h ▸ old.term
+    let .app (a := a) _ x := term | none
+    if ha : a = restTy then some (ha ▸ x) else none
+  else none
 
 def selectedEq {k} (f : Factory w k) : Closed w.frag (Basic.cmpTy elt.list) :=
   let inst : Closed w.frag (eqClass.dict elt.list) :=

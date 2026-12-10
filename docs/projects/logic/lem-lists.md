@@ -283,30 +283,38 @@ is independent of automatic verification.
 
 ### Automatic empty-list test
 
-[Check.nullAt][nullAt] needs additional information at the directive
-site. Supply `w`, the [pattern and full quantifier inclusions][imports],
-candidate factory keys from `info.context.factories.map Prod.fst`, and
-the key, signature, symbol, lookup proof and checked right side from
-the directive linker. Both primitive families must support the relevant
-symbol comparisons in this world.
+[Directives.Linker.hooksAt][hooksAt] takes a `SiteVerifier` with the
+preceding world, its policy and type model identities, and the local
+scope. The ordinary `hooks` remains available. Both paths use the same
+source, type, publication and equation checks.
 
-The checker compares the saved null cases with the ordinary empty-list
-pattern test and the saved structural equality with the existing Leibniz
-body. The candidate must compare its argument with the standard empty
-list. It can use the structural symbol directly or the first projection
-of an instance factory at the list carrier. In the latter case the
-checker compares the stored factory with both methods in declaration
-order. The second method is never evaluated. Guessing a factory key
-cannot establish any equation.
+For [Check.nullAt][nullAt], use
+[`NullImports.ofRuntime`][imports] with the pattern tests and the full
+predicate interpretation in this world. Candidate factory keys come
+from `info.context.factories.map Prod.fst` in the class inventory of
+the visible namespace. Primitive symbol comparisons are needed for
+both the pattern and quantifier components.
 
-The [kernel checks][nullTest] use the linked default instance and
-the same parsed replacement as the independent certificate. Removing
-the factory hints or changing the parsed operator to inequality
-prevents certification. The policy must supply a full predicate
-interpretation even though checking never runs the universal quantifier.
-This is a site-local callback. Standard's selection of the callback
-and its full predicate policy are separate from the equation proof.
+The checker compares the saved null cases with the empty-list pattern
+test and the saved structural equality with the existing Leibniz body.
+The candidate must compare its argument with the standard empty list
+using the structural symbol or the first method of the identified
+factory at the list carrier. The factory can mention the equality
+symbol or contain its expanded body. The checker recovers the
+remaining fields from the saved definition and compares the entire
+dictionary with the proposed pair. The projection proof works for
+arbitrary remaining fields.
 
+The [kernel regressions][nullTest] run the common file linker on the
+parsed definition followed by the Isabelle inline. They check that
+the extension records a replacement of List.null. In an independent
+check at the original definition, removing the factory hints or
+changing the parsed operator to inequality prevents certification.
+The policy must supply a full predicate interpretation even though
+the verifier never runs the universal quantifier. The list adapter
+does not set Standard's default policy.
+
+[hooksAt]: ../../../Silmaril/Logic/Lem/Directives/Linker/Hooks.lean
 [nullAt]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Thms.lean
 [imports]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Defs.lean
 [nullTest]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Tests.lean

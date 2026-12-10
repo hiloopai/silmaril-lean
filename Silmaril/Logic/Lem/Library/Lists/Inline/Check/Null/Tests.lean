@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Library.Lists.Inline.Null.Thms
 import Silmaril.Logic.Lem.Library.Lists.Inline.Check.Null.Thms
+import Silmaril.Logic.Lem.Directives.Linker.Hooks
 import all Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
 
@@ -19,28 +20,22 @@ private def predicates := (Component.left (D := table) (a := logical) (b := clas
 private def methods := (Component.right (D := table) (a := logical) (b := classRules) rfl).trans parts
 private def pats := Component.right (D := table) (a := basic) (b := pattern) rfl
 
-private def inputs (w : World) {D : TypeModel} (hd : w.types = D)
-    (P : Pattern.Linker.Imports w.frame) (Q : @Sugar.Full D _ (w.runtimeAt hd)) :
-    Check.NullImports w := by cases hd; exact ⟨P.tests, Q⟩
+private def agreement {r} (i : Component (basic.union pattern rfl) r table) (hints : Bool) :
+    Directives.Linker.SiteVerifier r table :=
+  fun w hr hd s =>
+    let p := Pattern.Linker.imports (pats.trans i) hr hd
+    let q := includeThrough ((predicates.trans i).includes hr hd) full
+    let info := Classes.Adapter.inventory ((methods.trans i).readNotes hr) s.visible
+    let keys := if hints then info.context.factories.map Prod.fst else []
+    Check.nullAt w (.ofRuntime hd p.tests q) keys
 
-private def getDeps (w : World) (hr : w.rules = some (basic.union pattern rfl))
-    (hd : w.types = table) : Check.NullImports w :=
-  inputs w hd (Pattern.Linker.imports pats hr hd) (includeThrough (predicates.includes hr hd) full)
+private def check (hints : Bool) (b : Body finalWorld.frag sig.scheme) :=
+  agreement (Component.refl _) hints finalWorld linked.development.files.extension.rules_eq
+    linked.development.files.extension.types_eq {path := ["List"], visible}
+    ["List", "null"] sig original.symbol found b
 
-private def keys (w : World) (hr : w.rules = some (basic.union pattern rfl)) (ns : Namespace) :=
-  let notes := (w.notesFor hr).filterMap methods.notes.get?
-  (Classes.Adapter.inventory notes ns).context.factories.map Prod.fst
-
-private def deps :=
-  getDeps finalWorld linked.development.files.extension.rules_eq linked.development.files.extension.types_eq
-
-private def factories := keys finalWorld linked.development.files.extension.rules_eq visible
-
-private def check (ks : List Key) (b : Body finalWorld.frag sig.scheme) :=
-  Check.nullAt finalWorld deps ks ["List", "null"] sig original.symbol found b
-
-example : (check factories replacement.term).isSome = true := by lem_rfl
-example : (check [] replacement.term).isSome = false := by lem_rfl
+example : (check true replacement.term).isSome = true := by lem_rfl
+example : (check false replacement.term).isSome = false := by lem_rfl
 
 /-- Use the second method of the *same* factory. The right side is
 well typed but now has the opposite truth condition. -/
@@ -52,7 +47,31 @@ private def other : Surface.Expr :=
 
 private def bad := (Shallow.success (checkRhs other) (by lem_rfl)).val
 
-example : (check factories bad.term).isSome = false := by lem_rfl
+example : (check true bad.term).isSome = false := by lem_rfl
+
+private def combined := (basic.union pattern rfl).union (Directives.Linker.rules .isabelle) rfl
+private def sourcePart : Component (basic.union pattern rfl) combined table := by
+  unfold combined
+  apply Component.left
+private def dirs : Component (Directives.Linker.rules .isabelle) combined table := by
+  unfold combined
+  apply Component.right
+
+/-- Run the selected inline immediately after the definition, with the
+equality overrides still handled by the class adapter. -/
+private def nullFile := lem_files% ["list.lem" =>
+"open import Bool Basic_classes
+val null : forall 'a. list 'a -> bool
+let null l = match l with [] -> true | _ -> false end
+let inline {isabelle} null l = (l = [])"]
+
+private def runSite :=
+  let hooks := (adapter combined sourcePart).orElse (Directives.Linker.hooksAt dirs (agreement sourcePart true))
+  let src := files.val.take 2 ++ nullFile.val
+  (linkFilesWith combined table hooks src).map fun b =>
+    b.files.extension.replaced.contains ["List", "null"]
+
+example : runSite = .ok true := by lem_rfl
 
 end
 end Silmaril.Logic.Lem.Library.Lists.Inline.Null

@@ -84,11 +84,11 @@ def create (inc : Component (rules t) r D) (hr : w.rules = some r) (go : Bodies 
       else reject d.span "too many inline formals"
     else reject d.span "duplicate linked identity"
 
-def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Verifier)
+def replaceAt (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : VerifierAt w)
     (go : Bodies w s.visible) (k : Key) (count : Nat) (rhs : Surface.Expr)
     (plan : Plans t s d.val (.template k none count rhs)) :
     Check (CheckedInstallation w s d (templatePub k none)) :=
-  (checkReplacement verify go k count rhs).bind fun b => do
+  (checkReplacementAt verify go k count rhs).bind fun b => do
     if bound : count ≤ arity b.sig.result then
       let den : Denotes w.frame w.frame k b.sig b.checked.term := ⟨rfl, b.symbol, b.lookup, b.eqn.symm⟩
       let saved : SavedBody w.runtime w.lookup k :=
@@ -97,8 +97,14 @@ def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Ve
         (Installs.replace (w := w.frame) (sig := b.sig) b.checked.term plan bound den)
     else reject d.span "too many representation formals"
 
-def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
-    (verify : Verifier) (go : Bodies w s.visible) :
+def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Verifier)
+    (go : Bodies w s.visible) (k : Key) (count : Nat) (rhs : Surface.Expr)
+    (plan : Plans t s d.val (.template k none count rhs)) :
+    Check (CheckedInstallation w s d (templatePub k none)) :=
+  replaceAt inc hr (verify w) go k count rhs plan
+
+def executeAt (inc : Component (rules t) r D) (hr : w.rules = some r)
+    (verify : VerifierAt w) (go : Bodies w s.visible) :
     (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d (cmd.publication s))
   | .spec .., h => .ok (preserve inc.rules hr (.spec h))
   | .ignore, h => .ok (preserve inc.rules hr (.ignore h))
@@ -111,19 +117,32 @@ def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
   | .template k (some x) count rhs, h =>
     if localKey : k = s.key x then create inc hr go x count rhs (localKey ▸ h)
     else reject d.span "definition outside the declaring module"
-  | .template k none count rhs, h => replace inc hr verify go k count rhs h
+  | .template k none count rhs, h => replaceAt inc hr verify go k count rhs h
+
+def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
+    (verify : Verifier) (go : Bodies w s.visible) :
+    (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d (cmd.publication s)) :=
+  executeAt inc hr (verify w) go
+
+/-- Access to the enclosing policy and scope for finding dependencies of
+a replacement. The required equation is still about this world's runtime. -/
+abbrev SiteVerifier (r : Rules) (D : TypeModel) :=
+  (w : World) → w.rules = some r → w.types = D → Scope → VerifierAt w
 
 /-- Recompute the typed proposal at the exact preceding scope. The
 publication must agree with the job retained by the lexical pass. -/
-def hooks (inc : Component (rules t) r D) (agreement : Verifier := verify) : Hooks (some r) D where
+def hooksAt (inc : Component (rules t) r D) (agreement : SiteVerifier r D) : Hooks (some r) D where
   plan target scope decl :=
     (propose target scope decl.span decl.val).map fun result => result.map (·.val.publication scope)
-  installStep _ hr _ scope decl pub go :=
+  installStep w hr hd scope decl pub go :=
     (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
       if same : cmd.publication scope = pub then
-        (execute inc hr agreement go cmd h).map fun i => same ▸ i
+        (executeAt inc hr (agreement w hr hd scope) go cmd h).map fun i => same ▸ i
       else reject decl.span "directive publication does not match its source"
   expression _ hr _ := expression inc.rules hr
+
+def hooks (inc : Component (rules t) r D) (agreement : Verifier := verify) : Hooks (some r) D :=
+  hooksAt inc (fun w _ _ _ => agreement w)
 
 def adapter (t : Surface.Target) (D : TypeModel) : Adapter (rules t) D :=
   fun _ inc => hooks inc

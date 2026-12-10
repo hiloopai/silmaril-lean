@@ -10,10 +10,11 @@ namespace Silmaril.Logic.Lem.Library.Lists.Inline.Check
 open Core Elaboration Literal
 variable {w : World} {k : Key}
 
-theorem selected (hw : w.rules.isSome) (f : Factory w k) (e : Equality w) (ne : Inequality w)
-    (hf : @Term.value _ w.types _ _ w.runtime (defaultEq e ne) = f.value) :
+theorem selected (hw : w.rules.isSome) (f : Factory w k) (e : Equality w) (eq : Closed w.frag methodTy)
+    (rest : Closed w.frag restTy) (he : @Term.value _ w.types _ _ w.runtime eq = e.value)
+    (hf : @Term.value _ w.types _ _ w.runtime (withFirst w eq rest) = f.value) :
     @Term.value _ w.types _ _ w.runtime (selectedEq f) = @Term.value _ w.types _ _ w.runtime (atList e) :=
-  Proofs.selected hw f e ne hf
+  Proofs.selected hw f e eq rest he hf
 
 theorem nullSteps (p : NullImports w) (hw : w.rules.isSome) (g : Empty w) (e : Equality w)
     (hg : @Term.value _ w.types _ _ w.runtime (p.source hw) = g.value)
@@ -24,29 +25,29 @@ theorem nullSteps (p : NullImports w) (hw : w.rules.isSome) (g : Empty w) (e : E
   Proofs.nullSteps p hw g e hg he eq h
 
 /-- The keys are suggestions from the active class inventory. Every
-selected factory must have exactly the pinned scheme and stored methods.
+selected factory must have the pinned scheme and its first method
+must compute structural equality.
 The replacement must actually use that factory at the list type. -/
-def nullAt (w : World) (p : NullImports w) (factories : List Key)
-    (key : Key) (sig : Signature) (sym : w.frag.Const sig.scheme)
-    (found : w.lookup key = some ⟨sig.scheme, sym⟩) (b : Body w.frag sig.scheme) :
-    Option (PLift (@Term.value _ w.types _ _ w.runtime b = w.runtime _ sym)) :=
-  if hk : key = ["List", "null"] then
-    if hw : w.rules.isSome then do
-      let g ← resolve w ["List", "null"] (elt.list.arr .bool)
-      let ⟨hg⟩ ← g.check w.symbolEq (p.source hw)
-      let e ← resolve w Basic.Op.structural.key (Basic.cmpTy elt)
-      let ⟨he⟩ ← e.check w.symbolEq (p.structural hw)
-      letI := w.types
-      let tryEq (eq : Closed w.frag (Basic.cmpTy elt.list)) (h : eq.value w.runtime = (atList e).value w.runtime) :=
-        let t := g.byEvidence _ (nullSteps p hw g e hg he eq h)
-        matchBody w.symbolEq (hk ▸ found) b t
-      tryEq (atList e) rfl <|> do
-        let ne ← resolve w ["Basic_classes", "unsafe_structural_inequality"] (Basic.cmpTy elt)
-        factories.findSome? fun k => do
+def nullAt (w : World) (p : NullImports w) (factories : List Key) : Directives.Linker.VerifierAt w :=
+  fun key _ _ found b =>
+    if hk : key = ["List", "null"] then
+      if hw : w.rules.isSome then do
+        let g ← resolve w ["List", "null"] (elt.list.arr .bool)
+        let ⟨hg⟩ ← g.check w.symbolEq (p.source hw)
+        let e ← resolve w Basic.Op.structural.key (Basic.cmpTy elt)
+        let ⟨he⟩ ← e.check w.symbolEq (p.structural hw)
+        letI := w.types
+        let tryEq (eq : Closed w.frag (Basic.cmpTy elt.list)) (h : eq.value w.runtime = (atList e).value w.runtime) :=
+          let t := g.byEvidence _ (nullSteps p hw g e hg he eq h)
+          matchBody w.symbolEq (hk ▸ found) b t
+        tryEq (atList e) rfl <|> factories.findSome? fun k => do
           let d ← resolve w k (eqClass.dict elt)
-          let ⟨h⟩ ← d.check w.symbolEq (defaultEq e ne)
-          tryEq (selectedEq d) (selected hw d e ne h)
+          let rest ← rest? w k
+          let check (eq : Closed w.frag methodTy) (h : eq.value w.runtime = e.value) := do
+            let ⟨hf⟩ ← d.check w.symbolEq (withFirst w eq rest)
+            tryEq (selectedEq d) (selected hw d e eq rest h hf)
+          check e.term e.denotes <|> check (p.structural hw) he
+      else none
     else none
-  else none
 
 end Silmaril.Logic.Lem.Library.Lists.Inline.Check
