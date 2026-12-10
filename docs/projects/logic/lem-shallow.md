@@ -201,8 +201,25 @@ and refutes it with the Boolean identity function.
   proves `Tuple.fst_snd` on both selections with the original pair instance, checks the
   three independent payload types of `Maybe.isJustNothing` and refutes
   a claim with a user-defined `(&&)` that returns false.
-* This inference requires an annotation-free resolvable matrix and
-  rejects ambiguous hidden instances. Monomorphic quantifiers,
+* The [length client](../../../Silmaril/Logic/Lem/Shallow/LengthClaims.lean)
+  links the original [`List.length_spec`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L80)
+  with the recursive definition and the natural number instances. Both
+  Standard selections certify two parameters and no outer term inputs.
+  The first parameter types the empty list in `length [] = 0`. The
+  second types `x` and the elements of `xs` under the nested universal.
+  This rule handles a closed list observation with a determined result
+  compared to a numeral on either side of a homogeneous Boolean-valued
+  operator. In a universal operand, each numeral contributes a fresh
+  unknown during domain inference. The original policy must still
+  check every literal and method at the resulting types.
+* `LengthClaims.Shared` proves the ML equations, agreement with Lean's
+  `List.length` and both selected claims using one shared scalar model
+  and full predicate quantification. These proofs use separate explicit
+  links of the same texts. Transport between propositionally equal
+  scalar models obstructs direct kernel conversion of the Standard
+  exports. The Standard certificates here establish linkage and scope.
+* Outside these forms inference requires an annotation-free resolvable
+  matrix and rejects ambiguous hidden instances. Monomorphic quantifiers,
   existentials, restricted binders and expressions requiring adapters
   remain subject to the ordinary expression policy. There is no general
   inference across arbitrary nested quantifiers or class constraints.

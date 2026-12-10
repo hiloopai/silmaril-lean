@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.NameRestriction.Rule
 
+import Silmaril.Proofs.Logic.Lem.NameRestriction.CharacterClasses
+
 public section
 
 namespace Silmaril.Logic.Lem.NameRestriction.Proofs
@@ -34,14 +36,8 @@ theorem sound {s r} (h : atom? s = some r) : Atom s r := by
       rw [← eq.2, List.takeWhile_append_dropWhile] at parse
       simpa [eq.1] using parse
     · cases h
-  · rename_i tail
-    split at h
-    · rename_i eq
-      cases h
-      have parse := Atom.indexed ok (chars classChar tail)
-      rw [← eq, List.takeWhile_append_dropWhile] at parse
-      exact parse
-    · cases h
+  · obtain ⟨_, hg, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact .bracket ok (class_iff.mp hg)
   · cases h
 
 theorem complete {s r} (h : Atom s r) : atom? s = some r := by
@@ -62,11 +58,9 @@ theorem complete {s r} (h : Atom s r) : atom? s = some r := by
     simp only [List.takeWhile_cons, List.dropWhile_cons, show letter '.' = false from rfl,
       Bool.false_eq_true, ↓reduceIte, List.takeWhile_append_of_pos h, List.dropWhile_append_of_pos h]
     simp [letter]
-  | indexed h h' =>
+  | bracket h h' =>
     rw [List.takeWhile_append_of_pos h, List.dropWhile_append_of_pos h]
-    simp only [List.takeWhile_cons, List.dropWhile_cons, show letter '[' = false from rfl,
-      Bool.false_eq_true, ↓reduceIte, List.takeWhile_append_of_pos h', List.dropWhile_append_of_pos h']
-    simp [letter, classChar]
+    simp [letter, class_iff.mpr h']
 
 theorem parses_iff {ps r} : alternatives? ps = some r ↔ Parses ps r := by
   constructor

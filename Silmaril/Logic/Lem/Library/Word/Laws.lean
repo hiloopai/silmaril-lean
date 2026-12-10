@@ -118,9 +118,22 @@ theorem hol_update_bit (c : HolIndex) (x : BitVec w) (lo hi : Nat) (y : BitVec v
       if lo ≤ i ∧ i ≤ hi then c.read y (i-lo) else x.getLsbD i :=
   tabulate_bit w _ lt
 
+/-- Lem.word_update splices the whole replacement into the bit list. -/
+theorem isabelle_update_bit (x : BitVec w) (lo hi : Nat) (y : BitVec v) (i : Nat) (lt : i < w) :
+    (Backend.isabelle.update x lo hi y).getLsbD i =
+      if i < lo then x.getLsbD i
+      else if i < lo+v then y.getLsbD (i-lo) else x.getLsbD (hi+1+(i-lo-v)) :=
+  Proofs.isabelle_update_bit x lo hi y i lt
+
+/-- Agreement whenever the same number of field and replacement bits are visible. -/
+theorem update_visible (c : HolIndex) (lo hi : Nat) (pos : 0 < v)
+    (matchWidth : min v (w-lo) = min (hi+1-lo) (w-lo)) (x : BitVec w) (y : BitVec v) :
+    (Backend.hol c).update x lo hi y = Backend.isabelle.update x lo hi y :=
+  Proofs.update_visible c lo hi pos matchWidth x y
+
 theorem update_same (c : HolIndex) (x : BitVec w) (lo hi : Nat) (y : BitVec v)
     (order : lo ≤ hi) (upper : hi < w) (size : v = hi-lo+1) :
     (Backend.hol c).update x lo hi y = Backend.isabelle.update x lo hi y :=
-  Proofs.update_same c x lo hi y order upper size
+  update_visible c lo hi (by omega) (by omega) x y
 
 end Silmaril.Logic.Lem.Library.Word

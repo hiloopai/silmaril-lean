@@ -68,4 +68,16 @@ private def specialized : Bool := (do
 
 #guard specialized
 
+private abbrev unary : Source.Profile := ⟨[.ty], ["a"], []⟩
+
+private def maybeAt (ps : List String) (i : Fin ps.length) : Ty ps.length :=
+  let p : Source.Profile := ⟨ps.map fun _ => .ty, ps, []⟩
+  let args : List (Source.Arg p) := [.ty (.param i)]
+  (Source.Arg.expand (unary.nominal ["Maybe"] "maybe") args ⟨rfl, rfl, rfl⟩).erase Fin.elim0
+
+-- The result cast for `fromMaybe d = maybe d id` must reduce when
+-- specialization identifies the two formal parameters of `maybe`.
+example (i : Fin 2) (σ : Fin 2 → Fin 1) :
+    (maybeAt ["a", "b"] i).subst (fun j => .param (σ j)) = maybeAt ["a"] (σ i) := rfl
+
 end Silmaril.Logic.Lem.Datatype.Tests

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Agreement
 public import Silmaril.Logic.Lem.Directives.Linker.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
 
 /-! # Checking inline uses with the enclosing linker's expression hooks -/
 
@@ -80,43 +81,69 @@ def hasInline (t : Surface.Target) (ns : Namespace) (ls : List String) : Surface
   | .ident p => inlineHead t ns ls (.ident p)
   | _ => false
 
+/-- A type proposal can lose the distinction between a triple and a nested
+pair. Reuse the common grouping check on the original function and operand,
+even when the operand was already synthesized to infer the arrow. -/
+def argument (go : RecurKeys w ns ps) (δ : Shape.Locals Γ) {a b} (f x : Surface.Expr)
+    (fn : Checked w ns ps ls Γ f.val (.arr a b)) (previous : Option (Checked w ns ps ls Γ x.val a) := none) :
+    Check (Checked w ns ps ls Γ x.val a) := do
+  let expected := Shape.operand (4 * f.span.stop.offset + 1) δ fn
+  if expected.isNone then
+    if let some v := previous then return v
+  requireType x.span a (← go ls Γ δ x (some a) expected)
+
 /-- Recover hints for an ordinary function taking an inline argument
 (e.g. `uncurry const`). This emits an ordinary application, without beta
 contraction or a new adapter rule. -/
-def ordinaryApp (t : Surface.Target) (go : Recur w ns ps) (ls : List String)
-    (Γ : Ctx ps.length ls.length) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :
+def ordinaryAppKeys (t : Surface.Target) (go : RecurKeys w ns ps) (ls : List String)
+    (Γ : Ctx ps.length ls.length) (δ : Shape.Locals Γ) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :
     Option (Check (Synth w ns ps ls Γ (.app f x))) := do
   guard (hasInline t ns ls (.app f x))
   let (a, b) ← arrowHint w ns ps ls Γ f x hint
   return do
-    let fn ← requireType f.span (.arr a b) (← go ls Γ f (some (.arr a b)))
-    let arg ← requireType x.span a (← go ls Γ x (some a))
+    let fn ← requireType f.span (.arr a b) (← go ls Γ δ f (some (.arr a b)) none)
+    let arg ← argument go δ f x fn
     return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
 
-def application (inc : (rules target).Included r) (hr : w.rules = some r)
-    (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
+def applicationKeys (inc : (rules target).Included r) (hr : w.rules = some r)
+    (go : RecurKeys w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length) (δ : Shape.Locals Γ)
     (f x : Surface.Expr) (hint : Option (Ty ps.length)) (mark : inlineHead target ns ls f.val) :
     Check (Synth w ns ps ls Γ (.app f x)) := do
-  let check (e : Surface.Expr) (a : Ty ps.length) : Check (Checked w ns ps ls Γ e.val a) := do
-    requireType e.span a (← go ls Γ e (some a))
+  let applyAt (a b : Ty ps.length) (arg : Option (Checked w ns ps ls Γ x.val a)) :
+      Check (Synth w ns ps ls Γ (.app f x)) := do
+    let fn ← requireType f.span (.arr a b) (← go ls Γ δ f (some (.arr a b)) none)
+    return ⟨b, contract inc hr mark fn (← argument go δ f x fn arg)⟩
   if let some (a, b) := arrowHint w ns ps ls Γ f x hint then
-    return ⟨b, contract inc hr mark (← check f (.arr a b)) (← check x a)⟩
+    return ← applyAt a b none
   if let some u := hintExpr w ns ls f then
     if let some head := Inference.infer Γ u.val then
       if !head.type.vars.isEmpty then
-        let ⟨a, arg⟩ ← go ls Γ x none
+        let ⟨a, arg⟩ ← go ls Γ δ x none none
         let some b := appliedType Γ u.val a hint
           | reject f.span "undetermined inline application type"
-        return ⟨b, contract inc hr mark (← check f (.arr a b)) arg⟩
-  match go ls Γ f none with
-  | .ok ⟨.arr a b, fn⟩ => return ⟨b, contract inc hr mark fn (← check x a)⟩
+        return ← applyAt a b (some arg)
+  match go ls Γ δ f none none with
+  | .ok ⟨.arr _ b, fn⟩ => return ⟨b, contract inc hr mark fn (← argument go δ f x fn)⟩
   | .ok _ => reject f.span "applied a non-function"
   | .error err =>
     -- A grouped partial application can contain an annotation, so it
     -- cannot be resolved jointly. Constrain it by the checked operand
     -- and expected result, without guessing any hidden type arguments.
     let some b := hint | .error err
-    let ⟨a, arg⟩ ← go ls Γ x none
-    return ⟨b, contract inc hr mark (← check f (.arr a b)) arg⟩
+    let ⟨a, arg⟩ ← go ls Γ δ x none none
+    return ← applyAt a b (some arg)
+
+/-- Legacy callers cannot check a nontrivial grouping. -/
+def ungrouped (go : Recur w ns ps) : RecurKeys w ns ps :=
+  fun ls Γ _ e hint shape =>
+    if shape.isSome then reject e.span "tuple grouping requires a keyed checker" else go ls Γ e hint
+
+def ordinaryApp (t : Surface.Target) (go : Recur w ns ps) (ls : List String)
+    (Γ : Ctx ps.length ls.length) :=
+  ordinaryAppKeys t (ungrouped go) ls Γ (.empty Γ)
+
+def application (inc : (rules target).Included r) (hr : w.rules = some r)
+    (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length) :=
+  applicationKeys inc hr (ungrouped go) ls Γ (.empty Γ)
 
 end Silmaril.Logic.Lem.Directives.Linker

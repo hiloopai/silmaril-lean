@@ -36,6 +36,15 @@ multiple witnesses give Nothing. `Description.installed` transports
 the meaning to the final world if no other policy can install at that
 site. There is no executable search of arbitrary function spaces.
 
+[Description.adapterWith](../../../Silmaril/Logic/Lem/Library/Structural/Logical.lean)
+takes an `Operator` certified equal to the classical `unique` function.
+Use `full` for the canonical operator. A checker can carry the operator
+without evaluating predicates. `frame_eq` proves equality of the entire
+installed frame with that of the classical adapter. The optional generic
+model for other type tables defaults to the carrier point. It has no
+effect on the designated runtime. `realizedWith` identifies the
+installed meaning there.
+
 [FunctionExtra](../../../Silmaril/Logic/Lem/Library/Structural/FunctionExtra.lean)
 links the actual specification, imports and printer sites, with the
 nominal Maybe declaration and four module headers as dependencies.
@@ -46,7 +55,8 @@ of the entire dependent structures. This permits kernel replay even
 when the vectors agree only extensionally.
 
 `Description.Source.equation` identifies the export with `meaning`.
-`spec` and `missing` specialize the two laws above. They use
+`spec` and `missing` specialize the two laws above. `empty` covers the
+constant-false predicate and `multiple` covers any two distinct witnesses. They use
 `Maybe.Source.check.law` or any realization of that same schema.
 `isabelle_eval` evaluates the
 [checked Isabelle/HOL term](../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean)
@@ -248,10 +258,13 @@ which did not synthesize alone. The children must still check through
 the original hooks. No dictionary, nominal type or numeric instance
 is inferred by default.
 
-The [recursive source theorem](../../../Silmaril/Logic/Lem/Recursion/Source/Standard.lean)
-applies to selected recursive declarations in a successful Standard
-link. Runtime tests of `partitionEither` do not themselves prove
-agreement with Isabelle's `sum_partition` on arbitrary lists.
+The [partition proof](../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean)
+checks the recursive declaration and both selected printer sites in a
+Standard link of the original block. `Recursion.Spine.Partition.linked_sum`
+uses the named constructors at arbitrary payload types. `agrees_iff`
+characterizes agreement by the three [sum_partition clauses][sum-part].
+`after` transports the result through checked extensions. See the
+[recursion guide](lem-recursion.md) for the closed target interpretations.
 
 ## Checks in the two native kernels
 
@@ -273,6 +286,14 @@ comparison laws.
 | --- | --- | --- |
 | Isabelle2026 | 64 of 64 | 88 of 90 |
 | HOL4 | 64 of 64 | 86 of 89 |
+
+The table counts the six roots only. Both kernels also prove all 31
+imported assertions from Bool and Basic_classes. Together with the 23
+from Maybe, these are the 54 emitted assertions of Maybe's import
+closure. Function contributes none. The compiler's automatic auxiliary
+level suffices for the two imports. The [independent Bool
+replay](../../../tests/lem/cross_target.py) can also prove the original
+22 observations in Lean with `--kernel-bool`.
 
 Both kernels prove the emitted option map and bind equations.
 For [partitionEither][part], Isabelle proves the emitted equation
@@ -297,8 +318,8 @@ The limitations of the emitted propositions are reproducible.
   `THE_spec`.
 
 Isabelle checks the six declaration bodies in individual theories
-above the pinned `LemExtraDefs.thy` and the emitted ordering type
-and class record. Proof skipping is disabled. Every inspected theorem
+above the pinned `LemExtraDefs.thy` and the emitted ordering type,
+tag tests, case function and class record. Proof skipping is disabled. Every inspected theorem
 has no hidden hypotheses, extra sort hypotheses, pending unification
 pairs, premises or transitive oracles. HOL4 builds the emitted Bool,
 Basic_classes, Function, Tuple and Maybe scripts. It checks the three
@@ -308,8 +329,8 @@ Each checked theorem has no hypotheses and an empty or disk tag.
 
 These checks do not build the full upstream theory imports, run the
 generated proof suggestions, or identify the kernels with Lean.
-There is no specialized Lean theorem transporting the Standard
-partition export to either native implementation.
+The Lean partition theorem checks the translated body. Connecting a
+separately printed operation to that theorem requires its three equations.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [tags]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L102-L123

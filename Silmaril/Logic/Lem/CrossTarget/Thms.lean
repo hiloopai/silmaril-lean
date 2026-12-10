@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
@@ -113,6 +114,18 @@ theorem Linked.aligned (d : Linked ss manual) {k ts us b c x y e f}
     ∃ p, profile (world d.hol) (d.owner (k ++ [x.val])) = some p ∧
       profile (world d.isa) (d.owner (k ++ [y.val])) = some p :=
   Proofs.aligned d left right hb hc same onH onI
+
+/-- If a shared tagged body has ambiguous tuple arity, the two actual
+signed jobs independently justify the very same source grouping. -/
+theorem Linked.grouped (d : Linked ss manual) {s : Site} (mem : s ∈ rows d.hol d.isa)
+    (tags : s.on .hol ≠ s.on .isabelle) (body : s.body)
+    (hol : (profile (world d.hol) s.key).isSome) (isa : (profile (world d.isa) s.key).isSome)
+    (amb : ((((qualifications d.hol).lookup s.key).map Qualification.plain) <|>
+      profile (world d.hol) s.key).any Profile.ambiguous) :
+    s.kind = .ordinary ∧ ∃ q, GroupedBody d.hol s.key q ∧ GroupedBody d.isa s.key q := by
+  obtain ⟨kind, _, ok⟩ := (d.consistent.typed s mem).tuples tags body hol isa amb
+  let pair := (groupedPair? d.hol d.isa s.key).get ok
+  exact ⟨kind, pair.val, pair.property⟩
 
 /-- Each ordinary definition job denotes its *own* preceding lowering.
 The two symbols belong to one scheme at one canonical identity. -/
@@ -347,5 +360,19 @@ theorem Linked.entails_agree {D : TypeModel} {F : Fragment} (d : Linked ss manua
     (Development.isabelle.I.obj d.isa.signature).Entails
       (ToIsabelle.translate '' (Sentence.map g '' ps)) (ToIsabelle.translate (q.map g)) :=
   Proofs.entails d hu hv f g agree ps q V
+
+open Core Scheduling.Isolation in
+/-- A checked chain supplies maps that preserve the named symbols.
+The same maps work for all premise sets in the agreeing fragment. -/
+theorem Linked.entails_on (d : Linked ss manual) {u : World} (agree : AgreesOn u (world d.hol) (world d.isa)) :
+    ∃ (f : ScopeMap u (world d.hol)) (g : ScopeMap u (world d.isa)),
+      ∀ (ps : Set (Sentence u.frag)) (q : Sentence u.frag) (V : HOL4.FromLem.Family.Supply),
+        ((Development.hol4 V).I.obj d.hol.signature).Entails
+          (HOL4.FromLem.Family.sentence V '' (Sentence.map f.hom '' ps))
+          (HOL4.FromLem.Family.sentence V (q.map f.hom)) ↔
+        (Development.isabelle.I.obj d.isa.signature).Entails
+          (ToIsabelle.translate '' (Sentence.map g.hom '' ps)) (ToIsabelle.translate (q.map g.hom)) := by
+  obtain ⟨f, g, h⟩ := agree
+  exact ⟨f, g, Proofs.entails_reduct d f.hom g.hom h⟩
 
 end Silmaril.Logic.Lem.CrossTarget

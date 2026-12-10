@@ -118,10 +118,15 @@ follow the lane index through reversal, masking, integer MAC and conversion.
 * The MAC theorems identify the modular results with `Vec.Word.mul` and
   `Vec.Word.add`. For RVV the theorem chooses the permitted witness
   that retains inactive lanes.
-* Each of the seven FP operations has a whole-vector equality with
-  `Vec.IEEE` for RVV. SVE and RVV use `Vec.IEEE.masked` with their
-  respective inactive values. Arm value projections use the portable
-  arithmetic. Arm flag projections keep before-rounding tininess.
+* All seven RVV FP operations call `Vec.IEEE`. `Op.riscv_eq_deliver`
+  identifies the entire result with scalar IEEE delivery. This includes
+  signed zeros, canonical NaNs and per-lane flags. `Rvv.fp_raised_deliver`
+  gives the union of active scalar flags.
+* SVE and RVV use `Vec.IEEE.masked` with their respective inactive
+  values. The `fp_lane` theorems specify result selection, with no claim
+  about evaluation order. `Rvv.fp_zero` preserves every old encoding and
+  clears every lane's newly raised flags. Arm retains a separate scalar
+  delivery because before-rounding tininess can change underflow.
 
 [Enclosure.Thms](../../../../Silmaril/Machine/VectorMath/Enclosure/Thms.lean)
 adds an optional link to [binary error balls](approximation-balls.md).
@@ -142,6 +147,9 @@ compares add, subtract, multiply and divide with the
 library has no x86 dependency. `Relations.Packed` carries an XMM, YMM or
 ZMM layout, the two sources, an old destination, a writemask and a proof
 that the lane counts coincide. Lane zero occupies the low bits.
+`Packed.read_packVec` proves that transporting a tuple to the
+[packed vector codec](../../../../Silmaril/X86/Datatype/Vec/Thms.lean)
+and reading it back restores all lanes, including NaN payloads.
 `observed` reads back the entire packed result and its five flags per lane.
 
 Use a common supplied rounding direction with DAZ, FTZ and SAE off.

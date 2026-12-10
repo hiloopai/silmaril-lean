@@ -86,6 +86,20 @@ lemma binary_power: "gen_pow (1 :: 'a::monoid_mult) (*) b n = b ^ n"
 lemma word_power: "(b :: 'a::len word) ^ n = of_nat (unat b ^ n)"
   by simp
 
+lemma signed_cast:
+  "(scast w :: 'b::len word) = word_of_int (sint (w :: 'a::len word))"
+  by (rule scast_eq)
+
+lemma word_abs:
+  "int32Abs x = word_of_int (abs (sint x))"
+  "int64Abs y = word_of_int (abs (sint y))"
+  by (simp_all add: int32Abs_def int64Abs_def word_sle_eq abs_if less_le_not_le)
+
+lemma minimum_abs:
+  "sint (scast (int32Abs (-2147483648)) :: 64 word) = -2147483648 \<and>
+   sint (int64Abs (scast (-2147483648 :: 32 word))) = 2147483648"
+  by (simp add: signed_cast word_abs)
+
 lemma digit:
   "integerOfChar c =
    (if 48 \<le> (of_char c :: int) \<and> (of_char c :: int) \<le> 57 then of_char c - 48
@@ -110,6 +124,7 @@ lemma malformed:
 
 ML \<open>
   val laws = @{thms rational_power real_power binary_power word_power
+                     signed_cast word_abs minimum_abs
                      digit helper signed_decimal malformed
                      nonnegative_root negative_root different_roots}
   val _ = if forall (null o Thm.hyps_of) laws andalso null (Thm_Deps.all_oracles laws)

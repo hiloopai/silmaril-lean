@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Defs
+public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
 import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Logical
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Sugar.Source.Names
@@ -94,4 +94,35 @@ theorem graph_spec (p : Nat → Bool) (xs : List Row) (m : Nat → Bool) (n : Na
   Proofs.Rows.graph_spec t ok q p xs m n
 
 end Rows
+
+namespace Backend
+
+/-- The inner value 5 in the last set violates the original strict bound. -/
+theorem universal_false : (universal t ok q).apply Fin.elim0 = false :=
+  Logical.Proofs.Backend.universal_false t ok q
+
+/-- The four pairs of the original comprehension. No finite-support
+assumption is needed on the queried inner set. -/
+theorem contains_iff (m : Nat → Bool) (n : Nat) :
+    contains t ok q m n = true ↔
+      (m = Rows.two 1 2 ∧ (n = 1 ∨ n = 2)) ∨
+      (m = Rows.two 3 4 ∧ (n = 3 ∨ n = 4)) :=
+  Logical.Proofs.Backend.contains_iff t ok q m n
+
+end Backend
+
+-- Specializing a nominal type with two slots also changes the executable
+-- representation of its argument vector. Both checks must still reduce.
+private def maps := lem_files% ["map.lem" => "type map 'k 'v
+let call (p:(map 'k 'v -> bool) -> bool) = forall (b MEM [true;false]). p (fun (m : map 'k 'v) -> b)
+let mono = (call : ((map nat bool -> bool) -> bool) -> bool)
+assert yes : mono (fun _ -> true)
+assert no : mono (fun _ -> false)"]
+
+private def checkMaps :=
+  maps.standard t (by rcases ok with rfl | rfl <;> lem_rfl)
+
+example : (checkMaps t ok).development.claims.map Claim.run = [true, false] := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
 end Silmaril.Logic.Lem.Sugar.Standard.Logical

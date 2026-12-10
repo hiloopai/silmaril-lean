@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
-public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 
 /-! # File and module declaration rules -/
@@ -82,6 +82,21 @@ def Publication.matchesSpec (p : Publication) : Surface.DeclNode → Bool
     p.pendingFamily.all (fun (x, y, _) => x == n.val && y == ascii)
   | _ => true
 
+/-- Parentheses and blocks preserve a whole-definition ascription.
+A curried function result or an annotation inside its body does not
+specify the type of the enclosing definition. -/
+def Shape.ascription : Surface.ExprNode → Option Surface.Ty
+  | .typed _ t => some t
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => ascription e
+  | _ => none
+
+/-- Evidence in the namespace *before* the definition. A consumer
+also checks the complete scheme against the installed symbol. -/
+def Shape.Ascribed (ns : Namespace) (e : Surface.ExprNode) (b : Shape.Binding) : Prop :=
+  ∃ t a, Shape.ascription e = some t ∧
+    ∃ k : TupleShape.Key a, Shape.TypeOf ns (annotationParams e) t.val k.val ∧
+      b = ⟨⟨(annotationParams e).length, a⟩, k⟩
+
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
@@ -109,7 +124,9 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
         (s.specify x.val ascii sig (some ty.body) (shape.map fun z => ⟨sig.scheme, z.val⟩)) []
   | value {ts b x e} : selected target ts = true → bindingRhs b = some (x, e) →
       x.val ∉ s.defined → x.val ∉ s.aliases →
-      Action target s (.value (.plain ts b)) (s.bind x.val)
+      (shape : Option {k // s.pending.lookup x.val = none ∧ Shape.Ascribed s.visible e.val k}) →
+      Action target s (.value (.plain ts b))
+        (s.bindKey x.val (shape.map Subtype.val <|> s.promisedKey x.val))
         [.definition (s.key x.val) s.visible (s.pending.lookup x.val) e]
   | claim {k ts x e} : selected target (claimTargets k ts) = true → x.val ∉ s.labels →
       Action target s (.claim k ts x e) (s.advance {s with labels := x.val :: s.labels})

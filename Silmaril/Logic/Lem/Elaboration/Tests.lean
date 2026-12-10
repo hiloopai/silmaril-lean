@@ -26,6 +26,17 @@ private def chain : Sources :=
   [("c.lem", "import B assert alias : B.M.y assert included : B.x assert transitive : A.x"),
    ("b.lem", "import A module M = A.N include A"), base]
 
+-- The kernel compares the whole argument function without cases on a
+-- variable index. Repeated occurrences must still agree.
+private def identityScheme : Core.Scheme := ⟨1, .arr (.param 0) (.param 0)⟩
+
+example (span : Surface.Span) :
+    ((arguments identityScheme (.arr .nat .nat : Core.Ty 0) span).toOption.map Subtype.val)
+      = some (fun _ => .nat) := rfl
+
+example (span : Surface.Span) :
+    (arguments identityScheme (.arr .nat .bool : Core.Ty 0) span).isOk = false := rfl
+
 private def poly := "val id [`same`] : forall 'a. 'a -> 'a
   let id x = x
   val wrap : forall 'b. 'b -> 'b

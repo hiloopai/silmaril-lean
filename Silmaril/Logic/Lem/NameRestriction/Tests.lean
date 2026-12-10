@@ -39,9 +39,18 @@ private def both (p : Surface.Target → Bool) := [Surface.Target.hol, .isabelle
     (error? t (sample re x)).any (·.contains "is restricted")
 
 #guard both fun t =>
-  error? t (typeDecl "[a-c]") == some "unsupported variable name restriction" &&
+  error? t (typeDecl "[a-c][0-9]") == some "unsupported variable name restriction" &&
   error? t "type r [name = \".*\"] = bool" == some "name restriction on a type abbreviation" &&
   error? t "type r [names = \".*\"] = | R" == some "expected a name restriction"
+
+#guard both fun t =>
+  [("[a-c]", "baby"), ("[a-c]$", "c"), ("[ab0-9_]+$", "a0_b"), ("[^a-c]", "xyz"),
+    ("n[ab]?$", "n"), ("n[ab]?$", "nb"), ("[a-zA-Z0-9]+$", "xyzZ9")].all
+      fun (re, x) => (error? t (sample re x)).isNone
+#guard both fun t =>
+  [("[a-c]", "d"), ("[a-c]$", "aa"), ("n[a-c]+$", "n"), ("[^a-c]", "c"),
+    ("n[ab]?$", "nab")].all fun (re, x) => (error? t (sample re x)).any (·.contains "is restricted")
+#guard ["[]", "[^]", "[z-a]", "[a-b-c]", "[abc", "[a-c][0-9]"].all fun re => (rule? re).isNone
 
 -- The second restricted pattern in the pinned basic_type fixture.
 private def t6 := ".+_ty$\\\\|ty[0-9 ']*$"
@@ -64,11 +73,11 @@ private def t6 := ".+_ty$\\\\|ty[0-9 ']*$"
     "assert test : (fun z -> true) X", "val f : t -> t -> bool let f x y = true"].all fun defn =>
     (error? t (typeDecl "x" ++ "\n" ++ defn)).any (·.contains "is restricted")
 
--- Fail explicitly when an adapted expression does not expose the variable
--- sites. An unrelated file's restriction must not change this decision.
+-- Check every compiled branch and unused constructor field. A sibling
+-- that cannot see the declaration has no such restriction.
 #guard both fun t =>
-  error? t (typeDecl "x" ++ " let f x = match x with X -> true end") ==
-      some "cannot check restricted variable names in this expression" &&
+  (error? t (typeDecl "x" ++ " let f x = match x with X -> true end")).isNone &&
+  (error? t (typeDecl "x" ++ " let f y = match y with X -> true end")).any (·.contains "is restricted") &&
   (Standard.linkSources t [("a.lem", typeDecl "x"),
     ("b.lem", "type t = | Y let f y = match y with Y -> true end")]).isOk
 
@@ -99,11 +108,34 @@ private def t6 := ".+_ty$\\\\|ty[0-9 ']*$"
 -- The pinned compiler also checks the bad inactive body under -hol.
 #guard both fun t =>
   let src := typeDecl "x" ++ " val f : t -> t let {hol} f x = x let {isabelle} f y = y"
-  (error? t src).isNone == (t == .hol)
+  (error? t src).any (·.contains "is restricted")
+
+private def casesWith (x : String) : List String := [
+  "type u = | A | B of t val f : u -> bool let f v = match v with A -> true | B " ++ x ++ " -> false end",
+  "type u = | A | B of t val f : u -> bool let f v = match v with _ -> true | B " ++ x ++ " -> false end",
+  "type u = | B of t * bool val f : u -> bool let f v = match v with B " ++ x ++ " z -> z end",
+  "type u = | B of t val f : u -> bool let f " ++ x ++ " = match " ++ x ++ " with B " ++ x ++
+    " -> match " ++ x ++ " with X -> false end end",
+  "module M = struct val f : t -> t let {isabelle} f " ++ x ++ " = " ++ x ++ " let {hol} f x = x end",
+  "assert {isabelle} p : (fun " ++ x ++ " -> true) X",
+  "let {hol} f (x : t) = x let {isabelle} f " ++ x ++ " = " ++ x,
+  "let {isabelle} f (x : t) = x let {hol} f " ++ x ++ " = " ++ x]
+
+#guard both fun t =>
+  ((casesWith "xyz").all fun code => (error? t (typeDecl "x" ++ " " ++ code)).isNone) &&
+  ((casesWith "y").all fun code => (error? t (typeDecl "x" ++ " " ++ code)).any (·.contains "is restricted"))
+
+-- A permitted inactive claim contributes no additional obligation.
+#guard both fun t =>
+  let ss := [("sample.lem", typeDecl "x" ++ " assert {ocaml} p : (fun x -> true) X")]
+  (Standard.linkSources t ss).toOption.any (·.development.obligations.isEmpty)
 
 run_elab do
   for name in [``Datatype.Source.DeclaresAll.supportedSection, ``Standard.Linked.supportedSection,
-      ``atom?_iff, ``rule?_iff, ``Sites.unique, ``Sites.map, ``Sites.collect, ``validate_iff, ``Safe.every, ``Safe.map, ``Safe.local, ``Safe.lambda,
+      ``strip_feed, ``row_iff, ``compiled_iff, ``closed_binders, ``all_rows,
+      ``Trace.locate, ``file_alternative, ``file_inactive,
+      ``class?_iff, ``CharClass.matches_iff, ``Rule.fromClass_iff, ``atom?_iff, ``rule?_iff,
+      ``Sites.unique, ``Sites.map, ``Sites.collect, ``validate_iff, ``Safe.every, ``Safe.map, ``Safe.local, ``Safe.lambda,
       ``Safe.letIn, ``CodeOK.obligation, ``CodeOK.claim, ``CodeOK.definition, ``local_entry,
       ``imported, ``registered, ``file_checked, ``Standard.Linked.client_checked] do
     for ax in ← Lean.collectAxioms name do

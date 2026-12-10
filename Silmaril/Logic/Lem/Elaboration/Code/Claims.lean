@@ -118,6 +118,20 @@ def ClauseInputs.embed (c : ClauseInputs) (span : Surface.Span) (ps : List Strin
   let σ ← c.indices span ps
   return c.types.map (Ty.subst σ)
 
+/-- For binder proposals only, a numeral has a fresh unknown type.
+No symbol or literal from this view enters the checked matrix. -/
+def matrixHint (w : World) (ns : Namespace) (ls : List String) :
+    Nat → Surface.Expr → Option (Inference.Expr claimSymbols ls.length)
+  | 0, _ => none
+  | k+1, e =>
+    let go := matrixHint w ns ls k
+    match e.val with
+    | .lit (.num ..) => some (.global (s := ⟨1, .param 0⟩) ([], none))
+    | .app f x => do return .app (← go f) (← go x)
+    | .binop l op r => go ⟨e.span, operatorApp l op r⟩
+    | .paren x | .block x => go x
+    | _ => (resolveExpr (w.claimSignatures ns) ns (k+1) ls e).map Subtype.val
+
 /-- Propose domains for a closed universal operand. Its quantifier
 stays in the matrix and still requires the ordinary quantifier adapter. -/
 def universalInputs (w : World) (ns : Namespace) (fuel : Nat) (src : Surface.Expr) :
@@ -125,30 +139,44 @@ def universalInputs (w : World) (ns : Namespace) (fuel : Nat) (src : Surface.Exp
   let .quant true bs body := src.val | none
   let ls ← universalNames bs
   guard (ls.Nodup ∧ ∀ x ∈ ls, ns.constructorAt [x] = none)
-  let u ← resolveExpr (w.claimSignatures ns) ns fuel ls body
-  let ds ← inferDomains u.val
-  return ⟨ds.params, List.ofFn ds.ctx, fun σ => matrixInputs (fun i => (ds.ctx i).subst σ) u.val⟩
+  let u ← matrixHint w ns ls fuel body
+  let ds ← inferDomains u
+  return ⟨ds.params, List.ofFn ds.ctx, fun σ => matrixInputs (fun i => (ds.ctx i).subst σ) u⟩
 
-/-- A closed predicate on a nullary constructor (such as
-`isNothing Nothing`) can have a free payload type. Quantify every
-residual of the application, only if visible in the constructor type. -/
-def constructorInput (w : World) (ns : Namespace) (fuel : Nat) (src : Surface.Expr) :
+/-- Generalize a nullary argument only when the result is determined
+and every residual occurs in the argument type. Constructor predicates
+use the expected Boolean result. An empty list can also occur under a
+scalar observation, for example `length []`. -/
+def nullaryInput (w : World) (ns : Namespace) (fuel : Nat) (src : Surface.Expr) :
     Option ClauseInputs := do
-  let .app _ ⟨_, .ident path⟩ := src.val | none
-  guard (ns.constructorAt (components path)).isSome
+  let .app _ x := src.val | none
+  let hint ← match x.val with
+    | .ident path => do
+      guard (ns.constructorAt (components path)).isSome
+      pure (some Ty.bool)
+    | .list [] => pure none
+    | _ => none
   let u ← resolveExpr (w.claimSignatures ns) ns fuel [] src
-  let p ← Inference.infer (n := 0) Fin.elim0 u.val (some .bool)
+  let p ← Inference.infer (n := 0) Fin.elim0 u.val hint
   let xs := p.residuals
-  guard (!xs.isEmpty)
+  guard (!xs.isEmpty && p.type.vars.isEmpty)
   let .app _ (.global r) := p.link Fin.elim0 (Inference.Pattern.quantify xs) | none
   let ps := xs.map fun i => "#" ++ toString i
   let a := (show xs.length = ps.length by simp [ps]) ▸ r.type
   guard (Signature.UsesParams ⟨ps, a⟩)
-  return ⟨ps, [a], fun _ => []⟩
+  let b := Inference.Pattern.decode Fin.elim0 (fun _ => .bool) p.type
+  return ⟨ps, [a, b], fun _ => []⟩
 
-/-- Only descend through registered Boolean binary operators. Do not
-flatten them, assume they denote conjunction, or move binders out of
-their operands. Other syntax remains subject to ordinary checking. -/
+/-- A scalar observation compared with a numeral. Do not cross arbitrary
+non-Boolean operators or introduce parameters in open scopes. -/
+def observedInput (w : World) (ns : Namespace) (fuel : Nat) (l r : Surface.Expr) :
+    Option (Surface.Span × ClauseInputs) := do
+  guard (l.val matches .app _ ⟨_, .list []⟩)
+  guard (r.val matches .lit (.num ..))
+  return (l.span, ← nullaryInput w ns fuel l)
+
+/-- Descend through registered Boolean binary operators without assuming
+their meaning. A scalar comparison can introduce a free list payload. -/
 def clauses (w : World) (ns : Namespace) (fuel : Nat) :
     Surface.ExprNode → Surface.Span → List (Surface.Span × ClauseInputs)
   | .paren ⟨s, e⟩, _ | .block ⟨s, e⟩, _ => clauses w ns fuel e s
@@ -157,10 +185,11 @@ def clauses (w : World) (ns : Namespace) (fuel : Nat) :
     let sig := k.bind fun x => (w.lookup x.val).map Sigma.fst
     if sig = some ⟨0, .arr .bool (.arr .bool .bool)⟩ then
       clauses w ns fuel l s ++ clauses w ns fuel r t
-    else []
+    else (observedInput w ns fuel ⟨s, l⟩ ⟨t, r⟩ <|>
+      observedInput w ns fuel ⟨t, r⟩ ⟨s, l⟩).toList
   | e, s =>
     let src := (⟨s, e⟩ : Surface.Expr)
-    let inputs := universalInputs w ns fuel src <|> constructorInput w ns fuel src
+    let inputs := universalInputs w ns fuel src <|> nullaryInput w ns fuel src
     (inputs.map fun c => (s, c)).toList
 
 def clauseNames (cs : List (Surface.Span × ClauseInputs)) :=

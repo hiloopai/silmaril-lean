@@ -37,11 +37,17 @@ theorem value {t : Core.Term w.frag Fin.elim0 a} (u : Annotated p L S t) (ok : O
   eval std σ u ok _ _ _ fun i => i.elim0
 
 include std in
-theorem claim_run {c : Elaboration.Claim w} (u : Annotated p L S c.term)
-    (ok : OnUses (Required N Fin.elim0) u.val) : (closed u).closed N = c.run := by
+theorem closed_bool {t : Elaboration.ClosedBool w.frag} (u : Annotated p L S t)
+    (ok : OnUses (Required N Fin.elim0) u.val) :
+    (closed u).closed N = @Core.Term.value _ w.types _ _ w.runtime t Fin.elim0 := by
   have h := ((closed u).closed_subst_ground N Fin.elim0).symm.trans (value std Fin.elim0 u ok)
   have e : params N.families Fin.elim0 = Fin.elim0 := funext fun i => i.elim0
   rw [e] at h; exact eq_of_heq h
+
+include std in
+theorem claim_run {c : Elaboration.Claim w} (u : Annotated p L S c.term)
+    (ok : OnUses (Required N Fin.elim0) u.val) : (closed u).closed N = c.run :=
+  closed_bool std u ok
 
 /-- Compare the actual named and inline kernel term with the source
 claim's generated component in the institutional family. -/
