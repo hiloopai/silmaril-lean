@@ -107,6 +107,36 @@ include a product just below the smallest normal that distinguishes the
 tininess conventions. Predicated flag theorems quantify over active lanes
 only, including when an agnostic choice writes all ones.
 
+## Optional packed x86 comparison
+
+[Relations.Thms](../../../../Silmaril/Machine/VectorMath/Relations/Thms.lean)
+compares add, subtract, multiply and divide with the
+[x86 packed intrinsics](x86-intrinsics.md). The rest of the Arm and RVV
+library has no x86 dependency. `Relations.Packed` carries an XMM, YMM or
+ZMM layout, the two sources, an old destination, a writemask and a proof
+that the lane counts coincide. Lane zero occupies the low bits.
+`observed` reads back the entire packed result and its five flags per lane.
+
+Use a common supplied rounding direction with DAZ, FTZ and SAE off.
+`NonNaN` excludes active NaN **results**, including invalid operations on
+non-NaN inputs. It permits arbitrary inactive encodings.
+
+* `arm_active_value` compares active encodings even when underflow
+  differs. `neon_eq` compares complete results with all lanes enabled
+  and equal underflow. `sve_eq_iff` matches the x86 mask and fallback
+  and makes equal active underflow necessary and sufficient.
+* `rvv_eq` compares complete results if the mask including the VL cutoff
+  coincides and each inactive choice matches the x86 fallback. It does
+  not equate every agnostic choice with a deterministic merge or zero.
+
+The [worked example](../../../../Silmaril/Machine/VectorMath/Relations/Examples.lean)
+compares YMM, two SVE quads and RVV with VLEN = 128 and LMUL = 2.
+It also exhibits a payload difference when the NaN check fails.
+These are equalities of mathematical observations. They do not assert
+instruction availability or prescribe a length for scalable vectors.
+The comparison excludes scalar x86 forms, FMA and status outside the
+five IEEE exceptions.
+
 ## Coverage boundaries
 
 This profile omits streaming modes, NEON D vectors, Zve subsets,
@@ -131,6 +161,9 @@ for topic in Arm RVV Integer Horizontal; do
 done
 lake build --wfail +Silmaril.Machine.VectorMath.FP.Examples
 lake env leanchecker --verbose Silmaril.Machine.VectorMath.FP
+lake build --wfail +Silmaril.Machine.VectorMath.Relations.Examples
+lake env leanchecker --verbose Silmaril.Machine.VectorMath.Relations
+lake env leanchecker --verbose Silmaril.Proofs.Machine.VectorMath.Relations
 ```
 
 * [Arm A-profile Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/), FPCR and floating-point shared pseudocode
