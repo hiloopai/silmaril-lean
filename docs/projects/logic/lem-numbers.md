@@ -153,8 +153,13 @@ The replay also proves the signed formulas for the generated
 [HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
 [Isabelle](../../../tests/lem/library/numbers/NumberLaws.thy)
 functions on all strings. HOL4's `UNHEX` has the ASCII ranges
-in `unhex`. Isabelle's `integerOfChar` uses 48–57 and the single
-failure case. The helper on reversed input is a left fold.
+in `unhex`. Both kernels prove the 48–57 range and single failure
+case of `integerOfChar`. The helper on reversed input is a left
+fold. HOL4's `digits` proves that this fold gives the same integer
+as `toNum` on every decimal magnitude. Its `disagreement` proves
+that exchanging the two paths changes the result on `"f?A1"`,
+even though the helper and the selected parser live in the same
+generated theory.
 `Extra.malformed` proves that **no** failure value can make the two
 formulas agree on `"f?A1"`. Both native provers check this example
 on their generated definitions. The HOL4 residues of `f` and `?`
