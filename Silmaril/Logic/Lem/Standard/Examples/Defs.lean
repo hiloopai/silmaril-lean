@@ -2,12 +2,15 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Defs
 
-/-! # A parsed case distinction inside a restricted quantifier -/
+/-! # Two restricted claims over an imported list -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Standard.Examples
 
-def sources : Elaboration.Sources := [("test.lem",
-  "assert hit : exists (x MEM [false; true]). match x with false -> false | true -> true end")]
+def sources : Elaboration.Sources := [
+  ("test.lem", "import Bits
+    assert hit : exists (x MEM Bits.flags). match x with false -> false | true -> true end
+    assert miss : forall (x MEM Bits.flags). x"),
+  ("bits.lem", "let flags = [false; true]")]
 
 end Silmaril.Logic.Lem.Standard.Examples

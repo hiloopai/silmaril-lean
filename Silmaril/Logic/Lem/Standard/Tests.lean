@@ -179,4 +179,32 @@ private def imports (t : Surface.Target) : Bool :=
 #guard !(run .hol (family ++ [("bad.lem", "open import Families
   let id x = x assert p : id (first ([||] : vector bool 0))")])).isOk
 
+private def num : Sources := [("num.lem", "
+  class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+  val natFromNumeral : numeral -> nat
+  instance (Numeral nat) let fromNumeral n = natFromNumeral n end
+  val natLess : nat -> nat -> bool")]
+
+private def action : Sources := [("action.lem", "
+  open import Num
+  type entry = <| value : nat |>
+  module L = struct
+    type t 'a = list 'a
+    val return : forall 'a. 'a -> t 'a
+    let return x = [x]
+    val bind : forall 'a 'b. t 'a -> ('a -> t 'b) -> t 'b
+    let bind xs f = [y | forall (x MEM xs) (y MEM f x) | true]
+  end
+  let record = <| value = 7 |>
+  val choices : L.t bool
+  let choices = do L x <- L.return record; in L.return (natLess 3 x.value) end
+  assert chosen : exists (b MEM choices). b
+  assert over : natLess 7 record.value")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t (action ++ num)).toOption == some [true, false]
+
+#guard !(run .hol [("client.lem", "val n : nat let n = 3")]).isOk
+#guard !(run .hol (num ++ [("client.lem", "open import Num assert ok : (3 : bool)")])).isOk
+
 end Silmaril.Logic.Lem.Standard.Tests

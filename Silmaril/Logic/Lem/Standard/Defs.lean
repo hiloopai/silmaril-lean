@@ -18,26 +18,43 @@ variable {t : Surface.Target}
 def Prepared.realizer (p : Prepared t) : Indreln.Source.Adapter.Realizer p.types :=
   fun b => p.results?.bind fun results => p.layouts.realizeIn base p.witnesses results b
 
+def Prepared.coreRules (p : Prepared t) :=
+  (Library.Adapter.rules t p.types).union (Recursion.Source.policy t) rfl
+
+def Prepared.termRules (p : Prepared t) :=
+  p.syntaxRules.union (Classes.Adapter.rules t) rfl
+
 /-- A recognized form commits, including on an error. Library checks
 precede general jobs. Patterns and collections share constructor views. -/
 def Prepared.rules (p : Prepared t) : Rules :=
-  let core := (Library.Adapter.rules t p.types).union (Recursion.Source.policy t) rfl
-  let terms := p.syntaxRules.union (Classes.Adapter.rules t) rfl
   let tokens := (Directives.Linker.BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl
   let directives := (Directives.Linker.rules t).union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
-  (core.union terms rfl).union declarations rfl
+  (p.coreRules.union p.termRules rfl).union declarations rfl
 
-def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
-    Adapter p.rules p.types :=
+/-- Numerals require the scalar payload and the class inventory in the
+same world. Both inclusions follow the ones used by the installers. -/
+def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
   let core := p.libraryDispatch.combine (Recursion.Source.adapter t p.types) rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let terms := (p.withViews a).combine (Classes.Adapter.adapter t p.types) rfl
+  fun r i =>
+    let h : p.coreRules.target = p.termRules.target := rfl
+    let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
+      Component.left (a := Library.Adapter.rules t p.types) (b := Recursion.Source.policy t) rfl
+    let cls : Component (Classes.Adapter.rules t) p.termRules p.types :=
+      Component.right (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl
+    let numbers := Classes.Adapter.numerals (cls.trans ((Component.right h).trans i))
+      (lib.trans ((Component.left h).trans i)) p.scalars.eq_types.symm
+    numbers.orElse ((core.combine terms rfl) r i)
+
+def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
+    Adapter p.rules p.types :=
   let tokens := (Directives.Linker.BooleanTokens.adapter t p.types).combine
     (Directives.Linker.Examples.quotations t p.types) rfl
   let directives := (Directives.Linker.adapter t p.types).combine tokens rfl
   let declarations := relations.combine directives rfl
-  (core.combine terms rfl).combine declarations rfl
+  p.expressions.combine declarations rfl
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)

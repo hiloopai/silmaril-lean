@@ -31,14 +31,14 @@ private theorem replay {ss : Sources} {fs : List Surface.File} (hp : parseSource
 
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 4000000 in
-private theorem result : results sources = some [(["Test", "hit"], true)] := by
+private theorem result : results sources = some [(["Test", "hit"], true), (["Test", "miss"], false)] := by
   have hp : parseSources sources = parseSources sources := rfl
   conv at hp => rhs; cbv
   rw [replay hp]
   decide +kernel
 
 public theorem linked : ∃ d, linkSources .hol sources = .ok d ∧
-    (d.development.claims.map fun c => (c.key, c.run)) = [(["Test", "hit"], true)] := by
+    (d.development.claims.map fun c => (c.key, c.run)) = [(["Test", "hit"], true), (["Test", "miss"], false)] := by
   have h := result
   unfold results at h
   cases e : linkSources .hol sources with

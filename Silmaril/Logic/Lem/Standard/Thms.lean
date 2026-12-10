@@ -6,11 +6,14 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Recursion.Source
+public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Instances
 
 import Silmaril.Proofs.Logic.Lem.Standard.Declarations
+import Silmaril.Proofs.Logic.Lem.Standard.Expressions
 
 /-! # Recover dedicated source rules and transfer named results to the prover institutions -/
 
@@ -40,6 +43,19 @@ theorem Prepared.governsClass (p : Prepared t) (flag x arg ms) :
 theorem Prepared.governsInstance (p : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed p.rules (.instanceDef flag q c arg ds) :=
   Proofs.instanceDef p flag q c arg ds
+
+/-- Sets, quantification, comprehensions and do blocks must use the collection
+rules. Ordinary list literals have more than one lowering. -/
+theorem Prepared.governsSugar (p : Prepared t) : Sugar.Adapter.Governed p.sugar p.rules :=
+  Proofs.sugar p
+
+/-- An actual lowering of a case or a non-simple binder retains the original
+first-match derivation and lowerings for every child in the final frame. -/
+theorem Prepared.patternOrigin (p : Prepared t) {v : Elaboration.World} {ns ps ls Γ e a code}
+    (hr : v.rules = some p.rules) (he : Pattern.Linker.needsStep e)
+    (h : Elaboration.Lowers v ns ps ls Γ e a code) :
+    Pattern.Linker.Origin p.patterns v ns ps ls Γ e a code :=
+  Proofs.pattern p hr he h
 
 /-- An immediately interpreted specification has an exact library meaning.
 Pending specifications alone do not establish this equation. -/
