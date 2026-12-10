@@ -11,6 +11,19 @@ namespace Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests
 open Elaboration
 open Library
 
+private def num : Namespace :=
+  .table ["Num"] [] [] { types := [("integer", Scalar.head ["Num"] "integer")] }
+
+private def integerRef (args : List Surface.Ty) : Surface.Ty :=
+  ⟨default, .app ⟨⟨default, "integer"⟩, []⟩ args⟩
+
+-- The declared integerSqrt type must reduce to the library type by reflexivity.
+example (ps : List String) :
+    ((lowerTypeIn num ps 2 ⟨default, .arrow (integerRef []) (integerRef [])⟩).toOption.map
+      Subtype.val) = some (.arr Scalar.integer Scalar.integer) := rfl
+
+#guard !(lowerTypeIn num [] 2 (integerRef [integerRef []])).isOk
+
 private def run (t : Surface.Target) (ss : Sources) : Check (List Bool) := do
   let files ← parseSources ss
   (prepareOver t (Scalar.types .unit) files Scalar.heads).bind fun p =>
