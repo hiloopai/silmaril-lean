@@ -1,0 +1,56 @@
+module
+
+public import Silmaril.Calculi.ForspCategory.Defs
+public import Silmaril.Calculi.ForspTyped.Partial.Thms
+
+/-! # Composition and observation of finite Forsp executions -/
+
+public section
+namespace Silmaril.Calculi.ForspCategory
+
+open Forsp ForspTyped
+
+variable {S D P W I O : Type} {q : S}
+
+namespace Program
+
+@[simp] theorem skip_seq (f : Program q D P) : seq skip f = f := rfl
+
+@[simp] theorem seq_skip (f : Program q D P) : f.seq skip = f :=
+  Subtype.ext (List.append_nil _)
+
+theorem seq_assoc (f g h : Program q D P) : (f.seq g).seq h = f.seq (g.seq h) :=
+  Subtype.ext (List.append_assoc ..)
+
+end Program
+
+@[simp] theorem View.full_observe (f : Partial.Transformer S D P W) : View.full.observe f = f := by
+  funext st r
+  simp [View.full, View.observe]
+
+theorem View.observe_mono (v : View S D P W I O) {f g : Partial.Transformer S D P W}
+    (h : ∀ st r, f st r → g st r) {i : I} {o : O} : v.observe f i o → v.observe g i o :=
+  fun ⟨st, r, hi, hf, ho⟩ => ⟨st, r, hi, h st r hf, ho⟩
+
+variable [DecidableEq S] (rules : Rules S W) (spec : PrimSpec S D P W)
+variable (f g : Program rules.quote D P) (st : ListStore S D P W) (r : Partial.Outcome S D P W)
+
+@[simp] theorem denote_skip : denote rules spec Program.skip = Partial.pureT := rfl
+
+theorem denote_seq :
+    denote rules spec (f.seq g) = Partial.seq (denote rules spec f) (denote rules spec g) :=
+  Partial.denote_append f.property g.val
+
+theorem denote_iff_runs :
+    denote rules spec f st r ↔ ∃ n, Runs rules spec n (f.start st) (Partial.result r) :=
+  Partial.adequacy
+
+/-- The shared input/output judgement can select only successful boxed returns,
+or observe the entire store at a fault. -/
+theorem View.observe_iff_runs (v : View S D P W I O) (i : I) (o : O) :
+    v.observe (denote rules spec f) i o ↔
+      ∃ st r, v.input i st ∧ (∃ n, Runs rules spec n (f.start st) (Partial.result r)) ∧
+        v.output i st r o := by
+  simp only [View.observe, denote_iff_runs]
+
+end Silmaril.Calculi.ForspCategory
