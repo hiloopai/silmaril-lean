@@ -27,7 +27,7 @@ CSLib dependencies serve the Wasm toolkit and these logics.
 | --- | --- |
 | [Abstraction Logic](abstraction-logic.md) | Shaped binders, schematic substitution, the seven-rule soundness theorem, and checked UFOL and propositional comparisons to a canonical model profile |
 | [IEEE scalar digital simulation](../numerics/ieee-digital-simulation.md) | Verilog four-state and VHDL nine-state gates, driver resolution and checked conversions |
-| [HOL](../logic-hol.md) | Two HOL calculi, standard-model soundness, classical consistency and rule translations |
+| [HOL](../logic-hol.md) | Shallow Lean formulas, certified HOL Light quotations, sequent soundness, signature extensions and polymorphic models |
 | [Metamath](../metamath.md) | Text checker soundness, tree/string correspondence, theory morphisms and concrete presentations |
 | [Lambda cube](lambda-cube.md) | PTS inclusions, System F/Fω relational models and concrete Hets logic graphs |
 | [Arithmetic and set theory](logic-arithmetic.md) | Q, PA, second-order subsystems, scoped ZF/ZFC, proof compilation and shared-fragment correspondence |

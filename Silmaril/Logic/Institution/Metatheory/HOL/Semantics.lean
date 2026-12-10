@@ -1,16 +1,16 @@
 module
 
 public import Silmaril.Logic.Institution.Metatheory.HOL.Syntax
+public import Silmaril.Logic.HOLLight.Shallow.Thms
 
 @[expose] public section
 
 /-!
-# Reducts of HOL models along signature extensions
+# Reducts and expansions of HOL models along signature extensions
 
-The model side of `Metatheory.HOL`: the reduct `HOL.Model.reduct` of a `HOLLight.Model` along a
-signature extension, and the satisfaction condition for sentences (`HOL.holds_reduct_iff`) and
-sequents (`HOL.entails_reduct_iff`) for the existing semantics `HOLLight.Holds`,
-`HOLLight.Entails`.
+`Model.reduct` forgets added constants and `Model.expand` gives it a right
+inverse. Open-term denotations commute with reduct, yielding the satisfaction
+condition for propositions and sequents.
 -/
 
 namespace Silmaril.Logic.Institution.Metatheory
@@ -27,32 +27,33 @@ def Model.reduct {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig) : Model.{u} 
   toTypeModel := M.toTypeModel
   constant n s hs := M.constant n s (lookup_of_prefix h.2 hs)
 
-/-- Well-formedness of types is preserved by extending the type operators (a self-contained
-local copy of `HOL.Ty.wellFormed_of_prefix`, used for the reduct transfer). -/
-private theorem wellFormed_of_prefix' {ops ops' : List Nat} (h : ops <+: ops') {A : Ty}
-    (hA : A.WellFormed ops) : A.WellFormed ops' := by
-  induction A using Ty.induction_on with
-  | var i => simp [Ty.WellFormed]
-  | bool => simp [Ty.WellFormed]
-  | ind => simp [Ty.WellFormed]
-  | arr A B ihA ihB =>
-    simp only [Ty.WellFormed] at hA ⊢
-    exact ⟨ihA hA.1, ihB hA.2⟩
-  | app c args ih =>
-    simp only [Ty.WellFormed, Ty.wellFormedList_iff] at hA ⊢
-    exact ⟨lookup_of_prefix h hA.1, fun B hB => ih B hB (hA.2 B hB)⟩
+/-- Expand along a prefix extension, keeping the total interpretation of type operators.
+For each new constant instance choose an inhabitant of its scheme's carrier.
+This construction imposes no equations on the new symbols. -/
+noncomputable def Model.expand {S T : HolSig} (_h : S ≤ T) (M : Model.{u} S.sig) :
+    Model.{u} T.sig where
+  toTypeModel := M.toTypeModel
+  constant n s _ args :=
+    if hs : S.sig.consts[n]? = some s then M.constant n s hs args
+    else Classical.choice (s.body.denote M.toTypeModel (Carrier.assignment args)).property
+
+@[simp] theorem Model.reduct_expand {S T : HolSig} (h : S ≤ T) (M : Model.{u} S.sig) :
+    Model.reduct h (Model.expand h M) = M := by
+  apply congrArg (HOLLight.Model.mk M.toTypeModel)
+  funext n s hs args
+  exact dite_eq_left hs
 
 /-- Constant evaluation in a reduct is constant evaluation in the original model. -/
 private theorem constEval_of_reduct {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig)
     {ρ : TypeValuation.{u}} {c : Const} {A : Ty} {v : Value (Model.reduct h M) ρ A}
     (hc : ConstEval (Model.reduct h M) ρ c A v) : ConstEval M ρ c A v := by
   cases hc with
-  | eq wf => exact .eq (wellFormed_of_prefix' h.1 wf)
-  | select wf => exact .select (wellFormed_of_prefix' h.1 wf)
+  | eq wf => exact .eq (Ty.wellFormed_of_prefix h.1 wf)
+  | select wf => exact .select (Ty.wellFormed_of_prefix h.1 wf)
   | user lookup scheme arity wf =>
     exact .user (lookup_of_prefix h.2 lookup)
-      ⟨wellFormed_of_prefix' h.1 scheme.1, scheme.2⟩ arity
-      (fun B hB => wellFormed_of_prefix' h.1 (wf B hB))
+      ⟨Ty.wellFormed_of_prefix h.1 scheme.1, scheme.2⟩ arity
+      (fun B hB => Ty.wellFormed_of_prefix h.1 (wf B hB))
 
 /-- Evaluation in a reduct is evaluation in the original model, with the same value. -/
 private theorem eval_of_reduct {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig)
@@ -60,24 +61,27 @@ private theorem eval_of_reduct {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig
     {η : BoundEnv (Model.reduct h M) ρ Γ} {t : Tm} {A : Ty} {v : Value (Model.reduct h M) ρ A}
     (he : Eval (Model.reduct h M) ρ ν η t A v) : Eval M ρ ν η t A v := by
   induction he with
-  | bvar η lookup wf => exact Eval.bvar (M := M) η lookup (wellFormed_of_prefix' h.1 wf)
-  | fvar η n wf => exact Eval.fvar (M := M) η n (wellFormed_of_prefix' h.1 wf)
+  | bvar η lookup wf => exact Eval.bvar (M := M) η lookup (Ty.wellFormed_of_prefix h.1 wf)
+  | fvar η n wf => exact Eval.fvar (M := M) η n (Ty.wellFormed_of_prefix h.1 wf)
   | const η hc => exact Eval.const (M := M) η (constEval_of_reduct h M hc)
   | app _ _ ihf ihx => exact .app ihf ihx
-  | lam wf _ ih => exact .lam (wellFormed_of_prefix' h.1 wf) ih
+  | lam wf _ ih => exact .lam (Ty.wellFormed_of_prefix h.1 wf) ih
+
+/-- A term typed over the source has the same value in both models, also under binders. -/
+theorem eval_reduct_iff {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig)
+    {ρ : TypeValuation.{u}} {ν : FreeEnv M ρ} {Γ : List Ty} {η : BoundEnv M ρ Γ}
+    {t : Tm} {A : Ty} {v : Value M ρ A} (ht : HasType S.sig Γ t A) :
+    Eval (Model.reduct h M) ρ ν η t A v ↔ Eval M ρ ν η t A v := by
+  refine ⟨eval_of_reduct h M, fun hv => ?_⟩
+  obtain ⟨w, hw⟩ := ht.eval_exists (Model.reduct h M) ρ ν η
+  exact (eval_of_reduct h M hw).unique hv ▸ hw
 
 /-- Truth of a well-typed sentence is invariant under reducts along extensions (the HOL
 satisfaction condition, at the level of `HOLLight.Holds`). -/
 theorem holds_reduct_iff {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig)
     (ρ : TypeValuation.{u}) (ν : FreeEnv M ρ) {p : Tm} (hp : HasType S.sig [] p .bool) :
-    Holds (Model.reduct h M) ρ ν p ↔ Holds M ρ ν p := by
-  constructor
-  · rintro ⟨v, hv, ht⟩
-    exact ⟨v, eval_of_reduct h M hv, ht⟩
-  · rintro ⟨v, hv, ht⟩
-    obtain ⟨w, hw⟩ := hp.eval_exists (Model.reduct h M) ρ ν BoundEnv.empty
-    have hwv : w = v := (eval_of_reduct h M hw).unique hv
-    exact ⟨w, hw, hwv ▸ ht⟩
+    Holds (Model.reduct h M) ρ ν p ↔ Holds M ρ ν p :=
+  exists_congr fun _ => and_congr_left fun _ => eval_reduct_iff h M hp
 
 /-- The satisfaction condition for sequents along a signature extension. -/
 theorem entails_reduct_iff {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig) (s : Seq S) :
@@ -89,6 +93,31 @@ theorem entails_reduct_iff {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig) (s
     exact (holds_reduct_iff h M ρ ν s.typing).mpr (hE ρ ν ((hyps ρ ν).mp hH))
   · intro hE ρ ν hH
     exact (holds_reduct_iff h M ρ ν s.typing).mp (hE ρ ν ((hyps ρ ν).mpr hH))
+
+/-- Translate a quotation by keeping its syntax and precomposing its Lean
+meaning with model reduct. -/
+def mapQuote {S T : HolSig} (h : S ≤ T) {Γ : List Ty} {A : Ty}
+    {e : Shallow.Term.{u} S.sig Γ A} (q : Shallow.Quote S.sig Γ A e) :
+    Shallow.Quote T.sig Γ A (fun M ρ ν η => e (Model.reduct h M) ρ ν η) where
+  term := q.term
+  typing := hasType_of_le h q.typing
+  eval M ρ ν η := (eval_reduct_iff h M q.typing).mp (q.eval (Model.reduct h M) ρ ν η)
+
+/-- Interpretation commutes with signature extension even for open, non-Boolean terms. -/
+theorem denote_reduct {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig)
+    (ρ : TypeValuation.{u}) (ν : FreeEnv M ρ) {Γ : List Ty} (η : BoundEnv M ρ Γ)
+    {A : Ty} (t : Checked S.sig Γ A) :
+    t.denote (Model.reduct h M) ρ ν η =
+      (Checked.mk t.term (hasType_of_le h t.typing)).denote M ρ ν η :=
+  ((eval_reduct_iff h M t.typing).mp (t.eval_denote (Model.reduct h M) ρ ν η)).unique
+    (Checked.eval_denote ⟨t.term, hasType_of_le h t.typing⟩ M ρ ν η)
+
+/-- The Lean proposition denoted by a sequent. Hypotheses and conclusion share
+one valuation, and the implication must hold at *every* valuation. -/
+def Seq.shallow {S : HolSig} (s : Seq S) (M : Model.{u} S.sig) : Prop :=
+  ∀ ρ ν, (∀ p (hp : p ∈ s.hyps),
+    Carrier.Truth ((Checked.mk p (s.typedHyps p hp)).denote M ρ ν BoundEnv.empty)) →
+    Carrier.Truth ((Checked.mk s.concl s.typing).denote M ρ ν BoundEnv.empty)
 
 end HOL
 

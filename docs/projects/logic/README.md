@@ -17,6 +17,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic
   graph the records relate to, and the explorer's graph, table, registry and coverage pages.
+- **[HOL4 as a target for Lem](logic-hol4.md)** — Qualified constants, typed lowering to HOL,
+  Lean implementations and conservative definitions.
 - **[Operational institutions](operational-institutions.md)** — Labelled step institutions
   and proved simulations for general, register, stack, and Wasm-style machines, with public x86
   and Wasm Core adapters.
@@ -34,6 +36,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
 
 For a model of strategies and effects, see [game semantics](games.md).
 
+- **[Lem type inference](lem-inference.md)** — Finite type constraints, occurs checks
+  and most general unifiers.
 - **[Lambda calculi](lambda-cube.md)** — Eight cube corners, STLC categorical semantics,
   System F/Fω parametricity and institution graphs.
 - **[Type theories](logic-type-theory.md)** — Extensional and intensional MLTT (W-types,
@@ -41,6 +45,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   and the calculus of inductive constructions, as institutions.
 - **[Duoidal calculus](duoidal-calculus.md)** — Typed equations and directed refinement,
   Pos-enriched soundness, and a certified noninvertible interchange.
+- **[Lem source language](lem-surface.md)** — File parser, untyped syntax,
+  source imports and grammar coverage against the upstream parser.
 - **[Lem expressions](lem-core.md)** — Linked terms, checked type recovery,
   Lean denotation and assertion soundness via sorted internal HOL.
 - **[Abstraction Logic](abstraction-logic.md)** — Shaped binders and schematic substitution,
@@ -66,7 +72,7 @@ For a model of strategies and effects, see [game semantics](games.md).
 - **[Temporal Logic of Actions](tla.md)** — Standalone Simple and General TLA semantics and
   named TLA+ syntax for modules, expressions and proofs.
 
-See also [HOL and HOL Light](../logic-hol.md).
+See also [HOL in Lean](../logic-hol.md) and [Isabelle/Pure and axiom extensions](isabelle-institutions.md).
 
 ## Proof search and checking
 

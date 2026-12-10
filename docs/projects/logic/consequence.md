@@ -395,6 +395,11 @@ soundness (`≤`).
 
 ### HOL (`HOL/`)
 
+The [HOL guide](../logic-hol.md) explains how to enter these systems with a Lean
+formula. `HOLProp.ofQuote` supplies the checked proposition.
+`HOLProp.meaning_ofQuote` gives its truth at one point. At the sequent level,
+`Metatheory.HOL.sat_iff_shallow` gives its reading across all valuations.
+
 The HOL institution's sentences are sequents `H ⊢ p`, satisfied valuation by valuation. At the
 level of propositions `HOLProp S` (bool-typed terms):
 
