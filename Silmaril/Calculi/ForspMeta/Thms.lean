@@ -1,8 +1,11 @@
 module
 
-public import Silmaril.Calculi.ForspMeta.Program
+public import Silmaril.Calculi.ForspMeta.Choice
 public import Silmaril.Calculi.Forsp.Thms
+import Silmaril.Proofs.Calculi.ForspMeta.Choice
+import Silmaril.Proofs.Calculi.ForspMeta.Enumerate
 import Silmaril.Proofs.Calculi.ForspMeta.Execution
+import Silmaril.Proofs.Calculi.ForspMeta.Relation
 
 /-! # Soundness and completeness of Forsp in Forsp -/
 
@@ -11,6 +14,7 @@ namespace Silmaril.Calculi.ForspMeta
 open Forsp
 
 variable {S D P W : Type} [DecidableEq S] (g : Rules S W) (h : ListHandler S D P W)
+variable (rel : PrimSpec S D P W) (choices : Replies S D P W)
 variable (n : Nat) (c : ListConfig S D P W) (r : ListResult S D P W)
 
 /-- Even a guest force or compute request is passive data on the host stack. -/
@@ -25,6 +29,47 @@ theorem load_interpreter :
   run_more_iff.mpr rfl
 
 theorem budget_eq : budget n = 13 + (n + 1) * 134 := rfl
+
+/-! ## Arbitrary primitive relations -/
+
+theorem liftPrim_graph : liftPrim g (graph h) = graph (handler g h) :=
+  Proofs.liftGraph g h
+
+theorem liftPrim_data_only {op : Op} {st : State S D P W} {a}
+    (ha : liftPrim g rel op st a) : a.1 = .next ∨ ∃ e, a.1 = .fail e :=
+  Proofs.liftDataOnly g rel ha
+
+/-- Equality of whole outcome sets, including the empty set. There are
+no additional undecodable host outcomes at any sufficient budget. -/
+theorem host_within_iff (out : ListResult Name (Cell S D P W) Op Unit)
+    {m : Nat} (hm : budget n ≤ m) :
+    Within rules (liftPrim g rel) m (start n c) out ↔
+      ∃ r, Within g rel n c r ∧ returned r = out :=
+  Proofs.hostIff g rel n c out hm
+
+/-- Independent choices at successive invocations, even with identical
+requests. Neither totality nor determinism is assumed. -/
+theorem realizes_rel :
+    Realizes (Within g rel) rules (liftPrim g rel) start (fun st => decode (.done st)) budget :=
+  Proofs.realizesRel g rel
+
+/-- For finite reply lists, membership in the executed interpreter's
+output list is exactly reachability in the guest semantics. -/
+theorem mem_interpretAll :
+    r ∈ interpretAll g choices n c ↔ Within g (offered choices) n c r :=
+  Proofs.memInterpretAll g choices n c r
+
+/-- Exactly two outcomes when enabled, none when blocked. The successful
+branch suspends at guest budget 2 and finishes with any larger budget. -/
+theorem Choice.outcomes (enabled : Bool) (extra : Nat) {m : Nat} (hm : budget (extra + 2) ≤ m)
+    (out : ListResult Name (Cell String Nat Unit Nat) Op Unit) :
+    Within rules (liftPrim Choice.lang (Choice.spec enabled)) m
+      (start (extra + 2) Choice.program) out ↔
+      enabled = true ∧ (returned (Choice.success extra) = out ∨ returned Choice.refused = out) := by
+  rw [host_within_iff Choice.lang (Choice.spec enabled) _ _ _ hm]
+  simp only [Proofs.choice, and_assoc, exists_and_left, or_and_right, exists_or, exists_eq_left']
+
+/-! ## Total deterministic handlers -/
 
 /-- The host always returns normally with exactly one encoded guest result. -/
 theorem simulation :

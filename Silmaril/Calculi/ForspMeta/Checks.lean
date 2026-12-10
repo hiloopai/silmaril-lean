@@ -3,6 +3,7 @@ module
 import Silmaril.Calculi.ForspMeta.Thms
 import Silmaril.Calculi.ForspMeta.Examples
 import Silmaril.Calculi.ForspMeta.Text
+meta import Silmaril.Calculi.ForspMeta.Choice
 meta import Silmaril.Calculi.ForspMeta.Examples
 meta import Silmaril.Calculi.ForspMeta.Text
 meta import Silmaril.Calculi.Forsp.Examples
@@ -76,5 +77,31 @@ private def viaHost := interpret Reference.rules Reference.handler
 #guard match Text.run 20000000 (Text.source ++ "\n(42 print)") with
   | .ok (.done st) => st.stack.isEmpty && st.world.output == [.data 42]
   | _ => false
+
+/-! ## Branching and blocked requests -/
+
+open Choice in
+#guard interpretAll lang (replies true) 2 program == [success 0, refused]
+
+open Choice in
+#guard interpretAll lang (replies true) 3 program == [success 1, refused]
+
+-- The budget can end before a blocked request. Trying to take that
+-- transition removes the path entirely.
+open Choice in
+#guard interpretAll lang (replies false) 1 program ==
+  [.more ⟨.force (.prim ()) .nil, program.store, []⟩]
+
+open Choice in
+#guard interpretAll lang (replies false) 2 program == []
+
+-- Repeating the same request with the same store can give a different
+-- reply. The middle outcome requires force followed by next.
+open Choice in
+#guard
+  let again : Replies String Nat Unit Nat := fun _ st => [(.force (.prim ()), st), (.next, st)]
+  interpretAll lang again 3 program ==
+    [.more ⟨.force (.prim ()) .nil, program.store, []⟩,
+     .more ⟨.code .nil, program.store, []⟩, .done program.store]
 
 end Silmaril.Calculi.ForspMeta.Checks
