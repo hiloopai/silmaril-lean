@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Numeric.Ieee754.Defs
+public import Silmaril.Numeric.Ieee754.Std.NaN
 import Silmaril.Numeric.Ieee754.Std.EncodingCorrect
 
 /-! Packing the fields delivered by the standard core into a fixed-width word. -/
@@ -34,6 +35,25 @@ theorem fields_pack (b : Fields) (he : b.exp < 2 ^ F.w) (hf : b.frac < 2 ^ F.t) 
     Nat.mul_add_mod_self_left, Nat.mod_eq_of_lt hf]
   cases s <;> simp [hi, Nat.add_div_left, Nat.mod_eq_of_lt he, Nat.div_eq_of_lt he]
 
+theorem ofFields_fields (x : Binary F) : Binary.ofFields F x.fields = x := by
+  let n := x.bits.toNat
+  have h : n / 2 ^ (F.w + F.t) < 2 := by
+    rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), Nat.mul_comm, ← pow_succ]
+    exact x.bits.isLt
+  have hs : (if n.testBit (F.w + F.t) then 2 ^ (F.w + F.t) else 0) =
+      n / 2 ^ (F.w + F.t) * 2 ^ (F.w + F.t) := by
+    rw [Nat.testBit_eq_decide_div_mod_eq]
+    generalize n / 2 ^ (F.w + F.t) = q at h ⊢
+    have : q = 0 ∨ q = 1 := by omega
+    rcases this with rfl | rfl <;> simp
+  have hp : x.fields.toNat F.encoding = n := by
+    change (if n.testBit (F.w + F.t) then 2 ^ (F.w + F.t) else 0) +
+      (n / 2 ^ F.t % 2 ^ F.w) * 2 ^ F.t + n % 2 ^ F.t = n
+    rw [hs, pow_add, Nat.mul_comm (2 ^ F.w), ← Nat.div_div_eq_div_mul,
+      Nat.mul_comm (2 ^ F.t) (2 ^ F.w), ← Nat.mul_assoc, ← Nat.add_mul,
+      Nat.div_add_mod', Nat.div_add_mod']
+  simp [Binary.ofFields, hp, n]
+
 private def Fits (d : Datum) : Prop :=
   (F.encode d).exp < 2 ^ F.w ∧ (F.encode d).frac < 2 ^ F.t ∧ F.decode (F.encode d) = d
 
@@ -45,7 +65,9 @@ private theorem fits_nan : Fits F (.nan false) := by
   simp [Fits, Interchange.encode, Interchange.decode, Interchange.expMax, h,
     Nat.testBit_two_pow_self]
 
-private theorem fits_delivered {mode : RoundingMode} {e : Exact ℚ} {res : Datum} {fl : Flags}
+variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K] [FloorRing K]
+
+private theorem fits_delivered {mode : RoundingMode} {e : Exact K} {res : Datum} {fl : Flags}
     (h : Deliver F.fmt .afterRounding mode e res fl) : Fits F res := by
   cases e with
   | nan _ => rw [h.1]; exact fits_nan F
@@ -64,12 +86,60 @@ theorem fields_deliver (mode : RoundingMode) (e : Exact ℚ) :
   have h := fits_delivered F (deliverQ_spec F.fmt .afterRounding mode e)
   exact fields_pack F _ h.1 h.2.1
 
+private theorem packed_spec {mode : RoundingMode} {e : Exact K} {d : Datum} {fl : Flags}
+    (hd : Deliver F.fmt .afterRounding mode e d fl) :
+    Deliver F.fmt .afterRounding mode e (Binary.ofFields F (F.encode d)).datum fl := by
+  obtain ⟨he, hf, hdec⟩ := fits_delivered F hd
+  rw [Binary.datum, Binary.ofFields, fields_pack F _ he hf, hdec]
+  exact hd
+
 theorem deliver_spec (mode : RoundingMode) (e : Exact ℚ) :
     Deliver F.fmt .afterRounding mode e (Binary.deliver F mode e).value.datum
-      (Binary.deliver F mode e).flags := by
-  have h := deliverQ_spec F.fmt .afterRounding mode e
-  rw [Binary.datum, fields_deliver, (fits_delivered F h).2.2]
-  exact h
+      (Binary.deliver F mode e).flags :=
+  packed_spec F (deliverQ_spec F.fmt .afterRounding mode e)
+
+private theorem sqrt_delivered (mode : RoundingMode) (x : Binary F) :
+    Deliver F.fmt .afterRounding mode (exactSqrt x.datum)
+      (sqrtQ F.fmt .afterRounding mode x.datum).1 (sqrtQ F.fmt .afterRounding mode x.datum).2 :=
+  sqrtQ_spec _ _ _ _ (F.encoding.decode_nonneg x.fields)
+
+theorem sqrtWith_spec (mode : RoundingMode) (x : Binary F) :
+    Deliver F.fmt .afterRounding mode (exactSqrt x.datum)
+      (Binary.sqrtWith mode x).value.datum (Binary.sqrtWith mode x).flags :=
+  packed_spec F (sqrt_delivered F mode x)
+
+/-- For the positive canonical policy, encoding the delivered datum also gives
+the prescribed fields in the NaN branch. Uniqueness works over both ℚ and ℝ. -/
+private theorem packed_opSpec_iff {mode : RoundingMode} {e : Exact K} {d : Datum} {f : Flags}
+    (hd : Deliver F.fmt .afterRounding mode e d f) (ins : List Fields) (out : Fields) (fl : Flags) :
+    OpSpec F.encoding (NaNSpec.ofFun (fun _ => F.encoding.defaultNaN false))
+      .afterRounding mode ins e out fl ↔
+      ((Binary.ofFields F (F.encode d)).fields, f) = (out, fl) := by
+  obtain ⟨he, hf, _⟩ := fits_delivered F hd
+  rw [Binary.ofFields, fields_pack F _ he hf, Prod.mk.injEq]
+  have hnan : d.isNaN = true → F.encode d = F.encoding.defaultNaN false := by
+    cases d <;> simp [Datum.isNaN, Interchange.encode, Interchange.encoding]
+  constructor
+  · rintro ⟨d', hd', hn, hout⟩
+    obtain ⟨rfl, rfl⟩ := hd.unique hd'
+    cases h : d.isNaN
+    · exact ⟨(hout h).symm, rfl⟩
+    · exact ⟨(hnan h).trans (hn h).symm, rfl⟩
+  · rintro ⟨rfl, rfl⟩
+    exact ⟨d, hd, hnan, fun _ => rfl⟩
+
+theorem deliver_opSpec_iff (mode : RoundingMode) (ins : List Fields) (e : Exact ℚ)
+    (out : Fields) (fl : Flags) :
+    OpSpec F.encoding (NaNSpec.ofFun (fun _ => F.encoding.defaultNaN false))
+      .afterRounding mode ins e out fl ↔
+      ((Binary.deliver F mode e).value.fields, (Binary.deliver F mode e).flags) = (out, fl) :=
+  packed_opSpec_iff F (deliverQ_spec F.fmt .afterRounding mode e) ins out fl
+
+theorem sqrtWith_opSpec_iff (mode : RoundingMode) (x : Binary F) (out : Fields) (fl : Flags) :
+    OpSpec F.encoding (NaNSpec.ofFun (fun _ => F.encoding.defaultNaN false))
+      .afterRounding mode [x.fields] (exactSqrt x.datum) out fl ↔
+      ((Binary.sqrtWith mode x).value.fields, (Binary.sqrtWith mode x).flags) = (out, fl) :=
+  packed_opSpec_iff F (sqrt_delivered F mode x) [x.fields] out fl
 
 private theorem in_range {q : ℚ} {mode : RoundingMode} {res : Datum} {fl : Flags}
     (hq : |q| ≤ F.fmt.maxFinite)
