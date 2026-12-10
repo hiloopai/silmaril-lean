@@ -107,8 +107,6 @@ against *m* × 10ᵉ, including for decimal inputs off the binary grid.
 for the range, directed and midpoint laws of `round?`. These bounds
 do not apply after overflow and wrapping or saturation.
 
-## Coverage and checks
-
 The [theorem header](../../../Silmaril/Numeric/FixedPoint/Thms.lean) gives
 bounds, adjacent spacing, exact encoding laws and injectivity within a format.
 Checked rescaling returns the word whose value equals the shared grid rounding
@@ -117,12 +115,98 @@ agree on success. Either nearest mode then has error at most half a destination
 step. With at least as many fractional bits, checked rescaling equals exact
 encoding, which can still fail if the destination range is too small.
 
-The [kernel regressions](../../../Silmaril/Numeric/FixedPoint/Tests.lean)
-exercise endpoints, negative ties, every rounding direction, signed-to-unsigned
-conversion, zero fractional bits and overflow caused by rounding. This slice
-covers conversions. It defines no fixed-point arithmetic operators, instruction
-semantics or floating-point casts.
+## Arithmetic coverage
+
+Import [`FixedPoint.Arithmetic.Defs`](../../../Silmaril/Numeric/FixedPoint/Arithmetic/Defs.lean)
+for the operations or [`FixedPoint.Arithmetic.Thms`](../../../Silmaril/Numeric/FixedPoint/Arithmetic/Thms.lean)
+for the contracts and a same-format `LinearOrder`. The matrix applies to
+every `Number F`, including signed, unsigned, all-fractional unsigned and
+zero-fractional-bit words. Each operand can have its own format.
+
+In the table *a*, *b* and *c* are the exact decoded operands, *s* is the
+destination step and *R* rounds to an **unbounded integer** in the requested
+mode. The coefficient column gives the value before narrowing.
+
+| Operation in `Number` | Coefficient or result | Domain and scale |
+| --- | --- | --- |
+| `neg`, `abs` | *R*(−*a*/*s*), *R*(abs(*a*)/*s*) | Includes signed minimum and unsigned negation |
+| `add`, `sub` | *R*((*a* ± *b*)/*s*) | Add or subtract before rescaling |
+| `mul` | *R*(*ab*/*s*) | Full product |
+| `div`, `recip` | *R*((*a*/*b*)/*s*), *R*((1/*a*)/*s*) | Zero divisor gives `.divisionByZero`, including 0/0 |
+| `fma` | *R*((*ab* + *c*)/*s*) | One rounding after addition |
+| `dotRaw`, `dot` | Integer sum of raw products, *R*(Σ *aᵢbᵢ*/*s*) | A list of pairs with a common left format and a common right format |
+| `sqrt` | *R*(√*a*/*s*) | Negative input gives `.negativeSqrt` |
+| `roundInt`, `integral` | Integer *R*(*a*), coefficient *R*(*a*)/*s* | Unit-grid rounding, then exact scaling for `integral` |
+| `compareValue` | Ordering of *a* and *b* | No destination or rounding |
+
+Word-producing arithmetic takes the destination and mode, then an optional
+`Overflow` argument. It returns `Except Error (Number G)`. Domain errors
+take precedence under **all** policies. For valid inputs, `narrow` implements
+the following rules. `quantize` first computes *R*(*q*/*s*) for any rational
+*q*, including an externally accumulated value.
+
+| Policy | Result outside the coefficient range |
+| --- | --- |
+| `.checked` (default) | `.error .overflow` |
+| `.wrapping` | `.ok` with the low bits, interpreted using the destination signedness |
+| `.saturating` | `.ok` with the nearer range endpoint |
+
+The policies agree on checked success. A wrapped absolute value can be
+negative. A saturated integral result can be fractional. For floor, ceiling
+or truncation use `roundInt` with `.towardNegative`, `.towardPositive` or
+`.towardZero`. Its result cannot overflow.
+
+### Precision and equality
+
+- Negation, absolute value, addition and subtraction within one format
+  reduce to integer operations on the coefficients followed by narrowing.
+- For operand fractional counts *f* and *g*, the product step is 2⁻⁽ᶠ⁺ᵍ⁾.
+  At that scale `mul_product_scale` and `dot_product_scale` reduce to
+  narrowing the integer product or sum. A destination still needs sufficient
+  range. `dotRaw_value` proves exact accumulation even if individual terms
+  exceed the final range. The empty sum is zero.
+- Multiplication, division and FMA have checked nearest-error bounds of
+  half the destination step against the complete expression. A chain of
+  rounded operations need not meet that bound.
+- Square root uses the [integer square root and squared midpoint tests](../../../Silmaril/Numeric/Ieee754/Flags/Sqrt.lean)
+  on *a*/*s*². Its checked result equals grid rounding of the real square
+  root and has the same nearest-error bound even for irrational roots.
+- Across formats `compareValue` returns `.eq` exactly at equal rational
+  values. Within a format decoding is injective, so ordinary ordered
+  comparison agrees with word equality.
+
+The named operations keep the target, rounding and error behavior visible.
+There is no implicit arithmetic or ring instance for bounded words.
+Remainder conventions, affine quantization with a zero point, floating-point
+casts and instruction-specific overflow flags are outside this API.
+
+```lean
+module
+import all Batteries.Data.Except
+import Silmaril.Numeric.FixedPoint.Arithmetic.Thms
+
+open Silmaril.Numeric.FixedPoint
+
+private def whole : Format := ⟨.i8, 0, by decide⟩
+private def one := Number.ofRawWrapping whole 1
+private def half := Number.ofRawWrapping .uq0_8 128
+
+example : one.mul half whole .nearestTiesToEven = .ok (Number.ofRawWrapping whole 0) :=
+  by decide +kernel
+example : one.fma half one whole .nearestTiesToEven = .ok (Number.ofRawWrapping whole 2) :=
+  by decide +kernel
+example : half.add half .uq0_8 .nearestTiesToEven = .error .overflow := by decide +kernel
+```
+
+## Checks
+
+The [conversion tests](../../../Silmaril/Numeric/FixedPoint/Tests.lean)
+exercise endpoints, decimal midpoints and overflow caused by rounding.
+The [arithmetic tests](../../../Silmaril/Numeric/FixedPoint/Arithmetic/Tests.lean)
+cover mixed signs and scales, widened products, cancellation, integral
+rounding, square-root ties and domain errors. Both modules check examples
+in the kernel and pin the axioms of central theorems.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Numeric.FixedPoint.Tests'
+make check CHECK_TARGETS='+Silmaril.Numeric.FixedPoint.Tests +Silmaril.Numeric.FixedPoint.Arithmetic.Tests'
 ```

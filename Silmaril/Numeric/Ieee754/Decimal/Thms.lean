@@ -3,9 +3,10 @@ module
 public import Silmaril.Numeric.Ieee754.Decimal.Defs
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Conversion
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Error
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Arithmetic
 import Silmaril.Numeric.Exact.Thms
 
-/-! # Decimal conversions, with separate numerical and cohort guarantees -/
+/-! # Decimal conversions and arithmetic, with separate numerical and cohort guarantees -/
 
 public section
 
@@ -130,5 +131,48 @@ theorem ofExact?_spec (x : Exact.Decimal) :
     | some y => y.datum = .fin (decide (x.toRat < 0)) |x.toRat|
     | none => ∀ n, F.Fits n → n.value ≠ |x.toRat| :=
   ofRat?_spec x.toRat
+
+/-! ## Decimal arithmetic -/
+
+theorem negate_spec (x : Decimal F) :
+    (negate x).value.datum = x.datum.neg ∧ (negate x).flags = Flags.empty :=
+  ⟨datum_neg x, rfl⟩
+
+/-- Numerical rounding, cohort optimality and special-value delivery for the chosen policy. -/
+theorem deliver_spec (mode : RoundingMode) (p : NaNPolicy) (xs : List (Decimal F))
+    (q : Int) (e : Std.Exact ℚ) : Deliver mode p xs q e (deliver mode p xs q e) :=
+  Proofs.Numeric.Ieee754.Decimal.deliver_spec mode p xs q e
+
+theorem addWith_spec (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) :
+    Deliver mode p.nan [x, y] (min x.exponent y.exponent)
+      (Std.exactAdd mode x.datum y.datum) (addWith mode x y p) :=
+  deliver_spec _ _ _ _ _
+
+theorem subWith_spec (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) :
+    Deliver mode p.nan [x, y] (min x.exponent y.exponent)
+      (Std.exactSub mode x.datum y.datum) (subWith mode x y p) :=
+  deliver_spec _ _ _ _ _
+
+theorem mulWith_spec (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) :
+    Deliver mode p.nan [x, y] (x.exponent + y.exponent)
+      (Std.exactMul x.datum y.datum) (mulWith mode x y p) :=
+  deliver_spec _ _ _ _ _
+
+theorem divWith_spec (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) :
+    Deliver mode p.nan [x, y] (divExponent x y)
+      (Std.exactDiv x.datum y.datum) (divWith mode x y p) :=
+  deliver_spec _ _ _ _ _
+
+theorem fmaWith_spec (mode : RoundingMode) (x y z : Decimal F) (p : Policy := {}) :
+    Deliver mode p.nan [x, y, z] (min (x.exponent + y.exponent) z.exponent)
+      (Std.exactFma p.infZeroQNaN mode x.datum y.datum z.datum) (fmaWith mode x y z p) :=
+  deliver_spec _ _ _ _ _
+
+@[simp] theorem addWith_rne (x y : Decimal F) : (addWith .nearestTiesToEven x y).value = x + y := rfl
+@[simp] theorem subWith_rne (x y : Decimal F) : (subWith .nearestTiesToEven x y).value = x - y := rfl
+@[simp] theorem mulWith_rne (x y : Decimal F) : (mulWith .nearestTiesToEven x y).value = x * y := rfl
+@[simp] theorem divWith_rne (x y : Decimal F) : (divWith .nearestTiesToEven x y).value = x / y := rfl
+@[simp] theorem fmaWith_rne (x y z : Decimal F) :
+    (fmaWith .nearestTiesToEven x y z).value = fma x y z := rfl
 
 end Silmaril.Numeric.Ieee754.Decimal

@@ -2,7 +2,10 @@ module
 
 public import Silmaril.Numeric.Ieee754.Defs
 public import Silmaril.Numeric.Ieee754.Std.Isa
+public import Silmaril.Numeric.Ieee754.Precision.Defs
+import Silmaril.Numeric.Ieee754.Precision.Thms
 import Silmaril.Proofs.Numeric.Ieee754.Binary
+import Silmaril.Proofs.Numeric.Ieee754.Scientific
 
 /-! # Correct rounding and default operations on concrete interchange encodings -/
 
@@ -53,12 +56,109 @@ theorem ofRatWith_bounds (q : ℚ) (hq : |q| ≤ F.fmt.maxFinite) :
       Std.signed (decide (q < 0)) l ≤ q ∧ q ≤ Std.signed (decide (q < 0)) u :=
   Proofs.Numeric.Ieee754.Binary.directed_bounds F hq (ofRatWith_spec _ q) (ofRatWith_spec _ q)
 
+/-! ## Exact scientific values and signed rounding error -/
+
+theorem scientificMagnitude_eq (m : Nat) (s : Bool) (e : Nat) :
+    scientificMagnitude m s e = (m : ℚ) * 10 ^ (if s then -(e : ℤ) else e) :=
+  Rat.ofScientific_def'
+
+theorem scientificMagnitude_nonneg (m : Nat) (s : Bool) (e : Nat) :
+    0 ≤ scientificMagnitude m s e := by rw [scientificMagnitude_eq]; positivity
+
+/-- A sign and a nonnegative magnitude retain the distinction between the two zeros. -/
+theorem deliver_num_spec (mode : RoundingMode) (neg : Bool) {x : ℚ} (hx : 0 ≤ x) :
+    Std.RoundSpec F.fmt .afterRounding mode neg x
+      (deliver F mode (.num neg x)).value.datum (deliver F mode (.num neg x)).flags := by
+  simpa only [Std.Deliver, abs_of_nonneg hx] using deliver_spec (F := F) mode (.num neg x)
+
+/-- Absolute error of the signed nearest-even result, including the subnormal range. -/
+theorem deliver_num_error (neg : Bool) {x : ℚ} (hx : 0 ≤ x) (hm : x ≤ F.fmt.maxFinite) :
+    let r := Precision.nearest F.fmt neg x
+    (deliver F .nearestTiesToEven (.num neg x)).value.datum = .fin neg r ∧
+      |Std.signed neg r - Std.signed neg x| ≤ Precision.errorBound F.fmt x := by
+  have h := Precision.finite_error hx hm (deliver_num_spec .nearestTiesToEven neg hx)
+  exact ⟨h.1, (Precision.signed_error neg _ _).le.trans h.2⟩
+
+/-- In every direction the error is at most one grid quantum at the exact magnitude. -/
+theorem deliver_num_quantum (mode : RoundingMode) (neg : Bool) {x : ℚ}
+    (hx : 0 ≤ x) (hm : x ≤ F.fmt.maxFinite) :
+    ∃ r, (deliver F mode (.num neg x)).value.datum = .fin neg r ∧
+      |Std.signed neg r - Std.signed neg x| ≤ (2 : ℚ) ^ F.fmt.grid.qexpQ x :=
+  Proofs.Numeric.Ieee754.Binary.signed_quantum_error F hx hm (deliver_num_spec mode neg hx)
+
+/-- Both directed deliveries bracket the signed input, even when one rounds to zero. -/
+theorem deliver_num_bounds (neg : Bool) {x : ℚ} (hx : 0 ≤ x) (hm : x ≤ F.fmt.maxFinite) :
+    ∃ l u : ℚ,
+      (deliver F .towardNegative (.num neg x)).value.datum = .fin neg l ∧
+      (deliver F .towardPositive (.num neg x)).value.datum = .fin neg u ∧
+      Std.signed neg l ≤ Std.signed neg x ∧ Std.signed neg x ≤ Std.signed neg u :=
+  Proofs.Numeric.Ieee754.Binary.signed_bounds F hm
+    (deliver_num_spec _ neg hx) (deliver_num_spec _ neg hx)
+
 /-- The mantissa and signed power of ten are evaluated in the rationals before rounding. -/
 theorem ofScientific_eq (m : Nat) (s : Bool) (e : Nat) :
     (OfScientific.ofScientific m s e : Binary F) =
       (ofRatWith .nearestTiesToEven ((m : ℚ) * 10 ^ (if s then -(e : ℤ) else e))).value := by
-  change (ofRatWith _ (OfScientific.ofScientific m s e : ℚ)).value = _
-  rw [Rat.ofScientific_def']
+  rw [← scientificMagnitude_eq, ofRatWith, abs_of_nonneg (scientificMagnitude_nonneg m s e)]
+  simp only [not_lt.mpr (scientificMagnitude_nonneg m s e), decide_false]
+  rfl
+
+/-- Lean's unary minus on a literal agrees bit for bit with one signed nearest-even
+delivery, including a zero mantissa, rounded zeros and overflow. -/
+theorem ofScientific_signed (neg : Bool) (m : Nat) (s : Bool) (e : Nat) :
+    let a := (OfScientific.ofScientific m s e : Binary F)
+    (if neg then -a else a) = (ofScientificWith .nearestTiesToEven neg m s e).value := by
+  cases neg
+  · rfl
+  · exact Proofs.Numeric.Ieee754.Binary.neg_deliver_rne F _
+
+/-- The exact magnitude and the explicit value sign determine the datum and all flags. -/
+theorem ofScientificWith_spec (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat) :
+    let a := ofScientificWith (F := F) mode neg m s e
+    Std.RoundSpec F.fmt .afterRounding mode neg ((m : ℚ) * 10 ^ (if s then -(e : ℤ) else e))
+      a.value.datum a.flags := by
+  rw [← scientificMagnitude_eq]
+  exact deliver_num_spec mode neg (scientificMagnitude_nonneg m s e)
+
+theorem ofScientificWith_zero (mode : RoundingMode) (neg s : Bool) (e : Nat) :
+    let a := ofScientificWith (F := F) mode neg 0 s e
+    a.value.datum = .fin neg 0 ∧ a.flags = {} := by
+  have h := ofScientificWith_spec (F := F) mode neg 0 s e
+  simp only [Nat.cast_zero, zero_mul] at h
+  exact h.unique (Std.roundSpec_zero _ _ _ _)
+
+/-- Error of the literal itself, with or without unary minus. The guard is on the exact input. -/
+theorem ofScientific_error (neg : Bool) (m : Nat) (s : Bool) (e : Nat)
+    (hm : scientificMagnitude m s e ≤ F.fmt.maxFinite) :
+    let a := (OfScientific.ofScientific m s e : Binary F)
+    let x := scientificMagnitude m s e
+    let r := Precision.nearest F.fmt neg x
+    (if neg then -a else a).datum = .fin neg r ∧
+      |Std.signed neg r - Std.signed neg x| ≤ Precision.errorBound F.fmt x := by
+  simp only [ofScientific_signed]
+  exact deliver_num_error neg (scientificMagnitude_nonneg m s e) hm
+
+/-- In every direction the signed error is at most one quantum at the exact magnitude. -/
+theorem ofScientificWith_error (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat)
+    (hm : scientificMagnitude m s e ≤ F.fmt.maxFinite) :
+    let x := scientificMagnitude m s e
+    ∃ r, (ofScientificWith (F := F) mode neg m s e).value.datum = .fin neg r ∧
+      |Std.signed neg r - Std.signed neg x| ≤ (2 : ℚ) ^ F.fmt.grid.qexpQ x :=
+  deliver_num_quantum mode neg (scientificMagnitude_nonneg m s e) hm
+
+theorem ofScientificWith_bounds (neg : Bool) (m : Nat) (s : Bool) (e : Nat)
+    (hm : scientificMagnitude m s e ≤ F.fmt.maxFinite) :
+    let q := Std.signed neg (scientificMagnitude m s e)
+    ∃ l u : ℚ,
+      (ofScientificWith (F := F) .towardNegative neg m s e).value.datum = .fin neg l ∧
+      (ofScientificWith (F := F) .towardPositive neg m s e).value.datum = .fin neg u ∧
+      Std.signed neg l ≤ q ∧ q ≤ Std.signed neg u :=
+  deliver_num_bounds neg (scientificMagnitude_nonneg m s e) hm
+
+/-! ## Sign and default arithmetic -/
+
+@[simp] theorem fields_neg (x : Binary F) : (-x).fields = { x.fields with sign := !x.fields.sign } :=
+  Proofs.Numeric.Ieee754.Binary.fields_neg F x
 
 @[simp] theorem neg_neg (x : Binary F) : - -x = x := by
   change Binary.mk (x.bits ^^^ _ ^^^ _) = x

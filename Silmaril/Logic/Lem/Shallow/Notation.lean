@@ -70,31 +70,45 @@ scoped elab "lem_ast% " f:str s:str : term => do
   | .error e => throwError "{f.getString}:{e.span.start.line}:{e.span.start.column}: {e.message}"
   | .ok ast => return Lean.toExpr ast
 
+private theorem startsWith_eq (s p : String) : s.startsWith p = p.toList.isPrefixOf s.toList :=
+  Bool.eq_iff_iff.mpr (String.startsWith_string_iff.trans List.isPrefixOf_iff_prefix.symm)
+
+private theorem endsWith_eq (s p : String) : s.endsWith p = p.toList.isSuffixOf s.toList := by
+  apply Bool.eq_iff_iff.mpr
+  rw [← String.endsWith_toSlice, String.Slice.endsWith_string_iff, String.copy_toSlice,
+    List.isSuffixOf_iff_suffix]
+
 open Lean in
-/-- Find only the path from the lexer to character membership. Includes
+/-- Find the paths from the shared frontend to string pattern tests. Includes
 recursor auxiliaries without depending on their generated names. -/
-private meta partial def lexerDeps (env : Environment) (n : Name) (seen : NameMap Bool) :
+private meta partial def patternDeps (env : Environment) (n : Name) (seen : NameMap Bool) :
     NameMap Bool := Id.run do
-  if seen.contains n || !(`Silmaril.Logic.Lem.Surface.Lexer).isPrefixOf (privateToUserName n) then
+  if seen.contains n || !(`Silmaril.Logic.Lem.Surface).isPrefixOf (privateToUserName n) then
     return seen
   let some (.defnInfo info) := env.find? n | return seen
   let deps := info.value.getUsedConstants
-  let seen := deps.foldl (fun acc k => lexerDeps env k acc) (seen.insert n false)
-  return seen.insert n (deps.any fun k => k == ``String.contains || seen.getD k false)
+  let seen := deps.foldl (fun acc k => patternDeps env k acc) (seen.insert n false)
+  return seen.insert n (deps.any fun k =>
+    k == ``String.contains || k == ``String.startsWith || k == ``String.endsWith || seen.getD k false)
 
 open Lean Elab Tactic in
-/-- Replay the exact parse, including spans. Character search through
-iterators does not reduce in the kernel, so first use Lean's list theorem. -/
-scoped elab "lem_parse" : tactic => do
-  let env ← getEnv
-  unless (← getConstInfo ``Surface.parseFileNamed).hasValue do
-    throwError "literal replay needs `import all Silmaril.Logic.Lem.Shallow.Notation`"
-  let deps := lexerDeps env ``Surface.Lexer.tokenize {}
+local elab "expand_pattern_tests" : tactic => do
+  let deps := patternDeps (← getEnv) ``Surface.parseFileNamed {}
   let goal ← getMainGoal
-  let type ← Meta.deltaExpand (← goal.getType)
-    (fun n => n == ``Surface.parseFileNamed || deps.getD n false)
+  let type ← Meta.deltaExpand (← goal.getType) (fun n => deps.getD n false)
   replaceMainGoal [← goal.replaceTargetDefEq type]
-  evalTactic (← `(tactic| (simp only [String.contains_char_eq]; lem_rfl)))
+
+/-- Infer the proposition by rewriting string operations in the actual
+parser equation. Share the equivalence across all literal proofs. -/
+private def parseCheck (file text : String) (r : Except Surface.Diagnostic Surface.File) :
+    {q : Prop // q ↔ Surface.parseFileNamed file text = r} :=
+  ⟨_, by expand_pattern_tests; simp only [String.contains_char_eq, startsWith_eq, endsWith_eq]; rfl⟩
+
+/-- Check a proposed parse, including every source span. -/
+scoped elab "lem_parse" : tactic => do
+  unless (← Lean.getConstInfo ``Surface.parseFileNamed).hasValue do
+    throwError "literal replay needs `import all Silmaril.Logic.Lem.Shallow.Notation`"
+  Lean.Elab.Tactic.evalTactic (← `(tactic| (apply (parseCheck _ _ _).property.mp; lem_rfl)))
 
 /-- Parse and certify one original text per filename. -/
 scoped macro "lem_files% " "[" files:(str " => " str),* "]" : term => do

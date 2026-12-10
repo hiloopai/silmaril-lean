@@ -144,10 +144,56 @@ example : ¬ (plain.room (adapted project.development)).Entails ∅ (assertion n
   fun h => no_false ((native_iff no).2.mpr h)
 ```
 
-A [checked source recursion group](lem-recursion.md) supplies `q.group`
-and a structural proof `q.checked`. Apply `checked_admitted q.group
-q.checked` to its admitted imports. The group certificate also supplies
-the totality premise in `recursive_expansion`.
+For a history without primitive batches,
+[`eliminate`](../../../Silmaril/Logic/Lem/Development/Elimination/Defs.lean)
+substitutes the checked definitions in reverse order. It leaves saved
+inline alternatives alone. The [reverse corridor](../../../Silmaril/Logic/Lem/Development/Elimination/Thms.lean)
+maps a final assertion to this sentence over the imports. Its model map
+uses classical choice to invert the bijective reduct. Substitution itself
+is executable. `entails_eliminate` gives equivalence for arbitrary sets of
+premises about the **final** vocabulary. This is a corridor for each
+qualifying history. The graph edge `logic.lem.development.elimination`
+connects two instances of the same room family, from the final
+signature to the initial one.
+
+`entails_of_imports` transfers a consequence between two contracts by
+checking `CoversInstances` on the substituted sentences. Use one
+reference import per candidate for all premises and the conclusion.
+On common carriers, `CoversInstances.of_slots` needs equality only
+at the instances listed by the binding. With different carriers use
+`ToHOL.Representation.ofAtoms` as in the token example.
+
+In the [composition client](../../../Silmaril/Logic/Lem/Development/Examples/Composition/Thms.lean),
+the imports fix **only** the Boolean instance of the conditional.
+The kernel checks that after eliminating `Function.comb` and `Client.neg`
+this instance occurs twice and there are no opaque types to represent.
+`every_carrier` gives an admitted import for every nominal model.
+`native_open_iff` lifts the proof of `Client.yes` to the open contract.
+For the refutation of `Client.no`, `native_of_valid` needs only admission
+of the designated runtime. This weaker check works even with pinned batches.
+
+## Recursive installations
+
+For an [accepted source group](lem-recursion.md), `q.checked` checks
+a decreasing rank. Forwarding calls are possible. Use `q.total M.terms`
+with `recursive_expansion`. The separate `checked_admitted` theorem
+requires the stricter structural check.
+
+[`acceptedEmbedding`](../../../Silmaril/Logic/Lem/Development/Recursive/Source.lean)
+uses the names and linkage of the actual group installation with
+`solutions q.group` as its primitive relation. It requires an
+adapter-enabled world. `accepted_admitted` and `accepted_eq` identify
+the unique solution over each admitted import with the executable
+`q.expand`. By `accepted_bijective`, this **relational** step reflects
+old consequences even for open imports. The default pinned policy
+still requires the designated preceding runtime.
+
+The reified clause equations use the generated builtins. To recover
+the equations of the [original source bodies](../../../Silmaril/Logic/Lem/Recursion/Source/Defs.lean)
+from `q.defines`, the old data symbols must have their standard meanings.
+For a list case split the same holds for the old list symbols. The
+recursive adapter can also lower a curried declaration to an ordinary
+definition. Inspect the checked extension to tell which obligation applies.
 
 ## Continuing a development
 
@@ -239,7 +285,7 @@ registered at the open example.
 ## Reproduce and interpret the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.Logic.Lem.Development.Examples.Continuation +Silmaril.LogicGraph.Consequence.Coverage.Defs'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Recursive.Source +Silmaril.Logic.Lem.Development.Examples.Composition.Thms +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.Logic.Lem.Development.Examples.Continuation +Silmaril.LogicGraph.Consequence.Coverage.Defs'
 ```
 
 These semantic statements concern successfully linked Core terms with the

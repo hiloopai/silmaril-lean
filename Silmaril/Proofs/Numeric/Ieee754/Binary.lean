@@ -54,6 +54,24 @@ theorem ofFields_fields (x : Binary F) : Binary.ofFields F x.fields = x := by
       Nat.div_add_mod', Nat.div_add_mod']
   simp [Binary.ofFields, hp, n]
 
+theorem fields_neg (x : Binary F) : (-x).fields = { x.fields with sign := !x.fields.sign } := by
+  have hm : 2 ^ (F.w + F.t) < 2 ^ (F.w + F.t + 1) :=
+    Nat.pow_lt_pow_right (by decide) (by omega)
+  change Fields.ofNat _ (x.bits ^^^ BitVec.ofNat _ (2 ^ (F.w + F.t))).toNat = _
+  simp only [BitVec.toNat_xor, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm,
+    Binary.fields, Fields.ofNat, Interchange.encoding, Fields.mk.injEq]
+  refine ⟨by simp [Nat.testBit_two_pow_self], ?_, ?_⟩
+  · apply Nat.eq_of_testBit_eq
+    intro i
+    by_cases hi : i < F.w
+    · simp [Nat.testBit_div_two_pow, hi, Nat.testBit_two_pow_of_ne (by omega : F.w + F.t ≠ i + F.t)]
+    · simp [hi]
+  · apply Nat.eq_of_testBit_eq
+    intro i
+    by_cases hi : i < F.t
+    · simp [hi, Nat.testBit_two_pow_of_ne (by omega : F.w + F.t ≠ i)]
+    · simp [hi]
+
 private def Fits (d : Datum) : Prop :=
   (F.encode d).exp < 2 ^ F.w ∧ (F.encode d).frac < 2 ^ F.t ∧ F.decode (F.encode d) = d
 
@@ -141,10 +159,10 @@ theorem sqrtWith_opSpec_iff (mode : RoundingMode) (x : Binary F) (out : Fields) 
       ((Binary.sqrtWith mode x).value.fields, (Binary.sqrtWith mode x).flags) = (out, fl) :=
   packed_opSpec_iff F (sqrt_delivered F mode x) [x.fields] out fl
 
-private theorem in_range {q : ℚ} {mode : RoundingMode} {res : Datum} {fl : Flags}
-    (hq : |q| ≤ F.fmt.maxFinite)
-    (h : RoundSpec F.fmt .afterRounding mode (decide (q < 0)) |q| res fl) :
-    ∃ r, F.fmt.grid.RoundMag mode (decide (q < 0)) |q| r ∧ res = .fin (decide (q < 0)) r := by
+theorem in_range {neg : Bool} {q : ℚ} {mode : RoundingMode} {res : Datum} {fl : Flags}
+    (hq : q ≤ F.fmt.maxFinite)
+    (h : RoundSpec F.fmt .afterRounding mode neg q res fl) :
+    ∃ r, F.fmt.grid.RoundMag mode neg q r ∧ res = .fin neg r := by
   obtain ⟨r, _, hr, _, hres, _⟩ := h
   simp only [Rat.cast_id] at hr
   have hmax : r ≤ F.fmt.maxFinite := by
@@ -153,22 +171,30 @@ private theorem in_range {q : ℚ} {mode : RoundingMode} {res : Datum} {fl : Fla
     · rw [h]; exact hu.2.2 _ F.fmt.rep_maxFinite hq
   exact ⟨r, hr, by simpa only [ite_eq_right (not_lt.mpr hmax)] using hres⟩
 
+theorem signed_bounds {neg : Bool} {q : ℚ} {lo hi : Datum} {fl fu : Flags}
+    (hq : q ≤ F.fmt.maxFinite)
+    (hl : RoundSpec F.fmt .afterRounding .towardNegative neg q lo fl)
+    (hu : RoundSpec F.fmt .afterRounding .towardPositive neg q hi fu) :
+    ∃ l u : ℚ, lo = .fin neg l ∧ hi = .fin neg u ∧
+      Std.signed neg l ≤ Std.signed neg q ∧ Std.signed neg q ≤ Std.signed neg u := by
+  obtain ⟨l, ⟨d₁, u₁, hd₁, hu₁, hl⟩, elo⟩ := in_range F hq hl
+  obtain ⟨u, ⟨d₂, u₂, hd₂, hu₂, hu⟩, ehi⟩ := in_range F hq hu
+  refine ⟨l, u, elo, ehi, ?_⟩
+  rw [hl, hu]
+  cases neg
+  · exact ⟨hd₁.2.1, hu₂.2.1⟩
+  · exact ⟨neg_le_neg hu₁.2.1, neg_le_neg hd₂.2.1⟩
+
 theorem directed_bounds {q : ℚ} {lo hi : Datum} {fl fu : Flags}
     (hq : |q| ≤ F.fmt.maxFinite)
     (hl : RoundSpec F.fmt .afterRounding .towardNegative (decide (q < 0)) |q| lo fl)
     (hu : RoundSpec F.fmt .afterRounding .towardPositive (decide (q < 0)) |q| hi fu) :
     ∃ l u : ℚ, lo = .fin (decide (q < 0)) l ∧ hi = .fin (decide (q < 0)) u ∧
       Std.signed (decide (q < 0)) l ≤ q ∧ q ≤ Std.signed (decide (q < 0)) u := by
-  obtain ⟨l, ⟨d₁, u₁, hd₁, hu₁, hl⟩, elo⟩ := in_range F hq hl
-  obtain ⟨u, ⟨d₂, u₂, hd₂, hu₂, hu⟩, ehi⟩ := in_range F hq hu
-  refine ⟨l, u, elo, ehi, ?_⟩
-  rw [hl, hu]
-  by_cases hn : q < 0
-  · simp only [Std.signed, pick, pickBy, hn, decide_true, ↓reduceIte]
-    rw [abs_of_neg hn] at hu₁ hd₂
-    exact ⟨neg_le.mp hu₁.2.1, le_neg.mp hd₂.2.1⟩
-  · simp only [Std.signed, pick, pickBy, hn, decide_false, Bool.false_eq_true, ↓reduceIte]
-    rw [abs_of_nonneg (le_of_not_gt hn)] at hd₁ hu₂
-    exact ⟨hd₁.2.1, hu₂.2.1⟩
+  have h : Std.signed (decide (q < 0)) |q| = q := by
+    by_cases hn : q < 0
+    · simp [Std.signed, hn, abs_of_neg hn]
+    · simp [Std.signed, hn, abs_of_nonneg (le_of_not_gt hn)]
+  simpa only [h] using signed_bounds F hq hl hu
 
 end Silmaril.Proofs.Numeric.Ieee754.Binary

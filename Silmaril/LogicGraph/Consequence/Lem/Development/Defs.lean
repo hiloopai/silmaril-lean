@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.LogicGraph.Consequence.Lem.Defs
+public import Silmaril.Logic.Lem.Development.Elimination.Thms
 public import Silmaril.Logic.Lem.Development.Examples.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Instances
 
@@ -25,6 +26,10 @@ silmaril room logic.lem.development.room := room
 silmaril corridor logic.lem.development.restrict := Silmaril.Logic.Lem.Development.restrict
   (from := "logic.lem.core.room")
   (title := "Keep Core assertions and restrict interpretations by development obligations")
+silmaril corridor logic.lem.development.elimination := Silmaril.Logic.Lem.Development.elimination
+  (from := "logic.lem.development.room")
+  (facts := [Silmaril.Logic.Lem.Development.elimination_expansive])
+  (title := "Eliminate definitions back to the imports of a history without primitive installations")
 
 silmaril institution logic.lem.development.hol := Silmaril.Logic.Lem.Development.hol
   (title := "Induced HOL sequents with development-admitted reducts")
