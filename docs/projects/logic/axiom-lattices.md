@@ -137,8 +137,19 @@ Choosing each conjunct in turn recovers both tests.
 
 `derives_mem_sup` uses [Pure soundness](isabelle-institutions.md#what-soundness-assumes)
 to put each derivable conclusion in the corresponding semantic theory.
-Equality of semantic theories alone supplies no reverse proof translation
-or completeness theorem. In particular, the two tests characterize models
+The same raw families can be interpreted in two ways.
+
+* With [closed Pure theorem sets as models](derivation-translations.md),
+  `semanticClosure_syntacticRooms` identifies the entire closure operator
+  with `Derivation.closure`.
+* With the standard Pure models, `deductiveClosure_le_semanticClosure`
+  gives inclusion. Declaring every deductive theorem as an axiom induces
+  an invertible arrow (`deductiveClosure_isIso`). The
+  [conditional truth example](../../../Silmaril/Logic/Isabelle/Derivation/Lattice/Examples.lean)
+  separates deductive and semantic equivalence.
+
+Equality of standard semantic theories alone supplies no reverse proof
+translation or completeness theorem. The two tests characterize models
 within the embedded fragment. This result does not axiomatize the full
 Isabelle/HOL proof system.
 

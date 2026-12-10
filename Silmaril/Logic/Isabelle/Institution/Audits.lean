@@ -27,6 +27,7 @@ run_elab do
     ``AxiomFamily.conservative_iff_modelExpansive,
     ``AxiomFamily.semanticClosure_eq_iff, ``AxiomFamily.closed_iInf, ``AxiomFamily.closed_iSup,
     ``AxiomFamily.familyClosureIso, ``AxiomFamily.familyClosureIso_hom_app,
+    ``semanticClosure_syntacticRooms, ``deductiveClosure_le_semanticClosure, ``deductiveClosure_isIso,
     ``instancesHom, ``derives_mem_sup, ``HOL.judgmentTests_lt, ``HOL.rooms_eq_of_between,
     ``HOL.judgmentTests_isIso, ``HOL.models_sup_iff, ``Examples.standard_tests,
     ``Examples.both_mem_join, ``Examples.both_not_mem_union, ``Examples.testsAsOne_admitted,
