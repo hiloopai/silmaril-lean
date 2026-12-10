@@ -44,6 +44,39 @@ theorem parsed (s : Snapshot file limits) : File.parse? file = some s.free.image
     · contradiction
   · contradiction
 
+private theorem root_gt_one {cell : Cell} {n : Nat} (h : rootOf? cell = some n) :
+    1 < n := by
+  unfold rootOf? at h
+  split at h
+  · simp [guard, Option.bind_eq_some_iff] at h
+    unfold Int64.toNatClampNeg at h
+    omega
+  · contradiction
+
+theorem catalog_root_mapped (s : Snapshot file limits) (ha : s.free.image.header.autoVacuum = true)
+    {cells : List Cell} (hc : tableCells? s.forest.schema.assembly = some cells)
+    {cell : Cell} (hm : cell ∈ cells) :
+    ∃ n, rootOf? cell = some n ∧ 1 < n ∧ File.pointerEntry? s.free.image n = some ⟨.root, 0⟩ := by
+  rw [Option.some.inj (hc.symm.trans s.forest.complete)] at hm
+  obtain ⟨obj, ho, rfl⟩ := List.mem_map.mp hm
+  let a := obj.2.assembly
+  have hr : rootOf? obj.1 = some a.root := s.forest.roots obj ho
+  have hn := root_gt_one hr
+  refine ⟨a.root, hr, hn, ?_⟩
+  have hl := obj.2.layout
+  simp only [layoutOk, Bool.and_eq_true, beq_iff_eq] at hl
+  have he : a.treeClaim.root = a.root := hl.1.1.1.1
+  have ht : a ∈ s.forest.trees :=
+    List.mem_cons_of_mem _ (List.mem_map.mpr ⟨obj, ho, rfl⟩)
+  have hclaim : a.treeClaim ∈ s.claims.trees := List.mem_map.mpr ⟨a, ht, rfl⟩
+  have hp : (⟨a.root, ⟨.root, 0⟩⟩ : PointerMap.Expected) ∈
+      PointerMap.expected s.claims (edgesOf s.forest.trees) := by
+    unfold PointerMap.expected
+    apply List.mem_append_left
+    apply List.mem_append_right
+    exact List.mem_flatMap.mpr ⟨a.treeClaim, hclaim, by simp [PointerMap.treeEntries, he]⟩
+  exact ((ownership_sound s.checked).2 ha).entries _ hp (Nat.ne_of_gt hn)
+
 theorem index_projection {a : BTree.Wire.Tree.Assembly} {idx : IndexDef} {data : Report.IndexData}
     (h : indexData? a idx = some data) :
     List.Forall₂ (fun e k => indexKey? idx e = some k) a.entries data.entries := by

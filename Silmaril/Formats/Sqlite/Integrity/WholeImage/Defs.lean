@@ -79,7 +79,8 @@ def rowidOrder (entries : List BTree.Wire.Tree.Entry) : Bool :=
 def layoutOk (image : File.Image) (a : Assembly) : Bool :=
   let pages := a.tree.pagesEvidence
   let entries := a.entries
-  (height? Tree.maxLevels a.tree).isSome && pages.all (pageCovered image a.root) &&
+  a.treeClaim.root == a.root &&
+    (height? Tree.maxLevels a.tree).isSome && pages.all (pageCovered image a.root) &&
     entries.length == (pages.map (·.header.cellCount)).sum &&
     match a.family with
     | .table => rowidOrder entries
