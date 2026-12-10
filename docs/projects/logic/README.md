@@ -53,6 +53,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   source imports and grammar coverage against the upstream parser.
 - **[Lem expressions](lem-core.md)** — Linked terms, checked type recovery,
   Lean denotation and assertion soundness via sorted internal HOL.
+- **[Lem inductive relations](lem-indreln.md)** — Positive mutual rules,
+  simultaneous induction, generated Core predicates and their internal HOL interpretation.
 - **[Abstraction Logic](abstraction-logic.md)** — Shaped binders and schematic substitution,
   an institution of rules with general valuation spaces, deductive soundness, and profiled
   comparisons with UFOL and propositional logic.

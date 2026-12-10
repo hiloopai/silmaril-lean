@@ -20,6 +20,15 @@ theorem Term.eval_lower (t : Term S Γ A) (K : KernelModel O)
       (t.denote (K.restrict S) ρ) :=
   Proofs.Logic.HOL4.eval_lower K t ν ρ
 
+/-- Agreement with the checked HOL shallow value. -/
+theorem Term.value_lower (t : Term S Γ A) (K : KernelModel O)
+    (ν : @HOL.FreeEnv _ K.families.toHOL) (ρ : Env K.families Γ) :
+    letI := K.families.toHOL
+    letI := K.terms
+    t.lower.typing.value ν ρ = t.denote (K.restrict S) ρ := by
+  let _ := K.families.toHOL; let _ := K.terms
+  exact (t.lower.eval_iff_value ν ρ _).1 (t.eval_lower K ν ρ)
+
 /-- Both existence and uniqueness, for arbitrary environments and every
 ground instance of a schematic term. -/
 theorem Term.eval_lower_iff (t : Term S Γ A) (K : KernelModel O)

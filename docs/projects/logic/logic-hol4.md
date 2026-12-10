@@ -1,7 +1,8 @@
 # HOL4 as a target for Lem
 
 Import [`Silmaril.Logic.HOL4`](../../../Silmaril/Logic/HOL4.lean) for a resolved,
-typed fragment of HOL4. The [example](../../../Silmaril/Logic/HOL4/Examples.lean)
+typed fragment of HOL4. [The Lem adapter](#from-linked-lem-to-hol4) translates
+linked terms and transfers consequences back to the Lem institution. The [example](../../../Silmaril/Logic/HOL4/Examples.lean)
 follows Lem's `Function.flip` through its `combin$C` target representation to
 a local HOL4 definition. It proves the argument-order law in two rooms and
 constructs a model satisfying both defining equations.
@@ -78,11 +79,103 @@ of the defining equation to evaluate the lowered reference at the native value.
   the parent presentation entails it. This is semantic conservativity.
 
 The [model](../../../Silmaril/Logic/HOL4/Defs.lean) uses small pointed Lean types,
-full function spaces, classical Boolean equality and the repository's Hilbert
+full function spaces, a classical equality test at every type and the repository's Hilbert
 choice. Individuals are interpreted by `Nat`. The target vocabulary excludes
 predicate subtypes. Polymorphic assertions range over syntactic ground instances.
 Primitive interpretations can distinguish different instance types even if
 their carriers agree. There is no parametricity premise or theorem.
+
+## From linked Lem to HOL4
+
+Import [`Silmaril.Logic.HOL4.FromLem`](../../../Silmaril/Logic/HOL4/FromLem.lean)
+for the translation from the [total Lem core](lem-core.md). The
+[client examples](../../../Silmaril/Logic/HOL4/FromLem/Examples.lean) check
+both sides of the backend example, reject an ill-typed body, distinguish
+two vector sizes and transfer two kernel certificates for polymorphic assertions.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem Silmaril.Logic.HOL4.FromLem.Examples
+```
+
+The [linker interface](../../../Silmaril/Logic/HOL4/FromLem/Defs.lean) takes
+declaration identities and type arguments after overload resolution.
+
+1. Supply a `Library` for the type operators. [Lem's natural number
+   mapping][nat] uses [`num$num`][num]. The other nonprimitive operators
+   are [`list$list`][list] and [`pair$prod`][pair]. For a nominal type,
+   the key includes the entire resolved constructor and the numeric arguments
+   evaluated to naturals. Supply one qualified operator of the right arity
+   for each such key. `ty` applies the type arguments in declaration order.
+2. Supply a `Link` from each resolved global to a visible qualified constant
+   with the translated scheme. The order of parameters must agree and every
+   parameter must occur in the scheme type. `translate` maps local variables
+   to typed slots and pushes a slot under each lambda.
+3. For a fresh external name, pass an intrinsic body to `definition`, or a
+   linked body and expected scheme to `definition?`. Given the declaration
+   checks, the latter succeeds exactly when the Lem typing judgment holds.
+   In the worked example, `swap_checked` returns the same HOL4 definition as
+   the quotation of the script equation.
+
+### Statements about values
+
+[The value theorems](../../../Silmaril/Logic/HOL4/FromLem/Thms.lean) require
+`Standard` interpretations of the linked type operators and `Agrees` on
+the linked globals at every ground substitution. The clauses concern only
+primitive declarations. `value_ty` identifies the carriers, and
+`eval_translate` proves equality of values across those carriers by induction
+on the source term. The only further premise for an open term is agreement on
+its local slots. `checked_value` composes this result with `Term.value_lower`
+for the sorted HOL shallow interface. `definition_agrees` reads the new
+constant in any model satisfying its equation at the requested instance,
+using agreement in the parent reduct. `flip_realized` constructs compatible
+models of the imported definition for every Lem type interpretation.
+
+### Borrowing proofs
+
+A [Lem assertion](../../../Silmaril/Logic/HOL4/FromLem/Assertion/Defs.lean)
+becomes a family of closed HOL4 sentences. `quantify` binds the local context
+using `boolTheory.FORALL_DEF`. [`assertion_iff`](../../../Silmaril/Logic/HOL4/FromLem/Assertion/Thms.lean)
+characterizes satisfaction at one type assignment for every local environment.
+
+`reflect` derives consequence in the Lem institution from consequence in the
+HOL4 room. Its hypotheses distinguish three possible collisions.
+
+- `Library.Separated` requires injective nominal names disjoint from the three
+  library operators. `realize_types` then represents **any** Lem type model.
+- `Parameters` reserves distinct nullary operators for the conclusion, fresh
+  for the library. `Parameters.assign` varies their interpretations to
+  represent **any** tuple of pointed carriers.
+- Injectivity of `Link.name` lets `realize` interpret every Lem global
+  independently. For value preservation in given models, aliases are
+  allowed if the interpretations agree.
+
+The HOL4 premise set comprises all ground instances of the Lem assumptions.
+The conclusion uses just the fresh parameter symbols. `entails_of_proves`
+takes a sorted HOL certificate with a finite hypothesis list and checks that
+each hypothesis is among those instances. Extra target axioms cannot be
+silently discharged. The source conclusion ranges over all Lem type models,
+global interpretations, parameter assignments and local environments.
+
+`entails_of_proves_definition` also allows the certificate to use equations
+of one fresh auxiliary `Definition`. The conclusion must be the image of the
+original assertion. Conservativity discharges the auxiliary equations before
+reflection. Equations constraining an existing import still need evidence.
+
+In `Examples.Projection.borrowed` the single premise says that
+`flip first id true` holds at every type of the identity function. Here
+`first x y = x`. The certificate uses eta conversion to prove the same
+observation of the local wrapper `fun f => flip f`. The intended model of
+`flip` satisfies the premise. `Projection.not_unconditional` shows that
+dropping it invalidates the conclusion. In the countermodel the imported
+combinator returns the default element, which is `false` at the result type.
+
+`exists_library` proves that this name supply exists for any finite parameter
+count, by countability of the specialized nominal keys. The ambient signature
+can be infinite. This construction serves the model proof. It is no recipe
+for a finite script or for Lem's treatment of numeric parameters. A concrete
+exporter still needs to validate the reachable declarations, their names and
+library-specific representations. The result is a borrowing theorem for a
+given link. It does not supply a functor on arbitrary Lem fragment maps.
 
 ## Replaying the backend example
 
@@ -118,6 +211,12 @@ dest="$PWD"
 cat > verifyScript.sml <<'SML'
 open HolKernel Parse boolLib bossLib switchTheory
 val _ = new_theory "verify"
+fun check (ty,thy,name,arity) =
+  let val {Thy,Tyop,Args} = Type.dest_thy_type ty
+  in if (Thy, Tyop, length Args) = (thy,name,arity) then ()
+     else raise Fail ("unexpected constructor: " ^ Thy ^ "$" ^ Tyop) end
+val _ = List.app check [(``:num``, "num", "num", 0), (``:bool list``, "list", "list", 1),
+                        (``:bool # num``, "pair", "prod", 2)]
 val swapped = prove(
   ``!(f:'a -> 'b -> 'c) (x:'b) (y:'a). switch$swap_args f x y = f y x``,
   REPEAT GEN_TAC THEN PURE_REWRITE_TAC [swap_args_def, combinTheory.C_DEF]
@@ -131,8 +230,9 @@ SML
 ```
 
 This check allows HOL4's [`DISK_THM` tag][tag] for imported theorems. The
-Lean proof uses a hand-transcribed lambda closure of the resolved equation.
-It does not consume HOL4 theorem files or establish implementation fidelity.
+Lean proof identifies the translation of a manually linked Lem body with
+a hand-transcribed lambda closure of the script equation. It does not parse
+the script, consume HOL4 theorem files or establish implementation fidelity.
 
 ## Remaining obligations
 
@@ -162,3 +262,7 @@ separate evidence before using their equations.
 [backend]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1249-L1298
 [flip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L64-L69
 [termination]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3072-L3086
+[nat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L112-L128
+[num]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/numScript.sml#L60
+[list]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L67
+[pair]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/pairScript.sml#L42-L58
