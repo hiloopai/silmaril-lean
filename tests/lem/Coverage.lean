@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import tests.lem.library.numbers.Logical
+meta import tests.lem.library.numbers.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Tests
@@ -21,7 +23,7 @@ private def dependencyFile (corpus : Corpus) (fromFile name : String) : Option S
   [(dir / file).toString, "library/" ++ file].find? fun p => (corpus.lookup p).isSome
 
 -- Visit each path once. Leave missing names and cycles for the actual linker to diagnose.
-private def closure (corpus : Corpus) (root : String) : List String := Id.run do
+private def sourceClosure (corpus : Corpus) (root : String) : List String := Id.run do
   let mut queue := #[root]
   for i in [:corpus.length] do
     let some path := queue[i]? | break
@@ -39,6 +41,29 @@ private def failure (phase : String) (e : Surface.Diagnostic) : Json :=
 private def values {w : World} (claims : List (Claim w)) : List (Key × Bool) :=
   claims.map fun c => (c.key, c.run)
 
+private def groupArrow {n} (ty : Core.Ty n) (text : String) : String :=
+  if ty matches .arr .. then "(" ++ text ++ ")" else text
+
+-- Render the closed scalar types and the rank-one comparison signatures
+-- in the reference printer's notation. Preserve other nominal profiles verbatim.
+private def typeText (params : List String) : Core.Ty params.length → String
+  | .param i => "'" ++ params[i.val]
+  | .bool => "bool"
+  | .nat => "nat"
+  | t@(.named c _ _) =>
+    if c.arity == 0 && c.numArity == 0 then String.intercalate "." (c.modulePath ++ [c.name])
+    else reprStr t
+  | .list t =>
+    let elem := typeText params t
+    "list " ++ (if t matches .arr .. | .list .. then "(" ++ elem ++ ")" else elem)
+  | .prod a b => "(" ++ groupArrow a (typeText params a) ++ " * " ++ groupArrow b (typeText params b) ++ ")"
+  | .arr a b => groupArrow a (typeText params a) ++ " -> " ++ typeText params b
+
+private def typeOnly (site : String × Option String × Signature) : Json :=
+  let (name, ascii, sig) := site
+  Json.mkObj [("name", toJson name), ("ascii", toJson ascii), ("params", toJson sig.params),
+    ("type", toJson (typeText sig.params sig.result))]
+
 -- An installation records what actually reached the linked world. The
 -- target-specific inventory below lists candidates even on blocked files.
 private def installation : Job → Option Json
@@ -48,6 +73,8 @@ private def installation : Job → Option Json
       ("scope", toJson s.path), ("values", toJson p.values),
       ("types", toJson (p.types.map (·.name))), ("metadata", toJson p.metadata),
       ("subjects", toJson p.subjects), ("aliases", toJson p.aliases), ("pendingAliases", toJson p.pendingAliases),
+      ("unavailable", toJson (p.unavailable.map typeOnly)), ("awaitUndefined", toJson p.awaitUndefined),
+      ("confirmsUndefined", toJson p.confirmsUndefined), ("unavailableAliases", toJson p.unavailableAliases),
       ("constructors", toJson p.constructors), ("reservedTypes", toJson p.typeReservations),
       ("pending", toJson (p.pending.map Prod.fst)), ("families", toJson p.families),
       ("typeBindings", toJson (p.typeBindings.map Prod.fst)), ("pendingFamily", toJson (p.pendingFamily.map Prod.fst))])
@@ -61,32 +88,68 @@ private def definition : Job → Option Key
   | .definition k .. => some k
   | _ => none
 
-private def outcome {t reg w inputs} (root : String) (r : Check (Build t reg w inputs)) : Json :=
+private def kind : Surface.ClaimKind → String
+  | .assertion => "assert" | .theorem => "theorem" | .lemma => "lemma"
+
+-- The runtime observes concrete claims only. Do not sample an open
+-- theorem at the default point and count it as a Boolean assertion.
+private def openClaim {w} (o : Obligation w) : Option Json :=
+  match o.body with
+  | .concrete _ => none
+  | .schema ls ds .. =>
+    let types := List.ofFn fun i => typeText ds.params (ds.ctx i)
+    some <| Json.mkObj [("key", toJson o.key), ("kind", toJson (kind o.kind)),
+      ("file", toJson o.source.span.start.file), ("line", toJson o.source.span.start.line),
+      ("params", toJson ds.params), ("binders", toJson (ls.zip types))]
+
+private def closedClaim {w} (c : Claim w) : Json :=
+  Json.mkObj [("key", toJson c.key), ("kind", toJson (kind c.kind)),
+    ("file", toJson c.source.span.start.file), ("line", toJson c.source.span.start.line)]
+
+private def outcome {t reg w inputs} (root : String) (r : Check (Build t reg w inputs))
+    (observe := true) : Json :=
   match r with
   | .error e => failure "link" e
   | .ok b => Json.mkObj [("phase", toJson "ok"), ("order", toJson (b.order.map (·.filename))),
       ("rootJobs", toJson (b.files.jobs.countP fun j => jobFile j == root)),
       ("definitions", toJson (b.files.jobs.filterMap definition)),
-      ("jobs", toJson b.files.jobs.length), ("claims", toJson (values b.claims)),
+      ("separated", toJson b.separated), ("jobs", toJson b.files.jobs.length),
+      if observe then ("claims", toJson (values b.claims))
+        else ("closedClaims", toJson (b.claims.map closedClaim)),
+      ("openClaims", toJson (b.obligations.filterMap openClaim)),
       ("installations", toJson (b.files.jobs.filterMap installation))]
 
--- Tag the stage without re-running carrier allocation on every rejected root.
-private def staged (t : Surface.Target) (fs : List Surface.File) :
-    String × Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs) :=
-  match Standard.prepare t fs with
-  | .error e => ("prepare", .error e)
-  | .ok p => ("link", do return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩)
+-- These test supplies carry the certified mathematical values but have
+-- no external evaluators. The logical link must not call Claim.run.
+open Silmaril.Logic.Lem.Tests.Numbers (predicates predicates_eq reals reals_eq)
 
--- Includes the diagnostic on failure and the full development on success.
-private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) :
-    (staged t fs).2 = Standard.linkFiles t fs := by
-  unfold staged Standard.linkFiles
-  cases Standard.prepare t fs <;> rfl
+private abbrev Full := (D : Core.TypeModel) → Standard.Predicates D
+
+private def hasNum (fs : List Surface.File) := fs.any fun f => moduleName f == some "Num"
+
+-- Report the failing stage without allocating carriers again on rejection.
+private def staged (t : Surface.Target) (fs : List Surface.File) (q : Option Full)
+    (rr : Option (Standard.RealModel t)) :
+    String × Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs) :=
+  let plan := Standard.prepare t fs q rr
+  (if plan.isOk then "link" else "prepare", do
+    let p ← plan
+    return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩)
+
+private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) (q : Option Full)
+    (rr : Option (Standard.RealModel t)) :
+    (staged t fs q rr).2 = Standard.linkFiles t fs q rr := rfl
+
+private theorem logical_eq (t : Surface.Target) (fs : List Surface.File) :
+    (staged t fs (some predicates) (if hasNum fs then some (reals t) else none)).2 =
+      Standard.linkFiles t fs (some Standard.fullPredicates)
+        (if hasNum fs then some (Standard.fullReals t) else none) := by
+  rw [predicates_eq, reals_eq, staged_eq]
 
 private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String) : Json := Id.run do
   let blocked := fun phase err =>
     let diagnostic := failure phase err
-    Json.mkObj [("plain", diagnostic), ("library", diagnostic), ("standard", diagnostic)]
+    Json.mkObj [("plain", diagnostic), ("library", diagnostic), ("standard", diagnostic), ("logical", diagnostic)]
   let mut files := []
   for path in paths do
     match corpus.lookup path with
@@ -94,20 +157,20 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
-  let (stage, checked) := staged target files
-  let standard := match checked with
+  let report := fun q rr =>
+    let (stage, result) := staged target files q rr
+    match result with
     | .error e => failure stage e
-    | .ok ⟨_, b⟩ => outcome root (.ok b)
+    | .ok ⟨_, b⟩ => outcome root (.ok b) q.isNone
+  let rr := if hasNum files then some (reals target) else none
+  let logical := (report (some predicates) rr).mergeObj (Json.mkObj [("mathematicalReals", toJson rr.isSome)])
+  let standard := Json.mkObj [("standard", report none none), ("logical", logical)]
   if let .error e := validateInputs files then
-    return (blocked "inputs" e).mergeObj (Json.mkObj [("standard", standard)])
-  return Json.mkObj [
+    return (blocked "inputs" e).mergeObj standard
+  return standard.mergeObj <| Json.mkObj [
     ("plain", outcome root (linkFiles target files)),
-    ("standard", standard),
     ("library", outcome root (linkFilesWith (Library.Adapter.rules target .unit)
       (Scalar.types .unit) (Library.Adapter.standard target .unit) files))]
-
-private def kind : Surface.ClaimKind → String
-  | .assertion => "assert" | .theorem => "theorem" | .lemma => "lemma"
 
 private def boundNames (t : Surface.Target) (d : Surface.Decl) : List String :=
   if active t d.val then
@@ -148,14 +211,6 @@ private partial def inventory (t : Surface.Target) (scope : Key) (ds : List Surf
     | _ => pure ()
   return rows.toList
 
-private def typeText : Core.Ty 0 → String
-  | .bool => "bool"
-  | .nat => "nat"
-  | .named c _ _ => String.intercalate "." (c.modulePath ++ [c.name])
-  | .list t => "list " ++ typeText t
-  | .arr a b => typeText a ++ " -> " ++ typeText b
-  | _ => panic! "unexpected scalar scheme"
-
 private def profile (t : Surface.Target) (f : Surface.File) : Json :=
   if f.filename == "library/bool.lem" then
     match Boolean.load t f with
@@ -169,10 +224,12 @@ private def profile (t : Surface.Target) (f : Surface.File) : Json :=
     | .error e => failure "equation" e
     | .ok b => Json.mkObj [("equation", toJson op.key),
         ("obligations", toJson (b.obligations.map (·.span.start.line)))]
+  else if f.filename == "real_slice/num.lem" then
+    toJson ((reals t .unit).val.map fun e => (e.key, typeText [] e.ty))
   else Json.null
 
 private def record (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
-  let paths := closure corpus path
+  let paths := sourceClosure corpus path
   let target := fun t =>
     let result := link corpus t path paths
     match r with
@@ -189,7 +246,7 @@ public def main (args : List String) : IO Unit := do
   let corpus ← paths.mapM fun (path : String) => do
     let text ← IO.FS.readFile (System.FilePath.mk dir / path)
     return (path, Surface.parseFileNamed path text)
-  IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText e.ty))).compress
+  IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText [] e.ty))).compress
   let tasks := corpus.toArray.map fun (path, r) =>
     Task.spawn fun _ => (record corpus path r).compress
   for task in tasks do IO.println task.get

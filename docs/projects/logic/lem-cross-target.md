@@ -125,6 +125,30 @@ constraints in a body such as `let {isabelle} foo x = true`. Standard
 infers the branches independently. The joint policy rejects mismatched
 prefixes in that case. Declare a common `val` to fix their order.
 
+### Tuple arity
+
+At an ordinary signed key the [grouping check][grouping] can distinguish
+source types with identical Core carriers. For example, both branches
+below retain a list of triples.
+
+```lem
+val flags : list (bool * bool * bool)
+let {hol} flags = [(true, true, true)]
+let {isabelle} flags = [(true, false, true)]
+```
+
+Writing `(true, (false, true))` in the last line gives an arity error.
+Using pairs of pairs in *both* bodies and writing
+`list (bool * (bool * bool))` in the specification also works.
+
+When the selection differs and the common plain type is ambiguous,
+`Linked.grouped` recovers two signed jobs at the same canonical key
+and a single binding with their scheme and source grouping. Each job
+retains that binding in its frozen namespace. The
+[expression reader][group-reader] verifies each original right-hand
+side without a grouping hint. The [kernel example][tests] checks the
+joint link and recovers three immediate components in the list element.
+
 ### Unavailable names and representations
 
 Two checks apply even without a runtime implementation.
@@ -332,9 +356,10 @@ developments intact and gives no end-to-end claim about emission.
 - [Profile equality][signatures] compares lowered schemes and numerical
   families. The two typed logs supply the retained class constraints separately.
   These checks do not invert erasure.
-  The checker conservatively rejects right-nested products anywhere in
-  plain types at a shared key if the two selections disagree on whether
-  to use the declaration. Flat triples and nested pairs can erase alike.
+  Right-nested products in plain types at shared, differently selected
+  declarations require the paired evidence above. This can reject
+  valid source, for example with unsigned bindings, class or numeric
+  parameters, an adapter installation or an unsupported expression.
   One declaration selected by both targets does not trigger this check.
   Scope checks can be stricter than necessary for unused names.
   The pairwise scans are intended for development-sized batches.
@@ -384,6 +409,8 @@ memory than the ordinary replay. It leaves the repository unchanged.
 [inventory]: ../../../Silmaril/Logic/Lem/CrossTarget/Source.lean
 [signatures]: ../../../Silmaril/Logic/Lem/CrossTarget/Signature.lean
 [qualification]: ../../../Silmaril/Logic/Lem/CrossTarget/Qualification.lean
+[grouping]: ../../../Silmaril/Logic/Lem/CrossTarget/Grouping.lean
+[group-reader]: lem-elaboration.md#grouping-across-files-and-callbacks
 [subset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L611-L620
 [availability]: ../../../Silmaril/Logic/Lem/CrossTarget/Availability.lean
 [absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean

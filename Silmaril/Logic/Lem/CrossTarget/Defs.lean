@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Grouping
 public import Silmaril.Logic.Lem.CrossTarget.Identity
 public import Silmaril.Logic.Lem.CrossTarget.Qualification
 
@@ -31,7 +32,7 @@ structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabell
   source : Audit manual [] (rows h i)
   qualified : QualifiedMatch h i
   typed : ∀ s ∈ rows h i, Typed s (profile (world h) s.key) (profile (world i) s.key)
-    (((qualifications h).lookup s.key).map Qualification.plain)
+    (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)
   installed : ∀ j ∈ jobs h ++ jobs i, ∀ k ∈ published j,
     Compatible (profile (world h) k) (profile (world i) k)
   publicScope : sameScope (exports h) (exports i)
@@ -59,7 +60,7 @@ def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (ma
   let qualified ← checkQualifications h i sites
   let qs := qualifications h
   let typed ← checkAll (fun s => checkTyped s (profile a s.key) (profile b s.key)
-    ((qs.lookup s.key).map Qualification.plain)) sites
+    ((qs.lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)) sites
   let hs := jobs h
   let is := jobs i
   let owners ← checkAll (checkOwner as) (hs ++ is)

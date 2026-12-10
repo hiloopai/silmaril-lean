@@ -140,7 +140,7 @@ end
     print("Isabelle2026 proved 369 closed assertions without oracles.")
 
 
-def lean(src, tmp, powers):
+def lean(src, tmp, options):
     """Typecheck original sites. Mathematical operations have no evaluator."""
     lib = src / "library"
     check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
@@ -151,7 +151,7 @@ def lean(src, tmp, powers):
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
     subprocess.run([*run, "-o", out, here / "Logical.lean"], cwd=repo, check=True)
     search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
-    subprocess.run([*run, "--run", here / "Link.lean", lib, *powers], cwd=repo,
+    subprocess.run([*run, "--run", here / "Link.lean", lib, *options], cwd=repo,
                    env=dict(os.environ, LEAN_PATH=search), check=True)
 
 
@@ -159,18 +159,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
     parser.add_argument("target", choices=[*GENERATED, "lean"])
-    parser.add_argument("--powers", nargs="+", default=[],
+    parser.add_argument("--focus", action="store_true",
+                        help="check power declarations, selected printers and downstream assertions in Lean")
+    parser.add_argument("--powers", nargs="*",
                         choices=["gen_pow_aux", "rationalPowInteger", "realPowInteger"],
-                        help="also check these recursive definitions and their dependants in Lean")
+                        help="select recursive groups for the Lean replay (default: gen_pow_aux)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
-    if args.powers and args.target != "lean":
-        parser.error("--powers applies only to the Lean replay")
+    if args.target != "lean" and (args.powers is not None or args.focus):
+        parser.error("--powers and --focus apply only to the Lean replay")
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
         if args.target == "lean":
-            lean(args.lem.resolve(), Path(tmp), args.powers)
+            powers = ["gen_pow_aux"] if args.powers is None else args.powers
+            lean(args.lem.resolve(), Path(tmp), powers + (["--focus"] if args.focus else []))
             return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)

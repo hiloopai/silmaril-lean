@@ -13,8 +13,15 @@ variable {F G : Fragment} {n : Nat} {ls : List String} {ns : Namespace}
 theorem Sites_unique (a : Sites ns ls Γ e t xs) (b : Sites ns ls Γ e t ys) : xs = ys := by
   induction a generalizing ys <;> cases b <;> grind
 
+private theorem strip_map (f : Hom F G) {d} (k : Nat) (t : Linked F n d) :
+    stripArgs k (t.map f) = (stripArgs k t).map (Linked.map f) := by
+  induction k generalizing t with
+  | zero => rfl
+  | succ k ih => cases t <;> simp only [Linked.map, stripArgs, ih, Option.map_none]
+
 theorem Sites_map (f : Hom F G) (h : Sites ns ls Γ e t xs) : Sites ns ls Γ e (t.map f) xs := by
   induction h <;> try simp only [Linked.map]
+  case row h _ _ ih ik => exact .row (by rw [strip_map, h]; rfl) ih ik
   all_goals constructor <;> assumption
 
 theorem Safe_every (ok : Safe rs ns ls Γ e t) (h : Sites ns ls Γ e t xs) :

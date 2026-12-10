@@ -66,6 +66,42 @@ Proof
   Cases_on `bit$BIT (j+lo) n` >> fs[] >> `0 < dimindex (:'b)` by simp[] >> decide_tac
 QED
 
+Theorem update_bit:
+  j < dimindex (:'a) ==>
+  (word_bit j (bit_field_insert hi lo (y:'b word) (x:'a word)) <=>
+    if lo <= j /\ j <= hi then y ' (j-lo) else word_bit j x)
+Proof
+  strip_tac >>
+  asm_simp_tac (srw_ss() ++ fcpLib.FCP_ss ++ ARITH_ss)
+    [word_bit_def, bit_field_insert_def, word_modify_def]
+QED
+
+(* Testing the selected coordinate against the zero word shows it is visible. *)
+Theorem index_representative:
+  !k. ?j. j < dimindex (:'b) /\
+    (finite_index k : 'b finite_image) = finite_index j
+Proof
+  gen_tac >> CCONTR_TAC >> fs[] >>
+  `(mk_cart (\i. finite_index k = i) : 'b word) = mk_cart (\i. F)` by
+    (once_rewrite_tac [fcpTheory.CART_EQ] >> rw [fcpTheory.fcp_index, SIMP_RULE std_ss [] fcpTheory.cart_tybij] >>
+     metis_tac[]) >>
+  pop_assum (mp_tac o AP_TERM “\x:'b word. x ' k”) >>
+  simp[fcpTheory.fcp_index, SIMP_RULE std_ss [] fcpTheory.cart_tybij]
+QED
+
+Theorem coordinate:
+  !k. ?j. j < dimindex (:'b) /\ !(y:'b word). y ' k = word_bit j y
+Proof
+  gen_tac >> mp_tac (Q.SPEC `k` index_representative) >>
+  strip_tac >> qexists_tac `j` >> simp[word_bit_def, fcpTheory.fcp_index]
+QED
+
+Theorem narrow_update:
+  bit_field_insert 1 0 (255w : word8) (0w : word8) = 3w
+Proof
+  EVAL_TAC
+QED
+
 Theorem casts:
   (w2w (x:'a word) : 'b word) = n2w (w2n x) /\
   (sw2sw x : 'b word) = i2w (w2i x)
@@ -318,7 +354,7 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
   signed_roundtrip, unbounded, write_zero, signed_division, narrow_field,
-  bits_length, list_roundtrip, extract_bit, casts]
+  bits_length, list_roundtrip, extract_bit, casts, update_bit, coordinate, narrow_update]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws

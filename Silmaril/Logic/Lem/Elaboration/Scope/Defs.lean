@@ -252,12 +252,14 @@ def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature)
 def promisedKey (s : Scope) (x : String) : Option Shape.Binding :=
   if (s.pending.lookup x).isSome then s.pendingKeys.lookup x else none
 
-def bind (s : Scope) (x : String) : Scope :=
-  s.advance {s.publish (.table [] [(x, s.key x)] [] {schemeKeys := [(s.key x, s.promisedKey x)]}) with
+def bindKey (s : Scope) (x : String) (key : Option Shape.Binding) : Scope :=
+  s.advance {s.publish (.table [] [(x, s.key x)] [] {schemeKeys := [(s.key x, key)]}) with
     pendingKeys := s.pendingKeys.filter (fun e => e.1 != x)
     defined := x :: s.defined
     pendingTypes := s.pendingTypes.filter (fun e => e.1 != x)
     pending := s.pending.filter (fun e => e.1 != x)}
+
+def bind (s : Scope) (x : String) : Scope := s.bindKey x (s.promisedKey x)
 
 def useModules (s : Scope) (a : Surface.ModuleAction) (ms : List Namespace) : Scope :=
   let next := match a with
