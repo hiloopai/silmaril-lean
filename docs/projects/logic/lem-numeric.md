@@ -101,7 +101,7 @@ The theorems are in `Numeric.Adapter`.
   that constructor. It identifies the Core type and the curried tagged
   injection at the client's exact sizes and type arguments.
 
-The [two-file tests](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Tests.lean)
+The [file tests](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Tests.lean)
 specialize a symbolic constructor through a reordered type alias. A later
 `open` shadows both the type and constructor. A parsed pattern unpacks
 the original value, including one constructed through an explicit typed
@@ -155,16 +155,52 @@ module or ASCII alias. Use `linkAfter` to continue a certified development.
 and ordinary type arguments, and the expected Core type. `Imported.denotes`
 certifies the value at those exact arguments. `Imported.atKey` identifies
 this value in a retained carrier model for any family at the resolved key.
-This handles a
-parameter that is absent from the type, such as the index in a polymorphic
+This handles a parameter absent from the type, such as the index in a polymorphic
 `nth`. The ordinary Core table has no distinguished default instance.
 
+### Explicit family imports
+
 The [import laws](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
-identify the canonical symbol and admitted assignment of a call.
+characterize both acceptance and rejection of `Numeric.Adapter.specialize`.
+In any policy including the numeric rules, `specialize_iff` gives three
+necessary and sufficient conditions.
+
+1. The public spelling resolves to a canonical key.
+2. `World.familyAt` contains a family at that key.
+3. Its [shared profile](../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean)
+   satisfies `InstanceType`. Both argument counts agree, all ranges hold,
+   and erasing lengths then substituting types gives the requested Core type.
+
+`specialize_at` takes a resolved key and installed family.
+`specialize_pending` uses a linked installation job with
+`Publication.pendingFamily` and a spelling of that key. The linker
+guarantees discharge at the registered profile. `specialize_after` takes
+an earlier typed import, a conservative extension and two spellings of the
+same key. The later import succeeds with the same arguments and value.
+These laws concern the explicit **Core** type. Search for missing arguments
+or class dictionaries has separate obligations.
+
+For example, the file tests use the following abbreviation and signature.
+
+```lem
+type access ''i 'b ''n 'a = vector 'a (''i + ''n) -> 'b -> 'a
+val nth [`pick`] : forall 'x ''i 'y ''n. ''n >= 1 => access ''i 'y ''n 'x
+let nth v ignored = v.[''i]
+```
+
+With types `[bool, nat]` and sizes `[0, 2]` or `[1, 1]`, the Core type
+is `vector bool 2 -> nat -> bool` in both cases. The same input vector
+`[|false;true|]` yields different elements. The tests shadow `access`
+between the signature and definition and re-export `pick` in a later file.
+Swapping the type arguments or supplying sizes `[2, 0]` fails.
+
 For a development under the numeric policy, `linked_definition` recovers
 the active source and final binding from an installation job, and
 `linked_spec` recovers a visible specification and matching final profile
-from the declaration metadata. For a union policy, use the corresponding
+from `Build.familySpec`. Given this metadata and a public spelling,
+`specialize_source` characterizes every named assignment by the original
+source ranges and the instantiated lexical type. For a union policy,
+use `instanceType_source` with the corresponding
 component's declaration evidence. Inclusion lets a component submit its
 rules but does not attribute every installation to it.
 `Defines.later` transports the original binding and its interpretation
@@ -207,9 +243,10 @@ to ordinary dispatch. The class and mixed components project their own
 typed notes. The numeric component supplies the vector primitives. Keep
 these projections when calling `linkAfter`. The
 [integration test](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Integration.lean)
-extends `Standard.Prepared.expressions` on the prepared datatype carriers.
-The default `Standard.linkSources` policy needs a corresponding extension
-and a case for the new declaration rule in its family ownership theorem.
+runs [`Standard.linkSources`](lem-standard.md) on the prepared datatype carriers.
+`Standard.Linked.specialize` rejects keys with hidden dictionaries, including
+their aliases. Use `Linked.specializeQualified` to request their plain source
+type and `Linked.qualifiedNumeric` to recover their binding rule.
 
 The lexical `val` fixes the class identities, parameter order, ranges and
 symbolic type. The public family takes dictionaries in the written order.
@@ -325,6 +362,7 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeri
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 python3 -B tests/lem/numeric.py
@@ -357,7 +395,8 @@ the other backends or an external prover.
 
 The same replay runs all 22 assertions in [`Bool`][bool] and imports the
 [`Eq` declaration and Boolean instance][basic] from `Basic_classes`
-on both prover targets. It checks the quoted declaration bodies against
+on both prover targets through `Standard.linkSources` and `Standard.linkAfter`.
+It checks the quoted declaration bodies against
 the pin and compares [six clients](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Tests.lean)
 with Lem's identity backend using its complete library. Four decisions
 agree. Lem accepts the unsafe weak index bound and rejects forwarding
