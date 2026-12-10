@@ -113,6 +113,9 @@ public import Silmaril.Semantics.StreamMonitors.Thms
 public import Silmaril.Semantics.StreamAcceptors.Thms
 public import Silmaril.Semantics.Tokens.Thms
 public import Silmaril.Semantics.StreamBounds.Thms
+public import Silmaril.Semantics.Evaluator.Thms
+public import Silmaril.Semantics.Evaluator.Examples
+public import Silmaril.Semantics.Evaluator.UB.Thms
 public import Silmaril.SSA.Isotope.Institution.Thms
 public import Silmaril.SSA.Isotope.Bridge.Thms
 public import Silmaril.SSA.Isotope.Bridge.Categorical.Thms
