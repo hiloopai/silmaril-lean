@@ -54,4 +54,12 @@ theorem advance_equation (linear entry result fault : Object) (ctrl : Control) :
       eval check walk Source.nextCallFormals Source.nextCall (by rfl)
         ![linear, entry, result, fault, ctrl 0, ctrl 1, ctrl 2, ctrl 3, ctrl 4, ctrl 5, ctrl 6, ctrl 7] := rfl
 
+/-- With a NIL MV-NTH 0 of the permission result, the next call receives the entry fields. -/
+theorem advance_of_nil (linear entry result fault : Object) (ctrl : Control)
+    (h : (integer 0).mvNth result = nil) :
+    advance walk linear entry result fault ctrl =
+      walk ![linear, tableBase entry, field 1 2 entry, field 1 1 entry, field 1 63 entry,
+        ctrl 0, ctrl 1, ctrl 2, ctrl 3, ctrl 4, ctrl 5, ctrl 6, ctrl 7, (integer 2).mvNth result] :=
+  ite_eq_left h
+
 end Silmaril.Logic.ACL2.X86Run.WithStep.Pml4EntryFields
