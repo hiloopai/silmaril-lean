@@ -24,8 +24,8 @@ b5e0e23788e0115a71766fbdd22d91381445e4aeec8973878d0135e2f3b6b287  Silmaril/Proof
 05a466ad5f75d1e53f78cada5beb85dc2052e81c5282bfe65dd57607ac69381a  tools/ghidra-varint/vex-ghidra/requirements.txt
 ad0ad5af48523fcbbcde03b152208940ea88c3f8c7c93678c41220cd251c812a  tools/ghidra-varint/vex-ghidra/export_vex.py
 c2406629a939ded8a293c54314b2304efd375beffc2770194e66000f2f073304  tools/ghidra-varint/vex-ghidra/validate_pyvex.py
-45b1f68846fc3d2961857376c10b124e1728f00d2c6c76c21c95231fdf154a49  tools/ghidra-varint/vex-ghidra/check.sh
-53cd394eb247593e69aafbc1c92f6ad6fd1ad22d1f5ab22963a483a39baaf8e7  tools/ghidra-varint/vex-ghidra/README.md
+4e6b7e6d449f5bd0a569775a741dfbfa7d44ad1349d89859a3a61c377dd7fb4a  tools/ghidra-varint/vex-ghidra/check.sh
+1827218adc3d89e7ec95351c4cfd939c2f9ef1c8d61bd7f3fd1b792eb67adf1e  tools/ghidra-varint/vex-ghidra/README.md
 54a5fd3919f63f90f3a5dc668578e00fc158174a3cca55fe72fd6fd1f1eacf3c  tools/ghidra-varint/vex-ghidra/length-oracle/lakefile.toml
 029053d524a729fc12b2fda678cd46aeb7a37ed5e794966ec88590ccbefe7191  tools/ghidra-varint/vex-ghidra/length-oracle/lake-manifest.json
 a693859f7fbda51371dd7f1c68c2d176f8161ff4bb2d64c5bf6bdff7b281e500  tools/ghidra-varint/vex-ghidra/length-oracle/LengthOracleOverlay.lean
@@ -33,4 +33,4 @@ a693859f7fbda51371dd7f1c68c2d176f8161ff4bb2d64c5bf6bdff7b281e500  tools/ghidra-v
 d384024429bc174ddb94660b7f56bd20553dfa5b8bc66de1d276b6288befbd47  tools/ghidra-varint/vex-ghidra/codec-oracle/lakefile.toml
 697619de9044386df43432eae3a68a8ca39efe6782d64787b65a3625c897654a  tools/ghidra-varint/vex-ghidra/codec-oracle/lake-manifest.json
 fef05c87700c515b9495e9549e0b5c59dbe7eb9a3e07e90c1a71b8d20994a7d6  tools/ghidra-varint/vex-ghidra/codec-oracle/CodecOracleOverlay.lean
-25d32938f499df7f3aaccea6bc7931f09dbc020c1c0dc0f64512d6693a36b6b8  tools/ghidra-varint/vex-ghidra/codec-oracle/Checks.lean
+4a4742649ea2ce1c000da96a08909f5927333a6657d6a5ad58bfbf75d67a864d  tools/ghidra-varint/vex-ghidra/codec-oracle/Checks.lean

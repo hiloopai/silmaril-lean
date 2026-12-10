@@ -11,7 +11,7 @@ Audit the public theorem boundary in [`Silmaril/Machine/Ghidra/Varint/VexGhidra/
 
 | Artifact / Entry | Directions Proved | Public Theorems |
 | --- | --- | --- |
-| `sqlite3VarintLen` (entry PC `0`, all `UInt64`, opaque caller `σ`) | Raw VEX (5 blocks), Raw Ghidra (10 instrs), `G → V` (10 blocks), `V → G` (5 packets / 6 instrs), `V → G → V` (exact `IMark`s), `G → V → G` (exact `IMark`s) | `length_checked_all_six_agree`, `length_vexToGhidra_checked_preserves_ok`, `length_ghidraToVex_checked_iff`, `length_packetsToVex_checked_preserves_ok`, `length_packetsToVex_checked_reflects_ok` |
+| `sqlite3VarintLen` (entry PC `0`, all `UInt64`, opaque caller `σ`) | Raw VEX (5 blocks), Raw Ghidra (10 instrs), `G → V` (10 blocks), `V → G` (5 packets / 5 instrs), `V → G → V` (5 blocks, exact `IMark`s), `G → V → G` (10 packets / 10 instrs, exact `IMark`s) | `length_checked_all_six_agree`, `length_vexToGhidra_checked_preserves_ok`, `length_ghidraToVex_checked_iff`, `length_packetsToVex_checked_preserves_ok`, `length_packetsToVex_checked_reflects_ok` |
 | `sqlite3PutVarint` / `sqlite3GetVarint` short paths (`put`: `x < 16384`; `get`: 1-byte / 2-byte `Short.shortInput`) | Raw Ghidra `Codec.code` (194 instrs), Real short VEX (9 blocks), `G → V` (194 blocks), `V → G` (9 packets / 13 instrs), `V → G → V` (9 blocks, exact `IMark`s), `G → V → G` (194 packets, exact `IMark`s) | `codec_checked_short_all_six_agree`, `codec_vexToGhidra_checked_preserves_ok`, `codec_ghidraToVex_checked_iff`, `codec_packetsToVex_checked_preserves_ok`, `codec_packetsToVex_checked_reflects_ok` |
 | Full `Codec.code` (all 194 instrs, all 3 entries `put`, `helper`, `get`) | `G → V` (preservation + reflection), `G → V → G` (source-success preservation + exact single-instruction `IMark`s) | `codec_full_ghidraToVex_checked_iff`, `codec_full_roundTrip_GVG_preserves_ok` |
 | Multi-call Monotonicity / Refinement / Composition (`#10174`) | All 5 concrete bridge machines (`VexRaw`, `G → V`, `V → G`, `V → G → V`, `G → V → G`) over `SucceededOn` programs, `Monotonicity.mix w x`, and strict refinement witnesses on inhabited `mixReady` | `mixReady_inhabited`, `bridge_monotonicity_refinement_and_mix` |
@@ -67,9 +67,15 @@ Both overlays live in standalone Lake packages without modifying core oracle mod
 
 ## Deterministic Replay
 
+Create an isolated virtualenv with the hash-pinned `pyvex` dependencies in [`requirements.txt`](requirements.txt), then pass its interpreter explicitly via `VEX_PYTHON`:
+
 ```bash
-tools/ghidra-varint/vex-ghidra/check.sh
+python3 -m venv .venv-vex
+.venv-vex/bin/pip install --require-hashes -r tools/ghidra-varint/vex-ghidra/requirements.txt
+VEX_PYTHON=.venv-vex/bin/python tools/ghidra-varint/vex-ghidra/check.sh
 ```
+
+If `VEX_PYTHON` is unset, `check.sh` uses `python3` from `PATH` (it never auto-discovers temporary environments). Pass `--skip-pyvex` to run steps 1–6 using Lean only without installing `pyvex`.
 
 Verifies:
 1. SHA-256 provenance manifest (`PROVENANCE.sha256`).

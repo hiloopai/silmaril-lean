@@ -18,7 +18,7 @@ Kernel-checked controls verifying:
    `AdmitsCodecBridge` and concretely witnessed to diverge from `CodecOracle.invoke` at
    `put 128` on `CodecOracle.witness`.
 3. Honest scope boundary: non-short `put 16384` (helper path) is rejected by `CodecOracle.select`
-   and outside the 9-block short VEX codec (`Vex.invokeCodec` hits `.missingBlock 0`).
+   and outside the 9-block short VEX codec (`Vex.invokeCodec` hits `.badPC 0`).
 4. Transitive axiom audit: all exported overlay theorems depend exclusively on
    `[propext, Classical.choice, Quot.sound]`.
 -/

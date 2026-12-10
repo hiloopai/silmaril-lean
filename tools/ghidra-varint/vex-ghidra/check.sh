@@ -26,11 +26,11 @@ done
 
 PYTHON_BIN="${VEX_PYTHON:-}"
 if [[ -z "${PYTHON_BIN}" ]]; then
-  if [[ -x "/tmp/vex-env-313/bin/python" ]]; then
-    PYTHON_BIN="/tmp/vex-env-313/bin/python"
-  else
-    PYTHON_BIN="$(command -v python3)"
-  fi
+  PYTHON_BIN="$(command -v python3)"
+fi
+if [[ ! -x "${PYTHON_BIN}" ]]; then
+  echo "ERROR: Python interpreter not executable: ${PYTHON_BIN}" >&2
+  exit 1
 fi
 
 echo "==> [1/7] SHA-256 provenance manifest check"
