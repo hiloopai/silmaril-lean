@@ -276,13 +276,23 @@ def compiled_libraries():
     return ["--load-dynlib=" + json.loads(path) for path in paths]
 
 
+def driver_environment(work):
+    """Use the same certified logical supplies as the numerical replay."""
+    module = Path("tests/lem/library/numbers/Logical.lean")
+    output = work / module.with_suffix(".olean")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "-o", output, module)
+    search = os.pathsep.join(filter(None, [str(work), os.getenv("LEAN_PATH")]))
+    return dict(os.environ, LEAN_PATH=search)
+
+
 def audit(src, work, jobs, compiled=False, logical_prefix=False):
     revision = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     roots = inputs(src, work)
     libraries = compiled_libraries() if compiled else []
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *libraries,
-                 "--run", HERE / "Coverage.lean", src, *roots)
+                 "--run", HERE / "Coverage.lean", src, *roots, env=driver_environment(work))
     catalog, *rows = map(json.loads, output.splitlines())
     if [r["path"] for r in rows] != list(roots) or len(catalog) != 37:
         raise SystemExit("incomplete Lean audit")
