@@ -1,5 +1,20 @@
 # When λRTL normalization preserves meaning
 
+Normalization gives inverse institution comorphisms after identifying
+programs by their observable behavior. The inverse depends on the
+presentation of λSSA.
+
+| Programs | Normalization | Domain of the inverse |
+| --- | --- | --- |
+| [Named acyclic and structured regions](rtl-ssa-version-equivalence.md) | Version registers and pack live-ins at recursive handlers | Scoped lexical meanings at common inputs |
+| [Named cyclic tables](#named-cyclic-control-flow) | Version registers and pass packets on internal jumps | All packet-scoped lexical classes with version-zero input |
+| [Positional Isotope λSSA](rtl-ssa-positional.md) | Version, elaborate and typecheck a table at a fixed interface | The observational image of admitted sources |
+
+The named inverses use fresh registers. The image inverse for positional
+tables needs no infinite name supply. See [relational semantics](#relational-semantics-of-recursion)
+for the least-solution theorem and [ordered logs](#positional-arrows-and-ordered-logs)
+for the connection to Isotope's independent evaluator.
+
 ## Named cyclic control flow
 
 Fix register and label types `V` and `K` with decidable equality, a value
@@ -195,3 +210,70 @@ source machine. It plays no role in these normalization proofs.
 ```sh
 lake build --wfail +Silmaril.SSA.LambdaRTL.CFG.Cyclic.Adequacy.Institution.Comorphisms.Thms
 ```
+
+## Positional arrows and ordered logs
+
+The [positional institution](rtl-ssa-positional.md) fixes typed capture slots
+and an ordered list of external labels. Its signatures and model reducts
+preserve primitive types and bottom effects. For admitted sources, the
+denotational normalization isomorphism factors through named versioning
+and elaboration. It targets the **observational image** of the compiler.
+If an exit name occurs twice, first-match lookup cannot reach the second
+position. A typed Isotope table can return there. The
+[separation theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Normalization/Examples/Thms.lean)
+excludes even a source with the same meaning in every model.
+
+### Comparing observations across the two interfaces
+
+For any faithful finite-trace interpretation and two admitted sources,
+[`arrow_eq_iff_paths`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Institution/Thms.lean)
+characterizes **equality of the native categorical arrows** in a compatible
+Kleisli model. It is equivalent to equality of the two sets of finite
+source observations at every typed input and initial external state.
+Source paths report the external position and payload. This equivalence
+does not decide program equality algorithmically. The source observation
+is restricted to the interface's typed inputs. The
+named square ranges over all common stores.
+
+The [primitive adequacy theorems](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Thms.lean)
+also apply outside the institutional comparison.
+
+* `compile_state_iff` and `compile_log_iff` relate the single-request
+  mutable machine to Isotope's independent inductive `Region.Eval` on the
+  compiled table. Successful elaboration and input agreement suffice.
+* `denote_embedded_iff` identifies the encoded output of an arbitrary
+  typed region's arrow with `Region.Eval` whenever primitive computations
+  embed into stateful powersets preserving pure, bind and iteration.
+  This covers nested recursive regions without any provenance premise.
+  Model compatibility relates typed and erased primitives.
+* For `WriterT W SetM`, the [primitive relation](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Defs.lean)
+  chooses a reply and a log fragment. The positional evaluator appends the
+  fragment to its state. `prefix_iff` works from any initial log. Starting
+  at the identity recovers the entire ordered log, even for monoids
+  without cancellation. `denote_log_iff` proves both directions for the
+  typed arrow.
+
+[`square_coIns` and `stateSquare_coIns`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Institution/Thms.lean)
+package the writer and stateful powerset squares as equal composites of
+isomorphisms in `CoIns`. For writer powersets, the top left collects named
+primitive paths and the top right collects actual positional deductions.
+The lower corners are the independent block and arrow denotations.
+`source_adequacy` identifies the left observation with the least solution.
+The bottom isomorphism and the signature maps come from the positional
+institution. All comparisons can examine the entire computation.
+
+A bind-absorbing polymorphic failure must map to the empty relation in
+stateful powersets. `no_embedding` rules out that faithful interpretation
+when two such failures are distinguishable. The successful-path comparison
+does not account for infinite traces or logs on blocked paths.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.SSA.Isotope.Bridge.NamedFlat.TraceAdequacy.Examples.Thms
+```
+
+The [exact trace example](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Examples/Thms.lean)
+uses the admitted poll loop and a free monoid. Its finite log is exactly
+`k` back edges followed by one stop. The bit is initially clear, and
+set on the first back edge. Every `k` is possible. The reversed two-event
+log is impossible. This description holds for the source least solution,
+the positional evaluator and the typed positional arrow.
