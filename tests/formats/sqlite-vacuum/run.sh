@@ -377,4 +377,5 @@ grep -q "sidecar" "$scratch/sidecar.err"
 
 python3 tests/formats/sqlite-vacuum/deep.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/catalog.py "$shell" "$lean_exe" "$scratch"
+python3 tests/formats/sqlite-vacuum/sql.py "$shell" "$lean_exe" "$scratch"
 echo "sqlite-vacuum regression ok"

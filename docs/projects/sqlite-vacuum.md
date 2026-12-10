@@ -26,7 +26,7 @@ See `sqlite3Vacuum`, `sqlite3RunVacuum` and `xferOptimization`.
 
 | SQL or environment boundary | SQLite behavior | Native scope |
 | --- | --- | --- |
-| Statement | Defaults to main, resolves attached names, skips temp, evaluates INTO as text | Plain paths only |
+| Statement | Defaults to main, resolves attached names, skips temp, evaluates INTO as text | One statement on named snapshots, plain paths only |
 | Connection | Requires autocommit and no other active statements. DDL replay can require registered functions, modules and collations | No DDL replay or environment checks |
 | In-place | Rebuilds through a transaction on the source. Unindexed implicit rowids can change | Refused |
 | INTO | Reads a consistent snapshot. Accepts absent or empty targets. Output sync depends on pager settings | Immutable rollback snapshot only, no locking or durable sync |
@@ -84,3 +84,23 @@ and R above 32 the actual size becomes 1024, following
 `sqlite3BtreeSetPageSize`. Tree layout and spill use the usable size.
 Nonzero input tails are refused because extensions may store metadata there.
 These options do not implement URI parsing or connection PRAGMA state.
+
+## SQL on named snapshots
+
+```sh
+.lake/build/bin/sqlite_vacuum_lean sql main.db --attach aux other.db \
+    --bind compact.db 'VACUUM aux INTO ?1;'
+```
+
+The driver reuses the session's comment handling, framing and name
+parser. It consumes exactly one statement. The filename may be a
+single-quoted string, text bound to `?1`, or a concatenation of those
+terms. Names resolve case-insensitively. Omission selects main. Temp
+is a no-op, even with an unbound parameter. As in SQLite, SQL INTO
+admits an empty existing file. It still applies the driver's alias and
+sidecar restrictions to every supplied path.
+
+The caller supplies the names of closed snapshots. There is no live
+ATTACH, active transaction, SQL expression evaluator, DDL replay or
+pager on this path. A batch is refused before any output is opened.
+Plain VACUUM on a persistent schema is refused.
