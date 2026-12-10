@@ -95,19 +95,7 @@ theorem length_checked_all_six_agree :
         Vex.runLength gVex budget x caller = .ok (measured x, caller) ∧
         Vex.runLength vgv 13 x caller = .ok (measured x, caller) ∧
         runGhidraLength (lengthPacketsToInstrs gvg) (budget + 1) x caller = .ok (measured x, caller) :=
-  ⟨Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthFixtureAsVex,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.vexLengthFixtureAsPackets,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.lengthRoundTripVGV,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.lengthRoundTripGVGPackets,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthFixture_to_vex_ok,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.vexLengthFixture_to_packets_ok,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.lengthRoundTrip_VGV_ok,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.lengthRoundTrip_GVG_ok,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.lengthRoundTrip_VGV_exact_marks,
-   Proofs.Machine.Ghidra.Varint.VexGhidra.lengthRoundTrip_GVG_exact_marks,
-   fun x caller => by
-     have h := Proofs.Machine.Ghidra.Varint.VexGhidra.length_bidirectional_all_agree x caller
-     exact h⟩
+  Proofs.Machine.Ghidra.Varint.VexGhidra.length_checked_all_six_agree
 
 /-- Checked whole-program `V → G` source-success preservation at length entry PC `0`
 (preserves successful source VEX runs; does NOT claim arbitrary fault reflection). -/
@@ -127,10 +115,7 @@ theorem length_ghidraToVex_checked_iff {prog : List Instr} {blocks : List Vex.Ra
     Vex.runLength blocks fuel x caller = .ok (res, caller) ↔
     ∃ r, execute prog fuel 0 { rdi := x.toNat } = .ok r ∧
       (r.rax % modulus 4).toUInt64 = res :=
-  ⟨fun hv => let ⟨_, r, hex, hrax⟩ :=
-      Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthToVex_reflects_ok htr hv
-      ⟨r, hex, hrax.symm⟩,
-   fun ⟨_, hex, hrax⟩ => hrax ▸ Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthToVex_preserves_ok htr caller hex⟩
+  Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthToVex_checked_iff htr
 
 /-- Checked whole-program packet `G → V` preservation at length entry PC `0`. -/
 theorem length_packetsToVex_checked_preserves_ok {pkts : List LengthBlockPacket}
@@ -151,9 +136,7 @@ theorem length_packetsToVex_checked_reflects_ok {pkts : List LengthBlockPacket}
     (hv : Vex.runLength blocks fuelV x caller = .ok (res, caller)) :
     ∃ r, execute (lengthPacketsToInstrs pkts) fuelG 0 { rdi := x.toNat } = .ok r ∧
       (r.rax % modulus 4).toUInt64 = res :=
-  let ⟨_, r, hex, hrax⟩ :=
-    Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthPacketsToVex_reflects_ok htr hfuel hv
-  ⟨r, hex, hrax.symm⟩
+  Proofs.Machine.Ghidra.Varint.VexGhidra.ghidraLengthPacketsToVex_checked_reflects_ok htr hfuel hv
 
 /-! ## 2. Codec (`sqlite3PutVarint` / `sqlite3GetVarint`, named entries `put`/`helper`/`get`) -/
 

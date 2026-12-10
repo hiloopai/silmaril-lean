@@ -3075,4 +3075,33 @@ theorem length_bidirectional_all_agree {σ : Type} (x : UInt64) (caller : σ) :
         rw [varint_execute_fuel_mono (by omega) hex]
         simp [Except.bind, bind, pure, Except.pure, h32.1]⟩
 
+/-- Aggregate checked admission, exact `IMark` preservation, and six-way agreement for
+`sqlite3VarintLen` over all `x : UInt64` and arbitrary opaque caller state `σ`. -/
+theorem length_checked_all_six_agree :
+    ∃ gVex vGhidra vgv gvg,
+      ghidraLengthToVex code = .ok gVex ∧
+      vexToGhidraLengthPackets Fixture.vexLengthBlocks = .ok vGhidra ∧
+      ghidraLengthPacketsToVex vGhidra = .ok vgv ∧
+      vexToGhidraLengthPackets gVex = .ok gvg ∧
+      vgv.map extractBlockMarks = Fixture.vexLengthBlocks.map extractBlockMarks ∧
+      gvg.map (·.bodyMarks) = code.map (fun i => [⟨i.pc, i.size⟩]) ∧
+      ∀ {σ : Type} (x : UInt64) (caller : σ),
+        Vex.runLength Fixture.vexLengthBlocks 12 x caller = .ok (measured x, caller) ∧
+        Silmaril.Machine.Ghidra.Varint.runLength x caller = .ok (measured x, caller) ∧
+        runGhidraLength (lengthPacketsToInstrs vGhidra) 13 x caller = .ok (measured x, caller) ∧
+        Vex.runLength gVex budget x caller = .ok (measured x, caller) ∧
+        Vex.runLength vgv 13 x caller = .ok (measured x, caller) ∧
+        runGhidraLength (lengthPacketsToInstrs gvg) (budget + 1) x caller = .ok (measured x, caller) :=
+  ⟨ghidraLengthFixtureAsVex,
+   vexLengthFixtureAsPackets,
+   lengthRoundTripVGV,
+   lengthRoundTripGVGPackets,
+   ghidraLengthFixture_to_vex_ok,
+   vexLengthFixture_to_packets_ok,
+   lengthRoundTrip_VGV_ok,
+   lengthRoundTrip_GVG_ok,
+   lengthRoundTrip_VGV_exact_marks,
+   lengthRoundTrip_GVG_exact_marks,
+   fun x caller => length_bidirectional_all_agree x caller⟩
+
 end Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra

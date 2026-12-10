@@ -10,8 +10,8 @@ public import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.VexToGhidraLengthS
 /-!
 # Negative Controls & Structural Regression Checks for the VEX ↔ Ghidra Bridge
 
-Kernel-checked (`rfl` / `decide +kernel`, zero `sorry`, zero `native_decide`, zero custom
-axioms) regression suite covering:
+Kernel-checked (`rfl` / `decide +kernel`, complete proofs depending only on the standard
+Lean axioms) regression suite covering:
 1. Dynamic shifts without a statically proved `< width` bound (length & codec, widths 8/32/64,
    `Shr` & `Shl`, boundary tests 63/64 and 31/32, masked-temp preservation, and a VEX
    semantic-divergence witness).

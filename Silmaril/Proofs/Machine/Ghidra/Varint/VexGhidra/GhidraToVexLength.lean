@@ -2318,4 +2318,27 @@ theorem ghidraLengthPacketsToVex_reflects_ok {σ : Type} {ps : List LengthBlockP
       ghidraLengthPacketsToVex_vex_to_ghidra htr fuel fuelG 0 hle (lengthGuestRel_init x) hvx
     exact ⟨hcal.symm, r', hgh, by rw [← hn, hgr.rax_eq]; rfl⟩
 
+/-- Combined preservation and reflection for raw `ghidraLengthToVex` at entry `0`. -/
+theorem ghidraLengthToVex_checked_iff {prog : List Instr} {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthToVex prog = .ok blocks)
+    {σ : Type} {x : UInt64} {caller : σ} {fuel : Nat} {res : UInt64} :
+    Vex.runLength blocks fuel x caller = .ok (res, caller) ↔
+    ∃ r, execute prog fuel 0 { rdi := x.toNat } = .ok r ∧
+      (r.rax % modulus 4).toUInt64 = res :=
+  ⟨fun hv => let ⟨_, r, hex, hrax⟩ := ghidraLengthToVex_reflects_ok htr hv
+      ⟨r, hex, hrax.symm⟩,
+   fun ⟨_, hex, hrax⟩ => hrax ▸ ghidraLengthToVex_preserves_ok htr caller hex⟩
+
+/-- Public-header reflection form for packet `ghidraLengthPacketsToVex` at entry `0`. -/
+theorem ghidraLengthPacketsToVex_checked_reflects_ok {pkts : List LengthBlockPacket}
+    {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthPacketsToVex pkts = .ok blocks)
+    {σ : Type} {x : UInt64} {caller : σ} {fuelV fuelG : Nat} {res : UInt64}
+    (hfuel : fuelV + 1 ≤ fuelG)
+    (hv : Vex.runLength blocks fuelV x caller = .ok (res, caller)) :
+    ∃ r, execute (lengthPacketsToInstrs pkts) fuelG 0 { rdi := x.toNat } = .ok r ∧
+      (r.rax % modulus 4).toUInt64 = res :=
+  let ⟨_, r, hex, hrax⟩ := ghidraLengthPacketsToVex_reflects_ok htr hfuel hv
+  ⟨r, hex, hrax.symm⟩
+
 end Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra
