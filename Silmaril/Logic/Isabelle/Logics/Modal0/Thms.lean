@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.Modal0.Laws
+public import Silmaril.Logic.Isabelle.Logics.Modal0.Completeness
+public import Silmaril.Logic.Isabelle.Logics.Modal0.Quotation
+import Silmaril.Proofs.Logic.Isabelle.Logics.Modal0.Consequences
 import Silmaril.Proofs.Logic.Isabelle.Logics.Modal0.Frames
 import Silmaril.Proofs.Logic.Isabelle.Logics.Modal0.Derivations
 
@@ -47,5 +49,35 @@ theorem guarded_not_le_s4 : ¬ axioms (.regular .s43) ≤ axioms (.regular .s4) 
 
 theorem literal_not_le (k : Frame) : ¬ axioms .literal ≤ axioms (.regular k) :=
   fun h => consistent k (proves_mono h (collapse [] []))
+
+/-- Strict inclusion of *object sequent theorems*, despite incomparable raw families. -/
+theorem hierarchy :
+    theorems (.regular .t) ⊂ theorems (.regular .s4) ∧
+    theorems (.regular .s4) ⊂ theorems (.regular .s43) ∧
+    theorems (.regular .s43) ⊂ theorems .literal :=
+  Proofs.Logic.Isabelle.Logics.Modal0.hierarchy
+
+variable {k : Frame} {p q : Formula}
+
+theorem formula_complete (p : Formula) :
+    Derives (.regular k) [] [] [p] ↔ ∀ m : Model k, ∀ w, p.holds m.val w :=
+  Proofs.Logic.Isabelle.Logics.Modal0.formula_complete p
+
+/-- The formula-context consequence of LK0's iff reflection is admissible,
+including under modalities. No equality of syntax trees is asserted. -/
+theorem replace (h : Derives (.regular k) [] [] [Form.iff p q]) (t : Form (Option Nat)) :
+    Derives (.regular k) [] [] [Form.iff (t.plug p) (t.plug q)] :=
+  Proofs.Logic.Isabelle.Logics.Modal0.replace h t
+
+theorem duality (k : Frame) (p : Formula) :
+    Derives (.regular k) [] [] [Form.iff (.dia p) (.neg (.box (.neg p)))] := by
+  apply (formula_complete _).mpr
+  simp [Form.iff, Form.holds]
+
+/-- Covers every native K sentence over the chosen alphabet. -/
+theorem embed_complete (p : Modal.Formula atoms) :
+    Derives (.regular k) [] [] [Form.embed p] ↔ ∀ m : Model k, Modal.Sat m.val p := by
+  rw [complete]
+  simp [Modal.Sat, translate, Form.holds_lower, Form.sequent, Form.holds, Form.top, Form.holds_embed]
 
 end Silmaril.Logic.Isabelle.Logics.Modal0

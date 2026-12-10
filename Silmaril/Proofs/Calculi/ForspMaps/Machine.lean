@@ -60,7 +60,7 @@ theorem dispatchMap (hr : f.Respects r t) (c : ListConfig S D P W) :
         · simp only [ite_eq_right hx, EnvOps.lookup, lookupEnv f hr.injective]
           cases lookup x st.env <;> rfl
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m]
+variable {m : Type → Type _} [Monad m] [LawfulMonad m]
 variable {h : HandlerM m S D P (Env S D P) (Stack S D P) W}
 variable {j : HandlerM m S' D' P' (Env S' D' P') (Stack S' D' P') W'}
 

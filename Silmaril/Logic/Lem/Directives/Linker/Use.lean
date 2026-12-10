@@ -54,6 +54,28 @@ def arrowHint (w : World) (ns : Namespace) (ps ls : List String)
   | .app (a := a) .. => return (a, b)
   | _ => none
 
+/-- Marked arguments prevent joint inference from translating the whole
+application directly. Look through application spines and grouping only.
+The enclosing policy still checks each child. -/
+def hasInline (t : Surface.Target) (ns : Namespace) (ls : List String) : Surface.ExprNode → Bool
+  | .app f x => hasInline t ns ls f.val || hasInline t ns ls x.val
+  | .typed e _ | .paren e | .block e => hasInline t ns ls e.val
+  | .ident p => inlineHead t ns ls (.ident p)
+  | _ => false
+
+/-- Recover hints for an ordinary function taking an inline argument
+(e.g. `uncurry const`). This emits an ordinary application, without beta
+contraction or a new adapter rule. -/
+def ordinaryApp (t : Surface.Target) (go : Recur w ns ps) (ls : List String)
+    (Γ : Ctx ps.length ls.length) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :
+    Option (Check (Synth w ns ps ls Γ (.app f x))) := do
+  guard (hasInline t ns ls (.app f x))
+  let (a, b) ← arrowHint w ns ps ls Γ f x hint
+  return do
+    let fn ← requireType f.span (.arr a b) (← go ls Γ f (some (.arr a b)))
+    let arg ← requireType x.span a (← go ls Γ x (some a))
+    return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+
 def application (inc : (rules target).Included r) (hr : w.rules = some r)
     (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
     (f x : Surface.Expr) (hint : Option (Ty ps.length)) (mark : inlineHead target ns ls f.val) :

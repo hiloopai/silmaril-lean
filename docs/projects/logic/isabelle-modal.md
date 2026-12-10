@@ -33,14 +33,17 @@ individual equality, descriptions and Pure reflection. It adds no rules from
 `LK.thy`. It does not model higher-order unification, proof search or arbitrary
 functions of type `seq' ⇒ seq'`.
 
-## Three comparisons
+## Proofs, syntax and satisfaction
 
 1. **Native proofs and Pure.** `Modal0.code` injectively serializes the full
    syntax of a judgment. The [prefix code](../../../Silmaril/Logic/Isabelle/Logics/Modal0/Encoding.lean)
    records constructors, atoms, list boundaries and all six π contexts.
    `Modal0.sentence` applies the judgment predicate to the binary numeral
    for that code. `Ground.signature` declares zero, two digit constructors and
-   that predicate. A rule instance is a curried Pure implication between typed
+   that predicate. The [quotation lemmas](../../../Silmaril/Logic/Isabelle/Logics/Modal0/Quotation.lean)
+   split a quotation into tags, formula codes and context codes while leaving
+   variable subexpressions intact. Tags and atom indices use unary prefixes,
+   so large atom indices are expensive. A rule instance is a curried Pure implication between typed
    judgments over extensions of this signature. There are no instances at
    incompatible signatures. `derives_iff` preserves and reflects proofs with
    any finite list of global judgments as premises. `fromNative` is the
@@ -60,6 +63,49 @@ functions of type `seq' ⇒ seq'`.
    both institutions to realizable judgment truth sets and their canonical
    expansions, with discrete model categories. It does not identify all Pure
    models with frames or retain the bounded morphisms of K in that quotient.
+
+## Strong completeness on object sequents
+
+For T, S4 and guarded S4.3, [`complete`](../../../Silmaril/Logic/Isabelle/Logics/Modal0/Completeness.lean)
+states that a closed proof of an ordered sequent exists exactly when its
+translation is true at the point of **every** admissible model. `embed_complete`
+covers every native K formula on the natural-number alphabet. These results
+use the existing `Modal.Sat` and `Modal.Model`.
+
+For an arbitrary set of whole sequent premises, `native_iff`, `pure_iff` and
+`entails_iff` give the same consequence relation for finite native proofs,
+Pure proofs and unfolded semantic entailment. The common relation is
+[`Entails`](../../../Silmaril/Logic/Isabelle/Logics/Modal0/Consequence.lean).
+Each premise and the conclusion hold throughout the frame at the fixed
+valuation. `closure_iff` characterizes the semantic closure of each family
+on quoted sequents. The proof has three steps.
+
+1. [Separation](../../../Silmaril/Proofs/Logic/Isabelle/Logics/Modal0/Separation.lean)
+   starts with a rule-closed theory. Exchange, contraction and thinning
+   turn inclusion of formula lists into weakening. Cut permits extending
+   a separated pair of sets on at least one side by any formula. Zorn's
+   lemma gives a total assignment refuting any sequent missing from the theory.
+2. [The canonical model](../../../Silmaril/Proofs/Logic/Isabelle/Logics/Modal0/Canonical.lean)
+   takes all such assignments as worlds. An edge passes the contents of
+   every true box to its successor. The derived T, 4 and linearity laws
+   give the required frame conditions. Star selection and the corresponding
+   world-changing rules provide witnesses for false boxes and true diamonds.
+   A truth lemma handles every constructor.
+3. [Model reconstruction](../../../Silmaril/Proofs/Logic/Isabelle/Logics/Modal0/Completeness.lean)
+   applies this construction to the reduct of **any** unfolded model that
+   rejects the empty sequent. That rejection supplies a point.
+   `actual_model` gives simultaneous agreement on every sequent.
+   `improper` shows that the remaining models accept every sequent, so they
+   cannot change entailment.
+
+`observationIso` thus covers all proper unfolded models at the declaring
+signature, modulo agreement on quoted sequents. It uses the same sequent
+indices and discrete truth sets on both sides. No converse representation
+of arbitrary auxiliary π or star judgments by a frame is needed or claimed.
+`hierarchy` gives strict inclusions of sequent theorem sets from T to S4 to
+guarded S4.3 to literal S43. `replace` proves the propositional effect of
+iff reflection inside arbitrary formula contexts, including nested modalities,
+without introducing a Pure equation between object terms.
 
 ## Frame laws and the π premise
 
