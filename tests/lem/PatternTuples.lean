@@ -8,26 +8,14 @@ unconstrained tuple comparisons from Basic_classes. See patterns.sh. -/
 
 open Silmaril.Logic.Lem
 
-private def nested (sep : String) : List String → String
-  | [] => "()"
-  | [x] => x
-  | x :: rest => "(" ++ x ++ sep ++ nested sep rest ++ ")"
-
-/-- Spell the two product types in each higher-arity signature as binary
-products. Keep the parameter patterns and the entire RHS unchanged. -/
-private def signatures (src : String) : String :=
-  [3, 4, 5, 6].foldl (fun text n =>
-    let vars := ["'a", "'b", "'c", "'d", "'e", "'f"].take n
-    text.replace ("(" ++ String.intercalate " * " vars ++ ")") (nested " * " vars)) src
-
 private def comparisons (lines : List String) : String :=
-  let ranges := [(5, 5), (86, 86), (103, 111), (119, 129), (280, 285),
+  let ranges := [(5, 5), (86, 86), (103, 111), (119, 129), (198, 204), (280, 285),
     (328, 334), (366, 368), (399, 402), (433, 436), (467, 471)]
-  signatures <| String.intercalate "\n" (ranges.flatMap fun (first, last) =>
+  String.intercalate "\n" (ranges.flatMap fun (first, last) =>
     (lines.drop (first - 1)).take (last - first + 1))
 
 private def tuple (xs : List String) : String :=
-  nested ", " xs
+  "(" ++ String.intercalate ", " xs ++ ")"
 
 /-- Exercise equality and the first difference at every position. All
 subsequent differences point in the opposite direction. -/
@@ -43,10 +31,17 @@ private def probes (name : String) (n : Nat) : List String :=
 private def client : String :=
   let names := ["pair", "triple", "quadruple", "quintuple", "sextuple"]
   let rows := names.zipIdx.flatMap fun (name, i) => probes name (i + 2)
-  "open import Basic_classes\n" ++ String.intercalate "\n"
+  "open import Basic_classes
+    let yes x y = true
+    let no x y = false
+    assert priority : orderingIsLess (genericCompare yes yes false true)
+    assert repeated : orderingIsEqual (genericCompare no yes LT GT)
+    assert fallback : orderingIsGreater (genericCompare no no (true,false,true) (false,true,false))
+  " ++ String.intercalate "\n"
     (rows.zipIdx.map fun (e, i) => s!"assert cmp{i} : {e}")
 
 public def main (args : List String) : IO Unit := do
+  if args == ["--client"] then return ← IO.println client
   let [dir] := args | throw (IO.userError "expected the pinned Lem library directory")
   let bool ← IO.FS.readFile (dir ++ "/bool.lem")
   let basic ← IO.FS.readFile (dir ++ "/basic_classes.lem")
@@ -54,6 +49,6 @@ public def main (args : List String) : IO Unit := do
     ("use.lem", client)]
   for target in [Surface.Target.hol, .isabelle] do
     let results ← IO.ofExcept (Pattern.Linker.TupleTests.run files target)
-    unless results == List.replicate (22 + 9 + 45) true do
+    unless results == List.replicate (22 + 9 + 3 + 45) true do
       throw (IO.userError s!"unexpected comparison results for {repr target}: {repr results}")
-  IO.println "22 Bool assertions, 9 ordering assertions and 45 tuple probes passed for HOL and Isabelle."
+  IO.println "22 Bool assertions, 9 ordering assertions, 3 genericCompare and 45 tuple probes passed for HOL and Isabelle."
