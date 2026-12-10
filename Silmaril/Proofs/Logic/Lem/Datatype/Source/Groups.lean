@@ -8,7 +8,7 @@ namespace Silmaril.Logic.Lem.Datatype.Source.Proofs
 open Core
 variable {path : Elaboration.Key} {E E' : Env} {ds : List Surface.TypeDef} {dss : Decls}
 
-private theorem heads (d : DeclaresAll path E ds E') : E.heads ⊆ E'.heads := by
+theorem heads (d : DeclaresAll path E ds E') : E.heads ⊆ E'.heads := by
   induction d with
   | nil => exact fun _ h => h
   | cons first _ ih =>

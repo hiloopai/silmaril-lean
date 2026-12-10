@@ -12,6 +12,9 @@ namespace Silmaril.Logic.Lem.Datatype.Source.Groups
 open Core
 variable {path : Elaboration.Key} {E : Source.Env} {dss : Decls} (gs : Groups path E dss)
 
+theorem heads {F : Source.Env} {ds : List Surface.TypeDef} (d : DeclaresAll path E ds F) :
+    E.heads ⊆ F.heads := Proofs.heads d
+
 theorem agrees (I : TypeModel) : Agrees E.heads (gs.install I) I :=
   Proofs.agrees gs I
 
