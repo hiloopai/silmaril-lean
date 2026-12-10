@@ -38,3 +38,15 @@ example : (converted ⟨0, by decide⟩).flags = Flags.empty := by decide +kerne
 private def special := Neon.fp .single nearest (.fma (raw 0x7f800000) (raw 0) (raw 0x7fc00042))
 example : (special ⟨0, by decide⟩).value.bits = 0x7fc00000 := by decide +kernel
 example : FP.raised special = Flags.singleton .invalidOperation := by decide +kernel
+
+-- The active product of negative zero and one preserves the sign bit.
+-- Signaling NaN inputs in the masked body and tail raise no invalid flag.
+private def guarded (cfg : Rvv.Control rv) :=
+  Rvv.fp (s := rv) .single nearest.val cfg (fun _ => true) (raw 0x7fc00042)
+    (.mul (fun i => if i.val = 0 then ⟨0x80000000⟩ else ⟨0x7f800001⟩) (raw 0x3f800000))
+
+example : (guarded c ⟨0, by decide⟩).value.bits = 0x80000000 := by decide +kernel
+example : (guarded c ⟨1, by decide⟩).value.bits = 0x7fc00042 := by decide +kernel
+example : FP.raised (guarded c) = Flags.empty := by decide +kernel
+example : (guarded { c with vl := 0 } ⟨3, by decide⟩).value.bits = 0x7fc00042 :=
+  by decide +kernel
