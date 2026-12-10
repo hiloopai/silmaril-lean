@@ -1,0 +1,178 @@
+# Recursive Lem functions
+
+Import [`Silmaril.Logic.Lem.Recursion`][api]. A group gives simultaneous
+equations for fresh [Core](lem-core.md) functions. The library constructs
+their least partial denotation, checks one class of termination arguments,
+and lowers each clause to a typed equality in sorted internal HOL.
+
+## What the linker supplies
+
+[Source syntax](lem-surface.md) retains the targets and ordered bindings in
+`Surface.ValueDef.recursive`. The input to the [recursion API][defs] is a
+resolved, typed `Group F S`.
+
+- `Signature n k` assigns an argument and a result type to each of `k`
+  distinct members. Parameters are shared within a group. A call uses the
+  current parameter assignment. Products can package several arguments.
+  Results and arguments can differ between members.
+- `Rules.plain` binds the whole argument. `Rules.nat` binds nothing at zero
+  and the predecessor at successor. `Rules.list` binds nothing at nil and
+  binds the tail at index zero and the head at index one at cons. These forms
+  guarantee coverage and disjointness. `Rules.clauses` enumerates the static
+  patterns and bodies. `pattern_select`, `select_mem` and `select_pattern`
+  prove the correspondence between inputs and clause environments.
+- `Body.ret`, `branch` and `call` use Core terms over **only** the old
+  fragment `F`. A call evaluates its argument, demands an answer, and binds
+  it at index zero in the continuation. Subsequent calls and tests may use
+  that answer. `Body.tail` forwards it unchanged. A branch demands only its
+  selected arm. The normal form records demand explicitly, even for a call
+  whose continuation discards the answer.
+
+A linker must justify identity, scope, type instantiation, pattern compilation,
+and which calls each path demands. Hoisting a call out of a branch can change
+the domain. Group members cannot escape as first-class values inside a body.
+Polymorphic recursion, general overlapping or incomplete patterns, and
+recursive predicates are outside this syntax. Old globals have Core's total
+semantics, under a fixed interpretation of nominal types.
+
+## Partial and total interpretations
+
+For old model `M` and type assignment `δ`, a key is a member paired with a
+typed input. `Group.step` runs one body using an arbitrary table of answers.
+The same syntax runs in `Option` for bounded execution, `Part` for partial
+functions, and `Id` for a total table.
+
+[Partial semantics][partial] uses [Kleene recursion][kleene] and the
+[continuous indexed result graph][results]. Continuity of the step is proved
+by induction on the body, using continuity of partial bind. It requires no
+continuity law for old primitives. They operate on defined values.
+
+| Evidence | Guarantee |
+| --- | --- |
+| Any linked group | `unfold_denote` and `denote_le` characterize the least partial fixed point. `mem_denote_iff` says a result belongs to it exactly when some finite call depth returns that value. |
+| `Group.Completes` and domain membership for the input | `Completes.guarded` and `equation_of_dom` justify the equation at that input. `complete` preserves defined values with any fallback elsewhere. |
+| `Group.Total` | `solution` extracts the defined results. `Total.solves_iff` characterizes this table uniquely by the simultaneous equations. |
+| A well-founded relation and `Group.Decreases` | `total_of_decreases` proves totality. In the selected branch each call must decrease from the original caller, for every possible earlier call result. |
+| `Group.structural = true` | `structural_total` works for every old model and type assignment. `evalStructural` computes the exact answer with a proved depth bound. |
+| [`Group.IsTail`][tail] | A fallback shared by result type yields a total solution. This gives neither a termination proof nor uniqueness. |
+
+The [checker][check] marks just the predecessor or list tail. It checks
+both branches and shifts the marks when a call introduces a binder. Only a
+marked variable can be a call argument. This admits mutual calls and several
+calls on the same subterm. A decrease in a natural rank bounds **stack depth**,
+so each sibling gets the same remaining fuel. A failed check or an exhausted
+budget alone says nothing about divergence.
+
+## Lowering and consequence
+
+[Lowering][lower] uses fresh scheme-indexed symbols in `F.sum S.fragment`.
+A separate interpreted copy of Core's scalar and list primitives fixes the
+meaning of generated tests and patterns. Recursive calls lower to application
+and a local let. `Clause.equation` returns a `HOL.Checked` equality with both
+sides in the same context.
+
+- `Group.valid_iff` identifies validity of every emitted equality in the
+  induced HOL models with the shallow unfolding law at every type assignment.
+  It quantifies over all HOL environments, including the pattern variables.
+- Given `∀ δ, g.Total M δ`, `extend_valid` constructs a validating extension
+  over `M`. `reduct_extend` recovers `M` and `extend_unique` proves uniqueness.
+  [`checkedExtend`][checked] is executable for a structurally admitted group
+  and equals this extension.
+- `Group.entails_iff` preserves and reflects Core consequence on old sentences
+  when the group terminates in every interpretation of the old premises.
+  Both the type model and the old term model may vary.
+
+These are semantic results for Core's induced models. External target names,
+representation laws and target kernel derivations need separate evidence.
+
+## What the Lem backends request
+
+The [Lem Manual §§6.2.4–6.2.5][manual] describes mutually recursive clauses
+and deferred termination proofs. At Lem revision
+`3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`,
+[`try_termination_proof`][setting] requires every distinct member of a
+genuinely recursive group to request `automatic` for that target. The
+directive itself carries no proof.
+
+| Backend | Automatic | Deferred |
+| --- | --- | --- |
+| [HOL4][hol] | `Define` | `Hol_defn` or `Defn.Hol_multi_defns`, then `Defn.save_defn` with automatic computation import disabled. [HOL4's definition package][defn] distinguishes primitive definitions from definitions with termination conditions. The [auxiliary template][auxhol] contains `cheat` and must never serve as a certificate. |
+| [Isabelle/HOL][isa] | `fun` | `function (sequential,domintros)` and a pattern completeness proof. The [function package][functions] provides domain-conditional partial equations before termination. The [auxiliary script][auxisa] tries `lexicographic_order`. |
+
+Lem can [insert undefined values during pattern compilation][patterns].
+The printer maps [`L_undefined`][undef] to [`ARB`][arb] or
+[`undefined`][isaundef]. The separate `failwith` operation is [defined by
+`ARB` in HOL4][holfail] and [declared with code abort in Isabelle][isafail].
+These are total logical values. They neither represent an empty partial graph
+nor justify arbitrary recursive equations. This development leaves old
+underspecified symbols to the model and makes no identification of a Core
+carrier's point with either backend's chosen value.
+
+## Examples and replay
+
+The [examples][examples] compare mutual parity with `Nat.bodd`, annotate a
+polymorphic list with suffix lengths using two result types, and identify nested
+lexicographic recursion with Mathlib's `ack`. Both loop examples return zero
+at zero and have no result at any positive input. Forwarding the self-call
+admits distinct total interpretations. Applying successor to it makes every
+total expansion of the given scalar model impossible.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion +Silmaril.Logic.Lem.Recursion.Examples'
+```
+
+To inspect the upstream output, build `bin/lem` at the revision above
+([prerequisites](logic-hol4.md#replaying-the-backend-example)). Set
+`LEM` to that checkout and run in an empty directory. This parity example
+uses the usual alternating calls. The manual's displayed example additionally
+negates the recursive answers.
+
+```sh
+export LEMLIB="$LEM/library"
+cat > parity.lem <<'LEM'
+open import Pervasives
+let rec is_even (0:nat) = true
+    and is_odd 0 = false
+    and is_even (n + 1) = is_odd n
+    and is_odd (n + 1) = is_even n
+LEM
+for mode in deferred one both; do
+  mkdir "$mode"
+  cp parity.lem "$mode/"
+  (cd "$mode" && "$LEM/bin/lem" -hol -isa parity.lem)
+  case "$mode" in
+    deferred) echo 'declare {hol; isabelle} termination_argument is_even = automatic' >> parity.lem ;;
+    one) echo 'declare {hol; isabelle} termination_argument is_odd = automatic' >> parity.lem ;;
+  esac
+done
+```
+
+The first two runs emit deferred definitions. Only the third selects
+`Define` and `fun`. The source in `deferred/parity.lem` has SHA-256
+`7b8c7f9db1092aa237d9f859030ba9f95dbc9fa94964542bc9a68a8f1c3cd172`.
+This replay inspects generated scripts without running either prover.
+
+[api]: ../../../Silmaril/Logic/Lem/Recursion.lean
+[defs]: ../../../Silmaril/Logic/Lem/Recursion/Defs.lean
+[partial]: ../../../Silmaril/Logic/Lem/Recursion/Partial/Thms.lean
+[kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
+[results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean
+[check]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Defs.lean
+[tail]: ../../../Silmaril/Logic/Lem/Recursion/Tail/Thms.lean
+[lower]: ../../../Silmaril/Logic/Lem/Recursion/Lowering/Thms.lean
+[checked]: ../../../Silmaril/Logic/Lem/Recursion/Thms.lean
+[examples]: ../../../Silmaril/Logic/Lem/Recursion/Examples.lean
+[manual]: https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#recursive-definitions
+[setting]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1217-L1240
+[hol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1255-L1274
+[isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3815-L3827
+[auxhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3073-L3084
+[auxisa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3035-L3049
+[defn]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/tfl/src/Defn.sml#L1331-L1339
+[functions]: https://isabelle.in.tum.de/library/Doc/Functions/Functions.html
+[patterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1592-L1599
+[undef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1391
+[arb]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1183
+[isaundef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
+[holfail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
+[isafail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69

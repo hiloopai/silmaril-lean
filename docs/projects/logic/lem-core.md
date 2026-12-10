@@ -235,9 +235,10 @@ of arbitrary HOL models, and no external HOL4 or Isabelle/HOL comorphism.
   a denotation law for expanded bodies. The Lean macros take core terms only.
 - Lists and direct recursive datatypes support structural folds. General
   payload type expressions, numeric parameters on inductive declarations,
-  nested or mutual recursion, and dependent indices remain open.
-  Recursive groups need termination or a justified alternative semantics
-  before admission to this total fragment (§§6.2.4–6.3, 7.7).
+  nested or mutual datatypes, and dependent indices remain open.
+- [Recursive function groups](lem-recursion.md) have a partial semantics,
+  a termination checker and a model extension for their total equations
+  (§§6.2.4–6.2.5).
 - Target selection and `target_rep` (§§6.2.2, 7.13, 8) require evidence
   connecting operations and carriers. For different carriers, lift a
   representation relation through functions and datatypes and prove the
