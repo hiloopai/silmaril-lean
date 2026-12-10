@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.Computational.Defs
+public import Silmaril.Logic.Isabelle.Logics.Computational.Thms
 public import Silmaril.Logic.Isabelle.Logics.CCL.Sets.Thms
 
 /-! # Programs, sets and their first-order symbols in Isabelle/CCL -/
@@ -24,6 +24,7 @@ inductive SetExp where
   | cup (a b : SetExp)
   | cap (a b : SetExp)
   | map (f : MapExp) (a : SetExp)
+  | closure (f : MapExp) (a : SetExp)
   | lfp (f : MapExp)
   | gfp (f : MapExp)
   deriving Countable, Repr, DecidableEq
@@ -47,6 +48,7 @@ def SetExp.denote (M : Model) : SetExp → Set Program
   | .cup a b => a.denote M ∪ b.denote M
   | .cap a b => a.denote M ∩ b.denote M
   | .map f a => f.denote M (a.denote M)
+  | .closure f a => CCL.closure (f.denote M) (a.denote M)
   | .lfp f => CCL.lfp (f.denote M)
   | .gfp f => CCL.gfp (f.denote M)
 
@@ -126,6 +128,22 @@ def po (s t : Term) : FOL.Formula 0 := less (quote s) (quote t)
 def member (t : Term) (a : SetExp) : FOL.Formula 0 := mem (quote t) (quoteSet a)
 def included (a b : SetExp) : FOL.Formula 0 := subset (quoteSet a) (quoteSet b)
 def setEq (a b : SetExp) : FOL.Formula 0 := .eq (quoteSet a) (quoteSet b)
+
+/-- Pointwise test of two functions on every program. -/
+def functionTest (a : SetExp) (b : Body) (c : Term) (b' : Body) (c' : Term) : FOL.Formula 0 :=
+  .all (mem (binary (Symbol.body (.pair .x .y) .tt)
+    (call b c (.var 0)) (call b' c' (.var 0))) (quoteSet a))
+
+/-- Eliminate the existential head witnesses in SIM using projections and eta.
+Only EQgen requires the second bottom in the divergence case. -/
+def generator (q : Bool) (a : SetExp) (s t : Term) : FOL.Formula 0 :=
+  let bottom := if q then (equal s .bot).conj (equal t .bot) else equal s .bot
+  let bit := fun b => (equal s (.bit b)).conj (equal t (.bit b))
+  let pair := (equal s s.repair).conj ((equal t t.repair).conj
+    ((member (.pair s.fst t.fst) a).conj (member (.pair s.snd t.snd) a)))
+  let lam := (equal s s.eta).conj ((equal t t.eta).conj
+    (functionTest a (.app .env .x) s (.app .env .x) t))
+  bottom.disj ((bit true).disj ((bit false).disj (pair.disj lam)))
 
 /-- An auxiliary meta-judgment, indexed by exact program and result syntax. -/
 def evaluation (t : Term) (v : Value) : FOL.Seq := seq (k := 0) (prop (Symbol.eval t v))

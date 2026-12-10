@@ -1,12 +1,24 @@
 module
 
 public import Silmaril.Logic.Isabelle.Logics.CCL.Thms
+public import Silmaril.Logic.Isabelle.Logics.CCL.Quotation
 import Silmaril.Proofs.Logic.Isabelle.Logics.CCL.Examples
 
 @[expose] public section
 namespace Silmaril.Logic.Isabelle.Logics.CCL.Examples
 
 open Computational
+
+/-- Parity by unary letrec over the tagged sum encoding of zero and successor. -/
+def parity (n : Term) :=
+  let step := Body.cases (.app .env .x) (.bit false) (.bit true) .bot .bot .env
+  Term.letrec (Body.when .x (.bit true) step .env) (.app .x .env) n
+
+theorem parity_three : (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence (evaluation (parity (.succ (.succ (.succ .zero)))) (.bit false))) :=
+  (eval_pure_iff _ _).mp ⟨20, rfl⟩
+
+example : eval? 20 (parity (.succ (.succ .zero))) = some (.bit true) := rfl
 
 def stream := Term.fix (.pair (.bit true) .x) .tt
 def doubled := Term.fix (.pair (.bit true) (.pair (.bit true) .x)) .tt
@@ -49,5 +61,16 @@ theorem monotonicity_needed :
     ¬ system.derives [] (seq (setEq (.gfp .compl) (.map .compl (.gfp .compl)))) :=
   fun d => Proofs.Logic.Isabelle.Logics.CCL.Examples.complement_not_fixed _
     ((valid_setEq standard _ _).mp (sound standard d))
+
+open scoped CCL.Quotation
+
+example : eval? 8 ccl%[(λx y :: i. x) true bot] = some (.bit true) := rfl
+example : eval? 8 ccl%[(λx :: i. (λx :: i. x) false) true] = some (.bit false) := rfl
+example : eval? 8 ccl%[fst (fix (λx :: i. pair true x))] = some (.bit true) := rfl
+example : eval? 8 ccl%[(λx :: i. ‹stream.embed›) false] = some (.pair .tt stream) := rfl
+
+theorem quoted_head : (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence (evaluation ccl%[fst (fix (λx :: i. pair true x))] (.bit true))) :=
+  (eval_pure_iff _ _).mp ⟨8, rfl⟩
 
 end Silmaril.Logic.Isabelle.Logics.CCL.Examples

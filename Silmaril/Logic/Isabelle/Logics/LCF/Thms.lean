@@ -27,6 +27,18 @@ theorem sat_iff (M : Model) (j : FOL.Seq) :
     ((rooms.{u} axioms).obj Ground.signature).Sat (expand M) (sentence j) ↔ sat M j :=
   Ground.concrete_iff code locallySound M j
 
+/-- Compare every sequent with the existing unsorted first-order institution. -/
+theorem sat_ufol_iff (M : Model) (j : FOL.Seq) :
+    ((rooms.{u} axioms).obj Ground.signature).Sat (expand M) (sentence j) ↔
+      j.toUFOL.ValidIn (FOL.models.symm (firstOrder M)) :=
+  (sat_iff M j).trans (FOL.validIn_toUFOL (FOL.models.symm (firstOrder M)) j).symm
+
+/-- The added theory has a theorem refuted by a nonempty FOL structure. -/
+theorem fol_lt : FOL.axioms < axioms :=
+  Computational.proper (judgment (.neg (.less (.bit true : Tm .void .tr) .uu)))
+    (Law.not_less_uu true).derives
+    (fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) trivial)
+
 theorem axioms_ne_bot : axioms ≠ ⊥ :=
   Ground.rules_ne_bot sentence (D := system) (.extra (.law (Law.minimal (.bit true : Tm .void .tr))
     (Γ := []) (.var (0 : Fin 1))))

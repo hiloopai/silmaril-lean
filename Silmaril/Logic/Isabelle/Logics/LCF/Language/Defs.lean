@@ -35,7 +35,7 @@ inductive Tm : Ty → Ty → Type where
   | inr {g a b} : Tm g b → Tm g (.sum a b)
   | when {g a b c} : Tm g (.arr a c) → Tm g (.arr b c) → Tm g (.sum a b) → Tm g c
   | sub {g a b} : Tm a b → Tm g a → Tm g b
-  deriving Countable
+  deriving Repr, Countable
 
 section
 variable {g a b : Ty}
@@ -58,7 +58,7 @@ inductive Form : Ty → Type where
   | ex {g a} : Form (.prod g a) → Form g
   | adm {g a} : Form (.prod g a) → Form g
   | sub {g a} : Form a → Tm g a → Form g
-  deriving Countable
+  deriving Repr, Countable
 
 variable {g a b : Ty}
 

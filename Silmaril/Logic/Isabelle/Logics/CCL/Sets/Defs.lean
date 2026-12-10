@@ -24,9 +24,22 @@ def gen (twoSided : Bool) (R : Set Program) : Set Program :=
   {q | ∃ s t, q = cls (.pair s t) ∧
     ((cls s = cls .bot ∧ (twoSided = true → cls t = cls .bot)) ∨ SIM R s t)}
 
+/-- Canonical witnesses for the existential pair and lambda cases in SIM. -/
+def Term.repair (s : Term) := Term.pair s.fst s.snd
+def Term.eta (s : Term) := Term.lam (.app .env .x) s
+
+def Shape (R : Set Program) (s t : Term) : Prop :=
+  (Equiv s .tt ∧ Equiv t .tt) ∨ (Equiv s .ff ∧ Equiv t .ff) ∨
+  (Equiv s s.repair ∧ Equiv t t.repair ∧ edge R s.fst t.fst ∧ edge R s.snd t.snd) ∨
+  (Equiv s s.eta ∧ Equiv t t.eta ∧ ∀ x, edge R (.app s x) (.app t x))
+
 /-- These sets exist even for nonmonotone functions. Unfolding requires monotonicity. -/
 def lfp {α : Type*} (f : Set α → Set α) : Set α := sInf {X | f X ⊆ X}
 def gfp {α : Type*} (f : Set α → Set α) : Set α := sSup {X | X ⊆ f X}
+
+/-- The closure used by the strong coinduction rule of Gfp.thy. -/
+def closure {α : Type*} (f : Set α → Set α) (A : Set α) :=
+  lfp (fun X => f X ∪ A ∪ gfp f)
 
 def PO := gfp (gen false)
 def EQ := gfp (gen true)

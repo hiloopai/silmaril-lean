@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.Computational.Defs
+public import Silmaril.Logic.Isabelle.Logics.Computational.Thms
 public import Silmaril.Logic.Isabelle.Logics.LCF.Language.Thms
 
 /-! # Lowering sorted LCF formulas into the shared Isabelle/FOL signature -/

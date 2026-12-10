@@ -31,6 +31,10 @@ inductive Law : FOL.Formula 0 → Prop where
   | coinduct (x f a) : Law (.imp (member x a) (.imp (included a (.map f a)) (member x (.gfp f))))
   | coinduct2 (x f a) : Law (.imp (member x a) (.imp (included a (.cup (.map f a) (.gfp f)))
       (.imp (mono f) (member x (.gfp f)))))
+  | coinduct3 (x f a) : Law (.imp (member x a) (.imp (included a (.map f (.closure f a)))
+      (.imp (mono f) (member x (.gfp f)))))
+  | generator (q a s t) :
+      Law ((member (.pair s t) (.map (.gen q) a)).iff (CCL.generator q a s t))
   | gen_mono (q) : Law (mono (.gen q))
   | gen_bit (q a b) : Law (member (.pair (.bit b) (.bit b)) (.map (.gen q) a))
   | gen_pair (q a x y x' y') :

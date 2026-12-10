@@ -61,7 +61,7 @@ theorem eval_set (a : SetExp) : FOL.eval (firstOrder M) η (quoteSet a) = setBox
     refine (eval_binary (algebra M) η _ _ _).trans ?_
     erw [h, j]; rfl
   | map f a h => simp only [quoteSet, eval_map, h]; rfl
-  | collect | empty | singleton | lfp | gfp => exact eval_con (algebra M) η _
+  | collect | empty | singleton | closure | lfp | gfp => exact eval_con (algebra M) η _
 
 theorem holds_mem (x a : FOL.Term k) : FOL.holds (firstOrder M) η (mem x a) ↔
     (FOL.eval (firstOrder M) η x).1 ∈ (FOL.eval (firstOrder M) η a).2 :=

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Isabelle.Logics.LCF.Thms
+public import Silmaril.Logic.Isabelle.Logics.LCF.Quotation
 import Silmaril.Proofs.Logic.Isabelle.Logics.LCF.Examples
 
 @[expose] public section
@@ -52,5 +53,18 @@ noncomputable def evens : Model :=
 theorem evens_not_admissible :
     ¬ holds evens (.adm (.pred 0 : Form (.prod .void (.param 0)))) ⊥ :=
   Semantics.Domain.omegaEvens_not_chainClosed
+
+open scoped LCF.Quotation
+
+example : lcf%[.void | ∀x :: tr. less UU x] = Form.all (.less .uu (.arg : Tm (.prod .void .tr) .tr)) := rfl
+example : lcf_term%[.void | λx :: tr y :: tr. x] = Tm.lam (.lam Tm.arg.up) := rfl
+example : lcf_term%[.void | WHEN (λx :: tr. TT) (λy :: tr. FF) (INL UU)] =
+    Tm.when (.lam (.bit true)) (.lam (.bit false)) (.inl .uu : Tm .void (.sum .tr .tr)) := rfl
+example : lcf%[.void; f :: tr ⇒ tr := 0 | f (FIX f) = FIX f] =
+    Form.eq (.app (.par 0 : Tm .void (.arr .tr .tr)) (.fix (.par 0))) (.fix (.par 0)) := rfl
+
+theorem quoted_FIX : (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence (judgment lcf%[.void; f :: tr ⇒ tr := 0 | f (FIX f) = FIX f])) :=
+  (Ground.derives_empty_iff system code _).mp (Law.fix_eq (.par 0 : Tm .void (.arr .tr .tr))).derives
 
 end Silmaril.Logic.Isabelle.Logics.LCF.Examples

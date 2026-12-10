@@ -94,6 +94,64 @@ theorem EQ_iff : Equiv s t ↔ edge EQ s t := by
     obtain ⟨f, g⟩ := unpack (e.symm ▸ k)
     exact ⟨f, g rfl⟩
 
+private theorem congr_call (d : Body) (c : Term) (e : Equiv s t) :
+    Equiv (d.call c s) (d.call c t) := by
+  obtain ⟨x, y⟩ := eq_iff.mp e
+  exact eq_iff.mpr ⟨compatible d (.refl _) x x, compatible d (.refl _) y y⟩
+
+private theorem split_pair (e : Equiv s (.pair a b)) :
+    Equiv s s.repair ∧ Equiv s.fst a ∧ Equiv s.snd b := by
+  have k (p : Body) : Equiv (s.split p .tt) (p.run .tt a b) :=
+    (congr_call (.cases .x .bot .bot p .bot .env) .tt e).trans
+      (case_beta (.pair a b) .bot .bot p .bot .tt)
+  exact ⟨e.trans (cls_eq.mp (pair_eq.mpr ⟨(k .x).symm, (k .y).symm⟩)), k .x, k .y⟩
+
+private theorem eta_lam {f : Body} {c} (e : Equiv s (.lam f c)) :
+    Equiv s s.eta ∧ ∀ x, Equiv (.app s x) (f.call c x) := by
+  have k (x : Term) := (congr_call (.app .x .env) x e).trans (app_beta f c x)
+  have m : Equiv (.lam f c) s.eta := eq_iff.mpr
+    ⟨values_below (v := .lam f c) (w := .lam (.app .env .x) s) (fun x => (eq_iff.mp (k x)).2),
+     values_below (v := .lam (.app .env .x) s) (w := .lam f c) (fun x => (eq_iff.mp (k x)).1)⟩
+  exact ⟨e.trans m, k⟩
+
+theorem sim_shape : SIM R s t ↔ Shape R s t := by
+  constructor
+  · rintro ⟨v, w, a, b, m⟩
+    have h := cls_eq.mp a
+    have k := cls_eq.mp b
+    cases v <;> cases w <;> simp only [Matches] at m
+    case bit.bit x y =>
+      cases m
+      cases x
+      · exact .inr (.inl ⟨h, k⟩)
+      · exact .inl ⟨h, k⟩
+    case pair.pair =>
+      obtain ⟨hr, h₁, h₂⟩ := split_pair h
+      obtain ⟨kr, k₁, k₂⟩ := split_pair k
+      exact .inr (.inr (.inl ⟨hr, kr, transport h₁ k₁ m.1, transport h₂ k₂ m.2⟩))
+    case lam.lam =>
+      obtain ⟨he, ha⟩ := eta_lam h
+      obtain ⟨ke, ka⟩ := eta_lam k
+      exact .inr (.inr (.inr ⟨he, ke, fun x => transport (ha x) (ka x) (m x)⟩))
+  · rintro (⟨h, k⟩ | ⟨h, k⟩ | ⟨h, k, a, b⟩ | ⟨h, k, a⟩)
+    · exact ⟨.bit true, .bit true, cls_eq.mpr h, cls_eq.mpr k, rfl⟩
+    · exact ⟨.bit false, .bit false, cls_eq.mpr h, cls_eq.mpr k, rfl⟩
+    · exact ⟨.pair s.fst s.snd, .pair t.fst t.snd, cls_eq.mpr h, cls_eq.mpr k, a, b⟩
+    · exact ⟨.lam (.app .env .x) s, .lam (.app .env .x) t, cls_eq.mpr h, cls_eq.mpr k, a⟩
+
+theorem gen_iff (q : Bool) :
+    edge (gen q R) s t ↔ (Equiv s .bot ∧ (q = true → Equiv t .bot)) ∨ Shape R s t := by
+  rw [← sim_shape]
+  constructor
+  · rintro ⟨a, b, e, k⟩
+    obtain ⟨ha, hb⟩ := pair_eq.mp e
+    rcases k with ⟨h, j⟩ | ⟨v, w, h, j, m⟩
+    · exact .inl ⟨ha.trans (cls_eq.mp h), fun z => hb.trans (cls_eq.mp (j z))⟩
+    · exact .inr ⟨v, w, (cls_eq.mpr ha).trans h, (cls_eq.mpr hb).trans j, m⟩
+  · rintro (⟨h, j⟩ | k)
+    · exact ⟨s, t, rfl, .inl ⟨cls_eq.mpr h, fun z => cls_eq.mpr (j z)⟩⟩
+    · exact ⟨s, t, rfl, .inr k⟩
+
 variable {α : Type*} {f : Set α → Set α} {A : Set α}
 
 theorem induct (m : Monotone f) (h : f (lfp f ∩ A) ⊆ A) : lfp f ⊆ A := by
@@ -108,5 +166,17 @@ theorem coinduct2 (m : Monotone f) (h : A ⊆ f A ∪ gfp f) : A ⊆ gfp f := by
   have step : A ∪ gfp f ⊆ f (A ∪ gfp f) :=
     Set.union_subset (h.trans (Set.union_subset (m Set.subset_union_left) k)) k
   exact Set.subset_union_left.trans (show A ∪ gfp f ⊆ gfp f from le_sSup step)
+
+theorem coinduct3 (m : Monotone f) (h : A ⊆ f (closure f A)) : A ⊆ gfp f := by
+  let C := closure f A
+  let F : Set α →o Set α := ⟨fun X => f X ∪ A ∪ gfp f,
+    fun _ _ k => Set.union_subset_union_left _ (Set.union_subset_union_left _ (m k))⟩
+  have e : C = f C ∪ A ∪ gfp f := F.map_lfp.symm
+  have a : A ⊆ C := fun _ hx => e.symm ▸ Or.inl (Or.inr hx)
+  have b : gfp f ⊆ C := fun _ hx => e.symm ▸ Or.inr hx
+  have g : gfp f = f (gfp f) := (OrderHom.mk _ m).map_gfp.symm
+  have step : C ⊆ f C :=
+    e.subset.trans (Set.union_subset (Set.union_subset (fun _ hx => hx) h) (g.subset.trans (m b)))
+  exact a.trans (le_sSup step)
 
 end Silmaril.Proofs.Logic.Isabelle.Logics.CCL.Sets

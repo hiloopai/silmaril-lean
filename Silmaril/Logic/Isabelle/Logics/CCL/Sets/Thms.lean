@@ -20,6 +20,13 @@ theorem PO_iff : Below s t ↔ edge PO s t := Proofs.Logic.Isabelle.Logics.CCL.S
 /-- Bisimulation agrees with the two-sided generator on the same carrier. -/
 theorem EQ_iff : Equiv s t ↔ edge EQ s t := Proofs.Logic.Isabelle.Logics.CCL.Sets.EQ_iff
 
+theorem sim_shape {R : Set Program} : SIM R s t ↔ Shape R s t :=
+  Proofs.Logic.Isabelle.Logics.CCL.Sets.sim_shape
+
+theorem gen_iff (q : Bool) {R : Set Program} :
+    edge (gen q R) s t ↔ (Equiv s .bot ∧ (q = true → Equiv t .bot)) ∨ Shape R s t :=
+  Proofs.Logic.Isabelle.Logics.CCL.Sets.gen_iff q
+
 variable {α : Type*} {f : Set α → Set α} {A : Set α}
 
 theorem lfp_native (F : Set α →o Set α) : lfp F = F.lfp := rfl
@@ -35,5 +42,8 @@ theorem coinduct (h : A ⊆ f A) : A ⊆ gfp f := le_sSup h
 
 theorem coinduct2 (m : Monotone f) (h : A ⊆ f A ∪ gfp f) : A ⊆ gfp f :=
   Proofs.Logic.Isabelle.Logics.CCL.Sets.coinduct2 m h
+
+theorem coinduct3 (m : Monotone f) (h : A ⊆ f (closure f A)) : A ⊆ gfp f :=
+  Proofs.Logic.Isabelle.Logics.CCL.Sets.coinduct3 m h
 
 end Silmaril.Logic.Isabelle.Logics.CCL

@@ -19,10 +19,10 @@ abbrev sentence := Ground.sentence code
 /-- Retain every FOL rule on the very same sequents and ground codes. -/
 def inclusion : FOL.system.Hom system := Computational.inclusion Extra
 
-theorem fol_le : Ground.axioms FOL.system FOL.code ≤ axioms :=
+theorem fol_le : FOL.axioms ≤ axioms :=
   Ground.axioms_le inclusion (fun _ => rfl)
 
-def fromFOL := Isabelle.family.{u}.map (homOfLE fol_le)
+def fromFOL : FOL.inst.{u} ⟶ inst.{u} := Isabelle.family.{u}.map (homOfLE fol_le)
 
 abbrev native := Ground.native.{u} system
 abbrev fromNative : native.{u} ⟶ inst.{u} := Ground.fromNative system code

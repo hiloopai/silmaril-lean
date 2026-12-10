@@ -16,6 +16,24 @@ private theorem eval_call (b : Body) (e x : Term) :
     FOL.eval (firstOrder M) (Fin.cons (obj x) ρ) (call b e (.var 0)) = obj (b.call e x) :=
   (eval_body M _ b e _ _).trans (body_obj b e x x)
 
+private theorem function_test (a : SetExp) (f h : Body) (c e : Term) :
+    FOL.holds (firstOrder M) ρ (functionTest a f c h e) ↔
+      ∀ x, edge (a.denote M) (f.call c x) (h.call e x) := by
+  constructor
+  · intro k x
+    have z := k (obj x)
+    erw [holds_mem, eval_body, eval_call, eval_call, body_obj, eval_set] at z
+    exact z
+  · intro k y
+    simp only [holds_mem, eval_body, call, body_obj, eval_set]
+    exact k (reprTerm y)
+
+private theorem generator_iff (q : Bool) (a : SetExp) (s t : Term) :
+    FOL.holds (firstOrder M) ρ (generator q a s t) ↔ edge (gen q (a.denote M)) s t := by
+  rw [gen_iff]
+  cases q <;> simp only [generator, Bool.false_eq_true, ite_true, ite_false, FOL.holds,
+    holds_equal, holds_member, function_test, false_implies, true_implies, and_true] <;> rfl
+
 theorem law_sound {p} (h : Law p) : FOL.holds (firstOrder M) ρ p := by
   cases h <;>
     simp only [as_iff, FOL.holds, holds_mono, holds_setEq, holds_member,
@@ -42,16 +60,15 @@ theorem law_sound {p} (h : Law p) : FOL.holds (firstOrder M) ρ p := by
   case induct => exact fun hx m h => induct m h hx
   case coinduct => exact fun hx h => coinduct h hx
   case coinduct2 => exact fun hx h m => coinduct2 m h hx
+  case coinduct3 => exact fun hx h m => coinduct3 m h hx
+  case generator q a s t => exact (generator_iff M ρ q a s t).symm
   case gen_mono q => exact gen_mono q
   case gen_bit q a b => exact ⟨_, _, rfl, .inr ⟨.bit b, .bit b, rfl, rfl, rfl⟩⟩
   case gen_pair q a x y x' y' =>
     exact fun h k => ⟨_, _, rfl, .inr ⟨.pair x y, .pair x' y', rfl, rfl, h, k⟩⟩
   case gen_lam q a f c h e =>
     intro k
-    refine ⟨_, _, rfl, .inr ⟨.lam f c, .lam h e, rfl, rfl, fun x => ?_⟩⟩
-    have z := k (obj x)
-    erw [holds_mem, eval_body, eval_call, eval_call, body_obj, eval_set] at z
-    exact z
+    exact ⟨_, _, rfl, .inr ⟨.lam f c, .lam h e, rfl, rfl, (function_test M ρ a f h c e).mp k⟩⟩
   case po_bot => exact ⟨_, _, rfl, .inl ⟨rfl, by simp⟩⟩
   case eq_bot => exact ⟨_, _, rfl, .inl ⟨rfl, fun _ => rfl⟩⟩
   case po_refl => exact Below.refl _
