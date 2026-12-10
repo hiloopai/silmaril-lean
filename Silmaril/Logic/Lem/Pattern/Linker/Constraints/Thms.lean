@@ -44,6 +44,16 @@ theorem Solution.determines (a : TypeExpr n) (h : s.visible a) (σ : Nat → Ty 
     ∀ i < t.next, s.assign δ ρ i = s.assign δ σ i :=
   Proofs.determines s δ ρ a h σ eq
 
+/-- Local inference accepts only a visible type with no residual variables.
+Every allocated variable then has a unique interpretation for the given rigid parameters. -/
+theorem Solution.determined_of_closed (a : TypeExpr n) (h : s.visible a)
+    (closed : (a.subst s.subst).vars = []) (σ : Nat → Ty ps.length) :
+    ∀ i < t.next, s.assign δ ρ i = s.assign δ σ i := by
+  apply s.determines δ ρ a h σ
+  unfold Solution.assign
+  rw [← Inference.Pattern.decode_subst, ← Inference.Pattern.decode_subst, Inference.Pattern.decode_eq_iff, closed]
+  simp
+
 /-- Every specialization of the proposed scheme gives an assignment for
 `all_rows` and `use_typed`. -/
 theorem Solution.specialize {t : Table w ns 0 rows} {extra : Equations 0}

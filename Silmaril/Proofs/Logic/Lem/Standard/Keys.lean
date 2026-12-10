@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Defs
+import all Silmaril.Logic.Lem.Standard.Carriers
+import Silmaril.Logic.Lem.Library.Numbers.Fields.Defs
 public import Silmaril.Logic.Lem.Library.Boolean.Thms
 
 /-! # Separation of the library operations by canonical module and key -/
@@ -80,10 +82,19 @@ private theorem tables (p : Library.Numbers.Profile) (z : p.choice Rat) (D : Cor
 public theorem numberKey (a : Prepared t) {k e} (found : a.numbers.lookup k = some e) :
     k ∉ otherKeys ∧ area k.dropLast = .ordinary := by
   have test : (a.numbers.operations.map Library.Numbers.Op.key).all fun k => !otherKeys.contains k && area k.dropLast == .ordinary := by
-    cases t
-    case hol => exact tables holNumbers (0 : Rat) _
-    case isabelle => exact tables .isabelle () _
-    all_goals rfl
+    have keys {D E : Core.TypeModel} (h : D = E) :
+        Library.Numbers.Op.key ∘ numberAt h = Library.Numbers.Op.key := rfl
+    simp only [Prepared.numbers, List.map_map, keys, List.map_append, List.all_append, Bool.and_eq_true]
+    constructor
+    · cases t
+      case hol => exact tables holNumbers (0 : Rat) _
+      case isabelle => exact tables .isabelle () _
+      all_goals rfl
+    · cases h : a.reals? with
+      | none => rfl
+      | some model =>
+        simp only [Option.map_some, Option.getD_some, (model a.types).property]
+        cases t <;> rfl
   have mem := List.mem_of_find?_eq_some found
   have matchKey := List.find?_some found
   have eq : e.key = k := eq_of_beq matchKey

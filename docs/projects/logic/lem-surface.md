@@ -378,6 +378,28 @@ The positive grammar alone does not enforce greedy name and argument
 consumption. It does not establish typing, binding scope or equivalence
 with OCaml error behavior.
 
+The [converse](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Complete/Thms.lean)
+holds when `PatternEnd ts j` supplies EOF or a symbol other than
+`.`, `+`, `_`, `(`, `<|`, `[`, `[|` or `::`. This rules out
+continuations of a path, numeric pattern, application and cons.
+The positive grammar and this context determine both the tree and the
+endpoint. `pat_whole_iff` needs only successful tokenization.
+`patternP_complete` accepts any nesting budget at least the interval
+width. `atomicPats_complete` handles nonempty parameter sequences.
+`binding_complete` requires a parser for the grammatical right-hand
+side at its specified endpoint.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Patterns.Complete.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j p} (h : PatternSyntax ts .pat i p j)
+    (arrow : SymbolAt ts j "->") : Reads (patternP (j-i) false) ts i p j :=
+  patternP_complete h (Nat.le_refl _) (.inr ⟨_,arrow,by simp⟩)
+```
+
 ### Expressions and precedence
 
 The [expression grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Defs.lean)
@@ -418,8 +440,47 @@ example {fn src ts i e u} (lex : Lexer.tokenize fn src = .ok ts)
 
 The tree grammar shares the lexer's operator classification. Its judgments
 do not use parser runs, budgets or a precedence-climbing algorithm.
-The proof does not certify the OCaml lexer table, resolve every ambiguity,
-or show completeness for all productions.
+
+The [converse](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Complete/Thms.lean)
+holds for **all** productions above. `expr_whole_iff` equates the exact
+whole parse and a derivation on the tokens before EOF, given successful
+lexing. At an interior endpoint, `ApplicationEnd` allows a real EOF
+or a symbol outside [the field and application continuations](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Complete/Defs.lean).
+`ExprEnd` additionally excludes every infix operator. This is a sufficient
+context, for example before `then`, `in`, `,`, `)`, `end` or `;;`.
+`binding_expr_iff` applies the same boundary to a binding and its body.
+
+`exprP_complete` allows a nesting budget at least the token width.
+At threshold `p` with bare right-extending forms disabled, it allows
+an operator weaker than `p` at the endpoint. This matters for record
+construction, where the initial identifier must stop before `=`.
+With right-extending forms enabled the theorem requires a full stop,
+since the body of a conditional or lambda can consume weaker operators.
+Every loop budget still comes from the remaining input size.
+
+For instance, a tier-7 operator followed by a tier-8 operator on
+arbitrary applications gives precisely `x + (y * z)` for `+` and `*`.
+The grouping in this description denotes tree structure.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k l x y z plus times}
+    (a : ExprSyntax ts .app i x j) (u : OperatorAt ts j plus 7 false)
+    (b : ExprSyntax ts .app (j+1) y k) (v : OperatorAt ts k times 8 false)
+    (c : ExprSyntax ts .app (k+1) z l) (stop : ExprEnd ts l) :
+    Reads expr ts i (binary plus x (binary times y z)) l :=
+  expr_complete (.op (.bin u (by decide) (.app a)
+    (.bin v (by decide) (.app b) (.app c)))) stop
+```
+
+Together with `Reads.unique`, this excludes any differently grouped
+grammatical parse at an admissible boundary. The equivalence concerns
+the Lean token grammar. Agreement with OCaml tokenization and grammar
+conflicts, including malformed cases, is tested separately.
 
 ### Whole module files
 

@@ -10,6 +10,31 @@ open Core Elaboration
 variable {t : Surface.Target} {fs : List Surface.File} {k : Key} {a : Bare} {o : Override}
   {jobs : List Job} {s u : Scope} {d : Surface.DeclNode}
 
+private theorem next_some {x} (h : o.matches t x) :
+    next t x o.node = some ⟨o, rfl, h⟩ := by
+  cases o with
+  | mk ts b =>
+    obtain ⟨on, n, e, origin, name⟩ := h
+    simp only [Override.node, next]
+    split <;> rename_i eq
+    · cases Option.some.inj (eq.symm.trans origin)
+      rw [dite_eq_left ⟨on, name⟩]
+    · cases eq.symm.trans origin
+
+theorem following_iff {ds} : (following t a ds).map Subtype.val = some o ↔ Follows t a o ds := by
+  constructor
+  · intro h
+    obtain ⟨y, _, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact y.property
+  · rintro ⟨h, m, tail, pos⟩
+    cases ds with
+    | nil => cases pos
+    | cons d rest =>
+      change rest = _ at pos
+      cases pos
+      simp only [following, next_some h]
+      rfl
+
 private theorem unchanged {α : Type} (op : Scope → α → Scope)
     (h : ∀ s a, (op s a).path = s.path) (xs : List α) (s : Scope) :
     (xs.foldl op s).path = s.path := by
@@ -121,10 +146,10 @@ private theorem realizes {w v z : World} {sig : Signature} {p l cs x rhs}
     exact Lowers.map (e.comp f) (ok _ (.head _))
 
 private theorem effects {r : Rules} {D : TypeModel} {inputs p l}
-    (b : DevelopmentWith ((rules r.target fs).union r rfl) D inputs)
+    (b : DevelopmentWith ((rules r.target).union r rfl) D inputs)
     (covers : Accounts r.target r d) (mark : isTemplate r.target d)
     (job : Job.install s ⟨l, d⟩ p ∈ b.files.jobs) :
-    (∃ w v, Defers r.target fs w s d p v) ∨
+    (∃ w v, Defers r.target w s d p v) ∨
     ∃ (w v : World) (_ : Extension w v) (_ : Extension v b.world) (cs : List (DeclPremise w.frag)),
       Installs r.target w.frame s ⟨l, d⟩ p v.frame cs ∧ ∀ c ∈ cs, DeclPremise.Lowered (w := w) c := by
   obtain ⟨w, i, f, _⟩ := b.installed job
@@ -137,59 +162,92 @@ private theorem effects {r : Rules} {D : TypeModel} {inputs p l}
   · contradiction
   · exact .inr ⟨_, _, i.extension, f, cs, covers.step step, ok⟩
 
-private theorem deferred {w v p} (h : Defers t fs w s a.node p v) :
+private theorem deferred {w v p} (h : Defers t w s a.node p v) :
     ∃ sig k, Typed s a sig k ∧ p = annotateKey (s.key a.name.val) := by
   cases a
   cases h with
   | missing _ typed => exact ⟨_, _, typed, rfl⟩
 
-theorem accounts {w v p} (h : Defers t fs w s o.node p v) : False := by cases h
+private theorem override_effect {r : Rules} {D : TypeModel} {inputs p m q}
+    (b : DevelopmentWith ((rules r.target).union r rfl) D inputs)
+    (selected : o.matches r.target a.name.val) (right : Accounts r.target r o.node)
+    (j : Job.install (s.install p a.node) ⟨m, o.node⟩ q ∈ b.files.jobs) :
+    Realized r.target (s.install p a.node) o.node q b.world ∧
+      ((∃ w v, Defers r.target w s a.node p v) →
+        p = annotateKey (s.key a.name.val) ∧ Implements b.world s a o) := by
+  obtain ⟨chosen, x, rhs, origin, name⟩ := selected
+  rcases effects b right chosen j with ⟨_, _, bad⟩ | ⟨_, _, e, f, _, rule, ok⟩
+  · cases bad
+  refine ⟨rule.realized ok e f, ?_⟩
+  rintro ⟨_, _, wait⟩
+  obtain ⟨sig, missing, typed, rfl⟩ := deferred wait
+  refine ⟨rfl, sig, missing, x, rhs, typed, origin, name, ?_⟩
+  let after := s.install (annotateKey (s.key a.name.val)) a.node
+  have primary : x.val ∉ after.aliases := name ▸ typed.primary
+  have fresh : x.val ∉ after.defined := name ▸ typed.fresh
+  have pending : after.pending.lookup x.val = some sig := by
+    simpa [after, Scope.install, Scope.advance, annotateKey, name] using typed.pending
+  obtain ⟨term, lowered, den⟩ := realizes e f origin primary fresh pending rule ok
+  exact ⟨term, lowered, name ▸ den⟩
 
 theorem linked_pair {r : Rules} {D : TypeModel} {inputs}
-    (b : DevelopmentWith ((rules r.target fs).union r rfl) D inputs)
+    (b : DevelopmentWith ((rules r.target).union r rfl) D inputs)
     (pair : Pair r.target inputs k a o) (on : selected r.target .all)
     (left : Accounts r.target r a.node) (right : Accounts r.target r o.node) :
     ∃ s p q, s.path = k ∧ Realized r.target (s.install p a.node) o.node q b.world ∧
       (Realized r.target s a.node p b.world ∨
         (p = annotateKey (s.key a.name.val) ∧ Implements b.world s a o)) := by
-  obtain ⟨⟨chosen, x, rhs, origin, name⟩, file, hf, n, named, rfl, adjacent⟩ := pair
-  obtain ⟨s, p, q, l, m, path, j, j'⟩ := in_file b.files (b.perm.mem_iff.mp hf) named adjacent on chosen
-  rcases effects b right chosen j' with ⟨_, _, bad⟩ | ⟨_, _, e, f, _, rule, ok⟩
-  · exact (accounts bad).elim
-  refine ⟨s, p, q, path, rule.realized ok e f, ?_⟩
-  rcases effects b left on j with ⟨_, _, wait⟩ | ⟨_, _, g, h, _, step, checked⟩
-  · obtain ⟨sig, missing, typed, rfl⟩ := deferred wait
-    right
-    refine ⟨rfl, sig, missing, x, rhs, typed, origin, name, ?_⟩
-    let after := s.install (annotateKey (s.key a.name.val)) a.node
-    have primary : x.val ∉ after.aliases := name ▸ typed.primary
-    have fresh : x.val ∉ after.defined := name ▸ typed.fresh
-    have pending : after.pending.lookup x.val = some sig := by
-      simpa [after, Scope.install, annotateKey, name] using typed.pending
-    obtain ⟨term, lowered, den⟩ := realizes e f origin primary fresh pending rule ok
-    exact ⟨term, lowered, name ▸ den⟩
-  · exact .inl (step.realized checked g h)
+  obtain ⟨chosen, file, hf, n, named, rfl, adjacent⟩ := pair
+  obtain ⟨s, p, q, l, m, path, j, j'⟩ := in_file b.files (b.perm.mem_iff.mp hf) named adjacent on chosen.1
+  obtain ⟨eqn, promised⟩ := override_effect b chosen right j'
+  refine ⟨s, p, q, path, eqn, ?_⟩
+  rcases effects b left on j with wait | ⟨_, _, e, f, _, step, checked⟩
+  · exact .inr (promised wait)
+  · exact .inl (step.realized checked e f)
 
-private theorem has_pair {w v p} (h : Defers t fs w s a.node p v) :
-    ∃ o, Pair t fs s.path a o := by
+private theorem follows {w v p} (h : Defers t w s a.node p v) :
+    ∃ o, Follows t a o s.remaining := by
   cases a
   cases h with
-  | missing pair => exact ⟨_, pair⟩
+  | missing h => exact ⟨_, h⟩
 
-theorem linked_bare {r : Rules} {D : TypeModel} {inputs}
-    (b : DevelopmentWith ((rules r.target fs).union r rfl) D inputs)
-    (sub : fs ⊆ inputs) (src : InSources inputs k a.node) (on : selected r.target .all)
+private theorem head_install {l ds} (on : active t o.node)
+    (head : s.remaining = ⟨l, o.node⟩ :: ds)
+    (layout : Layout t s (⟨l, o.node⟩ :: ds) u jobs) :
+    ∃ p, Job.install s ⟨l, o.node⟩ p ∈ jobs := by
+  cases layout with
+  | step action _ =>
+    cases action with
+    | install _ _ _ _ _ _ span =>
+      simp only [head, List.head?_cons, Option.map_some, Option.getD_some] at span
+      cases span
+      exact ⟨_, List.mem_append_left _ (.head _)⟩
+    | inactive off => cases on.symm.trans off
+
+theorem next_job {reg w inputs p l}
+    (b : Build t reg w inputs) (job : Job.install s ⟨l, a.node⟩ p ∈ b.files.jobs)
+    (pair : Follows t a o s.remaining) :
+    ∃ m q, Site t inputs s l a m o ∧
+      Job.install (s.install p a.node) ⟨m, o.node⟩ q ∈ b.files.jobs := by
+  obtain ⟨f, hf, n, name, file, src, pre, rest, out, js, block, atHead, layout, mem⟩ := b.install_site job
+  obtain ⟨chosen, m, tail, pos⟩ := pair
+  have eq : rest = ⟨m, o.node⟩ :: tail := (congrArg List.tail atHead).symm.trans pos
+  subst rest
+  obtain ⟨q, j⟩ := head_install chosen.1 pos layout
+  exact ⟨m, q, ⟨chosen, ⟨f, hf, n, name, file, src⟩, pre, tail, by rw [atHead]; exact block, atHead⟩, mem j⟩
+
+theorem linked_site {r : Rules} {D : TypeModel} {inputs p l}
+    (b : DevelopmentWith ((rules r.target).union r rfl) D inputs)
+    (job : Job.install s ⟨l, a.node⟩ p ∈ b.files.jobs) (on : selected r.target .all)
     (left : Accounts r.target r a.node)
-    (right : ∀ o, Pair r.target inputs k a o → Accounts r.target r o.node) :
-    (∃ s p, s.path = k ∧ Realized r.target s a.node p b.world) ∨
-      ∃ s o, s.path = k ∧ Pair r.target inputs k a o ∧ Implements b.world s a o := by
-  obtain ⟨s, _, p, path, _, job⟩ := b.adaptedJob src on rfl
+    (right : ∀ m o, Site r.target inputs s l a m o → Accounts r.target r o.node) :
+    Realized r.target s a.node p b.world ∨ Discharged b s l a p := by
   rcases effects b left on job with ⟨_, _, wait⟩ | ⟨_, _, e, f, _, step, checked⟩
-  · obtain ⟨o, choose, file, mem, pair⟩ := has_pair wait
-    have both : Pair r.target inputs k a o := ⟨choose, file, sub mem, path ▸ pair⟩
-    obtain ⟨sc, pub, _, owner, _, direct | ⟨_, actual⟩⟩ := linked_pair b both on left (right o both)
-    · exact .inl ⟨sc, pub, owner, direct⟩
-    · exact .inr ⟨sc, o, owner, both, actual⟩
-  · exact .inl ⟨s, p, path, step.realized checked e f⟩
+  · obtain ⟨o, pair⟩ := follows wait
+    obtain ⟨m, q, loc, j⟩ := next_job b job pair
+    obtain ⟨eqn, promised⟩ := override_effect b loc.selected (right m o loc) j
+    obtain ⟨pub, actual⟩ := promised ⟨_, _, wait⟩
+    exact .inr ⟨pub, m, o, q, loc, j, eqn, actual⟩
+  · exact .inl (step.realized checked e f)
 
 end Silmaril.Logic.Lem.Directives.Linker.Fallback.Proofs
