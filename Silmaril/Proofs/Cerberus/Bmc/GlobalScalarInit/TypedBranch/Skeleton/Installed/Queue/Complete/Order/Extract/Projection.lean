@@ -19,6 +19,8 @@ structure RowFacts (s : Bodies) (c : Extension) (u : View) (i : Rank) : Prop whe
   writes : (u.fixed.kind i).isWrite = writer i
   load : eval c (roleT s .load (e i)) = (u.fixed.kind i).isRead
   store : eval c (roleT s .store (e i)) = (u.fixed.kind i).isWrite
+  thread : (u.fixed.event i).thread = (if i.val = 0 then .initial else .ordinary 0)
+  form : (u.fixed.event i).form = (if reader i then .load .na else .store .na)
   payload : eval c (.call₁ (if reader i then s.rval else s.wval) (e i)) =
     Payload.base (.integer (u.row i).payload)
 
@@ -56,16 +58,16 @@ theorem partition (i : Rank) : writer i = !reader i := by
   revert i
   decide +kernel
 
-theorem rows (h : Evidence s fs c) (p : project fs c = some u) (i : Rank) :
+theorem staticRows (a : Admits s fs) (ts : Satisfied fs c tids) (ks : Satisfied fs c roles)
+    (p : project fs c = some u) (i : Rank) :
     RowFacts s c u i := by
-  have tid := truth h (by simp [families]) (tids_at s i)
-  have kind := truth h (by simp [families]) (roles_at s i)
+  have tid := atTruth a ts (tids_at s i)
+  have kind := atTruth a ks (roles_at s i)
   have t : eval c (.call₁ s.tid (e i)) = (if init i then (-1 : Int) else 0) := by
     split <;> rename_i h' <;> simp [tidT,h',eval,Term.eval,Term.run,Ty.equal] at tid ⊢ <;> exact tid
   have k : eval c (.call₁ s.kind (e i)) = (if reader i then Action.load else .store) := by
     exact (Complete.equality .kind _ _).mp kind
   obtain ⟨act,ty,inv,clk,id,rv,wv⟩ := rowTerms s i
-  have a := h.admitted
   have v := (projected p i).1
   simp only [vertex,lookup a c act,lookup a c ty,lookup a c inv,lookup a c clk,lookup a c id,
     t,k,Bind.bind,Option.bind_eq_some_iff,Option.bind_some,Pure.pure] at v
@@ -85,12 +87,22 @@ theorem rows (h : Evidence s fs c) (p : project fs c = some u) (i : Rank) :
     split at eq <;> try contradiction
   all_goals
     have row := (Option.some.inj eq).symm
-    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
-    case refine_9 =>
+    refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+    case refine_11 =>
       simp only [r, Bool.false_eq_true, ite_true, ite_false, row]
       first | rw [lookup a c rv] at hit | rw [lookup a c wv] at hit
       exact Option.some.inj hit
     all_goals simp only [View.fixed,View.choices,Fixed.initial,Fixed.kind,row,load,store,partition,r]
-    all_goals first | rfl | exact (invSymbol _).symm | cases init i <;> rfl
+    all_goals first
+      | rfl
+      | exact (invSymbol _).symm
+      | (cases init i <;> rfl)
+      | by_cases hz : i.val = 0 <;> simp [init,hz]
+
+theorem rows (h : Evidence s fs c) (p : project fs c = some u) (i : Rank) :
+    RowFacts s c u i :=
+  staticRows h.admitted
+    (fun r hr => h.sat r (List.mem_flatten.mpr ⟨tids,by simp [families],hr⟩))
+    (fun r hr => h.sat r (List.mem_flatten.mpr ⟨roles,by simp [families],hr⟩)) p i
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Proofs

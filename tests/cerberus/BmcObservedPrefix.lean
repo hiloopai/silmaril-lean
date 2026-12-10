@@ -894,6 +894,85 @@ private def selectedValueTests (ins ds : List SE) : IO Unit := do
       Complete.verify off chosen rf do
     throw (IO.userError "inactive RF payload")
 
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
+private def profileTests (ins ds : List SE) : IO Unit := do
+  let rows := ins.zipIdx.map Prod.swap
+  let sites := Extract.selectSites rows
+  let roots := Extract.selectProfile rows
+  unless Extract.attachedProfile rows && sites.length == 188 && roots.length == 476 &&
+      roots.map Prod.fst == Extract.profileSlots && Complete.verify Complete.model chosen roots do
+    throw (IO.userError "combined structural support")
+  -- None of these roots checks the Event-to-aid assignment.
+  let wrong := ds.set 104 (onEvent "aid!164" "Int" (.atom "0"))
+  let some wrongIds := interpret (wrong.zipIdx.map Prod.swap) |
+    throw (IO.userError "alternate aids")
+  let wrongIds := wrongIds ++ Complete.defaults
+  unless Complete.inventoryOK wrongIds && Complete.verify wrongIds chosen roots &&
+      (project wrongIds chosen).isNone do
+    throw (IO.userError "missing projection premise")
+  let some a := ins[375]? | throw (IO.userError "ASW")
+  let some b := ins[376]? | throw (IO.userError "ASW")
+  let some mixed := ins[548]? | throw (IO.userError "mixed location")
+  let renamed := exchange a1 a2 16 mixed
+  -- All replacements stay true, including the opposite mixed cell.
+  for bad in [(rows.set 375 (375,b)).set 376 (376,a),rows.set 375 (375,b),
+      rows.set 548 (548,renamed),rows.set 560 (560,mixed),rows.set 130 (130,bit true)] do
+    unless !Extract.attachedProfile bad && Extract.attachedValues bad &&
+        Complete.verify Complete.model chosen (Extract.selectSites bad) do
+      throw (IO.userError "same-truth structural substitution")
+  for i in [99,115,326,420,476,497,562] do
+    if Extract.attachedProfile (rows.eraseIdx i) then throw (IO.userError s!"lost slot {i}")
+  let check := fun (xs : List SE) (bad : List Nat) (profile : Bool) => do
+    let some fs := (interpret (xs.zipIdx.map Prod.swap)).map (· ++ Complete.defaults) |
+      throw (IO.userError "site definitions")
+    let some u := project fs chosen | throw (IO.userError "site projection")
+    let actual := (sites.filter fun row => !Complete.verify fs chosen [row]).map Prod.fst
+    unless Complete.inventoryOK fs && actual == bad &&
+        decide (WitnessSmt.InstalledOrder.Profile u.fixed 0) == profile do
+      throw (IO.userError s!"expected site failures {bad}, got {actual}")
+    if bad == [420] && !Complete.verify fs chosen (Extract.selectValues rows) then
+      throw (IO.userError "ASW change affected earlier support")
+  let unaryField := fun i name sort xs z => ds.set i (onEvent name sort (cases1 xs z))
+  for (v,k) in [(Event.e0,472),(.e1,473)] do
+    check (unaryField 103 "guard!162" "Bool" [(.e4,bit false),(v,bit false)] (bit true)) [k] false
+  check (ds.set 103 (onEvent "guard!162" "Bool" (bit true))) [476] false
+  check (unaryField 131 "tid!163" "Int" [(.e0,neg "1"),(.e1,neg "1")] (.atom "0")) [466] false
+  check (unaryField 132 "etype!161" "EventType"
+    [(.e1,.atom "Load"),(.e3,.atom "Load"),(.e6,.atom "Load")] (.atom "Store")) [480] false
+  -- Override a single ordered cell, keeping all other cases intact.
+  for (i,x,y,v,k) in [(137,Event.e2,Event.e3,false,334),(137,.e3,.e2,true,360),
+      (137,.e0,.e1,true,373),(93,.e0,.e3,true,420),
+      (134,.e2,.e3,false,548),(134,.e3,.e2,false,560)] do
+    let some (SE.list [op,n,args,ty,old]) := ds[(i : Nat)]? | throw (IO.userError "relation body")
+    let atPair := bin "and" (eqn (.atom "x!0") (ev x)) (eqn (.atom "x!1") (ev y))
+    check (ds.set i (.list [op,n,args,ty,Complete.choose atPair (bit v) old])) [k] false
+  let addr := fun n => un "addr_pnvi" (.atom n)
+  -- A short inclusive maximum still contains every active base.
+  check (unaryField 133 "addr_max!158" "Addr_PNVI"
+    [(.e4,addr "67487"),(.e2,addr "67490")] (addr "67491")) [495] true
+  -- Move E6 to the inactive null span and recompute both directed
+  -- location cells for every pair. Only the pointer link blocks it.
+  let out := [Event.e4,.e6]
+  let different := grid.filter fun (i,j) => out.contains i != out.contains j
+  let moved := (ds.set 81 (decl "_506_570!131" [] "Ptr_PNVI" (.atom "null_pnvi"))).set 134
+    (relation "same_loc!154" (cases2 different false))
+  let moved := moved.set 96 (onEvent "addr!159" "Addr_PNVI"
+    (cases1 (out.map (·,addr "67484")) (addr "67488")))
+  check (moved.set 133 (onEvent "addr_max!158" "Addr_PNVI"
+    (cases1 (out.map (·,addr "67487")) (addr "67491")))) [99] false
+  -- The structural subset also permits the other arm on a shifted
+  -- allocation. No assertion here solves the SSA comparison.
+  let alt := (ds.set 40 (decl "_488_545!106" [] "Bool" (bit true))).set 34 (allocated "_502_546!107")
+  let alt := (alt.set 62 (decl "_503_547!108" [] "Loaded_Int" (Complete.spec "23"))).set 103
+    (onEvent "guard!162" "Bool" (cases1 [(.e5,bit false)] (bit true)))
+  let alt := (alt.set 96 (onEvent "addr!159" "Addr_PNVI" (addr "67488"))).set 133
+    (onEvent "addr_max!158" "Addr_PNVI" (addr "67491"))
+  let alt := alt.set 134 (relation "same_loc!154" (bit true))
+  check (alt.map fun t => exchange (.atom "67488") (.atom "80000") 16
+    (exchange (.atom "67491") (.atom "80003") 16 t)) [] true
+
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
 open Silmaril.Logic.Smt (SE) in
 private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.Sample) : IO Unit := do
@@ -907,6 +986,7 @@ private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.
     throw (IO.userError "full queue truth or counter-completion")
   extractionTests ins ds
   selectedValueTests ins ds
+  profileTests ins ds
   queueSample fs m
   let some view := Complete.sample fs chosen | throw (IO.userError "loaded projection")
   let values := m.rows.filterMap fun r => r.cell.map fun c => (Int.ofNat r.aid,c.value)

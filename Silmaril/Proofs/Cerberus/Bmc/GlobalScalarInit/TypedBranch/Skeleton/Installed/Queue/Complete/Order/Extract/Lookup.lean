@@ -107,29 +107,38 @@ theorem resolve_eq (r : SE) (h : Agree fs gs r) : resolve fs r = resolve gs r :=
 
 variable {s : Bodies} {c : Extension} {rs : Rows}
 
-theorem extendsTable (a : Admits s fs) : Extends s.table fs := by
+theorem extendsBindings (inv : inventoryOK fs = true)
+    (b : gs.map (fun p => fs.lookup p.1) = gs.map (fun p => some p.2)) :
+    Extends gs fs := by
   constructor
   · intro n f h
     obtain ⟨l,r,h,_⟩ := List.lookup_eq_some_iff.mp h
-    apply List.map_eq_map_iff.mp a.bindings (n,f)
+    apply List.map_eq_map_iff.mp b (n,f)
     rw [h]
     exact List.mem_append_right _ (.head _)
   · intro n num
     apply List.lookup_eq_none_iff.mpr
     intro p hp
-    have fresh := List.all_eq_true.mp (Bool.and_eq_true_iff.mp a.inventory).2 p hp
+    have fresh := List.all_eq_true.mp (Bool.and_eq_true_iff.mp inv).2 p hp
     by_cases e : n = p.1
     · rw [e,Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp fresh).1] at num
       contradiction
     · exact bne_iff_ne.mpr e
 
+theorem extendsTable (a : Admits s fs) : Extends s.table fs :=
+  extendsBindings a.inventory a.bindings
+
 abbrev eval {t : Ty} (c : Extension) (x : Term t) := x.eval c .e0 .e0
 
-theorem lookup (a : Admits s fs) (c : Extension) {r : SE} {t : Ty} {x : Term t}
-    (ok : reify s.table [] 24 r = some ⟨t,x⟩) : value fs c t r = some (eval c x) := by
+theorem lookupIn (a : Extends gs fs) (c : Extension) {r : SE} {t : Ty} {x : Term t}
+    (ok : reify gs [] 24 r = some ⟨t,x⟩) : value fs c t r = some (eval c x) := by
   unfold value
-  rw [weaken (extendsTable a) _ _ _ _ ok]
+  rw [weaken a _ _ _ _ ok]
   simp [expect,eval]
+
+theorem lookup (a : Admits s fs) (c : Extension) {r : SE} {t : Ty} {x : Term t}
+    (ok : reify s.table [] 24 r = some ⟨t,x⟩) : value fs c t r = some (eval c x) :=
+  lookupIn (extendsTable a) c ok
 
 /-- Every truth used below is an inversion of a member of the
 selected ordered stream. -/
@@ -137,19 +146,23 @@ structure Evidence (s : Bodies) (fs : Table) (c : Extension) : Prop where
   admitted : Admits s fs
   sat : Satisfied fs c families.flatten
 
-theorem atTruth (a : Admits s fs) (sat : Satisfied fs c rs)
-    {k : Nat} {x : T} (ok : atF s rs k = some x) : eval c x = true := by
+theorem atTruthIn (a : Extends gs fs) (sat : Satisfied fs c rs)
+    {k : Nat} {x : T} (ok : (rs[k]?.bind fun r => formula gs r.2) = some x) : eval c x = true := by
   obtain ⟨r,hit,ok⟩ := Option.bind_eq_some_iff.mp ok
   obtain ⟨t,typed,holds⟩ := sat r (List.mem_of_getElem? hit)
   obtain ⟨p,raw,eq⟩ := Option.bind_eq_some_iff.mp ok
   have clean : formula fs r.2 = some x := by
     unfold formula
-    rw [weaken (extendsTable a) _ _ _ _ raw]
+    rw [weaken a _ _ _ _ raw]
     exact eq
   unfold resolve at typed
   rw [clean] at typed
   cases typed
   exact holds
+
+theorem atTruth (a : Admits s fs) (sat : Satisfied fs c rs)
+    {k : Nat} {x : T} (ok : atF s rs k = some x) : eval c x = true :=
+  atTruthIn (k := k) (extendsTable a) sat ok
 
 variable (h : Evidence s fs c)
 include h

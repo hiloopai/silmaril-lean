@@ -591,13 +591,6 @@ uses satisfaction of both equalities to derive −2147483648 and
 All 1,714 labels are checked and the other 1,412 trees require no truth
 premise. No extra signature bindings or model choices are needed.
 
-[Extract.holds and Extract.latest][extract-thms] additionally require
-the one-slot profile. [Order.captured][order-capture] checks that
-profile separately. It restricts the full certificate to derive both
-[order equations][extract-cert] and selected values, obtaining the local
-finite script and latest writers E2→E3 and E5→E6 for the same selectors
-and clocks.
-
 The [packet test][test] widens each limit separately. The original 300
 roots can all hold while the signed value check and just the changed
 endpoint assertion fail. It also tests exact syntax, overload ambiguity,
@@ -605,11 +598,76 @@ inactive reads, asymmetric locations, changed clocks and a stale writer
 with an equal payload. That writer passes the RF value test and fails
 the order constraints.
 
+### Active one-slot profile from 188 roots
+
+[Extract.structureOf][extract-thms] derives both [Profile][order-defs]
+and [Geometry][extract-defs] for any admissible function table and
+completion with successful projection. It needs the exact 1,714 labels,
+attachment of 188 complete original trees, and satisfaction of just
+those trees. Fourteen are the thread and kind rows shared with the
+order proof. The other 174 are as follows.
+
+| Installed positions | Count | Consequence |
+| --- | ---: | --- |
+| 99, 115, 130, 156, 173, 174 | 6 | Pointer links including both full guarded argument conjunctions |
+| 326–374 | 49 | PO at increasing ordinary ranks except (4,5) |
+| 375–423 | 49 | ASW false, independently of sw |
+| 472–478 | 7 | Exact mask in rank order, true, true, true, true, b, ¬b, true |
+| 486–499 | 14 | Base and inclusive maximum for every site |
+| 514–562 | 49 | Each ordered same_loc bit from its own [location formula][loc] |
+
+[ProfileAdmits][extract-defs] extends the 20 binding checks with ASW,
+maximum address, allocation base, flag, four pointers and two Loaded_Int
+arguments. It checks names, arities and typed body lookup. It imposes
+no expected outputs. [The typed templates][site-terms] resolve against
+these open bodies. The deterministic resolution proof transports them
+to the full table. This structural result uses no RF, coherence or
+signed limit assertions.
+
+The [projection][extract-projection] and the 14 static rows recover
+E0 as initial, E1–E6 as ordinary thread 0, and all seven non-atomic
+forms even when disabled. E0 and E1 are live stores. Their identification
+as Create and initializer follows the fixed site assignment of this
+packet. The guard equations exclude co-activity of E4 and E5, so the
+missing PO edge between them does not constrain the active order.
+Create has no PO edge to E1. The sb equation supplies that edge.
+
+[Pointer inversion][site-geometry] gives allocated(1,B) at every active
+site for the interpreted base B. The guard in each conditional link
+is the same flag used in the activity mask. Thus each active span is
+B.index through B.index + 3 inclusive. There is no constraint here that
+the disabled pointer must share B. The [pair proof][site-profile]
+uses address equality for read/read, the disjunction of containments
+for write/write, and the reader base within the writer span in both
+mixed directions. For example 548 gives (2,3) and 560 gives (3,2).
+Neither direction is inferred from symmetry or RF. Overlap alone
+would not identify an allocation.
+
+[Extract.transport][extract-thms] interleaves the structural and
+selected-value supports in [476 strictly increasing positions][site-cert],
+with the partition counted once. The other 1,238 positions need no
+truth premise. [Order.captured][order-capture] restricts the full
+certificate and applies this implication to the independently projected
+model. This yields Profile, the order equations, latest sources and
+finite script satisfaction with the same selectors and clocks. Concrete
+reduction still checks projection availability and the two sample
+readouts.
+
+The [packet tests][test] change ASW(0,3) alone. All 302 earlier
+assertions remain true and projection succeeds, but Profile fails
+and slot 420 detects the change. They also move E6 to a disjoint
+span and recompute the location bits. Of the structural rows only
+99 then fails. Other checks cover both flag values, altered initialization,
+individual directed edges, missing rows and true replacement trees.
+The shifted-base alternative exercises the structural support alone.
+
 ### Remaining source obligations
 
-Deriving the profile still requires active PO coverage, ASW exclusion
-and a common active slot. In particular E4 and E5 need complementary
-guards. Linking those guards to source activity requires the scalar
+Successful projection still checks the aid permutation, NA orders,
+field availability and base-integer payload shape. These premises do
+not all follow from the 476 rows. Setting every aid to zero preserves
+their truth and prevents projection. The mask leaves the flag symbolic.
+Linking the guards to source activity requires the scalar
 and SSA computation. Linking the projected integers to source literals
 and loads still needs the payload equations at 507–513 and the enabled
 conversion and comparison equations. The RF condition gives no value
@@ -647,6 +705,10 @@ scheduler correctness follows.
 [extract-projection]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Projection.lean
 [extract-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Terms.lean
 [extract-scalar]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Scalar.lean
+[site-terms]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/SiteTerms.lean
+[site-geometry]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Geometry.lean
+[site-profile]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/SiteProfile.lean
+[site-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/ProfileCertificate.lean
 [extract-values]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Values.lean
 [value-facts]: ../../Silmaril/Cerberus/Bmc/BaseWitness/Defs.lean
 [extract-cert]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Extract/Certificate.lean

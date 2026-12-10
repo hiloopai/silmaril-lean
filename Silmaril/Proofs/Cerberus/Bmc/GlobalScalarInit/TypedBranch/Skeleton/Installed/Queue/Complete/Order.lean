@@ -18,9 +18,6 @@ private theorem projected : project model chosen = some v := by
   rw [dite_eq_left total]
   rfl
 
-private theorem shape : Profile v.fixed 0 := by decide +kernel
-private theorem laws : Equations v.fixed v.choices v.layers := Extract.recorded projected
-
 theorem instanceProof :
     ∃ u, project model chosen = some u ∧ Profile u.fixed 0 ∧ Equations u.fixed u.choices u.layers ∧
       (∀ i, u.fixed.active i = true → (u.fixed.kind i).isRead = true →
@@ -28,9 +25,9 @@ theorem instanceProof :
       (script u.fixed).Holds (encode u.choices) ∧
       (u.fixed.active 3 = true ∧ (u.fixed.kind 3).isRead = true ∧ u.choices.rf 3 = 2) ∧
       (u.fixed.active 6 = true ∧ (u.fixed.kind 6).isRead = true ∧ u.choices.rf 6 = 5) := by
-  obtain ⟨_,a⟩ := Extract.admitted
-  have sat := Extract.restrictValues Complete.certified.2.2.2.1
-  exact ⟨v,projected,shape,laws,fun _ a r => latest shape laws a r,
-    Extract.holds a Extract.valuesAttached sat projected shape,by decide +kernel⟩
+  obtain ⟨_,_,a⟩ := Extract.profileAdmitted
+  have sat := Extract.restrictProfile Complete.certified.2.2.2.1
+  obtain ⟨shape,laws,last,scriptOk⟩ := Extract.transport a Extract.profileAttached sat projected
+  exact ⟨v,projected,shape,laws,last,scriptOk,by decide +kernel⟩
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Proofs

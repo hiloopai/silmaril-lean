@@ -35,7 +35,7 @@ theorem extract {s : Bodies} {rs : Rows} {fs : Table} {c : Extension} {u : View}
 
 /-- Read just the needed bodies. The lookup proof below checks each
 full binding (including arity), as well as all RF names. -/
-private def body (n : String) (t : Ty) := (model.lookup n).bind fun f => expect t f.body
+def body (n : String) (t : Ty) := (model.lookup n).bind fun f => expect t f.body
 
 private def load : Option Bodies := do
   return ⟨← body "guard!162" .bool,

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Defs
-import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.Values
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract.ProfileCertificate
 
 public section
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
@@ -77,5 +77,43 @@ theorem holds (a : Admits s fs) (link : attachedValues rs = true)
     (sat : Satisfied fs c (selectValues rs)) (p : project fs c = some u)
     (profile : Profile u.fixed 0) : (script u.fixed).Holds (encode u.choices) :=
   Proofs.holds a link sat p profile
+
+variable {d : SiteBodies}
+
+theorem profileAttached : attachedProfile allRows = true :=
+  Proofs.profileAttached
+
+theorem profileAdmitted : ∃ s d, ProfileAdmits s d model :=
+  Proofs.profileAdmitted
+
+/-- Strictly ordered combined support and the standalone structural count. -/
+theorem profileCoverage (link : attachedProfile rs = true) :
+    (selectProfile rs).map Prod.fst = profileSlots ∧ profileSlots.Pairwise (· < ·) ∧
+    (selectProfile rs).length = 476 ∧ (selectSites rs).length = 188 :=
+  Proofs.profileCoverage link
+
+theorem restrictProfile (sat : Satisfied fs c rs) : Satisfied fs c (selectProfile rs) :=
+  Proofs.restrictProfile sat
+
+theorem supports (sat : Satisfied fs c (selectProfile rs)) :
+    Satisfied fs c (selectSites rs) ∧ Satisfied fs c (selectValues rs) :=
+  Proofs.supports sat
+
+/-- The 188 structural occurrences alone force the active one-slot
+profile and its common inclusive span. No RF or order laws are assumed. -/
+theorem structureOf (a : ProfileAdmits s d fs) (link : attachedSites rs = true)
+    (sat : Satisfied fs c (selectSites rs)) (p : project fs c = some u) :
+    Profile u.fixed 0 ∧ Geometry s d c u :=
+  Proofs.structureOf a link sat p
+
+/-- From the 476 ordered occurrences for a single interpretation,
+derive the profile, order equations, latest sources and finite script. -/
+theorem transport (a : ProfileAdmits s d fs) (link : attachedProfile rs = true)
+    (sat : Satisfied fs c (selectProfile rs)) (p : project fs c = some u) :
+    Profile u.fixed 0 ∧ Equations u.fixed u.choices u.layers ∧
+    (∀ i, u.fixed.active i = true → (u.fixed.kind i).isRead = true →
+      Cat.RC11.LatestWrite (u.fixed.env u.choices) i (u.choices.rf i)) ∧
+    (script u.fixed).Holds (encode u.choices) :=
+  Proofs.transport a link sat p
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract
