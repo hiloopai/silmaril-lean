@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Declarations
+public import Silmaril.Logic.Lem.ToIsabelle.Comparison
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Definitions
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Transfer
 

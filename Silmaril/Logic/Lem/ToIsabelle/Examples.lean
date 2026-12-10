@@ -56,7 +56,7 @@ theorem selected_valid (N : Table T base) :
   rw [decode_extend]; exact fun _ => rfl
 
 theorem true_fits : (frame selected).Fits 0 (.bool true : Term (base.sum extra) Fin.elim0 .bool) :=
-  ⟨fun i => i.elim0, List.nil_subset _, fun j h => (Nat.not_lt_zero j h).elim⟩
+  ⟨fun i => i.elim0, by simp [Lem.ToHOL.domains], by simp [Frame.links, Lem.ToHOL.refs]⟩
 
 /-- Compare the instantiated application with true, in the same signature. -/
 theorem agrees (N : Table T base) (δ : TyEnv 0) :

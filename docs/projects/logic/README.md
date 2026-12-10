@@ -21,6 +21,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   graph the records relate to, and the explorer's graph, table, registry and coverage pages.
 - **[Lem to HOL sequents](lem-targets.md)** — Specialization, shallow interpretation,
   proof borrowing and model coverage for the HOL sequent institution.
+- **[Lem to Isabelle/HOL](lem-isabelle.md)** — Pure binders, the HOL sequent bridge,
+  a parsed lemma with a proof tree, recursive equations and inductive predicates.
 - **[HOL4 as a target for Lem](logic-hol4.md)** — Qualified constants, typed lowering to HOL,
   Lean implementations and conservative definitions.
 - **[Operational institutions](operational-institutions.md)** — Labelled step institutions

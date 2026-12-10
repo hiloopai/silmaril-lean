@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.ToIsabelle.Assertions
+public import Silmaril.Logic.Lem.ToIsabelle.Family
 
 @[expose] public section
 
@@ -46,7 +46,8 @@ def Frame.instanceModel (L : Frame F n) (N : Table T F) (δ : TyEnv n) :
 @[simp] theorem Frame.sig_map (f : Hom F G) (L : Frame F n) : (L.map f).sig = L.sig := rfl
 
 theorem Frame.instanceModel_map (f : Hom F G) (L : Frame F n) (N : Table T G) (δ : TyEnv n) :
-    (L.map f).instanceModel N δ = L.instanceModel (N.reduct f) δ := rfl
+    (L.map f).instanceModel N δ = L.instanceModel (N.reduct f) δ :=
+  family.induce_rename f L.binding ⟨T, decodeTable N⟩ δ
 
 /-- Arbitrary closed Pure syntax over a finite view, including meta-level
 connectives and object formulas outside the image of the compiler. -/
@@ -59,9 +60,18 @@ structure Judgment (F : Fragment) where
 def Judgment.map (f : Hom F G) (q : Judgment F) : Judgment G :=
   ⟨q.params, q.view.map f, q.formula, q.wf⟩
 
+/-- Repackage a judgment with the layout and binding exposed separately. -/
+def Judgment.toAssertion (q : Judgment F) : family.Assertion F :=
+  family.atBinding q.view.binding ⟨q.formula, q.wf⟩
+
+def Judgment.ofAssertion (p : family.Assertion F) : Judgment F :=
+  ⟨p.params, ⟨p.layout, p.binding⟩, p.sentence.val, p.sentence.property⟩
+
+def judgments (F : Fragment) : Judgment F ≃ family.Assertion F :=
+  ⟨Judgment.toAssertion, Judgment.ofAssertion, fun _ => rfl, fun _ => rfl⟩
+
 def Judgment.valid (N : Table T F) (q : Judgment F) : Prop :=
-  ∀ δ, ((rooms.{0} Isabelle.HOL.axioms).obj q.view.sig).Sat
-    (q.view.instanceModel N δ) ⟨q.formula, q.wf⟩
+  family.holds ⟨T, decodeTable N⟩ q.toAssertion
 
 end
 
@@ -93,14 +103,14 @@ fixed, even if two different global identities map to the same symbol. -/
 def plain : Silmaril.Inst.Plain Fragment where
   Sen := Judgment
   map := Judgment.map
-  map_id _ _ := rfl
-  map_comp _ _ _ := rfl
+  map_id F q := congrArg Judgment.ofAssertion (family.plain.map_id F q.toAssertion)
+  map_comp f g q := congrArg Judgment.ofAssertion (family.plain.map_comp f g q.toAssertion)
   Mod := Target
   reduct := Target.reduct
   reduct_id _ _ := rfl
   reduct_comp _ _ _ := rfl
   Sat := Judgment.holds
-  sat_map _ _ _ := Iff.rfl
+  sat_map f N q := family.plain.sat_map f (restrict N) q.toAssertion
 
 abbrev institution := plain.toInst
 
@@ -111,21 +121,37 @@ def translate (p : Core.Sentence F) : Judgment F :=
 theorem translate_map (f : Hom F G) (p : Core.Sentence F) :
     translate (p.map f) = (translate p).map f := by
   simp only [translate, Judgment.map, Core.Sentence.map, Frame.Fits.sentence, Frame.Fits.checked,
-    frame_map, term_map, Frame.map]
+    Lem.ToHOL.Represents.checked, frame_map, term_map, Frame.map]
 
 theorem satisfaction (N : Target F) (p : Core.Sentence F) :
     (translate p).holds N ↔ p.holds (restrict N) :=
   forall_congr' fun δ => (fits p.body).valid_iff (decodeTable N.table) δ
 
-/-- Target signatures index coherent families of finite HOL signatures.
-An unrestricted HOL model of one frame need not have a Lem reduct. -/
-def comorphism : Silmaril.Inst.Comorphism Core.institution institution :=
-  Silmaril.Inst.Comorphism.ofPlain (𝟭 Fragment) (fun _ => translate) (fun _ => restrict)
-    (fun _ => satisfaction) translate_map (fun _ _ => rfl)
+/-- The explicit-binder lowering into the shared family. -/
+def lower : Silmaril.Inst.Comorphism Core.institution family.institution :=
+  family.lower (fun p => (translate p).toAssertion)
+    (fun f p => congrArg Judgment.toAssertion (translate_map f p))
+    (fun M p => forall_congr' fun δ => (fits p.body).valid_iff M.terms δ)
 
-theorem modelExpansive (F : Fragment) :
-    Institution.Corridor.ModelExpansive (comorphism.ρ.app F) :=
-  fun M => ⟨expand M, restrict_expand M⟩
+theorem lower_expansive : lower.ModelExpansive := fun _ M => ⟨M, rfl⟩
+
+/-- Change only the presentation of sentences and primitive tables. -/
+def nativePresentation : Silmaril.Inst.Comorphism family.institution institution :=
+  Silmaril.Inst.Comorphism.ofPlain (𝟭 Fragment) (fun _ => Judgment.ofAssertion) (fun _ => restrict)
+    (fun _ _ _ => Iff.rfl) (fun _ _ => rfl) (fun _ _ => rfl)
+
+theorem nativePresentation_expansive : nativePresentation.ModelExpansive :=
+  fun _ M => ⟨expand M, restrict_expand M⟩
+
+def comorphism : Silmaril.Inst.Comorphism Core.institution institution :=
+  Silmaril.Inst.Comorphism.comp lower nativePresentation
+
+theorem comorphism_sentence (p : Core.Sentence F) : (comorphism.ρ.app F).sen p = translate p := rfl
+
+theorem comorphism_reduct (N : Target F) : (comorphism.ρ.app F).mod.obj N = restrict N := rfl
+
+theorem modelExpansive : comorphism.ModelExpansive :=
+  Silmaril.Inst.Comorphism.ModelExpansive.comp lower_expansive nativePresentation_expansive
 
 /-- Equivalence of consequence in the coherent family, for arbitrary premise sets. -/
 theorem entails_iff (ps : Set (Core.Sentence F)) (q : Core.Sentence F) :
