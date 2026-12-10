@@ -44,6 +44,57 @@ in the high half. Other negative sign extensions remain eligible.
   Comparisons use unsigned raw order, with every low word below every
   high word (`join_low_lt_high`).
 
+## Opt-in complete lattices
+
+Import `Silmaril.Machine.VirtualAddress.Order.Thms` for Mathlib's
+`CompleteLinearOrder` and hence `CompleteLattice` on **all 18** types.
+The core `Defs` and `Thms` above have no Mathlib dependency.
+
+[Order.Defs][order] lifts the linear order along the injection into
+unsigned naturals and obtains finiteness by injection into `Fin (2^64)`.
+`Address.halvesEquiv` bundles the two inverse functions.
+[Order.Thms][laws] supplies `halvesOrderIso` for the **lexicographic**
+sum, which orders the low tag before the high tag. The ordinary sum
+equivalence alone does not impose a comparison across tags.
+
+The [bounds proof][proof] places every member between two explicit
+members. Mathlib's `Fintype.toCompleteLinearOrder` then supplies the
+least-upper-bound and greatest-lower-bound laws for every set.
+Binary join and meet compute unsigned maximum and minimum. These and
+the endpoints are executable. Arbitrary set operations are
+noncomputable. No enumeration of the address space is needed to
+compare two addresses.
+
+Let *H* = 2ⁿ⁻¹ and *M* = 2⁶⁴. Entries are raw unsigned values.
+
+| Chain | Bottom = supremum of ∅ | Top = infimum of ∅ |
+| --- | --- | --- |
+| Both | 0 | *M* − 1 |
+| Both, interior | 1 | *M* − 2 |
+| Low | 0 | *H* − 1 |
+| Low, interior | 1 | *H* − 1 |
+| High | *M* − *H* | *M* − 1 |
+| High, interior | *M* − *H* | *M* − 2 |
+
+### Which operations commute with inclusion?
+
+`Address.embedding` turns a word-preserving map into an order embedding.
+Every order embedding between these chains preserves binary joins and
+meets (`map_sup`, `map_inf`) and those of nonempty sets
+(`map_sSup_nonempty`, `map_sInf_nonempty`). A nonempty set attains
+its maximum and minimum since the chain is finite.
+
+- Widening a chain with both halves keeps its bounds for either policy.
+  `widen_sSup` and `widen_sInf` therefore cover empty sets too. Widening
+  just one half to a strictly larger width raises the low maximum or lowers the high minimum.
+- `interiorEmbedding` includes an interior chain into its full chain.
+  For both halves together, neither bound is preserved. For low alone
+  only the top is preserved, and for high alone only the bottom
+  (`toFull_top_iff`, `toFull_bot_iff`).
+- For an arbitrary embedding, `map_sSup` requires preservation of bottom
+  and `map_sInf` requires preservation of top. The empty set witnesses
+  failure when the corresponding bound changes.
+
 ## Scope and checks
 
 Canonicality here is a word predicate. The model supplies no selected CPU
@@ -51,13 +102,19 @@ mode, address tagging rules, mapping, translation, permissions, provenance,
 fault semantics or kernel policy. It makes no hardware conformance claim.
 There is no dependency on an ISA consumer, memory implementation or codec.
 
-Run the [kernel evaluations][examples] and replay their dependency closure.
+Run the [word][examples] and [lattice][checks] kernel examples and replay each dependency closure.
 
 ```sh
 lake build --wfail +Silmaril.Machine.VirtualAddress.Examples
 lake env leanchecker --fresh Silmaril.Machine.VirtualAddress.Examples
+lake build --wfail +Silmaril.Machine.VirtualAddress.Order.Examples
+lake env leanchecker --fresh Silmaril.Machine.VirtualAddress.Order.Examples
 ```
 
 [defs]: ../../../../Silmaril/Machine/VirtualAddress/Defs.lean
 [thms]: ../../../../Silmaril/Machine/VirtualAddress/Thms.lean
 [examples]: ../../../../Silmaril/Machine/VirtualAddress/Examples.lean
+[order]: ../../../../Silmaril/Machine/VirtualAddress/Order/Defs.lean
+[laws]: ../../../../Silmaril/Machine/VirtualAddress/Order/Thms.lean
+[proof]: ../../../../Silmaril/Proofs/Machine/VirtualAddress/Order/Basic.lean
+[checks]: ../../../../Silmaril/Machine/VirtualAddress/Order/Examples.lean
