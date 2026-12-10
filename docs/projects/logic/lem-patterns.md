@@ -199,8 +199,10 @@ minus patterns and inspect the bound tail of a list or a registered
 ### Inferring a type from all arms
 
 With no `val` or source type annotations, the common linker can ask
-[`Linker.Constraints.propose`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Check.lean)
-for a scheme. This covers a match or `function` under leading parameters
+[`Linker.Constraints.proposeWithSignatures`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Mixed.lean)
+for a scheme. It first tries the
+[ordinary collector](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Check.lean).
+This covers a match or `function` under leading parameters
 and a lambda with patterned parameters. For example, the last arm of
 [Lem's unsigned option comparison][mbCompare] constrains the type of
 `cmp` and the first three fix its result.
@@ -224,7 +226,7 @@ Boolean and supported character literals, aliases, variables and wildcards. Each
 the preceding locals and binds names only in its own body. The inputs
 share one type and the results share another. The inline checker's
 signature lookup also handles marked constructors and functions.
-Dictionary calls decline the proposal. The collector does not infer a
+Dictionary calls decline this first proposal. The collector does not infer a
 source tuple arity for overload selection. Unsupported patterns or an
 unresolved body anywhere in the table decline the whole proposal.
 
@@ -271,6 +273,71 @@ include an unsigned comparator on a triple and prove both outcomes
 for arbitrary pointed carriers. See the [constrained comparison](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
 for the separate class route. Removing a dictionary constraint or an
 arm needed for coverage makes that file fail to link.
+
+### Nested constructor matches with overloaded arms
+
+The [pinned backend example][cc3] is missing the last row below.
+With that row added, both standard targets infer
+`test_const2 : t (t nat) -> nat`. The payload of `CC2` fixes the result
+type. The public signature of `(+)` then fixes both uses of `y`.
+
+```lem
+open import Num
+type t 'a = CC1 | CC2 of nat | CC3 of 'a
+let test_const2 xx =
+  match xx with
+    | CC1 -> 1
+    | CC2 x -> x
+    | CC3 (CC3 y) -> y + y
+    | CC3 (CC2 x) -> x
+    | CC3 CC1 -> 1
+  end
+```
+
+`Constraints.mixedType` tries a monomorphic proposal after ordinary
+generalization declines. `mixedHints` can also determine the input
+and result of a local match or `function`. Each nested match starts
+with its enclosing bindings. Siblings see only their own new names.
+The common [`matrixHint`](../../../Silmaril/Logic/Lem/Elaboration/Code/Claims.lean)
+supplies public source signatures and leaves numeral types open.
+An offset binds a name at its input type. The resolver still checks
+that type, the literal or offset, and the actual constructor view.
+
+[`Constraints.Shape.solveClosed_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+characterizes the monomorphic test exactly. The finite equations
+must have a solution, and all solutions must agree on every allocated
+metavariable, including hidden instances. Enclosing type parameters
+are rigid. This test supplies no dictionary, tuple grouping, coverage
+assumption or Core term. The composed checker must lower every
+original expression, including each unreachable arm.
+
+[`Generated.matches_payload`](../../../Silmaril/Logic/Lem/Pattern/Generated/Thms.lean)
+characterizes a match by the tag and ordered fields of the datatype
+tree. The nested pattern must match the packed fields and produce
+exactly the indicated environment. `matches_make` eliminates a
+known constructor and `matches_nullary` preserves the incoming
+environment. These laws require a realized datatype group, faithful
+import of its symbols and the correct zero or nonzero arity.
+`test_payload_iff` additionally needs the Core data import and
+characterizes the compiled test on any typed input term. None of
+these results needs an exhaustiveness hypothesis.
+
+Coverage uses the datatype adapter's
+[proved tag and payload routes](../../../Silmaril/Logic/Lem/Datatype/Adapter/Coverage/Thms.lean).
+Recursive types need only the observations along the finite pattern
+paths. The [kernel examples](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/NestedTests.lean)
+check acceptance and rejection on a recursive binary tree. They prove
+the value of a nested match on lists of arbitrary length.
+
+The [constructor replay](../../../tests/lem/PatternConstructors.lean)
+uses the original `test_const1`, [`test22`][c3], the completed match
+above and a client of OCaml Light's recursive [`typexpr`][typexpr].
+It checks 16 observations in a separately linked file against pinned
+OCaml. The Lean replay selects just the required declarations of
+`Num` and the datatypes. On the unmodified `test_const2`, Lem warns
+about `CC3 CC1` and OCaml raises `Match_failure` on that input.
+Both standard targets reject the definition with
+`pattern coverage unproved`. No fallback row is inserted by the linker.
 
 ## Checking expressions and definitions
 
@@ -738,6 +805,9 @@ the value and client declarations in that order.
 [curry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L48-L56
 [digits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L27-L60
 [mbCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L69
+[cc3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats-demo.lem#L49-L63
+[c3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L164-L171
+[typexpr]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L45-L51
 [eiCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L69
 [eiPatterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L79-L82
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
