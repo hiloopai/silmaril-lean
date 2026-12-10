@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Isabelle.Logics.CCL.Defs
+public import Silmaril.Logic.Isabelle.Logics.CCL.Observation.Thms
 
 @[expose] public section
 namespace Silmaril.Logic.Isabelle.Logics.CCL
@@ -42,5 +43,10 @@ theorem order_iff (M : Model) (s t : Term) :
     ((rooms.{u} axioms).obj Ground.signature).Sat (expand M) (sentence (Computational.seq (po s t))) ↔
       Below s t :=
   (sat_iff M _).trans (valid_po M s t)
+
+theorem observational_iff (M : Model) (s t : Term) :
+    ((rooms.{u} axioms).obj Ground.signature).Sat (expand M) (sentence (Computational.seq (equal s t))) ↔
+      ∀ b : Body, ∀ c, Terminates (b.call c s) ↔ Terminates (b.call c t) :=
+  (equality_iff M s t).trans contextual_eq_iff
 
 end Silmaril.Logic.Isabelle.Logics.CCL
