@@ -61,6 +61,52 @@ example : (half.rescale? whole .nearestTiesToEven).map Number.raw = some 0 := by
 example (F : Format) (x : Number F) : Number.ofRat? F x.toRat = some x := by simp
 ```
 
+## Rational inputs and scientific notation
+
+`Number.round? G mode q` accepts any rational, rounds once and returns
+`none` exactly when the rounded coefficient is out of range. `ofRat?`
+remains the exact-only constructor. Any input in the closed decoded range
+succeeds in every mode. An input just outside the range can still round in.
+
+`Number.ofScientific? G mode m e` uses [`Exact.Decimal.ofScaled`](../../../Silmaril/Numeric/Exact/Defs.lean)
+to evaluate *m* × 10ᵉ with signed integers *m* and *e*. Lean's total
+`OfScientific` instance targets `Option (Number G)` and chooses nearest
+with ties to even. Its Boolean parameter negates the exponent when true.
+There is no implicit overflow policy on `Number G`.
+
+Lean parses a leading minus as a separate negation. To encode a negative
+value, supply a signed mantissa or round a signed rational literal. For
+example, −1 fits Q1.15 even though +1 does not.
+
+```lean
+module
+import Silmaril.Numeric.FixedPoint.Thms
+
+open Silmaril.Numeric.FixedPoint
+
+example : (1.0 : Option (Number .q1_15)) = none := by decide +kernel
+example : (1e-1 : Option (Number .q1_15)).map Number.raw = some 3277 := by decide +kernel
+example : Number.ofScientific? .q1_15 .nearestTiesToEven (-10) (-1) =
+    Number.round? .q1_15 .nearestTiesToEven (-1.0 : ℚ) := by decide +kernel
+```
+
+Let *q* be the exact signed input, *s* the destination step and *v* the
+decoded result on success.
+
+| Mode | Bound | Midpoint rule |
+| --- | --- | --- |
+| Nearest, even | abs(*v* − *q*) ≤ *s*/2 | Even coefficient |
+| Nearest, away | abs(*v* − *q*) ≤ *s*/2 | Greater magnitude |
+| Toward negative | *v* ≤ *q* < *v* + *s* | Lower neighbor |
+| Toward positive | *v* − *s* < *q* ≤ *v* | Upper neighbor |
+| Toward zero | Down for *q* ≥ 0, up otherwise | Smaller magnitude |
+
+`ofScientific?_nearest_error` and `ofScientific_error` measure the error
+against *m* × 10ᵉ, including for decimal inputs off the binary grid.
+`ofScientific?_eq` and `ofScientific_eq` also give the rational input
+for the range, directed and midpoint laws of `round?`. These bounds
+do not apply after overflow and wrapping or saturation.
+
 ## Coverage and checks
 
 The [theorem header](../../../Silmaril/Numeric/FixedPoint/Thms.lean) gives
