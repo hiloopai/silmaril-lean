@@ -281,6 +281,14 @@ See the [public statements][thms] for the precise hypotheses.
 - `Linked.replacement` needs a defined term-representation job outside
   `linked.foreignSites`. It yields the lowered right-hand side and the
   canonical symbol equation at every type assignment.
+- `Linked.inlineBinding` needs an installed `let inline` job,
+  `OrdinaryInline` at that job and a binding outside the unrestricted
+  bare-reference form. An explicit target list always meets the last
+  condition. The result is `Directives.Linker.Realized` in the final
+  world. It gives the template, the typed lowering of its body and the
+  equation for the canonical symbol. Use `Denotes.instances` for open
+  applications at arbitrary type arguments. The [regression][tests]
+  recovers this evidence for Isabelle’s `List.null` in a continued link.
 - `Linked.inlineDefault` takes an unrestricted bare-reference job.
   `OrdinaryInline` excludes the dedicated Bool policy, class metadata and
   local class replacements at that job and at the selected sibling job,
@@ -312,12 +320,15 @@ linking, admission failures, shadowing, dictionaries and typed replacements.
 At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
 Bool supplies 22 true observations. Both targets stop in Basic_classes at
 [structural equality][structural] with the executable default.
-A checking-only replay with full predicates links the complete
-Basic_classes, Function and Tuple closures on both selections. Basic_classes
-retains the five [unavailable defaults][undefined] and `pairEqualBy`
-as type-only names. Its 31 claims include the 22 from Bool. The replay
-counts claims without running them. See the [library guide](lem.md)
-for the pinned compiler audit and its policy.
+With the [certified predicate supply][supply], the unchanged Basic_classes,
+Function, Tuple, Maybe and Maybe_extra closures also link on both selections.
+Basic_classes retains the five [unavailable defaults][undefined] and
+`pairEqualBy` as type-only names. Its 31 claims include the 22 from Bool.
+Maybe and Maybe_extra each retain 54 claims, including their dependencies.
+This replay counts claims without evaluating them. Adding certified reals
+admits Num's real specifications. In that replay the first error in the
+Num and List closures was the recursive [`gen_pow_aux` definition][power].
+See the [library guide](lem.md) for the pinned compiler audit and its policy.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean
 [client]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
@@ -331,3 +342,5 @@ for the pinned compiler audit and its policy.
 [undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L173-L174
 [structural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55
 [fields]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Defs.lean
+[supply]: ../../../tests/lem/library/numbers/Logical.lean
+[power]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375
