@@ -86,15 +86,15 @@ public theorem fieldValue (g : GovernsRecords P r) (hr : v.rules = some r)
   | record => cases form
   | ctor _ _ _ free key _ _ => rw [((unqualified form).2 free).2] at key; cases key
   | get R j u _ key law =>
-    exact ⟨R, j, rfl, u.1, _, u.2, .refl, key, sub _ (List.mem_cons_self ..), law⟩
+    exact ⟨R, j, rfl, u.1, _, u.2, .refl, key.2, key.1, sub _ (List.mem_cons_self ..), law⟩
   | split u split =>
     have select : Selection ns ls u.1.val := by
       generalize u.1.val = other at split ⊢
       cases split <;> exact .field
     have lowered : Lowers v ns ps ls Γ u.1.val _ u.2.erase := sub _ (List.mem_cons_self ..)
-    obtain ⟨R, j, eq, src, p, x, chain, key, ok, law⟩ :=
+    obtain ⟨R, j, eq, src, p, x, chain, last, key, ok, law⟩ :=
       ih _ (by rw [← eqLen]; exact shorter split) select lowered rfl
-    exact ⟨R, j, eq, src, p, x, chain.head split, key, ok, law⟩
+    exact ⟨R, j, eq, src, p, x, chain.head split, last, key, ok, law⟩
 
 variable {fs : Fields} {R : Record P v.types ps.length} {base : Option (Child v.frag Γ R.branch.self)}
   (xs : Inputs R ns fs base)

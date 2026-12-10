@@ -80,4 +80,14 @@ public theorem unqualified {ns ls p} (h : Selection ns ls (.ident p)) :
       | none => rfl
       | some k => exact (missing k (resolvesCtor ns _ k hk)).elim
 
+public theorem unique_terminal {ns ls e x y}
+    (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)
+    (r : Relation.ReflTransGen (Projects ns ls) e y) (ry : Projects.Terminal ns ls y) : x = y := by
+  have single : Relator.RightUnique (Projects ns ls) := by
+    intro _ _ _ a b
+    exact congrArg Subtype.val (Option.some.inj (a.found.symm.trans b.found))
+  rcases Relation.ReflTransGen.total_of_right_unique single l r with h | h
+  · exact h.cases_head.resolve_right fun ⟨_, step, _⟩ => lx _ step
+  · exact (h.cases_head.resolve_right fun ⟨_, step, _⟩ => ry _ step).symm
+
 end Silmaril.Logic.Lem.Datatype.Adapter.Proofs

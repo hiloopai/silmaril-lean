@@ -21,6 +21,12 @@ theorem Selection.excludesGlobal {p} (h : Selection ns ls (.ident p)) :
       (∀ k, ¬ns.Resolves (components p) k) ∧ ctorKey ns p = none) :=
   Proofs.unqualified h
 
+/-- Any two complete decompositions end at the same operand and field. -/
+theorem Projects.unique_terminal {ns ls e x y}
+    (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)
+    (r : Relation.ReflTransGen (Projects ns ls) e y) (ry : Projects.Terminal ns ls y) : x = y :=
+  Proofs.unique_terminal l lx r ry
+
 theorem Prepared.governsRecords (P : Prepared) (target : Surface.Target) :
     GovernsRecords P (P.rules target) :=
   fun _ _ _ _ _ _ _ _ _ => ⟨id, fun _ => id⟩

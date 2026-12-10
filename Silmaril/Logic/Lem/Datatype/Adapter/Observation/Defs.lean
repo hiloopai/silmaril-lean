@@ -46,7 +46,7 @@ def FieldValue (P : Prepared) (v : World) (ns : Namespace) (e : Surface.ExprNode
   letI := v.types
   ∃ (R : Record P v.types ps.length) (j : R.branch.Slot) (eq : a = R.branch.arg j)
     (src : Surface.Expr) (p : Surface.Path) (u : Term v.frag Γ R.branch.self),
-    Relation.ReflTransGen (Projects ns ls) e (.field src p) ∧
+    Relation.ReflTransGen (Projects ns ls) e (.field src p) ∧ Projects.Terminal ns ls (.field src p) ∧
     fieldKey ns p = some (R.key j) ∧ Lowers v ns ps ls Γ src.val R.branch.self u.erase ∧
     ∀ δ ρ, (eq ▸ t : Term v.frag Γ (R.branch.arg j)).eval v.runtime δ ρ =
       R.branch.project δ (u.eval v.runtime δ ρ) j
