@@ -137,6 +137,12 @@ private theorem series_context {α sep} {item next : Nat → α → Nat → Prop
     obtain ⟨hj,he,hs⟩ := ih hb (fun _ _ _ hx h => hc _ _ _ hx (by omega))
     exact ⟨by omega,ht,.cons hr (hc _ _ _ hx hi hj he) hs⟩
 
+private theorem series_extend {α r s k} {xs : List α} (hc : Covers ts i j s) (hs : Series Eq r j xs k)
+    (hp : ∀ a x b, r a x b → ∃ t, Covers ts a b t) : ∃ t, Covers ts i k t := by
+  induction hs generalizing s with
+  | nil => exact ⟨_,hc⟩
+  | cons he hx _ ih => cases he; exact ih (covers_join hc (hp _ _ _ hx).choose_spec (by omega))
+
 private theorem separated_covers {α op r} {xs : List α} (h : Separated ts op r i xs j)
     (hp : ∀ a x b, r a x b → ∃ s, Covers ts a b s) : ∃ s, Covers ts i j s := by
   obtain ⟨_,_,_,_,hh,hseq⟩ := h
