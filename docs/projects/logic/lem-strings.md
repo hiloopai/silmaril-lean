@@ -178,6 +178,20 @@ world where each import or literal was lowered. The kernel checks
 both fold equations for both targets. Induction on the input list
 then handles the singleton branch and the actual imported right fold.
 
+### What string comparison decides
+
+[Strings.Compare.linked_ok][comparebatch] retains both original inline
+declarations of [stringCompare][extra] and the imported ordering type.
+For `t = .hol ∨ t = .isabelle`, [`compare_eq`][comparelaw] identifies
+the actual export at every pair of inputs with the allocated `EQ`
+constructor. The [proof][compareproof] uses uniqueness of a successful
+typed check to recover the two lambdas and the constructor reference.
+`targets` proves equality of the translated symbol and that constant
+function in both linked target models. `distinct_tie` witnesses a
+collision using the empty string and one zero byte. The ordering
+cannot decide string equality. The native tests below check the full
+ordering dictionary and the strict and non-strict comparisons.
+
 ### Repetition of a byte
 
 [Strings.Make.linked_ok][makebatch] continues the
@@ -216,6 +230,7 @@ separately check the printer's choice of argument order.
 
 ```sh
 make check CHECK_TARGETS="\
++Silmaril.Logic.Lem.Library.Strings.Compare.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Concat.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Make.Thms \
@@ -372,3 +387,6 @@ cover the selected declarations and do not verify the compiler.
 [makebatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Defs.lean
 [makelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Thms.lean
 [repeatlaw]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean
+[comparebatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Compare/Defs.lean
+[comparelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/Compare/Thms.lean
+[compareproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/Compare.lean
