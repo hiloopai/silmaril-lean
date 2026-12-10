@@ -59,7 +59,8 @@ def publication {path E ds} (_ : Source.Batch path E ds) : Publication where
     some ((Source.profile d.params).head path d.name.val)
   values := constructorNames ds
   constructors := constructorNames ds
-  metadata := fieldNames ds ++ ds.filterMap fun d =>
+  metadata := fieldNames ds
+  typeReservations := ds.filterMap fun d =>
     if d.body matches .abbrev _ then some d.name.val else none
 
 def remember {path E ds} (b : Source.Batch path E ds) (old : Source.Env) : Source.Env :=

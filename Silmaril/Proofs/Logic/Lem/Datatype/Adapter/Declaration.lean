@@ -13,7 +13,7 @@ theorem exposes (w : World) {H : Header} {G : Group H} (ks : List Key)
     Exposes (w.install (primitives ks G w fresh h)).frame h i c x := by
   simp only [Presents, name] at ok
   refine ⟨.inr (H.modulePath ++ [x], .op anchor i c .ctor), ?_, ?_⟩
-  · simp [World.frame, World.install, primitives, names, ok.1, ok.2, Entry.map, Hom.right]
+  · simp [World.frame, World.install, World.batch, primitives, names, ok.1, ok.2, Entry.map, Hom.right]
   · exact fun δ xs => h.ctor_eq anchor i c δ xs
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Proofs
