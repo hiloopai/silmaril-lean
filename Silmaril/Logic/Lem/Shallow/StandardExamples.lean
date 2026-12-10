@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Shallow.Standard
-public import Silmaril.Logic.Lem.Development.Continuation.Thms
+public import Silmaril.Logic.Lem.Standard.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 /-! # Proving equations and imported assertions under the standard Lem policy -/
@@ -53,10 +53,8 @@ theorem no_invalid : ¬(Development.plain.room (Development.adapted d.developmen
   fun h => no_refuted ((Development.native_iff no).2.mpr h)
 
 example : Standard.linkSources .hol _ = .ok base := lib.standard_ok (by decide +kernel)
-example : Standard.linkAfter base _ = .ok d := client.resume_ok base (by decide +kernel)
-example : Development.Continues base.development d.development :=
-  Development.linkAfter_continues (client.after_ok base.source
-    (hooks := base.prepared.hooks) (by decide +kernel))
+theorem continues : Development.Continues base.development d.development :=
+  Standard.linkAfter_continues (client.resume_ok base (by decide +kernel))
 
 example : (Standard.linkFiles .hol client.val).isOk = false := by decide +kernel
 

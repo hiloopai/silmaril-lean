@@ -142,8 +142,8 @@ gives the exact named sentence and an equivalence between `.Holds` and
 entailment from the empty theory. `Development.adapted_models` proves
 that this contract admits precisely the designated runtime. The list
 example applies the equivalence in both directions. It uses
-[`Development.linkAfter_continues`][continuation] with the successful
-underlying continuation. `Continues.native_iff` then preserves proofs
+[`Standard.linkAfter_continues`][standard-thms] with the certificate
+from `Parsed.resume_ok`. [`Continues.native_iff`][continuation] then preserves proofs
 and refutations at the same old key. The original closed
 contract instead requires truth for every type interpretation
 (`Development.closed_valid`). Neither result validates foreign backend
