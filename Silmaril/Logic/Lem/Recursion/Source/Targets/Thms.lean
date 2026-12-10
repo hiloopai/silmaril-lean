@@ -11,6 +11,12 @@ namespace Silmaril.Logic.Lem.Recursion.Source
 
 open Core
 
+/-- Simultaneous target realization is exact on the fixed Core
+interpretation, including for groups certified by hand. -/
+theorem groupTargets_iff {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
+    {g : Group F S} {N : Model (F.sum S.fragment)} : GroupTargets g N ↔ g.Valid N :=
+  ⟨fun h => (ToHOL.Recursive.equations_iff g _).mp h.1, Proofs.groupTargets⟩
+
 /-- Use on the final reduct returned by `declared` or `declaredIn`.
 The predicate supplies totality. No target equations are assumed. -/
 theorem Declares.realizedAt {s t span ts bs p before after}

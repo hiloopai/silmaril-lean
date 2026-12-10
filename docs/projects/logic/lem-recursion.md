@@ -271,6 +271,45 @@ replacements. The examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
 
+### Well-founded descent on user datatypes
+
+For a linked group use [`Nominal.order`][nominal] with a realization of the
+[datatype family][family] at fixed size and type arguments. Project each
+call to the sort and value of its structural argument. Other arguments
+can change. `Nominal.child_wf` uses simultaneous induction on all
+sorts. [`Occurs`][occurs] follows declared child positions inside
+products and lists. External fields contribute no children. For example,
+in Lem's [predicate tree][cpp], a branch in a list of name/branch pairs
+is a child. The name and the predicate stored in a leaf are external.
+
+`child_select` needs a successful constructor test and an occurrence in
+a selected field. A total selector for the wrong constructor could
+return the original value. To use `Group.extendWF`, prove
+`Group.Decreases` for the resulting order at every type assignment.
+This covers mutual calls and all continuation results. Descent is
+relative to the realized family and to the interpretation of the
+operations that compute the call arguments.
+
+The [linked binary-tree example][countdef] translates the two clauses of
+[`to_num_bintree`][bintree] by hand. Its Core function takes the tree
+followed by the counting method and addition operation. A node demands
+both children and combines their answers in order. A leaf applies the
+method to its payload. At every carrier and for arbitrary methods,
+[`Count.compute_eq`][count] proves agreement with the datatype library's
+independent fold. `Count.targets` realizes the lowered Core equations.
+Given the specified interpretation of the datatype operations,
+`Count.targets_iff` characterizes these target equations by both
+constructor clauses at every type assignment. The HOL4 naming
+hypotheses are the same as for list groups.
+
+The [Standard client][counttest] checks the actual datatype schema and
+uses the imported Boolean and natural `Count` methods, natural
+addition and trees constructed by parsed expressions. The results are
+2 and 15. Adding a constructor invalidates the certificate. The
+automatic linker still rejects a recursive declaration on this type,
+even with a termination directive. It lacks a translation of nominal
+patterns and calls to a guarded `Body` with evidence of descent.
+
 ## What the linker supplies
 
 [Source syntax](lem-surface.md) retains the targets and ordered bindings in
@@ -459,7 +498,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 ```
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
@@ -535,6 +574,14 @@ This replay inspects generated scripts without running either prover.
 [results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean
 [ranked]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Thms.lean
 [check]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Defs.lean
+[nominal]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Thms.lean
+[occurs]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Defs.lean
+[family]: ../../../Silmaril/Logic/Lem/Datatype/Induction/Thms.lean
+[cpp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L283-L298
+[bintree]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes2.lem#L18-L25
+[countdef]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Defs.lean
+[count]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Thms.lean
+[counttest]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Tests.lean
 [wf]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Defs.lean
 [wfthms]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Thms.lean
 [tail]: ../../../Silmaril/Logic/Lem/Recursion/Tail/Thms.lean
