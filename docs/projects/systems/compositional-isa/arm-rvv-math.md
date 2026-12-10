@@ -66,12 +66,55 @@ An 8-bit index cannot address lanes past 255. VREDSUM observes destination
 element zero only. Zero VL retains its old value. Positive VL with no active
 inputs returns the seed. Sums wrap at the destination width.
 
+## Same-width floating point
+
+The [FP header](../../../../Silmaril/Machine/VectorMath/FP/Thms.lean)
+accepts `FP.Format.single` at 32 bits or `double` at 64 bits.
+`Neon.fp`, `Sve.fp` and `Rvv.fp` return typed IEEE encodings and five
+newly raised flags per lane. `FP.raised` takes their union. There is no
+implicit update of a control register. Use IEEE `Flags.union` for sticky
+status. Input-denormal status, QC, vxsat and traps are separate.
+
+| `FP.Op` | AArch64 | RVV |
+| --- | --- | --- |
+| `add`, `sub`, `mul`, `div` | FADD, FSUB, FMUL, FDIV | VFADD, VFSUB, VFMUL, VFDIV |
+| `fma x y z` | FMLA | VFMACC |
+| `signed`, `unsigned` | SCVTF, UCVTF | VFCVT.F.X.V, VFCVT.F.XU.V |
+
+Inputs to the conversions are unscaled same-width integers. FMA computes
+x × y + z with one rounding. Use z as the old destination for VFMACC and
+as the inactive input for merging FMLA. In a destructive binary SVE form
+supply the corresponding first operand as the merging input. A positive
+zero vector models zeroing. The FP contract requires suppression of
+inactive exceptions. It makes no assertion about an implementation free
+to evaluate additional lanes of an ACLE don't-care operation.
+
+* Arm assumes FPCR.DN = 1, FZ = FIZ = AH = 0 and exceptions untrapped.
+  The four FPCR rounding directions are represented by `FP.ArmMode`.
+  Tininess is detected before rounding.
+* RVV assumes a valid resolved frm (including nearest, ties away), gradual
+  underflow and tininess after rounding. The flag union describes newly
+  raised fflags. `fp_write` identifies the output bits with the integer
+  destination policy. `fp_fma_active` identifies the active fields and flags
+  with the proved scalar RISC-V profile.
+
+Both profiles use a positive canonical quiet NaN and signal invalid for
+infinity times zero even with a quiet NaN addend. At a common rounding
+direction `Op.arm_value` proves equality of result encodings, while
+`Op.arm_eq_iff` requires equality of underflow for full result equality.
+The [examples](../../../../Silmaril/Machine/VectorMath/FP/Examples.lean)
+include a product just below the smallest normal that distinguishes the
+tininess conventions. Predicated flag theorems quantify over active lanes
+only, including when an agnostic choice writes all ones.
+
 ## Coverage boundaries
 
 This profile omits streaming modes, NEON D vectors, Zve subsets,
 configuration selection and restart. Signed saturation, narrowing and
 widening groups, other fixed-point shifts, mask-logical destinations,
-floating-point operations and conversions remain outside these headers.
+FP16, other FP control settings, FP comparisons, FP-to-integer and
+precision-changing conversions, estimates, square root and FP reductions
+remain outside these headers.
 
 The scalar foundations are Lean's `BitVec`,
 [IEEE profiles](../../../../Silmaril/Numeric/Ieee754/Std/Isa.lean) and
@@ -86,9 +129,12 @@ for topic in Arm RVV Integer Horizontal; do
   m=Silmaril.Machine.VectorMath.$topic.Examples
   lake build --wfail +$m && lake env leanchecker --fresh "$m" || exit 1
 done
+lake build --wfail +Silmaril.Machine.VectorMath.FP.Examples
+lake env leanchecker --verbose Silmaril.Machine.VectorMath.FP
 ```
 
+* [Arm A-profile Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest/), FPCR and floating-point shared pseudocode
 * [Arm Neon intrinsics reference](https://arm-software.github.io/acle/neon_intrinsics/advsimd.html)
 * [Arm C Language Extensions](https://arm-software.github.io/acle/main/acle.html), SVE predication
 * [RISC-V Vector Extension 1.0](https://github.com/riscvarchive/riscv-v-spec/blob/v1.0/v-spec.adoc),
-  §§3, 5, 11, 12, 14 and 16
+  §§3, 5 and 11–16
