@@ -234,29 +234,32 @@ structure Primitives (w : World) where
   Evaluation of adapted sources uses the designated implementation. -/
   abstractModel : [TypeModel] → Model frag
 
-def World.installAt (w : World) (p : Primitives w)
+def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) (M : @Model w.types F)
     (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :
-    Option (SavedBody (@Model.sum w.types _ _ w.runtime p.implementation)
-      (fun y => match p.names y with
+    Option (SavedBody (@Model.sum w.types _ _ w.runtime M)
+      (fun y => match names y with
         | some c => some (c.map Hom.right)
         | none => (w.lookup y).map (Entry.map Hom.left)) x) :=
   letI := w.types
-  if h : p.names x = none then
+  if h : names x = none then
     (saved x).map fun b => b.map ⟨Hom.left, rfl⟩ (by simp [h, b.found, Entry.map])
   else none
 
-def World.install (w : World) (p : Primitives w) : World where
-  frag := w.frag.sum p.frag
+/-- Share the same frame construction between certified primitive batches
+and the model used to specify a batch independently of its implementation. -/
+def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
+    (M : @Model w.types F) (generic : [TypeModel] → Model F) : World where
+  frag := w.frag.sum F
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
-  lookup k := match p.names k with
+  lookup k := match names k with
     | some c => some (c.map Hom.right)
     | none => (w.lookup k).map (Entry.map Hom.left)
-  model := fun [_] => w.model.sum p.abstractModel
+  model := fun [_] => w.model.sum generic
   types := w.types
-  runtime := @Model.sum w.types _ _ w.runtime p.implementation
-  bodyAt := w.installAt p w.bodyAt
-  inlineAt := w.installAt p w.inlineAt
+  runtime := @Model.sum w.types _ _ w.runtime M
+  bodyAt := w.batchAt names M w.bodyAt
+  inlineAt := w.batchAt names M w.inlineAt
   rules := w.rules
   notes := w.notes
   listsLaw := w.listsLaw
@@ -264,6 +267,9 @@ def World.install (w : World) (p : Primitives w) : World where
   basis r hr :=
     letI := w.types
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
+
+def World.install (w : World) (p : Primitives w) : World :=
+  w.batch p.names p.implementation p.abstractModel
 
 /-- Evidence for the successive additions made while linking declarations and files. -/
 inductive Extension : World → World → Type 1 where

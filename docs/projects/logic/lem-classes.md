@@ -5,6 +5,7 @@
 [Resolution laws](../../../Silmaril/Logic/Lem/Classes/Resolution/Thms.lean) ·
 [Dictionary passing](../../../Silmaril/Logic/Lem/Classes/Passing/Defs.lean) ·
 [Parsed declarations](../../../Silmaril/Logic/Lem/Classes/Source/Defs.lean) ·
+[Scoped resolution](../../../Silmaril/Logic/Lem/Classes/Link/Defs.lean) ·
 [Worked example](../../../Silmaril/Logic/Lem/Classes/Examples.lean)
 
 ## Qualified schemes
@@ -103,12 +104,22 @@ and the class constraints. `Backend.requirements` computes the residual
 prefix at those use sites. `Backend.close` inserts and abstracts the
 dictionaries of a declaration in prefix order.
 
+Use `Source.readClassIn`, `signatureIn` and `readInstanceIn` with a
+linker namespace for nominal types. The shorter names above use the
+initial type namespace. `Link.qualified?` verifies the lowered scheme at
+a canonical key. `Link.resolve` uses the common annotation-free resolver
+over `Link.view`, with a caller-supplied lookup of tagged symbols. This
+view preserves plain globals. Its model fields for overloads are filled
+with the carriers' distinguished points solely to satisfy the type of
+the resolver. These fields have no role in dictionary semantics.
+
 The source reader uses the linker's type and binding rules. The caller
 owns visibility across modules, class/type and global name clashes, target
 selection and canonical keys. This reader supports plain, untargeted instance
-bindings in the preceding environment. It does not implement sequential
-visibility of earlier methods inside an instance. The example's small
-expression reader uses an explicit table of globals. It is not a file linker.
+bindings in the preceding environment. In the pinned typechecker,
+[an instance binding does not change the lexical environment](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2512-L2585).
+Earlier methods in the same instance are therefore out of scope. The examples provide
+explicit tables of visible globals to the shared resolver.
 Compare the reference rules for [class methods](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2330-L2378),
 [instance bodies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3370-L3466)
 and [specifications](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1772-L1795).
@@ -137,6 +148,13 @@ and [specifications](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096
   It assumes the backend's data symbols have the standard Core model.
   `ParsedInstance.factory_sound` also transports any independently proved
   relation between the callback's source inputs and resolved outputs.
+
+The [scoped laws](../../../Silmaril/Logic/Lem/Classes/Link/Thms.lean)
+`Link.check_lowers` and `infer_principal` give the common linker's
+`Lowers` and `Principal` judgments for the very term translated by
+dictionary passing. `Link.factory_sound` proves that all the method
+bodies satisfy `Elaboration.Resolved` when using this resolver. It needs
+no external callback-correctness premise.
 
 ## Meaning of an overloaded expression
 
@@ -172,6 +190,13 @@ It infers the element constraint from `listEqualBy (=)`, installs the two
 factories and evaluates both `(=)` and `(<>)` on Boolean lists. Only
 `equiv`, `not` and `listEqualBy` are supplied as shallow primitives.
 
+`Examples.runCompare` reads the original
+[`SetType` class and Boolean instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L289)
+and [`MapKeyType` class and conditional default](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50).
+The designated runtime realizes the nominal `Basic_classes.ordering`
+as Lean `Ordering` and supplies `boolCompare`. The factory forwards
+`mapKeyCompare` to `setElemCompare`.
+
 The [evaluation tests](../../../Silmaril/Logic/Lem/Classes/Tests.lean) also
 exercise a conditional default modeled on the forwarding of
 [`MapKeyType` to `SetType`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50).
@@ -202,5 +227,5 @@ of equivalence with every target's whole-file pass.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Source.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```
