@@ -1,0 +1,129 @@
+import LengthTarget
+import Calls
+import Silmaril.Machine.X86.SqliteVarint.Short.Thms
+import Silmaril.Machine.Ghidra.Backends.Thms
+import Silmaril.Machine.Ghidra.Backends.Codec.Thms
+
+/-! Legacy driver assembled beside the two freshly generated Sail targets.
+Neither Lift nor LengthLift is an x86 reference. -/
+
+namespace NativeTargets
+
+open Silmaril.X86.SqliteVarint
+open Silmaril.Machine.Ghidra
+open Varint Short Monotonicity
+
+/-- The common CFG before emission, including checked codec packets. -/
+def graph : Machine Call := fun c s l y =>
+  match c with
+  | .length x => ∃ r, Backends.length x s = .ok r ∧ y = .ok r
+  | .put x => y = Backends.Codec.runChecked Codec.code .put l x s 12
+  | .get => y = Backends.Codec.runChecked Codec.code .get l 0 s 16
+
+theorem graph_equivalent : Equivalent (runs graph) := by
+  apply lift_calls
+  intro c s h y
+  have ok := (admitted (p := .call c) h).1
+  rw [call_spec h y]
+  cases c with
+  | length x => simp [graph, Backends.length_eq, callSpec]
+  | put x =>
+    simp only [graph, Backends.Codec.runChecked_eq, checked_put x s layout ok 12 (by decide), callSpec]
+  | get =>
+    simp only [graph, Backends.Codec.runChecked_eq, checked_get s layout ok 16 (by decide), callSpec]
+
+def initial (x : UInt64) : LengthLift.regs := ⟨x.toBitVec, 0, 0, 0, 0, 0, 0⟩
+
+/-- Observe the generated length register and all codec outputs at the
+same input. The codec budget is existential, excluding faults and exhaustion. -/
+def generated : Machine Call := fun c s l y =>
+  l = layout ∧ match c with
+  | .length x => ∃ r, SailLength.run 32 0 (initial x) = .ok r ∧
+      y = .ok ((r.r_rax.toNat % 2^32).toUInt64, s)
+  | _ => ∃ f n t, ShortSail.eval c (ShortSail.encode s) f = .ok (n, ShortSail.encode t) ∧
+      y = .ok (n, t)
+
+variable {c : Call} {s : Codec.State}
+
+private theorem input (hi : Input c s) (hc : sp c = 72) : GeneratedABI.Input c s := by
+  cases hi with
+  | length => cases hc
+  | put h => exact .put h
+  | one a ha lo => exact .one a (by cases e : s.bytes[16]? <;> simp_all) lo
+  | two a b ha hi hb lo =>
+    exact .two a b (by cases e : s.bytes[16]? <;> simp_all) hi
+      (by cases e : s.bytes[17]? <;> simp_all) lo
+
+/-- No extra successes, even if the output memory is not assumed to have
+the shape of an encoded caller. All sufficient budgets realize this result. -/
+theorem codec_output (h : Ready c s) (hc : sp c = 72) :
+    ∃ n t, native c s layout (.ok (n, t)) ∧
+      (∀ f, limit c ≤ f → ShortSail.eval c (ShortSail.encode s) f = .ok (n, ShortSail.encode t)) ∧
+      (∀ f z, ShortSail.eval c (ShortSail.encode s) f = .ok z → z = (n, ShortSail.encode t)) := by
+  obtain ⟨n, t, eq, ran⟩ := ShortSail.executes ⟨h.1, h.2.1⟩ (input h.2.2.2 hc)
+  refine ⟨n, t, (call_spec h _).mpr eq.symm, ran, ?_⟩
+  intro f z hz
+  have same := ShortSail.stable c (ShortSail.encode s) f (limit c) (by simp [hz])
+  exact Except.ok.inj (hz.symm.trans (same.symm.trans (ran _ (by omega))))
+
+private theorem codec_eq (h : Ready c s) (hc : sp c = 72) (y : Reply) :
+    generated c s layout y ↔ native c s layout y := by
+  obtain ⟨n, t, hr, run, unique⟩ := codec_output h hc
+  have gen : generated c s layout y ↔
+      ∃ f a u, ShortSail.eval c (ShortSail.encode s) f = .ok (a, ShortSail.encode u) ∧
+        y = .ok (a, u) := by
+    cases c with
+    | length _ => cases hc
+    | put _ | get => simp [generated]
+  rw [gen]
+  constructor
+  · rintro ⟨f, a, u, done, rfl⟩
+    obtain ⟨rfl, e⟩ := Prod.mk.inj (unique f _ done)
+    rw [ShortSail.encode_inj e]
+    exact hr
+  · intro hy
+    have same := ((call_spec h y).mp hy).trans ((call_spec h _).mp hr).symm
+    exact ⟨limit c, n, t, run _ (by omega), same⟩
+
+theorem length_output (x : UInt64) :
+    ∃ r, SailLength.run 32 0 (initial x) = .ok r ∧ (r.r_rax.toNat % 2^32).toUInt64 = measured x := by
+  obtain ⟨r, hr, _, hy⟩ := SailLength.sail_finished (initial x) 32 (by decide)
+  have eq : r.r_rax.toNat.toUInt64 = measured x := congrArg Nat.toUInt64 hy
+  have hb := (Varint.group_count x).2.1
+  rw [← eq] at hb
+  change r.r_rax.toNat % 2^64 ≤ 10 at hb
+  have := r.r_rax.isLt
+  refine ⟨r, hr, ?_⟩
+  rw [Nat.mod_eq_of_lt (by omega), eq]
+
+theorem generated_equivalent : Equivalent (runs generated) := by
+  apply lift_calls
+  intro c s h y
+  cases c with
+  | put x => exact codec_eq h rfl y
+  | get => exact codec_eq h rfl y
+  | length x =>
+    obtain ⟨r, hr, hv⟩ := length_output x
+    rw [call_spec h y]
+    simp [generated, hr, ← hv, callSpec]
+
+theorem generated_order {d p q} (scope : ∀ s l, d s l → l = layout ∧ Scoped p s ∧ Scoped q s) :
+    RefinesOn d (runs native p) (runs native q) ↔ RefinesOn d (runs generated p) (runs generated q) :=
+  order generated_equivalent scope
+
+end NativeTargets
+
+open NativeTargets Lean in
+run_cmd do
+  for mod in (← getEnv).header.moduleNames do
+    let m := mod.toString.toLower
+    if m.startsWith "silmaril." && (m.contains "oracle" || m.contains "acl2" ||
+        (m.contains "sail" && m != "silmaril.ssa.sail.defs")) then
+      throwError "unexpected reference dependency {mod}"
+  for n in [``graph_equivalent, ``length_output, ``codec_output,
+      ``generated_equivalent, ``generated_order] do
+    let used ← collectAxioms n
+    for ax in used do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{n} uses {ax}"
+    logInfo m!"{n} uses {used}"

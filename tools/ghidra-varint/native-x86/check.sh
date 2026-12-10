@@ -11,11 +11,11 @@ git diff --exit-code "$ref" -- \
   Silmaril/X86/Ext/{Syntax,Raw,Encoding,Flags,Semantics,Machine}.lean \
   Silmaril/Machine/{RegisterFile,LittleEndian,Decoder}.lean Silmaril/Process/Memory.lean
 
-target=Silmaril.Machine.X86.SqliteVarint.Thms
+target=Silmaril.Machine.X86.SqliteVarint.Short.Thms
 lake build --wfail "+$target"
 lake env lean -DwarningAsError=true --stdin <<'LEAN'
 import Lean
-import Silmaril.Machine.X86.SqliteVarint.Thms
+import Silmaril.Machine.X86.SqliteVarint.Short.Thms
 
 open Lean Silmaril.X86.SqliteVarint in
 #eval show MetaM Unit from do
@@ -23,7 +23,11 @@ open Lean Silmaril.X86.SqliteVarint in
     let m := mod.toString.toLower
     if m.startsWith "silmaril." && (m.contains "oracle" || m.contains "sail" || m.contains "acl2") then
       throwError "unexpected reference dependency {mod}"
-  for n in [``length_bytes, ``stack_linked, ``length_agrees] do
+  for n in [``length_bytes, ``stack_linked, ``length_agrees, ``codec_bytes,
+      ``representable, ``common_inhabited, ``execution, ``reports_unique, ``call_spec,
+      ``call_iff, ``admitted, ``closed, ``threaded, ``completed, ``frame, ``roundtrip,
+      ``overlong, ``pcode_equivalent, ``bridge_equivalent, ``lift_calls, ``order,
+      ``common_order, ``strict_choice] do
     let axs ← collectAxioms n
     for ax in axs do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

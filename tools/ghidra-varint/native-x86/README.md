@@ -1,10 +1,12 @@
 # SQLite varints against Silmaril x86-64
 
-[Length agreement](../../../Silmaril/Machine/X86/SqliteVarint/Thms.lean)
-is a kernel theorem for every unsigned 64-bit input. The short codec comparison
-is an executable sweep over all input values on a particular caller. Both
-compare the native byte interpreter with the original SLEIGH p-code and LibVEX
-lifts. Neither uses a Sail certificate.
+The reference for [length](../../../Silmaril/Machine/X86/SqliteVarint/Thms.lean)
+and [short put/get](../../../Silmaril/Machine/X86/SqliteVarint/Short/Thms.lean)
+is Silmaril's native byte interpreter. Kernel proofs compare its projected
+results with SLEIGH p-code, LibVEX, both translations and both round trips.
+They preserve and reflect behavior inclusion for finite programs of admitted
+calls. An optional proof covers the shared CFG and the generated Sail targets.
+The separate Sail x86 regression supplies no premise to these proofs.
 
 ## Replay
 
@@ -23,6 +25,14 @@ proofs and can use about 20 GiB of RAM. No external lifter is needed to replay.
 For independent regeneration see the [length](../README.md),
 [codec](../codec/README.md) and [VEX](../vex-ghidra/README.md) instructions.
 The [Sail regression](../vex-ghidra/check.sh) remains a separate command.
+
+For the generated targets, run the following in addition to the core check.
+It needs Bash, Python 3, GNU coreutils, Git, curl and internet access on
+Linux x86-64 or AArch64.
+
+```sh
+tools/ghidra-varint/native-x86/generated.sh
+```
 
 ## Reference and trust
 
@@ -104,7 +114,7 @@ retains the incoming OF (tested at 64 with both values). VEX uses lazy
 condition-code operands. Substituting JO for the native JE fails, as do
 unsupported bytes, truncation, too little fuel and missing or incorrect linkage.
 
-### Short codec runs
+### Short codec proof
 
 The [codec ABI](../../../Silmaril/Machine/Ghidra/Varint/Codec/Defs.lean)
 uses RIP 192 for put and 272 for get. RDI is 16. RSI holds the input word or
@@ -112,17 +122,129 @@ result pointer 32. The slot at RSP 72 contains 4096. Unused registers start
 at zero and flags start undefined. JBE uses the comparison flags and JNS
 uses the sign flag from TEST. The native RET must reach 4096 with RSP 80.
 
+The [caller contract](../../../Silmaril/Machine/X86/SqliteVarint/Short/Defs.lean)
+uses the same base zero, extent of at least 80 bytes, slot and input conditions
+as the [Sail codec ABI](../../../Silmaril/Machine/Ghidra/Varint/CodecOracle/Defs.lean).
+Native read permission covers addresses 0–79. Only 16–17 and 32–39 are
+writable. This suffices for the short paths and protects both return slots.
+Permission alone never initializes a byte. Any extra caller suffix is
+represented in the byte map, outside the accessible window. Put needs no
+initialized buffer or result. Get requires the first byte and, when its high
+bit is set, a second byte below 128. A one-byte get leaves byte 17 alone.
+Arbitrary existing events are allowed.
+
+The kernel binds [all 784 bytes](../../../Silmaril/Machine/X86/SqliteVarint/Short/Image.lean).
+At each of the [34 reached PCs](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Decode.lean)
+it reduces the decoder on this image. The
+[put](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Put.lean) and
+[get](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Get.lean) proofs
+compose actual executor steps, including flags, sign and zero extension,
+the two-digit mask and the return. They fit a 16-instruction budget.
+
 | Calls | Inputs | Ordered data effects, excluding the checked pop |
 | --- | ---: | --- |
 | Put | 16,384 | Store at 16, or store at 17 then 16 |
 | One-byte get | 128 | Load at 16, store eight bytes at 32 |
 | Two-byte get | 16,384 | Load at 16 then 17, store eight bytes at 32 |
 
-All 128 overlong pairs are included. `80 00` returns 2 and stores zero.
-The comparison checks unsigned EAX for put or AL for get and the entire
-[caller state](../../../Silmaril/Machine/Ghidra/Varint/Codec/Memory.lean).
-The 80-byte seed has holes, a canary and an event prefix. The adapter uses
-`MemEvent.extAccesses` with pre-load and post-store values, retaining order,
-kind, region, address, size and payload even for same-value stores. Missing
-input bytes and writes to read-only RAM fail. This sweep does not prove
-the projection, agreement for arbitrary callers, or multi-call refinement.
+For two digits `a b`, get stores `(a − 128) × 128 + b` in little-endian
+order, including all high zero bytes. All 128 overlong pairs beginning with
+hex 80 consume two bytes. `overlong` proves the exact tape and eight output
+bytes for `80 00`.
+
+The [memory](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Memory.lean)
+and [call proofs](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Calls.lean)
+establish the following.
+
+- `representable` constructs native RAM from every caller of the stated
+  base and size. `Represents` equates each physical byte or hole with its
+  caller cell, including the suffix.
+- `execution` constructs a successful run from **any** such RAM satisfying
+  `Ready`. `Reports` identifies the physical post-memory, unsigned EAX for
+  put or AL for get, and the full [caller state](../../../Silmaril/Machine/Ghidra/Varint/Codec/Memory.lean).
+  Each `MemEvent.extAccesses` descriptor is annotated from pre-load or
+  post-store memory. The proof accounts for every descriptor in order,
+  including the final eight-byte pop. The caller log appends just the data
+  accesses with kind, region, address, width and payload. Even same-value
+  writes are events.
+- `reports_unique` rules out spurious projections. `call_spec` and
+  `call_iff` use the [short p-code theorems](../../../Silmaril/Machine/Ghidra/Varint/Short/Thms.lean)
+  to equate the native observations with the checked p-code relation.
+
+Separately, the driver sweeps the 32,896 inputs above on an 80-byte seed
+with holes, a canary and a prior event. It compares raw codec and VEX
+invocations with the native return, memory and events. It checks rejection
+of missing input and read-only output, and retention of same-value stores.
+
+### Composition and monotonicity
+
+The [existing order](../../../Silmaril/Machine/Ghidra/Varint/Monotonicity/Defs.lean)
+`RefinesOn d A B` means that at each initial caller and layout in `d`,
+every outcome of `A` is an outcome of `B`. Success contains the ordered
+list of return values and the complete final caller. Programs have skip,
+calls, sequence and external choice.
+
+`Scoped` requires both branches and every continuation reached after a
+successful specification prefix to satisfy the entry conditions.
+Single calls need only their own link. For arbitrary mixtures, `common`
+requires both links (length uses RSP 8 and link 0x1234) and a short get
+input. `common_inhabited` supplies a caller with holes and `80 00`.
+`closed` admits every program with short puts there and preserves the
+domain. `roundtrip` also covers put followed by get from a fresh buffer.
+
+In the [composition proof](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Programs.lean),
+`threaded` replays each outcome with the very same physical post-memory
+at the next entry. Registers are reinitialized for each external call.
+`completed` gives a witness and `frame` retains the extent, event prefix
+and all cells outside the writable ranges, including their initialization.
+
+`admitted` **proves** both p-code admission and the successful-specification
+premise required by the [VEX bridge](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/Thms.lean).
+`pcode_equivalent` covers the compiled p-code program, whose codec calls
+validate the entire lift and exclude exhausted fuel. `bridge_equivalent`
+proves the [conversions](../../../Silmaril/Proofs/Machine/X86/SqliteVarint/Bridge.lean)
+succeed and identifies five equivalent [successful-outcome machines](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/Defs.lean).
+The raw VEX budgets are 12 and 4 blocks. Whole-program conversion checks
+are separate from running VEX blocks or converted p-code packets.
+
+For any of these targets, `order` proves on the same scoped domain
+
+```
+RefinesOn d (runs native p) (runs native q) ↔ RefinesOn d (target p) (target q)
+```
+
+`common_order` needs only supported programs. `strict_choice` shows strict
+inclusion when a length/put/get sequence with input 128 gains a branch
+with input 129. The counts coincide, but the result stores differ.
+Outside admission, p-code can report specific faults, the native runner
+can return `none`, and the VEX relations retain only successes. No claim
+compares those failures or partial effects.
+
+### Generated targets
+
+[generated.sh](generated.sh) regenerates both p-code targets with the
+[pinned Sail compiler](../backends/sail/toolchain.sh) and
+[Lean support](https://github.com/rems-project/lean-sail/tree/e4745c82fe329f162700020dcd31da6b342473b9).
+It verifies the SHA-256 of each Sail source and emitted Lean model.
+It stages the [length](../backends/sail/Check.lean.in) and
+[codec](../short-sail/Calls.lean.in) target proofs in a disposable directory,
+reusing only the codec input constructors from the oracle ABI. No x86
+tables or oracle theorems enter the proof. It audits imports and axioms
+and freshly replays [NativeTargets](Generated.lean.in).
+
+`graph_equivalent` covers the shared CFG. `generated_equivalent` and
+`generated_order` use the actual emitted dispatchers. Length observes EAX
+and carries the caller through a register-only target. For codec,
+`codec_output` proves success at every sufficient budget and uniqueness
+of **every** successful count and output memory, even before requiring
+an [encoded caller](../short-sail/Packing.lean.in). This is a theorem
+about these Lean outputs. The compiler and emitters are outside the proof.
+
+VeIR has separate [length](../backends/veir/Length/README.md) and
+[codec](../short-veir/README.md) checks. The length theorem requires
+inspection of the emitted function. The [short target proof](../short-veir/ShortVeir/Replies.lean)
+requires structural acceptance and a representing memory. Its standalone
+program comparison uses the prior oracle. The pinned VeIR compiler is
+4.35.0-rc4. Under the root nightly, upstream deprecations and an unused
+binder fail the warning-fatal build. There is no joint native/VeIR order
+theorem here.

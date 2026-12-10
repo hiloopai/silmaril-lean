@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Machine.X86.SqliteVarint.Defs
-meta import Silmaril.Machine.X86.SqliteVarint.Defs
+import Silmaril.Machine.X86.SqliteVarint.Short.Defs
+meta import Silmaril.Machine.X86.SqliteVarint.Short.Defs
 import Silmaril.Machine.Ghidra.Varint.Codec.Defs
 meta import Silmaril.Machine.Ghidra.Varint.Codec.Defs
 import Silmaril.Machine.Ghidra.Varint.VexGhidra.Fixture
@@ -13,12 +13,6 @@ open Silmaril Silmaril.X86 Silmaril.X86.SqliteVarint
 open Silmaril.Machine.Ghidra
 open Silmaril.Machine.Ghidra.Varint
 open Silmaril.Machine.Ghidra.Varint.VexGhidra
-
-def core (pc sp di si : Word) : X86.State :=
-  { rip := pc
-    regs := fun r => match r with
-      | .rdi => di | .rsi => si | .rsp => sp | _ => 0
-    flags := ⟨none, none, none, none, none, none⟩ }
 
 def lengthRAM := stack 0x1234
 
@@ -34,7 +28,7 @@ def checkMarks (fs : List Frame) (marks : List MarkSpan) : IO Unit := do
 
 def testLength : IO Unit := do
   for x in edges do
-    let s := core 0 8 x.toBitVec 0
+    let s := start (.length x)
     let some (fs, t) := run lengthImage 0x1234 32 ⟨s, lengthRAM⟩
       | throw (IO.userError s!"native length {x} failed")
     checkMarks fs (Fixture.vexLengthBlocks.flatMap extractBlockMarks)
@@ -80,8 +74,6 @@ def coverage (image : List Byte) (size : Nat) (spans : List (Nat × Nat))
       throw (IO.userError s!"unsupported VEX mark at {m.pc}")
   IO.println s!"{size} bytes, {spans.length} p-code spans, {marks.length} distinct VEX marks, Ext gaps {missing}"
 
-def layout : Codec.Layout := ⟨16, 32, 72⟩
-
 /-- Holes remain unbacked until written. Keep a canary and a prior event. -/
 def seed (a b : Option UInt8) : Codec.State := Id.run do
   let mut xs := Array.replicate 80 none
@@ -93,7 +85,7 @@ def ram (s : Codec.State) : Process.Memory := Id.run do
   let mut bytes : Process.ByteMemory := {}
   for i in [:s.bytes.size] do
     if let some b := s.bytes[i]! then bytes := bytes.insert i b.toBitVec
-  return ⟨[⟨0, s.bytes.size, ⟨true, true, false⟩⟩], bytes⟩
+  return ⟨regions, bytes⟩
 
 /-- Use the model's access descriptors, with values from pre-load/post-store RAM.
 Check the RET read and omit only that event. Do not infer stores from a diff. -/
@@ -114,20 +106,25 @@ def project (fs : List Frame) (t : MState) (s : Codec.State) : Option Codec.Stat
         let tag ← (Codec.region layout s kind e.addr e.size).toOption
         let v ← Ext.loadN mem (BitVec.ofNat 64 e.addr) e.size
         events := events.push ⟨kind, tag, e.addr, e.size, v.toNat⟩
-  guard (s.base == 0 && t.memory.regions == [⟨0, s.bytes.size, ⟨true, true, false⟩⟩])
+  guard (s.base == 0 && t.memory.regions == regions)
   let bytes := (Array.range s.bytes.size).map fun i =>
     (t.memory.bytes.get? i).map fun b => b.toNat.toUInt8
+  let es := events.toList.drop s.events.size
+  guard (fs.flatMap effects == es.map Access.data ++ [.pop])
   return { s with bytes, events }
 
 def shortMarks := (Fixture.vexCodecShortBlocks.flatMap extractBlockMarks).filter (·.pc != 207)
 
 def testCodec (entry : Codec.Entry) (x : UInt64) (s : Codec.State) (showPath : Bool) : IO Unit := do
-  let regs := core (BitVec.ofNat 64 entry.pc) 72 16 (if entry == .get then 32 else x.toBitVec)
-  let some (fs, t) := run codecImage 4096 16 ⟨regs, ram s⟩
+  let call : Short.Call ← match entry with
+    | .put => pure (.put x)
+    | .get => pure .get
+    | .helper => throw (IO.userError "helper outside scope")
+  let some (fs, t) := SqliteVarint.execute call (ram s)
     | throw (IO.userError s!"native codec failed at entry {entry.pc}")
   checkMarks fs shortMarks
   let some caller := project fs t s | throw (IO.userError "invalid access or pop")
-  let n := if entry == .get then (t.core.read .rax).toNat.toUInt8.toUInt64 else eax t.core
+  let n := returned call t.core
   let expected := some (n, caller)
   unless (Codec.invoke Codec.code entry layout x s).toOption == expected &&
       (Vex.invokeCodec Fixture.vexCodecShortBlocks entry layout x s 4).toOption == expected do
@@ -138,7 +135,7 @@ def testCodec (entry : Codec.Entry) (x : UInt64) (s : Codec.State) (showPath : B
 
 /-- Mutate only the native image. The IR fixtures remain unchanged. -/
 def controls : IO Unit := do
-  let initial := MState.mk (core 0 8 64 0) lengthRAM
+  let initial := MState.mk (start (.length 64)) lengthRAM
   let evaluate := fun image => (run image 0x1234 32 initial).map fun (_, t) => eax t.core
   unless evaluate lengthImage == some 1 && evaluate (lengthImage.set 3 6) == some 2 &&
       (Varint.runLength 64 ()).toOption == some (1, ()) &&
@@ -161,8 +158,8 @@ def controls : IO Unit := do
     throw (IO.userError "invalid length invocation succeeded")
   let missing := ram (seed (some 128) none)
   let ro := { missing with regions := [⟨0, 80, ⟨true, false, false⟩⟩] }
-  unless (run codecImage 4096 16 ⟨core 272 72 16 32, missing⟩).isNone &&
-      (run codecImage 4096 16 ⟨core 192 72 16 1, ro⟩).isNone do
+  unless (run codecImage 4096 16 ⟨start .get, missing⟩).isNone &&
+      (run codecImage 4096 16 ⟨start (.put 1), ro⟩).isNone do
     throw (IO.userError "invalid codec access succeeded")
   -- Storing an already-present value must still produce a store event.
   testCodec .put 128 (seed (some 129) (some 0)) false
