@@ -15,9 +15,10 @@ open StatefulSSA.Examples (model clobber countdown initial observe)
 
 /-- Decode the exit, retain the actual register file and require the
 sentinel below the result to be intact. -/
-def execute (code : Code Nat (StatefulSSA.Instr Nat Unit)) (σ : Nat → Nat) :
+def execute (code : Code Nat (StatefulSSA.Instr Nat Unit)) (σ : Nat → Nat) (fuel : Nat := 8000) :
     Option (CFG.Cyclic.Transfer Nat Nat Nat) :=
-  match Forsp.run rules (handler model) 4000 (.start (.list (prelude ++ code)) primitives [.sym .quote] σ) with
+  match Forsp.run rules (handler model) fuel
+      (.start (.list (prelude ++ code)) primitives [.sym .quote] σ) with
   | .done ⟨_, [.data (.val packet), .sym .quote], τ⟩ =>
       match decode packet with
       | some (k, .atom a) => some (k, a, τ)
@@ -40,5 +41,12 @@ def count : Loop.Region Nat Nat Unit :=
 
 #guard (execute (structured id count) (initial 3)).map observe = some (7, 3, 0, 3)
 #guard (execute (graph id countdown) (initial 3)).map observe = some (7, 3, 0, 3)
+
+-- Compare both compilations with successful native cyclic runs.
+#guard (List.range 9).all fun n =>
+  let expected := (CFG.Cyclic.runFuel model countdown (2 * n + 2) (initial n)).map observe
+  decide (expected = some (7, n, 0, n) ∧
+    (execute (structured id count) (initial n)).map observe = expected ∧
+    (execute (graph id countdown) (initial n)).map observe = expected)
 
 end Silmaril.Calculi.ForspControl.RTL.Examples

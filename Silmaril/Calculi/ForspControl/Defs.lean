@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Calculi.Forsp.Thms
-public import Silmaril.Calculi.Forsp.Reference
 public import Silmaril.SSA.Isotope.LambdaSSA.Defs
 
 /-!

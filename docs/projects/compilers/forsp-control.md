@@ -134,3 +134,6 @@ stateful iteration, a backward jump and lexical capture inside nested CFGs.
 The [RTL checks](../../../Silmaril/Calculi/ForspControl/RTL/Examples.lean)
 observe register clobbering across a join, a self-recursive handler and a
 two-block countdown with a backward jump and a shadowed block label.
+For inputs zero through eight they compare the label, argument and two
+registers with the native cyclic interpreter. Its budget counts transfers,
+while the Forsp budget counts machine transitions.
