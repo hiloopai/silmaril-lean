@@ -77,3 +77,42 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Tests'
 [fold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_helpers.lem#L25-L40
 [fromSet]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L35-L69
 [closure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L620-L630
+
+## Scoped external specifications
+
+[`Catalog.Defs`](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Defs.lean)
+lists the declarations without selected source definitions. There are 55
+for HOL4 and 57 for Isabelle. HOL4 defines `Map.delete` and
+`Relation.relId` in Lem. In particular, this list excludes the ordinary
+`Set.map`, `Map.fromList`, `Map_extra.fromSet`, `Relation.relComp`
+and recursive definitions. The adapter never handles `let` jobs.
+
+Pass a `Supply D`, the existing adapter and its
+`Component (Classes.Adapter.rules t) policy D` to `Collections.over`.
+For finer composition use `rules` and `hooks`. The same class component
+reads the frozen signatures and records the qualified definition.
+`checkSource` checks the target, owner, spelling, ASCII alias, freshness,
+resolved type and exact ordered class requirements. Theory imports are
+scoped metadata. Backend replacement directives remain separate.
+
+`install` returns a derivation of the collection rule.
+[`named`, `Realized.map` and `Realized.shallow`](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Thms.lean)
+recover the qualified operation, preserve it through later definitions
+and apply it to any dictionary prefix. `installedOver` can invert a
+job of a combined policy when other rules cannot install that same
+specification and publication. `key_injective` proves unambiguous
+operation identity. No foreign implementation is inferred from a name,
+a quotation or a class instance.
+
+`Carriers.executable` provides membership and Boolean set operations,
+empty and universal sets, empty maps, target-specific union, domain and
+the two map images. Lookup needs a `Results` codec for `Maybe.maybe`.
+These are internal interpretations. In particular, the upstream
+`Map.mapi` warning still applies. Uninterpreted slots fail installation.
+A supplied abstract value has an import equation only. Prover
+interpretations use extensional sets and maps. Agreement with a custom
+comparison or equality dictionary needs a separate law for that dictionary.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests'
+```
