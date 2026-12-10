@@ -117,6 +117,10 @@ hold in the supplied models. A declaration's type alone imposes no such equation
 
 ## Simple inductive datatypes
 
+For parsed records, mutually recursive variants and numeric profiles, use
+[Lem type groups](lem-datatypes.md). The singleton embedding preserves
+constructor types and gives a bijection from the simple carrier below.
+
 Import [`Silmaril.Logic.Lem.Core.Datatype`](../../../Silmaril/Logic/Lem/Core/Datatype.lean)
 to generate operators for the following subset of Lem
 [variant declarations](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#type-definitions-1).
@@ -234,9 +238,9 @@ of arbitrary HOL models, and no external HOL4 or Isabelle/HOL comorphism.
   class dictionaries and type instantiation (§§7.4, 7.8, 9). [Lem inline
   expansion](lem-directives.md) (§6.2.3) proves capture-avoiding substitution
   and a denotation law for typed templates. The Lean macros take core terms only.
-- Lists and direct recursive datatypes support structural folds. General
-  payload type expressions, numeric parameters on inductive declarations,
-  nested or mutual datatypes, and dependent indices remain open.
+- [Type groups](lem-datatypes.md) admit arbitrary nonrecursive payloads
+  and regular mutual recursion through products and lists. Changing indices
+  and recursion inside arbitrary nominal containers remain open.
 - [Recursive function groups](lem-recursion.md) have a partial semantics,
   a termination checker and a model extension for their total equations
   (§§6.2.4–6.2.5).

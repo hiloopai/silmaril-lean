@@ -63,6 +63,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   shallow evaluation of parsed assertions and internal HOL proof transfer.
 - **[Recursive Lem functions](lem-recursion.md)** — Mutual and nested
   calls, structural termination checking and validity of lowered HOL equations.
+- **[Lem type groups](lem-datatypes.md)** — Checked records and mutual variants,
+  nominal model extension, structural induction and typed pattern destructors.
 - **[Lem expressions](lem-core.md)** — Linked terms, checked type recovery,
   Lean denotation and assertion soundness via sorted internal HOL.
 - **[Lem inductive relations](lem-indreln.md)** — Positive mutual rules,
