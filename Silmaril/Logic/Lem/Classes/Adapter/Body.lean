@@ -1,0 +1,115 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Expression
+public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+
+/-! # Checking qualified globals and instance methods at their lexical scope -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Classes.Adapter
+open Core Indreln.Binders
+open Elaboration (World Namespace Check reject)
+
+/-- Keep the source parameter names when the type comes from a declaration.
+The indices in the executable scheme are in exactly this order. -/
+inductive TypedAt (v : World) (ns : Namespace) (ps : List String) (e : Surface.ExprNode) :
+    {n : Nat} → (a : Ty n) → Term v.frag Fin.elim0 a → Prop where
+  | mk {a : Ty ps.length} {t} : Elaboration.Lowers v ns ps [] Fin.elim0 e a t.erase → TypedAt v ns ps e a t
+
+def checkAt (v : World) (ns : Namespace) (ps : List String) (rhs : Surface.Expr) (fuel : Nat)
+    {n : Nat} (a : Ty n) : Check {t // TypedAt v ns ps rhs.val a t} :=
+  if h : n = ps.length then
+    match n, h, a with
+    | _, rfl, a => do
+      let hook : Elaboration.ExpressionHook v := fun env _ _ _ _ e _ =>
+        if v.rules.any (fun r => r.reserved env e.val) then
+          some (reject e.span "another adapter owns this syntax in a qualified body")
+        else none
+      let t ← Elaboration.checkBodyWith fuel v hook ns ⟨ps, a⟩ rhs
+      return ⟨t.term, .mk t.lowers⟩
+  else reject rhs.span "inconsistent type parameter scope"
+
+abbrev Spec := List String × Qualified
+
+/-- Explicit annotations are checked at the declared type. Without a
+specification the resolved body must have a principal plain scheme
+and a minimal class prefix relative to this instance table. -/
+def Admitted (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
+    (spec : Option Spec) (B : Backend w.frag) (q : Qualified) (t : Body (source w.frag) q.plain) : Prop :=
+  let v := Link.view w (ctx.names w)
+  match spec with
+  | some (ps, req) => req = q ∧ TypedAt v ns ps rhs.val q.plain.body t
+  | none =>
+    Elaboration.Principal v ns rhs.val q.plain t ∧
+    ∀ ps : List (Requirement q.plain.arity),
+      (∃ body, Implements B ⟨q.plain, ps⟩ (Inference.forget t.erase) body) ↔
+        Qualified.Valid ⟨q.plain, ps⟩ ∧ q.needs ⊆ ps
+
+abbrev Inserts {F : Fragment} (B : Backend F) (q : Qualified) {a : Ty q.plain.arity}
+    (t : Term (source F) Fin.elim0 a) (u : Term F q.ctx a) :=
+  Translates B.data B.instances (outer Fin.elim0 (q.domains Ty.param)) q.bindings t u
+
+def Defines (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
+    (spec : Option Spec) (out : Backend.Declaration w.frag) : Prop :=
+  let q := out.1
+  ∃ (B : Backend w.frag) (t : Body (source w.frag) q.plain) (u : Term w.frag q.ctx q.plain.body),
+    B.data = w.data ∧ Installed w ctx.factories B.instances ∧ q.Valid ∧
+    Admitted w ctx ns rhs spec B q t ∧ Inserts B q t u ∧ abstractArgs (q.domains Ty.param) u = out.2
+
+def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
+    (spec : Option Spec) (fuel : Nat) : Check {out // Defines w ctx ns rhs spec out} := do
+  let some ⟨rs, hr⟩ := load w ctx.factories | reject rhs.span "invalid class instance table"
+  let B : Backend w.frag := ⟨w.data, rs, fuel⟩
+  let v := Link.view w (ctx.names w)
+  match hs : spec with
+  | some (ps, q) =>
+    if hv : q.Valid then do
+      let ⟨t, ht⟩ ← checkAt v ns ps rhs fuel q.plain.body
+      match h : B.body q t with
+      | none => reject rhs.span "unsatisfied class constraints or exhausted search"
+      | some u =>
+        let out : Backend.Declaration w.frag := ⟨q, abstractArgs (q.domains Ty.param) u⟩
+        have hd : Defines w ctx ns rhs (some (ps, q)) out :=
+          ⟨B, t, u, rfl, hr, hv, ⟨rfl, ht⟩, B.translate_sound h, rfl⟩
+        return ⟨out, hs.symm ▸ hd⟩
+    else reject rhs.span "invalid class prefix"
+  | none =>
+    let some ⟨e, he⟩ := Elaboration.resolveExpr v ns fuel [] rhs
+      | reject rhs.span "unsupported or unresolved constrained definition"
+    match h : B.infer e with
+    | none => reject rhs.span "cannot infer qualified definition"
+    | some out =>
+      have hd : Defines w ctx ns rhs none out := by
+        obtain ⟨hv, u, ⟨t, rfl, hu⟩, eq⟩ := B.infer_sound h
+        exact ⟨B, t, u, rfl, hr, hv, ⟨⟨he, fun _ a =>
+          ⟨B.infer_plain_principal h a, B.infer_unambiguous h a⟩⟩, B.infer_minimal h⟩, hu, eq⟩
+      return ⟨out, hs.symm ▸ hd⟩
+
+/-- Each field is checked at its own specialized type, including all
+source annotations, before abstracting the prerequisite dictionaries. -/
+def FieldOf (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInstance)
+    (B : Backend w.frag) (i : v.profile.cls.Field)
+    (u : Term w.frag v.profile.spec.ctx (v.profile.cls.field v.profile.spec.plain.body i)) : Prop :=
+  ∃ t, TypedAt (Link.view w (ctx.names w)) ns v.params (v.bodies i).val _ t ∧ Inserts B v.profile.spec t u
+
+def Constructs (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInstance)
+    (out : Body w.frag v.profile.builder.lower) : Prop :=
+  ∃ (B : Backend w.frag) (xs : ∀ i, Term w.frag v.profile.spec.ctx (v.profile.cls.field v.profile.spec.plain.body i)),
+    B.data = w.data ∧ Installed w ctx.factories B.instances ∧ (∀ i, FieldOf w ctx ns v B i (xs i)) ∧
+    abstractArgs (v.profile.spec.domains Ty.param) (Dictionary.pack B.data xs) = out
+
+def factory (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInstance)
+    (span : Surface.Span) (fuel : Nat) : Check {out // Constructs w ctx ns v out} := do
+  let some ⟨rs, hr⟩ := load w ctx.factories | reject span "invalid class instance table"
+  let B : Backend w.frag := ⟨w.data, rs, fuel⟩
+  let field := fun i => show Option {u // FieldOf w ctx ns v B i u} from do
+    let ty := v.profile.cls.field v.profile.spec.plain.body i
+    let ⟨t, ht⟩ ← (checkAt (Link.view w (ctx.names w)) ns v.params (v.bodies i) fuel ty).toOption
+    match h : B.body v.profile.spec t with
+    | none => none
+    | some u => return ⟨u, t, ht, B.translate_sound h⟩
+  let some fields := collect field | reject span "cannot check instance methods under the declared prerequisites"
+  let xs := fun i => (fields i).val
+  return ⟨_, B, xs, rfl, hr, fun i => (fields i).property, rfl⟩
+
+end Silmaril.Logic.Lem.Classes.Adapter

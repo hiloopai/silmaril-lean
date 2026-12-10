@@ -1,41 +1,26 @@
 module
 
-import all Silmaril.Logic.Lem.Surface.Parser.Declarations
-import all Silmaril.Logic.Lem.Surface.Parser.Directives
-import all Silmaril.Logic.Lem.Surface.Parser.Expressions
-import all Silmaril.Logic.Lem.Surface.Parser.Patterns
-import all Silmaril.Logic.Lem.Surface.Parser.Types
-import all Silmaril.Logic.Lem.Surface.Parser.Basic
-import all Silmaril.Logic.Lem.Surface.Lexer.Defs
-import all Silmaril.Logic.Lem.Surface.Defs
 public import Silmaril.Logic.Lem.ToIsabelle.Parsed.Defs
-meta import Lean.Elab.Tactic
+import Silmaril.Logic.Lem.Shallow.Notation
 
 namespace Silmaril.Logic.Lem.ToIsabelle.Parsed.Proofs
 
 open Core Elaboration Isabelle
 
-private theorem ok_get {α : Type _} (s : Check α) (h : s.toOption.isSome) :
-    s = .ok (s.toOption.get h) := by
-  cases s with
-  | error => cases h
-  | ok => rfl
-
-private def find (w : World) : Option (w.frag.Const scheme) := do
-  let ⟨s, c⟩ ← w.lookup ["A", "echo"]
-  if h : s = scheme then some (h ▸ c) else none
+open scoped Silmaril.Logic.Lem.Shallow
 
 private theorem transfer {fs} (parsed : parseSources sources = .ok fs)
     {b : Development .isabelle fs} (linked : linkFiles .isabelle fs = .ok b)
-    (hf : (find b.world).isSome) {p : Claim b.world} (hp : b.claim? ["Use", "yes"] = some p)
+    (f : Lem.Shallow.Value b ["A", "echo"] scheme) {p : Claim b.world} (hp : b.claim? ["Use", "yes"] = some p)
     (kind : p.kind = .lemma)
-    (lookup : b.world.lookup ["A", "echo"] = some ⟨scheme, (find b.world).get hf⟩)
-    (eq : p.term = result ((find b.world).get hf))
+    (key : f.key = ["A", "echo"])
+    (eq : p.term = result f.symbol)
     (identity : ∀ (T : TypeModel) (δ : TyEnv 0),
-      @b.world.model T scheme ((find b.world).get hf) δ = fun x => x) :
+      @b.world.model T scheme f.symbol δ = fun x => x) :
     ∃ d, linkSources .isabelle sources = .ok d ∧ Verified d := by
-  let c := (find b.world).get hf
-  refine ⟨_, linkSources_ok parsed linked, c, p, lookup, hp, kind, eq, ?_⟩
+  let c := f.symbol
+  refine ⟨_, linkSources_ok parsed linked, c, p, ?_, hp, kind, eq, ?_⟩
+  · exact (congrArg b.world.lookup key).symm.trans f.found
   intro T
   have hv (δ : TyEnv 0) :
       Pure.Valid (Isabelle.HOL.expand ((frame (applyX c)).model (@b.world.model T) δ)) (law c) := by
@@ -48,19 +33,11 @@ private theorem transfer {fs} (parsed : parseSources sources = .ok fs)
     · rintro δ _ rfl; exact hv δ
   exact ⟨hv, h, (claim_valid_iff T p).mpr h⟩
 
-set_option maxRecDepth 6000 in
-set_option maxHeartbeats 2000000 in
 public theorem verified : ∃ d, linkSources .isabelle sources = .ok d ∧ Verified d := by
-  have parsed : parseSources sources = parseSources sources := rfl
-  conv at parsed => rhs; cbv
-  refine transfer parsed (ok_get _ (by decide +kernel)) (by decide +kernel)
-    (Option.some_get (by decide +kernel)).symm ?_ ?_ ?_ ?_
-  -- Only ask the kernel to reduce the concrete linked program.
-  all_goals
-    intros
-    run_tac Lean.Elab.Tactic.liftMetaTactic1 fun g => do
-      let some (_, _, rhs) := (← Lean.Meta.whnf (← g.getType)).eq? | throwError "expected equality"
-      g.assign (← Lean.Meta.mkEqRefl rhs)
-      return none
+  let b := Lem.Shallow.success (linkFiles .isabelle client.2.val) (by decide +kernel)
+  let f := lem_export% b.val ["A", "echo"] scheme
+  let c := lem_claim% b.val ["Use", "yes"]
+  refine transfer client.2.property b.property f c.found ?_ ?_ ?_ ?_
+  all_goals intros; lem_rfl
 
 end Silmaril.Logic.Lem.ToIsabelle.Parsed.Proofs
