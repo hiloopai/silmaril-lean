@@ -152,9 +152,27 @@ exercise a conditional default modeled on the forwarding of
 [`MapKeyType` to `SetType`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50).
 They deliberately use two implementations that disagree. The previously
 compiled method keeps its value when transported to the extended world.
-A new lookup there selects the newer default. The
+Translating the original method reference again there selects the newer
+default, just like a fresh lookup. The
 [search tests](../../../Silmaril/Logic/Lem/Classes/Resolution/Tests.lean)
 cover defaults, nested prerequisites, fallback, cycles and override warnings.
+
+### When to insert dictionaries
+
+The reference [OCaml lowering pass](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L772-L810)
+performs instance lookup again, including for
+[constrained constants](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L877-L917).
+For a concrete method use on each side of a later conditional default,
+the pinned OCaml output can use the default at **both** sites.
+Ending the file before the default can change the earlier result.
+
+The caller chooses the table at translation time. To defer insertion,
+retain the typed expression over `source F`. Across a signature extension
+`f`, use `t.map (Symbol.map f)` and call `Backend.close` with the desired
+table and prefix. The new prerequisites must still be checked. Mapping a
+previously closed term by `f` preserves the factory references already
+chosen. The example installs definitions as it goes. It makes no claim
+of equivalence with every target's whole-file pass.
 
 ## Build
 

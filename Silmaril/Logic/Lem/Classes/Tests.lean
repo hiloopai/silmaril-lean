@@ -103,7 +103,7 @@ local instance : TypeModel := TypeModel.unit
 
 /-- Like MapKeyType from SetType, this default forwards a method from
 a different class. The old and new implementations deliberately disagree. -/
-private def overlapping (x y : Bool) : Option (Bool × Bool) := do
+private def overlapping (x y : Bool) : Option (Bool × Bool × Bool) := do
   let eq ← (Source.readClass 16 [] (← parseOne eqSource)).toOption
   let c ← (Source.readClass 16 [] (← parseOne "class (Same 'a) val same : 'a -> 'a -> bool end")).toOption
   let lookup : Source.Lookup := fun p => match Elaboration.components p with
@@ -129,12 +129,17 @@ private def overlapping (x y : Bool) : Option (Bool × Bool) := do
   let B₃ := (← new.val.install w₂ B₂ t ["new"]).1
   let i ← Source.method? c .ocaml "same"
   let q : Qualified := ⟨⟨0, Examples.cmp .bool⟩, []⟩
-  let before ← B₂.check q (.global (.method c.val i))
+  let original : Body (source w₂.frag) q.plain ←
+    Inference.check (F := source w₂.frag) Fin.elim0 (.global (.method c.val i)) q.plain.body
+  let before ← B₂.close q original
   let after ← B₃.check q (.global (.method c.val i))
   let saved : Body w₃.frag q.lower := before.map Hom.left
-  return (saved.value w₃.model Fin.elim0 x y, after.value w₃.model Fin.elim0 x y)
+  -- Late dictionary insertion can reconsider even an earlier use site.
+  let again ← B₃.close q (original.map (Symbol.map Hom.left))
+  let run := fun (t : Body w₃.frag q.lower) => t.value w₃.model Fin.elim0 x y
+  return (run saved, run again, run after)
 
-#guard overlapping true true == some (false, true)
-#guard overlapping true false == some (true, false)
+#guard overlapping true true == some (false, true, true)
+#guard overlapping true false == some (true, false, false)
 
 end Silmaril.Logic.Lem.Classes
