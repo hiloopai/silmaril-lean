@@ -388,4 +388,20 @@ python3 tests/formats/sqlite-vacuum/sql.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/wal.py "$shell" "$lean_exe" "$scratch"
 build_shell "$shell-ext" -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_STAT4
 python3 tests/formats/sqlite-vacuum/extensions.py "$shell-ext" "$lean_exe" "$scratch"
+# Write a checked candidate only to a new scratch file. Compare with
+# plain VACUUM on another copy of the same stock SQLite fixture.
+"${LAKE:-lake}" env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Plan.lean "$scratch/candidate"
+cp Silmaril/Formats/Sqlite/Integrity/Integrated/data/integrated.db "$scratch/inplace-ref"
+"$shell" -bail "$scratch/inplace-ref" "vacuum"
+for name in candidate inplace-ref; do
+  [[ $("$shell" -readonly "$scratch/$name" "pragma integrity_check") == ok ]]
+  "$shell" -bail -readonly "$scratch/$name" >"$scratch/$name.obs" <<'SQL'
+PRAGMA schema_version;
+PRAGMA page_size;
+SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY name;
+SELECT id,n,typeof(x),hex(x) FROM t ORDER BY id;
+SELECT id,typeof(y),hex(y) FROM u ORDER BY id;
+SQL
+done
+diff -u "$scratch/candidate.obs" "$scratch/inplace-ref.obs"
 echo "sqlite-vacuum regression ok"

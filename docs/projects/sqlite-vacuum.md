@@ -5,7 +5,7 @@ by the regression suite. This tool has no SQL connection or pager. Use a
 valid, closed source and an exclusively controlled destination directory.
 
 ```sh
-lake build --wfail sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms
+lake build --wfail sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms +Silmaril.Formats.Sqlite.Vacuum.InPlace.Thms
 tests/formats/sqlite-vacuum/run.sh
 .lake/build/bin/sqlite_vacuum_lean check source.db
 .lake/build/bin/sqlite_vacuum_lean into source.db compact.db
@@ -127,3 +127,20 @@ INTO theorem applies to the normalized bytes. It does not establish
 capture provenance, live read marks or WAL-index and checkpoint behavior.
 Tests compare with SQLite opening separate copies of four
 [stock WAL captures](../../Silmaril/Formats/Sqlite/Wal/Fixtures/data/README.md).
+
+## Checked in-place candidate
+
+`Vacuum.InPlace.prepare interp source` constructs replacement bytes in
+memory for the narrow profile of `Integrity.Integrated.check .full`.
+The caller must supply a faithful SQL interpretation. Invalid input and
+unsupported input have separate failures. Both stop the operation.
+`Candidate.spec` gives the integrated full specification for both byte
+strings and successful decodes related by `Transition`. The relation
+preserves content and geometry, increments the schema cookie and file
+change counter modulo 2^32, matches the validity counter and empties
+the freelist. It retains implicit rowids even where SQLite may renumber.
+
+The candidate is narrower than snapshot INTO. For example, the integrated
+checker withholds a verdict on indexes, freelists and overflow. The test
+uses its two-table stock fixture and compares with plain SQLite VACUUM
+on a disposable copy. No command publishes this candidate in place.
