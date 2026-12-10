@@ -113,6 +113,42 @@ identity implementation. `pin_not_conservative` exhibits such an extension
 with a single private slot. The old assertion and its renaming still agree
 on every reduct.
 
+### Mixed histories
+
+For any policy, [`canExtend P e Q`](../../../Silmaril/Logic/Lem/Development/Coverage/Defs.lean)
+works backward from a set `Q` of final interpretations. A definition
+uses its checked implementation. An installation asks for a fresh table
+on the preceding model's carriers that satisfies the batch contract
+and permits the rest of the history. Notes and saved inline
+alternatives leave the obligations unchanged. This is a semantic
+predicate. Existence of such tables may be undecidable.
+
+The [coverage results](../../../Silmaril/Logic/Lem/Development/Coverage/Thms.lean)
+apply to the actual `d.development.files.extension` of a standard client.
+
+* `canExtend_image` identifies the reducts of the admitted models in
+  `Q` with `C.admitted ∩ canExtend P e Q`. Nonemptiness with `Q = Set.univ`
+  gives a consistency witness. `surjective_iff` requires **every** admitted
+  import to reach this set. `bijective_iff` requires exactly one reachable
+  singleton per admitted import.
+* `canExtend_append` applies the suffix condition before the prefix.
+  `append_surjective_iff` tests coverage of the prefix models themselves.
+  This can be stronger than coverage of the initial imports.
+* `entails_iff_no_countermodel` tests that no admitted import reaches
+  a final model satisfying all premises and falsifying the goal.
+  Separate successful expansions for different premises do not suffice.
+
+In the [mixed example](../../../Silmaril/Logic/Lem/Development/Examples/Mixed/Thms.lean),
+the first installation admits any Boolean function for `A.input`.
+An ordinary definition makes `B.f` call it. The last installation
+requires the generic interpretation of the entire extended world.
+Thus the identity function is lost and the stepwise `Covers` condition
+fails. Every initial nominal interpretation still expands uniquely,
+and `B.f` now returns true on every input. This example supplies
+its own policy on a constructed extension.
+
+### Alternative primitive interpretations
+
 To [validate a reinterpretation](../../../Silmaril/Logic/Lem/Development/Primitives/Reinterpret.lean)
 across different carriers, `CoversInstances` checks representations of the
 instances used by a sentence. They respect application, Boolean truth and the
@@ -331,6 +367,15 @@ source interpretations in the original reduct image. `Target.borrow` allows
 additional ambient target facts if each admitted premise model has a single
 expansion satisfying them all.
 
+For a mixed history, take `Q` to be the image under `c.mod` of the
+ambient models satisfying all the extra facts. Then
+`all_expansions_iff` reduces the coverage hypothesis of `Target.borrow`
+to excluding every reachable premise model outside `Q`.
+Coverage of the initial imports alone could miss such a final model.
+These tests concern existing embeddings and rooms. The existential
+predicate `canExtend` supplies no reverse translation of sentences
+through a primitive batch.
+
 The [instances](../../../Silmaril/Logic/Lem/Development/Targets/Instances.lean)
 give equivalence of semantic consequence for [HOL](lem-targets.md),
 [HOL4](logic-hol4.md) with a vocabulary supply, and
@@ -375,6 +420,7 @@ make check CHECK_TARGETS="\
   +Silmaril.Logic.Lem.Development \
   +Silmaril.Logic.Lem.Development.Recursive.Source \
   +Silmaril.Logic.Lem.Development.Examples.Composition.Thms \
+  +Silmaril.Logic.Lem.Development.Examples.Mixed.Thms \
   +Silmaril.Logic.Lem.Development.Examples.Token \
   +Silmaril.Logic.Lem.Development.Examples.Source \
   +Silmaril.Logic.Lem.Development.Examples.Linked.Thms \
