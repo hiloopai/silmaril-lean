@@ -95,6 +95,18 @@ the same source branches underlie the case operators.
   tests by equality to Nothing even when payload equality is undecidable.
   `Either.Source.isLeft_rep` and `isRight_rep` cover both inline tests.
 
+[Maybe.Default.verify](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Default.lean)
+checks the selected [fromMaybe inline][from] at the point of replacement.
+Pass it to the directive linker as a fallback verifier. It expands
+saved definitions once using the recursive checker's `savedRules`.
+Here these are the local `maybe` and imported `Function.id`.
+`verifyStored` then compares the expanded function with the saved
+match, including its typed tag tests and payload selector. A successful
+check supplies equality at every type assignment in that world.
+The [regression](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/DefaultTests.lean)
+uses the pinned definitions with a shorter import list. It checks both
+function-valued options and rejects altered definitions or hidden names.
+
 [Maybe.Tags.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Tags/Thms.lean)
 links the [Isabelle tag directives][tags] together with their declarations,
 the original `Bool.not` match and the full-predicate equality specification.
@@ -188,7 +200,7 @@ emitted backend code.
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Tags.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.DefaultTests +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Tags.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
 python3 tests/lem/structural.py --report /tmp/structural.json
 ```
 
@@ -299,3 +311,4 @@ partition export to either native implementation.
 [holthe]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L176-L180
 [selector]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe_extra.lem#L14-L20
 [map-bind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L159-L194
+[from]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L137-L144
