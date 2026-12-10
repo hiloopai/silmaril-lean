@@ -89,6 +89,31 @@ candidate. It transports all premises to that reference and the goal back.
 A rule justified only in the designated runtime still needs independent
 validation if used with other primitive interpretations.
 
+The [shallow Lem notation](lem-shallow.md) returns a native goal indexed
+by a build and canonical key. `native_iff` identifies the named assertion
+and transfers either a proof or a refutation. For example, the client
+of the imported polymorphic composition operator has both kinds of result.
+
+```lean
+module
+public import Silmaril.Logic.Lem.Development.Source.Thms
+public import Silmaril.Logic.Lem.Shallow.Examples
+
+open Silmaril.Logic.Lem Development
+open Shallow.Examples (project yes no yes_holds no_false)
+
+example : (plain.room (adapted project.development)).Entails ∅ (assertion yes.claim) :=
+  (native_iff yes).2.mp yes_holds
+
+example : ¬ (plain.room (adapted project.development)).Entails ∅ (assertion no.claim) :=
+  fun h => no_false ((native_iff no).2.mpr h)
+```
+
+A [checked source recursion group](lem-recursion.md) supplies `q.group`
+and a structural proof `q.checked`. Apply `checked_admitted q.group
+q.checked` to its admitted imports. The group certificate also supplies
+the totality premise in `recursive_expansion`.
+
 ## Targets and proof assumptions
 
 [`Target.lower`](../../../Silmaril/Logic/Lem/Development/Targets/Defs.lean)

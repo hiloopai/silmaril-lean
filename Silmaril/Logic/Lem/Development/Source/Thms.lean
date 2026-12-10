@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Development.Source.Defs
+public import Silmaril.Logic.Lem.Shallow.Thms
 import Silmaril.Proofs.Logic.Lem.Development.Source
 
 /-! # Model coverage of linked sources and interpretation of their named claims -/
@@ -100,8 +101,9 @@ theorem named_origin (a : Build t reg u fs) {k : Key} {s : Sentence a.world.frag
     (h : named a k = some s) :
     ∃ c : Claim a.world, a.claim? k = some c ∧ assertion c = s ∧
       ∃ path ts n, Elaboration.InSources fs path (.claim c.kind ts n c.source) ∧
-        k = path ++ [n.val] ∧ Elaboration.selected t (Elaboration.claimTargets c.kind ts) = true :=
-  Proofs.named_origin a h
+        k = path ++ [n.val] ∧ Elaboration.selected t (Elaboration.claimTargets c.kind ts) = true := by
+  obtain ⟨c, hc, eq⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨c, hc, eq, (Shallow.NamedClaim.mk c hc).origin⟩
 
 theorem assertion_iff (p : Claim v) (N : Interpretation v.frag) :
     (assertion p).holds N ↔ @Term.value _ N.types _ _ N.terms p.term Fin.elim0 = true :=
@@ -120,6 +122,13 @@ theorem adapted_valid (a : Elaboration.DevelopmentWith r I fs) (p : Claim a.worl
    fun h M _ => show (assertion p).holds M.val from
      (Set.mem_singleton_iff.mp ((Set.ext_iff.mp (adapted_models a) M.val).mp M.property)).symm ▸
      (assertion_iff p (runtime a.world)).mpr h⟩
+
+/-- A goal stated by the native Lem notation is exactly a named
+institutional assertion in the pinned model. -/
+theorem native_iff {a : Elaboration.DevelopmentWith r I fs} {k : Key} (n : Shallow.NamedClaim a k) :
+    named a k = some (assertion n.claim) ∧
+      (n.Holds ↔ (plain.room (adapted a)).Entails ∅ (assertion n.claim)) :=
+  ⟨congrArg (Option.map assertion) n.found, (adapted_valid a n.claim).symm⟩
 
 /-- A proved observation of the linker's own runtime decides validity at
 this key in the pinned model. In particular a false result refutes validity. -/

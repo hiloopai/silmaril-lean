@@ -135,16 +135,6 @@ theorem presents {out : Elaboration.Registry} (files : Elaboration.Files t reg u
     · exact code_presents P C a.code rest.extension first
     · exact ih (follow P a.code.extension C) later
 
-theorem named_origin (a : Build t reg u fs) {k : Key} {s : Sentence a.world.frag}
-    (h : named a k = some s) :
-    ∃ c : Claim a.world, a.claim? k = some c ∧ assertion c = s ∧
-      ∃ path ts n, Elaboration.InSources fs path (.claim c.kind ts n c.source) ∧
-        k = path ++ [n.val] ∧ Elaboration.selected t (Elaboration.claimTargets c.kind ts) = true := by
-  obtain ⟨c, hc, eq⟩ := Option.map_eq_some_iff.mp h
-  have hk : c.key = k := eq_of_beq (List.find?_some (p := fun c : Claim a.world => c.key == k) hc)
-  obtain ⟨path, ts, n, origin, key, active⟩ := a.claim_origin (List.mem_of_find?_eq_some hc)
-  exact ⟨c, hc, eq, path, ts, n, origin, hk.symm.trans key, active⟩
-
 theorem lookup_run (cs : List (Claim v)) (key : Key) :
     (cs.map fun c => (c.key, c.run)).lookup key = (cs.find? fun c => c.key == key).map Claim.run := by
   induction cs with
