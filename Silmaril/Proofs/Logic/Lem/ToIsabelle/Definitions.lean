@@ -8,7 +8,7 @@ namespace Silmaril.Logic.Lem.ToIsabelle.Proofs
 
 open Core Declaration
 
-variable {T : Core.TypeModel} {F G : Fragment} {n : Nat} {a b : Ty n}
+variable {T : Core.TypeModel} {F G : Fragment} {n : Nat} {a : Ty n}
 
 theorem value_eq (N : Table T F) (t : Term F (Fin.elim0 : Ctx n 0) a) (δ : TyEnv n) :
     value N t δ = nativeEquiv T δ a (t.value (decodeTable N) δ) := by
@@ -17,17 +17,11 @@ theorem value_eq (N : Table T F) (t : Term F (Fin.elim0 : Ctx n 0) a) (δ : TyEn
   refine congrArg (nativeEquiv T δ a) ((encode T δ _ _).symm_apply_eq.mpr ?_)
   exact (fits t).denote _ (fun j => j.elim0)
 
-private theorem eval_cast (M : Model F) (δ : TyEnv n) (t : Term F Fin.elim0 a) (e : a = b)
-    (xs : Env δ Fin.elim0) :
-    HEq ((e ▸ t).eval M δ xs) (t.eval M δ xs) := by cases e; rfl
-
 variable (defs : Definitions F G) (s : Scheme) (c : G.Const s)
 
 private theorem lhs_eval (M : Model (F.sum G)) (δ : TyEnv s.arity) (xs : Env δ Fin.elim0) :
-    (lhs s c).eval M δ xs = M s (.inr c) δ := by
-  apply eq_of_heq
-  refine (eval_cast M δ (.global (name s c)) (name_type s c) xs).trans ?_
-  exact cast_heq _ _
+    (lhs s c).eval M δ xs = M s (.inr c) δ :=
+  eq_of_heq ((name s c).eval_term (name_type s c) M δ xs)
 
 theorem equation_iff (N : Table T (F.sum G)) :
     (equation defs s c).valid N ↔

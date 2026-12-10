@@ -114,9 +114,11 @@ uses the following two scopes for consequence.
 
 [The Lean examples](../../../Silmaril/Logic/Lem/ToIsabelle/Examples.lean)
 check both nested binders in `keep`, its equation, specialization to
-Booleans and the result of `keep true false`. A separate Pure certificate
-instantiates `⋀x. Trueprop (P x)` at `True` and transfers the conclusion
-to Lem. The constant true predicate satisfies the premise. The constant
+Booleans and the result of `keep true false`. The tree `Examples.specialize`
+instantiates `⋀x. Trueprop (P x)` at `True`. Its
+[`Derivation.Proof.derives`](../../../Silmaril/Logic/Isabelle/Derivation/Thms.lean)
+certificate transfers the conclusion to Lem. The constant true predicate
+satisfies the premise. The constant
 false predicate refutes the conclusion when the premise is absent.
 
 ```sh

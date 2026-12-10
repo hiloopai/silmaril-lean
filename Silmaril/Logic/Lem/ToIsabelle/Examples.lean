@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Thms
 public import Silmaril.Logic.Lem.Core.Notation
+public import Silmaril.Logic.Isabelle.Derivation.Thms
 
 @[expose] public section
 
@@ -85,14 +86,14 @@ def result : Term preds (Fin.elim0 : Ctx 0 0) .bool :=
 theorem result_fits : (frame premise).Fits 0 result := fits result
 
 /-- Instantiate the universally quantified predicate at the HOL term for true. -/
-theorem specialize :
-    Pure.Derives (Isabelle.HOL.axioms.obj (frame premise).sig ∪
-      Set.range fun _ : Unit => (fits premise).sentence) [] [] result_fits.sentence.val :=
-  Pure.Derives.allE (p := .trueprop (.app (.const (.user 0 [])) (.bvar 0)))
-    HOLLight.HasType.truth (.extra (fits premise).sentence (Or.inr ⟨(), rfl⟩))
+def specialize :
+    Derivation.Proof (Isabelle.HOL.axioms.obj (frame premise).sig)
+      (Set.range fun _ : Unit => (fits premise).sentence) [] [] result_fits.sentence.val :=
+  Derivation.Proof.allE (p := .trueprop (.app (.const (.user 0 [])) (.bvar 0)))
+    HOLLight.HasType.truth (.premise (fits premise).sentence ⟨(), rfl⟩)
 
 theorem specialized : (Core.plain.room preds).Entails {premise.close} result.close := by
-  have h := entails_of_derives (fun _ : Unit => fits premise) result_fits specialize
+  have h := entails_of_derives (fun _ : Unit => fits premise) result_fits specialize.derives
   intro M hm; apply h M
   rintro _ ⟨_, rfl⟩; exact hm _ rfl
 

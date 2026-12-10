@@ -48,7 +48,7 @@ def name : Ref (F.sum G) s.arity := ⟨s, .inr c, Ty.param⟩
 theorem name_type : (name (F := F) s c).type = s.body := s.body.subst_id
 
 def lhs : Term (F.sum G) Fin.elim0 s.body :=
-  name_type s c ▸ .global (name s c)
+  (name s c).term (name_type s c)
 
 def rhs : Term (F.sum G) Fin.elim0 s.body :=
   (defs s c).map Hom.left
@@ -63,13 +63,13 @@ def view : Frame (F.sum G) s.arity :=
 theorem rhs_fits : (view defs s c).Fits 1 (rhs defs s c) :=
   (fits (rhs defs s c)).prepend _ _
 
-private theorem fits_cast {b : Ty n} {t : Term F Γ a} (h : L.Fits k t) (e : a = b) :
-    L.Fits k (e ▸ t) := by cases e; exact h
-
-theorem lhs_fits : (view defs s c).Fits 0 (lhs s c) :=
-  fits_cast (L := view defs s c) (Γ := Fin.elim0) (t := .global (name (F := F) s c)) (e := name_type s c)
-    ⟨fun i => i.elim0, name_covered defs s c, fun j hj => by
-      cases Nat.lt_one_iff.mp hj; exact ⟨⟨0, Nat.zero_lt_succ _⟩, rfl, rfl⟩⟩
+theorem lhs_fits : (view defs s c).Fits 0 (lhs s c) where
+  locals i := i.elim0
+  body := by rw [lhs, Ref.erase_term]; exact name_covered defs s c
+  globals := by
+    rw [lhs, Ref.erase_term]
+    intro j hj
+    cases Nat.lt_one_iff.mp hj; exact ⟨⟨0, Nat.zero_lt_succ _⟩, rfl, rfl⟩
 
 /-- `Trueprop (name = rhs)` with both sides linked in the same signature. -/
 def equation : Judgment (F.sum G) :=
