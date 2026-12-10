@@ -24,6 +24,93 @@ static struct cursor inspect(va_list ap, unsigned gp, unsigned fp) {
     return c;
 }
 
+struct fields { float a; int b; long c; };
+union U { long double ld; struct fields f; };
+union reversed { struct fields f; long double ld; };
+struct __attribute__((packed)) P { char c; int i; };
+struct R { char pad[3]; struct P p; };
+_Static_assert(sizeof(union U) == 16 && _Alignof(union U) == 16, "union of record");
+_Static_assert(sizeof(struct P) == 5 && sizeof(struct R) == 8, "packed member");
+_Static_assert(offsetof(struct R, p) + offsetof(struct P, i) == 4, "realigned int");
+
+static long take_u(union U u, int following) {
+    return (long)u.f.a + u.f.b + u.f.c + following;
+}
+
+static union U make(int x) {
+    return (union U){.f = {(float)x, x + 1, x + 2}};
+}
+
+static struct R echo_r(struct R r) {
+    return r;
+}
+
+static union U check_record(int named, ...) {
+    va_list ap;
+    va_start(ap, named);
+    void *overflow = inspect(ap, 8, 48).overflow;
+    union U u = va_arg(ap, union U);
+    assert(u.f.a == 1 && u.f.b == 2 && u.f.c == 3);
+    assert(inspect(ap, 24, 48).overflow == overflow);
+    assert(va_arg(ap, long) == 123);
+    assert(inspect(ap, 32, 48).overflow == overflow);
+    union reversed v = va_arg(ap, union reversed);
+    assert(v.f.a == 4 && v.f.b == 5 && v.f.c == 6);
+    assert(inspect(ap, 48, 48).overflow == overflow);
+    va_end(ap);
+    return u;
+}
+
+static union reversed flip(union U u) {
+    return (union reversed){.f = u.f};
+}
+
+/* The inner P by itself spills. In R its int is aligned and R fits
+   in one GP register, leaving the next slot available. */
+static struct R check_realigned(int named, ...) {
+    va_list ap;
+    va_start(ap, named);
+    uintptr_t base = (uintptr_t)inspect(ap, 8, 48).overflow;
+    struct P p = va_arg(ap, struct P);
+    assert(p.c == 'a' && p.i == 12);
+    assert((uintptr_t)inspect(ap, 8, 48).overflow == base + 8);
+    struct R r = va_arg(ap, struct R);
+    assert(r.pad[0] == 'b' && r.p.c == 'c' && r.p.i == 34);
+    assert((uintptr_t)inspect(ap, 16, 48).overflow == base + 8);
+    assert(va_arg(ap, long) == 56);
+    inspect(ap, 24, 48);
+    va_end(ap);
+    return r;
+}
+
+/* Merge the inner union before combining it with the long double.
+   Flattening merges X87 with SSE before seeing INTEGER. */
+union nested {
+    long double ld;
+    union { double d; long words[2]; } inner;
+};
+struct shifted { float prefix; struct { int i; float f; } child; };
+_Static_assert(sizeof(union nested) == 16 && _Alignof(union nested) == 16, "nested union");
+_Static_assert(offsetof(struct shifted, child) == 4, "partial initial eightbyte");
+
+static union nested check_nested(union nested named, ...) {
+    assert(named.inner.words[0] == 11 && named.inner.words[1] == 22);
+    va_list ap;
+    va_start(ap, named);
+    void *overflow = inspect(ap, 16, 48).overflow;
+    union nested n = va_arg(ap, union nested);
+    assert(n.inner.words[0] == 33 && n.inner.words[1] == 44);
+    assert(inspect(ap, 32, 48).overflow == overflow);
+    assert(va_arg(ap, long) == 55);
+    assert(va_arg(ap, double) == 6.0);
+    assert(inspect(ap, 40, 64).overflow == overflow);
+    struct shifted s = va_arg(ap, struct shifted);
+    assert(s.prefix == 1 && s.child.i == 2 && s.child.f == 3);
+    assert(inspect(ap, 48, 80).overflow == overflow);
+    va_end(ap);
+    return n;
+}
+
 static void check_mixed(int named, ...) {
     va_list ap, copy;
     va_start(ap, named);
@@ -93,6 +180,17 @@ static void check_wide(int a, double d, v32 u, v64 v, ...) {
 
 int main(void) {
     struct mixed m = {2.0, 37};
+    union U u = make(1);
+    assert(take_u(u, 7) == 13);
+    union reversed v = {.f = {4, 5, 6}};
+    union reversed reversed = flip(check_record(0, u, 123L, v));
+    assert(reversed.f.a == 1 && reversed.f.b == 2 && reversed.f.c == 3);
+    struct R realigned = check_realigned(0, (struct P){'a', 12}, (struct R){{'b'}, {'c', 34}}, 56L);
+    assert(echo_r(realigned).p.i == 34);
+    union nested first = {.inner.words = {11, 22}}, second = {.inner.words = {33, 44}};
+    struct shifted s = {1, {2, 3}};
+    union nested got = check_nested(first, second, 55L, 6., s);
+    assert(got.inner.words[0] == 33 && got.inner.words[1] == 44);
     check_mixed(1, m);
     struct big r = check_hidden(1, 2, 3, 4, 5, 6, m, 7.0);
     assert(r.a == 3 && r.b == 7 && r.c == 11);

@@ -13,6 +13,19 @@ open Silmaril.Machine.SystemV.Abi
 
 /-! ## Types and representation -/
 
+theorem group_grid (size alignment : Nat) (fields : ClassMembers) (origin off : Nat)
+    (grid : origin % 64 = 0) :
+    let f := (ClassTree.group size alignment fields).place origin off
+    (origin + f.offsetBits) % 64 = 0 ∧
+      ∀ member, origin + f.offsetBits + (off % 64 + member) = origin + off + member :=
+  @Silmaril.Proofs.X86.ABI.SysV.group_grid size alignment fields origin off grid
+
+theorem group_at_origin (size alignment : Nat) (fields : ClassMembers) (sh : Shape)
+    (offsets : List Nat) :
+    let l := Layout.group size alignment fields sh offsets
+    (l.tree.place 0 0).object.classes = l.object.classes :=
+  @Silmaril.Proofs.X86.ABI.SysV.group_at_origin size alignment fields sh offsets
+
 theorem promote_idempotent (t : Ty) : t.promote.promote = t.promote :=
   @Silmaril.Proofs.X86.ABI.SysV.promote_idempotent t
 
@@ -85,6 +98,18 @@ theorem plan_traversal (s : Signature) (base : Nat) (p : Plan) (ok : s.plan base
     ∃ os, s.mode.extras.mapM (·.extraObject s.profile) = .ok os ∧
       p.start.allocate false os = (p.extras, p.finish) :=
   @Silmaril.Proofs.X86.ABI.SysV.plan_traversal s base p ok
+
+theorem observeOutput_written (s : Ffi.State) (before : Silmaril.Process.Memory)
+    (addr off : Nat) (bs : List Silmaril.Process.Byte)
+    (written : before.writeBytes addr bs = some s.machine.memory) :
+    observeOutput s ⟨off, bs.length, .memory addr⟩ =
+      some (bs.foldr (fun b n => b.toNat + 256 * n) 0) :=
+  @Silmaril.Proofs.X86.ABI.SysV.observeOutput_written s before addr off bs written
+
+theorem unrestricted_frame (call : Ffi.Call) (final : Ffi.State) (extra : Ffi.Footprint) :
+    Ffi.Frame (fun x => unrestrictedWrites x ∨ extra x) call final ↔
+      final.machine.memory.regions = call.initial.machine.memory.regions :=
+  @Silmaril.Proofs.X86.ABI.SysV.unrestricted_frame call final extra
 
 theorem post_preserves (s : Signature) (v : ReturnValue s) (call : Ffi.Call)
     (final : Ffi.State) (writes : Ffi.Footprint) (ok : Postcondition s v call final writes)

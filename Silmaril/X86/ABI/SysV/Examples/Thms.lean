@@ -1,7 +1,9 @@
 module
 
+public import Silmaril.X86.ABI.SysV.Examples.Defs
 import Silmaril.X86.ABI.SysV.Thms
-meta import Silmaril.X86.ABI.SysV.Defs
+import Silmaril.Proofs.X86.ABI.SysV.WriteOnly
+meta import Silmaril.X86.ABI.SysV.Examples.Defs
 
 /-! Executable regressions on the public headers. The examples at the end
 are kernel-checked applications of the general theorems. -/
@@ -43,6 +45,105 @@ def offsets (t : Ty) := t.layout.toOption.map (·.offsets)
 #guard classes (.struct [char, .struct [long] { packed := true }]) == some [.memory]
 #guard (layout (.vector 24)).isNone
 #guard (layout (.struct [long] { alignment := 3 })).isNone
+
+-- A long double overlaid with a record. Neither arm order introduces
+-- a hidden return pointer, and following varargs keep their GP slots.
+def recordArm := Ty.struct [float, .int, long]
+def unionU := Ty.union [ld, recordArm]
+def reversed := Ty.union [recordArm, ld]
+def recordSig : Signature :=
+  { named := [.int], result := some unionU, mode := .variadic [unionU, long, reversed] }
+
+def takeU : Signature := { named := [unionU, .int], result := some long }
+def makeU : Signature := { named := [.int], result := some unionU }
+#guard takeU.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 8, .register (.gp .rdi)⟩, ⟨8, 8, .register (.gp .rsi)⟩],
+    [⟨0, 4, .register (.gp .rdx)⟩]]
+#guard makeU.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 4, .register (.gp .rdi)⟩]]
+#guard makeU.plan.toOption.map Plan.result ==
+  some (.direct [⟨0, 8, .gp .rax⟩, ⟨8, 8, .gp .rdx⟩])
+#guard layout unionU == some ⟨16, 16, [.integer, .integer]⟩
+#guard layout reversed == layout unionU
+#guard recordSig.plan.toOption.map Plan.result ==
+  some (.direct [⟨0, 8, .gp .rax⟩, ⟨8, 8, .gp .rdx⟩])
+#guard recordSig.plan.toOption.map (fun p => p.extras.map (·.place)) ==
+  some [.registers 1 0, .registers 3 0, .registers 4 0]
+
+def recordReader : Reader := fun r => match r.source with
+  | .memory 4104 => some 0x23f800000  -- float 1, int 2
+  | .memory 4112 => some 3
+  | .memory 4120 => some 123
+  | .memory 4128 => some 0x540800000  -- float 4, int 5
+  | .memory 4136 => some 6
+  | _ => none
+
+def recordValues : Option (Nat × Nat × Nat × VaList) := do
+  let h : VaHandle [unionU, long, reversed] ← vaStart recordSig 2048 4096
+  let arm : recordArm.shape.Tags := ((), (), (), ())
+  let tags : Tags [unionU, long, reversed] := (Sum.inr (Sum.inl arm), (), Sum.inl arm, ())
+  let (vs, finish) ← vaReadAll recordReader _ tags h
+  return ((unionU.shape.encode vs.1).canonical, vs.2.1.toNat,
+    (reversed.shape.encode vs.2.2.1).canonical, finish)
+
+#guard recordValues == some (3 * 2^64 + 0x23f800000, 123, 6 * 2^64 + 0x540800000,
+  ⟨48, 48, 2048, 4096⟩)
+
+-- The packed child's int is unaligned at offset one in isolation.
+-- Three leading bytes in the enclosing record restore its alignment.
+def packedP := Ty.struct [char, .int] { packed := true }
+def realignedR := Ty.struct [.array char 3, packedP]
+def realignedSig : Signature :=
+  { named := [.int], result := some realignedR, mode := .variadic [packedP, realignedR, long] }
+def echoR : Signature := { named := [realignedR], result := some realignedR }
+#guard echoR.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 8, .register (.gp .rdi)⟩]]
+#guard echoR.plan.toOption.map Plan.result == some (.direct [⟨0, 8, .gp .rax⟩])
+#guard layout packedP == some ⟨5, 1, [.memory]⟩
+#guard layout realignedR == some ⟨8, 1, [.integer]⟩
+#guard classes (.struct [.array char 2, packedP]) == some [.memory]
+#guard realignedSig.plan.toOption.map (fun p => p.extras.map (·.place)) ==
+  some [.stack 0, .registers 1 0, .registers 2 0]
+#guard realignedSig.plan.toOption.map Plan.result == some (.direct [⟨0, 8, .gp .rax⟩])
+
+example : classes unionU = some [.integer, .integer] := by decide +kernel
+example : classes reversed = some [.integer, .integer] := by decide +kernel
+example : classes realignedR = some [.integer] := by decide +kernel
+
+-- Regrouping changes the two x87 merges. The inner union must first
+-- merge SSE with INTEGER, then both of its eightbytes meet the outer arm.
+def nested := Ty.union [ld, .union [.double, .array long 2]]
+def shifted := Ty.struct [float, .struct [.int, float]]
+def nestedSig : Signature :=
+  { named := [nested], result := some nested, mode := .variadic [nested, long, .double, shifted] }
+
+#guard layout nested == some ⟨16, 16, [.integer, .integer]⟩
+#guard classes (.union [ld, .union [.double, .scalar (.integer .int128 .signed)]]) ==
+  some [.integer, .integer]
+#guard classes (.union [ld, .double, .array long 2]) == some [.memory]
+#guard classes (.struct [float, .array (.struct [.int, float]) 1]) == some [.integer, .sse]
+#guard classes (.struct [float, .union [.struct [.int, float], .array float 2]]) ==
+  some [.integer, .sse]
+#guard nestedSig.plan.toOption.map Plan.result ==
+  some (.direct [⟨0, 8, .gp .rax⟩, ⟨8, 8, .gp .rdx⟩])
+#guard nestedSig.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 8, .register (.gp .rdi)⟩, ⟨8, 8, .register (.gp .rsi)⟩],
+        [⟨0, 8, .register (.gp .rdx)⟩, ⟨8, 8, .register (.gp .rcx)⟩],
+        [⟨0, 8, .register (.gp .r8)⟩], [⟨0, 8, .register (.vector 0 0)⟩],
+        [⟨0, 8, .register (.gp .r9)⟩, ⟨8, 4, .register (.vector 1 0)⟩]]
+
+def nestedCursors : Option (List VaList) := do
+  let h : VaHandle [nested, long, .double, shifted] ← vaStart nestedSig 2048 4096
+  let (_, second) ← vaLocate h
+  let (_, third) ← vaLocate second
+  let (_, fourth) ← vaLocate third
+  let (_, finish) ← vaLocate fourth
+  return [← h.live, ← second.live, ← third.live, ← fourth.live, ← finish.live]
+
+#guard nestedCursors == some [⟨16, 48, 2048, 4096⟩, ⟨32, 48, 2048, 4096⟩,
+  ⟨40, 48, 2048, 4096⟩, ⟨40, 64, 2048, 4096⟩, ⟨48, 80, 2048, 4096⟩]
+
+example : classes nested = some [.integer, .integer] := by decide +kernel
 
 def fields : Members :=
   .bits .int .unsigned 3 true (.bits .int .signed 5 true
@@ -213,14 +314,20 @@ def call : Ffi.Call := ⟨0, 0, directState, none⟩
 #guard (readReturn fixed call directState tags).map
   (fun r => (r.value.1.toNat, r.value.2.1.toNat)) == some (0x4000000000000000, 37)
 
-def indirect (echo : Word) : Option Nat := do
+def indirect (echo : Word) (readable : Bool := true) : Option Nat := do
   let bytes := Silmaril.Machine.LittleEndian.encodeWords [12, 34, 56]
-  let m ← state.machine.memory.writeBytes 4096 bytes
-  let s := withReg { state with machine := { state.machine with memory := m } } .rax echo
-  let v ← readReturn hidden { call with resultStorage := some 4096 } s ((), (), (), ())
+  let mem : Silmaril.Process.Memory := ⟨[⟨4096, 24, ⟨readable, true, false⟩⟩], ∅⟩
+  let initial := withReg { state with machine := { state.machine with memory := mem } } .rdi 4096
+  let m ← mem.writeBytes 4096 bytes
+  let s := withReg { initial with machine := { initial.machine with memory := m } } .rax echo
+  guard ((readState s ⟨0, 24, .memory 4096⟩).isSome == readable)
+  let v ← readReturn hidden { call with initial, resultStorage := some 4096 } s ((), (), (), ())
   return v.value.2.2.1.toNat
 
 #guard indirect 4096 == some 56
+#guard indirect 4096 false == some 56
+#guard (observeOutput state ⟨0, 8, .memory 4096⟩).isNone
+#guard (observeOutput state ⟨0, 1, .memory 0xdead⟩).isNone
 #guard (indirect 4097).isNone
 
 def allExtras : Option (Nat × VaList) := do
@@ -243,4 +350,28 @@ example : (Cursor.mk 6 0 8).step false ⟨16, 8, [.sse, .integer]⟩ =
 
 example : (Pattern.bits 8 1).Matches (.bits 64 0xdead01) := by decide
 
+namespace WriteOnly
+
+/-- Every admitted entry for this signature can produce this concrete
+result with a single write confined to the hidden buffer. -/
+public theorem realizes {unaliased : Nat → Nat → Prop} (c : Ffi.Call)
+    (ok : Precondition signature arguments c unaliased) :
+    ∃ final, produce c = some final ∧ Postcondition signature answer c final (fun _ => False) :=
+  Silmaril.Proofs.X86.ABI.SysV.WriteOnly.realizes c ok
+
+/-- An inhabited entry with RSP 4088, RDI 8192, and no result read permission. -/
+public theorem fixture :
+    Precondition signature arguments invocation unaliased ∧
+    ∃ final, produce invocation = some final ∧
+      Postcondition signature answer invocation final (fun _ => False) ∧
+      final.machine.memory.readBytes 8192 24 = none ∧
+      readReturn signature invocation final (resultTags _ answer.value) = some answer :=
+  Silmaril.Proofs.X86.ABI.SysV.WriteOnly.fixture
+
+#guard (initial.machine.memory.readWith .write 8192 24).isNone
+#guard (produce invocation).bind (fun final =>
+  (readReturn signature invocation final (resultTags _ answer.value)).map
+    (fun v => (v.value.1.toNat, v.value.2.1.toNat, v.value.2.2.1.toNat))) == some (12, 34, 56)
+
+end WriteOnly
 end Silmaril.X86.ABI.SysV.Examples

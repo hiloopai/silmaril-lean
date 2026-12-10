@@ -36,9 +36,9 @@ reads these slices with nonzero padding and advances the GP/FP offsets from
 [Layout.Defs](../../../Silmaril/X86/ABI/SysV/Layout/Defs.lean) works independently
 of a signature, memory, tag lookup or machine execution. `Ty.layout` returns
 size and alignment in bytes, cleaned classes, immediate member offsets in
-bits, a value shape and leaf positions for enclosing aggregates. Keeping
-leaf positions matters when a nested record begins partway through an
-eightbyte. A layout error precludes planning.
+bits, a value shape and a `ClassTree` for enclosing aggregates. The tree
+retains the grouping and relative offset of each child. A layout error
+precludes planning.
 
 | Object | Value and layout |
 | --- | --- |
@@ -55,6 +55,22 @@ nonzero bit-fields may cross unit boundaries. Unaligned ordinary fields
 force MEMORY. Unions overlay their members at zero and classify all arms.
 The value selects just one arm. The terminal product is Unit and the
 terminal sum is Empty.
+
+Class merging is order-sensitive across group boundaries. For instance,
+in a union of long double and `struct { float a; int b; long c; }`,
+the record's first eightbyte becomes INTEGER before meeting X87.
+Both union orders return in RAX/RDX. Flattening the float into the
+outer union could merge SSE with X87 prematurely and force MEMORY.
+
+`ClassTree.place` checks alignment at the cumulative position, classifies
+each child on the enclosing eightbyte grid, and passes its cleaned classes
+to the parent. A packed `struct { char c; int i; }` spills on its own.
+After three leading bytes the integer lands at byte four, and the whole
+eight-byte parent fits one GP register. The child's standalone MEMORY
+classification cannot be reused there. `group_grid` proves that rebasing
+to a grid boundary preserves each member's absolute position.
+`group_at_origin` relates recursive classification at zero to the
+standalone group layout.
 
 `Shape.encode` produces a mask and payload. `Pattern.canonical` clears
 unspecified bits. `Shape.Represents` requires coverage of the mask, agreement
@@ -96,7 +112,7 @@ over x86 machine state and `Process.Memory`. `Precondition` requires a
 successful plan, RIP, return link, stack alignment and bounds, arguments,
 direction flag, x87 mode, consistent FS base and applicable AL. Indirect
 storage must be writable, aligned, in bounds and disjoint from the link and
-spilled arguments. The caller supplies an additional predicate for other
+spilled arguments. The backing bytes may be absent on entry. The caller supplies an additional predicate for other
 visible aliases. Pointer targets are outside the ABI observation even when
 the pointer itself spills.
 
@@ -104,9 +120,30 @@ the pointer itself spills.
 preserved GPRs, FS base, MXCSR control bits, x87 control word, x87 mode and
 clear direction flag. `mayClobber` queries GP, vector and x87 data registers.
 `Ffi.Frame` preserves mappings and bytes outside indirect storage and the
-client's write footprint. Include any permitted stack scratch, red-zone use
-or application writes in that footprint. The psABI's 128-byte red zone
+client's write footprint. By default, `unrestrictedWrites` leaves every
+body write unspecified, including writes through pointer arguments.
+`unrestricted_frame` shows that only the region map (including permissions)
+must stay fixed in this default frame. When choosing a smaller footprint,
+include any permitted stack scratch, red-zone use or application writes. The psABI's 128-byte red zone
 does not grant a function arbitrary writes to caller memory.
+
+Input observations use read permission. For an indirect return,
+`observeOutput` examines the final backing bytes using the same write
+permission as the entry check. This is a specification observation and
+performs no callee load. `observeOutput_written` proves recovery after
+`Process.Memory.writeBytes` without requiring read permission or prior
+backing. `readReturn` uses this observation and still checks the RAX echo.
+
+The [write-only fixture](../Silmaril/X86/ABI/SysV/Examples/Defs.lean)
+has no explicit arguments. The link at RSP 4088 is readable. RDI is
+8192, the base of a disjoint write-only 24-byte buffer without initial
+backing. `Examples.WriteOnly.realizes` proves that every admitted entry
+for this signature can produce the three longs 12, 34 and 56 via
+`writeBytes` and a return-state update. `Examples.WriteOnly.fixture`
+proves the concrete entry, successful production, the full postcondition
+with an empty body-write footprint, denial of ordinary result-buffer
+reads and recovery of the typed result. This is a witness at the call
+boundary, without an instruction-execution claim.
 
 ## Variadic calls
 
@@ -157,7 +194,8 @@ to the corresponding signature subtype. All three use the same
 
 `Context.ofCall` extracts the entry and exit PCs, entry RSP and optional
 result storage. Both relations check RSP against the initial machine.
-Supply the alias predicate and allowed body writes in `Policy`. They
+Supply the alias predicate in `Policy`. The optional `writes` field defaults
+to `unrestrictedWrites`. Both
 remain fixed when `ABI.Contract.Relates` hides the call context.
 
 For inputs use the read direction, for outputs the write direction.
@@ -255,6 +293,12 @@ gcc -std=c11 -O0 -Wall -Wextra -Werror tests/x86/abi-sysv/crosscheck.c -o /tmp/s
 On a host supporting AVX-512F, repeat the GCC command with `-mavx512f`
 and run the resulting binary. The [native probe](../../../tests/x86/abi-sysv/crosscheck.c)
 passed with GCC 14.2.0 on x86-64, both with and without that option.
-Disassembly of the wide call showed EAX set to 4. The probe checks selected
-layouts, materialized offsets, stack advancement, copy independence and values.
+Disassembly of the wide call showed EAX set to 4. The probe checks both union orders, a nested union, realignment of a packed
+child, a mixed child starting at byte four, materialized offsets, stack
+advancement, copy independence and values. With one named int, the GP
+offset advances from 8 to 24 after the record union, to 32 after a long,
+and to 48 after the reversed union. The FP and overflow cursors stay put.
+For fixed calls, disassembly showed `take_u(U, int)` receiving the union
+in RDI/RSI and the integer in EDX. `make(int)` received EDI and returned
+RAX/RDX. `echo_r(R)` used RDI and RAX.
 The Lean examples distinguish executable guards from kernel-checked examples.

@@ -415,7 +415,7 @@ theorem readResult_complete (p : Plan) (call : Ffi.Call) (final : Ffi.State)
     simp [readResult, ok]
   | some t =>
     obtain ⟨one, echo⟩ := ok
-    cases hi : (p.resultRanges call.resultStorage).toOption.bind (gather (readState final)) with
+    cases hi : (p.resultRanges call.resultStorage).toOption.bind (gather (observeOutput final)) with
     | none => rw [hi] at one; contradiction
     | some image =>
       rw [hi] at one
@@ -445,5 +445,42 @@ theorem extra_promoted (t : Ty) (profile : Profile) (o : Object)
   cases hp : t.isPromoted with
   | false => simp [Ty.extraObject, hp] at ok; cases ok
   | true => exact ⟨(isPromoted_iff t).mp hp, by simpa [Ty.extraObject, hp] using ok⟩
+
+theorem observeOutput_written (s : Ffi.State) (before : Silmaril.Process.Memory)
+    (addr off : Nat) (bs : List Silmaril.Process.Byte)
+    (written : before.writeBytes addr bs = some s.machine.memory) :
+    observeOutput s ⟨off, bs.length, .memory addr⟩ =
+      some (bs.foldr (fun b n => b.toNat + 256 * n) 0) := by
+  have mapped := (Silmaril.Process.Memory.writeBytes_writesOnly written).1
+  have permitted := Silmaril.Process.Memory.writeBytes_permitted written
+  have valid : s.machine.memory.Permitted .write addr bs.length := by
+    simpa only [Silmaril.Process.Memory.Permitted, Silmaril.Process.Memory.checkSpan,
+      Silmaril.Process.Memory.permits, mapped] using permitted
+  have stored := Silmaril.Process.Memory.readWith_eq _ _ _ bs valid
+    (Silmaril.Process.Memory.writeBytes_get written)
+  simp only [observeOutput, stored, Option.map_some]
+
+theorem unrestricted_frame (call : Ffi.Call) (final : Ffi.State) (extra : Ffi.Footprint) :
+    Ffi.Frame (fun x => unrestrictedWrites x ∨ extra x) call final ↔
+      final.machine.memory.regions = call.initial.machine.memory.regions := by
+  constructor
+  · exact fun frame => frame.1
+  · exact fun mapped => ⟨mapped, fun _ outside => (outside (.inl trivial)).elim⟩
+
+theorem group_grid (size alignment : Nat) (fields : ClassMembers) (origin off : Nat)
+    (grid : origin % 64 = 0) :
+    let f := (ClassTree.group size alignment fields).place origin off
+    (origin + f.offsetBits) % 64 = 0 ∧
+      ∀ member, origin + f.offsetBits + (off % 64 + member) = origin + off + member := by
+  simp only [ClassTree.place]
+  split <;> dsimp only <;> exact ⟨by omega, fun _ => by omega⟩
+
+theorem group_at_origin (size alignment : Nat) (fields : ClassMembers) (sh : Shape)
+    (offsets : List Nat) :
+    let l := Layout.group size alignment fields sh offsets
+    (l.tree.place 0 0).object.classes = l.object.classes := by
+  simp [Layout.group, ClassTree.place]
+  split_ifs <;> simp only [aggregate, Object.memory]
+  split_ifs <;> rfl
 
 end Silmaril.Proofs.X86.ABI.SysV

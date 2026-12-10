@@ -70,7 +70,7 @@ def Context.plan (k : Context) (s : Signature) : Except String Plan :=
 /-- Policy remains fixed when Contract.Relates existentially hides Context. -/
 structure Policy where
   unaliased : Nat → Nat → Prop
-  writes : Silmaril.Machine.SystemV.Abi.Ffi.Footprint
+  writes : Silmaril.Machine.SystemV.Abi.Ffi.Footprint := unrestrictedWrites
 
 inductive Field (s : Signature) where
   | named (index : Fin s.named.length)

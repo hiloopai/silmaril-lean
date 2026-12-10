@@ -24,6 +24,14 @@ def readState (s : Ffi.State) : Reader := fun r =>
   | .register loc => (Ffi.locationBytes s loc r.bytes).map
       (fun bs => bs.foldr (fun b n => b.toNat + 256 * n) 0)
 
+/-- Observe an output in the final backing store with *write* permission.
+This is a specification observation, never an architectural load. -/
+def observeOutput (s : Ffi.State) : Reader := fun r =>
+  match r.source with
+  | .memory addr => (s.machine.memory.readWith .write addr r.bytes).map
+      (fun bs => bs.foldr (fun b n => b.toNat + 256 * n) 0)
+  | .register _ => readState s r
+
 /-- Scatter the slices into their original object positions. The output mask
 records coverage, so a missing value bit cannot be silently zero-filled. -/
 def gather (read : Reader) : List Range → Option Pattern
@@ -59,7 +67,7 @@ def SretAt (p : Plan) (call : Ffi.Call) (unaliased : Nat → Nat → Prop) : Pro
   | .indirect size alignment => ∃ addr, call.resultStorage = some addr ∧
       (call.initial.machine.core.read .rdi).toNat = addr ∧
       addr + size ≤ 2 ^ 64 ∧ addr % alignment = 0 ∧
-      (∀ i, i < size → call.initial.machine.memory.permits .write (addr + i) = true) ∧
+      call.initial.machine.memory.Permitted .write addr size ∧
       (addr + size ≤ entrySP call ∨ p.base ≤ addr) ∧
       (∀ a ∈ p.named ++ p.extras, ∀ start, a.place = .stack start →
         addr + size ≤ start ∨ start + a.object.size ≤ addr) ∧ unaliased addr size
@@ -90,7 +98,7 @@ def ResultAt (p : Plan) (call : Ffi.Call) (final : Ffi.State) :
   | none, _ => p.result = .void
   | some t, value =>
       Encodes t value ((p.resultRanges call.resultStorage).toOption.bind
-        (gather (readState final))) ∧
+        (gather (observeOutput final))) ∧
       ∀ addr, call.resultStorage = some addr → (final.machine.core.read .rax).toNat = addr
 
 /-- Memory effects of the function body (including stack scratch space)
@@ -100,8 +108,12 @@ def Plan.resultWrites (p : Plan) (storage : Option Nat) : Ffi.Footprint :=
   | .indirect size _, some addr => fun x => addr ≤ x ∧ x < addr + size
   | _, _ => fun _ => False
 
+/-- At the ABI boundary alone, body writes (including pointee bytes) are
+unspecified. Clients may explicitly narrow this footprint. -/
+def unrestrictedWrites : Ffi.Footprint := fun _ => True
+
 def Postcondition (s : Signature) (result : ReturnValue s) (call : Ffi.Call)
-    (final : Ffi.State) (writes : Ffi.Footprint) : Prop :=
+    (final : Ffi.State) (writes : Ffi.Footprint := unrestrictedWrites) : Prop :=
   ∃ p, s.atCall call = .ok p ∧ Ffi.Return call final ∧
     final.machine.core.fsBase = final.fsBase ∧ ResultAt p call final s.result result.value ∧
     Ffi.Frame (fun x => writes x ∨ p.resultWrites call.resultStorage x) call final
@@ -148,7 +160,7 @@ def readResult (p : Plan) (call : Ffi.Call) (final : Ffi.State) :
   | some t, tags => do
       if let some addr := call.resultStorage then
         guard ((final.machine.core.read .rax).toNat = addr)
-      let image ← (p.resultRanges call.resultStorage).toOption.bind (gather (readState final))
+      let image ← (p.resultRanges call.resultStorage).toOption.bind (gather (observeOutput final))
       t.shape.decode tags image
 
 /-- Decode the return, including the RAX echo. The separate postcondition
