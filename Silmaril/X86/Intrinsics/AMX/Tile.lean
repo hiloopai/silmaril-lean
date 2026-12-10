@@ -62,17 +62,21 @@ def loadRows (shape : Shape) (start : Nat) (old src : Tile) : Tile := fun r =>
     bytes.pack fun j =>
       if r.val < shape.rows ∧ j.val < shape.colsb then bytes.get (src r) j else 0
 
+/-- AMX-E3. Configuration admits widths which cannot be transferred. -/
+def Shape.canTransfer (shape : Shape) (start : Nat) : Bool :=
+  start < shape.rows && shape.colsb % 4 == 0
+
 def tileloadd (s : State) (d : Name) (src : Tile) : Option State :=
   let shape := s.config.shape d
   let start := s.config.start.toNat
-  if start < shape.rows then some (replace s d (loadRows shape start (s.data d) src)) else none
+  if shape.canTransfer start then some (replace s d (loadRows shape start (s.data d) src)) else none
 
 abbrev Transfer := Index → Fin 64 → Option (BitVec 8)
 
 def tilestored (s : State) (a : Name) : Option (State × Transfer) :=
   let shape := s.config.shape a
   let start := s.config.start.toNat
-  if start < shape.rows then
+  if shape.canTransfer start then
     some (finish s, fun r j =>
       if start ≤ r.val ∧ r.val < shape.rows ∧ j.val < shape.colsb then
         some (bytes.get (s.data a r) j) else none)

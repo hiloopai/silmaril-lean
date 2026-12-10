@@ -39,8 +39,29 @@ binary32 and binary64 fields. It requires finite fields and a nonnegative
 radius. `ofBall_mem` uses the successful read and encloses the whole real
 ball. In the reverse direction, `toBall?` requires ordered finite endpoints.
 `toBall_mem` gives equivalence for the exact rational midpoint and half-width
-interpreted in the reals. Rounding those fields to floats would require a
-separate containment argument.
+interpreted in the reals.
+
+### Storage in a floating-point ball
+
+[Conversion](../../../../Silmaril/Numeric/Interval/Storage/Defs.lean) ·
+[Containment laws](../../../../Silmaril/Numeric/Interval/Storage/Thms.lean) ·
+[Checks](../../../../Silmaril/Numeric/Interval/Storage/Examples.lean)
+
+`toBinaryBall? G` rounds the exact midpoint to nearest even in G.
+It delegates to `Approx.Ball.withBinaryRadius?` to add the center
+displacement to the half-width and round that sum upward. A nonfinite
+center or insufficient finite radius range makes the conversion fail.
+`storage_spec` proves the displacement bound on successful readback.
+`ball_roundtrip_mem` guarantees containment even when the final interval
+uses a third format. `exactBall_mem` gives equivalence when readback
+recovers both exact fields. `realBall_subset` works with arbitrary real
+balls given containment of their two extrema. `store_sum_mem` composes
+storage with the real sum enclosure.
+
+For [1, 1 + 2⁻²³], binary32 rounds the midpoint to 1 and needs radius
+2⁻²³. Converting back extends the interval to the left by 2⁻²³.
+Binary64 can store the midpoint and radius 2⁻²⁴ exactly and the tested
+binary32 round trip preserves the input.
 
 These pure functions use the default IEEE delivery model. Interval membership
 does not observe flags, NaN payloads, or the sign of zero. The scalar
@@ -142,9 +163,11 @@ subtraction, multiplication, division or square root is claimed.
 
 ```bash
 lake build --wfail +Silmaril.Numeric.Interval.{Thms,Examples,Arithmetic.Thms,Arithmetic.Examples}
+lake build --wfail +Silmaril.Numeric.Interval.Storage.{Thms,Examples}
 lake build --wfail +Silmaril.X86.Intrinsics.Interval.{Thms,Examples}
 for m in Silmaril.Numeric.Interval.{Defs,Thms,Examples,Arithmetic.{Defs,Thms,Examples}} \
-         Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary},Reflection} \
+         Silmaril.Numeric.Interval.Storage.{Defs,Thms,Examples} \
+         Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary},Reflection,Storage} \
          Silmaril.Numeric.Interval.Reflection.Thms \
          Silmaril.X86.Intrinsics.Interval.{Defs,Thms,Examples} \
          Silmaril.Proofs.X86.Intrinsics.Interval.Add; do

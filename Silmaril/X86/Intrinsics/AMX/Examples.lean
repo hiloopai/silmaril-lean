@@ -10,6 +10,15 @@ open Silmaril.X86.Intrinsics.AMX
 #guard Shape.valid ⟨16, 64⟩
 #guard sttilecfg tilerelease |>.isNone
 
+-- A valid palette-1 shape can be zeroed but cannot be transferred (AMX-E3).
+private def narrow : State :=
+  ⟨{ shape := fun _ => ⟨1, 3⟩ }, by decide +kernel, fun _ _ => 1⟩
+
+#guard (tilezero narrow 0).isSome
+#guard (tileloadd narrow 0 (fun _ => 0)).isNone
+#guard (tilestored narrow 0).isNone
+#guard !(Shape.canTransfer ⟨1, 4⟩ 1)
+
 -- Two output rows, one dword per row, two groups of four products.
 private def cfg : Config := { shape := fun n => if n = 1 then ⟨2, 8⟩ else ⟨2, 4⟩, start := 1 }
 private def bank : State := ⟨cfg, by decide +kernel, fun n r =>

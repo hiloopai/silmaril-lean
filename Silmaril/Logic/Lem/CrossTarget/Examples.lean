@@ -50,4 +50,24 @@ theorem checked :
       a.key = ["Common", "left"] ∧ b.key = ["Common", "right"] ∧ a.run = b.run :=
   Proofs.Common.checked
 
+/-- One common class specification, checked on both selections via its
+ASCII spelling. The replay succeeds and the observations differ. -/
+theorem retainedInstance :
+    ∃ d, linkSources keptSources true = .ok d ∧
+    observations d.hol = [(["Kept", "probe"], true)] ∧
+    observations d.isa = [(["Kept", "probe"], false)] ∧
+    (d.checkFinal ["Kept", "pick"]).isOk :=
+  Proofs.Kept.checks
+
+/-- Even two equal observations in a joint check can both change when
+an unimported instance participates in the final method rewrite. -/
+theorem hiddenInstance :
+    ∃ d, linkSources hiddenSources true = .ok d ∧
+    observations d.hol = [(["Client", "test"], true)] ∧
+    observations d.isa = [(["Client", "test"], true)] ∧
+    (replay d.hol ["Client", "answer"]).toOption.bind Replay.boolean? = some false ∧
+    (replay d.isa ["Client", "answer"]).toOption.bind Replay.boolean? = some false ∧
+    (d.checkFinal ["Client", "answer"]).isOk = false :=
+  Proofs.Hidden.conflict
+
 end Silmaril.Logic.Lem.CrossTarget.Examples

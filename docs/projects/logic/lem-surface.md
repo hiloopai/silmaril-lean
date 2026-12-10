@@ -112,7 +112,7 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | --- | ---: | ---: |
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
-| Local cases | 58 | 82 |
+| Local cases | 59 | 84 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files
@@ -556,10 +556,54 @@ needs no stopping hypothesis. For `typeDef_iff`, `TypeDefEnd` requires
 interval. These suffice to rule out continuations of the body or
 header. Within a group, `and` supplies this boundary.
 
+### Quantified specifications, classes and instances
+
+[SchemeSyntax](../../../Silmaril/Logic/Lem/Surface/Parser/Schemes/Defs.lean)
+covers the [five type scheme productions](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L802-L883).
+An explicit `forall` can bind any number of type and length parameters.
+After the dot, class constraints and numeric ranges may occur separately
+or together. Both lists use commas. A semicolon separates classes from
+ranges. A nonempty constraint section ends with `=>`. Ranges use `=` or
+`>=` between length expressions.
+
+For an unconstrained quantified scheme, `ConstraintsSyntax.bare`
+excludes `ClassPrefix`. A path followed by one variable and then a
+comma, semicolon or `=>` starts a class constraint. Thus `forall 'a .
+M.C 'a` at EOF has an applied type as its body, while `forall 'a .
+M.C 'a => 'a` has one class constraint. The guard depends on the
+surrounding tokens, which matters for embedded schemes.
+
+[`scheme_iff`](../../../Silmaril/Logic/Lem/Surface/Parser/Schemes/Thms.lean)
+uses the same `TypeEnd` boundary as `ty`. For example, a nonempty
+grammatical list of class constraints suffices to select that reading.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k l ps cs t}
+    (hf : SymbolAt ts i "forall") (hp : Series Eq (ParamSyntax ts) (i+1) ps j)
+    (dot : SymbolAt ts j ".") (hc : Separated ts "," (ClassSyntax ts false) (j+1) cs k)
+    (arrow : SymbolAt ts k "=>") (body : TypeSyntax ts .ty (k+1) t l) (stop : TypeEnd ts l) :
+    Reads scheme ts i ⟨some ⟨ps,cs,[]⟩,t⟩ l :=
+  scheme_complete (.body (.explicit hf hp dot (.classes hc arrow)) body) stop
+```
+
+A class has one parameter and at least one method. Methods accept
+target filters, optional ASCII names and unquantified types. An
+instance can be ordinary or default. Its class constraints require
+type variables and it has no range constraints. Its argument may be
+a full type or a length expression. `instanceArg_iff` applies at
+the closing parenthesis. The nonempty value list ends at the matching
+`end`. Class and instance bodies have no `;;` separators.
+
 ### Mixed files and whole-source equivalence
 
 The [program grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Defs.lean)
-extends `ModuleItem` with type groups, the four [value definitions][values], the
+extends `ModuleItem` with quantified specifications, type groups,
+classes, instances, the four [value definitions][values], the
 three claim keywords, and [target restrictions][targets] on values,
 claims and backend imports. New forms can occur throughout nested
 modules. Source imports still take paths. Positive target lists can be
@@ -603,9 +647,8 @@ example {fn src ts xs ys} (hl : Lexer.tokenize fn src = .ok ts)
 The [identity function example][module-test] computes the lexer for
 `let f x = x` and derives the entire located AST without evaluating
 the parser. `Series.program_ordered` gives source order for every
-grammatical block in a lexed file. `ProgramDecl` excludes quantified
-specifications, classes, instances, inductive relations
-and directives. The parser supports those forms, but the mixed-file
+grammatical block in a lexed file. `ProgramDecl` excludes inductive
+relations and directives. The parser supports those forms, but the mixed-file
 equivalence does not characterize them or prescribe diagnostics.
 
 ## Handoff to linking and elaboration

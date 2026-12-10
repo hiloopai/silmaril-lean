@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.CrossTarget.Defs
+public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
 public import Silmaril.Logic.Lem.Standard.Thms
