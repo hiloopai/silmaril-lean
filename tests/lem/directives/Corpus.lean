@@ -3,6 +3,8 @@ module
 public import Lean.Data.Json
 public import Silmaril.Logic.Lem.Directives.Tests
 meta import Silmaril.Logic.Lem.Directives.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Tests
+meta import Silmaril.Logic.Lem.Directives.Linker.Tests
 
 /-! Replay directive processing against resolution snapshots from pinned Lem. -/
 
@@ -90,7 +92,11 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
         let next ← checked (Slot.install t sym (slots.getD (t, sym) {}) u)
         slots := slots.insert (t, sym) next
         installed := installed + 1
-  if file.filename == "library/function.lem" then checkConst file slots
+  if file.filename == "library/function.lem" then
+    checkConst file slots
+    let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 6).take 70)
+    unless ← checked (Directives.Linker.Tests.checkFunction block) do
+      throw <| IO.userError "Function.lem lines 7–76 failed through the common linker"
   return installed
 
 private def inspect (directory : System.FilePath) (path : String)
