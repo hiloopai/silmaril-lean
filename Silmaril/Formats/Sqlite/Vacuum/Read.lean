@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Admission
 public import Silmaril.Formats.Sqlite.BTree.Rowid.Defs
-public import Silmaril.Formats.Sqlite.Integrity.Ownership.Defs
+public import Silmaril.Formats.Sqlite.Integrity.Freelist.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
 
 /-! # Reading and interpreting admitted VACUUM sources
@@ -98,15 +98,13 @@ def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
 def treeClaim (table : Table) : Integrity.Ownership.TreeClaim :=
   { root := table.sourceRoot, pages := table.sourcePages.erase table.sourceRoot }
 
-def requireOwned (image : File.Image) (freelist : File.Freelist) (schema tableTrees : List Table) : Except Error Unit := do
-  let claims : Integrity.Ownership.Claims := {
-    trees := (schema.map treeClaim) ++ (tableTrees.map treeClaim)
-    chains := []
-    freelist := Integrity.Ownership.FreelistClaim.ofFile freelist }
-  match Integrity.Ownership.classify (Integrity.Ownership.Frame.ofImage image) claims with
-  | .owned => pure ()
-  | .invalid _ => throw (.unsupported "invalid page ownership/accounting")
-  | .unsupported _ => throw (.unsupported "unsupported page ownership frame")
+def requireOwned (image : File.Image) (schema tableTrees : List Table) : Except Error Unit := do
+  let trees := (schema.map treeClaim) ++ (tableTrees.map treeClaim)
+  match Integrity.Freelist.checkImage image trees [] with
+  | .valid => pure ()
+  | .refused why => throw (.unsupported s!"invalid freelist ownership/accounting: {reprStr why}")
+  | .corrupt diagnostics => throw (.unsupported s!"invalid page ownership/accounting: {reprStr diagnostics}")
+  | .unsupported gap => throw (.unsupported s!"unsupported page ownership frame: {reprStr gap}")
 
 def decodeSupported (source : Bytes) : Except Error Supported := do
   let image ← fromOption Error.malformed (File.parse? source)
@@ -116,9 +114,8 @@ def decodeSupported (source : Bytes) : Except Error Supported := do
   let schemaRows ← schemaTree.cells.mapM fun cell =>
     fromOption (.unsupported "sqlite_schema contains a row outside the admitted five-column table shape") (schemaRow? cell)
   let roots ← supportedRootPages schemaRows
-  let freelist ← fromOption (.unsupported "invalid freelist ownership/accounting") (File.freelist? image)
   let tables ← roots.mapM (readRowidTable image)
-  requireOwned image freelist [schemaTree] tables
+  requireOwned image [schemaTree] tables
   pure ⟨image, headerPrefix, schemaRows, schemaTree.sourcePages, tables⟩
 
 end Silmaril.Formats.Sqlite.Vacuum
