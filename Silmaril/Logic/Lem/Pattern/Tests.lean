@@ -4,6 +4,7 @@ import Silmaril.Logic.Lem.Pattern.Character.Tests
 import Silmaril.Logic.Lem.Pattern.Examples
 import Silmaril.Logic.Lem.Pattern.Expression.Tests
 import Silmaril.Logic.Lem.Pattern.Linker.Tests
+import Silmaril.Logic.Lem.Pattern.NominalNat.Tests
 meta import Silmaril.Logic.Lem.Pattern.Examples
 import Silmaril.Logic.Lem.Pattern.Optional.Examples
 meta import Silmaril.Logic.Lem.Pattern.Optional.Examples
@@ -47,7 +48,7 @@ private def onPacket (rows : String) (p : Option (Nat × Bool)) :=
 #guard rejects (onPacket "Tag x _ -> x | Empty -> x" none) "out of scope"
 #guard rejects (onPacket "Tag _ b -> b" none) "expected nat"
 #guard rejects (run .bool "Empty -> 1" true) "constructor type mismatch"
-#guard rejects (run .bool "n + 1 -> 2" false) "numeric offset requires nat"
+#guard rejects (run .bool "n + 1 -> 2" false) "unresolved numeric offset"
 -- Bare, unsaturated or lexically shadowed names may bind. Qualification never binds.
 #guard (run .nat "Tag -> Tag" (4 : Nat)).toOption == some (some 4)
 #guard (run .nat "Empty -> Empty" (7 : Nat) "Empty").toOption == some (some 7)

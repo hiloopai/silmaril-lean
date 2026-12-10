@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -141,6 +141,36 @@ HOL4 or `true` for Isabelle.
   injective constant names, `hol4_model` constructs one such model
   satisfying every instance. These are comparisons with the defining
   clauses. No particular foreign completion of HD on nil is assumed.
+
+### Recursive selectors and zip
+
+[Extra.Printers][printers] uses the same [ordered recursive
+rows][oreplay] as the recursion compiler. That replay proves
+both Standard links succeed and identifies the exported functions
+at all type arguments. It includes the reconstructed tail calls
+and the exact error messages. The [comparison][printers] adds
+the following results.
+
+- The [LAST and FRONT clauses][lastfront] and the corresponding
+  [Isabelle operations][ilist] leave only the value of last on
+  nil open. `last_agrees_iff` checks that choice. `init_agrees_iff`
+  gives the three necessary and sufficient clauses for init.
+  `reconstruct_iff` gives the exact domain of init_last_append.
+- `ordinary_zip` identifies zipSameLength with the separate
+  [List.zip export][ozip], for all four pairs of selections.
+  `zip_pair` gives agreement with the uncurried HOL4 ZIP on
+  all lists. Only HOL4 prints zipSameLength as ZIP.
+  `zip_agrees_iff` checks the exact message and carrier for
+  agreement with an alternative total failure function.
+- `after` transports all three results to the runtime of
+  any checked extension. `Ordered.ListExtra.targets_iff`
+  separately characterizes the solutions to the actual
+  source equations with an arbitrary total failure function.
+
+[printers]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Printers/Thms.lean
+[oreplay]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/ListExtra/Thms.lean
+[ozip]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Zip/Thms.lean
+[lastfront]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L2130-L2167
 
 [selectors]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Literal/Thms.lean
 [rows]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Literal/Defs.lean

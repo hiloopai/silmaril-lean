@@ -74,12 +74,21 @@ private def rejected (ds : Source.Decls) (site : Option Surface.Name := none) : 
     unless diag.span == x.span do throw (IO.userError s!"expected a diagnostic at {x.val}, got {diag}")
   IO.println diag.message
 
+-- Exercise the original section and retain the span check for an
+-- unsupported expression at exactly the same source location.
+private def restriction (d : Surface.TypeDef) (good bad : String) : IO Unit := do
+  let some (key, re) := d.nameSection | throw (IO.userError "missing name section")
+  let some r := NameRestriction.rule? re | throw (IO.userError "unsupported fixture")
+  unless decide (r.Admits good ∧ ¬r.Admits bad) do
+    throw (IO.userError s!"wrong variable-name restriction for {d.name.val}")
+  rejected [[{d with nameSection := some (key, "[a-c]")}]] (some d.name)
+
 public def main (args : List String) : IO Unit := do
   let root :: errors := args | throw (IO.userError "missing Lem source tree")
   accepted (← parse (root ++ "/tests/backends/types.lem"))
   let basic ← parse (root ++ "/tests/ident_backend/basic_type.lem")
   let [[t5], [t6]] := basic.drop 4 | throw (IO.userError "unexpected basic_type fixture")
-  accepted (basic.take 4)
+  accepted basic
   for file in ["tests/ident_backend/basic_typedefs.lem", "examples/ocaml_light/caml_typedef.lem"] do
     accepted (← parse (root ++ "/" ++ file))
   let maybe ← parse (root ++ "/library/maybe.lem")
@@ -88,9 +97,8 @@ public def main (args : List String) : IO Unit := do
   let [irregular, empty] := coq.drop 14 | throw (IO.userError "unexpected Coq fixture")
   accepted (coq.take 14)
   ppc root
-  -- The first name restriction masks the second in the complete type projection.
-  rejected basic (some t5.name)
-  rejected (basic.take 4 ++ [[t6]]) (some t6.name)
+  restriction t5 "nv" "v"
+  restriction t6 "data_ty" "_ty"
   rejected [irregular]
   rejected [empty]
   for file in errors do rejected (← parse file)

@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
@@ -158,6 +159,19 @@ theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
   apply Proofs.replacement d job defined
   simpa [Linked.foreignSites, job, foreignSite] using internal
 
+open Elaboration Directives.Linker in
+/-- An ordinary unrestricted reference either has a checked equation or
+defers to its selected sibling. The latter implements the full local
+promise. Coverage is required only at the actual installation jobs. -/
+theorem Linked.inlineDefault (b : Linked t ss) {s l p} {a : Fallback.Bare}
+    (job : Job.install s ⟨l, a.node⟩ p ∈ b.development.files.jobs)
+    (first : OrdinaryInline s a.node p)
+    (second : ∀ m o q, Fallback.Site t b.source.inputs s l a m o →
+      Job.install (s.install p a.node) ⟨m, o.node⟩ q ∈ b.development.files.jobs →
+      OrdinaryInline (s.install p a.node) o.node q) :
+    Realized t s a.node p b.development.world ∨ Fallback.Discharged b.development s l a p :=
+  Proofs.inlineDefault b job first second
+
 /-- An active relation group retains its least predicates and all requested
 generated meanings in the final runtime, even after unrelated installations. -/
 theorem Linked.relations (d : Linked t ss) {path ts rs rules}
@@ -175,9 +189,9 @@ theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ mor
 
 /-- Replay a certified parse without reducing the lexer again. This keeps
 the predicate interpretation abstract and pins the complete named result. -/
-theorem linkSources_of_files {fs full batch} (parsed : Elaboration.parseSources ss = .ok fs)
-    (ok : linkFiles t fs full = .ok batch) :
-    linkSources t ss full = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
+theorem linkSources_of_files {fs full batch rr} (parsed : Elaboration.parseSources ss = .ok fs)
+    (ok : linkFiles t fs full rr = .ok batch) :
+    linkSources t ss full rr = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
   unfold linkSources; split
   · rename_i _ h; cases h.symm.trans parsed
   · rename_i _ h; cases Except.ok.inj (h.symm.trans parsed); rw [ok]; cases batch; rfl
@@ -185,11 +199,11 @@ theorem linkSources_of_files {fs full batch} (parsed : Elaboration.parseSources 
 /-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
 selected empty representation. Neither runtime table binds its canonical
 key, in the final world or in any preceding world. -/
-theorem linkSources_separated {q} {d : Linked t ss} (ok : linkSources t ss q = .ok d) :
+theorem linkSources_separated {q rr} {d : Linked t ss} (ok : linkSources t ss q rr = .ok d) :
     d.development.separated :=
   Proofs.sourcesSeparated ok
 
-theorem linkFiles_separated {fs p b q} (ok : linkFiles t fs q = .ok ⟨p, b⟩) : b.separated :=
+theorem linkFiles_separated {fs p b q rr} (ok : linkFiles t fs q rr = .ok ⟨p, b⟩) : b.separated :=
   Proofs.filesSeparated ok
 
 theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :

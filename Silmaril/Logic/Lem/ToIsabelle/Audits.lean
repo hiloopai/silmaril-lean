@@ -2,7 +2,7 @@ module
 
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
 import Silmaril.Logic.Isabelle.HOL.Native.Examples
-import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Inline
 import Silmaril.Logic.Lem.ToIsabelle.Basic.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Adapter
 import Silmaril.Logic.Lem.ToIsabelle.Boolean.Parsed
@@ -13,8 +13,10 @@ import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Groups
 import Silmaril.Logic.Lem.ToIsabelle.Maybe.Parsed
 import Silmaril.Logic.Lem.ToIsabelle.Maps
+import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Congruence
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Extensionality
+meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Inline.Defs
 meta import Lean.Util.CollectAxioms
 
 /-! Transitive Lean axiom checks for the Isabelle/HOL bridge. -/
@@ -52,6 +54,44 @@ private def isSubstitution {S : Institution.Metatheory.HolSig} {P H p}
   match result.formula with
   | .trueprop t => t == .equal (Product.predTy a b) (f.app (.fvar 1 b)) (f.app (.fvar 0 b))
   | _ => false
+
+end Basic
+
+namespace Basic.Inline
+
+private abbrev symbols : Core.Fragment := ⟨fun _ => Bool⟩
+private def names : symbols.SymbolEq := .ofDecidable (fun _ => inferInstance)
+
+-- The first comparison is another instance of the same symbol. The
+-- last function uses a different symbol at exactly the selected type.
+private def mixed : Core.Term symbols (fun _ : Fin 1 => Core.Ty.bool (n := 0)) .bool :=
+  let c : Core.Ref symbols 0 := ref true .bool
+  .app (.app (.global (ref true (.arr .bool .bool))) (.app (.global c) (.var 0)))
+    (.app (.global (ref false .bool)) (.app (.app (.global c) (.var 0)) (.var 0)))
+
+#guard
+  let x := HOLLight.Tm.fvar 0 .bool
+  (checked names true .bool mixed).term ==
+    .app (.app (.const (.user 0 [])) (.app (.const (.eq .bool)) x))
+      (.app (.const (.user 1 [])) (.equal .bool x x))
+
+#guard (binding .unknown true .bool mixed).refs.length == 4
+
+end Basic.Inline
+
+namespace Basic
+open scoped Silmaril.Logic.Lem.Shallow
+
+-- Resolve the same source files under the standard policy, keeping
+-- the full predicate interpretation abstract throughout the check.
+private def resolves (q : (D : Core.TypeModel) → Standard.Predicates D) : Bool :=
+  match Standard.linkFiles .isabelle Functions.files.val (some q) with
+  | .error _ => false
+  | .ok ⟨p, dev⟩ =>
+    let d := Standard.Linked.mk p ⟨Functions.files.val, Functions.files.property, dev⟩
+    (structural? d).isSome && (structural? d ["Eta", "coincides"]).isNone
+
+example (q : (D : Core.TypeModel) → Standard.Predicates D) : resolves q = true := by lem_rfl
 
 end Basic
 
@@ -100,6 +140,9 @@ run_elab do
     ``Basic.equation_iff, ``Basic.equation_valid, ``Basic.extProof, ``Basic.ext_valid, ``Basic.of_pointwise,
     ``Basic.Functions.linked_ok, ``Basic.Functions.syntax_eq, ``Basic.Functions.realized, ``Basic.Functions.retained,
     ``Basic.Functions.independent, ``Basic.Functions.emitted, ``Basic.Functions.coincides_iff, ``Basic.Functions.outcomes,
+    ``Basic.Inline.residual, ``Basic.Inline.denote, ``Basic.Inline.valid_iff, ``Basic.Inline.compare,
+    ``Basic.structural?, ``Basic.Inline.named, ``Basic.Inline.of_proof,
+    ``Basic.Functions.noSlots, ``Basic.Functions.emitted_native, ``Basic.Functions.native_value,
     ``Basic.Example.extTest_compare, ``Basic.Example.counter_invalid,
     ``Isabelle.HOL.Native.Optional.rep_injective, ``Isabelle.HOL.Native.Optional.cases_rep, ``Isabelle.HOL.Native.Optional.cases_map,
     ``Isabelle.HOL.Native.Optional.cases_bind, ``Isabelle.HOL.Native.Optional.selector_some, ``Isabelle.HOL.Native.Optional.theOpt_rep,

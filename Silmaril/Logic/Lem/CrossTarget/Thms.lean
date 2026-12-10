@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Standard.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Acceptance
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Availability
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Source
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Qualification
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Scope
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Compare
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Entailment
@@ -20,8 +21,8 @@ open Elaboration
 variable {ss : Sources} {manual : Bool}
 
 /-- No pruning or rewriting of either set of inputs. -/
-theorem runs {d : Linked ss manual} (ok : linkSources ss manual = .ok d) :
-    Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa :=
+theorem runs {full?} {d : Linked ss manual} (ok : linkSources ss manual full? = .ok d) :
+    Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
   Proofs.runs ok
 
 /-- Exact for this joint policy, including when the jobs came from resumed developments. -/
@@ -36,9 +37,10 @@ theorem compare_manual (h : Standard.Linked .hol ss) (i : Standard.Linked .isabe
   exact Proofs.manual_iff
 
 /-- Any consistent pair obtained by these two runs is the combined result. -/
-theorem linkSources_iff (d : Linked ss manual) :
-    linkSources ss manual = .ok d ↔
-      Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa :=
+theorem linkSources_iff (d : Linked ss manual)
+    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none) :
+    linkSources ss manual full? = .ok d ↔
+      Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
   ⟨runs, fun ⟨h, i⟩ => Proofs.link_ok h i⟩
 
 theorem Linked.inputs_eq (d : Linked ss manual) : d.hol.source.inputs = d.isa.source.inputs :=
@@ -145,6 +147,35 @@ theorem Linked.claimed (d : Linked ss manual) {k kind ts n e}
       a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
       a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope :=
   Proofs.claimed d src h i
+
+/-- The ordinary class log contributes exactly the nonempty prefixes. -/
+theorem classQualification_iff {t} (d : Standard.Linked t ss) {k q} :
+    (k, .value q) ∈ qualifications d ↔ q.needs ≠ [] ∧
+      (.definition k q ∈ classNotes d ∨ ∃ ps, .specification k (ps, q) ∈ classNotes d) :=
+  Proofs.class_iff d
+
+theorem numericQualification_iff {t} (d : Standard.Linked t ss) {k q} :
+    (k, .family q) ∈ qualifications d ↔ (k, q) ∈ numericNotes d :=
+  Proofs.numeric_iff d
+
+theorem checkQualifications_iff (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+    (sites : List Site) : (checkQualifications h i sites).isOk ↔ QualifiedMatch h i :=
+  Proofs.check_iff (Proofs.qualifications_ok sites)
+
+/-- Includes type-only declarations and keys hidden from public lookup. -/
+theorem Linked.retained (d : Linked ss manual) {k q}
+    (h : (declared d.hol.development k).isSome) (i : (declared d.isa.development k).isSome) :
+    ((k, q) ∈ qualifications d.hol ↔ (k, q) ∈ qualifications d.isa) ∧
+    ((k, q) ∈ qualifications d.hol → declared d.hol.development k = some q.lower ∧
+      declared d.isa.development k = some q.lower) :=
+  Proofs.retained d h i
+
+/-- Every successful joint lookup, including through an alias, finds the
+same optional prefix with its class identities and parameter indices. -/
+theorem Linked.sharedQualifications (d : Linked ss manual) {name}
+    (x : Shared (world d.hol) (world d.isa) (exports d.hol) (exports d.isa) name) :
+    (qualifications d.hol).lookup x.key = (qualifications d.isa).lookup x.key :=
+  Proofs.shared_qualifications d x
 
 /-- Exact even for independently supplied namespaces. -/
 theorem require_iff (u v : World) (a b : Namespace) (name : Key) (sp : Surface.Span) :

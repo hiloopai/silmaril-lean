@@ -71,11 +71,11 @@ def Prepared.importPart (p : Prepared t) : Component p.importRules p.rules p.typ
 
 def Prepared.qualifiedPart (p : Prepared t) :
     Component (Numeric.Adapter.Constrained.rules t p.types) p.rules p.types :=
-  (Component.right (a := p.numbers.rules.union p.externalRules rfl)
+  (Component.right (a := p.numberRules.union p.externalRules rfl)
     (b := Numeric.Adapter.Constrained.rules t p.types) rfl).trans p.importPart
 
-def Prepared.externalPart (p : Prepared t) : Component (p.numbers.rules.union p.externalRules rfl) p.rules p.types :=
-  (Component.left (a := p.numbers.rules.union p.externalRules rfl)
+def Prepared.externalPart (p : Prepared t) : Component (p.numberRules.union p.externalRules rfl) p.rules p.types :=
+  (Component.left (a := p.numberRules.union p.externalRules rfl)
     (b := Numeric.Adapter.Constrained.rules t p.types) rfl).trans p.importPart
 
 def Prepared.expressionPart (p : Prepared t) : Component (p.coreRules.union p.termRules rfl) p.rules p.types :=
@@ -107,14 +107,15 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
-      intros; rcases ‹_ ∨ _› with (no | no) | ((no | no | no) | no) | no <;> contradiction
+      intros; rcases ‹_ ∨ _› with (no | no | no) | ((no | no | no) | no) | no <;> contradiction
     notes := .id
-    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim Empty.elim) id, by
-      funext s x; rcases x with (e | e) | x
+    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim (Sum.elim Empty.elim Empty.elim)) id, by
+      funext s x; rcases x with (e | e | e) | x
+      · exact Empty.elim e
       · exact Empty.elim e
       · exact Empty.elim e
       · rfl⟩ }
-  (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans p.externalPart
+  (j.trans (Component.right (a := p.numberRules) (b := p.externalRules) rfl)).trans p.externalPart
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -156,14 +157,17 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let inventory := p.classes.trans i
     let qualified := Numeric.Adapter.Constrained.hooks (p.numericPart.trans i)
       inventory (p.qualifiedPart.trans i) p.vectors.symm
-    let numPart : Component p.numbers.rules p.rules p.types :=
-      (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans p.externalPart
+    let numPart : Component p.numberRules p.rules p.types :=
+      (Component.left (a := p.numberRules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let catalogues := p.cataloguePart.trans i
     let same : (unavailableRules t).target = p.libraryRules.target := rfl
-    let absent := (Component.left same).trans catalogues
+    let unavailablePart := (Component.left same).trans catalogues
     let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.rules t).target := rfl
+    let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.rules t).union _ targets).target := rfl
+    let wait := Directives.Linker.Fallback.adapter t p.types r ((Component.left fallback).trans unavailablePart)
+    let absent := (Component.right fallback).trans unavailablePart
     let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
     let unavailable := Library.Collections.Unavailable.adapter t p.types p.collections r
       ((Component.right targets).trans absent)
@@ -181,7 +185,10 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
     -- Dedicated profiles check their own keys before a selected empty
     -- directive can mark an ordinary specification as unavailable.
-    let source := bindings.orElse (missing.orElse (declarations r ((dec.trans p.sourcePart).trans i)))
+    -- Only an ordinary unavailable default may defer. Bool and qualified
+    -- bindings keep their dedicated checks ahead of the inline rules.
+    let directives := wait.orElse (declarations r ((dec.trans p.sourcePart).trans i))
+    let source := bindings.orElse (missing.orElse directives)
     let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
     protectSites (imports.orElse source)
 
@@ -192,9 +199,10 @@ def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 
 /-- Entry point for clients that already have a checked parse. -/
 def linkFiles (target : Surface.Target) (fs : List Surface.File)
-    (full? : Option ((D : TypeModel) → Predicates D) := none) :
+    (full? : Option ((D : TypeModel) → Predicates D) := none)
+    (reals? : Option (RealModel target) := none) :
     Check (Σ p : Prepared target, DevelopmentWith p.rules p.types fs) := do
-  let p ← prepare target fs full?
+  let p ← prepare target fs full? reals?
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
 
 section
@@ -211,6 +219,11 @@ end
 variable {ss : Sources}
 
 abbrev Linked.development (d : Linked t ss) := d.source.development
+
+/-- At this job neither a dedicated Bool body nor a class-qualified
+definition or replacement can compete with the ordinary inline rules. -/
+abbrev OrdinaryInline (s : Scope) (node : Surface.DeclNode) (pub : Publication) : Prop :=
+  s.path ≠ ["Bool"] ∧ pub.metadata = [] ∧ Classes.Adapter.replacement s node = none
 
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
@@ -238,11 +251,12 @@ def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : 
 /-- The optional interpretation must agree with full universal quantification.
 The checker builds typed terms. It need not evaluate their logical values. -/
 def linkSources (target : Surface.Target) (sources : Sources)
-    (full? : Option ((D : TypeModel) → Predicates D) := none) : Check (Linked target sources) :=
+    (full? : Option ((D : TypeModel) → Predicates D) := none)
+    (reals? : Option (RealModel target) := none) : Check (Linked target sources) :=
   match h : parseSources sources with
   | .error e => .error e
   | .ok fs => do
-    let ⟨p, b⟩ ← linkFiles target fs full?
+    let ⟨p, b⟩ ← linkFiles target fs full? reals?
     return ⟨p, fs, h, b⟩
 
 /-- Start with a subset of a prepared batch, retaining carriers needed later. -/

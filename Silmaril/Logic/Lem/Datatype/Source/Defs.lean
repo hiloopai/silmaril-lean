@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Defs
 public import Silmaril.Logic.Lem.Datatype.Defs
+public import Silmaril.Logic.Lem.NameRestriction.Rule
 
 /-! # Source-to-Core correspondence for an entire type group -/
 
@@ -53,22 +54,22 @@ inductive BodyOf (E : Env) (p : Profile) : Surface.TypeBody → Body H → Prop 
 def keys {α : Type} (path : Key) (xs : List (Surface.Name × α)) : List Key :=
   (names xs).map (fun x => path ++ [x])
 
-/-- At offset zero the empty expression and `.*` admit every identifier.
-A name section belongs to a nominal head, never an abbreviation. -/
-def Unrestricted (d : Surface.TypeDef) : Prop :=
+/-- Nontrivial supported sections carry additional obligations when linking files.
+A section belongs to a nominal head, never an abbreviation. -/
+def SupportedSection (d : Surface.TypeDef) : Prop :=
   match d.nameSection with
   | none => True
-  | some (label, re) => label.val = "name" ∧ (re = "" ∨ re = ".*") ∧
+  | some (label, re) => label.val = "name" ∧ (NameRestriction.rule? re).isSome ∧
       (d.body matches .abbrev _) = false
 
-instance (d : Surface.TypeDef) : Decidable (Unrestricted d) := by
-  unfold Unrestricted; split <;> infer_instance
+instance (d : Surface.TypeDef) : Decidable (SupportedSection d) := by
+  unfold SupportedSection; split <;> infer_instance
 
 structure Fresh (path : Key) (E : Env) (d : Surface.TypeDef) : Prop where
   name : path ++ [d.name.val] ∉ E.declared
   types : (profile d.params).types.Nodup
   lengths : (profile d.params).lengths.Nodup
-  unrestricted : Unrestricted d
+  sectionOK : SupportedSection d
 
 /-- Abbreviations see preceding declarations. Fields see all the group's names. -/
 inductive Declares (path : Key) (E : Env) (d : Surface.TypeDef) : Env → Prop where

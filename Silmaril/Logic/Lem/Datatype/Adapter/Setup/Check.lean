@@ -78,7 +78,7 @@ def prepareFiles (target : Surface.Target) (builtins : List TypeCtor) :
     let w := World.start {target, builtins, typeBindings := P.plan.mixedBuiltins} P.plan.types
     let start := fileScope reg w p.file name
     let (P', s) ← prepareScope target (4 * p.file.source.utf8ByteSize + 1) P start p.file.decls
-    prepareFiles target builtins n P' ((name, ⟨s.exports, accessible reg s.requests⟩) :: reg) p.rest
+    prepareFiles target builtins n P' ((name, ⟨s.exports, accessible reg s.requests, []⟩) :: reg) p.rest
 
 def initialEnv (builtins : List TypeCtor) (external : Source.Env) : Check Source.Env := do
   unless validBuiltins builtins do reject default "invalid datatype built-ins"

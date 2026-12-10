@@ -1,6 +1,7 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Library.Structural.Maybe.Tags.Thms
 import Silmaril.Logic.Lem.Library.Structural.Combinators
 import Silmaril.Logic.Lem.Library.Structural.Tuple
 import Silmaril.Logic.Lem.Library.Structural.Maybe.Operations.Thms
@@ -26,6 +27,7 @@ private def literals := [
   original Tuple.functionCurryFiles, original Tuple.functionUncurryFiles,
   original Tuple.fstFiles, original Tuple.sndFiles, original Tuple.curryFiles,
   original Tuple.uncurryFiles, original Tuple.swapFiles, original Tuple.isaSwapFiles,
+  original Maybe.Source.Tags.files,
   original Maybe.Source.files, original Either.Source.files,
   original Maybe.Source.equalFiles, original Either.Source.equalFiles,
   original Maybe.Source.monadFiles,

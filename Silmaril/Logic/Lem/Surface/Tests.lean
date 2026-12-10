@@ -15,6 +15,8 @@ namespace Silmaril.Logic.Lem.Surface.Tests
 
 public def positive : List String := [
   "module A = struct include import M.N P;; module B = Q.R end open A.B",
+  "module M = struct val f : t -> t let rec {hol;isabelle} f x = g x and g x = x;; " ++
+    "lemma refl : forall y. f y = y end;; open M assert {} p : f 0 = 0",
   "open import {coq;hol;isabelle} `B` `C` include ~{ocaml} `B` import {} `X`",
   "type t [name = \"n\\\\|m\"] and u = t and v = | C and w = X | Y of t * (u -> v)",
   "type t = <| fld : _; |> and s = (t * t) -> _",
@@ -62,6 +64,7 @@ public def positive : List String := [
 public def negative : List String := [
   "", "(* nested (* comment *)", ";;", "let x = 1;;;;", "let x = 1 end", "let x = 1;",
   "module m = M", "module M = struct end", "module M = struct type t",
+  "module M = struct let rec f x = x;; and g y = y end", "lemma p : forall x. x = ;; let x = 1",
   "open", "import {coq} A", "include ~{} `A`", "open {coq;} `m`", "import A `B`",
   "let {lean} f = x", "let rec f = x", "let f = x and g = y", "let _ = let rec f x = x in f",
   "type t = |", "type t = A of u -> v", "type t = <| |>", "val v : ''n",
