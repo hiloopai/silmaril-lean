@@ -7,6 +7,8 @@ fun checked name th =
   then th
   else raise Fail ("hypothesis or oracle in " ^ name)
 
+fun law name goal tac = save_thm (name, checked name (prove (goal, tac)))
+
 (* The generated signed power equations still have termination hypotheses. *)
 fun power th = let
   val eqn = Q.INST [`R` |-> `measure (\(b,e). Num (ABS (e:int)))`] th
