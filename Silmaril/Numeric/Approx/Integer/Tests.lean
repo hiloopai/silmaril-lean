@@ -19,8 +19,18 @@ example : NeighborExact ℚ 0 ∧ IntCollision (fun _ => some (0 : ℚ)) 0 1 :=
 example : ExactIntRange Binary64 9007199254740992 9007199254740992 :=
   binary_exactIntRange .binary64 (by decide)
 
-example : ExactIntRange Formats.Supported80 (2 ^ 64 : ℕ) (2 ^ 64 : ℕ) :=
-  floating_exactIntRange (f := .binary .x87Extended) rfl (by decide) (by decide)
+-- The carrier changes, while the numerical grid determines the integer image.
+example : ¬ ExactInt F32 16777217 := f32_exactIntRange.upper_gap
+example : ExactInt F64 9007199254740994 :=
+  (f64_exactInt_iff _).mpr (Std.BinFormat.integerExact_add_two _ (by decide) (by decide +kernel))
+
+example : ¬ ExactInt Formats.Supported80 (-18446744073709551617) := supported80_exactIntRange.lower_gap
+example : ExactInt Formats.Supported80 18446744073709551618 :=
+  (supported80_exactInt_iff _).mpr
+    (Std.BinFormat.integerExact_add_two _ (by decide) (by decide +kernel))
+
+example : NeighborExact Formats.Supported80 9007199254740993 ∧ ¬ ExactInt F64 9007199254740993 :=
+  ⟨(supported80_neighborExact_iff _).mpr (by decide +kernel), f64_exactIntRange.upper_gap⟩
 
 example (m : RoundingMode) : CollisionFree (binaryInt .binary64 m) (-9007199254740991) := by
   apply binary_collisionFree _ (by decide)
