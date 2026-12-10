@@ -3,7 +3,9 @@
 [Dictionary operations](../../../Silmaril/Logic/Lem/Classes/Dictionary/Defs.lean) ·
 [Instance search](../../../Silmaril/Logic/Lem/Classes/Resolution/Defs.lean) ·
 [Resolution laws](../../../Silmaril/Logic/Lem/Classes/Resolution/Thms.lean) ·
-[Regression cases](../../../Silmaril/Logic/Lem/Classes/Resolution/Tests.lean)
+[Dictionary passing](../../../Silmaril/Logic/Lem/Classes/Passing/Defs.lean) ·
+[Parsed declarations](../../../Silmaril/Logic/Lem/Classes/Source/Defs.lean) ·
+[Worked example](../../../Silmaril/Logic/Lem/Classes/Examples.lean)
 
 ## Qualified schemes
 
@@ -56,7 +58,7 @@ are possible. This implementation limits the depth of rigid goals. Exhaustion
 propagates without skipping a candidate. The caller may retry with a larger
 budget. Use `resolve` to distinguish exhaustion from a missing instance.
 
-## What the checker proves
+## Resolution theorems
 
 `Derivable` is finite Horn derivability with abstract leaves.
 `Selected` requires a derivation at every child and excludes any earlier
@@ -76,8 +78,86 @@ There is no global coherence or assumption that a table extension preserves
 previous choices. Numeric parameters, symbolic length constraints and
 target-specific class transformations are outside this fragment.
 
+## From declarations to executable definitions
+
+The [linker](lem-elaboration.md) can supply a class lookup and resolve
+expressions to `Inference.Expr (Classes.source F)`. This fragment tags each
+global as plain, qualified or a class method. Its symbols carry ordinary
+rank-one schemes for inference. The backend emits terms over `F`, where
+qualified symbols take dictionaries and methods use product projections.
+No interpretation of a method at types lacking an instance is needed.
+
+| Entry point | Result |
+| --- | --- |
+| `Source.readClass`, `Source.method?` | A class with a canonical path and a proof of `ClassOf`. A primary or ASCII name selects a field only when exactly one method is visible under that name on the chosen target. |
+| `Source.signature` | The checked plain scheme and ordered requirements over the *same* list of parameters. Numeric constraints survive removal of the class prefix and are rejected by type formation. |
+| `Source.readInstance` | A valid profile and normalized method bodies in class order. `InstanceOf` requires exactly one binding per primary name, independent of the binding order. |
+| `Backend.check`, `Backend.infer` | A closed Core definition at a given or inferred qualified scheme. Inference deduplicates the residual requirements. A declared prefix can contain additional requirements. |
+| `Backend.factory`, `Source.ParsedInstance.factory` | Each method checks at its specialized type with just the prefix dictionaries and preceding instances. The result builds the entire dictionary. The source entry point takes a body-lowering callback. |
+| `Source.ParsedInstance.install` | Given the factory body and a fresh key, a table over `Elaboration.World.extend` and an optional override warning. `Backend.map` and `Symbol.map` transport existing references through other signature extensions. |
+
+For an already typed expression, `Backend.translate` takes a type-preserving
+renaming and a lookup of dictionary binders. A lambda shifts both lookups.
+At a global reference, the very same type arguments instantiate the result
+and the class constraints. `Backend.requirements` computes the residual
+prefix at those use sites. `Backend.close` inserts and abstracts the
+dictionaries of a declaration in prefix order.
+
+The source reader uses the linker's type and binding rules. The caller
+owns visibility across modules, class/type and global name clashes, target
+selection and canonical keys. This reader supports plain, untargeted instance
+bindings in the preceding environment. It does not implement sequential
+visibility of earlier methods inside an instance. The example's small
+expression reader uses an explicit table of globals. It is not a file linker.
+Compare the reference rules for [class methods](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2330-L2378),
+[instance bodies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3370-L3466)
+and [specifications](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1772-L1795).
+
+## Elaboration theorems
+
+[Passing laws](../../../Silmaril/Logic/Lem/Classes/Passing/Thms.lean) ·
+[Source laws](../../../Silmaril/Logic/Lem/Classes/Source/Thms.lean)
+
+- `Translates` follows the intrinsic term constructors. Its global rule
+  requires `Selected` and `Builds` for every inserted argument.
+  `Implements` and `ImplementsInstance` additionally relate the input to
+  the erased plain term and specify the abstraction of the resulting body.
+- Successful checking, inference and factory construction satisfy these
+  rules. `translate_iff`, `check_iff` and `factory_iff` give the converses
+  when the relevant instance searches do not exhaust their budget.
+  Checking requires the plain signature to determine the entire intrinsic
+  term, including all hidden type arguments of each method.
+- After successful inference, `infer_plain_principal` characterizes all
+  plain typings. At this **fixed plain scheme and ordered table**,
+  `infer_minimal` says an implementation exists exactly for valid prefixes
+  containing the inferred requirements. `infer_check_iff` recognizes each
+  such implementation. Specializing the type can change the chosen instances.
+- `ImplementsInstance.eval` equates every field of the applied factory with
+  the corresponding translated method under the supplied dictionary values.
+  It assumes the backend's data symbols have the standard Core model.
+  `ParsedInstance.factory_sound` also transports any independently proved
+  relation between the callback's source inputs and resolved outputs.
+
+## Examples
+
+`Examples.runEq` accepts the parsed [Eq class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22),
+[Boolean instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L275)
+and [listEqual and list instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L97-L105).
+It infers the element constraint from `listEqualBy (=)`, installs the two
+factories and evaluates both `(=)` and `(<>)` on Boolean lists. Only
+`equiv`, `not` and `listEqualBy` are supplied as shallow primitives.
+
+The [evaluation tests](../../../Silmaril/Logic/Lem/Classes/Tests.lean) also
+exercise a conditional default modeled on the forwarding of
+[`MapKeyType` to `SetType`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50).
+They deliberately use two implementations that disagree. The previously
+compiled method keeps its value when transported to the extended world.
+A new lookup there selects the newer default. The
+[search tests](../../../Silmaril/Logic/Lem/Classes/Resolution/Tests.lean)
+cover defaults, nested prerequisites, fallback, cycles and override warnings.
+
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Dictionary.Thms +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Source.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

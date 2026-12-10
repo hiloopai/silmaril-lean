@@ -27,6 +27,10 @@ theorem project_eval (t : Term F Γ (type ts)) (i : Fin k) :
     (project ops t i).eval M δ ρ = get δ (t.eval M δ ρ) i :=
   Proofs.project_eval ops M hm δ ρ t i
 
+theorem get_pack (xs : ∀ i, Term F Γ (ts i)) (i : Fin k) :
+    get δ ((pack ops xs).eval M δ ρ) i = (xs i).eval M δ ρ :=
+  Proofs.get_pack ops M hm δ ρ xs i
+
 theorem project_pack (xs : ∀ i, Term F Γ (ts i)) (i : Fin k) :
     (project ops (pack ops xs) i).eval M δ ρ = (xs i).eval M δ ρ :=
   (Proofs.project_eval ops M hm δ ρ _ i).trans (Proofs.get_pack ops M hm δ ρ xs i)
