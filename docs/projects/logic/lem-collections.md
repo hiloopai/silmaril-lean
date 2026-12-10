@@ -92,7 +92,10 @@ Pass a `Supply D`, the existing adapter and its
 For finer composition use `rules` and `hooks`. The same class component
 reads the frozen signatures and records the qualified definition.
 `checkSource` checks the target, owner, spelling, ASCII alias, freshness,
-resolved type and exact ordered class requirements. Theory imports are
+resolved type and exact ordered class requirements. It also checks
+the projected runtime dictionaries against the frozen inventory.
+SetType and MapKeyType have no active methods on either prover.
+Their class identities and positions remain distinct. Theory imports are
 scoped metadata. Backend replacement directives remain separate.
 
 `install` returns a derivation of the collection rule.
@@ -116,3 +119,41 @@ comparison or equality dictionary needs a separate law for that dictionary.
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests'
 ```
+
+## Full characteristic interpretations
+
+Use [`Carriers.mathematical`](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Logical.lean)
+with explicit imports. It uses classical equality and proposition
+decisions. `Op.needs` identifies each remaining dependency.
+[`available`](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Thms.lean)
+gives the exact availability criterion and `extends_exec` preserves
+every executable value.
+
+* Internal operations include insertion, deletion, graph and range,
+  finite and inclusion tests, set cases, identity and positive closure.
+  `elts_encode` and `encode_elts` prove both directions of the
+  characteristic interpretation. The decoded equations compare sets
+  by membership and tables by lookup.
+* For choice the caller supplies behavior on empty sets. For size,
+  enumeration, fold, map entries and Isabelle ordered conversion the
+  caller supplies behavior on infinite inputs. No specified result
+  depends on that parameter. A concrete traversal of a finite set
+  witnesses `Folds`. Its result need not agree with a backend for
+  noncommuting actions. Ordered enumeration uses a lawful Boolean order.
+* `foreign_eq` preserves abstract interpretations unchanged. These
+  include the comparison-based declarations without prover bindings,
+  the [extrema][extrema] and HOL4's `ARB` for ordered conversion.
+  The source class prefix alone supplies no ordering or equality laws.
+  The model gives a mathematical keyed image on both targets and
+  swapped deletion on Isabelle even where no replacement is specified.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Tests.lean)
+re-exports the parsed `Set_helpers.fold` signature through a second
+file for both targets. Given commuting actions and an enumeration, the
+import equals the list fold for every off-domain interpretation.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Catalog.Tests +Silmaril.Logic.Lem.Library.Collections.Adapter.Tests'
+```
+
+[extrema]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L571-L590

@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Library.Word.Clients
 meta import Silmaril.Logic.Lem.Library.Word.Clients
+import Silmaril.Logic.Lem.Library.Word.SequenceTests
+meta import Silmaril.Logic.Lem.Library.Word.SequenceTests
 
 /-! Parse the entire pinned files, check every fixed size, then replay the
 selected primitive and numeral declarations with clients on both targets. -/
@@ -97,6 +99,17 @@ private def audit (b : Backend) (word mw num : Surface.File) : Check Unit := do
   let out ← Clients.run b (numSlice num :: a :: m :: clients)
   must (out == [true, false, true, b.target == .isabelle, true, true]) s!"unexpected results {out}"
 
+private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) : Check Unit := do
+  let typeOnly (f : Surface.File) (name : String) : Surface.File :=
+    { f with decls := f.decls.filterMap fun d => match d.val with
+      | .types [x] => if x.name.val == name then some d else none
+      | .modules .openImport paths =>
+        let keep := paths.filter fun p => components p == ["Maybe"]
+        if keep.isEmpty then none else some {d with val := .modules .openImport keep}
+      | _ => none }
+  must (← SequenceTests.run t [typeOnly maybeFile "maybe", typeOnly word "bitSequence"])
+    "wrong BitSeq constructor or pattern value"
+
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
   let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
@@ -108,7 +121,9 @@ public def main (args : List String) : IO Unit := do
   let num ← source path "num.lem" "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22"
   let w ← source path "word.lem" "b6a39bdffa03da1e32ca4b9e74fec97bbeee36049dd7bf356872ce4c09fd415a"
   let m ← source path "machine_word.lem" "26b102c08b60002a26aa6443024a39aab900c23b5b02f7a26d00105cd8a730dd"
+  let maybeFile ← source path "maybe.lem" "c77455792cf7a2f999809105126e886b3b79847ece2e6b9b7c069f11ec0e3340"
   IO.println s!"Parsed {w.decls.length} Word and {m.decls.length} Machine_word declarations"
   for b in [Clients.hol, .isabelle] do
     IO.ofExcept ((audit b w m num).mapError toString)
-    IO.println s!"{repr b.target} checked 312 widths, {(symbols.filter (·.enabled b.target)).length} externals and six client assertions"
+    IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
+    IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(symbols.filter (·.enabled b.target)).length} externals and six client assertions"
