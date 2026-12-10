@@ -138,7 +138,62 @@ translation and body checker. The pattern adapter handles the wildcard.
 The tests distinguish the selected target method from direct dictionary
 projection by changing just the instance's numeral.
 
-## Replaying the release
+## Complete Word and Machine_word theories in HOL4 and Isabelle2026
+
+The [native replay](../../../tests/lem/library/words/verify.py) runs the
+pinned Lem compiler in a temporary directory. It checks the source bundle
+for both modules and their nine imports, then checks the generated theories,
+both auxiliary files and the prover support files **before** adapting any
+proof methods. The compiler reads the release files unchanged. Only the
+two Word modules need auxiliary output. Each prover checks every printed
+claim in those modules, with the names, order and target selection taken
+from the sources.
+
+| Module | HOL4 assertions | Isabelle2026 assertions | Quantified lemmas in each |
+|---|---:|---:|---:|
+| Word | 211 | 211 | 5 |
+| Machine_word | 50 | 51 | 0 |
+
+[`size_test`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1387)
+excludes HOL4. Both runs check `size_itself_test`. The two signed list
+lemmas cover all integers and all raw prefixes. Reading a written
+integer recovers it. Writing a read list trims redundant sign bits.
+
+Use Python 3.12 or later. Run `make bin/lem` in the Lem checkout. Set
+`HOLDIR` to the built [HOL4 revision](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f).
+Put `isabelle` on the path and download the [Word_Lib release](https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz)
+used by the [Num replay](lem-numbers.md#all-generated-assertions).
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
+and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
+prove equations for the two accumulators and all nine public operations
+in `Bodies.Operation`. They reduce the generated list helpers to native
+folds, last elements and prefix operations. The resize equation covers
+every optional width and raw sequence. Both provers also check signed
+division, both casts at arbitrary source and result widths, and extraction
+at every bit. For output bit `j` within the result width, both read input
+bit `lo + j`, with one additional guard in HOL4, `lo + j ≤ hi`. For
+bits 1 through 0 of an all-ones byte with an eight-bit result,
+`narrow_field` gives 3 in HOL4 and 255 in Isabelle.
+
+The runner replaces the HOL4 dynamic flag call with `HOLFlags.with_bflags`
+and installs a [proof checker](../../../tests/lem/library/words/Assertions.sml)
+for the generated auxiliary scripts. Isabelle uses `code_simp` in place of
+`normalization`. The five placeholder proof methods use the laws above.
+Printed propositions are unchanged. Both runs reject open claims,
+hypotheses and oracle dependencies. HOL4 also compares each proved
+conclusion to the original term up to renaming of bound variables.
+The replay checks the printed output in the two kernels. The Lean
+institution theorems below use their own explicit type and import
+interpretations. No theorem identifies an entire printed theory with
+a Standard development.
+
+## Lean replay of the release
 
 With a checkout of Lem at the revision linked above, run
 

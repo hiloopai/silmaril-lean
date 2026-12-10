@@ -102,22 +102,9 @@ private def overloadedHint (w : World) (ns : Namespace) (ls : List String)
     (p : Surface.Path) : Option Scheme := do
   guard (ls.finIdxOf? p.root.val).isNone
   let key := (← (ns.resolve p.root.span (Elaboration.components p)).toOption).val
-  let name ← key.getLast?
   let md := (← ns.moduleAt (Elaboration.components p).dropLast).val
-  let d ← md.symbols.sources.lookup (key.dropLast ++ [Classes.Adapter.qualifiedTag name])
-  let scope := ns.overlay md
   let t ← w.rules.map (·.target)
-  let sig ← match d with
-    | .classDef .. => do
-      let c ← (Classes.Source.readClassIn scope 256 key.dropLast ⟨p.root.span, d⟩).toOption
-      let i ← Classes.Source.method? c t name
-      pure (c.val.signature i)
-    | .spec _ _ s =>
-      ((Classes.Source.signatureIn scope (Classes.Adapter.proposedClass t scope 256) 256 s).toOption).map
-        Classes.Source.SignatureIn.qualified
-    | _ => none
-  guard ((← w.lookup key).1 = sig.lower)
-  return sig.plain
+  return (← Classes.Adapter.publicQualification t ns md key (← w.lookup key).1).plain
 
 /-- Allocate one slot per binder before traversing any right-hand side.
 Domains see earlier names; inner names never escape the query. -/

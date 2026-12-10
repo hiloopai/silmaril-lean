@@ -1,5 +1,5 @@
 theory String_Display
-  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary
+  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws
 begin
 
 termination Lem_string.concat by lexicographic_order
@@ -45,6 +45,61 @@ lemma decimal_dictionaries:
       stringFromInt_def stringFromInteger_def stringFromNat_def stringFromNatural_def
       decimal_helpers del: stringFromNatHelper.simps stringFromNaturalHelper.simps)
 
+lemma decimal_digit:
+  assumes "d < 10"
+  shows "integerOfChar (char_of (d + 48 :: nat)) = int d"
+    "char_of (d + 48 :: nat) \<noteq> CHR ''-''"
+proof -
+  have code: "(of_char (char_of (d + 48 :: nat)) :: nat) = d + 48"
+    using assms by simp
+  have "(of_char (char_of (d + 48 :: nat)) :: int) = int d + 48"
+    using code by (metis of_nat_of_char of_nat_add of_nat_numeral)
+  then show "integerOfChar (char_of (d + 48 :: nat)) = int d"
+    using assms by (simp add: NumberLaws.digit)
+  show "char_of (d + 48 :: nat) \<noteq> CHR ''-''"
+  proof
+    assume h: "char_of (d + 48 :: nat) = CHR ''-''"
+    from code[unfolded h] show False by simp
+  qed
+qed
+
+lemma parse_acc:
+  "integerOfStringHelper (rev (stringFromNatHelper n acc)) =
+    foldl (\<lambda>k c. integerOfChar c + 10 * k) (int n) acc \<and>
+   (CHR ''-'' \<in> set (stringFromNatHelper n acc) \<longleftrightarrow> CHR ''-'' \<in> set acc)"
+proof (induction n acc rule: stringFromNatHelper.induct)
+  case (1 n acc)
+  have step: "int (n mod 10) + 10 * int (n div 10) = int n"
+    by presburger
+  have neq: "CHR ''-'' \<noteq> char_of (n mod 10 + 48)"
+    using decimal_digit(2)[of "n mod 10"] by auto
+  show ?case
+    using 1 step neq
+    by (subst (1 2) stringFromNatHelper.simps;
+        auto simp add: NumberLaws.helper decimal_digit simp del: stringFromNatHelper.simps)
+qed
+
+lemma decimal_unsigned:
+  "integerOfStringHelper (rev (stringFromNat n)) = int n"
+  "CHR ''-'' \<notin> set (stringFromNat n)"
+  by (simp_all add: stringFromNat_def integerOfChar_def parse_acc del: stringFromNatHelper.simps)
+
+lemma signed_roundtrip:
+  "integerOfString (show_method instance_Show_Show_Num_int_dict i) = i"
+proof -
+  have guard: "\<not> (stringFromNat n \<noteq> [] \<and> hd (stringFromNat n) = CHR ''-'')" for n
+    using decimal_unsigned(2)[of n] by (cases "stringFromNat n") auto
+  have pos: "integerOfString (stringFromNat n) = int n" for n
+    by (simp only: NumberLaws.signed_decimal guard if_False NumberLaws.helper[symmetric] decimal_unsigned)
+  have neg: "integerOfString (CHR ''-'' # stringFromNat n) = - int n" for n
+    by (simp add: NumberLaws.signed_decimal NumberLaws.helper[symmetric] decimal_unsigned)
+  show ?thesis by (simp add: pos neg instance_Show_Show_Num_int_dict_def stringFromInt_def abs_if)
+qed
+
+lemma integer_roundtrip:
+  "integerOfString (show_method instance_Show_Show_Num_integer_dict i) = i"
+  by (simp only: decimal_dictionaries(2)[symmetric] signed_roundtrip)
+
 lemma quote_bytes:
   "show_method instance_Show_Show_string_dict s = [CHR 0x22] @ s @ [CHR 0x22]"
   by (simp add: instance_Show_Show_string_dict_def)
@@ -78,6 +133,7 @@ lemma display_relation:
 
 ML \<open>
   val proofs = @{thms byte_codes empty_separator comparisons decimal_helpers decimal_dictionaries
+    decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
     quote_bytes display_list display_set display_relation}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"

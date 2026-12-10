@@ -238,6 +238,17 @@ into the exported scheme. With `visible`, agreement on the exported
 type determines every allocated variable (`determines`). Hidden type
 arguments cannot introduce extra parameters.
 
+For a local patterned lambda or `function` with no signature or
+complete domain hint, `Constraints.parameterType` solves the same
+equations in the inherited scope. For example, both arguments of
+`&&` determine the product in
+[`curry (fun (x,y) -> x && y) true false`][curry].
+Only a type without residual variables can guide this local check.
+`Solution.determined_of_closed` proves that visibility and closure
+make every allocated variable independent of the residual assignment.
+The enclosing type parameters stay rigid. An explicit expected type
+always takes precedence.
+
 Only a type passes through [`Hooks.propose`](lem-elaboration.md).
 The original definition must lower with the quantified variables rigid,
 all parameters used, all pattern views resolved and coverage proved.
@@ -641,6 +652,7 @@ exclude the full predicate model, equality instances and other definitions
 in Maybe and Either.
 
 [chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170
+[curry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L48-L56
 [digits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L27-L60
 [mbCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L69
 [eiCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L69

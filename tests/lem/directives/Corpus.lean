@@ -191,10 +191,10 @@ private def slice (s : String) (first last : Nat) : String :=
 -- the standard strict order and an equality predicate supplied by the test.
 private def checkDefaults (t : Target) (basic : String) (num : Surface.File) :
     Elaboration.Check Bool := do
-  let pairs := num.decls.filterMap fun d => do
+  let pairs := (num.decls.zip num.decls.tail).filterMap fun (d, e) => do
     let a ← Linker.Fallback.bare? d.val
     guard (Elaboration.components a.val.ref == ["defaultCompare"])
-    let _ ← Linker.Fallback.findPair t [num] ["Num"] a.val
+    let _ ← Linker.Fallback.following t a.val [d, e]
     return a.val.name.val
   unless pairs == ["nat", "natural", "int", "int32", "int64", "integer", "rational", "real"].map (· ++ "Compare")
     do return false
@@ -210,18 +210,19 @@ private def checkDefaults (t : Target) (basic : String) (num : Surface.File) :
     let equal x y = orderingIsEqual (natCompare x y)
     val greater : nat -> nat -> bool
     let greater x y = orderingIsGreater (natCompare x y)"
-  let fs ← Elaboration.parseSources [("num.lem", cmp), ("basic_classes.lem", bs), ("use.lem", client)]
+  let fs ← Elaboration.parseSources [("basic_classes.lem", bs)]
+  let more ← Elaboration.parseSources [("use.lem", client), ("num.lem", cmp)]
   (Standard.prepare t fs).bind fun p =>
-    let base := (Elaboration.Unavailable.adapter t p.types).combine p.adapter rfl
-    let a := (Linker.Fallback.adapter t p.types fs).combine base rfl
-    (Elaboration.linkFilesWith _ p.types a.hooks fs).map fun b =>
-      let test (name : String) := do
-        let g ← Shallow.value? b ["Use", name] ⟨0, .arr .nat (.arr .nat .bool)⟩
-        let f : Nat → Nat → Bool := g.apply Fin.elim0
-        return [f 2 1, f 2 2, f 2 3]
-      b.world.vacant ["Basic_classes", "defaultCompare"] &&
-        test "less" == some [false, false, true] && test "equal" == some [false, true, false] &&
-        test "greater" == some [true, false, false]
+    let hooks := ((Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
+    (Elaboration.linkFilesWith _ p.types hooks fs).bind fun base =>
+      (Elaboration.linkAfter hooks base more).map fun b =>
+        let test (name : String) := do
+          let g ← Shallow.value? b ["Use", name] ⟨0, .arr .nat (.arr .nat .bool)⟩
+          let f : Nat → Nat → Bool := g.apply Fin.elim0
+          return [f 2 1, f 2 2, f 2 3]
+        b.world.vacant ["Basic_classes", "defaultCompare"] &&
+          test "less" == some [false, false, true] && test "equal" == some [false, true, false] &&
+          test "greater" == some [true, false, false]
 
 private def inspect (directory : System.FilePath) (path : String)
     (rows : Option (List (List Event))) : IO Lean.Json := do

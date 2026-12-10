@@ -1,6 +1,8 @@
 module
 
+import Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Input
 import Silmaril.Logic.Lem.Recursion.Source.StandardTests
+meta import Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Input
 meta import Silmaril.Logic.Lem.Recursion.Source.StandardTests
 
 /-! # Ordered list matches and a recursion-free wrapper in the standard linker -/
@@ -20,26 +22,7 @@ declare termination_argument zip = automatic
 declare isabelle target_rep function zip = `List.zip`
 declare {ocaml;hol} rename function zip = list_combine"
 
-private def extra := "open import List Assert_extra
-val last : forall 'a. list 'a -> 'a
-let rec last l = match l with | [x] -> x | x1::x2::xs -> last (x2 :: xs) | [] -> failwith \"List_extra.last of empty list\" end
-declare compile_message last = \"last is only defined on non-empty list and should therefore be avoided. Use matching instead and handle the empty case explicitly.\"
-declare hol      target_rep function last = `LAST`
-declare isabelle target_rep function last = `List.last`
-val init : forall 'a. list 'a -> list 'a
-let rec init l = match l with | [x] -> [] | x1::x2::xs -> x1::(init (x2::xs)) | [] -> failwith \"List_extra.init of empty list\" end
-declare compile_message init = \"init is only defined on non-empty list and should therefore be avoided. Use matching instead and handle the empty case explicitly.\"
-declare hol      target_rep function init = `FRONT`
-declare isabelle target_rep function init = `List.butlast`
-val zipSameLength : forall 'a 'b. list 'a -> list 'b -> list ('a * 'b)
-let rec zipSameLength l1 l2 = match (l1, l2) with
-  | (x :: xs, y :: ys) -> (x, y) :: zipSameLength xs ys
-  | ([], []) -> []
-  | _ -> failwith \"List_extra.zipSameLength of different length lists\"
-end
-declare termination_argument zipSameLength = automatic
-declare compile_message zipSameLength = \"zipSameLength is undefined if the two lists have different lengths\"
-declare hol target_rep function zipSameLength l1 l2 = `ZIP` (l1, l2)"
+private def extra := ListExtra.excerpt
 
 private def splitSrc := "val splitAtAcc : forall 'a. list 'a -> nat -> list 'a -> (list 'a * list 'a)
 let rec splitAtAcc revAcc n l =

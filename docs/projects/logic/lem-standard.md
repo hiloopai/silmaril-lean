@@ -43,6 +43,7 @@ one claim and failure of entailment for the other in both target rooms.
 | `Standard.linkSources target sources` | `Linked target sources` with `.source.parsed`, `.source.inputs`, `.prepared` and `.development`. |
 | `Standard.linkFiles target files` | A prepared table and a `DevelopmentWith` indexed by the supplied ASTs. A caller using this route supplies any required parse evidence. |
 | `Standard.linkSources target sources (some Standard.fullPredicates)` | The same client with classical structural equality and quantification. `linkFiles` accepts the same argument. |
+| `Standard.linkSources target sources (some Standard.fullPredicates) (some (Standard.fullReals target))` | Also interpret Num's mathematical real operations. Use `none` in the third position if the files need only arithmetic. |
 | `Standard.prepare target files` | A carrier table, policy and hooks for all files in the batch. |
 | `prepared.start sources` | Link a dependency-closed prefix on that table. |
 | `Standard.linkAfter linked more` | Link only the new files. The result certifies the concatenation of the original named inputs and the new ones. |
@@ -89,6 +90,26 @@ scoped type. Imported aliases keep its canonical key. Inactive methods may
 refer to the signature in their private checking context. Active references
 fail. Such a site has no replacement body and no runtime symbol.
 
+## Mathematical numbers
+
+The fourth argument of `linkSources`, `linkFiles` and `prepare` selects
+the real catalogue for the entire development. Both optional arguments
+default to `none`. Use `some (Standard.fullReals target)` in proofs.
+The [operation list][fields] uses exact reals. For a negative argument
+HOL4's square root has no witness and the client selects zero. Isabelle
+returns the negation of the square root of the opposite argument.
+An arbitrary supplied `RealModel target` must prove equality of its
+whole list with that interpretation on every carrier table.
+`RealModel.eq_full` and `Predicates.eq_full` identify certified supplies
+with the canonical ones.
+
+The `Num.real` head always denotes Lean's `ℝ`. Without the supply,
+checking an external real specification fails. The unused `float32`
+and `float64` heads denote bit patterns of their respective widths.
+The original unresolved type printers are retained in `foreignSites`.
+No floating-point arithmetic or native interpretation of those printers
+is provided.
+
 ## Carriers and dispatch
 
 The [prepass][carriers] fixes the scalar library, length-indexed vectors,
@@ -117,7 +138,13 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   same zero-divisor values. The word operations use signed comparisons
   and unsigned division. For rationals, HOL4 uses zero as the reciprocal
   of zero. Missing Isabelle operations in Num_extra are recorded without
-  creating callable symbols.
+  creating callable symbols. `Prepared.realTypes` identifies the numeric
+  catalogue's carriers with the prepared table. `numberAt_eq` proves
+  that moving a value and its observation separately performs the exact
+  transport of the operation. `numbersAt_rules` identifies the runtime
+  policy with the original catalogue policy. The existing rational,
+  integer and string entries keep their positions and types.
+  Keys and schemes remain reducible.
 - [Machine_word](lem-words.md) selects the first canonical opaque `tyN`
   in that file. Its executable profile assigns width N to **every**
   phantom argument. A missing or second distinct width is rejected.
@@ -276,3 +303,4 @@ for the pinned compiler audit and its policy.
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L173-L174
 [structural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55
+[fields]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Defs.lean

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Profiles
+public import Silmaril.Logic.Lem.Elaboration.Shape.Defs
 
 /-! # Visible and exported Lem names -/
 
@@ -23,6 +24,8 @@ structure Symbols where
   constructors : List Key := []
   unavailable : List (Key × Signature) := []
   sources : List (Key × Surface.DeclNode) := []
+  /-- An explicit absence masks older entries for the same canonical key. -/
+  schemeKeys : List (Key × Option Shape.Binding) := []
   typeBindings : List (String × Datatype.Source.Entry) := []
 
 inductive Namespace where
@@ -53,6 +56,7 @@ def overlay (before incoming : Namespace) : Namespace :=
         (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone)
      constructors := incoming.symbols.constructors ++ before.symbols.constructors
      unavailable := incoming.symbols.unavailable ++ before.symbols.unavailable
+     schemeKeys := incoming.symbols.schemeKeys ++ before.symbols.schemeKeys
      sources := incoming.symbols.sources ++ before.symbols.sources
      typeBindings := incoming.symbols.typeBindings ++ before.symbols.typeBindings.filter
         (fun b => (incoming.symbols.types.lookup b.1).isNone)}
@@ -99,6 +103,25 @@ def resolve (e : Namespace) (span : Surface.Span) :
 carries the signatures of its nested modules and re-exported aliases. -/
 def unavailableAt (ns : Namespace) (k : Key) : Option Signature :=
   ns.symbols.unavailable.lookup k <|> ns.modules.findSome? (fun m => m.2.symbols.unavailable.lookup k)
+
+mutual
+/-- Search by canonical identity after lexical resolution. Stop at the
+first declaration, even if it has no key or its scheme is incompatible. -/
+def schemeSlot (k : Key) : Namespace → Option (Option Shape.Binding)
+  | .table _ _ ms syms => syms.schemeKeys.lookup k <|> moduleSlot k ms
+termination_by structural ns => ns
+
+def moduleSlot (k : Key) : List (String × Namespace) → Option (Option Shape.Binding)
+  | [] => none
+  | (_, ns) :: ms => schemeSlot k ns <|> moduleSlot k ms
+termination_by structural ms => ms
+end
+
+def schemeBinding (ns : Namespace) (k : Key) : Option Shape.Binding :=
+  (schemeSlot k ns).join
+
+def schemeKey (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Shape.Scheme s) :=
+  (ns.schemeBinding k).bind (·.at? s)
 
 /-- Type information for inactive bodies. No Core constant accompanies it. -/
 def unavailable (ns : Namespace) (k : Key) : Option Core.Scheme :=
@@ -161,6 +184,8 @@ structure Scope where
   inactiveNames : List String := []
   modules : List String := []
   pending : List (String × Signature) := []
+  /-- Local promises only. Opening another module cannot replace them. -/
+  pendingKeys : List (String × Shape.Binding) := []
   /-- Planning hints for the selected target, never evidence of a representation. -/
   undefinedKeys : List Key := []
   pendingUndefined : List (String × Signature) := []
@@ -217,14 +242,19 @@ def validAlias (s : Scope) (x : String) : Option String → Bool
 
 /-- A specification's optional ASCII spelling refers to the *same* symbol. -/
 def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature)
-    (source : Option Surface.Ty := none) : Scope :=
+    (source : Option Surface.Ty := none) (shape : Option Shape.Binding := none) : Scope :=
   let names := (x :: ascii.toList).map fun y => (y, s.key x)
-  s.advance {s.publish (.mk [] names []) with
+  s.advance {s.publish (.table [] names [] {schemeKeys := [(s.key x, shape)]}) with
+    pendingKeys := shape.toList.map (x, ·) ++ s.pendingKeys.filter (fun e => e.1 != x)
     pendingTypes := source.toList.map (x, ·) ++ s.pendingTypes
     pending := (x, sig) :: s.pending, aliases := ascii.toList ++ s.aliases}
 
+def promisedKey (s : Scope) (x : String) : Option Shape.Binding :=
+  if (s.pending.lookup x).isSome then s.pendingKeys.lookup x else none
+
 def bind (s : Scope) (x : String) : Scope :=
-  s.advance {s.publish (.mk [] [(x, s.key x)] []) with
+  s.advance {s.publish (.table [] [(x, s.key x)] [] {schemeKeys := [(s.key x, s.promisedKey x)]}) with
+    pendingKeys := s.pendingKeys.filter (fun e => e.1 != x)
     defined := x :: s.defined
     pendingTypes := s.pendingTypes.filter (fun e => e.1 != x)
     pending := s.pending.filter (fun e => e.1 != x)}
@@ -245,6 +275,9 @@ end Scope
 pending signatures. Constructor names must also occur in values. -/
 structure Publication where
   values : List String := []
+  /-- Plain scheme before dictionary passing. The producing rule must
+  justify this key in the original declaring scope. -/
+  schemeKeys : List (String × Shape.Binding) := []
   types : List Core.TypeCtor := []
   constructors : List String := []
   metadata : List String := []
@@ -288,10 +321,17 @@ def Publication.spellings (p : Publication) : List String :=
     (p.unavailable.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     p.unavailableAliases.map Prod.fst
 
+/-- A key can only describe a primary introduced by this job.
+A signed value inherits the original grouping, including its absence. -/
+def Publication.validKeys (p : Publication) (s : Scope) : Bool :=
+  decide (p.schemeKeys.map Prod.fst).Nodup && p.schemeKeys.all (fun (x, _) =>
+    (p.pending.map Prod.fst == some x) ||
+      (p.values.contains x && (s.pending.lookup x).isNone))
+
 def Publication.valid (p : Publication) (s : Scope) : Bool :=
   decide p.spellings.Nodup && decide p.typeNames.Nodup &&
     (p.spellings ++ p.typeNames ++ p.metadata).all (!·.isEmpty) &&
-    p.validBindings s &&
+    p.validBindings s && p.validKeys s &&
     p.unavailable.all (fun (x, ascii, sig) => validKey (s.key x) && s.available x &&
       s.validAlias x ascii && decide sig.params.Nodup) &&
     p.unavailableAliases.all (fun (x, k) =>
@@ -318,6 +358,8 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     p.pendingFamily.toList.map Prod.fst).map s.key ++ p.subjects
   let symbols : Symbols := {
     unavailable := unavailable
+    schemeKeys := (primary.map fun x => (s.key x, s.promisedKey x <|> p.schemeKeys.lookup x)) ++
+      p.aliases.filterMap (fun (_, k) => (s.visible.schemeSlot k).map (k, ·))
     typeBindings := p.typeBindings
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
@@ -333,11 +375,12 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     typeNames := p.typeNames ++ s.typeNames
     defined := primary ++ s.defined
     aliases := aliases.map Prod.fst ++ alts ++ s.aliases
+    pendingKeys := s.pendingKeys.filter (fun e => !p.values.contains e.1)
     pendingTypes := s.pendingTypes.filter (fun e => !p.values.contains e.1)
     pending := s.pending.filter (fun e => !p.values.contains e.1)}
   let out := match p.pending with
     | none => out
-    | some (x, ascii, sig) => out.specify x ascii sig
+    | some (x, ascii, sig) => out.specify x ascii sig none (p.schemeKeys.lookup x)
   let remaining := s.pendingFamilies.filter (fun e => !p.families.contains e.1)
   let specs := match p.pendingFamily, d with
     | some (x, _, _), .spec _ _ ty => (x, (s.visible, ty)) :: s.familySpecs

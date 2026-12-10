@@ -103,7 +103,13 @@ def checkAt {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
 def checkParameters (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
     (h : Parameters e (qs.length+1) rows) (span : Surface.Span) (hint : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
-  let (ts, result) ← parameterTypes R rows p qs hint (constructorDomain? R ns (l.map Prod.fst))
+  let (ts, result) ← match parameterTypes R rows p qs hint (constructorDomain? R ns (l.map Prod.fst)) with
+    | .ok v => pure v
+    | .error err =>
+      if hint.isSome then .error err
+      else match (Constraints.parameterType R ns l (qs.length + 1) rows).bind Constraints.known with
+        | some a => Expression.domains R (p :: qs) (some a)
+        | none => .error err
   checkAt R go l ts rows h span result
 
 /-- Decline a simple lambda without a complete proposal so other components

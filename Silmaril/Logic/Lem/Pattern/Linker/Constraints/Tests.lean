@@ -87,6 +87,25 @@ private def continued (t : Surface.Target) : Check Bool :=
   assert a : applyMiddle second (true,(false,true),false)
   assert b : second (true,false)" [true, false]
 
+-- Tuple.curry and its assertion from Lem 3802cb0, library/tuple.lem:48–56.
+-- The test supplies ordinary Boolean operations. See NOTICES/Lem/LICENSE.
+#guard both "
+val (&&) : bool -> bool -> bool let (&&) a b = if a then b else false
+val (=) : bool -> bool -> bool let (=) a b = if a then b else if b then false else true
+val curry : forall 'a 'b 'c. ('a * 'b -> 'c) -> ('a -> 'b -> 'c)
+let inline curry f v1 v2 = f (v1, v2)
+assert curry_1 : (curry (fun (x,y) -> x && y) true false = false)" [true]
+
+-- A local lambda shadows the outer a and uses f at a rigid type.
+#guard both "val keep : forall 'a. ('a -> bool) -> 'a -> bool
+  let keep f a = let test = fun (a,b) -> if b then f a else false in test (a,true)
+  assert pos : keep (fun (x:bool) -> x) true
+  assert neg : keep (fun (x:bool) -> x) false" [true, false]
+
+#guard rejects "assert bad : let test = fun (a,a) -> if a then true else false in test (true,true)"
+#guard rejects "assert bad : let test = fun (true,a) -> if a then true else false in test (true,true)"
+#guard rejects "assert bad : let test = fun (a,b) -> if a then true else false in true"
+
 -- Even unreachable arms constrain the common type, and all arms must
 -- still pass scope, linearity, coverage and source grouping checks.
 #guard rejects "let f x = match x with _ -> false | (a,b) -> [a] end"
