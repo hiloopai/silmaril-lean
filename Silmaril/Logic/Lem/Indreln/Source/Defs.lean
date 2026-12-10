@@ -14,8 +14,8 @@ namespace Silmaril.Logic.Lem.Indreln.Source
 open Core
 open Elaboration (Scope World Key Entry)
 
-/-- The shared world has no symbol-kind or type-name ledger. A file
-compiler supplies earlier relation identities and occupied type spellings. -/
+/-- The linker derives earlier relation identities and occupied type
+spellings from its lexical scope. Standalone callers can supply both. -/
 structure Environment where
   types : Types := .initial
   relations : List Key := []

@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Defs
+public import Silmaril.Logic.Lem.Datatype.Operators.Defs
+public import Silmaril.Logic.Lem.Pattern.Optional.Defs
 
 /-! # Ordered arguments and results of generated Core functions -/
 
@@ -14,8 +16,9 @@ abbrev nullary (path : List String) (x : String) : TypeCtor := ⟨path, x, 0, 0�
 abbrev named {n} (path : List String) (x : String) : Ty n :=
   .named (nullary path x) Fin.elim0 Fin.elim0
 
-abbrev maybeHead : TypeCtor := ⟨["Maybe"], "maybe", 1, 0⟩
-abbrev maybeTy {n} (a : Ty n) : Ty n := .named maybeHead Fin.elim0 (fun _ => a)
+abbrev maybe : Pattern.Optional := ⟨["Maybe"], "maybe", "Nothing", "Just"⟩
+abbrev maybeHead := maybe.decl.head
+abbrev maybeTy {n} (a : Ty n) : Ty n := maybe.ty a
 abbrev unitTy {n} : Ty n := named [] "unit"
 
 variable {T : TypeModel} {n d m : Nat} {δ : TyEnv n}
@@ -39,14 +42,12 @@ abbrev Results.maybeAt (r : Results T) (δ : TyEnv n) (a : Ty n) : Option (Val �
 associate to the right. -/
 def bundleTy : {d : Nat} → Ctx n d → Ty n
   | 0, _ => unitTy
-  | 1, ts => ts 0
-  | _+2, ts => .prod (ts 0) (bundleTy (Fin.tail ts))
+  | _+1, ts => Datatype.Payload.type ts
 
 def bundle (r : Results T) (δ : TyEnv n) : {d : Nat} → (ts : Ctx n d) →
     Env δ ts → Val δ (bundleTy ts)
   | 0, _, _ => r.unitAt δ ()
-  | 1, _, xs => xs 0
-  | _+2, ts, xs => (xs 0, bundle r δ (Fin.tail ts) (Fin.tail xs))
+  | _+1, ts, xs => Datatype.Payload.equiv δ ts xs
 
 def withTail (a : Ty n) : {d : Nat} → Ctx n d → Ty n
   | 0, _ => a

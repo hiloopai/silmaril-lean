@@ -11,14 +11,9 @@ variable {T : TypeModel} {n d m : Nat} {δ : TyEnv n}
 theorem bundle_injective (r : Results T) (δ : TyEnv n) (ts : Ctx n d) :
     Function.Injective (bundle r δ ts) := by
   intro xs ys h
-  induction d with
+  cases d with
   | zero => exact funext fun j => j.elim0
-  | succ d ih =>
-    cases d with
-    | zero => exact funext (Fin.cases h fun j => j.elim0)
-    | succ d =>
-      obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
-      exact funext (Fin.cases h₁ (congrFun (ih _ h₂)))
+  | succ _ => exact (Datatype.Payload.equiv δ ts).injective h
 
 theorem append_injective {a : Ty n} (δ : TyEnv n) (ts : Ctx n d) (xs ys : Env δ ts)
     (u v : Val δ a) (h : appendValue δ u ts xs = appendValue δ v ts ys) : xs = ys ∧ u = v := by

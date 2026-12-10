@@ -10,20 +10,6 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter.Totality.Proofs
 
 open Core Generation
 
-private theorem every_ok {k : Nat} {f : (Fin k → Bool) → Bool} (h : every f = true)
-    (xs : Fin k → Bool) : f xs = true := by
-  induction k with
-  | zero =>
-    have : xs = Fin.elim0 := funext fun i => i.elim0
-    subst xs
-    exact h
-  | succ k ih =>
-    obtain ⟨h₁, h₂⟩ := Bool.and_eq_true_iff.mp h
-    rw [← Fin.cons_self_tail xs]
-    cases xs 0
-    · exact ih h₁ _
-    · exact ih h₂ _
-
 private theorem selected {α : Type} (rows : List α) (one : Prop) [Decidable one] {c : Choice}
     (hc : c = .pure ∨ c = .list ∨ c = .option) (h : c = .pure → rows.length = 1 ∧ one) :
     ∃ v, Mode.select (decide one) rows c = .ok v := by
@@ -44,9 +30,8 @@ private theorem total {T : TypeModel} {n m : Nat} {F : Fragment} {σ : Signature
   dsimp only at h
   split at h
   next hgood =>
-    let enc := boolInputs (T := T) (δ := δ) _ hgood.2
-    have hv := every_ok h (enc.symm (Positions.pack mode true ys))
-    simp only [enc, Equiv.apply_symm_apply, expand_pack] at hv
+    have hv := List.all_eq_true.mp h _ (Finite.mem_boolEnvs _ hgood.2 (Positions.pack mode true ys))
+    simp only [expand_pack] at hv
     cases he : mode.answers M eqs B fuel ys with
     | error _ => rw [he] at hv; cases hv
     | ok rows =>

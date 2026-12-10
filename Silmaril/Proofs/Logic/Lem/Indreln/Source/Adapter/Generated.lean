@@ -117,7 +117,6 @@ theorem encodeRow_injective (i : Fin rs.length) (j : Functions rs i)
     have ht := bundle_injective _ _ _ he
     simp only [Mode.pack, inj ht, hv, Bool.false_eq_true, ↓reduceIte]
 
-
 theorem function_spec (i : Fin rs.length) (j : Functions rs i)
     {f : Val δ (Item.fn (b := b) i j).type} (h : Meaning b C M δ (.fn i j) f)
     (ys : (b.mode i j).Tuple T δ true) :

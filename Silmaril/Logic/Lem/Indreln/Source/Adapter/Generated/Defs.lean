@@ -16,8 +16,11 @@ variable {E : Environment} {w : World} {s : Scope} {rs : List Surface.Relation}
 
 abbrev HasW (rs : List Surface.Relation) (i : Fin rs.length) := (rs.get i).witness.isSome = true
 
+def witnessName (rs : List Surface.Relation) (i : Fin rs.length) : String :=
+  ((rs.get i).witness.map (·.val)).getD ""
+
 def witnessTy (i : Fin rs.length) : Ty b.ps.length :=
-  named s.path (((rs.get i).witness.map (·.val)).getD "")
+  named s.path (witnessName rs i)
 
 def childTypes (k : Slot b.block) : Ctx b.ps.length (calls (clause b.block k).premise).length :=
   fun j => witnessTy b (child (clause b.block k) j).rel
@@ -69,7 +72,6 @@ def items : List (Item b) :=
       (List.finRange (rs.get i).functions.length).map (Item.fn i)) ++
   ((List.finRange b.block.rules.length).filterMap fun k =>
     if h : HasW rs (clause b.block k).head.rel then some (Item.ctor k h) else none)
-
 
 def AllowedMode (i : Fin rs.length) (j : Functions rs i) : Prop :=
   (b.mode i j).witness = true → HasW rs i

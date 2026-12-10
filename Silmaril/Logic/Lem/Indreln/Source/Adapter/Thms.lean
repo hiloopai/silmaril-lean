@@ -48,6 +48,20 @@ theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
     Realized a.world path rs rules :=
   Proofs.source_relations own a src on
 
+variable {b} in
+/-- The expanded internal HOL declaration denotes the installed predicate. -/
+theorem Interprets.hol_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y)
+    (i : Fin rs.length) (δ : TyEnv b.ps.length) :
+    letI := w.types
+    ∀ (Q : Model ⟨Compile.Quantifier⟩) ν y,
+      @HOL.Eval _ _ (Core.ToHOL.families _ δ) (Core.ToHOL.primitives (Indreln.ToHOL.model w.runtime Q) δ)
+        _ _ ν (Core.ToHOL.env (Γ := Fin.elim0) _ δ (fun j => j.elim0))
+        (Indreln.ToHOL.declaration b.block i).tm (Core.ToHOL.ty _ (predicateTypes b.sig i)) y ↔
+        y = Core.ToHOL.encode _ δ (predicateTypes b.sig i) (Y _ (.rel i) δ) := by
+  intro Q ν y
+  rw [h.1 i δ]
+  exact Indreln.ToHOL.eval_declaration_iff w.runtime Q δ ν b.block i y
+
 /-- Ground search may use a value-dependent ranking. Finite
 instantiation also handles cyclic groups and unbound locals. -/
 inductive Strategy where
@@ -144,8 +158,12 @@ generated symbols. Clients may provide more general witness carriers. -/
 abbrev Realizer (D : TypeModel) := ∀ {w s rs rules} (b : Linked (environment s) w s rs rules),
   Option (Carriers b D)
 
+def Layouts.realizeIn (ls : Layouts) (base : TypeModel) {D : TypeModel}
+    (agree : Datatype.Agrees ls.heads D (ls.extend base)) (results : Results D) : Realizer D :=
+  fun b => ls.carriers base agree results b
+
 def Layouts.realize (ls : Layouts) (base : TypeModel := .unit) : Realizer (ls.types base) :=
-  fun b => ls.carriers base b
+  ls.realizeIn base (types_agree ls base) (ls.results base)
 
 def chooseStrategy (eqs : ∀ T δ, Generation.EqualArgs T b.sig δ)
     (level : Fin rs.length → Nat) : Option (Strategy b) :=

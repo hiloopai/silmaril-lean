@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Generated.Defs
+public import Silmaril.Logic.Lem.Indreln.Generation.Finite.Thms
 
 /-! # A finite totality check for modes on Boolean inputs -/
 
@@ -10,17 +11,8 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter.Totality
 
 open Core Generation
 
-def every : {k : Nat} → ((Fin k → Bool) → Bool) → Bool
-  | 0, f => f Fin.elim0
-  | _+1, f => every (fun xs => f (Fin.cons false xs)) && every (fun xs => f (Fin.cons true xs))
-
 variable {T : TypeModel} {n k m : Nat} {F : Fragment} {σ : Signature n m}
   {δ : TyEnv n} {i : Fin m}
-
-def boolInputs (ts : Ctx n k) (hb : ∀ j, ts j = .bool) :
-    (Fin k → Bool) ≃ @Env n k T δ ts :=
-  Equiv.cast (congrArg (fun Γ : Ctx n k => @Env n k T δ Γ)
-    (show (fun _ => Ty.bool) = ts from (funext hb).symm))
 
 /-- At most 256 input assignments. A pure result additionally needs
 a singleton answer and a group with one rule per member. -/
@@ -28,8 +20,8 @@ def gate (mode : Mode (σ i).arity) (M : Model F) (eqs : EqualArgs T σ δ)
     (B : Block F σ) (fuel : Nat) : Bool :=
   let ts := Positions.types mode true
   if h : (Positions.order mode true).length ≤ 8 ∧ ∀ j, ts j = .bool then
-    every fun xs =>
-      let ys := Positions.expand mode true (boolInputs ts h.2 xs)
+    (Finite.boolEnvs ts h.2).all fun xs =>
+      let ys := Positions.expand mode true xs
       (mode.answers M eqs B fuel ys).toOption.any fun rows =>
         decide (mode.choice = .pure → rows.length = 1 ∧ (B.rules.map (fun r => r.head.rel)).Nodup)
   else false

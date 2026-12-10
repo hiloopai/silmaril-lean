@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Generated.Defs
-public import Silmaril.Logic.Lem.Datatype.Defs
+public import Silmaril.Logic.Lem.Datatype.Extension.Defs
 
 /-! # Registering nominal carriers for the ordered constructors of a witness group -/
 
@@ -33,24 +33,29 @@ structure Registered where
 abbrev Layouts := List (TypeCtor × Registered)
 abbrev unitHead := nullary [] "unit"
 
-@[instance_reducible] def Layouts.types (ls : Layouts) (base : TypeModel := .unit) : TypeModel :=
-  let registered : TypeModel := ⟨fun c sizes args =>
-    match ls.lookup c with
+/-- Allocate only witness heads. A larger compiler can retain its
+standard result types and supply an isomorphism for each in Results. -/
+@[instance_reducible] def Layouts.extend (ls : Layouts) (base : TypeModel) : TypeModel :=
+  ⟨fun c sizes args => match ls.lookup c with
     | some r => ⟨r.layout.value, r.point⟩
     | none => base.interpret c sizes args⟩
-  (registered.bind unitHead (fun _ _ => ⟨Unit, ()⟩)).bind maybeHead
-    (fun _ args => ⟨Option (args 0).carrier, none⟩)
+
+def Layouts.heads (ls : Layouts) : List TypeCtor :=
+  (ls.map Prod.fst).filter fun c => c != unitHead && c != maybeHead
+
+@[instance_reducible] def Layouts.types (ls : Layouts) (base : TypeModel := .unit) : TypeModel :=
+  ((ls.extend base).bind unitHead (fun _ _ => ⟨Unit, ()⟩)).bind maybeHead
+    (fun _ args => ⟨Option (args (0 : Fin 1)).carrier, none⟩)
 
 def Layouts.results (ls : Layouts) (base : TypeModel := .unit) : Results (ls.types base) where
   unit := Equiv.refl _
   maybe _ := Equiv.refl _
 
-/-- These field types have the same carriers in all models. -/
-def uniform : Ty 0 → Bool
-  | .bool | .nat => true
-  | .list a => uniform a
-  | .prod a b | .arr a b => uniform a && uniform b
-  | _ => false
+/-- Structural fields retain their values across type model extensions. -/
+abbrev uniform (a : Ty 0) : Prop := Datatype.Supported [] a
+
+instance (a : Ty 0) : Decidable (uniform a) :=
+  Datatype.Template.decUses [] (Datatype.Template.closed a)
 
 variable {m : Nat} (s : Shape 0 m)
 

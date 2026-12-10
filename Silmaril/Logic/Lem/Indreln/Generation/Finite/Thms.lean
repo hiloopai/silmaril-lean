@@ -20,12 +20,18 @@ def bools (t : Ty n) (h : t = .bool) : List (@Val n T δ t) := h.symm ▸ [false
 
 theorem mem_bools (t : Ty n) (h : t = .bool) (x : @Val n T δ t) : x ∈ bools t h := by
   subst t
-  change x ∈ ([false, true] : List Bool)
-  cases x <;> first | exact List.mem_cons_self .. | exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+  exact (show ∀ b : Bool, b ∈ [false, true] from by decide) x
+
+def boolEnvs {k : Nat} (ts : Ctx n k) (hb : ∀ j, ts j = .bool) : List (@Env n k T δ ts) :=
+  combinations fun j => bools _ (hb j)
+
+theorem mem_boolEnvs {k : Nat} (ts : Ctx n k) (hb : ∀ j, ts j = .bool) (ρ : @Env n k T δ ts) :
+    ρ ∈ boolEnvs ts hb :=
+  (mem_combinations _ ρ).mpr fun _ => mem_bools _ _ _
 
 def assignments (h : Small B) (δ : TyEnv n) : Assignments T δ B where
-  rows k := combinations fun j => bools _ ((h k).2 j)
-  full _ ρ := (mem_combinations _ ρ).mpr fun _ => mem_bools _ _ _
+  rows k := boolEnvs _ (h k).2
+  full _ ρ := mem_boolEnvs _ _ ρ
 
 variable (M : Model F) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
 

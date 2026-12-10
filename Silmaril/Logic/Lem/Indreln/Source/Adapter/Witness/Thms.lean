@@ -11,33 +11,43 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter
 
 open Core Generation
 
-variable (ls : Layouts) (base : TypeModel) (path : Elaboration.Key) (x : String)
-  {m : Nat} {s : Shape 0 m} {i : Fin m} {r : Registered}
+variable (ls : Layouts) (base : TypeModel)
 
+theorem types_agree : Datatype.Agrees ls.heads (ls.types base) (ls.extend base) :=
+  Proofs.types_agree ls base
+
+theorem Layouts.extend_agrees (old : List TypeCtor) (h : ∀ c ∈ old, ls.lookup c = none) :
+    Datatype.Agrees old (ls.extend base) base := by
+  intro c hc; funext sizes args
+  unfold Layouts.extend; simp only [h c hc]
+
+variable {D : TypeModel} (agree : Datatype.Agrees ls.heads D (ls.extend base))
+  (path : Elaboration.Key) (x : String) {m : Nat} {s : Shape 0 m} {i : Fin m} {r : Registered}
+
+include agree in
 theorem layout_value (hl : ls.lookup (nullary path x) = some r)
     (hs : r.layout = ⟨m, s, i⟩) (hu : nullary path x ≠ unitHead)
     (hf : ∀ k j, uniform ((s.ctor k).locals.types j)) (δ : TyEnv 0) :
-    s.value (ls.types base) δ i = @Val 0 (ls.types base) δ (named path x) :=
-  Proofs.layout_value ls base path x hl hs hu hf δ
+    s.value D δ i = @Val 0 D δ (named path x) :=
+  Proofs.layout_value ls base agree path x hl hs hu hf δ
 
-def Layouts.carrier (ls : Layouts) (base : TypeModel) (path : Elaboration.Key) (x : String)
-    {m : Nat} (i : Fin m) : {n : Nat} → (s : Shape n m) →
-    Option (∀ δ, s.value (ls.types base) δ i ≃ @Val n (ls.types base) δ (named path x))
+def Layouts.carrier (i : Fin m) : {n : Nat} → (s : Shape n m) →
+    Option (∀ δ, s.value D δ i ≃ @Val n D δ (named path x))
   | 0, s =>
     match hl : ls.lookup (nullary path x) with
     | none => none
     | some r =>
       if h : r.layout = ⟨m, s, i⟩ ∧ nullary path x ≠ unitHead ∧
           ∀ k j, uniform ((s.ctor k).locals.types j) then
-        some fun δ => Equiv.cast (layout_value ls base path x hl h.1 h.2.1 h.2.2 δ)
+        some fun δ => Equiv.cast (layout_value ls base agree path x hl h.1 h.2.1 h.2.2 δ)
       else none
   | _+1, _ => none
 
-def Layouts.carriers {E w scope rs rules} (ls : Layouts) (base : TypeModel)
-    (b : Linked E w scope rs rules) : Option (Carriers b (ls.types base)) :=
-  let pick (i : Fin rs.length) := ls.carrier base scope.path (((rs.get i).witness.map Surface.Located.val).getD "") i (shape b.block)
+def Layouts.carriers {E w scope rs rules} (results : Results D)
+    (b : Linked E w scope rs rules) : Option (Carriers b D) :=
+  let pick i := ls.carrier base agree scope.path (witnessName rs i) i (shape b.block)
   if h : ∀ i, HasW rs i → (pick i).isSome then
-    some ⟨ls.results base, fun δ i hw => (pick i).get (h i hw) δ⟩
+    some ⟨results, fun δ i hw => (pick i).get (h i hw) δ⟩
   else none
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter
