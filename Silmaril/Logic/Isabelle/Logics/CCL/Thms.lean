@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.CCL.Defs
+public import Silmaril.Logic.Isabelle.Logics.Ground.Translation.Thms
 public import Silmaril.Logic.Isabelle.Logics.CCL.Evaluation.Thms
-public import Silmaril.Logic.Isabelle.Logics.CCL.Observation.Thms
+public import Silmaril.Logic.Isabelle.Logics.CCL.Adequacy.Thms
 
 @[expose] public section
 namespace Silmaril.Logic.Isabelle.Logics.CCL
@@ -16,6 +16,15 @@ theorem derives_iff (Γ : List FOL.Seq) (j : FOL.Seq) :
   Ground.derives_iff system code Γ j
 
 theorem modelExpansive : fromNative.{u}.ModelExpansive := Ground.modelExpansive system code
+
+/-- The proof comparison commutes with inclusion of the FOL rules. -/
+theorem fromFOL_natural :
+    Ground.nativeMap.{u} inclusion ≫ fromNative = FOL.fromNative ≫ fromFOL :=
+  Ground.fromNative_natural inclusion (fun _ => rfl)
+
+/-- The entire unfolded institution has strictly more signatures. -/
+theorem not_iso_full : ¬ Nonempty (native.{u} ≅ inst.{u}) :=
+  Ground.not_iso_full system axioms
 
 /-- Closed theories and encoded judgments with their canonical models. -/
 noncomputable def fragmentIso : native.{u} ≅ Ground.fragment.{u} system code :=
