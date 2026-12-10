@@ -130,6 +130,10 @@ def extent (q : Query s) : Size → Option Nat
   | .count i stride header => (q.count i).map fun n => header + n * stride
   | .transfer i stride header => (q.count i).map fun n => header + q.transferred n * stride
   | .pages i => (q.count i).map fun n => (n + 4095) / 4096
+  | .cpuMask =>
+    -- compat_get_bitmap rounds the clamped byte count up to four bytes.
+    -- The envelope uses the caller's count since cpumask_size is external.
+    (q.count 1).map fun n => if s.mode == .i386 then ((n + 3) / 4) * 4 else n
   | .mountId => some (if q.args.nat 4 % 2 == 1 then 8 else 4)
   | .fdset =>
     let w := s.mode.regBits
@@ -143,6 +147,8 @@ def layout (field : Field) : Size → Layout
 Other optional regions denote envelopes, including conditional writes. -/
 def omitted (q : Query s) (i : Slot) : Bool :=
   match s.name with
+  | "file_getattr" | "file_setattr" =>
+    i == 1 && q.args.nat i == 0 && q.args.nat 4 &&& 0x1000 != 0
   | "epoll_ctl" => i == 3 && q.args.nat 1 == 2
   | "wait4" | "waitpid" => q.success? == some 0
   | "nanosleep" => i == 1 && q.success?.isSome
@@ -224,6 +230,29 @@ def clone (q : Query s) : Footprint s.mode :=
     q.object 3 (q.args.nat 3) 16 .input (.record "user_desc") else []
   parent ++ child ++ tls
 
+/-- MSG_COPY with IPC_NOWAIT and without MSG_EXCEPT imports up to msgsz
+bytes starting at msgp itself. The namespace limit can shorten this read. -/
+def msgCopy (q : Query s) : Footprint s.mode :=
+  if q.args.nat 4 &&& 0x6800 != 0x4800 then []
+  else match q.count 2 with
+  | none => pending 1 (q.args.nat 1) .negativeSize
+  | some n => q.object 1 (q.args.nat 1) n .input .bytes
+
+/-- The restore token ends at returned base + requested size, before
+page rounding. It belongs to the new mapping. Output bytes may be absent
+from a snapshot restricted to locations writable at entry. -/
+def shadowToken (q : Query s) : Footprint s.mode :=
+  if q.args.nat 2 &&& 1 == 0 then []
+  else match q.success? with
+  | none => [] -- The mapping rule already reports a missing result.
+  | some base =>
+    let size := q.args.nat 1
+    let top := base + size
+    if s.mode != .native then external "shadow stack above the compat address limit"
+    else if top ≥ s.mode.addressLimit then pending 0 base .overflow
+    else if size < 8 || top % 8 != 0 then pending 0 base (.external "invalid restore token extent")
+    else q.object 0 (top - 8) 8 .output (.shadowToken (BitVec.ofNat 64 (top ||| 1)))
+
 def applyRule (q : Query s) : Rule → Footprint s.mode
   | .region i d n optional =>
     let p := q.args.nat i
@@ -233,7 +262,7 @@ def applyRule (q : Query s) : Rule → Footprint s.mode
     | some size => q.object i p size d (layout (s.field i) n)
   | .path i optional =>
     let p := q.args.nat i
-    if optional && p == 0 then [] else q.cstring i p
+    if (optional && p == 0) || q.omitted i then [] else q.cstring i p
   | .strings i =>
     let p := q.args.nat i
     if p == 0 then [] else q.strings i p q.limits.elements
@@ -249,6 +278,8 @@ def applyRule (q : Query s) : Rule → Footprint s.mode
       match a.before with
       | none => pending 0 p .missingInput
       | some bytes => q.mapping (little (bytes.val.take 4)) (little ((bytes.val.drop 4).take 4))
+  | .msgCopy => q.msgCopy
+  | .shadowToken => q.shadowToken
   | .virtual => virtual s.mode s.name (q.args.nat 0) (q.args.nat 1)
   | .maskPair i => q.maskPair i
   | .sized i d off fallback => q.sized i d off fallback

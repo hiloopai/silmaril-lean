@@ -69,6 +69,13 @@ def userObjects {m : Mode} (tree : Linux.Footprint m) (q : ABI.Query Location) :
   | .operand i, .pointee =>
     let ranges := byteRanges (areas tree i q.direction)
     { ranges with complete := ranges.complete && tree.issues.isEmpty }
+  | .result, .pointee =>
+    if q.direction = .read then .empty else
+      let ranges := byteRanges (tree.writes.filter fun a =>
+        match a.layout with
+        | .shadowToken _ => true
+        | _ => false)
+      { ranges with complete := ranges.complete && tree.issues.isEmpty }
   | _, _ => .empty
 
 def selector (e : Entry) (st : State) : Option Signature := select e (observe e st).eax

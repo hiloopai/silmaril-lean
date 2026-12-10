@@ -186,6 +186,53 @@ def metadataTests : IO Unit := do
   check "sendmmsg uncounted input ignores stale msg_len"
     ((reasons send).contains (.possibleAttempt 1) && (spans send.reads).contains (500,4))
 
+def conditionalTests : IO Unit := do
+  for s in [I386.sched_setaffinity,Native.sched_setaffinity,X32.sched_setaffinity] do
+    let a := args s [0,1,256]
+    let n := if s.mode == Mode.i386 then 4 else 1
+    let pre := a.pre (Snapshot.ofBytes 256 [1,2,3,4])
+    check "one-byte CPU mask" (spans pre.objects.reads == [(256,n)] &&
+      (pre.objects.reads.head?.bind fun x => x.before.map (·.val.length)) == some n)
+    let done ← completed a 0
+    check "post CPU mask" (spans done.reads == [(256,n)])
+  check "compat CPU mask tail" (spans (args I386.sched_setaffinity [0,5,256]).pre.objects.reads == [(256,8)])
+  for s in [Native.msgrcv,I386.msgrcv,X32.msgrcv] do
+    let a := args s [5,256,16,0,0x4800]
+    check "MSG_COPY imports from the start of msgp" (spans a.pre.objects.reads == [(256,16)])
+    let done ← completed a 3
+    check "MSG_COPY short return" (spans done.reads == [(256,16)] &&
+      spans done.writes == [(256,Rules.kernelWord s + 3)])
+    for flags in [0,0x4000,0x6800] do
+      check "no valid MSG_COPY" (args s [5,256,16,0,flags]).pre.objects.reads.isEmpty
+  for op in [1,3] do
+    check "epoll ADD and MOD require event"
+      (reasons (args Native.epoll_ctl [3,op,5,0]).pre.objects == [.nullPointer])
+  for ptr in [0,256] do
+    check "epoll DEL ignores event" (args Native.epoll_ctl [3,2,5,ptr]).pre.objects.isEmpty
+  for s in [Native.file_getattr,Native.file_setattr] do
+    let f := (args s [3,0,256,32,0x1000]).pre.objects
+    check "NULL with AT_EMPTY_PATH" (f.issues.isEmpty && spans (f.flatMap Effect.areas) == [(256,32)])
+    check "NULL without AT_EMPTY_PATH" (reasons (args s [3,0,256,32,0]).pre.objects == [.nullPointer])
+    check "AT_EMPTY_PATH with non-null name"
+      (reasons (args s [3,128,256,32,0x1000]).pre.objects == [.missingInput])
+  let noToken ← completed (args Native.map_shadow_stack [0,24,0]) 0x100000000
+  check "no token requested" (noToken.writes.isEmpty && noToken.issues.isEmpty)
+  let failed ← completed (args Native.map_shadow_stack [0,24,1]) (-22)
+  check "no token on error" (failed.writes.isEmpty && !failed.issues.isEmpty)
+  let invalid ← completed (args Native.map_shadow_stack [0,7,1]) 0x100000000
+  check "invalid token extent" (!invalid.issues.isEmpty)
+  for s in [Native.fcntl,I386.fcntl,I386.fcntl64,X32.fcntl] do
+    let some r := decodeReturn s (-42) | throw (IO.userError "negative owner")
+    check "conventional errno interval" (r.signed == -42 && errno? r.raw == some 42 && r.success?.isNone)
+    check "F_GETOWN negative process group" (decide (r.reading (args s [3,9]) = .processGroupOrErrno 42))
+    check "F_GETOWN_EX uses the conventional reading" (decide (r.reading (args s [3,16]) = .errnoCandidate 42))
+  let req := dispatchWith .syscall (encode (args Native.readv [3,100,1]))
+    (Snapshot.ofBytes 100 (le 200 8 ++ le 4 8))
+  let other := Snapshot.ofBytes 100 (le 300 8 ++ le 4 8)
+  let some reply := req.replyWith? 2 other | throw (IO.userError "raw reply")
+  check "raw reply uses caller-supplied snapshot" (spans req.objects.writes == [(200,4)] &&
+    spans (req.replyObjects reply).writes == [(300,2)])
+
 def symbolic (s : Signature) : Bool :=
   !(s.uncovered s.rules).isEmpty || s.rules.any fun r =>
     match r with
@@ -212,6 +259,7 @@ public def main : IO Unit := do
   memoryTests
   nestedTests
   metadataTests
+  conditionalTests
   coverage .native (383,16,1,92,61)
   coverage .i386 (459,19,5,111,66)
   coverage .x32 (372,6,0,92,61)

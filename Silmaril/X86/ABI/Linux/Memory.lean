@@ -60,6 +60,8 @@ inductive Layout where
   | record (name : String)
   | array (element : String) (stride : Nat)
   | pointer (bytes : Nat)
+  /-- Expected 64-bit value in newly allocated storage. -/
+  | shadowToken (expected : BitVec 64)
   deriving Repr, DecidableEq
 
 structure Area (m : Mode) where

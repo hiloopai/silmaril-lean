@@ -233,3 +233,35 @@ def sendReads := full.outputs Native.sendmmsg {} (input _) sent readTable
 #guard (sent.objects.issues.map Obligation.reason).contains (.possibleAttempt 1)
 
 end NativeBatch
+
+namespace ShadowStack
+
+def operands : Arguments Native.map_shadow_stack :=
+  decode Native.map_shadow_stack ⟨453, fun i => [0,24,1][i.val]?.getD 0⟩
+
+def result : ReturnValue Native.map_shadow_stack := ⟨0x100000000,rfl⟩
+
+def start : MState := ⟨install .syscall (encode operands) core, ⟨[],{}⟩⟩
+
+def finish : MState :=
+  ⟨core.write .rax (encodeReturn result),
+    ⟨[⟨0x100000000,4096,⟨true,false,false⟩⟩],
+      Silmaril.Process.Memory.install {} 0x100000010 (NativeBatch.le64 0x100000019)⟩⟩
+
+def input := operands.pre (.ofMemory start.memory .read)
+def output := operands.post result (.ofMemory start.memory .read) (.written start.memory finish.memory)
+
+example : full.Holds Native.map_shadow_stack start {} input finish output := by
+  apply lift_holds
+  exact bare_install (select_mem (by decide +kernel : select .syscall 453 = some Native.map_shadow_stack))
+    core core {} operands result
+
+def token : ABI.Query Location := ⟨.result,.write,.pointee⟩
+
+#guard mem (full.inputs Native.map_shadow_stack {} input token) == ([],false)
+#guard mem (full.outputs Native.map_shadow_stack {} input output token) == ([(0x100000010,8)],true)
+#guard mem (bare.outputs Native.map_shadow_stack {} operands result token) == ([(0x100000010,8)],true)
+#guard output.objects.writes.any (fun a => a.layout == .shadowToken 0x100000019 && a.after.isNone)
+#guard finish.memory.readBytes 0x100000010 8 == some (NativeBatch.le64 0x100000019)
+
+end ShadowStack
