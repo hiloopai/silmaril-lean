@@ -48,16 +48,20 @@ def checkCompatible (k : Key) (sp : Surface.Span) (a b : Option Profile) :
 
 structure Typed (s : Site) (a b : Option Profile) : Prop where
   compatible : Compatible a b
-  hol : s.kind = .ordinary → s.on .hol → a.isSome
-  isa : s.kind = .ordinary → s.on .isabelle → b.isSome
-  tuples : s.tagged → s.kind = .ordinary → a.isSome → b.isSome → a.any Profile.ambiguous = false
+  known : s.body → a.isSome ∨ b.isSome
+  hol : s.body → s.on .hol → a.isSome
+  isa : s.body → s.on .isabelle → b.isSome
+  tuples : s.tagged → s.body → a.isSome → b.isSome → a.any Profile.ambiguous = false
 
 def checkTyped (s : Site) (a b : Option Profile) : Check (PLift (Typed s a b)) := do
   let compatible ← checkCompatible s.key s.span a b
-  if h : s.kind = .ordinary → s.on .hol → a.isSome then
-    if i : s.kind = .ordinary → s.on .isabelle → b.isSome then
-      if t : s.tagged → s.kind = .ordinary → a.isSome → b.isSome → a.any Profile.ambiguous = false then
-        return ⟨⟨compatible.down, h, i, t⟩⟩
+  let known : PLift (s.body → a.isSome ∨ b.isSome) ←
+    if h : s.body → a.isSome ∨ b.isSome then .ok ⟨h⟩
+    else reject s.span s!"neither target installs {repr s.key}"
+  if h : s.body → s.on .hol → a.isSome then
+    if i : s.body → s.on .isabelle → b.isSome then
+      if t : s.tagged → s.body → a.isSome → b.isSome → a.any Profile.ambiguous = false then
+        return ⟨⟨compatible.down, known.down, h, i, t⟩⟩
       else reject s.span s!"ambiguous source tuple arity for {repr s.key}"
     else reject s.span s!"Isabelle/HOL did not install {repr s.key}"
   else reject s.span s!"HOL4 did not install {repr s.key}"

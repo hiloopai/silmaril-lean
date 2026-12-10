@@ -15,6 +15,13 @@ theorem linked : ∃ d, linkSources sources true = .ok d ∧
     observations d.isa = [(["Branch", "probe"], false), (["Branch", "stable"], true)] :=
   Proofs.linked
 
+/-- Equal canonical key and scheme, different designated runtime values. -/
+theorem flag : ∃ d, linkSources sources true = .ok d ∧
+    ∃ (h : Shallow.Value d.hol.development ["Branch", "flag"] ⟨0, .bool⟩)
+      (i : Shallow.Value d.isa.development ["Branch", "flag"] ⟨0, .bool⟩),
+      h.key = ["Branch", "flag"] ∧ i.key = h.key ∧
+        h.apply Fin.elim0 = true ∧ i.apply Fin.elim0 = false := Proofs.flag
+
 theorem different : ∃ d, linkSources sources true = .ok d ∧
     ∃ p q, Development.named d.hol.development ["Branch", "probe"] = some p ∧
       Development.named d.isa.development ["Branch", "probe"] = some q ∧

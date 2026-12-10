@@ -54,7 +54,7 @@ public theorem exclusive {manual specs ss} (a : Audit manual specs ss) (t : Surf
   apply List.Pairwise.imp_of_mem _ (List.Pairwise.filter _ a.separate)
   intro x y hx hy sep eq
   simp only [List.mem_filter, Bool.and_eq_true, decide_eq_true_eq] at hx hy
-  have off := (sep eq (by simp [hx.2.1]) hy.2.1 t mem hx.2.2).2
+  have off := (sep eq (by simp [hx.2.1]) (.inl hy.2.1) t mem hx.2.2).2
   rw [hy.2.2] at off
   cases off
 

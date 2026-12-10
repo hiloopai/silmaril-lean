@@ -49,14 +49,17 @@ def inventory (fs : List Surface.File) := (declarations fs).flatMap fun (k, d) =
 
 def Site.on (s : Site) (t : Surface.Target) : Bool := selected t s.targets
 
+def Site.body (s : Site) : Bool := s.kind matches .ordinary | .inline
+
 def Site.tagged (s : Site) : Bool := !(s.targets matches .all)
 
-/-- The order matters. Only a *later* inline may override an existing
-definition. A later unrestricted ordinary let may not extend even an
-explicit Lem-only definition (`apply_specs_for_def`). -/
+/-- The order matters. An inline can override an ordinary body or a
+fallback inline. A tagged inline locks its own targets. A later unrestricted
+ordinary let may not extend even an explicit Lem-only definition. -/
 def Site.Separate (a b : Site) : Prop :=
-  a.key = b.key → a.kind ≠ .spec → b.kind = .ordinary →
-    ∀ t ∈ Directives.targets, a.on t → b.tagged = true ∧ b.on t = false
+  a.key = b.key → a.kind ≠ .spec →
+    (b.kind = .ordinary ∨ (a.kind = .inline ∧ a.tagged ∧ b.kind = .inline)) →
+    ∀ t ∈ Directives.targets, a.on t → (b.kind = .ordinary → b.tagged) ∧ b.on t = false
 
 instance (a b : Site) : Decidable (a.Separate b) := by
   unfold Site.Separate
@@ -90,10 +93,17 @@ def checkAll {α : Type} {P : α → Prop} (f : ∀ x, Check (PLift (P x))) :
     let b ← checkAll f xs
     return ⟨List.forall_mem_cons.mpr ⟨a.down, b.down⟩⟩
 
+def targetName : Surface.Target → String
+  | .hol => "hol" | .isabelle => "isabelle" | .ocaml => "ocaml" | .coq => "coq"
+  | .lem => "lem" | .tex => "tex" | .html => "html"
+
 def checkSeparate (a b : Site) : Check (PLift (a.Separate b)) :=
-  if h : a.Separate b then .ok ⟨h⟩ else
-    let overlap := Directives.targets.filter fun t => a.on t && (!b.tagged || b.on t)
-    reject b.span s!"overlapping definitions of {repr b.key} on {repr overlap} (earlier line {a.span.start.line})"
+  if neq : a.key ≠ b.key then .ok ⟨fun eq => (neq eq).elim⟩
+  else if h : a.Separate b then .ok ⟨h⟩ else
+    let overlap := Directives.targets.filter fun t =>
+      a.on t && (b.on t || (!b.tagged && decide (b.kind = .ordinary)))
+    let names := ", ".intercalate (overlap.map targetName)
+    reject b.span s!"overlapping definitions of {repr b.key} on {names} (earlier line {a.span.start.line})"
 
 def audit (manual : Bool) (specs : List Key) : (ss : List Site) → Check (PLift (Audit manual specs ss))
   | [] => .ok ⟨⟨by simp, .nil, fun _ => trivial⟩⟩

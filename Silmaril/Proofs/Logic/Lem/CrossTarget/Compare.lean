@@ -56,6 +56,23 @@ public theorem value {w k s} (p : profile w k = some (.value s)) :
     cases p
     exact ⟨c, rfl⟩
 
+public theorem definitions (d : Linked ss manual) {k a b sh si x y}
+    (h : Job.definition k a sh x ∈ jobs d.hol) (i : Job.definition k b si y ∈ jobs d.isa) :
+    d.owner k = k ∧ Defines (world d.hol) k a sh x ∧ Defines (world d.isa) k b si y ∧
+    ∃ s, Nonempty (Binding (world d.hol) (world d.isa) (· = k) s) := by
+  have hol := d.hol.development.defines h
+  have isa := d.isa.development.defines i
+  have hj := List.mem_append_left (jobs d.isa) h
+  have owner : d.owner k = k := of_decide_eq_true (d.consistent.owners _ hj)
+  refine ⟨owner, hol, isa, ?_⟩
+  obtain ⟨s, _, _, _, c, _, _, _, _, hc, _⟩ := hol
+  obtain ⟨r, _, _, _, _, _, _, _, _, hd, _⟩ := isa
+  have ph : profile (world d.hol) k = some (.value s.scheme) := by simp [profile, hc]
+  have pi : profile (world d.isa) k = some (.value r.scheme) := by simp [profile, hd]
+  have eq := d.consistent.installed _ hj k (.head []) (by rw [ph]; rfl) (by rw [pi]; rfl)
+  obtain ⟨e, he⟩ := value (eq.symm.trans ph)
+  exact ⟨s.scheme, ⟨k, rfl, c, e, hc, he⟩⟩
+
 public theorem family {w k s} (p : profile w k = some (.family s)) :
     w.lookup k = none ∧ ∃ f, w.familyAt k = some f ∧ f.profile = s := by
   unfold profile at p

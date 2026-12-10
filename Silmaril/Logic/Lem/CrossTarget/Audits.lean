@@ -1,0 +1,20 @@
+module
+
+import Silmaril.Logic.Lem.CrossTarget.Examples
+meta import Lean.Util.CollectAxioms
+
+namespace Silmaril.Logic.Lem.CrossTarget
+
+run_elab do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [``runs, ``Linked.inputs_eq, ``declarations_iff, ``Linked.inactive_iff,
+      ``Linked.specAlias, ``Linked.jobAlias, ``Linked.publication, ``Audit.exclusive,
+      ``Linked.covered, ``Linked.aligned, ``Linked.definitions, ``installed_iff, ``resolves_iff, ``symbols_eq,
+      ``Linked.publicKey, ``Linked.claimed, ``require_iff, ``value_iff, ``family_iff,
+      ``Shared.binding, ``Linked.shallow, ``Shared.family, ``eval_agree, ``saved_agree,
+      ``run_agree, ``Linked.named, ``Linked.entails_agree, ``Examples.linked, ``Examples.flag, ``Examples.different, ``Examples.stable] do
+    for ax in ← Lean.collectAxioms name do
+      unless allowed.contains ax do
+        throwError "{name} depends on unapproved axiom {ax}"
+
+end Silmaril.Logic.Lem.CrossTarget

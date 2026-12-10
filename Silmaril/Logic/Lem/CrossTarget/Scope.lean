@@ -42,7 +42,8 @@ def position (j : Job) : String × Nat × Nat :=
   (l.start.file, l.start.offset, l.stop.offset)
 
 def checkScope (a b : Job) : Check (PLift (position a = position b → sameScope (scopeOf a) (scopeOf b))) :=
-  if h : position a = position b → sameScope (scopeOf a) (scopeOf b) then .ok ⟨h⟩
+  if neq : position a ≠ position b then .ok ⟨fun eq => (neq eq).elim⟩
+  else if h : sameScope (scopeOf a) (scopeOf b) then .ok ⟨fun _ => h⟩
   else reject (location a) "HOL4 and Isabelle/HOL source namespaces differ at a shared obligation"
 
 end Silmaril.Logic.Lem.CrossTarget

@@ -74,6 +74,11 @@ def linkSources (ss : Sources) (manual : Bool := false) : Check (Linked ss manua
 def Linked.require (d : Linked ss manual) (name : Key) (sp : Surface.Span := default) :=
   CrossTarget.require (world d.hol) (world d.isa) (exports d.hol) (exports d.isa) name sp
 
+/-- These declarations have no active selection in this run. This is
+not a list of discarded source names. Inactive bindings still reserve names. -/
+def Linked.inactive (d : Linked ss manual) : List (Key × Surface.Decl) :=
+  (declarations d.hol.source.inputs).filter fun (_, x) => !active .hol x.val && !active .isabelle x.val
+
 def observations (d : Standard.Linked t ss) : List (Key × Bool) :=
   d.development.claims.map fun c => (c.key, c.run)
 
