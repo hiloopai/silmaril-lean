@@ -505,6 +505,15 @@ private def defaults : Sources := [
 namespace Logical
 open scoped Shallow
 
+example (D T : Core.TypeModel) (s : Core.Scheme)
+    (c : (predicateBasis (D := D) none T).frag.Const s) : False := by
+  cases c.val.property
+
+example (D : Core.TypeModel) (q : Predicates D) :
+    let b := predicateBasis (some q) D
+    let c : b.frag.Const ⟨1, .arr (.arr (.param 0) .bool) .bool⟩ := ⟨⟨.all, rfl⟩, rfl⟩
+    (b.symbolEq _ c c).isSome = true := by lem_rfl
+
 private def fs := lem_files% [
   "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
     declare hol target_rep function unsafe_structural_equality = infix `=`

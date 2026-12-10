@@ -178,15 +178,18 @@ def foreignSite : Job → Bool
   | .install _ ⟨_, .directive (.sorts ..)⟩ p => !p.metadata.isEmpty
   | _ => false
 
-def predicateBasis {D : TypeModel} : Option (Predicates D) → (T : TypeModel) → Basis T
-  | none => Basis.empty
-  | some q => Basis.onWith q.val Indreln.Compile.quantifierEq
+/-- A symbol requires a supplied model. The fragment's shape is independent
+of the check that produced it, so inspecting its type cannot replay a link. -/
+def predicateBasis {D : TypeModel} (q : Option (Predicates D)) : (T : TypeModel) → Basis T :=
+  Basis.onWith (F := ⟨fun s => {_c : Indreln.Compile.Quantifier s // q.isSome}⟩)
+    (fun s c => (q.get c.property).val s c.val)
+    (fun s x y => (Indreln.Compile.quantifierEq s x.val y.val).map fun eq => ⟨Subtype.ext eq.down⟩)
 
 def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
     Option (@Sugar.Full D _ (predicateBasis q D).reference) :=
   match q with
   | none => none
-  | some q => some ⟨(Basis.onSelf q.val).hom, q.property⟩
+  | some q => some ⟨fun _ c => ⟨⟨c, rfl⟩, rfl⟩, q.property⟩
 
 def Prepared.basicRules (p : Prepared t) :=
   { Library.Basic.rules t with basis := predicateBasis p.predicates? }
