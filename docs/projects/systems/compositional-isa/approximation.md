@@ -17,7 +17,7 @@ point observations and reason about singleton enclosures.
 | Compare values or extract a point from a singleton | [`Approx.Core`](approximation-core.md) | [`Exact`](exact-values.md) for checked decimal and dyadic casts |
 | Read binary, decimal, x87 or Q words and bound a conversion | [`Approx.Formats`](approximation-formats.md) | `Approx.Formats.ExactViews` for additional exact projections and double-double |
 | Find finite neighbors or test integer round trips | [`Approx.Spacing`](approximation-spacing.md), [`Approx.Integer`](approximation-integers.md) | `Approx.Integer.Formats` or `Approx.Integer.Posit` for concrete grids |
-| Track a target through arithmetic | [`Approx.Witness`](approximation-witness.md) | `Approx.Witness.IEEEThms` for binary and x87 operations |
+| Track a target through arithmetic | [`Approx.Witness`](approximation-witness.md) | `Approx.Witness.IEEEThms` for binary and x87 operations, `Approx.Witness.NearestThms` for guarded nonfused error bounds |
 | Round π, e, τ, π/2 or √2 | [`Approx.Constants`](approximation-constants.md) | `Approx.Witness` to carry the real target through later steps |
 | Store a closed error ball | [`Approx.Ball`](approximation-balls.md) | `Approx.Ball.Binary` for outward storage |
 | Interpret complex pairs | [`Approx.Complex`](approximation-complex.md) | `Approx.Complex.Bounds` for disks, `Approx.Complex.Profiles` for exceptional values and signed branch cuts |
@@ -25,6 +25,9 @@ point observations and reason about singleton enclosures.
 | Work with variable-width points, gaps or rays | [`Unum.TypeI`](unum-type-i.md) | `Unum.TypeI.Enclosure`, `.Binary` or `.Literal` |
 | Encode in a chosen projective lattice | [`Unum.TypeII`](unum-type-ii.md) | Supply the lattice as an environment |
 | Decode or round a 2022 posit | [`Unum.TypeIII`](unum-type-iii.md) | `Approx.Spacing` for directional gaps |
+
+Use `Approx.Literal.Posit.Thms` or `Approx.Literal.DoubleDouble.Thms`
+for literal balls around those carriers.
 
 ## Run the examples
 
@@ -60,7 +63,8 @@ lake build --wfail +Silmaril.Numeric.Approx.Integration.Examples
   radius is 1/40960. Outward binary16 storage uses 410 subnormal units.
   A Type I literal selects a gap in the example environment. Type II selects
   a containing cell on the supplied lattice. The 8-bit posit rounds to a
-  point whose tight radius is 1/640.
+  point whose tight radius is 1/640. The posit exactness law then rules
+  out every 8-bit encoding of −0.1.
 - **IEEE to Type I.** With sufficient field widths, copying any IEEE word
   yields the singleton of its stored observation. Setting the ubit at
   binary16 one opens the interval (1, 1025/1024), excluding both endpoints.

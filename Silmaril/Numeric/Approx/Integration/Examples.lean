@@ -2,15 +2,16 @@ module
 
 import Silmaril.Numeric.Approx.Complex.Profiles.Thms
 import Silmaril.Numeric.Approx.Constants.Thms
-import Silmaril.Numeric.Approx.Formats.ExactViews.Thms
 import Silmaril.Numeric.Approx.Integer.Formats.Thms
-import Silmaril.Numeric.Approx.Literal.Scalar.Thms
+import Silmaril.Numeric.Approx.Integer.Posit.Thms
+import Silmaril.Numeric.Approx.Literal.DoubleDouble.Thms
+import Silmaril.Numeric.Approx.Literal.Posit.Thms
 import Silmaril.Numeric.Approx.Spacing.Thms
-import Silmaril.Numeric.Approx.Witness.IEEEThms
+import Silmaril.Numeric.Approx.Witness.NearestThms
 import Silmaril.Numeric.Unum.TypeI.Binary.Thms
+import Silmaril.Numeric.Unum.TypeI.Enclosure.Thms
 import Silmaril.Numeric.Unum.TypeI.Literal.Thms
 import Silmaril.Numeric.Unum.TypeII.Thms
-import Silmaril.Numeric.Unum.TypeIII.Thms
 
 /-! Client examples with the optional instances in scope. No public declarations. -/
 
@@ -80,8 +81,13 @@ example : tenth.Contains (-0.1 : TypeI.Word ⟨2, 2⟩) ∧
 example {n : Nat} (E : TypeII.Env ℚ n) :
     tenth.Contains (E.decode (E.encode tenth.value)) := E.encode_mem _
 
--- A posit is a point. Compute its actual error before treating it as an enclosure.
-example : (tenth.ball? (-0.1 : TypeIII.Posit 8)).map Ball.radius = some (1 / 640) := by
+-- A nonzero tight radius for the rounded posit rules out *every* exact encoding.
+private theorem positRadius :
+    (tenth.ball? (-0.1 : TypeIII.Posit 8)).map Ball.radius = some (1 / 640) := by decide +kernel
+
+example : ¬ Representable (TypeIII.Posit 8) (Value.finite tenth.value) := by
+  obtain ⟨b, hb, hr⟩ := Option.map_eq_some_iff.mp positRadius
+  rw [← tenth.posit_ball_zero_iff hb, hr]
   decide +kernel
 
 /-! ## Transferring IEEE observations -/
