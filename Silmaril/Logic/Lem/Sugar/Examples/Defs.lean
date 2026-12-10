@@ -122,4 +122,19 @@ def readBounded {r D inputs} (d : Elaboration.DevelopmentWith r D inputs) :
 def linkedBounded : Result (Nat → Nat → (Nat → Bool) → Bool) :=
   (Elaboration.linkSourcesWith _ _ fileHooks boundedSources).bind fun d => readBounded d.development
 
+def pairSources : Elaboration.Sources :=
+  [("a.lem", "let seq (f:list nat -> bool -> nat) (b:bool) =
+    [f xs b | forall ((xs,b) MEM [([],b);([],false);([],b)]) | true]")]
+
+def readPairs {r D inputs} (d : Elaboration.DevelopmentWith r D inputs) :
+    Result ((List Nat → Bool → Nat) → Bool → List Nat) := do
+  let name := fun s => ({span := default, val := s} : Surface.Name)
+  let f ← d.exported ⟨name "A", [name "seq"]⟩
+    (.arr (.arr (.list .nat) (.arr .bool .nat)) (.arr .bool (.list .nat)))
+  let _ := d.world.types
+  return f.term.value d.world.runtime Fin.elim0
+
+def linkedPairs : Result ((List Nat → Bool → Nat) → Bool → List Nat) :=
+  (Elaboration.linkSourcesWith _ _ fileHooks pairSources).bind fun d => readPairs d.development
+
 end Silmaril.Logic.Lem.Sugar.Examples

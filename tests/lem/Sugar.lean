@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Sugar.Adapter.Standard
-meta import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+meta import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 
 /-! The pinned collection examples use a single ground numeral interpretation.
@@ -60,19 +60,41 @@ private def check (target : Surface.Target) (source : String) : Bool :=
   let both := [false,true,true,false]
   results.toOption == some ([true,true,true,false,true,false,false,true,true,true,true,true], [both,one,one,both])
 
-private def readBlocks {r D inputs} (d : DevelopmentWith r D inputs) : Check (List (List Nat)) := do
-  let name := fun s => ({span := default, val := s} : Surface.Name)
-  let _ := d.world.types
-  ["first","second","third"].mapM fun key => do
-    let e ← d.exported ⟨name "Blocks", [name key]⟩ (.list .nat)
-    return e.term.value d.world.runtime Fin.elim0
+-- No custom hooks for the Maybe blocks. The standard linker installs the
+-- instances and interprets the two scalar declarations at their exact keys.
+private def imports : Sources := [
+  ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a"),
+  ("num.lem", "
+    class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+    val natFromNumeral : numeral -> nat
+    instance (Numeral nat) let fromNumeral n = natFromNumeral n end
+    val natAdd : nat -> nat -> nat
+    class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
+    instance (NumAdd nat) let (+) = natAdd end")]
 
-private def blocks (target : Surface.Target) (source : String) : Check (List (List Nat)) :=
-  let inputs := [("blocks.lem", source), ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a")]
-  (parseSources inputs).bind fun files =>
-    (Datatype.Adapter.prepareOver target carriers files [Sugar.Sets.head]).bind fun p =>
-      have h : Sugar.Sets.Realizes p.plan.types :=
-        (p.agrees Sugar.Sets.head (by simp)).trans (Sugar.Sets.realizes_bind TypeModel.unit)
-      let types := p.plan.withPatterns target
-      let hooks := (((numbers target).combine types rfl).combine (Sugar.Adapter.standard target h) rfl).hooks
-      (linkFilesWith _ _ hooks files).bind readBlocks
+private def blocks (target : Surface.Target) (source : String) (keys : List String) :
+    Check (List (List Nat)) :=
+  (Standard.linkSources target (("blocks.lem", source) :: imports)).bind fun linked => do
+    let d := linked.development
+    let _ := d.world.types
+    let name := fun s => ({span := default, val := s} : Surface.Name)
+    keys.mapM fun key => do
+      let e ← d.exported ⟨name "Blocks", [name key]⟩ (.list .nat)
+      return e.term.value d.world.runtime Fin.elim0
+
+private def rejection (target : Surface.Target) (source : String) : Option String :=
+  match Standard.linkSources target (("blocks.lem", source) :: imports) with
+  | .error e => if e.span.start.file == "blocks.lem" then some e.message else none
+  | .ok _ => none
+
+-- The pattern scheme constrains the initially empty or polymorphic
+-- domain. Only the shared resolver may interpret the constructor.
+private def imported (target : Surface.Target) : Check (List Bool) :=
+  let client := "open import Pervasives_extra module X = Pervasives_extra
+    assert empty : exists (X.Just b MEM []). b
+    assert skip : forall (Just b IN {Nothing}). b
+    assert hit : exists (Just b IN {Nothing;Just true}). b"
+  (Standard.linkSources target imports).bind fun base =>
+    (Standard.linkAfter base [("client.lem", client)]).map fun d => d.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (imported t).toOption == some [false, true, true]

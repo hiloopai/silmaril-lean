@@ -61,6 +61,17 @@ private def user := ("use.lem", "open import Base module B = Base
    assert miss : exists (((false,false),true) IN triples). true
    assert tail : exists (((true,false),false) IN triples). true")]).toOption == some [true, false, false]
 
+-- The predicate and subsequent restrictions constrain subpatterns of an
+-- empty domain. An alias can constrain the whole input, including a wildcard.
+#guard (results [("u.lem", "let pred (xs:list nat) = true
+  let ok (pair:list nat * bool) = true
+  assert q : forall ((xs,b) IN {}) (z MEM [b]). if z then pred xs else false
+  assert r : exists (((xs,_) as k) MEM [([],true)]). ok k
+  assert s : exists (x::xs MEM []). x
+  assert t : forall ([x] IN {[]}). x
+  let pairs = {b | forall ((xs,b) MEM [([],true)]) | pred xs}
+  assert hit : exists (x IN pairs). x")]).toOption == some [true, true, false, true, true]
+
 -- The spelling of a Bool operator alone cannot certify its truth table.
 #guard (results [("bool.lem", "let not x = x"),
   ("use.lem", "open import Bool assert a : exists (x MEM [false]). not x")]).toOption == some [false]
@@ -187,6 +198,15 @@ private def chained :=
 #guard (runDo chained
   "do L x <- [true]; x <- [if x then [false] else [true]]; y <- x; in [y] end").toOption == some [false]
 
+-- The second x shadows the first only after its action. The wildcard
+-- introduces no name and the missing element type is determined by y.
+#guard (runDo chained "do L (x,y) <- [(true,[])]; _ <- [false];
+    x <- [if x then y else [false]]; in x end").toOption == some []
+#guard (runDo chained "do L (x,y) <- [(false,[])]; _ <- [true];
+    x <- [if x then y else [false]]; in x end").toOption == some [false]
+#guard (runDo chained "do L ((x,_) as k) <- [];
+    y <- L.return (k : bool * bool); in [x] end").toOption == some []
+
 -- An unusual module can have the required schemes without satisfying
 -- monad laws. Its actual bind is called and no return is inserted.
 private def discard :=
@@ -222,6 +242,7 @@ private def rejectsDo (lib expr reason : String) : Bool :=
 
 #guard rejectsDo (listModule false) "do L x <- [true]; in x end" "monadic type"
 #guard rejectsDo (listModule false) "do L true <- [true]; in [true] end" "coverage"
+#guard rejectsDo chained "do L (x,x) <- [(true,false)]; in [x] end" "duplicate"
 #guard rejectsDo chained "do L x <- [y]; y <- [true]; in [x] end" "unbound"
 #guard rejectsDo ((listModule false).replace "type t 'a = list 'a" "") block "unary t"
 #guard rejectsDo ((listModule false).replace "type t 'a" "type t 'a 'b") block "unary t"
