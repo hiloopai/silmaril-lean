@@ -338,7 +338,7 @@ and actual datatype operators. Eighteen List bindings are compiled at
 the required Boolean instance. `Site.check` checks their nonrecursive
 right-hand sides, including the `splitAt` wrapper. `Loop.valid` obtains
 equations of the recursive bodies from the spine compiler's descent
-proof. List induction covers the switch to tail recursion in
+proof for eight List helpers. The ninth uses the successor clauses below. List induction covers the switch to tail recursion in
 `count_map` at 5000. `Site.publish_eq` identifies the cached evaluation
 with an ordinary definition extension.
 
@@ -359,6 +359,8 @@ proves `toList_eq`, `shl_eq` and `shr_eq` on raw allocated sequences.
 length stored in the sequence. For example, a zero-length sequence
 with negative sign and prefix `[false]` yields `[false,true,true]`
 at count three. `toList_length` recovers the requested count.
+`list_roundtrip` reads any nonempty list back at its original length,
+including redundant sign bits.
 `toList_machine` gives the machine bit list after cleaning and reversal.
 `shl_machine_iff` and `shr_machine_iff` give the exact machine
 agreement conditions below for the **compiled** shifts.
@@ -481,13 +483,13 @@ definitions independently of the linker. They do not replace source
 definitions. The following Lean theorems cover the content of the five
 conversion lemmas in Word.
 
-| Source lemma | Lean result |
-|---|---|
-| `boolListFrombitSeq_len` | `length_boolList` |
-| `bitSeqFromBoolList_nothing` | `fromBoolList_none` |
-| `boolListFromInteger_inverse_1` | `integer_infinite` |
-| `boolListFromInteger_inverse_2` | `infinite_integer` |
-| `integerFromBitSeq_inv` | `fromInteger_unbounded` |
+| Source lemma | Reference result in `BitSeq` | Compiled result in `Bodies` |
+|---|---|---|
+| `boolListFrombitSeq_len` | `length_boolList` | `toList_length` |
+| `bitSeqFromBoolList_nothing` | `fromBoolList_none` | `from_nothing` |
+| `boolListFromInteger_inverse_1` | `integer_infinite` | `read_write_bits` |
+| `boolListFromInteger_inverse_2` | `infinite_integer` | `write_read_bits` |
+| `integerFromBitSeq_inv` | `fromInteger_unbounded` | `read_write_unbounded` |
 
 `clean_twice`, `clean_test` and `clean_value` prove that normalization is
 idempotent and preserves bit tests and the integer. `integer_eq` interprets
