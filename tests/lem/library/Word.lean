@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Library.Word.Bodies.Text
-meta import Silmaril.Logic.Lem.Library.Word.Bodies.Text
+import Silmaril.Logic.Lem.Library.Word.Bodies.Examples
+meta import Silmaril.Logic.Lem.Library.Word.Bodies.Examples
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Word.Canonical
@@ -159,9 +159,8 @@ private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) :
   must (← SequenceTests.run t [typeOnly maybeFile "maybe", typeOnly word "bitSequence"])
     "wrong BitSeq constructor or pattern value"
 
-/-- Keep source bodies and narrow the ordinary imports. The recursive list
-checker needs a type for dest_init_aux and cannot take a non-recursive
-wrapper marked rec. Only splitAt's marker is removed. No Word body changes. -/
+/-- Keep the original bindings and narrow the imports. The recursive
+list checker needs a signature for dest_init_aux. -/
 private def bodySlice (f : Surface.File) (uses names carriers : List String) : Surface.File :=
   { f with decls := f.decls.filterMap fun d => match d.val with
     | .modules .openImport paths =>
@@ -184,11 +183,8 @@ private def bodySlice (f : Surface.File) (uses names carriers : List String) : S
         return {d with val := .instanceDef df q cls ty kept}
       return d
     | .value (.inline ..) => none
-    | .value v => do
+    | .value _ => do
       guard ((inactiveBindings d.val).any (·.any names.contains))
-      if let .recursive ts [b] := v then
-        if inactiveBindings d.val == some ["splitAt"] then
-          return {d with val := .value (.plain ts b)}
       return d
     | _ => none }
 
@@ -267,6 +263,46 @@ private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check
             must (s.iso.symm (finite k v) == BitSeq.resize (some k) x) s!"resize to {k} on {repr x}"
             must (s.iso.symm (shift v k) == x.shiftArithmetic k) s!"asr by {k} on {repr x}"
 
+open Core Library.Word.Bodies in
+/-- Read the actual function bodies from the complete, hash-checked
+file. The specialized sites carry the certified import implementations. -/
+private def checkConversions (t : Surface.Target) (file : Surface.File) : Check Unit := do
+  let s := Examples.shapes
+  let binding (name : String) := do
+    let found := file.decls.filterMap fun d => match d.val with
+      | .value (.plain .all b) | .value (.recursive .all [b]) =>
+        if Recursion.Source.name b == name then some b else none
+      | _ => none
+    let [b] := found | reject default ("missing or repeated Word." ++ name)
+    return b
+  let r := integerSite s t
+  let w := naturalSite s t
+  let readStep : (Int → List Bool → Int) → Int → List Bool → Int :=
+    r.eval (← functional r (visible true) (← binding "integerFromBoolListAux") auxTy)
+  let writeStep : Digits → Digits :=
+    w.eval (← functional w (writeNames false) (← binding "boolListFromNatural") digitsTy)
+  let op (d : Operation) (ns : Namespace) : Check (Den Examples.base d.ty) := do
+    let v := d.parent s t
+    return v.eval (← v.check (← binding d.name) d.ty true ns)
+  let readList : Bool × List Bool → Int ← op .readList (visible true)
+  let writeList : Int → Bool × List Bool ← op .writeList (writeNames true)
+  let read : Den Examples.base seq → Int ← op .read (visible true)
+  let write : Den Examples.base (opt .nat) → Int → Den Examples.base seq ← op .write (writeNames true)
+  let f (i : Int) (l : List Bool) := i - l.length
+  must (readStep f (-3) [] == -3 && readStep f (-3) [true,false] == -6 &&
+    readStep f (-3) [false,true] == -7) "wrong accumulator clause"
+  let g (a : List Bool) (n : Nat) := (n == 3) :: a
+  must (writeStep g [true,false] 0 == [false,true] && writeStep g [] 6 == [true,false] &&
+    writeStep g [] 7 == [true,true]) "wrong digit recursion"
+  for i in ([-1932, -257, -6, -5, -1, 0, 1, 5, 128, 343] : List Int) do
+    let bs := writeList i
+    must (bs == ((BitSeq.infinite i).sign,(BitSeq.infinite i).low) && readList bs == i)
+      s!"wrong signed list for {i}"
+    for l in ([none, some 0, some 1, some 3, some 8, some 64] : List (Option Nat)) do
+      let x := write (option s .nat l) i
+      let y := BitSeq.fromInteger l i
+      must ((iso s).symm x == y && read x == y.toInteger) s!"wrong signed word for {i}"
+
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
   let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
@@ -293,5 +329,7 @@ public def main (args : List String) : IO Unit := do
     IO.ofExcept ((audit b w m num boolFile maybeFile).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
     IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"
+    IO.ofExcept ((checkConversions b.target w).mapError toString)
+    IO.println s!"{repr b.target} checked both recursive equations and ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"

@@ -37,13 +37,15 @@ namespace Common
 open Core Elaboration
 open Directives.Linker (compareBodiesWith)
 
+-- Elaborate the dependent comparison once, before reducing either linked world.
+private def matchesData {w : World} (c : Claim w) (t : ClosedBool Data.fragment) : Bool :=
+  (compareBodiesWith w.symbolEq (s := ⟨0, .bool⟩) c.term (t.map w.data)).isSome
+
 private theorem data_checked {ss m} (d : Linked ss m)
     (e : (world d.hol).types = (world d.isa).types)
     (a : Claim (world d.hol)) (b : Claim (world d.isa)) (t : ClosedBool Data.fragment)
-    (left : (compareBodiesWith (world d.hol).symbolEq (s := ⟨0, .bool⟩) a.term
-      (t.map (world d.hol).data)).isSome)
-    (right : (compareBodiesWith (world d.isa).symbolEq (s := ⟨0, .bool⟩) b.term
-      (t.map (world d.isa).data)).isSome) : a.run = b.run := by
+    (left : matchesData a t) (right : matchesData b t) : a.run = b.run := by
+  unfold matchesData at left right
   have hom : ∀ (w : World) {r D} (hr : w.rules = some r) (hd : w.types = D),
       @Pattern.Includes.hom D _ _ _ _ (w.dataIncludes hr hd) = w.data := by intros w r D hr hd; cases hd; rfl
   refine run_checked e rfl a b (@Data.model (world d.isa).types)
@@ -68,11 +70,9 @@ set_option maxRecDepth 8192 in
 private theorem carriers : (world pair.hol).types = (world pair.isa).types := by lem_rfl
 
 set_option maxRecDepth 8192 in
-private theorem ca : (compareBodiesWith (world pair.hol).symbolEq (s := ⟨0, .bool⟩) a.term
-    (cond.map (world pair.hol).data)).isSome := by decide +kernel
+private theorem ca : matchesData a cond := by decide +kernel
 set_option maxRecDepth 8192 in
-private theorem cb : (compareBodiesWith (world pair.isa).symbolEq (s := ⟨0, .bool⟩) b.term
-    (cond.map (world pair.isa).data)).isSome := by decide +kernel
+private theorem cb : matchesData b cond := by decide +kernel
 
 private theorem am : a ∈ pair.hol.development.claims := List.getElem_mem (l := pair.hol.development.claims) (n := 0) _
 private theorem bm : b ∈ pair.isa.development.claims := List.getElem_mem (l := pair.isa.development.claims) (n := 0) _

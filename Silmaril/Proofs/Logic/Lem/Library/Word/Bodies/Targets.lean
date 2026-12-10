@@ -14,11 +14,11 @@ variable {base} (s : Representation.Shapes (Scalar.types base)) (t : Surface.Tar
 theorem meaning : (d.parent s t).eval (d.term s t) = d.reference s := by
   cases d
   case fromList => exact funext (from_eq s t)
-  case clean | invert =>
+  case clean | invert | read =>
     funext u
     obtain ⟨x,rfl⟩ := (iso s).surjective u
     dsimp only [reference]; rw [Equiv.symm_apply_apply]
-    first | exact clean_eq s t x | exact invert_eq s t x
+    first | exact clean_eq s t x | exact invert_eq s t x | exact readSeq_eq s t x
   case shift =>
     funext u n
     obtain ⟨x,rfl⟩ := (iso s).surjective u
@@ -30,6 +30,13 @@ theorem meaning : (d.parent s t).eval (d.term s t) = d.reference s := by
     obtain ⟨n,rfl⟩ := (option s .nat).surjective v
     dsimp only [reference]; rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply]
     exact resize_eq s t x n
+  case readList => exact funext fun x => readBits_eq s t x.1 x.2
+  case writeList => exact funext (writeBits_eq s t)
+  case write =>
+    funext v i
+    obtain ⟨n,rfl⟩ := (option s .nat).surjective v
+    dsimp only [reference]; rw [Equiv.symm_apply_apply]
+    exact writeSeq_eq s t i n
 
 variable (V : HOL4.FromLem.Family.Vocabulary 0)
 local notation "H" => HOL4.FromLem.Family.define V (d.term s t) d.name

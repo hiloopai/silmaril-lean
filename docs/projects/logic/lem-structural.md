@@ -110,6 +110,18 @@ It needs a standard interpretation, constructor agreement and both
 case equations at the given types. The existing `available` and
 `exists_model` supply these hypotheses. No new HOL4 axiom is required.
 
+[Maybe.Operations.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Operations/Thms.lean)
+links the original type, case, [map and bind][map-bind] declarations
+together under either prover selection. `Maybe.Source.map_rep` and
+`bind_rep` identify the exports with `Option.map` and `Option.bind`
+under the bijections `rep` and `resultRep` at the two parameters.
+The carrier hypothesis is the same as for `cases_rep`. The proof
+uses inference uniqueness to recover the actual global instances
+and identifies their meanings in the world preceding each definition.
+The source functions have these equations independently of the four
+printer tokens. The native replay below checks the backend equations
+separately.
+
 ## Function and Tuple equations
 
 The optional [Combinators](../../../Silmaril/Logic/Lem/Library/Structural/Combinators.lean)
@@ -160,7 +172,7 @@ emitted backend code.
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
 python3 tests/lem/structural.py --report /tmp/structural.json
 ```
 
@@ -172,7 +184,7 @@ It does not certify a link of the upstream library closure.
 The [pinned replay](../../../tests/lem/structural.py) requires the
 upstream OCaml build tools. An optional positional argument supplies a
 local Git repository from which to fetch the same pin. The driver
-compares the strings indexed by 20 parse certificates with the
+compares the strings indexed by 21 parse certificates with the
 specified original lines, including trailing whitespace.
 
 For each of the six roots and each prover, the script checks emission
@@ -269,3 +281,4 @@ partition export to either native implementation.
 [theopt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L1115-L1143
 [holthe]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L176-L180
 [selector]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe_extra.lem#L14-L20
+[map-bind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L159-L194
