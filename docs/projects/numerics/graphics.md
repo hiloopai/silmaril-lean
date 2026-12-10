@@ -78,7 +78,10 @@ not imply such a tiling.
 
 From the repository root with the pinned toolchain and dependencies, run
 
-```sh
+```bash
 lake build --wfail Silmaril.Numeric.Graphics.Shader.Examples
-lake env leanchecker Silmaril.Numeric.Graphics.Shader Silmaril.Proofs.Numeric.Graphics.Shader
+for file in Silmaril/{Numeric,Proofs/Numeric}/Graphics/Shader/*.lean; do
+  mod=${file%.lean}
+  SILMARIL_REPLAY_MODULE=${mod//\//.} lake env lean tools/compiler-explorer/Replay.lean || exit 1
+done
 ```
