@@ -1696,7 +1696,8 @@ mod tests {
         )
         .unwrap();
         std::fs::write(
-            proj.path().join("docs/projects/compilers/rvsdg/overview.md"),
+            proj.path()
+                .join("docs/projects/compilers/rvsdg/overview.md"),
             "# RVSDG\n",
         )
         .unwrap();
