@@ -68,20 +68,64 @@ imports remain obligations and introduce no semantic symbols.
   bodies to modular conversion. `signedWord`, `wordDivision` and
   `toNum_eq` give the signed view, unsigned division and decimal equations.
 
+## Rationals and mathematical reals
+
+Import `Numbers.Rational` for an executable extension of the catalogue.
+`Rational.catalogue p z base` adds 13 operations on Lean's reduced
+fractions. The [HOL4 fraction][frac] type admits only positive
+denominators. Its reciprocal at zero applies `abs_frac` to the excluded
+pair (0,0). Supply one rational `z` for this inverse. Division by zero
+multiplies the dividend by `z`. Isabelle takes `()` and gives zero.
+`Rational.divide_iff` characterizes division by any nonzero divisor.
+
+The projections use the reduced signed numerator and positive denominator
+embedded in the integers. `Rational.reconstruct` proves the reconstruction
+tested by Num for every rational. Isabelle uses [quotient_of][irat]. HOL4
+has [RATN and RATD][rat], with a natural denominator. Lem prints
+`Numerator` and `Denominator` instead. The model supplies the reduced
+projections but does not establish that those two foreign spellings resolve
+to HOL4 constants.
+
+Import `Numbers.Fields.Thms` for `Fields.catalogue p z empty base`.
+It includes the rational catalogue and adds 13 operations on mathematical
+reals. The real interpretation is noncomputable. Both tables provide
+`.rules` and `.adapter` with the same installation and preservation
+theorems as the integer table. Neither adds floating-point types. Num
+prints unresolved `XXX` and `???` for those heads.
+
+- Isabelle's [div][irings] and [/][ifields] refer to the same field operation.
+  Its [sqrt][iroot] is odd. The model uses the negative square root of the
+  magnitude on negative inputs.
+- [HOL4 sqrt][real] selects a witness for a predicate that is empty for
+  every negative input. Supply a single real value for that empty choice.
+  `Fields.hol_sqrt_choice` recovers the source choice expression at
+  Lean's Hilbert choice for the empty predicate. Both targets have the same
+  unique nonnegative square root on nonnegative inputs.
+- [HOL4 flr and clg][floor] resolve to integer floor and ceiling at the
+  stated result types. [Fields.Examples][roots] links all real primitive
+  specifications and the ordinary `integerSqrt` and `realFromFrac` bodies
+  with symbolic choices for both targets. `root_iff` proves the square
+  bounds for nonnegative input and candidate. `root_five` proves the value
+  in Num's `integer_test29`. The two ordinary functions currently use
+  inferred types checked at export because a separate nominal `val` can
+  prevent kernel reduction.
+
 ## Replay
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
 The replay hashes and parses both original files, rejects overlapping
 keys and selected ordinary definitions, and links a slice of specifications,
-opaque declarations and theory imports. It checks 55 HOL4 and 49 Isabelle
-exports beyond Scalar. The regression module also checks ordinary consumers,
+opaque declarations and theory imports. It checks 68 HOL4 and 62 Isabelle
+exports beyond Scalar, including rationals. It compares the residual
+specifications without bodies against the kernel-checked real slice and
+the four unmapped Isabelle declarations. The regression module also checks ordinary consumers,
 the class-dependent interpretation of negative word literals and a
-kernel-checked re-export. These are slices. Rational and real primitives,
-unresolved float representations, ordinary recursive bodies, class
+kernel-checked re-export. These are slices. Unresolved backend
+representations, ordinary recursive bodies, class
 dependencies and assertions require further work for whole-module linking.
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
@@ -96,3 +140,13 @@ dependencies and assertions require further work for whole-module linking.
 [idiv]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Euclidean_Rings.thy
 [iword]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Library/Word.thy
 [tests]: ../../../Silmaril/Logic/Lem/Library/Numbers/Tests.lean
+
+[frac]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/rational/fracScript.sml
+[rat]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/rational/ratScript.sml
+[real]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/real/realScript.sml
+[floor]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/real/intrealScript.sml
+[irat]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Rat.thy
+[irings]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Rings.thy
+[ifields]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Fields.thy
+[iroot]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/NthRoot.thy
+[roots]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Examples.lean

@@ -61,4 +61,11 @@ datatype or declare any source name. -/
 
 abbrev Profile.types (P : Profile) (base : TypeModel) := Numbers.FixedTypes.types (P.extend base)
 
+theorem Profile.index_operator (P : Profile) (D : TypeModel) (name : String) (n : Nat)
+    (h : P.lookup name = some n) :
+    (P.types D).interpret (Scalar.head ["Machine_word"] name) = fun _ _ => index n := by
+  change (match P.lookup name with
+    | some k => fun _ _ => index k | none => D.interpret ⟨["Machine_word"], name, 0, 0⟩) = _
+  rw [h]
+
 end Silmaril.Logic.Lem.Library.Word

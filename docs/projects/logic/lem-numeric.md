@@ -87,6 +87,26 @@ arguments. This preserves the canonical head of a nominal and expands a
 transparent alias. Sized constructors published in `World.familyAt` use
 the same instance selector as functions.
 
+Import [`Numeric.Adapter.Nominal.Thms`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Thms.lean)
+for the connection to [checked datatype groups](lem-datatypes.md).
+The theorems are in `Numeric.Adapter`.
+
+- `governed_with_numeric` preserves the datatype rule for each group
+  already governed by the preceding policy. It can be used with
+  `Datatype.Adapter.declaredIn` to recover the declaration from the input.
+- `instantiates` derives `Source.TypeIn` from a checked allocation, its
+  lexical type entry, and well-formed arguments fitting the entry's profile.
+- `Imported.eval_constructor` requires a published constructor family,
+  a conservative world extension, and resolution of the import path to
+  that constructor. It identifies the Core type and the curried tagged
+  injection at the client's exact sizes and type arguments.
+
+The [two-file tests](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Tests.lean)
+specialize a symbolic constructor through a reordered type alias. A later
+`open` shadows both the type and constructor. A parsed pattern unpacks
+the original value, including one constructed through an explicit typed
+import. Wrong modules, widths and argument kinds are rejected.
+
 Seed the datatype environment with `Source.vectorProfile`, the same ordered
 binding that the numeric rules put in `Rules.typeBindings`. Fixed widths in
 ordinary signatures and annotations use the common body
@@ -208,7 +228,8 @@ supply the positional operations and laws for the [pattern resolver](lem-pattern
   uses inclusive endpoints. For `lo ≤ hi < w`, `eval_extract` proves agreement
   at count `hi − lo + 1`. `extract_concat` proves the library's three-way
   split and reassembly for every 16-bit input. These laws concern fixed-size
-  views. `mword 'a` has a type parameter and a separate `Size` mechanism.
+  views. [`mword 'a`](lem-words.md) has a type parameter and a separate
+  `Size` mechanism.
 
 [Expr.eval_lower](../../../Silmaril/Logic/Lem/Numeric/Expression/Thms.lean)
 equates Core evaluation with direct positional semantics. It requires an
@@ -238,6 +259,7 @@ upstream acceptance or generated target code.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Adapter.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Examples'
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 python3 -B tests/lem/numeric.py

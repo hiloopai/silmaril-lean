@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate the higher expression block from the shared Lem pin."""
+"""Evaluate collections, quantifiers and do blocks from the shared Lem pin."""
 
 import json
 from pathlib import Path
@@ -43,16 +43,34 @@ def check(work, remote):
         line, = re.findall(rf"^let test{n}\b.*$", text, flags=re.M)
         lines.append(line)
     source = json.dumps(PRELUDE + "\n".join(lines) + CLAIMS)
+    monad = (src / "tests/ident_backend/do_notation.lem").read_text(encoding="utf-8")
+    first, _ = monad.split("let test4")
+    prefix, body = first.split("let test1")
+    blocks = json.dumps(prefix + """
+val test2 : maybe nat
+val test3 : maybe nat
+let test1""" + body + """
+val extract : maybe nat -> list nat
+let extract x = match x with Nothing -> [] | Just y -> [y] end
+let first = extract test1
+let second = extract test2
+let third = extract test3
+""")
     driver = work / "Replay.lean"
     template = Path(__file__).with_name("Sugar.lean").read_text(encoding="utf-8")
     driver.write_text(template + f"""
 private def sample : String := {source}
 #guard check .hol sample
 #guard check .isabelle sample
+
+private def actions : String := {blocks}
+#guard (blocks .hol actions).toOption == some [[4],[],[]]
+#guard (blocks .isabelle actions).toOption == some [[4],[],[]]
 """, encoding="utf-8")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Standard")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests")
     run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
+    print("3 pinned Maybe blocks matched Just 4, Nothing and Nothing for both targets")
 
 
 if __name__ == "__main__":

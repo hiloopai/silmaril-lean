@@ -15,6 +15,11 @@ Boolean signatures and conjunction. Its [fixture][fixture] interprets
 numerals only at a checked `nat` type and instantiates the unused binder
 in `test58` at `bool`. Twelve claims and sixteen membership probes check
 the designated Core runtime for each of the HOL and Isabelle targets.
+The replay also links the original module and first three definitions from
+[`do_notation.lem`][blocks] on both targets. It supplies the `maybe`
+datatype in place of the full `Pervasives_extra` library and specializes
+the two ambiguous results to `maybe nat`. The three values are `Just 4`,
+`Nothing` and `Nothing`.
 
 ## File linker
 
@@ -63,13 +68,18 @@ holds exactly when `p a` and `p b` hold, for arbitrary naturals and predicates.
   `Profile.hints` supplements constraints inferred over simple binders.
   Domains are resolved in successive scopes. The normal child checker
   verifies the expressions at the proposed monotypes.
-* Do modules need a published unary type `t`. `Profile.monadType?` can
-  supply its expansion from a declaration-time alias environment. The
-  default handles nominal heads and aliases expressed in rigid built-ins.
-  `Profile.exports` identifies the two actual published values and their
-  schemes. The [file regressions][tests] use a test-only declaration
-  component for `type t 'a = list 'a`. The source defines both operations
-  and imports the monad through a module alias.
+* Do modules must export a unary type `t`. The default checks `t 'a`
+  with the common signature checker in the module's own namespace.
+  A custom `Profile.monadType?` must provide the same `TypeIn` evidence.
+  `Profile.exports` identifies both published operations and their schemes.
+  Inverting the source judgment with `Profile.fromDo` gives that evidence,
+  the result type and the ordered `Source.DoOf` derivation. The [file
+  regressions][tests] compose the datatype, pattern and sugar components.
+  They define list and Maybe monads in source, import them through aliases
+  and check that later shadowing cannot change an earlier type expansion.
+  For simple do patterns, uses in later actions and in the result can
+  determine an earlier payload. Each occurrence of a shadowed name has
+  its own inference variable.
 
 ## Correctness across files
 
@@ -82,8 +92,13 @@ adapter returns a particular result.
 
 For sets, comprehensions, quantifiers and do, `Sugar.Adapter.origin`
 inverts any ordinary `Elaboration.Lowers` derivation under the standalone
-policy with any primitive basis. It recovers the original world, value
-relation and premises in the final world. `Meaning.transport` gives the
+policy with any primitive basis. `origin_of_governed` gives the same result
+for a combined policy that admits only sugar steps on those four forms.
+Import `Silmaril.Logic.Lem.Sugar.Adapter.Composition.Thms` for
+[`Governed.withPatterns`][composition], which proves this condition for
+the datatype, pattern and sugar components used by the do regressions.
+`Governed.union` composes these proofs. Inversion recovers the original
+world, value relation and premises in the final world. `Meaning.transport` gives the
 same graph after any checked world extension, both in the designated
 runtime and in its induced sorted HOL model. See the [theorem headers][thms].
 
@@ -160,8 +175,8 @@ element comparison method for OCaml and Coq. These logical rules make
 no claim about that method or external instance selection. More complex
 patterns or expressions outside the solver fragment can require hints. A
 monad must supply unary `t` and the full schemes of `return` and `bind`.
-General type declarations and aliases in signatures need the corresponding
-declaration adapter. Both bind parameter orders are checked. An undetermined
+The [datatype adapter][types] publishes checked declarations and transparent
+aliases for signatures. Both bind parameter orders are checked. An undetermined
 payload or a refutable do pattern is rejected. No monad laws are assumed.
 
 The proofs concern total values in the indicated models. They do not
@@ -182,8 +197,10 @@ or acceptance by every [external backend][targets].
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
 [standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
 [tests]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Tests.lean
+[types]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Defs.lean
 [rules]: ../../../Silmaril/Logic/Lem/Sugar/Source/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Thms.lean
+[composition]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Composition/Thms.lean
 [finite]: ../../../Silmaril/Logic/Lem/Sugar/Thms.lean
 [setclass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L258-L269
 [replay]: ../../../tests/lem/sugar.py
