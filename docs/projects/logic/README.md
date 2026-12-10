@@ -59,6 +59,7 @@ For a model of strategies and effects, see [game semantics](games.md).
   Pos-enriched soundness, and a certified noninvertible interchange.
 - **[Lem pattern matching](lem-patterns.md)** — Scoped pattern resolution, first-match
   semantics and verified lowering of partial and covered matches to Core.
+- **[Lem source coverage and library](lem.md)** — Target-specific file audits, checked Boolean imports and scalar interpretations.
 - **[Lem source language](lem-surface.md)** — File parser, untyped syntax,
   source imports and grammar coverage against the upstream parser.
 - **[Lem file linking](lem-elaboration.md)** — Scoped modules, typed definitions,

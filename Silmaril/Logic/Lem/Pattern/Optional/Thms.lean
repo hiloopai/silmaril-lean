@@ -66,6 +66,13 @@ def view (otherwise : Default F a) : View M (.ctor ((o.present a).map A.hom)) wh
   route? := some ⟨[([], true)], [false], fun δ x hx =>
     present_route o h δ a A ok x (hx _ (.head _))⟩
 
+/-- A polymorphic default using the existing total selector on an empty list.
+It needs no new constant or equation at the payload type. -/
+def defaultTerm (D : Includes M Data.model) (L : Includes M Lists.model)
+    (P : Includes M Primitives.model) (t : Ty n) : Default F t :=
+  .app ((Data.fst t (.list t)).map D.hom)
+    (.app ((Primitives.uncons t).map P.hom) ((Lists.nil t).map L.hom))
+
 /-- Specialize either profile after canonical name resolution. -/
 def head (isSome : Bool) (otherwise : (t : Ty n) → Option (Default F t)) : Head M n where
   arity := if isSome then 1 else 0

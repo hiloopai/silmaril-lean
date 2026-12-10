@@ -2,7 +2,9 @@
 
 Import [`Silmaril.Logic.Lem.Pattern`](../../../Silmaril/Logic/Lem/Pattern.lean)
 to check [parsed patterns](lem-surface.md) at known types and lower ordered
-clauses to [Core terms](lem-core.md). The compiler has two interfaces.
+clauses to [Core terms](lem-core.md). `Pattern.Expression` also checks
+[surface expressions and definitions](#checking-expressions-and-definitions)
+over linked globals. The lower-level compiler has two interfaces.
 
 - `compile D input fallback clauses` returns two terms. `defined` reports
   success. `value` evaluates to the winning body on success and the caller's
@@ -12,6 +14,95 @@ clauses to [Core terms](lem-core.md). The compiler has two interfaces.
   assignment, outer environment and input. `compileTotal?` supplies the
   proof automatically when `covered clauses` succeeds. Its `none` means
   coverage still needs a proof.
+
+## Checking expressions and definitions
+
+[Checker](../../../Silmaril/Logic/Lem/Pattern/Expression/Check.lean) ·
+[Linker interface](../../../Silmaril/Logic/Lem/Pattern/Expression/Linked.lean) ·
+[Theorems](../../../Silmaril/Logic/Lem/Pattern/Expression/Thms.lean) ·
+[Two-file example](../../../Silmaril/Logic/Lem/Pattern/Expression/Examples/Defs.lean)
+
+In the example, `base.lem` exports the polymorphic identity `id` and
+`zero = false`. The [file linker](lem-elaboration.md) supplies its definitions
+and the original visibility rules for this client.
+
+```lem
+import Base
+module B = Base
+val choose : forall 'a. 'a -> list 'a -> 'a
+let choose fallback xs =
+  match B.id xs with [] -> fallback | h :: _ -> B.id h end
+val select : (bool * list bool) -> bool
+let select (v, xs) = let (a, b) = (B.id v, xs) in choose a b
+assert empty : select (true, [])
+assert first : select (B.zero, [true; false])
+assert last : select (true, [false; true])
+```
+
+```lean
+module
+import Silmaril.Logic.Lem.Pattern.Expression.Examples.Thms
+meta import Silmaril.Logic.Lem.Pattern.Expression.Examples.Thms
+open Silmaril.Logic.Lem.Pattern.Expression.Examples
+
+#guard (run client).toOption == some [true, true, false]
+#guard (pick clauses true false true).toOption == some false
+example (x : Bool) : neg x = some (!x) := neg_eq x
+```
+
+The last theorem includes parsing the text
+`let f = function true -> false | false -> true end`, checking both arms,
+certifying coverage, compiling and evaluating. The client observes assertion
+values. A label or a successful type check supplies no proof of an assertion.
+
+| Entry point in `Pattern.Expression` | Input and result |
+| --- | --- |
+| `linked before after ns ps fuel` | Make a context from `dev.files.extension`, an extension starting at `withPatterns dev.world`, the visible namespace, rigid type parameters and a depth bound. Initially use `.id _` for `after`. The imported symbols retain their meanings. |
+| `C.check fuel r locals e` | Check a parsed expression at type `r`. `C.synth` can infer a result without a hint. |
+| `C.binding fuel b r` | Check a parsed named definition with patterned parameters or a value expression. |
+| `C.clauseBody fuel locals name a bs` | Check a group of parsed function clauses at the complete type `a`. `C.clauses` takes a parameter telescope and a result type instead. |
+| `definition before after fuel key ns spec rhs` | Consume the four fields of a layout definition job. Return a fresh definition with evidence of successful synthesis and signature agreement. Extend the world with `d.val.extension`. |
+| `admit R locals a r body rows span` | Use a different expression checker as the body callback. Return a `Matrix` with the exact arm correspondence and semantic coverage, or a source diagnostic. |
+
+`match` and local `let` check the input in the preceding scope.
+`function` checks the original arms. `fun` and named clauses pack multiple
+arguments into a right-associated tuple for **one** linearity and coverage
+check per row group. Every body is checked, even after an irrefutable row.
+Each domain requires an arrow signature or parameter annotation. Without
+a result hint the first arm must synthesize the result type. A local
+constructor application written as a function head is reclassified as
+a pattern, following [upstream binding resolution][bindings].
+
+`Context.identifier_spec` gives nearest-local or canonical global lookup.
+[Rank-one inference](lem-inference.md) solves applications of resolved
+symbols, variables and built-in data operations. `inferred_spec` guarantees
+preservation of the resolved input and unambiguous specialization. Mixed
+applications with annotations or binders use bidirectional checking.
+Numerals specialize to naturals. Infix operators, including expression
+`::`, require a visible symbol. List syntax uses the Core list library.
+
+`Context.match_spec`, `let_spec`, `cases_spec`, `lambda_spec` and
+`clauses_spec` recover the covered matrix that produced the term.
+`clauseRows_spec` recovers the name, arity, patterns and annotated RHS of
+the original clause at each position. `Matrix.atInput_iff`, `fn_iff` and
+`curried_iff` identify the value with `First`. `Matrix.winner` exhibits the
+source arm and its bindings and rules out every earlier row.
+`Matrix.apps_hol_iff` transfers the fully applied function to the induced
+internal HOL model. Abstraction uses a type-preserving renaming after
+resolving the body. The generated argument has no source name.
+`Definition.denotes` identifies the fresh symbol's interpretation after
+any further ordinary linker extension.
+
+The sibling checker does not change the linker's default lowering rules.
+Its supplied context knows the initial types and ordinary linked values.
+Additional constructor, field and nominal type profiles require a configured
+resolver. The optional example registers the same constructors in expressions
+and patterns. A clause group must have one name and arity. Its API takes the
+scope from the caller and supplies no recursive binding or termination
+proof. The example uses the repeated `let rec … and …` syntax without calls
+to the function being defined. Top-level destructuring into several
+declarations, generalization of unannotated patterned declarations and
+unrestricted inference through pattern binders remain open.
 
 ## Try an overlapping match
 
@@ -67,7 +158,8 @@ uses [Core's generated datatype operators](../../../Silmaril/Logic/Lem/Core/Data
 Given a realized declaration with a nullary constructor followed by a
 constructor carrying its sole type parameter, it derives both tests and
 the payload selector from the actual case term. A supplied term provides
-the selector's value on a miss. `Optional.cases`, `cases_empty` and
+the selector's value on a miss. `Optional.defaultTerm` builds one for
+any type from the existing total list selector and the empty list. `Optional.cases`, `cases_empty` and
 `cases_wrap` prove exhaustiveness and computation. `Optional.head`
 specializes either constructor for the resolver. Install
 `Optional.observations` and use `Optional.tracks` to certify nested
@@ -173,13 +265,14 @@ the output. A [`pattern_match` declaration][metadata] can mark a family
 exhaustive and name an eliminator. Such metadata supplies neither a
 `View.law` nor a `Covers` proof here.
 
-The formal correspondence begins with the resolved shapes. The choice of
+The matching relation is specified on resolved shapes. The choice of
 constructor identities, normalized tuple layout, record keys, literal
 meanings, widths and the semantics of the body callback remain client
-obligations. The resolver checks expected types without inferring schemes
+obligations. The pattern resolver checks expected types without inferring schemes
 or solving symbolic lengths. Numeric offsets on overloaded carriers, a
-complete coverage algorithm, recursive definitions and proof transfer for
-external HOL4 or Isabelle theories remain open.
+complete coverage algorithm and a general correspondence with the external
+Lem translator remain open. See the separate [recursion](lem-recursion.md)
+and [target transfer](lem-targets.md) developments.
 
 ## Verification
 
@@ -195,13 +288,18 @@ The [optional comparison](../../../tests/lem/patterns.sh) requires Git,
 OCaml, ocamlbuild, ocamlfind and Zarith. It fetches the pin into a temporary
 directory and builds the upstream translator and OCaml library. It compares
 two matches on `Empty` and 128 tagged inputs, observing OCaml
-`Match_failure` as a miss. It checks that HOL4 and Isabelle files were
-generated. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
+`Match_failure` as a miss. It also compares the three linked results above and
+all eight inputs to the two-argument clause example. The pinned OCaml
+backend emits duplicate bindings for repeated `and pick` clauses. OCaml
+rejects that output, so this case uses the equivalent explicit match on
+the packed parameters. The comparison checks that HOL4 and Isabelle
+files were generated from the original definitions. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
 also exercise rejected inputs, partial records, ordering and vector segments.
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
 [grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1890-L1976
+[bindings]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1636-L1712
 [tc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1016-L1183
 [first]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L404-L456
 [offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1049-L1145

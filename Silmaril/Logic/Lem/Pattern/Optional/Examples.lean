@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Optional.Thms
+public import Silmaril.Logic.Lem.Pattern.Expression.Check
 public import Silmaril.Logic.Lem.Surface.Thms
 
 /-! # Nested matches on a generated Core datatype -/
@@ -21,44 +22,59 @@ theorem realized : maybe.decl.Realizes types :=
 
 local instance observations : Observations := maybe.observations realized inferInstance
 
-abbrev frag := (Data.fragment.sum Primitives.fragment).sum maybe.decl.fragment
+abbrev frag := (Data.fragment.sum Primitives.fragment).sum (Lists.fragment.sum maybe.decl.fragment)
 
-def model : Model frag := (Data.model.sum Primitives.model).sum realized.model
+def model : Model frag := (Data.model.sum Primitives.model).sum (Lists.model.sum realized.model)
 
-def included : Includes model realized.model := ⟨Hom.right, rfl⟩
+def included : Includes model realized.model := ⟨Hom.right.comp Hom.right, rfl⟩
+
+def lists : Includes model Lists.model := ⟨Hom.left.comp Hom.right, rfl⟩
+
+def data : Includes model Data.model := ⟨Hom.left.comp Hom.left, rfl⟩
+
+def primitives : Includes model Primitives.model := ⟨Hom.right.comp Hom.left, rfl⟩
+
+def names : Elaboration.Namespace :=
+  let m := Elaboration.Namespace.mk ["Demo"]
+    [("Absent", ["Demo", "Absent"]), ("Present", ["Demo", "Present"])] []
+  (Elaboration.Namespace.mk [] [] [("Demo", m)]).overlay m
+
+def tag? : Elaboration.Key → Option Bool
+  | ["Demo", "Absent"] => some false
+  | ["Demo", "Present"] => some true
+  | _ => none
 
 def resolver : Resolver model 0 where
-  data := ⟨Hom.left.comp Hom.left, rfl⟩
-  primitives := ⟨Hom.right.comp Hom.left, rfl⟩
+  data := data
+  primitives := primitives
   head? p := do
-    let tag ← match p.root.val :: p.rest.map (·.val) with
-      | ["Absent"] => some false
-      | ["Present"] => some true
-      | _ => none
-    return maybe.head realized included (maybe.tracks realized _) tag fun
-      | .bool => some (.bool false)
-      | _ => none
+    let key ← (names.resolve p.root.span (Elaboration.components p)).toOption
+    return maybe.head realized included (maybe.tracks realized _) (← tag? key.val)
+      fun a => some (defaultTerm data lists primitives a)
 
-/-- Compile parsed rows with Boolean literals or bound variables as bodies. -/
-def run (rows : String) (input : Option Bool) : Result Bool := do
-  let f ← Surface.parseFile s!"let demo = function {rows} end"
+/-- Use the same canonical constructor identities in terms and patterns. -/
+def context : Expression.Context (O := observations) model 0 where
+  resolver := resolver
+  lists := lists
+  ns := names
+  lookup key := do
+    let tag ← tag? key
+    let i : maybe.decl.Index := if tag then 1 else 0
+    return ⟨_, included.hom _ (Datatype.Decl.Sym.ctor i)⟩
+
+def check (source : String) (a : Ty 0) : Result (Closed frag a) := do
+  let f ← Surface.parseFile source
   let [⟨_, .value (.plain _ b)⟩] := f.decls | throw ⟨default, "expected a definition"⟩
-  let .cases none arms := b.body.val | throw ⟨b.body.span, "expected a function"⟩
-  let l : Locals 0 := [("", maybe.ty .bool)]
-  let cs ← resolver.arms l (maybe.ty .bool) .bool (fun scope rhs => do
-    match rhs.val with
-    | .lit (.bool v) => return .bool v
-    | .ident ⟨x, []⟩ =>
-      let some i := scope.lookup x.val | throw ⟨x.span, "unknown variable"⟩
-      let some v := (Linked.var i : Linked frag 0 _).check scope.ctx .bool
-        | throw ⟨x.span, "expected bool"⟩
-      return v
-    | _ => throw ⟨rhs.span, "expected a Boolean literal or variable"⟩) arms
-  let some t := compileTotal? resolver.data (.var 0) cs
-    | throw ⟨b.body.span, "coverage unproved"⟩
+  return (← context.binding 64 b a).2
+
+def run (rows : String) (input : Option Bool) : Result Bool := do
+  let t ← check s!"let demo = function {rows} end" (.arr (maybe.ty .bool) .bool)
   let x := match input with
     | none => maybe.emptyValue realized Fin.elim0 .bool
     | some v => maybe.wrap realized Fin.elim0 .bool v
-  return t.eval model Fin.elim0 (Env.push (fun i => i.elim0) x)
+  return t.value model Fin.elim0 x
+
+def eval (source : String) : Result Bool := do
+  return (← check source .bool).value model Fin.elim0
 
 end Silmaril.Logic.Lem.Pattern.Optional.Examples
