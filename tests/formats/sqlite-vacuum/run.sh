@@ -10,8 +10,15 @@ trap 'rm -rf "$scratch"' EXIT
 
 amalg="$ROOT/corpus/sqlite/upstream/sqlite-amalgamation-3540100"
 shell="$scratch/sqlite3"
-gcc -O2 -DSQLITE_THREADSAFE=1 -I "$amalg" \
-  "$amalg/shell.c" "$amalg/sqlite3.c" -ldl -lm -lpthread -o "$shell"
+build_shell() {
+  local output=$1
+  shift
+  gcc -O0 -DSQLITE_THREADSAFE=1 "$@" -I "$amalg" \
+    "$amalg/shell.c" "$amalg/sqlite3.c" -ldl -lm -lpthread -o "$output"
+  local id='2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76'
+  [[ $("$output" :memory: 'select sqlite_source_id();') == "$id" ]]
+}
+build_shell "$shell"
 
 lean_exe="$ROOT/.lake/build/bin/sqlite_vacuum_lean"
 if [[ ! -x "$lean_exe" ]]; then
@@ -378,4 +385,6 @@ grep -q "sidecar" "$scratch/sidecar.err"
 python3 tests/formats/sqlite-vacuum/deep.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/catalog.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/sql.py "$shell" "$lean_exe" "$scratch"
+build_shell "$shell-ext" -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_STAT4
+python3 tests/formats/sqlite-vacuum/extensions.py "$shell-ext" "$lean_exe" "$scratch"
 echo "sqlite-vacuum regression ok"

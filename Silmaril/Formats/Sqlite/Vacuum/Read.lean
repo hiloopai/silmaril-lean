@@ -102,7 +102,9 @@ def readIndex (image : File.Image) (root : Nat) : Except Error Tree := do
   pure ⟨.index records, tree.treeClaim, tree.overflowClaims⟩
 
 def readObject (image : File.Image) (row : SchemaRow) : Except Error Object := do
-  if row.type == "view" || row.type == "trigger" then
+  -- A virtual table declaration has root zero. Its on-disk shadow
+  -- objects, if any, are separate ordinary catalog entries.
+  if row.type == "view" || row.type == "trigger" || (row.type == "table" && row.rootPage == 0) then
     require (row.rootPage == 0 && row.sql.isSome) .malformed
     return ⟨row, none⟩
   require (row.rootPage ≥ 2 && (row.type == "index" || (row.type == "table" && row.sql.isSome)))
