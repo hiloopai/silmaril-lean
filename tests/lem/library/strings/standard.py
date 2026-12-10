@@ -1,0 +1,109 @@
+"""Run the five complete import closures and positive tests on unmodified source slices."""
+
+import json
+from pathlib import Path
+import re
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
+
+
+def fixtures(lib):
+    def lines(name, *ranges):
+        file = name + ".lem"
+        raw = (lib / file).read_bytes().splitlines(keepends=True)
+        if ranges:
+            raw = [line for i, line in enumerate(raw, 1)
+                   if any(i == r if isinstance(r, int) else r[0] <= i <= r[1] for r in ranges)]
+        return file, b"".join(raw).decode()
+
+    # The pinned files have only top-level imports of other source files.
+    # Standard independently checks the dependencies and computes its schedule.
+    def closure(root):
+        todo = [root]
+        files = []
+        for name in todo:
+            site = lines(name)
+            files.append(site)
+            imports = re.findall(r"^\s*(?:(?:open|include)\s+)?import +([A-Z][\w ]*)", site[1], re.M)
+            for group in imports:
+                for module in group.split():
+                    if module.lower() not in todo:
+                        todo.append(module.lower())
+        return files
+
+    for root in ROOTS:
+        yield root, closure(root), [], None
+
+    common = [lines("bool"), lines("basic_classes", 5, 86, (103, 107), (142, 148)),
+              lines("list", (34, 40), (183, 196), (339, 349)), lines("maybe", (15, 17)),
+              lines("num", (33, 35), (52, 54), 123, 137, 150, (233, 241), (292, 300),
+                    (312, 317), (418, 426))]
+    extra = [lines("assert_extra"), lines("tuple", 7), lines("list_extra", (16, 30), (39, 46))]
+    strings = common + extra + [lines("string", (1, 31), (50, 54), (59, 63), (88, 92),
+                                       (102, 107), (116, 128), (133, 134), (139, 151), (160, 171))]
+    show = lines("show", (1, 25), (45, 55))
+    compare = lines("string_extra", (1, 35), (119, 154))
+    client = '''open import String String_extra Maybe Show
+let opt = show (Just true)
+let pair = show ("abc", false)
+let joined = concat "," ["a";"b";"c"]
+let flat = stringConcat ["ab";"c"]
+let high = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
+assert le : stringLessEq "z" "a"
+assert lt : stringLess "a" "z"
+'''
+    yield ("display", strings + [show, compare, ("probe.lem", client)],
+           ["opt", "pair", "joined", "flat", "high"],
+           [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", bytes([34, 255, 34, 0, 34])])
+    yield "show with thin imports", strings + [lines("show")], [], None
+    yield "decimal helpers", strings + [lines("string_extra", (1, 54), (60, 74))], [], None
+    yield "replicate", common[:2] + [lines("list", (34, 40), (593, 602))], [], None
+
+    # Show_extra's numeric instances do not call Set or Relation.
+    # Keep their actual module headers and the active numeric definitions.
+    unsigned = strings + [show, lines("set", 31), lines("relation", 9, 18), lines("set_extra", 13),
+                          lines("string_extra", (1, 35), (49, 54), (69, 74)), lines("show_extra", (1, 12))]
+    client = """open import Num Show Show_extra
+let x = show (10021 : nat)
+let y = show (10021 : natural)"""
+    yield "unsigned", unsigned + [("probe.lem", client)], ["x", "y"], [b"10021", b"10021"]
+
+    # The sole synthetic dependency is a facade re-exporting the actual
+    # definitions that Transform uses. All aliases retain their original RHS.
+    trans = common + extra + [("pervasives_extra.lem", "include import List Maybe Num List_extra"),
+                              lines("transform", (1, 92), (198, 203), 209, 229, 257)]
+    client = """open import Transform
+let ys = Transform.List.append [true] [false]
+val pick : bool -> bool -> bool
+let pick b acc = if b then b else acc
+assert first : Transform.List.hd ys
+assert folded : Transform.List.fold_right pick ys false
+assert nested : match Some (Some true) with None -> false | Some None -> false | Some (Some b) -> b end"""
+    yield "aliases", trans + [("probe.lem", client)], [], []
+
+
+def verify(lib, dest):
+    rows = list(fixtures(lib))
+    cases = dest / "cases.json"
+    cases.write_text(json.dumps([(n, (ss, names)) for n, ss, names, _ in rows]))
+    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs"], check=True)
+    log = subprocess.check_output(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                                   "--run", HERE / "Standard.lean", cases], text=True)
+    for row, result in zip(rows, map(json.loads, log.splitlines()), strict=True):
+        name, _, _, expected = row
+        if name != result["case"]:
+            raise SystemExit("reordered results")
+        for t in ("hol", "isabelle"):
+            data = result[t]
+            print(name, t, data)
+            # The Isabelle unsigned wrappers use the live recursive helpers.
+            # The dedicated helper probe above tests whether they can link.
+            if expected is None or (name == "unsigned" and t == "isabelle"):
+                continue
+            negative = [["Probe", "lt"]] if name == "display" else []
+            missing = [["Transform", n] for n in ("asr", "land", "lnot", "lor", "lsl", "lsr", "lxor", "tc")]
+            if (data.get("bytes") != [list(b) for b in expected] or data["failed"] != negative
+                    or (name == "aliases" and sorted(data["unavailable"]) != missing)):
+                raise SystemExit(f"unexpected Standard result for {name} ({t})")

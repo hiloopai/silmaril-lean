@@ -271,7 +271,7 @@ replacements. The examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
 
-### Paired lists and wrappers
+### Paired lists, reconstructed tails and wrappers
 
 For [`List.zip`][zip] and [`List_extra.zipSameLength`][zipsame], the
 [ordered checker][orderedcheck] accepts a pair of list parameters in
@@ -290,6 +290,19 @@ designated list value of `failwith` is empty. This supplies no
 guarantee that a target printer or an executable exception agrees
 on unequal lengths.
 
+For [`List_extra.last` and `init`][lastinit] the rows match a
+singleton, at least two elements, and the empty list, in that order.
+The recursive argument `x2 :: xs` is smaller than `x1 :: x2 :: xs`
+**if the resolved operator constructs a list**. The
+[checker][reconstruct] compares the saved definition of `List.(::)`
+with Core cons at its full scheme. It then compares each proposed
+replacement in the typed term, shifting both patterns of variables
+under every binder. Equal spelling, a different head or a shadowed
+tail cannot justify a decrease. The tail introduced for the fold
+is inaccessible to the source checker. The unreduced term and the
+proof of equality in the long row stay in the declaration witness.
+The empty row retains the original error message.
+
 [`splitAtAcc`][splitat] decreases its third argument. Its `let rec`
 wrapper `splitAt` has no recursive occurrence. For a whole right-hand
 side with a list domain the checker recovers a term in the old
@@ -297,15 +310,26 @@ fragment and publishes it directly. A genuine recursive occurrence
 cannot pass that check. The termination directive supplies no evidence.
 
 [`Spine.Ordered.Template.targets_iff`][orderedthms] equates target
-satisfaction with the row equations for **any** candidate and standard
+satisfaction for the **unreduced** terms with the row equations for
+any candidate and standard
 data and list primitives. `Source.standard_targets` returns
 `Ordered.RealizedAt` for these forms, including the expression
 derivations, the structural certificate and the semantic body witness.
 `Ordered.Plan.portable` transports that witness through later
-extensions under the same hypotheses as `Origin.portable_of_implements`.
+extensions. It needs the two primitive laws and `Template.Laws` in
+the final reduct. For a reconstructed tail the latter requires that
+the scoped constructor still means cons at every type assignment.
+`Template.runtime_laws` supplies this proof for the linked runtime.
+The paired and whole forms impose no additional law.
+`Template.solution_iff` identifies the unique expansion satisfying
+the original rows under these laws.
 The [Standard clients][orderedtests] include the selected printer
 declarations and a nonempty mismatch value that detects accidental
-truncation or capture.
+truncation or capture. With external replacements omitted, pinned
+Lem emits `Hol_defn` and `function (sequential,domintros)` for
+`last`, `init` and `splitAtAcc`. It emits `Define` and `fun` for the
+two zips and the `splitAt` wrapper. These modes supply no evidence
+about termination or agreement on the error branches.
 
 ### Well-founded descent on user datatypes
 
@@ -649,3 +673,5 @@ This replay inspects generated scripts without running either prover.
 [orderedthms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Thms.lean
 [orderedtests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Tests.lean
 [extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean
+[lastinit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L58-L81
+[reconstruct]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Reconstruct.lean

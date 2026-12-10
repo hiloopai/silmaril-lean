@@ -1,0 +1,56 @@
+module
+
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
+import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Constraints.Typing
+
+/-! # All-arm typing at every solution of the combined constraints -/
+
+public section
+namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints
+open Core Elaboration
+open Inference.Pattern (decode)
+
+variable {n : Nat} {w : World} {ns : Namespace} {rows : Expression.Rows}
+  {t : Table w ns n rows} {extra : Equations n} (s : Solution t extra)
+  {ps : List String} (δ : Fin n → Ty ps.length) (ρ : Nat → Ty ps.length)
+
+/-- In particular, if the extra equations include the scrutinee at
+`input`, it lowers and has that type in the decoded context. -/
+theorem Solution.use_typed {e : Surface.Expr} (u : Use w ns n e) (a : TypeExpr n)
+    (h : u.atType a ⊆ extra ++ t.equations) :
+    let τ := decode δ (s.assign δ ρ)
+    let Γ := fun i => τ (context u.locals i)
+    let code := u.generate.link (s.assign δ ρ)
+    HasType w.frag Γ code (τ a) ∧ Lowers w ns ps (u.locals.map Prod.fst) Γ e.val (τ a) code :=
+  Proofs.use_typed s δ ρ u a h
+
+/-- Every original arm, including a shadowed one, has a lowering
+at the common result under all interpretations of residual variables.
+This concerns the proposed scopes. The pattern checker separately
+validates those bindings and the views at the chosen signature. -/
+theorem Solution.all_rows (row : Surface.Pattern × Surface.Expr) (h : row ∈ rows) :
+    ∃ a ∈ t.arms, a.row = row ∧
+      let τ := decode δ (s.assign δ ρ)
+      let Γ := fun i => τ (context a.body.locals i)
+      let code := a.body.generate.link (s.assign δ ρ)
+      (∀ c ∈ a.shape, τ c.1 = τ c.2) ∧ HasType w.frag Γ code (τ result) ∧
+        Lowers w ns ps (a.body.locals.map Prod.fst) Γ row.2.val (τ result) code :=
+  Proofs.all_rows s δ ρ row h
+
+/-- For fixed enclosing parameters, agreement on a visible exported type
+forces agreement on the entire allocated interval of type variables. -/
+theorem Solution.determines (a : TypeExpr n) (h : s.visible a) (σ : Nat → Ty ps.length)
+    (eq : decode δ (s.assign δ ρ) a = decode δ (s.assign δ σ) a) :
+    ∀ i < t.next, s.assign δ ρ i = s.assign δ σ i :=
+  Proofs.determines s δ ρ a h σ eq
+
+/-- Every specialization of the proposed scheme gives an assignment for
+`all_rows` and `use_typed`. -/
+theorem Solution.specialize {t : Table w ns 0 rows} {extra : Equations 0}
+    (s : Solution t extra) (a : TypeExpr 0)
+    (args : Fin (Inference.Pattern.scheme (a.subst s.subst)).arity → Ty ps.length) :
+    ∃ ρ : Nat → Ty ps.length, decode Fin.elim0 (s.assign Fin.elim0 ρ) a =
+      (Inference.Pattern.scheme (a.subst s.subst)).body.subst args :=
+  Proofs.specialize s a args
+
+end Silmaril.Logic.Lem.Pattern.Linker.Constraints

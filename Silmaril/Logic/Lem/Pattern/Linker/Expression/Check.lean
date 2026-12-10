@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
 
 /-! # Pattern expression steps using the linker's recursive checker -/
 
@@ -57,12 +58,27 @@ where
     | [] => some Fin.elim0
     | p :: qs => do return Fin.cases (← suggest p) (← collect suggest qs)
 
+def resultType (a : Ty ps.length) (rows : Rows) (span : Surface.Span)
+    (hint : Option (Ty ps.length)) : Check (Ty ps.length) :=
+  match Expression.resultType R (lower go) l a rows span hint with
+  | .ok r => .ok r
+  | .error err =>
+    match Constraints.resultHint R ns l a rows with
+    | some r => .ok r
+    | none => .error err
+
 def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
     (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
   for (p, _) in rows do checkRowShape p src
-  let ⟨⟨a, u⟩, ok⟩ ← recur go l src (rowDomain R rows (constructorDomain? R ns (l.map Prod.fst)))
-  let r ← Expression.resultType R (lower go) l a rows span resultHint
+  let domain := rowDomain R rows (constructorDomain? R ns (l.map Prod.fst))
+  let ⟨⟨a, u⟩, ok⟩ ← match recur go l src domain with
+    | .ok v => pure v
+    | .error err =>
+      match Constraints.inputHint R ns l src rows resultHint with
+      | some a => recur go l src (some a)
+      | none => .error err
+  let r ← resultType R go l a rows span resultHint
   let m ← Expression.admit R l a r (Expression.expect (lower go) r) rows span
   return ⟨r, m.atInput u, _, denotes_input h u m, by
     simpa only [List.forall_mem_cons] using And.intro ok (bodies_checked go m)⟩
@@ -80,7 +96,7 @@ def parameterTypes (rows : Rows) (p : Surface.Pattern) (qs : List Surface.Patter
 def checkAt {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
     (h : Parameters e (k+1) rows) (span : Surface.Span) (result : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
-  let r ← Expression.resultType R (lower go) l (packed ts) rows span result
+  let r ← resultType R go l (packed ts) rows span result
   let m ← Expression.admit R l (packed ts) r (Expression.expect (lower go) r) rows span
   return ⟨_, m.curried, _, denotes_parameters h m, bodies_checked go m⟩
 

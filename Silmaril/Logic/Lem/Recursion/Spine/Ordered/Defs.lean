@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Terms
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Reconstruct
 
 /-! # Source and formation rules for ordered structural clauses -/
 
@@ -62,6 +62,31 @@ def PairShape.rhs (d : PairShape s src) (e : Surface.Expr) : Surface.Expr :=
 def PairShape.step (d : PairShape s src) : Surface.Expr :=
   Elaboration.curry [d.x, d.y, d.ys, d.l, d.r] (Elaboration.annotate src.annotation d.both)
 
+/-- Three disjoint rows. No name for the reconstructed tail enters the
+source scopes. Binding a name once in each of two rows is harmless. -/
+structure NestedShape (s : Scope) (src : Source.Binding) where
+  l : Surface.Pattern
+  head : Surface.Pattern
+  x : String
+  y : String
+  tl : String
+  single : Surface.Expr
+  more : Surface.Expr
+  empty : Surface.Expr
+  shape : ∃ f e p q z i j k ys,
+    src.head = .function f [l] ∧ src.body.val = .cases (some e) [(p, single), (q, more), (z, empty)] ∧
+    ident e = param l ∧ p.val = .list [head] ∧ q.val = .cons i k ∧ k.val = .cons j ys ∧ z.val = .list [] ∧
+    param i = some x ∧ param j = some y ∧ param ys = some tl ∧
+    Binders s (Source.name src) [l, head] ∧ Binders s (Source.name src) [l, i, j, ys]
+
+def NestedShape.rhs (d : NestedShape s src) (e : Surface.Expr) : Surface.Expr :=
+  Elaboration.curry [d.l] (Elaboration.annotate src.annotation e)
+
+def NestedShape.short (d : NestedShape s src) : Surface.Expr :=
+  Elaboration.curry [d.head, d.l] (Elaboration.annotate src.annotation d.single)
+
+def NestedShape.locals (d : NestedShape s src) := [d.tl, d.y, d.x, Source.name src]
+
 /-- A template contains the checked terms, not an interpreter or
 assumptions on the value of a recursive symbol. -/
 inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (ps : List String) :
@@ -72,10 +97,29 @@ inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (p
   | pair {a b r : Ty ps.length} (d : PairShape s src) (z w : Term v.frag (one (binary a b r)) (binary a b r))
       (c : Term v.frag (rowCtx a (binary a b r)) (.arr a (branch b (binary a b r))))
       (shared : d.empty? = none → z = w) : Template v s src ps a (binary a b r)
+  | nested {a r : Ty ps.length} (d : NestedShape s src)
+      (z : Term v.frag (one (unary a r)) (unary a r)) (u : Term v.frag (one (unary a r)) (.arr a (unary a r)))
+      (c : Long v a (unary a r)) : Template v s src ps a (unary a r)
 
 def Template.arms : {a t : Ty ps.length} → Template v s src ps a t → Arms v.frag a t
   | _, _, .whole pos _ _ u => constant pos u
   | _, _, .pair _ z w c _ => paired v.data v.lists z w c
+  | _, _, .nested _ z u c => Ordered.nested v.data v.lists z u c.reduced
+
+/-- Equations sent to a target can retain the unreduced constructor
+application and all of its original arguments. -/
+def Template.original : {a t : Ty ps.length} → Template v s src ps a t → Arms v.frag a t
+  | a, _, .nested _ z u c => Ordered.nested v.data v.lists z u (Indreln.Binders.rename (insertTail a _) c.source)
+  | _, _, k => k.arms
+
+def Template.Laws {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps a t → Model v.frag → Prop
+  | _, _, .nested _ _ _ c, M => Constructor c.op.sym M
+  | _, _, _, _ => True
+
+theorem Template.runtime_laws (k : Template v s src ps a t) : @Template.Laws _ _ _ _ v.types _ _ k v.runtime := by
+  cases k with
+  | whole | pair => trivial
+  | nested _ _ _ c => exact c.op.law
 
 def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → List (DeclPremise v.frag)
   | _, t, .whole _ e _ u => [⟨s.visible, ps, [Source.name src], one t, e.val, t, u⟩]
@@ -84,6 +128,10 @@ def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → Lis
       ⟨s.visible, ps, [Source.name src], one _, (d.rhs e).val, _, u⟩
     ⟨s.visible, ps, [Source.name src, d.tl], rowCtx a _, d.step.val, _, c⟩ ::
       (d.empty?.toList.map fun e => rest e z) ++ [rest d.other w]
+  | a, _, .nested d z u c =>
+    [⟨s.visible, ps, [Source.name src], one _, d.short.val, _, u⟩,
+     ⟨s.visible, ps, d.locals, longCtx a _, (d.rhs d.more).val, _, c.source⟩,
+     ⟨s.visible, ps, [Source.name src], one _, (d.rhs d.empty).val, _, z⟩]
 
 /-- Equations of the original checked rows in their source order.
 This definition makes no reference to folds or termination checking. -/
@@ -93,6 +141,7 @@ def Template.Equations {I : TypeModel} : {a t : Ty ps.length} → Template v s s
       f = u.eval (N.reduct Hom.left) δ ((emptyEnv δ).push f)
   | _, _, .pair _ z w c _, N => ∀ δ xs ys,
       N _ (.inr .fresh) δ xs ys = pairValue N δ z w c xs ys
+  | _, _, .nested _ z u c, N => ∀ δ xs, N _ (.inr .fresh) δ xs = nestedValue N δ z u c.source xs
 
 structure Plan (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) where
   sig : Elaboration.Signature

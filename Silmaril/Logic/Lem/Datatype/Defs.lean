@@ -108,14 +108,32 @@ def step (p : G.Pool) (i : H.Index) : Option (G.Seed (.member i)) :=
     if h : ∀ j, (xs j).isSome then some (.node i c (fun j => (xs j).get (h j)))
     else none
 
-/-- Evaluate each slot once per round, including in unproductive cyclic groups. -/
-def tabulate : {n : Nat} → {A : Fin n → Type} → ((j : Fin n) → A j) → (j : Fin n) → A j
-  | 0, _, f => f
-  | _+1, _, f => consArg (f 0) (tabulate (fun j => f j.succ))
+/-- Materialize the dependent tuple before exposing its lookup function.
+Without a wrapper, compiled code can repeat construction at every index. -/
+@[macro_inline] def tabulate {n : Nat} {A : Fin n → Type} (f : (j : Fin n) → A j) : (j : Fin n) → A j :=
+  (build f).get
+where
+  build : {k : Nat} → {B : Fin k → Type} →
+      ((i : Fin k) → B i) → Thunk ((i : Fin k) → B i)
+    | 0, _, g => .pure g
+    | _+1, _, g => .pure (consArg (g 0) (build (fun i => g i.succ)).get)
 
-def pool : Nat → G.Pool
-  | 0 => fun _ => none
-  | n+1 => tabulate (G.step (pool n))
+theorem tabulate_eq {n : Nat} {A : Fin n → Type} (f : (i : Fin n) → A i) : tabulate f = f := by
+  induction n with
+  | zero => rfl
+  | succ _ ih => exact funext (Fin.cases rfl (congrFun (ih fun i => f i.succ)))
+
+/-- Share completed rounds, including failed searches in cyclic groups. -/
+@[macro_inline] def pool (n : Nat) : G.Pool := (rounds n).get
+where
+  rounds : Nat → Thunk G.Pool
+    | 0 => .pure fun _ => none
+    | k+1 => tabulate.build (G.step (rounds k).get)
+
+theorem pool_zero : G.pool 0 = (fun _ => none) := rfl
+
+theorem pool_succ (n : Nat) : G.pool (n+1) = G.step (G.pool n) :=
+  tabulate_eq _
 
 structure Checked where
   distinct : ∀ i j, H.head i = H.head j → i = j

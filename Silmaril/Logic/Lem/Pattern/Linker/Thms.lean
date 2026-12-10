@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Defs
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Thms
 import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Origin
 
 /-! # Recover pattern semantics from the common linker's judgments -/

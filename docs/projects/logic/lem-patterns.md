@@ -162,29 +162,70 @@ to other adapters. Inactive patterns with no supported lexical reservation
 are rejected. There is no default value for unproved coverage, even
 when a particular scrutinee would match.
 
-### Inferring parameters from a match
+### Inferring a type from all arms
 
-In [Basic_classes][comparisons], `boolCompare b1 b2` matches `(b1, b2)`
-against four Boolean rows. `orderingIsLess r` matches `r` against `LT`
-and a wildcard. Neither function has a signature. When no expected type
-is available, [`Linker.matchDomains?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
-looks for an immediate match under parentheses, blocks or a type
-annotation. It takes the first row yielding a complete type and distributes
-that type over names and products in the scrutinee. For example, matching
-`(y, x)` against `(GT, false)` suggests `bool` for `x` and `ordering` for
-`y`. Local names shadow unqualified constructors.
+With no `val` or source type annotations, the common linker can ask
+[`Linker.Constraints.propose`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Check.lean)
+for a scheme. This covers a match or `function` under leading parameters
+and a lambda with patterned parameters. For example, the last arm of
+[Lem's unsigned option comparison][mbCompare] constrains the type of
+`cmp` and the first three fix its result.
 
-`Linker.guided?` uses the proposal only when it determines every
-parameter. The ordinary pattern rule checks the original lambda, including
-linearity across all parameters. Its body still has to establish the
-first-match rule, coverage and a typing premise for every arm. No extra
-semantic assumption is needed. The search stops at intervening binders,
-does not combine partial type information from different rows and does
-not instantiate polymorphic constructors. Use a signature or parameter
-annotations for ambiguous cases. The [examples and rejection tests](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
-use the standard linker. A constrained comparison dispatches through
-two dictionaries on distinct carriers under two triple patterns. Removing
-a dictionary constraint or the `GT` arm makes the file fail to link.
+```lem
+let maybeCompare cmp x y = match (x,y) with
+  | (Nothing, Nothing) -> EQ
+  | (Nothing, Just _) -> LT
+  | (Just _, Nothing) -> GT
+  | (Just x', Just y') -> cmp x' y'
+end
+```
+
+The scheme is `('a -> 'b -> ordering) -> maybe 'a -> maybe 'b -> ordering`.
+The two payload types are independent. [The sum comparison][eiCompare]
+has four independent parameters, two for each payload comparator.
+
+The collector assigns fresh variables to each use of a visible ordinary
+constructor scheme. It handles nested applications, tuples, lists, cons,
+Boolean literals, aliases, variables and wildcards. Each row starts with
+the preceding locals and binds names only in its own body. The inputs
+share one type and the results share another. The inline checker's
+signature lookup also handles marked constructors and functions.
+Dictionary calls decline the proposal. The collector does not infer a
+source tuple arity for overload selection. Unsupported patterns or an
+unresolved body anywhere in the table decline the whole proposal.
+
+[Proofs for the joint constraints](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+apply to any `Solution` of the table and extra equations.
+`Table.original` preserves the ordered rows. `Solution.all_rows` gives
+Core typing and lowering of each original body in the proposed scope
+over ordinary signatures. `use_typed` does the same for the scrutinee
+when its equations are included. `specialize` covers every substitution
+into the exported scheme. With `visible`, agreement on the exported
+type determines every allocated variable (`determines`). Hidden type
+arguments cannot introduce extra parameters.
+
+Only a type passes through [`Hooks.propose`](lem-elaboration.md).
+The original definition must lower with the quantified variables rigid,
+all parameters used, all pattern views resolved and coverage proved.
+`Linker.standard_definition` gives the same first-match interpretation
+as for an explicitly signed definition. Principality of the unifier
+applies to the generated equations. Principality among all possible
+source lowerings remains open.
+
+Within an expression, `Constraints.inputHint` can recover a missing
+constructor instantiation from the bodies, and `resultHint` can infer
+a result from later arms when the first is ambiguous. Both preserve
+the rigid parameters of the enclosing definition. The composed checker
+rechecks the input and every arm. For a lambda without a signature,
+[`Linker.matchDomains?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+can also distribute a single complete monomorphic row type to parameters
+named in the scrutinee. This search stops at intervening binders.
+
+The [kernel example and rejection tests](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean)
+include an unsigned comparator on a triple and prove both outcomes
+for arbitrary pointed carriers. See the [constrained comparison](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
+for the separate class route. Removing a dictionary constraint or an
+arm needed for coverage makes that file fail to link.
 
 ## Checking expressions and definitions
 
@@ -272,8 +313,8 @@ and patterns. A clause group must have one name and arity. Its API takes the
 scope from the caller and supplies no recursive binding or termination
 proof. The example uses the repeated `let rec … and …` syntax without calls
 to the function being defined. Use the standard file hooks above for
-top-level destructuring. Generalization of unannotated patterned declarations
-and unrestricted inference through pattern binders remain open.
+top-level destructuring and unsigned functions. Unrestricted inference
+through pattern binders remains open.
 
 ## Try an overlapping match
 
@@ -553,6 +594,21 @@ Core erases a flat tuple and its right-associated encoding to the same
 product type. Agreement on these comparisons does not establish which
 instance will be selected when flat and nested instances give different answers.
 
+The [option and sum replay](../../../tests/lem/PatternComparisons.lean)
+selects the two original unsigned comparisons, their datatypes, target
+directives and `SetType` instances. It checks the four original
+[Either matches][eiPatterns] with a partially determined scrutinee.
+A separately linked client requires the two exact heterogeneous schemes.
+Its 27 assertions compare every pair of Boolean options and sums,
+reversing the order for the right payload, and two pairs with different
+payload types. The same client runs against the complete pinned OCaml
+library. The Silmaril slices import only Bool and Basic_classes. They
+exclude the full predicate model, equality instances and other definitions
+in Maybe and Either.
+
+[mbCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L69
+[eiCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L69
+[eiPatterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L79-L82
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
 [comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L489
 [tuples]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999

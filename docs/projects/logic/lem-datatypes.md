@@ -294,9 +294,9 @@ dependent indices, recursion under arrows or other nominal operators and
 open length constraints are rejected or outside the input grammar.
 
 The caller supplies name visibility, external carriers and any target
-representation laws. A name restriction on a nominal declaration is
-metadata. This checker does not apply its regular expression to later
-bindings. Formation uses a configurable nesting limit in `lowerType`.
+representation laws. The [coverage map](lem-coverage.md#variable-names-on-nominal-types-77)
+describes the admitted name sections. Formation uses a configurable
+nesting limit in `lowerType`.
 The carrier and operator laws do not certify the upstream parser, other
 declarations in a file or an external HOL backend.
 

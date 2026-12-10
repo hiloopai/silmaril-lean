@@ -159,26 +159,27 @@ ML
 )
 echo "Three simultaneous bindings agree through the standard file linker."
 
-# Replay selected Basic_classes definitions with the complete Bool file.
+# Replay selected declarations with the complete Bool file. Each client
+# then runs unchanged against the complete upstream OCaml library.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests
-lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternTuples.lean "$lem/library"
-
-# Run exactly the same client against the full upstream OCaml library.
-mkdir "$work/comparisons"
-lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternTuples.lean --client \
-  >"$work/comparisons/use.lem"
-(
-  cd "$work/comparisons"
-  LEMLIB="$lem/library" "$lem/bin/lem" -ocaml -hol -isa -wl ign -auxiliary_level all use.lem
-  test -s useAuxiliaryScript.sml && test -s UseAuxiliary.thy
-  lib="$lem/ocaml-lib/_build_zarith"
-  ocamlfind ocamlopt -package zarith -linkpkg -I "$lib" -I "$lib/num_impl_zarith" \
-    "$lib/extract.cmxa" use.ml useAuxiliary.ml -o compare
-  ./compare >results
-  awk '$1 == "assert" {print $2 ": ok"}' use.lem >expected
-  diff -u expected results
-)
-echo "All 98 comparison probes agree with the pinned OCaml implementation."
+for client in PatternTuples PatternComparisons; do
+  mkdir "$work/$client"
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "$lem/library"
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" --client \
+    >"$work/$client/use.lem"
+  (
+    cd "$work/$client"
+    LEMLIB="$lem/library" "$lem/bin/lem" -ocaml -hol -isa -wl ign -auxiliary_level all use.lem
+    test -s useAuxiliaryScript.sml && test -s UseAuxiliary.thy
+    lib="$lem/ocaml-lib/_build_zarith"
+    ocamlfind ocamlopt -package zarith -linkpkg -I "$lib" -I "$lib/num_impl_zarith" \
+      "$lib/extract.cmxa" use.ml useAuxiliary.ml -o compare
+    ./compare >results
+    awk '$1 == "assert" {print $2 ": ok"}' use.lem >expected
+    diff -u expected results
+    echo "All $(wc -l <expected) $client probes agree with the pinned OCaml implementation."
+  )
+done
 
 # Check that each negative example parsed and failed during type checking.
 lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternTuples.lean --conflicts "$work"

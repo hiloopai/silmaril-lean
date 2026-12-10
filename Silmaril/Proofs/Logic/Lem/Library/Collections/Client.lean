@@ -27,6 +27,19 @@ theorem lookup_realized (has : d.development.files.jobs.any (installs .lookup)) 
   obtain ⟨codec, source, rfl⟩ := Option.map_eq_some_iff.mp supplied
   exact ⟨codec, source, value⟩
 
+theorem read_eq (u : Shallow.Value d.development path Op.lookup.profile.lower)
+    (codec : d.prepared.results?.isSome)
+    (has : d.development.files.jobs.any (installs .lookup)) (key : u.key = Op.lookup.slot.key)
+    (δ : TyEnv 2) (ds : @Env 2 _ d.prepared.types δ (Op.lookup.profile.domains Ty.param))
+    (k : (δ 0).carrier) (m : Map.Table (δ 0).carrier (δ 1).carrier) :
+    read d u codec δ ds k m = m k := by
+  obtain ⟨c, found, value⟩ := lookup_realized d has
+  have selected : d.prepared.results?.get codec = c :=
+    Option.some.inj ((Option.some_get codec).trans found)
+  unfold read
+  dsimp only
+  erw [selected, value.shallow u key δ ds, Carriers.lookup_eq, Equiv.apply_symm_apply]
+
 theorem merge_eq (u : Shallow.Value d.development path Op.mapUnion.profile.lower)
     (has : d.development.files.jobs.any (installs .mapUnion)) (key : u.key = Op.mapUnion.slot.key)
     (δ : TyEnv 2) (ds : @Env 2 _ d.prepared.types δ (Op.mapUnion.profile.domains Ty.param))

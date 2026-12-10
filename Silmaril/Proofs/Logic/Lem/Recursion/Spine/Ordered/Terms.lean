@@ -68,10 +68,58 @@ theorem constant_eval (pos : Focus a t) (u : Term F (one t) t) (N : Model (F.sum
     (constant pos u).value N δ xs = u.eval (N.reduct Hom.left) δ ((emptyEnv δ).push (N _ (.inr .fresh) δ)) := by
   cases xs <;> simp only [Arms.value, constant, weaken_eval, Term.value, bindSelf_eval] <;> rfl
 
-theorem valid_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t)
+private theorem pull_push {d l} {Γ : Ctx n d} {Δ : Ctx n l}
+    (r : Ren Γ Δ) (δ : TyEnv n) (ρ : Env δ Δ) (v : Val δ b) :
+    (r.push b).pull (ρ.push v) = (r.pull ρ).push v := by
+  funext i
+  exact Fin.cases rfl (fun _ => rfl) i
+
+private theorem pull_empty (δ : TyEnv n) (ρ : Env δ (one b)) :
+    (Directives.Inline.shift Fin.elim0 b).pull ρ = emptyEnv δ :=
+  funext fun i => i.elim0
+
+private def largeEnv (δ : TyEnv n) (f : Val δ t) (x y : Val δ a) (ys : List (Val δ a)) : Env δ (fullCtx a t) :=
+  (((((emptyEnv δ).push (a := .list a) (y :: ys)).push f).push x).push y).push ys
+
+private theorem long_eval {v : Elaboration.Frame} (c : Long v a t)
+    (M : Model v.frag) (ok : Constructor c.op.sym M) (δ : TyEnv n)
+    (f : Val δ t) (x y : Val δ a) (ys : List (Val δ a)) :
+    c.reduced.eval M δ (largeEnv δ f x y ys) =
+      (rename (insertTail a t) c.source).eval M δ (largeEnv δ f x y ys) := by
+  apply Eq.symm
+  apply c.same I M δ
+  change M Cons.scheme c.op.sym (fun _ => a.denote δ) y ys = y :: ys
+  erw [ok]
+  rfl
+
+private theorem nested_eval (N : Model (F.sum (decl (unary a b))))
+    (hd : N.reduct (data.comp Hom.left) = Data.model) (hl : N.reduct (lists.comp Hom.left) = Lists.model)
+    (z : Term F (one (unary a b)) (unary a b)) (s : Term F (one (unary a b)) (.arr a (unary a b)))
+    (c : Term F (longCtx a (unary a b)) (unary a b)) (r : Term F (fullCtx a (unary a b)) (unary a b))
+    (δ : TyEnv n) (xs : List (Val δ a))
+    (eq : ∀ f x y ys, r.eval (N.reduct Hom.left) δ (largeEnv δ f x y ys) =
+      (rename (insertTail a _) c).eval (N.reduct Hom.left) δ (largeEnv δ f x y ys)) :
+    (nested data lists z s r).value N δ xs xs = nestedValue N δ z s c xs := by
+  cases xs with
+  | nil => exact congrFun (bindSelf_eval z N δ (emptyEnv δ)) []
+  | cons x xs =>
+    simp only [nested, Arms.value, Term.eval]
+    erw [inspect_eval _ _ N hd hl]
+    cases xs with
+    | nil =>
+      simp only [supply_eval, eval_rename, pull_push, pull_empty]
+      rfl
+    | cons y ys =>
+      simp only [supply_eval, Term.eval]
+      change r.eval _ δ (largeEnv δ (N _ (.inr .fresh) δ) x y ys) (x :: y :: ys) = _
+      rw [eq]
+      simp only [insertTail, eval_rename, largeEnv, nestedValue]
+      erw [pull_push, pull_push, pull_push, pull_push, pull_empty]
+
+theorem original_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t)
     (N : Model (v.frag.sum (decl t)))
     (hd : N.reduct (v.data.comp Hom.left) = Data.model) (hl : N.reduct (v.lists.comp Hom.left) = Lists.model) :
-    k.arms.Valid N ↔ k.Equations N := by
+    k.original.Valid N ↔ k.Equations N := by
   cases k with
   | whole pos e h u =>
     change (∀ δ xs, pos.At xs _ ((constant pos u).value N δ xs)) ↔ _
@@ -81,5 +129,22 @@ theorem valid_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t
     change (∀ δ xs, N _ (.inr .fresh) δ xs = (paired _ _ z w c).value N δ xs xs) ↔ _
     exact ⟨fun h δ xs ys => (congrFun (h δ xs) ys).trans (pair_eval _ _ N hd hl z w c δ xs ys),
       fun h δ xs => funext fun ys => (h δ xs ys).trans (pair_eval _ _ N hd hl z w c δ xs ys).symm⟩
+
+  | nested d z u c =>
+    change (∀ δ xs, N _ (.inr .fresh) δ xs = (nested _ _ z u _).value N δ xs xs) ↔ _
+    have h := fun δ xs => nested_eval _ _ N hd hl z u c.source (rename (insertTail _ _) c.source)
+      δ xs (fun _ _ _ _ => rfl)
+    exact ⟨fun ok δ xs => (ok δ xs).trans (h δ xs), fun ok δ xs => (ok δ xs).trans (h δ xs).symm⟩
+
+theorem valid_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t)
+    (N : Model (v.frag.sum (decl t)))
+    (hd : N.reduct (v.data.comp Hom.left) = Data.model) (hl : N.reduct (v.lists.comp Hom.left) = Lists.model)
+    (law : k.Laws (N.reduct Hom.left)) : k.arms.Valid N ↔ k.Equations N := by
+  have orig := original_iff k N hd hl
+  cases k with
+  | whole | pair => exact orig
+  | nested d z u c =>
+    have h := fun δ xs => nested_eval _ _ N hd hl z u c.source c.reduced δ xs (long_eval c _ law δ)
+    exact ⟨fun ok δ xs => (ok δ xs).trans (h δ xs), fun ok δ xs => (ok δ xs).trans (h δ xs).symm⟩
 
 end Silmaril.Logic.Lem.Recursion.Spine.Ordered.Proofs

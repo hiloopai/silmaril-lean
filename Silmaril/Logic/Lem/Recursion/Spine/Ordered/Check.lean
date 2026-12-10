@@ -65,6 +65,41 @@ def checkPair (go : Elaboration.Recur w s.visible ps) (d : PairShape s src) (a b
       simp [Template.premises, he]
       rintro _ (rfl | rfl | rfl) <;> first | exact c.lowers | exact z.lowers | exact u.lowers⟩
 
+def nestedShape (w : World) (s : Scope) (src : Source.Binding) : Check (NestedShape s src) := do
+  let span := src.body.span
+  match fn : src.head, tree : src.body.val with
+  | .function f [l], .cases (some e) [(p, single), (q, more), (z, empty)] =>
+    if w.rules.any (fun rule => rule.reserved s.visible e.val) then
+      reject span "reserved expression in recursive match"
+    match hp : p.val, hq : q.val, hz : z.val with
+    | .list [u], .cons i k, .list [] =>
+      match hk : k.val with
+      | .cons j ys =>
+        match hx : param i, hy : param j, ht : param ys with
+        | some x, some y, some tl =>
+          if ok : ident e = param l ∧ Binders s (Source.name src) [l, u] ∧ Binders s (Source.name src) [l, i, j, ys] then
+            return ⟨l, u, x, y, tl, single, more, empty,
+              ⟨f, e, p, q, z, i, j, k, ys, fn, tree, ok.1, hp, hq, hk, hz, hx, hy, ht, ok.2⟩⟩
+          else reject span "expected a list parameter and distinct variable binders"
+        | _, _, _ => reject span "expected two variable heads and a tail"
+      | _ => reject span "expected two cons patterns in the second row"
+    | _, _, _ => reject span "expected singleton, two or more, then empty"
+  | _, _ => reject span "expected an exhaustive three-row list match"
+
+def checkNested (go : Elaboration.Recur w s.visible ps) (d : NestedShape s src) (a r : Ty ps.length) :
+    Check (Checked w s src ps (unary a r)) := do
+  let span := src.body.span
+  let t := unary a r
+  let fn := Source.name src
+  let u ← Elaboration.requireType span (.arr a t) (← go [fn] (one t) d.short (some (.arr a t)))
+  let c ← Elaboration.requireType span t (← go d.locals (longCtx a t) (d.rhs d.more) (some t))
+  let z ← Elaboration.requireType span t (← go [fn] (one t) (d.rhs d.empty) (some t))
+  let some op := scopedCons? w | reject span "cannot certify the saved List.(::) constructor"
+  let v := replaceTail w.symbolEq (rebuilt op.sym a t) (.var 4) (Indreln.Binders.rename (insertTail a t) c.term)
+  return ⟨a, .nested d z.term u.term ⟨op, c.term, v.val, v.property⟩, by
+    simp [Template.premises]
+    rintro _ (rfl | rfl | rfl) <;> first | exact u.lowers | exact c.lowers | exact z.lowers⟩
+
 def firstList {n : Nat} : (t : Ty n) → Option (Σ a, Focus a t)
   | .arr (.list a) r => some ⟨a, .here r⟩
   | .arr b r => (firstList r).map fun ⟨a, p⟩ => ⟨a, .next b p⟩
@@ -75,17 +110,23 @@ whole RHS will have to pass the recursion-free check on the base. -/
 def handles (src : Source.Binding) : Bool :=
   match src.body.val with
   | .cases (some ⟨_, .tuple _⟩) _ => true
+  | .cases (some _) ((⟨_, .list [_]⟩, _) :: _) => true
   | .cases .. => false
   | _ => true
 
 def checkTemplate (src : Source.Binding) (go : Elaboration.Recur w s.visible ps) (t : Ty ps.length) :
     Check (Checked w s src ps t) := do
   match src.body.val with
-  | .cases .. =>
+  | .cases (some ⟨_, .tuple _⟩) _ =>
     let d ← pairShape w s src
     match h : t with
     | .arr (.list a) (.arr (.list b) r) => h.symm ▸ checkPair go d a b r
     | _ => reject src.body.span "expected two list domains"
+  | .cases .. =>
+    let d ← nestedShape w s src
+    match h : t with
+    | .arr (.list a) r => h.symm ▸ checkNested go d a r
+    | _ => reject src.body.span "expected a list domain"
   | _ =>
     let some ⟨a, pos⟩ := firstList t | reject src.body.span "expected a list domain"
     match h : Elaboration.bindingRhs src with

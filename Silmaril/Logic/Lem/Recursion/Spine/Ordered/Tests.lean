@@ -3,7 +3,7 @@ module
 import Silmaril.Logic.Lem.Recursion.Source.StandardTests
 meta import Silmaril.Logic.Lem.Recursion.Source.StandardTests
 
-/-! # Paired recursion and a recursion-free wrapper in the standard linker -/
+/-! # Ordered list matches and a recursion-free wrapper in the standard linker -/
 
 namespace Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests
 
@@ -21,6 +21,16 @@ declare isabelle target_rep function zip = `List.zip`
 declare {ocaml;hol} rename function zip = list_combine"
 
 private def extra := "open import List Assert_extra
+val last : forall 'a. list 'a -> 'a
+let rec last l = match l with | [x] -> x | x1::x2::xs -> last (x2 :: xs) | [] -> failwith \"List_extra.last of empty list\" end
+declare compile_message last = \"last is only defined on non-empty list and should therefore be avoided. Use matching instead and handle the empty case explicitly.\"
+declare hol      target_rep function last = `LAST`
+declare isabelle target_rep function last = `List.last`
+val init : forall 'a. list 'a -> list 'a
+let rec init l = match l with | [x] -> [] | x1::x2::xs -> x1::(init (x2::xs)) | [] -> failwith \"List_extra.init of empty list\" end
+declare compile_message init = \"init is only defined on non-empty list and should therefore be avoided. Use matching instead and handle the empty case explicitly.\"
+declare hol      target_rep function init = `FRONT`
+declare isabelle target_rep function init = `List.butlast`
 val zipSameLength : forall 'a 'b. list 'a -> list 'b -> list ('a * 'b)
 let rec zipSameLength l1 l2 = match (l1, l2) with
   | (x :: xs, y :: ys) -> (x, y) :: zipSameLength xs ys
@@ -28,6 +38,7 @@ let rec zipSameLength l1 l2 = match (l1, l2) with
   | _ -> failwith \"List_extra.zipSameLength of different length lists\"
 end
 declare termination_argument zipSameLength = automatic
+declare compile_message zipSameLength = \"zipSameLength is undefined if the two lists have different lengths\"
 declare hol target_rep function zipSameLength l1 l2 = `ZIP` (l1, l2)"
 
 private def splitSrc := "val splitAtAcc : forall 'a. list 'a -> nat -> list 'a -> (list 'a * list 'a)
@@ -63,7 +74,14 @@ let mismatch = zipSameLength xs ys
 let a = splitAt 0 xs
 let b = splitAt 2 xs
 let c = splitAt 9 xs
-let d = splitAtAcc [false; true] 1 xs"
+let d = splitAtAcc [false; true] 1 xs
+let rest = init xs
+let e = init ([] : list bool)
+let one = init [true]
+assert empty : last ([] : list bool)
+assert singleton : last [true]
+assert several : last xs
+assert shorter : last (init xs)"
 
 private def sources (ls ext : String) : Sources :=
   [("client.lem", client), ("list_extra.lem", ext), ("list.lem", "open import Num\n" ++ ls),
@@ -83,7 +101,11 @@ private def run (t : Surface.Target) : Check Bool :=
     let (b : List Bool × List Bool) ← read "b" (.prod l l)
     let (c : List Bool × List Bool) ← read "c" (.prod l l)
     let (d : List Bool × List Bool) ← read "d" (.prod l l)
-    return pairs == [(true, [false]), (false, [true])] && exact == pairs && mismatch == pairs &&
+    let (rest : List Bool) ← read "rest" l
+    let (e : List Bool) ← read "e" l
+    let (one : List Bool) ← read "one" l
+    return rest == [true, false] && e == [] && one == [] &&
+      src.development.claims.map (·.run) == [false, true, true, false] && pairs == [(true, [false]), (false, [true])] && exact == pairs && mismatch == pairs &&
       a == ([], [true, false, true]) && b == ([true, false], [true]) && c == ([true, false, true], []) &&
       d == ([true, false, true], [false, true])
 
@@ -129,5 +151,43 @@ private def rejects (ls why : String) : Bool :=
 #guard rejects "val loop : forall 'a. list 'a -> list 'a
 let rec loop xs = loop xs
 declare termination_argument loop = automatic" "decrease"
+
+private def endRow := "val endValue : list bool -> bool
+let rec endValue l = match l with
+  | [x] -> x
+  | x1::x2::xs -> if x1 then endValue (x2 :: xs) else false
+  | [] -> true
+end"
+private def consSpec := "val (::) : forall 'a. 'a -> list 'a -> list 'a\n"
+private def endSrc := consSpec ++ endRow
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ((Lem.Standard.linkSources t [("list.lem", endSrc ++ "
+    assert base : endValue []
+    assert yes : endValue [true; true]
+    assert no : endValue [true; false; true]")]).map fun d => d.development.claims.map (·.run)).toOption
+      == some [true, true, false]
+
+#guard rejects (endSrc.replace "x2 :: xs" "x1 :: xs") "decrease"
+#guard rejects (endSrc.replace "x2 :: xs" "x2 :: l") "decrease"
+#guard rejects (endSrc.replace "endValue (x2 :: xs)" "(let xs = l in endValue (x2 :: xs))") "decrease"
+#guard rejects (endSrc.replace "[x] -> x" "[x] -> endValue l") "decrease"
+#guard rejects (endSrc.replace "x1::x2::xs" "x1::x1::xs") "distinct"
+
+-- The canonical constructor exists, but the local import masks it.
+private def shadowed : Sources :=
+  [("list.lem", consSpec), ("other.lem", consSpec ++ "let (::) x xs = xs"),
+   ("client.lem", "open import List\nopen import Other\n" ++ endRow)]
+
+#guard match Lem.Standard.linkSources .hol shadowed with
+  | .error e => e.message.contains "decrease"
+  | .ok _ => false
+
+-- Even an exact canonical key and scheme do not certify a bad saved body.
+private def wrong : Elaboration.World :=
+  (Elaboration.World.start {target := .hol} Core.TypeModel.unit).extend
+    Cons.key Cons.scheme (.lam (.lam (.var 0)))
+
+#guard (scopedCons? wrong).isNone
 
 end Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests

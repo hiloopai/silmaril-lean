@@ -209,6 +209,8 @@ def hooksWith (i : Component (rulesWith P target D) r D)
       return Installation.step v.extension hr cs rule
         (by simpa only [cs, List.forall_mem_singleton, DeclPremise.Lowered, Justified] using v.checked)
   expression w hr hd := expressionHook i hr hd (evidence w hr hd)
+  propose w hr hd ns e :=
+    Constraints.propose (P.resolver (evidence w hr hd) (imports i hr hd) ns []) ns e
 
 def adapter (target : Surface.Target) (D : TypeModel) : Adapter (rules target D) D :=
   fun _ i => hooksWith i (fun _ _ _ => ())

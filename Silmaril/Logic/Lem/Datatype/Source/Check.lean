@@ -20,14 +20,16 @@ private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
     | reject span s!"duplicate type {x}"
   let .isTrue ps := (inferInstance : Decidable (p.types.Nodup ∧ p.lengths.Nodup))
     | reject span s!"duplicate parameter in {x}"
-  let fresh : Fresh path E d := ⟨unused, ps.1, ps.2⟩
-  if let some (key, _) := d.nameSection then
-    if key.val != "name" then reject key.span "expected a name restriction"
+  let .isTrue names := (inferInstance : Decidable (Unrestricted d)) | do
+    if let some (key, _) := d.nameSection then
+      if key.val != "name" then reject key.span "expected a name restriction"
+    if d.body matches .abbrev _ then reject span "name restriction on a type abbreviation"
+    reject span "unsupported variable name restriction"
+  let fresh : Fresh path E d := ⟨unused, ps.1, ps.2, names⟩
   let nominal := E.bind path x (p.nominal path x)
   match e : d.body with
   | .opaque => return ⟨E.external path x p, .opaque fresh e⟩
   | .abbrev rhs =>
-    if d.nameSection.isSome then reject span "name restriction on a type abbreviation"
     let ⟨t, ht⟩ ← lowerType E p rhs
     return ⟨E.bind path x ⟨p, t⟩, .abbrev fresh e ht⟩
   | .record fs =>
