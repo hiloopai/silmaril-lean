@@ -11,6 +11,10 @@ namespace Silmaril.Logic.Lem.Inference
 
 variable {H : Type} {ar : H → Nat} {cs : Equations ar} {σ τ μ : Subst ar}
 
+theorem Mono.mem_vars_con {h : H} {ts : Fin (ar h) → Mono ar} {x : Nat} :
+    x ∈ (Mono.con h ts).vars ↔ ∃ i, x ∈ (ts i).vars :=
+  Unify.Proofs.mem_con
+
 @[simp] theorem Mono.subst_id (t : Mono ar) : t.subst Mono.var = t :=
   Unify.Proofs.subst_id t
 

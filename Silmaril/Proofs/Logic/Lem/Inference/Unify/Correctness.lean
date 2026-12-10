@@ -17,7 +17,7 @@ theorem subst_seq (t : Mono ar) (σ τ : Subst ar) :
     t.subst (σ.seq τ) = (t.subst σ).subst τ := by
   induction t <;> simp [Mono.subst, Subst.seq, *]
 
-private theorem mem_con {h : H} {ts : Fin (ar h) → Mono ar} :
+theorem mem_con {h : H} {ts : Fin (ar h) → Mono ar} :
     x ∈ (Mono.con h ts).vars ↔ ∃ i, x ∈ (ts i).vars := by
   simp [Mono.vars, List.mem_flatten, List.mem_ofFn]
   grind
