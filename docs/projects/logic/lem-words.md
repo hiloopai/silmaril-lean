@@ -67,7 +67,18 @@ use it only at instances of that dimension.
 
 ## Linking source files
 
-Use `adapter b P base` with `P.types base` or `adapterAt b P kept` on a
+[Standard](lem-standard.md) installs the word policy and the Size hook
+on its prepared carriers. Import
+`Silmaril.Logic.Lem.Library.Word.StandardValues` for `standard_values`.
+Given a linked source development, its specification job and the scoped
+catalogue lookup, the theorem recovers **one symbol** in the final
+table and proves its value at every type substitution in both induced
+target models. The operation is the one selected for the source
+development. Changing the source target can change the operation.
+`Standard.Linked.named_targets` relates a named claim's observed
+Boolean to its entailment in both induced institutions.
+
+For a smaller policy use `adapter b P base` with `P.types base` or `adapterAt b P kept` on a
 prepared table. `kept : P.Realizes D` concerns type operators only.
 `Profile.realizes_types` supplies it on the initial table. The adapter
 composes by `Elaboration.Adapter.combine`. Put it before a generic directive
@@ -132,15 +143,20 @@ projection by changing just the instance's numeral.
 With a checkout of Lem at the revision linked above, run
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
+  +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests
 lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
 ```
 
 The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
-the complete Bool, Num, Maybe, Word and Machine_word files. It checks the names, literal
-Size instances and representations of all 312 sizes. It then selects
-declarations, narrows the ordinary imports to Bool and Num, keeps one index
-(`ty8`), and links original declarations with three clients. This exercises
+eight complete files including all 535 declarations of Word and all
+1,492 of Machine_word. It checks the names, literal Size instances and
+representations of all 312 sizes. The first slice narrows the ordinary
+imports to Bool, Maybe and Num, keeps one index (`ty8`), and links
+original declarations with three clients through `Standard.linkFiles`.
+Both word carriers are present. The test recovers the byte 255 from
+the linked client and reads it through `Shapes.machine` as a sequence
+of length eight with negative sign and empty prefix. This slice exercises
 14 Word operations and 41 HOL4 or 39 Isabelle Machine_word externals,
 the size and conversion wrappers and the word numeral instance.
 Isabelle selects the ordinary placeholder definition of `wordToHex`.
@@ -168,6 +184,26 @@ or semantic agreement is required of the caller. The second replay slice
 uses the original datatype declarations and a constructor and pattern client.
 It recovers finite, unbounded and zero-length payloads, including redundant
 sign bits. Structural equality keeps those distinctions.
+
+The third slice runs the original `bitSeqFromBoolList`, `cleanBitSeq`,
+`bitSeqNot` and `bitSeqArithmeticShiftRight` bodies through Standard.
+Complement and arithmetic shift use the release's instance bodies.
+The client compares the option tag and payload for every Boolean list
+through length three. It checks both signs, five length tags
+(unbounded, 0, 1, 3 and 5) and shift counts 0, 1, 2 and 7. This
+gives 150 raw sequences per target. The comparisons use structural
+equality after reading the allocated constructor fields.
+
+This slice restricts [Basic_classes.Ord](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L142)
+and its natural-number instance to their four Boolean methods. For the
+[List dependencies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem),
+it supplies the missing signature of `dest_init_aux`, removes the unused
+`rec` marker from the `splitAt` wrapper, and keeps the ordinary bodies
+without target-specific inline replacements and printer directives.
+The checker validates the bodies, including descent in the recursive
+list helpers. No Word bodies are rewritten. These comparisons are
+finite regressions. A general correspondence proof for the compiled
+bodies is still open.
 
 The reference functions in `BitSeq` give the equations of the Lem
 definitions independently of the linker. They do not replace source
