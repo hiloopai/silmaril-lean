@@ -105,7 +105,8 @@ It can select values and claims from any of the three source linkers.
 | `lem_after% imports files hooks` | Continue from checked source imports under the same rules and carriers. The source index concatenates both batches. |
 | `lem_export% b path scheme` | A `Value` with public resolution, canonical key and world lookup at exactly this scheme. |
 | `lem_at% v [A, B, …]` | Apply the designated runtime to the symbol at these `HOL.Pointed` carriers, in parameter order. |
-| `lem_claim% b key` | A `NamedClaim` with proof of lookup. Its `.Holds` is a separate proposition. |
+| `lem_claim% b key` | A concrete `NamedClaim` with proof of lookup. Its `.Holds` is a separate proposition. |
+| `lem_goal% b key` | A `NamedObligation` from the complete list. Its `.Holds` universally closes the Core sentence. |
 
 Here `b` is the `.development` of the selected source linker. The public
 resolver handles module and value aliases. Each path component is a string,
@@ -120,6 +121,67 @@ Then `lem_at% v [⟨Nat, 0⟩]` has type `Nat → Nat`. The type argument
 supplies a carrier and a point. Lean checks arity and the function type.
 For already constructed Core terms, [`lem_value%` and `lem_app%`][core]
 remain available.
+
+## Polymorphic claims
+
+Use `lem_goal%` for a claim with type parameters or when its form is
+unknown. The [standard example][standard-examples] proves a nested
+theorem and refutes an annotated assertion. The [manual client][manual]
+links this unedited theorem from [§6.4][lem-manual].
+
+```lem
+theorem append_empty: forall l. l ++ [] = l
+```
+
+The client imports the recursive list equations and locally binds `(=)`
+to the Basic_classes structural comparison. It explicitly combines the
+recursion and comparison adapters with full classical predicate
+quantification. This interpretation supplies equality even on carriers
+without an executable equality test. The client proves the interpretation
+of the exact imported symbols by kernel conversion and the structural
+comparison law. It makes no assumption about an arbitrary Eq dictionary.
+
+```lean
+def goal := lem_goal% linked.development ["Manual", "append_empty"]
+
+theorem append_empty : goal.Holds := by
+  lem_show ∀ (δ : TyEnv 1) (ρ : Fin 1 → List (δ 0).carrier),
+    cmp ⟨List (δ 0).carrier, []⟩ (append δ (ρ 0) []) (ρ 0) = true
+  intro δ ρ
+  rw [cmp_iff, append_eq, List.append_nil]
+```
+
+`lem_show` submits the proposed restatement to the kernel by reflexivity.
+Here `δ 0` is an arbitrary pointed carrier and `ρ 0` is the list
+bound to `l`. The example derives `append_eq` from the two ML equations.
+It also checks a lemma that is true when the result carrier is `Unit`
+and refutes it with the Boolean identity function.
+
+* `Build.obligations_eq` accounts for every selected claim job in order.
+  `Build.claimed` and `NamedObligation.origin` relate the complete list
+  to active source declarations. `Build.claims_eq` identifies the
+  concrete subset used by `lem_claim%`. `Claim.obligation_sentence`
+  and `Development.concrete_iff` recover its original sentence and truth.
+* In [claim checking][claim-check], a rigid annotation name has one slot
+  per claim in order of first occurrence. The whole Boolean expression
+  must check at those parameters. For an unannotated theorem or lemma
+  with a leading unrestricted `forall`, the solver can infer parameters
+  visible in the domains of distinct names. The [certificate][closure]
+  retains source order, resolution and domain inference. The matrix
+  must lower at those rigid domains. Inspect `goal.claim.body.params`
+  and `.locals` for the two lists.
+* This inference requires an annotation-free resolvable matrix and
+  rejects ambiguous hidden instances. Monomorphic quantifiers,
+  existentials, restricted binders and expressions requiring adapters
+  remain subject to the ordinary expression policy. There is no general
+  inference across arbitrary nested quantifiers or class constraints.
+* `Development.obligation_origin` preserves satisfaction in the original
+  runtime. `adapted_sentence` identifies universal truth with validity
+  under the pinned contract. `closed_sentence` also varies the nominal
+  interpretation. `obligation_target_iff` transfers proofs and refutations
+  through a corridor with model expansion. The manual client uses the
+  existing HOL4 family expansion with a symbol supply and the Isabelle
+  expansion. These are semantic results for the translated development.
 
 ## What the proofs establish
 
@@ -190,8 +252,8 @@ imports read no ambient files. The examples exercise small batches with
 default heartbeat and recursion limits.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples
-for part in Defs Notation Thms Examples Standard StandardExamples; do
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.Manual
+for part in Defs Notation Thms Examples Standard StandardExamples Manual; do
   lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
 done
 ```
@@ -211,3 +273,7 @@ done
 [development]: ../../../Silmaril/Logic/Lem/Development/Source/Thms.lean
 [standard-thms]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [continuation]: ../../../Silmaril/Logic/Lem/Development/Continuation/Thms.lean
+[manual]: ../../../Silmaril/Logic/Lem/Shallow/Manual.lean
+[lem-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
+[closure]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Claims.lean
+[claim-check]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean
