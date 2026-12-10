@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Extra.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -273,10 +273,40 @@ a separate client, and rejects changes to the candidate, append,
 reverse, reversePartition and drop. Its splitAt returns the input
 and its reversal to distinguish the two projections. This variant
 tests the general projection result. It does not stand for the
-numeric splitAtAcc in the library. The Isabelle null proof above
-remains a separate supplied certificate.
+numeric splitAtAcc in the library. For Isabelle null, the proof above
+is independent of automatic verification.
 
 [inline-tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Tests.lean
 [verify]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Thms.lean
 [cmp]: ../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean
 [binary]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Spine/Thms.lean
+
+### Automatic empty-list test
+
+[Check.nullAt][nullAt] needs additional information at the directive
+site. Supply `w`, the [pattern and full quantifier inclusions][imports],
+candidate factory keys from `info.context.factories.map Prod.fst`, and
+the key, signature, symbol, lookup proof and checked right side from
+the directive linker. Both primitive families must support the relevant
+symbol comparisons in this world.
+
+The checker compares the saved null cases with the ordinary empty-list
+pattern test and the saved structural equality with the existing Leibniz
+body. The candidate must compare its argument with the standard empty
+list. It can use the structural symbol directly or the first projection
+of an instance factory at the list carrier. In the latter case the
+checker compares the stored factory with both methods in declaration
+order. The second method is never evaluated. Guessing a factory key
+cannot establish any equation.
+
+The [kernel checks][nullTest] use the linked default instance and
+the same parsed replacement as the independent certificate. Removing
+the factory hints or changing the parsed operator to inequality
+prevents certification. The policy must supply a full predicate
+interpretation even though checking never runs the universal quantifier.
+This is a site-local callback. Standard's selection of the callback
+and its full predicate policy are separate from the equation proof.
+
+[nullAt]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Thms.lean
+[imports]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Defs.lean
+[nullTest]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Null/Tests.lean
