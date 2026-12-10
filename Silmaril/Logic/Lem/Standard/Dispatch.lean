@@ -63,18 +63,33 @@ theorem numberAt_eq {D E : TypeModel} (h : D = E) (e : Library.Numbers.Op D) :
 
 /-- Use the published operation lists. Allocation of the opaque word heads
 belongs to the datatype pass, so this catalogue makes no type proposals. -/
-def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue p.types :=
+def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue (Library.Numbers.Rational.types p.types) :=
   { target := t, opaqueNames := []
-    operations := List.map (numberAt p.realTypes) ((p.reals?.map (fun model => (model p.types).val)).getD [] ++ match t with
-      | .hol => (Library.Numbers.Rational.catalogue holNumbers (0 : Rat) (realBase p.types)).operations
-      | .isabelle => (Library.Numbers.Rational.catalogue .isabelle () (realBase p.types)).operations
-      | _ => []) }
+    operations := (match t with
+      | .hol => (Library.Numbers.Rational.catalogue holNumbers (0 : Rat) p.types).operations
+      | .isabelle => (Library.Numbers.Rational.catalogue .isabelle () p.types).operations
+      | _ => []) ++
+      List.map (numberAt (p.realTypes.trans p.rationals.eq_types.symm))
+        ((p.reals?.map (fun model => (model p.types).val)).getD []) }
+
+/-- Transport each primitive before building the runtime basis. This
+keeps projections reducible even when the tables agree only extensionally. -/
+def numbersAt {D E : TypeModel} (h : D = E) (c : Library.Numbers.Catalogue D) : Library.Numbers.Catalogue E :=
+  ⟨c.target, c.opaqueNames, c.operations.map (numberAt h)⟩
+
+theorem numbersAt_rules {D E : TypeModel} (h : D = E) (c : Library.Numbers.Catalogue D) :
+    (numbersAt h c).rules = c.rules := by
+  cases h
+  have idOp : numberAt (rfl : D = D) = id := funext (numberAt_eq rfl)
+  simp only [numbersAt, idOp, List.map_id]
+
+def Prepared.numberRules (p : Prepared t) := (numbersAt p.rationals.eq_types p.numbers).rules
 
 /-- A missing real interpretation cannot turn an external number
 specification into a user definition or a type-only import. -/
-def Prepared.numberAdapter (p : Prepared t) : Adapter p.numbers.rules p.types :=
+def Prepared.numberAdapter (p : Prepared t) : Adapter p.numberRules p.types :=
   fun r i =>
-    let hooks := p.numbers.adapter r i
+    let hooks := (numbersAt p.rationals.eq_types p.numbers).adapter r i
     { hooks with plan := fun target s d =>
       if s.path == ["Num"] then
         match d.val with
@@ -244,8 +259,8 @@ This presentation keeps those judgments stable as catalogues grow. -/
 abbrev Prepared.externalRules (p : Prepared t) : Rules :=
   { p.libraryRules with
     Note := p.catalogues.Note
-    expression := p.numbers.rules.expression
-    step := p.numbers.rules.step
+    expression := p.numberRules.expression
+    step := p.numberRules.step
     declarationStep := fun _ _ _ _ _ _ => False
     declaration w s d pub v :=
       if d.val matches .value .. then False else p.catalogues.declaration w s d pub v }
@@ -253,6 +268,6 @@ abbrev Prepared.externalRules (p : Prepared t) : Rules :=
 /-- Imports and qualified calls share a stable boundary with structural
 syntax. Only a free global or a named family can originate here. -/
 def Prepared.importRules (p : Prepared t) :=
-  (p.numbers.rules.union p.externalRules rfl).union (Numeric.Adapter.Constrained.rules t p.types) rfl
+  (p.numberRules.union p.externalRules rfl).union (Numeric.Adapter.Constrained.rules t p.types) rfl
 
 end Silmaril.Logic.Lem.Standard

@@ -71,11 +71,11 @@ def Prepared.importPart (p : Prepared t) : Component p.importRules p.rules p.typ
 
 def Prepared.qualifiedPart (p : Prepared t) :
     Component (Numeric.Adapter.Constrained.rules t p.types) p.rules p.types :=
-  (Component.right (a := p.numbers.rules.union p.externalRules rfl)
+  (Component.right (a := p.numberRules.union p.externalRules rfl)
     (b := Numeric.Adapter.Constrained.rules t p.types) rfl).trans p.importPart
 
-def Prepared.externalPart (p : Prepared t) : Component (p.numbers.rules.union p.externalRules rfl) p.rules p.types :=
-  (Component.left (a := p.numbers.rules.union p.externalRules rfl)
+def Prepared.externalPart (p : Prepared t) : Component (p.numberRules.union p.externalRules rfl) p.rules p.types :=
+  (Component.left (a := p.numberRules.union p.externalRules rfl)
     (b := Numeric.Adapter.Constrained.rules t p.types) rfl).trans p.importPart
 
 def Prepared.expressionPart (p : Prepared t) : Component (p.coreRules.union p.termRules rfl) p.rules p.types :=
@@ -114,7 +114,7 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
       · exact Empty.elim e
       · exact Empty.elim e
       · rfl⟩ }
-  (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans p.externalPart
+  (j.trans (Component.right (a := p.numberRules) (b := p.externalRules) rfl)).trans p.externalPart
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -156,8 +156,8 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let inventory := p.classes.trans i
     let qualified := Numeric.Adapter.Constrained.hooks (p.numericPart.trans i)
       inventory (p.qualifiedPart.trans i) p.vectors.symm
-    let numPart : Component p.numbers.rules p.rules p.types :=
-      (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans p.externalPart
+    let numPart : Component p.numberRules p.rules p.types :=
+      (Component.left (a := p.numberRules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let catalogues := p.cataloguePart.trans i

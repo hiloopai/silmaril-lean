@@ -141,7 +141,10 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   creating callable symbols. `Prepared.realTypes` identifies the numeric
   catalogue's carriers with the prepared table. `numberAt_eq` proves
   that moving a value and its observation separately performs the exact
-  transport of the operation. Keys and schemes remain reducible.
+  transport of the operation. `numbersAt_rules` identifies the runtime
+  policy with the original catalogue policy. The existing rational,
+  integer and string entries keep their positions and types.
+  Keys and schemes remain reducible.
 - [Machine_word](lem-words.md) selects the first canonical opaque `tyN`
   in that file. Its executable profile assigns width N to **every**
   phantom argument. A missing or second distinct width is rejected.

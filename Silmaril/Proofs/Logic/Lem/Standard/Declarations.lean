@@ -168,10 +168,10 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
 
 private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     owner a w s d p v none := by
-  change ((a.numbers.rules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
+  change ((a.numberRules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
     Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∨
     a.sourceRules.declaration w s d p v at h
-  rw [a.external_iff] at h
+  rw [a.external_iff, Prepared.numberRules, numbersAt_rules] at h
   rcases h with ((arith | (absent | missing) | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
