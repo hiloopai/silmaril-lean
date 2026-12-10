@@ -86,6 +86,10 @@ inductive Evidence (F : Fragment) {n : Nat} : Goal n → Type where
   | use {g} (r : Entry F) (σ : r.Args n) (eq : r.result σ = g)
       (children : ∀ i, Evidence F (r.premise σ i)) : Evidence F g
 
+def Evidence.map (f : Hom F G) : {g : Goal n} → Evidence F g → Evidence G g
+  | _, .need q => .need q
+  | _, .use r σ eq xs => .use (r.map f) σ eq fun i => (xs i).map f
+
 /-- Independent finite Horn derivability. A parameter goal remains an
 obligation, regardless of which defaults are visible. -/
 inductive Derivable (rs : List (Entry F)) : Goal n → Prop where

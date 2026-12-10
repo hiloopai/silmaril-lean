@@ -24,6 +24,16 @@ evidence only. Distinct tables may choose different factories. -/
 theorem Selected.unique (h : Selected rs p) (h' : Selected rs q) : p = q :=
   Proofs.selected_unique h h'
 
+/-- Factory renaming preserves and reflects existence of a derivation.
+Even a non-injective signature morphism preserves candidate priority. -/
+theorem Derivable.map_iff {G : Core.Fragment} (f : Core.Hom F G) {g : Goal n} :
+    Derivable (rs.map (Entry.map f)) g ↔ Derivable rs g :=
+  Proofs.derivable_map f
+
+theorem Selected.map {G : Core.Fragment} (f : Core.Hom F G) {g : Goal n} {p : Evidence F g} (h : Selected rs p) :
+    Selected (rs.map (Entry.map f)) (p.map f) :=
+  Proofs.selected_map f h
+
 theorem resolve_selected (h : resolve rs k g = .found p) : Selected rs p :=
   Proofs.selected h
 

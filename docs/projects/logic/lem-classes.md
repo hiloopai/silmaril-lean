@@ -402,6 +402,30 @@ table retains the earlier selected trees at each specialized use site.
 This condition concerns just the goals occurring in the term. It excludes
 a change of resolved function or a conflicting choice at such a site.
 
+### Transport through typed imports
+
+Use `Evidence.map f` to rename factory symbols through a Core
+signature morphism. `Derivable.map_iff` and `Selected.map` show that
+ordered search preserves its choice, including the reasons for skipping
+earlier candidates. The morphism need not be injective. In a model of
+the larger signature, `Evidence.interpret_map` gives the same value
+as in the reduct.
+
+For a changed table, `Backend.reinsert` guarantees that running
+dictionary insertion again on the transported source body succeeds
+if the table retains the choices at its use sites and search decides
+those uses. `Translates.agree_map` proves equality of evaluation when
+both interpretations realize Core data.
+
+`Classes.Adapter.reinsert_after` specializes these results to the
+linker. The earlier and later tables must represent the same ordered
+canonical factory keys and profiles. Any checked extension of an
+enabled world preserves their interpretations. Given an earlier
+translation, the later world's data operations and a sufficient search
+budget, **a later translation exists** and agrees on every type and
+local environment. A changed source symbol, such as an inline
+replacement, is outside this guarantee.
+
 ## Build
 
 ```sh
