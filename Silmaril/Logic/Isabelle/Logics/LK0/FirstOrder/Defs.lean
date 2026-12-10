@@ -30,8 +30,8 @@ structure Judgment where
 
 variable {k : ℕ}
 
-def claim (γ : List (Fact k)) (p : Fact k) : Judgment := ⟨k, γ, p⟩
-def seq (γ : List (Fact k)) (h e : Side k) : Judgment := claim γ (.seq (h, e))
+abbrev claim (γ : List (Fact k)) (p : Fact k) : Judgment := ⟨k, γ, p⟩
+abbrev seq (γ : List (Fact k)) (h e : Side k) : Judgment := claim γ (.seq (h, e))
 
 def shiftSide (h : Side k) : Side (k + 1) := h.map Expr.shift
 def shiftSeq (s : Seq k) : Seq (k + 1) := (shiftSide s.1, shiftSide s.2)
@@ -58,7 +58,7 @@ def Judgment.number (j : Judgment) :=
 inductive Rule where
   | prop (r : LK0.Rule)
   | allR | allL | exR | exL | refl | subst | the | eqReflection | iffReflection
-  | hyp | weaken | shift | termToObj | formToObj | theCong | seqRefl | seqSym | seqUse
+  | hyp | weaken | metaCut | shift | termToObj | formToObj | theCong | seqRefl | seqSym | seqUse
   deriving DecidableEq
 
 /-- The LK0 schemata plus the indicated structural and equality operations of Pure.
@@ -91,6 +91,8 @@ inductive Step : Rule → List Judgment → Judgment → Prop where
       Step .iffReflection [seq γ [] [(ops k).iff p q]] (claim γ (.formEq p q))
   | hyp {k : ℕ} (γ : List (Fact k)) (p) (h : p ∈ γ) : Step .hyp [] (claim γ p)
   | weaken {k : ℕ} (γ δ : List (Fact k)) (p) (h : γ ⊆ δ) : Step .weaken [claim γ p] (claim δ p)
+  | metaCut {k : ℕ} (γ : List (Fact k)) (p q) :
+      Step .metaCut [claim γ p, claim (p :: γ) q] (claim γ q)
   | shift {k : ℕ} (γ : List (Fact k)) (p) : Step .shift [claim γ p] (claim (γ.map Fact.shift) p.shift)
   | termToObj {k : ℕ} (γ : List (Fact k)) (a b) :
       Step .termToObj [claim γ (.termEq a b)] (seq γ [] [.eq a b])
@@ -118,5 +120,12 @@ def Fact.holds (M : Model) (ρ : Fin k → M.carrier) : Fact k → Prop
 /-- Free parameters are universally closed *outside* the local assumptions. -/
 def sat (M : Model) (j : Judgment) : Prop :=
   ∀ ρ : Fin j.k → M.carrier, (∀ p ∈ j.hyps, p.holds M ρ) → j.goal.holds M ρ
+
+def available (A : Set Model) (γ : List (Fact k)) : Prop :=
+  ∀ M ∈ A, ∀ ρ : Fin k → M.carrier, ∀ p ∈ γ, p.holds M ρ
+
+/-- A global reading of local premises. This distinguishes LK0 from LK. -/
+def globalSat (A : Set Model) (j : Judgment) : Prop :=
+  available A j.hyps → ∀ M ∈ A, ∀ ρ : Fin j.k → M.carrier, j.goal.holds M ρ
 
 end Silmaril.Logic.Isabelle.Logics.LK0.FirstOrder

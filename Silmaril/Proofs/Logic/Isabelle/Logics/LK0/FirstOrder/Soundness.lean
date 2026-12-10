@@ -82,6 +82,7 @@ theorem locallySound : system.LocallySound sat := by
     exact ⟨a.eval M ρ, by grind, by grind⟩
   case hyp γ p h => exact hg p h
   case weaken γ δ p h => exact hp ρ (fun q hq => hg q (h hq))
+  case metaCut => exact hp.2 ρ ⟨hp.1 ρ hg, hg⟩
   case shift γ p =>
     rw [← Fin.cons_self_tail ρ, fact_shift]
     apply hp
@@ -97,5 +98,34 @@ theorem locallySound : system.LocallySound sat := by
     specialize hp ρ hg
     simp [Fact.holds, Holds, Ops.iff, ops, Expr.eval] at hp ⊢
     grind
+
+private theorem available_shift (A : Set Model) (γ : List (Fact k)) :
+    available A (γ.map Fact.shift) ↔ available A γ := by
+  constructor
+  · intro h M hm ρ
+    let a := Classical.choice M.nonempty
+    exact (hyps_shift M ρ a γ).mp (h M hm (Fin.cons a ρ))
+  · intro h M hm ρ
+    rw [← Fin.cons_self_tail ρ, hyps_shift]
+    exact h M hm _
+
+private theorem premises {A r ps c} (h : Step r ps c)
+    (hp : ∀ p ∈ ps, globalSat A p) (hc : available A c.hyps) :
+    ∀ p ∈ ps, available A p.hyps := by
+  cases h <;>
+    simp only [List.forall_mem_map, List.forall_mem_cons, List.not_mem_nil, false_implies,
+      implies_true, and_true, seq, claim, available_shift] at hc ⊢
+  case prop => exact fun _ _ => hc
+  case weaken γ δ p sub => exact fun M hm ρ a ha => hc M hm ρ a (sub ha)
+  case metaCut γ p q =>
+    have h := hp (claim γ p) (.head _) hc
+    exact ⟨hc, fun M hm ρ => List.forall_mem_cons.mpr ⟨h M hm ρ, hc M hm ρ⟩⟩
+  all_goals first | exact hc | exact ⟨hc, hc⟩
+
+theorem globalSound : system.LocallySound globalSat := by
+  intro A r ps c hr hp hc M hm ρ
+  have hs : ∀ p ∈ ps, sat M p :=
+    fun p h ρ _ => hp p h (premises hr hp hc p h) M hm ρ
+  exact locallySound M r ps c hr hs ρ (hc M hm ρ)
 
 end Silmaril.Proofs.Logic.Isabelle.Logics.LK0.FirstOrder

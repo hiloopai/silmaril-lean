@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Isabelle.Logics.LK0.Thms
 public import Silmaril.Logic.Consequence.FirstOrder.Syntax.Thms
+public import Silmaril.Logic.Isabelle.Logics.FOL.Defs
 public import Mathlib.Logic.Equiv.List
 
 /-!
@@ -18,7 +19,7 @@ namespace Silmaril.Logic.Isabelle.Logics.LK0
 
 open Institution.Examples
 
-def signature : UFOL.Signature := ⟨fun _ => ℕ, fun _ => ℕ⟩
+abbrev signature := FOL.signature
 abbrev Model := UFOL.Structure signature
 
 inductive Kind where

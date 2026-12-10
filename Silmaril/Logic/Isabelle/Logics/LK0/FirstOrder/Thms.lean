@@ -16,4 +16,7 @@ theorem number_injective : Function.Injective Judgment.number :=
 theorem locallySound : system.LocallySound sat :=
   Silmaril.Proofs.Logic.Isabelle.Logics.LK0.FirstOrder.locallySound
 
+theorem globalSound : system.LocallySound globalSat :=
+  Silmaril.Proofs.Logic.Isabelle.Logics.LK0.FirstOrder.globalSound
+
 end Silmaril.Logic.Isabelle.Logics.LK0.FirstOrder

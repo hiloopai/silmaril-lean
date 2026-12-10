@@ -13,6 +13,9 @@ variable {t : Kind} {k m : ℕ} (M : Model)
 theorem number_injective : Function.Injective (@number t k) :=
   Silmaril.Proofs.Logic.Isabelle.Logics.LK0.expr_injective
 
+theorem inst_shift (e : Expr t k) (a : Term k) : e.shift.inst a = e :=
+  Silmaril.Proofs.Logic.Isabelle.Logics.LK0.inst_shift e a
+
 theorem eval_rename (e : Expr t k) (σ : Fin k → Fin m) (ρ : Fin m → M.carrier) :
     (e.rename σ).eval M ρ = e.eval M (ρ ∘ σ) :=
   Silmaril.Proofs.Logic.Isabelle.Logics.LK0.eval_rename M e σ ρ
