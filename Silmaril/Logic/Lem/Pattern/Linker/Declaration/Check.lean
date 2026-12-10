@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Declaration
 
 /-! # Simultaneous destructuring by conservative Core definitions -/
 
@@ -43,6 +44,11 @@ structure Destructured (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) 
   premise : Premise w.frag []
   checked : Justified w s.visible premise
   semantics : Destructures R s src rhs pub world.frame premise
+  grouped :
+    letI := w.types
+    letI := obs
+    ∃ pat, R.resolve [] src premise.type = .ok pat ∧
+    ∀ i : Fin (pat.val.scope []).length, Keys.Supported w s src rhs premise.type ((pat.val.scope []).get i)
 
 def pendingType (s : Scope) (x : String) : Option (Ty 0) :=
   match s.pending.lookup x with
@@ -61,12 +67,14 @@ def destructure (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : 
     | .error e => .error e
     | .ok ⟨p, hp⟩ =>
       if ok : pub = publication p then
-        if cov : total? p = true then do
-          let total := total_sound p cov
-          let out ← installAll s (project p u) src.span (List.finRange (p.scope []).length)
-          let bindings := binds_of_projections total (fun i => out.values i (List.mem_finRange i))
-          return ⟨out.world, out.extension, _, hu,
-            out.extension.types_eq, a, p, hp, u, h, arities.down, total, ok, rfl, bindings⟩
+        if cov : total? p = true then
+          (Keys.checkBindings R s src rhs a (p.scope [])).bind fun grouped => do
+            let total := total_sound p cov
+            let out ← installAll s (project p u) src.span (List.finRange (p.scope []).length)
+            let bindings := binds_of_projections total (fun i => out.values i (List.mem_finRange i))
+            return ⟨out.world, out.extension, _, hu,
+              ⟨out.extension.types_eq, a, p, hp, u, h, arities.down, total, ok, rfl, bindings⟩,
+              ⟨⟨p, hp⟩, h, grouped.down⟩⟩
         else reject src.span "pattern coverage unproved"
       else reject src.span "publication disagrees with typed pattern binders"
 
