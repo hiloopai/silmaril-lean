@@ -54,4 +54,13 @@ theorem SizeOp.signExtend_value (P : Profile) (D : TypeModel) (δ : TyEnv 2)
     (dict : Nat × Bool) (x : BitVec (P.width (δ 0))) :
     SizeOp.signExtend.meaning P D δ dict x = BitVec.ofInt (P.width (δ 1)) x.toInt := rfl
 
+/-- HOL4's coordinate equation for sw2sw, including narrowing. -/
+theorem SizeOp.signExtend_bit (P : Profile) (D : TypeModel) (δ : TyEnv 2)
+    (dict : Nat × Bool) (x : BitVec (P.width (δ 0))) (i : Nat) (hi : i < P.width (δ 1)) :
+    BitVec.getLsbD (SizeOp.signExtend.meaning P D δ dict x) i =
+      if i < P.width (δ 0) ∨ P.width (δ 1) < P.width (δ 0) then x.getLsbD i else x.msb := by
+  change (x.signExtend (P.width (δ 1))).getLsbD i = _
+  rw [BitVec.getLsbD_signExtend, decide_eq_true hi, Bool.true_and]
+  simp only [show (i < P.width (δ 0) ∨ P.width (δ 1) < P.width (δ 0)) ↔ i < P.width (δ 0) by omega]
+
 end Silmaril.Logic.Lem.Library.Word

@@ -37,7 +37,8 @@ def installSize (w : World) (hr : w.rules = some policy) (hd : w.types = P.types
           let note := classes.note (ext.rules_eq.trans hr) (.definition o.key o.qualified)
           have src : Origin b.target s e (.spec x none ty) :=
             .intro found ok.2.2.1 ok.1 ok.2.1 ok.2.2.2.1 (.sized info a ok.2.2.2.2.1)
-              (congrArg Classes.Qualified.lower ok.2.2.2.2.1) (fun h => by cases (show Symbol.sized o = .nativeSize from h))
+              (congrArg Classes.Qualified.lower ok.2.2.2.2.1)
+              (fun h => by cases (show Symbol.sized o = .nativeSize from h))
           have law : Declaration b P D w.frame s ⟨span, .spec x none ty⟩ p (v.prepend note).frame :=
             ok.2.2.2.2.2.symm ▸ .symbol src fresh (e.realize i)
           .ok ⟨_, ext.comp (.note v note), policy, hr, words.rules.2.2.1 _ _ _ _ _ law⟩

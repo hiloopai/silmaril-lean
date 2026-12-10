@@ -63,10 +63,10 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
       must (num.length == 1) "missing Num import"
       keep := {d with val := .modules .openImport num} :: keep
     | .classDef _ x .. => if owner == "Machine_word" && x.val == "Size" then keep := d :: keep
-    | .instanceDef _ _ cls _ _ =>
-      if owner == "Machine_word" && (components cls == ["Numeral"] || (match d.val with
-        | .instanceDef _ _ _ ⟨_, .app x []⟩ _ => components cls == ["Size"] && x.root.val == "ty8"
-        | _ => false)) then keep := d :: keep
+    | .instanceDef _ _ cls ty _ =>
+      let byte := match ty.val with | .app x [] => components x == ["ty8"] | _ => false
+      if owner == "Machine_word" && (components cls == ["Numeral"] || (components cls == ["Size"] && byte)) then
+        keep := d :: keep
     | .types [decl] => if (opaque? Clients.byte decl).isSome then keep := d :: keep
     | .backendModules .. | .directive (.renameModule ..) => keep := d :: keep
     | .directive (.sorts _ id ..) | .directive (.typeRep _ id ..) =>
@@ -109,7 +109,7 @@ let naturalVal : mword ty8 = wordFromNatural 2
 assert casts : signedLess signed naturalVal")]
   let out ← Clients.run b (numSlice num :: a :: m :: clients)
   must (out == [true, false, true, b.target == .isabelle, true, true, true, true, false, true, true, true])
-     s!"unexpected results {out}"
+    s!"unexpected results {out}"
 
 private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) : Check Unit := do
   let typeOnly (f : Surface.File) (name : String) : Surface.File :=

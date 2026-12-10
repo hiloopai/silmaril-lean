@@ -10,8 +10,9 @@ from an external prover.
 
 [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
 declares the unary **type** operators `mword` and `itself`. Its fixed sizes
-are 312 nullary type names. No numeric parameter, implicit Size dictionary or
-zero-bit machine word is introduced. `Profile.types` extends a base table with
+are 312 nullary type names. The `Size` class has one method of type
+`nat`. Its constraint is explicit on some source operations. Numeric
+parameters and zero-bit machine words are outside this profile. `Profile.types` extends a base table with
 these carriers and the scalar and [Num](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem)
 carriers. `Profile.word_width` gives `BitVec n` for each successfully looked up
 index name. `dimindex` gives finite cardinality on an inhabited finite type and
@@ -94,29 +95,62 @@ equivalence. Both hold at arbitrary well-typed substitutions. Existing
 of linked claims. All these results concern the **induced** models. They
 do not identify a pre-existing foreign constant from its printed name.
 
+## Size-qualified declarations
+
+Place `sizeHooks words classes` (or `sizeHooksAt kept words classes`
+on a prepared table) before the two component installers. The ordinary
+word planner and `find?` use the complete `catalogue`. The Size hook
+parses each constrained signature against the class inventory, checks its
+canonical identity, methods and parameter position, extends the table
+with the lowered value and records the qualified definition. The normal
+class checker inserts dictionaries. `Specifies.requirements` extracts
+the source constraint derivation. The same installation and target
+theorems apply to `Symbol.sized op`.
+
+Both targets require `Size` on the **result** index of
+`wordFromBitlist`, `wordFromNumeral`, `zeroExtend` and `signExtend`.
+HOL4 also uses the external `wordFromNatural`. Isabelle selects a Lem
+body for that conversion. Both select the inline Lem body of
+`wordFromInteger`. The casts use the result type's width independently
+of the supplied dictionary value. `SizeOp.zeroExtend_value` and
+`signExtend_value` give the unsigned and signed equations
+(`w2w_def`, `ucast_eq`, `scast_eq`). `signExtend_bit` proves HOL4's
+`sw2sw` coordinate equation at every index below the result width,
+including when the cast narrows.
+
+In `size = native_size`, `size_itself x = size` and
+`size_test_fn _ = size`, the result type `nat` alone leaves the type
+argument undetermined. `sizeExpression` uses the sole rigid parameter
+only when its local Size dictionary is present. It certifies erasure
+to the original resolved expression and uses the ordinary class
+translation and body checker. The pattern adapter handles the wildcard.
+The tests distinguish the selected target method from direct dictionary
+projection by changing just the instance's numeral.
+
 ## Replaying the release
 
 With a checkout of Lem at the revision linked above, run
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.Clients +Silmaril.Logic.Lem.Library.Word.SequenceTests
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests
 lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
 ```
 
 The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
-the complete Num, Word and Machine_word files. It checks the names, literal
+the complete Num, Maybe, Word and Machine_word files. It checks the names, literal
 Size instances and representations of all 312 sizes. It then selects
 primitive declarations, narrows the ordinary imports to Num, keeps one index
-(`ty8`), and links original declarations with two clients. This exercises
-14 Word operations and 36 HOL4 or 35 Isabelle Machine_word externals.
+(`ty8`), and links original declarations with three clients. This exercises
+14 Word operations and 41 HOL4 or 39 Isabelle Machine_word externals,
+the size and conversion wrappers and the word numeral instance.
 Isabelle selects the ordinary placeholder definition of `wordToHex`.
 HOL4 selects unpadded uppercase hexadecimal digits per
 [ASCIInumbers](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml).
 The checks distinguish signed and unsigned order, wraparound, logical and
 arithmetic shifts at 32 and 64 bits, and a field with a wider result type.
-The replay exercises a slice only. Class-constrained externals, recursive
-BitSeq functions, other imported modules and the release's claims are
-outside that slice.
+The replay checks twelve client assertions per target. Recursive BitSeq
+functions, other imported modules and the release's claims are outside
+that slice.
 
 ## Signed sequences
 

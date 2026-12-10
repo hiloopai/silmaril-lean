@@ -45,7 +45,8 @@ assert lengthWitness : natLess 7 (size_itself (the_value : itself ty8))
 assert width : natLess (size_test_fn full) 9"
 
 private def test (b : Backend) (src := machine) :=
-  (parseSources [("num.lem", num ++ " val natLess : nat -> nat -> bool"), ("machine_word.lem", src), ("client.lem", client)]).bind (run b)
+  (parseSources [("num.lem", num ++ " val natLess : nat -> nat -> bool"),
+    ("machine_word.lem", src), ("client.lem", client)]).bind (run b)
 
 #guard (test hol).toOption == some [true, true, false, true, true]
 #guard (test .isabelle).toOption == some [true, true, false, true, true]
