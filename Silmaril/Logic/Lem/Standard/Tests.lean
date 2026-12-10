@@ -1,6 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Standard.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Complete Lem developments on the shared runtime -/
@@ -463,7 +464,92 @@ private def badPrinter (t : Surface.Target) (old new : String) : Bool :=
 #guard badPrinter .hol "infix `IN`" "infix `UNION`"
 #guard badPrinter .isabelle "infix `\\<in>`" "infix `\\<union>`"
 
+-- The selected empty representation may be typechecked in an inactive
+-- method. It must never become an ordinary value, even through an alias.
+private def defaults : Sources := [
+  ("basic_classes.lem", "type ordering = LT | EQ | GT
+    val defaultCompare [`cmp`] : forall 'a. 'a -> 'a -> ordering
+    declare hol target_rep function defaultCompare =
+    declare isabelle target_rep function defaultCompare =
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end
+    default_instance forall 'a. (SetType 'a) let setElemCompare = cmp end"),
+  ("set.lem", "include import Basic_classes
+    val emptyBy : forall 'a. ('a -> 'a -> ordering) -> set 'a
+    val empty : forall 'a. SetType 'a => set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool
+    assert present : member true empty")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t defaults).toOption.any fun d =>
+    d.development.claims.map Claim.run == [false] && d.foreignSites.isEmpty &&
+    d.development.world.vacant ["Basic_classes", "defaultCompare"] &&
+    d.development.world.vacant ["Set", "emptyBy"] &&
+    ["Set.cmp", "Set.emptyBy"].all fun x =>
+      !(linkAfter d [("use.lem", "import Set let escape = " ++ x)]).isOk
+
+#guard !(run .hol (defaults.map fun (k, s) => (k, s.replace "{ocaml;coq}" ""))).isOk
+#guard !(run .isabelle (defaults.map fun (k, s) => (k, s.replace "ordering) -> set" "bool) -> set"))).isOk
+#guard !(run .hol [("bad.lem", "let f = true declare hol target_rep function f =")]).isOk
+#guard !(run .hol [("bad.lem", "val f : bool declare hol target_rep function f = let f = true")]).isOk
+
 #guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
   "full predicate interpretation"
 
+-- An empty representation does not relax an interpreted key's signature.
+#guard !(run .hol [("basic_classes.lem", "val unsafe_structural_equality : bool
+  declare hol target_rep function unsafe_structural_equality =")]).isOk
+#guard !(run .hol [("num.lem", "val natLess : bool declare hol target_rep function natLess =")]).isOk
+
+-- Link under an arbitrary certified interpretation. The source uses both
+-- unbounded quantification and Leibniz equality after re-export.
+namespace Logical
+open scoped Shallow
+
+example (D T : Core.TypeModel) (s : Core.Scheme)
+    (c : (predicateBasis (D := D) none T).frag.Const s) : False := by
+  cases c.val.property
+
+example (D : Core.TypeModel) (q : Predicates D) :
+    let b := predicateBasis (some q) D
+    let c : b.frag.Const ⟨1, .arr (.arr (.param 0) .bool) .bool⟩ := ⟨⟨.all, rfl⟩, rfl⟩
+    (b.symbolEq _ c c).isSome = true := by lem_rfl
+
+private def fs := lem_files% [
+  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+    declare hol target_rep function unsafe_structural_equality = infix `=`
+    declare isabelle target_rep function unsafe_structural_equality = infix `=`",
+  "check.lem" => "include import Basic_classes
+    assert same : forall f. unsafe_structural_equality (f : bool -> bool) f"]
+
+example (q : (D : Core.TypeModel) → Predicates D) :
+    (linkFiles .hol fs.val (some q)).isOk = true := by lem_rfl
+example (q : (D : Core.TypeModel) → Predicates D) :
+    (linkFiles .isabelle fs.val (some q)).isOk = true := by lem_rfl
+
+private noncomputable def batch :=
+  Shallow.success (linkFiles .hol fs.val (some fullPredicates)) (by decide +kernel)
+
+private noncomputable def d := Linked.mk batch.val.1 ⟨fs.val, fs.property, batch.val.2⟩
+
+example : linkSources .hol _ (some fullPredicates) = .ok d :=
+  linkSources_of_files fs.property batch.property
+
+private noncomputable def ref :=
+  lem_export% d.development ["Check", "unsafe_structural_equality"] Library.Basic.Op.structural.scheme
+
+private def picked : Elaboration.Job → Bool
+  | .install s ⟨_, .spec ..⟩ p => decide (s.path = ["Basic_classes"] ∧ p = Library.Basic.structuralSite)
+  | _ => false
+
+private theorem law {t ss} (u : Linked t ss) (ok : u.development.files.jobs.any picked) :
+    Library.Basic.Op.structural.Realized u.development.world.frame := by
+  obtain ⟨⟨s, ⟨l, n⟩, p⟩ | _ | _, mem, hit⟩ := List.any_eq_true.mp ok <;> try cases hit
+  cases n <;> try cases hit
+  obtain ⟨scope, rfl⟩ := of_decide_eq_true hit; exact (u.structural mem scope).2
+
+example (f g : Nat → Bool) :
+    ref.apply (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g = true ↔ f = g :=
+  (law d (by lem_rfl)).shallow ref (by lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
+
+end Logical
 end Silmaril.Logic.Lem.Standard.Tests

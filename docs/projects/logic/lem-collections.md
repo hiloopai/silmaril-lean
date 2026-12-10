@@ -302,3 +302,35 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Closure
 ```
 
 [closure-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L633-L641
+## Choice and enumeration through the source linker
+
+[Client.Enumeration](../../../Silmaril/Logic/Lem/Library/Collections/Client/Enumeration.lean)
+links the external specifications of Set_extra and [Set.size][size]
+with their warnings and target directives. It supplies the mathematical
+collection meanings over the prepared Standard adapter. The four
+fields of `Imports` parameterize results outside the specified domains.
+There is no canonical traversal order.
+
+* `choose_mem` requires a nonempty set. `choose_singleton` identifies
+  the result on every singleton. `universal_eq` includes every element.
+* `enumerates_iff` proves that the imported `toList` enumerates its input
+  without repetitions exactly when the set is finite. On this domain
+  `size_eq_length` holds for independent class arguments to both imports.
+* `ordered_unique` identifies Isabelle's internal `toOrderedListBy`
+  on finite sets for transitive, total and antisymmetric Boolean orders.
+  `ordered_hol` returns exactly the supplied interpretation of `ARB`,
+  even on finite sets. The [ordinary toOrderedList bodies][order]
+  choose different operations. Those bodies and the source claims are
+  outside this slice.
+
+The kernel regressions specialize the actual exports to choice on
+`{6}` and enumeration of `{6, 1, 2}` up to permutation. The proofs
+apply to every provision of the four inputs. The classical
+interpretations give no evaluator for infinite-set membership tests
+or arbitrary equality.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Enumeration'
+```
+
+[size]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L183-L188
