@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Pattern.Linker.Examples
-meta import Silmaril.Logic.Lem.Pattern.Linker.Examples
+import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
+meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
 
 /-! # Parsed patterns through standard, continued and combined linker hooks -/
 
@@ -40,6 +40,13 @@ private def continued : Option (List Bool) :=
   function false -> x | true -> false end assert a : f true false" == some [true]
 #guard values "assert a : let ((x,y) as both) = (true,false) in
   match both with (b, _) -> if b then x else y end" == some [true]
+
+#guard values "let f = function true -> false | false -> true end
+  assert b : f false" == some [true]
+#guard values "let f = function [] -> false | true :: _ -> true | false :: _ -> false end
+  assert a : f [true] assert b : f []" == some [true, false]
+#guard values "assert a : match [] with [false] -> false | _ -> true end" == some [true]
+#guard fails "let f = function _ -> false | [true] -> true | true -> false end" "literal"
 
 #guard fails "val f : bool -> bool let f = function true -> true end" "coverage unproved"
 #guard fails "val f : list bool -> bool let f [b] = b" "coverage unproved"

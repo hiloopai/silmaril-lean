@@ -72,4 +72,23 @@ def recur (go : Recur w ns ps) (l : Locals ps.length) (e : Surface.Expr)
 def lower (go : Recur w ns ps) : Expression.Lower w.frag ps.length := fun l e hint =>
   (recur go l e hint).map Subtype.val
 
+/-- A complete domain suggested by one pattern. This only guides inference.
+Every pattern still undergoes specialization and linearity checking. -/
+def domain? {I : TypeModel} {O : @Observations I} {M : @Model I F}
+    (R : Resolver M n) (binder : String → Option (Ty n)) (p : Surface.Pattern) : Option (Ty n) :=
+  match p with
+  | ⟨_, .typed _ ty⟩ => R.annotation? ty
+  | ⟨_, .paren sub⟩ => domain? R binder sub
+  | ⟨_, .alias sub x⟩ => binder x.val <|> domain? R binder sub
+  | ⟨_, .app ⟨x, []⟩ []⟩ => binder x.val
+  | ⟨_, .lit (.bool _)⟩ => some .bool
+  | ⟨_, .add ..⟩ => some .nat
+  | ⟨_, .tuple ps⟩ => do
+    let a :: as := (← ps.mapM (domain? R binder)).reverse | none
+    return as.foldl (fun b x => .prod x b) a
+  | ⟨_, .list ps⟩ => ((ps.map (domain? R binder)).findSome? id).map Ty.list
+  | ⟨_, .cons h t⟩ => (domain? R binder h).map Ty.list <|> domain? R binder t
+  | _ => none
+termination_by sizeOf p
+
 end Silmaril.Logic.Lem.Pattern.Linker

@@ -54,10 +54,15 @@ structure Destructured (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) 
   checked : Justified w s.visible premise
   semantics : Destructures R s src rhs pub world.frame premise
 
+def pendingType (s : Scope) (x : String) : Option (Ty 0) :=
+  match s.pending.lookup x with
+  | some ⟨[], t⟩ => some t
+  | _ => none
+
 def destructure (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : Publication)
     (go : Recur w s.visible []) : Check (Destructured R s src rhs pub) :=
   letI := w.types
-  match recur go [] rhs (Expression.annotated R src) with
+  match recur go [] rhs (domain? R (pendingType s) src) with
   | .error e => .error e
   | .ok ⟨⟨a, u⟩, hu⟩ =>
     match h : R.resolve [] src a with

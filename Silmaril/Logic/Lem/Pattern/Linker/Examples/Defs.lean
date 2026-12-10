@@ -14,6 +14,8 @@ def run (ss : Sources) (t := Surface.Target.hol) : Check (List (Key × Bool)) :=
   (linkSourcesWith (rules t .unit) .unit (adapter t .unit).hooks ss).map fun d =>
     d.development.claims.map fun c => (c.key, c.run)
 
+def flipped : Sources := [("a.lem", "assert p : match false with true -> false | false -> true end")]
+
 def library := ("base.lem", "let id x = x
   val first : forall 'a. 'a -> list 'a -> 'a
   let first fallback xs =
