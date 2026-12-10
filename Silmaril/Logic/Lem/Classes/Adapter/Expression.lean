@@ -127,6 +127,15 @@ def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
         let r := go l.next x
         ⟨r.next, .var start, (l.type, Inference.Pattern.arrow r.type (.var start)) ::
           (l.equations ++ r.equations), l.hasOverload || r.hasOverload⟩
+      | .list xs =>
+        -- Share one fresh element variable across this literal. A rigid
+        -- element in either operand can constrain all the others.
+        let elem : Inference.Pattern ps.length := .var start
+        let init : Hints ps.length := ⟨start+1, .con .list (fun _ => elem), [], false⟩
+        xs.foldl (fun acc x =>
+          let h := go acc.next x
+          { acc with next := h.next, equations := (elem, h.type) :: h.equations ++ acc.equations,
+                     hasOverload := acc.hasOverload || h.hasOverload }) init
       | .binop a op b => go start ⟨e.span, Elaboration.operatorApp a op b⟩
       | .paren x | .block x => go start x
       | .typed _ t =>
