@@ -34,12 +34,12 @@ specify values and arithmetic independently of any instruction set.
   a fragment fault or retirement with RIP advanced by two and memory unchanged.
   With x87 enabled, ES clear and ST(0) occupied, `step_neg` flips the sign
   bit and negates the decoded double-extended value.
-- [Blocks and regions](blocks-and-regions.md) compare certified finite block
-  paths and acyclic regions with PC dispatch over a fixed decoded image.
-  [`block_simulation` and `region_composition`][paths] preserve ordered
-  events and full outcomes in both directions, including early faults, stops
-  and unsupported instructions. The region law compares finite first exits
-  and requires a decreasing rank on internal transfers.
+- [Blocks and regions](blocks-and-regions.md) compare certified paths and
+  routed regions with PC dispatch over a fixed decoded image.
+  [`regions_split`][paths] preserves finite exits, terminal and stuck
+  prefixes, and the observable words of [infinite internal runs](blocks-and-regions.md#stuck-prefixes-and-infinite-executions)
+  when regrouping paths. Internal transfers must renew admission.
+  Rank descent is optional and rules out divergence.
 - [Sequential logging](memory.md#one-thread-with-reads-writes-and-fail)
   records typed requests and replies. For a total deterministic handler,
   [`run_erase`][logged] recovers the original result and final state. In the
@@ -71,9 +71,7 @@ specify values and arithmetic independently of any instruction set.
 
 - [Renamed cells](architecture-category.md#later-extension-to-renamed-cells)
   need structural arrows between different schemas.
-- [Loops](blocks-and-regions.md#extending-the-comparison-to-loops) need a
-  comparison that permits repeated entries and accounts for divergence.
-  The [RV64 split and branch](blocks-and-regions.md#a-split-in-rv64) still
+- The [RV64 split and branch](blocks-and-regions.md#a-split-in-rv64) still
   needs an ISA-specific proof.
 - [Non-atomic blocks and regions](memory.md#memory-along-blocks-and-regions)
   must preserve every permitted scheduling point, even inside instructions,
