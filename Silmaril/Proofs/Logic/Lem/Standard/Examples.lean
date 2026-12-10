@@ -8,12 +8,13 @@ import all Silmaril.Logic.Lem.Surface.Parser.Basic
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Defs
 public import Silmaril.Logic.Lem.Standard.Examples.Defs
+import all Silmaril.Logic.Lem.Datatype.Adapter.Defs
+import all Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+import all Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
 import all Silmaril.Logic.Lem.Sugar.Adapter.Check
 import all Silmaril.Logic.Lem.Sugar.Adapter.Hints
 import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
-import all Silmaril.Logic.Lem.Recursion.Source.Hooks
 import all Silmaril.Logic.Lem.Sugar.Source.Check
-import all Silmaril.Logic.Lem.Library.Adapter.Literals
 
 namespace Silmaril.Logic.Lem.Standard.Examples.Proofs
 open Elaboration (Sources parseSources)
