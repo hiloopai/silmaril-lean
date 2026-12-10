@@ -76,6 +76,14 @@ theorem Accounts.unavailable {node} (mark : isTemplate t node) :
   intro _ _ _ _ _ h
   cases h.1 <;> contradiction
 
+/-- A grouping promised by an ASCII specification is justified by the written type. -/
+theorem Preserves.promised_shape {t w s l x y src p v b}
+    (h : Preserves t w s ⟨l, .spec x (some y) src⟩ p v)
+    (found : (s.install p (.spec x (some y) src)).promisedKey x.val = some b) :
+    ∃ sig, SpecifiesIn s.visible src sig ∧ ∃ key : Shape.Scheme sig.scheme,
+      Shape.TypeOf s.visible sig.params src.body.val key.val ∧ b = ⟨sig.scheme, key⟩ :=
+  Proofs.promised_shape h found
+
 /-- The ASCII spelling denotes the original key in both namespaces. -/
 theorem published_alias (s : Scope) (d : Surface.DeclNode) (sym : Subject) (x : String) :
     let out := s.install (adminPub s sym (.ascii x true)) d
