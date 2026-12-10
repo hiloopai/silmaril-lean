@@ -119,6 +119,25 @@ def names(default):
             db.execute("DROP TABLE c")
 
 
+def edits(default):
+    with database(default) as db:
+        db.execute("CREATE TABLE p(k INTEGER PRIMARY KEY)")
+        db.execute("CREATE TABLE c(k REFERENCES p DEFERRABLE INITIALLY DEFERRED)")
+        db.execute("BEGIN")
+        db.execute("INSERT INTO c VALUES(NULL),(7),(7)")
+        added = len(db.execute("PRAGMA foreign_key_check").fetchall())
+        assert not accepted(db, "COMMIT")
+        db.execute("INSERT INTO p VALUES(7)")
+        remaining = len(db.execute("PRAGMA foreign_key_check").fetchall())
+        repaired = accepted(db, "COMMIT")
+        db.execute("BEGIN")
+        db.execute("DELETE FROM p")
+        removed = len(db.execute("PRAGMA foreign_key_check").fetchall())
+        assert not accepted(db, "COMMIT")
+        db.execute("ROLLBACK")
+        yield [added, remaining - added, removed - remaining, int(repaired)]
+
+
 def boundaries(default):
     """SQLite-only controls outside the vector grids."""
     with database(default) as db:
@@ -215,7 +234,7 @@ def boundaries(default):
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
-    for cases in (names, indices, scalars, actions):
+    for cases in (names, indices, scalars, actions, edits):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
