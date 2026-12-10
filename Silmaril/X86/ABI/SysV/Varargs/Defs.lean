@@ -34,8 +34,8 @@ def vaWalk (v : VaList) : List Object → List Allocation × VaList
 
 /-- Saved GP slots are 8 bytes, XMM slots 16 bytes. SSEUP refers to a
 subrange of the same slot. There is no save slot for ST or YMM/ZMM tails. -/
-def Range.saved (r : Range) (save : Nat) : Option Range := do
-  let address ← match r.source with
+def Range.saveAddress (r : Range) (save : Nat) : Option Nat :=
+  match r.source with
     | .memory address => some address
     | .register (.gp reg) =>
         let i := gpArguments.idxOf reg
@@ -43,6 +43,9 @@ def Range.saved (r : Range) (save : Nat) : Option Range := do
     | .register (.vector i offset) =>
         if i < 8 && offset + r.bytes ≤ 16 then some (save + 48 + 16 * i + offset) else none
     | .register (.x87 _) => none
+
+def Range.saved (r : Range) (save : Nat) : Option Range := do
+  let address ← r.saveAddress save
   guard (address + r.bytes ≤ 2 ^ 64)
   return { r with source := .memory address }
 
@@ -67,12 +70,27 @@ def VaRepresentable (v : VaList) : Prop :=
   v.valid ∧ v.overflowArgArea < 2 ^ 64 ∧ v.regSaveArea < 2 ^ 64
 
 instance (v : VaList) : Decidable (VaRepresentable v) :=
-  by
-    unfold VaRepresentable VaList.valid
-    infer_instance
+  by unfold VaRepresentable VaList.valid; infer_instance
 
 def VaStored (state : Ffi.State) (address : Nat) (v : VaList) : Prop :=
   VaRepresentable v ∧ address % 8 = 0 ∧ Ffi.StoredAt state address (vaRecord v)
+
+/-- va_list[1] has two 32-bit offsets followed by two 64-bit pointers. -/
+def vaRecordRange (address : Nat) : Range := ⟨0, 24, .memory address⟩
+
+def vaLoad (s : Ffi.State) (address : Nat) : Option VaList := do
+  guard (address % 8 = 0)
+  let raw ← readMemory s address 24
+  let v : VaList := ⟨raw % 2 ^ 32, (raw >>> 32) % 2 ^ 32,
+    (raw >>> 64) % 2 ^ 64, raw >>> 128⟩
+  guard (VaRepresentable v)
+  return v
+
+def vaStore (s : Ffi.State) (address : Nat) (v : VaList) : Option Ffi.State := do
+  guard (VaRepresentable v ∧ address % 8 = 0 ∧ address + 24 ≤ 2 ^ 64)
+  let bytes := (vaRecord v).map fun b => BitVec.ofNat 8 b.toNat
+  let memory ← s.machine.memory.writeBytes address bytes
+  return { s with machine := { s.machine with memory } }
 
 /-- A dead handle has no usable cursor. Copying duplicates the cursor, while
 both handles refer to the same underlying save/overflow areas. -/

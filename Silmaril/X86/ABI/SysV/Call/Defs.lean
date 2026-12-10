@@ -59,6 +59,7 @@ def SretAt (p : Plan) (call : Ffi.Call) (unaliased : Nat → Nat → Prop) : Pro
   | .indirect size alignment => ∃ addr, call.resultStorage = some addr ∧
       (call.initial.machine.core.read .rdi).toNat = addr ∧
       addr + size ≤ 2 ^ 64 ∧ addr % alignment = 0 ∧
+      (∀ i, i < size → call.initial.machine.memory.permits .write (addr + i) = true) ∧
       (addr + size ≤ entrySP call ∨ p.base ≤ addr) ∧
       (∀ a ∈ p.named ++ p.extras, ∀ start, a.place = .stack start →
         addr + size ≤ start ∨ start + a.object.size ≤ addr) ∧ unaliased addr size
@@ -75,6 +76,7 @@ structure Entry (s : Signature) (args : Arguments s) (call : Ffi.Call)
   link : call.initial.machine.memory.readBytes (entrySP call) 8 =
     some (Silmaril.Machine.LittleEndian.encodeWords [call.exit])
   sret : SretAt p call unaliased
+  fs : call.initial.machine.core.fsBase = call.initial.fsBase
   direction : call.initial.direction = false
   x87Mode : call.initial.x87Mode = true
   al : p.allowsAL ((call.initial.machine.core.read .rax).toNat % 256)
@@ -101,7 +103,7 @@ def Plan.resultWrites (p : Plan) (storage : Option Nat) : Ffi.Footprint :=
 def Postcondition (s : Signature) (result : ReturnValue s) (call : Ffi.Call)
     (final : Ffi.State) (writes : Ffi.Footprint) : Prop :=
   ∃ p, s.atCall call = .ok p ∧ Ffi.Return call final ∧
-    ResultAt p call final s.result result.value ∧
+    final.machine.core.fsBase = final.fsBase ∧ ResultAt p call final s.result result.value ∧
     Ffi.Frame (fun x => writes x ∨ p.resultWrites call.resultStorage x) call final
 
 /-- RSP has its own post-RET equation. Control state is governed by Ffi.Return. -/

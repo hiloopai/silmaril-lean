@@ -62,6 +62,11 @@ def Range.ofChunk (c : Chunk) : Range := ⟨c.offset, c.bytes, .register c.locat
 def Range.mask (r : Range) (p : Pattern) : Nat :=
   (p.mask >>> (8 * r.offset)) % 2 ^ (8 * r.bytes)
 
+/-- Canonical slice contents alongside the constraint mask. Padding is zero
+in the canonical encoding only. -/
+def Range.pattern (r : Range) (p : Pattern) : Pattern :=
+  ⟨r.mask p, (p.canonical >>> (8 * r.offset)) % 2 ^ (8 * r.bytes)⟩
+
 inductive Place where
   | registers (gp fp : Nat)
   | stack (address : Nat)
@@ -178,5 +183,32 @@ def Plan.resultRanges (p : Plan) (storage : Option Nat) : Except String (List Ra
 
 def Plan.echoRanges (p : Plan) : List Range :=
   match p.result with | .indirect .. => [⟨0, 8, .register (.gp .rax)⟩] | _ => []
+
+/-- Query the concrete value bits and their locations together. -/
+def valueRanges : (ts : List Ty) → Values ts → List Allocation →
+    Except String (List (List (Range × Pattern)))
+  | [], _, [] => .ok []
+  | t :: ts, (v, vs), a :: rest => do
+      let rs ← a.ranges
+      let p := t.shape.encode v
+      return rs.map (fun r => (r, r.pattern p)) :: (← valueRanges ts vs rest)
+  | _, _, _ => .error "argument count mismatch"
+
+def Arguments.ranges {s : Signature} (args : Arguments s) (base : Nat := 0) :
+    Except String (List (List (Range × Pattern))) := do
+  let p ← s.plan base
+  return (← valueRanges s.named args.named p.named) ++
+    (← valueRanges s.mode.extras args.extras p.extras)
+
+def resultPattern : (result : Option Ty) → ResultType result → Pattern
+  | none, _ => ⟨0, 0⟩
+  | some t, v => t.shape.encode v
+
+def ReturnValue.ranges {s : Signature} (v : ReturnValue s) (storage : Option Nat := none) :
+    Except String (List (Range × Pattern)) := do
+  let p ← s.plan
+  let rs ← p.resultRanges storage
+  let image := resultPattern s.result v.value
+  return rs.map (fun r => (r, r.pattern image))
 
 end Silmaril.X86.ABI.SysV
