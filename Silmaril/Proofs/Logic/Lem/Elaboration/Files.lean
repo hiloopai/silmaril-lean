@@ -49,18 +49,25 @@ theorem definitions (files : Files target reg w fs out v) (h : Job.definition k 
     · exact code_defines a.code rest.extension h
     · exact ih h
 
-private theorem installed {s d p} (i : Installation w s d p)
+private theorem installed {s d p} (i : CheckedInstallation w s d p)
     (ok : p.provided s w i.world) (tail : Extension i.world z) : Installed z s d p := by
-  refine ⟨w, i, tail, fun x hx => ?_⟩
-  have g := List.all_eq_true.mp ok x hx
-  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at g
-  cases hc : i.world.lookup (s.key x) with
-  | none => simp [hc] at g
-  | some c =>
-    refine ⟨g.1, c, rfl, lookup tail _ _ hc, ?_⟩
-    intro sig hs
-    have hp : s.pending.lookup x = some sig := hs
-    simpa [hc, hp] using g.2
+  obtain ⟨vals, names⟩ := Bool.and_eq_true_iff.mp ok
+  refine ⟨w, i, tail, ?_, ?_⟩
+  · intro x hx
+    have g := List.all_eq_true.mp vals x hx
+    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at g
+    cases hc : i.world.lookup (s.key x) with
+    | none => simp [hc] at g
+    | some c =>
+      refine ⟨g.1, c, rfl, lookup tail _ _ hc, ?_⟩
+      intro sig hs
+      have hp : s.pending.lookup x = some sig := hs
+      simpa [hc, hp] using g.2
+  · rintro ⟨x, k⟩ hx
+    have g := List.all_eq_true.mp names (x, k) hx
+    simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at g
+    obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp g.2
+    exact ⟨g.1, c, hc, lookup tail _ _ hc⟩
 
 private theorem code_installs {s d p jobs} (code : Code w jobs v) (tail : Extension v z)
     (h : Job.install s d p ∈ jobs) : Installed z s d p := by

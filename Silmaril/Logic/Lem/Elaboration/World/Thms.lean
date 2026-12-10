@@ -36,4 +36,13 @@ def Primitives.includes (p : Primitives w) (f : Extension (w.install p) v) :
   letI := w.types
   ⟨Hom.right.comp f.hom, p.agreement f⟩
 
+theorem Extension.notes_suffix {r : Rules} (f : Extension w v) (hr : w.rules = some r) :
+    ∃ ns, v.notesFor (f.rules_eq.trans hr) = ns ++ w.notesFor hr :=
+  Proofs.notes f hr
+
+theorem Extension.body {k : Key} (f : Extension w v) (b : SavedBody w.runtime w.lookup k)
+    (h : w.bodyAt k = some b) :
+    ∃ c, v.bodyAt k = some c ∧ c.expansion = b.expansion.map f.hom :=
+  Proofs.body f b h
+
 end Silmaril.Logic.Lem.Elaboration

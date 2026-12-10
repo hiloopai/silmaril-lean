@@ -209,9 +209,9 @@ private def allHooks := ((typeAdapter.combine caseAdapter rfl).combine unitAdapt
 
 #guard fails "module N = struct type char = | Other end" "publication"
 #guard fails "let u = ()" "unsupported literal"
-#guard !(linkSourcesWith {units with builtins := scalarTypes ++ scalarTypes}
+#guard !(linkSourcesWith {target := .hol, builtins := scalarTypes ++ scalarTypes}
   TypeModel.unit {} []).isOk
-#guard !(linkSourcesWith {units with builtins := [⟨["A"], "unit", 0, 0⟩]}
+#guard !(linkSourcesWith {target := .hol, builtins := [⟨["A"], "unit", 0, 0⟩]}
   TypeModel.unit {} []).isOk
 
 end Silmaril.Logic.Lem.Elaboration.AdapterTests

@@ -22,7 +22,7 @@ def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
 
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where
-  | install {w v s d p jobs} (i : Installation w s d p) (ok : p.provided s w i.world)
+  | install {w v s d p jobs} (i : CheckedInstallation w s d p) (ok : p.provided s w i.world)
       (rest : Code i.world jobs v) : Code w (.install s d p :: jobs) v
   | done (w) : Code w [] w
   | defn {w v k ns spec e jobs} (sig : Signature)
@@ -94,9 +94,11 @@ def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
 /-- The actual installation satisfies its policy. Every advertised value
 survives subsequent files at the pending signature, when there was one. -/
 def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
-  ∃ (w : World) (i : Installation w s d p) (f : Extension i.world v),
-    ∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
-      v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1
+  ∃ (w : World) (i : CheckedInstallation w s d p) (f : Extension i.world v),
+    (∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
+      v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1) ∧
+    ∀ a ∈ p.aliases, ((w.lookup a.2).isSome ∨ a.2 ∈ p.values.map s.key) ∧
+      ∃ c, i.world.lookup a.2 = some c ∧ v.lookup a.2 = some (c.map f.hom)
 
 /-- A source occurrence handled by the policy, including its publication
 and the evidence for the resulting typed world. -/
