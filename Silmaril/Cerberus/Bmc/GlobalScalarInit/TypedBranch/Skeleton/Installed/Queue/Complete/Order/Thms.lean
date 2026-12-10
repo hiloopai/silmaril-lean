@@ -40,4 +40,12 @@ theorem capturedOperands :
       v.last.eval chosen .e0 .e0 = .specified 31 :=
   Proofs.readerProof
 
+/-- Apply the generic implication to the complete certificate and the
+same projection. No assumption about the printed result is needed. -/
+theorem capturedReturn :
+    ∃ u s d v w b, project model chosen = some u ∧ Extract.ReturnAdmits s d v w b model ∧
+      Extract.PayloadEquations s d v chosen u ∧ Extract.Decided d v w chosen u ∧
+      Extract.Returned v b model chosen :=
+  Proofs.returnProof
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order

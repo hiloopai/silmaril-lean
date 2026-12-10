@@ -366,17 +366,23 @@ structure DecisionAdmits (s : Bodies) (d : SiteBodies) (v : OperandBodies)
 
 def attachedDecision (rs : Rows) := attachedOperands rs && decide (decisionCuts rs = decisionRows)
 
-def selectDecision (rs : Rows) : Rows :=
+/-- Interleave optional final conversion rows without duplicating the decision support. -/
+def decisionWith (rs fetchRow copyRow resultRow : Rows) : Rows :=
   let cut := fun i k => (rs.drop i).take k
-  (selectLimits rs ++ cut 99 1 ++ cut 113 1 ++ cut 115 1 ++ cut 128 1) ++
+  (selectLimits rs ++ fetchRow ++ cut 99 1 ++ copyRow ++ cut 113 1 ++ cut 115 1 ++ cut 128 1) ++
     (cut 130 1 ++ cut 134 2 ++ cut 145 1 ++ cut 155 1 ++ cut 156 1 ++ cut 157 3) ++
-    (cut 168 1 ++ cut 170 1 ++ cut 173 2 ++ cut 326 98 ++ cut 424 34) ++
+    (cut 168 1 ++ cut 170 1 ++ cut 173 2 ++ resultRow ++ cut 326 98 ++ cut 424 34) ++
     (cut 465 7 ++ cut 472 7 ++ cut 479 7 ++ cut 486 14 ++ cut 507 7) ++
     (cut 514 49 ++ cut 724 7 ++ cut 1172 196 ++ cut 1613 49)
 
-def decisionSlots := [2,18,99,113,115,128,130,134,135,145] ++ List.range' 155 5 ++
-  [168,170,173,174] ++ List.range' 326 132 ++ List.range' 465 35 ++ List.range' 507 56 ++
+def selectDecision (rs : Rows) := decisionWith rs [] [] []
+
+def decisionSlotsWith (fetchSlot copySlot resultSlot : List Nat) :=
+  [2,18] ++ fetchSlot ++ [99] ++ copySlot ++ [113,115,128,130,134,135,145] ++
+  List.range' 155 5 ++ [168,170,173,174] ++ resultSlot ++ List.range' 326 132 ++ List.range' 465 35 ++ List.range' 507 56 ++
   List.range' 724 7 ++ List.range' 1172 196 ++ List.range' 1613 49
+
+def decisionSlots := decisionSlotsWith [] [] []
 
 /-- Model-side observations before return conversion. ReaderValues
 also identifies the active arm, selected writers and projected payloads. -/
@@ -389,5 +395,51 @@ structure Decided (d : SiteBodies) (v : OperandBodies) (w : DecisionBodies)
   flag : d.branch.eval c e0 e0 = false
   reads : ReaderValues u false
   last : v.last.eval c e0 e0 = .specified 31
+
+/-- The last load already belongs to OperandBodies. Only the two new
+Loaded_Int bindings and the five Int bindings are added here. -/
+structure ReturnBodies where
+  arg : Term .lint
+  conv : Conversion
+  result : Term .lint
+
+def ReturnBodies.table (b : ReturnBodies) : Table := [
+  ("_507_571!132",⟨.zero,⟨.lint,b.arg⟩⟩),
+  (resultName,⟨.zero,⟨.lint,b.result⟩⟩)] ++ b.conv.table 572
+
+def returnTable (s : Bodies) (d : SiteBodies) (v : OperandBodies) (w : DecisionBodies)
+    (b : ReturnBodies) := b.table ++ decisionTable s d v w
+
+def returnCuts (rs : Rows) : Rows :=
+  (rs.drop 98).take 1 ++ (rs.drop 100).take 1 ++ (rs.drop 176).take 1
+
+def returnRows : Rows :=
+  [(98,disj [deny (specified finalArg),conj [specified finalArg,fetch (nVar 572) finalArg]]),
+   (100,eqn finalArg lastLoad),
+   (176,converted finalArg 572 (eqn (.atom resultName)))]
+
+def returnNames := (returnRows.flatMap fun r => atoms r.2).eraseDups
+
+/-- Preserve lookup successes and failures for full resolution, including
+both alternatives of get_Int and both unused adjustment branches. -/
+structure ReturnAdmits (s : Bodies) (d : SiteBodies) (v : OperandBodies) (w : DecisionBodies)
+    (b : ReturnBodies) (fs : Table) : Prop where
+  decision : DecisionAdmits s d v w fs
+  bindings : b.table.map (fun p => fs.lookup p.1) = b.table.map (fun p => some p.2)
+  scope : returnNames.all (fun n =>
+    ((returnTable s d v w b).lookup n).isSome || (fs.lookup n).isNone) = true
+
+def attachedReturn (rs : Rows) := attachedDecision rs && decide (returnCuts rs = returnRows)
+def selectReturn (rs : Rows) :=
+  decisionWith rs ((rs.drop 98).take 1) ((rs.drop 100).take 1) ((rs.drop 176).take 1)
+def returnSlots := decisionSlotsWith [98] [100] [176]
+
+/-- The binding and the public typed lookup denote the same selected
+reload. This is an installed model observation, with no Core stack claim. -/
+structure Returned (v : OperandBodies) (b : ReturnBodies) (fs : Table) (c : Extension) : Prop where
+  copy : b.arg.eval c e0 e0 = v.last.eval c e0 e0
+  number : b.conv.n.eval c e0 e0 = 31
+  binding : b.result.eval c e0 e0 = v.last.eval c e0 e0
+  lookup : value fs c .lint (.atom resultName) = some (.specified 31)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Extract

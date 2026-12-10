@@ -976,6 +976,99 @@ private def profileTests (ins ds : List SE) : IO Unit := do
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
   Skeleton.Installed.Queue.Complete.Order in
 open Silmaril.Logic.Smt (SE) in
+private def checkedSupport (xs : List SE) (defaults : Table) (support : Rows) (bad : List Nat) :
+    IO (Table × View) := do
+  -- Require resolution even for the failing rows. An absent or
+  -- ill-typed interpretation cannot count as a counterexample.
+  let signature := fun (fs : Table) => fs.map fun (n,b) => (n,b.arity,b.body.1)
+  let some fs := (interpret (xs.zipIdx.map Prod.swap)).map (· ++ defaults) |
+    throw (IO.userError "support definitions")
+  let some u := project fs chosen | throw (IO.userError "support projection")
+  let some bits := support.mapM (fun r => (Complete.resolve fs r.2).map
+      fun e => (r.1,e.eval chosen .e0 .e0)) | throw (IO.userError "support typing")
+  let actual := (bits.filter fun r => !r.2).map Prod.fst
+  unless Complete.inventoryOK fs && signature fs == signature Complete.model && actual == bad do
+    throw (IO.userError s!"expected support failures {bad}, got {actual}")
+  pure (fs,u)
+
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
+private def returnTests (ins ds : List SE) : IO Unit := do
+  let rows := ins.zipIdx.map Prod.swap
+  let roots := Extract.selectReturn rows
+  unless Extract.attachedReturn rows && roots.length == 497 &&
+      roots.map Prod.fst == Extract.returnSlots && Complete.verify Complete.model chosen roots do
+    throw (IO.userError "named return support")
+  let some fetch := ins[98]? | throw (IO.userError "return fetch")
+  let some copy := ins[100]? | throw (IO.userError "return copy")
+  let some result := ins[176]? | throw (IO.userError "return binding")
+  let name := SE.atom Complete.resultName
+  -- All replacements remain true, even the one losing the exact name.
+  for (i,t) in [(98,exchange Complete.finalArg Complete.lastLoad 16 fetch),
+      (100,eqn Complete.lastLoad Complete.finalArg),
+      (176,exchange name Complete.lastLoad 32 result)] do
+    let changed := rows.set i (i,t)
+    unless !Extract.attachedReturn (rows.eraseIdx i) && Extract.attachedDecision changed &&
+        !Extract.attachedReturn changed && Complete.verify Complete.model chosen (Extract.returnCuts changed) do
+      throw (IO.userError s!"missing or substituted return {i}")
+  let swapped := (rows.set 98 (98,copy)).set 100 (100,fetch)
+  if Extract.attachedReturn swapped then throw (IO.userError "swapped return rows")
+  -- Reject a getter with neither legal result sort and ill-scoped or
+  -- ill-typed unused alternatives of the nested conversion.
+  for t in [exchange (Complete.nVar 572) Complete.lastLoad 16 fetch,
+      exchange (Complete.remVar 574) (bit true) 32 result,
+      exchange (Complete.remVar 576) a1 32 result] do
+    if (Complete.resolve Complete.model t).isSome then throw (IO.userError "return typing")
+  -- The outer a!1 RHS cannot see its own binder. An extra global
+  -- would make that bad term type-check, so we preserve lookup failures.
+  let shadow : Table := ("a!1",⟨.zero,⟨.int,.lit 7⟩⟩) :: Complete.model
+  let selfRef := exchange (Complete.remVar 576) a1 32 result
+  unless Complete.inventoryOK shadow && (Complete.resolve shadow selfRef).isSome &&
+      !(Extract.returnNames.all fun n =>
+        (Complete.model.lookup n).isSome || (shadow.lookup n).isNone) do
+    throw (IO.userError "negative return lookup")
+  let check := fun xs defaults bad expected => do
+    let (fs,u) ← checkedSupport xs defaults roots bad
+    unless u.choices.rf 6 == 5 && (u.row 6).payload == .specified 31 &&
+        value fs chosen .lint name == some expected do
+      throw (IO.userError "changed reload or unexpected named result")
+  -- Keep the same specified load, and isolate each missing implication.
+  let answer := fun x => ds.set 76 (decl Complete.resultName [] "Loaded_Int" x)
+  let wrong := answer (Complete.spec "32")
+  let number := wrong.set 0 (decl "n_457_572!133" [] "Int" (.atom "32"))
+  let arg := fun xs x => List.set xs 33 (decl "_507_571!132" [] "Loaded_Int" x)
+  check wrong Complete.defaults [176] (.specified 32)
+  check number Complete.defaults [98] (.specified 32)
+  check (arg number (Complete.spec "32")) Complete.defaults [100] (.specified 32)
+  check (arg (answer Complete.unspec) Complete.unspec) Complete.defaults [100] (.unspecified signedInt)
+  check (answer Complete.unspec) Complete.defaults [176] (.unspecified signedInt)
+  -- The four unprinted adjustments still type-check with different
+  -- values. The same return follows since the fetched value fits.
+  let adjust : List (String × Int) := [("dlt_395_573!134",-8),("r_396_574!135",2147483649),
+    ("dlt_395_575!136",4),("r_396_576!137",-1)]
+  let changed := Complete.defaults.map fun (n,b) =>
+    match adjust.lookup n with
+    | some z => (n,⟨.zero,⟨.int,.lit z⟩⟩)
+    | none => (n,b)
+  unless adjust.all (fun (n,z) => value changed chosen .int (.atom n) == some z) do
+    throw (IO.userError "missing adjustment mutation")
+  check ds changed [] (.specified 31)
+  -- A stale selector preserves all three new roots, yet breaks E6 RF.
+  let inv := onEvent "rf_inv!155" "Event" (ev .e2)
+  let some stale := interpret ((ds.set 112 inv).zipIdx.map Prod.swap) |
+    throw (IO.userError "stale return table")
+  let fs := stale ++ Complete.defaults
+  let some u := project fs chosen | throw (IO.userError "stale return projection")
+  let some rf := ins[425]? | throw (IO.userError "reload RF")
+  unless u.choices.rf 6 == 2 && Complete.verify fs chosen (Extract.returnCuts rows) &&
+      (Complete.resolve fs rf).any (fun t => !t.eval chosen .e0 .e0) &&
+      !Complete.verify fs chosen roots do
+    throw (IO.userError "return from stale writer")
+
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Complete.Order in
+open Silmaril.Logic.Smt (SE) in
 private def decisionTests (ins ds alt disabled : List SE) : IO Unit := do
   let rows := ins.zipIdx.map Prod.swap
   let roots := Extract.selectDecision rows
@@ -998,19 +1091,8 @@ private def decisionTests (ins ds alt disabled : List SE) : IO Unit := do
       (155,exchange Complete.inner.a (bit false) 16 b)] do
     unless !Extract.attachedDecision (rows.set i (i,t)) && (Complete.resolve Complete.model t).isNone do
       throw (IO.userError "ill-typed decision alternative")
-  -- Require resolution even for the failing rows. An absent or
-  -- ill-typed interpretation cannot count as a counterexample.
-  let signature := fun (fs : Table) => fs.map fun (n,b) => (n,b.arity,b.body.1)
-  let check := fun (xs : List SE) (defaults : Table) (support : Rows) (bad : List Nat) => do
-    let some fs := (interpret (xs.zipIdx.map Prod.swap)).map (· ++ defaults) |
-      throw (IO.userError "comparison definitions")
-    let some u := project fs chosen | throw (IO.userError "comparison projection")
-    let some bits := support.mapM (fun r => (Complete.resolve fs r.2).map
-        fun e => (r.1,e.eval chosen .e0 .e0)) | throw (IO.userError "comparison typing")
-    let actual := (bits.filter fun r => !r.2).map Prod.fst
-    unless Complete.inventoryOK fs && signature fs == signature Complete.model && actual == bad do
-      throw (IO.userError s!"expected decision failures {bad}, got {actual}")
-    pure u
+  let check := fun xs defaults support bad =>
+    Prod.snd <$> checkedSupport xs defaults support bad
   let defaults := Complete.defaults
   let flipped := defaults.map fun (n,b) =>
     if n == "seq_1!141" then (n,⟨.zero,⟨.bool,.lit true⟩⟩) else (n,b)
@@ -1157,6 +1239,7 @@ private def completeTests (ins gen ds : List SE) (m : Observed.Projection.Model.
   selectedValueTests ins ds
   profileTests ins ds
   operandTests ins ds
+  returnTests ins ds
   queueSample fs m
   let some view := Complete.sample fs chosen | throw (IO.userError "loaded projection")
   let values := m.rows.filterMap fun r => r.cell.map fun c => (Int.ofNat r.aid,c.value)
