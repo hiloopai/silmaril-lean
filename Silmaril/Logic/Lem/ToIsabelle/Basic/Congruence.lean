@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Isabelle.HOL.Native.Derivation
 public import Silmaril.Logic.Isabelle.HOL.Native.Product.Thms
 public import Silmaril.Logic.HOLLight.Consistency
+import Mathlib.Tactic.DSimpPercent
 
 @[expose] public section
 
@@ -16,7 +17,7 @@ open scoped Silmaril.Logic.Isabelle.HOL.Native Silmaril.Logic.Isabelle.HOL.Shall
 
 abbrev sign : Institution.Metatheory.HolSig := ⟨initialSignature⟩
 
-noncomputable def left :=
+def left := dsimp% only [Shallow.Quote.app]
   let a : (Ty.var 0).WellFormed sign.sig.tyOps := trivial
   let b : (Ty.var 1).WellFormed sign.sig.tyOps := trivial
   let x := Shallow.Quote.fvar.{0} (sig := sign.sig) (Γ := []) 2 a
@@ -25,13 +26,15 @@ noncomputable def left :=
 def right (n : Nat) :=
   Shallow.Quote.fvar.{0} (sig := sign.sig) (Γ := []) (A := .var 1) n trivial
 
-noncomputable def result := isa_prop% (left.app (right 1) =ᵢ left.app (right 0))
+def result := dsimp% only [Isabelle.HOL.Shallow.Quote.trueprop, Shallow.Quote.equal, Shallow.Quote.app]
+  isa_prop% (left.app (right 1) =ᵢ left.app (right 0))
 
-noncomputable def premise := isa_prop% (right 1 =ᵢ right 0)
+def premise := dsimp% only [Isabelle.HOL.Shallow.Quote.trueprop]
+  isa_prop% (right 1 =ᵢ right 0)
 
 /-- No product axiom or global premise. The local premise is equality of
 the two right components. The result type is a function type. -/
-noncomputable def proof :
+def proof :
     Isabelle.Derivation.Proof (theory.obj sign) ∅ [] [premise.formula] result.formula :=
   argCong includes left.typing (right 1).typing (right 0).typing (.hyp premise.wf (.head _))
 

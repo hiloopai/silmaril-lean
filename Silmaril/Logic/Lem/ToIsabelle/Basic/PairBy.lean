@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Basic.Product
+import Mathlib.Tactic.DSimpPercent
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Basic.Equality
 
 @[expose] public section
@@ -28,10 +29,10 @@ noncomputable def pairBy (f : A → A → Carrier.bool.{u}) (g : B → B → Car
     (p q : A → B → Carrier.bool.{u}) : Carrier.bool.{u} :=
   Carrier.conj (f (Product.fst A B p) (Product.fst A B q)) (g (Product.snd A B p) (Product.snd A B q))
 
-noncomputable def pairByQuote {sig : Signature} {Γ : List Ty} {a b : Ty}
+def pairByQuote {sig : Signature} {Γ : List Ty} {a b : Ty}
     (ha : a.WellFormed sig.tyOps) (hb : b.WellFormed sig.tyOps) :
     Quote.{u} sig Γ (.arr (cmpTy a) (.arr (cmpTy b) (cmpTy (Product.predTy a b))))
-      (fun M ρ _ _ => pairBy (Value M ρ a) (Value M ρ b)) :=
+      (fun M ρ _ _ => pairBy (Value M ρ a) (Value M ρ b)) := dsimp% only [lam, app, andQuote]
   let P := Product.predTy a b
   let hp : P.WellFormed sig.tyOps := ⟨ha, hb, trivial⟩
   let hf : (cmpTy a).WellFormed sig.tyOps := ⟨ha, ha, trivial⟩

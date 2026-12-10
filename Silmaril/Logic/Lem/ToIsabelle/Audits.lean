@@ -10,11 +10,36 @@ import Silmaril.Logic.Lem.ToIsabelle.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Parsed.Thms
 import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Groups
+meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Congruence
 meta import Lean.Util.CollectAxioms
 
 /-! Transitive Lean axiom checks for the Isabelle/HOL bridge. -/
 
 namespace Silmaril.Logic.Lem.ToIsabelle
+
+-- Exercise proof construction and inspect its exact object conclusion without a model.
+namespace Basic
+open Example Isabelle.HOL.Native HOLLight
+
+private def isSubstitution {p : Isabelle.Pure.Formula}
+    (d : Isabelle.Derivation.Proof (theory.obj sign) ∅ [] [premise.formula] p) : Bool :=
+  match d with
+  | .substEq .. => true
+  | _ => false
+
+#guard isSubstitution proof
+
+#guard
+  let a := Ty.var 0
+  let b := Ty.var 1
+  let pair := Tm.lam a (.lam b (.lam a (.lam b
+    (andTerm (.equal a (.bvar 1) (.bvar 3)) (.equal b (.bvar 0) (.bvar 2))))))
+  let f := pair.app (.fvar 2 a)
+  match result.formula with
+  | .trueprop t => t == .equal (Product.predTy a b) (f.app (.fvar 1 b)) (f.app (.fvar 0 b))
+  | _ => false
+
+end Basic
 
 open Isabelle.HOL
 
@@ -54,6 +79,7 @@ run_elab do
     ``Basic.selected_iff, ``Basic.compare_iff, ``Basic.pair_eval, ``Basic.fst_eval, ``Basic.snd_eval,
     ``Basic.pairByQuote, ``Basic.pairBy_eq_iff, ``Basic.Example.proved, ``Basic.Example.result_iff,
     ``Basic.installed_eval, ``Basic.installed_compare, ``Basic.pairBy_value, ``Basic.pairBy_eval,
+    ``Basic.Example.Checked.products, ``Basic.Example.Checked.via,
     ``Basic.Example.pair_unavailable, ``Basic.Example.eq_realized, ``Basic.Example.eqRef_iff,
     ``Basic.Example.not_eq, ``Basic.Example.methods_eval, ``Basic.Example.sameRight_iff,
     ``Basic.Example.sameRight_of_eq, ``Basic.Example.pairTest_holds, ``Basic.Example.extTest_holds,
