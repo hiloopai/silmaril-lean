@@ -16,14 +16,14 @@ namespace Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted
 open Core
 open Elaboration (World Build Key)
 
-variable {w : World} {reg fs} {a : Ty 0} {retain : Selection} {xs : Fields}
+variable {w : World} {reg fs} {a : Ty 0} {retain : Selection} {xs : Fields} {expand : Bool}
   {P : Development.InstallPolicy} {C : Development.Contract w.frag}
   {T : TypeModel}
 
 /-- Every field, in order, is recovered from the selected output
 header and the decoded, typechecked term. -/
 theorem Checked.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
-    {s : Subject b a} {I : ImportsTable F} {f} (c : Checked s retain I f xs) :
+    {s : Subject b a} {I : ImportsTable F} {f} (c : Checked s retain I f xs expand) :
     s.header = some (xs.take 4) ∧ xs = xs.take 4 ++ typeFields a ++ bodyFields I c.term.erase := by
   obtain ⟨head, h, ok⟩ := Option.bind_eq_some_iff.mp c.decoded
   obtain ⟨same, full⟩ := Proofs.read_exact ok
@@ -37,6 +37,18 @@ theorem Subject.definition_value {t : Surface.Target} {b : Build t reg w fs} {k 
   have h := (Ref.mk (F := b.world.frag) ⟨0, a⟩ v.symbol Ty.param).eval_term a.subst_id M Fin.elim0
     (Γ := Fin.elim0) (fun i => i.elim0)
   exact eq_of_heq h
+
+/-- Expansion is justified by the actual linked equations in every
+admitted model. It changes neither the fields nor the backend term. -/
+theorem Checked.mappedValue {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
+    {s : Subject b a} {I : ImportsTable F} {f} (c : Checked s retain I f xs expand)
+    {M : Model b.world.frag}
+    (adm : Interpretation.mk T M ∈ (Development.linked b P C).contract.admitted) :
+    (c.term.map f).value M Fin.elim0 = s.term.value M Fin.elim0 := by
+  have h := congrArg (fun t => t.value M Fin.elim0) c.source
+  unfold Subject.compareRead at h; split at h
+  · exact (unfold_eval _ adm _ _ _ _).symm.trans (h.trans (unfold_eval _ adm _ _ _ _))
+  · exact h.trans (unfold_eval _ adm _ _ _ _)
 
 section HOL4
 
@@ -98,9 +110,18 @@ section Isabelle
 
 universe u
 variable {b : Build .isabelle reg w fs} {s : Subject b a} {I : ImportsTable b.world.frag}
-  (c : Checked s retain I (.id _) xs)
+  (c : Checked s retain I (.id _) xs expand)
   {M : Model b.world.frag}
   (adm : Interpretation.mk T M ∈ (Development.linked b P C).contract.admitted)
+
+/-- Carry the same selected native interpretation across different layouts.
+The obligations concern exactly the instances in this binding. -/
+def transferSlots {F : Fragment} {T : TypeModel} {l : Lem.ToHOL.Layout 0}
+    {bind : Lem.ToHOL.Binding F l} {M K : Model F} {N : HOLLight.Model.{u} l.sig}
+    (R : Lem.ToHOL.Representation bind K Fin.elim0 N)
+    (same : ∀ r ∈ bind.refs, r.eval K Fin.elim0 = r.eval M Fin.elim0) :
+    Lem.ToHOL.Representation bind M Fin.elim0 N :=
+  { R with slot := fun ρ _ r hr => (same r (List.mem_of_getElem? hr)) ▸ R.slot ρ hr }
 
 /-- A single interpretation per qualified name and ground type, linked
 to the occurrence slots in the read term. The slot premise may be
@@ -118,8 +139,7 @@ def Checked.ofImports {N : HOLLight.Model.{u} (Lem.ToHOL.layout c.term).sig}
 
 include adm in
 theorem Checked.value : c.term.value M Fin.elim0 = s.term.value M Fin.elim0 := by
-  rw [← c.term.map_id, c.source]
-  exact unfold_eval _ adm _ _ _ _
+  simpa only [Term.map_id] using c.mappedValue adm
 
 include adm in
 /-- The occurrence slots in the target are allocated from the decoded
@@ -135,7 +155,7 @@ theorem Checked.isabelle {N : HOLLight.Model.{u} (Lem.ToHOL.layout c.term).sig}
 
 include adm in
 theorem Checked.isabelle_claim {k : Key} {q : Shallow.NamedClaim b k}
-    (cert : Checked (.claim q) retain I (.id _) xs)
+    (cert : Checked (.claim q) retain I (.id _) xs expand)
     (N : ((Isabelle.rooms.{u} Isabelle.HOL.axioms).obj (ToIsabelle.frame cert.term).sig).Mod)
     (R : Lem.ToHOL.Representation (ToIsabelle.frame cert.term).binding M Fin.elim0 N.obj.as.object) :
     Isabelle.Pure.Valid N.obj.as (ToIsabelle.fits cert.term).sentence ↔ q.claim.term.value M Fin.elim0 = true :=
