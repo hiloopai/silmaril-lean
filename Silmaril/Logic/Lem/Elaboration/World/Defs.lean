@@ -98,6 +98,11 @@ structure DeclPremise (F : Fragment) where
   params : List String
   child : Premise F params
 
+/-- A source-facing scheme may omit dictionary arguments. Its declaring
+component proposes the extra universally quantified inputs at a use. -/
+abbrev SourceInputs (s : Scheme) :=
+  {n : Nat} → (Fin s.arity → Ty n) → List (String × Ty n)
+
 /-- Fix admissible source rules *before* running a checker. Rules are
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
@@ -106,6 +111,9 @@ structure Rules where
   builtins : List TypeCtor := scalarTypes
   typeBindings : List (String × Datatype.Source.Entry) := []
   basis : (D : TypeModel) → Basis D := Basis.empty
+  /-- Recover a public scheme from a visible declaration and its current
+  installed scheme. Used only to propose type arguments in claims. -/
+  sourceScheme : Namespace → Key → Scheme → Option (Σ s, SourceInputs s) := fun _ _ _ => none
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
   reserved : Namespace → Surface.ExprNode → Bool := fun _ _ => false

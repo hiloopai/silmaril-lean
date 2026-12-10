@@ -15,14 +15,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "numbers"))
 from replay import check_bundle, WORD_LIB
 
-# Complete import closure of Show_extra. The hashes cover the inputs before
+# Complete import closures of Show_extra and Num_extra. The hashes cover the inputs before
 # any change to a proof method or to the HOL4 dynamic flag API.
 MODULES = ("bool basic_classes function maybe num tuple list string assert_extra list_extra "
-           "set_helpers set sorting relation show string_extra set_extra show_extra").split()
+           "set_helpers set sorting relation show string_extra set_extra show_extra num_extra").split()
 SOURCES = "5392768426e7bef0923da9f0b979ce6d7c03e96f17a2149d188337bbb89f717b"
 GENERATED = {
-    "isa": "ddfa8acd9844a43428908e3f5140e29b3fd7fb3aa228b0b0a14be2fd85e02403",
-    "hol": "889708d853a57430c4f7a58ffee14e85cead76f43c633ad2061354e7dd8a1b86",
+    "isa": "28a887eacb8420603aecae0bd3fadb1fc1de6b3453d879407dcf845a1f0c0ef6",
+    "hol": "6805cc304f62b8edb9f0f9e5033067144f63d16d64c1828a7284212fbadf8814",
 }
 
 
@@ -86,6 +86,7 @@ def isabelle(dest, labels, archive):
 end
 """ % " ".join(names)
         path.write_text(body + audit)
+    shutil.copy(HERE.parent / "numbers/NumberLaws.thy", dest)
     shutil.copy(HERE / "String_Display.thy", dest)
     (dest / "ROOT").write_text("""session Lem_String_Assertions = HOL +
   sessions "HOL-Library" "HOL-Combinatorics" "Word_Lib"

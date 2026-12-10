@@ -129,6 +129,7 @@ def Rules.union (a b : Rules) (_ : a.target = b.target) : Rules where
   builtins := (a.builtins ++ b.builtins).eraseDups
   typeBindings := (a.typeBindings ++ b.typeBindings).eraseDups
   basis D := (a.basis D).sum (b.basis D)
+  sourceScheme ns k s := a.sourceScheme ns k s <|> b.sourceScheme ns k s
   reserved ns e := a.reserved ns e || b.reserved ns e
   expression w ns ps ls Γ e t term :=
     a.expression w ns ps ls Γ e t term ∨ b.expression w ns ps ls Γ e t term
