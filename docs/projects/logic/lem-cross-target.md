@@ -22,7 +22,9 @@ Two different sets matter.
 - **Overlap** uses the declared targets, including unrequested backends.
   A later ordinary definition must add new targets. An inline can refine
   an ordinary definition. An unrestricted inline is overridable, while
-  a target-specific inline [locks its slots][lock].
+  a target-specific inline [locks its slots][lock]. A function
+  representation [adds its backend to the constant's target set][add]
+  and can also lock the slot.
 - **Availability** uses the [effective backends][effective] of the current
   declaration. A [use][use] checks the difference between that set and
   the constant's targets *so far*. A later body cannot repair an earlier
@@ -32,6 +34,14 @@ The implicit set and its complements exclude the explicit Lem translation
 target. Rename lists, ASCII spellings and typesetting have distinct
 [directive rules](lem-directives.md). A printer label alone gives no new
 source binding.
+
+An [empty representation][undefined] locks a slot without providing
+an implementation. Pinned Lem can typecheck a reference to that name
+and [fail during emission][emit]. For example, a `val f : bool` with
+an Isabelle-only body and `declare hol target_rep function f = ;;`
+can appear in an Isabelle-only assertion. An assertion for both
+provers fails on HOL4. The [unavailable-name policy][absent] keeps
+the typed signature and aliases separate from both runtime tables.
 
 ## Run a joint check
 
@@ -65,6 +75,13 @@ overlap, unexamined ordinary bodies, incompatible profiles, ambiguous tuple
 arities or inconsistent scopes. `d.require` additionally demands that a
 specific public spelling be available on both selections.
 
+`compare_iff` proves that the comparison accepts exactly the pairs
+satisfying `Consistent`. `compare_manual` identifies its one extra
+condition in manual mode. `linkSources_iff` shows that if a consistent
+pair came from the two Standard runs, the combined run returns that
+pair unchanged. These are equivalences for the stated policy. Lem and
+Standard can still differ in what they accept.
+
 ## Guarantees on success
 
 The [proof API][thms] separates four questions.
@@ -75,6 +92,24 @@ The [proof API][thms] separates four questions.
 | Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives at least one checked selection for each plain let. |
 | What does a shared spelling resolve to? | `resolves_iff` and `symbols_eq` apply to the public scopes and pairs of jobs at the same file and offsets. `claimed` recovers both occurrences of a selected claim with its body, label, kind and matching frozen scopes. `installed_iff` characterizes adapter-only installations by source occurrence and activity. `inactive_iff` characterizes the declarations inactive on both targets. |
 | Do the types agree? | `aligned` gives the same installed profile for selected plain alternatives of one owner. `definitions` recovers both lowerings and denotations for ordinary definition jobs. `require_iff` characterizes successful joint lookup exactly. `shallow` returns existing typed shallow values. `Shared.family` retains both arities, the full symbolic body and all ranges. |
+
+Two checks apply even without a runtime implementation.
+
+- `Linked.representation` records an unqualified function representation
+  at the primary lexical key. `Audit.locked` excludes a later ordinary
+  body, inline or such representation at that slot, for **any** target.
+  An OCaml-only empty representation through an ASCII alias, for example,
+  excludes a later `let {hol;ocaml}` through the primary. A `let {hol}`
+  can still supply the HOL4 implementation.
+- [`checkAvailability`][availability] checks all registered type-only
+  signatures, including hidden names and re-exports. `declared_iff`
+  distinguishes a live constant from a type-only entry. Apply
+  `Availability.undefined` to `d.consistent.availability` or its
+  `swap` to recover the original checked `val`, resolution at the
+  directive, absence of a constant and numeric family throughout that
+  chain, and the same lowered scheme on the other selection.
+  `Linked.refuse` rules out joint runtime lookup through **every**
+  public spelling of such a key.
 
 [Source identities][identity] come from the declaring module, including
 enclosing modules. Opens and includes can shadow a public name without
@@ -110,6 +145,17 @@ translations. Other symbols can differ. The result concerns translated
 sentences in those rooms and does not identify the full prover institutions
 or validate emitted scripts.
 
+The common term and primitive agreements are **after elaboration**.
+Even a shared `bool` profile tells us nothing about the dictionary
+chosen inside a body. In the [tagged dispatch regression][tests],
+the HOL4 body calls `tag (true, true, true)` and the Isabelle body
+calls `tag (true, (true, true))`. The reference emits `T` and
+`False`. With search on erased Core types, Standard gave `true`
+for both, also through a list instance, and accepted the flat call
+with no triple instance. Linking and `entails_agree` do not certify
+source overload resolution. See the [tuple arity analysis][dispatch]
+for the prerequisite and missing-instance cases.
+
 ## Limits and checks
 
 - The [inventory][inventory] covers named ordinary, recursive and inline
@@ -117,7 +163,10 @@ or validate emitted scripts.
   outside this profile. The linker handles transformations, class members,
   relation groups and directives. The joint checker compares advertised
   canonical values and families from their jobs. It does not recheck every
-  unselected declaration or every backend representation. Inspect
+  unselected declaration or every backend representation. The overlap
+  check for function representations uses the local spelling and known
+  aliases. It cannot follow a qualified path or an open to an imported
+  constant on an inactive backend. Inspect
   `d.inactive` and each selection's `foreignSites` separately.
 - An ordinary body outside both requested targets is rejected, even if it
   is well typed. An unselected inline may remain when the name has an
@@ -143,7 +192,8 @@ python3 -B tests/lem/cross_target.py
 
 The [differential runner][replay] builds the pinned compiler using the
 [surface test prerequisites](lem-surface.md). Each case runs **one**
-`-hol -isa` invocation. It checks the emitted flag definitions, the
+`-hol -isa` invocation. It checks the emitted flag definitions in the
+ordinary and overloaded examples, the
 expected reference diagnostics and the complete original `library/bool.lem`
 with all 22 true claims in each linked runtime. [Lean regressions][tests]
 include cases where both single-target runs succeed and the joint check
@@ -155,6 +205,9 @@ fails. The proof audit permits only the repository's three standard axioms.
 [scope]: ../../../Silmaril/Logic/Lem/CrossTarget/Scope.lean
 [inventory]: ../../../Silmaril/Logic/Lem/CrossTarget/Source.lean
 [signatures]: ../../../Silmaril/Logic/Lem/CrossTarget/Signature.lean
+[availability]: ../../../Silmaril/Logic/Lem/CrossTarget/Availability.lean
+[absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
+[dispatch]: lem-coverage.md
 [example]: ../../../Silmaril/Logic/Lem/CrossTarget/Examples.lean
 [tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Tests.lean
 [replay]: ../../../tests/lem/cross_target.py
@@ -167,4 +220,7 @@ fails. The proof audit permits only the repository's three standard axioms.
 [use]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1205-L1227
 [walk]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3503-L3515
 [lock]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2449-L2461
+[add]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L164-L182
+[undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2722-L2741
+[emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L527
 [bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
