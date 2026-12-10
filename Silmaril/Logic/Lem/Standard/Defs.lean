@@ -192,9 +192,10 @@ def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 
 /-- Entry point for clients that already have a checked parse. -/
 def linkFiles (target : Surface.Target) (fs : List Surface.File)
-    (full? : Option ((D : TypeModel) → Predicates D) := none) :
+    (full? : Option ((D : TypeModel) → Predicates D) := none)
+    (reals? : Option (RealModel target) := none) :
     Check (Σ p : Prepared target, DevelopmentWith p.rules p.types fs) := do
-  let p ← prepare target fs full?
+  let p ← prepare target fs full? reals?
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
 
 section
@@ -238,11 +239,12 @@ def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : 
 /-- The optional interpretation must agree with full universal quantification.
 The checker builds typed terms. It need not evaluate their logical values. -/
 def linkSources (target : Surface.Target) (sources : Sources)
-    (full? : Option ((D : TypeModel) → Predicates D) := none) : Check (Linked target sources) :=
+    (full? : Option ((D : TypeModel) → Predicates D) := none)
+    (reals? : Option (RealModel target) := none) : Check (Linked target sources) :=
   match h : parseSources sources with
   | .error e => .error e
   | .ok fs => do
-    let ⟨p, b⟩ ← linkFiles target fs full?
+    let ⟨p, b⟩ ← linkFiles target fs full? reals?
     return ⟨p, fs, h, b⟩
 
 /-- Start with a subset of a prepared batch, retaining carriers needed later. -/

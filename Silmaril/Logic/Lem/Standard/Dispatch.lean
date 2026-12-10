@@ -46,17 +46,50 @@ def Prepared.library (p : Prepared t) :
 completion, with quotient zero and remainder equal to the dividend. -/
 def holNumbers := Library.Numbers.Profile.hol (fun _ => 0) id
 
+/-- Move only the value. The canonical key and scheme still reduce
+without normalizing the whole type interpretation. -/
+def numberAt {D E : TypeModel} (h : D = E) (e : Library.Numbers.Op D) : Library.Numbers.Op E :=
+  let v := cast (congrArg (fun T => @Val 0 T Fin.elim0 e.ty) h) e.value
+  let obs : Observation ⟨0, e.ty⟩ (Library.Numbers.atEnv v) :=
+    match e.known.observation with
+    | .opaque => .opaque
+    | .definition k => .definition k
+    | .quotient a sig carrier law => .quotient a sig (by cases h; exact carrier) (by cases h; exact law)
+  @Library.Numbers.Op.mk E e.owner e.name e.ty v ⟨obs⟩
+
+theorem numberAt_eq {D E : TypeModel} (h : D = E) (e : Library.Numbers.Op D) :
+    numberAt h e = cast (congrArg Library.Numbers.Op h) e := by
+  cases h; rcases e with @⟨owner, name, ty, v, ⟨obs⟩⟩; cases obs <;> rfl
+
 /-- Use the published operation lists. Allocation of the opaque word heads
 belongs to the datatype pass, so this catalogue makes no type proposals. -/
-def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue (Library.Numbers.Rational.types p.types) :=
+def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue p.types :=
   { target := t, opaqueNames := []
-    operations := match t with
-      | .hol => (Library.Numbers.Rational.catalogue holNumbers (0 : Rat) p.types).operations
-      | .isabelle => (Library.Numbers.Rational.catalogue .isabelle () p.types).operations
-      | _ => [] }
+    operations := List.map (numberAt p.realTypes) ((p.reals?.map (fun model => (model p.types).val)).getD [] ++ match t with
+      | .hol => (Library.Numbers.Rational.catalogue holNumbers (0 : Rat) (realBase p.types)).operations
+      | .isabelle => (Library.Numbers.Rational.catalogue .isabelle () (realBase p.types)).operations
+      | _ => []) }
 
+/-- A missing real interpretation cannot turn an external number
+specification into a user definition or a type-only import. -/
 def Prepared.numberAdapter (p : Prepared t) : Adapter p.numbers.rules p.types :=
-  (atCarriers p.numbers.adapter p.rationals.eq_types).val
+  fun r i =>
+    let hooks := p.numbers.adapter r i
+    { hooks with plan := fun target s d =>
+      if s.path == ["Num"] then
+        match d.val with
+        | .spec x .. =>
+          if p.reals?.isNone && "real".toList.isPrefixOf x.val.toList &&
+              (Library.Numbers.Printers.external target (s.key x.val)).isSome then
+            some (reject d.span "real number operations need a mathematical interpretation")
+          else hooks.plan target s d
+        | .directive (.typeRep _ ⟨x, []⟩ [] rhs) =>
+          if active target d.val && (Library.Numbers.Printers.typeToken target x.val).any
+              (fun token => Library.Numbers.Printers.typeBody rhs.val != some token) then
+            some (reject d.span "unexpected Num backend type representation")
+          else hooks.plan target s d
+        | _ => hooks.plan target s d
+      else hooks.plan target s d }
 
 def Prepared.wordRules (p : Prepared t) := Library.Word.rules p.backend (wordProfile p.size) p.types
 

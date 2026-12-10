@@ -452,9 +452,9 @@ public theorem instanceDef (a : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed a.rules (.instanceDef flag q c arg ds) :=
   ⟨fun _ _ _ _ _ h => direct a h, fun _ _ _ _ _ _ h => step a h⟩
 
-public theorem filesSeparated {fs p b full} (ok : linkFiles t fs full = .ok ⟨p, b⟩) : b.separated := by
+public theorem filesSeparated {fs p b full rr} (ok : linkFiles t fs full rr = .ok ⟨p, b⟩) : b.separated := by
   unfold linkFiles at ok
-  cases hp : prepare t fs full with
+  cases hp : prepare t fs full rr with
   | error => rw [hp] at ok; cases ok
   | ok q =>
     rw [hp] at ok
@@ -465,13 +465,13 @@ public theorem filesSeparated {fs p b full} (ok : linkFiles t fs full = .ok ⟨p
       cases Except.ok.inj ok
       exact Elaboration.linkAfter_separated hb
 
-public theorem sourcesSeparated {ss full} {d : Linked t ss}
-    (ok : Standard.linkSources t ss full = .ok d) : d.development.separated := by
+public theorem sourcesSeparated {ss full rr} {d : Linked t ss}
+    (ok : Standard.linkSources t ss full rr = .ok d) : d.development.separated := by
   unfold Standard.linkSources at ok
   split at ok
   · cases ok
   · rename_i fs _
-    cases h : linkFiles t fs full with
+    cases h : linkFiles t fs full rr with
     | error => rw [h] at ok; cases ok
     | ok batch =>
       cases batch
