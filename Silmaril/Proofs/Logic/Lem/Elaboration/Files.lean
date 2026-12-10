@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.Logic.Lem.Elaboration.Link
+public import Silmaril.Proofs.Logic.Lem.Elaboration.Runtime
 public import Silmaril.Logic.Lem.Elaboration.Defs
 
 public section

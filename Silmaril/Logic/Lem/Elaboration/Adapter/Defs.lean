@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.World.Thms
 import Silmaril.Logic.Lem.Core.Thms
 
 /-! # Extension points for the Lem source linker -/
@@ -88,5 +89,48 @@ def Rules.Included (a b : Rules) : Prop :=
   (∀ w s d p v, a.declaration w s d p v → b.declaration w s d p v) ∧
   (∀ w ns ps ls Γ e t term cs, a.step w ns ps ls Γ e t term cs →
     b.step w ns ps ls Γ e t term cs)
+
+/-- A reusable adapter supplies hooks under any combined policy containing
+its rules and a faithful copy of its initial primitives. -/
+structure Component (a b : Rules) (D : TypeModel) where
+  rules : a.Included b
+  primitives : @Pattern.Includes D _ _ (b.basis D).reference (a.basis D).reference
+
+namespace Component
+
+variable {D : TypeModel} {a b c : Rules}
+
+def refl (a : Rules) : Component a a D :=
+  ⟨⟨rfl, by intros; assumption, by intros; assumption, by intros; assumption⟩, ⟨Hom.id _, rfl⟩⟩
+
+def left (h : a.target = b.target) : Component a (a.union b h) D :=
+  ⟨⟨rfl, by intros; left; assumption, by intros; left; assumption, by intros; left; assumption⟩,
+    Basis.left _ _⟩
+
+def right (h : a.target = b.target) : Component b (a.union b h) D :=
+  ⟨⟨h.symm, by intros; right; assumption, by intros; right; assumption, by intros; right; assumption⟩,
+    Basis.right _ _⟩
+
+def trans (f : Component a b D) (g : Component b c D) : Component a c D where
+  rules := ⟨f.rules.1.trans g.rules.1,
+    fun _ _ _ _ _ _ _ _ h => g.rules.2.1 _ _ _ _ _ _ _ _ (f.rules.2.1 _ _ _ _ _ _ _ _ h),
+    fun _ _ _ _ _ h => g.rules.2.2.1 _ _ _ _ _ (f.rules.2.2.1 _ _ _ _ _ h),
+    fun _ _ _ _ _ _ _ _ _ h => g.rules.2.2.2 _ _ _ _ _ _ _ _ _ (f.rules.2.2.2 _ _ _ _ _ _ _ _ _ h)⟩
+  primitives := includeThrough g.primitives f.primitives
+
+def includes (f : Component a b D) {w : World} (hr : w.rules = some b) (hd : w.types = D) :
+    @Pattern.Includes D _ _ (w.runtimeAt hd) (a.basis D).reference :=
+  includeThrough (w.includes hr hd) f.primitives
+
+end Component
+
+abbrev Adapter (a : Rules) (D : TypeModel) :=
+  (r : Rules) → Component a r D → Hooks (some r) D
+
+def Adapter.hooks {a D} (f : Adapter a D) : Hooks (some a) D := f a (.refl a)
+
+def Adapter.combine {a b D} (f : Adapter a D) (g : Adapter b D) (h : a.target = b.target) :
+    Adapter (a.union b h) D := fun r i =>
+  (f r ((Component.left h).trans i)).orElse (g r ((Component.right h).trans i))
 
 end Silmaril.Logic.Lem.Elaboration

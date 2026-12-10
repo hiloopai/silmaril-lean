@@ -25,15 +25,6 @@ theorem Extension.lookup (f : Extension w v) {k : Key} {c : Entry w.frag}
 theorem Extension.reduct (f : Extension w v) :
     @Model.reduct D _ _ f.hom (@v.model D) = @w.model D := @Proofs.reduct _ _ D f
 
-/-- Prior primitives and definitions retain their designated implementation. -/
-theorem Extension.runtime_reduct (f : Extension w v) :
-    @Model.reduct w.types _ _ f.hom (v.runtimeAt f.types_eq) = w.runtime :=
-  Proofs.runtimeAt f rfl
-
-theorem Primitives.agreement (p : Primitives w) (f : Extension (w.install p) v) :
-    @Model.reduct w.types _ _ (Hom.right.comp f.hom) (v.runtimeAt f.types_eq) = p.reference :=
-  (congrArg (@Model.reduct w.types _ _ Hom.right) f.runtime_reduct).trans p.correct
-
 /-- Declarative derivations typecheck independently of the elaborator. -/
 theorem Lowers.hasType (h : Lowers w ns ps ls Γ e a l) : HasType w.frag Γ l a :=
   Proofs.typed h

@@ -85,6 +85,15 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   some [(["Test", "proof"], false), (["Test", "aux"], false), (["Test", "main"], false)]
 #guard !(linkSources .tex (one "assert x : true")).isOk
 
+-- An inactive inline spelling must preserve the local ASCII alias.
+#guard (values (one "val (-->) [`imp`] : bool -> bool -> bool
+  let (-->) x y = if x then y else true
+  let inline {ocaml;coq} imp x y = false
+  assert a : imp false false assert b : true --> false")).toOption ==
+    some [(["Test", "a"], true), (["Test", "b"], false)]
+#guard fails [base, ("b.lem", "open import A let inline {ocaml} x = false assert p : x")] "no preceding"
+#guard fails (one (poly ++ " let {ocaml} same = false")) "ASCII alias"
+
 -- No string flattening. A dot in an escaped identifier is part of one component.
 #guard (values (one "module M = struct let x = false end let \\\\M.x = true
   assert a : \\\\M.x

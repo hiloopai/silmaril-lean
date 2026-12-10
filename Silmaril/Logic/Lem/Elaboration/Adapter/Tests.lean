@@ -57,7 +57,7 @@ private def primitive (w : World) (k : Key) (s : Scheme) (h : w.lookup k = none)
   correct := rfl
   abstractModel := fun [_] => pointModel s
 
-private def typeHook : Hooks (some policy) TypeModel.unit where
+private def typeAdapter : Adapter variants TypeModel.unit := fun r i => {
   plan _ s d := (singleton d.val).map fun (t, c) => .ok (publication s t c)
   install w hr hd s d p _ :=
     match shape : singleton d.val with
@@ -67,13 +67,15 @@ private def typeHook : Hooks (some policy) TypeModel.unit where
         if fresh : w.lookup (s.key c) = none then
           let a := primitive w (s.key c) (scheme s t) fresh
           let e := Extension.install w a (by simp [hr])
-          return ⟨_, e, policy, hr, .inl ⟨t, c, shape, hp, hd, .inr .fresh,
+          return ⟨_, e, r, hr, i.rules.2.2.1 _ _ _ _ _ ⟨t, c, shape, hp, hd, .inr .fresh,
             by simp [World.frame, World.install, a, primitive, Entry.map, Hom.right],
             fun _ => rfl⟩⟩
         else reject d.span "duplicate constructor"
-      else reject d.span "incorrect singleton publication"
+      else reject d.span "incorrect singleton publication"}
 
-private def caseHook : Hooks (some policy) TypeModel.unit where
+private def typeHook : Hooks (some policy) TypeModel.unit := typeAdapter policy (.left (a := variants) (b := booleans) rfl)
+
+private def caseAdapter : Adapter booleans TypeModel.unit := fun _ i => {
   expression w hr _ ns ps go ls Γ e hint :=
     match shape : branches e.val with
     | none => none
@@ -81,10 +83,13 @@ private def caseHook : Hooks (some policy) TypeModel.unit where
       let ⟨a, b⟩ ← go ls Γ ⟨e.span, body⟩ hint
       let c := b.premise
       let v := Checked.adaptStep (ns := ns) (ps := ps) (e := e.val)
-        b.term [c] hr (.inr ⟨body, shape, rfl⟩) (by simpa [c, Checked.premise] using b.lowers)
-      return ⟨a, v⟩
+        b.term [c] hr (i.rules.2.2.2 _ _ _ _ _ _ _ _ _ ⟨body, shape, rfl⟩)
+        (by simpa [c, Checked.premise] using b.lowers)
+      return ⟨a, v⟩}
 
-private def hooks := typeHook.orElse caseHook
+private def caseHook : Hooks (some policy) TypeModel.unit := caseAdapter policy (.right (a := variants) (b := booleans) rfl)
+
+private def hooks := (typeAdapter.combine caseAdapter rfl).hooks
 
 /-- Used by the pinned source replay. -/
 public def evaluate (ss : Sources) : Check (List (Key × Bool)) :=
@@ -161,5 +166,52 @@ private def guarded : Hooks (some guardedRules) TypeModel.unit where
     [("test.lem", "let id x = x let protected = true assert p : id protected")] with
   | .ok _ => false
   | .error e => e.message == "reserved name"
+
+-- A model defined on fixed carriers. The rule names this model and
+-- requires the literal to be its actual primitive in the current world.
+local instance : TypeModel := TypeModel.unit
+
+private abbrev unitTy {n} : Ty n := .named ⟨[], "unit", 0, 0⟩ Fin.elim0 (fun _ => .bool)
+private abbrev unitScheme : Scheme := ⟨0, unitTy⟩
+private def unitModel := @pointModel TypeModel.unit unitScheme
+
+private def unitTerm {n d} (Γ : Ctx n d) : Term (single unitScheme) Γ unitTy :=
+  .global (F := single unitScheme) ⟨unitScheme, .fresh, Fin.elim0⟩
+
+private def units : Rules where
+  target := .hol
+  basis := Basis.on unitModel
+  expression w _ _ _ Γ e a t := e = .lit .unit ∧ a = unitTy ∧
+    ∃ (h : w.types = TypeModel.unit) (i : @Pattern.Includes TypeModel.unit _ _ (w.runtimeAt h) unitModel),
+      HEq t ((unitTerm Γ).map i.hom)
+
+private def unitAdapter : Adapter units TypeModel.unit := fun _ part => {
+  expression w hr hd ns ps _ ls Γ e _ :=
+    match e with
+    | ⟨_, .lit .unit⟩ =>
+      let i := includeThrough (part.includes hr hd) (Basis.onSelf unitModel)
+      let t := (unitTerm Γ).map i.hom
+      let rule : units.expression w.frame ns ps ls Γ (.lit .unit) unitTy t :=
+        ⟨rfl, rfl, hd, i, HEq.rfl⟩
+      some (.ok ⟨_, Checked.adapt t hr (part.rules.2.1 _ _ _ _ _ _ _ _ rule)⟩)
+    | _ => none}
+
+private def allHooks := ((typeAdapter.combine caseAdapter rfl).combine unitAdapter rfl).hooks
+
+#guard match linkSourcesWith _ _ allHooks [
+    ("b.lem", "open import A val f : unit -> bool let f x = true
+      assert p : match f (id ()) with true -> f u | false -> false end"),
+    ("a.lem", "type t = | Tag let u = () let id x = x
+      module N = struct val v : unit let v = () end")] with
+  | .error _ => false
+  | .ok d => d.development.claims.map Claim.run == [true] &&
+      ((publicNames d.development.exports).typeAt ["A", "unit"]).isNone
+
+#guard fails "module N = struct type char = | Other end" "publication"
+#guard fails "let u = ()" "unsupported literal"
+#guard !(linkSourcesWith {units with builtins := scalarTypes ++ scalarTypes}
+  TypeModel.unit {} []).isOk
+#guard !(linkSourcesWith {units with builtins := [⟨["A"], "unit", 0, 0⟩]}
+  TypeModel.unit {} []).isOk
 
 end Silmaril.Logic.Lem.Elaboration.AdapterTests

@@ -22,14 +22,6 @@ theorem reduct [D : TypeModel] (f : Extension u v) : Model.reduct f.hom v.model 
     change Model.reduct e.hom (Model.reduct f.hom _) = _
     rw [g, h]
 
-theorem runtimeAt {D : TypeModel} (f : Extension u v) (h : u.types = D) :
-    @Model.reduct D _ _ f.hom (v.runtimeAt (f.types_eq.trans h)) = u.runtimeAt h := by
-  induction f with
-  | id => rfl
-  | add | install => cases h; rfl
-  | comp e f ih ig =>
-    exact (congrArg (@Model.reduct D _ _ e.hom) (ig (e.types_eq.trans h))).trans (ih h)
-
 theorem data (f : Extension u v) : u.data.comp f.hom = v.data := by
   induction f with
   | id | add | install => rfl
