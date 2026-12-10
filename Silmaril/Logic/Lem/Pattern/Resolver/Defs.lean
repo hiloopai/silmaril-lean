@@ -121,12 +121,31 @@ private def segments (span : Surface.Span) (v : VectorFamily M n) (k start : Nat
       return .both (v.segment start width fits p) q
     else fail span "vector segment outside the input"
 
+private def unparenType : Surface.Ty → Surface.TypeNode
+  | ⟨_, .paren t⟩ => unparenType t
+  | t => t.val
+termination_by t => sizeOf t
+
+/-- Compare only groups explicitly present on both sides. Core cannot
+distinguish a triple from a pair whose second component is a pair. -/
+def agreesOnTuples (p : Surface.Pattern) (ty : Surface.Ty) : Bool :=
+  match p with
+  | ⟨_, .alias q _⟩ | ⟨_, .typed q _⟩ | ⟨_, .paren q⟩ => agreesOnTuples q ty
+  | ⟨_, .tuple ps⟩ =>
+    match unparenType ty with
+    | .tuple ts => ps.length == ts.length &&
+        ((ps.map agreesOnTuples).zipWith (· ·) ts).all id
+    | _ => true
+  | _ => true
+termination_by sizeOf p
+
 private def check (l : Locals n) (src : Surface.Pattern) (t : Ty n) : Result (Pat M t) :=
   match src with
   | ⟨_, .wild⟩ => .ok .wild
   | ⟨_, .paren p⟩ => check l p t
   | ⟨_, .typed p ty⟩ =>
-    if R.annotation? ty = some t then check l p t else fail ty.span "pattern annotation mismatch"
+    if !agreesOnTuples p ty then fail ty.span "pattern tuple arity mismatch"
+    else if R.annotation? ty = some t then check l p t else fail ty.span "pattern annotation mismatch"
   | ⟨_, .alias p name⟩ => do return (← check l p t).alias name.val
   | ⟨s, .lit v⟩ => R.literal s v t
   | ⟨s, .add name k⟩ => match t with

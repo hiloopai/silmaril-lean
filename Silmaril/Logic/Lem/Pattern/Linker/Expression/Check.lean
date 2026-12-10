@@ -60,6 +60,7 @@ where
 def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
     (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
+  for (p, _) in rows do checkRowShape p src
   let ⟨⟨a, u⟩, ok⟩ ← recur go l src (rowDomain R rows (constructorDomain? R ns (l.map Prod.fst)))
   let r ← Expression.resultType R (lower go) l a rows span resultHint
   let m ← Expression.admit R l a r (Expression.expect (lower go) r) rows span

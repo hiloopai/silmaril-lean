@@ -162,4 +162,31 @@ def domain? {I : TypeModel} {O : @Observations I} {M : @Model I F}
     (R : Resolver M n) (binder : String → Option (Ty n)) : Surface.Pattern → Option (Ty n) :=
   domainWith? R (fun _ _ => none) binder
 
+/-- Describe explicit tuple groups for the common expression shape check.
+A variable may receive a whole product. Holes constrain no grouping. -/
+def tupleTemplate : Surface.Pattern → Surface.Ty
+  | ⟨_, .paren p⟩ | ⟨_, .alias p _⟩ => tupleTemplate p
+  | ⟨_, .typed _ ty⟩ => ty
+  | ⟨s, .tuple ps⟩ => ⟨s, .tuple (ps.map tupleTemplate)⟩
+  | p => ⟨p.span, .wild⟩
+termination_by p => sizeOf p
+
+def checkPatternType (p : Surface.Pattern) (ty : Surface.Ty) : Check Unit :=
+  if Resolver.agreesOnTuples p ty then .ok ()
+  else reject p.span "pattern tuple arity mismatch"
+
+/-- Compare the original scrutinee or RHS with a row before erasure. -/
+def checkRowShape (p : Surface.Pattern) (src : Surface.Expr) : Check Unit := do
+  checkAnnotations src
+  let layout := tupleTemplate p
+  unless layout.val matches .wild do
+    checkTupleShape (p.span.stop.offset + src.span.stop.offset + 1) layout src
+where
+  checkAnnotations (u : Surface.Expr) : Check Unit :=
+    match u with
+    | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => checkAnnotations e
+    | ⟨_, .typed _ ty⟩ => checkPatternType p ty
+    | _ => .ok ()
+  termination_by sizeOf u
+
 end Silmaril.Logic.Lem.Pattern.Linker
