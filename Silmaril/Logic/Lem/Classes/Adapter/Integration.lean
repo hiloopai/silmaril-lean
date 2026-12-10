@@ -3,7 +3,9 @@ module
 import Silmaril.Logic.Lem.Classes.Adapter.Thms
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Pattern.Linker.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Hooks
 meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
+meta import Silmaril.Logic.Lem.Directives.Linker.Hooks
 meta import Silmaril.Logic.Lem.Classes.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
@@ -37,6 +39,7 @@ private def mixedRun (target : Surface.Target) (src : String) : Elaboration.Chec
   let D := Library.Scalar.types .unit
   let a := ((Library.Adapter.adapter target .unit).combine (Pattern.Linker.adapter target D) rfl).combine
     (adapter target D) rfl
+  let a := a.combine (Directives.Linker.adapter target D) rfl
   (Elaboration.linkSourcesWith _ D a.hooks [("client.lem", src)]).map fun b =>
     b.development.claims.map Elaboration.Claim.run
 
@@ -49,8 +52,8 @@ instance (Ord bool)
   let (<) x y = match x with true -> false | false -> y end
   let (<=) x y = if x then y else true
 end
-let (&&) x y = if x then y else false
-let (||) x y = if x then true else y
+let inline (&&) x y = if x then y else false
+let inline (||) x y = if x then true else y
 let pairLess (x1, x2) (y1, y2) = (x1 < y1) || ((x1 <= y1) && (x2 < y2))
 val pairLessEq : forall 'a 'b. Ord 'b, Ord 'a => ('a * 'b) -> ('a * 'b) -> bool
 let pairLessEq (x1, x2) (y1, y2) = (x1 < y1) || ((x1 <= y1) && (x2 <= y2))
@@ -62,6 +65,12 @@ assert first : (false, true) < (true, false)
 assert second : (true, false) < (true, true)
 assert equal : (true, true) <= (true, true)
 assert reversed : (true, false) < (false, true)
+let inline via f = f
+let indirect = via (<)
+assert partial : indirect false true
+let tripleLess (x1, x2, x3) (y1, y2, y3) = (x1, (x2, x3)) < (y1, (y2, y3))
+assert last : tripleLess (true, (true, false)) (true, (true, true))
+assert tie : tripleLess (true, (true, false)) (true, (true, false))
 "
 
 private def inactive := "
@@ -82,7 +91,7 @@ assert second : both false
 "
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (mixedRun t pairs).toOption == some [true, true, true, false] &&
+  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false] &&
   (mixedRun t twins).toOption == some [false, true] &&
   (mixedRun t inactive).isOk &&
   !(mixedRun t (inactive ++ "assert no : hidden true")).isOk &&
@@ -92,5 +101,74 @@ assert second : both false
 #guard !(mixedRun .hol (twins.replace "R 'x, L 'x =>" "L 'x =>")).isOk
 #guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
 #guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk
+
+private def numbers (target : Surface.Target) (num client : String) : Elaboration.Check (List Bool) :=
+  let D := Library.Scalar.types .unit
+  let a := (adapter target D).combine (Library.Adapter.adapter target .unit) rfl
+  let part := Elaboration.Component.left (D := D) (a := rules target) (b := Library.Adapter.rules target .unit) rfl
+  let lib := Elaboration.Component.right (D := D) (a := rules target) (b := Library.Adapter.rules target .unit) rfl
+  let hooks := (numerals part lib rfl).orElse a.hooks
+  (Elaboration.linkSourcesWith _ D hooks [("client.lem", client), ("num.lem", num)]).map fun b =>
+    b.development.claims.map Elaboration.Claim.run
+
+private def num := "
+class inline ( Numeral 'a )
+  val fromNumeral : numeral -> 'a
+end
+val natFromNumeral : numeral -> nat
+instance (Numeral nat)
+  let fromNumeral n = natFromNumeral n
+end
+type integer
+val integerFromNumeral : numeral -> integer
+instance (Numeral integer)
+  let fromNumeral n = integerFromNumeral n
+end
+val integerLess : integer -> integer -> bool
+val natLess : nat -> nat -> bool
+val natAdd : nat -> nat -> nat
+class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
+instance (NumAdd nat) let (+) = natAdd end
+class (Ord 'a) val (<) : 'a -> 'a -> bool end
+instance (Ord nat) let (<) = natLess end
+"
+
+private def useNum := "
+open import Num
+let fromNumeral x = false
+val n : nat
+let n = 3 + 7
+assert small : 9 < n
+assert big : n < 10
+assert unbounded : integerLess 12345678901234567890 12345678901234567891
+val threshold : forall 'a. Ord 'a => 'a -> 'a -> bool
+let threshold x y = if x < y then natLess 7 n else false
+assert nested : threshold (1 : nat) 3
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (numbers t num useNum).toOption == some [true, false, true, true] &&
+  (numbers t num "open import Num instance (Numeral bool) let fromNumeral x = true end
+    assert custom : (42 : bool)").toOption == some [true]
+
+#guard !(numbers .hol num "import Num assert no : (42 : bool)").isOk
+#guard !(numbers .hol num "val n : nat let n = 1").isOk
+#guard !(numbers .hol num "open import Num assert ambiguous : 1 < 2").isOk
+#guard !(numbers .hol (num.replace "class inline" "class") "import Num val n : nat let n = 1").isOk
+
+private def constrainedLiteral := "
+open import Num
+class (Make 'a) val make : bool -> 'a end
+instance (Make bool) let make x = x end
+instance forall 'a 'b. Make 'b => (Numeral ('a -> 'b))
+  let fromNumeral n x = make true
+end
+val f : forall 'a. Make 'a => bool -> 'a
+let f = 7
+assert throughDictionary : (f false : bool)
+"
+
+#guard (numbers .hol num constrainedLiteral).toOption == some [true]
+#guard !(numbers .hol num (constrainedLiteral.replace "Make 'a => bool" "bool")).isOk
 
 end Silmaril.Logic.Lem.Classes.Adapter.Integration

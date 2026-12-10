@@ -121,9 +121,11 @@ def regroup {n} : List Nat → Ty n → Option (Ty n)
 
 def propose (w : World) (ctx : Context) (ns : Namespace) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified := do
-  let .lambda ps body := rhs.val | none
+  let (ps, body) := match rhs.val with
+    | .lambda args b => (args, b)
+    | _ => ([], rhs)
   let groups ← ps.mapM formalGroup
-  let expr ← Elaboration.resolveExpr (Link.view w (ctx.names w)) ns fuel []
+  let expr ← Elaboration.resolveExpr (hintWorld w ctx) ns fuel []
     (Elaboration.curry groups.flatten body)
   let rs ← load w ctx.factories
   let ⟨sig, t⟩ ← Inference.generalize expr.val
@@ -150,7 +152,7 @@ def mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
         | some (ps, q) => mixedValue go (.value x rhs ps q hb hr (.inl hs))
         | none =>
           match propose w info.context s.visible fuel rhs with
-          | none => reject d.span "cannot infer constrained pattern parameters"
+          | none => reject d.span "cannot infer mixed constrained binding"
           | some q => mixedValue go (.value x rhs _ q hb hr (.inr ⟨hs, rfl⟩))
 
 end Silmaril.Logic.Lem.Classes.Adapter

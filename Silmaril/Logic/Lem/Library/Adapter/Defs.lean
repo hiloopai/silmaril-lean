@@ -10,8 +10,6 @@ public import Silmaril.Logic.Lem.Directives.Elaborate
 namespace Silmaril.Logic.Lem.Library.Adapter
 open Core Elaboration
 
-def prover (t : Surface.Target) : Bool := t matches .hol | .isabelle
-
 def symbols : List Symbol :=
   externals ++ Boolean.ops.map .boolean
 

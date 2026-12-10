@@ -81,4 +81,21 @@ theorem mixed {s d info p v note cs z} (h : Mixed w s d info p v note cs)
     erw [he δ, Term.value, eval_abstractArgs, Dictionary.get_pack _ _ _ _ (w.dataLaw enabled)]
     rfl
 
+theorem converted {base} {hd : w.types = Library.Scalar.types base} {lib : Library.Adapter.Imports base w hd}
+    {n d k} {Γ : Ctx n d} {a : Ty n} {u : Term w.frag Γ a}
+    {b : Bindings Γ} (h : Converted ctx ns lib b k u) (enabled : w.rules.isSome) :
+    letI := Library.Scalar.types base
+    ∃ rs, Installed w ctx.factories rs ∧ ∃ p : Evidence w.frag ⟨numeralClass, a⟩, Selected rs p ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Γ), ∃ v : Val δ (numeralClass.dict a),
+        p.interpret (w.runtimeAt hd) δ (fun r => (b.env r).map fun t => t.eval (w.runtimeAt hd) δ ρ) = some v ∧
+        u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k := by
+  let _ := Library.Scalar.types base
+  have data {D : TypeModel} (hD : w.types = D) : @Model.reduct D _ _ w.data (w.runtimeAt hD) = @Data.model D := by
+    cases hD
+    exact w.dataLaw enabled
+  obtain ⟨_, _, rs, hr, p, dict, hp, hb, rfl⟩ := h
+  refine ⟨rs, hr, p, hp, fun δ ρ => ⟨dict.eval (w.runtimeAt hd) δ ρ, hb.interpret ρ, ?_⟩⟩
+  erw [Library.Adapter.eval_applyNumeral, Dictionary.project_eval _ _ _ _ (data hd)]
+  rfl
+
 end Silmaril.Logic.Lem.Classes.Adapter.Proofs
