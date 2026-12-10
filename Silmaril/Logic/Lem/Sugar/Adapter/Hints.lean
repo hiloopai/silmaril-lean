@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Defs
 
-/-! # Monotype hints for Lem comprehension and quantifier binders -/
+/-! # Monotype hints for collections, quantifiers and do blocks -/
 
 public section
 namespace Silmaril.Logic.Lem.Sugar.Adapter
@@ -56,6 +56,13 @@ def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
   let acc := constrain w ns ps ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
   determined ((← Inference.solve acc.equations) 0)
 
+private def simple (ns : Namespace) (ps : List String) (acc : Constraints ps.length)
+    (p : Surface.Pattern) (a : Inference.Pattern ps.length) :
+    Option (Surface.Name × Constraints ps.length) := do
+  let (x, ann) ← Elaboration.simple p
+  let ann := ann.bind fun t => (Elaboration.lowerTypeIn ns ps 256 t).toOption.map Subtype.val
+  return (x, {acc with equations := ann.toList.map (fun t => (a, rigid t)) ++ acc.equations})
+
 /-- Reserve variables below the initial binder count. A domain sees precisely
 the preceding names. The final predicate and element see all of them. -/
 private def inferNames (w : World) (ns : Namespace) (ps : List String) (body : Surface.Expr)
@@ -76,12 +83,36 @@ private def inferNames (w : World) (ns : Namespace) (ps : List String) (body : S
     let (x, acc) ← match b with
       | .name x => some (x, acc)
       | .list p e | .set p e => do
-        let (x, ann) ← Elaboration.simple p
-        let ann := ann.bind fun t => (Elaboration.lowerTypeIn ns ps 256 t).toOption.map Subtype.val
-        let acc := {acc with equations := ann.toList.map (fun t => (a, rigid t)) ++ acc.equations}
+        let (x, acc) ← simple ns ps acc p a
         let acc := add acc e (some (collection (b matches .list ..) a))
         pure (x, acc)
     inferNames w ns ps body elem ty (x.val :: ls) (Fin.cases a Γ) acc rest
+
+/-- In a do block later uses can determine earlier payloads. Give each
+line its own variable, even if its name shadows an earlier line. -/
+private def inferActions (w : World) (ns : Namespace) (ps : List String)
+    (m : Ty 1) (result : Surface.Expr) (ty : Option (Ty ps.length)) (ls : List String)
+    (Γ : Fin ls.length → Inference.Pattern ps.length) (acc : Constraints ps.length)
+    (names : List Surface.Name) (bs : List (Surface.Pattern × Surface.Expr)) :
+    Option (Source.Hints ps.length) := do
+  let atType := fun a => Inference.Pattern.encode (fun _ => a) m
+  match bs with
+  | [] =>
+    let out := (ty.map rigid).getD (atType (.var acc.next))
+    let acc := constrain w ns ps ls Γ {acc with next := acc.next + 1} result (some out)
+    let μ ← Inference.solve acc.equations
+    return fun x => (names.finIdxOf? x).bind fun i => determined (μ i.val)
+  | (p, e) :: rest =>
+    let a : Inference.Pattern ps.length := .var rest.length
+    let (x, acc) ← simple ns ps acc p a
+    let acc := constrain w ns ps ls Γ acc e (some (atType a))
+    inferActions w ns ps m result ty (x.val :: ls) (Fin.cases a Γ) acc (x :: names) rest
+
+def actionHints (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (m : Ty 1) (bs : List (Surface.Pattern × Surface.Expr)) (result : Surface.Expr)
+    (ty : Option (Ty ps.length)) : Source.Hints ps.length :=
+  (inferActions w ns ps m result ty ls (fun i => rigid (Γ i)) {next := bs.length} [] bs).getD
+    (fun _ => none)
 
 /-- No guessed instantiations enter a derivation. Source.synth checks every
 domain, pattern, element and predicate again through the common linker. -/

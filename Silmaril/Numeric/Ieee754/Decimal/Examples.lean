@@ -1,0 +1,89 @@
+module
+
+import Silmaril.Numeric.Ieee754.Decimal.Thms
+
+/-! # Decimal representation and conversion boundaries, reduced in the kernel -/
+
+open Silmaril.Numeric.Ieee754
+
+set_option maxRecDepth 1000
+
+-- Smallest positive subnormal, smallest normal and largest finite in each format.
+example : (1e-101 : Decimal32) = .finite false ⟨1, -101⟩ (by decide) := by decide +kernel
+example : (1.000000e-95 : Decimal32) = .finite false ⟨10^6, -101⟩ (by decide) := by decide +kernel
+example : (9.999999e96 : Decimal32) =
+    .finite false ⟨10^7 - 1, 90⟩ (by decide) := by decide +kernel
+
+example : (1e-398 : Decimal64) = .finite false ⟨1, -398⟩ (by decide) := by decide +kernel
+example : (1.000000000000000e-383 : Decimal64) =
+    .finite false ⟨10^15, -398⟩ (by decide) := by decide +kernel
+example : (9.999999999999999e384 : Decimal64) =
+    .finite false ⟨10^16 - 1, 369⟩ (by decide) := by decide +kernel
+
+example : (1e-6176 : Decimal128) = .finite false ⟨1, -6176⟩ (by decide) := by decide +kernel
+example : (1.000000000000000000000000000000000e-6143 : Decimal128) =
+    .finite false ⟨10^33, -6176⟩ (by decide) := by decide +kernel
+example : (9.999999999999999999999999999999999e6144 : Decimal128) =
+    .finite false ⟨10^34 - 1, 6111⟩ (by decide) := by decide +kernel
+
+-- Strictly check the fields, even if another member of the cohort would fit.
+example : (Decimal.ofNumber? false ⟨10^7, 0⟩ : Option Decimal32) = none := by decide +kernel
+example : (Decimal.ofNumber? false ⟨10, -399⟩ : Option Decimal64) = none := by decide +kernel
+example : (Decimal.ofNumber? false ⟨1, 6112⟩ : Option Decimal128) = none := by decide +kernel
+example : (1e6112 : Decimal128) = .finite false ⟨10, 6111⟩ (by decide) := by decide +kernel
+example : (-0e-500 : Decimal64) = .finite true ⟨0, -398⟩ (by decide) := by decide +kernel
+
+-- Two distinct members of one cohort. Numeric equality also identifies both zero signs.
+example : (1.00 : Decimal32) ≠ 1 ∧ (1.00 : Decimal32).equal 1 := by decide +kernel
+example : (-0.00 : Decimal32) = .finite true ⟨0, -2⟩ (by decide) := by decide +kernel
+example : (-0 : Decimal64) ≠ 0 ∧ (-0 : Decimal64).equal 0 := by decide +kernel
+example : (-12.30 : Decimal64).toExact? = some (.ofScaled (-123) (-1)) := by decide +kernel
+example : (Decimal.ofExact? (.ofScaled 1 (-1)) : Option Decimal32) =
+    some 0.1000000 := by decide +kernel
+example : (Decimal.ofRat? (1 / 3) : Option Decimal32) = none := by decide +kernel
+
+private def snan : Decimal32 := .nan true true ⟨999999, by decide⟩
+example : -snan = .nan false true ⟨999999, by decide⟩ ∧ !snan.equal snan := by decide +kernel
+example : (Std.compareOp false snan.datum snan.datum).2.invalidOperation := by decide +kernel
+example : snan.toExact? = none ∧ (Decimal.inf true : Decimal64).toExact? = none := by decide +kernel
+
+-- Even and odd midpoints. The last input is strictly above the even midpoint.
+example : (1.0000005 : Decimal32) = 1.000000 := by decide +kernel
+example : (1.0000015 : Decimal32) = 1.000002 := by decide +kernel
+example : (1.00000050000000001 : Decimal32) = 1.000001 := by decide +kernel
+example : (1.00000050000000001 : Decimal64) = 1.000000500000000 := by decide +kernel
+example : (1.0000000000000000000000000000000015 : Decimal128) =
+    1.000000000000000000000000000000002 := by decide +kernel
+example : (9.9999995 : Decimal32) = 10.00000 := by decide +kernel
+
+example : (Decimal.ofRatWith .nearestTiesToAway 1.0000005 : Result Decimal32) =
+    ⟨1.000001, { inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofRatWith .towardNegative (-1 / 3) : Result Decimal32) =
+    ⟨-0.3333334, { inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofRatWith .towardPositive (-1 / 3) : Result Decimal32) =
+    ⟨-0.3333333, { inexact := true }⟩ := by decide +kernel
+
+-- Underflow requires inexactness. Tininess before rounding includes rounding up to normal.
+example : (Decimal.ofNumberWith .nearestTiesToEven true ⟨5, -102⟩ : Result Decimal32) =
+    ⟨-0e-101, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofNumberWith .nearestTiesToEven false ⟨10, -102⟩ : Result Decimal32) =
+    .pure 1e-101 := by decide +kernel
+example : (Decimal.ofNumberWith .nearestTiesToEven false ⟨9999995, -102⟩ : Result Decimal32) =
+    ⟨1.000000e-95, { underflow := true, inexact := true }⟩ := by decide +kernel
+
+-- Overflow is decided on the rounded unbounded grid, including a carry at the midpoint.
+example : (Decimal.ofNumberWith .nearestTiesToEven false ⟨99999994, 89⟩ : Result Decimal32) =
+    ⟨9.999999e96, { inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofNumberWith .nearestTiesToEven false ⟨99999995, 89⟩ : Result Decimal32) =
+    ⟨.inf false, { overflow := true, inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofNumberWith .towardZero true ⟨1, 97⟩ : Result Decimal32) =
+    ⟨-9.999999e96, { overflow := true, inexact := true }⟩ := by decide +kernel
+
+example : (Decimal.ofNumberWith .towardNegative true ⟨1, -399⟩ : Result Decimal64) =
+    ⟨-1e-398, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofNumberWith .towardPositive true ⟨1, 385⟩ : Result Decimal64) =
+    ⟨-9.999999999999999e384, { overflow := true, inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofNumberWith .nearestTiesToAway false ⟨5, -6177⟩ : Result Decimal128) =
+    ⟨1e-6176, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : (Decimal.ofNumberWith .towardNegative true ⟨1, 6145⟩ : Result Decimal128) =
+    ⟨.inf true, { overflow := true, inexact := true }⟩ := by decide +kernel
