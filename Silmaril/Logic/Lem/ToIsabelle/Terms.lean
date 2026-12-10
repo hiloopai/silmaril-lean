@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Model
-import Silmaril.Proofs.Logic.Lem.ToIsabelle.Evaluation
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Frames
 
 @[expose] public section
@@ -14,43 +13,33 @@ open Core
 
 variable {T : Core.TypeModel} {n d : Nat} {F G : Fragment} {Γ : Ctx n d} {a : Ty n}
 
-theorem ref_atoms (t : Linked F n d) (r : Ref F n) (hr : r ∈ refs t) :
-    atoms r.type ⊆ termAtoms t :=
-  Proofs.ref_atoms t r hr
-
-/-- Automatically allocate the signature for a single expression. -/
-def frame (t : Term F Γ a) : Frame F n where
-  types := contextAtoms Γ ++ termAtoms t.erase
-  count := (refs t.erase).length
-  ref := (refs t.erase).get
-  covers i := List.Subset.trans (ref_atoms _ _ (List.get_mem _ i))
-    (List.subset_append_right ..)
-
 theorem fits (t : Term F Γ a) : (frame t).Fits 0 t where
-  locals i _ h :=
-    List.mem_append_left _ (List.mem_flatMap.mpr ⟨Γ i, List.mem_ofFn.mpr ⟨i, rfl⟩, h⟩)
-  body := List.subset_append_right ..
-  globals j hj := ⟨⟨j, hj⟩, (Nat.zero_add _).symm, rfl⟩
-
-private theorem fin_heq {k l : Nat} (e : k = l) {i : Fin k} {j : Fin l} (h : HEq i j) :
-    i.val = j.val := by cases e; cases h; rfl
+  locals := (Lem.ToHOL.fits t).covers
+  body _ h := Lem.ToHOL.makeLayout_covers (List.mem_append_right _ h)
+  globals i _ h := by simpa only [frame, Lem.ToHOL.binding, Nat.zero_add] using h
 
 theorem frame_map (f : Hom F G) (t : Term F Γ a) :
-    frame (t.map f) = (frame t).map f := by
-  simp [frame, Frame.map, Term.erase_map, Proofs.atoms_map, Proofs.refs_map]
-  rw [Term.erase_map, Proofs.refs_map]
-  exact Function.hfunext (by simp) (by intro i j h; simp [fin_heq (by simp) h])
+    frame (t.map f) = (frame t).map f :=
+  Proofs.frame_map f t
 
 theorem term_map (f : Hom F G) (t : Term F Γ a) (X : List (Ty n)) (k : Nat) :
-    term X k (t.map f).erase = term X k t.erase := by
-  rw [Term.erase_map, Proofs.term_map]
+    term X k (t.map f) = term X k t :=
+  Proofs.term_map f t k
 
 namespace Frame
 
 variable {L : Frame F n} {k : Nat} {t : Term F Γ a}
 
+theorem Fits.bound (h : L.Fits k t) : Lem.ToHOL.Fits L.types Γ (ctx L.types Γ) :=
+  ⟨h.locals, fun i _ => by simp [ctx]⟩
+
+theorem Fits.represents (h : L.Fits k t) :
+    Lem.ToHOL.Represents L.binding (ctx L.types Γ).length t (term L.types k t) := by
+  rw [ctx, List.length_ofFn]
+  exact Lem.ToHOL.represents_emit L.binding _ _ _ t h.body h.globals
+
 theorem Fits.result (h : L.Fits k t) : atoms a ⊆ L.types :=
-  Proofs.support t h.locals h.body
+  h.represents.covers h.locals
 
 theorem Fits.context (h : L.Fits k t) :
     ∀ A ∈ ctx L.types Γ, A.WellFormed L.sig.sig.tyOps := by
@@ -59,13 +48,13 @@ theorem Fits.context (h : L.Fits k t) :
   exact ty_wf (h.locals i)
 
 theorem Fits.typed (h : L.Fits k t) :
-    HOLLight.HasType L.sig.sig (ctx L.types Γ) (term L.types k t.erase) (ty L.types a) :=
-  Proofs.typed L t (fun i => ⟨h.locals i, by simp [ctx]⟩) h.body h.globals
+    HOLLight.HasType L.sig.sig (ctx L.types Γ) (term L.types k t) (ty L.types a) :=
+  h.represents.typed h.bound
 
 /-- Compiles at a chosen offset, or use `(fits t).checked` for automatic linkage. -/
 def Fits.checked (h : L.Fits k t) :
     HOLLight.Checked L.sig.sig (ctx L.types Γ) (ty L.types a) :=
-  ⟨term L.types k t.erase, h.typed⟩
+  h.represents.checked h.bound
 
 variable (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
 
@@ -83,14 +72,15 @@ variable {M δ ρ} (ν : HOLLight.FreeEnv (L.model M δ) ρ)
 
 theorem Fits.denote (h : L.Fits k t) (he : L.Related M δ ρ η xs) :
     h.checked.denote (L.model M δ) ρ ν η = encode T δ ρ h.result (t.eval M δ xs) :=
-  (h.checked.eval_denote _ _ _ _).unique
-    (Proofs.eval L M δ ρ ν t h.body h.globals η xs he h.result)
+  (h.represents.denote M δ ρ h.bound ν η).trans
+    (congrArg (fun ys => encode T δ ρ h.result (t.eval M δ ys))
+      (Proofs.pull_related L M δ ρ h.bound ν he))
 
 theorem Fits.eval_iff (h : L.Fits k t) (he : L.Related M δ ρ η xs) (x : Val δ a) :
     HOLLight.Eval (L.model M δ) ρ ν η h.checked.term (ty L.types a) (encode T δ ρ h.result x) ↔
       x = t.eval M δ xs := by
-  have hv := Proofs.eval L M δ ρ ν t h.body h.globals η xs he h.result
-  exact ⟨fun e => (encode T δ ρ h.result).injective (e.unique hv), fun e => e.symm ▸ hv⟩
+  exact (h.checked.eval_iff _ _ _ _ _).trans
+    ((iff_of_eq (congrArg (_ = ·) (h.denote ν he))).trans (encode T δ ρ h.result).apply_eq_iff_eq)
 
 end Frame
 end Silmaril.Logic.Lem.ToIsabelle

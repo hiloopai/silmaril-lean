@@ -47,11 +47,12 @@ Names in this section are relative to `Silmaril.Logic.Lem.ToIsabelle`.
 | `Core.Sentence` named `p` | `translate p` | `satisfaction` covers all type assignments and locals |
 | Declaration `c` at scheme `s` in `defs` | `Declaration.equation defs s c` | `extension_iff` characterizes the unique extension by all such equations |
 
-The [compiler](../../../Silmaril/Logic/Lem/ToIsabelle/Defs.lean) keeps
+The [adapter](../../../Silmaril/Logic/Lem/ToIsabelle/Defs.lean) calls
+the [shared HOL compiler](lem-targets.md) at the depth of the local context. It keeps
 de Bruijn indices, lambdas, applications and Boolean literals. A local
 `letIn` is an application of a lambda. The head of the ambient context
-is the innermost Pure binder. A `Frame` records the required types and one
-resolved reference per constant slot. `frame t` allocates slots in traversal
+is the innermost Pure binder. A `Frame` pairs a `Lem.ToHOL.Layout`
+with a `Binding` containing one resolved reference per constant slot. `frame t` allocates slots in traversal
 order. For a shared signature, `L.Fits k t` checks type coverage and the
 consecutive occurrences starting at `k`. Separate occurrences may refer
 to the same symbol. The signature is valid and the generated term is typed.
@@ -62,23 +63,55 @@ assignments with carrier `Bool` can yield different primitive results
 (`Examples.different_points`). Mapping both to a single polymorphic HOL
 constant that depends only on the carrier would lose this distinction.
 
-Instead, every slot has a monomorphic HOL scheme. Boolean and function
-types translate structurally. Parameters, naturals, lists, products and
+Every slot has a monomorphic HOL scheme. Booleans and functions
+translate structurally. Built-in naturals use HOL's `ind`, interpreted
+by lifted naturals in the standard model. Parameters, lists, products and
 saturated nominal types are opaque nullary type operators indexed by the
 complete source syntax, including numeric arguments. `ty_inj` separates
 distinct covered types within a frame. [`encode`](../../../Silmaril/Logic/Lem/ToIsabelle/Model.lean)
-lifts Booleans, transports functions by a bijection on each side and retains
-the exact carriers of the opaque types. The Lem bridge uses universe zero.
+lifts Booleans and naturals and keeps the carriers of opaque types.
+The native table API uses small naturals. `representation` and
+`encode_native` relate its values to the deep carriers, using the inverse
+bijection for function inputs. The Lem bridge uses universe zero.
 Source parameters, nominal type interpretations and model tables still vary.
 
-`Frame.model` installs only the instantiated primitives. The proof is by
-induction on the expression, including surjectivity of the domain encoding
-at a lambda. Related environments agree on each displayed local, and
+`Frame.model` installs only the instantiated primitives.
+`Frame.Fits.represents` supplies the structural evidence for the common
+compiler's typing and evaluation theorems. Related environments agree on each displayed local, and
 every environment on either side has a related one. For terms of the same
 type, [`Frame.Fits.equal_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Assertions.lean)
 reflects HOL equality even at function types. Replacing a resolved Lem
 comparator by built-in equality requires the instance law in
 `equal_application_iff` that its Boolean result recognizes equality.
+
+## Two ways to close the same assertion
+
+The [family construction](../../../Silmaril/Logic/Lem/ToIsabelle/Family.lean)
+uses `Targets.Family.expanded` and `post`. The Isabelle/HOL expansion
+of each component sets the judgment to Boolean truth. Forgetting the
+judgment gives back the original standard HOL model.
+
+| Comorphism | Action on sentences |
+| --- | --- |
+| `fromHOL` | Applies `Isabelle.HOL.sequentCorridor` to arbitrary linked sequents, currying local hypotheses as Pure implications |
+| `viaHOL` | Composes `Lem.ToHOL.lower` with `fromHOL`. The sequent has no local hypotheses. Validity quantifies over the compiler's free names |
+| `lower` | Uses explicit Pure binders for the same context, layout and binding |
+| `comorphism` | Composes `lower` with `nativePresentation`, exposing `Judgment` and `Table` |
+
+[`open_names`](../../../Silmaril/Logic/Lem/ToIsabelle/Comparison.lean)
+opens only ambient indices, leaving object lambdas intact. Substitution
+gives the exact HOL compiler term. `valid_compare` proves equality of
+validity for the two closures in **every Pure model**, even with an arbitrary
+judgment. This compares closed validity, which quantifies over valuations.
+The two formulas can differ syntactically. `viaHOL_iff` specializes the
+comparison to the induced family. For a custom allocator, `validated_iff`
+takes a `Lem.ToHOL.Represents` derivation and context coverage.
+`entails_of_sequent_proof` also checks each premise against the same binding.
+
+For low-level clients, `term X k t` now takes the typed `Core.Term` directly.
+Construct a `Frame` from a layout and binding, or use `frame` and
+[`pairFrame`](../../../Silmaril/Logic/Lem/ToIsabelle/Equations.lean).
+Raw slot and type indices depend on the layout.
 
 ## Definitions, consequence and proof transfer
 
@@ -110,7 +143,11 @@ uses the following two scopes for consequence.
   accepts other target premises if they are valid at every specialization
   of the given interpretation. A general HOL model of this signature can
   interpret repeated slots independently or choose other data carriers.
-  There is no converse theorem for the unrestricted room.
+  The [graph counterexample](../../../Silmaril/LogicGraph/Consequence/Isabelle/Defs.lean)
+  links both Boolean slots to one primitive. The first then entails the
+  second. An unrestricted model assigning true and false refutes that
+  implication. `Targets.Family.entails_at_iff` gives a sufficient
+  theory-coverage hypothesis for reflection at a binding.
 
 [The Lean examples](../../../Silmaril/Logic/Lem/ToIsabelle/Examples.lean)
 check both nested binders in `keep`, its equation, specialization to
@@ -124,6 +161,50 @@ false predicate refutes the conclusion when the premise is absent.
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.ToIsabelle.Audits
 ```
+
+## Linked files and groups
+
+[`Source`](../../../Silmaril/Logic/Lem/ToIsabelle/Source.lean) connects
+the [Lem linker](lem-elaboration.md) to the native tables.
+`world_extend` commutes with one definition step. `claim_valid_iff`
+identifies validity in the linked model with the claim's Boolean value.
+`claim_of_derives` transfers a Pure proof once its extra premises have
+been established in that model.
+
+[`Parsed.verified`](../../../Silmaril/Logic/Lem/ToIsabelle/Parsed/Thms.lean)
+checks `linkSources .isabelle` on these two files, supplied in reverse
+dependency order.
+
+| File | Declarations |
+| --- | --- |
+| `a.lem` | `let echo (x : bool) = x` |
+| `use.lem` | `import A` followed by `lemma yes : A.echo true` |
+
+The [statement and proof tree](../../../Silmaril/Logic/Lem/ToIsabelle/Parsed/Defs.lean)
+tie the slot to the symbol under `["A", "echo"]` and the conclusion to
+`["Use", "yes"]`. The definition supplies `⋀x. Trueprop (x = echo x)`.
+The proof instantiates at true, reflects object equality into Pure
+equality and substitutes in the judgment of true. The theorem gives
+the value of the source claim and validity of its translation for every
+nominal type interpretation. The claim label supplies no assumption.
+
+The [group examples](../../../Silmaril/Logic/Lem/ToIsabelle/Groups.lean)
+start with typed groups constructed in Lean.
+
+* [Recursive functions](lem-recursion.md) use a shared frame for each
+  pattern and body. `clause_translation` identifies the existing clause
+  judgment with its family assertion. With the auxiliary primitives fixed,
+  `Group.isabelle_iff` characterizes satisfaction without a termination
+  hypothesis. `recursive_extension` requires totality at every assignment
+  to obtain a unique extension over the old model. The structural check
+  supplies it for mutual parity.
+* [Positive relations](lem-indreln.md) compile to ordinary Core predicates.
+  [`predicate_value` and `query_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Indreln.lean)
+  use the generated data operations and **full** quantification over candidate
+  predicates. Multiplication uses the preceding addition block. Its
+  translated body holds exactly when `a * b = c`, including a negative
+  test at `(3, 4, 7)`. The declared `Indreln2.nat` and built-in `nat`
+  have distinct target types even when both use Lean's `Nat`.
 
 ## Check against the upstream backend
 
@@ -178,13 +259,25 @@ isabelle build -D .
 Lem warns that `y` is unused. Isabelle accepted the unedited theories and
 all four lemmas. The generated `Bindings.thy` has SHA-256
 `769f06177d7ee29f1a088b186d71a8395ad596e2c6b00ae4c62772b6cbeaf73e`.
-It declares a polymorphic `keep x = (λy. x)`. The Lean bridge instead
+It declares a polymorphic `keep x = (λy. x)`. The Lean bridge
 uses equations on the entire function and a family of finite signatures.
+
+For the two linked files above, run `lem -isa -outdir . a.lem use.lem`.
+Isabelle2026 accepts `A.thy` and `Use.thy`. The generated `by auto` in
+`UseAuxiliary.thy` leaves `A.echo True` unproved. A theory importing `Use`
+proves it with `by (simp add: A.echo_def)`.
+
+The same backend renames the declared type in
+[`indreln2.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/indreln2.lem)
+to `nat0` and emits two `inductive` declarations. This spelling is
+backend-specific. The Lean binding retains the qualified source identity.
 
 ## Fidelity limits
 
-The source is the resolved total core. Parsing, name resolution, overload
-selection, recursion and printing Isar are outside this translation.
+The compiler starts with typed Core. The source example uses the linker's
+supported subset. The recursive and inductive examples do not establish
+end-to-end parsing of groups or verify Isabelle's function and inductive
+packages. Full overload resolution and Isar generation remain open.
 Opaque types receive no Isabelle library laws. The symbol for choice and
 the encodings of Boolean operations come from the HOL Light object language.
 

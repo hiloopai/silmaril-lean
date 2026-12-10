@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.HOL4.FromLem
 public import Silmaril.Logic.Lem.Recursion.Lowering.Thms
 public import Silmaril.Logic.Lem.ToIsabelle.Thms
+public import Silmaril.Logic.Lem.ToIsabelle.Equations
 
 /-! # Recursive clause equations in the HOL4 and Isabelle/HOL fragments -/
 
@@ -24,29 +25,13 @@ def hol4Equation {O : HOL4.TypeOps} {H : HOL4.Signature O} {B : Library O}
 
 /-- Allocate both sides in one finite Isabelle/HOL signature. -/
 def view : ToIsabelle.Frame (target F S) n :=
-  let l := ToIsabelle.frame (c.lhs i)
-  let r := ToIsabelle.frame c.body.lower
-  ⟨l.types ++ r.types, l.count + r.count, Fin.append l.ref r.ref, by
-    intro j
-    cases j using Fin.addCases <;> simp only [Fin.append_left, Fin.append_right]
-    · exact List.Subset.trans (l.covers _) (List.subset_append_left ..)
-    · exact List.Subset.trans (r.covers _) (List.subset_append_right ..)⟩
+  ToIsabelle.pairFrame (c.lhs i) c.body.lower
 
-theorem fits_lhs : (c.view i).Fits 0 (c.lhs i) where
-  locals j := List.Subset.trans ((ToIsabelle.fits (c.lhs i)).locals j) (List.subset_append_left ..)
-  body := List.Subset.trans (ToIsabelle.fits (c.lhs i)).body (List.subset_append_left ..)
-  globals j hj := by
-    obtain ⟨u, e, hu⟩ := (ToIsabelle.fits (c.lhs i)).globals j hj
-    exact ⟨Fin.castAdd (ToIsabelle.frame c.body.lower).count u, e,
-      by simpa only [view, Fin.append_left] using hu⟩
+theorem fits_lhs : (c.view i).Fits 0 (c.lhs i) :=
+  ToIsabelle.fits_left (c.lhs i) c.body.lower
 
-theorem fits_rhs : (c.view i).Fits (ToIsabelle.frame (c.lhs i)).count c.body.lower where
-  locals j := List.Subset.trans ((ToIsabelle.fits c.body.lower).locals j) (List.subset_append_right ..)
-  body := List.Subset.trans (ToIsabelle.fits c.body.lower).body (List.subset_append_right ..)
-  globals j hj := by
-    obtain ⟨u, e, hu⟩ := (ToIsabelle.fits c.body.lower).globals j hj
-    exact ⟨Fin.natAdd (ToIsabelle.frame (c.lhs i)).count u, by simp [e],
-      by simpa only [view, Fin.append_right] using hu⟩
+theorem fits_rhs : (c.view i).Fits (ToIsabelle.frame (c.lhs i)).count c.body.lower :=
+  ToIsabelle.fits_right (c.lhs i) c.body.lower
 
 /-- Close the object equality in Pure over all pattern variables. -/
 def isabelleEquation : ToIsabelle.Judgment (target F S) :=

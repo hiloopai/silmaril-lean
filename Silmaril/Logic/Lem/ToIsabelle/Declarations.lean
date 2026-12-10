@@ -14,15 +14,23 @@ variable {T : Core.TypeModel} {F G : Fragment} {n d k : Nat} {Γ : Ctx n d} {a :
 
 /-- Reserve a name at slot zero. Previously linked terms start one slot later. -/
 def Frame.prepend (L : Frame F n) (r : Ref F n) (hr : atoms r.type ⊆ L.types) : Frame F n :=
-  ⟨L.types, L.count + 1, Fin.cases r L.ref, Fin.cases hr L.covers⟩
+  ⟨⟨L.types, r.type :: L.layout.slots, List.forall_mem_cons.mpr ⟨hr, L.layout.covers⟩⟩,
+    ⟨r :: L.binding.refs, by rw [List.map_cons, L.binding.types]⟩⟩
 
 theorem Frame.Fits.prepend {t : Term F Γ a} (h : L.Fits k t)
     (r : Ref F n) (hr : atoms r.type ⊆ L.types) : (L.prepend r hr).Fits (k + 1) t where
   locals := h.locals
   body := h.body
-  globals j hj := by
-    obtain ⟨i, hi, e⟩ := h.globals j hj
-    exact ⟨i.succ, by simp [hi]; omega, e⟩
+  globals j r' hj := by
+    have e : k + 1 + j = (k + j) + 1 := by omega
+    rw [e]
+    exact h.globals j r' hj
+
+theorem Frame.Fits.global (r : Ref F n) (e : r.type = a)
+    (h : L.binding.refs[k]? = some r) : L.Fits k (r.term (Γ := Fin.elim0) e) := by
+  cases e
+  refine ⟨fun i => i.elim0, by simp [Ref.term, Lem.ToHOL.domains], ?_⟩
+  intro j s hj; cases j <;> simp [Ref.term, Lem.ToHOL.refs] at hj; exact hj ▸ h
 
 /-- A target definition body has no local variables. Read its value out
 of checked target syntax, then transport to the primitive table's carrier. -/
@@ -63,13 +71,8 @@ def view : Frame (F.sum G) s.arity :=
 theorem rhs_fits : (view defs s c).Fits 1 (rhs defs s c) :=
   (fits (rhs defs s c)).prepend _ _
 
-theorem lhs_fits : (view defs s c).Fits 0 (lhs s c) where
-  locals i := i.elim0
-  body := by rw [lhs, Ref.erase_term]; exact name_covered defs s c
-  globals := by
-    rw [lhs, Ref.erase_term]
-    intro j hj
-    cases Nat.lt_one_iff.mp hj; exact ⟨⟨0, Nat.zero_lt_succ _⟩, rfl, rfl⟩
+theorem lhs_fits : (view defs s c).Fits 0 (lhs s c) :=
+  Frame.Fits.global _ (name_type s c) rfl
 
 /-- `Trueprop (name = rhs)` with both sides linked in the same signature. -/
 def equation : Judgment (F.sum G) :=
