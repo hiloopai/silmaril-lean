@@ -238,17 +238,36 @@ def emitCodecOps (fallthrough : Nat) :
 
 end GhidraToVex
 
-/-- Translate a single Ghidra `Codec.Instr` into an executable Valgrind VEX `Raw.Block`. -/
+/-- Executable block-level P-code packet produced by `vexToGhidraCodecPackets`.
+Explicitly distinct from a single-instruction x86 image (`List Codec.Instr`):
+preserves the exact original variable-length `MarkSpan` boundaries of the source
+VEX IRSB (body marks plus optional terminal `RET` mark) so reverse translation
+re-emits true instruction marks without inventing synthetic 15-byte chunks. -/
+structure CodecBlockPacket where
+  entry : Nat
+  bodyMarks : List MarkSpan
+  retMark? : Option MarkSpan := none
+  instrs : List Codec.Instr
+  deriving DecidableEq, Repr
+
+/-- Flatten a block-level codec packet program to its executable `Codec.Instr` list. -/
+def codecPacketsToInstrs (ps : List CodecBlockPacket) : List Codec.Instr :=
+  (ps.map (·.instrs)).flatten
+
+/-- **UNCHECKED / INTERNAL**: Translate a single raw x86-instruction `Codec.Instr`
+(`1 ≤ size ≤ 15`) into a flat Valgrind VEX `Raw.Block` with its exact single
+`IMark(i.pc, i.size, 0)`. Does NOT perform whole-program duplicate-entry or
+overlapping-span validation; callers must use `ghidraCodecToVex` for validated
+whole-program conversion. Rejects `size = 0` and `size > 15`. -/
 def ghidraCodecInstrToVex (i : Codec.Instr) : Except BridgeError Raw.Block := do
-  if i.size == 0 then throw (.badMark i.pc i.size 0)
+  if i.size == 0 || i.size > 15 then throw (.badMark i.pc i.size 0)
   let fallthrough := i.pc + i.size
   if fallthrough ≥ bitMod 64 then throw (.pcOverflow fallthrough)
   match i.ops with
   | [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] =>
-    if i.size > 15 then throw (.badMark i.pc i.size 0)
     return GhidraToVex.emitRetBlock i.pc i.size
   | _ =>
-    let e0 : GhidraToVex.Emit := { stmts := emitMarks i.pc i.size }
+    let e0 : GhidraToVex.Emit := { stmts := [.mark i.pc i.size 0] }
     let (e, nextPC) ← GhidraToVex.emitCodecOps fallthrough i.ops e0
     return {
       address := i.pc
@@ -259,11 +278,96 @@ def ghidraCodecInstrToVex (i : Codec.Instr) : Except BridgeError Raw.Block := do
       ipOffset := Vex.offRIP
     }
 
-/-- Translate a complete Ghidra `Codec.Instr` program into a list of VEX `Raw.Block`s. -/
+/-- **UNCHECKED / INTERNAL**: Translate a single `CodecBlockPacket` back into a flat
+Valgrind VEX `Raw.Block`, preserving its exact original variable-length `MarkSpan`s.
+Does NOT perform whole-program duplicate-entry, named-entry (`put`/`helper`/`get`),
+overlapping-span, or split-RET internal-PC disjointness validation (a standalone packet can
+target its own `retMark?`); callers must use `ghidraCodecPacketsToVex` for validated
+whole-program conversion. Note: whole-program packet emission places `IMark`s at
+packet/body boundaries and conservatively rejects dead `BRANCH`/`RETURN` fallthroughs
+that collide with an internal `retMark?`. -/
+def ghidraCodecPacketToVex (p : CodecBlockPacket) : Except BridgeError Raw.Block := do
+  let bodyLen ← checkMarkSpans p.entry p.bodyMarks
+  let bodyEnd := p.entry + bodyLen
+  if bodyEnd ≥ bitMod 64 then throw (.pcOverflow bodyEnd)
+  match p.retMark?, p.instrs with
+  | none, [i] =>
+    unless i.pc == p.entry && i.size == bodyLen do throw .badPacketMarks
+    match i.ops with
+    | [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] =>
+      unless p.bodyMarks == [⟨i.pc, i.size⟩] do throw .badPacketMarks
+      return GhidraToVex.emitRetBlock i.pc i.size
+    | _ =>
+      let e0 : GhidraToVex.Emit := { stmts := emitMarkSpans p.bodyMarks }
+      let (e, nextPC) ← GhidraToVex.emitCodecOps bodyEnd i.ops e0
+      return {
+        address := p.entry
+        types := e.types
+        statements := e.stmts
+        next := .const 64 nextPC
+        jumpKind := "Ijk_Boring"
+        ipOffset := Vex.offRIP
+      }
+  | some rm, [iBody, iRet] =>
+    if rm.len == 0 || rm.len > 15 then throw (.badMark rm.pc rm.len 0)
+    if rm.pc != bodyEnd then throw (.nonContiguousMarks bodyEnd rm.pc)
+    if rm.pc + rm.len ≥ bitMod 64 then throw (.pcOverflow (rm.pc + rm.len))
+    unless iBody.pc == p.entry && iBody.size == bodyLen do throw .badPacketMarks
+    unless iRet.pc == rm.pc && iRet.size == rm.len &&
+      iRet.ops == [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] do
+      throw .badPacketMarks
+    let e0 : GhidraToVex.Emit := { stmts := emitMarkSpans p.bodyMarks }
+    let (e, nextPC) ← GhidraToVex.emitCodecOps rm.pc iBody.ops e0
+    unless nextPC == rm.pc do throw .badPacketMarks
+    let (tRet, e) := e.appendRetSuffix rm.pc rm.len
+    return {
+      address := p.entry
+      types := e.types
+      statements := e.stmts
+      next := .tmp tRet
+      jumpKind := "Ijk_Ret"
+      ipOffset := Vex.offRIP
+    }
+  | _, _ => throw .badPacketMarks
+
+/-- Translate a complete raw single-instruction Ghidra `Codec.Instr` program into a list
+of flat VEX `Raw.Block`s. Fails closed on duplicate PCs, sizes outside `1..15`, or
+overlapping instruction spans. -/
 def ghidraCodecToVex (prog : List Codec.Instr) : Except BridgeError (List Raw.Block) := do
   if prog.isEmpty then throw .emptyProgram
   checkDistinctNat (prog.map (·.pc))
+  checkNonOverlappingSpans (prog.map fun i => (i.pc, i.size))
   prog.mapM ghidraCodecInstrToVex
+
+/-- Collect all explicit `.CBRANCH` / `.BRANCH` targets in a `Codec.Op` list. -/
+def codecOpTargets (ops : List Codec.Op) : List Nat :=
+  ops.filterMap fun op =>
+    match op with
+    | .CBRANCH target _ | .BRANCH target => some target
+    | _ => none
+
+/-- Fail closed if any codec packet's explicit branch targets or non-RET fallthroughs hit `forbidden`. -/
+def checkCodecPacketTargetsDisjoint (forbidden : List Nat) : List CodecBlockPacket → Except BridgeError Unit
+  | [] => .ok ()
+  | p :: rest => do
+    checkTargetsDisjoint forbidden ((p.instrs.map fun i => codecOpTargets i.ops).flatten)
+    if p.retMark?.isNone then
+      checkTargetsDisjoint forbidden (p.instrs.map fun i => i.pc + i.size)
+    checkCodecPacketTargetsDisjoint forbidden rest
+
+/-- Translate a block-level `CodecBlockPacket` program into flat VEX `Raw.Block`s,
+preserving each packet's exact variable-length x86 instruction marks.
+Rejects empty programs, duplicate entries/PCs, and any explicit branch/fallthrough or
+codec entry (`put`/`helper`/`get`) targeting an internal split-RET PC. -/
+def ghidraCodecPacketsToVex (ps : List CodecBlockPacket) : Except BridgeError (List Raw.Block) := do
+  if ps.isEmpty then throw .emptyProgram
+  checkDistinctNat (ps.map (·.entry))
+  let flat := codecPacketsToInstrs ps
+  checkDistinctNat (flat.map (·.pc))
+  let internalRetPcs := ps.filterMap fun p => p.retMark?.map (·.pc)
+  checkTargetsDisjoint internalRetPcs [Codec.Entry.put.pc, Codec.Entry.helper.pc, Codec.Entry.get.pc]
+  checkCodecPacketTargetsDisjoint internalRetPcs ps
+  ps.mapM ghidraCodecPacketToVex
 
 /-! ## Direction 2: Valgrind VEX `Raw.Block` → Ghidra `Codec.PCode` -/
 
@@ -618,7 +722,7 @@ def lowerExprC (e : EmitC) : Raw.Expr → Except BridgeError (Nat × Codec.Varno
   | .tmp id => do
     let some (_, b) := e.tmps.find? (·.1 == id) | throw (.undefinedTemp id)
     match b with
-    | .val w off =>
+    | .val w off _ =>
       let bytes ← bitsToBytes w
       return (w, .u off bytes, e)
     | .ccNdepReg => throw .misusedCCNdep
@@ -803,8 +907,8 @@ def lowerOpC (e : EmitC) (name : String) (args : List Raw.Expr) :
     let (wa, va, e) ← lowerExprC e a
     let (wb, vb, e) ← lowerExprC e b
     unless wa == w && wb == 8 do throw (.typeMismatch w wa)
-    if let some amt := isConstVal b 8 then
-      unless amt < w do throw (.badConst 8 amt)
+    let some ub := provedUpperBound e.tmps b | throw (.unboundedShift w)
+    unless ub ≤ w do throw (.unboundedShift w)
     let (u, e) := e.freshU bytes
     return (w, u, e.addOp (.binary .INT_RIGHT u va vb))
   | "Iop_Shl8", [a, b] | "Iop_Shl32", [a, b] | "Iop_Shl64", [a, b] => do
@@ -813,8 +917,8 @@ def lowerOpC (e : EmitC) (name : String) (args : List Raw.Expr) :
     let (wa, va, e) ← lowerExprC e a
     let (wb, vb, e) ← lowerExprC e b
     unless wa == w && wb == 8 do throw (.typeMismatch w wa)
-    if let some amt := isConstVal b 8 then
-      unless amt < w do throw (.badConst 8 amt)
+    let some ub := provedUpperBound e.tmps b | throw (.unboundedShift w)
+    unless ub ≤ w do throw (.unboundedShift w)
     let (u, e) := e.freshU bytes
     return (w, u, e.addOp (.binary .INT_LEFT u va vb))
   | "Iop_CmpEQ8", [a, b] | "Iop_CmpEQ32", [a, b] | "Iop_CmpEQ64", [a, b] => do
@@ -890,21 +994,23 @@ def lowerStmtsC (types : List Nat) (blockEnd nextTarget : Nat) :
         unless declW == 64 do throw (.typeMismatch 64 declW)
         lowerStmtsC types blockEnd nextTarget rest { e with tmps := (id, .ccNdepReg) :: e.tmps }
       else
+        let bound := provedUpperBound e.tmps expr
         let (w, v, e) ← lowerExprC e expr
         unless w == declW do throw (.typeMismatch declW w)
         let bytes ← bitsToBytes w
         let (u, e) := e.freshU bytes
         let offU := match u with | .u o _ => o | _ => 0
         lowerStmtsC types blockEnd nextTarget rest
-          { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU) :: e.tmps }
+          { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU bound) :: e.tmps }
     | _ =>
+      let bound := provedUpperBound e.tmps expr
       let (w, v, e) ← lowerExprC e expr
       unless w == declW do throw (.typeMismatch declW w)
       let bytes ← bitsToBytes w
       let (u, e) := e.freshU bytes
       let offU := match u with | .u o _ => o | _ => 0
       lowerStmtsC types blockEnd nextTarget rest
-        { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU) :: e.tmps }
+        { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU bound) :: e.tmps }
   | .put offset expr :: rest, e => do
     if offset == Vex.offRIP then
       let some _ := isConstVal expr 64 | throw .indirectNext
@@ -978,44 +1084,78 @@ def ghidraCodecRetOps : List Codec.Op := [
 
 end VexToGhidra
 
-/-- Translate a single Valgrind VEX `Raw.Block` into executable Ghidra `Codec.Instr`(s). -/
-def vexBlockToGhidraCodec (b : Raw.Block) : Except BridgeError (List Codec.Instr) := do
+/-- **UNCHECKED / INTERNAL**: Translate a single flat Valgrind VEX `Raw.Block` into a
+`CodecBlockPacket`, preserving all true variable-length x86 `MarkSpan`s.
+Does NOT perform whole-program duplicate-entry, named-entry (`put`/`helper`/`get`), or
+split-RET internal-PC disjointness checks (a standalone block may target its own internal
+split-RET PC, and arbitrary starting PCs in flattened output can land directly in a split
+RET). Callers must use the checked whole-program entry point `vexToGhidraCodecPackets` at
+the named codec entries. -/
+def vexBlockToGhidraCodecPacket (b : Raw.Block) : Except BridgeError CodecBlockPacket := do
   unless b.ipOffset == Vex.offRIP do throw (.badExit b.jumpKind b.ipOffset)
-  let totalLen ← VexToGhidra.checkMarks b.address b.statements 0
+  let (allMarks, totalLen) ← VexToGhidra.checkFlatVexBlock b
   if b.jumpKind == "Ijk_Ret" then
     let (body, some rs) := Vex.splitRetSuffix b.statements | throw .badRet
-    unless b.next == .tmp rs.tRet do throw .badRet
+    let .tmp nextId := b.next | throw .badRet
+    unless nextId == rs.tRet do throw .badRet
     for id in [rs.tRsp, rs.tRet, rs.tNewRsp, rs.tRed] do
       let some w := b.types[id]? | throw (.undeclaredTemp id)
       unless w == 64 do throw (.typeMismatch 64 w)
     if body.isEmpty then
-      return [⟨b.address, rs.retLen, VexToGhidra.ghidraCodecRetOps⟩]
+      return {
+        entry := b.address
+        bodyMarks := [⟨b.address, rs.retLen⟩]
+        retMark? := none
+        instrs := [⟨b.address, rs.retLen, VexToGhidra.ghidraCodecRetOps⟩]
+      }
     else
-      let bodyLen ← VexToGhidra.checkMarks b.address body 0
+      let (bodyMarks, bodyLen) ← VexToGhidra.checkMarksStrict b.address body
       unless b.address + bodyLen == rs.retPc do
         throw (.nonContiguousMarks (b.address + bodyLen) rs.retPc)
       let e ← VexToGhidra.lowerStmtsC b.types rs.retPc rs.retPc body {}
       for id in [rs.tRsp, rs.tRet, rs.tNewRsp, rs.tRed] do
         if (e.tmps.find? (·.1 == id)).isSome then throw (.redefinedTemp id)
-      return [
-        ⟨b.address, bodyLen, e.ops⟩,
-        ⟨rs.retPc, rs.retLen, VexToGhidra.ghidraCodecRetOps⟩
-      ]
+      return {
+        entry := b.address
+        bodyMarks := bodyMarks
+        retMark? := some ⟨rs.retPc, rs.retLen⟩
+        instrs := [
+          ⟨b.address, bodyLen, e.ops⟩,
+          ⟨rs.retPc, rs.retLen, VexToGhidra.ghidraCodecRetOps⟩
+        ]
+      }
   else if b.jumpKind == "Ijk_Boring" then
     let some nextTarget := VexToGhidra.isConstVal b.next 64 | throw .indirectNext
     let blockEnd := b.address + totalLen
     let e ← VexToGhidra.lowerStmtsC b.types blockEnd nextTarget b.statements {}
-    return [⟨b.address, totalLen, e.ops⟩]
+    return {
+      entry := b.address
+      bodyMarks := allMarks
+      retMark? := none
+      instrs := [⟨b.address, totalLen, e.ops⟩]
+    }
   else
     throw (.badExit b.jumpKind b.ipOffset)
 
-/-- Translate a complete Valgrind VEX program into a list of Ghidra `Codec.Instr`s. -/
-def vexToGhidraCodec (blocks : List Raw.Block) : Except BridgeError (List Codec.Instr) := do
+/-- Translate a complete Valgrind VEX program into explicit block-level `CodecBlockPacket`s.
+Rejects empty programs, duplicate entries/PCs, non-flat IR, unbounded shifts, and any
+program where a codec entry (`put`/`helper`/`get`) or source jump/fallthrough targets
+an internal split-RET PC. -/
+def vexToGhidraCodecPackets (blocks : List Raw.Block) :
+    Except BridgeError (List CodecBlockPacket) := do
   if blocks.isEmpty then throw .emptyProgram
   checkDistinctNat (blocks.map (·.address))
-  let nested ← blocks.mapM vexBlockToGhidraCodec
-  let flat := nested.flatten
+  let packets ← blocks.mapM vexBlockToGhidraCodecPacket
+  let flat := codecPacketsToInstrs packets
   checkDistinctNat (flat.map (·.pc))
-  return flat
+  let internalRetPcs := packets.filterMap fun p => p.retMark?.map (·.pc)
+  checkTargetsDisjoint internalRetPcs [Codec.Entry.put.pc, Codec.Entry.helper.pc, Codec.Entry.get.pc]
+  checkBlocksTargetsDisjoint internalRetPcs blocks
+  return packets
+
+/-- Executable `Codec.Instr` projection of `vexToGhidraCodecPackets` (block-level
+executable P-code group, distinct from a raw single-instruction x86 image). -/
+def vexToGhidraCodec (blocks : List Raw.Block) : Except BridgeError (List Codec.Instr) :=
+  (vexToGhidraCodecPackets blocks).map codecPacketsToInstrs
 
 end Silmaril.Machine.Ghidra.Varint.VexGhidra

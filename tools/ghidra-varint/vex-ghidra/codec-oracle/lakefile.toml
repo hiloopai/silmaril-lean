@@ -1,0 +1,17 @@
+name = "vex-ghidra-codec-oracle"
+defaultTargets = ["CodecOracleOverlay", "Checks"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "ghidra-varint"
+path = "../.."
+
+[[lean_lib]]
+name = "CodecOracleOverlay"
+roots = ["CodecOracleOverlay"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["Checks"]

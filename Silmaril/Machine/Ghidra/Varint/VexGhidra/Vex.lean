@@ -300,66 +300,87 @@ def lookupTemp (env : TempEnv) (id : Nat) : Except Fault (Nat × Nat) :=
 
 /-- Evaluate a real LibVEX IROp with exact LibVEX operand type checks. -/
 def evalOp (name : String) (args : List (Nat × Nat)) : Except Fault (Nat × Nat) :=
-  match name, args with
-  | "Iop_1Uto8", [(1, a)] => .ok (8, a % 2)
-  | "Iop_1Uto32", [(1, a)] => .ok (32, a % 2)
-  | "Iop_1Uto64", [(1, a)] => .ok (64, a % 2)
-  | "Iop_8Uto32", [(8, a)] => .ok (32, a % 256)
-  | "Iop_8Uto64", [(8, a)] => .ok (64, a % 256)
-  | "Iop_8Sto32", [(8, a)] => .ok (32, if a < 128 then a else bitMod 32 - 256 + a)
-  | "Iop_8Sto64", [(8, a)] => .ok (64, if a < 128 then a else bitMod 64 - 256 + a)
-  | "Iop_32Uto64", [(32, a)] => .ok (64, a % bitMod 32)
-  | "Iop_32Sto64", [(32, a)] => .ok (64, if a < bitMod 31 then a else bitMod 64 - bitMod 32 + a)
-  | "Iop_64to32", [(64, a)] => .ok (32, a % bitMod 32)
-  | "Iop_64to8", [(64, a)] => .ok (8, a % 256)
-  | "Iop_64to1", [(64, a)] => .ok (1, a % 2)
-  | "Iop_32to8", [(32, a)] => .ok (8, a % 256)
-  | "Iop_32to1", [(32, a)] => .ok (1, a % 2)
-  | "Iop_Not1", [(1, a)] => .ok (1, if a % 2 == 0 then 1 else 0)
-  | "Iop_Add8", [(8, a), (8, b)] => .ok (8, (a + b) % 256)
-  | "Iop_Add32", [(32, a), (32, b)] => .ok (32, (a + b) % bitMod 32)
-  | "Iop_Add64", [(64, a), (64, b)] => .ok (64, (a + b) % bitMod 64)
-  | "Iop_Sub8", [(8, a), (8, b)] => .ok (8, (a + 256 - b) % 256)
-  | "Iop_Sub32", [(32, a), (32, b)] => .ok (32, (a + bitMod 32 - b) % bitMod 32)
-  | "Iop_Sub64", [(64, a), (64, b)] => .ok (64, (a + bitMod 64 - b) % bitMod 64)
-  | "Iop_Mul8", [(8, a), (8, b)] => .ok (8, (a * b) % 256)
-  | "Iop_Mul32", [(32, a), (32, b)] => .ok (32, (a * b) % bitMod 32)
-  | "Iop_Mul64", [(64, a), (64, b)] => .ok (64, (a * b) % bitMod 64)
-  | "Iop_And8", [(8, a), (8, b)] => .ok (8, a &&& b)
-  | "Iop_And32", [(32, a), (32, b)] => .ok (32, a &&& b)
-  | "Iop_And64", [(64, a), (64, b)] => .ok (64, a &&& b)
-  | "Iop_Or8", [(8, a), (8, b)] => .ok (8, a ||| b)
-  | "Iop_Or32", [(32, a), (32, b)] => .ok (32, a ||| b)
-  | "Iop_Or64", [(64, a), (64, b)] => .ok (64, a ||| b)
-  | "Iop_Xor8", [(8, a), (8, b)] => .ok (8, a ^^^ b)
-  | "Iop_Xor32", [(32, a), (32, b)] => .ok (32, a ^^^ b)
-  | "Iop_Xor64", [(64, a), (64, b)] => .ok (64, a ^^^ b)
-  | "Iop_Shr8", [(8, a), (8, b)] =>
-    if b < 8 then .ok (8, a / 2 ^ b) else .error (.shiftOutOfRange 8 b)
-  | "Iop_Shr32", [(32, a), (8, b)] =>
-    if b < 32 then .ok (32, a / 2 ^ b) else .error (.shiftOutOfRange 32 b)
-  | "Iop_Shr64", [(64, a), (8, b)] =>
-    if b < 64 then .ok (64, a / 2 ^ b) else .error (.shiftOutOfRange 64 b)
-  | "Iop_Shl8", [(8, a), (8, b)] =>
-    if b < 8 then .ok (8, (a * 2 ^ b) % 256) else .error (.shiftOutOfRange 8 b)
-  | "Iop_Shl32", [(32, a), (8, b)] =>
-    if b < 32 then .ok (32, (a * 2 ^ b) % bitMod 32) else .error (.shiftOutOfRange 32 b)
-  | "Iop_Shl64", [(64, a), (8, b)] =>
-    if b < 64 then .ok (64, (a * 2 ^ b) % bitMod 64) else .error (.shiftOutOfRange 64 b)
-  | "Iop_CmpEQ8", [(8, a), (8, b)] => .ok (1, if a == b then 1 else 0)
-  | "Iop_CmpEQ32", [(32, a), (32, b)] => .ok (1, if a == b then 1 else 0)
-  | "Iop_CmpEQ64", [(64, a), (64, b)] => .ok (1, if a == b then 1 else 0)
-  | "Iop_CmpNE8", [(8, a), (8, b)] => .ok (1, if a == b then 0 else 1)
-  | "Iop_CmpNE32", [(32, a), (32, b)] => .ok (1, if a == b then 0 else 1)
-  | "Iop_CmpNE64", [(64, a), (64, b)] => .ok (1, if a == b then 0 else 1)
-  | "Iop_CmpLT32U", [(32, a), (32, b)] => .ok (1, if a < b then 1 else 0)
-  | "Iop_CmpLT64U", [(64, a), (64, b)] => .ok (1, if a < b then 1 else 0)
-  | "Iop_CmpLE64U", [(64, a), (64, b)] => .ok (1, if a ≤ b then 1 else 0)
-  | "Iop_CmpLT32S", [(32, a), (32, b)] =>
-    .ok (1, if (BitVec.ofNat 32 a).toInt < (BitVec.ofNat 32 b).toInt then 1 else 0)
-  | "Iop_CmpLT64S", [(64, a), (64, b)] =>
-    .ok (1, if (BitVec.ofNat 64 a).toInt < (BitVec.ofNat 64 b).toInt then 1 else 0)
-  | _, _ => .error (.unsupportedOp name args.length)
+  match args with
+  | [(1, a)] =>
+    match name with
+    | "Iop_1Uto8" => .ok (8, a % 2)
+    | "Iop_1Uto32" => .ok (32, a % 2)
+    | "Iop_1Uto64" => .ok (64, a % 2)
+    | "Iop_Not1" => .ok (1, if a % 2 == 0 then 1 else 0)
+    | _ => .error (.unsupportedOp name 1)
+  | [(8, a)] =>
+    match name with
+    | "Iop_8Uto32" => .ok (32, a % 256)
+    | "Iop_8Uto64" => .ok (64, a % 256)
+    | "Iop_8Sto32" => .ok (32, if a < 128 then a else bitMod 32 - 256 + a)
+    | "Iop_8Sto64" => .ok (64, if a < 128 then a else bitMod 64 - 256 + a)
+    | _ => .error (.unsupportedOp name 1)
+  | [(32, a)] =>
+    match name with
+    | "Iop_32Uto64" => .ok (64, a % bitMod 32)
+    | "Iop_32Sto64" => .ok (64, if a < bitMod 31 then a else bitMod 64 - bitMod 32 + a)
+    | "Iop_32to8" => .ok (8, a % 256)
+    | "Iop_32to1" => .ok (1, a % 2)
+    | _ => .error (.unsupportedOp name 1)
+  | [(64, a)] =>
+    match name with
+    | "Iop_64to32" => .ok (32, a % bitMod 32)
+    | "Iop_64to8" => .ok (8, a % 256)
+    | "Iop_64to1" => .ok (1, a % 2)
+    | _ => .error (.unsupportedOp name 1)
+  | [(8, a), (8, b)] =>
+    match name with
+    | "Iop_Add8" => .ok (8, (a + b) % 256)
+    | "Iop_Sub8" => .ok (8, (a + 256 - b) % 256)
+    | "Iop_Mul8" => .ok (8, (a * b) % 256)
+    | "Iop_And8" => .ok (8, a &&& b)
+    | "Iop_Or8" => .ok (8, a ||| b)
+    | "Iop_Xor8" => .ok (8, a ^^^ b)
+    | "Iop_Shr8" => if b < 8 then .ok (8, a / 2 ^ b) else .error (.shiftOutOfRange 8 b)
+    | "Iop_Shl8" => if b < 8 then .ok (8, (a * 2 ^ b) % 256) else .error (.shiftOutOfRange 8 b)
+    | "Iop_CmpEQ8" => .ok (1, if a == b then 1 else 0)
+    | "Iop_CmpNE8" => .ok (1, if a == b then 0 else 1)
+    | _ => .error (.unsupportedOp name 2)
+  | [(32, a), (32, b)] =>
+    match name with
+    | "Iop_Add32" => .ok (32, (a + b) % bitMod 32)
+    | "Iop_Sub32" => .ok (32, (a + bitMod 32 - b) % bitMod 32)
+    | "Iop_Mul32" => .ok (32, (a * b) % bitMod 32)
+    | "Iop_And32" => .ok (32, a &&& b)
+    | "Iop_Or32" => .ok (32, a ||| b)
+    | "Iop_Xor32" => .ok (32, a ^^^ b)
+    | "Iop_CmpEQ32" => .ok (1, if a == b then 1 else 0)
+    | "Iop_CmpNE32" => .ok (1, if a == b then 0 else 1)
+    | "Iop_CmpLT32U" => .ok (1, if a < b then 1 else 0)
+    | "Iop_CmpLT32S" =>
+      .ok (1, if (BitVec.ofNat 32 a).toInt < (BitVec.ofNat 32 b).toInt then 1 else 0)
+    | _ => .error (.unsupportedOp name 2)
+  | [(32, a), (8, b)] =>
+    match name with
+    | "Iop_Shr32" => if b < 32 then .ok (32, a / 2 ^ b) else .error (.shiftOutOfRange 32 b)
+    | "Iop_Shl32" => if b < 32 then .ok (32, (a * 2 ^ b) % bitMod 32) else .error (.shiftOutOfRange 32 b)
+    | _ => .error (.unsupportedOp name 2)
+  | [(64, a), (64, b)] =>
+    match name with
+    | "Iop_Add64" => .ok (64, (a + b) % bitMod 64)
+    | "Iop_Sub64" => .ok (64, (a + bitMod 64 - b) % bitMod 64)
+    | "Iop_Mul64" => .ok (64, (a * b) % bitMod 64)
+    | "Iop_And64" => .ok (64, a &&& b)
+    | "Iop_Or64" => .ok (64, a ||| b)
+    | "Iop_Xor64" => .ok (64, a ^^^ b)
+    | "Iop_CmpEQ64" => .ok (1, if a == b then 1 else 0)
+    | "Iop_CmpNE64" => .ok (1, if a == b then 0 else 1)
+    | "Iop_CmpLT64U" => .ok (1, if a < b then 1 else 0)
+    | "Iop_CmpLE64U" => .ok (1, if a ≤ b then 1 else 0)
+    | "Iop_CmpLT64S" =>
+      .ok (1, if (BitVec.ofNat 64 a).toInt < (BitVec.ofNat 64 b).toInt then 1 else 0)
+    | _ => .error (.unsupportedOp name 2)
+  | [(64, a), (8, b)] =>
+    match name with
+    | "Iop_Shr64" => if b < 64 then .ok (64, a / 2 ^ b) else .error (.shiftOutOfRange 64 b)
+    | "Iop_Shl64" => if b < 64 then .ok (64, (a * 2 ^ b) % bitMod 64) else .error (.shiftOutOfRange 64 b)
+    | _ => .error (.unsupportedOp name 2)
+  | _ => .error (.unsupportedOp name args.length)
 
 def evalCCall (callee : String) (retWidth : Nat) (args : List (Nat × Nat)) :
     Except Fault (Nat × Nat) :=
@@ -529,7 +550,15 @@ def checkRetTemps (types : List Nat) (env : TempEnv) (rs : RetSuffix) : Except F
   checkRetTemp types env rs.tNewRsp
   checkRetTemp types env rs.tRed
 
-/-- Execute a single LibVEX IRSB block. -/
+/-- **UNCHECKED / INTERNAL**: Execute a single LibVEX IRSB block.
+This is an internal single-block stepping helper, NOT a standalone IRSB validator:
+- It does not enforce LibVEX flatness, unused `types` validity, or contiguous `IMark` layout
+  (those are enforced at translation time by `VexToGhidra.checkFlatVexBlock`).
+- On `Ijk_Ret` blocks, after verifying the 7-statement `RET` suffix syntax and temp declarations,
+  it erases the return-address pop and returns `.done g' caller'` directly (matching the caller
+  return abstraction of the length/codec interpreters without modeling caller stack memory).
+- Always invoke whole-program entry points (`Vex.runLength`, `Vex.invokeCodec`) on
+  checked whole-program artifacts rather than calling `execBlock` at arbitrary PCs. -/
 def execBlock (mode : Mode) (l : Layout) (b : Raw.Block) (g : Guest) (caller : State) :
     Except Fault Flow := do
   unless b.ipOffset == offRIP do throw (.badExit b.jumpKind b.ipOffset)

@@ -1307,15 +1307,19 @@ private theorem find?_mapM_ok {α β : Type} {f : α → Except BridgeError β}
         · exact ih hm
         · exact hf
 
-theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit}
+theorem emitLengthOps_sim {types : List Nat} {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit}
     {g0 g : Vex.Guest} {env : Vex.TempEnv} {s0 : State}
-    (hrel : LengthEmitRel e'.types sc e g0 g env s0)
-    (hemit : emitLengthOps ft ops e = .ok e') :
+    (hrel : LengthEmitRel types sc e g0 g env s0)
+    (hemit : emitLengthOps ft ops e = .ok e')
+    (hpref : e'.types <+: types) :
     ∃ pc' r' g',
       executeOps ft ops sc = .ok (.next pc' r') ∧
       LengthGuestRel r' g' ∧
-      ((pc' = ft ∧ ∃ env', Vex.execStmts .regOnly {} e'.types e'.stmts g0 [] s0 = .ok (.inl (g', env', s0))) ∨
-       Vex.execStmts .regOnly {} e'.types e'.stmts g0 [] s0 = .ok (.inr (.next pc' g' s0))) := by
+      ((pc' = ft ∧ ∃ env',
+          Vex.execStmts .regOnly {} types e'.stmts g0 [] s0 = .ok (.inl (g', env', s0)) ∧
+          (∀ id w v, (id, w, v) ∈ env' → id < e'.types.length)) ∨
+       (pc' ∈ lengthOpTargets ops ∧
+        Vex.execStmts .regOnly {} types e'.stmts g0 [] s0 = .ok (.inr (.next pc' g' s0)))) := by
   induction ops generalizing sc e g env with
   | nil =>
     cases hemit
@@ -1331,11 +1335,11 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
       simpa [fl, boolNat_beq1 hrel.cf_lt, boolNat_beq1 hrel.pf_lt, boolNat_beq1 hrel.zf_lt,
         boolNat_beq1 hrel.sf_lt, boolNat_beq1 hrel.of_lt] using ⟨c1, c2, c3, c4, c5⟩
     obtain ⟨g', ev', hr', _, hrax, _, _, _, _, hrdi, _, _, hcc', hfl', _⟩ :=
-      flushFlags_sim hrel.run (List.prefix_refl _) hrel.ccBounds hrel.flagsClean hdirty_bn
+      flushFlags_sim hrel.run hpref hrel.ccBounds hrel.flagsClean hdirty_bn
     exact ⟨ft, sc.regs, g', rfl,
       ⟨hrdi.trans hrel.rdi_eq, hrax.trans hrel.rax_eq, hrel.rdi_lt, hrel.rax_lt,
         hrel.cf_lt, hrel.of_lt, hrel.sf_lt, hrel.pf_lt, hrel.zf_lt, hcc', hfl'⟩,
-      Or.inl ⟨rfl, ev', hr'.execOk⟩⟩
+      Or.inl ⟨rfl, ev', hr'.execOk, fun id w v hm => (hr'.envOk id w v hm).1⟩⟩
   | cons op rest ih =>
     cases op with
     | unary uop dst a =>
@@ -1344,7 +1348,7 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
       | error _ => simp [hu, Except.bind, bind] at hemit
       | ok e1 =>
         simp only [hu, Except.bind, bind] at hemit
-        have hp1 : e1.types <+: e'.types := emitLengthOps_prefix hemit
+        have hp1 : e1.types <+: types := List.IsPrefix.trans (emitLengthOps_prefix hemit) hpref
         obtain ⟨sc1, g1, ev1, hw, hstep, hrel1⟩ := emitLengthUnary_sim hrel hu hp1
         obtain ⟨pc', r', g', hexec, hgr, hvex⟩ := ih hrel1 hemit
         refine ⟨pc', r', g', ?_, hgr, hvex⟩
@@ -1362,7 +1366,7 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
       | error _ => simp [hb, Except.bind, bind] at hemit
       | ok e1 =>
         simp only [hb, Except.bind, bind] at hemit
-        have hp1 : e1.types <+: e'.types := emitLengthOps_prefix hemit
+        have hp1 : e1.types <+: types := List.IsPrefix.trans (emitLengthOps_prefix hemit) hpref
         obtain ⟨sc1, g1, ev1, hw, hstep, hrel1⟩ := emitLengthBinary_sim hrel hb hp1
         obtain ⟨pc', r', g', hexec, hgr, hvex⟩ := ih hrel1 hemit
         refine ⟨pc', r', g', ?_, hgr, hvex⟩
@@ -1396,11 +1400,10 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
               subst hemit
               let e2 := e1.flushFlags
               let s3 := e2.freshTmp 1 (.op "Iop_CmpNE8" [.tmp cTmp, .const 8 0])
-              have hp3 : s3.2.types <+: (s3.2.addStmt (.exit (.tmp s3.1) target "Ijk_Boring" Vex.offRIP)).types :=
-                List.prefix_refl _
-              have hp2 : e2.types <+: (s3.2.addStmt (.exit (.tmp s3.1) target "Ijk_Boring" Vex.offRIP)).types := by
-                simp [s3, Emit.addStmt, Emit.freshTmp]
-              have hp1 : e1.types <+: (s3.2.addStmt (.exit (.tmp s3.1) target "Ijk_Boring" Vex.offRIP)).types :=
+              have hp3 : s3.2.types <+: types := hpref
+              have hp2 : e2.types <+: types :=
+                List.IsPrefix.trans (by simp [e2, Emit.freshTmp, Emit.addStmt]) hpref
+              have hp1 : e1.types <+: types :=
                 List.IsPrefix.trans (flushFlags_prefix e1) hp2
               obtain ⟨vc, ev1, hrd_ok, hcBits, _, _, _, hrel1, _, hlu1⟩ :=
                 readLengthVarnode_sim hrel hr hp1
@@ -1429,7 +1432,8 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
                   .ok (.next (if vc = 0 then ft else target) sc.regs) := by
                 simp [executeOps, hcsz1, hrd_ok, Except.bind, bind, pure, Except.pure]
               by_cases hvc0 : vc = 0
-              · refine ⟨ft, sc.regs, g', by simpa [hvc0] using hexec_ghidra, hgr, Or.inl ⟨rfl, ev3, ?_⟩⟩
+              · refine ⟨ft, sc.regs, g', by simpa [hvc0] using hexec_ghidra, hgr,
+                  Or.inl ⟨rfl, ev3, ?_, fun id w v hm => (hr3.envOk id w v hm).1⟩⟩
                 change Vex.execStmts .regOnly {} _ (s3.2.stmts ++ [.exit (.tmp s3.1) target "Ijk_Boring" 184]) g0 [] s0 = _
                 rw [execStmts_append hr3.noExit hr3.execOk]
                 have hzero : Vex.evalExpr .regOnly {} g' ev3 s0 (.tmp s3.1) = .ok (1, 0, s0) := by
@@ -1438,7 +1442,7 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
                 rw [execStmts_exit htlt hzero]
                 rfl
               · refine ⟨target, sc.regs, { g' with rip := target }, by simpa [hvc0] using hexec_ghidra,
-                  hgr.withRip target, Or.inr ?_⟩
+                  hgr.withRip target, Or.inr ⟨by simp [lengthOpTargets], ?_⟩⟩
                 change Vex.execStmts .regOnly {} _ (s3.2.stmts ++ [.exit (.tmp s3.1) target "Ijk_Boring" 184]) g0 [] s0 = _
                 rw [execStmts_append hr3.noExit hr3.execOk]
                 have hone : Vex.evalExpr .regOnly {} g' ev3 s0 (.tmp s3.1) = .ok (1, 1, s0) := by
@@ -1454,18 +1458,15 @@ theorem emitLengthOps_sim {ft : Nat} {ops : List Op} {sc : Scratch} {e e' : Emit
 theorem ghidraLengthInstrToVex_addr {i : Instr} {b : Vex.Raw.Block}
     (h : ghidraLengthInstrToVex i = .ok b) : b.address = i.pc := by
   unfold ghidraLengthInstrToVex at h
-  by_cases hsz : i.size = 0
+  by_cases hsz : (i.size == 0 || i.size > 15) = true
   · simp [hsz, throw, throwThe, MonadExceptOf.throw, Except.bind, bind] at h
-  · simp only [beq_false_of_ne hsz, Bool.false_eq_true, ↓reduceIte, Except.bind, bind, pure, Except.pure] at h
+  · simp only [hsz, Bool.false_eq_true, ↓reduceIte, Except.bind, bind, pure, Except.pure] at h
     by_cases hft : i.pc + i.size ≥ Vex.bitMod 64
     · simp [hft, throw, throwThe, MonadExceptOf.throw] at h
     · simp only [hft, ↓reduceIte] at h
       split at h
-      · by_cases hgt : i.size > 15
-        · simp [hgt, throw, throwThe, MonadExceptOf.throw] at h
-        · simp only [hgt, ↓reduceIte, Except.ok.injEq] at h
-          subst h; rfl
-      · cases he : emitLengthOps (i.pc + i.size) i.ops { stmts := emitMarks i.pc i.size } with
+      · simp only [Except.ok.injEq] at h; subst h; rfl
+      · cases he : emitLengthOps (i.pc + i.size) i.ops { stmts := [.mark i.pc i.size 0] } with
         | error _ => simp [he] at h
         | ok e => simp only [he, Except.ok.injEq] at h; subst h; rfl
 
@@ -1481,45 +1482,49 @@ theorem ghidraLengthInstrToVex_sim {i : Instr} {b : Vex.Raw.Block}
       | .next pc' r', .next vpc' g' s' => vpc' = pc' ∧ LengthGuestRel r' g' ∧ s' = s0
       | _, _ => False) := by
   unfold ghidraLengthInstrToVex at h
-  by_cases hsz : i.size = 0
+  by_cases hsz : (i.size == 0 || i.size > 15) = true
   · simp [hsz, throw, throwThe, MonadExceptOf.throw, Except.bind, bind] at h
-  · have hszPos : 0 < i.size := Nat.pos_of_ne_zero hsz
-    simp only [beq_false_of_ne hsz, Bool.false_eq_true, ↓reduceIte, Except.bind, bind, pure, Except.pure] at h
+  · have hszPos : 0 < i.size := by
+      have h0 : ¬(i.size == 0) = true := fun h0 => hsz (by simp [h0])
+      have h0' : i.size ≠ 0 := by simpa using h0
+      omega
+    have hszLe15 : i.size ≤ 15 := by
+      have h1 : ¬(decide (i.size > 15) = true) := fun h1 => hsz (by simp [h1])
+      have h1' : ¬(i.size > 15) := by simpa using h1
+      omega
+    simp only [hsz, Bool.false_eq_true, ↓reduceIte, Except.bind, bind, pure, Except.pure] at h
     by_cases hft : i.pc + i.size ≥ Vex.bitMod 64
     · simp [hft, throw, throwThe, MonadExceptOf.throw] at h
     · have hftLt : i.pc + i.size < Vex.bitMod 64 := by omega
       simp only [hft, ↓reduceIte] at h
       split at h
       · rename_i hretOps
-        by_cases hgt : i.size > 15
-        · simp [hgt, throw, throwThe, MonadExceptOf.throw] at h
-        · simp only [hgt, ↓reduceIte, Except.ok.injEq] at h
-          subst h
-          have hle15' : i.size ≤ 15 := by omega
-          refine ⟨.done r, .done g s0, by simp [Instr.step, hretOps],
-            emitRetBlock_exec ⟨hszPos, hle15'⟩, hrel, rfl⟩
+        simp only [Except.ok.injEq] at h
+        subst h
+        refine ⟨.done r, .done g s0, by simp [Instr.step, hretOps],
+          emitRetBlock_exec ⟨hszPos, hszLe15⟩, hrel, rfl⟩
       · rename_i hnotRet
-        cases he : emitLengthOps (i.pc + i.size) i.ops { stmts := emitMarks i.pc i.size } with
+        cases he : emitLengthOps (i.pc + i.size) i.ops { stmts := [.mark i.pc i.size 0] } with
         | error _ => simp [he] at h
         | ok e' =>
           simp only [he, Except.ok.injEq] at h
           subst h
-          have hrun0 : EmitRun .regOnly {} e'.types { stmts := emitMarks i.pc i.size } g g [] s0 s0 :=
+          have hrun0 : EmitRun .regOnly {} e'.types { stmts := [.mark i.pc i.size 0] } g g [] s0 s0 :=
             ⟨by simp,
-              emitMarks_noExit i.pc i.size,
-              emitMarks_exec hftLt,
+              by simp [isExitStmt],
+              by rw [execStmts_mark ⟨hszPos, hszLe15⟩ hftLt]; rfl,
               fun _ _ _ hm => by cases hm⟩
-          have hrel0 : LengthEmitRel e'.types ⟨r, []⟩ { stmts := emitMarks i.pc i.size } g g [] s0 :=
+          have hrel0 : LengthEmitRel e'.types ⟨r, []⟩ { stmts := [.mark i.pc i.size 0] } g g [] s0 :=
             ⟨hrun0, hrel.rdi_eq, hrel.rax_eq, hrel.rdi_lt, hrel.rax_lt,
               hrel.cf_lt, hrel.of_lt, hrel.sf_lt, hrel.pf_lt, hrel.zf_lt,
               hrel.ccBounds, (fun _ => hrel.flags_ok), (fun hc => by cases hc), fun _ => trivial⟩
-          obtain ⟨pc', r', g', hexecOps, hgr, hvex⟩ := emitLengthOps_sim hrel0 he
+          obtain ⟨pc', r', g', hexecOps, hgr, hvex⟩ := emitLengthOps_sim hrel0 he (List.prefix_refl _)
           have hstep : i.step r = .ok (.next pc' r') := by
             unfold Instr.step
             split
             · rename_i hmatch; exact absurd hmatch hnotRet
             · exact hexecOps
-          rcases hvex with ⟨rfl, env', hstmts⟩ | hstmts
+          rcases hvex with ⟨rfl, env', hstmts, _⟩ | ⟨_, hstmts⟩
           · refine ⟨.next (i.pc + i.size) r', .next (i.pc + i.size) { g' with rip := i.pc + i.size } s0,
               hstep, ?_, rfl, hgr.withRip _, rfl⟩
             simp [Vex.execBlock, hftLt, hstmts, Except.bind, bind]
@@ -1542,7 +1547,11 @@ theorem ghidraLengthToVex_execute_sim {prog : List Instr} {blocks : List Vex.Raw
     · simp only [hemp, Except.bind, bind] at htr
       cases hd : checkDistinctNat (prog.map (·.pc)) with
       | error _ => simp [hd] at htr
-      | ok _ => simpa [hd] using htr
+      | ok _ =>
+        simp only [hd] at htr
+        cases ho : checkNonOverlappingSpans (prog.map fun i => (i.pc, i.size)) with
+        | error _ => simp [ho] at htr
+        | ok _ => simpa [ho] using htr
   induction fuel generalizing pc r g with
   | zero => trivial
   | succ n ih =>
@@ -1645,5 +1654,668 @@ theorem ghidraLengthFixture_run_eq {σ : Type} {blocks : List Vex.Raw.Block}
     Nat.lt_of_le_of_lt (groups_le_succ 10 x.toNat) (by decide)
   rw [Nat.mod_eq_of_lt hlt]
   rfl
+
+/-! ## General simulation for block-level `ghidraLengthPacketToVex` / `ghidraLengthPacketsToVex` -/
+
+theorem ghidraLengthPacketToVex_addr {p : LengthBlockPacket} {b : Vex.Raw.Block}
+    (h : ghidraLengthPacketToVex p = .ok b) : b.address = p.entry := by
+  unfold ghidraLengthPacketToVex at h
+  simp only [Except.bind, bind] at h
+  cases hcm : checkMarkSpans p.entry p.bodyMarks with
+  | error _ => simp [hcm] at h
+  | ok bodyLen =>
+    simp only [hcm] at h
+    by_cases hov : p.entry + bodyLen ≥ Vex.bitMod 64
+    · simp [hov, throw, throwThe, MonadExceptOf.throw] at h
+    simp only [hov, ↓reduceIte] at h
+    cases hrm : p.retMark? with
+    | none =>
+      cases hi : p.instrs with
+      | nil => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+      | cons i rest =>
+        cases rest with
+        | cons _ _ => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+        | nil =>
+          simp only [hrm, hi] at h
+          by_cases hpc : (i.pc == p.entry && i.size == bodyLen) = true
+          · simp only [hpc, ↓reduceIte] at h
+            have hpc' : i.pc = p.entry := by
+              simp only [Bool.and_eq_true, beq_iff_eq] at hpc; exact hpc.1
+            split at h
+            · by_cases hm : (p.bodyMarks == [⟨i.pc, i.size⟩]) = true
+              · simp only [hm, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at h
+                subst h; exact hpc'
+              · simp [hm, throw, throwThe, MonadExceptOf.throw] at h
+            · cases he : emitLengthOps (p.entry + bodyLen) i.ops { stmts := emitMarkSpans p.bodyMarks } with
+              | error _ => simp [he] at h
+              | ok e => simp only [he, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
+          · simp [hpc, throw, throwThe, MonadExceptOf.throw] at h
+    | some rm =>
+      cases hi : p.instrs with
+      | nil => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+      | cons iBody rest =>
+        cases rest with
+        | nil => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+        | cons iRet rest2 =>
+          cases rest2 with
+          | cons _ _ => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+          | nil =>
+            simp only [hrm, hi] at h
+            by_cases h1 : (rm.len == 0 || rm.len > 15) = true
+            · simp [h1, throw, throwThe, MonadExceptOf.throw] at h
+            simp only [h1, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases h2 : (rm.pc != p.entry + bodyLen) = true
+            · simp [h2, throw, throwThe, MonadExceptOf.throw] at h
+            simp only [h2, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases h3 : rm.pc + rm.len ≥ Vex.bitMod 64
+            · simp [h3, throw, throwThe, MonadExceptOf.throw] at h
+            simp only [h3, ↓reduceIte] at h
+            by_cases h4 : (iBody.pc == p.entry && iBody.size == bodyLen) = true
+            · simp only [h4, ↓reduceIte] at h
+              by_cases h5 : (iRet.pc == rm.pc && iRet.size == rm.len &&
+                  iRet.ops == [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP]) = true
+              · simp only [h5, ↓reduceIte] at h
+                cases he : emitLengthOps rm.pc iBody.ops { stmts := emitMarkSpans p.bodyMarks } with
+                | error _ => simp [he] at h
+                | ok e => simp only [he, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
+              · simp [h5, throw, throwThe, MonadExceptOf.throw] at h
+            · simp [h4, throw, throwThe, MonadExceptOf.throw] at h
+
+/-- Single-packet simulation for `ghidraLengthPacketToVex` (both `Ijk_Boring`/pure-`RET`
+1-instr packets and split-`RET` 2-instr packets). -/
+theorem ghidraLengthPacketToVex_sim {p : LengthBlockPacket} {b : Vex.Raw.Block}
+    {r : Regs} {g : Vex.Guest} {s0 : State}
+    (h : ghidraLengthPacketToVex p = .ok b)
+    (hrel : LengthGuestRel r g) :
+    match p.retMark?, p.instrs with
+    | none, [i] =>
+      i.pc = p.entry ∧
+      ∃ flow vflow,
+        i.step r = .ok flow ∧
+        Vex.execBlock .regOnly {} b g s0 = .ok vflow ∧
+        (match flow, vflow with
+        | .done r', .done g' s' => LengthGuestRel r' g' ∧ s' = s0
+        | .next pc' r', .next vpc' g' s' =>
+          vpc' = pc' ∧ (pc' = i.pc + i.size ∨ pc' ∈ lengthOpTargets i.ops) ∧
+          LengthGuestRel r' g' ∧ s' = s0
+        | _, _ => False)
+    | some rm, [iBody, iRet] =>
+      iBody.pc = p.entry ∧ iRet.pc = rm.pc ∧ (∀ r', iRet.step r' = .ok (.done r')) ∧
+      ∃ pc' r' vflow,
+        iBody.step r = .ok (.next pc' r') ∧
+        Vex.execBlock .regOnly {} b g s0 = .ok vflow ∧
+        (match vflow with
+        | .done g' s' => pc' = rm.pc ∧ LengthGuestRel r' g' ∧ s' = s0
+        | .next vpc' g' s' =>
+          vpc' = pc' ∧ pc' ∈ lengthOpTargets iBody.ops ∧ LengthGuestRel r' g' ∧ s' = s0)
+    | _, _ => False := by
+  unfold ghidraLengthPacketToVex at h
+  simp only [Except.bind, bind] at h
+  cases hcm : checkMarkSpans p.entry p.bodyMarks with
+  | error _ => simp [hcm] at h
+  | ok bodyLen =>
+    simp only [hcm] at h
+    by_cases hov : p.entry + bodyLen ≥ Vex.bitMod 64
+    · simp [hov, throw, throwThe, MonadExceptOf.throw] at h
+    have hftLt : p.entry + bodyLen < Vex.bitMod 64 := by omega
+    simp only [hov, ↓reduceIte] at h
+    cases hrm : p.retMark? with
+    | none =>
+      cases hi : p.instrs with
+      | nil => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+      | cons i rest =>
+        cases rest with
+        | cons _ _ => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+        | nil =>
+          simp only [hrm, hi] at h ⊢
+          by_cases hpc : (i.pc == p.entry && i.size == bodyLen) = true
+          · simp only [hpc, ↓reduceIte] at h
+            simp only [Bool.and_eq_true, beq_iff_eq] at hpc
+            obtain ⟨hipc, hisz⟩ := hpc
+            split at h
+            · rename_i hretOps
+              by_cases hm : (p.bodyMarks == [⟨i.pc, i.size⟩]) = true
+              · simp only [hm, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at h
+                subst h
+                have hmEq : p.bodyMarks = [⟨i.pc, i.size⟩] := by simpa using hm
+                rw [hmEq] at hcm
+                have hsz : 0 < i.size ∧ i.size ≤ 15 := by
+                  unfold checkMarkSpans checkMarkSpans.go at hcm
+                  simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, Except.bind, bind] at hcm
+                  by_cases hbad : (i.size == 0 || i.size > 15) = true
+                  · simp [hbad, throw, throwThe, MonadExceptOf.throw] at hcm
+                  · have h0 : ¬(i.size == 0) = true := fun h0 => hbad (by simp [h0])
+                    have h0' : i.size ≠ 0 := by simpa using h0
+                    have h1 : ¬(decide (i.size > 15) = true) := fun h1 => hbad (by simp [h1])
+                    have h1' : ¬(i.size > 15) := by simpa using h1
+                    omega
+                exact ⟨hipc, .done r, .done g s0, by simp [Instr.step, hretOps],
+                  emitRetBlock_exec hsz, hrel, rfl⟩
+              · simp [hm, throw, throwThe, MonadExceptOf.throw] at h
+            · rename_i hnotRet
+              cases he : emitLengthOps (p.entry + bodyLen) i.ops { stmts := emitMarkSpans p.bodyMarks } with
+              | error _ => simp [he] at h
+              | ok e' =>
+                simp only [he, pure, Except.pure, Except.ok.injEq] at h
+                subst h
+                have hrun0 : EmitRun .regOnly {} e'.types { stmts := emitMarkSpans p.bodyMarks } g g [] s0 s0 :=
+                  ⟨by simp, emitMarkSpans_noExit p.bodyMarks, emitMarkSpans_exec hcm,
+                    fun _ _ _ hm => by cases hm⟩
+                have hrel0 : LengthEmitRel e'.types ⟨r, []⟩ { stmts := emitMarkSpans p.bodyMarks } g g [] s0 :=
+                  ⟨hrun0, hrel.rdi_eq, hrel.rax_eq, hrel.rdi_lt, hrel.rax_lt,
+                    hrel.cf_lt, hrel.of_lt, hrel.sf_lt, hrel.pf_lt, hrel.zf_lt,
+                    hrel.ccBounds, (fun _ => hrel.flags_ok), (fun hc => by cases hc), fun _ => trivial⟩
+                obtain ⟨pc', r', g', hexecOps, hgr, hvex⟩ := emitLengthOps_sim hrel0 he (List.prefix_refl _)
+                have hstep : i.step r = .ok (.next pc' r') := by
+                  unfold Instr.step
+                  split
+                  · rename_i hmatch; exact absurd hmatch hnotRet
+                  · rw [hipc, hisz]; exact hexecOps
+                rcases hvex with ⟨rfl, env', hstmts, _⟩ | ⟨htgt, hstmts⟩
+                · refine ⟨hipc, .next (p.entry + bodyLen) r',
+                    .next (p.entry + bodyLen) { g' with rip := p.entry + bodyLen } s0,
+                    hstep, ?_, rfl, Or.inl (by rw [hipc, hisz]), hgr.withRip _, rfl⟩
+                  simp [Vex.execBlock, hftLt, hstmts, Except.bind, bind]
+                · refine ⟨hipc, .next pc' r', .next pc' g' s0, hstep, ?_, rfl, Or.inr htgt, hgr, rfl⟩
+                  simp [Vex.execBlock, hftLt, hstmts, Except.bind, bind]
+          · simp [hpc, throw, throwThe, MonadExceptOf.throw] at h
+    | some rm =>
+      cases hi : p.instrs with
+      | nil => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+      | cons iBody rest =>
+        cases rest with
+        | nil => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+        | cons iRet rest2 =>
+          cases rest2 with
+          | cons _ _ => simp [hrm, hi, throw, throwThe, MonadExceptOf.throw] at h
+          | nil =>
+            simp only [hrm, hi] at h ⊢
+            by_cases h1 : (rm.len == 0 || rm.len > 15) = true
+            · simp [h1, throw, throwThe, MonadExceptOf.throw] at h
+            have hrmSz : 0 < rm.len ∧ rm.len ≤ 15 := by
+              have h0 : ¬(rm.len == 0) = true := fun h0 => h1 (by simp [h0])
+              have h0' : rm.len ≠ 0 := by simpa using h0
+              have hg : ¬(decide (rm.len > 15) = true) := fun hg => h1 (by simp [hg])
+              have hg' : ¬(rm.len > 15) := by simpa using hg
+              omega
+            simp only [h1, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases h2 : (rm.pc != p.entry + bodyLen) = true
+            · simp [h2, throw, throwThe, MonadExceptOf.throw] at h
+            have hrmPc : rm.pc = p.entry + bodyLen := by
+              have : ¬(rm.pc != p.entry + bodyLen) = true := h2
+              simpa [bne] using this
+            simp only [h2, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases h3 : rm.pc + rm.len ≥ Vex.bitMod 64
+            · simp [h3, throw, throwThe, MonadExceptOf.throw] at h
+            simp only [h3, ↓reduceIte] at h
+            by_cases h4 : (iBody.pc == p.entry && iBody.size == bodyLen) = true
+            · simp only [h4, ↓reduceIte] at h
+              simp only [Bool.and_eq_true, beq_iff_eq] at h4
+              obtain ⟨hibPc, hibSz⟩ := h4
+              by_cases h5 : (iRet.pc == rm.pc && iRet.size == rm.len &&
+                  iRet.ops == [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP]) = true
+              · simp only [h5, ↓reduceIte] at h
+                simp only [Bool.and_eq_true, beq_iff_eq] at h5
+                obtain ⟨⟨hirPc, hirSz⟩, hirOps⟩ := h5
+                cases he : emitLengthOps rm.pc iBody.ops { stmts := emitMarkSpans p.bodyMarks } with
+                | error _ => simp [he] at h
+                | ok e' =>
+                  simp only [he, pure, Except.pure, Except.ok.injEq] at h
+                  subst h
+                  -- `emitLengthOps_sim` gives execution under `e'.types ++ [64, 64, 64, 64]`!
+                  let typesFull := e'.types ++ [64, 64, 64, 64]
+                  have hrun0 : EmitRun .regOnly {} typesFull { stmts := emitMarkSpans p.bodyMarks } g g [] s0 s0 :=
+                    ⟨by simp [typesFull], emitMarkSpans_noExit p.bodyMarks, emitMarkSpans_exec hcm,
+                      fun _ _ _ hm => by cases hm⟩
+                  have hrel0 : LengthEmitRel typesFull ⟨r, []⟩ { stmts := emitMarkSpans p.bodyMarks } g g [] s0 :=
+                    ⟨hrun0, hrel.rdi_eq, hrel.rax_eq, hrel.rdi_lt, hrel.rax_lt,
+                      hrel.cf_lt, hrel.of_lt, hrel.sf_lt, hrel.pf_lt, hrel.zf_lt,
+                      hrel.ccBounds, (fun _ => hrel.flags_ok), (fun hc => by cases hc), fun _ => trivial⟩
+                  obtain ⟨pc', r', g', hexecOps, hgr, hvex⟩ := emitLengthOps_sim hrel0 he (by simp [typesFull])
+                  have hnotRet : iBody.ops ≠ [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] := by
+                    intro heq; rw [heq] at he; cases he
+                  have hstepBody : iBody.step r = .ok (.next pc' r') := by
+                    unfold Instr.step
+                    split
+                    · rename_i hmatch; exact absurd hmatch hnotRet
+                    · rw [hibPc, hibSz, ← hrmPc]; exact hexecOps
+                  have hstepRet : ∀ r1, iRet.step r1 = .ok (.done r1) := fun r1 => by
+                    simp [Instr.step, hirOps]
+                  obtain ⟨htRet, htypes, hsplit⟩ := appendRetSuffix_split e' rm.pc rm.len hrmSz
+                  rcases hvex with ⟨rfl, env', hstmts, henvLt⟩ | ⟨htgt, hstmts⟩
+                  · dsimp only [typesFull] at hstmts
+                    have hchk : ∀ k, k < 4 →
+                        Vex.checkRetTemp (e'.types ++ [64, 64, 64, 64]) env' (e'.types.length + k) = .ok () := by
+                      intro k hk
+                      have hget : (e'.types ++ [64, 64, 64, 64])[e'.types.length + k]? = some 64 := by
+                        rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]
+                        match k, hk with | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl
+                      have hnf : (env'.find? (·.1 == e'.types.length + k)).isSome = false :=
+                        find?_none_of_lt (bound := e'.types.length + k)
+                          (fun id w v hm => Nat.lt_of_lt_of_le (henvLt id w v hm) (Nat.le_add_right _ k))
+                      simp [Vex.checkRetTemp, hget, hnf, pure, Except.pure]
+                    have hchk0 : Vex.checkRetTemp (e'.types ++ [64, 64, 64, 64]) env' e'.types.length = .ok () := by
+                      simpa using hchk 0 (by omega)
+                    have hct : Vex.checkRetTemps (e'.types ++ [64, 64, 64, 64]) env'
+                        ⟨rm.pc, rm.len, e'.types.length, e'.types.length + 1,
+                         e'.types.length + 2, e'.types.length + 3⟩ = .ok () := by
+                      simp [Vex.checkRetTemps, hchk0, hchk 1 (by omega),
+                        hchk 2 (by omega), hchk 3 (by omega), Except.bind, bind]
+                    refine ⟨hibPc, hirPc, hstepRet, rm.pc, r', .done g' s0, hstepBody, ?_, rfl, hgr, rfl⟩
+                    simp [Vex.execBlock, htRet, hsplit, htypes, hstmts, hct, Except.bind, bind, pure, Except.pure]
+                  · dsimp only [typesFull] at hstmts
+                    refine ⟨hibPc, hirPc, hstepRet, pc', r', .next pc' g' s0, hstepBody, ?_, rfl, htgt, hgr, rfl⟩
+                    simp [Vex.execBlock, htRet, hsplit, htypes, hstmts, Except.bind, bind]
+              · simp [h5, throw, throwThe, MonadExceptOf.throw] at h
+            · simp [h4, throw, throwThe, MonadExceptOf.throw] at h
+
+private theorem find?_flatten_mem {ps : List LengthBlockPacket} {p : LengthBlockPacket}
+    {i : Instr}
+    (hdist : checkDistinctNat ((lengthPacketsToInstrs ps).map (·.pc)) = .ok ())
+    (hp : p ∈ ps) (hi : i ∈ p.instrs) :
+    (lengthPacketsToInstrs ps).find? (·.pc == i.pc) = some i := by
+  have hmem : i ∈ lengthPacketsToInstrs ps := by
+    unfold lengthPacketsToInstrs
+    exact List.mem_flatten.mpr ⟨p.instrs, List.mem_map_of_mem hp, hi⟩
+  have hgo : ∀ (xs : List Instr), checkDistinctNat (xs.map (·.pc)) = .ok () → i ∈ xs →
+      xs.find? (·.pc == i.pc) = some i := by
+    intro xs
+    induction xs with
+    | nil => intro _ hm; cases hm
+    | cons x rest ih =>
+      intro hd hm
+      simp only [List.map_cons, checkDistinctNat] at hd
+      by_cases hc : (rest.map (·.pc)).contains x.pc = true
+      · simp only [hc, ↓reduceIte] at hd; cases hd
+      simp only [hc, Bool.false_eq_true, ↓reduceIte] at hd
+      rcases List.mem_cons.mp hm with rfl | htl
+      · simp only [List.find?_cons, beq_self_eq_true]
+      · have hne : x.pc ≠ i.pc := fun heq => hc (List.contains_iff_mem.mpr (heq ▸ List.mem_map_of_mem htl))
+        simp only [List.find?_cons, beq_false_of_ne hne]
+        exact ih hd htl
+  exact hgo (lengthPacketsToInstrs ps) hdist hmem
+
+theorem checkTargetsDisjoint_mem {forbidden targets : List Nat}
+    (h : checkTargetsDisjoint forbidden targets = .ok ()) :
+    ∀ t ∈ targets, forbidden.contains t = false := by
+  induction targets with
+  | nil => intro _ hm; cases hm
+  | cons t rest ih =>
+    unfold checkTargetsDisjoint at h
+    by_cases hc : forbidden.contains t = true
+    · simp only [hc, ↓reduceIte] at h; cases h
+    · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+      intro x hm
+      rcases List.mem_cons.mp hm with rfl | htl
+      · exact Bool.eq_false_iff.mpr hc
+      · exact ih h x htl
+
+theorem checkPacketTargetsDisjoint_mem {forbidden : List Nat} {ps : List LengthBlockPacket}
+    (h : checkPacketTargetsDisjoint forbidden ps = .ok ()) :
+    (∀ p ∈ ps, ∀ i ∈ p.instrs, ∀ t ∈ lengthOpTargets i.ops, forbidden.contains t = false) ∧
+    (∀ p ∈ ps, p.retMark?.isNone = true → ∀ i ∈ p.instrs, forbidden.contains (i.pc + i.size) = false) := by
+  induction ps with
+  | nil => exact ⟨(fun _ hm => by cases hm), (fun _ hm => by cases hm)⟩
+  | cons p rest ih =>
+    unfold checkPacketTargetsDisjoint at h
+    simp only [Except.bind, bind] at h
+    cases h1 : checkTargetsDisjoint forbidden ((p.instrs.map fun i => lengthOpTargets i.ops).flatten) with
+    | error _ => simp [h1] at h
+    | ok _ =>
+      simp only [h1] at h
+      by_cases hnone : p.retMark?.isNone = true
+      · simp only [hnone, ↓reduceIte] at h
+        cases h2 : checkTargetsDisjoint forbidden (p.instrs.map fun i => i.pc + i.size) with
+        | error _ => simp [h2] at h
+        | ok _ =>
+          simp only [h2] at h
+          obtain ⟨ih1, ih2⟩ := ih h
+          refine ⟨fun q hq i hi t ht => ?_, fun q hq hqn i hi => ?_⟩
+          · rcases List.mem_cons.mp hq with rfl | htl
+            · exact checkTargetsDisjoint_mem h1 t
+                (List.mem_flatten.mpr ⟨lengthOpTargets i.ops, List.mem_map_of_mem hi, ht⟩)
+            · exact ih1 q htl i hi t ht
+          · rcases List.mem_cons.mp hq with rfl | htl
+            · exact checkTargetsDisjoint_mem h2 (i.pc + i.size) (List.mem_map_of_mem hi)
+            · exact ih2 q htl hqn i hi
+      · simp only [hnone, Bool.false_eq_true, ↓reduceIte] at h
+        obtain ⟨ih1, ih2⟩ := ih h
+        refine ⟨fun q hq i hi t ht => ?_, fun q hq hqn i hi => ?_⟩
+        · rcases List.mem_cons.mp hq with rfl | htl
+          · exact checkTargetsDisjoint_mem h1 t
+              (List.mem_flatten.mpr ⟨lengthOpTargets i.ops, List.mem_map_of_mem hi, ht⟩)
+          · exact ih1 q htl i hi t ht
+        · rcases List.mem_cons.mp hq with rfl | htl
+          · exact absurd hqn hnone
+          · exact ih2 q htl hqn i hi
+
+private theorem unpack_ghidraLengthPacketsToVex {ps : List LengthBlockPacket} {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthPacketsToVex ps = .ok blocks) :
+    let internalRetPcs := ps.filterMap fun p => p.retMark?.map (·.pc)
+    checkDistinctNat (ps.map (·.entry)) = .ok () ∧
+    checkDistinctNat ((lengthPacketsToInstrs ps).map (·.pc)) = .ok () ∧
+    internalRetPcs.contains 0 = false ∧
+    (∀ p ∈ ps, ∀ i ∈ p.instrs, ∀ t ∈ lengthOpTargets i.ops, internalRetPcs.contains t = false) ∧
+    (∀ p ∈ ps, p.retMark?.isNone = true → ∀ i ∈ p.instrs, internalRetPcs.contains (i.pc + i.size) = false) ∧
+    ps.mapM ghidraLengthPacketToVex = .ok blocks := by
+  unfold ghidraLengthPacketsToVex at htr
+  simp only [Except.bind, bind] at htr
+  by_cases hemp : ps.isEmpty = true
+  · simp [hemp, throw, throwThe, MonadExceptOf.throw] at htr
+  simp only [hemp, Bool.false_eq_true, ↓reduceIte] at htr
+  cases hdE : checkDistinctNat (ps.map (·.entry)) with
+  | error _ => simp [hdE] at htr
+  | ok uE =>
+    cases uE; simp only [hdE] at htr
+    cases hdF : checkDistinctNat ((lengthPacketsToInstrs ps).map (·.pc)) with
+    | error _ => simp [hdF] at htr
+    | ok uF =>
+      cases uF; simp only [hdF] at htr
+      by_cases h0 : (ps.filterMap fun p => p.retMark?.map (·.pc)).contains 0 = true
+      · simp only [h0, ↓reduceIte] at htr; cases htr
+      simp only [h0, Bool.false_eq_true, ↓reduceIte] at htr
+      cases hdisj : checkPacketTargetsDisjoint (ps.filterMap fun p => p.retMark?.map (·.pc)) ps with
+      | error _ => simp [hdisj] at htr
+      | ok uD =>
+        cases uD; simp only [hdisj] at htr
+        obtain ⟨hNoCbr, hNoFt⟩ := checkPacketTargetsDisjoint_mem hdisj
+        exact ⟨rfl, rfl, Bool.eq_false_iff.mpr h0, hNoCbr, hNoFt, htr⟩
+
+/-- General reflection for `ghidraLengthPacketsToVex`: any VEX execution in `fuel` blocks
+is simulated by `execute (lengthPacketsToInstrs ps)` in `≤ fuel + 1` steps. -/
+theorem ghidraLengthPacketsToVex_vex_to_ghidra {ps : List LengthBlockPacket} {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthPacketsToVex ps = .ok blocks) :
+    ∀ (fuel fuelG pc : Nat) {r : Regs} {g g' : Vex.Guest} {s0 s' : State},
+      fuel + 1 ≤ fuelG →
+      LengthGuestRel r g →
+      Vex.execute .regOnly blocks {} fuel pc g s0 = .ok (g', s') →
+      s' = s0 ∧ ∃ r', execute (lengthPacketsToInstrs ps) fuelG pc r = .ok r' ∧ LengthGuestRel r' g' := by
+  obtain ⟨_, hdist, _, _, _, hmap⟩ := unpack_ghidraLengthPacketsToVex htr
+  intro fuel
+  induction fuel with
+  | zero => intro _ _ _ _ _ _ _ _ _ hex; cases hex
+  | succ n ih =>
+    intro fuelG pc r g g' s0 s' hle hrel hex
+    unfold Vex.execute at hex
+    have hfind := find?_mapM_ok (p := fun p : LengthBlockPacket => p.entry == pc)
+      (q := fun b : Vex.Raw.Block => b.address == pc) hmap
+      (fun p b hp => by rw [ghidraLengthPacketToVex_addr hp])
+    cases hfb : blocks.find? (·.address == pc) with
+    | none => simp [hfb, throw, throwThe, MonadExceptOf.throw] at hex
+    | some b =>
+      cases hfp : ps.find? (·.entry == pc) with
+      | none => simp [hfp, hfb] at hfind
+      | some p =>
+        simp only [hfp, hfb] at hfind hex
+        have hpMem := List.mem_of_find?_eq_some hfp
+        have hpEntry : p.entry = pc := by simpa [beq_iff_eq] using List.find?_some hfp
+        have hsim := ghidraLengthPacketToVex_sim (s0 := s0) hfind hrel
+        cases hrm : p.retMark? with
+        | none =>
+          cases hi : p.instrs with
+          | nil => simp [hrm, hi] at hsim
+          | cons i rest =>
+            cases rest with
+            | cons _ _ => simp [hrm, hi] at hsim
+            | nil =>
+              simp only [hrm, hi] at hsim
+              obtain ⟨hipc, flow, vflow, hstep, hvstep, hmatch⟩ := hsim
+              simp only [hvstep, Except.bind, bind] at hex
+              have hfindI : (lengthPacketsToInstrs ps).find? (·.pc == pc) = some i := by
+                rw [← hpEntry, ← hipc]
+                exact find?_flatten_mem hdist hpMem (by simp [hi])
+              cases vflow with
+              | done gf sf =>
+                simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hex
+                rcases hex with ⟨rfl, rfl⟩
+                cases flow with
+                | next _ _ => exact False.elim hmatch
+                | done r1 =>
+                  obtain ⟨hrel1, rfl⟩ := hmatch
+                  obtain ⟨fg1, rfl⟩ : ∃ k, fuelG = k + 1 := ⟨fuelG - 1, by omega⟩
+                  exact ⟨rfl, r1, by simp only [execute, hfindI, hstep, Except.bind, bind, pure, Except.pure], hrel1⟩
+              | next vpc gm sm =>
+                cases flow with
+                | done _ => exact False.elim hmatch
+                | next pc' r1 =>
+                  obtain ⟨hvEq, _, hrel1, hsEq⟩ := hmatch
+                  subst vpc; subst sm
+                  obtain ⟨fg1, rfl⟩ : ∃ k, fuelG = k + 1 := ⟨fuelG - 1, by omega⟩
+                  obtain ⟨rfl, rFin, hexG, hrelFin⟩ := ih fg1 pc' (by omega) hrel1 hex
+                  exact ⟨rfl, rFin, by simp only [execute, hfindI, hstep, hexG, Except.bind, bind], hrelFin⟩
+        | some rm =>
+          cases hi : p.instrs with
+          | nil => simp [hrm, hi] at hsim
+          | cons iBody rest =>
+            cases rest with
+            | nil => simp [hrm, hi] at hsim
+            | cons iRet rest2 =>
+              cases rest2 with
+              | cons _ _ => simp [hrm, hi] at hsim
+              | nil =>
+                simp only [hrm, hi] at hsim
+                obtain ⟨hibPc, hirPc, hstepRet, pc', r1, vflow, hstepBody, hvstep, hmatch⟩ := hsim
+                simp only [hvstep, Except.bind, bind] at hex
+                have hfindBody : (lengthPacketsToInstrs ps).find? (·.pc == pc) = some iBody := by
+                  rw [← hpEntry, ← hibPc]
+                  exact find?_flatten_mem hdist hpMem (by simp [hi])
+                cases vflow with
+                | done gf sf =>
+                  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hex
+                  rcases hex with ⟨rfl, rfl⟩
+                  obtain ⟨rfl, hrel1, rfl⟩ := hmatch
+                  have hfindRet : (lengthPacketsToInstrs ps).find? (·.pc == rm.pc) = some iRet := by
+                    rw [← hirPc]
+                    exact find?_flatten_mem hdist hpMem (by simp [hi])
+                  obtain ⟨fg2, rfl⟩ : ∃ k, fuelG = k + 2 := ⟨fuelG - 2, by omega⟩
+                  exact ⟨rfl, r1, by simp only [execute, hfindBody, hstepBody, hfindRet, hstepRet, Except.bind, bind, pure, Except.pure], hrel1⟩
+                | next vpc gm sm =>
+                  obtain ⟨hvEq, _, hrel1, hsEq⟩ := hmatch
+                  subst vpc; subst sm
+                  obtain ⟨fg1, rfl⟩ : ∃ k, fuelG = k + 1 := ⟨fuelG - 1, by omega⟩
+                  obtain ⟨rfl, rFin, hexG, hrelFin⟩ := ih fg1 pc' (by omega) hrel1 hex
+                  exact ⟨rfl, rFin, by simp only [execute, hfindBody, hstepBody, hexG, Except.bind, bind], hrelFin⟩
+
+/-- General preservation for `ghidraLengthPacketsToVex`: any terminating Ghidra execution on
+`lengthPacketsToInstrs ps` starting at a non-internal PC (such as `0`) is simulated in `≤ fuel`
+VEX block steps by `ghidraLengthPacketsToVex ps`. -/
+theorem ghidraLengthPacketsToVex_ghidra_to_vex {ps : List LengthBlockPacket} {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthPacketsToVex ps = .ok blocks) :
+    ∀ (fuel pc : Nat) {r r' : Regs} {g : Vex.Guest} (s0 : State),
+      (ps.filterMap fun p => p.retMark?.map (·.pc)).contains pc = false →
+      LengthGuestRel r g →
+      execute (lengthPacketsToInstrs ps) fuel pc r = .ok r' →
+      ∃ g', Vex.execute .regOnly blocks {} fuel pc g s0 = .ok (g', s0) ∧ LengthGuestRel r' g' := by
+  obtain ⟨_, hdist, _, hNoCbr, hNoFt, hmap⟩ := unpack_ghidraLengthPacketsToVex htr
+  have hInEntries : ∀ (p : LengthBlockPacket) (i : Instr) (b : Vex.Raw.Block),
+      p ∈ ps → i ∈ p.instrs → ghidraLengthPacketToVex p = .ok b →
+      i.pc = p.entry ∨ ∃ rm, p.retMark? = some rm ∧ i.pc = rm.pc := by
+    intro p i b _ hi htrp
+    have hsim := ghidraLengthPacketToVex_sim (r := { rdi := 0 }) (g := { rdi := 0 }) (s0 := {}) htrp (lengthGuestRel_init 0)
+    cases hrm : p.retMark? with
+    | none =>
+      cases hpi : p.instrs with
+      | nil => simp [hrm, hpi] at hsim
+      | cons i0 rest =>
+        cases rest with
+        | cons _ _ => simp [hrm, hpi] at hsim
+        | nil =>
+          simp only [hrm, hpi] at hsim
+          rw [hpi] at hi; rcases List.mem_singleton.mp hi with rfl
+          exact Or.inl hsim.1
+    | some rm =>
+      cases hpi : p.instrs with
+      | nil => simp [hrm, hpi] at hsim
+      | cons iBody rest =>
+        cases rest with
+        | nil => simp [hrm, hpi] at hsim
+        | cons iRet rest2 =>
+          cases rest2 with
+          | cons _ _ => simp [hrm, hpi] at hsim
+          | nil =>
+            simp only [hrm, hpi] at hsim
+            rw [hpi] at hi
+            rcases List.mem_cons.mp hi with rfl | hm2
+            · exact Or.inl hsim.1
+            · rcases List.mem_singleton.mp hm2 with rfl
+              exact Or.inr ⟨rm, rfl, hsim.2.1⟩
+  intro fuel
+  induction fuel with
+  | zero => intro _ _ _ _ _ _ _ hex; cases hex
+  | succ n ih =>
+    intro pc r r' g s0 hnotRet hrel hex
+    unfold execute at hex
+    unfold Vex.execute
+    have hfind := find?_mapM_ok (p := fun p : LengthBlockPacket => p.entry == pc)
+      (q := fun b : Vex.Raw.Block => b.address == pc) hmap
+      (fun p b hp => by rw [ghidraLengthPacketToVex_addr hp])
+    cases hfp : ps.find? (·.entry == pc) with
+    | none =>
+      cases hfi : (lengthPacketsToInstrs ps).find? (·.pc == pc) with
+      | none => simp [hfi, throw, throwThe, MonadExceptOf.throw] at hex
+      | some i =>
+        have hiMem := List.mem_of_find?_eq_some hfi
+        have hiPc : i.pc = pc := by simpa [beq_iff_eq] using List.find?_some hfi
+        unfold lengthPacketsToInstrs at hiMem
+        obtain ⟨is, hisMem, hiIn⟩ := List.mem_flatten.mp hiMem
+        obtain ⟨p, hpMem, rfl⟩ := List.mem_map.mp hisMem
+        have htrp : ∃ b, ghidraLengthPacketToVex p = .ok b := by
+          have : ∀ (qs : List LengthBlockPacket) (bs : List Vex.Raw.Block),
+              qs.mapM ghidraLengthPacketToVex = .ok bs → p ∈ qs → ∃ b, ghidraLengthPacketToVex p = .ok b := by
+            intro qs
+            induction qs with
+            | nil => intro _ _ hm; cases hm
+            | cons q qt ihq =>
+              intro bs hm hmem
+              simp only [List.mapM_cons, Except.bind, bind] at hm
+              cases hq : ghidraLengthPacketToVex q with
+              | error _ => simp [hq] at hm
+              | ok b1 =>
+                simp only [hq] at hm
+                cases hqt : qt.mapM ghidraLengthPacketToVex with
+                | error _ => simp [hqt] at hm
+                | ok bt =>
+                  rcases List.mem_cons.mp hmem with rfl | htl
+                  · exact ⟨b1, hq⟩
+                  · exact ihq bt hqt htl
+          exact this ps blocks hmap hpMem
+        obtain ⟨b, htrp⟩ := htrp
+        rcases hInEntries p i b hpMem hiIn htrp with he1 | ⟨rm, hrm, he2⟩
+        · have hbeq : (p.entry == pc) = true := by rw [← he1, hiPc]; simp
+          exact absurd hbeq (List.find?_eq_none.mp hfp p hpMem)
+        · have hmemRet : pc ∈ ps.filterMap fun q => q.retMark?.map (·.pc) :=
+            List.mem_filterMap.mpr ⟨p, hpMem, by simp [hrm, ← he2, hiPc]⟩
+          have hcTrue : (ps.filterMap fun q => q.retMark?.map (·.pc)).contains pc = true :=
+            List.contains_iff_mem.mpr hmemRet
+          rw [hnotRet] at hcTrue; cases hcTrue
+    | some p =>
+      cases hfb : blocks.find? (·.address == pc) with
+      | none => simp [hfp, hfb] at hfind
+      | some b =>
+        simp only [hfp, hfb] at hfind ⊢
+        have hpMem := List.mem_of_find?_eq_some hfp
+        have hpEntry : p.entry = pc := by simpa [beq_iff_eq] using List.find?_some hfp
+        have hsim := ghidraLengthPacketToVex_sim (s0 := s0) hfind hrel
+        cases hrm : p.retMark? with
+        | none =>
+          cases hi : p.instrs with
+          | nil => simp [hrm, hi] at hsim
+          | cons i rest =>
+            cases rest with
+            | cons _ _ => simp [hrm, hi] at hsim
+            | nil =>
+              simp only [hrm, hi] at hsim
+              obtain ⟨hipc, flow, vflow, hstep, hvstep, hmatch⟩ := hsim
+              have hfindI : (lengthPacketsToInstrs ps).find? (·.pc == pc) = some i := by
+                rw [← hpEntry, ← hipc]
+                exact find?_flatten_mem hdist hpMem (by simp [hi])
+              simp only [hfindI, hstep, hvstep, Except.bind, bind] at hex ⊢
+              cases flow with
+              | done r1 =>
+                simp only [pure, Except.pure, Except.ok.injEq] at hex; subst hex
+                cases vflow with
+                | next _ _ _ => exact False.elim hmatch
+                | done gf sf =>
+                  obtain ⟨hrel1, rfl⟩ := hmatch
+                  exact ⟨gf, rfl, hrel1⟩
+              | next pc' r1 =>
+                cases vflow with
+                | done _ _ => exact False.elim hmatch
+                | next vpc gm sm =>
+                  obtain ⟨hvEq, hpcKind, hrel1, hsEq⟩ := hmatch
+                  subst vpc; subst sm
+                  have hnextNotRet : (ps.filterMap fun q => q.retMark?.map (·.pc)).contains pc' = false := by
+                    rcases hpcKind with rfl | htgt
+                    · exact hNoFt p hpMem (by simp [hrm]) i (by simp [hi])
+                    · exact hNoCbr p hpMem i (by simp [hi]) pc' htgt
+                  exact ih pc' s0 hnextNotRet hrel1 hex
+        | some rm =>
+          cases hi : p.instrs with
+          | nil => simp [hrm, hi] at hsim
+          | cons iBody rest =>
+            cases rest with
+            | nil => simp [hrm, hi] at hsim
+            | cons iRet rest2 =>
+              cases rest2 with
+              | cons _ _ => simp [hrm, hi] at hsim
+              | nil =>
+                simp only [hrm, hi] at hsim
+                obtain ⟨hibPc, hirPc, hstepRet, pc', r1, vflow, hstepBody, hvstep, hmatch⟩ := hsim
+                have hfindBody : (lengthPacketsToInstrs ps).find? (·.pc == pc) = some iBody := by
+                  rw [← hpEntry, ← hibPc]
+                  exact find?_flatten_mem hdist hpMem (by simp [hi])
+                simp only [hfindBody, hstepBody, hvstep, Except.bind, bind] at hex ⊢
+                cases vflow with
+                | done gf sf =>
+                  obtain ⟨rfl, hrel1, rfl⟩ := hmatch
+                  cases n with
+                  | zero => cases hex
+                  | succ n' =>
+                    have hfindRet : (lengthPacketsToInstrs ps).find? (·.pc == rm.pc) = some iRet := by
+                      rw [← hirPc]
+                      exact find?_flatten_mem hdist hpMem (by simp [hi])
+                    simp only [execute, hfindRet, hstepRet, Except.bind, bind, pure, Except.pure, Except.ok.injEq] at hex
+                    subst hex
+                    exact ⟨gf, rfl, hrel1⟩
+                | next vpc gm sm =>
+                  obtain ⟨hvEq, htgt, hrel1, hsEq⟩ := hmatch
+                  subst vpc; subst sm
+                  have hnextNotRet : (ps.filterMap fun q => q.retMark?.map (·.pc)).contains pc' = false :=
+                    hNoCbr p hpMem iBody (by simp [hi]) pc' htgt
+                  exact ih pc' s0 hnextNotRet hrel1 hex
+
+/-- Direct preservation for `ghidraLengthPacketsToVex` at entry `0` over all `UInt64`. -/
+theorem ghidraLengthPacketsToVex_preserves_ok {σ : Type} {ps : List LengthBlockPacket}
+    {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthPacketsToVex ps = .ok blocks)
+    {fuel : Nat} {x : UInt64} {r' : Regs} (caller : σ)
+    (hok : execute (lengthPacketsToInstrs ps) fuel 0 { rdi := x.toNat } = .ok r') :
+    Vex.runLength blocks fuel x caller = .ok ((r'.rax % modulus 4).toUInt64, caller) := by
+  obtain ⟨_, _, h0, _, _, _⟩ := unpack_ghidraLengthPacketsToVex htr
+  obtain ⟨g', hvx, hgr⟩ :=
+    ghidraLengthPacketsToVex_ghidra_to_vex htr fuel 0 {} h0 (lengthGuestRel_init x) hok
+  unfold Vex.runLength
+  simp [hvx, hgr.rax_eq, modulus, Vex.bitMod, Except.bind, bind, pure, Except.pure]
+
+/-- Direct reflection for `ghidraLengthPacketsToVex` at entry `0` over all `UInt64`. -/
+theorem ghidraLengthPacketsToVex_reflects_ok {σ : Type} {ps : List LengthBlockPacket}
+    {blocks : List Vex.Raw.Block}
+    (htr : ghidraLengthPacketsToVex ps = .ok blocks)
+    {fuel fuelG : Nat} {x n : UInt64} {caller caller' : σ}
+    (hle : fuel + 1 ≤ fuelG)
+    (hok : Vex.runLength blocks fuel x caller = .ok (n, caller')) :
+    caller' = caller ∧
+    ∃ r', execute (lengthPacketsToInstrs ps) fuelG 0 { rdi := x.toNat } = .ok r' ∧
+      n = (r'.rax % modulus 4).toUInt64 := by
+  unfold Vex.runLength at hok
+  cases hvx : Vex.execute .regOnly blocks {} fuel 0 { rdi := x.toNat } {} with
+  | error _ => simp [hvx, Except.bind, bind] at hok
+  | ok p =>
+    rcases p with ⟨g', s'⟩
+    simp only [hvx, Except.bind, bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hok
+    obtain ⟨hn, hcal⟩ := hok
+    obtain ⟨_, r', hgh, hgr⟩ :=
+      ghidraLengthPacketsToVex_vex_to_ghidra htr fuel fuelG 0 hle (lengthGuestRel_init x) hvx
+    exact ⟨hcal.symm, r', hgh, by rw [← hn, hgr.rax_eq]; rfl⟩
 
 end Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra
