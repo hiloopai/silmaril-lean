@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Check
 public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Check
+public import Silmaril.Logic.Lem.Pattern.Primitives.Symbols
 
 /-! # Pattern rules and hooks for the standard Lem file linker -/
 
@@ -127,7 +128,7 @@ def SourceBindings (P : Profile) (v : World) (k : Key) (d : Surface.DeclNode) : 
 
 def rulesWith (P : Profile) (target : Surface.Target) (D : TypeModel) : Rules where
   target := target
-  basis := Basis.on (@Primitives.model D)
+  basis := Basis.onWith (@Primitives.model D) Primitives.symbolEq
   reserved := reserved
   step := step P
   declarationStep w s d p v cs :=

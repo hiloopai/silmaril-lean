@@ -2,6 +2,9 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Check
 public import Silmaril.Logic.Lem.Elaboration.Defs
+public import Silmaril.Logic.Lem.Indreln.Compile.Symbols
+public import Silmaril.Logic.Lem.Pattern.Primitives.Symbols
+public import Silmaril.Logic.Lem.Sugar.Sets.Symbols
 
 /-! # Higher expressions as a component of the standard file linker -/
 
@@ -15,11 +18,13 @@ variable {D : TypeModel}
 /-- Data and list operators already belong to the initial world. -/
 abbrev seed := Primitives.fragment.sum Sets.fragment
 
+def seedEq : seed.SymbolEq := Primitives.symbolEq.sum Sets.symbolEq
+
 def seedModel (h : Sets.Realizes D) : Model seed :=
   Primitives.model.sum (Sets.model h)
 
 def standardRules (target : Surface.Target) (h : Sets.Realizes D) (p : Profile := {}) : Rules :=
-  { rules target p with basis := Basis.on (seedModel h) }
+  { rules target p with basis := Basis.onWith (seedModel h) seedEq }
 
 /-- Use the actual runtime inclusions after every declaration and import. -/
 def worldKit {views : ViewLaws} {r : Rules} (w : World) (hr : w.rules = some r) (hd : w.types = D)
@@ -44,7 +49,9 @@ def standard (target : Surface.Target) (h : Sets.Realizes D) (p : Profile := {})
 /-- The logical component also admits quantification over arbitrary carriers. -/
 noncomputable def logicalRules (target : Surface.Target) (h : Sets.Realizes D) (p : Profile := {}) :
     Rules :=
-  { rules target p with basis := Basis.on ((seedModel h).sum Indreln.Compile.quantifierModel) }
+  { rules target p with
+    basis := Basis.onWith ((seedModel h).sum Indreln.Compile.quantifierModel)
+      (seedEq.sum Indreln.Compile.quantifierEq) }
 
 noncomputable def logical (target : Surface.Target) (h : Sets.Realizes D) (p : Profile := {}) :
     Elaboration.Adapter (logicalRules target h p) D := fun _ part =>
