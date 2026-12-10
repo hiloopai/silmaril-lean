@@ -38,6 +38,43 @@ theorem lower {t} (h : TypeOf ns ps t k) : TypeIn ns ps t (TupleShape.lower k) :
     | [] | [_] => simp at width
     | x :: y :: zs => exact type_tuple x y zs ks ih
 
+theorem ascribed {t s out d jobs name env rhs b}
+    (step : Action t s d out jobs) (job : Job.definition name env none rhs ∈ jobs)
+    (slot : out.exports.schemeSlot name = some (some b)) :
+    env = s.visible ∧ Ascribed env rhs.val b := by
+  cases step with
+  | install | claim => cases List.mem_singleton.mp job
+  | @value ts binding x src active head fresh ok extra =>
+    obtain ⟨rfl, rfl, bare, rfl⟩ := Job.definition.inj (List.mem_singleton.mp job)
+    have absent : s.promisedKey x.val = none := by simp [Scope.promisedKey, ← bare]
+    simp [Scope.bindKey, Scope.publish, Namespace.overlay, Namespace.schemeSlot, Namespace.symbols, absent] at slot
+    cases extra with
+    | none => simp at slot
+    | some k =>
+      have eq : k.val = b := by simpa using slot
+      exact ⟨rfl, eq ▸ k.property.2⟩
+  | _ => simp at job
+
+theorem bound_key {p ts e} (table : tableType p ts) (found : ns.typeBindingAt (components p) = some e)
+    (amb : ¬ TupleShape.clear k) :
+    TypeOf ns ps (.app p ts) k ↔
+      ∃ args, TypeArgs ns ps ts args ∧ ∃ (ok : Datatype.Source.Arg.Fits args e.params)
+        (width : e.params.types.length = (slots ts).length) (ks : Fin e.params.types.length → Ty ps.length),
+        TupleShape.clear (template e args ok) ∧ k = (template e args ok).subst ks ∧
+        (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) ∧
+        (∀ i, TupleShape.lower (ks i) = actual e args ok i) := by
+  constructor
+  · intro h
+    cases h with
+    | clear _ hc => exact (amb hc).elim
+    | list path _ => simp [tableType, path] at table
+    | named _ missing => simp [found] at missing
+    | binding ok ks _ h hs hc width keys agree =>
+      cases Option.some.inj (found.symm.trans h)
+      exact ⟨_, hs, ok, width, ks, hc, rfl, keys, agree⟩
+  · rintro ⟨_, hs, ok, width, ks, hc, rfl, keys, agree⟩
+    exact .binding ok ks table found hs hc width keys agree
+
 theorem annotation_tuple {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
     TypeOf ns ps (.tuple ts) k ↔
       2 ≤ ts.length ∧ ∃ ks : Fin ts.length → Ty ps.length,
