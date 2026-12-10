@@ -88,12 +88,25 @@ def lookup? (x : Data q) (profile : Profile) (name : String) : Option Field :=
 def field? (x : Data q) (profile : Profile) (name : String) : Option UInt32 :=
   (x.lookup? profile name).map (·.get x.words)
 
+/-- Read any bit, regardless of whether a profile gives it a name. -/
+def bit (x : Data q) (o : OutputWord) (i : Fin 32) : Bool :=
+  Bitfield.Native.test (o.get x.words) i
+
+theorem bit_eq (x : Data q) (o : OutputWord) (i : Fin 32) :
+    x.bit o i = (o.get x.words).toNat.testBit i.val :=
+  Bitfield.Native.test_eq _ _
+
 /-- A one-bit selector. A missing or multi-bit field is different from a clear bit. -/
 def flag? (x : Data q) (profile : Profile) (name : String) : Option Bool := do
   let f ← x.lookup? profile name
   if f.size == 1 then
-    some (Bitfield.Native.test (f.output.get x.words) (Bitfield.Native.start f.slice))
+    some (x.bit f.output (Bitfield.Native.start f.slice))
   else none
+
+theorem flag_of_lookup (x : Data q) (p : Profile) (name : String) (f : Field)
+    (h : x.lookup? p name = some f) (hs : f.size = 1) :
+    x.flag? p name = some (x.bit f.output (Bitfield.Native.start f.slice)) := by
+  simp [flag?, h, hs]
 
 def role? (x : Data q) (profile : Profile) (o : Output) (i : Fin 32) : Option Bitfield.Role :=
   (x.schema? profile).map (·.role o i)

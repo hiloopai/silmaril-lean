@@ -12,15 +12,11 @@ namespace Silmaril.X86.CPUID.Pages
 open Silmaril.Bitfield
 
 /-- Position in the four-word observation, independent of register transport. -/
-inductive Output where
-  | eax | ebx | ecx | edx
-  deriving DecidableEq, Repr
-
-def Output.get (w : CPUIDWords) : Output → UInt32
-  | .eax => w.eax
-  | .ebx => w.ebx
-  | .ecx => w.ecx
-  | .edx => w.edx
+abbrev Output := CPUID.OutputWord
+namespace Output
+export CPUID.OutputWord (eax ebx ecx edx)
+abbrev get (w : CPUIDWords) (o : Output) : UInt32 := CPUID.OutputWord.get o w
+end Output
 
 def reservedWord : Layout 32 := bit_layout% 32 { _ : 0 + 32 }
 def unlistedWord : Layout 32 := bit_layout% 32 {}

@@ -24,6 +24,18 @@ structure CPUIDWords where
   edx : UInt32
   deriving DecidableEq, Repr
 
+/-- Position in a CPUID observation, shared by layouts and constraints. -/
+inductive OutputWord where
+  | eax | ebx | ecx | edx
+  deriving DecidableEq, Repr
+
+def OutputWord.get (r : OutputWord) (w : CPUIDWords) : UInt32 :=
+  match r with
+  | .eax => w.eax
+  | .ebx => w.ebx
+  | .ecx => w.ecx
+  | .edx => w.edx
+
 /-- A CPUID input leaf. Unknown values remain representable rather than being rejected. -/
 structure CPUIDLeaf where
   value : UInt32

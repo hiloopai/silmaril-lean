@@ -102,6 +102,22 @@ coordinates in leaf 7 additionally require support for subleaf 0 and check
 the index against `7.0:EAX`. An advertisement alone cannot establish that
 an instruction is usable in the current OS or execution mode.
 
+`possibleBit B p k i v` asks whether **one** bundle in B both supports
+coordinate k under p and returns Boolean value v at bit i. A clear bit
+has a witness for `false`. If every bundle rejects the coordinate,
+neither value is possible. Two different witnesses may allow both values.
+Possibility is monotone in B. For feature coordinates, a possible `true`
+is equivalent to the existence of a bundle advertising the feature.
+
+The [indexed API](../../../Silmaril/X86/CPUID/Indexed/Thms.lean) connects
+this predicate to `Pages.Data.bit` and proves that either profile's AVX2
+selector at 7.0 agrees with `present` given coordinate support.
+The [tests](../../../Silmaril/X86/CPUID/Indexed/Tests.lean) exhibit both
+RTM values in the union of the selected Haswell profiles. Under active
+TSX clearing only `false` remains possible. Intel's named HLE and RTM
+selectors then return `some false` at supported 7.0. The AMD profile
+has no RTM selector there.
+
 `MSRState` maps 32-bit addresses to optional 64-bit values. A supplied value
 asserts the MSR exists. `visibleRead?` combines a state-dependent query filter
 with support. `clearBitWhen` constrains any selected output bit on a supported

@@ -16,7 +16,7 @@ example (q : CPUIDQuery) (w : CPUIDWords) :
     WordCodec.encode (WordCodec.decode w : Data q) = w := by simp
 ```
 
-## Integration contract
+## Indexed replies and register codecs
 
 * `decode q w : Data q` and `encode x : CPUIDWords` are inverses for fixed `q`.
   `Data.query` recovers both input words, even for leaves that ignore ECX.
@@ -28,10 +28,11 @@ example (q : CPUIDQuery) (w : CPUIDWords) :
   trips. `PageId.has_layout` proves that every named ID has a subleaf-zero
   layout in at least one profile for arbitrary outputs.
 * `WordCodec` exposes `toWords`, `ofWords`, `of_to` and `to_of`. There are
-  instances for `Data q`, `Leaf0Page` and `Leaf1Page`. A register representation
-  can compose either direction with its representation of `CPUIDWords`.
+  instances for `Data q`, `Leaf0Page` and `Leaf1Page`. Import [`Silmaril.X86.CPUID`](x86-cpuid.md)
+  to derive a `Bijection` to `Registers Sets.output` through these inverses.
   `Payload12.pack` and `unpack` separately identify the three-word vendor
-  payload with `VendorTriple`. They preserve the order **EBX, EDX, ECX**.
+  payload with `VendorTriple` and yield the codec for `Registers Sets.vendor`
+  in **EBX, EDX, ECX** order.
 * [Leaf 0](../../../Silmaril/X86/CPUID/Pages/Leaf0.lean) also preserves EAX.
   `cpuid_string! "GenuineIntel"` checks the decoded literal's UTF-8 byte size,
   then the constructor requires a proof that the byte array has size 12.
@@ -75,13 +76,12 @@ an oracle, infer vendor identity, or enforce those cross-query conditions.
 
 ## Function survey
 
-The scope is the union of the allocated basic and extended functions in
-Intel SDM chapter 21 and AMD APM Volume 3 Appendix E, with the supplements
-below. There are **56 named IDs**. All function numbers below are hexadecimal.
+The tables survey basic and extended functions in Intel SDM chapter 21
+and AMD APM Volume 3 Appendix E, with the supplements below. There are **56 named IDs**. All function numbers below are hexadecimal.
 Subfunction numbers are decimal. A dash means ECX is ignored for layout
 selection. An index range describes a format, with its actual extent determined
-by the processor. Selector coverage is representative where a field is itself
-a bitmap, descriptor, enumerated code or product-specific value.
+by the processor. Selector coverage is representative. The tables do not enumerate
+every possible field, bitmap value, processor revision or vendor extension.
 
 ### Basic functions
 
@@ -209,6 +209,8 @@ the repository's pinned toolchain.
 lake build --wfail +Silmaril.X86.CPUID.Pages +Silmaril.X86.CPUID.Pages.Examples \
   +Silmaril.Prelude.Bitfield.Examples
 ```
+
+For the register, execution and Specs tests use the [combined checks](x86-cpuid.md#targeted-checks).
 
 ## Pinned sources
 

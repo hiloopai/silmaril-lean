@@ -38,6 +38,22 @@ theorem tsxEffect_bits (h : tsxEffect s p c) (ha : tsxCpuidClear s)
 
 variable {effect : MSRState → BundleSpec} {A B : BundleSpec}
 
+theorem possibleBit_mono {k i b} (h : A.implies B) :
+    possibleBit A p k i b → possibleBit B p k i b :=
+  fun ⟨d, hd, hs, hv⟩ => ⟨d, h d hd, hs, hv⟩
+
+theorem possibleBit_unsupported {k : Coordinate} {i b}
+    (h : ∀ d, B d → k.supported p d = false) : ¬ possibleBit B p k i b :=
+  fun ⟨d, hd, hs, _⟩ => Bool.noConfusion (hs.symm.trans (h d hd))
+
+theorem possibleBit_present :
+    possibleBit B p f.coord f.location.2 true ↔ ∃ d, B d ∧ f.present p d := by
+  simp [possibleBit, FeatureNeed.present, FeatureNeed.advertised, Coordinate.read]
+
+theorem clearBitWhen_excludes {active : MSRState → Bool} {k i} (ha : active s) :
+    ¬ possibleBit (B.inter (clearBitWhen active k i s p)) p k i true :=
+  fun ⟨_, h, hs, hv⟩ => Bool.noConfusion (hv.symm.trans (clearBitWhen_iff.mp h.2 ha hs))
+
 theorem constrain_subset : (constrain effect s B).implies B := fun _ h => h.1
 
 theorem constrain_mono (h : A.implies B) :

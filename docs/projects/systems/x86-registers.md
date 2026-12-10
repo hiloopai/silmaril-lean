@@ -122,6 +122,10 @@ and `Bijection.on` for a change of observation type.
 `Registers.tupleEquiv` in the generic namespace proves both directions
 between an ordered heterogeneous tuple and the exact selection of its
 distinct names. The [CPUID codecs](x86-cpuid.md) use all three operations.
+The [indexed page instances](../../../Silmaril/X86/CPUID/Indexed/Defs.lean)
+derive the four-register codec from the word inverses and the vendor
+codec from the byte packing inverses. Neither choice changes the file
+or the calling convention.
 
 `intArgs`, `intReturns` and `calleeSaved` derive sets from the actual
 `Machine.CallingConvention Reg` lists. The lists retain positional order.
