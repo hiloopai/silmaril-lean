@@ -25,6 +25,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
 - **[Common Logic and structured institutions](logic-common-logic.md)** — Common Logic
   (ISO/IEC 24707) core, first-order, many-sorted and finite-list readings, CLIF source
   presentations; first-order logic over finite lists; structured-institution constructions.
+- **[Isabelle proof translations](derivation-translations.md)** — Proof trees,
+  deductive inclusion and compatible model reducts for axiom presentations.
 - **[Consequence systems](consequence-systems.md)** — Named consequence relations `Γ ⊢ φ`
   (`Ax → C → Prop`): Lean definitions, unions, intersections, differences and erasures of
   witness systems (types of derivations); the standard problems — member judgments,

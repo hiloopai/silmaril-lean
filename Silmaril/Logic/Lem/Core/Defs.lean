@@ -186,6 +186,9 @@ inductive Term (F : Fragment) {n : Nat} : {d : Nat} → Ctx n d → Ty n → Typ
 
 variable {Γ : Ctx n d} {a b : Ty n}
 
+/-- Use a resolved instance at a separately computed expected type. -/
+def Ref.term (r : Ref F n) (h : r.type = a) : Term F Γ a := h ▸ Term.global r
+
 def Term.erase {d : Nat} {Γ : Ctx n d} {a : Ty n} : Term F Γ a → Linked F n d
   | .var i => .var i
   | .global r => .global r
