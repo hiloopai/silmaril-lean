@@ -25,6 +25,10 @@ theorem encode_decode (h : k ≠ 0) (x : Val δ (type ts)) : encode δ ts (decod
   | zero => exact (h rfl).elim
   | succ _ => exact (equiv δ ts).apply_symm_apply x
 
+theorem eq_decode (h : k ≠ 0) (xs : Curried.Args δ ts) (y : Val δ (type ts)) :
+    xs = decode δ ts y ↔ encode δ ts xs = y :=
+  ⟨fun e => by rw [e, encode_decode _ _ h], fun e => by rw [← e, decode_encode]⟩
+
 end Payload
 
 namespace Group
@@ -74,9 +78,7 @@ theorem payload_iff (hn : (G.layout i c).arity ≠ 0) (y : Val δ (G.payload ν 
       h.model _ (.op ν i c .test) δ x = true ∧ h.model _ (.op ν i c .select) δ x = y := by
   change x = h.make ν δ i c (Payload.decode δ _ y) ↔
     h.test ν δ i c x = true ∧ Payload.encode δ _ (h.select ν δ i c x) = y
-  rw [h.make_iff]
-  exact and_congr_right fun _ => ⟨fun e => by rw [e, Payload.encode_decode _ _ hn],
-    fun e => by rw [← e, Payload.decode_encode]⟩
+  rw [h.make_iff, Payload.eq_decode _ _ hn]
 
 end Realizes
 end Group

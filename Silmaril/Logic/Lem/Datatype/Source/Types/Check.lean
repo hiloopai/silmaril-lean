@@ -7,7 +7,7 @@ public import Silmaril.Logic.Lem.Datatype.Source.Types.Defs
 public section
 namespace Silmaril.Logic.Lem.Datatype.Source
 open Core
-open Elaboration (Key components Check reject)
+open Elaboration (components Check reject)
 
 /-- Traverse in declaration order, retaining evidence indexed by the original slot. -/
 def collect : {k : Nat} → {A : Fin k → Type} →

@@ -9,7 +9,7 @@ public import Silmaril.Logic.Lem.Datatype.Defs
 
 namespace Silmaril.Logic.Lem.Datatype.Source
 open Core
-open Elaboration (Key components Check reject)
+open Elaboration (Key)
 
 def inductives (ds : List Surface.TypeDef) :=
   ds.filter fun d => d.body matches .variant _ | .record _
@@ -50,18 +50,28 @@ inductive BodyOf (E : Env) (p : Profile) : Surface.TypeBody → Body H → Prop 
       (∀ j, LayoutOf E h (atName xs j) (bs j)) →
       BodyOf E p (.variant xs) (.variant (names xs) bs)
 
+def keys {α : Type} (path : Key) (xs : List (Surface.Name × α)) : List Key :=
+  (names xs).map (fun x => path ++ [x])
+
+structure Fresh (path : Key) (E : Env) (d : Surface.TypeDef) : Prop where
+  name : path ++ [d.name.val] ∉ E.declared
+  types : (profile d.params).types.Nodup
+  lengths : (profile d.params).lengths.Nodup
+
 /-- Abbreviations see preceding declarations. Fields see all the group's names. -/
 inductive Declares (path : Key) (E : Env) (d : Surface.TypeDef) : Env → Prop where
-  | abbrev {x t} : d.body = .abbrev x → Forms E (profile d.params) x.val (.ty t) →
+  | abbrev {x t} : Fresh path E d → d.body = .abbrev x → Forms E (profile d.params) x.val (.ty t) →
       Declares path E d (E.bind path d.name.val ⟨profile d.params, t⟩)
-  | opaque : d.body = .opaque →
+  | opaque : Fresh path E d → d.body = .opaque →
       Declares path E d (E.external path d.name.val (profile d.params))
-  | variant {xs} : d.body = .variant xs →
+  | variant {xs} : Fresh path E d → d.body = .variant xs →
+      (keys path xs ++ E.ctors).Nodup →
       Declares path E d { E.bind path d.name.val ((profile d.params).nominal path d.name.val) with
-        ctors := (names xs).map (fun x => path ++ [x]) ++ E.ctors }
-  | record {xs} : d.body = .record xs →
+        ctors := keys path xs ++ E.ctors }
+  | record {xs} : Fresh path E d → d.body = .record xs →
+      (keys path xs ++ E.fields).Nodup →
       Declares path E d { E.bind path d.name.val ((profile d.params).nominal path d.name.val) with
-        fields := (names xs).map (fun x => path ++ [x]) ++ E.fields }
+        fields := keys path xs ++ E.fields }
 
 inductive DeclaresAll (path : Key) : Env → List Surface.TypeDef → Env → Prop where
   | nil {E} : DeclaresAll path E [] E

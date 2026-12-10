@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Datatype.Model.Defs
 public import Silmaril.Logic.Lem.Datatype.Template.Thms
 import Silmaril.Proofs.Logic.Lem.Datatype.Model.Install
+import Silmaril.Proofs.Logic.Lem.Datatype.Model.Admission
 
 /-! # Model extension, no confusion, pattern inversion and record updates -/
 
@@ -47,6 +48,13 @@ theorem seed_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) (s : Field H) :
     Nonempty (G.Seed s) ↔ Nonempty (G.Tree (H.values I ν δ) s) :=
   ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.type ν)).point)),
     Nonempty.map (Tree.map (fun _ _ => ()))⟩
+
+/-- At most one round per member suffices, even for mutual dependencies. -/
+theorem check_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) :
+    G.check?.isSome ↔ (∀ i j, H.head i = H.head j → i = j) ∧
+      (∀ i, H.head i ∉ H.old) ∧ ∀ i, Nonempty (G.Tree (H.values I ν δ) (.member i)) := by
+  rw [Proofs.check_seed]
+  simp only [seed_iff I ν δ]
 
 namespace Realizes
 variable {I} (h : G.Realizes I) (ν : Sizes H.lengths) (δ : TyEnv H.params)

@@ -107,9 +107,14 @@ def step (p : G.Pool) (i : H.Index) : Option (G.Seed (.member i)) :=
     if h : ∀ j, (xs j).isSome then some (.node i c (fun j => (xs j).get (h j)))
     else none
 
+/-- Evaluate each slot once per round, including in unproductive cyclic groups. -/
+def tabulate : {n : Nat} → {A : Fin n → Type} → ((j : Fin n) → A j) → (j : Fin n) → A j
+  | 0, _, f => f
+  | _+1, _, f => Fin.cases (f 0) (tabulate (fun j => f j.succ))
+
 def pool : Nat → G.Pool
   | 0 => fun _ => none
-  | n+1 => G.step (pool n)
+  | n+1 => tabulate (G.step (pool n))
 
 structure Checked where
   distinct : ∀ i j, H.head i = H.head j → i = j

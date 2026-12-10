@@ -9,7 +9,7 @@ public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
 
 namespace Silmaril.Logic.Lem.Datatype.Source
 open Core
-open Elaboration (Key components Check reject)
+open Elaboration (Key components)
 
 inductive Kind where
   | ty | length

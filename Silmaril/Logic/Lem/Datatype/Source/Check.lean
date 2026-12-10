@@ -9,32 +9,37 @@ public import Silmaril.Logic.Lem.Datatype.Thms
 public section
 namespace Silmaril.Logic.Lem.Datatype.Source
 open Core
-open Elaboration (Key components Check reject)
+open Elaboration (Key Check reject)
 
 private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
     Check {F // Declares path E d F} := do
   let p := profile d.params
   let x := d.name.val
   let span := d.name.span
-  if path ++ [x] ∈ E.declared then reject span s!"duplicate type {x}"
-  if ¬ (p.types.Nodup ∧ p.lengths.Nodup) then reject span s!"duplicate parameter in {x}"
+  let .isTrue unused := (inferInstance : Decidable (path ++ [x] ∉ E.declared))
+    | reject span s!"duplicate type {x}"
+  let .isTrue ps := (inferInstance : Decidable (p.types.Nodup ∧ p.lengths.Nodup))
+    | reject span s!"duplicate parameter in {x}"
+  let fresh : Fresh path E d := ⟨unused, ps.1, ps.2⟩
   if let some (key, _) := d.nameSection then
     if key.val != "name" then reject key.span "expected a name restriction"
   let nominal := E.bind path x (p.nominal path x)
   match e : d.body with
-  | .opaque => return ⟨E.external path x p, .opaque e⟩
+  | .opaque => return ⟨E.external path x p, .opaque fresh e⟩
   | .abbrev rhs =>
     if d.nameSection.isSome then reject span "name restriction on a type abbreviation"
     let ⟨t, ht⟩ ← lowerType E p rhs
-    return ⟨E.bind path x ⟨p, t⟩, .abbrev e ht⟩
+    return ⟨E.bind path x ⟨p, t⟩, .abbrev fresh e ht⟩
   | .record fs =>
-    let keys := (names fs).map (fun n => path ++ [n]) ++ E.fields
-    if fs.isEmpty || !decide keys.Nodup then reject span s!"empty or duplicate fields in {x}"
-    return ⟨{ nominal with fields := keys }, .record e⟩
+    let all := keys path fs ++ E.fields
+    if fs.isEmpty then reject span s!"empty fields in {x}"
+    if unique : all.Nodup then return ⟨{ nominal with fields := all }, .record fresh e unique⟩
+    else reject span s!"duplicate fields in {x}"
   | .variant cs =>
-    let keys := (names cs).map (fun n => path ++ [n]) ++ E.ctors
-    if cs.isEmpty || !decide keys.Nodup then reject span s!"empty or duplicate constructors in {x}"
-    return ⟨{ nominal with ctors := keys }, .variant e⟩
+    let all := keys path cs ++ E.ctors
+    if cs.isEmpty then reject span s!"empty constructors in {x}"
+    if unique : all.Nodup then return ⟨{ nominal with ctors := all }, .variant fresh e unique⟩
+    else reject span s!"duplicate constructors in {x}"
 
 private def declareAll (path : Key) (E : Env) :
     (ds : List Surface.TypeDef) → Check {F // DeclaresAll path E ds F}
