@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.File.Observation.Thms
+public import Silmaril.Formats.Sqlite.PageTree.ChunkPage
 public import Silmaril.Formats.Sqlite.PageTree.Ops
 
 /-!
@@ -15,68 +16,38 @@ is the production `File.Header.read?` from the File API.
 
 namespace Silmaril.Formats.Sqlite.PageTree
 
-open Silmaril.Formats
 open Silmaril.Formats.Sqlite.File
 
 namespace StoreView
 
-private theorem bytesOfList_get? (bytes : List UInt8) (offset : Nat) :
-    (Bytes.ofList bytes).data[offset]? = bytes[offset]? := by
-  change bytes.toByteArray.data[offset]? = bytes[offset]?
-  rw [List.data_toByteArray, List.getElem?_toArray]
+/-- A full `StoreView` observes exactly the underlying store bytes. -/
+theorem byte?_ofStore_raw (store : Store) (offset : Nat) :
+    StoreView.byte? (ofStore store) offset = store.byte? offset := by
+  unfold StoreView.byte? StoreView.ofStore
+  by_cases h : offset < store.logicalLen
+  · simp [h]
+  · simp [h, Store.byte?]
 
-/-- The concrete `File.View` with the same bounds as a `StoreView`, used only as a comparison
-view for transport. -/
-def toFileView (view : StoreView) : File.View :=
-  { source := Bytes.ofList view.store.toList
-    start := view.start
-    length := view.length
-    bounded := by
-      have hlen : (Bytes.ofList view.store.toList).length = view.store.logicalLen := by
-        rw [Bytes.length_ofList]
-        unfold Store.toList
-        have h := Silmaril.KBytes.length_toList view.store.bytes view.store.wf
-        rw [view.store.len_eq] at h
-        exact h
-      exact Nat.le_trans view.bounded (Nat.le_of_eq hlen.symm) }
-
-/-- `StoreView.toFileView` preserves exactly extent and byte observations. -/
-def toFileViewHom : Observation.ViewHom StoreView File.View where
-  map := toFileView
-  extent_eq := by
-    intro view
-    cases view
-    rfl
-  byte_eq := by
-    intro view offset
-    change File.View.get? (toFileView view) offset = StoreView.byte? view offset
-    unfold toFileView File.View.get? StoreView.byte?
-    by_cases h : offset < view.length
-    · rw [ite_eq_left h, ite_eq_left h]
-      rw [bytesOfList_get?, Store.byte?_eq_toList]
-    · rw [ite_eq_right h, ite_eq_right h]
-
-/-- The production `File.Header.read?` result is unchanged by moving from a backend `StoreView` to
-its concrete `File.View` with the same byte observations.  This is the single backend
-instantiation of the general observation-theory `ViewHom.headerRead?` theorem. -/
-theorem headerRead?_toFileView (view : StoreView) :
-    File.Header.read? (toFileView view) = File.Header.read? view := by
-  simpa [toFileViewHom] using Observation.ViewHom.headerRead? toFileViewHom view
+/-- A full `StoreView` observes exactly the underlying store bytes through production `View.Ops`. -/
+theorem byte?_ofStore (store : Store) (offset : Nat) :
+    File.View.byte? (ofStore store) offset = store.byte? offset := by
+  change StoreView.byte? (ofStore store) offset = store.byte? offset
+  exact byte?_ofStore_raw store offset
 
 /-- For full-store views, backend big-endian reads agree with the production generic view reader on
 exact in-bounds windows. -/
 theorem storeReadBE?_eq_viewReadBE?_of_le (store : Store) {offset width : Nat}
     (h : offset + width ≤ store.logicalLen) :
     store.readBE? offset width = File.View.readBE? (ofStore store) offset width := by
-  have hbyte : ∀ i, File.View.Ops.byte? (ofStore store) i = store.byte? i := by
-    intro i
-    change StoreView.byte? (ofStore store) i = store.byte? i
-    unfold StoreView.byte? StoreView.ofStore
-    by_cases hi : i < store.logicalLen
-    · simp [hi]
-    · simp [hi, Store.byte?]
-  unfold Store.readBE?
-  simp [h, File.View.readBE?, File.View.byte?, hbyte]
+  unfold Store.readBE? File.View.readBE?
+  change (if offset + width ≤ store.logicalLen then
+      List.foldlM (fun acc i => do
+        pure (acc * 256 + (← store.byte? (offset + i)).toNat)) 0 (List.range width)
+    else none) =
+      List.foldlM (fun acc i => do
+        pure (acc * 256 + (← StoreView.byte? (StoreView.ofStore store) (offset + i)).toNat)) 0
+        (List.range width)
+  simp [h, byte?_ofStore_raw]
 
 end StoreView
 
@@ -103,6 +74,48 @@ theorem byte?_ofPage [Silmaril.LawfulStoragePage P] (page : P) (i : Fin 4096) :
     ({ page := page, start := 0, length := 4096, bounded := by omega } : StoragePageView P)
     (offset := i.val) i.isLt)
 
+/-- Full lawful 4096-byte storage-page views reject offsets outside the page. -/
+theorem byte?_ofPage_out [Silmaril.LawfulStoragePage P] (page : P) {offset : Nat}
+    (h : 4096 ≤ offset) : File.View.byte? (ofPage page) offset = none := by
+  unfold File.View.byte? File.View.Ops.byte? StoragePageView.instViewOps StoragePageView.ofPage
+    StoragePageView.byte?
+  simp [Nat.not_lt_of_ge h]
+
 end StoragePageView
+
+/-- The direct eight-sector `Store.ofChunkPage` view and the existing `StoragePageView ChunkPage`
+view have the same production header observation.  The byte equality premise is exactly the
+backend theorem `Store.byte?_ofChunkPage`; no byte-list materialization or second view adapter is
+used. -/
+theorem headerRead?_ofChunkPage_storeView_eq_storagePageView (page : Silmaril.ChunkPage) :
+    File.Header.read? (StoreView.ofStore (Store.ofChunkPage page)) =
+      File.Header.read? (StoragePageView.ofPage page) := by
+  apply Observation.ViewHom.headerRead?_eq_of_byte
+  · rfl
+  · intro offset
+    by_cases h : offset < 4096
+    · let i : Fin 4096 := ⟨offset, h⟩
+      calc
+        File.View.Ops.byte? (StoreView.ofStore (Store.ofChunkPage page)) offset
+            = (Store.ofChunkPage page).byte? offset := by
+              exact StoreView.byte?_ofStore (Store.ofChunkPage page) offset
+        _ = some (Silmaril.StoragePage.getByte page i) := by
+              simpa [Silmaril.StoragePage.getByte] using Store.byte?_ofChunkPage page i
+        _ = File.View.Ops.byte? (StoragePageView.ofPage page) offset := by
+              change some (Silmaril.StoragePage.getByte page i) =
+                File.View.byte? (StoragePageView.ofPage page) offset
+              rw [StoragePageView.byte?_ofPage page i]
+    · have hout : 4096 ≤ offset := Nat.le_of_not_gt h
+      calc
+        File.View.Ops.byte? (StoreView.ofStore (Store.ofChunkPage page)) offset
+            = (Store.ofChunkPage page).byte? offset := by
+              exact StoreView.byte?_ofStore (Store.ofChunkPage page) offset
+        _ = none := by
+              unfold Store.byte?
+              have hlen : (Store.ofChunkPage page).logicalLen = 4096 := rfl
+              simp [hlen, Nat.not_lt_of_ge hout]
+        _ = File.View.Ops.byte? (StoragePageView.ofPage page) offset := by
+              change none = File.View.byte? (StoragePageView.ofPage page) offset
+              rw [StoragePageView.byte?_ofPage_out page hout]
 
 end Silmaril.Formats.Sqlite.PageTree
