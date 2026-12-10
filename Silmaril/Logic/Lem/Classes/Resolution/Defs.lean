@@ -15,12 +15,17 @@ def isParam : Ty n → Bool
   | .param _ => true
   | _ => false
 
+def tupleParams : Ty n → Bool
+  | .prod a b => isParam a && tupleParams b
+  | t => isParam t
+
 /-- The ordinary head has one rigid constructor and only parameters below it. -/
 def flat : Ty n → Bool
   | .param _ => false
   | .bool | .nat => true
   | .list a => isParam a
-  | .arr a b | .prod a b => isParam a && isParam b
+  | .arr a b => isParam a && isParam b
+  | .prod a b => isParam a && tupleParams b
   | .named c _ ts => c.numArity == 0 && decide (∀ i, isParam (ts i))
 
 def parameters (s : Core.Scheme) : List Nat := (Inference.instantiate (n := 0) s 0).vars

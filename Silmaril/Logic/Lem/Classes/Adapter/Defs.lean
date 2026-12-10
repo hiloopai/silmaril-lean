@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
+public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
 
 /-! # Type classes in the standard Lem file linker -/
 
@@ -55,26 +55,45 @@ inductive DeclarationRule (t : Surface.Target) :
       Installs t w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note →
       DeclarationRule t w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame
 
+inductive StepRule :
+    (w : Frame) → Scope → Surface.Decl → Publication → Frame → List (Elaboration.DeclPremise w.frag) → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {s d p v note cs} (f : Extension w v) :
+      Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
+      StepRule w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame cs
+
 def rules (t : Surface.Target) : Rules where
   target := t
   Note := Note
   reserved := reserved
   declaration := DeclarationRule t
+  declarationStep := StepRule
   expression := ExpressionRule
 
 def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     Elaboration.Hooks (some policy) D where
   plan _ s d :=
     if handles s d fuel then some (plan t s d fuel) else none
-  install w hr _ s d p _ :=
+  installStep w hr _ s d p go :=
     if handles s d fuel then some <| do
-      let ⟨v, f, expected, note, h⟩ ← change t w s d (inventory (inc.readNotes hr) s.visible) fuel
-      if eq : expected = p then
-        let n := inc.note (f.rules_eq.trans hr) note
-        have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
-          .mk w hr inc.notes f (eq ▸ h)
-        return ⟨_, f.comp (.note v n), policy, hr, inc.rules.2.2.1 _ _ _ _ _ decl⟩
-      else reject d.span "publication disagrees with the frozen class signature"
+      let info := inventory (inc.readNotes hr) s.visible
+      match change t w s d info fuel with
+      | .ok ⟨v, f, expected, note, h⟩ =>
+        if eq : expected = p then
+          let n := inc.note (f.rules_eq.trans hr) note
+          have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
+            .mk w hr inc.notes f (eq ▸ h)
+          return ⟨_, f.comp (.note v n), policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
+        else reject d.span "publication disagrees with the frozen class signature"
+      | .error err =>
+        unless d.val matches .instanceDef .. | .value .. do throw err
+        let ⟨v, f, expected, note, cs, h, ok⟩ ← mixed w s d info go fuel
+        if eq : expected = p then
+          let n := inc.note (f.rules_eq.trans hr) note
+          have decl : (rules t).declarationStep w.frame s d p (v.prepend n).frame cs :=
+            .mk w hr inc.notes f (eq ▸ h)
+          return Elaboration.Installation.step (f.comp (.note v n)) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
+        else reject d.span "publication disagrees with the checked class body"
     else none
   expression w hr _ ns ps go ls Γ e hint :=
     let ctx := (inventory (inc.readNotes hr) ns).context

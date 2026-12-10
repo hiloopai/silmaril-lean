@@ -57,6 +57,41 @@ def factoryName (span : Surface.Span) : String := "#instance:" ++ toString span.
 def activeFields (target : Surface.Target) (d : Surface.DeclNode) (c : Class) : List c.Field :=
   (List.finRange c.methods.length).filter fun i => Source.visible d target (c.methods.get i).1 i.val
 
+/-- These keys exist only in the checking view of an inactive field.
+They have no publication or runtime symbol. -/
+def inactiveKey (c : Class) (i : c.Field) : Key := "#inactive" :: c.path ++ [(c.methods.get i).1]
+
+mutual
+
+def Context.inactiveScope (ctx : Context) : Namespace → Namespace
+  | .table path vs mods info =>
+    let hidden := ctx.inactive.flatMap fun (k, ⟨c, i⟩) =>
+      match info.sources.lookup c.path with
+      | some (.classDef _ _ _ ms) =>
+        match ms[i.val]? with
+        | some m => (m.name.val :: m.ascii.toList).map fun x => (x, k)
+        | none => []
+      | _ => []
+    .table path (vs ++ hidden) (ctx.inactiveModules mods) info
+
+def Context.inactiveModules (ctx : Context) : List (String × Namespace) → List (String × Namespace)
+  | [] => []
+  | (x, ns) :: ms => (x, ctx.inactiveScope ns) :: ctx.inactiveModules ms
+
+end
+
+def Context.fieldScope (ctx : Context) (ns : Namespace) (c : Class) (i : c.Field) : Namespace :=
+  if (ctx.inactive.lookup (inactiveKey c i)).isSome then ctx.inactiveScope ns else ns
+
+def Context.fieldView (ctx : Context) (w : Elaboration.World) (c : Class) (i : c.Field) : Elaboration.World :=
+  let hidden := (ctx.inactive.lookup (inactiveKey c i)).isSome
+  Link.view w fun k =>
+    if hidden then
+      match ctx.inactive.lookup k with
+      | some ⟨d, j⟩ => some ⟨_, .method d j⟩
+      | none => ctx.names w k
+    else ctx.names w k
+
 def qualifiedTag (name : String) := "#qualified:" ++ name
 
 /-- Reserve both primary and alternate spellings by their canonical
@@ -69,6 +104,16 @@ def overloaded (ns : Namespace) (xs : Key) : Bool :=
 def reserved (ns : Namespace) : Surface.ExprNode → Bool
   | .ident p => overloaded ns (Elaboration.components p)
   | _ => false
+
+/-- Split flat tuple formals for the ordinary inference engine. The
+mixed rule checks the original patterns using the shared checker. -/
+def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
+  let xs := match p.val with
+    | .tuple xs => xs
+    | .paren ⟨_, .tuple xs⟩ => xs
+    | _ => [p]
+  guard (!xs.isEmpty && xs.all fun x => (Elaboration.simple x).any fun arg => arg.2.isNone)
+  return xs
 
 /-- Plan implicit generalization only for annotation-free definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
@@ -86,7 +131,7 @@ def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool
     | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩
     | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
     | .lambda ps body => do
-      guard (ps.all fun p => (Elaboration.simple p).any fun arg => arg.2.isNone)
+      guard (ps.all fun p => (formalGroup p).isSome)
       go body
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b

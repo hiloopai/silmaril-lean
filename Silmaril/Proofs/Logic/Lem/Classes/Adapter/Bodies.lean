@@ -1,7 +1,9 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Body
+public import Silmaril.Logic.Lem.Classes.Adapter.Coverage
 public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Projections
 
 public section
 namespace Silmaril.Logic.Lem.Classes.Adapter.Proofs
@@ -46,7 +48,7 @@ theorem constructs {v out} (h : Constructs w ctx ns v out)
     let r := v.profile
     ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Fin.elim0 (r.cls.field r.spec.plain.body i)),
       Installed w ctx.factories rs ∧
-      TypedAt (Link.view w (ctx.names w)) ns v.params (v.bodies i).val _ t ∧
+      TypedAt (ctx.fieldView w v.profile.cls i) (ctx.fieldScope ns v.profile.cls i) v.params (v.bodies i).val _ t ∧
       ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
         Denotes w.runtime rs δ (r.spec.arguments ds) t (fun j => j.elim0)
           (Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
@@ -58,5 +60,25 @@ theorem constructs {v out} (h : Constructs w ctx ns v out)
   refine ⟨B.instances, t, hr, he, fun δ ds => ?_⟩
   erw [Term.value, eval_abstractArgs, Dictionary.get_pack _ _ _ _ hm]
   exact inserts ht hm δ ds
+
+theorem mixed {s d info p v note cs z} (h : Mixed w s d info p v note cs)
+    (hc : ∀ c ∈ cs, Elaboration.DeclPremise.Lowered (w := w) c)
+    (enabled : w.rules.isSome) (ext : Elaboration.Extension v z) :
+    ∃ hd, Realizes w s d info z hd p note := by
+  let _ := w.types
+  cases h with
+  | value u hv valid _ child =>
+    obtain ⟨sym, hk, he⟩ := installed _ _ _ ext
+    refine ⟨ext.types_eq, .value u sym hv valid child (hc _ (by simp)) hk ?_⟩
+    intro δ ds
+    erw [he δ, Term.value, eval_abstractArgs]
+    rfl
+  | factory a xs children _ _ _ ho hfields =>
+    obtain ⟨sym, hk, he⟩ := installed _ _ _ ext
+    refine ⟨ext.types_eq, .factory a xs children sym (by assumption) ho
+      (fun i => ⟨hfields i, hc _ (List.mem_ofFn.mpr ⟨i, rfl⟩)⟩) hk ?_⟩
+    intro r δ ds i
+    erw [he δ, Term.value, eval_abstractArgs, Dictionary.get_pack _ _ _ _ (w.dataLaw enabled)]
+    rfl
 
 end Silmaril.Logic.Lem.Classes.Adapter.Proofs
