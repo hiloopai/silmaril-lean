@@ -12,6 +12,16 @@ import tempfile
 from check import HERE, REV, URL, fetch, run
 
 
+def check_prefix(directory):
+    hol = (directory / "positiveScript.sml").read_text(encoding="utf-8")
+    isa = (directory / "Positive.thy").read_text(encoding="utf-8")
+    args = r"dict_Positive_B_a\s+dict_Positive_A_a\s+x\s*=\s*\(\s*"
+    if not re.search(r"foo:[^)]*\)\s*" + args + r"dict_Positive_A_a\.first_method\s+x", hol):
+        raise SystemExit("expected HOL4 to select the A dictionary after B")
+    if not re.search(r"pick\s+" + args + r"\(second_method\s+dict_Positive_B_a\)\s+x", isa):
+        raise SystemExit("expected Isabelle to select B from the same prefix")
+
+
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Tests",
         "+Silmaril.Logic.Lem.CrossTarget.Audits")
@@ -30,6 +40,8 @@ def replay(work, src):
             cwd=directory, capture_output=True, text=True, env=dict(os.environ, LEMLIB=str(src / "library")))
         if result.returncode != int(bool(diagnostic)) or diagnostic not in result.stderr:
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
+        if ss[0][0] == "positive.lem":
+            check_prefix(directory)
         failures += bool(diagnostic)
         if not diagnostic and len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem", "prereq.lem"}:
             stem = Path(ss[0][0]).stem

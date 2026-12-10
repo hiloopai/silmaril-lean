@@ -93,6 +93,37 @@ The [proof API][thms] separates four questions.
 | What does a shared spelling resolve to? | `resolves_iff` and `symbols_eq` apply to the public scopes and pairs of jobs at the same file and offsets. `claimed` recovers both occurrences of a selected claim with its body, label, kind and matching frozen scopes. `installed_iff` characterizes adapter-only installations by source occurrence and activity. `inactive_iff` characterizes the declarations inactive on both targets. |
 | Do the types agree? | `aligned` gives the same installed profile for selected plain alternatives of one owner. `definitions` recovers both lowerings and denotations for ordinary definition jobs. `require_iff` characterizes successful joint lookup exactly. `shallow` returns existing typed shallow values. `Shared.family` retains both arities, the full symbolic body and all ranges. |
 
+### Class requirements
+
+Lem checks that a later body’s constraints are a [subset][subset] of
+the established prefix. It compares each class path and constrained
+type variable. For example, if `A.first` and `B.second` each have type
+`'a -> bool`, the inferred HOL4 definition `let {hol} foo x = first x`
+cannot be extended by `let {isabelle} foo x = second x`. The dictionary
+types can be identical. Both separate Standard links succeed. The joint
+check rejects the change of class at the second definition.
+
+The [qualification check][qualification] reads the typed class and
+numeric logs. `classQualification_iff` and `numericQualification_iff`
+identify the exact entries. For any canonical key with two known
+signatures, `Linked.retained` proves that both logs record the same
+qualifications and that each lowers to both signatures.
+`Linked.sharedQualifications` gives equal lookup through any successful
+`require`. A concrete call that adds no dictionary parameter can still
+be paired with an ordinary definition. When a qualification is present,
+the tuple check uses its plain type. The nested products representing
+a multi-method dictionary do not contribute source tuple arities.
+
+A shared `val foo : forall 'a. B 'a, A 'a => 'a -> bool` lets the
+alternatives use different subsets. The [positive case][tests] checks
+both implementations, an ASCII alias and different Boolean answers.
+Without a `val`, pinned Lem can also inherit the first branch's
+constraints in a body such as `let {isabelle} foo x = true`. Standard
+infers the branches independently. The joint policy rejects mismatched
+prefixes in that case. Declare a common `val` to fix their order.
+
+### Unavailable names and representations
+
 Two checks apply even without a runtime implementation.
 
 - `Linked.representation` records an unqualified function representation
@@ -199,7 +230,8 @@ cases where the original shape cannot be determined.
   reference permits when unused. Standard also requires a checked equation
   for an inline replacement of an existing value.
 - [Profile equality][signatures] compares lowered schemes and numerical
-  families. It does not invert erasure or reconstruct class constraints.
+  families. The two typed logs supply the retained class constraints separately.
+  These checks do not invert erasure.
   The checker conservatively rejects right-nested products anywhere in
   shared tagged profiles because flat triples and nested pairs can erase
   alike. Scope checks can be stricter than necessary for unused names.
@@ -228,6 +260,8 @@ fails. The proof audit permits only the repository's three standard axioms.
 [scope]: ../../../Silmaril/Logic/Lem/CrossTarget/Scope.lean
 [inventory]: ../../../Silmaril/Logic/Lem/CrossTarget/Source.lean
 [signatures]: ../../../Silmaril/Logic/Lem/CrossTarget/Signature.lean
+[qualification]: ../../../Silmaril/Logic/Lem/CrossTarget/Qualification.lean
+[subset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L611-L620
 [availability]: ../../../Silmaril/Logic/Lem/CrossTarget/Availability.lean
 [absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
 [dispatch]: lem-classes.md

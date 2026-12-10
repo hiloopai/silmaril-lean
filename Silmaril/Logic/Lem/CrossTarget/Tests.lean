@@ -36,6 +36,28 @@ private def spellings := "val flag : bool
   declare {hol} ascii_rep function flag = `printed`
   let {hol} flag = true let {isabelle} flag = false assert p : another"
 
+-- Different class paths, identical dictionary types.
+private def twinClasses := "class (A 'a) val first : 'a -> bool end
+class (B 'a) val second : 'a -> bool end
+let {hol} foo x = first x
+let {isabelle} foo x = second x"
+
+-- Pinned Lem lets the first branch fix the prefix even without a val.
+private def inherited := twinClasses.replace "= second x" "= true"
+
+-- A common prefix can include a requirement unused by one branch.
+-- A multi-field dictionary has a nested representation even at a
+-- source signature with no tuple at all.
+private def positive : Sources := [("positive.lem", "
+  class (A 'a) val first : 'a -> bool val more : 'a -> bool end
+  class (B 'a) val second : 'a -> bool end
+  instance (A bool) let first x = true let more x = false end
+  instance (B bool) let second x = false end
+  val foo [`pick`] : forall 'a. B 'a, A 'a => 'a -> bool
+  let {hol} foo x = first x
+  let {isabelle} foo x = second x
+  assert probe : pick true")]
+
 private def modules : Sources := [
   ("client.lem", "include import Branch module Pick = A assert p : Pick.flag"),
   ("branch.lem", "module A = struct
@@ -91,6 +113,7 @@ public def cases : List (Sources × String) := [
   (sample (beforeLet "hol;ocaml"), "already defined for targets: ocaml"),
   (sample unimplemented, ""),
   (sample (unimplemented.replace "assert {isabelle}" "assert"), "explicitly declared undefined for target hol"),
+  (sample twinClasses, "unsatisfied type class constraint"), (sample inherited, ""), (positive, ""),
   (sample reverse, "already defined for targets: isabelle"),
   (sample early, "unbound variable for targets {isabelle}"),
   (sample shadow, "unbound variable for targets {isabelle}"),
@@ -179,6 +202,46 @@ private def family := sample "val pick : forall ''n. ''n >= 1 => vector bool ''n
       | .family s => s.lengths == 1 && s.scheme.ranges.length == 1
       | _ => false
     | .error _ => false
+
+-- Equal lowered profiles alone used to admit this source.
+private def sameDictionary : Bool := Id.run do
+  let ss := sample twinClasses
+  let k := ["Sample", "foo"]
+  let .ok h := Standard.linkSources .hol ss | return false
+  let .ok i := Standard.linkSources .isabelle ss | return false
+  let some a := (qualifications h).lookup k | return false
+  let some b := (qualifications i).lookup k | return false
+  let .error e := compare h i | return false
+  return decide (a.lower = b.lower ∧ a ≠ b) && e.span.start.line == 4
+
+#guard sameDictionary
+#guard rejects twinClasses "class constraints"
+#guard rejects inherited "class constraints"
+#guard values positive == some ([true], [false])
+#guard match linkSources positive true with
+  | .ok d => match d.require ["Positive", "pick"] with
+    | .ok r => match (qualifications d.hol).lookup r.key with
+      | some (.value q) => r.key == ["Positive", "foo"] &&
+          q.needs.map (·.cls.path) == [["Positive", "B"], ["Positive", "A"]] &&
+          r.sig.ambiguous && !(Profile.value q.plain).ambiguous
+      | _ => false
+    | _ => false
+  | _ => false
+
+private def qualifiedFamily := sample "
+  class (Test 'a) val test : 'a -> bool end
+  instance (Test bool) let test b = b end
+  val pick : forall 'a ''n. Test 'a; ''n >= 1 => vector 'a ''n -> bool
+  let {hol} pick v = test v.[0]
+  let {isabelle} pick v = false
+  assert probe : pick [|true|]"
+
+#guard values qualifiedFamily == some ([true], [false])
+#guard match linkSources qualifiedFamily true with
+  | .ok d => match (qualifications d.isa).lookup ["Sample", "pick"] with
+    | some (.family q) => q.needs.map (·.cls.path) == [["Sample", "Test"]] && q.plain.scheme.ranges.length == 1
+    | _ => false
+  | _ => false
 
 -- Two pattern equations in one recursive group introduce one function.
 #guard values (sample "val all : list bool -> bool

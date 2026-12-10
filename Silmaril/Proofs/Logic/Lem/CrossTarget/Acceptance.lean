@@ -35,7 +35,7 @@ private theorem audit_ok {specs xs} (h : Audit manual specs xs) : audit manual s
 private theorem compatible_ok (k l a b) (h : Compatible a b) :
     checkCompatible k l a b = .ok ⟨h⟩ := dite_eq_left h
 
-private theorem typed_ok (s a b) (h : Typed s a b) : checkTyped s a b = .ok ⟨h⟩ := by
+private theorem typed_ok (s a b q) (h : Typed s a b q) : checkTyped s a b q = .ok ⟨h⟩ := by
   simp only [checkTyped, compatible_ok _ _ _ _ h.compatible, dite_eq_left h.known,
     dite_eq_left h.hol, dite_eq_left h.isa, dite_eq_left h.tuples]
   rfl
@@ -53,6 +53,11 @@ public theorem availability_ok {t u r r' w v xs ys} {a : Build t r w xs} {b : Bu
   rw [all_ok (fun _ ok => dite_eq_left ok) _ h.schemes]
   rfl
 
+public theorem qualifications_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
+    (sites : List Site) (m : QualifiedMatch h i) : checkQualifications h i sites = .ok ⟨m⟩ := by
+  unfold checkQualifications
+  exact all_ok (fun _ ok => dite_eq_left ok) _ m
+
 public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
     (c : Consistent h i manual) : compare h i manual = .ok ⟨c⟩ := by
   unfold compare
@@ -60,8 +65,9 @@ public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .is
   simp only [availability_ok c.availability, dite_eq_left c.names]
   have src := audit_ok c.source
   unfold rows at src
-  rw [src]
-  have typ := all_ok (fun s => typed_ok s (profile (world h) s.key) (profile (world i) s.key)) _ c.typed
+  rw [src, qualifications_ok _ c.qualified]
+  have typ := all_ok (fun s => typed_ok s (profile (world h) s.key) (profile (world i) s.key)
+    (((qualifications h).lookup s.key).map Qualification.plain)) _ c.typed
   unfold rows at typ
   simp only [typ, all_ok (f := checkOwner (aliases h i)) (fun _ ok => dite_eq_left ok) _ c.owners,
     all_ok (fun j => all_ok (fun k => compatible_ok k (location j) (profile (world h) k) (profile (world i) k))

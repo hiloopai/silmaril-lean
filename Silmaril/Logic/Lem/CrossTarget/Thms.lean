@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Standard.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Acceptance
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Availability
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Source
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Qualification
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Scope
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Compare
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Entailment
@@ -145,6 +146,35 @@ theorem Linked.claimed (d : Linked ss manual) {k kind ts n e}
       a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
       a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope :=
   Proofs.claimed d src h i
+
+/-- The ordinary class log contributes exactly the nonempty prefixes. -/
+theorem classQualification_iff {t} (d : Standard.Linked t ss) {k q} :
+    (k, .value q) ∈ qualifications d ↔ q.needs ≠ [] ∧
+      (.definition k q ∈ classNotes d ∨ ∃ ps, .specification k (ps, q) ∈ classNotes d) :=
+  Proofs.class_iff d
+
+theorem numericQualification_iff {t} (d : Standard.Linked t ss) {k q} :
+    (k, .family q) ∈ qualifications d ↔ (k, q) ∈ numericNotes d :=
+  Proofs.numeric_iff d
+
+theorem checkQualifications_iff (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+    (sites : List Site) : (checkQualifications h i sites).isOk ↔ QualifiedMatch h i :=
+  Proofs.check_iff (Proofs.qualifications_ok sites)
+
+/-- Includes type-only declarations and keys hidden from public lookup. -/
+theorem Linked.retained (d : Linked ss manual) {k q}
+    (h : (declared d.hol.development k).isSome) (i : (declared d.isa.development k).isSome) :
+    ((k, q) ∈ qualifications d.hol ↔ (k, q) ∈ qualifications d.isa) ∧
+    ((k, q) ∈ qualifications d.hol → declared d.hol.development k = some q.lower ∧
+      declared d.isa.development k = some q.lower) :=
+  Proofs.retained d h i
+
+/-- Every successful joint lookup, including through an alias, finds the
+same optional prefix with its class identities and parameter indices. -/
+theorem Linked.sharedQualifications (d : Linked ss manual) {name}
+    (x : Shared (world d.hol) (world d.isa) (exports d.hol) (exports d.isa) name) :
+    (qualifications d.hol).lookup x.key = (qualifications d.isa).lookup x.key :=
+  Proofs.shared_qualifications d x
 
 /-- Exact even for independently supplied namespaces. -/
 theorem require_iff (u v : World) (a b : Namespace) (name : Key) (sp : Surface.Span) :
