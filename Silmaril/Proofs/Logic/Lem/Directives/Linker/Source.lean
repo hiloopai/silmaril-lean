@@ -63,6 +63,7 @@ theorem template_active {node : Surface.DeclNode} (h : isTemplate t node = true)
     cases d <;> try contradiction
     case termRep dst c p xs rhs =>
       cases c <;> try contradiction
+      have chosen : (t == dst) := (Bool.and_eq_true_iff.mp h).2
       cases t <;> cases dst <;> first | rfl | contradiction
 
 theorem linked_effect {r : Rules} {D : TypeModel} {inputs : List Surface.File} {k node}
