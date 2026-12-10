@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Source.Defs
 
+import Silmaril.Logic.Lem.Recursion.Source.Match.Thms
+
 public section
 
 namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
@@ -70,12 +72,22 @@ private theorem mem_right {α β : Type} {R : α → β → Prop} {xs ys} (h : L
 theorem defines {src : Binding} (hs : src ∈ bs) : q.Defines src := by
   obtain ⟨i, hi⟩ := List.get_of_mem (q.header.covers src hs)
   have hb : src ∈ q.header.bindings i := List.mem_filter.mpr ⟨hs, beq_iff_eq.mpr hi.symm⟩
-  obtain ⟨_, hc, p, r, rfl⟩ := mem_right (q.source i) hb
-  refine ⟨i, p, r, hi.symm, ?_, hc, ?_, ?_⟩
-  · rw [← hi]; exact lookup q i
-  · exact revalue q r.rhs.lowers
-  intro I δ old std ρ
-  let _ := I
-  exact equation (M := q.group.checkedExtend q.checked old) r std (q.group.checkedExtend_valid q.checked old) hc δ ρ
+  have lk : q.world.lookup (s.key (name src)) = some (q.header.entry i) := by
+    rw [← hi]; exact lookup q i
+  rcases q.source i with rows | ⟨t, a, e, c, single, hr⟩
+  · obtain ⟨_, hc, p, r, rfl⟩ := mem_right rows hb
+    refine .inl ⟨i, p, r, hi.symm, lk, hc, revalue q r.rhs.lowers, ?_⟩
+    intro I δ old std ρ
+    let _ := I
+    exact equation (M := q.group.checkedExtend q.checked old) r std
+      (q.group.checkedExtend_valid q.checked old) hc δ ρ
+  · rw [single, List.mem_singleton] at hb
+    subst t
+    refine .inr ⟨i, a, e, c, hi.symm, lk, hr,
+      revalue q c.nil.rhs.lowers, revalue q c.cons.rhs.lowers, ?_⟩
+    intro I δ old std li xs
+    let _ := I
+    exact c.equation (M := q.group.checkedExtend q.checked old) std li
+      (q.group.checkedExtend_valid q.checked old) hr δ xs
 
 end Silmaril.Logic.Lem.Recursion.Source.Proofs

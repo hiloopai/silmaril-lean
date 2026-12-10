@@ -77,6 +77,36 @@ private def combine := "let combine (x : bool) (v : bool) = if x then v else fal
       and g [] = (false, true) and g (h :: t) = let b = f t in (h, b)
   assert p : f [true; false]")).toOption == some [true]
 
+-- Preserve the input in both arms. The second function consumes the
+-- list returned by the first, so a missing outer binding is observable.
+#guard (run (one "val suffix : list bool -> list bool
+  let rec suffix (input : list bool) : list bool = match input with
+    | [] -> input
+    | x :: xs -> if x then input else suffix xs
+  end
+  val all : list bool -> bool
+  let rec all [] = true and all (x :: xs) = if x then all xs else false
+  assert yes : all (suffix [false; true])
+  assert no : all (suffix [true; false])")).toOption == some [true, false]
+
+private def matched := "val f : list bool -> bool let rec f xs = match xs with "
+#guard (run (one (matched ++ "[] -> true | x :: xs -> if x then f xs else false end
+  assert p : f [true; false]"))).toOption == some [false]
+#guard fails (matched ++ "[] -> true end") "exhaustive"
+#guard fails (matched ++ "[] -> true | [] -> false end") "nil then cons"
+#guard fails (matched ++ "[] -> true | x :: x -> true end") "duplicate cons"
+#guard fails (matched ++ "[] -> true | x :: tail -> f xs end") "decrease"
+#guard fails "val f : list bool -> bool let rec f xs = match ys with
+  [] -> true | x :: t -> f t end" "match on the argument"
+#guard fails "val f : list bool -> bool let rec f xs : list bool = match xs with
+  [] -> true | x :: t -> f t end" "result annotation"
+
+-- Different members can use different clause spellings.
+#guard (run (one "val first : list bool -> bool val second : list bool -> bool
+  let rec first input = match input with [] -> true | x :: xs -> second xs end
+      and second [] = false and second (x :: xs) = first xs
+  assert even : first [true; false] assert odd : first [true]")).toOption == some [true, false]
+
 -- Two calls in one body use the original tail across intervening binders.
 #guard (run (one (spec ++ "let a = f xs in let b = f xs in if x then a else b
   assert p : f [true; false]"))).toOption == some [true]
@@ -116,6 +146,7 @@ private def other : Elaboration.Rules where
   target := .hol
   reserved _ node := match node with
     | .ident p => p.root.val == "protected"
+    | .cases .. => true
     | _ => false
 
 private def shared := (policy .hol).union other rfl
@@ -142,6 +173,13 @@ example (ts bs) : Governed shared (.value (.recursive ts bs)) :=
     (one ("let id x = x let protected = true " ++ spec ++ "if id protected then f xs else x")) with
   | .error e => e.message.contains "reserved expression"
   | .ok _ => false
+
+-- The matched declaration has its own pattern and coverage derivation.
+-- Its arms are still subject to the combined expression policy.
+#guard (Elaboration.linkSourcesWith shared _ component (one (matched ++
+  "[] -> true | x :: t -> f t end"))).isOk
+#guard !(Elaboration.linkSourcesWith shared _ component (one (matched ++
+  "[] -> true | x :: t -> match x with true -> f t | false -> false end end"))).isOk
 
 private def start := Elaboration.World.start (policy .hol) Core.TypeModel.unit
 

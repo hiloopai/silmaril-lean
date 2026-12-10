@@ -16,7 +16,8 @@ variable {inputs : List Surface.File} {r : Elaboration.Rules} {D : Core.TypeMode
   (b : DevelopmentWith r D inputs)
 
 theorem standard : Standard b.world.frame :=
-  b.world.dataLaw (by rw [b.files.extension.rules_eq]; rfl)
+  let on : b.world.rules.isSome := by rw [b.files.extension.rules_eq]; rfl
+  ⟨b.world.dataLaw on, b.world.listsLaw on⟩
 
 /-- Every active group in the source, including inside nested modules,
 is justified at its lexical path. No assumption about the checker's

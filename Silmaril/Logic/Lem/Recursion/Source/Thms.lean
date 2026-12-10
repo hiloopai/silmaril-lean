@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Source.Check
+public import Silmaril.Logic.Lem.Recursion.Source.Match.Thms
 import Silmaril.Proofs.Logic.Lem.Recursion.Source
 
 /-! # Meaning and preservation at a recursive declaration -/

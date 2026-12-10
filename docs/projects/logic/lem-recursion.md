@@ -34,8 +34,21 @@ equations. The assertion itself can still be false.
 
 The [checker][sourcecheck] requires a fresh name and a visible, preceding
 monomorphic arrow signature for each member. Each has a single list
-argument and two clauses, nil followed by cons. Clauses for different
-members can interleave. The head and tail must be distinct variables.
+argument. Use two clauses, nil followed by cons, or one binding with
+an immediate match on its argument.
+
+```text
+val all_true : list bool -> bool
+let rec all_true input = match input with
+  | [] -> true
+  | h :: t -> if h then all_true t else false
+end
+```
+
+The outer match supplies the two patterns. Both arms retain `input`
+in their scope. Clauses for different members can interleave, and
+members can use different spellings. The head and tail must be
+distinct variables.
 Results may differ between functions. Every call must pass the original
 tail. Use a tail call, bind the answer with `let`, or supply it directly
 as the final argument of an ordinary application such as
@@ -45,19 +58,28 @@ must pass the decrease check, even under a constant guard.
 The checker rejects incomplete clauses, calls on previous answers
 and uses of group members as first-class values. Previously installed
 symbols and nominal types are visible. Other adapters' expression
-rules are unavailable on the provisional table. Their reserved forms
-are rejected, including during rank-one inference.
+rules are unavailable on the provisional table. Reservations apply
+to the scrutinee and arm expressions, including during rank-one
+inference. Nested matches in arm expressions are unsupported.
 
 The checks yield complementary guarantees.
 
 - [`Accepted.defines`][sourcethms] accounts for every binding. It gives
-  the canonical symbol, the pattern and the linker's original typed RHS,
-  a scope derivation in the installed world, and the defining equation
-  in the expansion of each old model with the standard scalar
-  interpretation. [`Demand.eval`][demand] uses that hypothesis for
+  the canonical symbol, the linker's original typed right-hand sides,
+  scope derivations in the installed world and the defining equations.
+  Separate clauses need standard scalar primitives. Matched inputs
+  also need the standard list constructors. Both laws hold in the
+  file runtime. [`Demand.eval`][demand] uses the scalar hypothesis for
   the conditional and allows an arbitrary table of recursive answers.
   `Body.run_choose` proves the demand order even for missing answers
-  in bounded execution. `Row.equation` works in any validating expansion with these scalars.
+  in bounded execution. `Row.equation` works in any validating expansion
+  with these scalars.
+- For a [matched input][cases], `Cases.run_value` shows that substituting
+  nil or the reconstructed cons for the whole input preserves each
+  original arm's value. `Cases.first` and `Cases.covers` establish
+  first-match semantics and coverage in the common pattern library.
+  `Cases.equation` applies to any validating expansion with the two
+  standard libraries.
 - The [declaration policy][hooks] specifies correspondence of the clauses
   and totality of the least partial graph. Its executable primitives use
   bounded evaluation and are proved equal to well-founded evaluation.
@@ -76,7 +98,10 @@ The checks yield complementary guarantees.
   HOL4 realization needs a separated library and an injective naming
   of **all** symbols, including generated primitives.
   [`Examples.linked_targets`][linkedtargets] applies this result to
-  the parsed example above. `Accepted.entails_iff` preserves and
+  the parsed example above. `Examples.linked_countermodels` refutes
+  its closed assertion in both generated target families using the
+  final runtime and the HOL4 library's automatic names. It needs no
+  external naming assumptions. `Accepted.entails_iff` preserves and
   reflects old-sentence consequence when adding the generated
   internal HOL equations. Structural termination works over all old
   models, including ones that interpret old primitives differently.
@@ -94,9 +119,9 @@ paths. For the interleaved list clauses in `alternating`, the pinned
 HOL4 and Isabelle printers emit deferred definitions. The OCaml printer
 leaves repeated bindings, which `ocamlopt` rejects. Writing one
 `match` per member in the OCaml input permits a separate execution
-comparison. Both members agreed with the linked functions on all 511
-Boolean lists of length at most eight. The file hook currently requires
-separate clauses. See the [OCaml pattern compilation test][ocamlpat].
+comparison. The file hook links both spellings. Both members agreed
+with the match-based OCaml output on all 511 Boolean lists of length at
+most eight. See the [OCaml pattern compilation test][ocamlpat].
 
 ## What the linker supplies
 
@@ -326,6 +351,7 @@ This replay inspects generated scripts without running either prover.
 [source]: ../../../Silmaril/Logic/Lem/Recursion/Source.lean
 [sourcecheck]: ../../../Silmaril/Logic/Lem/Recursion/Source/Check.lean
 [sourcethms]: ../../../Silmaril/Logic/Lem/Recursion/Source/Thms.lean
+[cases]: ../../../Silmaril/Logic/Lem/Recursion/Source/Match/Thms.lean
 [demand]: ../../../Silmaril/Logic/Lem/Recursion/Demand/Thms.lean
 [sourcetargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Targets/Thms.lean
 [linkedtargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Targets/Examples.lean

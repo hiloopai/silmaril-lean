@@ -20,7 +20,7 @@ and distinct names for the constants of the enlarged fragment. -/
 def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
   ∃ (w : World) (h : Header w s bs) (g : Group w.frag h.sig),
     Standard w.frame ∧
-    (∀ i, List.Forall₂ (Corresponds h) (h.bindings i) (g.rules i).clauses) ∧
+    (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ N : Model (w.frag.sum h.sig.fragment),
       after = {h.declarations.frame with runtime := N} ∧ N.reduct Hom.left = w.runtime ∧

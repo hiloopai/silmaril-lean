@@ -14,11 +14,6 @@ open Elaboration (Scope World Check reject)
 
 variable {w : World} {s : Scope} {bs : List Binding} (h : Header w s bs)
 
-structure Expression (ls : List String) (Γ : Ctx 0 ls.length) (e : Surface.ExprNode) (b : Ty 0) where
-  rhs : Elaboration.Checked h.declarations s.visible [] ls Γ e b
-  body : Body w.frag h.sig Γ b
-  demand : Demand w.data h.sig rhs.term body
-
 def reserved (e : Surface.ExprNode) : Bool :=
   w.rules.any fun r => r.reserved s.visible e
 

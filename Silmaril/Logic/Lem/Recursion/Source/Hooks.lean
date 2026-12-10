@@ -46,7 +46,7 @@ def Declares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
   ∃ (w : World) (ts : Surface.Targets) (bs : List Binding) (h : Header w s bs) (g : Group w.frag h.sig),
     w.frame = before ∧ d.val = .value (.recursive ts bs) ∧ Elaboration.selected target ts = true ∧
     p = {values := h.names} ∧ (∀ i, isList (h.sig.dom i) = true) ∧
-    (∀ i, List.Forall₂ (Corresponds h) (h.bindings i) (g.rules i).clauses) ∧
+    (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ total : ∀ δ, g.Total w.runtime δ,
       after = {h.declarations.frame with runtime := g.extend w.runtime total}
@@ -61,7 +61,8 @@ def Requested (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
     info.arity > 0 ∧ p = {} ∧ after = before
 
 def Standard (w : Elaboration.Frame) : Prop :=
-  @Model.reduct w.types _ _ w.data w.runtime = @Data.model w.types
+  @Model.reduct w.types _ _ w.data w.runtime = @Data.model w.types ∧
+  @Model.reduct w.types _ _ w.lists w.runtime = @Lists.model w.types
 
 def policy (target : Surface.Target) : Elaboration.Rules :=
   {target, declaration := fun w s d p v => Declares target w s d p v ∨ Requested target w s d p v}

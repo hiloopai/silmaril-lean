@@ -20,7 +20,8 @@ private theorem installed {s d p} (h : Elaboration.Installed b.world s d p) (onl
   obtain ⟨r', hr, proof⟩ := i.justified
   have active := (f.rules_eq.trans i.extension.rules_eq).trans hr
   cases Option.some.inj (active.symm.trans b.files.extension.rules_eq)
-  refine ⟨w, i.world, f, w.dataLaw (by simp [hr]), ?_⟩
+  have on : w.rules.isSome := by simp [hr]
+  refine ⟨w, i.world, f, ⟨w.dataLaw on, w.listsLaw on⟩, ?_⟩
   dsimp only [World.frame]
   rw [f.runtime_reduct]
   exact only _ _ _ _ _ proof
