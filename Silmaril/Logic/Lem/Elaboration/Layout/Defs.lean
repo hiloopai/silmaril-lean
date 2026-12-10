@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Directives.Defs
 
 /-! # File and module declaration rules -/
 
@@ -19,10 +20,14 @@ def directiveTargets : Surface.Directive → Surface.Targets
   | .termRep t .. | .typeRep t .. | .sorts t .. => .only [t]
   | .flag .. => .all
 
+/-- Include declarations with lexical effects even where there is no
+backend slot. An unrestricted ASCII spelling is a source alias. -/
 def active (target : Surface.Target) : Surface.DeclNode → Bool
-  | .value (.plain ts _) | .value (.inline ts _) | .value (.transform ts _)
-  | .value (.recursive ts _) | .relations ts .. | .backendModules _ ts _ => selected target ts
+  | .value v => Directives.valueSelected target v
+  | .relations ts .. | .backendModules _ ts _ => selected target ts
   | .claim k ts .. => selected target (claimTargets k ts)
+  | .directive (.asciiRep .all ..) => true
+  | .directive (.rename ts ..) | .directive (.renameModule ts ..) => Directives.raw target ts
   | .directive d => selected target (directiveTargets d)
   | _ => true
 
@@ -32,7 +37,7 @@ def Scope.reserve (s : Scope) (x : String) : Scope :=
   {s.publish (.mk [] [(x, s.key x)] []) with inactiveNames := x :: s.inactiveNames}
 
 def inactiveBindings : Surface.DeclNode → Option (List String)
-  | .value (.plain _ b) | .value (.inline _ b) | .value (.transform _ b) =>
+  | .value (.plain _ b) | .value (.inline _ b) =>
     (bindingRhs b).map fun (x, _) => [x.val]
   | .value (.recursive _ bs) => bs.mapM fun b => (bindingRhs b).map (·.1.val)
   | .relations _ rs _ => if rs.all (fun r =>

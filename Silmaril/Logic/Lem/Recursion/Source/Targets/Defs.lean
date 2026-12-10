@@ -23,7 +23,7 @@ def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop 
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ N : Model (w.frag.sum h.sig.fragment),
-      after = {h.declarations.frame with runtime := N} ∧ N.reduct Hom.left = w.runtime ∧
+      after = h.interpreted N ∧ N.reduct Hom.left = w.runtime ∧
       (∀ e ∈ ToHOL.Recursive.equations g, ToHOL.family.holds ⟨w.types, N.sum builtinModel⟩ e) ∧
       (∀ e ∈ g.isabelleEquations, e.holds (ToIsabelle.expand ⟨w.types, N.sum builtinModel⟩)) ∧
       ∀ (O : HOL4.TypeOps) (H : HOL4.Signature O) (B : Library O) (L : Link B (target w.frag h.sig) H),
