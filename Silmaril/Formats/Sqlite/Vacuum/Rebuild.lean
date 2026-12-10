@@ -63,11 +63,14 @@ structure Options where
 
 /-- The pinned sqlite3BtreeSetPageSize raises 512 to 1024 when
 the requested reserve would leave fewer than 480 usable bytes. -/
+def adjustedSize (size reserve : Nat) : Nat :=
+  if size == 512 && reserve > 32 then 1024 else size
+
 def Options.geometry (opt : Options) (source : File.Header) : Except Error (Nat × Nat) := do
   let size := opt.pageSize?.getD source.pageSize
   let reserve := opt.reserve?.getD source.reserved
   require (File.validPageSize size && reserve ≤ 255) (.unsupported "invalid requested page geometry")
-  pure (if size == 512 && reserve > 32 then 1024 else size, reserve)
+  pure (adjustedSize size reserve, reserve)
 
 def normalizedHeader (db : Supported) (pageCount size reserve : Nat) : List UInt8 :=
   let header := db.headerPrefix.toList
