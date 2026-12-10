@@ -40,6 +40,15 @@ inductive Origin (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o :
       s.available x.val = true → s.validAlias x.val ascii = true →
       a.qualified = o.profile → Origin t s cs o (.spec x ascii ty)
 
+/-- Compare the body and requirements separately after aligning just the
+arity. The decision need not reduce a cast by nominal vector extensionality. -/
+def sameProfile : DecidableEq Classes.Qualified
+  | ⟨⟨n, x⟩, qs⟩, ⟨⟨m, y⟩, rs⟩ =>
+    if h : n = m then by
+      subst m
+      exact decidable_of_iff (x = y ∧ qs = rs) (by simp)
+    else isFalse (fun e => h (congrArg (fun q : Classes.Qualified => q.plain.arity) e))
+
 /-- Check a source slot independently of the availability of a value. -/
 def checkSource (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o : Op)
     (d : Surface.Decl) : Check (PLift (Origin t s cs o d.val)) :=
@@ -47,6 +56,7 @@ def checkSource (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o : 
   | ⟨span, .spec x ascii ty⟩ => do
     let sig ← Classes.Source.signatureIn s.visible (Classes.Adapter.lookupClass s.visible cs)
       (1 + (span.stop.offset - span.start.offset)) ty
+    letI := sameProfile
     if ok : o.external t = true ∧ s.key x.val = o.slot.key ∧ ascii = o.slot.ascii ∧
         s.available x.val = true ∧ s.validAlias x.val ascii = true ∧ sig.qualified = o.profile then
       return ⟨by
