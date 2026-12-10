@@ -32,6 +32,10 @@ def compare(label, setup, queries, followup):
         assert sql(db, metadata + queries) == expected, db
     assert sql(out, "pragma freelist_count") == b"0\n"
     assert sql(out, "pragma schema_version") == sql(ref, "pragma schema_version")
+    # Native allocation order only. SQLite can choose different roots.
+    roots = sql(out, "select rootpage from sqlite_schema where rootpage>0 order by rowid;")
+    numbers = list(map(int, roots.splitlines()))
+    assert numbers == list(range(2, 2 + len(numbers))), label
     assert sql(out, followup) == sql(ref, followup)
     assert sql(out, "pragma integrity_check") == b"ok\n"
 
