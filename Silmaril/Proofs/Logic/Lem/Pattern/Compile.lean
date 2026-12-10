@@ -174,17 +174,24 @@ theorem feed_eq (p : Pat M a) (u : Term F Γ a) (f : Term F Γ (p.arrows r))
 variable (ρ : Env δ l.ctx) (u : Term F l.ctx a) (fallback : Term F l.ctx r)
   {cs : List (Clause M l a r)} {i : Nat} {y : Val δ r}
 
-theorem compile_hit (h : First δ ρ (u.eval M δ ρ) cs i y) :
-    (compile D u fallback cs).defined.eval M δ ρ = true ∧
-      (compile D u fallback cs).value.eval M δ ρ = y := by
+theorem compileWith_hit (lift : {b : Ty n} → Term F l.ctx b → Term F Γ b)
+    (ok : ∀ {b : Ty n} (t : Term F l.ctx b), (lift t).eval M δ γ = t.eval M δ ρ)
+    (arg : Term F Γ a) (other : Term F Γ r) (h : First δ ρ (arg.eval M δ γ) cs i y) :
+    (compileWith D lift arg other cs).defined.eval M δ γ = true ∧
+      (compileWith D lift arg other cs).value.eval M δ γ = y := by
   induction h with
   | @hit c _ σ hp =>
-    have ht := (test_iff D δ ρ c.pat u ρ).mpr ⟨σ, hp⟩
-    simp only [compile, eval_branch, ht, ↓reduceIte, Term.eval]
-    exact ⟨rfl, feed_eq δ ρ c.pat u _ c.body ρ σ hp rfl⟩
+    have ht := (test_iff D δ γ c.pat arg ρ).mpr ⟨σ, hp⟩
+    simp only [compileWith, eval_branch, ht, ↓reduceIte, Term.eval]
+    exact ⟨rfl, feed_eq δ γ c.pat arg _ c.body ρ σ hp (ok _)⟩
   | @skip c _ _ _ hm _ ih =>
-    have ht := mt (test_iff D δ ρ c.pat u ρ).mp hm
-    simpa only [compile, eval_branch, Bool.eq_false_iff.mpr ht, Bool.false_eq_true, ↓reduceIte] using ih
+    have ht := mt (test_iff D δ γ c.pat arg ρ).mp hm
+    simpa only [compileWith, eval_branch, Bool.eq_false_iff.mpr ht, Bool.false_eq_true, ↓reduceIte] using ih
+
+theorem compile_hit (h : First δ ρ (u.eval M δ ρ) cs i y) :
+    (compile D u fallback cs).defined.eval M δ ρ = true ∧
+      (compile D u fallback cs).value.eval M δ ρ = y :=
+  compileWith_hit D δ ρ ρ (fun t => t) (fun _ => rfl) u fallback h
 
 theorem compile_miss (h : ¬ ∃ i y, First δ ρ (u.eval M δ ρ) cs i y) :
     (compile D u fallback cs).defined.eval M δ ρ = false ∧
@@ -195,7 +202,7 @@ theorem compile_miss (h : ¬ ∃ i y, First δ ρ (u.eval M δ ρ) cs i y) :
     have hm : ¬ ∃ σ, c.pat.Matches δ (u.eval M δ ρ) l ρ σ :=
       fun ⟨_, hp⟩ => h ⟨_, _, .hit hp⟩
     have ht := mt (test_iff D δ ρ c.pat u ρ).mp hm
-    simpa only [compile, eval_branch, Bool.eq_false_iff.mpr ht, Bool.false_eq_true, ↓reduceIte] using
+    simpa only [compile, compileWith, eval_branch, Bool.eq_false_iff.mpr ht, Bool.false_eq_true, ↓reduceIte] using
       ih (fun ⟨_, _, e⟩ => h ⟨_, _, .skip hm e⟩)
 
 theorem compile_iff :

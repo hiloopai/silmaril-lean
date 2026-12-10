@@ -1,0 +1,242 @@
+module
+
+public import Silmaril.Logic.Lem.Sugar.Source.Defs
+import Silmaril.Logic.Lem.Inference.Defs
+
+/-! # Checking one higher expression with the surrounding elaborator -/
+
+public section
+namespace Silmaril.Logic.Lem.Sugar.Source
+open Core Pattern
+open Elaboration (reject)
+
+variable {T : TypeModel} [O : @Observations T] {F : Fragment} {M : Model F} {n : Nat} {C : Child F n}
+
+abbrev Recur (C : Child F n) :=
+  (l : Locals n) → (src : Surface.Expr) → Option (Ty n) →
+    Result (Σ a, {t : Term F l.ctx a // C l src a t})
+
+variable (R : Config M n) (go : Recur C)
+
+private def child (l : Locals n) (src : Surface.Expr) (a : Ty n) :
+    Result {t : Term F l.ctx a // C l src a t} := do
+  let ⟨b, t⟩ ← go l src (some a)
+  if h : b = a then return h ▸ t
+  else reject src.span s!"expected {repr a}, found {repr b}"
+
+private def items (l : Locals n) (a : Ty n) : (es : List Surface.Expr) →
+    Result {ts : List (Term F l.ctx a) // List.Forall₂ (fun e t => C l e a t) es ts}
+  | [] => .ok ⟨[], .nil⟩
+  | e :: es => do
+    let ⟨t, ht⟩ ← child go l e a
+    let ⟨ts, hs⟩ ← items l a es
+    return ⟨t :: ts, .cons ht hs⟩
+
+private def logicAt (span : Surface.Span) (a : Ty n) : Result (LogicAt M a) :=
+  if h : a = .bool then .ok (h.symm ▸ LogicAt.bool)
+  else match R.full? with
+    | some Q => .ok (.full Q)
+    | none => reject span "full quantification is unavailable at this type"
+
+private def annotation (p : Surface.Pattern) : Option (Ty n) :=
+  match p with
+  | ⟨_, .typed _ t⟩ => R.patterns.annotation? t
+  | ⟨_, .paren q⟩ => annotation q
+  | _ => none
+termination_by sizeOf p
+
+private def resolve (l : Locals n) (p : Surface.Pattern) (a : Ty n) :
+    Result {v // R.patterns.resolve l p a = .ok v} :=
+  match R.patterns.resolve l p a with
+  | .ok v => .ok ⟨v, rfl⟩
+  | .error d => .error d
+
+/-- Unrestricted names have no domain expression to synthesize. The caller
+can supply their inferred monotypes by name and source location. -/
+abbrev Hints (n : Nat) := Surface.Name → Option (Ty n)
+
+private structure RangeResult (R : Config M n) (C : Child F n) (l : Locals n) (src : Binder) where
+  type : Ty n
+  domain : Domain M l.ctx type
+  pat : Pat M type
+  checked : Range R C l src domain pat
+
+private def range (hint : Hints n) (l : Locals n) : (src : Binder) →
+    Result (RangeResult R C l src)
+  | .name x => do
+    let some a := hint x | reject x.span s!"missing inferred type for {x.val}"
+    let Q ← logicAt R x.span a
+    return ⟨a, .unbounded Q, .bind x.val, .name⟩
+  | .list p e => do
+    let ⟨.list a, xs, hx⟩ ← go l e ((annotation R p).map Ty.list)
+      | reject e.span "MEM requires a list"
+    let ⟨⟨v, _⟩, h⟩ ← resolve R l p a
+    return ⟨a, .list xs, v, .list hx h⟩
+  | .set p e => do
+    let ⟨.arr a .bool, s, hs⟩ ← go l e ((annotation R p).map setTy)
+      | reject e.span "IN requires a set predicate"
+    let ⟨⟨v, _⟩, h⟩ ← resolve R l p a
+    let Q ← logicAt R p.span a
+    return ⟨a, .set Q s, v, .set hs h⟩
+
+private def location : Binder → Surface.Span
+  | .name x => x.span
+  | .list p _ | .set p _ => p.span
+
+private def wrap {l : Locals n} {seen : List String} {src : Binder} {bs : List Binder}
+    {a : Ty n} {dom : Domain M l.ctx a} {p : Pat M a}
+    (h : Range R C l src dom p) (fresh : (introduced p seen).Nodup) :
+    {b : Ty n} → (q : Query b) → {e // QueryOf R C (p.scope l) (introduced p seen) bs q e} →
+      Result {e // QueryOf R C l seen (src :: bs) q e}
+  | _, .quant u _, ⟨e, he⟩ => .ok ⟨.quant u dom p e, .quant h fresh he⟩
+  | _, .set .., ⟨e, he⟩ => .ok ⟨.image dom p e, .image h fresh he⟩
+  | _, .list .., ⟨e, he⟩ =>
+    match dom, h with
+    | .list xs, h => .ok ⟨.collect xs p e, .collect h fresh he⟩
+    | _, _ => reject (location src) "list comprehension requires MEM binders"
+
+/-- Delay the result type until the final scope. Each domain is elaborated once. -/
+private def query (hint : Hints n) (listOnly : Bool) {α : Type}
+    (out : α → Ty n) (q : (i : α) → Query (out i))
+    (leaf : (l : Locals n) → (seen : List String) → Result (Σ i, {e // QueryOf R C l seen [] (q i) e}))
+    (l : Locals n) (seen : List String) :
+    (bs : List Binder) → Result (Σ i, {e // QueryOf R C l seen bs (q i) e})
+  | [] => leaf l seen
+  | src :: bs => do
+    if listOnly && !(src matches .list ..) then
+      reject (location src) "list comprehension requires MEM binders"
+    let ⟨_, _, p, h⟩ ← range R go hint l src
+    if fresh : (introduced p seen).Nodup then
+      let ⟨i, next⟩ ← query hint listOnly out q leaf (p.scope l) (introduced p seen) bs
+      return ⟨i, ← wrap R h fresh (q i) next⟩
+    else reject (location src) "duplicate comprehension or quantifier binding"
+
+/-- Unify through nominal heads and transparent aliases. A phantom argument
+needs a hint. No residual variable is defaulted. -/
+private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
+    (hint : Option (Ty n)) : Result {b // applyT m.t b = a} := do
+  let b ← match hint with
+    | some t => pure t
+    | none => do
+      let problem := [(Inference.Pattern.encode (fun _ => .var 0) m.t,
+        Inference.Pattern.encode Inference.Pattern.rigid a)]
+      let some μ := Inference.solve problem | reject span "expected a monadic type"
+      unless (μ 0).vars.isEmpty do reject span "undetermined monad parameter"
+      pure (Inference.Pattern.decode Ty.param (fun _ => .bool) (μ 0))
+  if h : applyT m.t b = a then return ⟨b, h⟩
+  else reject span "inconsistent monad parameter"
+
+private def actions (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
+    (l : Locals n) :
+    (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
+  | [] => do
+    let ⟨u, v⟩ ← go l result expected
+    let ⟨b, eq⟩ ← payload m result.span u none
+    let ⟨t, ht⟩ := eq.symm ▸ v
+    return ⟨b, .core t, .done ht⟩
+  | (src, rhs) :: bs => do
+    let hint := annotation R src
+    let ⟨u, t⟩ ← go l rhs (hint.map (applyT m.t))
+    let ⟨a, eq⟩ ← payload m rhs.span u hint
+    let ⟨action, ha⟩ := eq.symm ▸ t
+    let ⟨⟨p, _⟩, hp⟩ ← resolve R l src a
+    if total : p.irrefutable = true then
+      let ⟨b, rest, he⟩ ← actions m expected result (p.scope l) bs
+      return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
+    else reject src.span "do pattern requires coverage"
+
+private def boolean (l : Locals n) (span : Surface.Span) (src : Surface.ExprNode) :
+    Result (Checked R C l src .bool) :=
+  match h : boolCall? R.ns l src with
+  | some (.neg x) => do
+    let ⟨p, hp⟩ ← child go l x .bool
+    return ⟨.neg p, .neg h hp⟩
+  | some (.binary op x y) => do
+    let ⟨p, hp⟩ ← child go l x .bool
+    let ⟨q, hq⟩ ← child go l y .bool
+    return ⟨.binary op p q, .binary h hp hq⟩
+  | none => reject span "expected a resolved Bool operation"
+
+/-- The element can itself determine the type of an unrestricted binder. -/
+private def elementHint (elem : Surface.Expr) (a : Ty n) (x : Surface.Name) : Option (Ty n) :=
+  match elem with
+  | ⟨_, .ident ⟨y, []⟩⟩ => if x.val = y.val then some a else none
+  | ⟨_, .typed t _⟩ | ⟨_, .paren t⟩ => elementHint t a x
+  | _ => none
+termination_by sizeOf elem
+
+abbrev Synth (R : Config M n) (C : Child F n) (l : Locals n) (src : Surface.ExprNode) :=
+  Σ a, Checked R C l src a
+
+private def elements (l : Locals n) (span : Surface.Span) (hint : Option (Ty n)) :
+    (es : List Surface.Expr) → Result (Σ a, {ts // List.Forall₂ (fun e t => C l e a t) es ts})
+  | [] => do
+    let some a := hint | reject span "empty literal needs an element type"
+    return ⟨a, [], .nil⟩
+  | e :: es => do
+    let ⟨a, t, ht⟩ ← go l e hint
+    let ⟨ts, hs⟩ ← items go l a es
+    return ⟨a, t :: ts, .cons ht hs⟩
+
+private def listHint : Option (Ty n) → Option (Ty n)
+  | some (.list a) => some a
+  | _ => none
+
+private def setHint : Option (Ty n) → Option (Ty n)
+  | some (.arr a .bool) => some a
+  | _ => none
+
+/-- The expected type guides synthesis. Use check to enforce it. -/
+def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Option (Ty n)) :
+    (src : Surface.ExprNode) → Result (Synth R C l src)
+  | .list es => do
+    let ⟨a, ts, hs⟩ ← elements go l span (listHint expected) es
+    return ⟨.list a, .list ts, .list hs⟩
+  | .set es => do
+    let ⟨a, ts, hs⟩ ← elements go l span (setHint expected) es
+    let Q ← logicAt R span a
+    return ⟨setTy a, .set Q ts, .set hs⟩
+  | .quant u (b :: bs) body => do
+    let ⟨_, e, h⟩ ← query R go hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
+      (fun l _ => do
+        let ⟨t, ht⟩ ← child go l body .bool
+        return ⟨(), .core t, .test ht⟩) l [] (b :: bs)
+    return ⟨.bool, e, .quant (by simp) h⟩
+  | .comprehension true elem (b :: bs) pred => do
+    let ⟨a, e, h⟩ ← query R go hint true Ty.list (fun a => .list a elem pred)
+      (fun l _ => do
+        let ⟨a, t, ht⟩ ← go l elem (listHint expected)
+        let ⟨g, hg⟩ ← child go l pred .bool
+        return ⟨a, .guard g (.list [t]) (.list []), .list ht hg⟩) l [] (b :: bs)
+    return ⟨.list a, e, .collect (by simp) h⟩
+  | .comprehension false elem bs pred => do
+    let names := setBinders R.ns (l.map Prod.fst) elem bs
+    let infer := fun x => hint x <|> (setHint expected).bind (fun a => elementHint elem a x)
+    let ⟨a, e, h⟩ ← query R go infer false setTy (fun a => .set a elem pred)
+      (fun l _ => do
+        let ⟨a, t, ht⟩ ← go l elem (setHint expected)
+        let ⟨g, hg⟩ ← child go l pred .bool
+        let Q ← logicAt R span a
+        return ⟨a, .guard g (.set Q [t]) (.set Q []), .set ht hg⟩) l [] names
+    return ⟨setTy a, e, .image h⟩
+  | .doBlock path bs result =>
+    match hm : R.monad? path with
+    | none => reject path.root.span "expected a module with unary t, return and bind"
+    | some m => do
+      let ⟨b, e, he⟩ ← actions R go m expected result l bs
+      return ⟨applyT m.t b, e, .action hm he⟩
+  | .quant _ [] _ | .comprehension true _ [] _ => reject span "expected binders"
+  | src => do return ⟨.bool, ← boolean R go l span src⟩
+
+def check (hint : Hints n) (l : Locals n) (src : Surface.Expr) (a : Ty n) :
+    Result (Checked R C l src.val a) := do
+  let ⟨b, e⟩ ← synth R go hint l src.span (some a) src.val
+  if eq : b = a then return eq ▸ e
+  else reject src.span s!"expected {repr a}, found {repr b}"
+
+/-- Decline other expressions without trying to interpret their identifiers. -/
+def handles (ns : Elaboration.Namespace) (l : Locals n) : Surface.ExprNode → Bool
+  | .list _ | .set _ | .quant .. | .doBlock .. | .comprehension .. => true
+  | src => (boolCall? ns l src).isSome
+
+end Silmaril.Logic.Lem.Sugar.Source

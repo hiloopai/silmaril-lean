@@ -160,8 +160,10 @@ or parameter numbering outside the examples below.
 In particular, a [source numeral](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921)
 adds a class obligation. A resolved `Core.Data.Sym.numeral` already has type
 `nat`. A caller must discharge class, overload and arithmetic obligations
-separately or reject the source construct. Recursive groups, type aliases,
-patterns and source-level polymorphic annotations also need separate treatment.
+separately or reject the source construct. The [class backend](lem-classes.md)
+reuses the inferred global arguments to select instances and insert Core
+dictionaries. Recursive groups, type aliases, patterns and source-level
+polymorphic annotations also need separate treatment.
 
 ## Reference examples
 

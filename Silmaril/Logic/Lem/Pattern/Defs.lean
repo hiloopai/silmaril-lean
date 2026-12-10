@@ -183,13 +183,20 @@ def Decision.run (z : Decision F Γ r) (M : Model F) (δ : TyEnv n) (ρ : Env δ
     Option (Val δ r) :=
   if (show Bool from z.defined.eval M δ ρ) then some (z.value.eval M δ ρ) else none
 
-def compile (D : Includes M Data.model) (u : Term F l.ctx a) (fallback : Term F l.ctx r) :
-    List (Clause M l a r) → Decision F l.ctx r
+/-- Relocate abstracted bodies only. Tests and arguments are generated in the target context. -/
+def compileWith (D : Includes M Data.model)
+    (lift : {b : Ty n} → Term F l.ctx b → Term F Γ b)
+    (u : Term F Γ a) (fallback : Term F Γ r) :
+    List (Clause M l a r) → Decision F Γ r
   | [] => ⟨.bool false, fallback⟩
   | c :: cs =>
-    let rest := compile D u fallback cs
+    let rest := compileWith D lift u fallback cs
     let guard := c.pat.test D u
     ⟨branch D guard (.bool true) rest.defined,
-      branch D guard (c.pat.feed u (c.pat.close l c.body)) rest.value⟩
+      branch D guard (c.pat.feed u (lift (c.pat.close l c.body))) rest.value⟩
+
+def compile (D : Includes M Data.model) (u : Term F l.ctx a) (fallback : Term F l.ctx r)
+    (cs : List (Clause M l a r)) : Decision F l.ctx r :=
+  compileWith D (fun t => t) u fallback cs
 
 end Silmaril.Logic.Lem.Pattern

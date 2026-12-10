@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.ToHOL.Model.Thms
+public import Silmaril.Logic.Lem.ToHOL.Representation.Defs
 
 /-! # Relating linked Lem expressions to locally nameless HOL syntax -/
 
@@ -52,13 +52,20 @@ theorem Fits.push {xs : List (Ty n)} (h : Fits xs Γ Δ) (ha : Covers xs a) :
 
 variable {tm : TypeModel}
 
-variable (b : Binding F l) (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
+universe w
 
-/-- Read an arbitrary pair of HOL environments back through the carrier equivalences. -/
-def pull (h : Fits l.types Γ Δ) (ν : HOLLight.FreeEnv (b.model M δ) ρ)
-    (η : HOLLight.BoundEnv (b.model M δ) ρ Δ) : Env δ Γ :=
-  fun i => (encode tm δ ρ (h.covers i)).symm
+/-- Read arbitrary HOL environments back through the supplied equivalences. -/
+def Representation.pull {b : Binding F l} {M : Model F} {δ : TyEnv n} {N : HOLLight.Model.{w} l.sig}
+    (R : Representation b M δ N) (ρ : HOLLight.TypeValuation.{w}) (h : Fits l.types Γ Δ)
+    (ν : HOLLight.FreeEnv N ρ) (η : HOLLight.BoundEnv N ρ Δ) : Env δ Γ :=
+  fun i => (R.encode ρ (h.covers i)).symm
     (if hi : i.val < Δ.length then η i.val _ (h.lookup i hi)
      else ν (i.val - Δ.length) (ty l.types (Γ i)))
+
+/-- The pullback in the canonical induced model. -/
+def pull (b : Binding F l) (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
+    (h : Fits l.types Γ Δ) (ν : HOLLight.FreeEnv (b.model M δ) ρ)
+    (η : HOLLight.BoundEnv (b.model M δ) ρ Δ) : Env δ Γ :=
+  (b.representation M δ).pull ρ h ν η
 
 end Silmaril.Logic.Lem.ToHOL

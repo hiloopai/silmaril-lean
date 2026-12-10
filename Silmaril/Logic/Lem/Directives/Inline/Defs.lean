@@ -78,4 +78,17 @@ def definitions (defs : Definitions F G) : Templates (F.sum G) F n
   | ⟨s, .inl c, σ⟩ => .global ⟨s, c, σ⟩
   | ⟨s, .inr c, σ⟩ => instantiate σ (fun i => i.elim0) (defs s c)
 
+/-- A partial table of typed templates for *existing* canonical symbols. -/
+abbrev Rules (F : Fragment) :=
+  ∀ s, F.Const s → Option (Term F (Fin.elim0 : Ctx s.arity 0) s.body)
+
+def Rules.templates (rules : Rules F) : Templates F F n := fun r =>
+  match rules r.scheme r.sym with
+  | none => .global r
+  | some body => instantiate r.args (fun i => i.elim0) body
+
+/-- Only replaced declarations need an equation at the polymorphic scheme. -/
+def Rules.Agrees {T : TypeModel} (rules : Rules F) (M : Model F) : Prop :=
+  ∀ s c body, rules s c = some body → body.value M = M s c
+
 end Silmaril.Logic.Lem.Directives.Inline

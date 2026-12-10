@@ -59,4 +59,15 @@ theorem represents_definitions (defs : Definitions F G) :
     refine (eval_instantiate M δ σ (defs s c) _ _ (fun i => i.elim0) (fun i => i.elim0)).trans ?_
     exact (cast_heq _ _).symm
 
+theorem represents_rules (rules : Rules F) (h : rules.Agrees M) :
+    Represents (rules.templates (n := n)) M M := by
+  rintro δ ⟨s, c, σ⟩
+  cases hr : rules s c with
+  | none => simp only [Rules.templates, hr]; rfl
+  | some body =>
+    simp only [Rules.templates, hr]
+    apply eq_of_heq
+    refine (eval_instantiate M δ σ body _ _ (fun i => i.elim0) (fun i => i.elim0)).trans ?_
+    exact (heq_of_eq (congrFun (h s c body hr) _)).trans (cast_heq _ _).symm
+
 end Silmaril.Logic.Lem.Directives.Inline.Proofs

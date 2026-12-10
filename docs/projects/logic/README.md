@@ -48,6 +48,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   polymorphic instantiation and consequence after eliminating definitions.
 - **[Lem classes](lem-classes.md)** — Qualified Core schemes, dictionary operations
   and ordered resolution of ordinary and default instances.
+- **[Lem numeric polymorphism](lem-numeric.md)** — Symbolic size constraints,
+  checked specialization and positional vector semantics in Core and internal HOL.
 - **[Lem type inference](lem-inference.md)** — Most general unifiers, rank-one
   elaboration into Core, principal schemes and ambiguity checks.
 - **[Lambda calculi](lambda-cube.md)** — Eight cube corners, STLC categorical semantics,
@@ -59,6 +61,7 @@ For a model of strategies and effects, see [game semantics](games.md).
   Pos-enriched soundness, and a certified noninvertible interchange.
 - **[Lem pattern matching](lem-patterns.md)** — Scoped pattern resolution, first-match
   semantics and verified lowering of partial and covered matches to Core.
+- **[Lem source coverage and library](lem.md)** — Target-specific file audits, checked Boolean imports and scalar interpretations.
 - **[Lem source language](lem-surface.md)** — File parser, untyped syntax,
   source imports and grammar coverage against the upstream parser.
 - **[Lem file linking](lem-elaboration.md)** — Scoped modules, typed definitions,

@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Compare symbolic vector cases with pinned Lem and probe its OCaml slice helper."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from check import URL, fetch, run
+
+CASES = b"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Tests
+meta import Silmaril.Logic.Lem.Numeric.Tests
+#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Tests.referenceCases).compress
+"""
+
+PROBE = """
+let xs = Vector.make_vector [true; false; true] 3
+let () =
+  let Vector.Vector supplied = Vector.vector_slice 1 2 xs in
+  let Vector.Vector converted = Vector.vector_slice 1 (2 - 1) xs in
+  assert (supplied = [|false; true|]);
+  assert (converted = [|false|]);
+  assert (try ignore (Vector.vector_access 3 xs); false with Invalid_argument _ -> true)
+"""
+
+
+def check(work, remote):
+    src = fetch(work, remote)
+    run("make", "bin/lem", cwd=src)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Tests")
+    cases = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
+    original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
+    differences = set()
+
+    def translate(target):
+        return subprocess.run(
+            [src / "bin/lem", target, "-wl", "ign", "demo.lem"], cwd=work,
+            env=dict(os.environ, LEMLIB=str(src / "library")), timeout=60,
+            capture_output=True, text=True,
+        )
+
+    for name, (text, (upstream, embedded)) in cases:
+        if name in ("test11", "test19"):
+            binding = next(line for line in original if line.startswith(f"let {name} "))
+            if binding.rstrip() not in text.splitlines():
+                raise SystemExit(f"{name} differs from the pinned binding")
+        (work / "demo.lem").write_text(text, encoding="utf-8")
+        result = translate("-ident")
+        if result.returncode != int(not upstream) or (not upstream and "Type error" not in result.stderr):
+            raise SystemExit(f"{name} unexpected Lem result\n{result.stderr}")
+        if upstream != embedded:
+            differences.add(name)
+        if name == "middle":
+            result = translate("-ocaml")
+            if result.returncode != 1 or "does not contain constant 'Vector.vector_slice'" not in result.stderr:
+                raise SystemExit(f"unexpected OCaml translation result\n{result.stderr}")
+    if differences != {"atEnd", "nth", "cut", "pick", "test19"}:
+        raise SystemExit(f"unexpected acceptance differences {sorted(differences)}")
+
+    lib = src / "ocaml-lib"
+    (lib / "probe.ml").write_text(PROBE, encoding="utf-8")
+    run("ocamlc", "-o", "probe", "nat_num.mli", "nat_num.ml", "vector.mli", "vector.ml",
+        "probe.ml", cwd=lib)
+    run(lib / "probe", cwd=lib)
+    print(f"{len(cases)} cases, {len(differences)} expected acceptance differences, OCaml probes passed")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        raise SystemExit("usage: python3 tests/lem/numeric.py [LEM_GIT_REPOSITORY]")
+    with tempfile.TemporaryDirectory() as tmp:
+        check(Path(tmp), str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL)

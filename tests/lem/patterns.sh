@@ -70,3 +70,58 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run "$work/Compare.le
   "$total" "$partial" >"$work/lean.out"
 diff -u "$work/ocaml.out" "$work/lean.out"
 echo "Both packet matches agree on 129 inputs."
+
+# Replay the actual linked examples. The pin emits duplicate OCaml bindings
+# for the repeated "and pick" clauses, so replay their packed match in OCaml.
+cat >"$work/Expressions.lean" <<'LEAN'
+module
+import Silmaril.Logic.Lem.Pattern.Expression.Examples.Defs
+meta import Silmaril.Logic.Lem.Pattern.Expression.Examples.Defs
+open Silmaril.Logic.Lem.Pattern.Expression.Examples
+
+public def main (args : List String) : IO Unit := do
+  let [dir] := args | throw (IO.userError "expected a temporary directory")
+  let root := System.FilePath.mk dir
+  for (name, text) in library do IO.FS.writeFile (root / name) text
+  IO.FS.writeFile (root / "client.lem") client
+  IO.FS.writeFile (root / "ordered.lem") clauses
+  match run client with
+  | .error e => throw (IO.userError (toString e))
+  | .ok bs => for b in bs do IO.println b
+  for a in [false, true] do
+    for b in [false, true] do
+      for c in [false, true] do
+        match pick clauses a b c with
+        | .error e => throw (IO.userError (toString e))
+        | .ok v => IO.println v
+LEAN
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Expression.Examples.Defs
+lake env lean -DautoImplicit=false -DwarningAsError=true --run "$work/Expressions.lean" \
+  "$work" >"$work/expressions.out"
+(
+  cd "$work"
+  export LEMLIB="$lem/library"
+  "$lem/bin/lem" -hol -isa base.lem client.lem ordered.lem
+  test -s clientScript.sml && test -s Client.thy
+  test -s orderedScript.sml && test -s Ordered.thy
+  cat >packed.lem <<'LEM'
+let pick a b = match (a, b) with
+  (true, (x, _)) -> x
+  | (_, (_, true)) -> true
+  | (false, (_, false)) -> false end
+LEM
+  "$lem/bin/lem" -ocaml base.lem client.lem packed.lem
+  cat >expressions.ml <<'ML'
+let show = Printf.printf "%b\n"
+let both f = List.iter f [false; true]
+let () =
+  show (Client.select (true, []));
+  show (Client.select (Base.zero, [true; false]));
+  show (Client.select (true, [false; true]));
+  both (fun a -> both (fun b -> both (fun c -> show (Packed.pick a (b, c)))))
+ML
+  ocamlc -o expressions base.ml client.ml packed.ml expressions.ml
+  ./expressions >replay.out
+  diff -u replay.out expressions.out
+)
+echo "Three linked results and all eight packed clause inputs agree."

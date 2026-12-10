@@ -42,66 +42,71 @@ theorem typed (e : Represents b k t u) (h : Fits l.types Γ Δ) (hk : k = Δ.len
 
 variable {tm : TypeModel}
 
-variable (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
-  (ν : HOLLight.FreeEnv (b.model M δ) ρ)
+universe w
+
+variable {M : Model F} {δ : TyEnv n} {N : HOLLight.Model.{w} l.sig}
+  (R : Representation b M δ N) (ρ : HOLLight.TypeValuation.{w})
+  (ν : HOLLight.FreeEnv N ρ)
 
 private theorem pull_push (h : Fits l.types Γ Δ) (ha : Covers l.types a)
-    (η : HOLLight.BoundEnv (b.model M δ) ρ Δ) (x : Val δ a) :
-    pull b M δ ρ (h.push ha) ν (η.extend (encode tm δ ρ ha x)) =
-      (pull b M δ ρ h ν η).push x := by
+    (η : HOLLight.BoundEnv N ρ Δ) (x : Val δ a) :
+    R.pull ρ (h.push ha) ν (η.extend (R.encode ρ ha x)) =
+      (R.pull ρ h ν η).push x := by
   funext i
   refine Fin.cases ?_ (fun j => ?_) i
-  · exact (encode tm δ ρ ha).symm_apply_apply x
-  · change pull b M δ ρ (h.push ha) ν _ j.succ = pull b M δ ρ h ν η j
+  · exact (R.encode ρ ha).symm_apply_apply x
+  · change R.pull ρ (h.push ha) ν _ j.succ = R.pull ρ h ν η j
     by_cases hj : j.val < Δ.length <;>
-      simp [pull, Ctx.push, HOLLight.BoundEnv.extend, Nat.succ_sub_succ_eq_sub, hj] <;> rfl
+      simp [Representation.pull, Ctx.push, HOLLight.BoundEnv.extend, Nat.succ_sub_succ_eq_sub, hj] <;> rfl
 
-private theorem eval_literal (η : HOLLight.BoundEnv (b.model M δ) ρ Δ) (v : Bool) :
-    HOLLight.Eval (b.model M δ) ρ ν η (literal v) .bool (ULift.up v) := by
+private theorem eval_literal (η : HOLLight.BoundEnv N ρ Δ) (v : Bool) :
+    HOLLight.Eval N ρ ν η (literal v) .bool (ULift.up v) := by
   cases v
-  · have he : HOLLight.Carrier.falsity.{0} = ULift.up false :=
+  · have he : HOLLight.Carrier.falsity.{w} = ULift.up false :=
       HOLLight.Carrier.bool_ext (iff_of_false HOLLight.Carrier.not_truth_falsity Bool.false_ne_true)
     exact he ▸ HOLLight.Eval.falsity
-  · have he : HOLLight.Carrier.truth.{0} = ULift.up true :=
+  · have he : HOLLight.Carrier.truth.{w} = ULift.up true :=
       HOLLight.Carrier.bool_ext (iff_of_true HOLLight.Carrier.truth_truth rfl)
     exact he ▸ HOLLight.Eval.truth
 
 theorem eval (e : Represents b k t u) (h : Fits l.types Γ Δ) (hk : k = Δ.length)
-    (η : HOLLight.BoundEnv (b.model M δ) ρ Δ) :
-    HOLLight.Eval (b.model M δ) ρ ν η u (ty l.types a)
-      (encode tm δ ρ (covers e h.covers) (t.eval M δ (pull b M δ ρ h ν η))) := by
+    (η : HOLLight.BoundEnv N ρ Δ) :
+    HOLLight.Eval N ρ ν η u (ty l.types a)
+      (R.encode ρ (covers e h.covers) (t.eval M δ (R.pull ρ h ν η))) := by
   induction e generalizing Δ with
   | var i =>
     subst_vars
-    simp only [Term.eval, pull, Equiv.apply_symm_apply, var]
+    simp only [Term.eval, Representation.pull, Equiv.apply_symm_apply, var]
     by_cases hi : i.val < Δ.length <;> simp only [hi, ↓reduceIte, ↓reduceDIte]
     · exact .bvar η (h.lookup i hi) (wellFormed (h.covers i))
     · exact .fvar η _ (wellFormed (h.covers i))
-  | global hr => exact .const η (b.eval_global M δ ρ hr)
-  | bool v => exact eval_literal M δ ρ ν η v
+  | global hr => exact .const η (R.slot ρ hr)
+  | bool v =>
+    rw [Term.eval, R.bool ρ v]
+    exact eval_literal ρ ν η v
   | lam ha ht ih =>
     refine .lam (wellFormed ha) fun y => ?_
-    obtain ⟨x, rfl⟩ := (encode tm δ ρ ha).surjective y
-    rw [encode_apply]
-    have hv := ih (h.push ha) (congrArg Nat.succ hk) (η.extend (encode tm δ ρ ha x))
+    obtain ⟨x, rfl⟩ := (R.encode ρ ha).surjective y
+    rw [R.app]
+    have hv := ih (h.push ha) (congrArg Nat.succ hk) (η.extend (R.encode ρ ha x))
     rw [pull_push] at hv
     exact hv
   | app hf hx ihf ihx =>
     have hv := HOLLight.Eval.app (ihf h hk η) (ihx h hk η)
-    rw [encode_apply] at hv
+    rw [R.app] at hv
     exact hv
 
 theorem pull_onto (h : Fits l.types Γ []) :
-    Function.Surjective (fun ν => pull b M δ ρ h ν .empty) := by
+    Function.Surjective (fun ν => R.pull ρ h ν .empty) := by
   classical
   intro ξ
-  let ν : HOLLight.FreeEnv (b.model M δ) ρ := fun j A =>
+  let ν : HOLLight.FreeEnv N ρ := fun j A =>
     if hj : j < d then
       if he : ty l.types (Γ ⟨j, hj⟩) = A then
-        he ▸ encode tm δ ρ (h.covers ⟨j, hj⟩) (ξ ⟨j, hj⟩)
+        he ▸ R.encode ρ (h.covers ⟨j, hj⟩) (ξ ⟨j, hj⟩)
       else Classical.choice inferInstance
     else Classical.choice inferInstance
   refine ⟨ν, funext fun i => ?_⟩
-  simp [pull, ν, i.isLt]
+  simp [Representation.pull, ν, i.isLt]
 
 end Silmaril.Logic.Lem.ToHOL.Proofs
