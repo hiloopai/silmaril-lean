@@ -203,8 +203,7 @@ An unescaped quote, malformed escape or numeric value above 255 fails.
   failure otherwise. The [parser theorem][literal-thms] `string_literal`
   produces the expression and pattern ASTs for that standalone source.
   It also proves that `stringVal` reads the spliced spelling. These results
-  use Lean's UTF-8 predicate. Equivalence with the OCaml validator and
-  correctness of arbitrary enclosing expressions remain open.
+  use Lean's UTF-8 predicate. Equivalence with the OCaml validator remains open.
 
 For any Lean string, the hexadecimal printer supplies the grammar
 derivation needed to recover the original payload from source.
@@ -356,6 +355,49 @@ The positive grammar alone does not enforce greedy name and argument
 consumption. It does not establish typing, binding scope or equivalence
 with OCaml error behavior.
 
+### Expressions and precedence
+
+The [expression grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Defs.lean)
+models the [expression productions][exps] as located trees. An identifier
+takes its entire dotted path. Parentheses can make a field selection
+explicit, as in `(x).y`. Application associates to the left and takes
+field expressions as arguments. Tuples have at least two components.
+Branches, lambda parameters and quantifier binders are nonempty.
+Quantified domains distinguish `IN` and `MEM`.
+
+`InfixSyntax` constrains the two subtrees of each operator independently.
+Both must bind at least as tightly as the root. Equal precedence is
+allowed only on the associative side. `infix_tiers` proves that
+`Lexer.infixInfo` assigns a uniform direction to each of its nine tiers.
+From weakest to strongest, representative operators are `-->`, `||`,
+`&&`, `=`, `@`, `::`, `+`, `*` and `**`. Tiers 4, 7 and 8 associate to
+the left. A bare conditional, lambda, let or quantifier can occur only at
+the right edge, outside record update bases and the right operands of
+`>=` and its extensions. Grouping admits a fresh full expression.
+
+The [soundness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Thms.lean)
+cover every successful `expr`, `fieldArgs` and `binding recFlag expr`
+run. The expression theorem also rules out an infix continuation.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Expressions.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src ts i e u} (lex : Lexer.tokenize fn src = .ok ts)
+    (parsed : expr.run ⟨ts,i⟩ = .ok (e,u)) :
+    i < u.index ∧ e.span.start.offset < e.span.stop.offset ∧
+      e.span.stop.offset ≤ src.utf8ByteSize := by
+  have hc := (expr_sound parsed).2.1.covers
+  exact ⟨hc.1, (hc.bounds (Lexer.tokenize_stream lex)).2⟩
+```
+
+The tree grammar shares the lexer's operator classification. Its judgments
+do not use parser runs, budgets or a precedence-climbing algorithm.
+The proof does not certify the OCaml lexer table, resolve every ambiguity,
+or show completeness for all productions.
+
 ### Whole module files
 
 For any successful `parseFileNamed` call,
@@ -432,3 +474,4 @@ soundness result. Source assertions and theorems are data.
 [literal-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Literals/Thms.lean
 [pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L341-L425
 [letbind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L721-L739
+[exps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L431-L720
