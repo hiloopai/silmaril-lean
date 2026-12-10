@@ -100,6 +100,13 @@ private def sources : Elaboration.Sources := [("cell.lem", "
    extended library. Preparation uses the common dependency order, imports,
    module aliases and lexical scopes. It allocates carriers for the full set
    of files, including those to be linked later. It grants no value visibility.
+   Given `hp : prepare t I files builtins E = .ok P`, `prepare_agrees hp`
+   proves agreement with `I` on `builtins ++ E.heads`. Use
+   `prepare_builtins hp` and `prepare_external hp` for the two restrictions.
+   Alternatively `prepareOver t I files heads builtins E` returns `.plan`
+   and `.agrees` on any explicit list of protected heads. Protection
+   introduces no lexical names. The [scalar client](../../../Silmaril/Logic/Lem/Datatype/Adapter/LibraryTests.lean)
+   uses this witness with `Library.Adapter.adapterAt` on both prover profiles.
 2. Compose `P.adapter target` on `P.types` with `Elaboration.Adapter.combine`.
    Call `linkFilesWith` on the original files, or `linkAfter` with previously
    linked imports under the same policy and carriers. Real linking still
@@ -214,7 +221,7 @@ declarations in a file or an external HOL backend.
 ## Reproduce
 
 ```sh
-targets='+Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
+targets='+Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
 lake build --wfail $targets
 make check CHECK_TARGETS="$targets"
 python3 -B tests/lem/datatypes.py

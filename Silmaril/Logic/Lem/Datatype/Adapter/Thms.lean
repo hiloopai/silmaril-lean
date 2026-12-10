@@ -10,11 +10,6 @@ namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
 variable (P : Prepared)
 
-theorem Prepared.advance_agrees (s : Scope) (k : Key) (ds : List Surface.TypeDef)
-    (b : Source.Batch s.path (environment P.ledger s.visible ds) ds) :
-    Agrees P.ledger.heads (P.advance s k ds b).types P.types :=
-  fun c hc => b.checked.agrees P.types c (Source.Groups.heads b.declared hc)
-
 /-- Clients can add new interpretations before startup, provided all
 previously protected interpretations stay the same. -/
 @[expose] def Prepared.rebase (D : TypeModel) (same : Agrees P.ledger.heads D P.types) : Prepared :=

@@ -27,10 +27,29 @@ def Prepared.advance (P : Prepared) (s : Scope) (k : Key) (ds : List Surface.Typ
   covers := List.forall_mem_cons.mpr
     ⟨fun _ hc => hc, fun g hg => (retained P s ds b g hg).2⟩
 
+theorem Prepared.advance_agrees (P : Prepared) (s : Scope) (k : Key) (ds : List Surface.TypeDef)
+    (b : Source.Batch s.path (environment P.ledger s.visible ds) ds) :
+    Agrees P.ledger.heads (P.advance s k ds b).types P.types :=
+  fun c hc => b.checked.agrees P.types c (Source.Groups.heads b.declared hc)
+
+/-- Initial library interpretations are retained at each allocation. -/
+structure Protected (I : TypeModel) (heads : List TypeCtor) where
+  plan : Prepared
+  within : heads ⊆ plan.ledger.heads
+  agrees : Agrees heads plan.types I
+
+variable {I : TypeModel} {heads : List TypeCtor}
+
+def Protected.advance (Q : Protected I heads) (s : Scope) (k : Key) (ds : List Surface.TypeDef)
+    (b : Source.Batch s.path (environment Q.plan.ledger s.visible ds) ds) : Protected I heads where
+  plan := Q.plan.advance s k ds b
+  within _ hc := List.mem_append_right _ (Source.Groups.heads b.declared (Q.within hc))
+  agrees c hc := (Q.plan.advance_agrees s k ds b c (Q.within hc)).trans (Q.agrees c hc)
+
 /-- This pass allocates carriers only. Every original declaration,
 including declarations skipped here, goes to the actual file linker. -/
-def prepareScope (target : Surface.Target) : Nat → Prepared → Scope → List Surface.Decl →
-    Check (Prepared × Scope)
+def prepareScope (target : Surface.Target) : Nat → Protected I heads → Scope → List Surface.Decl →
+    Check (Protected I heads × Scope)
   | _, P, s, [] => .ok (P, s)
   | 0, _, _, d :: _ => reject d.span "datatype preparation depth exhausted"
   | n+1, P, s, d :: rest => do
@@ -43,20 +62,20 @@ def prepareScope (target : Surface.Target) : Nat → Prepared → Scope → List
         prepareScope target n P next.val.1 rest
     | .types ds =>
       let some first := ds.head? | reject d.span "empty type declaration"
-      (Source.elaborate s.path (environment P.ledger s.visible ds) ds).bind fun b => do
+      (Source.elaborate s.path (environment P.plan.ledger s.visible ds) ds).bind fun b => do
         let p := publication b
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
         prepareScope target n (P.advance s (s.key first.name.val) ds b) (s.install p d.val) rest
     | _ => prepareScope target n P s rest
 
 def prepareFiles (target : Surface.Target) (builtins : List TypeCtor) :
-    Nat → Prepared → Registry → List Surface.File → Check Prepared
+    Nat → Protected I heads → Registry → List Surface.File → Check (Protected I heads)
   | _, P, _, [] => .ok P
   | 0, _, _, f :: _ => reject (origin f) "datatype file budget exhausted"
   | n+1, P, reg, f :: fs => do
     let some p := pick reg (f :: fs) | reject (origin f) "cyclic datatype dependencies"
     let some name := moduleName p.file | reject (origin p.file) "invalid module name"
-    let w := World.start {target, builtins} P.types
+    let w := World.start {target, builtins} P.plan.types
     let start := fileScope reg w p.file name
     let (P', s) ← prepareScope target (4 * p.file.source.utf8ByteSize + 1) P start p.file.decls
     prepareFiles target builtins n P' ((name, ⟨s.exports, accessible reg s.requests⟩) :: reg) p.rest
@@ -71,12 +90,36 @@ def initialEnv (builtins : List TypeCtor) (external : Source.Env) : Check Source
       E := E.external [] c.name ⟨List.replicate c.arity .ty, names, []⟩
   return E
 
+/-- Protect canonical library heads without injecting source spellings.
+A later opaque declaration can bring a protected head into scope. -/
+def prepareOver (target : Surface.Target) (I : TypeModel) (files : List Surface.File)
+    (heads : List TypeCtor) (builtins : List TypeCtor := scalarTypes)
+    (external : Source.Env := .initial) : Check (Protected I heads) :=
+  (validateInputs files).bind fun _ => (initialEnv builtins external).bind fun E =>
+    let start := Prepared.empty I {E with heads := heads ++ E.heads} builtins
+    let init : Protected I heads := ⟨start, fun _ hc => List.mem_append_left _ hc, fun _ _ => rfl⟩
+    prepareFiles target builtins files.length init [] files
+
 /-- Supply the same unqualified built-ins as the combined policy. For
 external numeric heads the client supplies the mixed argument order. -/
 def prepare (target : Surface.Target) (I : TypeModel) (files : List Surface.File)
     (builtins : List TypeCtor := scalarTypes) (external : Source.Env := .initial) :
     Check Prepared :=
-  (validateInputs files).bind fun _ => (initialEnv builtins external).bind fun E =>
-    prepareFiles target builtins files.length (.empty I E builtins) [] files
+  (prepareOver target I files (builtins ++ external.heads) builtins external).map Protected.plan
+
+variable {t : Surface.Target} {fs : List Surface.File} {cs : List TypeCtor} {E : Source.Env}
+  {P : Prepared}
+
+/-- Built-ins and all imported heads retain the caller's interpretations. -/
+theorem prepare_agrees (hp : prepare t I fs cs E = .ok P) : Agrees (cs ++ E.heads) P.types I := by
+  unfold prepare at hp
+  cases e : prepareOver t I fs (cs ++ E.heads) cs E <;> simp [e, Except.map] at hp
+  rename_i p; subst P; exact p.agrees
+
+theorem prepare_external (hp : prepare t I fs cs E = .ok P) : Agrees E.heads P.types I :=
+  fun c hc => prepare_agrees hp c (List.mem_append_right _ hc)
+
+theorem prepare_builtins (hp : prepare t I fs cs E = .ok P) : Agrees cs P.types I :=
+  fun c hc => prepare_agrees hp c (List.mem_append_left _ hc)
 
 end Silmaril.Logic.Lem.Datatype.Adapter
