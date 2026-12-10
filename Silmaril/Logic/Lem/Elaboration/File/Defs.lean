@@ -70,6 +70,7 @@ def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : 
   let seed := (w.rules.map Rules.initialTypes).getD {}
   let symbols : Symbols := {types := seed.types.map (fun c => (c.name, c)), typeBindings := seed.typeBindings}
   {s with adapted := w.rules.isSome, builtins := seed.typeNames,
+          sourceFile := some f, block := f.decls, remaining := f.decls,
           undefinedKeys := (w.rules.map fun r => Unavailable.sites r.target [name] [] f.decls).getD []
           visible := .table [] [] s.visible.modules symbols}
 
