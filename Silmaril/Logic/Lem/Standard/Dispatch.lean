@@ -6,11 +6,13 @@ public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
+public import Silmaril.Logic.Lem.Indreln.Compile.Symbols
 public import Silmaril.Logic.Lem.Library.Basic.Defs
 public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Library.Structural.Adapter
-public import Silmaril.Logic.Lem.Library.Collections.Adapter.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
 
@@ -176,16 +178,39 @@ def foreignSite : Job → Bool
   | .install _ ⟨_, .directive (.sorts ..)⟩ p => !p.metadata.isEmpty
   | _ => false
 
+/-- A symbol requires a supplied model. The fragment's shape is independent
+of the check that produced it, so inspecting its type cannot replay a link. -/
+def predicateBasis {D : TypeModel} (q : Option (Predicates D)) : (T : TypeModel) → Basis T :=
+  Basis.onWith (F := ⟨fun s => {_c : Indreln.Compile.Quantifier s // q.isSome}⟩)
+    (fun s c => (q.get c.property).val s c.val)
+    (fun s x y => (Indreln.Compile.quantifierEq s x.val y.val).map fun eq => ⟨Subtype.ext eq.down⟩)
+
+def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
+    Option (@Sugar.Full D _ (predicateBasis q D).reference) :=
+  match q with
+  | none => none
+  | some q => some ⟨fun _ c => ⟨⟨c, rfl⟩, rfl⟩, q.property⟩
+
+def Prepared.basicRules (p : Prepared t) :=
+  { Library.Basic.rules t with basis := predicateBasis p.predicates? }
+
 def Prepared.printerRules (p : Prepared t) :=
-  (Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
+  (Library.Numbers.Sites.rules p.numbers).union (p.basicRules.union (Library.Structural.rules t) rfl) rfl
+
+def Prepared.libraryRules (p : Prepared t) :=
+  (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
+
+def unavailableRules (t : Surface.Target) :=
+  (Unavailable.rules t).union (Library.Collections.Unavailable.rules t) rfl
 
 def Prepared.catalogues (p : Prepared t) :=
-  (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
+  (unavailableRules t).union p.libraryRules rfl
 
 /-- External catalogues own neither value bindings nor expression nodes.
 This presentation keeps those judgments stable as catalogues grow. -/
 abbrev Prepared.externalRules (p : Prepared t) : Rules :=
-  { p.catalogues with
+  { p.libraryRules with
+    Note := p.catalogues.Note
     expression := p.numbers.rules.expression
     step := p.numbers.rules.step
     declarationStep := fun _ _ _ _ _ _ => False

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Conversions
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Compiled
 public import Silmaril.Logic.Lem.Library.Word.Bodies.View
 public import Silmaril.Logic.Lem.Library.Word.SequenceLogic
