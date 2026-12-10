@@ -16,10 +16,14 @@ The next matching input transfers the full bin and starts a new batch.
 all remaining bins to an `Overlap.Packed.Acc`. No input list is retained
 in the buffer.
 
-For either a full or a partial bin, the existing `Batch.limbs` removes
-the repeated metadata, restores the normal leading bits and splits the
-unsigned coefficient C. With R = 2³² and shift s = max(E − 1, 0) for
-biased exponent E, take j = ⌊s / 32⌋ and r = s mod 32. Then
+For either a full or a partial bin, [`Overlap.Transfer.digits`][digits]
+corrects the repeated metadata modulo 2⁶⁴ and restores the normal
+leading bits in the upper half. The lower and upper parts need at most
+32 and 33 bits respectively. Masking before shifting avoids forming the
+65-bit coefficient C or its shifted value of up to 96 bits.
+
+With R = 2³² and shift s = max(E − 1, 0) for biased exponent E,
+take j = ⌊s / 32⌋ and r = s mod 32. The three digits satisfy
 
 $$
 C\,2^r = L + R M + R^2 H, \qquad 0 \le L,M,H < R.
@@ -28,9 +32,16 @@ $$
 Apply the bin sign to all three parts. After any necessary carry sweep,
 `deposit3` adds them to chunks j, j+1 and j+2 in one list traversal.
 The largest starting index is 63. Chunk 66 remains available for carry.
-The largest local unsigned intermediate needs at most 96 bits.
 `deposit3_local` specifies the unchanged prefix and suffix.
 `limbs_exact` identifies the signed contribution in units of 2⁻¹⁰⁷⁴.
+
+`transfer_eq_limbs` proves equality of the entire block with the generic
+`Batch.limbs` formula. On nonempty finite keys, `packed_transfer_eq`
+identifies the block with the one produced by `Overlap.Transfer.transfer`
+before normalization. The single traversal has the same result as the
+two adjacent pair updates and inherits their bounds from
+[`Overlap.Transfer.inject_spec`][sink]. The packed transfer also records
+the sign. The streaming driver records it on input.
 
 Neither rollover, early transfer, final drain nor chunkwise merge forms
 a dense subtotal or replays the inputs. `Buffer.project` and `held`
@@ -47,7 +58,9 @@ for the shared IEEE packer.
 
 Specials bypass the map and increment the small block's input count without
 touching its chunks or carry budget. Zero words use finite bins. Flushing
-an absent key has no effect. `Buffer.Valid.balance` accounts for
+an absent key has no effect. The raw block primitive `transfer` would
+charge a slot for an explicitly supplied empty batch, while the packed
+transfer skips it. Valid live bins are nonempty. `Buffer.Valid.balance` accounts for
 every input exactly once as either a count in the small block or a count
 in a live bin. This gives enough capacity for every prefix of the drain.
 
@@ -108,6 +121,8 @@ lake build --wfail +Silmaril.Numeric.Superaccumulator.Buffered.Overlap.Thms \
 [defs]: ../../../../Silmaril/Numeric/Superaccumulator/Buffered/Overlap/Defs.lean
 [thms]: ../../../../Silmaril/Numeric/Superaccumulator/Buffered/Overlap/Thms.lean
 [tests]: ../../../../Silmaril/Numeric/Superaccumulator/Buffered/Overlap/Tests.lean
+[digits]: ../../../../Silmaril/Numeric/Superaccumulator/Overlap/Transfer/Defs.lean
+[sink]: ../../../../Silmaril/Numeric/Superaccumulator/Overlap/Transfer/Thms.lean
 [transfer]: https://github.com/radfordneal/xsum/blob/b766b3e104cdbd6769c8df033fb430700fce32dd/xsum.c#L529-L654
 [initial]: https://github.com/radfordneal/xsum/blob/b766b3e104cdbd6769c8df033fb430700fce32dd/xsum.c#L799-L808
 [carry]: https://github.com/radfordneal/xsum/blob/b766b3e104cdbd6769c8df033fb430700fce32dd/xsum.c#L449-L453

@@ -63,6 +63,12 @@ theorem Origin.denotes {u : Term v.frag Γ a} (h : Origin P v ns ps ls Γ e a u.
   rw [Term.erase_injective eq]
   exact ⟨w, f, lib, ev, l, s, _, cs, spec, children, fun δ ρ => s.eval_mapped f δ t ρ⟩
 
+/-- Source tuple agreement is recoverable even from the erased case code. -/
+theorem Origin.case_arities {src} {rows : Expression.Rows}
+    (h : Origin P v ns ps ls Γ (.cases src rows) a code) : TupleArity.Consistent rows.arities := by
+  obtain ⟨_, _, _, _, _, ⟨_, _, _, _, spec⟩, _⟩ := h
+  exact spec.case_arities
+
 open Core.ToHOL in
 /-- For both kinds of expression step, the value in the original pattern
 telescope also determines the induced HOL evaluation in the final world. -/

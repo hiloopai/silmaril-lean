@@ -42,11 +42,13 @@ inductive Denotes (R : Resolver M ps.length) (l : Locals ps.length) :
   | input {e src rows a r} (u : Term F l.ctx a) (cs : List (Clause M l a r)) (t : Term F l.ctx r) :
       Input R e src rows → Aligned R rows cs → Covers cs →
       (∀ δ ρ, ∃ i, First δ ρ (u.eval M δ ρ) cs i (t.eval M δ ρ)) →
+      TupleArity.Consistent rows.arities →
       Denotes R l e t (child l src u :: bodies rows cs)
   | function {e k rows r} (ts : Ctx ps.length (k+1))
       (cs : List (Clause M l (packed ts) r)) (t : Term F l.ctx (Ty.arrows ts r)) :
       Parameters e (k+1) rows → Aligned R rows cs → Covers cs →
       (∀ δ ρ xs, ∃ i, First δ ρ (pack δ ts xs) cs i (Curried.uncurry δ ts r (t.eval M δ ρ) xs)) →
+      TupleArity.Consistent rows.arities →
       Denotes R l e t (bodies rows cs)
 
 variable {w : World} {ns : Namespace}

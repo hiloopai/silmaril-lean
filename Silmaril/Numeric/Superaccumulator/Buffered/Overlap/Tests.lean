@@ -39,6 +39,15 @@ private def swept := transfer exhausted 0 (({} : Batch).push tiny)
 example : swept.pending = 1 ∧ swept.count = 2048 ∧
     swept.chunks.head? = some radix ∧ value swept.chunks = 0 := by decide +kernel
 
+-- Compare the entire block after a sweep and a maximal negative transfer.
+example : Transfer.flush? ⟨exhausted, {}⟩ 2080 full =
+    some (⟨transfer exhausted 2080 full, .finite true⟩, {}) := by decide +kernel
+
+-- Only the raw block primitive charges for an explicitly supplied empty batch.
+example : (transfer empty 0 {}).pending = 1 ∧
+    (Transfer.transfer {} 0 {}).block.pending = 0 ∧
+    (({} : Buffer).flush 0).small.pending = 0 := by decide +kernel
+
 -- Capacity belongs to original inputs, even while a word is still buffered.
 private def almost : Buffer :=
   { small := { empty with count := capacity - 1 }, count := capacity - 1 }

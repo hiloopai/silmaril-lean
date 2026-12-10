@@ -14,6 +14,16 @@ open Core
 variable {I : TypeModel} {O : @Observations I} {n k : Nat} {F : Fragment} {M : Model F}
   {l : Locals n} {a r : Ty n} {R : Resolver M n} {body : Resolver.Body F r} {rows : Rows}
 
+/-- Even unreachable rows constrain the source tuple arity at a shared position. -/
+theorem Rows.agree {p q x y pos i j} (h : TupleArity.Consistent rows.arities)
+    (hp : (p, x) ∈ rows) (hq : (q, y) ∈ rows)
+    (hi : (pos, i) ∈ TupleArity.ofPattern p) (hj : (pos, j) ∈ TupleArity.ofPattern q) : i = j :=
+  h pos i j (List.mem_flatMap.mpr ⟨_, hp, hi⟩) (List.mem_flatMap.mpr ⟨_, hq, hj⟩)
+
+theorem Rows.tuple_lengths {s t ps qs x y} (h : TupleArity.Consistent rows.arities)
+    (hp : (⟨s, .tuple ps⟩, x) ∈ rows) (hq : (⟨t, .tuple qs⟩, y) ∈ rows) : ps.length = qs.length :=
+  Rows.agree h hp hq (TupleArity.root_iff.mpr rfl) (TupleArity.root_iff.mpr rfl)
+
 section Semantics
 
 variable (m : Matrix R l a r body rows) (δ : TyEnv n) (ρ : Env δ l.ctx)

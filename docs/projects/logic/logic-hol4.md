@@ -384,24 +384,65 @@ for the following results.
   **all** pairs agrees with structural equality exactly when both supplied
   comparators recognize equality. Necessity uses nonempty factor carriers.
 
+### Checking before interpretation
+
+[The HOL client](../../../Silmaril/Logic/HOL4/FromLem/Basic/Source.lean)
+imports the equality specification, its infix directive and the
+`pairEqualBy` specification. `Source.Checked.linked_ok` proves that
+the common linker accepts the text of both files. `unavailable` proves
+that the final world has no runtime symbol for `pairEqualBy`.
+`rejected` checks an additional file that tries to call it.
+
+The `Checked` definitions compile with a type model, a basis of
+unnamed primitives and a `Sugar.Full` inclusion as parameters. The
+kernel replays linking, name resolution and the two typed claims with
+**all three still abstract**. The inclusion maps a quantifier symbol
+and certifies its interpretation. The proofs require no enumeration of
+values or evaluation of the quantifier. `Source.basis` and `full` then
+supply a genuine classical interpretation at any type model. The
+concrete runtime uses this noncomputable interpretation. These checks
+give no executable equality test on arbitrary function spaces.
+
+### A generated polymorphic function
+
+The client defines `sameFunction f g = unsafe_structural_equality f g`
+with both the domain and codomain polymorphic. `Checked.same_key` and
+`same_eq` identify the canonical export and the entire comparison at
+any type assignment. `same_true` gives its equality law, including for
+functions of type `(Nat → Bool) → Bool`.
+
+`functionDecl` uses the translated scheme and defines the fresh
+`observe$sameFunction` by a lambda over kernel equality. The
+[certificates](../../../Silmaril/Logic/HOL4/FromLem/Basic/Examples.lean)
+give two ways to use the declaration.
+
+- `Checked.function_agrees` proves that the defining body agrees with
+  the parsed export in every parent model, at the pointed carriers of
+  the two actual HOL4 types.
+- `Checked.function_kernel_iff` relates the generated constant to the
+  same export. Agreement holds exactly when the kernel model satisfies
+  its defining equation at that instance. No pair laws are needed.
+
+`Definition.conservative` applies to this declaration. Given separated
+type names, `function_models` expands a product model to satisfy every
+instance of the defining equation and all the parent pair laws together.
+
 ### Two linked claims
 
-[The source](../../../Silmaril/Logic/HOL4/FromLem/Basic/Source.lean)
-uses the original equality specification and HOL directive plus a client
-comparing pairs of type `(bool -> bool) * bool`. The first coordinates
-are the identity and its beta expansion. The second coordinates agree
-for `yes` and differ for `no`.
+The client also compares pairs of type `(bool -> bool) * bool`. The
+first coordinates are the identity and its beta expansion. The second
+coordinates agree for `yes` and differ for `no`.
 
-[The certificates](../../../Silmaril/Logic/HOL4/FromLem/Basic/Examples.lean)
-identify the exact typed claims, including symbol identities and type
-arguments. `realized` follows from the actual installation job.
-`pairs_kernel` uses the source data model, correspondence of the four
-operands and the target pair equations. `Source.linked_kernel` discharges
-the source and operand conditions and evaluates the native constructor
-applications under kernel equality. `room_iff` relates this judgment to
-the existing HOL4 family in the linked runtime. `entails_iff` uses a
+`Checked.parsed` identifies the exact typed claims, including symbol
+identities and type arguments. `realized` follows from the installation
+job. `pairs_kernel` uses the source data model, correspondence of the
+four operands and the target pair equations. `Checked.linked_kernel`
+discharges the source and operand conditions. `room_iff` relates this
+judgment to the HOL4 family in the linked runtime. `entails_iff` uses a
 separated vocabulary to rule out inconsistent premises. The three
-equations entail `yes`, and a product model refutes `no`.
+pair equations at this instance entail `yes`, and a product model
+refutes `no`. The original `Source` theorems specialize these results
+to the classical interpretation.
 
 ```sh
 lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Examples
@@ -412,8 +453,10 @@ bash tests/hol4/basic-classes.sh
 The [upstream replay](../../../tests/hol4/basic-classes.sh) builds the
 original Bool and Basic_classes theories and checks both emitted
 quotations. It proves the first formula and the negation of the
-second, checks the class, pair and function examples, and tests all
-six unavailable uses. The Lean certificate covers the two library
+second. It checks the class and pair examples, the qualified name,
+scheme and operands of the generated function, and the different
+diagnostics for five undefined operations and one unavailable
+operation. The Lean certificate covers the three selected library
 declarations and the client. It does not certify full-file class
 dispatch, the printer or the SML proofs.
 

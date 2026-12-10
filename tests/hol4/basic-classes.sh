@@ -14,7 +14,8 @@ open import Basic_classes
 let equal (x : bool * bool) (y : bool * bool) = x = y
 let unequal (x : bool * bool) (y : bool * bool) = x <> y
 let samePair (x : bool * bool) (y : bool * bool) = pairEqual x y
-let sameFunction (f : bool -> bool) (g : bool -> bool) = unsafe_structural_equality f g
+val sameFunction : forall 'a 'b. ('a -> 'b) -> ('a -> 'b) -> bool
+let sameFunction f g = unsafe_structural_equality f g
 assert yes : unsafe_structural_equality ((fun (x : bool) -> x), true) ((fun b -> (fun z -> z) b), true)
 assert no : unsafe_structural_equality ((fun (x : bool) -> x), false) ((fun b -> (fun z -> z) b), true)
 LEM
@@ -23,7 +24,7 @@ LEM
 sha256sum -c - <<'HASH'
 8da6a70f6b685d7bf70b5a2738edc263e78a5af81ca469b603e143e9ecd76640  lem_boolScript.sml
 b6b304d843aaeb4817d883470aa0c56498790db2757729ecebcb9604dc0eb95a  lem_basic_classesScript.sml
-e4a240444f4241e3ff1895a7a060f9613872df1a445e45b2474c7f197f15123e  observeScript.sml
+d86045ba8245a2991246c3394046ef1968a4f149e9fac721b9bd7a20d70fca6a  observeScript.sml
 2df2388f29e4c96246a6bb25cdf5579c6617fc7108b9536c24d776cf9b3cac72  observeAuxiliaryScript.sml
 HASH
 
@@ -37,17 +38,23 @@ fun check (thy,name,expected) =
   in ignore (Type.match_type stored expected);
      ignore (Type.match_type expected stored) end
 val _ = List.app check
-  [("min","=", ``:'a -> 'a -> bool``), ("pair",",", ``:'a -> 'b -> 'a # 'b``),
+  [("observe","sameFunction", ``:('a -> 'b) -> ('a -> 'b) -> bool``),
+   ("min","=", ``:'a -> 'a -> bool``), ("pair",",", ``:'a -> 'b -> 'a # 'b``),
    ("pair","FST", ``:'a # 'b -> 'a``), ("pair","SND", ``:'a # 'b -> 'b``)]
 fun isNative th =
   let val (_,eq) = strip_forall (concl th)
       val {Thy,Name,Ty} = Term.dest_thy_const (fst (strip_comb (rhs eq)))
   in if (Thy,Name) = ("min","=") then () else raise Fail "comparison" end
 val _ = List.app isNative [equal_def,samePair_def,sameFunction_def]
+val (_,eq) = strip_forall (concl sameFunction_def)
+val (name,[f,g]) = strip_comb (lhs eq)
+val {Thy,Name,Ty} = Term.dest_thy_const name
+val _ = if (Thy,Name) = ("observe","sameFunction") andalso
+           aconv (rhs eq) (mk_eq (f,g)) then () else raise Fail "wrapper"
 val law = prove(``(!x y a b. observe$equal (x,y) (a,b) <=> x = a /\ y = b) /\
     (!p q. observe$samePair p q <=> FST p = FST q /\ SND p = SND q) /\
     (!p q. observe$unequal p q <=> ~observe$equal p q) /\
-    (!f g. observe$sameFunction f g <=> !x. f x = g x)``,
+    (!(f:'a -> 'b) g. observe$sameFunction f g <=> !x. f x = g x)``,
   REWRITE_TAC [equal_def,samePair_def,unequal_def,sameFunction_def,
                pairTheory.PAIR_FST_SND_EQ, pairTheory.FST, pairTheory.SND, FUN_EQ_THM])
 HOL
@@ -67,7 +74,7 @@ val _ = List.app shape [yes,no]
 fun checked th =
   if null (hyp th) andalso (Tag.isEmpty (Thm.tag th) orelse Tag.isDisk (Thm.tag th))
   then () else raise Fail "hypotheses or tags"
-val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, law,
+val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, sameFunction_def, law,
   prove (yes, simp []), prove (mk_neg no, simp [])]
 val _ = export_theory()
 HOL
@@ -86,4 +93,4 @@ for fn in defaultCompare defaultLess defaultLessEq defaultGreater defaultGreater
 done
 reject "pairEqualBy unsafe_structural_equality unsafe_structural_equality (x,x) (x,x)" \
        "unbound variable for targets {hol}: pairEqualBy"
-echo 'Verified two native comparisons and six unavailable uses.'
+echo 'Verified the polymorphic wrapper and two native claims. Rejected five undefined operations and one unavailable operation.'

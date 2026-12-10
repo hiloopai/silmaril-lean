@@ -132,4 +132,39 @@ private def rejects (src reason : String) : Bool :=
 #guard rejects "assert p : match (true,(false,true)) with (x,y,z) -> y end" "arity"
 #guard rejects "assert p : let ((x,y),z) = ((true,false,true),true) in z" "arity"
 
+-- The scrutinee supplies no grouping. Rows must agree even after a
+-- wildcard, under the same constructor or field, and across list elements.
+public def conflicts : List String := [
+  "let pick x = match x with
+     (true,false,true) -> false | _ -> true | (a,(b,c)) -> b end",
+  "let pick = function (true,(false,true)) -> false | (t : bool * bool * bool) -> true end",
+  "let pick xs = match xs with [(true,false,true)] -> true | (_,(_,x)) :: _ -> x | [] -> false end",
+  "type t = Stop | Data of (bool * bool * bool)
+   let pick x = match x with Data (true,false,true) -> true | Data (_,(_,x)) -> x | Stop -> false end",
+  "type t = <| flag : bool; pos : bool * bool * bool |>
+   val pick : t -> bool
+   let pick x = match x with <| pos = (_,true,_) |> -> true | <| pos = (_,(b,_)) |> -> b end",
+  "class (Cmp 'a) val cmp : 'a -> 'a -> bool end
+   val pick : forall 'a. Cmp 'a => ('a * bool * bool) -> bool
+   let pick x = match x with (a,true,_) -> cmp a a | (b,(_,y)) -> cmp b b end",
+  "let (((a : bool * bool * bool), b) : ((bool * (bool * bool)) * bool)) = ((true,(false,true)),false)"]
+
+#guard [Surface.Target.hol, .isabelle].all fun t => conflicts.all fun src =>
+  match run [("test.lem", src)] t with
+  | .error e => e.message == "pattern tuple arity mismatch"
+  | .ok _ => false
+
+#guard rejects "val f : list (bool * bool * bool) -> bool
+  let f = function (_,(_,x)) :: _ -> x | [] -> false end" "arity"
+
+#guard values "type t = Flat of (bool * bool * bool) | Nested of (bool * (bool * bool))
+  let pick x = match x with Flat (_,y,_) -> y | Nested (_,(y,_)) -> y end
+  assert a : pick (Flat (false,true,false))
+  assert b : pick (Nested (true,(false,true)))" == some [true, false]
+
+#guard values "let pick xs = match xs with
+  [(true,false,true)] -> false | (_,b,_) :: rest -> b | [] -> false end
+  assert a : pick [(false,true,false)]
+  assert b : pick [(true,false,true)]" == some [true, false]
+
 end Silmaril.Logic.Lem.Pattern.Linker.TupleTests

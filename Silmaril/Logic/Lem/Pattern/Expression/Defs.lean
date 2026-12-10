@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Resolver.Thms
+public import Silmaril.Logic.Lem.Pattern.TupleArity.Thms
 public import Silmaril.Logic.Lem.Directives.Inline.Defs
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 
@@ -17,19 +18,24 @@ variable {I : TypeModel} {O : @Observations I} {n d k : Nat} {F : Fragment} {M :
 
 abbrev Rows := List (Surface.Pattern × Surface.Expr)
 
-/-- Keep the exact arm correspondence and coverage proof with the code. -/
+def Rows.arities (rows : Rows) : TupleArity.Groups :=
+  rows.flatMap fun row => TupleArity.ofPattern row.1
+
+/-- Retain the source grouping, exact arm correspondence and coverage. -/
 structure Matrix (R : Resolver M n) (l : Locals n) (a r : Ty n)
     (body : Resolver.Body F r) (rows : Rows) where
   clauses : List (Clause M l a r)
   resolved : R.arms l a r body rows = .ok clauses
   covers : Covers clauses
+  arities : TupleArity.Consistent rows.arities
 
 def admit (R : Resolver M n) (l : Locals n) (a r : Ty n) (body : Resolver.Body F r)
     (rows : Rows) (span : Surface.Span) : Result (Matrix R l a r body rows) :=
+  (TupleArity.check span rows.arities).bind fun arities =>
   match h : R.arms l a r body rows with
   | .error e => .error e
   | .ok cs =>
-    if ok : covered cs = true then .ok ⟨cs, h, covered_sound ok⟩
+    if ok : covered cs = true then .ok ⟨cs, h, covered_sound ok, arities.down⟩
     else Elaboration.reject span "pattern coverage unproved"
 
 variable {R : Resolver M n} {body : Resolver.Body F r} {rows : Rows}

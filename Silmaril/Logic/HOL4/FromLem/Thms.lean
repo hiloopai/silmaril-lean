@@ -22,6 +22,11 @@ theorem Library.Separated.named_inj (sep : B.Separated) {x y : Nominal}
     (h : ty B (.named x.1 x.2 as) = ty B (.named y.1 y.2 bs)) : x = y :=
   Proofs.Logic.HOL4.FromLem.named_inj sep h
 
+/-- The carrier supplied for a type parameter is the kernel value type.
+This uses no interpretation laws for imported operations. -/
+theorem pointed_carrier (H : Families O) (A : Ty O 0) : (pointed H A).carrier = Value H A :=
+  Proofs.Logic.HOL4.FromLem.carrier H A
+
 theorem pointed_ty (std : Standard B H) (σ : Fin n → Ty O 0) (a : Core.Ty n) :
     pointed H ((ty B a).subst σ) = a.denote (params H σ) :=
   Proofs.Logic.HOL4.FromLem.pointed_ty std σ a

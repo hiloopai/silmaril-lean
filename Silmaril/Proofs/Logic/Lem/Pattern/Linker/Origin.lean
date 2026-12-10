@@ -88,8 +88,8 @@ theorem definition_origin {k spec rhs} (h : Defines v k ns spec rhs) (hr : v.rul
 theorem declaration_after {w z : World} {s : Scope} {d : Surface.Decl} {p : Publication}
     {c : Premise w.frag []} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
     declaration P w.frame s d p z.frame c := by
-  obtain ⟨lib, ev, src, rhs, hl, hd, a, pat, hp, u, hr, ht, pub, hc, binds⟩ := h
-  exact ⟨lib, ev, src, rhs, hl, f.types_eq.trans hd, a, pat, hp, u, hr, ht, pub, hc, binds.map f⟩
+  obtain ⟨lib, ev, src, rhs, hl, hd, a, pat, hp, u, hr, hg, ht, pub, hc, binds⟩ := h
+  exact ⟨lib, ev, src, rhs, hl, f.types_eq.trans hd, a, pat, hp, u, hr, hg, ht, pub, hc, binds.map f⟩
 
 theorem source_bindings_in {inputs : List Surface.File} (b : DevelopmentWith r D inputs)
     {k : Key} {ts : Surface.Targets} {binding : Surface.Binding Surface.Expr}

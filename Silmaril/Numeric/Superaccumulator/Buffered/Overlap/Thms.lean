@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.Numeric.Superaccumulator.Buffered.Overlap.Defs
-public import Silmaril.Numeric.Superaccumulator.Buffered.Thms
-public import Silmaril.Numeric.Superaccumulator.Overlap.Packed.Thms
+public import Silmaril.Numeric.Superaccumulator.Overlap.Transfer.Thms
 import Silmaril.Proofs.Numeric.Superaccumulator.Buffered.Overlap.Transfer
 import Silmaril.Proofs.Numeric.Superaccumulator.Buffered.Overlap.Accounting
 import Silmaril.Proofs.Numeric.Superaccumulator.Buffered.Overlap.Stream
@@ -32,6 +31,22 @@ theorem limbs_exact (hb : b.Rep i f) :
     radix ^ (keyShift i / 32) * (sign t.lo + radix * (sign t.mid + radix * sign t.hi)) =
       b.grid i :=
   Proofs.Numeric.Superaccumulator.Buffered.Overlap.limbs_exact hb
+
+/-- Masked extraction preserves the entire block defined by the generic limb split. -/
+theorem transfer_eq_limbs (s : Block) (hb : b.Rep i f) :
+    let t := b.limbs i (keyShift i % 32)
+    let sign := signed (negative i)
+    transfer s i b =
+      ⟨deposit3 (prepare s).chunks (keyShift i / 32) (sign t.lo) (sign t.mid) (sign t.hi),
+       s.count + b.used, (prepare s).pending + 1⟩ := by
+  unfold transfer
+  rw [Transfer.digits_eq hb (Nat.mod_lt _ (by decide : 0 < 32))]
+
+/-- Exact agreement with the packed transfer on live batches, before normalization. -/
+theorem packed_transfer_eq {a : Packed.Acc} (ha : Valid a.block)
+    (he : exponent i ≠ 2047) (hn : b.used ≠ 0) :
+    Transfer.transfer a i b = ⟨transfer a.block i b, a.summary.merge (.finite (negative i))⟩ :=
+  Proofs.Numeric.Superaccumulator.Buffered.Overlap.packed_transfer_eq ha he hn
 
 theorem batch_bound (hb : b.Rep i f) (he : exponent i ≠ 2047) :
     within (b.grid i) (b.used * maxTerm) :=

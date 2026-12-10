@@ -88,7 +88,8 @@ All and only the typed binders are advertised, and each denotes its matched valu
 def Destructures (R : Resolver M 0) (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr)
     (pub : Publication) (v : Frame) (prem : Premise F []) : Prop :=
   ∃ hd : v.types = I, ∃ (a : Ty 0) (p : Pat M a) (hp : p.Linear) (u : Closed F a),
-    R.resolve [] src a = .ok ⟨p, hp⟩ ∧ Total p ∧ pub = publication p ∧
+    R.resolve [] src a = .ok ⟨p, hp⟩ ∧ TupleArity.Consistent (TupleArity.ofPattern src) ∧
+      Total p ∧ pub = publication p ∧
       prem = child (ps := []) [] rhs u ∧ Binds v hd s p u
 
 end Silmaril.Logic.Lem.Pattern.Linker

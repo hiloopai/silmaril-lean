@@ -398,10 +398,39 @@ of the resolved Core type and successful resolution of the unchanged
 subpattern. `Resolver.agreesOnTuples_tuple_iff` gives length equality
 and agreement of every corresponding component.
 
-These checks use explicit groups. They do not reconstruct the arity of
-an imported value, expand aliases, or track a separate shape through
-inference. The matching laws at a known Core type still use the
-right-associated layout.
+Even when a scrutinee is a variable, all arms constrain the same input.
+For example, the following definition is rejected. The first arm requires
+a triple and the last requires a pair. An intervening wildcard cannot
+hide the conflict.
+
+```lem
+let pick x = match x with
+  (true,false,true) -> false | _ -> true | (a,(b,c)) -> b
+end
+```
+
+[`TupleArity.ofPattern`](../../../Silmaril/Logic/Lem/Pattern/TupleArity/Defs.lean)
+collects explicit lengths by position in the input type. Tuple components
+have separate positions. Sequence elements share one position, including
+the head of a cons and the elements of its tail. Constructor arguments
+and record fields retain their source spelling. A wildcard or bare binder
+adds no length. Parentheses and aliases preserve the inner pattern.
+Annotations contribute visible groups in tuple and list types.
+
+[`TupleArity.consistent_iff`](../../../Silmaril/Logic/Lem/Pattern/TupleArity/Thms.lean)
+proves the check exact for these positions. `Expression.Matrix.arities`
+and `Linker.Destructures` retain the proof. Given a world with the
+standard policy and a lowering of a match or `function`,
+[`Linker.standard_case_arities`](../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean)
+recovers it from the source judgment. `Expression.Rows.tuple_lengths`
+gives equality for two tuple rows. `Rows.agree` and
+`TupleArity.component_iff` apply to nested positions.
+
+The check does not reconstruct grouping from imported values, expand
+type aliases, identify alternate spellings of constructors or fields,
+or infer the source arity of an argument from its Core type. A single
+pattern can still conflict with a declaration whose grouping was erased.
+The matching laws at a known Core type use the right-associated layout.
 
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
@@ -515,6 +544,9 @@ defines `Ord bool` using `boolCompare`. For each target there are
 | 50 | Imported `compare` and both outcomes of `<`, `<=`, `>` and `>=` at each arity |
 
 The same 98 assertions run against the complete upstream OCaml library.
+The replay also requires the pinned type checker and both standard
+policies to reject the same seven conflicting tuple examples, including
+a qualified definition and a simultaneous binding.
 The selected Silmaril input excludes equality and the undefined comparison
 defaults. The `SetType` method is inactive on the two prover targets.
 Core erases a flat tuple and its right-associated encoding to the same
