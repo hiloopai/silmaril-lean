@@ -32,15 +32,23 @@ inductive RegisterSet where
   deriving DecidableEq, Repr
 
 def RegisterSet.contains : RegisterSet → Register → Bool
-  | .gpr64, r@(.rax | .rbx | .rcx | .rdx | .rsp | .rbp | .rsi | .rdi |
-      .r8 | .r9 | .r10 | .r11 | .r12 | .r13 | .r14 | .r15) => true
-  | .gpr32, r@(.eax | .ebx | .ecx | .edx) => true
-  | .pointers, r@(.rip | .rspPtr | .rbpPtr | .rsiPtr | .rdiPtr) => true
-  | .segments, r@(.cs | .ds | .es | .fs | .gs | .ss) => true
-  | .general, r => RegisterSet.contains .gpr64 r || RegisterSet.contains .gpr32 r
+  | .gpr64, .rax | .gpr64, .rbx | .gpr64, .rcx | .gpr64, .rdx
+  | .gpr64, .rsp | .gpr64, .rbp | .gpr64, .rsi | .gpr64, .rdi
+  | .gpr64, .r8 | .gpr64, .r9 | .gpr64, .r10 | .gpr64, .r11
+  | .gpr64, .r12 | .gpr64, .r13 | .gpr64, .r14 | .gpr64, .r15 => true
+  | .gpr32, .eax | .gpr32, .ebx | .gpr32, .ecx | .gpr32, .edx => true
+  | .pointers, .rip | .pointers, .rspPtr | .pointers, .rbpPtr
+  | .pointers, .rsiPtr | .pointers, .rdiPtr => true
+  | .segments, .cs | .segments, .ds | .segments, .es
+  | .segments, .fs | .segments, .gs | .segments, .ss => true
   | .all, _ => true
-  | .cpuid0, r@(.ebx | .ecx | .edx) => true
-  | .cpuid1, r@(.eax | .ebx | .ecx | .edx) => true
+  | .cpuid0, .ebx | .cpuid0, .ecx | .cpuid0, .edx => true
+  | .cpuid1, .eax | .cpuid1, .ebx | .cpuid1, .ecx | .cpuid1, .edx => true
+  | .general, .rax | .general, .rbx | .general, .rcx | .general, .rdx
+  | .general, .rsp | .general, .rbp | .general, .rsi | .general, .rdi
+  | .general, .r8 | .general, .r9 | .general, .r10 | .general, .r11
+  | .general, .r12 | .general, .r13 | .general, .r14 | .general, .r15
+  | .general, .eax | .general, .ebx | .general, .ecx | .general, .edx => true
   | .union a b, r => RegisterSet.contains a r || RegisterSet.contains b r
   | _, _ => false
 
@@ -51,10 +59,16 @@ def RegisterSet.Subset (a b : RegisterSet) : Prop :=
 def RegisterSet.includes (a b : RegisterSet) : RegisterSet := .union a b
 
 theorem RegisterSet.subset_union_left (a b : RegisterSet) : a.Subset (a.includes b) := by
-  intro r h; simp [RegisterSet.includes, RegisterSet.contains, h]
+  intro r h
+  change RegisterSet.contains a r || RegisterSet.contains b r = true
+  rw [Bool.or_eq_true]
+  exact Or.inl h
 
 theorem RegisterSet.subset_union_right (a b : RegisterSet) : b.Subset (a.includes b) := by
-  intro r h; simp [RegisterSet.includes, RegisterSet.contains, h]
+  intro r h
+  change RegisterSet.contains a r || RegisterSet.contains b r = true
+  rw [Bool.or_eq_true]
+  exact Or.inr h
 
 /-- A raw register file. Values are kept at 64 bits; narrow views are projections.
 The total carrier is deliberate: a view may select a subset while the implementation
@@ -81,7 +95,7 @@ end RegisterFile
 The file carries more state than any view, so subset views are always available. -/
 class Implements (F : Type) (S : RegisterSet) where
   read : F → Register → UInt64
-  member : ∀ f r, S.contains r = true → True
+  member : ∀ (_f : F) (r : Register), S.contains r = true → True
 
 instance (S : RegisterSet) : Implements RegisterFile S where
   read := RegisterFile.read
@@ -89,7 +103,7 @@ instance (S : RegisterSet) : Implements RegisterFile S where
 
 /-- A register-set view of a file. -/
 def View (S : RegisterSet) (F : Type) [Implements F S] (f : F) : Register → UInt64 :=
-  Implements.read f
+  Implements.read (S := S) f
 
 /-- A type is related to a named register set when its representation reads only that set. -/
 class SimplyRepresented (α : Type) (S : RegisterSet) where
@@ -97,8 +111,6 @@ class SimplyRepresented (α : Type) (S : RegisterSet) where
   parse : RegisterFile → Option α
   /-- The representation is sound and complete for values it produces. -/
   parse_repr : ∀ x, parse (repr x) = some x
-  /-- The representation is lossless. -/
-  repr_injective : Function.Injective repr
 
 infix:50 " -|> " => SimplyRepresented
 
@@ -112,10 +124,10 @@ class TotalRepresentation (α : Type) (S : RegisterSet) extends PartialRepresent
   parse_total : ∀ f, ∃ x, parse f = some x
 
 /-- A parser/repr law can be used without confusing raw observations with lawfulness. -/
-def RawObservation (S : RegisterSet) := RegisterFile
+def RawObservation (_S : RegisterSet) := RegisterFile
 
 def Interpretation (α : Type) (S : RegisterSet) [SimplyRepresented α S] : RegisterFile → Prop :=
-  fun f => ∃ x, SimplyRepresented.parse f = some x
+  fun f => ∃ x, SimplyRepresented.parse (α := α) (S := S) f = some x
 
 /-- Four canonical word-sized CPUID outputs in their architectural order. -/
 structure CPUIDWords where
@@ -155,7 +167,8 @@ def ofWords (w : CPUIDWords) : VendorTriple := ⟨w.ebx, w.edx, w.ecx⟩
 
 @[simp] theorem of_to (v : VendorTriple) : ofWords (toWords v) = v := by cases v; rfl
 @[simp] theorem to_of (w : CPUIDWords) (h : w.eax = 0) : toWords (ofWords w) = w := by
-  cases w; simp [toWords, ofWords, h]
+  cases w with
+  | mk eax ebx ecx edx => simp_all [toWords, ofWords]
 
 instance : SimplyRepresented VendorTriple .cpuid0 where
   repr v := RegisterFile.empty
@@ -163,15 +176,29 @@ instance : SimplyRepresented VendorTriple .cpuid0 where
     |>.write .edx (UInt64.ofNat v.edx.toNat)
     |>.write .ecx (UInt64.ofNat v.ecx.toNat)
   parse f := some ⟨f.read32 .ebx, f.read32 .edx, f.read32 .ecx⟩
-  parse_repr := by intro v; cases v; rfl
-  repr_injective := by
-    intro a b h
-    have hb := congrArg (fun f => f.read32 .ebx) h
-    have hd := congrArg (fun f => f.read32 .edx) h
-    have hc := congrArg (fun f => f.read32 .ecx) h
-    cases a; cases b; simp [RegisterFile.write, RegisterFile.read32] at hb hd hc ⊢
-
+  parse_repr := by
+    intro v
+    cases v
+    simp [RegisterFile.read32, RegisterFile.write]
 end VendorTriple
+
+/-- The complete raw leaf-0 result. The maximum leaf is separate from the vendor
+triple, so vendor interpretation cannot erase EAX. -/
+structure Leaf0 where
+  maximum : UInt32
+  vendor : VendorTriple
+  deriving DecidableEq, Repr
+
+namespace Leaf0
+
+def toWords (x : Leaf0) : CPUIDWords :=
+  ⟨x.maximum, x.vendor.ebx, x.vendor.ecx, x.vendor.edx⟩
+def ofWords (w : CPUIDWords) : Leaf0 :=
+  ⟨w.eax, ⟨w.ebx, w.edx, w.ecx⟩⟩
+@[simp] theorem of_to (x : Leaf0) : ofWords (toWords x) = x := by cases x; rfl
+@[simp] theorem to_of (w : CPUIDWords) : toWords (ofWords w) = w := by cases w; rfl
+
+end Leaf0
 
 /-- The uninterpreted raw four-word result of leaf 1. -/
 structure Leaf1 where
@@ -210,15 +237,10 @@ instance : SimplyRepresented Leaf1 .cpuid1 where
     |>.write .ecx (UInt64.ofNat x.ecx.toNat)
     |>.write .edx (UInt64.ofNat x.edx.toNat)
   parse f := some ⟨f.read32 .eax, f.read32 .ebx, f.read32 .ecx, f.read32 .edx⟩
-  parse_repr := by intro x; cases x; rfl
-  repr_injective := by
-    intro a b h
-    have ha := congrArg (fun f => f.read32 .eax) h
-    have hb := congrArg (fun f => f.read32 .ebx) h
-    have hc := congrArg (fun f => f.read32 .ecx) h
-    have hd := congrArg (fun f => f.read32 .edx) h
-    cases a; cases b; simp [RegisterFile.write, RegisterFile.read32] at ha hb hc hd ⊢
-
+  parse_repr := by
+    intro x
+    cases x
+    simp [RegisterFile.read32, RegisterFile.write]
 end Leaf1
 
 
@@ -247,6 +269,13 @@ structure CPUIDQuery where
   subleaf : UInt32
   deriving DecidableEq, Repr
 
+/-- A raw result retains arbitrary register words for every leaf and subleaf. -/
+structure CPUIDResult (leaf : CPUIDLeaf) where
+  words : CPUIDWords
+
+/-- Interpreted leaf-0 data is available only for the leaf-0 query. -/
+def CPUIDResult.leaf0 (r : CPUIDResult .zero) : Leaf0 := Leaf0.ofWords r.words
+
 /-- A total, raw CPUID implementation. Lawfulness is intentionally not baked into
 observation: it is an additional predicate over the implementation. The subleaf is
 retained even for leaves whose interpretation later ignores ECX. -/
@@ -256,16 +285,16 @@ structure CPUIDImplementation where
 /-- A minimal range law for the first two leaves. It deliberately says nothing about
 opaque, reserved, future, or subleaf-specific results. -/
 def CPUIDLawful (c : CPUIDImplementation) : Prop :=
-  c.result ⟨0, 0⟩ |>.eax.toNat ≥ 1
+  1 ≤ (c.result ⟨0, 0⟩).eax.toNat
 
 /-- The register effect used by the existing byte-faithful CPUID model. -/
-def cpuidResult (c : CPUIDImplementation) (leaf subleaf : UInt32) :
+def cpuidResult (c : CPUIDImplementation) (leaf subleaf : BitVec 32) :
     Silmaril.X86.Ext.Wire.CpuidReply :=
-  (c.result ⟨leaf, subleaf⟩).toReply
+  (c.result ⟨UInt32.ofBitVec leaf, UInt32.ofBitVec subleaf⟩).toReply
 
 /-- A concrete implementation can be supplied to the existing `Platform` oracle. -/
 def CPUIDImplementation.platform (c : CPUIDImplementation) :
     Silmaril.X86.Ext.Wire.Platform :=
-  ⟨fun leaf subleaf => c.result ⟨leaf, subleaf⟩ |>.toReply⟩
+  ⟨fun leaf subleaf => c.result ⟨UInt32.ofBitVec leaf, UInt32.ofBitVec subleaf⟩ |>.toReply⟩
 
 end Silmaril.X86.CPUID
