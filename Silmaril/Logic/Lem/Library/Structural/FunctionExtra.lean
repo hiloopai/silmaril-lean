@@ -56,6 +56,15 @@ theorem missing (δ : TyEnv 1) (p : (δ 0).carrier → Bool) :
     (ref h t ht).apply δ p = Maybe.pack h (fun _ => δ 0) none ↔ ¬ ∃! x, p x = true := by
   rw [equation]; exact Description.missing h δ p
 
+theorem empty (δ : TyEnv 1) :
+    (ref h t ht).apply δ (fun _ => false) = Maybe.pack h (fun _ => δ 0) none :=
+  (missing h t ht δ _).2 fun ⟨_, e, _⟩ => Bool.false_ne_true e
+
+theorem multiple (δ : TyEnv 1) (p : (δ 0).carrier → Bool) (x y : (δ 0).carrier)
+    (hx : p x = true) (hy : p y = true) (ne : x ≠ y) :
+    (ref h t ht).apply δ p = Maybe.pack h (fun _ => δ 0) none :=
+  (missing h t ht δ p).2 fun ⟨_, _, un⟩ => ne ((un x hx).trans (un y hy).symm)
+
 open Isabelle.HOL.Native
 open HOLLight (Carrier Eval)
 universe u
