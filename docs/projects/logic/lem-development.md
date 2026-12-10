@@ -270,6 +270,29 @@ the unique solution over each admitted import with the executable
 old consequences even for open imports. The default pinned policy
 still requires the designated preceding runtime.
 
+The [ranked tail-call checker](lem-recursion.md#a-changing-accumulator-and-a-quotient)
+uses the designated division and guard. Changing an import can invalidate
+that rank. For any group, the opt-in primitive relation
+[`totalSolutions`](../../../Silmaril/Logic/Lem/Development/Recursive/Total.lean)
+requires totality of the least partial graph at every type assignment
+and satisfaction of the equations by the actual table.
+`totalSolutions_image` gives the exact reduct image. Each admitted old
+interpretation with total evaluation has one expansion, given by
+`Group.extend`. Every other interpretation has none.
+
+For a checked tail call,
+[`Origin.totalEmbedding`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Coverage.lean)
+applies this relation at the named installation.
+`Origin.total_surjective_iff` tests coverage by existence of a natural
+rank at every assignment in each admitted old interpretation.
+Under that condition `total_bijective` gives unique expansion and
+`Embedding.conservative` reflects consequences over the old vocabulary.
+When the old contract admits the preceding runtime, `total_runtime`
+supplies a model witnessing consistency even without full coverage.
+`total_portable` recovers the least solution and three target witnesses
+from any admitted later model. This uses the existing development rooms.
+Further installation obligations can narrow the composite reduct image.
+
 The reified clause equations use the generated builtins. To recover
 the equations of the [original source bodies](../../../Silmaril/Logic/Lem/Recursion/Source/Defs.lean)
 from `q.defines`, the old data symbols must have their standard meanings.

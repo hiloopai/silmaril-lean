@@ -64,7 +64,8 @@ private def patternApp (atom : P Pattern) : P Pattern := do
     return ← finish head.span.start (.app id (← many patternStart atom))
   return head
 
-private def patternP : Nat → Bool → P Pattern
+/-- Pattern parser with explicit nesting fuel. The flag selects atomic patterns. -/
+def patternP : Nat → Bool → P Pattern
   | 0, _ => exhausted
   | n+1, atomic => fun s =>
     let atom := patternAtom (patternP n false) (patternP n true)

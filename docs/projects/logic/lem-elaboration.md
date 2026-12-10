@@ -366,6 +366,23 @@ enabled by importing the linker.
 
 ### Checked declarations and metadata
 
+A declaration hook can inspect [`s.sourceFile`, `s.block` and
+`s.remaining`][scope]. File checking sets these from the actual file,
+including during `linkAfter`. Nested modules start a new block and the
+parent resumes after the module. Every declaration advances the position
+once, including inactive declarations. Standalone scopes need not have
+an input file.
+
+Use the head and next element of `s.remaining` for adjacency. A
+preparation pass could have seen different text with identical spans.
+Given membership of an installation job in a completed build,
+[`Build.install_site`][laws] recovers the input file and a lexical
+`BlockIn` derivation. The block splits into a consumed prefix and
+`s.remaining`, whose head is the full job declaration including its
+span. The tail is checked from the post-installation scope and its jobs
+belong to the build. This distinguishes even duplicate occurrences in
+a supplied AST. A hook must still justify the semantics of any override.
+
 The [declaration example][jobs] checks a Boolean inline binding using a
 composed expression checker. It imports the result, adds an alternate
 spelling, shadows the original unqualified name and evaluates the saved

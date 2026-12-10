@@ -49,10 +49,10 @@ def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun n
     some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
   hook ns ps go ls Γ e hint
 
-def check (signed := false) : Check (Body v.world.frag ⟨0,a⟩) := do
+def check (signed := false) (ns := visible signed) : Check (Body v.world.frag ⟨0,a⟩) := do
   let some (_, rhs) := bindingRhs b | reject b.body.span "expected a function binding"
   let hook := if Recursion.Source.name b == "resizeBitSeq" then resizeHint v.hook else v.hook
-  let u ← checkBodyWith 80 v.world hook (visible signed) (plain a) rhs
+  let u ← checkBodyWith 80 v.world hook ns (plain a) rhs
   return u.term
 
 def eval {a : Ty 0} (u : Body v.world.frag ⟨0,a⟩) : @Val 0 (Scalar.types base) empty a :=
@@ -88,6 +88,7 @@ theorem specialize_eq {D : TypeModel} {a : Ty 0} (f : (δ : TyEnv 0) → @Val 0 
 def update (w : World) (N : @Model w.types w.frag) (h : N = w.runtime) : World :=
   letI := w.types
   {w with runtime := N, bodyAt := h.symm ▸ w.bodyAt, inlineAt := h.symm ▸ w.inlineAt,
+          observe := h.symm ▸ w.observe,
           dataLaw := by rw [h]; exact w.dataLaw,
           listsLaw := by rw [h]; exact w.listsLaw,
           basis := fun r hr => ⟨(w.basis r hr).hom, by rw [h]; exact (w.basis r hr).agrees⟩}

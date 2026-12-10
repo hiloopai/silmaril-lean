@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Directives.Elaborate
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Thms
+public import Silmaril.Logic.Lem.Recursion.Ranked.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Check
@@ -65,21 +66,23 @@ def Standard (w : Elaboration.Frame) : Prop :=
   @Model.reduct w.types _ _ w.lists w.runtime = @Lists.model w.types
 
 /-- Distinguish least-graph groups from closed definitions of curried
-functions. Both rules require the original source equations. -/
+functions. All rules require the original source equations. -/
 def Declares (target : Surface.Target) (w : World) (s : Scope)
     (d : Surface.Decl) (p : Publication) (v : Elaboration.Frame) : Prop :=
   GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v ∨
-    Spine.Ordered.Declares target w s d p v
+    Spine.Ordered.Declares target w s d p v ∨ Ranked.Declares target w s d p v
 
 /-- Definitionally exclude unrelated declarations for composed policies. -/
 def Step (target : Surface.Target) (w : Elaboration.Frame) (s : Scope) (d : Surface.Decl)
     (p : Publication) (v : Elaboration.Frame) (cs : List (Elaboration.DeclPremise w.frag)) : Prop :=
   match d.val with
-  | .value (.recursive ..) => Spine.Step target w s d p v cs ∨ Spine.Ordered.Step target w s d p v cs
+  | .value (.recursive ..) => Spine.Step target w s d p v cs ∨ Spine.Ordered.Step target w s d p v cs ∨
+    Ranked.Step target w s d p v cs
   | _ => False
 
 theorem step_iff {t w s d p v cs ts bs} (eq : d.val = .value (.recursive ts bs)) :
-    Step t w s d p v cs ↔ Spine.Step t w s d p v cs ∨ Spine.Ordered.Step t w s d p v cs := by
+    Step t w s d p v cs ↔ Spine.Step t w s d p v cs ∨ Spine.Ordered.Step t w s d p v cs ∨
+      Ranked.Step t w s d p v cs := by
   unfold Step
   rw [eq]
 
@@ -120,7 +123,7 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
-/-- Select a closed definition for a singleton with type parameters,
+/-- Select the premise-bearing rules for a singleton with type parameters,
 extra arguments or patterns on the heads of a list. -/
 def curried (s : Scope) (b : Binding) : Bool :=
   (b.head matches .function _ (_ :: _ :: _)) ||
@@ -176,15 +179,18 @@ def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t
       | .value (.recursive ts [b]) =>
         if !(curried s b) then none else some <|
           if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
-            if Spine.Ordered.handles b then
+            if b.body.val matches .ite .. then
+              Ranked.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
+                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr h)))
+            else if Spine.Ordered.handles b then
               (Spine.Ordered.lowerWith w s go b).bind fun x =>
                 let ⟨u, implements⟩ := x.plan.code.body x.compiled
                 let f := Elaboration.Extension.add w _ x.plan.sig.scheme u x.plan.fresh
                 let cs := x.plan.code.premises
                 have step : Spine.Ordered.Step t w.frame s d p (x.plan.output u) cs :=
                   ⟨ts, b, x.plan, u, src, ok.1, ok.2, rfl, ⟨x.compiled⟩, implements, rfl⟩
-                .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inr step)))
-                  x.children)
+                .ok (Elaboration.Installation.step f hr cs
+                  (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inr (.inl step)))) x.children)
             else
               (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
                 let u := q.body w.data w.lists

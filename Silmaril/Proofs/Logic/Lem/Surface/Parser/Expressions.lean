@@ -120,11 +120,11 @@ private theorem binders_sound {full : P Expr} (hf : Sound ts full (Full ts)) :
   apply some_series _ _ h
   · intro k
     obtain ⟨b,hb,_⟩ := nameStart_run ts k
-    simp only [run_bind_ok hb, run_bind_ok atSym_run]
+    simp only [binderTest,run_bind_ok hb, run_bind_ok atSym_run]
     exact ⟨_,rfl⟩
   · intro k x v hh
     obtain ⟨b,hb,_⟩ := nameStart_run ts k
-    rw [run_bind_ok hb] at hh
+    rw [binderItem,run_bind_ok hb] at hh
     split at hh
     · obtain ⟨_,_,hn,hh⟩ := step (fun _ _ _ => name_sound) hh
       cases hh
@@ -186,7 +186,7 @@ private theorem rightExpr_sound {full : P Expr}
 
 private theorem arms_sound {full : P Expr} (hf : Sound ts full (Full ts)) :
     Sound ts (arms full) (fun i xs k => ∃ j r, Branches ts i xs j ∧ At ts j (.sym "end") r ∧ k = j+1) := by
-  have hp : Sound ts (do let p ← pat; expect "->"; return (p, ← full)) (Branch ts) := by
+  have hp : Sound ts (armItem full) (Branch ts) := by
     intro i x u h
     obtain ⟨_,_,hp,h⟩ := step patStep h
     obtain ⟨ha,h⟩ := expectedStep h
@@ -203,7 +203,7 @@ private theorem arms_sound {full : P Expr} (hf : Sound ts full (Full ts)) :
   exact ⟨rfl,_,r,.arms (by cases a <;> simp_all) hx hxs,hr,rfl⟩
 
 private theorem doBind_sound {full : P Expr} (hf : Sound ts full (Full ts)) :
-    Sound ts (do let p ← pat; expect "<-"; let e ← full; expect ";"; return (p,e)) (DoBind ts) := by
+    Sound ts (doItem full) (DoBind ts) := by
   intro i x u h
   obtain ⟨_,_,hp,h⟩ := step patStep h
   obtain ⟨ha,h⟩ := expectedStep h

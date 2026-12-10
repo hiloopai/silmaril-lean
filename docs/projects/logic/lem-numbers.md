@@ -68,6 +68,44 @@ imports remain obligations and introduce no semantic symbols.
   bodies to modular conversion. `signedWord`, `wordDivision` and
   `toNum_eq` give the signed view, unsigned division and decimal equations.
 
+## Signed conversion and word division
+
+[Division.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Thms.lean)
+compares dividing the words and then taking the signed view with
+dividing the two signed integers. Let `x` and `y` be the signed values
+at width `w ≥ 2`. The table gives necessary and sufficient conditions
+for agreement in each profile.
+
+| Divisor | Quotients agree | Remainders agree |
+| --- | --- | --- |
+| Positive | `x ≥ 0` or `y = 1` | `x ≥ 0` or `y` divides `2^w` |
+| Negative | `x = 0` or `x = y` | `x = 0` or `x = y` |
+| Zero | Integer quotient at zero is 0 | Integer remainder at zero is `x` |
+
+For a positive divisor above one the unsigned quotient fits in the
+nonnegative half of the word. A negative dividend therefore changes
+the sign of the result. The corresponding dividend representatives
+differ by `2^w`, which explains the divisibility condition for the
+remainder. A negative divisor occupies the upper half of the unsigned
+range, so the word quotient is zero or one. The remainder theorem
+also holds for widths below two.
+
+[Division.Examples](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Examples.lean)
+checks both routes in the same Lem client. It uses the original
+class and both instances for 32-bit `div` and 64-bit `mod`.
+For −1 and 2 the quotients are 2147483647 and −1. Both remainders
+are 1. Changing the divisor to 3 gives remainders 0 and 2.
+The equations hold for arbitrary HOL4 zero-divisor choices.
+
+[Division.Literals](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Literals.lean)
+checks `(~4294967297) div 2` at `int32`. The magnitude wraps to
+1 before negation. `high_eq` gives 2147483647. Two named assertions
+test whether the result is positive or negative. `hol4_iff` and
+`isabelle_iff` establish the first and refute the second in the
+development's target rooms for either profile and any HOL4 name supply.
+The native prover tests also check the underlying word equations at
+every width and the overflowing numeral example at 32 bits.
+
 ## Signed decimal strings
 
 [Decimal.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean)
@@ -96,12 +134,20 @@ at that input and result type is unspecified.
 - [Extra](../../../Silmaril/Logic/Lem/Library/Numbers/Extra.lean)
   proves these comparisons with the actual imported HOL4
   `naturalOfString` symbol and the scalar `failwith` interpretation.
-  The signed formulas and recursive helper are specifications only.
-  The adapter installs no substitute for any of those source bodies.
+  The adapter installs no substitute for the ordinary source bodies.
 - The same import exposes `Extra.division_iff` for the two names
   ending in `_t`. It proves the division equation and divisor-signed
   bounds for a nonzero divisor. `remF_eq` identifies the two remainder
   functions everywhere. `at_zero` recovers the profile parameters.
+
+[Decimal.Source](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Source.lean)
+links the original digit branches in both profiles and the original
+HOL4 signed body with the String constructors and pattern registration.
+`Digits.equation` proves that the imported function is `ofChar 0`
+on every byte. The zero is Scalar's integer point. `HOL4.equation`
+proves the whole signed conversion formula on every byte string.
+`HOL4.fixed_iff` compares the imported parser with Isabelle's formula
+for an arbitrary failure value.
 
 The replay also proves the signed formulas for the generated
 [HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
@@ -260,6 +306,8 @@ These are model choices.
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
@@ -269,7 +317,7 @@ printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
 the four unmapped Isabelle declarations. It compares the kernel
-examples' rational, real, word power and HOL4 Num_extra declarations against the original
+examples' rational, real, word power, division and HOL4 Num_extra declarations against the original
 source spans.
 `Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
 and 16 Num_extra nodes on each target. These counts include nodes
@@ -279,14 +327,20 @@ constructor. They check actual availability of the four Num_extra
 specifications. Deliberately false assertions distinguish unsigned
 division, floor division and a selected inverse of zero.
 
-The complete import closures currently stop at the empty
-`Basic_classes.defaultCompare` representations in the standard policy.
-Adding `Elaboration.Unavailable.adapter` advances both targets to
-structural equality, which requires full predicate quantification. A smaller Num_extra
-replay reaches unsupported character patterns. The signed string
-parser, recursive powers, full ordering instances, mathematical
-reals in the standard policy and upstream assertions remain outside
-the executable replay.
+A second standard replay uses the digit cases, the HOL4 signed
+parser, the original string pattern registration and the imported
+failure function. It checks all 256 bytes, both upstream signed
+examples, empty and malformed strings and a large integer. It also
+compares the two kernel excerpts with their pinned source spans.
+The String excerpt opens only List. The standard replay retains
+its actual imports.
+
+Full structural equality in Basic_classes requires predicate
+quantification. The helper in Num_extra puts the cons case first.
+The executable signed replay leaves out this recursive function,
+the Isabelle body which calls it and the two equality assertions.
+The recursive powers, full ordering instances, mathematical reals
+and upstream assertions also remain outside the executable Num replay.
 
 ### Native prover checks
 

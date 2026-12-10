@@ -1,11 +1,13 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Coverage
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Thms
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
@@ -36,8 +38,9 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
   | .types ds => (∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c) →
     (s.path = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile a.size) x = none) →
     Datatype.Adapter.Declaration a.groups w s d p v
-  | .directive (.termRep ..) => match cs with
-    | none => p.metadata ≠ [] ∧ a.Printer w s d p
+  | .directive (.termRep _ _ _ _ rhs) => match cs with
+    | none => (p.metadata ≠ [] ∧ a.Printer w s d p) ∨
+        (p.metadata = [] ∧ rhs = .undefined ∧ Unavailable.Effect t s d.val p)
     | some xs => p.metadata = [] ∧ Directives.Linker.Installs t w s d p v xs
   | .relations .. => Indreln.Source.Adapter.Justified t w s d p v
   | .value (.plain ..) => p.families ≠ [] →
@@ -58,7 +61,7 @@ private theorem lib (h : (Library.Adapter.rules t a.types).declaration w s d p v
     owner a w s d p v none := by
   have orig := h
   cases h.2 <;> try trivial
-  case representation => exact ⟨List.cons_ne_nil _ _, .inl orig.2⟩
+  case representation => exact .inl ⟨List.cons_ne_nil _ _, .inl orig.2⟩
   case opaqueType decl => exact fun ex => (ex _ _ rfl decl).elim
   case symbol =>
     cases ‹Library.Adapter.Origin ..› with
@@ -161,15 +164,15 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
       rw [ordinary path] at found
       cases found
     · obtain ⟨_, _, _, _, _, _, rfl, _⟩ := site
-      exact List.cons_ne_nil _ _
+      exact .inl (List.cons_ne_nil _ _)
 
 private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     owner a w s d p v none := by
-  change ((a.numbers.rules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
+  change ((a.numberRules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
     Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∨
     a.sourceRules.declaration w s d p v at h
-  rw [a.external_iff] at h
-  rcases h with ((arith | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rw [a.external_iff, Prepared.numberRules, numbersAt_rules] at h
+  rcases h with ((arith | (absent | missing) | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -180,14 +183,21 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         exact .inr orig
     | opaqueType _ name => exact (List.not_mem_nil name).elim
     | imports => trivial
+  · have orig := absent.1
+    cases d; cases absent.1 with
+    | spec => exact fun ne => (ne rfl).elim
+    | confirm => exact .inr ⟨rfl, rfl, orig⟩
+    | «alias» => trivial
+  · cases d; cases missing.1
+    exact fun ne => (ne rfl).elim
   · have orig := sites.1
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
-    | termPrinter => exact ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inl orig)))))⟩
+    | termPrinter => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inl orig)))))⟩
     | typePrinter | warning => trivial
   · have orig := basic
     cases d; cases basic.2 with
-    | printer => exact ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inl orig.2)))⟩
+    | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inl orig.2)))⟩
     | unavailable spec _ => cases spec; exact fun ne => (ne rfl).elim
     | value spec _ _ =>
       cases spec with
@@ -203,7 +213,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig := coll
     cases coll with
     | imports | mapType => trivial
-    | printer => exact ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr orig)))))⟩
+    | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr orig)))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
       | spec _ _ key _ _ _ _ =>
@@ -219,7 +229,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     cases d; cases ls.2.1 with
     | imports | stringType | patterns => trivial
     | missing => exact fun ne => (ne rfl).elim
-    | rep => exact ⟨List.cons_ne_nil _ _, .inr (.inl rep)⟩
+    | rep => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inl rep)⟩
   · exact recurs r
   · have orig : Datatype.Adapter.Declaration a.groups w s d p v := dt
     obtain ⟨_, _, _, e, _⟩ := dt
@@ -258,6 +268,16 @@ private theorem dispatch (a : Prepared t)
     (h : a.rules.declaration w s d p v ∨ ∃ cs, a.rules.declarationStep w s d p v cs) :
     ∃ cs, owner a w s d p v cs :=
   h.elim (fun law => ⟨_, direct a law⟩) (fun ⟨_, law⟩ => ⟨_, step a law⟩)
+
+public theorem basic (a : Prepared t) {l x y ty} (scope : s.path = ["Basic_classes"]) :
+    Library.Basic.Governed a.rules s ⟨l, .spec x y ty⟩ Library.Basic.structuralSite := by
+  intro _ _ h
+  obtain ⟨_, law⟩ := dispatch a h
+  have diff : ∀ x ∈ Library.Basic.structuralSite.values, s.key x ≠ Recursion.Spine.Cons.key := by
+    simp [Scope.key, scope, Recursion.Spine.Cons.key]
+  have spec := law (List.cons_ne_nil _ _) diff
+  rw [specRule, scope] at spec
+  exact spec
 
 public theorem spec (a : Prepared t) {l x y ty} {e : Library.Adapter.Symbol} (key : s.key e.name = e.key) :
     Library.Adapter.Governed a.rules a.types s ⟨l, .spec x y ty⟩ e.publication := by
@@ -391,16 +411,19 @@ public theorem printer {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
   obtain ⟨mem, foreign⟩ := List.mem_filter.mp job
   obtain ⟨w, _, first, tail, cs, rule, _⟩ := installed d (d.development.installed mem)
   cases cs with
-  | none => exact ⟨w, ⟨first.comp tail⟩, rule.2⟩
+  | none =>
+    rcases rule with ⟨_, law⟩ | ⟨empty, _⟩
+    · exact ⟨w, ⟨first.comp tail⟩, law⟩
+    · simp [foreignSite, empty] at foreign
   | some _ => simp [foreignSite, rule.1] at foreign
 
 public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
-    (certified : pub.metadata = []) :
+    (defined : rep ≠ .undefined) (certified : pub.metadata = []) :
     Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
   obtain ⟨w, _, first, tail, cs, rule, checked⟩ := installed d (d.development.installed job)
   cases cs with
-  | none => exact (rule.1 certified).elim
+  | none => exact rule.elim (fun h => (h.1 certified).elim) (fun h => (defined h.2.1).elim)
   | some children => exact Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail
 
 public theorem types {ss} (d : Linked t ss) {k ds}
@@ -429,8 +452,44 @@ public theorem instanceDef (a : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed a.rules (.instanceDef flag q c arg ds) :=
   ⟨fun _ _ _ _ _ h => direct a h, fun _ _ _ _ _ _ h => step a h⟩
 
-public theorem continues {ss more} {d : Linked t ss} {next : Linked t (ss ++ more)}
-    (ok : Standard.linkAfter d more = .ok next) : Development.Continues d.development next.development := by
+public theorem filesSeparated {fs p b full rr} (ok : linkFiles t fs full rr = .ok ⟨p, b⟩) : b.separated := by
+  unfold linkFiles at ok
+  cases hp : prepare t fs full rr with
+  | error => rw [hp] at ok; cases ok
+  | ok q =>
+    rw [hp] at ok
+    cases hb : linkFilesWith q.rules q.types q.hooks fs with
+    | error => simp [bind, Except.bind, hb] at ok
+    | ok v =>
+      simp only [bind, Except.bind, hb] at ok
+      cases Except.ok.inj ok
+      exact Elaboration.linkAfter_separated hb
+
+public theorem sourcesSeparated {ss full rr} {d : Linked t ss}
+    (ok : Standard.linkSources t ss full rr = .ok d) : d.development.separated := by
+  unfold Standard.linkSources at ok
+  split at ok
+  · cases ok
+  · rename_i fs _
+    cases h : linkFiles t fs full rr with
+    | error => rw [h] at ok; cases ok
+    | ok batch =>
+      cases batch
+      rw [h] at ok
+      cases Except.ok.inj ok
+      exact filesSeparated h
+
+public theorem startSeparated {ss} {p : Prepared t} {d : Linked t ss}
+    (ok : p.start ss = .ok d) : d.development.separated := by
+  unfold Prepared.start at ok
+  cases h : linkSourcesWith p.rules p.types p.hooks ss <;> rw [h] at ok
+  · cases ok
+  · cases Except.ok.inj ok
+    exact linkSourcesWith_separated h
+
+public theorem after {ss more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : Standard.linkAfter d more = .ok next) :
+    Development.Continues d.development next.development ∧ next.development.separated := by
   unfold Standard.linkAfter at ok
   split at ok
   · cases ok
@@ -440,6 +499,6 @@ public theorem continues {ss more} {d : Linked t ss} {next : Linked t (ss ++ mor
     | ok suffix =>
       rw [h] at ok
       cases Except.ok.inj ok
-      exact Development.linkAfter_continues h
+      exact ⟨Development.linkAfter_continues h, Elaboration.linkAfter_separated h⟩
 
 end Silmaril.Logic.Lem.Standard.Proofs

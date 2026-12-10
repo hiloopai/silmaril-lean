@@ -40,6 +40,94 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
+### A changing accumulator and a quotient
+
+Consider the pinned [`stringFromNatHelper` and `stringFromNaturalHelper`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string_extra.lem#L40-L67).
+The first takes `nat`, the second the distinct nominal type `Num.natural`.
+On the prepared scalar carriers both represent unbounded natural numbers.
+
+```text
+val stringFromNatHelper : nat -> list char -> list char
+let rec stringFromNatHelper n acc =
+  if n = 0 then
+    acc
+  else
+    stringFromNatHelper (n / 10) (chr (n mod 10 + 48) :: acc)
+```
+
+Use `Standard.linkSources` with the required definitions and instances in scope.
+The [regression](../../../Silmaril/Logic/Lem/Recursion/Ranked/Tests.lean)
+runs the unchanged helper blocks under both selections. It supplies small
+executable dictionaries, including equality by two order comparisons.
+It also exercises division by two with a Boolean accumulator. These are
+finite source checks. They do not verify the complete upstream imports,
+the compiler or the backend printer text.
+
+The [source rule](../../../Silmaril/Logic/Lem/Recursion/Ranked/Source.lean)
+requires a fresh monomorphic signature, two distinct unannotated parameters,
+an outer conditional and a saturated, unqualified self call in the else arm.
+The active policy checks the guard, return expression, next key and update
+in the original two-parameter scope. Only the guard and key must be
+independent of the accumulator. In the demand group the recursive call
+returns a function, to which the update is applied.
+
+The [checker](../../../Silmaril/Logic/Lem/Recursion/Ranked/Check.lean)
+requires the next key to apply a closed binary operator to the first
+parameter and a closed divisor. It [follows saved definitions](../../../Silmaril/Logic/Lem/Recursion/Ranked/Inspect.lean)
+for up to four rounds, checking symbol identities, beta reduction and
+first-field projections. The numeric basis certifies the actual operator
+and input carrier. Unknown symbols, mismatched methods and unrecognized
+dictionary shapes fail closed. The checker evaluates the divisor and
+guard at zero in the designated runtime. The divisor must exceed one
+and zero must stop. On every other input that takes the recursive branch,
+`Nat.div_lt_self` proves descent. A termination directive supplies none
+of this evidence.
+
+* [`Arms.valid_iff`, `equations` and `unique`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Thms.lean)
+  identify the group equations with the curried equation and construct
+  the unique expansion from a rank. The general
+  [`quotientRank`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Quotient.lean)
+  permits a varying divisor and a representation map into `Nat`.
+* [`Origin.forms` and `defines`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Targets.lean)
+  recover formation of the original conditional and its value when the
+  data operations are standard. `Source.standard_targets` includes
+  `RankedRealizedAt` at the final runtime reduct. The HOL4 witness uses
+  a separated type library and injective constant naming.
+* For changed imports use `Development.solutions` on the group.
+  `Origin.portable` transports its equations along a later history.
+  `Origin.expansion` gives uniqueness and coverage for each admitted
+  old interpretation with a rank. The unchecked generic `World.model`
+  uses the distinguished point for this batch. Neither that placeholder
+  nor a table frozen at the original runtime guarantees the equation
+  after reinterpretation.
+* [`Arms.decimal`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Decimal.lean)
+  additionally requires stopping **exactly** at zero, returning the
+  represented accumulator there, division by ten and prepending
+  `Library.Strings.digit` on positive inputs. For any solution and
+  represented suffix it gives `digits n suffix`. At zero the result is
+  the suffix. For positive inputs [`digits_eq`](lem-strings.md) gives
+  `numToDecString n ++ suffix`. `digit_code` bounds the character
+  argument to 48 through 57. The wrapper handles zero separately.
+
+For a contract that also **requires termination after reinterpretation**,
+use [`Development.totalSolutions`](lem-development.md#recursive-installations).
+[`Arms.total_iff_rank`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Coverage.lean)
+proves that existence of a natural rank is exact for these groups.
+In the reverse construction the rank is the least successful call
+depth for the key. This semantic result makes no completeness claim
+for the bounded quotient checker.
+
+`Rank.pullback` transfers a rank along a map on keys. Every candidate
+call must map to a reference call with the corresponding next key.
+Early stopping is allowed. To compare values, `Arms.related` requires
+both equations, a rank on the reference side, matching guards and
+relations preserved by the selected base, key and accumulator operations.
+It compares only related arguments. In the
+[nominal example](../../../Silmaril/Logic/Lem/Recursion/Ranked/Examples.lean),
+a Boolean tag flips at each division. Projection to the number commutes
+with evaluation. Replacing division by ten with division by one instead
+admits infinitely many equation solutions and no terminating expansion.
+
 ### Monomorphic groups
 
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding
@@ -331,6 +419,37 @@ Lem emits `Hol_defn` and `function (sequential,domintros)` for
 two zips and the `splitAt` wrapper. These modes supply no evidence
 about termination or agreement on the error branches.
 
+The [literal zip proof][literalzip] replays the parser, the declaration
+checker and both Standard file links in Lean's kernel. `Zip.linked`
+identifies the exported value with `List.zip` at every pair of element
+types. The proof supplies `List.zip` as a solution of the original
+checked rows and uses uniqueness to identify the closed body.
+`Zip.targets_iff` characterizes the solutions in the small declaration
+frame with standard data, lists and the named constructor.
+`Zip.hol4_model` constructs a model for the **exported** symbol at
+every ground instance of a separated library with injective names.
+`Zip.isabelle` gives the encoded value of the same symbol from the
+Isabelle selection. These theorems concern the linked interpretation.
+The selected name `List.zip` in an external Isabelle installation
+still requires its own library contract.
+
+The [List_extra replay][literalextra] uses the same literal declarations
+in the executable regression and the kernel proof, with two signature
+imports. `ListExtra.targets_iff` fixes the data and list primitives,
+the constructor and the string literals in the small frame. It leaves
+the interpretation of the named `failwith` open. The unique solution
+uses the [existing library functions][extraeq] with the original UTF-8
+message at the result type. `zip_failure` describes the mismatched suffix.
+
+`ListExtra.linked_ok` and `linked` identify the three Standard exports
+for both selections. The proof uses the scalar adapter's realization
+of the imported `failwith`. Here `last []` returns the element type's
+distinguished point, `init` is `List.dropLast` and `zipSameLength`
+is `List.zip`. `hol4_model` realizes all three exports together under
+the same naming hypotheses as for zip. `isabelle` computes their
+encoded values. These choices do not establish external printer
+agreement on empty lists or mismatched lengths.
+
 ### Well-founded descent on user datatypes
 
 For a linked group use [`Nominal.order`][nominal] with a realization of the
@@ -559,7 +678,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
@@ -675,3 +794,5 @@ This replay inspects generated scripts without running either prover.
 [extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean
 [lastinit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L58-L81
 [reconstruct]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Reconstruct.lean
+[literalzip]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Zip/Thms.lean
+[literalextra]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/ListExtra/Thms.lean

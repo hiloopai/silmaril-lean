@@ -36,10 +36,12 @@ def checkFresh (go : Bodies w ns) (e : Surface.Expr) :
 /-- An alternative proof procedure may establish equations beyond beta
 conversion. A successful answer supplies the entire polymorphic equation
 for the actual body and canonical symbol in the designated model. -/
-abbrev Verifier :=
-  (w : World) → (k : Key) → (sig : Signature) → (c : w.frag.Const sig.scheme) →
+abbrev VerifierAt (w : World) :=
+  (k : Key) → (sig : Signature) → (c : w.frag.Const sig.scheme) →
   w.lookup k = some ⟨sig.scheme, c⟩ → (b : Body w.frag sig.scheme) →
   Option (PLift (@Term.value _ w.types _ _ w.runtime b = w.runtime _ c))
+
+abbrev Verifier := (w : World) → VerifierAt w
 
 structure Verified (w : World) (ns : Namespace) (k : Key) (e : Surface.Expr) where
   sig : Signature
@@ -50,7 +52,7 @@ structure Verified (w : World) (ns : Namespace) (k : Key) (e : Surface.Expr) whe
 
 /-- Reuse the linked scheme exactly, including unused parameters. Synthetic
 parameter names cannot bind type variables written in a replacement. -/
-def checkReplacement (verify : Verifier) (go : Bodies w ns) (k : Key)
+def checkReplacementAt (verify : VerifierAt w) (go : Bodies w ns) (k : Key)
     (count : Nat) (e : Surface.Expr) : Check (Verified w ns k e) :=
   match found : w.lookup k with
   | none => reject e.span "representation requires a preceding definition"
@@ -60,8 +62,12 @@ def checkReplacement (verify : Verifier) (go : Bodies w ns) (k : Key)
     let sym := hs.symm ▸ c
     have id : w.lookup k = some ⟨sig.scheme, sym⟩ := by cases hs; exact found
     let rhs ← checkAt go sig e
-    let some ⟨eq⟩ := verify w k sig sym id rhs.term
+    let some ⟨eq⟩ := verify k sig sym id rhs.term
       | reject e.span "no checked equation for target representation"
     return ⟨sig, rhs, sym, id, eq⟩
+
+def checkReplacement (verify : Verifier) (go : Bodies w ns) (k : Key)
+    (count : Nat) (e : Surface.Expr) : Check (Verified w ns k e) :=
+  checkReplacementAt (verify w) go k count e
 
 end Silmaril.Logic.Lem.Directives.Linker

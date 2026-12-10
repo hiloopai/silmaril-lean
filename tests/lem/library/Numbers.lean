@@ -10,6 +10,11 @@ import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+meta import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+
+import Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
+meta import Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 
 /-! # Replay the integer, word and rational specifications from the original source files -/
 
@@ -69,6 +74,20 @@ private def checkPower (f : Surface.File) (word : String) (files : List Surface.
     | _ => false
   unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
     reject default ("kernel replay differs from the original " ++ key ++ " declarations")
+
+private def checkDivision (f : Surface.File) (files : List Surface.File)
+    (classes types keys : List String) : Check Unit := do
+  let [checked, _] := files | reject default "missing division replay"
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => classes.contains x.val
+    | .types [x] => types.contains x.name.val
+    | .spec x .. => keys.contains x.val
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ =>
+      classes.contains cls.root.val && types.contains a.root.val
+    | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && keys.contains x.root.val
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default ("kernel replay differs from the original division declarations for " ++ reprStr keys)
 
 private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface.File) : Check Surface.File := do
   let C := (Rational.catalogue p z .unit).withFloatHeads
@@ -227,6 +246,45 @@ private def standard (t : Surface.Target) (num ext : Surface.File) : Check (Nat 
       reject default ("bad answers under the standard policy: " ++ reprStr result)
     return (f.decls.length, g.decls.length)
 
+-- The two kernel excerpts preserve every selected declaration except
+-- for the explicit narrowing of the String module's imports.
+private def checkExcerpt (originals excerpt : List Surface.File) : Check Unit := do
+  for f in excerpt do
+    let some original := originals.find? fun o => moduleName o == moduleName f
+      | reject default "missing original file for signed conversion"
+    let lines := original.decls.map (declarationText original)
+    for d in f.decls do
+      let s := declarationText f d
+      let full := if moduleName f == some "String" && s == "open import List"
+                  then "open import Bool Basic_classes List" else s
+      unless lines.contains full do reject d.span ("unexpected signed conversion declaration: " ++ s)
+
+private def keep (f : Surface.File) (lines : List Nat) :=
+  { f with decls := f.decls.filter fun d => lines.contains d.span.start.line }
+
+private def signedReplay (t : Surface.Target) (num extra err bool classes lists strings : Surface.File) :
+    Check Nat := do
+  let str := keep strings [11,50,52,53,59,61,62,116,118,124,125,127,128,133,134,140,141,144]
+  let ls := keep lists [34,228,229,233,235,241,242,244,246]
+  -- Leave out the recursive helper, its consumer and the equality claims.
+  let missing := [43,45,50,52,62,63] ++ if t == .hol then [] else [22,24,25,57]
+  let ext := {extra with decls := extra.decls.filter fun d => !missing.contains d.span.start.line}
+  let fs := [bool, keep classes [5,7,22], executableSlice t num, err, ls, str, ext]
+  (Standard.linkFiles t fs).bind fun ⟨p, result⟩ => do
+    let rt := result.world.runtimeAt (result.files.extension.types_eq.trans p.scalars.eq_types.symm)
+    let path := fun x => Surface.Path.mk ⟨default, "Num_extra"⟩ [⟨default, x⟩]
+    let digit ← result.exported (path "integerOfChar") (.arr Library.Scalar.char Library.Scalar.integer)
+    let f : UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt digit.term Fin.elim0
+    for n in List.range 256 do
+      unless f n.toUInt8 == Decimal.ofChar 0 n.toUInt8 do reject default "wrong integerOfChar"
+    if t == .hol then
+      let signed ← result.exported (path "integerOfString") (.arr Library.Scalar.string Library.Scalar.integer)
+      let g : List UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt signed.term Fin.elim0
+      for text in ["", "-", "--4", "4096", "-4096", "f?A1", "-f?A1", "12345678901234567890123456789"] do
+        let bytes := text.toUTF8.data.toList
+        unless g bytes == Decimal.hol bytes do reject default "wrong signed conversion"
+    return ext.decls.length
+
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
   let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
@@ -237,10 +295,23 @@ public def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a pinned Lem checkout")
   let num ← source path "num.lem" "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22"
   let ext ← source path "num_extra.lem" "ceae0f3ab2d04641c9b97ca276328f33c0774e71c6db63f4f2fea82519ea1c89"
+  let err ← source path "assert_extra.lem" "8754afc0467bbafd3130e58a32ec41613f9cd5353791cc58bcacbbfd5e79e428"
+  let bool ← source path "bool.lem" "f24f9e77794238ec8c37323348810fdb1c5e6aa87a9131e8f5912320af7e35db"
+  let classes ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
+  let lists ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
+  let strings ← source path "string.lem" "e2fa8c6695b2e9c6f1190a39ae164d76a7a2cd39fffeff7d74bc0866b3483319"
+  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val] do
+    IO.ofExcept ((checkExcerpt [num, ext, err, lists, strings] fs).mapError toString)
   IO.ofExcept ((checkReal num).mapError toString)
   IO.ofExcept ((checkRational num).mapError toString)
   IO.ofExcept ((checkPower num "int32" Powers.Examples.files32.val).mapError toString)
   IO.ofExcept ((checkPower num "int64" Powers.Examples.files64.val).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Examples.files32.val ["NumIntegerDivision"]
+    ["integer", "int32"] ["int32Div", "integerDiv", "integerFromInt32"]).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Examples.files64.val ["NumRemainder"]
+    ["integer", "int64"] ["int64Mod", "integerMod", "integerFromInt64"]).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Literals.files.val ["Numeral", "NumNegate", "NumIntegerDivision"]
+    ["int32"] ["int32FromNumeral", "int32Less", "int32Negate", "int32Div"]).mapError toString)
   let run (p : Profile) (z : p.choice Rat) (n : Nat) := do
     let installed ← IO.ofExcept ((audit p z num ext).mapError toString)
     unless installed == n do throw (IO.userError "catalogue size changed")
@@ -250,3 +321,5 @@ public def main (args : List String) : IO Unit := do
   for t in [Surface.Target.hol, .isabelle] do
     let count ← IO.ofExcept ((standard t num ext).mapError toString)
     IO.println s!"{repr t} checked {count.1} Num and {count.2} Num_extra declarations with the standard linker"
+    let n ← IO.ofExcept ((signedReplay t num ext err bool classes lists strings).mapError toString)
+    IO.println s!"{repr t} replayed {n} Num_extra nodes with the original digit cases"

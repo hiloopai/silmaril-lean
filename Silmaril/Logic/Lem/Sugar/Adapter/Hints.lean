@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Defs
+import Silmaril.Logic.Lem.Classes.Adapter.Publication
 
 /-! # Monotype hints for collections, quantifiers and do blocks -/
 
@@ -94,6 +95,17 @@ private def pattern (w : World) (ns : Namespace) (ps outer : List String) (p : S
   | _ => none
 termination_by sizeOf p
 
+/-- A reserved overload may relate two otherwise unknown inputs. Recover
+its public scheme only at the resolved key with the installed dictionary
+scheme. Instance selection remains the ordinary child checker's job. -/
+private def overloadedHint (w : World) (ns : Namespace) (ls : List String)
+    (p : Surface.Path) : Option Scheme := do
+  guard (ls.finIdxOf? p.root.val).isNone
+  let key := (← (ns.resolve p.root.span (Elaboration.components p)).toOption).val
+  let md := (← ns.moduleAt (Elaboration.components p).dropLast).val
+  let t ← w.rules.map (·.target)
+  return (← Classes.Adapter.publicQualification t ns md key (← w.lookup key).1).plain
+
 /-- Allocate one slot per binder before traversing any right-hand side.
 Domains see earlier names; inner names never escape the query. -/
 private def queryScope (w : World) (ns : Namespace) (ps : List String)
@@ -132,6 +144,13 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       let next := here {acc with next := acc.next + 2} f (some a)
       here next x (some (.var acc.next))
     | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
+    | ⟨_, .letIn b body⟩ =>
+      match Elaboration.bindingRhs b with
+      | none => acc
+      | some (x, rhs) =>
+        let a := Inference.Mono.var acc.next
+        let s : Search ps.length := ⟨ls, Γ, here {acc with next := acc.next + 1} rhs (some a)⟩
+        (expr (s.bind x a) body hint).acc
     | ⟨_, .quant _ bs body⟩ =>
       let s : Search ps.length := ⟨ls, Γ, acc⟩
       let s := (hint.map fun v => s.equate v (rigid .bool)).getD s
@@ -162,7 +181,13 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
         ⟨acc.next + 1, eqs ++ acc.equations⟩
     | _ =>
       match Elaboration.resolveExpr w ns 256 ls src with
-      | none => acc
+      | none =>
+        match src.val, hint with
+        | .ident p, some a =>
+          match overloadedHint w ns ls p with
+          | none => acc
+          | some sig => ⟨acc.next + sig.arity, (a, Inference.instantiate sig acc.next) :: acc.equations⟩
+        | _, _ => acc
       | some u =>
         let g := Inference.generate Γ acc.next u.val
         let eqs := hint.toList.map fun v => (v, g.type)
@@ -173,6 +198,18 @@ def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
     (src : Surface.Expr) : Option (Ty ps.length) := do
   guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
   let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
+  determined ((← Inference.solve acc.equations) 0)
+
+/-- For a local collection, infer a whole monotype from its uses. Slot
+zero belongs to the outer let. The initializer sees only the old scope. -/
+def localHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (b : Surface.Binding Surface.Expr) (body : Surface.Expr) (ty : Option (Ty ps.length)) :
+    Option (Ty ps.length) := do
+  let (x, rhs) ← Elaboration.bindingRhs b
+  guard (rhs.val matches .set _ | .list _ | .comprehension ..)
+  guard (ns.constructorAt [x.val]).isNone
+  let e : Surface.Expr := ⟨body.span, .letIn b body⟩
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 0} e (ty.map rigid)
   determined ((← Inference.solve acc.equations) 0)
 
 /-- Each domain or action sees the previous scope. Uses in the body,
