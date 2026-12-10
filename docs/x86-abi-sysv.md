@@ -220,9 +220,14 @@ exercise `inputs`, `outputs`, `locations` and overlap tests.
 | `.stackPointer`, `.instructionPointer`, `.link` | `.address` selects RSP, RIP or the incoming eight-byte return link. |
 
 `dataRole` is `.address` for an ordinary top-level pointer and `.value`
-otherwise. A pointer's `.pointee` has unresolved memory and an empty
-register set. This entails no load or permission to write. Records are
-queried as whole by-value objects. Use the native layout and masked
+otherwise. For a whole-object `.pointee` query, `Ty.containsPointer`
+inspects record members, array element types and every union arm.
+It uses the declared type even for an empty array or an inactive arm.
+If a pointer occurs, memory is unresolved and the register set is empty.
+`target_overlap_unknown` rules out a negative overlap answer in that case.
+This entails no load or permission to write. A pointer-free object has
+an exact empty target footprint. The separate `.sret` field still identifies
+the result buffer. Records are queried as whole by-value objects. Use the native layout and masked
 slices for member offsets and padding. `vaLocations` reports the callee's
 save-area or overflow reads separately from call-boundary inputs.
 

@@ -38,6 +38,21 @@ mutual
     deriving Repr, BEq
 end
 
+mutual
+  /-- Conservative type query, including all union arms and array element
+  types. No active-arm witness or memory observation is needed. -/
+  def Ty.containsPointer : Ty → Bool
+    | .pointer => true
+    | .array elem _ => elem.containsPointer
+    | .record _ _ fields => fields.containsPointer
+    | .scalar _ | .complex _ | .vector _ => false
+
+  def Members.containsPointer : Members → Bool
+    | .nil => false
+    | .member t rest => t.containsPointer || rest.containsPointer
+    | .bits _ _ _ _ rest => rest.containsPointer
+end
+
 def Members.ofList : List Ty → Members := List.foldr Members.member .nil
 
 def Ty.struct (fields : List Ty) (style : RecordStyle := {}) : Ty :=

@@ -14,6 +14,12 @@ open Silmaril.Machine.SystemV.Abi.Ffi (Call)
 
 /-! ## Bounded slices -/
 
+/-- Even a pointer nested in a by-value object prevents a negative
+answer about overlap with any candidate target. -/
+theorem target_overlap_unknown (t : Ty) (has : t.containsPointer = true) (b : ByteRange) :
+    (target t).overlapsMem b = none := by
+  simp [target, has, Footprint.overlapsMem, Ranges.test, Ranges.unknown]
+
 theorem memory_known (rs : List Range) (b : ByteRange) :
     b ∈ (slices rs).memory.known ↔
       ∃ r ∈ rs, ∃ addr, r.source = .memory addr ∧ ByteRange.mk? addr r.bytes = some b :=

@@ -88,10 +88,10 @@ def dataRole : Ty → Role
   | .pointer => .address
   | _ => .value
 
-/-- An ordinary pointer specifies no target access. A client asking about
-its target gets unresolved memory and no register locations. -/
+/-- Whole-object pointee queries include all nested pointer types. The ABI
+leaves their targets unspecified, with no register locations or loads. -/
 def target (t : Ty) : Locations :=
-  match t with | .pointer => ⟨.empty, .unknown⟩ | _ => .empty
+  if t.containsPointer then ⟨.empty, .unknown⟩ else .empty
 
 def argument (allocations : List Allocation) (i : Nat) : Locations :=
   match allocations[i]? with
