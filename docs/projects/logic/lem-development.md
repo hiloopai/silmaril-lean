@@ -121,6 +121,43 @@ and a structural proof `q.checked`. Apply `checked_admitted q.group
 q.checked` to its admitted imports. The group certificate also supplies
 the totality premise in `recursive_expansion`.
 
+## Continuing a development
+
+For two checked batches `a` and `b` with matching interfaces,
+[`named_append`](../../../Silmaril/Logic/Lem/Development/Continuation/Thms.lean)
+describes lookup in `a.append b`. An old match returns the same assertion
+renamed through `b.files.extension.hom`. A missing key falls through to
+`b`. For native values, `append_value_eq` compares two successful public
+lookups with the same canonical key and scheme, even through different
+re-exports. The equality holds at every type assignment.
+
+With a common import contract and installation policy, `appendEmbedding`
+maps into the development of **both** batches. Satisfaction commutes with
+reduct. To reflect old consequences under an open contract, use
+`append_surjective` with `Covers` on the suffix, then
+`Embedding.conservative`. If each old model has a unique expansion through
+the suffix, `append_bijective` transfers that result to the appended build.
+
+`linkAfter_append` recovers the actual suffix of a successful
+`Elaboration.linkAfter`. For the pinned contract, `linkAfter_continues`
+gives a single embedding that preserves every old named assertion and
+has bijective reduct. `Continues.trans` composes successive continuations.
+`Continues.claim` produces a native witness at the old key, and
+`Continues.native_iff` compares two given witnesses. The
+[three-file example](../../../Silmaril/Logic/Lem/Development/Examples/Continuation.lean)
+adds a definition, retains a proof and a refutation from the previous
+client, then uses `native_target_iff` to transfer both to the restricted
+HOL room. Any corridor covering the pinned model suffices.
+
+These results apply to combined adapter policies. A union admits rules
+from either component. To attribute a source job to a particular
+component, check its specific premises. For instance,
+[`Recursion.Source.declaredIn`](../../../Silmaril/Logic/Lem/Recursion/Source.lean)
+requires an active source occurrence and `Governed` for that node.
+Every direct or premise-bearing declaration rule accepting the node must
+imply the recursion policy there. Inclusion of the recursion rules in
+the union alone gives only the forward inclusion.
+
 ## Targets and proof assumptions
 
 [`Target.lower`](../../../Silmaril/Logic/Lem/Development/Targets/Defs.lean)
@@ -171,7 +208,7 @@ registered at the open example.
 ## Reproduce and interpret the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.LogicGraph.Consequence.Coverage.Defs'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.Logic.Lem.Development.Examples.Continuation +Silmaril.LogicGraph.Consequence.Coverage.Defs'
 ```
 
 These semantic statements concern successfully linked Core terms with the

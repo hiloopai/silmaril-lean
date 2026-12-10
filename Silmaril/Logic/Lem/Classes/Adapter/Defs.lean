@@ -13,6 +13,29 @@ restricts factory search without changing the order of the remaining entries. -/
 def inventory (notes : List Note) (ns : Namespace) : Inventory :=
   (notes.foldr (fun n info => info.add n) ({} : Inventory)).visible ns
 
+/-- Recheck a qualified installation job with updated choices. Pass the
+inventory visible at the intended cutoff and the original job scope.
+The latter fixes source name resolution even after a later open. -/
+def Retranslated (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl)
+    (out : Backend.Declaration w.frag) : Prop :=
+  ∃ x rhs ps, binding d.val = some (x, rhs) ∧ replacement s d.val = none ∧
+    info.original s (s.key x.val) = some (ps, out.1) ∧
+    Defines w info.context s.visible rhs (some (ps, out.1)) out
+
+def retranslate (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl) (fuel := 512) :
+    Elaboration.Check {out // Retranslated w info s d out} :=
+  match hb : binding d.val, hr : replacement s d.val with
+  | some (x, rhs), none =>
+    match hs : info.original s (s.key x.val) with
+    | none => reject d.span "missing original qualified binding"
+    | some (ps, q) => do
+      let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel
+      have eq : q = out.1 := by
+        obtain ⟨_, _, _, _, _, _, ha, _⟩ := ho
+        exact ha.1
+      return ⟨out, x, rhs, ps, hb, hr, eq ▸ hs, eq ▸ ho⟩
+  | _, _ => reject d.span "expected an original value declaration"
+
 /-- The projection names the class summand of a combined policy. It
 must recover every class note that the same embedding writes. -/
 inductive ExpressionRule :
