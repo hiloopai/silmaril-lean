@@ -20,7 +20,7 @@ private theorem fold_bound (bytes : List UInt8) (acc : Nat) :
         simp only [List.length_cons, Nat.pow_succ, ← Nat.mul_assoc, Nat.mul_comm (256 ^ tail.length) 256]
         exact Nat.mul_le_mul_right _ (by omega)
 
-private theorem readArg_bound {ai amount : Nat} {bytes rest : List UInt8}
+theorem readArg_bound {ai amount : Nat} {bytes rest : List UInt8}
     (read : readArg ai bytes = some (amount, rest)) :
     amount < 2 ^ 64 ∧ (24 ≤ ai → amount < 256 ^ (if ai = 24 then 1 else aiWidth ai)) := by
   unfold readArg at read
