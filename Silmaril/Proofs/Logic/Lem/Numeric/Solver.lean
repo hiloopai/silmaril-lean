@@ -67,12 +67,97 @@ private theorem poly_nonneg (ν : Assignment k) (p : Poly) (h : nonneg p) :
     obtain ⟨hz, hp⟩ := Bool.and_eq_true_iff.mp h
     exact Int.add_nonneg (Int.mul_nonneg (of_decide_eq_true hz) (mon_nonneg ν m)) (ih hp)
 
+private theorem gap_eval (ν : Assignment k) (a b : NumExpr k) :
+    (gap a b).denote (ctx ν) = (b.eval ν : Int) - a.eval ν := by
+  rw [gap, Expr.denote_toPoly]
+  change (reflect b).denote (ctx ν) - (reflect a).denote (ctx ν) = _
+  rw [eval_reflect, eval_reflect]
+
 private theorem direct (ν : Assignment k) {a b : NumExpr k} (h : nonneg (gap a b)) :
     a.eval ν ≤ b.eval ν := by
   have e := poly_nonneg ν _ h
-  rw [gap, Expr.denote_toPoly] at e
-  change 0 ≤ (reflect b).denote (ctx ν) - (reflect a).denote (ctx ν) at e
-  rw [eval_reflect, eval_reflect] at e
+  rw [gap_eval] at e
+  omega
+
+private theorem row_nonneg (ν : Assignment k) {cs : List (Constraint k)} (ok : Satisfies cs ν)
+    {mode r} (h : r ∈ cs.flatMap (rows mode)) : 0 ≤ r.denote (ctx ν) := by
+  obtain ⟨c, hc, hr⟩ := List.mem_flatMap.mp h
+  have bound := ok c hc
+  cases c with
+  | le a b =>
+    cases mode <;> simp [rows] at hr
+    subst r
+    rw [gap_eval]
+    change a.eval ν ≤ b.eval ν at bound
+    omega
+  | eq a b =>
+    change a.eval ν = b.eval ν at bound
+    simp only [rows, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl <;> rw [gap_eval, bound] <;> omega
+
+/-- Isolate the queue discipline from the arithmetic invariant. -/
+private theorem reached {rs : List Poly} {P : Residual → Prop}
+    (step : ∀ p term r q, P p → r ∈ rs → p.cancel? term r = some q → P q)
+    {fuel seen todo v} (all : ∀ p ∈ todo, P p)
+    (h : Residual.search rs fuel seen todo = some v) : nonneg v.poly ∧ P v := by
+  induction fuel generalizing seen todo with
+  | zero => cases todo <;> contradiction
+  | succ fuel ih =>
+    cases todo with
+    | nil => contradiction
+    | cons p ps =>
+      obtain ⟨hp, rest⟩ := List.forall_mem_cons.mp all
+      simp only [Residual.search] at h
+      split at h
+      · cases Option.some.inj h
+        exact ⟨by assumption, hp⟩
+      split at h
+      · exact ih rest h
+      apply ih _ h
+      intro q mem
+      rcases List.mem_append.mp (List.mem_of_mem_take mem) with old | child
+      · exact rest _ old
+      split at child
+      · contradiction
+      obtain ⟨r, hr, hq⟩ := List.mem_filterMap.mp child
+      exact step _ _ _ _ hp hr hq
+
+/-- The scale stays positive and the remainder is bounded above by
+that multiple of the original gap on every admitted assignment. -/
+private def Bounded (cs : List (Constraint k)) (a b : NumExpr k) (p : Residual) : Prop :=
+  0 < p.scale ∧ ∀ ν, Satisfies cs ν →
+    p.poly.denote (ctx ν) ≤ (p.scale : Int) * ((b.eval ν : Int) - a.eval ν)
+
+private theorem cancel_bound {cs : List (Constraint k)} {a b : NumExpr k} {mode : Bool}
+    (p : Residual) (term : Mon × Nat) (r : Poly) (q : Residual) (hp : Bounded cs a b p)
+    (hr : r ∈ cs.flatMap (rows mode)) (h : p.cancel? term r = some q) : Bounded cs a b q := by
+  unfold Residual.cancel? at h
+  dsimp only at h
+  generalize (-Residual.coefficient term.1 r).toNat = c at h
+  generalize c / c.gcd term.2 = s at h
+  generalize term.2 / c.gcd term.2 = t at h
+  split at h <;> try contradiction
+  rename_i pos
+  cases Option.some.inj h
+  refine ⟨Nat.mul_pos pos hp.1, fun ν ok => ?_⟩
+  have lower := Int.mul_nonneg (Int.natCast_nonneg t) (row_nonneg ν ok hr)
+  have upper := Int.mul_le_mul_of_nonneg_left (hp.2 ν ok) (Int.natCast_nonneg s)
+  simp only [Poly.denote_combine, Poly.denote_mulConst, Int.natCast_mul]
+  change (s : Int) * p.poly.denote (ctx ν) + -(t : Int) * r.denote (ctx ν) ≤ _
+  rw [Int.neg_mul, Int.mul_assoc]
+  omega
+
+theorem remainder?_sound {cs : List (Constraint k)} {a b : NumExpr k} {mode fuel p}
+    (h : remainder? cs a b mode fuel = some p) :
+    0 < p.scale ∧ nonneg p.poly ∧ Entails cs (.le a b) := by
+  have initial : Bounded cs a b ⟨gap a b, 1⟩ := by
+    exact ⟨Nat.zero_lt_succ _, fun ν _ => by simp [gap_eval]⟩
+  obtain ⟨hn, pos, upper⟩ := reached (cancel_bound (a := a) (b := b))
+    (List.forall_mem_singleton.mpr initial) h
+  refine ⟨pos, hn, fun ν ok => ?_⟩
+  have h := Int.le_trans (poly_nonneg ν _ hn) (upper ν ok)
+  have := Int.nonneg_of_mul_nonneg_right h (by omega)
+  change a.eval ν ≤ b.eval ν
   omega
 
 private theorem bound (ν : Assignment k) {a b u v : NumExpr k}
@@ -83,6 +168,10 @@ private theorem bound (ν : Assignment k) {a b u v : NumExpr k}
 
 private theorem le_sound {cs : List (Constraint k)} {a b : NumExpr k}
     (h : le cs a b) : Entails cs (.le a b) := by
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  case inr =>
+    obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (Bool.and_eq_true_iff.mp h).2
+    exact (remainder?_sound hp).2.2
   intro ν ok
   rcases Bool.or_eq_true_iff.mp h with h | h
   · exact direct ν h
@@ -102,6 +191,19 @@ theorem sound {cs : List (Constraint k)} {c : Constraint k}
   | eq _ _ =>
     obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.mp h
     exact fun ν ok => Nat.le_antisymm (le_sound ha ν ok) (le_sound hb ν ok)
+
+theorem width?_sound {cs : List (Constraint k)} {a b w : NumExpr k} {hint : Option (NumExpr k)}
+    (h : width? cs a b hint = some w) : Entails cs (.eq (.add a w) b) := by
+  apply sound
+  cases hint with
+  | some e => simp [width?] at h; rw [← h.2]; exact h.1
+  | none =>
+    simp only [width?] at h
+    split at h
+    · cases Option.some.inj h; assumption
+    cases q : remainder? cs a b true <;> simp [q] at h
+    rw [← h.2]
+    exact h.1
 
 theorem compatible_sound {cs : List (Constraint k)} {a b : Ty n k}
     (h : compatible cs a b) (ν : Assignment k) (ok : Satisfies cs ν) :

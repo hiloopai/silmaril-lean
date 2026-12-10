@@ -13,6 +13,13 @@ open Core (NumExpr)
 
 variable {n k l : Nat} {cs : List (Constraint k)}
 
+/-- At any search budget, a nonnegative remainder certifies the
+original inequality on every assignment satisfying the premises. -/
+theorem remainder?_sound {a b : NumExpr k} {mode fuel p}
+    (h : remainder? cs a b mode fuel = some p) :
+    0 < p.scale ∧ nonneg p.poly ∧ Entails cs (.le a b) :=
+  Proofs.remainder?_sound h
+
 theorem sound {c : Constraint k} (h : proves cs c) : Entails cs c :=
   Proofs.sound h
 
@@ -33,10 +40,8 @@ theorem compatible_sound {a b : Ty n k} (h : compatible cs a b)
   Proofs.compatible_sound h ν ok
 
 theorem width?_sound {a b w : NumExpr k} {hint : Option (NumExpr k)}
-    (h : width? cs a b hint = some w) : Entails cs (.eq (.add a w) b) := by
-  simp [width?] at h
-  rw [← h.2]
-  exact sound h.1
+    (h : width? cs a b hint = some w) : Entails cs (.eq (.add a w) b) :=
+  Proofs.width?_sound h
 
 theorem width?_unique {a b w : NumExpr k} {hint : Option (NumExpr k)}
     (h : width? cs a b hint = some w) (ν : Assignment k) (ok : Satisfies cs ν) (v : Nat) :

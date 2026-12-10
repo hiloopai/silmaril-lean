@@ -161,6 +161,35 @@ private def target : Core.NumExpr 1 := .add (.lit 3) (.mul (.var 0) (.lit 4))
 #guard (Solver.solve? (l := 1) (k := 0) [] [(.mul (.var 0) (.var 0), .lit 4)]).isNone
 #guard (Solver.solve? (l := 1) (k := 0) [] [(.mul (.var 0) (.var 0), .lit 4), (.var 0, .lit 2)]).isSome
 
+namespace Combined
+open Solver
+
+private def i : Core.NumExpr 3 := .var 0
+private def n : Core.NumExpr 3 := .var 1
+private def w : Core.NumExpr 3 := .var 2
+private def double (a : Core.NumExpr 3) := Core.NumExpr.mul (.lit 2) a
+private def splitWith (tail : Core.NumExpr 3) : List (Constraint 3) :=
+  [.eq (double w) (.add (double i) tail), .le (.lit 1) n]
+private def ranges := splitWith (double n)
+
+#guard (remainder? ranges (.add i (.lit 1)) w).map (·.scale) == some 2
+#guard (remainder? ranges (.add i (.lit 1)) w true).isNone
+#guard (remainder? ranges (.add i (.lit 1)) w false 1).isNone
+#guard ((width? ranges i w).map fun s => s.eval (fun j => [2,3,5].get j)) == some 3
+#guard (width? ranges i w (some (.lit 3))).isNone
+-- The width would be half of n. Dropping a fractional coefficient
+-- must fail the check of the original equation.
+#guard (width? (splitWith n) i w).isNone
+#guard !(proves ranges (.le w i))
+#guard !(proves [.le w i, .le i w] (.le (.add i (.lit 1)) w))
+#guard proves [.le (.add (.mul i n) (.lit 1)) w] (.le (double (.add (.mul i n) (.lit 1))) (double w))
+
+set_option maxRecDepth 6000 in
+example : Satisfies ranges (fun j => [2,3,5].get j) ∧ Entails ranges (.le (.add i (.lit 1)) w) :=
+  ⟨by decide +kernel, sound (by decide +kernel)⟩
+
+end Combined
+
 -- Ordinary Core identities can also be instantiated at open sizes.
 private def cond : Global F 0 ([] : List (Constraint 1)) :=
   Global.ofEntry ⟨_, .inl Core.Data.Sym.cond⟩ (fun _ => .vector .bit (.var 0))
