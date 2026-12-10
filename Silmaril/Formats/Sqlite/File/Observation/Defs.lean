@@ -7,8 +7,8 @@ public import Mathlib.CategoryTheory.Category.Basic
 /-!
 # Observable finite byte implementations for SQLite page validation
 
-This module is a small standalone seam for in-kernel SQLite validation while the
-production `File.Page` / `View` / `Image` and tree-backend APIs are still moving.
+This module is a small standalone seam for observation/transport facts around the
+production `File.View.Ops` / `Page.Ops` / `Image.Ops` APIs.
 
 An object is an implementation with only two observations: finite logical length and an
 optional byte lookup.  The laws say lookups are total exactly inside the logical length and
@@ -23,145 +23,6 @@ other backends use observational equality or explicit canonicality hypotheses.
 
 @[expose] public section
 
-namespace Silmaril.Formats.Sqlite.File
-
-open Silmaril.Formats
-
-universe u v w
-
-namespace View
-
-/-- Operations for a byte view.  `sub?` returns the same view type so slicing can stay shared,
-materialized, or canonicalized by the implementation. -/
-class Ops (V : Type u) where
-  extent : V → Nat
-  byte? : V → Nat → Option UInt8
-  sub? : V → Nat → Nat → Option V
-
-/-- Laws for byte views: exact successful slices, exact out-of-bounds failure, byte-offset lookup
-through slices, and dense in-bounds byte observations. -/
-class LawfulOps (V : Type u) [ops : Ops V] : Prop where
-  byte?_in : ∀ v i, i < ops.extent v → ∃ b, ops.byte? v i = some b
-  byte?_out : ∀ v i, ops.extent v ≤ i → ops.byte? v i = none
-  sub?_in : ∀ v offset count, offset + count ≤ ops.extent v →
-    ∃ part, ops.sub? v offset count = some part
-  sub?_out : ∀ v offset count, ¬ offset + count ≤ ops.extent v →
-    ops.sub? v offset count = none
-  sub?_extent : ∀ {v offset count part}, ops.sub? v offset count = some part →
-    ops.extent part = count
-  sub?_byte? : ∀ {v offset count part}, ops.sub? v offset count = some part →
-    ∀ i, i < count → ops.byte? part i = ops.byte? v (offset + i)
-
-/-- A view morphism preserves exactly the byte observation and extent. -/
-@[ext] structure Hom (V : Type u) (W : Type v) [opsV : Ops V] [opsW : Ops W] where
-  map : V → W
-  extent_eq : ∀ view, opsW.extent (map view) = opsV.extent view
-  byte_eq : ∀ view i, opsW.byte? (map view) i = opsV.byte? view i
-
-variable {V : Type u} [Ops V]
-
-/-- Big-endian bounded read derived from `byte?`. -/
-def readBE? (view : V) (offset width : Nat) : Option Nat :=
-  (List.range width).foldlM (fun acc i => do
-    pure (acc * 256 + (← Ops.byte? view (offset + i)).toNat)) 0
-
-/-- Little-endian bounded read derived from `byte?`. -/
-def readLE? (view : V) (offset width : Nat) : Option Nat :=
-  (List.range width).foldlM (fun acc i => do
-    pure (acc + (← Ops.byte? view (offset + i)).toNat * 256^i)) 0
-
-end View
-
-namespace Page
-
-/-- Operations for a storage page with a view. -/
-class Ops (P : Type u) (V : outParam (Type v)) [View.Ops V] where
-  size : P → Nat
-  view : P → V
-
-/-- The page view has the page's advertised size. -/
-class LawfulOps (P : Type u) (V : outParam (Type v)) [viewOps : View.Ops V]
-    [pageOps : Ops P V] : Prop where
-  view_extent : ∀ p, viewOps.extent (pageOps.view p : V) = pageOps.size p
-
-end Page
-
-namespace Image
-
-/-- Operations for a SQLite database image: page numbers are 1-based. -/
-class Ops (I : Type u) (P : outParam (Type v)) (V : outParam (Type w))
-    [View.Ops V] [Page.Ops P V] where
-  pageSize : I → Nat
-  reservedBytes : I → Nat
-  pageCount : I → Nat
-  page? : I → Nat → Option P
-
-/-- Domain and extent laws for SQLite images. -/
-class LawfulOps (I : Type u) (P : outParam (Type v)) (V : outParam (Type w))
-    [View.Ops V] [pageOps : Page.Ops P V] [imageOps : Ops I P V] : Prop where
-  reserved_le_pageSize : ∀ image, imageOps.reservedBytes image ≤ imageOps.pageSize image
-  page?_in : ∀ image number, 0 < number → number ≤ imageOps.pageCount image →
-    ∃ page, imageOps.page? image number = some page
-  page?_zero : ∀ image, imageOps.page? image 0 = none
-  page?_out : ∀ image number, imageOps.pageCount image < number → imageOps.page? image number = none
-  page?_domain : ∀ {image number page}, imageOps.page? image number = some page →
-    0 < number ∧ number ≤ imageOps.pageCount image
-  page?_size : ∀ {image number page}, imageOps.page? image number = some page →
-    pageOps.size page = imageOps.pageSize image
-
-end Image
-
-namespace Header
-
-/-- Read the SQLite database header through any lawful byte view. -/
-def read? {V : Type u} [View.Ops V] (source : V) : Option Header := do
-  if View.Ops.extent source < 100 then none else do
-    if !(List.range 16).all (fun i => View.Ops.byte? source i == headerMagic[i]?) then none else do
-      let encoded ← View.readBE? source 16 2
-      let pageSize := if encoded == 1 then 65536 else encoded
-      let writeVersion ← View.readBE? source 18 1
-      let readVersion ← View.readBE? source 19 1
-      let reserved ← View.readBE? source 20 1
-      if !validPageSize pageSize || writeVersion == 0 ||
-          !(readVersion == 1 || readVersion == 2) || pageSize - reserved < 480 then none else do
-        if (← View.readBE? source 21 1) != 64 || (← View.readBE? source 22 1) != 32 ||
-            (← View.readBE? source 23 1) != 32 then none else do
-          if !(List.range 20).all (fun i => View.Ops.byte? source (72+i) == some 0) then none else do
-            let schemaFormat ← View.readBE? source 44 4
-            let encoding ← TextEncoding.ofNat? (← View.readBE? source 56 4)
-            let largestRoot ← View.readBE? source 52 4
-            let incremental ← View.readBE? source 64 4
-            if schemaFormat > 4 || (encoding == .unspecified && schemaFormat != 0) ||
-                (largestRoot == 0 && incremental != 0) then none else do
-              pure {
-                pageSize := pageSize, writeVersion := writeVersion, readVersion := readVersion, reserved := reserved,
-                changeCounter := (← View.readBE? source 24 4), rawPageCount := (← View.readBE? source 28 4),
-                freelistTrunk := (← View.readBE? source 32 4), freelistCount := (← View.readBE? source 36 4),
-                schemaCookie := (← View.readBE? source 40 4), schemaFormat := schemaFormat,
-                cacheSize := signed 4 (← View.readBE? source 48 4), largestRoot := largestRoot,
-                encoding := encoding,
-                userVersion := (← View.readBE? source 60 4), incrementalVacuum := incremental != 0,
-                applicationId := (← View.readBE? source 68 4), versionValidFor := (← View.readBE? source 92 4),
-                sqliteVersion := (← View.readBE? source 96 4) }
-
-end Header
-
-instance : View.Ops Bytes where
-  extent := Bytes.length
-  byte? bytes i := bytes.toList[i]?
-  sub? bytes offset count := bytes.slice? offset (some (offset + count))
-
-instance : View.Ops View where
-  extent view := view.length
-  byte? := View.get?
-  sub? := View.sub?
-
-instance {n : Nat} : Page.Ops (Silmaril.KBytesPage n) Bytes where
-  size _ := n
-  view page := Bytes.ofList (Silmaril.PageLike.toList page)
-
-end Silmaril.Formats.Sqlite.File
-
 namespace Silmaril.Formats.Sqlite.File.Observation
 
 open CategoryTheory
@@ -169,6 +30,13 @@ open Silmaril.Formats
 open Silmaril.Formats.Sqlite.File
 
 universe u v
+
+/-- A morphism between production `File.View.Ops` views: exactly preservation of extent and every
+byte observation.  This is observation theory over the #10338 API, not a replacement view API. -/
+@[ext] structure ViewHom (V : Type u) (W : Type v) [opsV : View.Ops V] [opsW : View.Ops W] where
+  map : V → W
+  extent_eq : ∀ view, opsW.extent (map view) = opsV.extent view
+  byte_eq : ∀ view i, opsW.byte? (map view) i = opsV.byte? view i
 
 /-- A finite byte-observable implementation.
 
@@ -189,8 +57,8 @@ def ofViewOps (V : Type u) [View.Ops V] [View.LawfulOps V] : ObservableBytes whe
   Carrier := V
   logicalLen := View.Ops.extent
   byte? := View.Ops.byte?
-  byte?_in := View.LawfulOps.byte?_in
-  byte?_out := View.LawfulOps.byte?_out
+  byte?_in := View.LawfulOps.byte?_inBounds
+  byte?_out := View.LawfulOps.byte?_outOfBounds
 
 /-- Morphisms preserve exactly the finite byte observation. -/
 @[ext] structure Hom (A B : ObservableBytes.{u}) where

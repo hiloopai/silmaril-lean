@@ -15,50 +15,46 @@ observational quotient).
 
 public section
 
-namespace Silmaril.Formats.Sqlite.File
-
-namespace View
-
-/-- Big-endian reads transport across view morphisms. -/
-theorem readBE?_hom {V W : Type} [View.Ops V] [View.Ops W]
-    (f : View.Hom V W) (view : V) (offset width : Nat) :
-    View.readBE? (f.map view) offset width = View.readBE? view offset width := by
-  simp [View.readBE?, f.byte_eq]
-
-/-- Little-endian reads transport across view morphisms. -/
-theorem readLE?_hom {V W : Type} [View.Ops V] [View.Ops W]
-    (f : View.Hom V W) (view : V) (offset width : Nat) :
-    View.readLE? (f.map view) offset width = View.readLE? view offset width := by
-  simp [View.readLE?, f.byte_eq]
-
-end View
-
-namespace Page
-
-instance {n : Nat} : Page.LawfulOps (Silmaril.KBytesPage n) Bytes where
-  view_extent page := by
-    change (Bytes.ofList (Silmaril.PageLike.toList page)).length = n
-    simp [Bytes.length_ofList, Silmaril.PageLike.length_toList]
-
-end Page
-
-namespace Header
-
-/-- SQLite header decoding is independent of the view implementation under an observation-preserving
-view morphism. -/
-theorem read?_hom {V W : Type} [View.Ops V] [View.Ops W]
-    (f : View.Hom V W) (view : V) :
-    Header.read? (f.map view) = Header.read? view := by
-  simp [Header.read?, View.readBE?, f.extent_eq, f.byte_eq]
-
-end Header
-
-end Silmaril.Formats.Sqlite.File
-
 namespace Silmaril.Formats.Sqlite.File.Observation
 
 open CategoryTheory
 open Silmaril.Formats
+open Silmaril.Formats.Sqlite.File
+
+namespace ViewHom
+
+/-- Production big-endian reads transport across observation-preserving view morphisms. -/
+theorem readBE? {V W : Type} [View.Ops V] [View.Ops W]
+    (f : ViewHom V W) (view : V) (offset width : Nat) :
+    View.readBE? (f.map view) offset width = View.readBE? view offset width := by
+  simp [View.readBE?, View.byte?, f.byte_eq]
+
+/-- Production little-endian reads transport across observation-preserving view morphisms. -/
+theorem readLE? {V W : Type} [View.Ops V] [View.Ops W]
+    (f : ViewHom V W) (view : V) (offset width : Nat) :
+    View.readLE? (f.map view) offset width = View.readLE? view offset width := by
+  simp [View.readLE?, View.byte?, f.byte_eq]
+
+/-- Production SQLite header decoding is independent of the view implementation under an
+observation-preserving view morphism. -/
+theorem headerRead? {V W : Type} [View.Ops V] [View.Ops W]
+    (f : ViewHom V W) (view : V) :
+    Header.read? (f.map view) = Header.read? view := by
+  unfold Header.read? View.readBE? View.byte? View.extent
+  rw [f.extent_eq]
+  simp [f.byte_eq]
+
+/-- Pointwise form of header transport, useful before a concrete backend adapter is fixed. -/
+theorem headerRead?_eq_of_byte {V W : Type} [View.Ops V] [View.Ops W]
+    (v : V) (w : W)
+    (hExtent : View.Ops.extent v = View.Ops.extent w)
+    (hByte : ∀ i, View.Ops.byte? v i = View.Ops.byte? w i) :
+    Header.read? v = Header.read? w := by
+  unfold Header.read? View.readBE? View.byte? View.extent
+  rw [hExtent]
+  simp [hByte]
+
+end ViewHom
 
 namespace ObservableBytes
 
