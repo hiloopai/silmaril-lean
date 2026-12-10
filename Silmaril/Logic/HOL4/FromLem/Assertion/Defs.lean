@@ -22,6 +22,22 @@ def quantify {d : Nat} (Γ : Core.Ctx n d)
   | _ + 1 => quantify (fun i => Γ i.succ) fun Δ v =>
       Term.all (ty B (Γ 0)) (body (_ :: Δ) (Fin.cases .here fun i => .there (v i)))
 
+/-- Close specialized terms, including terms with monomorphic generated
+constants that only exist after grounding. -/
+def closeGround {d : Nat} (σ : Fin n → Ty O 0) (Γ : Core.Ctx n d)
+    (body : ∀ Δ, Slots B Γ Δ → Term S (Δ.map (Fam.subst σ)) .bool) : Sentence S :=
+  match d with
+  | 0 => body [] fun i => i.elim0
+  | _ + 1 => closeGround σ (fun i => Γ i.succ) fun Δ v =>
+      Term.all ((ty B (Γ 0)).subst σ) (body (_ :: Δ) (Fin.cases .here fun i => .there (v i)))
+
+theorem quantify_subst {d : Nat} (σ : Fin n → Ty O 0) (Γ : Core.Ctx n d)
+    (body : ∀ Δ, Slots B Γ Δ → Term S Δ .bool) :
+    (quantify Γ body).subst σ = closeGround σ Γ (fun Δ v => (body Δ v).subst σ) := by
+  induction d with
+  | zero => rfl
+  | succ d ih => unfold quantify; rw [ih]; rfl
+
 def assertion (L : Link B F S) (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) : Sentence S :=
   (quantify p.ctx fun _ v => translate L p.body v).subst σ
 
