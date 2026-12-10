@@ -135,6 +135,46 @@ unchanged. The empty family is initial in the inclusion order. Its
 institution is not initial among all institutions and comorphisms
 (`Isabelle.pure_not_initial`).
 
+## Recover the HOL sequent institution
+
+In [`Dialect.HOL`](../../../Silmaril/Logic/Isabelle/Dialect/HOL.lean),
+let A be `Logics.HOL.axioms`, the [enlarged HOL presentation](isabelle-hol.md#what-the-theory-presents).
+There are two ways to recover the [native sequent institution](isabelle-logics.md#hol-sequents)
+over **all** `HolSig` signatures and extensions.
+
+* Fix A in the signature and restrict sentences to the image of
+  `Isabelle.HOL.translate`. This gives `Logics.HOL.fragment`.
+  `fromNative_eq` factors the map into the total institution through
+  `Logics.HOL.fragmentIso.hom`, image inclusion and `fixed A`.
+  `fixed_sentence` and `fixed_reduct` identify the action of each
+  vocabulary extension.
+* Use the same image sentences as ordinary sentences and keep the full
+  subcategory of models with label **equal to A**. This gives
+  `labelledFragment`. The [inverse model functors](../../../Silmaril/Logic/Institution/AxiomFamily/Labelled/Fibre.lean)
+  remove and restore A. `labelledIso` composes this identification with
+  the original sequent isomorphism. `map_reduct` and `map_sentence`
+  verify that extensions act by the ambient labelled maps.
+
+```lean
+module
+import Silmaril.Logic.Isabelle.Dialect.HOL
+
+open CategoryTheory Silmaril.Logic.Isabelle
+universe u
+
+noncomputable example : Logics.HOL.native.{u} ≅ Dialect.HOL.labelledFragment.{u} :=
+  Dialect.HOL.labelledIso
+```
+
+A **lower bound** on the label still recovers sequent consequence
+(`Dialect.hol_iff`). Whenever there is a standard HOL model, the reduct
+under that requirement is noninjective (`required_reduct_not_injective`).
+The same interpretation can choose A or its deductive closure. Only the
+latter declares the Pure tautology `q ⟹ q` for a free proposition
+parameter q. On the exact fibre the reduct agrees with the isomorphism
+(`labelledIso_mod`). The full Pure language also contains sentences
+outside the sequent image, including a bare proposition parameter.
+
 ## A dialect change that loses a resource model
 
 The [ILL example](../../../Silmaril/Logic/Isabelle/Dialect/ILL.lean)
