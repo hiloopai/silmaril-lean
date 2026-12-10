@@ -61,6 +61,12 @@ def Ty.promote : Ty → Ty
   | .scalar (.floating .binary32) => .double
   | t => t.parameter
 
+/-- Decide the promotion check without comparing or traversing record bodies. -/
+def Ty.isPromoted : Ty → Bool
+  | .scalar .boolean | .scalar (.integer .char _) | .scalar (.integer .short _)
+  | .scalar (.floating .binary32) | .array .. => false
+  | _ => true
+
 /-- Layout of the meaningful bits. A product places its first member at
 `offset` bits and its tail at the original base. A sum selects one union arm. -/
 inductive Shape where
@@ -130,6 +136,31 @@ def Pattern.Matches (expected observed : Pattern) : Prop :=
   expected.mask &&& observed.mask = expected.mask ∧
   observed.payload &&& expected.mask = expected.canonical
   deriving Decidable
+
+/-- The tag witness for a typed value, including nested union choices. -/
+def Shape.tagsOf : (s : Shape) → s.Value → s.Tags
+  | .unit, _ | .boolean, _ | .bits _, _ => ()
+  | .never, v => nomatch v
+  | .product _ a b, v => (a.tagsOf v.1, b.tagsOf v.2)
+  | .choice a _, .inl v => .inl (a.tagsOf v)
+  | .choice _ b, .inr v => .inr (b.tagsOf v)
+  | .array _ _ e, v => fun i => e.tagsOf (v i)
+
+/-- Each component must independently see its own value. This avoids
+relying on disjointness of offsets in an arbitrary user-constructed Shape.
+The pattern check additionally enforces byte coverage and canonical booleans. -/
+def Shape.FieldsAt : (s : Shape) → s.Value → Nat → Prop
+  | .unit, _, _ => True
+  | .never, v, _ => nomatch v
+  | .boolean, v, raw => (raw % 256 != 0) = v
+  | .bits w, v, raw => raw % 2 ^ w = v.toNat
+  | .product off a b, v, raw => a.FieldsAt v.1 (raw >>> off) ∧ b.FieldsAt v.2 raw
+  | .choice a _, .inl v, raw => a.FieldsAt v raw
+  | .choice _ b, .inr v, raw => b.FieldsAt v raw
+  | .array _ stride e, v, raw => ∀ i, e.FieldsAt (v i) (raw >>> (i.val * stride))
+
+def Shape.Represents (s : Shape) (v : s.Value) (image : Pattern) : Prop :=
+  (s.encode v).Matches image ∧ s.FieldsAt v image.payload
 
 def Shape.decode (s : Shape) (tags : s.Tags) (image : Pattern) : Option s.Value :=
   let v := s.project tags image.payload

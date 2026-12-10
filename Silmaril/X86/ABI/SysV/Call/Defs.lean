@@ -39,7 +39,7 @@ def Allocation.image (a : Allocation) (read : Reader) : Option Pattern :=
 
 def Encodes (t : Ty) (v : t.Value) (image : Option Pattern) : Prop :=
   match image with
-  | some p => (t.shape.encode v).Matches p
+  | some p => t.shape.Represents v p
   | none => False
 
 def ValuesAt (read : Reader) : (ts : List Ty) → Values ts → List Allocation → Prop
@@ -111,5 +111,51 @@ def mayClobber : Location → Bool
   | .gp r => r != .rsp && !sysv64.calleeSaved.contains r
   | .vector i _ => i < 32
   | .x87 i => i < 8
+
+def Tags : List Ty → Type
+  | [] => Unit
+  | t :: ts => t.shape.Tags × Tags ts
+
+def tagsOf : (ts : List Ty) → Values ts → Tags ts
+  | [], _ => ()
+  | t :: ts, (v, vs) => (t.shape.tagsOf v, tagsOf ts vs)
+
+/-- Read through the same allocation queries as the entry relation. -/
+def readValues (read : Reader) : (ts : List Ty) → Tags ts → List Allocation → Option (Values ts)
+  | [], _, [] => some ()
+  | t :: ts, (tag, tags), a :: rest => do
+      let v ← t.shape.decode tag (← a.image read)
+      return (v, ← readValues read ts tags rest)
+  | _, _, _ => none
+
+def readArguments (s : Signature) (call : Ffi.Call)
+    (named : Tags s.named) (extras : Tags s.mode.extras) : Option (Arguments s) := do
+  let p ← (s.atCall call).toOption
+  let read := readState call.initial
+  return ⟨← readValues read s.named named p.named, ← readValues read s.mode.extras extras p.extras⟩
+
+def ResultTags : Option Ty → Type
+  | none => Unit
+  | some t => t.shape.Tags
+
+def resultTags : (t : Option Ty) → ResultType t → ResultTags t
+  | none, _ => ()
+  | some t, value => t.shape.tagsOf value
+
+def readResult (p : Plan) (call : Ffi.Call) (final : Ffi.State) :
+    (t : Option Ty) → ResultTags t → Option (ResultType t)
+  | none, _ => if p.result = .void then some () else none
+  | some t, tags => do
+      if let some addr := call.resultStorage then
+        guard ((final.machine.core.read .rax).toNat = addr)
+      let image ← (p.resultRanges call.resultStorage).toOption.bind (gather (readState final))
+      t.shape.decode tags image
+
+/-- Decode the return, including the RAX echo. The separate postcondition
+also checks preserved registers, control state, control flow and the frame. -/
+def readReturn (s : Signature) (call : Ffi.Call) (final : Ffi.State)
+    (tags : ResultTags s.result) : Option (ReturnValue s) := do
+  let p ← (s.atCall call).toOption
+  return ⟨← readResult p call final s.result tags⟩
 
 end Silmaril.X86.ABI.SysV

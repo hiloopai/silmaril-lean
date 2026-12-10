@@ -16,12 +16,31 @@ open Silmaril.Machine.SystemV.Abi
 theorem promote_idempotent (t : Ty) : t.promote.promote = t.promote :=
   @Silmaril.Proofs.X86.ABI.SysV.promote_idempotent t
 
+theorem isPromoted_iff (t : Ty) : t.isPromoted = true ↔ t.promote = t :=
+  @Silmaril.Proofs.X86.ABI.SysV.isPromoted_iff t
+
+theorem extra_promoted (t : Ty) (profile : Profile) (o : Object)
+    (ok : t.extraObject profile = .ok o) : t.promote = t ∧ t.object profile = .ok o :=
+  @Silmaril.Proofs.X86.ABI.SysV.extra_promoted t profile o ok
+
 theorem canonical_matches (p : Pattern) : p.Matches ⟨p.mask, p.canonical⟩ :=
   @Silmaril.Proofs.X86.ABI.SysV.canonical_matches p
 
+theorem fieldsAt_project (s : Shape) (tags : s.Tags) (raw : Nat) :
+    s.FieldsAt (s.project tags raw) raw :=
+  @Silmaril.Proofs.X86.ABI.SysV.fieldsAt_project s tags raw
+
+theorem project_fieldsAt (s : Shape) (v : s.Value) (raw : Nat) (h : s.FieldsAt v raw) :
+    s.project (s.tagsOf v) raw = v :=
+  @Silmaril.Proofs.X86.ABI.SysV.project_fieldsAt s v raw h
+
 theorem decode_sound (s : Shape) (tags : s.Tags) (p : Pattern) (v : s.Value)
-    (h : s.decode tags p = some v) : (s.encode v).Matches p :=
+    (h : s.decode tags p = some v) : s.Represents v p :=
   @Silmaril.Proofs.X86.ABI.SysV.decode_sound s tags p v h
+
+theorem decode_complete (s : Shape) (v : s.Value) (p : Pattern) (h : s.Represents v p) :
+    s.decode (s.tagsOf v) p = some v :=
+  @Silmaril.Proofs.X86.ABI.SysV.decode_complete s v p h
 
 /-! ## Allocation and frame -/
 
@@ -72,6 +91,27 @@ theorem post_preserves (s : Signature) (v : ReturnValue s) (call : Ffi.Call)
     (reg : Silmaril.X86.Reg) (sp : reg ≠ .rsp) (h : mayClobber (.gp reg) = false) :
     final.machine.core.read reg = call.initial.machine.core.read reg :=
   @Silmaril.Proofs.X86.ABI.SysV.post_preserves s v call final writes ok reg sp h
+
+theorem readValues_complete (read : Reader) (ts : List Ty) (vs : Values ts)
+    (args : List Allocation) (ok : ValuesAt read ts vs args) :
+    readValues read ts (tagsOf ts vs) args = some vs :=
+  @Silmaril.Proofs.X86.ABI.SysV.readValues_complete read ts vs args ok
+
+theorem precondition_reads (s : Signature) (args : Arguments s) (call : Ffi.Call)
+    (unaliased : Nat → Nat → Prop) (ok : Precondition s args call unaliased) :
+    readArguments s call (tagsOf s.named args.named) (tagsOf s.mode.extras args.extras) =
+      some args :=
+  @Silmaril.Proofs.X86.ABI.SysV.precondition_reads s args call unaliased ok
+
+theorem readResult_complete (p : Plan) (call : Ffi.Call) (final : Ffi.State)
+    (t : Option Ty) (v : ResultType t) (ok : ResultAt p call final t v) :
+    readResult p call final t (resultTags t v) = some v :=
+  @Silmaril.Proofs.X86.ABI.SysV.readResult_complete p call final t v ok
+
+theorem postcondition_reads (s : Signature) (v : ReturnValue s) (call : Ffi.Call)
+    (final : Ffi.State) (writes : Ffi.Footprint) (ok : Postcondition s v call final writes) :
+    readReturn s call final (resultTags s.result v.value) = some v :=
+  @Silmaril.Proofs.X86.ABI.SysV.postcondition_reads s v call final writes ok
 
 /-! ## Caller and callee cursors -/
 
@@ -127,6 +167,16 @@ theorem vaArg_sound {t : Ty} {ts : List Ty} (h : VaHandle (t :: ts)) (read : Rea
     (ok : vaArg h read tags = some (value, next)) : VaArgAt h read value next :=
   @Silmaril.Proofs.X86.ABI.SysV.vaArg_sound t ts h read tags value next ok
 
+theorem vaArg_complete {t : Ty} {ts : List Ty} (h : VaHandle (t :: ts)) (read : Reader)
+    (v : t.Value) (next : VaHandle ts) (ok : VaArgAt h read v next) :
+    vaArg h read (t.shape.tagsOf v) = some (v, next) :=
+  @Silmaril.Proofs.X86.ABI.SysV.vaArg_complete t ts h read v next ok
+
+theorem vaReadAll_complete (read : Reader) (finish : VaList) (ts : List Ty) (vs : Values ts)
+    (h : VaHandle ts) (ok : VaArgsAt read finish ts vs h) :
+    vaReadAll read ts (tagsOf ts vs) h = some (vs, finish) :=
+  @Silmaril.Proofs.X86.ABI.SysV.vaReadAll_complete read finish ts vs h ok
+
 theorem traverse (profile : Profile) (ts : List Ty) (vs : Values ts) (os : List Object)
     (c : Cursor) (save : Nat) (before after : Reader)
     (types : ts.mapM (·.extraObject profile) = .ok os)
@@ -146,6 +196,17 @@ theorem entry_traversal (s : Signature) (args : Arguments s) (call : Ffi.Call)
     ∃ h, vaStart s (entrySP call + Silmaril.X86.sysv64.linkSize) save = some h ∧
       VaArgsAt after (p.finish.va save) s.mode.extras args.extras h :=
   @Silmaril.Proofs.X86.ABI.SysV.entry_traversal
+    s args call unaliased p entry variadic save after saved base endAddr
+
+theorem entry_reads (s : Signature) (args : Arguments s) (call : Ffi.Call)
+    (unaliased : Nat → Nat → Prop) (p : Plan) (entry : Entry s args call unaliased p)
+    (variadic : p.variadic = true) (save : Nat) (after : Reader)
+    (saved : SavedFor (readState call.initial) after save p.extras)
+    (base : save < 2 ^ 64) (endAddr : p.finish.overflow < 2 ^ 64) :
+    (vaStart s (entrySP call + Silmaril.X86.sysv64.linkSize) save).bind
+      (vaReadAll after s.mode.extras (tagsOf s.mode.extras args.extras)) =
+        some (args.extras, p.finish.va save) :=
+  @Silmaril.Proofs.X86.ABI.SysV.entry_reads
     s args call unaliased p entry variadic save after saved base endAddr
 
 theorem vaCopy_live {ts : List Ty} (profile : Profile) (v : VaList) :

@@ -142,7 +142,7 @@ def Ty.object (t : Ty) (profile : Profile) : Except String Object := do
   return o
 
 def Ty.extraObject (t : Ty) (profile : Profile) : Except String Object := do
-  unless t == t.promote do throw "unnamed actual requires default argument promotion"
+  unless t.isPromoted do throw "unnamed actual requires default argument promotion"
   t.object profile
 
 def initialCursor (result : Return) (base : Nat) : Cursor :=

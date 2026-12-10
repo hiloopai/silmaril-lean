@@ -20,12 +20,45 @@ theorem promote_idempotent (t : Ty) : t.promote.promote = t.promote := by
 theorem canonical_matches (p : Pattern) : p.Matches ⟨p.mask, p.canonical⟩ := by
   simp [Pattern.Matches, Pattern.canonical, Nat.and_assoc]
 
+theorem fieldsAt_project (s : Shape) (tags : s.Tags) (raw : Nat) :
+    s.FieldsAt (s.project tags raw) raw := by
+  induction s generalizing raw with
+  | unit => trivial
+  | never => exact Empty.elim tags
+  | boolean => rfl
+  | bits w => exact (BitVec.toNat_ofNat raw w).symm
+  | product off a b ia ib => exact ⟨ia _ _, ib _ _⟩
+  | choice a b ia ib =>
+    cases tags with
+    | inl t => exact ia t raw
+    | inr t => exact ib t raw
+  | array n stride e ih => exact fun i => ih (tags i) _
+
+theorem project_fieldsAt (s : Shape) (v : s.Value) (raw : Nat) (h : s.FieldsAt v raw) :
+    s.project (s.tagsOf v) raw = v := by
+  induction s generalizing raw with
+  | unit => cases v; rfl
+  | never => exact Empty.elim v
+  | boolean => exact h
+  | bits w => exact BitVec.eq_of_toNat_eq ((BitVec.toNat_ofNat raw w).trans h)
+  | product off a b ia ib =>
+    exact Prod.ext (ia v.1 _ h.1) (ib v.2 _ h.2)
+  | choice a b ia ib =>
+    cases v with
+    | inl v => exact congrArg Sum.inl (ia v _ h)
+    | inr v => exact congrArg Sum.inr (ib v _ h)
+  | array n stride e ih => exact funext (fun i => ih (v i) _ (h i))
+
+theorem decode_complete (s : Shape) (v : s.Value) (p : Pattern) (h : s.Represents v p) :
+    s.decode (s.tagsOf v) p = some v := by
+  simp only [Shape.decode, project_fieldsAt s v p.payload h.2, h.1, ↓reduceIte]
+
 theorem decode_sound (s : Shape) (tags : s.Tags) (p : Pattern) (v : s.Value)
-    (h : s.decode tags p = some v) : (s.encode v).Matches p := by
+    (h : s.decode tags p = some v) : s.Represents v p := by
   simp only [Shape.decode] at h
   split at h
   · cases h
-    assumption
+    exact ⟨by assumption, fieldsAt_project _ _ _⟩
   · contradiction
 
 theorem alignUp_ge (x a : Nat) : x ≤ alignUp x a := by
@@ -302,5 +335,115 @@ theorem stack_ordered (c : Cursor) (named : Bool) (os : List Object) (h : c.vali
     have hi := (stack_bounds c named [o] h _ (by simp [Cursor.allocate]) x hx).2.2
     have lo := (stack_bounds _ named os valid b hb y hy).1
     exact Nat.le_trans hi lo
+
+theorem vaArg_complete {t : Ty} {ts : List Ty} (h : VaHandle (t :: ts)) (read : Reader)
+    (v : t.Value) (next : VaHandle ts) (ok : VaArgAt h read v next) :
+    vaArg h read (t.shape.tagsOf v) = some (v, next) := by
+  obtain ⟨cursor, a, live, loc, enc⟩ := ok
+  cases hp : a.image (savedReader read cursor.regSaveArea) with
+  | none => rw [hp] at enc; contradiction
+  | some image =>
+    rw [hp] at enc
+    simp [vaArg, live, loc, hp, decode_complete _ _ _ enc]
+
+theorem vaReadAll_complete (read : Reader) (finish : VaList) (ts : List Ty) (vs : Values ts)
+    (h : VaHandle ts) (ok : VaArgsAt read finish ts vs h) :
+    vaReadAll read ts (tagsOf ts vs) h = some (vs, finish) := by
+  induction ts with
+  | nil =>
+    cases vs
+    change h.live = some finish at ok
+    simp [vaReadAll, ok]
+  | cons t ts ih =>
+    obtain ⟨v, vs⟩ := vs
+    obtain ⟨next, one, rest⟩ := ok
+    simp [vaReadAll, tagsOf, vaArg_complete _ _ _ _ one, ih vs next rest]
+
+theorem entry_reads (s : Signature) (args : Arguments s) (call : Ffi.Call)
+    (unaliased : Nat → Nat → Prop) (p : Plan) (entry : Entry s args call unaliased p)
+    (variadic : p.variadic = true) (save : Nat) (after : Reader)
+    (saved : SavedFor (readState call.initial) after save p.extras)
+    (base : save < 2 ^ 64) (endAddr : p.finish.overflow < 2 ^ 64) :
+    (vaStart s (entrySP call + Silmaril.X86.sysv64.linkSize) save).bind
+      (vaReadAll after s.mode.extras (tagsOf s.mode.extras args.extras)) =
+        some (args.extras, p.finish.va save) := by
+  obtain ⟨h, start, ok⟩ :=
+    entry_traversal s args call unaliased p entry variadic save after saved base endAddr
+  rw [start, Option.bind_some]
+  exact vaReadAll_complete _ _ _ _ _ ok
+
+theorem readValues_complete (read : Reader) (ts : List Ty) (vs : Values ts)
+    (args : List Allocation) (ok : ValuesAt read ts vs args) :
+    readValues read ts (tagsOf ts vs) args = some vs := by
+  induction ts generalizing args with
+  | nil =>
+    cases vs
+    cases args with
+    | nil => rfl
+    | cons => exact False.elim ok
+  | cons t ts ih =>
+    obtain ⟨v, vs⟩ := vs
+    cases args with
+    | nil => exact False.elim ok
+    | cons a rest =>
+      obtain ⟨one, tail⟩ := ok
+      change ((a.image read).bind fun image =>
+        (t.shape.decode (t.shape.tagsOf v) image).bind fun x =>
+          (readValues read ts (tagsOf ts vs) rest).bind fun xs => some (x, xs)) = some (v, vs)
+      cases hp : a.image read with
+      | none => rw [hp] at one; exact False.elim one
+      | some image =>
+        rw [hp] at one
+        have hv := decode_complete t.shape v image one
+        simp only [Option.bind_some, hv, ih vs rest tail]
+
+theorem precondition_reads (s : Signature) (args : Arguments s) (call : Ffi.Call)
+    (unaliased : Nat → Nat → Prop) (ok : Precondition s args call unaliased) :
+    readArguments s call (tagsOf s.named args.named) (tagsOf s.mode.extras args.extras) =
+      some args := by
+  obtain ⟨p, entry⟩ := ok
+  simp [readArguments, entry.planned, Except.toOption,
+    readValues_complete _ _ _ _ entry.named, readValues_complete _ _ _ _ entry.extras]
+
+theorem readResult_complete (p : Plan) (call : Ffi.Call) (final : Ffi.State)
+    (t : Option Ty) (v : ResultType t) (ok : ResultAt p call final t v) :
+    readResult p call final t (resultTags t v) = some v := by
+  cases t with
+  | none =>
+    cases v
+    change p.result = .void at ok
+    simp [readResult, ok]
+  | some t =>
+    obtain ⟨one, echo⟩ := ok
+    cases hi : (p.resultRanges call.resultStorage).toOption.bind (gather (readState final)) with
+    | none => rw [hi] at one; contradiction
+    | some image =>
+      rw [hi] at one
+      simp only [readResult, resultTags, hi]
+      cases hs : call.resultStorage with
+      | none => simp [decode_complete _ _ _ one]; rfl
+      | some addr => simp [echo addr hs, decode_complete _ _ _ one]; rfl
+
+theorem postcondition_reads (s : Signature) (v : ReturnValue s) (call : Ffi.Call)
+    (final : Ffi.State) (writes : Ffi.Footprint) (ok : Postcondition s v call final writes) :
+    readReturn s call final (resultTags s.result v.value) = some v := by
+  obtain ⟨p, plan, _, _, result, _⟩ := ok
+  simp [readReturn, plan, Except.toOption, readResult_complete _ _ _ _ _ result]
+
+theorem isPromoted_iff (t : Ty) : t.isPromoted = true ↔ t.promote = t := by
+  cases t with
+  | scalar s =>
+    cases s with
+    | integer k _ => cases k <;> simp [Ty.isPromoted, Ty.promote, Ty.parameter, Ty.int]
+    | floating f => cases f <;> simp [Ty.isPromoted, Ty.promote, Ty.parameter, Ty.double]
+    | boolean => simp [Ty.isPromoted, Ty.promote, Ty.int]
+    | bitInt => simp [Ty.isPromoted, Ty.promote, Ty.parameter]
+  | _ => simp [Ty.isPromoted, Ty.promote, Ty.parameter]
+
+theorem extra_promoted (t : Ty) (profile : Profile) (o : Object)
+    (ok : t.extraObject profile = .ok o) : t.promote = t ∧ t.object profile = .ok o := by
+  cases hp : t.isPromoted with
+  | false => simp [Ty.extraObject, hp] at ok; cases ok
+  | true => exact ⟨(isPromoted_iff t).mp hp, by simpa [Ty.extraObject, hp] using ok⟩
 
 end Silmaril.Proofs.X86.ABI.SysV

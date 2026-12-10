@@ -36,13 +36,13 @@ def vaWalk (v : VaList) : List Object → List Allocation × VaList
 subrange of the same slot. There is no save slot for ST or YMM/ZMM tails. -/
 def Range.saveAddress (r : Range) (save : Nat) : Option Nat :=
   match r.source with
-    | .memory address => some address
-    | .register (.gp reg) =>
-        let i := gpArguments.idxOf reg
-        if i < 6 && r.bytes ≤ 8 then some (save + 8 * i) else none
-    | .register (.vector i offset) =>
-        if i < 8 && offset + r.bytes ≤ 16 then some (save + 48 + 16 * i + offset) else none
-    | .register (.x87 _) => none
+  | .memory address => some address
+  | .register (.gp reg) =>
+      let i := gpArguments.idxOf reg
+      if i < 6 && r.bytes ≤ 8 then some (save + 8 * i) else none
+  | .register (.vector i offset) =>
+      if i < 8 && offset + r.bytes ≤ 16 then some (save + 48 + 16 * i + offset) else none
+  | .register (.x87 _) => none
 
 def Range.saved (r : Range) (save : Nat) : Option Range := do
   let address ← r.saveAddress save
@@ -51,6 +51,15 @@ def Range.saved (r : Range) (save : Nat) : Option Range := do
 
 def Allocation.savedRanges (a : Allocation) (save : Nat) : Option (List Range) := do
   (← a.ranges.toOption).mapM (·.saved save)
+
+/-- Candidate prologue saves when the callee knows only its named prefix
+and the AL upper bound. Each pair is a register read and a memory write.
+Slots provably unused by the callee may be omitted. -/
+def Cursor.saveRanges (c : Cursor) (al save : Nat) : Option (List (Range × Range)) := do
+  guard (c.valid ∧ c.fp ≤ al ∧ al ≤ 8)
+  let gp := (gpArguments.drop c.gp).map fun reg => Range.mk 0 8 (.register (.gp reg))
+  let fp := ((List.range al).drop c.fp).map fun i => Range.mk 0 16 (.register (.vector i 0))
+  (gp ++ fp).mapM fun r => do return (r, ← r.saved save)
 
 def savedReader (read : Reader) (save : Nat) : Reader :=
   fun r => (r.saved save).bind read
@@ -146,5 +155,15 @@ def VaArgsAt (read : Reader) (finish : VaList) :
     (ts : List Ty) → Values ts → VaHandle ts → Prop
   | [], _, h => h.live = some finish
   | _ :: ts, (value, vs), h => ∃ next, VaArgAt h read value next ∧ VaArgsAt read finish ts vs next
+
+/-- Executable traversal with one application-provided union selector per
+value. Non-union leaves use the unique unit selector. -/
+def vaReadAll (read : Reader) : (ts : List Ty) → Tags ts → VaHandle ts →
+    Option (Values ts × VaList)
+  | [], _, h => h.live.map fun v => ((), v)
+  | _ :: ts, (tag, tags), h => do
+      let (v, next) ← vaArg h read tag
+      let (vs, finish) ← vaReadAll read ts tags next
+      return ((v, vs), finish)
 
 end Silmaril.X86.ABI.SysV

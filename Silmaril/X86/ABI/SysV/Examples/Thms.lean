@@ -125,6 +125,26 @@ def wide : Signature :=
 #guard Ty.promote (.scalar (.bitInt 7 .signed)) == .scalar (.bitInt 7 .signed)
 #guard Ty.promote (.array long 3) == .pointer
 
+def alignedSig : Signature :=
+  { named := List.replicate 7 long,
+    mode := .variadic [.struct [.int] { alignment := 512 }, .pointer] }
+#guard alignedSig.plan.toOption.map (fun p => (p.stackAlign, p.stackSize)) == some (512, 1536)
+#guard alignedSig.plan.toOption.map (fun p => p.extras.map (·.place)) ==
+  some [.stack 512, .stack 1024]
+
+-- __int128 can straddle two GP save slots starting at an odd index.
+-- SSEUP uses the upper eight bytes of a single XMM slot.
+def pairSig : Signature :=
+  { named := [.int], mode := .variadic [.scalar (.integer .int128 .signed), .vector 16] }
+def pairRanges : Option (List Range × List Range) := do
+  let h : VaHandle [.scalar (.integer .int128 .signed), .vector 16] ← vaStart pairSig 2048 4096
+  let (_, next) ← vaLocate h
+  return (← vaRanges h, ← vaRanges next)
+
+#guard pairRanges == some
+  ([⟨0, 8, .memory 4104⟩, ⟨8, 8, .memory 4112⟩],
+   [⟨0, 8, .memory 4144⟩, ⟨8, 8, .memory 4152⟩])
+
 -- Save area +8 contains RSI, +48 contains XMM0. The high 32 bits of
 -- RSI are padding. No memory is mapped at the pointer argument.
 def state : Ffi.State where
@@ -166,11 +186,50 @@ def exercise : Option (Nat × Nat × VaList × VaList) := do
 #guard exercise == some (0x4000000000000000, 37, ⟨16, 64, 2048, 4096⟩, ⟨8, 48, 2048, 4096⟩)
 #guard (handle.bind fun h => vaArg h (fun _ => none) tags).isNone
 #guard (vaStore state 4288 ⟨48, 304, 0, 0⟩).isNone
+#guard ((Cursor.mk 6 8 0).saveRanges 8 0) == some []
+#guard ((Cursor.mk 5 2 0).saveRanges 3 4096) ==
+  some [(⟨0, 8, .register (.gp .r9)⟩, ⟨0, 8, .memory 4136⟩),
+    (⟨0, 16, .register (.vector 2 0)⟩, ⟨0, 16, .memory 4176⟩)]
+#guard ((Cursor.mk 0 2 0).saveRanges 1 4096).isNone
 #guard layout vaListType == some ⟨24, 8, [.memory]⟩
 #guard (Range.saved ⟨0, 8, .register (.vector 7 8)⟩ 4096) == some ⟨0, 8, .memory 4264⟩
 #guard (Range.saved ⟨0, 8, .register (.vector 7 16)⟩ 4096).isNone
 #guard (Range.saved ⟨0, 8, .register (.gp .rax)⟩ 4096).isNone
 #guard (Range.saved ⟨0, 8, .memory (2^64-1)⟩ 4096).isNone
+
+-- Fixed values and aggregate returns use the same partial reader. The
+-- register holds nonzero excess bits, and the indirect path checks the echo.
+def withReg (s : Ffi.State) (r : Reg) (v : Word) : Ffi.State :=
+  { s with machine := { s.machine with core := s.machine.core.write r v } }
+
+def directState : Ffi.State :=
+  let s := withReg (withReg state .rsi 0xdeadbeef00000025) .rax 0xabcdef1200000025
+  { s with vectors := fun _ => 0xff4000000000000000 }
+
+def call : Ffi.Call := ⟨0, 0, directState, none⟩
+
+#guard (readArguments fixed call ((), tags, ()) ()).map
+  (fun a => (a.named.1.toNat, a.named.2.1.2.1.toNat)) == some (0xdead, 37)
+#guard (readReturn fixed call directState tags).map
+  (fun r => (r.value.1.toNat, r.value.2.1.toNat)) == some (0x4000000000000000, 37)
+
+def indirect (echo : Word) : Option Nat := do
+  let bytes := Silmaril.Machine.LittleEndian.encodeWords [12, 34, 56]
+  let m ← state.machine.memory.writeBytes 4096 bytes
+  let s := withReg { state with machine := { state.machine with memory := m } } .rax echo
+  let v ← readReturn hidden { call with resultStorage := some 4096 } s ((), (), (), ())
+  return v.value.2.2.1.toNat
+
+#guard indirect 4096 == some 56
+#guard (indirect 4097).isNone
+
+def allExtras : Option (Nat × VaList) := do
+  let s ← prologue
+  let h ← handle
+  let (vs, finish) ← vaReadAll (readState s) [mixed] (tags, ()) h
+  return (vs.1.2.1.toNat, finish)
+
+#guard allExtras == some (37, ⟨16, 64, 2048, 4096⟩)
 
 -- Entirely symbolic even in the stack base, including any required padding.
 example (base save : Nat) (os : List Object) :
