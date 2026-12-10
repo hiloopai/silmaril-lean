@@ -138,6 +138,68 @@ def edits(default):
         yield [added, remaining - added, removed - remaining, int(repaired)]
 
 
+def trace(db, statements):
+    observations = []
+    for sql in statements:
+        status = "ok"
+        try:
+            db.execute(sql)
+        except sqlite3.IntegrityError as err:
+            status = {
+                "SQLITE_CONSTRAINT_FOREIGNKEY": "fk",
+                "SQLITE_CONSTRAINT_TRIGGER": "restrict",
+                "SQLITE_CONSTRAINT_PRIMARYKEY": "local",
+                "SQLITE_CONSTRAINT_ROWID": "local",
+            }[err.sqlite_errorname]
+        bad = sorted(row[1] for row in db.execute("PRAGMA foreign_key_check"))
+        observations.append({
+            "status": status, "tx": db.in_transaction,
+            "force": bool(value(db, "PRAGMA defer_foreign_keys")),
+            "p": [row[0] for row in db.execute("SELECT id FROM p ORDER BY id")],
+            "c": list(map(list, db.execute("SELECT rowid,k FROM c ORDER BY rowid"))),
+            # Clean traces only. This is a diagnostic recount, not VDBE introspection.
+            "bad": bad, "pending": len(bad),
+        })
+    return observations
+
+
+def generated(default):
+    actions = ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"]
+    for action, deferred, force, update in product(actions, range(2), range(2), range(2)):
+        with database(default) as db:
+            timing = "DEFERRABLE INITIALLY DEFERRED" if deferred else ""
+            db.execute("CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT")
+            db.execute(f"CREATE TABLE c(k INTEGER DEFAULT 9 REFERENCES p(id) ON DELETE {action} "
+                       f"ON UPDATE {action} {timing}) STRICT")
+            op = "UPDATE p SET id=8 WHERE id=7" if update else "DELETE FROM p WHERE id=7"
+            yield trace(db, [
+                "INSERT INTO p VALUES(7)", "INSERT INTO p VALUES(9)",
+                "INSERT INTO c(rowid,k) VALUES(1,7)", "INSERT INTO c(rowid,k) VALUES(2,7)",
+                "INSERT INTO c(rowid,k) VALUES(3,NULL)", "INSERT INTO c(rowid,k) VALUES(4,9)",
+                "BEGIN", f"PRAGMA defer_foreign_keys={force}", "SAVEPOINT point",
+                "UPDATE p SET id=7 WHERE id=7", "UPDATE p SET id=9 WHERE id=7",
+                "INSERT INTO c(rowid,k) VALUES(1,NULL)", "DELETE FROM c WHERE rowid=90", op,
+                "ROLLBACK TO point", "RELEASE point", op, "COMMIT",
+            ])
+
+    with database(default) as db:
+        db.execute("CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT")
+        db.execute("CREATE TABLE c(k INTEGER REFERENCES p(id) DEFERRABLE INITIALLY DEFERRED) STRICT")
+        yield trace(db, [
+            "INSERT INTO c(rowid,k) VALUES(1,7)", "BEGIN",
+            "INSERT INTO c(rowid,k) VALUES(1,7)", "INSERT INTO c(rowid,k) VALUES(2,7)",
+            "COMMIT", "UPDATE c SET k=NULL WHERE rowid=1", "DELETE FROM c WHERE rowid=2",
+            "UPDATE c SET k=-9 WHERE rowid=1", "COMMIT", "INSERT INTO p VALUES(-9)",
+            "COMMIT", "UPDATE c SET k=42 WHERE rowid=1",
+        ])
+        # The input profile explicitly refuses coercion and automatic allocation.
+        db.execute("INSERT INTO p VALUES(7)")
+        db.execute("INSERT INTO c(rowid,k) VALUES(5,'7')")
+        assert value(db, "SELECT typeof(k) FROM c WHERE rowid=5") == "integer"
+        db.execute("INSERT INTO p VALUES(NULL)")
+        assert value(db, "SELECT last_insert_rowid()") == 8
+
+
 def boundaries(default):
     """SQLite-only controls outside the vector grids."""
     with database(default) as db:
@@ -234,7 +296,8 @@ def boundaries(default):
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
-    for cases in (names, indices, scalars, actions, edits):
+    vectors["generated"] = json.loads(Path(sys.argv[3]).read_text())
+    for cases in (names, indices, scalars, actions, edits, generated):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
