@@ -54,6 +54,8 @@ T=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded
 lake build --wfail +$T.Observed.Projection.Model.Audits +$T.Observed.Projection.Audits +$T.Observed.Audits +$T.Calls.Thms
 I=Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed
 lake build --wfail +$I.Audits +$I.Queue.Audits +$I.Queue.Relations.Audits +$I.Queue.Complete.Audits +tests.cerberus.BmcObservedPrefix
+G=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic
+lake build --wfail +Silmaril.Cerberus.Bmc.WitnessSmt.InstalledOrder.Audits +$G.Smt.InstalledOrder.Audits +$I.Queue.Complete.Order.Audits
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 ```
 
@@ -484,6 +486,82 @@ trees. It does not recover hidden model choices, establish native
 encoder or solver correctness, or give a general source execution,
 scheduling or completeness theorem.
 
+## Which writer can an active load select?
+
+[InstalledOrder.latest][order-thms] works for any finite source-ranked
+inventory meeting [Profile and Equations][order-defs]. Create at rank 0
+and the explicit initializer at rank 1 are active writes. All
+events except Create are on one ordinary thread. All rows
+are non-atomic loads or stores. On active pairs require one common
+location in both directions, no ASW, and PO exactly for increasing
+ordinary pairs. Later guards may be arbitrary. Source rank is independent
+of clock values and enumeration order.
+
+The hypotheses use the following semantic projection of this packet's
+zero-based slots. The [relation trees][relation-defs] retain the actual
+pivot permutations and candidate filters.
+
+| Slots | Order obligations |
+| --- | --- |
+| 424–425 | For each active read, its total inverse Event selects an active write with same_loc(read, write). Payload is separate. |
+| 426–457 | Create clock zero, all ordinary clocks positive even on inactive rows and reads. Distinct active writes at the same location cannot tie. |
+| 1613–1661, 1319–1367 | Guarded sb includes initial-to-ordinary edges. Ordinary hb uses the direct sb or sw step and the recursive left step through an active pivot. This uses hb!177, distinct from the final export. |
+| 1270–1318, 1221–1269, 1172–1220 | Guarded mo from strict integer write clocks, fr from inverse RF then mo with unequal endpoints, eco from RF, mo, fr and the two compositions with RF. |
+| 724–730 | No active diagonal of hb followed by eco through an active pivot. |
+
+Every increasing active pair has sb and hence hb. Each backward RF,
+mo or fr edge would give a forbidden diagonal. Disjoint roles, strict
+clocks and the fr disequality exclude loops. If an active write intervened
+between a selected source and its read, integer totality and the ban on
+backward mo would put the intervening write later in mo. Then fr would
+point backward from the read. This proves strict precedence and absence
+of intervening active writes, hence uniqueness, even with equal payloads.
+The initializer excludes Create even for an empty prefix. No least fixed
+point for hb or separate equation for sw is needed. Inactive reads and
+nonreads have no selected-source guarantee. [passes][order-thms] adds
+only the selected value obligations to derive finite RC11 acceptance
+for the supplied choices.
+
+[Order.captured][order-capture] combines the 1,714-root satisfaction
+proof with independent kernel checks of this projection on the same
+completion. [project][order-project] reifies typed applications for all
+seven Events and all 49 pairs, checks this packet's aid assignment and
+retains every inverse result and clock. It checks neither an expected
+selector nor a CAT verdict. For these base integer payloads the closed
+proof also checks selected value obligations and obtains a satisfying
+local finite encoding, with E2→E3 and E5→E6. This is a conjunction on
+one interpretation. Deriving the equations from arbitrary satisfied
+syntax, including the static role partition, would require a separate
+resolution and denotation proof.
+
+[Checked.installedSources and installedReplay][order-core] specialize
+to the checked typed reader for arbitrary store prefixes and either
+arm. Here the mask and scalar metadata are fixed by the source. The
+guard selects the last prefix store or the initializer, and the reload
+selects the enabled arm. An independently proved canonical replay
+supplies comparison facts for uniqueness and payloads. With read
+bounds the original selectors and clocks satisfy the local script.
+With the two runtime converter checks the active selectors and operands
+agree with a Core run from the initialized reader entry, for any supplied
+labels. Its memory trace is one Store per prefix element followed by
+Load, Store, Load. Initialization precedes this run. Replay agreement
+does not identify all clocks with canonical ones.
+
+The [packet test][test] joins the typed site receipt to the projection,
+compares the guard mask, active payloads, PO, ASW and active location
+cells, and checks the pulled-back equations, bounds and converter
+recognizers before the separate sample acceptance check. Mixed E4
+location cells need not agree. This executable application of the
+theorem leaves byte parsing, native generation and general derivation
+of source guards and payloads from installed terms open. No solver or
+scheduler correctness follows.
+
+[order-defs]: ../../Silmaril/Cerberus/Bmc/WitnessSmt/InstalledOrder/Defs.lean
+[order-thms]: ../../Silmaril/Cerberus/Bmc/WitnessSmt/InstalledOrder/Thms.lean
+[order-capture]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Thms.lean
+[order-project]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Order/Defs.lean
+[order-core]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/Smt/InstalledOrder/Thms.lean
+
 [complete]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Thms.lean
 [all-roots]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Roots.lean
 [all-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Certificate.lean
@@ -494,7 +572,7 @@ scheduling or completeness theorem.
 [array-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Arrays.lean
 [all-packet]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Complete/Packet.lean
 [wf-rf]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L895-L948
-[seq-vars]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1904-L1915
+[seq-vars]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1873-L1878
 [c-types]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L60-L183
 [loaded-get]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L832-L879
 [loaded-sort]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L1215-L1244

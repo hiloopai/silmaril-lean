@@ -1,6 +1,7 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.InstalledOrder.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
@@ -848,6 +849,90 @@ private def installedTests (m : Sample) : IO Unit := do
     let some x := one text | throw (IO.userError "mutated definition syntax")
     if (connect ins gen (defs.set 96 x)).isSome then throw (IO.userError "changed display")
 
+-- Rebuild all named relations for each mutation. In particular, stale
+-- and future sources still pass the base test with equal payloads.
+open WitnessSmt InstalledOrder in
+private def orderTests : IO Unit := do
+  let check := fun (live : Bool) (writer : Fin 5) (clock : Fin 5 → Int)
+      (baseOk good : Bool) => do
+    let x : Fixed 5 := {
+      event := fun i => ⟨if i == 0 then .initial else .ordinary 0,
+        if i == 3 then .load .na else .store .na⟩
+      active := fun i => i != 2 || live
+      sameLoc := fun _ _ => true
+      value := ⟨(· == 0),fun _ _ => false,fun _ => true,fun _ => some true,fun _ _ => true⟩
+      structural := fun r i j => r == .po && i != 0 && decide (i < j) }
+    let z : Choices 5 := ⟨fun _ => writer,clock⟩
+    let badLoc := {x with sameLoc := fun r w => !(r == 3 && w == writer)}
+    let .ok b := Cat.Cached.evalBindings (x.env z) Cat.RC11.program | throw (IO.userError "RC11 bindings")
+    let get := fun n => b.lookup (.ordinary n)
+    let some layers := (show Option (Layers 5) from do
+      return ⟨← get "sb",← get "sw",← get "hb",← get "mo",← get "fr",← get "eco"⟩) |
+      throw (IO.userError "missing order layer")
+    unless decide (Profile x 0) && (x.witness z).check x.active x.initial == baseOk &&
+        decide (Equations x z layers) == good && !decide (Equations badLoc z layers) do
+      throw (IO.userError s!"order mutation {live} {writer.val} {List.ofFn clock}")
+  let ticks := fun i : Fin 5 => Int.ofNat i.val
+  check true 2 ticks true true
+  check true 1 ticks true false   -- stale ordinary store
+  check true 0 ticks true false   -- stale unspecified Create
+  check true 4 ticks true false   -- future store
+  check false 2 ticks false false -- disabled source
+  check false 1 ticks true true   -- initializer is latest
+  let tie := fun i => if i == 2 then 1 else ticks i
+  check true 2 (fun i => if i == 1 then 5 else ticks i) true false -- co runs backward
+  check true 2 tie false false
+  check false 1 tie true true
+  check false 1 (fun i => if i == 2 then 0 else ticks i) false false
+  check true 2 (fun i => if i == 0 then 1 else ticks i + 1) false false
+
+open Skeleton.Installed.Queue WitnessSmt InstalledOrder Silmaril.Compile.Core.Verified.ConvInt
+  Silmaril.Compiler.Core.Verified.GlobalReader in
+private def orderReplay {p : TypedProfile.FileProjection} {fuel : Nat} {q : Chain.Selected p fuel}
+    {file : Core.Dynamics.Program} {seed : Mem.Concrete.State} {base : Core.Dynamics.Env}
+    {slot : Initializer.SlotRun p.global file seed base} {a : Ranked.Projection q slot}
+    {l : Generic.LocationInput p} {u : Skeleton.Upstream} {es : List Skeleton.Emission}
+    (g : Generic.Checked a l 0) (k : Generic.Receipt.Static g u es) : IO Unit := do
+  let some v := Complete.Order.project Complete.model chosen | throw (IO.userError "order projection")
+  let n := (Preexec.ids (Generic.preexec a l 0)).length
+  if width : n = 7 then
+    let cast := fun i : Fin n => i.cast width
+    let x := g.metadata.fixed (Generic.valuation a)
+    for i in List.finRange n do
+      let t := cast i
+      unless k.upstreamId i == some t.val && x.event i == v.fixed.event t &&
+          x.active i == v.fixed.active t do throw (IO.userError "ordered site")
+      if x.active i then
+        let payload := (v.row t).payload
+        if i.val == 0 then
+          unless decide (payload = .unspecified signedInt) do throw (IO.userError "Create payload")
+        else
+          let expected := if (x.kind i).isRead then g.values.readResult i else g.values.storePayload i
+          unless payload.spec && expected == some (payload.payload 0) do
+            throw (IO.userError "active payload")
+      for j in List.finRange n do
+        unless x.structural .po i j == v.fixed.structural .po t (cast j) &&
+            x.structural .asw i j == v.fixed.structural .asw t (cast j) &&
+            (!(x.active i && x.active j) || x.sameLoc i j == v.fixed.sameLoc t (cast j)) do
+          throw (IO.userError "ordered primitives")
+    let z : Choices n := ⟨fun i => (v.choices.rf (cast i)).cast width.symm,fun i => v.choices.clock (cast i)⟩
+    let tab := fun f : Cat.Matrix 7 => (Cat.Cached.freeze (fun i j => f (cast i) (cast j))).1
+    let d : Layers n := ⟨tab v.layers.sb,tab v.layers.sw,tab v.layers.hb,
+      tab v.layers.mo,tab v.layers.fr,tab v.layers.eco⟩
+    if eqs : Equations x z d then
+      have _ := g.installedSources eqs
+      if bounds : Generic.ReadBounds a l then
+        have _ := g.installedHolds eqs bounds
+        if ci : isConvInt file q.body.spine.reader.integerConverter = true then
+          if cl : isConvLoadedIntUsing file p.converter q.body.spine.reader.integerConverter = true then
+            have _ := g.installedReplay eqs bounds ∅ ci cl
+            pure ()
+          else throw (IO.userError "loaded conversion runtime")
+        else throw (IO.userError "integer conversion runtime")
+      else throw (IO.userError "read bounds")
+    else throw (IO.userError "order equations")
+  else throw (IO.userError "order width")
+
 open Silmaril.Compiler.Core.Verified.GlobalReader Observed.Projection.Model in
 private def modelTests {p : TypedProfile.FileProjection} {fuel : Nat} (lib : Calls.Library p)
     (q : Chain.Selected p fuel) (x : Cut) (es : List Skeleton.Emission)
@@ -870,6 +955,8 @@ private def modelTests {p : TypedProfile.FileProjection} {fuel : Nat} (lib : Cal
   let some l := location p s m | throw (IO.userError "model location input")
   let some g := Generic.check a l 0 | throw (IO.userError "ranked inventory")
   let some k := Generic.Receipt.checkStatic g u es | throw (IO.userError "typed site bijection")
+  orderTests
+  orderReplay g k
   let verify := Observed.Projection.Model.decode k x nonce
   let some h := verify m | throw (IO.userError "model association or witness check")
   installedTests m
