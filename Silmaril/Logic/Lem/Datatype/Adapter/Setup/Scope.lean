@@ -8,14 +8,20 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Defs
 namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
 
+mutual
+
 def typePaths : Surface.TypeNode → List Key
-  | .app p xs => components p :: xs.flatMap (fun x => typePaths x.val)
-  | .tuple xs => xs.flatMap (fun x => typePaths x.val)
+  | .app p xs => components p :: argumentPaths xs
+  | .tuple xs => argumentPaths xs
   | .paren ⟨_, t⟩ => typePaths t
   | .arrow ⟨_, x⟩ ⟨_, y⟩ => typePaths x ++ typePaths y
   | _ => []
-decreasing_by
-  all_goals first | (have := List.sizeOf_lt_of_mem ‹_ ∈ _›; cases x; simp_all; omega) | (simp_wf; omega)
+
+def argumentPaths : List Surface.Ty → List Key
+  | [] => []
+  | ⟨_, x⟩ :: xs => typePaths x ++ argumentPaths xs
+
+end
 
 def references (ds : List Surface.TypeDef) : List Key :=
   (ds.flatMap fun d => match d.body with

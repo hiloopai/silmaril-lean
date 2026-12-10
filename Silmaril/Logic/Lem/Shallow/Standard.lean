@@ -10,6 +10,7 @@ import all Silmaril.Logic.Lem.Datatype.Source.Types.Check
 import all Silmaril.Logic.Lem.Datatype.Adapter.Setup.Compare
 import all Silmaril.Logic.Lem.Datatype.Adapter.Defs
 import all Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+import all Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Thms
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Constructor
 import all Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
 import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
