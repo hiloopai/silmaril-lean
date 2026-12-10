@@ -9,14 +9,14 @@ public section
 namespace Silmaril.Logic.Lem.Pattern.Linker
 
 open Core Elaboration
-open Expression (Rows Matrix packed pack)
+open Expression (Rows Matrix RowMatrix packed pack)
 
 variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
   {ps : List String} {l : Locals ps.length} {a r : Ty ps.length}
-  {R : Resolver M ps.length} {rows : Rows} {body : Resolver.Body F r}
+  {R : Resolver M ps.length} {rows : Rows} {body : Surface.Pattern → Resolver.Body F r}
 
-theorem aligned (m : Matrix R l a r body rows) : Aligned R rows m.clauses := by
-  obtain ⟨hlen, h⟩ := Resolver.arms_spec m.resolved
+theorem aligned (m : RowMatrix R l a r body rows) : Aligned R rows m.clauses := by
+  obtain ⟨hlen, h⟩ := Resolver.armsWith_spec m.resolved
   exact ⟨hlen, fun i c hc => let ⟨p, b, hr, hp, _⟩ := h i c hc; ⟨p, b, hr, hp⟩⟩
 
 theorem Aligned.count {cs : List (Clause M l a r)} (h : Aligned R rows cs) :
@@ -36,12 +36,12 @@ theorem Aligned.winner {cs : List (Clause M l a r)} (h : Aligned R rows cs)
   exact ⟨c, p, rhs, σ, hr, hc, hp, by simp [bodies, List.getElem?_zipWith, hr, hc], hm, he, hs⟩
 
 theorem denotes_input {e src} (h : Input R e src rows)
-    (u : Term F l.ctx a) (m : Matrix R l a r body rows) :
+    (u : Term F l.ctx a) (m : RowMatrix R l a r body rows) :
     Denotes R l e (m.atInput u) (child l src u :: bodies rows m.clauses) :=
   .input u m.clauses _ h (aligned m) m.covers (fun δ ρ => (m.atInput_iff δ ρ u _).mp rfl) m.arities
 
 theorem denotes_parameters {e k} {ts : Ctx ps.length (k+1)}
-    (h : Parameters e (k+1) rows) (m : Matrix R l (packed ts) r body rows) :
+    (h : Parameters e (k+1) rows) (m : RowMatrix R l (packed ts) r body rows) :
     Denotes R l e m.curried (bodies rows m.clauses) :=
   .function ts m.clauses _ h (aligned m) m.covers (fun δ ρ xs => (m.curried_iff δ ρ xs _).mp rfl) m.arities
 
@@ -51,10 +51,16 @@ theorem Denotes.case_arities {src t cs} (h : Denotes R l (.cases src rows) (r :=
   | input _ _ _ he _ _ _ hg => cases he; exact hg
   | function _ _ _ he _ _ _ hg => cases he; exact hg
 
+theorem bodies_checkedWith {w : World} {ns : Namespace} (go : Surface.Pattern → Recur w ns ps)
+    {obs : @Observations w.types} {R : @Resolver w.types obs _ w.runtime ps.length}
+    (m : RowMatrix R l a r (fun p => Expression.expect (lower (go p)) r) rows) :
+    ∀ c ∈ bodies rows m.clauses, Justified w ns c :=
+  Proofs.bodies_checkedWith go m
+
 theorem bodies_checked {w : World} {ns : Namespace} (go : Recur w ns ps)
     {obs : @Observations w.types} {R : @Resolver w.types obs _ w.runtime ps.length}
     (m : Matrix R l a r (Expression.expect (lower go) r) rows) :
     ∀ c ∈ bodies rows m.clauses, Justified w ns c :=
-  Proofs.bodies_checked go m
+  bodies_checkedWith (fun _ => go) m
 
 end Silmaril.Logic.Lem.Pattern.Linker

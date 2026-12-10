@@ -10,9 +10,9 @@ namespace Silmaril.Logic.Lem.Pattern.Expression.Proofs
 open Core Indreln.Binders
 
 variable {I : TypeModel} {O : @Observations I} {n d k : Nat} {F : Fragment} {M : Model F}
-  {Γ : Ctx n d} {l : Locals n} {a r : Ty n} {R : Resolver M n} {body : Resolver.Body F r} {rows : Rows}
+  {Γ : Ctx n d} {l : Locals n} {a r : Ty n} {R : Resolver M n} {body : Surface.Pattern → Resolver.Body F r} {rows : Rows}
 
-theorem fn_iff (m : Matrix R l a r body rows) (δ : TyEnv n) (ρ : Env δ l.ctx)
+theorem fn_iff (m : RowMatrix R l a r body rows) (δ : TyEnv n) (ρ : Env δ l.ctx)
     (x : Val δ a) (y : Val δ r) :
     m.fn.eval M δ ρ x = y ↔ ∃ i, First δ ρ x m.clauses i y := by
   have hit {i z} (e : First δ ρ x m.clauses i z) : m.fn.eval M δ ρ x = z := by

@@ -24,8 +24,8 @@ private theorem expect_checked {rhs : Surface.Expr} {t : Term w.frag l.ctx r}
     · subst b; cases h; exact hu
     · cases h
 
-theorem bodies_checked {O : @Observations w.types} {R : @Resolver w.types O _ w.runtime ps.length}
-    {rows : Expression.Rows} (m : Expression.Matrix R l a r (Expression.expect (lower go) r) rows) :
+theorem bodies_checkedWith (choose : Surface.Pattern → Recur w ns ps) {O : @Observations w.types} {R : @Resolver w.types O _ w.runtime ps.length}
+    {rows : Expression.Rows} (m : Expression.RowMatrix R l a r (fun p => Expression.expect (lower (choose p)) r) rows) :
     ∀ c ∈ bodies rows m.clauses, Justified w ns c := by
   let _ := w.types
   intro b hb
@@ -34,8 +34,8 @@ theorem bodies_checked {O : @Observations w.types} {R : @Resolver w.types O _ w.
   cases hc : m.clauses[i]? with
   | none => simp [hc] at hi
   | some c =>
-    obtain ⟨src, rhs, he, _, ht⟩ := (Resolver.arms_spec m.resolved).2 i c hc
+    obtain ⟨src, rhs, he, _, ht⟩ := (Resolver.armsWith_spec m.resolved).2 i c hc
     rw [he, hc] at hi; cases hi
-    exact expect_checked go ht
+    exact expect_checked (choose src) ht
 
 end Silmaril.Logic.Lem.Pattern.Linker.Proofs
