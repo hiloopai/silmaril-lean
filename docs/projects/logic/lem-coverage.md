@@ -146,6 +146,22 @@ for the element. Carry source grouping through type instantiation and
 every prerequisite, or reject a call when the lost information could
 change selection or turn a missing instance into a match.
 
+### Variable names on nominal types (§7.7)
+
+The [pinned checker][name-test] normalizes the type head of a variable
+in an expression or pattern and matches its name at offset zero.
+With `type t [name = "x"] = | X`, it accepts `xyz : t` but rejects
+`y : t` even when unused or typed through an alias. A binder of
+type `list t` has a different head. A top-level constant can have type
+`t` and a different name.
+
+Surface retains the section. [`Standard.Linked.unrestricted`][names]
+proves that every admitted source group, including those in nested
+modules and continuations, has only absent sections or the unrestricted
+patterns `""` and `".*"` on nominal heads. Rejecting other patterns
+also excludes valid programs. To admit them, check the original
+variable spelling at its inferred type, including imported types.
+
 ## Obligations by construct
 
 Read each row with the source policy, lexical scope and type assignment
@@ -156,7 +172,7 @@ give the same result.
 | Manual | Established result | Next obligation |
 | --- | --- | --- |
 | §§7.3, 7.8, 7.15–16, 9 · Polymorphism | [`generalize_principal`][infer] handles a successfully generalized rank-one implicit tree. [`Classes.resolve_iff`][class] uses a fixed ordered instance table and non-exhausted search. [`Numeric.Solver.sound`][size] proves entailment of a checked length constraint. | Combine class and symbolic length constraints in one scheme. Prove instance preservation under the intended imports or account for overrides. Local lets have monomorphic binders. |
-| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Enforce name restrictions and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
+| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Check restricted binders and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. `Covers` suffices to discard fallback. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend exhaustiveness and overloaded numeric patterns. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment of an admitted import. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
 | §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`run_iff`][search] characterizes successful search. `Linked.relations` requires an active source occurrence. | Extend [mode scheduling](lem-indreln.md) to bind outputs of premises and justify termination and generated witnesses. A search timeout gives no refutation. |
@@ -212,6 +228,8 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Resolution.Audits +Silmaril.Logic.
 lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 ```
 
+[names]: ../../../Silmaril/Logic/Lem/NameRestriction/Thms.lean
+[name-test]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/syntactic_tests.ml#L65-L105
 [manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
 [cambridge]: https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1772-L2588
