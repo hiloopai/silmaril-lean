@@ -77,7 +77,7 @@ no production here.
   binds a pattern. `type t = C` is an abbreviation and `type t = | C`
   declares a constructor.
 - From weakest to strongest, the infix levels are `-->`, `||`, `&&`,
-  comparison, `@`/ `^`, `::`, additive, multiplicative and exponentiation.
+  comparison, `@` and `^`, `::`, additive, multiplicative and exponentiation.
   Comparison, additive and multiplicative levels associate left. The others
   associate right. `>=` and its extensions lack the right-extending alternatives
   available to other comparison operators. Declared backend fixities do not
@@ -87,7 +87,8 @@ no production here.
   ending in LF wins over `#0` or `#1`. Strings preserve spliced escape spelling
   and decoded UTF-8. Directives and type name sections use the spliced spelling.
   Character escapes retain their spelling and numeric code, including three-digit
-  values outside the byte range that upstream rejects later.
+  values outside the byte range. The parser permits them. Using those values
+  as characters requires a separate range check.
 - Files and module bodies must be nonempty. The parser rejects trailing
   unrecognized input. Backtick forms represent explicit Lem backend syntax.
 
@@ -139,11 +140,17 @@ A loader can use [Lem's filename convention][deps] to index parsed files by
 their capitalized basename and resolve requests by the root of each path.
 It should diagnose missing, conflicting and cyclic dependencies, retain the
 full paths, and pass each file with its dependency environments to elaboration.
-Elaboration must process declarations in scope order, resolve module and field
-names, distinguish variables from constructors, enforce target restrictions
-and check every accepted construct before translating to typed terms. The
-parser supplies no typing, proof of a source claim, or institutional soundness
-result. Source assertions and theorems are data.
+For the [linked expression core](lem-core.md#interface-to-a-linker), the
+proposed next step is to walk `File.decls` in scope order, resolve paths and
+target restrictions, and map source names to scheme-indexed constant identities.
+For a supported value of core scheme `s`, elaborate `Binding Expr` to
+`Core.Linked F s.arity 0` using instantiated references, local indices
+and annotated lambdas. Check the result against `s.body` before adding it
+to `Core.Definitions F G`. Diagnose unsupported forms, including unresolved
+overloads or unhandled recursive groups, at their original spans.
+
+The parser supplies no typing, proof of a source claim, or institutional
+soundness result. Source assertions and theorems are data.
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
 [manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
