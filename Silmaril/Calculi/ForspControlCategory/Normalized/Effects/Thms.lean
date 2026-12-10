@@ -60,6 +60,25 @@ theorem primitive_runs (M : Institution.Model (May σ) P) (H : Exact rel ambient
   rw [rtl_runs E H, TraceAdequacy.source_read, rtlDen_eq, ← rtlOp_eq]
   rfl
 
+/-- An equation holds on legal Forsp packets exactly when the mutable
+primitive paths have the same finite outcomes at every input and state. -/
+theorem sat_paths (M : Institution.Model (May σ) P) (H : Exact rel ambient (E.instr M.raw))
+    (a b : Entry.RTL P I) :
+    (model I E rel).Sat (.eq (translateRTL E.opcode a) (translateRTL E.opcode b)) ↔
+      ∀ ρ, TraceAdequacy.sourcePaths (TraceView.sets.state σ) (mayFailure σ) a M ρ =
+        TraceAdequacy.sourcePaths (TraceView.sets.state σ) (mayFailure σ) b M ρ :=
+  (sat_arrow E H a b).trans
+    (TraceAdequacy.arrow_eq_iff_paths (TraceView.sets.state σ) (mayFailure σ) a b M)
+
+/-- The trace view and stateful embedding may represent effects differently.
+Both reflect equality of the same normalized positional arrows. -/
+theorem sat_embedded_paths {W : Type (u + 1)} [Monoid W] (T : TraceView m W)
+    (zero : Failure m) (e : Embedding m (May σ)) (M : Institution.Model m P)
+    (H : Exact rel ambient (E.instr (embed e M).raw)) (a b : Entry.RTL P I) :
+    (model I E rel).Sat (.eq (translateRTL E.opcode a) (translateRTL E.opcode b)) ↔
+      ∀ ρ, TraceAdequacy.sourcePaths T zero a M ρ = TraceAdequacy.sourcePaths T zero b M ρ :=
+  (sat_embedded zero e M E H a b).trans (TraceAdequacy.arrow_eq_iff_paths T zero a b M)
+
 /-- The order of effects is retained even for a noncommutative log.
 The target starts at the empty log and returns the complete word as state. -/
 theorem log_runs [Monoid σ] (M : Institution.Model (Finite σ) P)

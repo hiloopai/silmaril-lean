@@ -85,6 +85,20 @@ interpretation in stateful powersets preserving pure, bind and iteration.
 Only the primitive layer is mapped. Faithfulness recovers equality of
 the arrows in the original monad.
 
+For two admitted graphs, [`sat_paths`](Effects/Thms.lean) connects three
+equivalent statements in a fixed stateful powerset model.
+
+1. The Forsp model satisfies the equation between the compiled programs.
+2. The typed Kleisli arrows of their actual normalized Isotope tables are equal.
+3. At every typed input and initial state, the mutable primitive paths
+   produce the same set of exit positions, payloads and final states.
+
+The second equivalence is
+[`TraceAdequacy.arrow_eq_iff_paths`](../../../SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Institution/Thms.lean).
+`sat_embedded_paths` uses the same arrows to compare equations with any
+faithful primitive trace view of an embeddable model. The view can retain
+ordered logs. Equality concerns the observed outcomes of the paths.
+
 ## Observation limits
 
 Exit positions use first-match lookup. Duplicate exit names cannot be
@@ -101,9 +115,13 @@ arbitrarily many back edges. The same code distinguishes a silent loop
 in the counter model, satisfies the equation in the blocked model, and
 in the logging model accepts exactly a sequence of back edges followed
 by one stop. Reversing a back edge and a stop is impossible.
+`replacement_words` proves that any admitted replacement satisfying the
+Forsp equation in this model has exactly the same
+[mutable return and log language](../../../SSA/Isotope/Bridge/NamedFlat/TraceAdequacy/Examples/Thms.lean)
+at the given initial input.
 
 ```sh
-lake build --wfail +Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Thms
+lake build --wfail +Silmaril.SSA.Isotope.Bridge.NamedFlat.TraceAdequacy.Examples.Thms +Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Thms
 lake env leanchecker --fresh Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Thms
 make check CHECK_TARGETS='+Silmaril.Calculi.ForspControlCategory.Normalized.Examples.Thms +Silmaril.Calculi.ForspControlCategory.Examples.Thms +Silmaril.Calculi.ForspControl.Examples +Silmaril.Calculi.ForspControl.RTL.Examples'
 ```
