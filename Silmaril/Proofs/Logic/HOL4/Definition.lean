@@ -10,12 +10,8 @@ open Silmaril.Logic Silmaril.Logic.HOL4 CategoryTheory Institution
 
 variable {O : TypeOps} {S : Signature O} (d : Definition S)
 
-theorem reduct_expand (M : Model S) : (d.expand M).reduct d.inclusion = M := by
-  unfold Model.reduct Definition.expand
-  congr 1
-  funext q s h
-  have ne : q ≠ d.key := by rintro rfl; simp [d.fresh] at h
-  exact dite_eq_right ne
+theorem reduct_expand (M : Model S) : (d.expand M).reduct d.inclusion = M :=
+  d.name.reduct_assign _ M _
 
 theorem equation_iff (N : Model d.target) (σ : Fin d.scheme.params → Ty O 0) :
     (d.equation σ).closed N = true ↔
@@ -33,11 +29,11 @@ theorem expand_models (M : Model S) (σ : Fin d.scheme.params → Ty O 0) :
   have same : ∀ X Y : Model S, X = Y → HEq (d.meaning X σ) (d.meaning Y σ) := by
     rintro X _ rfl; rfl
   rw [eq_of_heq (same ((d.expand M).reduct d.inclusion) M (reduct_expand d M))]
-  simp [Definition.expand]
+  exact congrFun (d.name.value_assign _ M _) σ
 
 theorem expand_reduct (N : Model d.target) (h : ∀ σ, (d.equation σ).closed N = true) :
     d.expand (N.reduct d.inclusion) = N := by
-  unfold Definition.expand
+  unfold Definition.expand FreshName.assign Definition.name
   congr 1
   funext q s hq
   by_cases same : q = d.key

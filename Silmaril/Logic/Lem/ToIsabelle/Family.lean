@@ -43,4 +43,10 @@ theorem viaHOL_sentence (p : Core.Sentence F) :
     (viaHOL.ρ.app F).sen p = family.atBinding (Lem.ToHOL.binding p.body)
       (Isabelle.HOL.translate (Lem.ToHOL.sequent p)) := rfl
 
+/-- The representation-based compiler specializes to this same comorphism. -/
+theorem viaHOL_eq_lowerVia :
+    viaHOL = Lem.ToHOL.lowerVia family (fun l => l) (fun b => b)
+      (fun l => Isabelle.HOL.sequentCorridor l.sign) (fun _ _ => rfl)
+      (fun p M δ => ⟨(Lem.ToHOL.binding p.body).representation M.terms δ⟩) := rfl
+
 end Silmaril.Logic.Lem.ToIsabelle

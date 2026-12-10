@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.ToIsabelle.Institution
+public import Silmaril.Logic.Lem.ToIsabelle.Equations
 
 public section
 
@@ -43,46 +43,48 @@ private theorem noFree (t : Term F Γ a) (k : Nat) : (term X k t).freeVars = [] 
 @[expose] def names (Γ : Ctx n d) (i : Nat) : Tm :=
   .fvar i ((ctx X Γ)[i]?.getD .bool)
 
-theorem open_names (t : Term F Γ a) :
-    (fits t).checked.term.subst (names (frame t).types Γ) = Lem.ToHOL.term t := by
+private theorem open_term (t : Term F Γ a) (k : Nat) :
+    (term X k t).subst (names X Γ) = Lem.ToHOL.emit X (fun j _ => j) 0 k t := by
   apply subst_emit
   intro i
   simp [names, ctx, Lem.ToHOL.var, ty]
 
+theorem open_names (t : Term F Γ a) :
+    (fits t).checked.term.subst (names (frame t).types Γ) = Lem.ToHOL.term t :=
+  open_term _ t 0
+
 universe u
 
-/-- The two closures agree in any Pure model, even one with a nonstandard
-interpretation of Trueprop. Match arbitrary locals with their free names. -/
-theorem valid_compare (t : Term F Γ .bool) (M : Pure.Model.{u} (frame t).sig) :
-    Pure.Valid M (fits t).sentence ↔
-      Pure.Valid M (Isabelle.HOL.translate (Lem.ToHOL.sequent t.close)) := by
-  let Δ := ctx (frame t).types Γ
-  have tr : (Isabelle.HOL.translate (S := (frame t).sig) (Lem.ToHOL.sequent t.close)).val =
-      .trueprop (Lem.ToHOL.term t) := by
-    have hn : (∅ : Finset Tm).toList = [] := List.eq_nil_iff_forall_not_mem.mpr (by simp)
-    simp [hn, Isabelle.HOL.translate, Isabelle.HOL.chain, Lem.ToHOL.sequent,
-      Lem.ToHOL.Represents.sequent, Institution.Metatheory.HOL.Seq.closed, Term.close]
+/-- Compare explicit binders with the universal free-name reading.
+There is no hypothesis on the interpretation of Trueprop. -/
+private theorem valid_open {S : Institution.Metatheory.HolSig}
+    (M : Pure.Model.{u} S) (q : Pure.Sentence S) (s : Institution.Metatheory.HOL.Seq S)
+    (t : HOLLight.Checked S.sig (ctx X Γ) .bool)
+    (closed : q.val = Isabelle.HOL.Shallow.close (ctx X Γ) (.trueprop t.term))
+    (hn : s.hyps = ∅) (hf : t.term.freeVars = [])
+    (opened : t.term.subst (names X Γ) = s.concl) :
+    Pure.Valid M q ↔ Pure.Valid M (Isabelle.HOL.translate s) := by
+  let Δ := ctx X Γ
+  have tr : (Isabelle.HOL.translate s).val = .trueprop s.concl := by
+    have he : (∅ : Finset Tm).toList = [] := List.eq_nil_iff_forall_not_mem.mpr (by simp)
+    simp [Isabelle.HOL.translate, Isabelle.HOL.chain, hn, he]
   have atPoint (ρ : HOLLight.TypeValuation.{u}) (ν μ : HOLLight.FreeEnv M.object ρ)
       (π : Nat → Prop) (η : HOLLight.BoundEnv M.object ρ Δ)
       (agree : ∀ i A hi, μ i A = η i A hi) :
-      Pure.Holds M ρ ν π η (.trueprop (fits t).checked.term) ↔
-        Pure.Holds M ρ μ π HOLLight.BoundEnv.empty (.trueprop (Lem.ToHOL.term t)) := by
-    have ev := (fits t).checked.eval_denote M.object ρ ν η
-    have hf := ev.congr_free μ (by
-      intro i A hi
-      change (i, A) ∈ (term (frame t).types 0 t).freeVars at hi
-      rw [noFree] at hi
-      cases hi)
-    have eo := hf.subst (names (frame t).types Γ) HOLLight.BoundEnv.empty (by
+      Pure.Holds M ρ ν π η (.trueprop t.term) ↔
+        Pure.Holds M ρ μ π HOLLight.BoundEnv.empty (.trueprop s.concl) := by
+    have ev := t.eval_denote M.object ρ ν η
+    have hm := ev.congr_free μ (by simp [hf])
+    have eo := hm.subst (names X Γ) HOLLight.BoundEnv.empty (by
       intro i A hi hw
       unfold names
       rw [hi, Option.getD_some, ← agree i A hi]
       exact .fvar _ i hw)
-    rw [open_names] at eo
+    rw [opened] at eo
     exact ⟨fun ⟨_, h, hj⟩ => ⟨_, eo, h.unique ev ▸ hj⟩,
       fun ⟨_, h, hj⟩ => ⟨_, ev, h.unique eo ▸ hj⟩⟩
   unfold Pure.Valid
-  rw [tr]
+  rw [tr, closed]
   constructor
   · intro h ρ ν π
     let η : HOLLight.BoundEnv M.object ρ Δ := fun i A _ => ν i A
@@ -94,5 +96,23 @@ theorem valid_compare (t : Term F Γ .bool) (M : Pure.Model.{u} (frame t).sig) :
     let μ : HOLLight.FreeEnv M.object ρ :=
       fun i A => if hi : Δ[i]? = some A then η i A hi else ν i A
     exact (atPoint ρ ν μ π η (fun _ _ hi => dite_eq_left hi)).mpr (h ρ μ π)
+
+theorem valid_compare (t : Term F Γ .bool) (M : Pure.Model.{u} (frame t).sig) :
+    Pure.Valid M (fits t).sentence ↔
+      Pure.Valid M (Isabelle.HOL.translate (Lem.ToHOL.sequent t.close)) :=
+  valid_open _ M _ _ (fits t).checked rfl rfl (noFree _ t 0) (open_names t)
+
+theorem equation_compare (s t : Term F Γ a) (M : Pure.Model.{u} (pairFrame s t).sig) :
+    Pure.Valid M ((fits_left s t).equation (fits_right s t)) ↔
+      Pure.Valid M (Isabelle.HOL.translate (Lem.ToHOL.Equation.sequent s t)) := by
+  let X := (pairFrame s t).types
+  let k := (Lem.ToHOL.refs s).length
+  let h := fits_left s t
+  let u : HOLLight.Checked (pairFrame s t).sig.sig (ctx X Γ) .bool :=
+    ⟨.equal (ty X a) (term X 0 s) (term X k t),
+      .equal h.typed.wf h.typed (fits_right s t).typed⟩
+  refine valid_open X M _ _ u rfl rfl ?_ ?_
+  · simp [u, Tm.equal, Tm.freeVars, noFree]
+  · exact congrArg₂ (Tm.equal (ty X a)) (open_term X s 0) (open_term X t k)
 
 end Silmaril.Logic.Lem.ToIsabelle.Proofs
