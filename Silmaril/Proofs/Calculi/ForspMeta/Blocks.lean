@@ -75,9 +75,9 @@ def quiet : Nat → HCfg S D P W → Option (HCfg S D P W)
   | 0, c => some c
   | n + 1, c =>
     match dispatch rules c with
-    | .inl (.more d) => quiet n d
-    | .inl _ => none
-    | .inr (p, rest) =>
+    | .transition (.more d) => quiet n d
+    | .transition _ => none
+    | .request p rest =>
       match invocation p c.store.stack with
       | some _ => none
       | none =>

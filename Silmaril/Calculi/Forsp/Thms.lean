@@ -54,9 +54,20 @@ theorem Runs.returnTo {st : ListStore S D P W} (h : Runs rules rel n c (.done st
 /-- Read a local transition or take exactly one permitted primitive reply. -/
 theorem step_dispatch_iff : Step rules rel c r ↔
     match dispatch rules c with
-    | .inl u => u = r
-    | .inr (p, rest) => ∃ a, rel p c.store a ∧ resume rest c.kont a = r :=
+    | .transition u => u = r
+    | .request p rest => ∃ a, rel p c.store a ∧ resume rest c.kont a = r :=
   ⟨Proofs.allowed, Proofs.ofAllowed⟩
+
+/-- The local transition is unique, even for a partial or branching relation. -/
+theorem step_transition_iff {u : ListResult S D P W}
+    (hd : dispatch rules c = .transition u) : Step rules rel c r ↔ u = r := by
+  rw [step_dispatch_iff, hd]
+
+/-- A request has precisely the outcomes obtained by resuming an allowed reply. -/
+theorem step_request_iff {p : P} {rest : Obj S D P}
+    (hd : dispatch rules c = .request p rest) :
+    Step rules rel c r ↔ ∃ a, rel p c.store a ∧ resume rest c.kont a = r := by
+  rw [step_dispatch_iff, hd]
 
 theorem within_zero : Within rules rel 0 c r ↔ .more c = r :=
   Proofs.withinZero
@@ -192,6 +203,23 @@ theorem Config.view_load (c : ListConfig S D P W) :
 theorem adapt_implements (f : ListHandler S D P W) :
     Implements (adapt f : Handler S D P E K W) f :=
   Proofs.adaptImplements f
+
+/-- Change storage and project the world before interpreting any primitive. -/
+theorem dispatch_view {X : Type} (world : W → X) (target : Rules S X)
+    (hq : rules.quote = target.quote)
+    (ha : ∀ w, target.alloc (world w) = ((rules.alloc w).1, world (rules.alloc w).2))
+    (c : Config S D P E K W) :
+    dispatch target (c.view world) =
+      (dispatch rules c).map (B := .lists S D P X) (fun r => r.view world) id id :=
+  Proofs.dispatchView world rules target hq ha c
+
+omit [DecidableEq S] [LawfulEnv S (Obj S D P) E] [LawfulStack (Obj S D P) K] in
+theorem resume_view {X : Type} (world : W → X) (rest : Obj S D P)
+    (k : List (Obj S D P × E)) (reply : Action S D P × Store E K W) :
+    (resume rest k reply).view world =
+      resume rest (k.map (fun (body, e) => (body, EnvOps.view e)))
+        (reply.1, reply.2.view world) :=
+  Proofs.resumeView world rest k reply
 
 theorem step_view (impl : Implements h f) (cfg : Config S D P E K W) :
     (step rules h cfg).view id = step rules f (cfg.view id) :=
