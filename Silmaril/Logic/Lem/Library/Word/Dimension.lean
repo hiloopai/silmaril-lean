@@ -40,11 +40,8 @@ theorem Profile.index_denote {P : Profile} (D : TypeModel) {name : String} {n k 
     (h : P.lookup name = some n) (δ : TyEnv k) :
     letI := P.types D
     (indexTy name).denote δ = index n := by
-  change (P.extend D).interpret ⟨["Machine_word"], name, 0, 0⟩ _ _ = index n
-  change (match P.lookup name with
-    | some k => fun _ _ => index k
-    | none => D.interpret ⟨["Machine_word"], name, 0, 0⟩) _ _ = index n
-  rw [h]
+  change (P.types D).interpret (Scalar.head ["Machine_word"] name) _ _ = index n
+  rw [P.index_operator D name n h]
 
 theorem Profile.word_width {P : Profile} (D : TypeModel) {name : String} {n k : Nat}
     (h : P.lookup name = some n) (δ : TyEnv k) :

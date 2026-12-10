@@ -1,0 +1,114 @@
+module
+
+import Silmaril.Logic.Lem.Library.Word.Clients
+meta import Silmaril.Logic.Lem.Library.Word.Clients
+
+/-! Parse the entire pinned files, check every fixed size, then replay the
+selected primitive and numeral declarations with clients on both targets. -/
+
+open Silmaril.Logic.Lem Elaboration Library.Word
+
+private def must (b : Bool) (msg : String) : Check Unit :=
+  if b then .ok () else reject default msg
+
+private def sizes (t : Surface.Target) (f : Surface.File) : Check Unit := do
+  let names := widths.map fun n => "ty" ++ toString n
+  let mut declared := []
+  let mut mapped := []
+  let mut instances := []
+  for d in f.decls do
+    match d.val with
+    | .types [⟨x, [], none, .opaque⟩] => declared := x.val :: declared
+    | .directive (.typeRep dst x [] ⟨_, .backend target []⟩) =>
+      if dst == t then
+        must (components x == ["ty" ++ target]) "wrong backend width"
+        mapped := x.root.val :: mapped
+    | .instanceDef false none c ⟨_, .app x []⟩ [.plain .all defn] =>
+      if components c == ["Size"] then
+        let some (key, e) := bindingRhs defn | reject d.span "missing size"
+        let .lit (.num _ n) := e.val | reject d.span "nonliteral size"
+        must (key.val == "size" && components x == ["ty" ++ toString n]) "wrong Size body"
+        instances := x.root.val :: instances
+    | _ => pure ()
+  must (declared.reverse == names) "wrong nominal widths"
+  must (mapped.reverse == names) "wrong represented widths"
+  must (instances.reverse == names) "wrong Size instances"
+
+private def numSlice (f : Surface.File) : Surface.File :=
+  { f with decls := f.decls.filter fun d => match d.val with
+    | .types [x] => ["int32", "int64", "natural", "integer"].contains x.name.val
+    | .spec x .. => ["natFromNumeral", "integerFromNumeral", "int32FromNumeral",
+        "int64FromNumeral", "int32Less", "int64Less"].contains x.val
+    | .classDef _ x .. => x.val == "Numeral"
+    | .instanceDef _ _ cls ⟨_, .app x []⟩ _ =>
+      components cls == ["Numeral"] && ["nat", "integer", "int32", "int64"].contains x.root.val
+    | _ => false }
+
+private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surface.File := do
+  let t := b.target
+  let ops := symbols.filter fun e => e.enabled t && e.owner == [owner]
+  let names := ops.map Symbol.name
+  let mut vals := []
+  let mut reps := []
+  let mut keep := []
+  for d in f.decls do
+    if !active t d.val then continue
+    match d.val with
+    | .modules .openImport paths =>
+      let num := paths.filter (fun p => components p == ["Num"])
+      must (num.length == 1) "missing Num import"
+      keep := {d with val := .modules .openImport num} :: keep
+    | .types [decl] => if (opaque? Clients.byte decl).isSome then keep := d :: keep
+    | .backendModules .. | .directive (.renameModule ..) => keep := d :: keep
+    | .directive (.sorts _ id ..) | .directive (.typeRep _ id ..) =>
+      if ["mword", "itself", "ty8"].contains id.root.val then keep := d :: keep
+    | .spec x .. =>
+      if names.contains x.val then
+        vals := x.val :: vals
+        keep := d :: keep
+      else if x.val == "wordToHex" then keep := d :: keep
+    | .directive (.termRep dst .function id ps rhs) =>
+      if dst == t && names.contains id.root.val then
+        let some e := find? t [owner, id.root.val] | reject d.span "missing primitive"
+        must (Template.read ps rhs == some (e.template t)) ("wrong template for " ++ e.name)
+        reps := id.root.val :: reps
+        keep := d :: keep
+    | .value _ =>
+      let some keys := inactiveBindings d.val | reject d.span "unclassified definition"
+      must (!keys.any names.contains) "catalogue overlaps selected source body"
+      if keys == ["wordToHex"] then keep := d :: keep
+    | _ => pure ()
+  for xs in [vals, reps] do
+    must (xs.length == names.length && names.all xs.contains) ("missing or repeated site in " ++ owner)
+  return {f with decls := keep.reverse}
+
+private def fixedClient := "
+open import Word Num
+let x : int32 = 2147483648
+let y : int64 = 9223372036854775808
+assert signed32 : int32Less (int32Asr x 32) (int32Lsr x 32)
+assert signed64 : int64Less (int64Asr y 64) (int64Lsr y 64)"
+
+private def audit (b : Backend) (word mw num : Surface.File) : Check Unit := do
+  sizes b.target mw
+  let a ← slice b "Word" word
+  let m ← slice b "Machine_word" mw
+  let clients ← parseSources [("client.lem", Clients.client), ("fixed.lem", fixedClient)]
+  let out ← Clients.run b (numSlice num :: a :: m :: clients)
+  must (out == [true, false, true, b.target == .isabelle, true, true]) s!"unexpected results {out}"
+
+private def source (dir name hash : String) : IO Surface.File := do
+  let path := System.FilePath.mk dir / "library" / name
+  let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
+  unless result.startsWith (hash ++ " ") do throw (IO.userError ("wrong pin for " ++ name))
+  IO.ofExcept ((Surface.parseFileNamed name (← IO.FS.readFile path)).mapError toString)
+
+public def main (args : List String) : IO Unit := do
+  let [path] := args | throw (IO.userError "expected a pinned Lem checkout")
+  let num ← source path "num.lem" "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22"
+  let w ← source path "word.lem" "b6a39bdffa03da1e32ca4b9e74fec97bbeee36049dd7bf356872ce4c09fd415a"
+  let m ← source path "machine_word.lem" "26b102c08b60002a26aa6443024a39aab900c23b5b02f7a26d00105cd8a730dd"
+  IO.println s!"Parsed {w.decls.length} Word and {m.decls.length} Machine_word declarations"
+  for b in [Clients.hol, .isabelle] do
+    IO.ofExcept ((audit b w m num).mapError toString)
+    IO.println s!"{repr b.target} checked 312 widths, {(symbols.filter (·.enabled b.target)).length} externals and six client assertions"

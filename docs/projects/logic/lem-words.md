@@ -63,3 +63,57 @@ use it only at instances of that dimension.
 | Signed_Division_Word | `c47ced80038f2eac554b9cbc3b3c88b17772d8483ac76e1eed19637905a9cb21` |
 | Reversed_Bit_Lists | `07e1d8f340c0412af59f46e571cc197fca33260ba83222d8f326025e6370863e` |
 | Generic_set_bit | `4f2c52b3f1fa603dce23f5e2450e0daa8cd0e49f81553e8a40fc9ece115d199a` |
+
+## Linking source files
+
+Use `adapter b P base` with `P.types base` or `adapterAt b P kept` on a
+prepared table. `kept : P.Realizes D` concerns type operators only.
+`Profile.realizes_types` supplies it on the initial table. The adapter
+composes by `Elaboration.Adapter.combine`. Put it before a generic directive
+handler to catch malformed word templates. See
+[Clients](../../../Silmaril/Logic/Lem/Library/Word/Clients.lean) for a
+composition with [Numbers](lem-numbers.md), scalars and numeral dictionaries.
+
+A scoped external specification must resolve every type and match the complete
+scheme, owner, name, target and freshness checks. Its definition refers to
+an unnamed primitive. A selected representation site requires the published
+scheme and its specific template, including operand order. Foreign text
+supplies no equations. A `val` can be interpreted without a subsequent
+template. The replay additionally requires a matching template for **each**
+installed primitive. Theory imports and Isabelle sorts remain obligations.
+The adapter does not discharge arbitrary `len` class constraints.
+
+`installed` recovers both the source derivation and the value in the final
+world from the installation job and catalogue lookup. `installedUnion`
+additionally excludes competing installation rules for that binding.
+`Symbol.shallow_eq` applies to public re-exports with the same canonical key.
+`Symbol.hol4_value` uses HOL4's conservative ground definition at a supplied
+vocabulary. `Symbol.isabelle_value` uses the encoded table and carrier
+equivalence. Both hold at arbitrary well-typed substitutions. Existing
+`Library.Adapter.hol4_run_iff` and `isabelle_run_iff` transport the truth
+of linked claims. All these results concern the **induced** models. They
+do not identify a pre-existing foreign constant from its printed name.
+
+## Replaying the release
+
+With a checkout of Lem at the revision linked above, run
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.Clients
+lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
+```
+
+The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
+the complete Num, Word and Machine_word files. It checks the names, literal
+Size instances and representations of all 312 sizes. It then selects
+primitive declarations, narrows the ordinary imports to Num, keeps one index
+(`ty8`), and links original declarations with two clients. This exercises
+14 Word operations and 36 HOL4 or 35 Isabelle Machine_word externals.
+Isabelle selects the ordinary placeholder definition of `wordToHex`.
+HOL4 selects unpadded uppercase hexadecimal digits per
+[ASCIInumbers](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml).
+The checks distinguish signed and unsigned order, wraparound, logical and
+arithmetic shifts at 32 and 64 bits, and a field with a wider result type.
+The replay exercises a slice only. Class-constrained externals, recursive
+BitSeq functions, other imported modules and the release's claims are
+outside that slice.

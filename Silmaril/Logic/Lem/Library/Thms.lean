@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.HOL4.FromLem.Family.Source
 public import Silmaril.Logic.Lem.ToIsabelle.Thms
 

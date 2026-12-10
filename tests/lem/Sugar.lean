@@ -1,6 +1,8 @@
 module
 
+import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 import Silmaril.Logic.Lem.Sugar.Adapter.Standard
+meta import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 meta import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 
 /-! The pinned collection examples use a single ground numeral interpretation.
@@ -12,13 +14,14 @@ private abbrev carriers := TypeModel.unit.bind Sugar.Sets.head Sugar.Sets.meanin
 
 private inductive Natural (f : Frame) {n d : Nat} (Γ : Ctx n d) :
     Surface.ExprNode → (a : Ty n) → Term f.frag Γ a → Prop where
-  | numeral {raw k t} : (∀ δ ρ, @Term.eval _ f.types _ f.runtime δ _ _ _ t ρ = k) → Natural f Γ (.lit (.num raw k)) .nat t
+  | numeral {raw k t} : (∀ δ ρ, @Term.eval _ f.types _ f.runtime δ _ _ _ t ρ = k) →
+      Natural f Γ (.lit (.num raw k)) .nat t
 
 private def literals (target : Surface.Target) : Rules where
   target
   expression f _ _ _ Γ := Natural f Γ
 
-private def numbers (target : Surface.Target) : Elaboration.Adapter (literals target) carriers :=
+private def numbers {D : TypeModel} (target : Surface.Target) : Elaboration.Adapter (literals target) D :=
   fun _ c => {
     expression w hr _ ns ps _ ls Γ src hint :=
       match src, hint with
@@ -56,3 +59,20 @@ private def check (target : Surface.Target) (source : String) : Bool :=
   let one := [false,true,false,false]
   let both := [false,true,true,false]
   results.toOption == some ([true,true,true,false,true,false,false,true,true,true,true,true], [both,one,one,both])
+
+private def readBlocks {r D inputs} (d : DevelopmentWith r D inputs) : Check (List (List Nat)) := do
+  let name := fun s => ({span := default, val := s} : Surface.Name)
+  let _ := d.world.types
+  ["first","second","third"].mapM fun key => do
+    let e ← d.exported ⟨name "Blocks", [name key]⟩ (.list .nat)
+    return e.term.value d.world.runtime Fin.elim0
+
+private def blocks (target : Surface.Target) (source : String) : Check (List (List Nat)) :=
+  let inputs := [("blocks.lem", source), ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a")]
+  (parseSources inputs).bind fun files =>
+    (Datatype.Adapter.prepareOver target carriers files [Sugar.Sets.head]).bind fun p =>
+      have h : Sugar.Sets.Realizes p.plan.types :=
+        (p.agrees Sugar.Sets.head (by simp)).trans (Sugar.Sets.realizes_bind TypeModel.unit)
+      let types := p.plan.withPatterns target
+      let hooks := (((numbers target).combine types rfl).combine (Sugar.Adapter.standard target h) rfl).hooks
+      (linkFilesWith _ _ hooks files).bind readBlocks
