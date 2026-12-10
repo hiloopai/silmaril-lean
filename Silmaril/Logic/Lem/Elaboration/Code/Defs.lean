@@ -15,6 +15,8 @@ def Agrees : Option Signature → Signature → Prop
 
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where
+  | install {w v s d p jobs} (i : Installation w s d p) (ok : p.provided s w i.world)
+      (rest : Code i.world jobs v) : Code w (.install s d p :: jobs) v
   | done (w) : Code w [] w
   | defn {w v k ns spec e jobs} (sig : Signature)
       (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
@@ -27,6 +29,7 @@ inductive Code : World → List Job → World → Type 1 where
 variable {w v u : World} {jobs : List Job}
 
 def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
+  | .install i _ rest => i.extension.comp rest.extension
   | .done _ => .id _
   | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh) rest.extension
   | .claim _ rest => rest.extension
@@ -45,16 +48,21 @@ def Claim.job (c : Claim w) : Job := .claim c.key c.scope c.kind c.source
 
 def Job.isClaim : Job → Bool
   | .claim .. => true
-  | .definition .. => false
+  | .definition .. | .install .. => false
 
 def Claim.term (c : Claim w) : ClosedBool w.frag := c.checked.term.map c.extension.hom
 
 def Claim.value [TypeModel] (c : Claim w) : Bool := c.term.value w.model Fin.elim0
 
+/-- Use the certified, target-specific interpretation, including named carriers. -/
+def Claim.run (c : Claim w) : Bool :=
+  @Term.value _ w.types _ _ w.runtime c.term Fin.elim0
+
 def Claim.map (f : Extension w v) (c : Claim w) : Claim v :=
   {c with extension := c.extension.comp f}
 
 def Code.claims {w v : World} {jobs : List Job} : Code w jobs v → List (Claim v)
+  | .install _ _ rest => rest.claims
   | .done _ => []
   | .defn _ _ _ _ rest => rest.claims
   | .claim (k := k) (ns := ns) (kind := kind) (e := e) t rest =>

@@ -39,6 +39,12 @@ structure Hooks (policy : Option Rules) (types : TypeModel) where
   expression : (w : World) → w.rules = policy → w.types = types → ExpressionHook w :=
     fun _ _ _ _ _ _ _ _ _ _ => none
 
+def Hooks.forward {w v : World} (h : Hooks w.rules w.types) (f : Extension w v) :
+    Hooks v.rules v.types where
+  plan := h.plan
+  install a hr hd := h.install a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  expression a hr hd := h.expression a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+
 def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
   plan t s d := a.plan t s d <|> b.plan t s d
   install w hr hd s d p go := a.install w hr hd s d p go <|> b.install w hr hd s d p go

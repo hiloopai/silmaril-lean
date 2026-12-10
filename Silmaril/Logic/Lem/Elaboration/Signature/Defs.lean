@@ -13,21 +13,52 @@ abbrev Check := Except Surface.Diagnostic
 def reject {α : Type _} (s : Surface.Span) (msg : String) : Check α :=
   .error ⟨s, msg⟩
 
-/-- Type formation in the initial Lem type namespace. Variables are rigid. -/
-inductive TypeOf (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
-  | var (i : Fin ps.length) : TypeOf ps (.var (ps.get i)) (.param i)
-  | bool {p} : components p = ["bool"] → TypeOf ps (.app p []) .bool
-  | nat {p} : components p = ["nat"] → TypeOf ps (.app p []) .nat
-  | list {p t a} : components p = ["list"] → TypeOf ps t.val a →
-      TypeOf ps (.app p [t]) (.list a)
-  | prod {t u a b} : TypeOf ps t.val a → TypeOf ps u.val b →
-      TypeOf ps (.tuple [t, u]) (.prod a b)
-  | arr {t u a b} : TypeOf ps t.val a → TypeOf ps u.val b →
-      TypeOf ps (.arrow t u) (.arr a b)
-  | paren {t a} : TypeOf ps t.val a → TypeOf ps (.paren t) a
+/-- Type formation in the visible Lem type namespace. Variables are rigid. -/
+inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
+  | var (i : Fin ps.length) : TypeIn ns ps (.var (ps.get i)) (.param i)
+  | bool {p} : components p = ["bool"] → TypeIn ns ps (.app p []) .bool
+  | nat {p} : components p = ["nat"] → TypeIn ns ps (.app p []) .nat
+  | list {p t a} : components p = ["list"] → TypeIn ns ps t.val a →
+      TypeIn ns ps (.app p [t]) (.list a)
+  | prod {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b →
+      TypeIn ns ps (.tuple [t, u]) (.prod a b)
+  | arr {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b →
+      TypeIn ns ps (.arrow t u) (.arr a b)
+  | paren {t a} : TypeIn ns ps t.val a → TypeIn ns ps (.paren t) a
 
-def lowerType (ps : List String) :
-    Nat → (t : Surface.Ty) → Check {a // TypeOf ps t.val a}
+  | named {p ts c sizes args} : ns.typeAt (components p) = some c →
+      c.numArity = 0 → (h : c.arity = ts.length) →
+      (∀ i, TypeIn ns ps (ts.get (i.cast h)).val (args i)) →
+      TypeIn ns ps (.app p ts) (.named c sizes args)
+
+abbrev TypeOf := TypeIn (.mk [] [] [])
+
+/-- Traverse a dependent, finite collection in source order. -/
+def gather : {k : Nat} → {α : Fin k → Type} →
+    ((i : Fin k) → Check (α i)) → Check ((i : Fin k) → α i)
+  | 0, _, _ => .ok fun i => i.elim0
+  | _+1, _, f => do
+    let a ← f 0
+    let rest ← gather fun i => f i.succ
+    return Fin.cases a rest
+
+def namedType (ns : Namespace) (ps : List String)
+    (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a})
+    (p : Surface.Path) (ts : List Surface.Ty) :
+    Check {a // TypeIn ns ps (.app p ts) a} :=
+  match found : ns.typeAt (components p) with
+  | none => reject p.root.span s!"unknown type {repr (components p)}"
+  | some c =>
+    if numeric : c.numArity = 0 then
+      if arity : c.arity = ts.length then do
+        let xs ← gather fun (i : Fin c.arity) => go (ts.get (i.cast arity))
+        let sizes := fun (i : Fin c.numArity) => (i.cast numeric).elim0 (α := Nat)
+        return ⟨.named c sizes (fun i => (xs i).1), .named found numeric arity (fun i => (xs i).2)⟩
+      else reject p.root.span "type constructor arity mismatch"
+    else reject p.root.span "unsupported numeric type argument"
+
+def lowerTypeIn (ns : Namespace) (ps : List String) :
+    Nat → (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a}
   | 0, t => reject t.span "type depth exhausted"
   | k+1, ⟨span, t⟩ =>
     match t with
@@ -35,29 +66,32 @@ def lowerType (ps : List String) :
       if h : ps.idxOf x < ps.length then
         let i : Fin ps.length := ⟨ps.idxOf x, h⟩
         have e : ps.get i = x := List.getElem_idxOf h
-        .ok ⟨.param i, e ▸ TypeOf.var i⟩
+        .ok ⟨.param i, e ▸ TypeIn.var i⟩
       else reject span s!"unbound type variable '{x}"
     | .app p [] =>
       if h : components p = ["bool"] then .ok ⟨.bool, .bool h⟩
       else if h : components p = ["nat"] then .ok ⟨.nat, .nat h⟩
-      else reject span s!"unknown nullary type {repr (components p)}"
+      else namedType ns ps (lowerTypeIn ns ps k) p []
     | .app p [t] =>
       if h : components p = ["list"] then do
-        let ⟨a, ha⟩ ← lowerType ps k t
+        let ⟨a, ha⟩ ← lowerTypeIn ns ps k t
         return ⟨.list a, .list h ha⟩
-      else reject span s!"unknown unary type {repr (components p)}"
+      else namedType ns ps (lowerTypeIn ns ps k) p [t]
+    | .app p ts => namedType ns ps (lowerTypeIn ns ps k) p ts
     | .paren t => do
-      let ⟨a, h⟩ ← lowerType ps k t
+      let ⟨a, h⟩ ← lowerTypeIn ns ps k t
       return ⟨a, .paren h⟩
     | .tuple [t, u] => do
-      let ⟨a, h⟩ ← lowerType ps k t
-      let ⟨b, g⟩ ← lowerType ps k u
+      let ⟨a, h⟩ ← lowerTypeIn ns ps k t
+      let ⟨b, g⟩ ← lowerTypeIn ns ps k u
       return ⟨.prod a b, .prod h g⟩
     | .arrow t u => do
-      let ⟨a, h⟩ ← lowerType ps k t
-      let ⟨b, g⟩ ← lowerType ps k u
+      let ⟨a, h⟩ ← lowerTypeIn ns ps k t
+      let ⟨b, g⟩ ← lowerTypeIn ns ps k u
       return ⟨.arr a b, .arr h g⟩
     | _ => reject span "unsupported type or type constructor arity"
+
+abbrev lowerType := lowerTypeIn (.mk [] [] [])
 
 def parameters : Option Surface.Quantification → Option (List String)
   | none => some []
@@ -65,18 +99,22 @@ def parameters : Option Surface.Quantification → Option (List String)
     match p with | .ty x => some x.val | .length _ => none
   | _ => none
 
-def Specifies (s : Surface.Scheme) (sig : Signature) : Prop :=
+def SpecifiesIn (ns : Namespace) (s : Surface.Scheme) (sig : Signature) : Prop :=
   parameters s.quant = some sig.params ∧ sig.params.Nodup ∧
-    TypeOf sig.params s.body.val sig.result
+    TypeIn ns sig.params s.body.val sig.result
 
-def signature (fuel : Nat) (s : Surface.Scheme) : Check {sig // Specifies s sig} :=
+abbrev Specifies := SpecifiesIn (.mk [] [] [])
+
+def signatureIn (ns : Namespace) (fuel : Nat) (s : Surface.Scheme) : Check {sig // SpecifiesIn ns s sig} :=
   match h : parameters s.quant with
   | none => reject s.body.span "unsupported constrained or length-polymorphic signature"
   | some ps =>
     if nodup : ps.Nodup then do
-      let ⟨a, ha⟩ ← lowerType ps fuel s.body
+      let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel s.body
       return ⟨⟨ps, a⟩, h, nodup, ha⟩
     else reject s.body.span "duplicate quantified type parameter"
+
+abbrev signature := signatureIn (.mk [] [] [])
 
 variable {m n : Nat}
 
@@ -87,6 +125,10 @@ def argumentAt (i : Fin m) : Ty m → Ty n → Option (Ty n)
   | .list t, .list a => argumentAt i t a
   | .prod t u, .prod a b | .arr t u, .arr a b =>
     argumentAt i t a <|> argumentAt i u b
+  | .named c _ ts, .named d _ us =>
+    if h : c.arity = d.arity then
+      (List.finRange c.arity).findSome? fun j => argumentAt i (ts j) (us (j.cast h))
+    else none
   | _, _ => none
 
 def arguments (s : Scheme) (a : Ty n) (span : Surface.Span) :

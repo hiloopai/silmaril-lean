@@ -119,6 +119,16 @@ def Extension.hom {u v : World} : Extension u v → Hom u.frag v.frag
   | .add .. | .install .. => Hom.left
   | .comp e f => e.hom.comp f.hom
 
+theorem Extension.rules_eq {w v : World} (f : Extension w v) : v.rules = w.rules := by
+  induction f with
+  | id | add | install => rfl
+  | comp _ _ h g => exact g.trans h
+
+theorem Extension.types_eq {w v : World} (f : Extension w v) : v.types = w.types := by
+  induction f with
+  | id | add | install => rfl
+  | comp _ _ h g => exact g.trans h
+
 /-- A proposal for one declaration, checked against the policy from the
 initial world. The linker checks the advertised symbols separately. -/
 structure Installation (w : World) (s : Scope) (d : Surface.Decl) (p : Publication) where

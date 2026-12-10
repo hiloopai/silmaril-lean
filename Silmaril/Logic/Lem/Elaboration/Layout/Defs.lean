@@ -9,6 +9,7 @@ namespace Silmaril.Logic.Lem.Elaboration
 
 /-- Obligations in source order. Each captures exactly the names in scope there. -/
 inductive Job where
+  | install (scope : Scope) (decl : Surface.Decl) (publication : Publication)
   | definition (key : Key) (ns : Namespace) (spec : Option Signature) (rhs : Surface.Expr)
   | claim (key : Key) (ns : Namespace) (kind : Surface.ClaimKind) (body : Surface.Expr)
 
@@ -46,8 +47,18 @@ inductive ModuleGroup (e : Namespace) : List Surface.Path → List Namespace →
   | cons {p m ps ms} : e.ContainsModule (components p) m → ModuleGroup e ps ms →
       ModuleGroup e (p :: ps) (m :: ms)
 
+/-- Module boundaries, visibility and all claims belong to the common linker. -/
+def adaptable : Surface.DeclNode → Bool
+  | .modules .. | .moduleAlias .. | .moduleDef .. | .claim .. => false
+  | _ => true
+
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
+  | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
+      p.valid s = true → Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
+  | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
+      s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
+      Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []
   | inactive {d xs} : active target d = false → inactiveBindings d = some xs →
       (xs.any s.aliases.contains) = false → Action target s d (xs.foldl Scope.reserve s) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →

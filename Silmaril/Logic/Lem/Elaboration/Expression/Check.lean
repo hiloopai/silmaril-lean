@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 
 /-! # Bidirectional elaboration with explicit global instances -/
 
@@ -37,8 +37,8 @@ def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.l
       let r : Ref w.frag ps.length := ⟨s, c, args⟩
       return ⟨r.type, .global r, .global r hl hk h⟩
 
-def domain (fuel : Nat) (ps : List String) (p : Surface.Pattern) (hint : Option (Ty ps.length)) :
-    Check {v : String × Ty ps.length // Domain ps p v.1 v.2} :=
+def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Pattern) (hint : Option (Ty ps.length)) :
+    Check {v : String × Ty ps.length // DomainIn ns ps p v.1 v.2} :=
   match h : simple p with
   | none => reject p.span "unsupported parameter pattern"
   | some (x, none) =>
@@ -46,16 +46,16 @@ def domain (fuel : Nat) (ps : List String) (p : Surface.Pattern) (hint : Option 
     | none => reject p.span "expected an annotated parameter or an arrow signature"
     | some a => .ok ⟨(x.val, a), x, none, h, rfl, by simp⟩
   | some (x, some t) => do
-    let ⟨a, ha⟩ ← lowerType ps fuel t
+    let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel t
     return ⟨(x.val, a), x, some t, h, rfl, by simpa using ha⟩
 
+abbrev domain := domainIn (.mk [] [] [])
+
 /-- A hint guides search. Only `requireType` commits to the hinted result. -/
-def synth (w : World) (ns : Namespace) (ps : List String) :
-    Nat → (ls : List String) → (Γ : Ctx ps.length ls.length) →
-    (e : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ e.val)
-  | 0, _, _, e, _ => reject e.span "expression depth exhausted"
-  | fuel+1, ls, Γ, ⟨span, node⟩, hint =>
-    let go := synth w ns ps fuel ls Γ
+def synthNode (w : World) (ns : Namespace) (ps : List String)
+    (fuel : Nat) (recur : Recur w ns ps) : Recur w ns ps
+  | ls, Γ, ⟨span, node⟩, hint =>
+    let go := recur ls Γ
     let check := fun (e : Surface.Expr) (a : Ty ps.length) => do
       requireType e.span a (← go e (some a))
     match node with
@@ -69,7 +69,7 @@ def synth (w : World) (ns : Namespace) (ps : List String) :
       let ⟨a, t, h⟩ ← go e hint
       return ⟨a, t, .block h⟩
     | .typed e ty => do
-      let ⟨a, ha⟩ ← lowerType ps fuel ty
+      let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel ty
       let v ← check e a
       return ⟨a, v.term, .typed ha v.lowers⟩
     | .app f x => do
@@ -84,16 +84,18 @@ def synth (w : World) (ns : Namespace) (ps : List String) :
         let (dom, cod) := match hint with
           | some (.arr a b) => (some a, some b)
           | _ => (none, none)
-        let ⟨(x, a), ha⟩ ← domain fuel ps p dom
-        let ⟨b, t, hb⟩ ← synth w ns ps fuel (x :: ls) (Γ.push a) (curry rest e) cod
+        let ⟨(x, a), ha⟩ ← domainIn ns fuel ps p dom
+        if (ns.constructorAt [x]).isSome then reject p.span "unsupported constructor parameter"
+        let ⟨b, t, hb⟩ ← recur (x :: ls) (Γ.push a) (curry rest e) cod
         return ⟨.arr a b, .lam t, .lam h ha hb⟩
       else reject p.span "duplicate parameter name"
     | .letIn binding body =>
       match h : bindingRhs binding with
       | none => reject span "unsupported local binding pattern"
       | some (x, rhs) => do
+        if (ns.constructorAt [x.val]).isSome then reject x.span "unsupported constructor binding"
         let ⟨a, u, hu⟩ ← go rhs none
-        let ⟨b, v, hv⟩ ← synth w ns ps fuel (x.val :: ls) (Γ.push a) body hint
+        let ⟨b, v, hv⟩ ← recur (x.val :: ls) (Γ.push a) body hint
         return ⟨b, u.letIn v, .letIn h hu hv⟩
     | .ite c t f => do
       let pred ← check c .bool
@@ -133,8 +135,23 @@ def synth (w : World) (ns : Namespace) (ps : List String) :
     | .quant .. => reject span "unsupported quantifier"
     | .doBlock .. => reject span "unsupported monadic expression"
 
-def checkBody (fuel : Nat) (w : World) (ns : Namespace) (sig : Signature) (e : Surface.Expr) :
+def synthWith (w : World) (hook : ExpressionHook w) (ns : Namespace) (ps : List String) :
+    Nat → Recur w ns ps
+  | 0, _, _, e, _ => reject e.span "expression depth exhausted"
+  | fuel+1, ls, Γ, e, hint =>
+    let go := synthWith w hook ns ps fuel
+    match hook ns ps go ls Γ e hint with
+    | some result => result
+    | none => synthNode w ns ps fuel go ls Γ e hint
+
+def synth (w : World) := synthWith w (({} : Hooks w.rules w.types).expression w rfl rfl)
+
+def checkBodyWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
+    (ns : Namespace) (sig : Signature) (e : Surface.Expr) :
     Check (Checked w ns sig.params [] Fin.elim0 e.val sig.result) := do
-  requireType e.span sig.result (← synth w ns sig.params fuel [] Fin.elim0 e (some sig.result))
+  requireType e.span sig.result (← synthWith w hook ns sig.params fuel [] Fin.elim0 e (some sig.result))
+
+def checkBody (fuel : Nat) (w : World) :=
+  checkBodyWith fuel w (({} : Hooks w.rules w.types).expression w rfl rfl)
 
 end Silmaril.Logic.Lem.Elaboration

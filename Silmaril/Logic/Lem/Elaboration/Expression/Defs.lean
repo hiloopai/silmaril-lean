@@ -40,8 +40,10 @@ def bindingRhs (b : Surface.Binding Surface.Expr) : Option (Surface.Name × Surf
 def operatorApp (l : Surface.Expr) (op : Surface.Name) (r : Surface.Expr) : Surface.ExprNode :=
   .app ⟨l.span, .app ⟨op.span, .ident ⟨op, []⟩⟩ l⟩ r
 
-def Domain (ps : List String) (p : Surface.Pattern) (x : String) (a : Ty ps.length) : Prop :=
-  ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧ ∀ t ∈ ann, TypeOf ps t.val a
+def DomainIn (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : String) (a : Ty ps.length) : Prop :=
+  ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧ ∀ t ∈ ann, TypeIn ns ps t.val a
+
+abbrev Domain := DomainIn (.mk [] [] [])
 
 /-- Rules are independent of search, fuel, and the intrinsic term checker. A
 global reference is justified by both scope lookup and its canonical identity. -/
@@ -59,13 +61,13 @@ inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
   | bool {ls Γ b} : Lowers w ns ps ls Γ (.lit (.bool b)) .bool (.bool b)
   | paren {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.paren e) a u
   | block {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.block e) a u
-  | typed {ls Γ e t a u} : TypeOf ps t.val a → Lowers w ns ps ls Γ e.val a u →
+  | typed {ls Γ e t a u} : TypeIn ns ps t.val a → Lowers w ns ps ls Γ e.val a u →
       Lowers w ns ps ls Γ (.typed e t) a u
   | app {ls Γ e f a b u v} : Lowers w ns ps ls Γ e.val (.arr a b) u →
       Lowers w ns ps ls Γ f.val a v → Lowers w ns ps ls Γ (.app e f) b (.app u v)
   | binop {ls Γ l op r a u} : Lowers w ns ps ls Γ (operatorApp l op r) a u →
       Lowers w ns ps ls Γ (.binop l op r) a u
-  | lam {ls Γ p rest x e a b u} : distinct (p :: rest) → Domain ps p x a →
+  | lam {ls Γ p rest x e a b u} : distinct (p :: rest) → DomainIn ns ps p x a →
       Lowers w ns ps (x :: ls) (Γ.push a) (curry rest e).val b u →
       Lowers w ns ps ls Γ (.lambda (p :: rest) e) (.arr a b) (.lam a u)
   | letIn {ls Γ binding x rhs e a b u v} : bindingRhs binding = some (x, rhs) →
