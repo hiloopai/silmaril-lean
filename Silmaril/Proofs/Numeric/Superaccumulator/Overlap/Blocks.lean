@@ -51,7 +51,7 @@ theorem normalize_spec {b : Block} (hb : Valid b) :
     value (normalize b).chunks = value b.chunks :=
   swept hb.length hb.total hb.magnitude
 
-private theorem prepare_spec {b : Block} (hb : Valid b) :
+theorem prepare_spec {b : Block} (hb : Valid b) :
     Valid (prepare b) ∧ (prepare b).pending < budget ∧
     value (prepare b).chunks = value b.chunks := by
   unfold prepare
