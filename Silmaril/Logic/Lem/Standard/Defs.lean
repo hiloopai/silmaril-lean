@@ -87,14 +87,16 @@ def Prepared.expressionPart (p : Prepared t) : Component (p.coreRules.union p.te
 
 def Prepared.classes (p : Prepared t) := p.classPart.trans p.expressionPart
 
+def Prepared.syntaxPart (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types) :
+    Component p.syntaxRules r p.types :=
+  (Component.left (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
+    ((Component.right (a := p.coreRules) (b := p.termRules) rfl).trans i)
+
 def Prepared.numericPart (p : Prepared t) : Component (Numeric.Adapter.rules t p.types) p.rules p.types :=
   let h₁ : (p.groups.rules t).target = (Numeric.Adapter.rules t p.types).target := rfl
   let h₂ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
-  let h₃ : (p.viewRules.union _ h₂).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
-  let h₄ : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
-  let h₅ : p.coreRules.target = p.termRules.target := rfl
-  let syntaxPart := ((Component.right (D := p.types) h₁).trans (.left h₂)).trans (.left h₃)
-  ((syntaxPart.trans (.left h₄)).trans (.right h₅)).trans p.expressionPart
+  let owner := (Component.left h₂).trans (p.casePart (p.syntaxPart p.expressionPart))
+  (Component.right h₁).trans owner
 
 /-- Restricting the shapes of external declarations loses no derivation. -/
 theorem Prepared.external_iff (p : Prepared t) (w s d pub v) :
@@ -133,9 +135,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let scalar := lib.trans ((Component.left h).trans i)
   let cls := p.classPart.trans i
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
-  let syntaxPart := (Component.left (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
-    ((Component.right h).trans i)
-  let casesPart := p.viewHooks a syntaxPart (p.stringViews scalar) full
+  let casesPart := p.viewHooks a (p.syntaxPart i) (p.stringViews scalar) full
   let classes := Classes.Adapter.adapter t p.types
   let bindings := qualified.orElse (casesPart.orElse (classes r cls))
   numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
@@ -155,12 +155,9 @@ def Prepared.verifyAt (p : Prepared t) {r} (i : Component p.rules r p.types)
     Library.Lists.Inline.Check.verify w k sig c found b <|> do
       guard (k == ["List", "null"])
       let q ← full
-      let h₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
-      let h₂ : (p.viewRules.union _ h₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
-      let h₃ : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
-      let h₄ : p.coreRules.target = p.termRules.target := rfl
-      let casesPart := (((Component.right h₁).trans (.left h₂)).trans (.left h₃)).trans (.right h₄)
-      let tests := (Pattern.Linker.imports (casesPart.trans (p.expressionPart.trans i)) hr hd).tests
+      let casesPart := p.casePart (p.syntaxPart (p.expressionPart.trans i))
+      let patterns := (Component.right (a := p.viewRules) (b := Pattern.Linker.rulesWith p.patterns t p.types) rfl).trans casesPart
+      let tests := (Pattern.Linker.imports patterns hr hd).tests
       let keys := (Classes.Adapter.inventory ((p.classes.trans i).readNotes hr) s.visible).context.factories
       let env := Library.Lists.Inline.Check.NullImports.ofRuntime hd tests (fullThrough (w.includes hr hd) q)
       Library.Lists.Inline.Check.nullAt w env (keys.map Prod.fst) k sig c found b

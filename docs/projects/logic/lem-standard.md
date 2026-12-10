@@ -99,6 +99,17 @@ signature. This also works in a nested module in a later file. Files from
 carrier preparation cannot authorize a deferral. An implemented default
 still needs an agreement proof for its replacement.
 
+`Prepared.verifyAt` first tries the common directive checker. For
+`Maybe.fromMaybe` it can expand the saved definitions once and compare
+the result with the original match. [List verifiers](lem-lists.md#automatic-empty-list-test)
+cover `null`, `reverseAppend`, `partition` and `splitAt`. For
+`null` the full predicate interpretation and pattern tests come from
+the preceding world. The visible class inventory supplies candidate
+factory keys. The verifier must prove that the actual method used by
+the replacement computes structural equality. A key alone is insufficient.
+All of these checks return evidence at the original scheme before the
+linker updates the preferred expansion.
+
 ## Mathematical numbers
 
 The fourth argument of `linkSources`, `linkFiles` and `prepare` selects
@@ -302,7 +313,7 @@ At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
 Bool supplies 22 true observations. Both targets stop in Basic_classes at
 [structural equality][structural] with the executable default.
 A checking-only replay with full predicates links the complete
-Basic_classes and Function closures on both selections. Basic_classes
+Basic_classes, Function and Tuple closures on both selections. Basic_classes
 retains the five [unavailable defaults][undefined] and `pairEqualBy`
 as type-only names. Its 31 claims include the 22 from Bool. The replay
 counts claims without running them. See the [library guide](lem.md)
