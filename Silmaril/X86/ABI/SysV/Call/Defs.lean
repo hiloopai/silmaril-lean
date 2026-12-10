@@ -1,0 +1,113 @@
+module
+
+public import Silmaril.X86.ABI.SysV.Plan.Defs
+public import Silmaril.Machine.SystemV.Abi.Ffi.Defs
+
+/-! Typed observations at a prototyped call boundary. A reader can be backed
+by machine state, a trace, or a callee's register save area. -/
+
+@[expose] public section
+namespace Silmaril.X86.ABI.SysV
+
+open Silmaril.Machine.SystemV.Abi
+
+abbrev Reader := Range → Option Nat
+
+def readMemory (s : Ffi.State) (address bytes : Nat) : Option Nat := do
+  guard (address + bytes ≤ 2 ^ 64)
+  let bs ← s.machine.memory.readBytes address bytes
+  return bs.foldr (fun b n => b.toNat + 256 * n) 0
+
+def readState (s : Ffi.State) : Reader := fun r =>
+  match r.source with
+  | .memory address => readMemory s address r.bytes
+  | .register loc => (Ffi.locationBytes s loc r.bytes).map
+      (fun bs => bs.foldr (fun b n => b.toNat + 256 * n) 0)
+
+/-- Scatter the slices into their original object positions. The output mask
+records coverage, so a missing value bit cannot be silently zero-filled. -/
+def gather (read : Reader) : List Range → Option Pattern
+  | [] => some ⟨0, 0⟩
+  | r :: rest => do
+      let n ← read r
+      let tail ← gather read rest
+      let width := 8 * r.bytes
+      return tail.insert (8 * r.offset) (.bits width (n % 2 ^ width))
+
+def Allocation.image (a : Allocation) (read : Reader) : Option Pattern :=
+  a.ranges.toOption.bind (gather read)
+
+def Encodes (t : Ty) (v : t.Value) (image : Option Pattern) : Prop :=
+  match image with
+  | some p => (t.shape.encode v).Matches p
+  | none => False
+
+def ValuesAt (read : Reader) : (ts : List Ty) → Values ts → List Allocation → Prop
+  | [], _, [] => True
+  | t :: ts, (v, vs), a :: rest => Encodes t v (a.image read) ∧ ValuesAt read ts vs rest
+  | _, _, _ => False
+
+def entrySP (call : Ffi.Call) : Nat := (call.initial.machine.core.read .rsp).toNat
+
+def Signature.atCall (s : Signature) (call : Ffi.Call) : Except String Plan :=
+  s.plan (entrySP call + sysv64.linkSize)
+
+/-- In addition to the link and explicit stack arguments, the caller must
+account for other names through which the callee could see this storage. -/
+def SretAt (p : Plan) (call : Ffi.Call) (unaliased : Nat → Nat → Prop) : Prop :=
+  match p.result with
+  | .indirect size alignment => ∃ addr, call.resultStorage = some addr ∧
+      (call.initial.machine.core.read .rdi).toNat = addr ∧
+      addr + size ≤ 2 ^ 64 ∧ addr % alignment = 0 ∧
+      (addr + size ≤ entrySP call ∨ p.base ≤ addr) ∧
+      (∀ a ∈ p.named ++ p.extras, ∀ start, a.place = .stack start →
+        addr + size ≤ start ∨ start + a.object.size ≤ addr) ∧ unaliased addr size
+  | _ => call.resultStorage = none
+
+structure Entry (s : Signature) (args : Arguments s) (call : Ffi.Call)
+    (unaliased : Nat → Nat → Prop) (p : Plan) : Prop where
+  planned : s.atCall call = .ok p
+  pc : call.initial.machine.core.rip = call.entry
+  named : ValuesAt (readState call.initial) s.named args.named p.named
+  extras : ValuesAt (readState call.initial) s.mode.extras args.extras p.extras
+  alignment : p.base % p.stackAlign = 0
+  noWrap : p.base < 2 ^ 64 ∧ p.base + p.stackSize ≤ 2 ^ 64
+  link : call.initial.machine.memory.readBytes (entrySP call) 8 =
+    some (Silmaril.Machine.LittleEndian.encodeWords [call.exit])
+  sret : SretAt p call unaliased
+  direction : call.initial.direction = false
+  x87Mode : call.initial.x87Mode = true
+  al : p.allowsAL ((call.initial.machine.core.read .rax).toNat % 256)
+
+def Precondition (s : Signature) (args : Arguments s) (call : Ffi.Call)
+    (unaliased : Nat → Nat → Prop) : Prop :=
+  ∃ p, Entry s args call unaliased p
+
+def ResultAt (p : Plan) (call : Ffi.Call) (final : Ffi.State) :
+    (t : Option Ty) → ResultType t → Prop
+  | none, _ => p.result = .void
+  | some t, value =>
+      Encodes t value ((p.resultRanges call.resultStorage).toOption.bind
+        (gather (readState final))) ∧
+      ∀ addr, call.resultStorage = some addr → (final.machine.core.read .rax).toNat = addr
+
+/-- Memory effects of the function body (including stack scratch space)
+are supplied separately. Only indirect result storage is implicit. -/
+def Plan.resultWrites (p : Plan) (storage : Option Nat) : Ffi.Footprint :=
+  match p.result, storage with
+  | .indirect size _, some addr => fun x => addr ≤ x ∧ x < addr + size
+  | _, _ => fun _ => False
+
+def Postcondition (s : Signature) (result : ReturnValue s) (call : Ffi.Call)
+    (final : Ffi.State) (writes : Ffi.Footprint) : Prop :=
+  ∃ p, s.atCall call = .ok p ∧ Ffi.Return call final ∧
+    ResultAt p call final s.result result.value ∧
+    Ffi.Frame (fun x => writes x ∨ p.resultWrites call.resultStorage x) call final
+
+/-- RSP has its own post-RET equation. Control state is governed by Ffi.Return. -/
+def mayClobber : Location → Bool
+  | .gp r => r != .rsp && !sysv64.calleeSaved.contains r
+  | .vector i _ => i < 32
+  | .x87 i => i < 8
+
+end Silmaril.X86.ABI.SysV
