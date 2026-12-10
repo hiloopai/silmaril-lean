@@ -100,7 +100,7 @@ let rec mark l r = match (l, r) with
   | _ -> xs
 end"
 
-private def scoped (t : Surface.Target) : Check Bool :=
+private def outerScope (t : Surface.Target) : Check Bool :=
   (Lem.Standard.linkSources t [("list.lem", mark), ("client.lem", "open import List
     let a = mark [false; false] [true]
     let b = mark [false] [true; true]
@@ -111,7 +111,7 @@ private def scoped (t : Surface.Target) : Check Bool :=
     let (c : List Bool) ← read "c" (.list .bool)
     return a == [false, true] && b == a && c == [false]
 
-#guard [Surface.Target.hol, .isabelle].all fun t => (scoped t).toOption == some true
+#guard [Surface.Target.hol, .isabelle].all fun t => (outerScope t).toOption == some true
 
 private def rejects (ls why : String) : Bool :=
   let ss := [("list.lem", ls)]

@@ -28,7 +28,7 @@ private theorem installed {s d p} (h : Elaboration.Installed b.world s d p) (onl
   · have h := only.2 _ _ _ _ _ _ step
     obtain ⟨ts, bs, eq⟩ := step_form h
     change d.val = _ at eq
-    rcases h with h | h
+    rcases (step_iff eq).mp h with h | h
     swap
     · exact .inl (.inr (.inr ⟨cs, h, children⟩))
     simp only [Spine.Step] at h
