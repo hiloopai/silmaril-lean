@@ -56,4 +56,16 @@ theorem entails_of_proves (sep : B.Separated) (inj : Function.Injective L.name) 
     Silmaril.Inst.Institution.Entails Core.institution (S := F) E p :=
   reflect sep inj E p P fun X h => proves_sound proof X (fun t ht => h t (hyps t ht))
 
+/-- A certificate about the original declarations may additionally use
+ground equations of a fresh, closed auxiliary definition. -/
+theorem entails_of_proves_definition (sep : B.Separated) (inj : Function.Injective L.name)
+    (E : Set (Core.Sentence F)) (p : Core.Sentence F) (P : Parameters B p.params)
+    (d : Definition S) (H : List (Sentence d.target))
+    (hyps : ∀ t ∈ H, t ∈ (d.presentation (instances L E)).axioms)
+    (proof : HOL.Proves HOL.emptyBound (H.map fun t => t.lower.tm)
+      ((assertion L p P.args).map d.inclusion).lower.tm) :
+    Silmaril.Inst.Institution.Entails Core.institution (S := F) E p :=
+  reflect sep inj E p P ((d.conservative _ _).1
+    (fun X h => proves_sound proof X (fun t ht => h t (hyps t ht))))
+
 end Silmaril.Logic.HOL4.FromLem

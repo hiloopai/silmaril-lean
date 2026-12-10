@@ -7,7 +7,7 @@ public import Silmaril.Logic.HOL.Intrinsic
 /-! # Resolved HOL4 declarations and terms
 
 Names are kernel pairs. Term types are saturated first-order types, with parameters
-indexed locally to a scheme. See `docs/projects/logic-hol4.md` for the pinned sources.
+indexed locally to a scheme. See `docs/projects/logic/logic-hol4.md` for the pinned sources.
 -/
 
 namespace Silmaril.Logic.HOL4

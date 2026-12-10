@@ -111,4 +111,69 @@ theorem borrowed :
   exact entails_of_proves sep (injective B) ∅ assertionExample P []
     (fun _ h => nomatch h) (certificate B P)
 
+namespace Projection
+
+def endo : Core.Ty 1 := .arr (.param 0) (.param 0)
+
+def imported : Core.Ref functions 1 :=
+  ⟨flipType, FunctionSym.flip, fun i => if i.val = 1 then endo else .bool⟩
+
+def first : Core.Term functions Fin.elim0 (.arr .bool (.arr endo .bool)) :=
+  .lam (.lam (.var 1))
+
+def identity : Core.Term functions Fin.elim0 endo := .lam (.var 0)
+
+/-- A Boolean observation of the imported combinator at an arbitrary endofunction type. -/
+def observe (f : Core.Term functions Fin.elim0 imported.type) : Core.Sentence functions :=
+  (Core.Term.app (.app (.app f first) identity) (.bool true)).close
+
+/-- At every type parameter, `flip first id true` holds. -/
+def premise := observe (.global imported)
+def conclusion := observe (.lam (.app (.global imported) (.var 0)))
+
+theorem premise_holds (T : Core.TypeModel) : premise.holds ⟨T, model⟩ := fun _ _ => rfl
+
+def countermodel (T : Core.TypeModel) : Core.Interpretation functions :=
+  ⟨T, fun s _ δ => (@Core.Ty.denote _ T δ s.body).point⟩
+
+theorem premise_needed (T : Core.TypeModel) : ¬conclusion.holds (countermodel T) := by
+  intro h
+  have := h (fun _ => ⟨Bool, false⟩) (fun i => i.elim0)
+  exact Bool.false_ne_true this
+
+theorem not_unconditional :
+    ¬Silmaril.Inst.Institution.Entails Core.institution (S := functions) ∅ conclusion :=
+  fun h => premise_needed .unit (h (countermodel .unit) (fun _ ht => ht.elim))
+
+def constEta (c : Symbol O .tm) {A R : HOL.Ty (Symbol O)} (hA : HOL.Kinded A)
+    (ht : .arr A R = c.typeOf) :
+    HOL.EqTm HOL.emptyBound (.lam A (.app (.primTm c) (.bv 0))) (.primTm c) (.arr A R) := by
+  have w : HOL.weaken (.primTm c : HOL.Tm _ 0) = .primTm c := by simp [HOL.weaken, HOL.rename]
+  rw [← w]
+  exact .eta 0 (fun h => h) (.primTm ht) (.lam _ hA (.app (w.symm ▸ .primTm ht) (.bv hA rfl)))
+
+variable (σ : Fin 1 → Ty O 0)
+
+/-- The imported observation is used once, via eta conversion of the local wrapper. -/
+def certificate : HOL.Proves HOL.emptyBound [(assertion (link B) premise σ).lower.tm]
+    (assertion (link B) conclusion σ).lower.tm :=
+  let p := (assertion (link B) premise σ).lower
+  let typed : HOL.TypedHyps HOL.emptyBound [p.tm] :=
+    fun _ h => (List.mem_singleton.mp h).symm ▸ p.typing
+  let arg := ((closed (link B) first).subst σ).lower
+  let ident := ((closed (link B) identity).subst σ).lower
+  let A := (ty B (.arr .bool (.arr endo .bool))).subst σ
+  let c := Symbol.const ((reference (link B) imported).subst σ)
+  let eta := constEta c A.kinded rfl
+  .convert typed (.app (.app (.app (.symm eta) (.refl arg.typing))
+    (.refl ident.typing)) (.refl (.bool _))) (.hyp typed (List.mem_singleton_self _))
+
+theorem borrowed :
+    Silmaril.Inst.Institution.Entails Core.institution (S := functions) {premise} conclusion := by
+  obtain ⟨_, B, sep, ⟨P⟩⟩ := exists_library 1
+  exact entails_of_proves sep (injective B) {premise} conclusion P [assertion (link B) premise P.args]
+    (fun t ht => ⟨premise, rfl, P.args, (List.mem_singleton.mp ht).symm⟩) (certificate B P.args)
+
+end Projection
+
 end Silmaril.Logic.HOL4.FromLem.Examples

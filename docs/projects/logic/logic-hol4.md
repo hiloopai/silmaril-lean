@@ -91,7 +91,7 @@ Import [`Silmaril.Logic.HOL4.FromLem`](../../../Silmaril/Logic/HOL4/FromLem.lean
 for the translation from the [total Lem core](lem-core.md). The
 [client examples](../../../Silmaril/Logic/HOL4/FromLem/Examples.lean) check
 both sides of the backend example, reject an ill-typed body, distinguish
-two vector sizes and transfer a kernel certificate for a polymorphic assertion.
+two vector sizes and transfer two kernel certificates for polymorphic assertions.
 
 ```sh
 lake build --wfail Silmaril.Logic.HOL4.FromLem Silmaril.Logic.HOL4.FromLem.Examples
@@ -155,6 +155,19 @@ takes a sorted HOL certificate with a finite hypothesis list and checks that
 each hypothesis is among those instances. Extra target axioms cannot be
 silently discharged. The source conclusion ranges over all Lem type models,
 global interpretations, parameter assignments and local environments.
+
+`entails_of_proves_definition` also allows the certificate to use equations
+of one fresh auxiliary `Definition`. The conclusion must be the image of the
+original assertion. Conservativity discharges the auxiliary equations before
+reflection. Equations constraining an existing import still need evidence.
+
+In `Examples.Projection.borrowed` the single premise says that
+`flip first id true` holds at every type of the identity function. Here
+`first x y = x`. The certificate uses eta conversion to prove the same
+observation of the local wrapper `fun f => flip f`. The intended model of
+`flip` satisfies the premise. `Projection.not_unconditional` shows that
+dropping it invalidates the conclusion. In the countermodel the imported
+combinator returns the default element, which is `false` at the result type.
 
 `exists_library` proves that this name supply exists for any finite parameter
 count, by countability of the specialized nominal keys. The ambient signature
