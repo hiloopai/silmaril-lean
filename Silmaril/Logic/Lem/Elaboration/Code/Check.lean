@@ -15,38 +15,43 @@ structure Definition (w : World) (ns : Namespace) (e : Surface.Expr) (spec : Opt
 
 /-- Only the type crosses the proposal boundary. The normal expression
 checker constructs the term and lowering evidence in the preceding world. -/
-def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace)
+def checkProposalKeys (fuel : Nat) (w : World) (hook : KeyExpressionHook w) (ns : Namespace)
     (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) (scheme : Core.Scheme) :
     Check {d : Definition w ns e none // d.sig.scheme = scheme ∧ Proposed w ns e.val d.sig d.body.term} := do
   let ⟨sig, exactType⟩ := asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])
   if used : sig.UsesParams then
-    let b ← checkBodyWith fuel w hook ns sig e
+    let b ← checkBodyKeys fuel w hook ns sig e
     let ok : Proposed w ns e.val sig b.term := ⟨bare, used, b.lowers⟩
     return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩, exactType, ok⟩
   else reject e.span "proposed scheme has duplicate or unused type parameters"
 
-def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w)
+def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkProposalKeys fuel w hook.withoutKeys
+
+def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : KeyExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
-  | some sig => do return ⟨sig, ← checkBodyWith fuel w hook ns sig e, .inl rfl⟩
+  | some sig => do
+    let key := k.bind (ns.schemeKey · sig.scheme)
+    return ⟨sig, ← checkBodyKeys fuel w hook ns sig e key, .inl rfl⟩
   | none => do
     let mono := fun (t : Synth w ns [] [] Fin.elim0 e.val) =>
       (⟨⟨[], t.1⟩, t.2, .inl rfl⟩ : Definition w ns e none)
     if fuel == 0 then reject e.span "expression depth exhausted"
     -- Resolved trees have no annotations. A root hook still has priority.
     if let some u := resolveExpr w ns fuel [] e then
-      if let some result := hook ns [] (synthWith w hook ns [] (fuel - 1)) [] Fin.elim0 e none then
+      if let some result := hook ns [] (synthUsing w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none then
         return mono (← result)
       let g ← generalizeResolved e.span u
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
     if bare : annotations = [] then
       if let some scheme := propose ns e then
-        return (← checkProposal fuel w hook ns e bare scheme).val
+        return (← checkProposalKeys fuel w hook ns e bare scheme).val
     let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
-      return mono (← synthWith w hook ns [] fuel [] Fin.elim0 e none)
-    let ⟨a, body⟩ ← synthWith w hook ns ps fuel [] Fin.elim0 e none
+      return mono (← synthUsing w hook ns [] fuel [] Fin.elim0 e none)
+    let ⟨a, body⟩ ← synthUsing w hook ns ps fuel [] Fin.elim0 e none
     let sig : Signature := ⟨ps, a⟩
     if ok : sig.UsesParams then
       return ⟨sig, body, .inr ⟨rfl, .inr (.inl ⟨rfl, ok⟩)⟩⟩
@@ -55,13 +60,16 @@ def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w)
       let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
       reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
 
+def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkDefinitionKeys none fuel w hook.withoutKeys
+
 /-- Standalone expression checking with no scheme proposals. -/
 def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
   checkDefinitionUsing fuel w hook (fun _ _ => none)
 
 /-- Infer a polymorphic context only at the outermost unrestricted
 universal of a logical claim. Recheck the matrix at the rigid domains. -/
-def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace)
+def universalClaimKeys? (fuel : Nat) (w : World) (hook : KeyExpressionHook w) (ns : Namespace)
     (e : Surface.ExprNode) :
     Option (Check (ClaimBody w ns e)) :=
   match head : leadingUniversal e with
@@ -76,25 +84,31 @@ def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Nam
         | none => none
         | some ds => some do
           let t ← requireType body.span .bool
-            (← synthWith w hook ns ds.params fuel ls ds.ctx body (some .bool))
+            (← synthUsing w hook ns ds.params fuel ls ds.ctx body (some .bool))
           return .schema ls ds body.val (.universal head names ok.1 ok.2 u.property domains) t
       else some (reject body.span "duplicate or constructor name in universal claim")
 
-def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
+def checkClaimKeys (fuel : Nat) (w : World) (hook : KeyExpressionHook w)
     (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
   let ps := annotationParams e.val
   if !ps.isEmpty then
-    let t ← checkBodyWith fuel w hook ns ⟨ps, .bool⟩ e
+    let t ← checkBodyKeys fuel w hook ns ⟨ps, .bool⟩ e
     return .schema [] ⟨ps, Fin.elim0⟩ e.val .rigid t
   unless kind matches .assertion do
-    if let some result := universalClaim? fuel w hook ns e.val then return ← result
-  return .concrete (← checkBodyWith fuel w hook ns ⟨[], .bool⟩ e)
+    if let some result := universalClaimKeys? fuel w hook ns e.val then return ← result
+  return .concrete (← checkBodyKeys fuel w hook ns ⟨[], .bool⟩ e)
+
+def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  universalClaimKeys? fuel w hook.withoutKeys
+
+def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkClaimKeys fuel w hook.withoutKeys
 
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     (jobs : List Job) → Check (Σ v, Code w jobs v)
   | [] => .ok ⟨w, .done w⟩
   | .install s d p :: jobs => do
-    let recur := fun ps => synthWith w (hooks.expression w rfl rfl) s.visible ps fuel
+    let recur := fun ps => synthUsing w (hooks.runExpression w rfl rfl) s.visible ps fuel
     let some result := hooks.runInstall w rfl rfl s d p recur
       | reject d.span "planned declaration has no typed installer"
     let i ← result
@@ -111,12 +125,12 @@ def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     else match h : w.lookup k with
     | some _ => reject e.span s!"duplicate global identity {repr k}"
     | none =>
-      let checked := checkDefinitionUsing fuel w (hooks.expression w rfl rfl) (hooks.propose w rfl rfl) ns e spec
+      let checked := checkDefinitionKeys (some k) fuel w (hooks.runExpression w rfl rfl) (hooks.propose w rfl rfl) ns e spec
       checked.bind fun d => do
         let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
         return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
   | .claim _ ns kind e :: jobs =>
-    (checkClaimWith fuel w (hooks.expression w rfl rfl) ns kind e).bind fun t => do
+    (checkClaimKeys fuel w (hooks.runExpression w rfl rfl) ns kind e).bind fun t => do
       let ⟨v, rest⟩ ← compileWith fuel w hooks jobs
       return ⟨v, .claim t rest⟩
 

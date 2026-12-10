@@ -96,4 +96,31 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
 def read (fuel : Nat) : Reader w ns ps ls Γ (Of w ns ps ls Γ) :=
   fun δ e a _ => readNode w ns ps ls Γ δ fuel e a
 
+/-- A legacy recursive hook may add locals. Preserve a key only for
+an unchanged trailing environment and recheck each requested carrier.
+New locals never inherit the key of a shadowed spelling. -/
+def Locals.forward {n} {ls : List String} {Γ : Ctx n ls.length} (δ : Locals Γ)
+    (names : List String) (ctx : Ctx n names.length) : Locals ctx := fun i => do
+  let extra := names.length - ls.length
+  guard (extra ≤ i.val && names.drop extra == ls)
+  if ok : i.val - extra < ls.length then
+    let j : Fin ls.length := ⟨i.val - extra, ok⟩
+    let k ← δ j
+    if h : Γ j = ctx i then return ⟨k.val, k.property.1, k.property.2.trans h⟩ else none
+  else none
+
+def keyAt {n} (a k : Ty n) : Option (TupleShape.Key a) :=
+  if h : TupleShape.Valid k ∧ TupleShape.lower k = a then some ⟨k, h⟩ else none
+
+/-- A parameter can carry grouping from its own annotation or the
+enclosing arrow. Conflicting written groupings are an error. -/
+def domainKey (ns : Namespace) (ps : List String) (fuel : Nat) (p : Surface.Pattern)
+    (a : Ty ps.length) (expected : Option (Ty ps.length)) : Check (Option (TupleShape.Key a)) := do
+  let ann := (simple p).bind Prod.snd
+  let written := ann.bind fun t => (annotation ns ps fuel t a).map Subtype.val
+  let given := expected.bind (keyAt a)
+  if let some k := written then
+    if given.any (fun x => decide (k.val ≠ x.val)) then reject p.span "conflicting tuple grouping on parameter"
+  return written <|> given
+
 end Silmaril.Logic.Lem.Elaboration.Shape
