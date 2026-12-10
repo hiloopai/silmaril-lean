@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Formats.Sqlite.BTree.Wire.Defs
 public import Silmaril.Formats.Sqlite.File.Freeblocks.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Interior.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Overflow.Defs
@@ -105,17 +106,21 @@ A zero-cell interior is legal only as the page-one wrapper around a child. -/
 private def visit (c : Cursor) (tree : Subtree) : Except Error Cursor := do
   let n := tree.number
   let bad := Error.layout n
+  let header ← match Wire.readBtreeHeader c.image n with
+    | .ok header => pure header
+    | .error (.pageOutOfBounds _) => throw (.pageReference n)
+    | .error (.pageLayout _) => throw bad
+    | .error (.pageKind _ _) => throw (.pageKind n)
   let some page := c.image.usablePage? n | throw (.pageReference n)
-  let h := Integrity.headerOffset n
-  let some kind := page.get? h | throw bad
-  if kind != 5 && kind != 13 then throw (.pageKind n)
-  let leaf := kind == 13
-  let some free := page.be? (h + 1) 2 | throw bad
-  let some count := page.be? (h + 3) 2 | throw bad
-  let some field := page.be? (h + 5) 2 | throw bad
-  let some fragments := page.be? (h + 7) 1 | throw bad
-  let content := Integrity.contentStartOfField field
-  let pointers := h + if leaf then 8 else 12
+  let leaf ← match header.kind with
+    | .tableLeaf => pure true
+    | .tableInterior => pure false
+    | .indexLeaf | .indexInterior => throw (.pageKind n)
+  let free := header.firstFreeblock
+  let count := header.cellCount
+  let fragments := header.fragmented
+  let content := header.contentStart
+  let pointers := header.pointerArrayStart
   if pointers + 2 * count > content || content > page.length then throw bad
   if count == 0 && !(if leaf then tree.depth == 1 else n == 1) then throw bad
   let mut spans := #[]
@@ -152,7 +157,7 @@ private def visit (c : Cursor) (tree : Subtree) : Except Error Cursor := do
   if leaf then
     if c.leafDepth.any (· != tree.depth) then throw (.depth n)
     return { c with cells := cells.reverse, leafDepth := some tree.depth }
-  let some right := page.be? (h + 8) 4 | throw bad
+  let some right := header.rightMost | throw bad
   pages ← claim c.image c.limits pages right
   let last : Subtree := ⟨right, tree.depth + 1, lo, tree.hi⟩
   return { c with pages, pending := children.reverseAux (last :: c.pending) }
