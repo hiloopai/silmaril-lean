@@ -11,7 +11,8 @@ namespace Silmaril.Logic.Lem.Shallow.StandardExamples
 
 def lib := lem_files% ["sequence.lem" =>
 "val first : forall 'a. 'a -> list 'a -> 'a
-let first d xs = match xs with [] -> d | x :: _ -> x end"]
+let first d xs = match xs with [] -> d | x :: _ -> x end
+assert empty : first true []"]
 
 def client := lem_files% ["client.lem" =>
 "import Sequence
@@ -44,17 +45,25 @@ theorem no_eq : no.claim.run = first ⟨Bool, false⟩ false [] := by lem_rfl
 theorem no_refuted : ¬no.Holds := by rw [NamedClaim.Holds, no_eq, first_nil]; decide
 
 -- Exactly the named assertion in the institution pinned to the prepared runtime.
-theorem yes_valid : (Development.plain.room (Development.adapted d.development)).Entails ∅
+theorem yes_valid : (Development.plain.room d.signature).Entails ∅
     (Development.assertion yes.claim) :=
   (Development.native_iff yes).2.mp yes_proved
 
-theorem no_invalid : ¬(Development.plain.room (Development.adapted d.development)).Entails ∅
+theorem no_invalid : ¬(Development.plain.room d.signature).Entails ∅
     (Development.assertion no.claim) :=
   fun h => no_refuted ((Development.native_iff no).2.mpr h)
 
 example : Standard.linkSources .hol _ = .ok base := lib.standard_ok (by decide +kernel)
 theorem continues : Development.Continues base.development d.development :=
   Standard.linkAfter_continues (client.resume_ok base (by decide +kernel))
+
+-- Both modules declare `empty`. Reuse the earlier proof at its qualified key.
+def oldEmpty := lem_claim% base.development ["Sequence", "empty"]
+def importedEmpty := lem_claim% d.development ["Sequence", "empty"]
+
+theorem old_proved : oldEmpty.Holds := by lem_rfl
+theorem imported_proved : importedEmpty.Holds :=
+  (continues.native_iff oldEmpty importedEmpty).mp old_proved
 
 example : (Standard.linkFiles .hol client.val).isOk = false := by decide +kernel
 

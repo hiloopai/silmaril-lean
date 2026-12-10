@@ -137,17 +137,23 @@ installs no extensions. A successful link supplies no claim proof, and
 truth in one runtime alone does not establish validity over arbitrary
 primitive interpretations.
 
-For the pinned development contract, [`Development.native_iff`][development]
-gives the exact named sentence and an equivalence between `.Holds` and
+For a standard link `d`, [`d.signature`][standard-thms] is the pinned
+development contract. [`Development.native_iff`][development] gives
+the exact named sentence and an equivalence between `.Holds` and
 entailment from the empty theory. `Development.adapted_models` proves
 that this contract admits precisely the designated runtime. The list
 example applies the equivalence in both directions. It uses
 [`Standard.linkAfter_continues`][standard-thms] with the certificate
-from `Parsed.resume_ok`. [`Continues.native_iff`][continuation] then preserves proofs
-and refutations at the same old key. The original closed
-contract instead requires truth for every type interpretation
-(`Development.closed_valid`). Neither result validates foreign backend
-implementations.
+from `Parsed.resume_ok`. Given projections at the same old key,
+[`Continues.native_iff`][continuation] preserves proofs and refutations.
+The example reuses the proof of `Sequence.empty` after the import even
+though `Client.empty` is false. `Continues.claim` guarantees existence
+of the new projection.
+
+The original closed contract requires truth for every type interpretation
+(`Development.closed_valid`). To transfer a native goal along an arbitrary
+institution corridor, `Development.native_target_iff` requires model
+expansion. These results do not validate foreign backend implementations.
 
 ## Replay and limits
 
