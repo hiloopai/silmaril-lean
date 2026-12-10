@@ -18,17 +18,17 @@ def lengthVars : Surface.LengthNode → List String
 mutual
 
 /-- Names in source order. Numeric and ordinary binders are disjoint. -/
-def typeVars : Surface.TypeNode → List Surface.Param
-  | .var x => [.ty ⟨default, x⟩]
+def typeVars (sp : Surface.Span) : Surface.TypeNode → List Surface.Param
+  | .var x => [.ty ⟨sp, x⟩]
   | .length x => (lengthVars x.val).map fun y => .length ⟨x.span, y⟩
-  | .paren x => typeVars x.val
-  | .arrow a b => typeVars a.val ++ typeVars b.val
+  | .paren x => typeVars x.span x.val
+  | .arrow a b => typeVars a.span a.val ++ typeVars b.span b.val
   | .tuple ts | .app _ ts => argsVars ts
   | .wild | .backend .. => []
 
 def argsVars : List Surface.Ty → List Surface.Param
   | [] => []
-  | t :: ts => typeVars t.val ++ argsVars ts
+  | t :: ts => typeVars t.span t.val ++ argsVars ts
 
 end
 
@@ -40,7 +40,7 @@ def annotations : Surface.ExprNode → List Surface.Ty
   | _ => []
 
 def freeParams (rhs : Surface.Expr) : Source.Params :=
-  let ps := Source.partition ((annotations rhs.val).flatMap fun t => typeVars t.val)
+  let ps := Source.partition (argsVars (annotations rhs.val))
   ⟨ps.types.eraseDups, ps.sizes.eraseDups⟩
 
 /-- Synthesize a candidate without a result hint or assumed bounds. The
@@ -49,6 +49,7 @@ def infer (w : Frame) (families : Key → Option (Family w.frag)) (ns : Namespac
     (rhs : Surface.Expr) (fuel : Nat) :
     Check {s : Source.Signature // s.params = freeParams rhs ∧ s.scheme.ranges = []} := do
   let ps := freeParams rhs
+  -- Synthesis uses only the parameter lists and ranges of this context.
   let env : Source.Signature := ⟨ps, [], .bool⟩
   let ⟨a, _⟩ ← Source.synthIn (resolve w families ns env) fuel [] rhs {}
   return ⟨⟨ps, [], a⟩, rfl, rfl⟩

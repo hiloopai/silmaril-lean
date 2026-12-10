@@ -17,14 +17,23 @@ def meaning (M : @Model (Vector.types T) F) (s : Scheme n k) (body : s.Body F) :
     @Model (Vector.types T) s.fragment
   | _, .mk ν ok, δ => body.eval M ν ok δ (fun i => i.elim0)
 
-theorem model_eq_meaning {M : @Model (Vector.types T) F}
+section
+variable {M : @Model (Vector.types T) F}
     (D : @Pattern.Includes (Vector.types T) _ _ M (@Core.Data.model (Vector.types T)))
     (V : @Pattern.Includes (Vector.types T) _ _ M (Vector.model T))
-    (s : Scheme n k) (body : s.Body F) :
-    @Core.Definitions.model (Vector.types T) _ _ (letI := Vector.types T; s.definitions D.hom V.hom body) M = meaning M s body := by
+    (s : Scheme n k) (body : s.Body F)
+
+def definitions : Core.Definitions F s.fragment :=
+  letI := Vector.types T
+  s.definitions D.hom V.hom body
+
+theorem model_eq_meaning :
+    @Core.Definitions.model (Vector.types T) _ _ (definitions D V s body) M = meaning M s body := by
   funext t c δ
   cases c with
   | mk ν ok => exact s.eval_instance D V body ν ok δ
+
+end
 
 /-- A realization of the body in any larger signature. Its symbols are
 observationally specified without reference to the lowered definitions. -/
@@ -75,9 +84,9 @@ def batch : Primitives w where
   unique _ _ _ h := nomatch h
   reference := hd.symm ▸ meaning (w.runtimeAt hd) s body
   implementation := hd.symm ▸
-    @Core.Definitions.model (Vector.types T) _ _ (letI := Vector.types T; s.definitions D.hom V.hom body) (w.runtimeAt hd)
+    @Core.Definitions.model (Vector.types T) _ _ (definitions D V s body) (w.runtimeAt hd)
   correct := by rw [model_eq_meaning D V]
-  abstractModel := fun [_] => (letI := Vector.types T; s.definitions D.hom V.hom body).model w.model
+  abstractModel := fun [_] => (definitions D V s body).model w.model
 
 /-- Account for transport along the designated carrier equality. -/
 private theorem transported {G : Fragment} {A B : TypeModel} (h : A = B)
