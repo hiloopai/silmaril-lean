@@ -64,6 +64,10 @@ batch. Preparation alone does not import a module. Source dependencies
 must still be available at each link. The example checks that a later
 `Flags.flag` declaration and its `selected` binding link only after
 preparing both files. It proves the later Boolean assertion separately.
+The `Maybe` example takes the upstream [datatype][maybe-type] and
+[eliminator][maybe-elim] declarations verbatim. Its preparation certificate
+checks that `Maybe.maybe` is allocated with one type parameter and no
+size parameters. Allocation alone supplies no eliminator equation.
 
 `Parsed.standard_ok` proves equality with `Standard.linkSources` given
 successful `Standard.linkFiles` on the exact parse. `Parsed.resume_ok`
@@ -199,6 +203,8 @@ done
 [core]: ../../../Silmaril/Logic/Lem/Core/Notation.lean
 [linker]: lem-elaboration.md
 [comb]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L38-L39
+[maybe-type]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
+[maybe-elim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L87
 [standard-client]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
 [standard-examples]: ../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean

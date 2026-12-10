@@ -98,4 +98,25 @@ def narrow := lem_standard% lib .isabelle
 example : (Elaboration.linkAfter narrow.prepared.hooks narrow.development later.val).isOk =
     false := by decide +kernel
 
+namespace Maybe
+
+/-- Lines 15–17 and 83–87 of `library/maybe.lem` at `rems-project/lem`
+revision `3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`, including trailing spaces. -/
+def files := lem_files% ["maybe.lem" => "type maybe 'a =\x20
+  | Nothing
+  | Just of 'a
+
+val maybe : forall 'a 'b. 'b -> ('a -> 'b) -> maybe 'a -> 'b
+let maybe d f mb = match mb with\x20
+  | Just a -> f a
+  | Nothing -> d
+end
+"]
+
+def plan := lem_prepare% .hol files.val
+example : (⟨["Maybe"], "maybe", 1, 0⟩ : Core.TypeCtor) ∈ plan.val.groups.ledger.heads :=
+  by decide +kernel
+
+end Maybe
+
 end Silmaril.Logic.Lem.Shallow.StandardExamples
