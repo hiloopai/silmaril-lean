@@ -129,6 +129,14 @@ decisions. `Op.needs` identifies each remaining dependency.
 gives the exact availability criterion and `extends_exec` preserves
 every executable value.
 
+`Supply.supplement base extra` preserves supplied values and reserves
+lookup for the base codec. `Carriers.supplement_mathematical` proves
+that supplementing the executable supply with the mathematical one
+gives exactly the mathematical supply for the same carriers, target
+and codec. With a common base, `Supply.supplement_eq_iff` requires
+equal optional interpretations at each missing slot other than
+lookup. Two imports with the same name and type can still differ.
+
 * Internal operations include insertion, deletion, graph and range,
   finite and inclusion tests, set cases, identity and positive closure.
   `elts_encode` and `encode_elts` prove both directions of the

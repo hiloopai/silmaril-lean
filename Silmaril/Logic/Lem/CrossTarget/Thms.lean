@@ -1,8 +1,11 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
 public import Silmaril.Logic.Lem.Standard.Thms
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Acceptance
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Availability
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Source
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Scope
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Compare
@@ -20,6 +23,23 @@ variable {ss : Sources} {manual : Bool}
 theorem runs {d : Linked ss manual} (ok : linkSources ss manual = .ok d) :
     Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa :=
   Proofs.runs ok
+
+/-- Exact for this joint policy, including when the jobs came from resumed developments. -/
+theorem compare_iff (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
+    (compare h i manual).isOk ↔ Consistent h i manual :=
+  Proofs.check_iff Proofs.compare_ok
+
+/-- Manual mode adds exactly the preceding-val condition. -/
+theorem compare_manual (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :
+    (compare h i true).isOk ↔ (compare h i false).isOk ∧ Preceded [] (rows h i) := by
+  rw [compare_iff, compare_iff]
+  exact Proofs.manual_iff
+
+/-- Any consistent pair obtained by these two runs is the combined result. -/
+theorem linkSources_iff (d : Linked ss manual) :
+    linkSources ss manual = .ok d ↔
+      Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa :=
+  ⟨runs, fun ⟨h, i⟩ => Proofs.link_ok h i⟩
 
 theorem Linked.inputs_eq (d : Linked ss manual) : d.hol.source.inputs = d.isa.source.inputs :=
   Except.ok.inj (d.hol.source.parsed.symm.trans d.isa.source.parsed)
@@ -57,6 +77,22 @@ theorem Linked.publication (d : Linked ss manual) {s l ts b p x rhs}
 theorem Audit.exclusive {specs rows} (a : Audit manual specs rows) (t : Surface.Target) :
     ((rows.filter fun s => decide (s.kind = .ordinary) && s.on t).map Site.key).Nodup :=
   Proofs.exclusive a t
+
+/-- An unqualified representation reserves its lexical slot regardless
+of whether the joint run selected that backend. -/
+theorem Linked.representation (d : Linked ss manual) {k t n args rhs}
+    (src : InSources d.hol.source.inputs k (.directive (.termRep t .function ⟨n, []⟩ args rhs))) :
+    ∃ l, Site.mk (d.owner (k ++ [n.val])) l .representation (.only [t]) ∈ rows d.hol d.isa := by
+  obtain ⟨l, h⟩ := declarations_iff.mp src
+  refine ⟨l, List.mem_map.mpr ⟨Site.mk (k ++ [n.val]) l .representation (.only [t]), ?_, rfl⟩⟩
+  exact List.mem_flatMap.mpr ⟨_, h, .head _⟩
+
+/-- No later let or representation at a locked lexical slot on any
+backend. Unrestricted inline fallbacks can precede a locked write. -/
+theorem Audit.locked {specs rows} (a : Audit manual specs rows) (t : Surface.Target) :
+    (rows.filter fun s => s.on t && (s.writes || decide (s.kind = .ordinary))).Pairwise
+      (fun x y => x.writes → x.tagged → x.key ≠ y.key) :=
+  Proofs.locked a t
 
 /-- Every plain source body reaches at least one checked selection. Use
 `Build.defined` there to recover its lowering or adapter derivation. -/
@@ -105,7 +141,7 @@ theorem Linked.publicKey (d : Linked ss manual) {xs k j} (h : (exports d.hol).Re
 theorem Linked.claimed (d : Linked ss manual) {k kind ts n e}
     (src : InSources d.hol.source.inputs k (.claim kind ts n e))
     (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts)) :
-    ∃ a ∈ d.hol.development.claims, ∃ b ∈ d.isa.development.claims,
+    ∃ a ∈ d.hol.development.obligations, ∃ b ∈ d.isa.development.obligations,
       a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
       a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope :=
   Proofs.claimed d src h i
@@ -115,6 +151,48 @@ theorem require_iff (u v : World) (a b : Namespace) (name : Key) (sp : Surface.S
     (CrossTarget.require u v a b name sp).isOk ↔
     ∃ k p, a.Resolves name k ∧ b.Resolves name k ∧ profile u k = some p ∧ profile v k = some p :=
   Proofs.require_iff u v a b name sp
+
+section
+variable {t u : Surface.Target} {r r' : Registry} {w v : World} {xs ys : List Surface.File}
+variable {a : Build t r w xs} {b : Build u r' v ys}
+
+/-- A known ordinary scheme belongs either to a live typed constant or to
+an unavailable declaration without a constant or numeric family. -/
+theorem declared_iff {k s} : declared a k = some (.value s) ↔
+    (∃ c, a.world.lookup k = some ⟨s, c⟩) ∨
+      ((publicNames a.exports).unavailable k = some s ∧ a.world.lookup k = none ∧ a.world.familyAt k = none) :=
+  Proofs.declared
+
+theorem checkAvailability_iff : (checkAvailability a b).isOk ↔ Availability a b :=
+  Proofs.check_iff Proofs.availability_ok
+
+theorem Availability.swap (av : Availability a b) : Availability b a :=
+  ⟨av.right, av.left, fun p h => (av.schemes p (List.mem_append.mpr (List.mem_append.mp h).symm)).symm⟩
+
+/-- Apply to `d.consistent.availability` or its swap. A selected empty
+representation came from a checked val in the original scope. No earlier
+world provides an implementation. The other selection knows the same scheme. -/
+theorem Availability.undefined (ok : Availability a b) {k dst path args}
+    (src : InSources xs k (.directive (.termRep dst .function path args .undefined)))
+    (on : active t (.directive (.termRep dst .function path args .undefined))) :
+    ∃ (sc : Scope) (n : Surface.Name) (ascii : Option String) (ty : Surface.Scheme) (sig : Signature) (ns : Namespace),
+      let id := k ++ [n.val]
+      sc.path = k ∧ sc.visible.Resolves (components path) id ∧
+      InSources xs k (.spec n ascii ty) ∧ SpecifiesIn ns ty sig ∧
+      (id, sig) ∈ a.exports.unavailable ∧
+      (∀ before, Extension before a.world → before.lookup id = none ∧ before.familyAt id = none) ∧
+      declared b id = some (.value sig.scheme) :=
+  Proofs.undefined ok src on
+
+end
+
+/-- Every public spelling of a key unavailable on either selection fails
+the joint runtime lookup, including re-exports and forward aliases. -/
+theorem Linked.refuse (d : Linked ss manual) {name k sig}
+    (mem : (k, sig) ∈ d.hol.development.exports.unavailable ++ d.isa.development.exports.unavailable)
+    (res : (exports d.hol).Resolves name k) (sp : Surface.Span) :
+    (d.require name sp).isOk = false :=
+  Proofs.refuse d mem res sp
 
 theorem value_iff {w k s} : profile w k = some (.value s) ↔ ∃ c, w.lookup k = some ⟨s, c⟩ :=
   ⟨Proofs.value, by rintro ⟨c, h⟩; simp [profile, h]⟩

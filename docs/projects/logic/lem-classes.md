@@ -44,9 +44,8 @@ and [residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d
    wider tuples by right-associated products. The generated module uses
    the full tuple arity. At use sites this representation does not
    distinguish a flat triple from a pair with a pair on the right.
-   Ordered resolution here is over Core types. Equivalence with upstream
-   selection where those two representations have distinct instances
-   requires additional information about source tuple arity.
+   The file adapter retains operand grouping during dictionary search
+   when the Core type alone is ambiguous. See the restrictions below.
 2. `register` prepends the entry. It returns the previously selected
    ordinary entry for an override warning, if applicable. An old default
    does not trigger that warning. There is no specificity sort.
@@ -261,11 +260,49 @@ At an expression use the shared Core representation right-associates
 products. The pinned compiler distinguishes a triple from a pair
 whose right component is a pair. With a method returning false on pairs
 and true on triples, a pinned test returned true on `(true,true,true)`
-and false on `(true,(true,true))`. Search on just the lowered type
-can select the triple for both. The registration rule cannot recover
-source arity at such a use. Expression-level agreement with the
-reference requires retaining the source tuple shape or proving the
-competing interpretations agree on the particular operands.
+and false on `(true,(true,true))`.
+
+The adapter uses `Grouping.clear` to detect ambiguous dictionary goals
+before inserting dictionaries into an erased expression, definition or
+instance method. For applications, `Grouping.Marks` reads the original
+tuple and nonempty list operands. All occurrences of the constrained
+parameter in the supplied domains must be direct and agree, including
+every list element. Unknown grouping (for example through an opaque
+name or a type annotation), conflicting operands and missing instances
+are errors. An unapplied domain containing the parameter cannot witness
+its grouping. This is a local check at the overload, with no claim of
+preserving source grouping across arbitrary Core computations.
+
+A method or qualified value's ASCII alias resolves to the same canonical
+key. A name *for the operand* (including a local variable), a call result,
+an explicit annotation or a nominal constructor cannot supply ambiguous
+grouping here. Nested lists work when each ambiguous level is nonempty
+and all elements agree. The reference can also retain grouping across
+names. For example, after `let xyz = (true,true,true)` it accepts
+`tag xyz` at the triple instance. The adapter rejects that call.
+
+`Numeric.Adapter.Constrained.insert` receives only the specialized
+Core types. It rejects ambiguous constrained parameters both in source
+family calls and in `Standard.Linked.specializeQualified`. The stable
+branch of `prepare` applies the same test to a size-independent goal
+inside a numeric body. Its varying branch admits only a sized nominal
+head with a prerequisite-free default. `Classes.Adapter.Specialization`
+checks these boundaries and an ordinary binary pair. The low-level
+Core resolver still operates on binary products when used directly.
+
+`Grouping.Table` indexes each flat tuple instance by its arity,
+using a private rigid head for arities above two. The index lives only
+in search. `matching_arity` rules out matches between different
+arities, and `Table.origins` recovers the ordered original entries.
+`Restores` requires the very same factory symbol and child positions
+throughout the evidence tree. It rechecks each factory's Core arguments
+without a second search. `Choice.unique` fixes the entire tree for an
+ordered table, shape and Core goal. `Argument.eval_iff` characterizes
+its dictionary value in any model. `Application.denotes` recovers the
+canonical symbol, dictionaries and original operand premises in an
+enabled world, and evaluates the applications in order. The integration
+tests distinguish the two results through an alias, list recursion
+and permuted instance parameters on both targets.
 
 ### What a successful link guarantees
 

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Availability
 public import Silmaril.Logic.Lem.CrossTarget.Identity
 public import Silmaril.Logic.Lem.Standard.Defs
 
@@ -25,6 +26,7 @@ def rows (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
 obligations, checked code, declaration policies and designated runtimes. -/
 structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
     (manual : Bool) : Prop where
+  availability : Availability h.development i.development
   names : Unambiguous (aliases h i)
   owners : ∀ j ∈ jobs h ++ jobs i, owns (aliases h i) j
   source : Audit manual [] (rows h i)
@@ -45,6 +47,7 @@ def Linked.owner (d : Linked ss manual) := primary (aliases d.hol d.isa)
 /-- Can also check independently resumed Standard developments. -/
 def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool := false) :
     Check (PLift (Consistent h i manual)) := do
+  let av ← checkAvailability h.development i.development
   let as := aliases h i
   let names : PLift (Unambiguous as) ←
     if e : Unambiguous as then .ok ⟨e⟩ else reject default "conflicting source aliases"
@@ -60,7 +63,7 @@ def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (ma
     checkAll (fun k => checkCompatible k (location j) (profile a k) (profile b k)) (published j)) (hs ++ is)
   let scopes ← checkAll (fun j => checkAll (checkScope j) is) hs
   if pub : sameScope (exports h) (exports i) then
-    return ⟨⟨names.down, owners.down, src.down, typed.down, installed.down, pub, scopes.down⟩⟩
+    return ⟨⟨av.down, names.down, owners.down, src.down, typed.down, installed.down, pub, scopes.down⟩⟩
   else reject default "HOL4 and Isabelle/HOL export different source namespaces"
 
 def linkSources (ss : Sources) (manual : Bool := false) : Check (Linked ss manual) := do

@@ -41,6 +41,12 @@ theorem Backend.check_iff {v : Body F q.lower}
     B.check q e = some v ↔ Inference.Unambiguous Fin.elim0 e q.plain.body ∧ Implements B q e v :=
   Proofs.check_iff hd
 
+theorem Backend.qualify_plain {s : Core.Scheme} {t : Body (source F) s} {v : Backend.Declaration F}
+    (h : B.qualify s t = some v) : v.1.plain = s := by
+  obtain ⟨ps, _, hc⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨_, _, eq⟩ := Option.bind_eq_some_iff.mp hc
+  cases Option.some.inj eq; rfl
+
 theorem Backend.infer_sound {v : Backend.Declaration F} (h : B.infer e = some v) :
     Implements B v.1 e v.2 := (Proofs.infer_sound h).1
 

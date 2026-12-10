@@ -50,6 +50,7 @@ private theorem steps (he : restricted e) (h : p.rules.step w ns ps ls Γ e a u 
     cases h <;> rcases he with bad | bad <;> cases bad
   · exact .inl pat
   · exact .inr sug
+  · cases cls; rcases he with bad | bad <;> cases bad
   · cases dir; rcases he with bad | bad <;> cases bad
 
 public theorem sugar : Sugar.Adapter.Governed p.sugar p.rules := by

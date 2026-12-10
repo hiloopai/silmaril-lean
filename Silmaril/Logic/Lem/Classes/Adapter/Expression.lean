@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
+public import Silmaril.Logic.Lem.Classes.Grouping.Defs
 public import Silmaril.Logic.Lem.Classes.Link.Thms
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Expression
@@ -17,6 +18,21 @@ def usesOverload {F : Fragment} : {d : Nat} → Inference.Expr (source F) d → 
   | _, .app f x => usesOverload f || usesOverload x
   | _, .lam e => usesOverload e
   | _, _ => false
+
+/-- The fast, annotation-free path has already erased tuple boundaries.
+Use it only when the grouping of every dictionary goal is recoverable. -/
+def clearUse {F : Fragment} {s : Scheme} {n : Nat} (u : Symbol F s) (σ : Fin s.arity → Ty n) : Bool :=
+  u.needs.all fun p => Grouping.clear (σ p.param)
+
+def clearUses {F : Fragment} {n : Nat} :
+    {d : Nat} → {Γ : Ctx n d} → {a : Ty n} → Term (source F) Γ a → Bool
+  | _, _, _, .global r => clearUse r.sym r.args
+  | _, _, _, .lam t => clearUses t
+  | _, _, _, .app f x => clearUses f && clearUses x
+  | _, _, _, _ => true
+
+def requireClear (span : Surface.Span) (clear : Bool) : Check (PLift (clear = true)) :=
+  if h : clear then .ok ⟨h⟩ else reject span "overload needs the source tuple grouping"
 
 def keep {n d : Nat} (Γ : Ctx n d) : Ren Γ Γ := fun i => ⟨i, rfl⟩
 
@@ -35,7 +51,7 @@ def Expression (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String
   ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Γ a),
     Installed w ctx.factories rs ∧
     Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e (Inference.forget t.erase) ∧
-    Translates w.data rs (keep Γ) (dictionaries ls Γ) t out
+    clearUses t ∧ Translates w.data rs (keep Γ) (dictionaries ls Γ) t out
 
 variable (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) (e : Surface.Expr)
@@ -44,9 +60,9 @@ abbrev Checked := Σ a, {out : Term w.frag Γ a // Expression w ctx ns ps ls Γ 
 
 /-- The common resolver fixes canonical names. Use the ordinary expected
 type before inserting dictionaries, including under local binders. -/
-def checkExpr (depth : Nat)
+def tryExpr (depth : Nat)
     (u : {u // Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e.val u})
-    (hint : Option (Ty ps.length)) : Check (Checked w ctx ns ps ls Γ e) := do
+    (hint : Option (Ty ps.length)) : Check (Option (Checked w ctx ns ps ls Γ e)) := do
   let some ⟨rs, hr⟩ := load w ctx.factories | reject e.span "invalid class instance table"
   let a ← match hint with
     | some a => pure a
@@ -57,12 +73,21 @@ def checkExpr (depth : Nat)
   match h : Inference.check Γ u.val a with
   | none => reject e.span "ambiguous or ill-typed overloaded expression"
   | some t =>
-    let B : Backend w.frag := ⟨w.data, rs, depth⟩
-    match ht : B.translate (keep Γ) (dictionaries ls Γ) t with
-    | none => reject e.span "missing dictionary or exhausted class search"
-    | some result =>
-      have he := ((Inference.check_eq_some_iff t).mp h).1
-      return ⟨a, result, rs, t, hr, he.symm ▸ u.property, B.translate_sound ht⟩
+    if hc : clearUses t then
+      let B : Backend w.frag := ⟨w.data, rs, depth⟩
+      match ht : B.translate (keep Γ) (dictionaries ls Γ) t with
+      | none => reject e.span "missing dictionary or exhausted class search"
+      | some result =>
+        have he := ((Inference.check_eq_some_iff t).mp h).1
+        return some ⟨a, result, rs, t, hr, he.symm ▸ u.property, hc, B.translate_sound ht⟩
+    else return none
+
+def checkExpr (depth : Nat)
+    (u : {u // Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e.val u})
+    (hint : Option (Ty ps.length)) : Check (Checked w ctx ns ps ls Γ e) := do
+  let some hit ← tryExpr w ctx ns ps ls Γ e depth u hint
+    | reject e.span "overload needs the source tuple grouping"
+  return hit
 
 /-- Ordinary and overloaded schemes remain available for inference
 when another component reserves a name, for example an inline Boolean
@@ -133,9 +158,15 @@ def expressionWith {policy : Elaboration.Rules} (hr : w.rules = some policy)
   let lookup := Elaboration.resolveExpr (Link.view w (ctx.names w)) ns fuel ls
   match lookup e with
   | some u =>
-    if usesOverload u.val then some (do
-      let ⟨a, t, ht⟩ ← checkExpr w ctx ns ps ls Γ e fuel u hint
-      return ⟨a, Elaboration.Checked.adapt t hr (accept _ _ _ ht)⟩)
+    if usesOverload u.val then
+      match tryExpr w ctx ns ps ls Γ e fuel u hint with
+      | .error err => some (.error err)
+      | .ok (some ⟨a, t, ht⟩) => some (.ok ⟨a, Elaboration.Checked.adapt t hr (accept _ _ _ ht)⟩)
+      | .ok none =>
+        match e with
+        | ⟨span, .ident _⟩ => some (reject span "overload needs the source tuple grouping")
+        | ⟨_, .app f x⟩ => mixedApp w ns ps ls Γ ctx go fuel f x hint
+        | _ => none
     else none
   | none =>
     match e with

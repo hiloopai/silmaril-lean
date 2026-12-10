@@ -16,6 +16,11 @@ theorem Qualified.eval_invoke (q : Qualified) (c : F.Const q.lower) (σ : Fin q.
     (q.apply c σ ds).eval M δ ρ = q.invoke M δ c σ (fun i => (ds i).eval M δ ρ) :=
   Proofs.eval_invoke q c σ ds ρ
 
+theorem Symbol.eval_lower {s : Core.Scheme} (hm : M.reduct ops = Data.model) (c : Symbol F s)
+    (σ : Fin s.arity → Ty n) (ds : ∀ i, Term F Γ (c.signature.domains σ i)) (ρ : Env δ Γ) :
+    (c.lower ops σ ds).eval M δ ρ = c.meaning M δ σ (fun i => (ds i).eval M δ ρ) :=
+  Proofs.eval_lower hm c σ ds ρ
+
 theorem Builds.interpret {g : Goal n} {p : Evidence F g} {t : Term F Γ g.dict} {env : Given F Γ}
     (h : Builds env p t) (ρ : Env δ Γ) :
     p.interpret M δ (fun q => (env q).map fun u => u.eval M δ ρ) = some (t.eval M δ ρ) :=
