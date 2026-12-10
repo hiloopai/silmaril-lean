@@ -122,6 +122,8 @@ assert partial : indirect false true
 let tripleLess (x1, x2, x3) (y1, y2, y3) = (x1, (x2, x3)) < (y1, (y2, y3))
 assert last : tripleLess (true, true, false) (true, true, true)
 assert tie : tripleLess (true, true, false) (true, true, false)
+let tripleGreater x y = tripleLess y x
+assert swapped : tripleGreater (true, true, true) (true, true, false)
 "
 
 private def inactive := "
@@ -142,7 +144,8 @@ assert second : both false
 "
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false] &&
+  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false, true] &&
+  !(mixedRun t (pairs ++ "assert bad : tripleGreater (true, (true, true)) (true, (true, false))")).isOk &&
   (mixedRun t twins).toOption == some [false, true] &&
   (mixedRun t inactive).isOk &&
   !(mixedRun t (inactive ++ "assert no : hidden true")).isOk &&

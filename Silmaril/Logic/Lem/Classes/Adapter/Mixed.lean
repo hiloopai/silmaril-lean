@@ -20,26 +20,18 @@ inductive ChildOf {F : Fragment} (ns : Namespace) (ps ls : List String) (e : Sur
 
 abbrev CheckChildren (w : World) (ns : Namespace) := (ps : List String) → Elaboration.RecurKeys w ns ps
 
-/-- An installer either passes the expected type key unchanged, or
-already has independent evidence of the same key at the bare name. -/
-def Delegated {n} {a : Ty n} (ctx : Context) (ns : Namespace) (ls : List String) (e : Surface.ExprNode)
-    (key : Option (TupleShape.Key a)) (group : Option (Ty n)) : Prop :=
-  group = key.map Subtype.val ∨ group = none ∧ ∃ p k,
-    Spine e p [] ∧ p.root.val ∉ ls ∧ key = some k ∧ Inferred (s := ⟨n, a⟩) ctx ns [] e k
-
-/-- A bare qualified alias has a dictionary prefix in the runtime world.
-Check its plain interface here and delegate the original term. -/
-def childKey {n} {a : Ty n} (ctx : Context) (ns : Namespace) (ls : List String) (e : Surface.Expr)
-    (key : Option (TupleShape.Key a)) : Check {g // Delegated ctx ns ls e.val key g} :=
+/-- For a qualified alias or a partially applied comparator, check the
+plain grouped interface before delegating the original term. Otherwise
+the enclosing checker must see the expected grouping unchanged. -/
+def childKey {n} {a : Ty n} (w : World) (ctx : Context) (ns : Namespace) (ls : List String) (e : Surface.Expr)
+    (key : Option (TupleShape.Key a)) :
+    {g // g = key.map Subtype.val ∨ g = none ∧ ∃ k, key = some k ∧ Forwarded w ctx ns ls e.val k} :=
   match key with
-  | none => .ok ⟨none, .inl rfl⟩
-  | some k => do
-    if let some ⟨(p, []), hp⟩ := spine e.val then
-      if free : p.root.val ∉ ls then
-        if let some ⟨actual, ha⟩ := inferKey ctx ns [] e.val ⟨n, a⟩ then
-          if eq : actual = k then return ⟨none, .inr ⟨rfl, p, k, hp, free, rfl, eq ▸ ha⟩⟩
-          else reject e.span "conflicting qualified tuple grouping"
-    return ⟨some k.val, .inl rfl⟩
+  | none => ⟨none, .inl rfl⟩
+  | some k =>
+    match forwarded w ctx ns ls e.val k with
+    | some h => ⟨none, .inr ⟨rfl, k, rfl, h.down⟩⟩
+    | none => ⟨some k.val, .inl rfl⟩
 
 def checkChild {w : World} {ns : Namespace} (go : CheckChildren w ns) (ctx : Context) (ps ls : List String)
     (e : Surface.Expr) {n d : Nat} (Γ : Ctx n d) (a : Ty n) (key : Option (TupleShape.Key a)) :
@@ -48,7 +40,7 @@ def checkChild {w : World} {ns : Namespace} (go : CheckChildren w ns) (ctx : Con
   if h : n = ps.length ∧ d = ls.length then
     match n, d, h.1, h.2, Γ, a, key with
     | _, _, rfl, rfl, Γ, a, key => do
-      let group ← childKey ctx ns ls e key
+      let group := childKey w ctx ns ls e key
       let ⟨ty, child⟩ ← go ps ls Γ (.empty Γ) e (some a) group.val
       if eq : ty = a then
         let c := eq ▸ child

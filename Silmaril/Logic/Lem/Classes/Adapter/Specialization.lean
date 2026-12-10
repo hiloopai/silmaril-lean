@@ -37,7 +37,7 @@ private def check (t : Surface.Target) : Bool :=
       rejected (link "assert p : front [|(true,true,true)|]") &&
       rejected (link "val fixed : forall ''n. ''n >= 1 => vector (bool * (bool * bool)) ''n -> bool
         let fixed xs = tag xs.[0]") &&
-      rejected (link "let id x = x assert p : tag (id (true,(true,true)))") &&
+      (link "let id x = x assert p : tag (id (true,(true,true)))").isOk &&
       (link "val use : (bool * (bool * bool)) -> bool let use x = tag x").isOk &&
       !(link "assert p : tag ((true,true,true) : bool * (bool * bool))").isOk
 

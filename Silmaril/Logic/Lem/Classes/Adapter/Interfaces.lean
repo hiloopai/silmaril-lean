@@ -109,4 +109,41 @@ def inferKey (ctx : Context) (ns : Namespace) (ps : List Surface.Pattern) (e : S
     else none
   | _, _ => none
 
+/-- Consume only the supplied operands. The result can still be a function. -/
+def splitDomains : Nat → Ty n → Option (List (Ty n) × Ty n)
+  | 0, a => some ([], a)
+  | k+1, .arr a b => do
+    let (ds, r) ← splitDomains k b
+    return (a :: ds, r)
+  | _, _ => none
+
+/-- A forwarded function at an install site. The original declaration
+must specialize to precisely the expected grouped result, with one
+unambiguous domain per consumed argument. This includes bare aliases.
+The enclosing policy checks the original term and inserts dictionaries. -/
+def Forwarded (w : Elaboration.World) (ctx : Context) (ns : Namespace) (ls : List String)
+    (e : Surface.ExprNode) {a : Ty n} (key : TupleShape.Key a) : Prop :=
+  ∃ p xs k s, ∃ (u : Symbol w.frag s) (body : Elaboration.Shape.Scheme s)
+      (σ : Fin s.arity → Ty n) (ds : List (Ty n)),
+    Spine e p xs ∧ p.root.val ∉ ls ∧ ns.Resolves (Elaboration.components p) k ∧
+    Exposes w ctx k ⟨s, u⟩ ∧ SchemeAt ctx ns k body ∧ (∀ i, TupleShape.clear (σ i)) ∧
+    ds.length = xs.length ∧ ds.all TupleShape.clear ∧ body.val.subst σ = ds.foldr Ty.arr key.val
+
+def forwarded (w : Elaboration.World) (ctx : Context) (ns : Namespace) (ls : List String)
+    (e : Surface.ExprNode) {a : Ty n} (key : TupleShape.Key a) :
+    Option (PLift (Forwarded w ctx ns ls e key)) := do
+  let ⟨(p, xs), head⟩ ← spine e
+  if free : p.root.val ∉ ls then
+    let ⟨k, hk⟩ ← (ns.resolve p.root.span (Elaboration.components p)).toOption
+    let ⟨⟨s, u⟩, hu⟩ ← expose w ctx k
+    let ⟨body, hb⟩ ← schemeAt ctx ns k s
+    let (domains, r) ← splitDomains xs.length body.val
+    let ⟨σ, _⟩ ← (Elaboration.arguments ⟨s.arity, r⟩ key.val p.root.span).toOption
+    let ds := domains.map (·.subst σ)
+    if ok : (∀ i, TupleShape.clear (σ i)) ∧ ds.length = xs.length ∧
+        ds.all TupleShape.clear ∧ body.val.subst σ = ds.foldr Ty.arr key.val then
+      return ⟨p, xs, k, s, u, body, σ, ds, head, free, hk, hu, hb, ok⟩
+    else none
+  else none
+
 end Silmaril.Logic.Lem.Classes.Adapter

@@ -61,7 +61,7 @@ inductive ApplicationRule :
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
       {ns ps ls Γ δ f x a key t cs} :
       KeyedApplication w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ
-        (Elaboration.Shape.Of w ns ps ls Γ) δ (.app f x) key t cs →
+        (Inputs w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ) δ (.app f x) key t cs →
       ApplicationRule w.frame ns ps ls Γ (.app f x) a t cs
 
 /-- The typed log must grow by the very note whose publication and
@@ -131,7 +131,7 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     match e with
     | ⟨_, .app f x⟩ =>
       let ctx := (inventory (inc.readNotes hr) ns).context
-      keyedApp ctx go (Elaboration.Shape.read fuel) δ fuel hr f x
+      keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
         (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint
     | _ => none
   expression w hr _ ns ps go ls Γ e hint :=

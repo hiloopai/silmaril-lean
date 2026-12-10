@@ -36,6 +36,15 @@ inductive Domains (R : Judgment Γ) (δ : Locals Γ) :
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
 variable {R : Judgment Γ}
 
+/-- For a nested qualified call the source function has no dictionary
+prefix. Use the common grouping judgment with exactly the public
+symbols of the resolver. The child term is checked in the real world. -/
+abbrev Inputs (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :=
+  Elaboration.Shape.Of (Link.view w (ctx.names w)) ns ps ls Γ
+
+def inputReader (ctx : Context) (fuel : Nat) : Reader w ns ps ls Γ (Inputs w ctx ns ps ls Γ) :=
+  fun δ e a _ => Elaboration.Shape.readNode (Link.view w (ctx.names w)) ns ps ls Γ δ fuel e a
+
 /-- Check each child once, before choosing the head's dictionaries. -/
 structure Operands (w : World) (ns : Namespace) (R : Judgment Γ) (δ : Locals Γ)
     (a : Ty ps.length) (xs : List Surface.Expr) where
