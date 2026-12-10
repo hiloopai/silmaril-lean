@@ -22,17 +22,18 @@ def toBits (x : X87Extended80) : BitVec 80 :=
   x.signExp.toBitVec ++ x.significand.toBitVec
 
 /-- Split the register image, retaining even unsupported encodings. -/
-def ofBits (b : BitVec 80) : X87Extended80 :=
+@[inline] def ofBits (b : BitVec 80) : X87Extended80 :=
   ⟨⟨b.extractLsb' 64 16⟩, ⟨b.extractLsb' 0 64⟩⟩
 
 /-- Pack the low 15 bits of the biased exponent and the low 64 bits of the
 significand independently. The caller supplies the integer bit. -/
-def pack (s : Bool) (e m : Nat) : X87Extended80 :=
-  ⟨⟨BitVec.ofBool s ++ BitVec.ofNat 15 e⟩, ⟨BitVec.ofNat 64 m⟩⟩
+@[inline] def pack (s : Bool) (e m : Nat) : X87Extended80 :=
+  ⟨⟨BitVec.ofBool s ++ BitVec.ofNat 15 e⟩, UInt64.ofNat m⟩
 
-def sign (x : X87Extended80) : Bool := x.signExp.toBitVec.getLsbD 15
-def exponent (x : X87Extended80) : Nat := (x.signExp.toBitVec.extractLsb' 0 15).toNat
-def integerBit (x : X87Extended80) : Bool := x.significand.toBitVec.getLsbD 63
+/-- Read the fields directly from their words. -/
+@[inline] def sign (x : X87Extended80) : Bool := decide (0x8000 ≤ x.signExp)
+@[inline] def exponent (x : X87Extended80) : Nat := (x.signExp &&& 0x7FFF).toNat
+@[inline] def integerBit (x : X87Extended80) : Bool := decide (0x8000000000000000 ≤ x.significand)
 
 def zero (s : Bool) : X87Extended80 := pack s 0 0
 def infinity (s : Bool) : X87Extended80 := pack s 0x7FFF 0x8000000000000000

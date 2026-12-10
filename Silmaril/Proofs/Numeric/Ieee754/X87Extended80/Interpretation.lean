@@ -12,31 +12,54 @@ open Silmaril.Numeric.Ieee754.X87Extended80
 @[local simp] theorem ofBits_toBits (x : X87Extended80) : ofBits x.toBits = x := by
   simp only [ofBits, toBits, BitVec.extractLsb'_append_eq_left, BitVec.extractLsb'_append_eq_right]
 
+private theorem sign_slice (x : X87Extended80) :
+    x.sign = x.signExp.toBitVec.getLsbD 15 := by
+  change decide (0x8000 ≤ x.signExp.toNat) = x.signExp.toNat.testBit 15
+  rw [Nat.testBit_eq_decide_div_mod_eq, decide_eq_decide]
+  have := x.signExp.toNat_lt
+  omega
+
+private theorem exponent_slice (x : X87Extended80) :
+    x.exponent = (x.signExp.toBitVec.extractLsb' 0 15).toNat := by
+  unfold exponent
+  rw [UInt16.toNat_and, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
+  exact Nat.and_two_pow_sub_one_eq_mod x.signExp.toNat 15
+
 theorem signOfBits_toBits (x : X87Extended80) : signOfBits x.toBits = x.sign := by
-  unfold signOfBits sign toBits
+  rw [sign_slice]
+  unfold signOfBits toBits
   rw [BitVec.getLsbD_append]; rfl
 
 theorem exponentOfBits_toBits (x : X87Extended80) : exponentOfBits x.toBits = x.exponent := by
-  unfold exponentOfBits toBits exponent
+  rw [exponent_slice]
+  unfold exponentOfBits toBits
   rw [BitVec.extractLsb'_append_eq_of_le (by decide)]
 
 @[local simp] theorem sign_pack (s : Bool) (e m : Nat) : (pack s e m).sign = s := by
-  unfold sign pack
+  rw [sign_slice]
+  unfold pack
   rw [BitVec.getLsbD_append]; simp
 
 @[local simp] theorem exponent_pack (s : Bool) (e m : Nat) : (pack s e m).exponent = e % 2 ^ 15 := by
-  simp only [pack, exponent, BitVec.extractLsb'_append_eq_right, BitVec.toNat_ofNat]
+  simp only [exponent_slice, pack, BitVec.extractLsb'_append_eq_right, BitVec.toNat_ofNat]
 
 @[local simp] theorem significand_pack (s : Bool) (e m : Nat) :
     (pack s e m).significand.toNat = m % 2 ^ 64 := rfl
 
 theorem integerBit_eq (x : X87Extended80) :
-    x.integerBit = decide (2 ^ 63 ≤ x.significand.toNat) := by
-  change x.significand.toNat.testBit 63 = _
-  rw [Nat.testBit_eq_decide_div_mod_eq]
+    x.integerBit = decide (2 ^ 63 ≤ x.significand.toNat) := rfl
+
+private theorem testBit_eq_integerBit (x : X87Extended80) :
+    x.significand.toNat.testBit 63 = x.integerBit := by
+  rw [integerBit_eq, Nat.testBit_eq_decide_div_mod_eq]
   have := x.significand.toNat_lt
   simp only [decide_eq_decide]
   omega
+
+theorem integerBit_toBits (x : X87Extended80) :
+    x.toBits.getLsbD 63 = x.integerBit := by
+  rw [toBits, BitVec.getLsbD_append]
+  exact testBit_eq_integerBit x
 
 theorem ofFields_fields (x : X87Extended80) : ofFields x.fields = x := by
   change pack x.sign x.exponent x.significand.toNat = x
@@ -44,8 +67,8 @@ theorem ofFields_fields (x : X87Extended80) : ofFields x.fields = x := by
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
     have : i = 0 := by omega
-    simp [this, sign]
-  simp only [pack, exponent, UInt64.toNat, h, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    simp [this, sign_slice]
+  simp only [exponent_slice, pack, UInt64.ofNat_toNat, h, BitVec.ofNat_toNat, BitVec.setWidth_eq,
     BitVec.extractLsb'_append_extractLsb']
 
 theorem fields_eq_ofNat (x : X87Extended80) :
@@ -59,26 +82,25 @@ theorem fields_eq_ofNat (x : X87Extended80) :
 
 theorem fields_toNat (x : X87Extended80) :
     x.fields.toNat (Std.X87.encoding .hardware) = x.toBits.toNat := by
+  have he : x.exponent < 2 ^ 15 := by rw [exponent_slice]; exact BitVec.isLt _
   conv_rhs => rw [← ofFields_fields x]
   change (if x.sign then 2 ^ 79 else 0) + x.exponent * 2 ^ 64 + x.significand.toNat =
     (BitVec.ofBool x.sign ++ BitVec.ofNat 15 x.exponent ++
       BitVec.ofNat 64 x.significand.toNat).toNat
   rw [BitVec.toNat_append_eq_mul_add, BitVec.toNat_append_eq_mul_add, BitVec.toNat_ofNat,
-    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show x.exponent < 2 ^ 15 from BitVec.isLt _),
-    Nat.mod_eq_of_lt x.significand.toNat_lt]
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt he, Nat.mod_eq_of_lt x.significand.toNat_lt]
   cases x.sign <;> simp [Nat.add_mul]
 
 theorem classify_exp_zero (x : X87Extended80) (h : x.exponent = 0) :
     x.classify = if x.significand.toNat = 0 then .zero
       else if x.integerBit then .pseudoDenormal else .denormal := by
-  simp only [classify, Std.X87.classify, fields, h, ↓reduceIte]
-  rfl
+  simp only [classify, Std.X87.classify, fields, h, ↓reduceIte, testBit_eq_integerBit]
 
 theorem classify_exp_mid (x : X87Extended80) (h₀ : x.exponent ≠ 0)
     (hm : x.exponent ≠ 0x7FFF) :
     x.classify = if x.integerBit then .normal else .unnormal := by
-  simp only [classify, Std.X87.classify, fields, Std.X87.expMax, h₀, hm, ↓reduceIte]
-  rfl
+  simp only [classify, Std.X87.classify, fields, Std.X87.expMax, h₀, hm,
+    ↓reduceIte, testBit_eq_integerBit]
 
 theorem classify_exp_max (x : X87Extended80) (h : x.exponent = 0x7FFF) :
     x.classify =
@@ -86,9 +108,8 @@ theorem classify_exp_max (x : X87Extended80) (h : x.exponent = 0x7FFF) :
         (if x.significand.toNat = 0 then .pseudoInfinity else .pseudoNaN)
       else if x.significand.toNat = 2 ^ 63 then .infinity
       else if x.significand.toNat.testBit 62 then .quietNaN else .signalingNaN := by
-  have hj : x.significand.toNat.testBit 63 = x.integerBit := rfl
   simp only [classify, Std.X87.classify, fields, Std.X87.expMax, h, Nat.reduceEqDiff,
-    ↓reduceIte, hj, integerBit_eq]
+    ↓reduceIte, testBit_eq_integerBit, integerBit_eq]
   have := x.significand.toNat_lt
   by_cases hj : 2 ^ 63 ≤ x.significand.toNat
   · have : x.significand.toNat % 2 ^ 63 = 0 ↔ x.significand.toNat = 2 ^ 63 := by omega
@@ -112,7 +133,7 @@ theorem pseudoDenormal_normalizes (x : X87Extended80) (h : x.classify = .pseudoD
     x.canonical? = some y ∧ y.classify = .normal ∧ y.datum = x.datum := by
   have hexp : x.exponent = 0 ∧ x.integerBit = true := by
     unfold classify Std.X87.classify fields at h
-    change x.exponent = 0 ∧ x.significand.toNat.testBit 63 = true
+    rw [← testBit_eq_integerBit]
     dsimp only at h
     split_ifs at h
     simp_all
