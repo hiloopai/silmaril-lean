@@ -173,6 +173,15 @@ theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ mor
     (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
   (Proofs.after ok).1
 
+/-- Replay a certified parse without reducing the lexer again. This keeps
+the predicate interpretation abstract and pins the complete named result. -/
+theorem linkSources_of_files {fs full batch} (parsed : Elaboration.parseSources ss = .ok fs)
+    (ok : linkFiles t fs full = .ok batch) :
+    linkSources t ss full = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
+  unfold linkSources; split
+  · rename_i _ h; cases h.symm.trans parsed
+  · rename_i _ h; cases Except.ok.inj (h.symm.trans parsed); rw [ok]; cases batch; rfl
+
 /-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
 selected empty representation. Neither runtime table binds its canonical
 key, in the final world or in any preceding world. -/

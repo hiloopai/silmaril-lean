@@ -1,6 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Standard.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Complete Lem developments on the shared runtime -/
@@ -494,4 +495,47 @@ private def defaults : Sources := [
 #guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
   "full predicate interpretation"
 
+-- Link under an arbitrary certified interpretation. The source uses both
+-- unbounded quantification and Leibniz equality after re-export.
+namespace Logical
+open scoped Shallow
+
+private def fs := lem_files% [
+  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+    declare hol target_rep function unsafe_structural_equality = infix `=`
+    declare isabelle target_rep function unsafe_structural_equality = infix `=`",
+  "check.lem" => "include import Basic_classes
+    assert same : forall f. unsafe_structural_equality (f : bool -> bool) f"]
+
+example (q : (D : Core.TypeModel) → Predicates D) :
+    (linkFiles .hol fs.val (some q)).isOk = true := by lem_rfl
+example (q : (D : Core.TypeModel) → Predicates D) :
+    (linkFiles .isabelle fs.val (some q)).isOk = true := by lem_rfl
+
+private noncomputable def batch :=
+  Shallow.success (linkFiles .hol fs.val (some fullPredicates)) (by decide +kernel)
+
+private noncomputable def d := Linked.mk batch.val.1 ⟨fs.val, fs.property, batch.val.2⟩
+
+example : linkSources .hol _ (some fullPredicates) = .ok d :=
+  linkSources_of_files fs.property batch.property
+
+private noncomputable def ref :=
+  lem_export% d.development ["Check", "unsafe_structural_equality"] Library.Basic.Op.structural.scheme
+
+private def picked : Elaboration.Job → Bool
+  | .install s ⟨_, .spec ..⟩ p => decide (s.path = ["Basic_classes"] ∧ p = Library.Basic.structuralSite)
+  | _ => false
+
+private theorem law {t ss} (u : Linked t ss) (ok : u.development.files.jobs.any picked) :
+    Library.Basic.Op.structural.Realized u.development.world.frame := by
+  obtain ⟨⟨s, ⟨l, n⟩, p⟩ | _ | _, mem, hit⟩ := List.any_eq_true.mp ok <;> try cases hit
+  cases n <;> try cases hit
+  obtain ⟨scope, rfl⟩ := of_decide_eq_true hit; exact (u.structural mem scope).2
+
+example (f g : Nat → Bool) :
+    ref.apply (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g = true ↔ f = g :=
+  (law d (by lem_rfl)).shallow ref (by lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
+
+end Logical
 end Silmaril.Logic.Lem.Standard.Tests

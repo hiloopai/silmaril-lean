@@ -42,6 +42,7 @@ one claim and failure of entailment for the other in both target rooms.
 | --- | --- |
 | `Standard.linkSources target sources` | `Linked target sources` with `.source.parsed`, `.source.inputs`, `.prepared` and `.development`. |
 | `Standard.linkFiles target files` | A prepared table and a `DevelopmentWith` indexed by the supplied ASTs. A caller using this route supplies any required parse evidence. |
+| `Standard.linkSources target sources (some Standard.fullPredicates)` | The same client with classical structural equality and quantification. `linkFiles` accepts the same argument. |
 | `Standard.prepare target files` | A carrier table, policy and hooks for all files in the batch. |
 | `prepared.start sources` | Link a dependency-closed prefix on that table. |
 | `Standard.linkAfter linked more` | Link only the new files. The result certifies the concatenation of the original named inputs and the new ones. |
@@ -61,6 +62,31 @@ and `Standard.linkAfter d client`. This preserves earlier definitions without
 replaying them. A carrier-changing continuation requires a fresh whole-batch
 link. Preparation alone installs no values and gives no visibility to an
 unimported declaration.
+
+## Checking with full predicates
+
+The executable default has no interpretation of quantification over an
+arbitrary carrier. In proofs, use `some Standard.fullPredicates`. To stage
+a check, leave `q : (D : Core.TypeModel) → Standard.Predicates D` abstract
+and pass `some q`. Its proof identifies the interpretation with universal
+quantification over **all** elements. Both the equality installer and the
+quantifier checker use the same primitive in the current world. For an
+incremental link, start with `p.withPredicates (some q)`. Continuations
+inherit that choice.
+
+A proof of `(Standard.linkFiles t files (some q)).isOk = true` can reduce
+even when the values of the exported functions cannot. Given certified
+parses and the resulting batch, `Standard.linkSources_of_files` identifies
+the exact named link. Checking a particular file can still require
+evaluating Boolean equations, for example to justify a replacement.
+Do not infer truth of a claim from success of the checker.
+The [regression][tests] quantifies over functions and uses the exported
+equality law on functions `Nat → Bool` without a decision procedure.
+
+A selected empty representation confirms a preceding specification at its
+scoped type. Imported aliases keep its canonical key. Inactive methods may
+refer to the signature in their private checking context. Active references
+fail. Such a site has no replacement body and no runtime symbol.
 
 ## Carriers and dispatch
 
@@ -170,6 +196,15 @@ See the [public statements][thms] for the precise hypotheses.
   theorem works for every name supply. Target selection fixes one source
   development before either lowering. Different selections can give different
   source meanings.
+- `linkSources_separated`, `linkFiles_separated`, `Prepared.start_separated`
+  and `linkAfter_separated` need success of the corresponding call. Use
+  `Build.undefinedSource` for the source specification and
+  `Build.noImplementation` to exclude both constants and numeric families
+  at its key, including earlier worlds.
+- `Linked.structural` needs a specification job with the structural
+  publication in `Basic_classes`. It recovers the source profile and
+  the equality law at every pointed type assignment in the final world.
+  Use `Op.Realized.shallow` for an export resolving to the canonical key.
 - `Linked.external` needs a specification job with the symbol's publication
   and canonical key. `Linked.number` needs a specification job and a
   successful number catalogue lookup. The catalogue keys are provably
@@ -195,7 +230,7 @@ See the [public statements][thms] for the precise hypotheses.
   interpretation and `Library.Numbers.Sites.Records.body_after` preserves
   the original checked body. `Library.Collections.Declaration.printer_preserves`
   recovers the canonical subject, the checked template and the unchanged frame.
-- `Linked.replacement` needs a term-representation job outside
+- `Linked.replacement` needs a defined term-representation job outside
   `linked.foreignSites`. It yields the lowered right-hand side and the
   canonical symbol equation at every type assignment.
 - An active relation occurrence suffices for `Linked.relations`. For
@@ -221,8 +256,11 @@ The [mixed regressions][tests] exercise both targets, fresh and incremental
 linking, admission failures, shadowing, dictionaries and typed replacements.
 At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
 Bool supplies 22 true observations. Both targets stop in Basic_classes at
-the [explicitly undefined representation of `defaultCompare`][undefined].
-This blocks the other 27 dependency closures. See the [library guide](lem.md)
+[structural equality][structural] with the executable default.
+A checking-only replay with full predicates links the complete
+Basic_classes and Function closures on both selections. Basic_classes
+retains the five [unavailable defaults][undefined] and 31 claims including
+the 22 imported ones. This replay counts claims without running them. See the [library guide](lem.md)
 for the pinned compiler audit and its policy.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean
@@ -235,3 +273,4 @@ for the pinned compiler audit and its policy.
 [tests]: ../../../Silmaril/Logic/Lem/Standard/Tests.lean
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L173-L174
+[structural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55
