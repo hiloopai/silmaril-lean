@@ -169,3 +169,29 @@ include one fixed model and input where the normalized graph returns
 exactly `(true, n)` for every natural number `n`. Each increment
 overwrites register zero and takes a back edge. A separate deterministic
 loop has exactly one finite return after normalization for every input.
+
+## Relation to other presentations
+
+[`blockSquare_coIns` and `Paths.square_coIns`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Adequacy/Institution/Comorphisms/Thms.lean)
+give the two diagrams in `CoIns`, the category of institutions and
+comorphisms. The common-signature construction is shared with
+[named acyclic and structured recursive regions](rtl-ssa-version-equivalence.md).
+That development uses `Version.versionTop` and a self-recursive handler
+extension. It also treats the judgement quotient of the acyclic
+`versionCoHom`. A forward CFG searches a suffix of its table. A cyclic
+CFG searches the entire table, so a back edge can change the meaning.
+
+The second presentation, [Isotope λSSA](lambdassa-theorem-crosswalk.md),
+uses positional variables and labels, typed regions and recursive control.
+A named packet, a positional block interface and an abstract categorical
+model have different input and output types. The
+[named-to-flat bridge](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
+compares numbered exits of successfully elaborated graphs on agreeing
+captured inputs. The cyclic square by itself does not give an isomorphism
+onto all positional syntax, its rewrite quotient, or all Freyd models.
+Likewise the [Forsp simulation](forsp-control.md) implements a stateful
+source machine. It plays no role in these normalization proofs.
+
+```sh
+lake build --wfail +Silmaril.SSA.LambdaRTL.CFG.Cyclic.Adequacy.Institution.Comorphisms.Thms
+```
