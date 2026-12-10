@@ -145,6 +145,58 @@ overflow pointer excludes high-address frame padding.
   These are pure state transitions. C object lifetime, linear use of the
   updated handle and storage for distinct copies are client obligations.
 
+## Shared ABI client
+
+Import [SysV.Contract.Defs](../Silmaril/X86/ABI/SysV/Contract/Defs.lean) or
+[SysV.Contract.Thms](../Silmaril/X86/ABI/SysV/Contract/Thms.lean) for the
+client of [ABI.Contract](../Silmaril/X86/ABI/Contract/Defs.lean).
+In the namespace `Silmaril.X86.ABI.SysV.Contract`, `sysv policy` is indexed
+by `Signature`. `fixed policy` and `variadic policy` restrict the index
+to the corresponding signature subtype. All three use the same
+`Arguments`, `ReturnValue` and native FFI state.
+
+`Context.ofCall` extracts the entry and exit PCs, entry RSP and optional
+result storage. Both relations check RSP against the initial machine.
+Supply the alias predicate and allowed body writes in `Policy`. They
+remain fixed when `ABI.Contract.Relates` hides the call context.
+
+For inputs use the read direction, for outputs the write direction.
+Other phase/direction combinations have no boundary effects. The
+[client examples](../Silmaril/X86/ABI/SysV/Contract/Examples/Thms.lean)
+exercise `inputs`, `outputs`, `locations` and overlap tests.
+
+| Field | Role and storage |
+| --- | --- |
+| `.named i`, `.extra i` | Finite indices into the two type lists. Use `dataRole t` for the incoming object, including a spilled pointer itself. |
+| `.result` | Outgoing object at `dataRole t`, in registers or indirect storage. |
+| `.sret` | `.address` selects incoming RDI or outgoing RAX. Outgoing `.pointee` selects the result buffer. |
+| `.al` | Incoming `.value` selects bits [0,8) of RAX in variadic mode. |
+| `.stackPointer`, `.instructionPointer`, `.link` | `.address` selects RSP, RIP or the incoming eight-byte return link. |
+
+`dataRole` is `.address` for an ordinary top-level pointer and `.value`
+otherwise. A pointer's `.pointee` has unresolved memory and an empty
+register set. This entails no load or permission to write. Records are
+queried as whole by-value objects. Use the native layout and masked
+slices for member offsets and padding. `vaLocations` reports the callee's
+save-area or overflow reads separately from call-boundary inputs.
+
+`Cell` names native GP, vector, x87 and RIP storage. Vector aliases
+share one cell and differ by bit range. A failed bounds check preserves
+other known slices and makes only the affected bank incomplete. An
+absent result address leaves the RAX echo known. An invalid plan leaves
+both banks unresolved. Queries describe storage and do not certify that
+a call satisfies the precondition.
+
+`holds_iff` and `relates_iff` give the native semantics with and without
+an explicit call context. `named_encodes`, `extra_encodes` and
+`result_encodes` connect the shared queries to the ordered native slices
+that encode the indexed value. `memory_known` and `register_known`
+characterize the converted intervals. `holds_frame` proves that the
+queried hidden-result memory is complete and that all other changes are
+confined to the policy footprint. `variadic_reads` recovers the extras
+from the shared precondition with the same prologue and pointer bounds
+as `entry_reads`.
+
 ## Evidence and scope
 
 The [public theorems](../Silmaril/X86/ABI/SysV/Thms.lean) establish bank
@@ -194,6 +246,7 @@ Run these commands from the repository root with its pinned Lean toolchain and L
 
 ```sh
 lake build --wfail Silmaril.X86.ABI.SysV.Defs Silmaril.X86.ABI.SysV.Thms Silmaril.X86.ABI.SysV.Examples.Thms
+lake build --wfail Silmaril.X86.ABI.SysV.Contract.Defs Silmaril.X86.ABI.SysV.Contract.Thms Silmaril.X86.ABI.SysV.Contract.Examples.Thms
 bash scripts/check-layout.sh
 gcc -std=c11 -O0 -Wall -Wextra -Werror tests/x86/abi-sysv/crosscheck.c -o /tmp/sysv
 /tmp/sysv
