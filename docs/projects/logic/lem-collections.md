@@ -334,3 +334,49 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Enumera
 ```
 
 [size]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L183-L188
+
+## Replaying the primitive declarations
+
+[`Client.Primitives.required`](../../../Silmaril/Logic/Lem/Library/Collections/Client/Primitives.lean)
+lists the eight parameters for the two mathematical profiles.
+`required_iff` characterizes the list by the selected source and
+representation sites. Pass `Primitives.imports i` to
+`Carriers.mathematical`. `coverage` proves that only the type-only
+comparisons and a lookup without a Maybe codec lack values.
+The [HOL4 printer for Map.insert][update] has three operand holes.
+`checkOperands` uses a kernel proof of that count to decide the
+existing operand rule on the literal template. The printer still
+checks the order of the formal arguments.
+
+The [replay](../../../tests/lem/collection_sites.py) fetches the
+[exact revision][collections-rev]. Its [selector](../../../tests/lem/library/Collections.lean)
+parses all six modules and the Basic_classes and Maybe headers.
+It checks which specifications lack selected bodies before consulting
+the catalogue. It also checks the types and shapes of all selected
+term printers, including those on ordinary definitions.
+
+The generated Lean clients reparse the original declaration spans.
+Dependencies supply class and type headers, with reduced imports.
+Each client includes a single module's primitive signatures and
+their selected printers. It checks installation jobs, canonical
+resolution and final schemes for callable names. Type-only
+signatures must be present and both runtime tables must be vacant at
+their keys. The proofs quantify over the eight inputs. No comparison
+or off-domain result is chosen by the test.
+
+| Target | Callable specifications | Type-only specifications | Term printers checked |
+| --- | ---: | ---: | ---: |
+| HOL4 | 31 | 24 | 50 |
+| Isabelle | 33 | 24 | 57 |
+
+This checks the primitive interface through the combined source
+linker. It excludes ordinary bodies, claims and native printer
+equations. To repeat the check, optionally pass a local upstream
+repository as the last argument.
+
+```sh
+python3 tests/lem/collection_sites.py
+```
+
+[update]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L71-L78
+[collections-rev]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library

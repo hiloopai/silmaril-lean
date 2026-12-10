@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
+import Silmaril.Logic.Lem.CrossTarget.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
 
 /-! # Joint checking of the original source and discriminating differential cases -/
@@ -20,6 +22,7 @@ private def locked := "val flag : bool
   let inline {hol;ocaml} flag = true let inline {isabelle;ocaml} flag = false"
 private def unseen := "let inline {ocaml} flag = z"
 private def omitted := "let {ocaml} y = z"
+private def sharedTuple := "val x : bool * bool * bool let {hol;isabelle} x = (true, true, false)"
 private def tuple := "let {hol} x = (true, true, false) let {isabelle} x = (true, (true, false))"
 private def aliasChoice (target : String) :=
   "val (++) [`append`] : bool -> bool -> bool
@@ -35,6 +38,28 @@ private def spellings := "val flag : bool
   declare ascii_rep function flag = `another`
   declare {hol} ascii_rep function flag = `printed`
   let {hol} flag = true let {isabelle} flag = false assert p : another"
+
+-- Different class paths, identical dictionary types.
+private def twinClasses := "class (A 'a) val first : 'a -> bool end
+class (B 'a) val second : 'a -> bool end
+let {hol} foo x = first x
+let {isabelle} foo x = second x"
+
+-- Pinned Lem lets the first branch fix the prefix even without a val.
+private def inherited := twinClasses.replace "= second x" "= true"
+
+-- A common prefix can include a requirement unused by one branch.
+-- A multi-field dictionary has a nested representation even at a
+-- source signature with no tuple at all.
+private def positive : Sources := [("positive.lem", "
+  class (A 'a) val first : 'a -> bool val more : 'a -> bool end
+  class (B 'a) val second : 'a -> bool end
+  instance (A bool) let first x = true let more x = false end
+  instance (B bool) let second x = false end
+  val foo [`pick`] : forall 'a. B 'a, A 'a => 'a -> bool
+  let {hol} foo x = first x
+  let {isabelle} foo x = second x
+  assert probe : pick true")]
 
 private def modules : Sources := [
   ("client.lem", "include import Branch module Pick = A assert p : Pick.flag"),
@@ -91,6 +116,7 @@ public def cases : List (Sources × String) := [
   (sample (beforeLet "hol;ocaml"), "already defined for targets: ocaml"),
   (sample unimplemented, ""),
   (sample (unimplemented.replace "assert {isabelle}" "assert"), "explicitly declared undefined for target hol"),
+  (sample twinClasses, "unsatisfied type class constraint"), (sample inherited, ""), (positive, ""),
   (sample reverse, "already defined for targets: isabelle"),
   (sample early, "unbound variable for targets {isabelle}"),
   (sample shadow, "unbound variable for targets {isabelle}"),
@@ -100,7 +126,7 @@ public def cases : List (Sources × String) := [
   (sample overlap, "already defined for targets: ocaml"),
   (sample (aliasChoice "isabelle;ocaml"), "already defined for targets: ocaml"),
   (sample conflict, "type mismatch: applying val specification"),
-  (sample tuple, "type mismatch: applying val specification")] ++
+  (sample sharedTuple, ""), (sample tuple, "type mismatch: applying val specification")] ++
   rewrites.map fun input => (sample input, "ocaml target representation")
 
 private def values (ss : Sources) : Option (List Bool × List Bool) :=
@@ -123,6 +149,7 @@ private def rejects (src reason : String) (manual := false) : Bool :=
 #guard rejects (aliasChoice "isabelle;ocaml") "ocaml"
 #guard rejects omitted "selected by neither"
 #guard rejects tuple "tuple arity"
+#guard (linkSources (sample sharedTuple) true).isOk
 #guard (beforeLet "hol;ocaml" :: rewrites).all fun input => rejects input "ocaml"
 #guard values (sample (beforeLet "hol")) == some ([true], [false])
 #guard (linkSources (sample (afterInline ""))).isOk
@@ -180,13 +207,59 @@ private def family := sample "val pick : forall ''n. ''n >= 1 => vector bool ''n
       | _ => false
     | .error _ => false
 
+-- Equal lowered profiles alone used to admit this source.
+private def sameDictionary : Bool := Id.run do
+  let ss := sample twinClasses
+  let k := ["Sample", "foo"]
+  let .ok h := Standard.linkSources .hol ss | return false
+  let .ok i := Standard.linkSources .isabelle ss | return false
+  let some a := (qualifications h).lookup k | return false
+  let some b := (qualifications i).lookup k | return false
+  let .error e := compare h i | return false
+  return decide (a.lower = b.lower ∧ a ≠ b) && e.span.start.line == 4
+
+#guard sameDictionary
+#guard rejects twinClasses "class constraints"
+#guard rejects inherited "class constraints"
+#guard values positive == some ([true], [false])
+#guard match linkSources positive true with
+  | .ok d => match d.require ["Positive", "pick"] with
+    | .ok r => match (qualifications d.hol).lookup r.key with
+      | some (.value q) => r.key == ["Positive", "foo"] &&
+          q.needs.map (·.cls.path) == [["Positive", "B"], ["Positive", "A"]] &&
+          r.sig.ambiguous && !(Profile.value q.plain).ambiguous
+      | _ => false
+    | _ => false
+  | _ => false
+
+private def qualifiedFamily := sample "
+  class (Test 'a) val test : 'a -> bool end
+  instance (Test bool) let test b = b end
+  val pick : forall 'a ''n. Test 'a; ''n >= 1 => vector 'a ''n -> bool
+  let {hol} pick v = test v.[0]
+  let {isabelle} pick v = false
+  assert probe : pick [|true|]"
+
+#guard values qualifiedFamily == some ([true], [false])
+#guard match linkSources qualifiedFamily true with
+  | .ok d => match (qualifications d.isa).lookup ["Sample", "pick"] with
+    | some (.family q) => q.needs.map (·.cls.path) == [["Sample", "Test"]] && q.plain.scheme.ranges.length == 1
+    | _ => false
+  | _ => false
+
 -- Two pattern equations in one recursive group introduce one function.
 #guard values (sample "val all : list bool -> bool
   let rec all [] = true and all (x :: xs) = if x then all xs else false
   assert p : all [true]") == some ([true], [true])
 
--- Run the type-only policy directly so this test does not depend on the
--- order in which individual adapters join Standard.
+-- The actual joint policy retains the unavailable alias on HOL4.
+#guard match linkSources (sample unimplemented) true with
+  | .error _ => false
+  | .ok d => observations d.hol == [] && observations d.isa == [(["Sample", "p"], true)] &&
+      !(d.require ["Sample", "alias"]).isOk && (world d.hol).vacant ["Sample", "M", "f"]
+#guard rejects (unimplemented.replace "assert {isabelle}" "assert") "HOL4"
+
+-- Also challenge the type-only policy directly with unrelated inputs.
 private def absent (ss : Sources) :=
   Elaboration.linkSourcesWith (Elaboration.Unavailable.rules .hol) Core.TypeModel.unit
     (Elaboration.Unavailable.adapter .hol _).hooks ss
@@ -226,4 +299,38 @@ private def mismatch (src reason : String) : Bool := Id.run do
 #guard rejects "let {hol} x = [(true, true, true)]
   let {isabelle} x = [(true, (true, true))]" "tuple arity"
 
+-- Check a quantified client without executing any universal predicate.
+namespace Logical
+open scoped Shallow
+
+private def logical := lem_files% [
+  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+    declare hol target_rep function unsafe_structural_equality = infix `=`
+    declare isabelle target_rep function unsafe_structural_equality = infix `=`",
+  "check.lem" => "include import Basic_classes
+    val same : (bool -> bool) -> bool
+    let {hol} same f = unsafe_structural_equality f f
+    let {isabelle} same f = true
+    assert refl : forall f. same f"]
+
+private def sources := (fun {ss} (_ : Shallow.Parsed ss) => ss) logical
+
+private def batchH (q : (D : Core.TypeModel) → Standard.Predicates D) :=
+  Shallow.success (Standard.linkFiles .hol logical.val (some q)) (by lem_rfl)
+private def batchI (q : (D : Core.TypeModel) → Standard.Predicates D) :=
+  Shallow.success (Standard.linkFiles .isabelle logical.val (some q)) (by lem_rfl)
+private def h (q : (D : Core.TypeModel) → Standard.Predicates D) :=
+  Standard.Linked.mk (batchH q).val.1 ⟨logical.val, logical.property, (batchH q).val.2⟩
+private def i (q : (D : Core.TypeModel) → Standard.Predicates D) :=
+  Standard.Linked.mk (batchI q).val.1 ⟨logical.val, logical.property, (batchI q).val.2⟩
+private def pair (q : (D : Core.TypeModel) → Standard.Predicates D) : Linked sources true :=
+  ⟨h q, i q, (Shallow.success (compare (h q) (i q) true) (by lem_rfl)).val.down⟩
+
+example (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    linkSources sources true (some q) = .ok (pair q) :=
+  (linkSources_iff (pair q) (some q)).mpr
+    ⟨Standard.linkSources_of_files logical.property (batchH q).property,
+     Standard.linkSources_of_files logical.property (batchI q).property⟩
+
+end Logical
 end Silmaril.Logic.Lem.CrossTarget.Tests

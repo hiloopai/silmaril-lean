@@ -7,14 +7,9 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Defs
 public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter
 
-private local instance {n : Nat} {α : Type} [DecidableEq α] : DecidableEq (Fin n → α) :=
-  fun f g => decidable_of_iff (∀ i, f i = g i) funext_iff.symm
-
-deriving instance DecidableEq for Header
-deriving instance DecidableEq for Field
-deriving instance DecidableEq for Layout
-deriving instance DecidableEq for Body
-deriving instance DecidableEq for Group
-deriving instance DecidableEq for Schema
+/-- No nominal primitive is opaque to a stored-body comparison. -/
+theorem basis_symbolEq_iff (D : Core.TypeModel) (s : Core.Scheme) (x y : (basis D).frag.Const s) :
+    ((basis D).symbolEq s x y).isSome ↔ x = y :=
+  Core.Fragment.SymbolEq.ofDecidable_iff (F := ⟨Primitive D⟩) Primitive.decEq s x y
 
 end Silmaril.Logic.Lem.Datatype.Adapter
