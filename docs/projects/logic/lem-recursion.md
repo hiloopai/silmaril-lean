@@ -40,6 +40,66 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
+### Literal and offset matches on a polymorphic function's nat argument
+
+`Standard.linkSources` handles the original
+[`List.replicate`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L593-L609)
+and [`Num.gen_pow_aux`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375)
+when their imports are available. These are two supported shapes of
+recursion at a single type parameter. The recognizer uses the scheme
+and the arms, independent of the function's spelling.
+
+| Shape | What the checker verifies |
+| --- | --- |
+| `nat → α → list α` | At zero return the empty list. At `j + 1` apply the actual cons constructor to the element and the recursive result at `j` and the same element. |
+| `(α → α → α) → α → α → nat → α` | At zero return `a`. At one return `mul a b`. At `e = j + 2` call the same function with `mul`, the selected accumulator, `mul b b` and `e / 2`, in that order. |
+
+The [source rule](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Source.lean)
+retains the ordered rows, the matched parameter, the offset binder and
+the original annotated arguments. The active linker elaborates each
+arm with the recursive function bound locally. The
+[checker](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Check.lean)
+compares typed terms after beta reduction. For the list case it unfolds
+agreeing saved definitions, including the scoped constructor. For the
+power case it retains the actual Boolean test and verifies that both the
+test and the decreasing input use only the exponent. It checks every
+type argument in the quotient, including phantom arguments, before using
+the [division observation](../../../Silmaril/Logic/Lem/Recursion/Ranked/Inspect.lean)
+and the closed divisor. It never runs the predicate or multiplication
+to check descent.
+
+[`Program.Validates`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Defs.lean)
+compares one unfolding at every type assignment and **every** candidate
+for the recursive name. [`solves_iff`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Thms.lean)
+identifies the unique total solution. The accumulator remains `a`
+when the test is true and becomes `mul a b` otherwise. No algebraic
+laws are needed. `square_eq_pow` gives `a * b ^ e` for a monoid and
+a test agreeing with evenness for exponents at least two.
+
+[`NatMatch.RealizedAt`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Equations.lean)
+is the corresponding case of `Source.standard_targets`. The
+[target equations](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Targets.lean)
+substitute the named function in the original arms. With standard Core
+data, simultaneous satisfaction is equivalent to those equations. The
+HOL4 model construction needs separated type operators and injective
+symbol names. For the explicit `Arms.solutions` import contract,
+`Arms.image` and `Arms.expansion` give exact coverage and unique
+expansion on models validating a program. `Origin.portable` recovers
+the name and target equations after subsequent installations when
+the final model preserves the data operations.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean)
+prove the named exports under both selections. They use Standard for
+the list excerpt and a smaller scalar policy for the power excerpt so
+that the kernel can reduce the carrier conversions. The latter uses
+Num's actual division and remainder and equality by two comparisons.
+The [Standard regressions](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Tests.lean)
+exercise dictionaries, a non-associative operation, a changed test and
+rejected calls. See the [pinned Num replay](lem-numbers.md#checking-the-mathematical-interpretation)
+for whole-library coverage. These are equations in the pure term model.
+They do not certify evaluation order in a native compiler or discharge
+foreign printer obligations.
+
 ### A changing accumulator and a quotient
 
 Consider the pinned [`stringFromNatHelper` and `stringFromNaturalHelper`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string_extra.lem#L40-L67).
@@ -317,8 +377,17 @@ about evaluation order, cost or stack usage in an executable backend.
   the tail. `Compiled.correct` identifies the result with well-founded
   evaluation of the same group.
 - The [closed body][spinefold] uses Core's right fold on a pair of the
-  suffix and the smaller function. The file hook publishes this body by
-  ordinary definition extension. [`Compiled.implements`][spineimpl]
+  suffix and the smaller function. When the list is first, `Focus.share`
+  binds the application of the smaller function to that suffix once
+  per step. Nested pattern projections can then reuse its value.
+  Arguments after the list can still vary. The checker permits a
+  call only at that suffix, so sharing preserves the value of the
+  entire step. A strict evaluator can compute an unused suffix even
+  when a guard stops the search. The proof concerns total Core values
+  and gives no guarantee about evaluation order or cost.
+  If there are arguments before the list, the fold retains the
+  original function. The file hook publishes the body by ordinary
+  definition extension. [`Compiled.implements`][spineimpl]
   characterizes the solutions at **all** carriers and type assignments
   with standard data and list primitives. The declaration rule also
   retains the derivation checking recursive uses.

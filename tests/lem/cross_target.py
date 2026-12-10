@@ -34,27 +34,50 @@ def check_instance_order(directory, names):
         raise SystemExit(f"unexpected Isabelle instance at Client.answer in {names}")
 
 
+def check_library(directory, labels):
+    for module in ("Bool", "Basic_classes"):
+        stem = module.lower()
+        expected = [n for m, n in labels if m == module]
+        hol = (directory / f"lem_{stem}AuxiliaryScript.sml").read_text(encoding="utf-8")
+        isa = (directory / f"Lem_{stem}Auxiliary.thy").read_text(encoding="utf-8")
+        if re.findall(r'^val _ = lem_assertion "(\w+)"', hol, re.M) != expected:
+            raise SystemExit(f"wrong HOL4 assertion labels for {module}")
+        if re.findall(r"^lemma\s+(\w+)\s*:", isa, re.M) != expected:
+            raise SystemExit(f"wrong Isabelle assertion labels for {module}")
+
+
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Tests",
         "+Silmaril.Logic.Lem.CrossTarget.Audits")
-    cases = json.loads(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                           "--run", HERE / "CrossTarget.lean", src / "library/bool.lem"))
+    # Reuse the proved interpreter-only predicate supply for Basic_classes.
+    logical = (HERE / "library/numbers/Logical.lean").relative_to(ROOT)
+    obj = work / logical.with_suffix(".olean")
+    obj.parent.mkdir(parents=True)
+    lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
+    run(*lean, "-o", obj, logical)
+    search = os.pathsep.join(filter(None, [str(work), os.getenv("LEAN_PATH")]))
+    cases, labels = json.loads(run(*lean, "--run", HERE / "CrossTarget.lean", src / "library",
+                                   env=dict(os.environ, LEAN_PATH=search)))
     failures = 0
     for i, (ss, diagnostic) in enumerate(cases):
         directory = work / f"case-{i}"
         directory.mkdir()
         for name, text in ss:
-            if not re.fullmatch(r"[a-z]+\.lem", name):
+            if not re.fullmatch(r"[a-z_]+\.lem", name):
                 raise SystemExit(f"unexpected test filename {name!r}")
             (directory / name).write_bytes(text.encode("utf-8"))
+        names = [name for name, _ in ss]
+        library = names == ["bool.lem", "basic_classes.lem", "function.lem"]
+        auxiliary = ["-auxiliary_level", "auto"] if library else []
         result = subprocess.run(
-            [src / "bin/lem", "-wl", "ign", "-hol", "-isa", *(name for name, _ in ss)],
+            [src / "bin/lem", "-wl", "ign", "-hol", "-isa", *auxiliary, *names],
             cwd=directory, capture_output=True, text=True, env=dict(os.environ, LEMLIB=str(src / "library")))
         if result.returncode != int(bool(diagnostic)) or diagnostic not in result.stderr:
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
         if ss[0][0] == "positive.lem":
             check_prefix(directory)
-        names = [name for name, _ in ss]
+        if library:
+            check_library(directory, labels)
         if set(names) == {"base.lem", "left.lem", "right.lem", "client.lem"}:
             check_instance_order(directory, names)
         failures += bool(diagnostic)
@@ -74,6 +97,8 @@ def replay(work, src):
     print(f"Lem {REV}: {len(cases) - failures} accepted batches, {failures} expected errors")
     print("Checked both dictionary projections and Client.answer in four instance orders")
     print("Checked both emissions of Branch.flag, Dispatch.flag and Prereq.flag and 22 linked Bool claims per target")
+    print("Linked Bool, Basic_classes and Function in both modes: 31 true claims with matching labels, 6 unavailable keys, "
+          "28 qualified keys and 4 compared Function bodies")
 
 
 def kernel_bool(work, src):

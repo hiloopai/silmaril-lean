@@ -118,7 +118,7 @@ public def cases : List (Sources × String) := [
   (Examples.sources, ""), (modules, ""), (sample fresh, ""), (sample privateUse, ""), (sample unused, ""),
   (sample (aliasChoice "isabelle"), ""), (sample viaAlias, ""), (sample spellings, ""),
   (sample (override "true"), ""), (sample (override "false"), ""),
-  (Examples.shared, ""), (Examples.keptSources, ""),
+  (Examples.shared, ""), (Examples.keptSources, ""), (Examples.agreeSources, ""),
   (dispatch false true, ""), (dispatch true true, ""),
   (dispatch false false, "unsatisfied type class constraint"),
   (dispatch true false, "unsatisfied type class constraint"),
@@ -148,6 +148,8 @@ private def rejects (src reason : String) (manual := false) : Bool :=
   match linkSources (sample src) manual with
   | .error d => d.span.start.file == "sample.lem" && d.message.contains reason
   | .ok _ => false
+
+#guard values Examples.agreeSources == some ([true, true], [true, false])
 
 -- All of these would pass a pair of separate checks.
 #guard (rewrites ++ [beforeLet "hol;ocaml", conflict, overlap, locked, unseen, omitted, tuple,

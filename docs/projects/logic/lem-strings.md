@@ -152,10 +152,37 @@ takes a name supply. The observation specifications are never installed
 over the source definitions. These proofs concern the two specified
 links. The following replay exercises the combined Standard policy.
 
+### Concatenation in Standard
+
+[Strings.Concat.linked_ok][joined] certifies the full Standard link
+of a [three-file slice][joinbatch], including the HOL4 `CONCAT` printer.
+It contains the original recursive list append and right fold, both
+byte conversions, the inline `^` operator, `String.concat` and
+`String_extra.stringConcat`. The only hypothesis is the selection
+`t = .hol ∨ t = .isabelle`.
+
+- `concat_eq` proves agreement with `List.intercalate` at every
+  separator and list of byte strings. `boundary` adds exactly one
+  separator between two nonempty lists. Empty items still count.
+- `stringConcat_eq` proves agreement with `List.flatten` on the same
+  domain. `empty_separator` identifies it with the first operation
+  at an empty separator.
+- `separated_realized` and `flat_realized` give the canonical lookup
+  and interpretation required by the [HOL4 and Isabelle observation
+  theorems][obs]. They also persist along checked extensions by
+  `Numbers.Op.Realized.map`.
+
+The [proof][joinproof] recovers the three type substitutions at each
+inlined append from the stored term. The scalar laws apply in the
+world where each import or literal was lowered. The kernel checks
+both fold equations for both targets. Induction on the input list
+then handles the singleton branch and the actual imported right fold.
+
 ## Verification
 
 ```sh
 make check CHECK_TARGETS="\
++Silmaril.Logic.Lem.Library.Strings.Concat.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
 +Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
@@ -180,9 +207,13 @@ The runner checks option and pair display, concatenation, the comparison
 counterexample, nested option patterns, the reordered fold and all four
 HOL4 numeric display instances. The numeric fixture retains just the
 less-than field of the imported signed orderings. It exercises zero,
-positive and negative inputs. The whole closures and the probes for list display,
-decimal recursion and replication are diagnostic. A passing slice does
-not establish a successful whole-library link.
+positive and negative inputs. The same reduced imports omit equality,
+which the live Isabelle wrappers require. A separate probe retains the
+original Basic_classes equality section, Num instances, both helpers,
+all four wrappers and their 14 assertions. The executable profile rejects
+the polymorphic equality specification at Basic_classes line 55.
+The five complete closures and the probes for list display, decimal
+recursion and replication are diagnostic.
 
 ### Generated prover theories
 
@@ -204,7 +235,8 @@ HOL4 uses the current dynamic flag API and a proof-producing auxiliary
 runner. The generated definitions and assertion terms stay unchanged.
 
 The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
-codes, the empty separator, comparisons, list and string display,
+codes, the empty separator, the boundary between nonempty lists,
+valid byte offsets, comparisons, list and string display,
 numeric dictionary agreement and the relation formatter. Set display
 has a distinct enumeration witness for finite sets. Its order is
 unspecified. HOL4 discharges the two helper termination conditions by
@@ -260,3 +292,6 @@ check individual printed statements and do not verify the compiler.
 [parser]: ../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean
 [ranked]: lem-recursion.md#a-changing-accumulator-and-a-quotient
 [ilaws]: ../../../tests/lem/library/numbers/NumberLaws.thy
+[joined]: ../../../Silmaril/Logic/Lem/Library/Strings/Concat/Thms.lean
+[joinbatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Concat/Defs.lean
+[joinproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/Concat.lean

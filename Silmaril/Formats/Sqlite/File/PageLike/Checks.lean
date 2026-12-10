@@ -70,6 +70,9 @@ example : validPageSize 4097  = false := by rfl
 private def twoByteView : View := View.ofBytes ⟨⟨#[0, 1]⟩⟩
 
 example : twoByteView.be? 0 2 = some 1 := by rfl
+example : View.readBE? twoByteView 0 2 = some 1 := by rfl
+
+example (source : Bytes) : parseHeader? source = Header.read? (View.ofBytes source) := by rfl
 
 -- Header accepting the encoding and translating it to 65536.
 private def fixture65536 : Bytes := ⟨⟨#[
@@ -88,6 +91,7 @@ private def fixture65536 : Bytes := ⟨⟨#[
 
 example : (parseHeader? fixture65536).isSome = true := by rfl
 example : (parseHeader? fixture65536).map (·.pageSize) = some 65536 := by rfl
+example : (Header.read? (View.ofBytes fixture65536)).map (·.pageSize) = some 65536 := by rfl
 
 -- -------------------------------------------------------------------------
 -- 3. Short-input rejection
@@ -192,6 +196,11 @@ private def source512 : Bytes :=
 -- parse? succeeds for the 512-byte image
 example : (parse? source512).isSome = true := by decide +kernel
 
+-- Generic header reads agree with the concrete compatibility wrapper.
+example : Header.read? (View.ofBytes source512) = parseHeader? source512 := by rfl
+example : (Header.read? (View.ofByteArray source512.data)).map (·.pageSize) = some 512 := by
+  decide +kernel
+
 -- pageSize is 512
 example : (parse? source512).map (·.header.pageSize) = some 512 := by decide +kernel
 
@@ -248,6 +257,10 @@ private def source4096 : Bytes :=
 
 -- parse? succeeds for the 4096-byte image
 example : (parse? source4096).isSome = true := by decide +kernel
+
+-- Generic header read over the ByteArray-backed view avoids page materialization.
+example : (Header.read? (View.ofByteArray source4096.data)).map (·.pageSize) = some 4096 := by
+  decide +kernel
 
 -- pageSize is 4096
 example : (parse? source4096).map (·.header.pageSize) = some 4096 := by decide +kernel

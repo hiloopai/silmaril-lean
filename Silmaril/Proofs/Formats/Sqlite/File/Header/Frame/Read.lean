@@ -8,6 +8,12 @@ open Silmaril.Formats Silmaril.Formats.Sqlite
 
 namespace Silmaril.Proofs.Formats.Sqlite.File.Header.Frame
 
+private theorem extent_ofBytes (source : Bytes) :
+    File.View.extent (File.View.ofBytes source) = source.length := rfl
+
+private theorem byte?_view (view : File.View) (i : Nat) :
+    File.View.byte? view i = view.get? i := rfl
+
 private theorem all_frame {values : List Nat} {f g : Nat → Bool}
     (same : ∀ i, i ∈ values → f i = g i) : values.all f = values.all g := by
   induction values with
@@ -47,14 +53,18 @@ theorem parseHeader?_frame (left right : Bytes)
     intro i member
     have inside := List.mem_range.mp member
     rw [same (72+i) (by omega)]
-  unfold File.parseHeader?
-  simp only [ite_eq_right (Nat.not_lt.mpr leftFits), ite_eq_right (Nat.not_lt.mpr rightFits), magic, reserved,
+  change 100 ≤ File.View.extent (File.View.ofBytes left) at leftFits
+  change 100 ≤ File.View.extent (File.View.ofBytes right) at rightFits
+  unfold File.parseHeader? File.Header.read?
+  simp only [ite_eq_right (Nat.not_lt.mpr leftFits), ite_eq_right (Nat.not_lt.mpr rightFits),
+    byte?_view, File.View.readBE?_view, magic, reserved,
     field 16 2 (by decide), field 18 1 (by decide), field 19 1 (by decide), field 20 1 (by decide),
     field 21 1 (by decide), field 22 1 (by decide), field 23 1 (by decide), field 44 4 (by decide),
     field 56 4 (by decide), field 52 4 (by decide), field 64 4 (by decide), field 24 4 (by decide),
     field 28 4 (by decide), field 32 4 (by decide), field 36 4 (by decide), field 40 4 (by decide),
     field 48 4 (by decide), field 60 4 (by decide), field 68 4 (by decide), field 92 4 (by decide),
     field 96 4 (by decide)]
+  rfl
 
 theorem parse?_descriptor_frame (left right : Bytes)
     (length : left.length = right.length)
@@ -66,7 +76,7 @@ theorem parse?_descriptor_frame (left right : Bytes)
     · exact parseHeader?_frame left right fits (length ▸ fits) same
     · have short : left.length < 100 := by omega
       have rightShort : right.length < 100 := by omega
-      simp [File.parseHeader?, short, rightShort]
+      simp [File.parseHeader?, File.Header.read?, extent_ofBytes, short, rightShort]
   unfold File.parse?
   rw [headers, length]
   cases decoded : File.parseHeader? right with

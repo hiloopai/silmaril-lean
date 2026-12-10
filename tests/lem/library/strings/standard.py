@@ -50,15 +50,15 @@ let opt = show (Just true)
 let pair = show ("abc", false)
 let joined = concat "," ["a";"b";"c"]
 let flat = stringConcat ["ab";"c"]
+let boundary = concat "," ["a";"";"b"]
 let high = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
 assert le : stringLessEq "z" "a"
 assert lt : stringLess "a" "z"
 '''
     yield ("display", strings + [show, compare, ("probe.lem", client)],
-           ["opt", "pair", "joined", "flat", "high"],
-           [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", bytes([34, 255, 34, 0, 34])])
+           ["opt", "pair", "joined", "flat", "boundary", "high"],
+           [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", b"a,,b", bytes([34, 255, 34, 0, 34])])
     yield "show with thin imports", strings + [lines("show")], [], None
-    yield "decimal helpers", strings + [lines("string_extra", (1, 54), (60, 74))], [], None
     yield "replicate", common[:2] + [lines("list", (34, 40), (593, 602))], [], None
 
     # Of Ord, the signed wrappers use only (<). Keep exactly this field
@@ -79,6 +79,21 @@ let zero = show (0 : int)
 let pos = show (10021 : integer)"""
     yield ("numeric", list(numeric.items()) + [("probe.lem", client)], ["x", "y", "i", "j", "zero", "pos"],
            [b"10021", b"10021", b"-10021", b"-10021", b"0", b"10021"])
+
+    # Both helper bodies, all four wrappers, their 14 assertions and the
+    # original Eq section (including the two selected overrides). The
+    # executable Standard profile cannot implement polymorphic equality.
+    # Keep this batch separate from the HOL4 external-only unsigned slice.
+    complete = dict(numeric)
+    complete.update([
+        lines("basic_classes", (1, 78), 142, 144, 148),
+        lines("num", 12, (33, 35), (43, 45), (52, 54), (72, 83), 123, 137, 150,
+              (233, 249), (292, 300), (341, 363), (418, 435), (479, 487), (539, 561),
+              (587, 603), 605, 635, 637, 641, (647, 655), (1154, 1162), (1170, 1177),
+              1179, 1209, 1211, 1215, (1221, 1229), (2137, 2143), (2180, 2185), (2191, 2195)),
+        lines("string_extra", (1, 106)),
+    ])
+    yield "decimal helpers", list(complete.items()), [], None
 
     # The sole synthetic dependency is a facade re-exporting the actual
     # definitions that Transform uses. All aliases retain their original RHS.
@@ -108,9 +123,13 @@ def verify(lib, dest):
         for t in ("hol", "isabelle"):
             data = result[t]
             print(name, t, data)
-            # The Isabelle unsigned wrappers use the live recursive helpers.
-            # The dedicated helper probe above tests whether they can link.
-            if expected is None or (name == "numeric" and t == "isabelle" and "error" in data):
+            # The unsigned external-only slice omits Eq and the helper
+            # bodies. On Isabelle the first wrapper should need equality.
+            if name == "numeric" and t == "isabelle":
+                if not data.get("error", "").endswith('unbound value "="'):
+                    raise SystemExit("expected a live Isabelle decimal wrapper")
+                continue
+            if expected is None:
                 continue
             negative = [["Probe", "lt"]] if name == "display" else []
             missing = [["Transform", n] for n in ("asr", "land", "lnot", "lor", "lsl", "lsr", "lxor", "tc")]
