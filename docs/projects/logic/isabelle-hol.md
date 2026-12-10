@@ -291,6 +291,92 @@ with the same definitions and statements, use
 `thm_oracles` then lists no dependencies. The `QualifiedAuxiliary` proof of the
 deliberately false `counter` fails with the remaining goal `False`.
 
+### Importing the Tuple library
+
+The [Tuple bridge](../../../Silmaril/Logic/Lem/ToIsabelle/Tuple/Thms.lean)
+checks the four representations in [tuple.lem][tuple] together with
+the intrinsic pair constructor and the installed [structural equality][basic].
+`Tuple.check? p .fst` accepts an individual import in a standard Isabelle
+link `p`. `Tuple.imports? p` collects all six.
+
+| Lem operation | Isabelle kernel constant |
+| --- | --- |
+| `unsafe_structural_equality` | `HOL.eq` |
+| Pair syntax | `Product_Type.Pair` |
+| `Tuple.fst`, `Tuple.snd` | `Product_Type.prod.fst`, `Product_Type.prod.snd` |
+| `Tuple.curry` | `Product_Type.curry` |
+| `Tuple.uncurry` | `Product_Type.prod.case_prod` |
+
+The [import checker](../../../Silmaril/Logic/Lem/ToIsabelle/Tuple/Imports.lean)
+checks the selected printer job in its saved scope and resolves the canonical
+key and rank-one scheme. For the four Tuple definitions it compares the unfolded
+body with a typed data term whose equation is proved for every type model.
+Equality uses `Basic.structural?` and the constructor uses the data basis law.
+`Imports.encodes` shows that restricting the expanded runtime along this
+link gives exactly `Tuple.native`. Its six entries are functions independent
+of the source claims. Checking does not evaluate equality or enumerate a carrier.
+
+[Product_Type.thy][product] defines the product by a typedef.
+[The coordinate laws](../../../Silmaril/Logic/Lem/ToIsabelle/Tuple/Coordinates.lean)
+transport entire functions to that subset, including `curry_def` and
+`case_prod_unfold`. For given bijections on the factors, `pair_iff`
+characterizes the unique product bijection that preserves the constructor.
+This matters because the frame compiler represents a product by a ground
+operator whose carrier alone does not fix the projections.
+
+For example, consider the library lemma
+
+```lem
+lemma curry_uncurry: (forall f xy. uncurry (curry f) xy = f xy)
+```
+
+[The comparison](../../../Silmaril/Logic/Lem/ToIsabelle/Tuple/Claims.lean)
+checks the normalized source matrix and its full local context.
+`curry_uncurry` and `uncurry_curry` have an unused result-type Eq dictionary
+under Isabelle selection. For `fst_snd`, the two factor dictionaries
+do not determine the test. The selected pair instance packs structural
+equality and its negation. The checker reconstructs the method projection
+and the extra locals. The proof uses the dictionary projection law and
+inhabitedness of the unused dictionary types.
+
+Given `some m` from `Tuple.compareLaw? p imports .curry_uncurry`,
+`m.proved` proves the actual named obligation in the linked runtime.
+`m.iff` compares it with satisfaction in the native table.
+`m.represented_iff` allows an independent HOL model per type assignment
+with bijections that preserve Booleans, application and the used operations.
+The slot equations are essential for such a model.
+
+[The parsed client](../../../Silmaril/Logic/Lem/ToIsabelle/Tuple/Example.lean)
+uses `let inline keep (b : bool) = fst (b, false)`. For a three-declaration
+import, Lean proves the typed expansion, proves `keep true` and refutes
+`keep false`. `Example.decoded` checks the positive proposition in the
+[ground readback format](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Defs.lean).
+`Example.client?` constructs the shared certificate using symbol comparison
+for the anonymous constructor. `Imports.native_value` applies to a checked
+definition or claim, and `claim_iff` needs contracts only for the instances used.
+
+With a built [Lem checkout][tuple] and Isabelle2026 on the path, run
+
+```sh
+sh tests/lem/isabelle_tuple/replay.sh /path/to/lem
+```
+
+The [replay](../../../tests/lem/isabelle_tuple/replay.sh) checks the hashes
+of the complete Bool, Basic_classes and Tuple files. It tests acceptance
+and rejection in Lean with the [interpreter-only logical supply](../../../tests/lem/library/numbers/Logical.lean).
+It builds the generated Tuple and positive client auxiliaries without proof
+skipping or quick mode. Isabelle compares the four theorem propositions
+to the Lean matrices with explicit object quantifiers, sorts and bound
+indices, allowing renaming of bound variables. All four have empty
+transitive oracle lists. The replay omits the false assertion and does
+not load the Basic_classes auxiliary theory.
+
+The full-file acceptance tests and Isabelle comparison are external
+checks. Lean proves the implications from successful comparison and
+the small client results. It does not certify the printer, the ML
+export of the test matrices, arbitrary theorem objects or every library
+claim. The syntactic tests can decline equivalent implementations.
+
 ## Function equality in a linked definition
 
 [HOL.thy][hol] states `ext` with pointwise equality as its premise and
@@ -572,3 +658,4 @@ generated theories, Pure conversion, sorts or Isabelle proof-term replay.
 [basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem
 [product]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Product_Type.thy
 [pairby]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/lem.ml#L6-L7
+[tuple]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem

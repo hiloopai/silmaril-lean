@@ -13,6 +13,8 @@ import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Groups
 import Silmaril.Logic.Lem.ToIsabelle.Maybe.Parsed
 import Silmaril.Logic.Lem.ToIsabelle.Maps
+import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
+meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Congruence
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Extensionality
@@ -95,6 +97,19 @@ example (q : (D : Core.TypeModel) → Standard.Predicates D) : resolves q = true
 
 end Basic
 
+namespace Tuple
+open Standard.VerifiedTargets
+
+#guard (check? Example.corpus .fst).isSome && (check? Example.corpus .snd).isNone
+
+#guard (Emitted.read (table (Example.instances ++ Example.instances)) Example.header .bool Example.fields).isNone
+
+#guard
+  let short := Example.fields.map (fun s => if s == "prod.fst" then "fst" else s)
+  (Emitted.read (table Example.instances) Example.header .bool short).isNone
+
+end Tuple
+
 open Isabelle.HOL
 
 run_elab do
@@ -143,6 +158,14 @@ run_elab do
     ``Basic.Inline.residual, ``Basic.Inline.denote, ``Basic.Inline.valid_iff, ``Basic.Inline.compare,
     ``Basic.structural?, ``Basic.Inline.named, ``Basic.Inline.of_proof,
     ``Basic.Functions.noSlots, ``Basic.Functions.emitted_native, ``Basic.Functions.native_value,
+    ``Tuple.agrees_eq, ``Tuple.agrees_pair, ``Tuple.agrees_of_body, ``Tuple.check?, ``Tuple.imports?,
+    ``Tuple.Op.Agrees.instance_eq, ``Tuple.Imports.reduct, ``Tuple.Imports.encodes,
+    ``Tuple.pair_iff, ``Tuple.fst_eq, ``Tuple.snd_eq, ``Tuple.curry_eq, ``Tuple.uncurry_eq,
+    ``Tuple.Law.native_holds, ``Tuple.Law.qualified_iff, ``Tuple.compareLaw?, ``Tuple.Match.proved,
+    ``Tuple.Match.iff, ``Tuple.Match.represented_iff, ``Tuple.represent, ``Tuple.value_eq,
+    ``Tuple.Imports.native_value, ``Tuple.claim_iff,
+    ``Tuple.Example.linked, ``Tuple.Example.realized, ``Tuple.Example.emitted, ``Tuple.Example.result,
+    ``Tuple.Example.outcomes, ``Tuple.Example.decoded, ``Tuple.Example.client?, ``Tuple.Example.transferred,
     ``Basic.Example.extTest_compare, ``Basic.Example.counter_invalid,
     ``Isabelle.HOL.Native.Optional.rep_injective, ``Isabelle.HOL.Native.Optional.cases_rep, ``Isabelle.HOL.Native.Optional.cases_map,
     ``Isabelle.HOL.Native.Optional.cases_bind, ``Isabelle.HOL.Native.Optional.selector_some, ``Isabelle.HOL.Native.Optional.theOpt_rep,
