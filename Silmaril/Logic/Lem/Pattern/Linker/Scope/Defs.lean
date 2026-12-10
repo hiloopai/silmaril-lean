@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Expression.Thms
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+public import Silmaril.Logic.Lem.Library.Scalar.Defs
 
 /-! # The same typed locals in the pattern compiler and file linker -/
 
@@ -137,6 +138,15 @@ where
     | k + 1, .arr _ b => applied? k b
     | _, _ => none
 
+/-- Suggest the scalar character type only where the profile knows the
+literal. Other profiles can still check it at an explicit type. -/
+def literalType? {I : TypeModel} {O : @Observations I} {M : @Model I F}
+    (R : Resolver M n) (lit : Surface.Literal) : Option (Ty n) :=
+  match lit with
+  | .bool _ => some .bool
+  | .char .. => (R.constant? lit Library.Scalar.char).map fun _ => Library.Scalar.char
+  | _ => none
+
 /-- A complete domain suggested by one pattern. This only guides inference.
 Every pattern still undergoes specialization and linearity checking. -/
 def domainWith? {I : TypeModel} {O : @Observations I} {M : @Model I F}
@@ -148,7 +158,7 @@ def domainWith? {I : TypeModel} {O : @Observations I} {M : @Model I F}
   | ⟨_, .alias sub x⟩ => binder x.val <|> domainWith? R ctor binder sub
   | ⟨_, .app path args⟩ => ctor path args.length <|>
     if path.rest.isEmpty && args.isEmpty then binder path.root.val else none
-  | ⟨_, .lit (.bool _)⟩ => some .bool
+  | ⟨_, .lit v⟩ => literalType? R v
   | ⟨_, .add ..⟩ => some .nat
   | ⟨_, .tuple ps⟩ => do
     let a :: as := (← ps.mapM (domainWith? R ctor binder)).reverse | none

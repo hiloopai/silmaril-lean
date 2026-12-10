@@ -140,6 +140,7 @@ structure World where
   model : [TypeModel] → Model frag
   types : TypeModel := TypeModel.unit
   runtime : @Model types frag := @model types
+  observe : Observe runtime := .unknown
   bodyAt : (k : Key) → Option (SavedBody runtime lookup k) := fun _ => none
   /-- Preferred certified expansion. The frame always retains the original body. -/
   inlineAt : (k : Key) → Option (SavedBody runtime lookup k) := bodyAt
@@ -222,6 +223,7 @@ def World.start (r : Rules) (D : TypeModel) : World where
   dataLaw _ := rfl
   model := fun [_] => World.initial.model.sum (r.basis D).abstractModel
   runtime := @Model.sum D _ _ (@World.initial.model D) (r.basis D).implementation
+  observe := Observe.sum .unknown (r.basis D).observe
   basis _ h := (Option.some.inj h) ▸ ⟨Hom.right, (r.basis D).correct⟩
 
 def World.extendAt (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
@@ -245,6 +247,7 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
   model := fun [_] => (define t).extend w.model
   types := w.types
   runtime := @Definitions.extend w.types _ _ (define t) w.runtime
+  observe := w.observe.sum (fun _ _ => .definition k)
   families := mapFamilies Hom.left w.families
   bodyAt := w.extendAt k s t w.bodyAt
   inlineAt := w.extendAt k s t w.inlineAt
@@ -299,6 +302,7 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
   model := fun [_] => w.model.sum generic
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime M
+  observe := w.observe.sum .unknown
   families := mapFamilies Hom.left w.families ++ mapFamilies Hom.right families
   bodyAt := w.batchAt names M w.bodyAt
   inlineAt := w.batchAt names M w.inlineAt
@@ -328,6 +332,14 @@ def Extension.hom {u v : World} : Extension u v → Hom u.frag v.frag
   | .id _ | .note .. | .replace .. => Hom.id _
   | .add .. | .install .. => Hom.left
   | .comp e f => e.hom.comp f.hom
+
+/-- The designated observation follows its symbol through every later
+extension, including renaming across fresh primitive batches. -/
+theorem Extension.observe {w v : World} (e : Extension w v) (s : Scheme) (c : w.frag.Const s) :
+    HEq (v.observe s (e.hom s c)) (w.observe s c) := by
+  induction e with
+  | id | note | replace | add | install => rfl
+  | comp f g ih jh => exact (jh _).trans (ih _)
 
 /-- An alternate expansion is stable until the next replacement at its own key. -/
 def Extension.replaced {w v : World} : Extension w v → List Key

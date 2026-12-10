@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Pattern.Character.Thms
 public import Silmaril.Logic.Lem.Pattern.Coverage.Thms
 public import Silmaril.Logic.Lem.Pattern.Expression.Linked
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
