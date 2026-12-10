@@ -18,7 +18,7 @@ theorem decode_encode (p : Slots F) (l u : Binary F) :
     decode p (encode p l u) = .cc l u := by
   simp [IntervalAdd.decode, encode, Ne.symm p.distinct]
 
-private theorem eval_add {x y : Binary F} {s t : Bool} {a b : ℚ}
+theorem eval_add {x y : Binary F} {s t : Bool} {a b : ℚ}
     (hx : x.datum = .fin s a) (hy : y.datum = .fin t b) :
     FP.Op.add.eval .towardPositive x y = Binary.addWith .towardPositive x y := by
   apply FP.ofOutcome_runOp
