@@ -62,9 +62,27 @@ private def inferredOps := "let (++) x y = if x then false else y
   assert l : true ++ true ++ true
   assert r : true ^^ true ^^ true"
 
+private def annotated : Sources := [
+  ("client.lem", "import Base module P = Base.Product
+    let choose = false
+    let test (x : bool) = x
+    assert priority : P.choose test true true false
+    assert fresh : P.choose (fun xs -> false) [true] false true
+    assert product : P.consume (P.triple true [false] false)
+    assert shadow : choose"),
+  ("base.lem", "module Product = struct
+    let choose (f : 'z -> bool) (x : 'z) (y : 'a) (n : 'a) : 'a =
+      let keep (v : 'a) = v in if f x then keep y else n
+    let triple x y z = (x,y,z)
+    val consume : bool * list bool * bool -> bool
+    let consume xs = true
+    end")]
+
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
+    (["Client", "product"], true), (["Client", "shadow"], false)]),
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
   (chain, [(["C", "alias"], true), (["C", "included"], true), (["C", "transitive"], true)]),
   (one poly, [(["Test", "yes"], true)]),
@@ -135,8 +153,41 @@ private def compute : Bool := Id.run do
 
 #guard compute
 
+-- Inspect inferred and checked right spines. Parentheses preserve a
+-- grouped inner component. The final component need not be atomic.
+private def products : Bool := Id.run do
+  let .ok d := linkSources .hol (one "
+    let pack (x : 'z) (y : 'a) = (y, (x,false), y)
+    let wrap x y = (y, x, x, (y,y))
+    val make : forall 'a. 'a -> list 'a * ('a * bool) * ('a -> 'a)
+    let make x = ([], (x,false), fun y -> y)") | return false
+  let b := d.development
+  let path := fun x => (⟨name "Test", [name x]⟩ : Surface.Path)
+  let .ok pack := b.exported (path "pack")
+    (.arr .nat (.arr .bool (.prod .bool (.prod (.prod .nat .bool) .bool)))) | return false
+  let .ok wrap := b.exported (path "wrap")
+    (.arr .bool (.arr .nat (.prod .nat (.prod .bool (.prod .bool (.prod .nat .nat)))))) | return false
+  let .ok make := b.exported (path "make")
+    (.arr .nat (.prod (.list .nat) (.prod (.prod .nat .bool) (.arr .nat .nat)))) | return false
+  let p : Nat → Bool → Bool × (Nat × Bool) × Bool := pack.term.value b.world.model Fin.elim0
+  let q : Bool → Nat → Nat × Bool × Bool × (Nat × Nat) := wrap.term.value b.world.model Fin.elim0
+  let r : Nat → List Nat × (Nat × Bool) × (Nat → Nat) := make.term.value b.world.model Fin.elim0
+  let (xs, xy, f) := r 7
+  return p 2 true == (true, (2, false), true) && q false 3 == (3, false, false, (3, 3)) &&
+    xs.isEmpty && xy == (7, false) && f 8 == 8
+
+#guard products
+
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (one "let k (x:'a) (y:'b) = (x : 'b)", "type mismatch"),
+  (one "let k (x:'a) = if x then true else false", "type mismatch"),
+  (one "let k = let xs = ([] : list 'a) in true", "ambiguous annotation"),
+  (one "val k : forall 'a. 'a -> 'a let k (x:'b) = x", "unbound type variable"),
+  (one "assert bad : let xs = ([] : list 'a) in true", "unbound type variable"),
+  (one "val k : bool * bool * bool let k = (true,(false,true))", "tuple arity mismatch"),
+  (one "let k = ((true,false,true) : bool * (bool * bool))", "tuple arity mismatch"),
+  (one "val f : bool -> list (bool * bool * bool) let f x = [(x,(x,x))]", "tuple arity mismatch"),
   ([("b.lem", "import A assert p : y"), base], "unbound value"),
   ([("b.lem", "import A import A.M"), base], "unknown module"),
   ([("b.lem", "include import A.N assert p : y"), base], "unknown module"),

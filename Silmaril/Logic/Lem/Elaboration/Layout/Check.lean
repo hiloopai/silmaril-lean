@@ -47,9 +47,9 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
         if ok : s.validAlias x.val ascii then do
           if enabled : s.adapted then
             let ⟨sig, hs⟩ ← signatureIn s.visible fuel ty
-            return ⟨(s.specify x.val ascii sig, []), .scopedSpec enabled fresh ok hs⟩
+            return ⟨(s.specify x.val ascii sig (some ty.body), []), .scopedSpec enabled fresh ok hs⟩
           let ⟨sig, hs⟩ ← signature fuel ty
-          return ⟨(s.specify x.val ascii sig, []), .spec fresh ok hs⟩
+          return ⟨(s.specify x.val ascii sig (some ty.body), []), .spec fresh ok hs⟩
         else reject x.span "invalid or conflicting ASCII alias"
       else reject x.span s!"duplicate or late signature for {repr x.val}"
     | .value (.plain _ b), ht =>
@@ -57,7 +57,8 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
       | none => reject span "unsupported definition pattern"
       | some (x, rhs) =>
         if fresh : x.val ∉ s.defined then
-          if ok : x.val ∉ s.aliases then
+          if ok : x.val ∉ s.aliases then do
+            if let some ty := s.pendingTypes.lookup x.val then checkTupleShape fuel ty rhs
             let job := Job.definition (s.key x.val) s.visible (s.pending.lookup x.val) rhs
             .ok ⟨(s.bind x.val, [job]), .value ht hb fresh ok⟩
           else reject x.span "definition clashes with an ASCII alias"

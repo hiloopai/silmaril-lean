@@ -303,5 +303,37 @@ instance : Div (Decimal F) := ⟨fun x y => (divWith .nearestTiesToEven x y).val
 
 def fma (x y z : Decimal F) : Decimal F := (fmaWith .nearestTiesToEven x y z).value
 
+/-! ## Remainder and rounding to an integer (§§5.3.1, 5.9) -/
+
+def remExponent (x y : Decimal F) : Int :=
+  match y with
+  | .inf _ => x.exponent
+  | _ => min x.exponent y.exponent
+
+/-- IEEE remainder, using the integer nearest to the exact quotient, ties to even. -/
+def remainderWith (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver .nearestTiesToEven p.nan [x, y] (remExponent x y) (Std.exactRem x.datum y.datum)
+
+def remainder (x y : Decimal F) : Decimal F := (remainderWith x y).value
+
+/-- `signalInexact` selects roundToIntegralExact. The sign survives rounding to zero. -/
+def roundToIntegralWith (mode : RoundingMode) (signalInexact : Bool) (x : Decimal F)
+    (p : Policy := {}) : Result (Decimal F) :=
+  let (e, changed) := Std.exactRoundToIntegral mode x.datum
+  let out := deliver mode p.nan [x] (max x.exponent 0) e
+  { out with flags := { out.flags with inexact := signalInexact && changed } }
+
+def roundToIntegral (x : Decimal F) : Decimal F :=
+  (roundToIntegralWith .nearestTiesToEven false x).value
+
+/-- A numerical outcome is delivered exactly at the requested exponent, with only
+the explicitly requested inexact flag. Special outcomes use the ordinary policy. -/
+def ExactDelivery (p : NaNPolicy) (xs : List (Decimal F)) (q : Int) (inexact : Bool)
+    (e : Std.Exact ℚ) (out : Result (Decimal F)) : Prop :=
+  match e with
+  | .num neg x => out.value.datum = .fin neg x ∧ out.value.exponent = q ∧
+    out.flags = { inexact := inexact }
+  | _ => Deliver .nearestTiesToEven p xs q e out
+
 end Decimal
 end Silmaril.Numeric.Ieee754

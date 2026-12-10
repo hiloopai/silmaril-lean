@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
-public import Silmaril.Logic.Lem.Elaboration.Resolve.Defs
+public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 
 /-! # Typed definition chains and named Boolean claims -/
 
@@ -14,11 +14,12 @@ def Agrees : Option Signature → Signature → Prop
   | some required, actual => required = actual
   | none, actual => actual.params = []
 
-/-- A missing signature may also be discharged by a principal
-generalization of this specific resolved right-hand side. -/
+/-- Unsigned polymorphic bodies have either a principal scheme for the
+resolved tree or exactly the rigid parameters of the source annotations.
+In all cases `Code` also requires lowering at the admitted signature. -/
 def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
     (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
-  Agrees spec sig ∨ (spec = none ∧ Principal w ns e sig.scheme b)
+  Agrees spec sig ∨ (spec = none ∧ (Principal w ns e sig.scheme b ∨ Annotated e sig))
 
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where
