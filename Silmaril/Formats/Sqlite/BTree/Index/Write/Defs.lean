@@ -21,13 +21,13 @@ def Entry.bytes (e : Entry) : List UInt8 :=
   | none => e.body ++ List.replicate (4 - e.body.length) 0
   | some n => be 4 n ++ e.body
 
-def frame (usable next : Nat) (payload : Bytes) : Except Error (Entry × List Page) := do
+def frame (usable next : Nat) (payload : Bytes) (address : Nat → Nat := id) : Except Error (Entry × List Page) := do
   let localSize := Integrity.Overflow.localSize .index usable payload.length
   let bytes := payload.toList
   let head := (Varint.encode (UInt64.ofNat payload.length)).toList ++ bytes.take localSize
   if localSize == payload.length then return (⟨none, head⟩, [])
-  let pages ← layoutOverflowChain usable next (bytes.drop localSize)
-  return (⟨none, head ++ be 4 next⟩, pages)
+  let pages ← layoutOverflowChain usable next (bytes.drop localSize) address
+  return (⟨none, head ++ be 4 (address next)⟩, pages)
 
 def page (usable n : Nat) (right? : Option Nat) (entries : List Entry) : Except Error Page :=
   layoutPage usable n [] (if right?.isSome then 2 else 10) right? (entries.map Entry.bytes)
@@ -35,7 +35,7 @@ def page (usable n : Nat) (right? : Option Nat) (entries : List Entry) : Except 
 /-- On overflow promote the last record in the current run. Its old left
 child becomes this run's right child. The incoming record starts the next
 run, so the final non-root page always has at least one key. -/
-def levels (usable root : Nat) :
+def levels (usable root : Nat) (address : Nat → Nat) :
     Nat → Nat → Option Nat → List Entry → Except Error Plan
   | 0, _, _, _ => .error .tooManyLeaves
   | fuel + 1, start, right?, entries => do
@@ -48,11 +48,11 @@ def levels (usable root : Nat) :
       for e in entries do
         let size := 2 + e.bytes.length
         if used + size > usable then
-          let pivot :: rest := pending | throw (.pageFull next)
-          if rest.isEmpty then throw (.pageFull next)
-          let child ← page usable next pivot.left? rest.reverse
+          let pivot :: rest := pending | throw (.pageFull (address next))
+          if rest.isEmpty then throw (.pageFull (address next))
+          let child ← page usable (address next) pivot.left? rest.reverse
           pages := child :: pages
-          parents := { pivot with left? := some next } :: parents
+          parents := { pivot with left? := some child.number } :: parents
           next := next + 1
           pending := []
           used := header
@@ -61,23 +61,24 @@ def levels (usable root : Nat) :
       if parents.isEmpty then
         let top ← page usable root right? pending.reverse
         return ⟨root, next, [top]⟩
-      let last ← page usable next right? pending.reverse
-      let plan ← levels usable root fuel (next + 1) (some next) parents.reverse
+      let last ← page usable (address next) right? pending.reverse
+      let plan ← levels usable root address fuel (next + 1) (some last.number) parents.reverse
       return { plan with pages := plan.pages ++ last :: pages }
 
 /-- Reserve the root separately. Allocate overflow and then descendants
-from the caller's free range. -/
+from the caller's free ordinal range. Root and childStart are ordinals.
+As in the table writer, address must be injective and fix page one. -/
 def encode (usable root : Nat) (records : List Bytes)
-    (childStart : Nat := root + 1) : Except Error Plan := do
+    (childStart : Nat := root + 1) (address : Nat → Nat := id) : Except Error Plan := do
   let mut next := max (root + 1) childStart
   let mut pages := []
   let mut entries := []
   for payload in records do
-    let (entry, spill) ← frame usable next payload
+    let (entry, spill) ← frame usable next payload address
     entries := entry :: entries
     pages := spill ++ pages
     next := next + spill.length
-  let plan ← levels usable root 20 next none entries.reverse
+  let plan ← levels usable (address root) address 20 next none entries.reverse
   return { plan with pages := plan.pages ++ pages }
 
 end Silmaril.Formats.Sqlite.BTree.Index.Write

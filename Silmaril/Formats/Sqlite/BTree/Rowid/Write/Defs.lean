@@ -9,7 +9,7 @@ public import Silmaril.Formats.Sqlite.Varint.Defs
 A reusable executable writer for the VACUUM path. It writes rowid cells into a
 balanced tree of packed leaves and separator pages. Payloads are
 split with the shared SQLite overflow rules from `Integrity.Overflow`; overflow
-pages are allocated by a finite consecutive-page allocator and encoded with
+pages are allocated by ordinal and encoded with
 big-endian next-page links.
 -/
 @[expose] public section
@@ -27,6 +27,7 @@ structure Page where
   bytes : List UInt8
   deriving DecidableEq, Repr
 
+/-- Root and page numbers are physical. Next is the first unused allocation ordinal. -/
 structure Plan where
   root : Nat
   next : Nat
@@ -110,16 +111,17 @@ partial def overflowChunks (content : Nat) : List UInt8 → List (List UInt8)
       if content == 0 then []
       else bytes.take content :: overflowChunks content (bytes.drop content)
 
-def layoutOverflowChain (pageSize first : Nat) (bytes : List UInt8) : Except Error (List Page) := do
+def layoutOverflowChain (pageSize first : Nat) (bytes : List UInt8)
+    (address : Nat → Nat := id) : Except Error (List Page) := do
   let content := pageSize - 4
   if content == 0 then throw .overflowPayload
   let chunks := overflowChunks content bytes
   pure <| chunks.zipIdx.map fun (chunk, index) =>
-    let number := first + index
-    let next := if index + 1 < chunks.length then number + 1 else 0
+    let number := address (first + index)
+    let next := if index + 1 < chunks.length then address (first + index + 1) else 0
     ⟨number, be 4 next ++ chunk ++ List.replicate (pageSize - 4 - chunk.length) 0⟩
 
-partial def serializeCells (pageSize : Nat) : Nat → List Cell → Except Error (List (List UInt8) × List Page × Nat)
+partial def serializeCells (pageSize : Nat) (address : Nat → Nat) : Nat → List Cell → Except Error (List (List UInt8) × List Page × Nat)
   | next, [] => pure ([], [], next)
   | next, cell :: rest => do
       let localLength := payloadLocalLength pageSize cell
@@ -128,15 +130,15 @@ partial def serializeCells (pageSize : Nat) : Nat → List Cell → Except Error
           pure (none, [], next)
         else
           let tail := cell.payload.toList.drop localLength
-          let overflow ← layoutOverflowChain pageSize next tail
-          pure (some next, overflow, next + overflow.length)
+          let overflow ← layoutOverflowChain pageSize next tail address
+          pure (some (address next), overflow, next + overflow.length)
       let bytes := cell.bytes pageSize first?
-      let (more, moreOverflow, next) ← serializeCells pageSize next rest
+      let (more, moreOverflow, next) ← serializeCells pageSize address next rest
       pure (bytes :: more, overflow ++ moreOverflow, next)
 
 def layoutLeaf (pageSize number : Nat) (leading : List UInt8) (next : Nat)
-    (cells : List Cell) : Except Error (Page × List Page × Nat) := do
-  let (cellBytes, overflow, next) ← serializeCells pageSize next cells
+    (cells : List Cell) (address : Nat → Nat := id) : Except Error (Page × List Page × Nat) := do
+  let (cellBytes, overflow, next) ← serializeCells pageSize address next cells
   let page ← layoutPage pageSize number leading 13 none cellBytes
   pure (page, overflow, next)
 
@@ -161,12 +163,12 @@ def lastKey? : List Cell → Option Int64
   | [cell] => some cell.key
   | _ :: rest => lastKey? rest
 
-partial def layoutLeaves (pageSize start next : Nat) : List (List Cell) → Except Error (List Page × List Page × Nat)
+partial def layoutLeaves (pageSize start next : Nat) (address : Nat → Nat) : List (List Cell) → Except Error (List Page × List Page × Nat)
   | [] => pure ([], [], next)
   | chunk :: rest => do
-      let number := start
-      let (page, overflow, next) ← layoutLeaf pageSize number [] next chunk
-      let (pages, moreOverflow, next) ← layoutLeaves pageSize (start + 1) next rest
+      let number := address start
+      let (page, overflow, next) ← layoutLeaf pageSize number [] next chunk address
+      let (pages, moreOverflow, next) ← layoutLeaves pageSize (start + 1) next address rest
       pure (page :: pages, overflow ++ moreOverflow, next)
 
 /-- Descriptors carry the subtree maximum, including for the rightmost
@@ -196,7 +198,7 @@ def groupChildren (pageSize : Nat) (children : List Child) : List (List Child) :
 
 /-- Build complete levels bottom-up. All children at each step have equal
 height. Page one alone may need a unary root because of its file header. -/
-def layoutParents (pageSize root : Nat) (leading : List UInt8) :
+def layoutParents (pageSize root : Nat) (leading : List UInt8) (address : Nat → Nat) :
     Nat → Nat → List Child → Except Error Plan
   | 0, _, _ => .error .tooManyLeaves
   | fuel + 1, next, children => do
@@ -207,29 +209,31 @@ def layoutParents (pageSize root : Nat) (leading : List UInt8) :
           let level ← groups.zipIdx.mapM fun (group, idx) => do
             if group.length < 2 then throw .emptyInterior
             let some last := group.getLast? | throw .emptyInterior
-            let page ← layoutInterior pageSize (next + idx) [] group
+            let page ← layoutInterior pageSize (address (next + idx)) [] group
             pure (page, (page.number, last.2))
-          let plan ← layoutParents pageSize root leading fuel (next + level.length) (level.map Prod.snd)
+          let plan ← layoutParents pageSize root leading address fuel (next + level.length) (level.map Prod.snd)
           pure { plan with pages := plan.pages ++ level.map Prod.fst }
       | .error err => throw err
 
 /-- Allocate leaves at `childStart`, then overflow, then intermediate
-levels. The root number is reserved by the caller. -/
-def encode (pageSize root childStart : Nat) (leading : List UInt8) (cells : List Cell) : Except Error Plan := do
+levels. Root and childStart are ordinals. The caller supplies an injective
+address function fixing page one and reserves the root separately. -/
+def encode (pageSize root childStart : Nat) (leading : List UInt8) (cells : List Cell)
+    (address : Nat → Nat := id) : Except Error Plan := do
   if fitsLeaf pageSize leading.length cells then
     let overflowStart := max (root + 1) childStart
-    let (page, overflow, next) ← layoutLeaf pageSize root leading overflowStart cells
-    pure ⟨root, next, page :: overflow⟩
+    let (page, overflow, next) ← layoutLeaf pageSize (address root) leading overflowStart cells address
+    pure ⟨page.number, next, page :: overflow⟩
   else
     let leafChunks ← packLeaves pageSize cells
     let overflowStart := childStart + leafChunks.length
-    let (leaves, overflow, next) ← layoutLeaves pageSize childStart overflowStart leafChunks
+    let (leaves, overflow, next) ← layoutLeaves pageSize childStart overflowStart address leafChunks
     let children ← leafChunks.zipIdx.mapM fun (chunk, index) => do
       let key ← match lastKey? chunk with
         | some key => pure key
         | none => throw .emptyInterior
-      pure (childStart + index, key)
-    let parents ← layoutParents pageSize root leading 19 next children
+      pure (address (childStart + index), key)
+    let parents ← layoutParents pageSize (address root) leading address 19 next children
     pure { parents with pages := parents.pages ++ leaves ++ overflow }
 
 end Silmaril.Formats.Sqlite.BTree.Rowid.Write

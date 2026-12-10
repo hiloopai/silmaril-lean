@@ -382,6 +382,7 @@ fi
 [[ "$sidecar_hash" == "$(sha256sum "$sidecar" | awk '{print $1}')" ]] || { echo "sidecar INTO failure mutated source" >&2; exit 1; }
 grep -q "sidecar" "$scratch/sidecar.err"
 
+"${LAKE:-lake}" env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Addresses.lean
 python3 tests/formats/sqlite-vacuum/deep.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/catalog.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/sql.py "$shell" "$lean_exe" "$scratch"
