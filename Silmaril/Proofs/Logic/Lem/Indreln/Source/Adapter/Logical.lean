@@ -1,0 +1,92 @@
+module
+
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+
+public section
+
+namespace Silmaril.Logic.Lem.Indreln.Source.Adapter.Proofs
+
+open Core
+open Elaboration (Scope World Publication Rules)
+
+variable {t : Surface.Target} {r : Rules} {w : World} {s : Scope} {d : Surface.Decl} {pub : Publication}
+
+theorem package_eq_logical {rs rules} {b : Linked (environment s) w s rs rules}
+    (p : Program b) (ha : Advertised b) (plain : ¬ generates rs) :
+    p.package ha = logicalPackage b plain ha := by
+  have runtime := logical_unique b plain p.interprets
+  have generic : (fun [T : TypeModel] => p.abstractModel T) =
+      (fun [T : TypeModel] => logicalModel b plain (@w.model T)) := by
+    funext T ty c δ
+    cases c with
+    | rel i =>
+      unfold Program.abstractModel
+      rw [p.predicates_eq]
+      rfl
+    | extra hg _ => exact (plain hg).elim
+  unfold Program.package logicalPackage
+  simp only [runtime, generic, least_eq_logical]
+
+theorem logical_provided (g : Batch t w s d pub) (hp : (policy t).Included r)
+    (hr : w.rules = some r) (plain : ¬ generates g.group.members) :
+    pub.provided s w (g.logical hp hr plain).world := by
+  let b := g.group.linked
+  have ha : Advertised b := g.advertised
+  have hn : pub.values = (symbols b).map (spelling b) :=
+    (congrArg Publication.values g.published).trans ha.1.symm
+  have he : pub.aliases = [] := congrArg Publication.aliases g.published
+  simp only [Publication.provided, he, List.all_nil, Bool.and_true, Publication.providedValues, hn,
+    List.all_eq_true]
+  intro x hx
+  obtain ⟨c, _, rfl⟩ := List.mem_map.mp hx
+  have hl : (g.logical hp hr plain).world.lookup (s.key (spelling b c)) = some (c.map Hom.right) := by
+    simp only [Batch.logical, World.install, World.batch, logicalPackage, b, lookup_exact _ g.advertised]
+  rw [hl, ha.2.2 _ hx, Bool.true_and]
+  cases c with | mk _ sym =>
+    cases sym with
+    | extra hg _ => exact (plain hg).elim
+    | rel i =>
+      have hs := (b.fresh.2.2.2.1 i).2.2.2
+      change ((s.pending.lookup (b.block.names i)).map _).getD _ = _ at hs
+      change (s.pending.lookup (b.block.names i)).all _ = true
+      cases left : s.pending.lookup (b.block.names i) with
+      | none => rfl
+      | some sig =>
+        simp only [left, Option.map_some, Option.getD_some] at hs
+        exact decide_eq_true hs
+
+theorem logical_generated (hp : (policy t).Included r) (hr : w.rules = some r)
+    (realize : Realizer w.types) {ts rs rules} (hd : d.val = .relations ts rs rules) (hg : generates rs) :
+    logicalInstall hp hr realize s d pub = install hp hr realize s d pub := by
+  unfold logicalInstall install
+  cases checkBatch t w s d pub with
+  | error e => rfl
+  | ok g =>
+    have he := Surface.DeclNode.relations.inj (g.group.original.symm.trans hd)
+    have h : generates g.group.members := he.2.1.symm ▸ hg
+    exact dite_eq_left h
+
+private theorem single {hooks : Elaboration.Hooks w.rules w.types} (i : Elaboration.CheckedInstallation w s d pub)
+    (ok : pub.provided s w i.world) (run : ∀ go, hooks.runInstall w rfl rfl s d pub go = some (.ok i))
+    (fuel : Nat) : ∃ code, Elaboration.compileWith fuel w hooks [.install s d pub] = .ok code := by
+  refine ⟨⟨i.world, .install i ok (.done _)⟩, ?_⟩
+  simp only [Elaboration.compileWith, run]
+  exact dite_eq_left ok
+
+theorem plain_job {D : TypeModel} (hp : (policy t).Included r) (realize : Realizer D)
+    (ext : Elaboration.Extension (World.start r D) w) (g : Batch t w s d pub)
+    (plain : ¬ generates g.group.members) (checked : checkBatch t w s d pub = .ok g) (fuel : Nat) :
+    ∃ code, Elaboration.compileWith fuel w (Elaboration.Hooks.forward (logicalHooksIn hp D realize) ext)
+      [.install s d pub] = .ok code := by
+  have hr : w.rules = some r := ext.rules_eq
+  have hd : w.types = D := ext.types_eq
+  have ran : logicalInstall hp hr (hd.symm ▸ realize) s d pub = .ok (g.logical hp hr plain) := by
+    unfold logicalInstall; rw [checked]; exact dite_eq_right plain
+  have ok := logical_provided g hp hr plain
+  refine single (g.logical hp hr plain).checked ok ?_ fuel
+  intro go
+  simp only [Elaboration.Hooks.runInstall, Elaboration.Hooks.forward, logicalHooksIn,
+    g.group.original, ↓reduceIte, ran]
+  rfl
+
+end Silmaril.Logic.Lem.Indreln.Source.Adapter.Proofs
