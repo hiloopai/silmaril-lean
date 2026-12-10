@@ -88,6 +88,12 @@ theorem Inputs.observe_after (xs : Inputs R ns fs base)
 variable {ds : List Surface.TypeDef} {r q : Rules} {t : Surface.Target}
   {inputs : List Surface.File} {path : Key} {D : TypeModel}
 
+/-- A client that has already recovered a declaration rule can move
+its entire postcondition to the final world without any policy premises. -/
+theorem Declaration.after (e : Extension w v) {before : Frame} {s d pub}
+    (rule : Declaration P before s d pub w.frame) : Declaration P before s d pub v.frame :=
+  Proofs.after e rule
+
 theorem governed (P : Prepared) (t : Surface.Target) (ds : List Surface.TypeDef) :
     Governed P (P.rules t) ds :=
   fun _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad

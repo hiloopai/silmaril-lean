@@ -146,7 +146,9 @@ private def sources : Elaboration.Sources := [("cell.lem", "
   particular group. Both direct and premise-based rules on this group
   must entail `Declaration P`. `Governed.union` composes such proofs.
   A library that independently handles an opaque declaration may require
-  its own theorem for that declaration.
+  its own theorem for that declaration. If a client has already
+  recovered a declaration rule, `Declaration.after` transports its
+  entire postcondition through any certified extension.
 - `Allocation` includes a fresh derivation of the whole group in the current
   namespace. The recursive schema must match the allocation, and every type
   binding must match the final ledger. `Allocation.binding` proves that

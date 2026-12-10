@@ -25,6 +25,16 @@ private theorem transport {w v : Frame} (hd : v.types = w.types)
     let _ := ‹TypeModel›
     exact ⟨includeThrough f g, fams _ _ found⟩
 
+theorem after {w : Frame} {v finish : World} {s d pub} (e : Extension v finish)
+    (rule : Declaration P w s d pub v.frame) : Declaration P w s d pub finish.frame := by
+  obtain ⟨hw, hv, ds, shape, a, same, h, meanings⟩ := rule
+  have final : a.batch.group.Realizes finish.types := e.types_eq.symm ▸ h
+  refine ⟨hw, e.types_eq.trans hv, ds, shape, a, same, final, fun i c x hx => ?_⟩
+  let _ := v.types
+  let f : Pattern.Includes (finish.runtimeAt e.types_eq) v.runtime := ⟨e.hom, e.runtime_reduct⟩
+  exact transport (w := v.frame) (v := finish.frame) e.types_eq f
+    (fun _ _ hk => e.lookup hk) (fun _ _ hk => e.family hk) (meanings i c x hx)
+
 theorem declaredIn {D inputs} (b : DevelopmentWith r D inputs) {path}
     (owns : Governed P r ds) (src : InSources inputs path (.types ds)) : Declared P b.world path ds := by
   obtain ⟨s, span, p, key, valid, w, job, ext, _⟩ := b.adapted src rfl rfl
@@ -34,14 +44,9 @@ theorem declaredIn {D inputs} (b : DevelopmentWith r D inputs) {path}
   subst q
   have rule := owns w.frame s span p job.world.frame
     (certificate.imp_right (fun ⟨cs, step, _⟩ => ⟨cs, step⟩))
-  obtain ⟨_, _, ds', shape, a, pub, h, exports⟩ := rule
+  obtain ⟨_, _, ds', shape, a, pub, h, meanings⟩ := after ext rule
   cases Surface.DeclNode.types.inj shape
-  refine ⟨s, key, a, pub ▸ valid, ext.types_eq.symm ▸ h, fun i c x hx => ?_⟩
-  let _ := job.world.types
-  let f : Pattern.Includes (b.world.runtimeAt ext.types_eq) job.world.runtime :=
-    ⟨ext.hom, ext.runtime_reduct⟩
-  exact transport (w := job.world.frame) (v := b.world.frame) ext.types_eq f
-    (fun _ _ hk => ext.lookup hk) (fun _ _ hk => ext.family hk) (exports i c x hx)
+  exact ⟨s, key, a, pub ▸ valid, h, meanings⟩
 
 theorem governed_union {q : Rules} (l : Governed P r ds) (h : Governed P q ds)
     (eq : r.target = q.target) : Governed P (r.union q eq) ds := by
