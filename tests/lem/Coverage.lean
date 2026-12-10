@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Library.Adapter.Defs
+meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Library.Tests
 meta import Silmaril.Logic.Lem.Library.Tests
 
@@ -35,33 +37,41 @@ private def failure (phase : String) (e : Surface.Diagnostic) : Json :=
     ("message", toJson e.message)]
 
 private def values {w : World} (claims : List (Claim w)) : List (Key × Bool) :=
-  claims.map fun c => (c.key, c.value)
+  claims.map fun c => (c.key, c.run)
+
+-- An installation records what actually reached the linked world. The
+-- target-specific inventory below lists candidates even on blocked files.
+private def installation : Job → Option Json
+  | .install s d p => some (Json.mkObj [
+      ("file", toJson d.span.start.file), ("line", toJson d.span.start.line),
+      ("scope", toJson s.path), ("values", toJson p.values),
+      ("types", toJson (p.types.map (·.name))), ("metadata", toJson p.metadata)])
+  | _ => none
 
 private def outcome {t reg w inputs} (r : Check (Build t reg w inputs)) : Json :=
   match r with
   | .error e => failure "link" e
   | .ok b => Json.mkObj [("phase", toJson "ok"), ("order", toJson (b.order.map (·.filename))),
-      ("jobs", toJson b.files.jobs.length), ("claims", toJson (values b.claims))]
+      ("jobs", toJson b.files.jobs.length), ("claims", toJson (values b.claims)),
+      ("installations", toJson (b.files.jobs.filterMap installation))]
 
 private def link (corpus : Corpus) (target : Surface.Target) (paths : List String) : Json := Id.run do
+  let blocked := fun phase err =>
+    let diagnostic := failure phase err
+    Json.mkObj [("plain", diagnostic), ("standard", diagnostic)]
   let mut files := []
   for path in paths do
     match corpus.lookup path with
     | none => panic! "path missing from input corpus"
-    | some (.error e) => return Json.mkObj [("plain", failure "parse" e)]
+    | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
   if let .error e := validateInputs files then
-    return Json.mkObj [("plain", failure "inputs" e)]
-  let plain := ("plain", outcome (linkFiles target files))
-  let some f := files.find? (·.filename == "library/bool.lem") | return Json.mkObj [plain]
-  match Boolean.load target f with
-  | .error err => return Json.mkObj [plain, ("withBool", failure "import" err)]
-  | .ok b =>
-    let rest := files.filter (·.filename != f.filename)
-    let r := if rest.isEmpty then Json.mkObj [("phase", toJson "imported")]
-      else outcome (build target b.registry Boolean.world rest.length rest)
-    return Json.mkObj [plain, ("withBool", r)]
+    return blocked "inputs" e
+  return Json.mkObj [
+    ("plain", outcome (linkFiles target files)),
+    ("standard", outcome (linkFilesWith (Library.Adapter.rules target .unit)
+      (Scalar.types .unit) (Library.Adapter.standard target .unit) files))]
 
 private def kind : Surface.ClaimKind → String
   | .assertion => "assert" | .theorem => "theorem" | .lemma => "lemma"
@@ -93,8 +103,8 @@ private partial def inventory (t : Surface.Target) (scope : Key) (ds : List Surf
     | .directive (.patternMatch _ _ p ..) => rows := rows.push (site "patternMatch" (components p))
     | .types defs => for x in defs do
         if x.body matches .opaque then rows := rows.push (site "opaque" [x.name.val])
-    | .spec x alias _ =>
-      unless (x.val :: alias.toList).any bound.contains do
+    | .spec x ascii _ =>
+      unless (x.val :: ascii.toList).any bound.contains do
         rows := rows.push (site "valWithoutBody" [x.val])
     | .claim k _ x _ => rows := rows.push (site (kind k) [x.val])
     | _ => pure ()

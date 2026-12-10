@@ -38,7 +38,7 @@ theorem pushNameMap (hi : Function.Injective f.sym) (st : ListStore S D P W) :
 variable {f} {r : Rules S W} {t : Rules S' W'}
 
 theorem dispatchMap (hr : f.Respects r t) (c : ListConfig S D P W) :
-    dispatch t (f.config c) = (dispatch r c).map f.result (Prod.map f.prim f.obj) := by
+    dispatch t (f.config c) = (dispatch r c).map f.result f.prim f.obj := by
   obtain ⟨ctrl, st, k⟩ := c
   cases ctrl with
   | force v rest => cases v <;> rfl
@@ -69,10 +69,9 @@ theorem stepMMap (hr : f.Respects r t) (hh : f.CommutesM h j) (c : ListConfig S 
   unfold stepM
   rw [dispatchMap hr]
   cases dispatch r c with
-  | inl => simp [Sum.map]
-  | inr req =>
-    obtain ⟨p, rest⟩ := req
-    simp only [Sum.map_inr, Prod.map, config, hh p c.store, bind_map_left, map_bind, map_pure, resumeMap]
+  | transition => simp
+  | request p rest =>
+    simp only [Dispatch.map_request, config, hh p c.store, bind_map_left, map_bind, map_pure, resumeMap]
 
 theorem runMMap (hr : f.Respects r t) (hh : f.CommutesM h j) (n : Nat) (c : ListConfig S D P W) :
     runM t j n (f.config c) = f.result <$> runM r h n c := by
