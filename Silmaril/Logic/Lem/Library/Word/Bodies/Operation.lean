@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Word.Bodies.Compiled
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Write
 public import Silmaril.Logic.Lem.Library.Word.Bodies.View
 public import Silmaril.Logic.Lem.Library.Word.SequenceOps
 
@@ -12,6 +12,7 @@ open Core Elaboration
 
 inductive Operation where
   | fromList | clean | invert | shift | resize
+  | readList | writeList | read | write
   deriving DecidableEq
 
 namespace Operation
@@ -23,12 +24,20 @@ def name : Operation → String
   | .invert => "bitSeqNot"
   | .shift => "bitSeqArithmeticShiftRight"
   | .resize => "resizeBitSeq"
+  | .readList => "integerFromBoolList"
+  | .writeList => "boolListFromInteger"
+  | .read => "integerFromBitSeq"
+  | .write => "bitSeqFromInteger"
 
 def ty : Operation → Ty 0
   | .fromList => bits.arr (opt seq)
   | .clean | .invert => seq.arr seq
   | .shift => seq.arr (.arr .nat seq)
   | .resize => (opt .nat).arr (seq.arr seq)
+  | .readList => signedBits.arr int
+  | .writeList => int.arr signedBits
+  | .read => seq.arr int
+  | .write => (opt .nat).arr (int.arr seq)
 
 def inputs : Operation → List Surface.File
   | .fromList => Text.bitSeqFromBoolList.val
@@ -36,6 +45,10 @@ def inputs : Operation → List Surface.File
   | .invert => Text.bitSeqNot.val
   | .shift => Text.bitSeqArithmeticShiftRight.val
   | .resize => Text.resizeBitSeq.val
+  | .readList => Text.integerSignature.val ++ Text.integerFromBoolList.val
+  | .writeList => Text.writeSignature.val ++ Text.boolListFromInteger.val
+  | .read => Text.integerFromBitSeq.val
+  | .write => Text.bitSeqFromInteger.val
 
 /-- Read the actual val, including the named type applications. -/
 def declared (d : Operation) : Option Signature := do
@@ -59,6 +72,10 @@ theorem declared_eq (d : Operation) : d.declared = some (plain d.ty) := by
 
 def parent : Operation → Site s t
   | .shift | .resize => Compiled.withCleanBitSeq s t
+  | .readList => withAccumulator s t
+  | .writeList => writeSite s t
+  | .read => withReadBits s t
+  | .write => withWriteBits s t
   | _ => Dependencies.withDest_init s t
 
 def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
@@ -68,6 +85,10 @@ def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
   | .invert => Compiled.bitSeqNotBody s t
   | .shift => Compiled.bitSeqArithmeticShiftRightBody s t
   | .resize => Compiled.resizeBitSeqBody s t
+  | .readList => readBitsBody s t
+  | .writeList => writeBitsBody s t
+  | .read => readSeqBody s t
+  | .write => writeSeqBody s t
 
 def reference (d : Operation) : Den base d.ty :=
   match d with
@@ -76,6 +97,10 @@ def reference (d : Operation) : Den base d.ty :=
   | .invert => fun x => iso s ((iso s).symm x).complement
   | .shift => fun x n => iso s (((iso s).symm x).shiftArithmetic n)
   | .resize => fun n x => iso s (BitSeq.resize ((option s .nat).symm n) ((iso s).symm x))
+  | .readList => fun x => BitSeq.integer x.1 x.2
+  | .writeList => fun i => ((BitSeq.infinite i).sign, (BitSeq.infinite i).low)
+  | .read => fun x => ((iso s).symm x).toInteger
+  | .write => fun n i => iso s (BitSeq.fromInteger ((option s .nat).symm n) i)
 
 end Operation
 end Silmaril.Logic.Lem.Library.Word.Bodies

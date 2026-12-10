@@ -3,6 +3,7 @@ module
 import Lean.Data.Json
 import Silmaril.Logic.Lem.Library.Structural.Combinators
 import Silmaril.Logic.Lem.Library.Structural.Tuple
+import Silmaril.Logic.Lem.Library.Structural.Maybe.Operations.Thms
 import Silmaril.Logic.Lem.Library.Structural.Maybe.Selector
 import Silmaril.Logic.Lem.Library.Structural.Equality.Thms
 import Silmaril.Logic.Lem.Library.Structural.FunctionExtra
@@ -27,6 +28,7 @@ private def literals := [
   original Tuple.uncurryFiles, original Tuple.swapFiles, original Tuple.isaSwapFiles,
   original Maybe.Source.files, original Either.Source.files,
   original Maybe.Source.equalFiles, original Either.Source.equalFiles,
+  original Maybe.Source.monadFiles,
   original Maybe.Source.Selector.inputs, original Description.Source.inputs]
 
 private def replay (t : Surface.Target) (sources : Elaboration.Sources) (checkClaims : Bool) : Json :=
