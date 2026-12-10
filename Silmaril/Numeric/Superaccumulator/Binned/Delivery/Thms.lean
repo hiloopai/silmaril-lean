@@ -56,6 +56,14 @@ theorem accumulate_bounds (F : Interchange) (k : Kind) (xs : List (Input F k)) :
       ∀ (i : Nat) (b : Bin), a[i]? = some b → b.count ≤ xs.length :=
   Proofs.Numeric.Superaccumulator.Binned.accumulate_bounds F k xs
 
+/-- Widths chosen from the input length suffice at every occupied key, even with specials. -/
+theorem accumulate_bin_capacity (F : Interchange) (k : Kind) (xs : List (Input F k))
+    {i : Nat} {b : Bin} (hb : (accumulate F k xs).bins[i]? = some b) :
+    (BitVec.ofInt (binBits F k + Nat.clog 2 xs.length + 1) b.coeff).toInt = b.coeff ∧
+      (BitVec.ofNat (Nat.clog 2 (xs.length + 1)) b.count).toNat = b.count := by
+  obtain ⟨hv, _, hc⟩ := accumulate_bounds F k xs
+  exact bin_capacity hv hb (hc i b hb)
+
 theorem accumulate_capacity (F : Interchange) (k : Kind) (xs : List (Input F k)) :
     (accumulate F k xs).count = xs.length ∧ (accumulate F k xs).toDense.Bounded :=
   Proofs.Numeric.Superaccumulator.Binned.accumulate_capacity F k xs
@@ -95,6 +103,15 @@ theorem dotWith_dense (mode : RoundingMode) (xs : List (Binary F × Binary F)) :
   unfold dotWith Sparse.finish
   rw [accumulate_dense]
   rfl
+
+/-- Packed equality with one delivery of the decoded reference, including exceptional outcomes. -/
+theorem sumWith_eq (mode : RoundingMode) (xs : List (Binary F)) :
+    sumWith mode xs = Binary.deliver F mode (reference mode (xs.map scalarSpec)) :=
+  (sumWith_dense mode xs).trans (Superaccumulator.sumWith_eq mode xs)
+
+theorem dotWith_eq (mode : RoundingMode) (xs : List (Binary F × Binary F)) :
+    dotWith mode xs = Binary.deliver F mode (reference mode (xs.map productSpec)) :=
+  (dotWith_dense mode xs).trans (Superaccumulator.dotWith_eq mode xs)
 
 theorem sumWith_spec (mode : RoundingMode) (xs : List (Binary F)) :
     Deliver F.fmt .afterRounding mode (reference mode (xs.map scalarSpec))

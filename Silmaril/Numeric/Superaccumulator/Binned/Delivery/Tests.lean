@@ -50,4 +50,28 @@ example : dots.bins.toList = [(0, ⟨1, 1⟩), (4090, ⟨2, 0⟩)] ∧
     dots.finish .towardPositive = ⟨tiny, { underflow := true, inexact := true }⟩ := by
   decide +kernel
 
+-- Evaluate the sparse, dense and decoded paths in the kernel, including all flags.
+private abbrev sumAgrees {F : Std.Interchange} (mode : RoundingMode)
+    (xs : List (Binary F)) (r : Result (Binary F)) : Prop :=
+  r = Superaccumulator.sumWith mode xs ∧
+    r = Binary.deliver F mode (reference mode (xs.map scalarSpec))
+
+private abbrev dotAgrees {F : Std.Interchange} (mode : RoundingMode)
+    (xs : List (Binary F × Binary F)) (r : Result (Binary F)) : Prop :=
+  r = Superaccumulator.dotWith mode xs ∧
+    r = Binary.deliver F mode (reference mode (xs.map productSpec))
+
+example : sumAgrees rn tie (sumWith rn tie) ∧
+    sumAgrees .nearestTiesToAway tie (sumWith .nearestTiesToAway tie) := by decide +kernel
+example : sumAgrees .towardNegative [top, -top] (sumWith .towardNegative [top, -top]) := by
+  decide +kernel
+example : dotAgrees rn [(-z, u)] (dotWith rn [(-z, u)]) := by decide +kernel
+example : dotAgrees .towardZero [(z, inf)] (dotWith .towardZero [(z, inf)]) := by decide +kernel
+
+-- Compare partitioned sparse states to reordered sequential inputs.
+example : sumAgrees rn [nan, inf, -inf, u, -u] ((right.merge left).finish rn) := by
+  decide +kernel
+example : dotAgrees .towardPositive [(big, big), (-big, big), (tiny, tiny)]
+    (dots.finish .towardPositive) := by decide +kernel
+
 end Silmaril.Numeric.Superaccumulator.Binned
