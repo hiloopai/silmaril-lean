@@ -64,11 +64,13 @@ need neither Elgot iteration nor proof imports.
 
 ## What Lean proves
 
-Build the [public statements](Thms.lean) and the optional
-[Lisp composition](Composition.lean) and replay the proofs.
+Build the [public statements](Thms.lean) and the optional modules for
+[programs as Kleisli arrows](Kleisli.lean) and [Lisp composition](Composition.lean).
+Replay the proofs with the kernel checker.
 
 ```sh
-lake build --wfail +Silmaril.Calculi.ForspMetaTree.Composition
+lake build --wfail +Silmaril.Calculi.ForspMetaTree.Composition +Silmaril.Calculi.ForspMetaTree.Kleisli
+lake env leanchecker --fresh Silmaril.Calculi.ForspMetaTree.Kleisli
 lake env leanchecker --fresh Silmaril.Calculi.ForspMetaTree.Composition
 ```
 
@@ -81,6 +83,7 @@ lake env leanchecker --fresh Silmaril.Calculi.ForspMetaTree.Composition
 | `host_diverges_iff`, `omega_diverges` | With a total deterministic handler, raw host divergence is equivalent to guest divergence. Self-application runs forever. |
 | `typed_adequacy` | Erased simply typed code on related inputs has a unique finite host outcome. The guest environment and stack represent the typed denotation. |
 | `denoteConfig_start`, `denoteConfig_twice`, `fold_internal`, `fold_value` | The simulation holds in every lawful complete Elgot monad `m : Type → Type v`. It composes through two interpreters and recovers the [untyped value computation](../ForspElgot/Defs.lean) with its residual store and possible fault. |
+| `semantics_eq`, `fold_semantics` | The self-interpreter defines the same functor from delimited programs to open-tree Kleisli arrows as direct execution. Postcomposing with a handler's fold recovers its direct Elgot functor. |
 | `observes_iff`, `lisp_iff`, `lisp_reaches_iff` | A terminal observer composes with the host decoder. For any Lisp profile, the inner [Lisp interpreter](../ForspLisp/README.md) still takes a Lisp step budget. The outer program needs no intermediate Forsp budget. |
 
 ## How the proof handles recursion
