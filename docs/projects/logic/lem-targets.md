@@ -65,6 +65,53 @@ does not mention that parameter. HOL type valuations retain only the carrier
 and a proof of nonemptiness. Varying the **model** with `δ` preserves
 this information without assuming parametricity.
 
+## Validate an independently supplied HOL model
+
+Fix a binding `b`, a source model `M`, a pointed assignment `δ` and a
+standard HOL model `N` of the layout's signature. A
+[`Representation b M δ N`](../../../Silmaril/Logic/Lem/ToHOL/Representation/Defs.lean)
+supplies, at each HOL type valuation,
+
+* a bijection for each covered monotype, possibly into a larger universe,
+* the usual Boolean lift and agreement with application,
+* the encoded value of each linked ground constant.
+
+`Representation.ofAtoms` builds the bijections and the Boolean and
+application proofs from conversions for the operator table. Check the
+remaining slots with `HOLLight.ConstEval.user`. The inverse on function
+inputs handles binders, and surjectivity of `Representation.pull` at
+empty bound context accounts for every source valuation. This gives
+`denote`, `sorted_iff`, `sat_iff` and `shallow_iff` by the same structural
+proof used for the canonical model.
+
+For terms of the same type and context, `Equation.sequent p q` puts both
+terms in one table and compares them by HOL equality. The packaged
+`equation p q` commutes with fragment maps. It holds exactly when the
+terms agree at every assignment and environment. Use
+`Represents.equation` and `Representation.equation_iff` for a custom
+shared binding. These results include function equality.
+
+The [pair example](../../../Silmaril/Logic/Lem/ToHOL/Representation/Examples.lean)
+stores `Nat × Bool` as a lifted `Bool × Nat`. The target constructor
+reverses its arguments and its first projection implements Lem's second.
+The equation `snd (pair i v) = v` holds at all free valuations. Another
+source model returns default values for those declarations and refutes the
+law. This prevents imposing the law on every bare source interpretation.
+
+```lean
+module
+
+public import Silmaril.Logic.Lem.ToHOL.Representation.Examples
+
+open Silmaril.Logic.Lem.ToHOL.Examples.Swapped
+open Silmaril.Logic.Institution.Metatheory.HOL (sat_iff_shallow)
+
+example : law.shallow model.{1} :=
+  (sat_iff_shallow _ _).mp projection
+
+example : ¬ b.Realizable.{1} ∅ {law} := projection_needs_laws
+```
+
 ## Which consequences transfer?
 
 * `lower` is a model-expansive comorphism from `Core.institution` to
@@ -78,7 +125,11 @@ this information without assuming parametricity.
   premise needs a `LinkedPremise` certificate for a source assertion.
   Premises may have different term contexts. Their type parameter count and
   binding must match the conclusion. A bare prefix extension is also allowed
-  by `entails_of_derivable_extension`. Extra axioms require separate justification.
+  by `entails_of_derivable_extension`. For extra assumptions, use
+  `entails_of_derivable_with`. Its `Binding.Realizable` premise requires that
+  every source model of the premises, at each assignment, have a representing
+  HOL model satisfying **all** the extra assumptions together. The model can
+  vary with the assignment. No natural choice of witnesses is required.
 * `entails_of_proves` sends a sorted HOL proof with a shared term context to
   induced semantic consequence between the universally closed assertions.
   Kernel proof reconstruction and completeness are open.
@@ -98,6 +149,28 @@ to false. Thus consequence in the induced family can fail in the bare HOL
 room. The [graph](../../../Silmaril/LogicGraph/Consequence/Lem/Defs.lean)
 records the expansive comorphism into the family and this failure of
 reflection for the specialization of all-model HOL consequence.
+
+## Recursive equations
+
+Import [`ToHOL.Recursive.Thms`](../../../Silmaril/Logic/Lem/ToHOL/Recursive/Thms.lean)
+to lower the clauses of a [typed recursive group](lem-recursion.md).
+Each clause has its own HOL sequent. With the generated tests and patterns
+interpreted by `builtinModel`, satisfaction of all these equations is
+equivalent to `Group.Valid`. This characterization supplies no solution
+by itself.
+
+To preserve and reflect consequence between **old** assertions after adding
+the equations, `Recursive.entails_iff_of_expansion` requires a valid
+expansion of every old model of the premises. `Recursive.entails_iff` obtains
+these expansions from totality at every assignment. Only the witnesses
+for reflection need the intended generated primitives. The forward direction
+uses reduct and works for arbitrary interpretations of the new symbols.
+
+The [examples](../../../Silmaril/Logic/Lem/ToHOL/Recursive/Examples.lean)
+cover a structurally recursive polymorphic group, Ackermann's function, a
+diverging tail loop with multiple solutions and a successor loop with none
+over the intended data model. Validity of equations alone does not certify
+operational termination or identify the least partial interpretation.
 
 ## Connect a different target
 
@@ -156,11 +229,24 @@ theorem composed : (Comorphism.comp lower along).ModelExpansive :=
   Comorphism.ModelExpansive.comp lower_modelExpansive (family.post_modelExpansive _ _ _ back)
 ```
 
-This interface starts at the typed, total core. Parsing, overload resolution,
-recursive definitions, datatype axioms and equivalence with external prover
-implementations require their own proofs.
+If the corridor reduct changes the representation, use
+[`ToHOL.lowerVia`](../../../Silmaril/Logic/Lem/ToHOL/Thms.lean). Supply the
+destination family, layout map, natural binding map and component corridors.
+For each compiled binding, source interpretation and assignment, show that
+the reduct of the destination's induced model admits a `Representation`.
+This suffices for an expansive comorphism from **Lem** and hence exact
+consequence on translated assertions. A change of carrier need not commute
+with Hilbert choice, so this argument gives no map preserving satisfaction
+of arbitrary HOL sequents.
+
+The [HOL4 client](../../../Silmaril/Logic/HOL4/FromLem/Family/Thms.lean)
+uses `Targets.Family` with its own direct compiler and postcomposes into
+sorted HOL. [Source linking](lem-elaboration.md) and
+[definition elimination](lem-directives.md) have separate certificates
+upstream of the typed core. This target does not certify external prover
+implementations or arbitrary datatype and theory axioms.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.ToHOL.Examples +Silmaril.LogicGraph.Consequence.Lem.Defs
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.ToHOL.Examples +Silmaril.LogicGraph.Consequence.Coverage.Defs'
+lake build --wfail +Silmaril.Logic.Lem.ToHOL.Examples +Silmaril.Logic.Lem.ToHOL.Recursive.Examples
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.ToHOL.Recursive.Examples +Silmaril.LogicGraph.Consequence.Coverage.Defs'
 ```

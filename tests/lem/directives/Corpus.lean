@@ -1,0 +1,113 @@
+module
+
+public import Lean.Data.Json
+public import Silmaril.Logic.Lem.Directives.Tests
+meta import Silmaril.Logic.Lem.Directives.Tests
+
+/-! Replay directive processing against resolution snapshots from pinned Lem. -/
+
+open Silmaril.Logic.Lem Surface Directives
+open Elaboration (Key)
+open Lean (FromJson ToJson)
+deriving instance FromJson for Target, Component
+deriving instance Hashable for Component, Subject, Target
+
+structure Query where
+  kind : Component
+  src : Key
+  key : Key
+  arity : Nat
+  deriving FromJson
+
+structure Event where
+  tag : String
+  dst : List Target
+  queries : List Query
+  deriving FromJson
+
+private def snapshot (es : List Event) : Resolver := fun kind src => do
+  let q ← (es.flatMap (·.queries)).find? fun q => q.kind == kind && q.src == src
+  return ⟨q.key, q.arity⟩
+
+private def tag : Admin ⊕ Requirement → String
+  | .inl (.rename _) => "rename"
+  | .inl (.ascii ..) => "ascii"
+  | .inl (.termination _) => "termination"
+  | .inl (.message _) => "message"
+  | .inr (.term t) => match t.origin with
+    | .inline => "inline"
+    | .transform => "transform"
+    | .instanceMethod => "method"
+    | .targetRep => "term"
+  | .inr (.typeRep ..) => "type"
+  | .inr (.sorts _) => "sorts"
+  | .inr (.family _) => "family"
+  | .inr (.backend ..) => "backend"
+
+private def walk (key : Key) : Nat → List Decl → IO (List (Key × Decl))
+  | 0, _ => throw <| IO.userError "module nesting too deep"
+  | k+1, ds => do
+    let mut rows := #[]
+    for d in ds do
+      rows := rows.push (key, d)
+      if let .moduleDef n inner := d.val then
+        rows := rows ++ (← walk (key ++ [n.val]) k inner).toArray
+    return rows.toList
+
+private def checked {α : Type} : Except Diagnostic α → IO α
+  | .error e => throw <| IO.userError (toString e)
+  | .ok x => return x
+
+abbrev Slots := Std.HashMap (Target × Subject) Slot
+
+private def checkConst (file : File) (slots : Slots) : IO Unit := do
+  let sym : Subject := ⟨.function, ["Function", "const"]⟩
+  let some sig := file.decls.findSome? (fun d => match d.val with
+    | .spec n _ sig => if n.val == "const" then some sig else none
+    | _ => none) | throw <| IO.userError "missing const specification"
+  let some i := (slots.getD (.isabelle, sym) {}).obligations.term
+    | throw <| IO.userError "missing inline const"
+  let some h := (slots.getD (.hol, sym) {}).obligations.term
+    | throw <| IO.userError "missing HOL override"
+  unless (← checked (Directives.Tests.testConst sig i)) && h.val.source?.isNone do
+    throw <| IO.userError "const expansion or foreign override failed"
+
+private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Event)) : IO Nat := do
+  if ds.length != rows.length then
+    throw <| IO.userError s!"{file.filename} declaration counts {ds.length} vs {rows.length}"
+  let mut slots : Slots := {}
+  let mut installed := 0
+  for (key, d) in ds, es in rows do
+    let us ← checked (prepare (snapshot es) key d)
+    let err := IO.userError s!"{file.filename}:{d.span.start.line} directive differs"
+    unless us.length == es.length do throw err
+    for u in us, e in es do
+      let sym := match e.queries.head? with
+        | none => Subject.mk .mod key
+        | some q => Subject.mk q.kind q.key
+      unless u.subject == sym && u.destinations == e.dst && tag u.effect == e.tag do throw err
+      for t in u.destinations do
+        let next ← checked (Slot.install t sym (slots.getD (t, sym) {}) u)
+        slots := slots.insert (t, sym) next
+        installed := installed + 1
+  if file.filename == "library/function.lem" then checkConst file slots
+  return installed
+
+private def inspect (directory : System.FilePath) (path : String)
+    (rows : Option (List (List Event))) : IO Lean.Json := do
+  let src ← IO.FS.readFile (directory / path)
+  let .ok file := parseFileNamed path src | return .null
+  let some mod := (System.FilePath.mk path).fileStem | throw <| IO.userError "missing module"
+  let ds ← walk [mod.capitalize] 32 file.decls
+  let directives := ds.countP (fun (_, d) => d.val matches .directive _)
+  if let some es := rows then
+    return Lean.toJson (ds.length, directives, ← replay file ds es, 0)
+  -- Without a typed snapshot, any required lookup must fail.
+  let misses := ds.countP fun (key, d) => (prepare (fun _ _ => none) key d).toOption.isNone
+  return Lean.toJson (ds.length, directives, 0, misses)
+
+public def main (args : List String) : IO Unit := do
+  let [dir, manifest] := args | throw <| IO.userError "expected directory and manifest"
+  let json ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile manifest))
+  let files : List (String × Option (List (List Event))) ← IO.ofExcept (Lean.fromJson? json)
+  for (name, rows) in files do IO.println (← inspect dir name rows).compress

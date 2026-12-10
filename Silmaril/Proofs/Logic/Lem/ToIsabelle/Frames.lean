@@ -10,27 +10,28 @@ open Core
 
 variable {T : Core.TypeModel} {n d : Nat} {F G : Fragment} {Γ : Ctx n d} {a : Ty n} {X : List (Ty n)}
 
-theorem ref_atoms (t : Linked F n d) (r : Ref F n) (hr : r ∈ refs t) :
-    atoms r.type ⊆ termAtoms t := by
-  induction t with
-  | var | bool => simp [refs] at hr
-  | global => cases List.mem_singleton.mp hr; exact List.Subset.refl _
-  | lam _ _ ih => exact List.Subset.trans (ih hr) (List.subset_append_right ..)
-  | app _ _ ih ik =>
-    rcases List.mem_append.mp hr with h|h
-    · exact List.Subset.trans (ih h) (List.subset_append_left ..)
-    · exact List.Subset.trans (ik h) (List.subset_append_right ..)
+variable (f : Hom F G) (t : Term F Γ a)
 
-variable (f : Hom F G) (t : Linked F n d)
+private theorem refs_map : Lem.ToHOL.refs (t.map f) = (Lem.ToHOL.refs t).map (Ref.map f) := by
+  induction t <;> simp [Term.map, Lem.ToHOL.refs, *]
 
-theorem atoms_map : termAtoms (t.map f) = termAtoms t := by
-  induction t <;> simp [Linked.map, termAtoms, Ref.type, Ref.map, *]
+private theorem domains_map : Lem.ToHOL.domains (t.map f) = Lem.ToHOL.domains t := by
+  induction t <;> simp [Term.map, Lem.ToHOL.domains, *]
 
-theorem refs_map : refs (t.map f) = (refs t).map (Ref.map f) := by
-  induction t <;> simp [Linked.map, refs, *]
+private theorem frame_ext {L L' : Frame F n} (hl : L.layout = L'.layout)
+    (hb : L.binding.refs = L'.binding.refs) : L = L' := by
+  cases L; cases L'; cases hl
+  cases Lem.ToHOL.Binding.ext hb; rfl
+
+theorem frame_map : frame (t.map f) = (frame t).map f := by
+  refine frame_ext ?_ (refs_map f t)
+  simp only [frame, Frame.map, Lem.ToHOL.layout, Lem.ToHOL.makeLayout, domains_map, refs_map,
+    List.map_map]
+  rfl
 
 theorem term_map (k : Nat) : term X k (t.map f) = term X k t := by
-  induction t generalizing k <;> simp [Linked.map, term, refs_map, *]
+  unfold term
+  induction t generalizing k <;> simp [Term.map, Lem.ToHOL.emit, refs_map, *]
 
 variable (L : Frame F n) (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
 
@@ -49,5 +50,16 @@ theorem exists_source (hg : ∀ i, atoms (Γ i) ⊆ L.types)
   have hj (j : Fin d) : (ctx L.types Γ)[j.val]? = some (ty L.types (Γ j)) := by simp [ctx]
   refine ⟨fun j => (encode T δ ρ (hg j)).symm (η j.val _ (hj j)), fun j => ⟨hg j, hj j, ?_⟩⟩
   exact ((encode T δ ρ (hg j)).apply_symm_apply _).symm
+
+theorem pull_related (hg : Lem.ToHOL.Fits L.types Γ (ctx L.types Γ))
+    (ν : HOLLight.FreeEnv (L.model M δ) ρ)
+    {η : HOLLight.BoundEnv (L.model M δ) ρ (ctx L.types Γ)} {xs : Env δ Γ}
+    (he : L.Related M δ ρ η xs) : Lem.ToHOL.pull L.binding M δ ρ hg ν η = xs := by
+  funext i
+  obtain ⟨_, _, e⟩ := he i
+  have hi : i.val < (ctx L.types Γ).length := by simp [ctx]
+  unfold Lem.ToHOL.pull
+  refine (encode T δ ρ (hg.covers i)).symm_apply_eq.mpr ?_
+  exact (dite_eq_left hi).trans e
 
 end Silmaril.Logic.Lem.ToIsabelle.Proofs

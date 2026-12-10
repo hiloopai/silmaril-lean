@@ -2,11 +2,13 @@ module
 
 public import Silmaril.LogicGraph.Consequence.Defs
 public import Silmaril.LogicGraph.Consequence.Concrete.Defs
+public import Silmaril.LogicGraph.Consequence.Isabelle.Defs
 public import Silmaril.Logic.HOLLight.SExp.Examples
 public import Silmaril.Logic.TypeTheory.ExtensionalMLTT.SExp.Examples
 public import Silmaril.Logic.Consequence.Concrete.Thms
 public import Silmaril.Logic.HOLLight.SExp.Thms
 public import Silmaril.Logic.TypeTheory.ExtensionalMLTT.SExp.Thms
+public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
 public import Silmaril.Logic.TypeTheory.LambdaPi.Institution.Thms
 public import Silmaril.Logic.Metamath.Text.RoundTrip
 public import Silmaril.Logic.Metamath.Verify.Thms
@@ -42,12 +44,27 @@ def coverageRows : Silmaril.Project.MatrixRows := [
     ``Silmaril.Logic.Lem.ToHOL.entails_iff, ``Silmaril.Logic.Lem.ToHOL.checked_denote,
     ``Silmaril.Logic.Lem.ToHOL.Represents.sorted_iff], "HOL specialization", "proved",
     "Exact consequence in the induced institution. The same Lem interpretation supplies all components."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToHOL.Representation,
+    [``Silmaril.Logic.Lem.ToHOL.Representation.denote, ``Silmaril.Logic.Lem.ToHOL.Representation.equation_iff,
+    ``Silmaril.Logic.Lem.ToHOL.Represents.entails_of_derivable_with, ``Silmaril.Logic.Lem.ToHOL.lowerVia_modelExpansive],
+    "HOL representations", "proved", "Carrier equivalences respecting application, Booleans and slots suffice on the Lem image."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToHOL.Recursive.equations,
+    [``Silmaril.Logic.Lem.ToHOL.Recursive.equations_iff, ``Silmaril.Logic.Lem.ToHOL.Recursive.entails_iff_of_expansion],
+    "recursive equations", "proved", "Validity uses fixed generated primitives. Valid expansions of old premise models suffice for conservativity."),
   ("Lem core", ``Silmaril.Logic.Lem.ToHOL.sequent, [``Silmaril.Logic.Lem.ToHOL.Represents.entails_of_derivable,
     ``Silmaril.Logic.Lem.ToHOL.entails_of_proves, ``Silmaril.Logic.Lem.ToHOL.Examples.borrowed],
     "soundness", "proved", "Borrow HOL proofs at a common binding. Sorted certificates imply induced semantic consequence."),
   ("Lem core", ``Silmaril.Logic.Lem.Core.institution, [``Silmaril.LogicGraph.Consequence.Lem.specializes,
     ``Silmaril.LogicGraph.Consequence.Lem.fails_reflection], "explorer: abstract", "registered",
     "logic.lem.to_hol.lower targets the induced family. All-model HOL consequence specializes in one direction."),
+  ("Isabelle/HOL", ``Silmaril.Logic.Isabelle.HOL.inst,
+    [``Silmaril.Logic.Isabelle.HOL.models_iff, ``Silmaril.Logic.Isabelle.HOL.entails_iff,
+     ``Silmaril.LogicGraph.Consequence.Isabelle.sound], "explorer: abstract", "registered",
+    "Four schemas over standard HOL models. Pure deductions are sound and the sequent bridge is model-expansive."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToIsabelle.viaHOL, [``Silmaril.Logic.Lem.ToIsabelle.valid_compare,
+    ``Silmaril.Logic.Lem.ToIsabelle.entails_iff, ``Silmaril.Logic.Lem.ToIsabelle.entails_of_sequent_proof,
+    ``Silmaril.LogicGraph.Consequence.Isabelle.fails_reflection], "Isabelle/HOL specialization", "proved",
+    "Exact coherent consequence for both closures. A fixed binding need not reflect component consequence."),
   ("HOL", ``Silmaril.Logic.HOLLight.Tm, [], "abstract syntax", "defined", "HOL Light types (Ty), constants (Const) and terms (Tm), locally nameless"),
   ("HOL", ``Silmaril.Logic.Institution.Metatheory.HOL.inst, [``Silmaril.Logic.Institution.Metatheory.HOL.logic_sound,
     ``Silmaril.Logic.Institution.Metatheory.HOL.sat_iff_shallow, ``Silmaril.Logic.Institution.Metatheory.HOL.entails_map_iff],

@@ -108,7 +108,7 @@ private theorem specialized_cast {A C : Ty O n} (e : A = C) (t : Term S Δ A)
   cases e
   rfl
 
-private theorem denote_cast {Δ : List (Ty O 0)} {A C : Ty O 0} (e : A = C)
+theorem denote_cast {Δ : List (Ty O 0)} {A C : Ty O 0} (e : A = C)
     (t : Term S Δ A) (η : Env N.families Δ) :
     HEq ((e ▸ t).denote N η) (t.denote N η) := by
   cases e
@@ -128,14 +128,14 @@ private theorem eval_global (std : Standard B N.families) (globals : Agrees L M 
   rw [eq]
   exact (cast_heq _ _).symm
 
-private theorem apply_heq {A B C D : Type} (ha : A = C) (hb : B = D)
+theorem apply_heq {A B C D : Type} (ha : A = C) (hb : B = D)
     {f : A → B} {g : C → D} {x : A} {y : C} (hf : HEq f g) (hx : HEq x y) :
     HEq (f x) (g y) := by
   cases ha
   cases hb
   exact heq_of_eq (congr (eq_of_heq hf) (eq_of_heq hx))
 
-private theorem lambda_heq {A B C D : Type} (ha : A = C) (hb : B = D)
+theorem lambda_heq {A B C D : Type} (ha : A = C) (hb : B = D)
     {f : A → B} {g : C → D} (h : ∀ x y, HEq x y → HEq (f x) (g y)) : HEq f g := by
   cases ha
   cases hb

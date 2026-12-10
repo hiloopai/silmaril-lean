@@ -6,6 +6,8 @@ sequences of words with a fixed dictionary. The
 a small Forth dialect to that machine. Both are pure Lean functions.
 The executable modules require only Lean. The category and order instances
 use the repository's pinned Mathlib.
+The [Forsp translations](forth-forsp.md) cover recursive dictionaries and
+stack-word closures under two primitive profiles.
 
 ## Run and check
 
@@ -96,6 +98,11 @@ application and flag testing. The forgetful functor retains the alphabet.
 `run_map` preserves every bounded observation. `eval_map_iff` reflects
 unbounded outcomes up to a preimage, since an atom map can merge values.
 `StackOp.apply_map` works for any map of cells.
+
+The [three word languages](forth-languages.md) extend this account to raw
+tokens with decoders, atom-and-symbol tokens and explicit instructions.
+Hiding operations in dictionary entries preserves and reflects evaluation
+with a bounded increase in the number of steps.
 
 [Implementations](../../../Silmaril/Calculi/Forth/Implementations/Defs.lean)
 of a deterministic partial specification return a correct answer or refuse.

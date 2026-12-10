@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Examples
+import Silmaril.Logic.Lem.ToIsabelle.Parsed.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Groups
 meta import Lean.Util.CollectAxioms
 
 /-! Transitive Lean axiom checks for the Isabelle/HOL bridge. -/
@@ -20,7 +22,14 @@ run_elab do
     ``extension_iff, ``decode_extend, ``extend_encode, ``entails_defined_iff, ``holds_of_derives,
     ``entails_of_room, ``entails_of_derives, ``Examples.keep_defined, ``Examples.selected_value,
     ``Examples.selected_valid, ``Examples.agrees, ``Examples.specialize, ``Examples.specialized,
-    ``Examples.premise_satisfiable, ``Examples.conclusion_refutable, ``Examples.different_points]
+    ``Examples.premise_satisfiable, ``Examples.conclusion_refutable, ``Examples.different_points,
+    ``encode_native, ``Frame.Fits.represents, ``expansion_reduct, ``ToIsabelle.fromHOL_expansive,
+    ``viaHOL_expansive, ``viaHOL_sentence, ``lower_expansive, ``nativePresentation_expansive,
+    ``open_names, ``valid_compare, ``viaHOL_iff, ``viaHOL_entails_iff, ``validated_iff,
+    ``entails_of_sequent_proof, ``comparison_iff, ``clause_translation, ``recursive_extension,
+    ``predicate_value, ``query_iff, ``Examples.parity_unique, ``Examples.parity_exists,
+    ``Examples.nominal_nat, ``Examples.multiplication_iff, ``world_extend, ``claim_valid_iff,
+    ``claim_of_derives, ``Parsed.certificate, ``Parsed.verified]
   for name in checked do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

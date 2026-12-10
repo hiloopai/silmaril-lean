@@ -60,4 +60,22 @@ def emit (xs : List (Ty n)) (slot : Nat → Ref F n → Nat) (depth start : Nat)
 def term (t : Term F Γ a) : HOLLight.Tm :=
   emit (layout t).types (fun i _ => i) 0 0 t
 
+namespace Equation
+
+variable (p q : Term F Γ a)
+
+/-- One free context and two disjoint intervals of constant occurrences. -/
+def layout : Layout n :=
+  makeLayout (List.ofFn Γ ++ (domains p ++ domains q)) (refs p ++ refs q)
+
+def binding : Binding F (layout p q) := ⟨refs p ++ refs q, rfl⟩
+
+theorem fits : Fits (layout p q).types Γ [] :=
+  Fits.empty (fun i => makeLayout_covers (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))
+
+def left := emit (layout p q).types (fun i _ => i) 0 0 p
+def right := emit (layout p q).types (fun i _ => i) 0 (refs p).length q
+
+end Equation
+
 end Silmaril.Logic.Lem.ToHOL

@@ -175,7 +175,83 @@ can be infinite. This construction serves the model proof. It is no recipe
 for a finite script or for Lem's treatment of numeric parameters. A concrete
 exporter still needs to validate the reachable declarations, their names and
 library-specific representations. The result is a borrowing theorem for a
-given link. It does not supply a functor on arbitrary Lem fragment maps.
+given link. The family construction below supports arbitrary Lem fragment maps.
+
+## Composing the Lem and HOL4 institutions
+
+The [family compiler](../../../Silmaril/Logic/HOL4/FromLem/Family/Thms.lean)
+uses the common [Lem target interface](lem-targets.md). It accepts **every**
+`Core.Sentence`, even when a source global has a type parameter absent from
+its result type. The signature maps can identify globals.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Family.Examples Silmaril.Logic.HOL4.FromLem.Indreln.Examples
+```
+
+* Give `Family.lower` a `Supply` of separated operator vocabularies with
+  parameter symbols. `supply` witnesses existence by classical choice.
+  `sentence` uses the shared Lem occurrence table and binding. Each slot
+  gets a distinct **generated** ground constant. The binding retains the
+  entire polymorphic instance. Ground types use the structured HOL4
+  translation above, including qualified applications.
+* `eval_emit` works at any offset in a shared table. It checks the type
+  and resolved instance at every used slot and requires related local
+  environments. `sat_at` closes these locals. `named_iff` identifies this
+  reading with the **named** translation at any instance satisfying
+  `Standard` and `Agrees`.
+* `sentence_map` proves naturality of the emitted assertions. `model_map`
+  proves agreement with reduct. A family model uses one Lem interpretation
+  across all assignments and layouts. Each component is the existing
+  HOL4 room and admits arbitrary HOL4 sentences. Satisfaction of a compiler
+  output agrees exactly with Lem by `sat_iff`.
+* `lower_modelExpansive` covers every source interpretation.
+  `toSorted` composes via `kernelCorridor` and `Model.toKernel`.
+  `composed_entails_iff` preserves and reflects consequence for arbitrary
+  sets of assertions through both stages.
+  The [source interface](../../../Silmaril/Logic/HOL4/FromLem/Family/Source.lean)
+  sends the elaborator's actual claims and certificates through this map.
+
+Coverage concerns the **family**. `Targets.Family.specialize` sends
+consequence in an unrestricted component to the family at a fixed binding.
+The reverse direction requires additional evidence such as `CoversTheories`.
+The [counterexample](../../../Silmaril/Logic/HOL4/FromLem/Family/Examples.lean)
+uses one source instance twice. The generated names differ. An unrestricted
+model separates them, although they agree in every induced model.
+
+[Names.allocate](../../../Silmaril/Logic/HOL4/FromLem/Names/Thms.lean) is
+computable. Give it a theory other than `min`, a finite occupied list and
+an indexed batch of preferred spellings. It retains free spellings and
+extends colliding ones with underscores. Each output is distinct, avoids
+the occupied list and the reserved constants, and has unambiguous lookup
+in `Names.signature`. Supply lexical stems suitable for the intended tool.
+The generated constants are private to their layout. This allocator does
+not determine the identity of an imported symbol or reproduce Lem's printer.
+
+## Inductive predicates
+
+The [positive-block translation](../../../Silmaril/Logic/HOL4/FromLem/Indreln/Thms.lean)
+uses Lem's [existing elimination of rules](../../../Silmaril/Logic/Lem/Indreln/Compile/Defs.lean).
+The closed body quantifies over families of predicates closed under the rules.
+`Positive.declaration` translates it and introduces a fresh HOL4 constant
+using [Family.define](../../../Silmaril/Logic/HOL4/FromLem/Family/Definition.lean).
+
+`equation_value` applies in any model satisfying the defining equation
+whose reduct is the induced parent. This parent interprets the earlier
+symbols by the supplied Lem model, the data operations by their standard
+definitions and quantification over full carriers. The canonical expansion
+satisfies both premises. Reading its constants yields the simultaneous
+least relations, their unfolding equation and equivalence with finite
+ground derivations. `previous` identifies each value with the symbol
+seen by subsequent Lem blocks.
+
+The [Peano example](../../../Silmaril/Logic/HOL4/FromLem/Indreln/Examples.lean)
+proves `plus a b c ↔ a + b = c` and `times a b c ↔ a * b = c` after
+reading their Boolean results. It derives the successor equation involving
+both generated predicates. Members have separate specialized signatures
+and share their source interpretation. These are semantic laws of
+generated definitions. They do not certify the implementation of
+[`Hol_reln`][backend], datatype construction or arbitrary recursive equations.
+See also the [certified function-group bridge](lem-recursion.md).
 
 ## Replaying the backend example
 
@@ -240,7 +316,7 @@ The linked input must account for imported symbols and target renamings.
 A full frontend must validate identifier syntax, free-variable identity by
 name **and type**, ancestry and instances. This increment omits HOL4 closures,
 primitive implication, general specifications, new type definitions, datatypes,
-recursive equations, inductive relations, oracle tags and proof-trace replay.
+general recursion, the implementation of inductive packages, oracle tags and proof-trace replay.
 Lem can emit `Hol_defn` and [auxiliary termination stubs containing
 `cheat`][termination]. Such output discharges no obligation here.
 Termination, datatype laws, type nonemptiness and any library axioms require

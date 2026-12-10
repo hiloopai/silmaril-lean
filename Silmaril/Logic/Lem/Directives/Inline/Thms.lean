@@ -43,4 +43,12 @@ theorem eval_definitions (defs : Definitions F G) (t : Term (F.sum G) Γ a) (ρ 
     (expand (definitions defs) t).eval M δ ρ = t.eval (defs.extend M) δ ρ :=
   eval_expand (defs.extend M) δ (represents_definitions M defs) t ρ
 
+theorem represents_rules (rules : Rules F) (h : rules.Agrees M) :
+    Represents (rules.templates (n := n)) M M :=
+  Proofs.represents_rules M rules h
+
+theorem eval_rules (rules : Rules F) (h : rules.Agrees M) (t : Term F Γ a) (ρ : Env δ Γ) :
+    (expand rules.templates t).eval M δ ρ = t.eval M δ ρ :=
+  eval_expand M δ (represents_rules M rules h) t ρ
+
 end Silmaril.Logic.Lem.Directives.Inline

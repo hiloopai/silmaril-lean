@@ -4,6 +4,7 @@ public import Silmaril.LogicGraph.Nodes.Defs
 public import Silmaril.LogicGraph.Edges.Defs
 public import Silmaril.LogicGraph.Hets.Defs
 public import Silmaril.LogicGraph.Consequence.Concrete.Defs
+public import Silmaril.LogicGraph.Consequence.Isabelle.Defs
 public import Silmaril.Automata.Institution.Thms
 public import Silmaril.Calculi.LambdaCube.Hets.Defs
 public import Silmaril.Calculi.LambdaCube.PER.CubeMorphisms.Defs

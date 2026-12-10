@@ -15,14 +15,14 @@ open CFG.Cyclic (Transfer)
 
 variable {V K F α : Type} [DecidableEq V] (m : Model F Option α)
 
-private theorem evalValue (a : Val V) (env : Env α) (σ : V → α) :
+theorem evalValue (a : Val V) (env : Env α) (σ : V → α) :
     Eval (step m) env (value a) σ (.atom (a.eval m σ)) σ := by
   induction a with
   | var => exact .op .unit rfl
   | unit => exact .op .unit rfl
   | pair _ _ l r => exact .op (.pair l r) rfl
 
-private theorem evalOperand (env : Env α) {o : Op V F} {σ : V → α} {v : α}
+theorem evalOperand (env : Env α) {o : Op V F} {σ : V → α} {v : α}
     (h : o.eval m σ = some v) : Eval (step m) env (operand o) σ (.atom v) σ := by
   cases o with
   | val a => cases h; exact evalValue m a env σ

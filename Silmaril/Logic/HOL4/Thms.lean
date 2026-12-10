@@ -14,6 +14,10 @@ variable {O : TypeOps} {S : Signature O} {Γ : List (Ty O 0)} {A : Ty O 0}
 @[simp] theorem Model.restrict_toKernel (M : Model S) : M.toKernel.restrict S = M :=
   Proofs.Logic.HOL4.restrict_toKernel M
 
+theorem Term.closed_subst_ground (t : Term S [] A) (M : Model S) (τ : Fin 0 → Ty O 0) :
+    HEq ((t.subst τ).closed M) (t.closed M) := by
+  grind [Term.subst_ground, Fam.subst_ground]
+
 theorem Term.eval_lower (t : Term S Γ A) (K : KernelModel O)
     (ν : @HOL.FreeEnv _ K.families.toHOL) (ρ : Env K.families Γ) :
     @HOL.Eval _ _ K.families.toHOL K.terms _ (context Γ) ν ρ t.lower.tm A.lower
