@@ -257,3 +257,44 @@ example : Binary.extremum .minimumMagnitude (-3 : Binary16) 2 = 2 := by decide +
 example : Binary.extremum .maximumMagnitude (-inf) 2 = -inf := by decide +kernel
 example : Binary.extremum .minimumMagnitudeNumber (2 : Float8E5M2) (-2) = -2 := by decide +kernel
 example : Binary.extremumResult .maximumMagnitudeNumber qnan (-0) = ⟨-0, {}⟩ := by decide +kernel
+
+-- 1 + 2^-11 is a binary16 midpoint. Adding 2^-30 is enough to break
+-- the tie, but binary32 addition followed by conversion misses the increment.
+private def small : Binary32 := ⟨0x30800000#_⟩
+example : Binary.addTo .binary16 midpoint small = ⟨⟨0x3C01#_⟩, { inexact := true }⟩ ∧
+    (Binary.convert (midpoint + small) : Binary16).bits = 0x3C00#_ := by decide +kernel
+
+-- Independent operand formats and one destination rounding.
+example : Binary.subTo .binary16 (1 : Binary64) (1 : Binary32) .towardNegative =
+    ⟨-0, {}⟩ := by decide +kernel
+example : Binary.mulTo .binary32 (65504 : Binary16) (2 : Binary16) =
+    ⟨131008, {}⟩ := by decide +kernel
+example : Binary.divTo .bfloat16 (1 : Binary16) (-0 : Binary32) =
+    ⟨⟨0xFF80#_⟩, { divisionByZero := true }⟩ := by decide +kernel
+example : Binary.fmaTo .binary16 a (Binary.convert b : Binary32) (-1 : Binary64) =
+    ⟨⟨0x8010#_⟩, {}⟩ := by decide +kernel
+example : Binary.sqrtTo .binary16 (1099511627776 : Binary64) =
+    ⟨inf, { overflow := true, inexact := true }⟩ := by decide +kernel
+example : Binary.sqrtTo .binary32 snan =
+    ⟨⟨0x7FC00000#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+
+example (x y : Binary64) : (Binary.mulTo .binary64 x y).value = x * y := by simp
+
+example : Std.OpSpec Std.Interchange.binary16.encoding
+    (Std.NaNSpec.ofFun (fun _ => Std.Interchange.binary16.encoding.defaultNaN false))
+    .afterRounding .towardPositive [(2 : Binary32).fields] (Std.exactSqrt (2 : Binary32).datum)
+    (⟨0x3DA9#_⟩ : Binary16).fields { inexact := true } := by binary_verify
+
+-- In E5M2 the exponent -15 itself is not representable as a float.
+example : Binary.logBInt .riscvSaturate (.signed 8) (⟨2#_⟩ : Float8E5M2) =
+    ⟨-15, {}⟩ := by decide +kernel
+example : Binary.logBInt .riscvSaturate (.signed 8) (-0 : Binary32) =
+    ⟨-128, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.logBInt .riscvSaturate (.signed 8) (⟨1#_⟩ : Binary32) =
+    ⟨-128, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.logBInt .saturateNaNZero (.signed 8) qnan =
+    ⟨0, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.logBInt .riscvSaturate (.signed 8) (-inf) =
+    ⟨127, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.fmaTo .binary32 inf (0 : Binary64) qnan =
+    ⟨⟨0x7FC00000#_⟩, { invalidOperation := true }⟩ := by decide +kernel
