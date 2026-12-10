@@ -18,6 +18,10 @@ theorem derives_iff (c : Corner) (p : Profile) (H : List Judgment) (j : Judgment
     (system c p).derives H j ↔ proves c p H j :=
   Ground.derives_iff _ _ _ _
 
+noncomputable def fragmentIso (c : Corner) (p : Profile) :
+    Ground.native.{u} (system c p) ≅ Ground.fragment.{u} (system c p) code :=
+  Ground.fragmentIso _ _
+
 theorem locallySound (c : Corner) (p : Profile) : (system c p).LocallySound (sat c p) :=
   Proofs.Logic.Isabelle.Logics.Cube.locallySound c p
 
