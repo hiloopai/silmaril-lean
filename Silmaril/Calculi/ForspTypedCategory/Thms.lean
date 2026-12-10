@@ -118,4 +118,10 @@ theorem continuation_agreement (f g : A ⟶ B) (k : B ⟶ C)
     Observes (f ≫ k).erase st C.stack y ↔ Observes (g ≫ k).erase st C.stack y :=
   Proofs.continuation f g k h hx hg y
 
+/-- For a visibly ground result, identity and the single-name fetches
+already separate all differences detectable by typed continuations. -/
+theorem visible_iff (f g : A ⟶ B) (hx : Related A.ctx A.stack x st) (hb : VisibleGround B) :
+    Agree B (semantics.map f x) (semantics.map g x) ↔ Indistinguishable f g st :=
+  Proofs.visible_iff f g hx hb
+
 end Silmaril.Calculi.ForspTypedCategory

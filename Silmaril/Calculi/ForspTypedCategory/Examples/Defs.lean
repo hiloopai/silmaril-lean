@@ -37,4 +37,11 @@ def double : number ⟶ number := present (.seq (.num 2) (.op .mul))
 /-- Close double, then pass it through a higher-order Forsp program. -/
 def four : start ⟶ captured := Arrow.thunk double .nil ≫ twice
 
+abbrev rebound := (captured.withStack one).bind "f" unary (by decide)
+
+/-- `(2 *) $f (f f) $f n f`. The caller rebinds the name that the
+returned function captured. Both inner calls still use double. -/
+def applyFour (n : Int64) : start ⟶ rebound :=
+  four ≫ present (.seq (.bind "f" (by decide)) (.seq (.num n) (.call .here)))
+
 end Silmaril.Calculi.ForspTypedCategory.Examples

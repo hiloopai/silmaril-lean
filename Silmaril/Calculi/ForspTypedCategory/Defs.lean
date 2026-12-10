@@ -153,11 +153,22 @@ def Visible {Γ : Ctx} (ρ σ : Env Γ) : Prop :=
 def Agree (A : Interface) (x y : A.Space) : Prop :=
   Visible x.1 y.1 ∧ x.2 = y.2
 
+/-- No function occurs in the stack or a visible binding. Older,
+shadowed entries may still have arbitrary types. -/
+def VisibleGround (A : Interface) : Prop :=
+  A.stack.Ground ∧ ∀ (x : String) (a : Ty), Ref A.ctx x a → a.Ground
+
 /-- A terminal stack observation at some fuel budget of the reference
 machine. Pair labels and the final local bindings are not projected. -/
 def Observes (body : Value) (st : Forsp.Reference.State) (t : Shape) (y : t.Meaning) : Prop :=
   ∃ n out, Forsp.run Forsp.Reference.rules Forsp.Reference.handler n ⟨.code body, st, []⟩ =
     .done out ∧ t.Rel y out.stack
+
+/-- Indistinguishability by postcomposition with typed programs ending
+in a ground stack, from the same reference store. -/
+def Indistinguishable (f g : A ⟶ B) (st : Forsp.Reference.State) : Prop :=
+  ∀ (C : Interface) (k : B ⟶ C), C.stack.Ground → ∀ y,
+    Observes (f ≫ k).erase st C.stack y ↔ Observes (g ≫ k).erase st C.stack y
 
 /-- A functor can forget code when it identifies every pair of arrows
 with equal actions on all semantic inputs. -/

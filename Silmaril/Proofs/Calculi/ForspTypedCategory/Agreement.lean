@@ -50,4 +50,18 @@ theorem continuation (f g : A ⟶ B) (k : B ⟶ C)
   change (k.act (f.act x)).2 = _ ↔ (k.act (g.act x)).2 = _
   rw [(respects_visible k h).2]
 
+theorem visible_iff (f g : A ⟶ B) (hx : Related A.ctx A.stack x st) (hb : VisibleGround B) :
+    Agree B (f.act x) (g.act x) ↔ Indistinguishable f g st := by
+  refine ⟨fun h _ k hg y => continuation f g k h hx hg y, fun h => ?_⟩
+  have test (D : Interface) (k : B ⟶ D) (hd : D.stack.Ground) :
+      (k.act (f.act x)).2 = (k.act (g.act x)).2 := by
+    have obs := h D k hd (k.act (g.act x)).2
+    rw [← ground (f ≫ k) (.refl _) hx hd, ← ground (g ≫ k) (.refl _) hx hd] at obs
+    exact obs.mpr rfl
+  refine ⟨?_, test B (𝟙 B) hb.1⟩
+  intro key a ref
+  let D := B.withStack (.cons a B.stack)
+  have eq := test D (present (.get ref)) ⟨hb.2 key a ref, hb.1⟩
+  exact congrArg Prod.fst eq
+
 end Silmaril.Calculi.ForspTypedCategory.Proofs

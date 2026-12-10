@@ -17,7 +17,14 @@ open Forsp.Reference (rules handler env World)
 theorem twice_apply (f : one.Meaning → one.Meaning) :
     (semantics.map twice ((), f, ())).2.1 = f ∘ f := rfl
 
-example : (semantics.map four ((), ())).2.1 (5, ()) = (20, ()) := rfl
+theorem applyFour_spec (n : Int64) : (semantics.map (applyFour n) ((), ())).2 =
+    (n * 2 * 2, ()) := rfl
+
+example : (semantics.map (applyFour 5) ((), ())).2 = (20, ()) := rfl
+
+example : (match Forsp.Reference.run 100 (applyFour 5).erase with
+    | .done out => some out.stack
+    | _ => none) = some [.data 20] := rfl
 
 theorem same_function (n : Int64) : forgetCode.map (direct n) = forgetCode.map (viaPair n) := rfl
 
