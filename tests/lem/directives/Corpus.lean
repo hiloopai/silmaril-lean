@@ -117,6 +117,8 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
     throw <| IO.userError s!"{file.filename} declaration counts {ds.length} vs {rows.length}"
   let mut slots : Slots := {}
   let mut installed := 0
+  let defaults := Linker.Output.defaults [file]
+  let mut settings : Std.HashMap Target Linker.Output.History := {}
   for (key, d) in ds, es in rows do
     let us ← checked (prepare (snapshot es) key d)
     let err := IO.userError s!"{file.filename}:{d.span.start.line} directive differs"
@@ -130,6 +132,17 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
         let next ← checked (Slot.install t sym (slots.getD (t, sym) {}) u)
         slots := slots.insert (t, sym) next
         installed := installed + 1
+        if let .inl op := u.effect then
+          -- Val and method aliases come from the source scan, without
+          -- consulting the reference keys. Only explicit rows go on top.
+          let prev := settings.getD t defaults
+          let h := if d.val matches .directive _ then (sym, op) :: prev else prev
+          let out := Linker.Output.read h sym
+          let expected := next.presentation
+          unless out.renamed == expected.renamed && out.ascii == expected.ascii &&
+              out.message == expected.message && out.automatic == expected.automatic do
+            throw <| IO.userError s!"{file.filename}:{d.span.start.line} presentation differs for {repr t}"
+          settings := settings.insert t h
   if file.filename == "examples/cpp/cmm.lem" then
     let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 173).take 24)
     for target in [Target.hol, .ocaml] do

@@ -394,7 +394,10 @@ loads dependencies and calls the unmodified type checker with an empty set
 of requested backends. It supplies canonical identities and arities from
 the typed AST. The [Lean driver](../../../tests/lem/directives/Corpus.lean)
 compares subjects, operation kinds and destinations, then installs updates
-in order within each file. It also links the unchanged
+in order within each file. At each of the 801 administrative installations
+it compares all four fields of `Output.read` with the source-order state.
+The defaults come from the signature scan of the original input.
+It also links the unchanged
 [lines 7–78 of Function.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L7-L78)
 and an importing client for HOL and Isabelle using the supplied
 combinator interpretations. It includes all eight definitions through
