@@ -82,6 +82,7 @@ def check(work, remote):
         cwd=src / "src")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests",
+        "+Silmaril.Logic.Lem.Recursion.Source.Hooks",
         "+Silmaril.Logic.Lem.Directives.Linker.Tests", "+Silmaril.Logic.Lem.Library.Adapter.Defs")
     paths = run("git", "ls-files", "*.lem", cwd=src, text=True).splitlines()
     if len(paths) != 75 or not TYPE_ERRORS | REJECTED <= set(paths):

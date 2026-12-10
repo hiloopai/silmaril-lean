@@ -21,13 +21,23 @@ theorem Preserves.frame_eq {s d p before after} (h : Preserves t before s d p af
 
 /-- The ASCII spelling denotes the original key in both namespaces. -/
 theorem published_alias (s : Scope) (d : Surface.DeclNode) (sym : Subject) (x : String) :
-    let out := s.install (adminPub sym (.ascii x true)) d
+    let out := s.install (adminPub s sym (.ascii x true)) d
     out.visible.values.lookup x = some sym.key ∧ out.exports.values.lookup x = some sym.key :=
   Proofs.published_alias s d sym x
 
+/-- Recover the spellings and exact discharge from an original source
+occurrence, including an ASCII directive between a val and its definition.
+For the standalone policy use `Accounts.self`. -/
+theorem linked_ascii {r : Rules} {D : Core.TypeModel} {inputs owner p name}
+    (b : DevelopmentWith r D inputs)
+    (covers : Accounts r.target r (.directive (.asciiRep .all .function p name)))
+    (src : InSources inputs owner (.directive (.asciiRep .all .function p name))) :
+    LinkedAlias b.world owner p name :=
+  Proofs.linked_ascii b covers src
+
 /-- Readback sees the new operation first and preserves the previous ones. -/
 theorem Metadata.published {s d sym op} (m : Metadata s d sym op) (on : installs t d) :
-    operations (s.install (adminPub sym op) (.directive d)).visible t sym =
+    operations (s.install (adminPub s sym op) (.directive d)).visible t sym =
       op :: operations s.visible t sym :=
   Proofs.published_metadata m on
 
