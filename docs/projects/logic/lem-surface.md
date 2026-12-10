@@ -112,7 +112,7 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | --- | ---: | ---: |
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
-| Local cases | 57 | 80 |
+| Local cases | 58 | 82 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files
@@ -164,8 +164,9 @@ also give identifier spellings, variable syntax, numeric spelling and decimal
 value. They check delimiters for skipped comments and directives. They do
 not specify longest match, nondecimal numeral values, logical line
 and column numbers or the choice of diagnostic. The token stream theorem
-is one-way. Whole-file parser budget sufficiency and equivalence with
-the external parser remain open.
+is one-way. The [file grammar](#mixed-files-and-whole-source-equivalence)
+below has sufficient parser budgets. Budget sufficiency beyond that
+fragment and equivalence with the external parser remain open.
 
 ### String and character bytes
 
@@ -518,8 +519,59 @@ The same ordering theorem applies to each nested body. The [worked
 example][module-test] proves success and fragment membership for
 `module M = struct val x : v (1 + 2) ;; end import M`.
 The [module][modules] and [file][file] productions specify syntax only.
-Module resolution, typing and completeness for this fragment remain
-outside the file theorem.
+Module resolution and typing remain outside the file theorems.
+
+### Mixed files and whole-source equivalence
+
+The [program grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Defs.lean)
+extends `ModuleItem` with the four [value definitions][values], the
+three claim keywords, and [target restrictions][targets] on values,
+claims and backend imports. New forms can occur throughout nested
+modules. Source imports still take paths. Positive target lists can be
+empty, exclusions must be nonempty, and neither accepts a trailing
+semicolon. Recursive clauses have a name, at least one parameter and
+an optional result type. Every clause except the last stops before
+`and`. Bodies admit all the expression productions.
+
+The [file theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean)
+give two ways to use the grammar.
+
+- Given successful lexing, a nonempty derivation from index zero to the
+  real EOF suffices for `parseFileNamed_complete`. No parser premise,
+  symbol filter or external fuel is needed. The proof bounds the nesting
+  budget by the token width. Keywords, `;;`, `end` and EOF supply the
+  stopping contexts of the children.
+- `parseFileNamed_program_iff` assumes successful lexing and
+  `ProgramDecl` for every candidate declaration, recursively. It
+  equates success on the candidate with matching filename and source,
+  a nonempty declaration list and the full grammatical derivation.
+  The constructor test leaves types, patterns, expressions and targets
+  unrestricted. For the earlier symbol filter, `parseFileNamed_modules_iff`
+  gives both directions using the original `ModuleItem` judgment.
+
+Two complete grammatical candidates for the same lexed source must
+agree on every constructor, name and source range.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Program.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src ts xs ys} (hl : Lexer.tokenize fn src = .ok ts)
+    (hx : Series Eq (ProgramItem ts) 0 xs (ts.size-1)) (nx : xs ≠ [])
+    (hy : Series Eq (ProgramItem ts) 0 ys (ts.size-1)) (ny : ys ≠ []) : xs = ys := by
+  have eq := (parseFileNamed_complete hl hx nx).symm.trans (parseFileNamed_complete hl hy ny)
+  exact congrArg File.decls (Except.ok.inj eq)
+```
+
+The [identity function example][module-test] computes the lexer for
+`let f x = x` and derives the entire located AST without evaluating
+the parser. `Series.program_ordered` gives source order for every
+grammatical block in a lexed file. `ProgramDecl` excludes quantified
+specifications, type groups, classes, instances, inductive relations
+and directives. The parser supports those forms, but the mixed-file
+equivalence does not characterize them or prescribe diagnostics.
 
 ## Handoff to linking and elaboration
 
@@ -559,3 +611,5 @@ soundness result. Source assertions and theorems are data.
 [pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L341-L425
 [letbind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L721-L739
 [exps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L431-L720
+[values]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1020-L1046
+[targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L890-L912
