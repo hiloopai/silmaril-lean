@@ -46,7 +46,9 @@ division, IEEE decimal floating-point format, or instruction semantics.
 The [tests](../../../../Silmaril/Numeric/Exact/Tests.lean) include kernel reductions,
 symbolic simplification, executable regressions at scale 1200 and axiom checks.
 
-```sh
+```bash
 lake build --wfail +Silmaril.Numeric.Exact.Tests +Silmaril.Numeric.Exact.Compatibility
-lake env leanchecker Silmaril.Numeric.Exact Silmaril.Proofs.Numeric.Exact
+for m in Silmaril.Numeric.Exact.{Defs,Thms,Tests,Compatibility} Silmaril.Proofs.Numeric.Exact.Values; do
+  lake env leanchecker "$m" || exit 1
+done
 ```
