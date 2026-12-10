@@ -5,22 +5,21 @@ linking its imports, evaluating its claims and proving them in a target
 theory are separate tasks. The [coverage audit][audit] runs the file linker
 and the pinned compiler on the same roots for HOL4 and Isabelle/HOL.
 
-## Link sources with the library policy
+## Link named sources
 
-Import [Library.Adapter.Defs][adapter] and select the intended target.
+Import [Standard.Defs](../../../Silmaril/Logic/Lem/Standard/Defs.lean) and select the intended target.
 The following example checks two external signatures and uses
 them with string literals in a client.
 
 ```lean
 module
-import Silmaril.Logic.Lem.Library.Adapter.Defs
-meta import Silmaril.Logic.Lem.Library.Adapter.Defs
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
 
 open Silmaril.Logic.Lem Elaboration Library
 
 def exampleClient (t : Surface.Target) : Check (List Bool) :=
-  (linkSourcesWith (Library.Adapter.rules t .unit) (Scalar.types .unit)
-    (Library.Adapter.standard t .unit) [
+  (Standard.linkSources t [
       ("use.lem", "open import String Num assert p : natLess (stringLength \"a\") (stringLength \"é\")"),
       ("num.lem", "val natLess : nat -> nat -> bool"),
       ("string.lem", "val stringLength : string -> nat")
@@ -35,7 +34,27 @@ source scope before its canonical key becomes available. A client needs a
 visible import. Use `Claim.run` for the designated runtime. `Claim.value`
 uses the generic model, whose interpretation of the basis can differ.
 
-Use `Library.Adapter.adapter target base` with `Elaboration.Adapter.combine`
+`Standard.linkSources` retains the parse of the exact sources in
+`.source.parsed`, the typed chain in `.development` and the carrier table
+in `.prepared`. Use `Standard.linkFiles` for existing syntax trees.
+`Standard.linkAfter` keeps the same carriers. If a later file needs
+new carriers, [prepare the whole batch](lem-standard.md) before
+starting the first file.
+
+The [scalar proofs](../../../Silmaril/Logic/Lem/Library/Standard/Thms.lean)
+cover any prepared standard policy. `Adapter.checkedStandardLiteral`
+requires a checked expression, matching world rules and carriers, and
+a unit, bit, character or string node. The bit equation also holds
+when the vector adapter supplied the term. Overloaded numeral nodes
+instead use the class rule and the method selected at their type.
+`Adapter.standardShallow` requires a specification job publishing the
+primitive, the canonical owner and a typed import at the same key.
+It gives the library meaning for every type assignment, including
+imports through re-exports. These results use the designated runtime.
+
+## Compose a smaller policy
+
+Use [`Library.Adapter.adapter target base`][adapter] with `Elaboration.Adapter.combine`
 on the common carriers `Scalar.types base`. If another component has
 already prepared a table `D`, use `Library.Adapter.adapterAt target h`
 on `D`, with policy `rules target D` and `h : Scalar.Realizes D`.
@@ -56,7 +75,7 @@ method and payload. The library hooks leave numeric syntax to that handler.
 ## Reproduce the audit
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests +Silmaril.Logic.Lem.Library.Adapter.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests +Silmaril.Logic.Lem.Library.Adapter.Tests +Silmaril.Logic.Lem.Library.Basic.Tests +Silmaril.Logic.Lem.Library.Standard.Thms'
 python3 -B tests/lem/check.py
 python3 -B tests/lem/link.py
 python3 -B tests/lem/coverage.py --out /tmp/lem-coverage.json
@@ -85,20 +104,26 @@ jq -r '.roots[] | select(.group=="library") |
   import is added to a file. The ordinary linker validates the inputs,
   schedules the closure and returns the first diagnostic or typed jobs and
   evaluated claims. Zero jobs can mean every declaration was inactive.
-- `standard` runs the same closure as `plain` with the library hooks.
-  It replaces the earlier `withBool` mode, which removed Bool from the
-  file chain. `installations` records the original file, line, scope,
-  values, types and metadata of each successful adapter job. The summary
-  distinguishes zero-job successes, successes rejected upstream and first
-  errors in dependencies. A blocked dependency leaves the root untested.
+- Schema 2 compares three policies on identical inputs. `plain` is
+  the ordinary linker, `library` uses the original scalar library hooks
+  (called `standard` in schema 1), and `standard` uses the complete
+  prepared policy. The driver's `staged_eq` proves the last result,
+  including any error, equals `Standard.linkFiles`. Carrier preparation
+  can fail before earlier bodies are checked.
+- `installations` records original locations, published names, metadata,
+  pending signatures, aliases and foreign sites. `rootJobs` counts jobs
+  in the root alone. A successful link can contain false claims and
+  unresolved foreign sites. A dependency failure leaves the root
+  untested. The summary counts those failures separately from zero-job
+  successes and disagreements with reference typechecking or emission.
 - The reference runs the unmodified compiler with `-hol` or `-isa` and
   `-print_env`. The [driver prints the resolved environment][main] after
   typechecking and before transformation. The replay checks the module set
   on success and records emission failures separately. Emission does not
   run either external prover.
 - Each root's lexical inventory records selected backend imports, representation
-  sites with quoted text, opaque types, claims, termination and pattern
-  directives. `valWithoutBody` means no selected simple binding of the
+  sites with quoted text, explicitly undefined replacements, opaque types,
+  claims, termination and pattern directives. `valWithoutBody` means no selected simple binding of the
   spelling or its ASCII alias in the same block. This is a candidate list.
   Destructuring, instances, inherited names and embedded foreign expressions
   need further analysis. Look up dependency inventories by path.
@@ -109,6 +134,11 @@ jq -r '.roots[] | select(.group=="library") |
   related displays. Inline prose is outside this sample. The negative suite
   uses the parser replay's prelude and splitting procedure, with valid file
   basenames and one target per run.
+- Two `prefix` inputs end after lines 25 and 60 of Basic_classes.
+  [Eight generated clients](../../../tests/lem/library/basic.py) import
+  the complete file. They compare active and OCaml-only uses of its
+  unavailable operations and equality on functions. The original
+  library, example, manual and test counts exclude these probes.
 
 ## Measured baseline
 
@@ -116,39 +146,54 @@ Counts below are per root. The two numbers in each cell are HOL4 / Isabelle.
 The parser replay separately checks 7,213 declarations and all 369 reachable
 source productions. This table measures file checking.
 
-| Inputs | Roots | Reference typechecks | Of those, emission fails | Plain linker | Standard linker |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Library | 30 | 29 / 29 | 0 / 0 | 0 / 0 | 3 / 3 |
-| Examples | 12 | 5 / 12 | 0 / 1 | 0 / 0 | 0 / 0 |
-| Other tracked .lem tests | 33 | 16 / 16 | 3 / 2 | 0 / 0 | 0 / 0 |
-| Manual displays | 26 | 12 / 12 | 0 / 0 | 4 / 6 | 4 / 6 |
-| Templates | 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Manual with context | 8 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Type-error snippets | 171 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Inputs | Roots | Reference checks | Emission failures | Plain links | Library links | Standard links |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Library | 30 | 29 / 29 | 0 / 0 | 0 / 0 | 3 / 3 | 3 / 3 |
+| Examples | 12 | 5 / 12 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Other tracked .lem tests | 33 | 16 / 16 | 3 / 2 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Manual displays | 26 | 12 / 12 | 0 / 0 | 4 / 6 | 4 / 6 | 9 / 11 |
+| Templates | 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Manual with context | 8 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Type-error snippets | 171 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
 
-All standalone manual successes have zero jobs, including 2 / 4 with
-inactive directives that the upstream checker rejects. Both parsers reject `renames.lem`,
-`val_spec.lem` and snippet 143. Only Isabelle accepts snippet 108.
-The upstream library failure is `transform.lem:213` (`find_non_pure`).
-Seven HOL4 examples fail at `machineDefValue.lem:117` (`lxor`).
-Isabelle checks `cmm.lem` but cannot emit its unrestricted comprehension.
+The five additional manual displays on each target have root jobs.
+Display 13 is a module directive, 42 and 44 define Boolean operations,
+45 introduces a class and 46 introduces a datatype. The other 4 / 6
+successes have no jobs, including 2 / 4 that upstream rejects.
 
-On each target the standard linker checks the full [Bool][upbool] (34 jobs),
-[Debug][debug] (3) and [Assert_extra][failure] (6) sources. Every other
-library root stops at the module rename in [Basic_classes][basic] on line 7.
-This is a dependency failure for 26 roots. All 12 examples and the
-170 parsed negative snippets also stop in dependencies. Those failures
-do not test the invalid forms in the snippets. The library can record
-the HOL4 import on line 10. The declaration and instance
-checks in the related developments still need to run together on these files.
-The library inventory contains 251 / 247 candidate bodyless specifications,
-328 / 326 term representations and 35 / 14 backend imports.
+The full [Bool][upbool] (38 jobs), [Debug][debug] (3) and
+[Assert_extra][failure] (6) files link on both targets. For the other
+27 library roots the executable standard policy stops while planning
+the [explicitly undefined comparator][defaults] at line 173 / 174.
+The [Eq class][basic] prefix through line 25 links, including both ASCII aliases
+and the HOL4 theory import. Adding the structural equality specification
+and its replacements through line 60 exposes an earlier missing
+interpretation. The reference checks both prefixes but cannot emit them
+without the instances later in the file.
+
+The raw inventory of library roots contains 253 / 249 candidate bodyless
+specifications, 323 / 321 nonempty term replacements, 5 / 5 undefined
+replacements and 35 / 14 theory imports. The eight complete-library
+clients all stop in a dependency. Upstream checks all five active
+ordering defaults but refuses to emit them. It rejects active
+`pairEqualBy` during typechecking. Function equality and target-excluded
+calls pass both stages.
+
+Both parsers reject `renames.lem`, `val_spec.lem` and snippet 143.
+On each target 142 snippets stop in a dependency and another 28 fail
+during carrier preparation. These outcomes do not establish rejection
+of the intended negative cases. Only Isabelle accepts snippet 108
+upstream. The reference library failure is `transform.lem:213`
+(`find_non_pure`). Seven HOL4 examples fail upstream at
+`machineDefValue.lem:117` (`lxor`). Isabelle checks `cmm.lem` but
+cannot emit its unrestricted comprehension.
 
 ## Client replays
 
 The [replay][replay] compiles each client for both prover targets.
-The [Lean driver][consumer] links the imports first and continues from
-their typed interfaces. These additional experiments have their own
+The [Lean driver][consumer] compares a single standard link with a
+continuation from the typed import interface. It records checked
+replacements separately from foreign obligations. These additional experiments have their own
 `clients` field and do not contribute to the whole-root counts.
 
 - `facade` re-exports unmodified Bool and Debug. Compiled OCaml checks
@@ -169,7 +214,9 @@ their typed interfaces. These additional experiments have their own
   string helpers and to independently computed expectations. Inputs stay
   within the machine integer range. These slices omit other declarations
   and ordinary Lem imports. They retain the selected HOL4 and Isabelle
-  theory imports. They do not test source number syntax.
+  theory imports. The original inline Numeral class and four instances
+  additionally interpret eight typed number literals in four comparisons.
+  The tests check their shallow results against compiled OCaml.
 - `failure` uses unmodified Assert_extra at two result types. The
   [HOL4 helper][hol-fail] returns `ARB`, the [Isabelle helper][isa-fail]
   declares a constant, and OCaml raises. The replay checks OCaml emission
@@ -301,6 +348,7 @@ additional evidence.
 [replay]: ../../../tests/lem/library/consumer.py
 [consumer]: ../../../tests/lem/library/Consumer.lean
 [debug]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/debug.lem
+[defaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L160-L195
 [basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L7-L24
 [failure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/assert_extra.lem
 [hol-fail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
