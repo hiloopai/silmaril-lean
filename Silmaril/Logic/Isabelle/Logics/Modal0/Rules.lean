@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.Modal0.Thms
+public import Silmaril.Logic.Isabelle.Logics.Modal0.Translation
 public import Silmaril.Logic.Isabelle.Logics.LK0.Thms
 
 @[expose] public section
@@ -93,6 +93,10 @@ def system (c : Calculus) : Silmaril.Consequence.DerivationSystem Judgment := �
 
 /-- A closed theorem in the native calculus. -/
 abbrev Proves (c : Calculus) (j : Judgment) : Prop := (system c).derives [] j
+
+/-- Sequent derivability from global judgment premises. -/
+abbrev Derives (c : Calculus) (Γ : List Judgment) (L R : Context) : Prop :=
+  (system c).derives Γ (.seq L R)
 
 def fromLK0 (c : Calculus) : (LK0.system ops).Hom (system c) :=
   ⟨judgment, Rule.lk, fun _ _ _ h => .lk h⟩

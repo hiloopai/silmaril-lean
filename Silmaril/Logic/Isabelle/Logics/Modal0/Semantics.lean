@@ -11,13 +11,13 @@ namespace Silmaril.Logic.Isabelle.Logics.Modal0
 variable (M : Modal.Model atoms) (w : M.World)
 
 /-- Positive and negative halves of a sequent counterexample. -/
-def Pos (L : Context) : Prop := ∀ p ∈ L, p.holds M w
-def Neg (R : Context) : Prop := ∀ p ∈ R, ¬ p.holds M w
+def AllTrue (L : Context) : Prop := ∀ p ∈ L, p.holds M w
+def AllFalse (R : Context) : Prop := ∀ p ∈ R, ¬ p.holds M w
 
 /-- In a counterexample to the assembled sequent, none of the *pending*
 diamonds or refuted boxes can be witnessed at the current world. -/
 def PiHolds (L X R Y B D : Context) : Prop :=
-  Pos M w (L ++ X ++ B) → Neg M w (R ++ Y ++ D) →
+  AllTrue M w (L ++ X ++ B) → AllFalse M w (R ++ Y ++ D) →
     (∀ p, Form.dia p ∈ X → ¬ p.holds M w) ∧ (∀ p, Form.box p ∈ Y → p.holds M w)
 
 /-- Whole sequent premises are global within one model. -/
@@ -30,5 +30,11 @@ def sat {k : Frame} (m : Model k) : Judgment → Prop
 theorem sat_seq {k : Frame} (m : Model k) (L R : Context) :
     sat m (.seq L R) ↔ ∀ v, (Form.lower (S := atoms) (Form.sequent L R)).Holds m.val v :=
   forall_congr' fun v => ((Form.holds_lower m.val _ v).trans (Form.holds_sequent m.val L R v)).symm
+
+/-- A non-Kripke interpretation of the literal rules. Even though every
+sequent holds, the star judgments still have their syntactic meaning. -/
+def literalSat (_ : Unit) : Judgment → Prop
+  | .star s G H => Star .s43 s G H
+  | _ => True
 
 end Silmaril.Logic.Isabelle.Logics.Modal0

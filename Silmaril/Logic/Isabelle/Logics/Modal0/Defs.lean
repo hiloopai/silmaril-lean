@@ -22,7 +22,7 @@ inductive Form (A : Type)
   | dia (p : Form A)
   deriving DecidableEq, Repr
 
-def atoms : Modal.Signature := ⟨Nat⟩
+abbrev atoms : Modal.Signature := ⟨Nat⟩
 abbrev Formula := Form Nat
 abbrev Context := List Formula
 
