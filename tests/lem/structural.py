@@ -58,6 +58,7 @@ def literals(src):
            [take("either", (16, 18), (89, 93), (100, 104), (112, 116))],
            [take("maybe", (15, 17), (36, 43))],
            [take("either", (16, 18), (40, 47))],
+           [take("maybe", (15, 17), (83, 87), (159, 160), (180, 181))],
            [take("maybe", (15, 17)), take("basic_classes", (7, 7)), take("assert_extra", (17, 17)),
             take("maybe_extra", (8, 8), (14, 15))],
            [take("maybe", (15, 17)), take("bool", (7, 7)), take("basic_classes", (7, 7)),
@@ -156,7 +157,7 @@ def check(work, remote, report):
     path = work / "batches.json"
     path.write_text(json.dumps([[name, [not name.startswith("whole/"), ss]] for name, ss in cases.items()]))
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",
-        *("+" + BASE + mod for mod in ("Combinators", "Tuple", "Equality.Thms", "Maybe.Selector", "FunctionExtra")))
+        *("+" + BASE + mod for mod in ("Combinators", "Tuple", "Equality.Thms", "Maybe.Operations.Thms", "Maybe.Selector", "FunctionExtra")))
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                  HERE / "library" / "Structural.lean", path, text=True)
     inputs, *rows = map(json.loads, output.splitlines())
