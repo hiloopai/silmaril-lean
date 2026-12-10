@@ -82,13 +82,16 @@ private theorem remove (hr : w.rules = some (rules t)) {l}
     obtain ⟨x, y, rfl, hf, f⟩ := ih
     obtain ⟨z, u, rfl, ha, g⟩ := ij
     first
-    | exact ⟨.app (.app ((Data.pair _ _).map w.data) x) z, .app (.app ((Data.pair _ _).map w.data) y) u, rfl, .pair hf ha, app (app (refl _) f) g⟩
-    | exact ⟨.app (.app ((Lists.cons _).map w.lists) x) z, .app (.app ((Lists.cons _).map w.lists) y) u, rfl, .list hf ha, app (app (refl _) f) g⟩
+    | exact ⟨.app (.app ((Data.pair _ _).map w.data) x) z, .app (.app ((Data.pair _ _).map w.data) y) u,
+        rfl, .pair hf ha, app (app (refl _) f) g⟩
+    | exact ⟨.app (.app ((Lists.cons _).map w.lists) x) z, .app (.app ((Lists.cons _).map w.lists) y) u,
+        rfl, .list hf ha, app (app (refl _) f) g⟩
   | ite _ _ _ ih ij ik =>
     obtain ⟨c, d, rfl, hc, eq⟩ := ih
     obtain ⟨x, y, rfl, hf, f⟩ := ij
     obtain ⟨z, u, rfl, ha, g⟩ := ik
-    exact ⟨.app (.app (.app ((Data.cond _).map w.data) c) x) z, .app (.app (.app ((Data.cond _).map w.data) d) y) u, rfl, .ite hc hf ha,
+    exact ⟨.app (.app (.app ((Data.cond _).map w.data) c) x) z,
+      .app (.app (.app ((Data.cond _).map w.data) d) y) u, rfl, .ite hc hf ha,
       app (app (app (refl _) eq) f) g⟩
 
 theorem ordinary (hr : w.rules = some (rules t)) {x : Term w.frag ctx ty}

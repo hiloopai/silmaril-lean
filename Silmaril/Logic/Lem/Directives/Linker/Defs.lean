@@ -77,4 +77,16 @@ def rules (t : Surface.Target) : Rules where
   declaration := Preserves t
   declarationStep := Installs t
 
+/-- For inversion of a composed policy on one source node. Other components
+may have arbitrarily many expression rules and unrelated declaration rules. -/
+structure Accounts (t : Surface.Target) (r : Rules) (d : Surface.DeclNode) : Prop where
+  direct : ∀ {w s l p v}, r.declaration w s ⟨l, d⟩ p v → Preserves t w s ⟨l, d⟩ p v
+  step : ∀ {w s l p v cs}, r.declarationStep w s ⟨l, d⟩ p v cs → Installs t w s ⟨l, d⟩ p v cs
+
+theorem Accounts.self {t d} : Accounts t (rules t) d := ⟨fun h => h, fun h => h⟩
+
+theorem Accounts.union {t d r q} (hr : Accounts t r d) (hq : Accounts t q d)
+    (eq : r.target = q.target) : Accounts t (r.union q eq) d :=
+  ⟨fun h => h.elim hr.direct hq.direct, fun h => h.elim hr.step hq.step⟩
+
 end Silmaril.Logic.Lem.Directives.Linker

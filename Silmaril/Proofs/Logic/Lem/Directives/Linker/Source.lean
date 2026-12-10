@@ -65,29 +65,29 @@ theorem template_active {node : Surface.DeclNode} (h : isTemplate t node = true)
       cases c <;> try contradiction
       cases t <;> cases dst <;> first | rfl | contradiction
 
-theorem linked_effect {D : TypeModel} {inputs : List Surface.File} {k node}
-    (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k node)
-    (on : active t node) (needs : requiresAdapter node) :
+theorem linked_effect {r : Rules} {D : TypeModel} {inputs : List Surface.File} {k node}
+    (b : DevelopmentWith r D inputs) (covers : Accounts r.target r node) (src : InSources inputs k node)
+    (on : active r.target node) (needs : requiresAdapter node) :
     ∃ (s : Scope) (span : Surface.Span) (p : Publication), s.path = k ∧ p.valid s ∧
-      ((∃ a, Preserves t a s ⟨span, node⟩ p a) ∨ Realized t s node p b.world) := by
+      ((∃ a, Preserves r.target a s ⟨span, node⟩ p a) ∨ Realized r.target s node p b.world) := by
   obtain ⟨s, span, p, path, valid, w, i, f, _⟩ := b.adapted src on needs
   refine ⟨s, span, p, path, valid, ?_⟩
-  have hr : w.rules = some (rules t) :=
+  have hr : w.rules = some r :=
     (i.extension.comp f).rules_eq.symm.trans b.files.extension.rules_eq
-  obtain ⟨r, policy, h⟩ := i.justified
+  obtain ⟨q, policy, h⟩ := i.justified
   have same := Option.some.inj (policy.symm.trans hr)
-  subst r
+  subst q
   rcases h with h | ⟨cs, rule, ok⟩
-  · have self {a v : Frame} (pr : Preserves t a s ⟨span, node⟩ p v) :
-        Preserves t a s ⟨span, node⟩ p a := by cases pr <;> constructor <;> assumption
-    exact .inl ⟨w.frame, self h⟩
-  · exact .inr (realized i.extension f rule ok)
+  · have self {a v : Frame} (pr : Preserves r.target a s ⟨span, node⟩ p v) :
+        Preserves r.target a s ⟨span, node⟩ p a := by cases pr <;> constructor <;> assumption
+    exact .inl ⟨w.frame, self (covers.direct h)⟩
+  · exact .inr (realized i.extension f (covers.step rule) ok)
 
-theorem linked_template {D : TypeModel} {inputs : List Surface.File} {k node}
-    (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k node)
-    (marked : isTemplate t node) :
-    ∃ s p, s.path = k ∧ p.valid s ∧ Realized t s node p b.world := by
-  obtain ⟨s, _, p, path, valid, h⟩ := linked_effect b src (template_active marked) (template_needs marked)
+theorem linked_template {r : Rules} {D : TypeModel} {inputs : List Surface.File} {k node}
+    (b : DevelopmentWith r D inputs) (covers : Accounts r.target r node) (src : InSources inputs k node)
+    (marked : isTemplate r.target node) :
+    ∃ s p, s.path = k ∧ p.valid s ∧ Realized r.target s node p b.world := by
+  obtain ⟨s, _, p, path, valid, h⟩ := linked_effect b covers src (template_active marked) (template_needs marked)
   rcases h with ⟨_, h⟩ | h
   · exact Bool.noConfusion (marked.symm.trans (preserves_not_template h))
   · exact ⟨s, p, path, valid, h⟩
@@ -109,7 +109,7 @@ theorem no_quote {ns ps ls Γ text a b} (hr : w.rules = some (rules t))
 theorem no_backend_import {D : TypeModel} {inputs : List Surface.File} {k act ts xs}
     (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k (.backendModules act ts xs))
     (on : selected t ts) : False := by
-  obtain ⟨s, span, p, _, _, h⟩ := linked_effect b src on rfl
+  obtain ⟨s, span, p, _, _, h⟩ := linked_effect b .self src on rfl
   rcases h with ⟨a, h⟩ | ⟨_, _, _, _, origin, _⟩
   · cases h with
     | spec plans | ignore plans | metadata plans _ _ => cases plans

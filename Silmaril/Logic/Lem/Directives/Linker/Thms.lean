@@ -58,7 +58,7 @@ theorem linked_directive {D : TypeModel} {inputs : List Surface.File} {dir : Sur
     (on : active t (.directive dir)) :
     ∃ (s : Scope) (span : Surface.Span) (p : Publication), s.path = k ∧ p.valid s ∧
       ((∃ a, Preserves t a s ⟨span, .directive dir⟩ p a) ∨ Realized t s (.directive dir) p b.world) :=
-  Proofs.linked_effect b src on rfl
+  Proofs.linked_effect b .self src on rfl
 
 /-- An active term representation, inline or transformation cannot be
 classified as administrative. No equation is assumed by the caller. -/
@@ -66,7 +66,15 @@ theorem linked_template {D : TypeModel} {inputs : List Surface.File} {node}
     (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k node)
     (marked : isTemplate t node) :
     ∃ s p, s.path = k ∧ p.valid s ∧ Realized t s node p b.world :=
-  Proofs.linked_template b src marked
+  Proofs.linked_template b .self src marked
+
+/-- Invert the declaration rules of a shared policy on this particular
+node. Inclusion alone is insufficient if other rules can authorize it. -/
+theorem linked_template_of {r : Rules} {D : TypeModel} {inputs : List Surface.File} {node}
+    (b : DevelopmentWith r D inputs) (covers : Accounts r.target r node)
+    (src : InSources inputs k node) (marked : isTemplate r.target node) :
+    ∃ s p, s.path = k ∧ p.valid s ∧ Realized r.target s node p b.world :=
+  Proofs.linked_template b covers src marked
 
 /-- Standalone directive rules cannot authorize a foreign expression. -/
 theorem no_quote {ns ps ls Γ text a b} (hr : w.rules = some (rules t)) :
