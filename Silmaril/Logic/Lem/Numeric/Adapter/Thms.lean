@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+import Silmaril.Proofs.Logic.Lem.Numeric.Adapter
 
 /-! # Observations of linked numeric symbols -/
 
@@ -35,5 +36,24 @@ theorem Defines.later {T : Core.TypeModel} {s : Elaboration.Scope} {x : String} 
     Defines T w s x rhs u.frame := by
   obtain ⟨nc, fresh, unused, b, hw, hv, agrees, i, found⟩ := h
   exact ⟨nc, fresh, unused, b, hw, e.types_eq.trans hv, agrees, e.includes hv i, e.family found⟩
+
+/-- The imported value agrees with the original symbolic body at the exact
+client arguments. Use `Defines.later` first for an import after further files. -/
+theorem Defines.eval_import {T : Core.TypeModel} {v : Elaboration.World} {s : Elaboration.Scope}
+    {x : String} {rhs : Surface.Expr} {path : Surface.Path} {sizes : List Nat}
+    {args : List (Core.Ty 0)} {a : Core.Ty 0}
+    (h : Defines T w s x rhs v.frame) (key : ns.Resolves (components path) (s.key x))
+    (u : Imported v ns path sizes args a) :
+    ∃ (b : Body w s.visible rhs (s.familySpecs.lookup x)) (hd : w.types = Vector.types T)
+      (hv : v.types = Vector.types T) (hs : b.sig.params.sizes.length = sizes.length)
+      (ht : b.sig.params.types.length = args.length),
+      letI := Vector.types T
+      let ν := fun i => sizes.get (Fin.cast hs i)
+      let τ := fun i => args.get (Fin.cast ht i)
+      agreesWithSpec s x b.sig ∧ ∃ ok : Satisfies b.sig.scheme.ranges ν,
+        a = (b.sig.scheme.body.erase ν).subst τ ∧
+        HEq (u.term.value (v.runtimeAt hv) Fin.elim0)
+          (b.checked.term.eval (w.runtimeAt hd) ν ok (fun i => (τ i).denote Fin.elim0) (fun i => i.elim0)) :=
+  Proofs.eval_import h key u
 
 end Silmaril.Logic.Lem.Numeric.Adapter

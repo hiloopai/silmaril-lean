@@ -81,7 +81,9 @@ arguments. This preserves the canonical head of a nominal and expands a
 transparent alias. Sized constructors published in `World.familyAt` use
 the same instance selector as functions.
 
-Fixed widths in ordinary signatures and annotations use the common body
+Seed the datatype environment with `Source.vectorProfile`, the same ordered
+binding that the numeric rules put in `Rules.typeBindings`. Fixed widths in
+ordinary signatures and annotations use the common body
 checker. Its recursive calls can invoke other components. The
 [step rules](../../../Silmaril/Logic/Lem/Numeric/Adapter/Expression.lean)
 fix the source children, types, scope, element positions and bounds. Each
@@ -132,7 +134,10 @@ parameter that is absent from the type, such as the index in a polymorphic
 The [import laws](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
 identify the canonical symbol and admitted assignment of a call.
 `Defines.later` transports the original binding and its all-size
-interpretation through any `Elaboration.Extension`.
+interpretation through any `Elaboration.Extension`. Given that binding
+and resolution of the client's public path to the same key,
+`Defines.eval_import` proves agreement with the original symbolic body
+at the exact arguments in the typed import.
 `Realization.eval_call` identifies the value with the callee body in
 the induced environments. Heterogeneous equality accounts for the
 transport between Core's instantiated and substituted carriers.
