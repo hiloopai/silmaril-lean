@@ -31,7 +31,7 @@ def Prepared.classPart (p : Prepared t) :
 
 def Prepared.primitiveRules (p : Prepared t) :=
   (p.numbers.rules.union p.wordRules p.selected.symm).union
-    ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
+    ((Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl) rfl
 
 /-- A recognized form commits, including on an error. Library checks
 precede general jobs. Patterns and collections share constructor views. -/
@@ -42,22 +42,25 @@ def Prepared.sourceRules (p : Prepared t) : Rules :=
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
   (p.coreRules.union p.termRules rfl).union declarations rfl
 
-def Prepared.fullRules (p : Prepared t) :=
-  p.primitiveRules.union ((Library.Collections.rules p.collections t).union p.sourceRules rfl) rfl
+def Prepared.catalogues (p : Prepared t) :=
+  p.primitiveRules.union (Library.Collections.rules p.collections t) rfl
 
-/-- Declaration-only components add no expression or step cases. Keep
-the rule for expression inversion independent of the external catalogues. -/
+/-- All the external catalogues are declaration-only. Keep the two
+expression judgments unchanged when new catalogues are installed. -/
 def Prepared.rules (p : Prepared t) :=
-  let terms := p.numbers.rules.union p.sourceRules rfl
-  { p.fullRules with expression := terms.expression, step := terms.step }
+  let external := { p.catalogues with expression := p.numbers.rules.expression, step := p.numbers.rules.step }
+  external.union p.sourceRules rfl
 
-def Prepared.sourcePart (p : Prepared t) : Component p.fullRules p.rules p.types where
-  rules := by
-    refine ⟨rfl, ?_, by intros; assumption, ?_⟩ <;> intros <;>
-      rcases ‹_ ∨ _ ∨ _› with ((no | no) | no | no) | no | ok <;> first | exact .inr ok | contradiction
-  declarationStep := by intros; assumption
-  notes := .id
-  primitives := (Component.refl (D := p.types) p.fullRules).primitives
+def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.types :=
+  let external := { p.catalogues with expression := p.numbers.rules.expression, step := p.numbers.rules.step }
+  let j : Component p.catalogues external p.types := {
+    rules := by
+      refine ⟨rfl, ?_, by intros; assumption, ?_⟩ <;> intros <;>
+        rcases ‹_ ∨ _› with ((no | no) | no | no | no) | no <;> contradiction
+    declarationStep := by intros; assumption
+    notes := .id
+    primitives := (Component.refl (D := p.types) p.catalogues).primitives }
+  j.trans (by unfold Prepared.rules; unfold external; apply Component.left)
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -84,10 +87,16 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let source := p.expressions.combine declarations rfl
   let cls : Component (Classes.Adapter.rules t) p.sourceRules p.types :=
     p.classPart.trans (by unfold Prepared.sourceRules; apply Component.left)
-  let exprs := Library.Collections.over p.collections source cls
   let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
-  let prim := (p.numberAdapter.combine p.wordDispatch p.selected.symm).combine basic rfl
-  fun _ i => (prim.combine exprs rfl) _ (p.sourcePart.trans i)
+  let printers := (Library.Numbers.Sites.adapter p.numbers p.types).combine basic rfl
+  let prim := (p.numberAdapter.combine p.wordDispatch p.selected.symm).combine printers rfl
+  fun r i =>
+    let main : Component p.sourceRules p.rules p.types := by unfold Prepared.rules; apply Component.right
+    let shared := main.trans i
+    let h : p.primitiveRules.target = (Library.Collections.rules p.collections t).target := rfl
+    let lib := p.cataloguePart.trans i
+    let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) (cls.trans shared)
+    protectSites ((prim r ((Component.left h).trans lib)).orElse (coll.orElse (source r shared)))
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -113,9 +122,7 @@ abbrev Linked.development (d : Linked t ss) := d.source.development
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
 theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules := by
-  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros
-  case refine_2 => right; right; exact .inl (.inr (.inl (.inl (.inl (.inr (by assumption))))))
-  all_goals right; exact .inl (.inr (.inl (.inl (.inl (.inr (by assumption))))))
+  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inr (.inl (.inr (.inl (.inl (.inl (.inr (by assumption)))))))
 
 /-- Resolve a public family even when a size cannot be inferred from its type. -/
 def Linked.specialize (d : Linked t ss) (path : Surface.Path) (sizes : List Nat) (args : List (Ty 0))

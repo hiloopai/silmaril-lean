@@ -323,6 +323,28 @@ private def machine (w : String) : Sources := [
 #guard (run .isabelle (machine "3" ++ nums)).toOption == some [true, false]
 #guard rejects "machine_word" "type mword 'a" "width"
 #guard !(run .hol [("machine_word.lem", "type ty8 type ty16")]).isOk
+#guard !(run .hol [("machine_word.lem", "type ty8 type ty16 = bool")]).isOk
+
+-- The same HOL token is a checked Boolean equation or an integer
+-- printer obligation, according to the canonical subject and scheme.
+private def signedPrinter := "type int val intNegate : int -> int
+  declare hol target_rep function intNegate x = `~` x"
+
+#guard (linkSources .hol [("bool.lem", neg "x = `~` x"), ("num.lem", signedPrinter)]).toOption.any
+  fun d => d.foreignSites.length == 1
+
+#guard !(run .hol [("num.lem", signedPrinter.replace "`~`" "`notANegation`")]).isOk
+#guard rejects "num" (signedPrinter ++ "
+  declare ascii_rep function intNegate = `neg`
+  declare hol target_rep function neg x = x") "duplicate"
+
+private def unmapped : Sources := [
+  ("num.lem", "type natural"),
+  ("num_extra.lem", "open import Num val naturalOfString : string -> natural")]
+
+#guard (linkSources .isabelle unmapped).toOption.any fun d =>
+  (d.development.world.lookup ["Num_extra", "naturalOfString"]).isNone
+#guard !(run .isabelle (unmapped ++ [("use.lem", "open import Num_extra let f = naturalOfString")])).isOk
 
 private def sets : Sources := [
   ("basic_classes.lem", "type ordering = LT | EQ | GT

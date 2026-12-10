@@ -8,6 +8,7 @@ public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
 public import Silmaril.Logic.Lem.Library.Basic.Defs
 public import Silmaril.Logic.Lem.Library.Lists.Defs
+public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Library.Structural.Adapter
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Defs
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
@@ -136,12 +137,24 @@ def libraryPrinter (xs : List Surface.Name) (rhs : Surface.TermRep) : Bool :=
 type. The default model of an unallocated head is never a source import. -/
 def allowedType (size : Option Width) (owner : Key) (x : Surface.TypeDef) : Bool :=
   match (fixed ++ widthHeads size).find? (fun c => c.modulePath == owner && c.name == x.name.val) with
-  | none => !(x.body matches .opaque)
+  | none => !(x.body matches .opaque) && !(owner == ["Machine_word"] && (declaredWidth? x.name.val).isSome)
   | some c => (x.body matches .opaque) && x.nameSection.isNone &&
     (Datatype.Source.profile x.params).head owner x.name.val == c
 
-/-- An active library replacement cannot bypass a previous typed replacement
-or vice versa. The checker's install hook also compares the publication. -/
+/-- Check the canonical subject across different printer policies and
+typed replacements, including when a later site uses an ASCII alias. -/
+def protectSites {r D} (hooks : Hooks (some r) D) : Hooks (some r) D :=
+  { hooks with plan := fun target s d =>
+      if let .directive (.termRep _ .function id ..) := d.val then
+        if let .ok k := s.visible.resolve d.span (components id) then
+          let previous := k.val.dropLast ++ ["target_rep " ++ k.val.getLastD ""]
+          if active target d.val &&
+              (Classes.Adapter.hasMetadata previous s.visible || Directives.Linker.locked target s.visible id k.val) then
+            some (reject d.span "duplicate target representation")
+          else hooks.plan target s d
+        else hooks.plan target s d
+      else hooks.plan target s d }
+
 def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t p.types) p.types :=
   fun r i =>
     let hooks := p.library.val r i
@@ -152,10 +165,7 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
         let proposal ← hooks.plan target s d
         if let .directive (.termRep _ .function id xs rhs) := d.val then
           let e ← Library.Adapter.representation? s id
-          let previous := (Library.Adapter.repSite e).metadata.any fun x =>
-            (s.exports.symbols.sources.lookup (s.key x)).isSome
-          if previous || Directives.Linker.locked target s.visible id e.key then
-            return reject d.span "duplicate target representation"
+          guard (p.numbers.printer e.key).isNone
           let printer : Bool := match e with
             | .boolean _ => false
             | .scalar (.fromNumeral _) => Library.Adapter.numeralPrinter target s d e
@@ -170,7 +180,7 @@ subject in the preceding frame. None of these sites changes that frame. -/
 def Prepared.Printer (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
   Library.Adapter.Declaration t a.types w s d p w ∨ Library.Lists.Records t w s d.val p ∨
     a.wordRules.declaration w s d p w ∨ Library.Basic.Declaration t w s d.val p w ∨
-    (Library.Structural.rules t).declaration w s d p w
+    (Library.Structural.rules t).declaration w s d p w ∨ Library.Numbers.Sites.Records a.numbers w s d.val p
 
 /-- These sites retain the original text. Their backend meaning requires
 independent validation before using it in place of a compiled Core symbol. -/

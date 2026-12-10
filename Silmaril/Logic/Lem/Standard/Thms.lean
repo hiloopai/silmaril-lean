@@ -10,7 +10,7 @@ public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
-public import Silmaril.Logic.Lem.Library.Numbers.Thms
+public import Silmaril.Logic.Lem.Library.Numbers.Sites.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Recursion.Source

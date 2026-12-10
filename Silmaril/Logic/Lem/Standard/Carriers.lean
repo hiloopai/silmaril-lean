@@ -36,15 +36,18 @@ def wordProfile : Option Width → Word.Profile
 def widthHeads (size : Option Width) :=
   size.toList.map fun n => Scalar.head ["Machine_word"] ("ty" ++ toString n.val)
 
+def declaredWidth? (x : String) : Option Width := do
+  let n ← (x.drop 2).toString.toNat?
+  if h : 0 < n then
+    guard ((Word.fixed n h).lookup x == some n)
+    return ⟨n, h⟩
+  else none
+
 def wordSize (fs : List Surface.File) : Option Width := do
   let f ← fs.find? fun f => moduleName f == some "Machine_word"
   f.decls.findSome? fun d => do
     let .types [⟨x, [], none, .opaque⟩] := d.val | none
-    let n ← (x.val.drop 2).toString.toNat?
-    if h : 0 < n then
-      guard ((Word.fixed n h).lookup x.val == some n)
-      return ⟨n, h⟩
-    else none
+    declaredWidth? x.val
 
 theorem width_mem {size name n} (h : (wordProfile size).lookup name = some n) :
     Scalar.head ["Machine_word"] name ∈ widthHeads size := by
