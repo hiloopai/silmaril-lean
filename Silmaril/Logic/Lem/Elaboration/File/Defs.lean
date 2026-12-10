@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.NameRestriction.Defs
+public import Silmaril.Logic.Lem.NameRestriction.Inactive
 
 /-! # Typed files and developments in dependency order -/
 
@@ -92,9 +92,13 @@ structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surfa
   jobs : List Job
   layout : Layout t (fileScope reg w f name) f.decls finalScope jobs
   code : Code w jobs v
-  namesOK : nameRules reg f jobs ≠ [] → NameRestriction.CodeOK (nameRules reg f jobs) code
+  namesChecked : nameRules reg f jobs ≠ [] → NameRestriction.CodeOK (nameRules reg f jobs) code ∧
+    NameRestriction.Inspected t (nameRules reg f jobs) jobs v (fileScope reg w f name) f.decls finalScope
 
 variable {t : Surface.Target} {reg out : Registry} {w v : World} {f : Surface.File}
+
+theorem TypedFile.namesOK (a : TypedFile t reg w f v) (h : nameRules reg f a.jobs ≠ []) :
+    NameRestriction.CodeOK (nameRules reg f a.jobs) a.code := (a.namesChecked h).1
 
 def TypedFile.register (a : TypedFile t reg w f v) : Registry :=
   (a.name, ⟨a.finalScope.exports, accessible reg a.finalScope.requests,

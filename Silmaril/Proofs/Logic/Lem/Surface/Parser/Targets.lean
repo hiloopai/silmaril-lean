@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
+public import Silmaril.Logic.Lem.Surface.Parser.Directives.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs

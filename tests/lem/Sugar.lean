@@ -4,6 +4,7 @@ import Silmaril.Logic.Lem.Sugar.MaybeBlock.Defs
 import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 meta import Silmaril.Logic.Lem.Sugar.MaybeBlock.Defs
 meta import Silmaril.Logic.Lem.Sugar.Adapter.Standard
+meta import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
 
 /-! The pinned collection examples use a single ground numeral interpretation.
 This fixture admits a numeral only at an independently determined nat type. -/

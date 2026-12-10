@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Expression.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Names
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Library.Scalar.Defs
 
@@ -99,26 +100,6 @@ def needsPattern (ns : Namespace) (p : Surface.Pattern) : Bool :=
   match simple p with
   | none => true
   | some (x, _) => (ns.constructorAt [x.val]).isSome
-
-/-- Discover names for the lexical pass, last binder first. The installation
-pass compares the entire publication with the typed pattern scope. -/
-def names (ns : Namespace) (pat : Surface.Pattern) : List String :=
-  match pat with
-  | ⟨_, .wild⟩ | ⟨_, .lit _⟩ => []
-  | ⟨_, .alias p x⟩ => x.val :: names ns p
-  | ⟨_, .typed p _⟩ | ⟨_, .paren p⟩ => names ns p
-  | ⟨_, .add x _⟩ => [x.val]
-  | ⟨_, .app id []⟩ =>
-    if id.rest.isEmpty && (ns.constructorAt (components id)).isNone then [id.root.val] else []
-  | ⟨_, .app _ ps⟩ | ⟨_, .tuple ps⟩ | ⟨_, .list ps⟩ | ⟨_, .vector ps⟩ | ⟨_, .vectorConcat ps⟩ =>
-    (ps.map (names ns)).reverse.flatten
-  | ⟨_, .cons h t⟩ => names ns t ++ names ns h
-  | ⟨_, .record fields⟩ => (fields.map fun f => names ns f.2).reverse.flatten
-termination_by sizeOf pat
-decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | have := List.sizeOf_lt_of_mem ‹f ∈ fields›; cases f; simp_all; omega
 
 /-- Only a fully applied, visible constructor with a monomorphic signature
 can suggest its result type. Bare names respect local shadowing. -/

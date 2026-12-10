@@ -25,6 +25,10 @@ Comments and optional separators remain in the source text. Grouping parentheses
 have nodes. Infix names in prefix position lose their surrounding punctuation
 in the name value.
 
+The optional [file theorem header](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean)
+characterizes success and rejection for the [whole grammar](#mixed-files-and-whole-source-equivalence).
+It covers every declaration constructor at every module depth.
+
 ## Reference
 
 The [Cambridge manual](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html)
@@ -112,7 +116,7 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | --- | ---: | ---: |
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
-| Local cases | 59 | 84 |
+| Local cases | 61 | 88 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files
@@ -165,8 +169,8 @@ value. They check delimiters for skipped comments and directives. They do
 not specify longest match, nondecimal numeral values, logical line
 and column numbers or the choice of diagnostic. The token stream theorem
 is one-way. The [file grammar](#mixed-files-and-whole-source-equivalence)
-below has sufficient parser budgets. Budget sufficiency beyond that
-fragment and equivalence with the external parser remain open.
+below has sufficient parser budgets. Equivalence with the external
+lexer and parser remains open.
 
 ### String and character bytes
 
@@ -599,11 +603,92 @@ a full type or a length expression. `instanceArg_iff` applies at
 the closing parenthesis. The nonempty value list ends at the matching
 `end`. Class and instance bodies have no `;;` separators.
 
+### Inductive relation groups
+
+The [relation grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Relations/Defs.lean)
+follows the [pinned relation names and clauses](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L742-L800).
+After `indreln` and optional targets come two nonempty groups.
+Within each group, `and` separates the members. Brackets delimit
+each header. A header contains a name and a scheme, with optional
+witness, check and typed function declarations. A function list
+cannot end in a semicolon. In a quantified header such as
+`[r : forall 'a . C 'a]`, inserting a semicolon before the closing
+bracket triggers the class constraint reading and requires a range
+and `=>`. Both parsers reject the resulting incomplete header.
+
+Each rule binds zero or more plain or typed names after `forall`.
+A full expression before `==>` is the premise. The conclusion is a
+name followed by zero or more field expressions. For example, in
+`rr : forall (x:t) y. f x = y ==> r (f x) y`, the conclusion has
+two arguments. [The uniqueness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Relations/Thms.lean)
+give equality of both the AST and the ending index. A header needs
+no external delimiter. A rule needs `ApplicationEnd` after its
+arguments. It cannot both terminate before `and` and extend to `end`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Relations.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k x y} (h : RuleSyntax ts i x j) (g : RuleSyntax ts i y k)
+    (hj : SymbolAt ts j "and") (hk : SymbolAt ts k "end") : False := by
+  obtain ⟨_,rfl⟩ := h.unique g (.inr ⟨_,hj,by decide⟩) (.inr ⟨_,hk,by decide⟩)
+  exact Delimited.exclude (show Delimited ts j ["end"] from .inr ⟨_,hj,by decide⟩) (by simp) hk
+```
+
+These results cover binder syntax. They do not check that relation
+names resolve or that the recursive clauses define a valid relation.
+
+### Declaration directives
+
+The [directive grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Directives/Defs.lean)
+covers the [pinned alternatives of `declare`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L882-L1018).
+A term or type representation and a sort list take exactly one target.
+Flags have no target. Renaming, ASCII representations, messages,
+termination arguments and pattern matching take a target filter.
+Term representations distinguish an expression, a backend operator,
+a special format with field arguments, and an undefined replacement.
+Fixity requires a decimal priority at most `maxOCamlInt` when explicit.
+A term parameter is a plain name token. A type parameter can be a type
+or length variable.
+
+With an empty replacement, the next token matters. A following `let`
+starts an expression and requires `in`. To introduce a separate
+declaration there, use `;;`. For example, `declare hol target_rep
+function f = ;; let y = 1` is grammatical. Removing `;;` makes it
+incomplete. The `TermRepSyntax.undefined` production excludes that
+immediate `let` continuation. The forward theorem establishes this
+for actual parses even without an external stopping assumption.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Directives.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j t c p ps} (h : Reads directive ts i (.termRep t c p ps .undefined) j) :
+    ¬ SymbolAt ts j "let" := by
+  cases (directive_sound h).2 with
+  | filtered _ hd => cases hd
+  | single _ hd =>
+    cases hd with
+    | termRep _ _ _ _ _ rep => cases rep with | undefined hn => exact hn
+```
+
+[`directive_sound`](../../../Silmaril/Logic/Lem/Surface/Parser/Directives/Thms.lean)
+applies to any successful run starting just after `declare`.
+`directive_iff` needs `DirectiveEnd` at the stopping index. It
+combines `TypeEnd` and `ExprEnd` and excludes `infix`, `special`,
+`forall`, `exists`, `if` and `fun`. This bounds the lists, optional
+eliminator path and replacement. The grammar describes the directive
+tree without executing backend code.
+
 ### Mixed files and whole-source equivalence
 
 The [program grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Defs.lean)
 extends `ModuleItem` with quantified specifications, type groups,
-classes, instances, the four [value definitions][values], the
+classes, instances, inductive relations, directives, four [value definitions][values], the
 three claim keywords, and [target restrictions][targets] on values,
 claims and backend imports. New forms can occur throughout nested
 modules. Source imports still take paths. Positive target lists can be
@@ -613,20 +698,49 @@ an optional result type. Every clause except the last stops before
 `and`. Bodies admit all the expression productions.
 
 The [file theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean)
-give two ways to use the grammar.
+cover every declaration constructor.
 
-- Given successful lexing, a nonempty derivation from index zero to the
-  real EOF suffices for `parseFileNamed_complete`. No parser premise,
-  symbol filter or external fuel is needed. The proof bounds the nesting
-  budget by the token width. Keywords, `;;`, `end` and EOF supply the
-  stopping contexts of the children.
-- `parseFileNamed_program_iff` assumes successful lexing and
-  `ProgramDecl` for every candidate declaration, recursively. It
-  equates success on the candidate with matching filename and source,
-  a nonempty declaration list and the full grammatical derivation.
-  The constructor test leaves types, patterns, expressions and targets
-  unrestricted. For the earlier symbol filter, `parseFileNamed_modules_iff`
-  gives both directions using the original `ModuleItem` judgment.
+- `parseFileNamed_grammar` has no hypotheses. Success on a candidate
+  file is equivalent to matching filename and source, a nonempty
+  declaration list, and successful lexing into a stream admitting
+  exactly that list over all tokens before EOF.
+- Given successful lexing, `parseFileNamed_iff` states the equivalence
+  for those tokens. `parseFileNamed_complete` constructs the result
+  from the grammatical list. The proof bounds nesting by the token
+  width. Declaration keywords, `;;`, `end` and EOF supply the
+  stopping contexts. There is no constructor filter, parser premise
+  or external fuel in the converse.
+- On the same lexing hypothesis, `parseFileNamed_error_iff` equates
+  rejection with the absence of **any** nonempty whole-file
+  derivation. It does not specify the diagnostic or its position.
+
+The examples prove source order for any successful file and rejection
+of any lexed file consisting of EOF alone, including files containing
+only whitespace and comments.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Program.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src f} (h : parseFileNamed fn src = .ok f) :
+    f.decls.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) := by
+  obtain ⟨_,_,_,ts,lex,items⟩ := parseFileNamed_grammar.mp h
+  exact items.program_ordered (Lexer.tokenize_stream lex)
+
+example {fn src ts} (lex : Lexer.tokenize fn src = .ok ts) (onlyEOF : ts.size = 1) :
+    ∃ d, parseFileNamed fn src = .error d := by
+  apply (parseFileNamed_error_iff lex).mpr
+  rintro ⟨ds,hn,items⟩
+  cases ds with
+  | nil => contradiction
+  | cons x xs =>
+    obtain ⟨a,b,_,hb,h⟩ := items.program_member (d := x) (by simp)
+    obtain ⟨j,hc,hsep⟩ := h.range
+    have := hc.1
+    rcases hsep with e | ⟨_,e⟩ <;> omega
+```
 
 Two complete grammatical candidates for the same lexed source must
 agree on every constructor, name and source range.
@@ -647,9 +761,16 @@ example {fn src ts xs ys} (hl : Lexer.tokenize fn src = .ok ts)
 The [identity function example][module-test] computes the lexer for
 `let f x = x` and derives the entire located AST without evaluating
 the parser. `Series.program_ordered` gives source order for every
-grammatical block in a lexed file. `ProgramDecl` excludes inductive
-relations and directives. The parser supports those forms, but the mixed-file
-equivalence does not characterize them or prescribe diagnostics.
+grammatical block in a lexed file. The earlier `file_program` and
+`parseFileNamed_program_iff` still accept a proof of the directive-free
+`ProgramDecl` restriction. `parseFileNamed_modules_iff` retains the
+original module-only judgment and symbol filter.
+
+The equivalence is with the Lean grammar, including its precedence,
+name and stopping rules. The whole-source statement uses the actual
+lexer. It does not assert that the one-way stream invariants characterize
+every lexical choice. Agreement with the independent OCaml parser is
+measured by the differential suite above.
 
 ## Handoff to linking and elaboration
 

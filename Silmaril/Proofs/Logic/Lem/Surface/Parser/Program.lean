@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Directives.Thms
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
 import all Silmaril.Logic.Lem.Surface.Parser.Declarations
@@ -16,6 +17,7 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Relations
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 
@@ -83,16 +85,13 @@ private theorem class_produces {v} (h : u.tokens = ts ∧ ClassBlock ts i v u.in
     u.tokens = ts ∧ ProducesDecl ts i v u.index :=
   ⟨h.1,classBlock_covers h.2,fun _ _ => .classItem h.2⟩
 
-private abbrev Program (ds : List Decl) := ∀ d ∈ ds, ProgramDecl d.val
-
 private theorem program_decl {p : P (List Decl)} {d}
-    (hp : ∀ i ds u, p.run ⟨ts,i⟩ = .ok (ds,u) → Program ds →
+    (hp : ∀ i ds u, p.run ⟨ts,i⟩ = .ok (ds,u) →
       u.tokens = ts ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds u.index)
-    (h : (declaration p).run ⟨ts,i⟩ = .ok (d,u)) (hf : ProgramDecl d.val) :
+    (h : (declaration p).run ⟨ts,i⟩ = .ok (d,u)) :
     u.tokens = ts ∧ ∀ k, (k = u.index ∨ Separator ts ";;" u.index k) → ProgramItem ts i d k := by
   simp only [declaration,located,run_bind_ok current_run] at h
   obtain ⟨y,⟨tt,j⟩,hy,h⟩ := bind_inv h
-  have hf : ProgramDecl y := by cases h; exact hf
   have hprod : tt = ts ∧ ProducesDecl ts i y j := by
     rw [run_bind_ok peek_run] at hy
     cases he : ts[i]? with
@@ -130,8 +129,7 @@ private theorem program_decl {p : P (List Decl)} {d}
           obtain ⟨ds,⟨tt',r⟩,hd,hy⟩ := bind_inv hy
           obtain ⟨hend,hy⟩ := expectedStep hy
           cases hy
-          cases hf
-          obtain ⟨ht,hne,hds⟩ := hp _ _ _ hd ‹_›
+          obtain ⟨ht,hne,hds⟩ := hp _ _ _ hd
           change tt = ts at ht
           subst tt
           have hj : k+2 < r := (series_covers (fun _ _ _ => program_covers) hds hne).choose_spec.1
@@ -156,10 +154,18 @@ private theorem program_decl {p : P (List Decl)} {d}
       · exact class_produces (classBlock_sound ⟨s,g,he⟩ hy)
       · exact class_produces (inst_sound (b := false) ⟨s,g,he⟩ hy)
       · exact class_produces (inst_sound (b := true) ⟨s,g,he⟩ hy)
-      · repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
-        cases hy; cases hf
-      · repeat' obtain ⟨_,_,_,hy⟩ := bind_inv hy
-        cases hy; cases hf
+      · obtain ⟨_,_,ht,hy⟩ := step (fun _ _ _ => targets_sound) hy
+        obtain ⟨_,_,hr,hy⟩ := step (sepBy_sound relation_sound) hy
+        obtain ⟨_,_,hc,hy⟩ := step (sepBy_sound rule_sound) hy
+        cases hy
+        obtain ⟨_,ha⟩ := separated_covers hr (fun _ _ _ => relation_covers)
+        obtain ⟨_,hb⟩ := separated_covers hc (fun _ _ _ => rule_covers)
+        have hh := covers_join (covers_one ⟨g,he⟩ (by simp)) hb (by have := targets_le ht; have := ha.1; omega)
+        exact ⟨rfl,⟨_,hh⟩,fun _ _ => .relations ⟨s,g,he⟩ ht hr hc⟩
+      · obtain ⟨_,_,hd,hy⟩ := step (fun _ _ _ => directive_sound) hy
+        cases hy
+        have hc := covers_join (covers_one ⟨g,he⟩ (by simp)) hd.covers.choose_spec (Nat.le_refl _)
+        exact ⟨rfl,⟨_,hc⟩,fun _ _ => .directive ⟨s,g,he⟩ hd⟩
       · exact claim_sound (c := .assertion) ⟨s,g,he⟩ hy
       · exact claim_sound (c := .lemma) ⟨s,g,he⟩ hy
       · exact claim_sound (c := .theorem) ⟨s,g,he⟩ hy
@@ -169,65 +175,18 @@ private theorem program_decl {p : P (List Decl)} {d}
   cases h
   exact ⟨rfl,fun _ hk => hh _ _ ⟨hc,hk⟩⟩
 
-private theorem many_members {α} {test : P Bool} {p : P α} {s xs}
-    (n : Nat) (acc : List α) (h : (manyLoop test p acc n).run s = .ok (xs,u)) :
-    ∀ x ∈ acc, x ∈ xs := by
-  induction n generalizing s acc with
-  | zero => rw [manyLoop] at h; cases h
-  | succ n ih =>
-    rw [manyLoop] at h
-    obtain ⟨b,_,_,h⟩ := bind_inv h
-    cases b
-    · cases h; simp
-    · obtain ⟨_,_,_,h⟩ := bind_inv h
-      exact fun x hx => ih _ h x (List.mem_cons_of_mem _ hx)
-
--- The restriction concerns only the returned AST. Each item of the loop
--- survives in its result, so the restriction also holds of nested items.
-private theorem some_program {test : P Bool} {p : P Decl} {xs}
-    (ht : ∀ i, ∃ b, Reads test ts i b i)
-    (hp : ∀ i x u, p.run ⟨ts,i⟩ = .ok (x,u) → ProgramDecl x.val → u.tokens = ts ∧ ProgramItem ts i x u.index)
-    (h : (someItems test p).run ⟨ts,i⟩ = .ok (xs,u)) (hf : Program xs) :
-    u.tokens = ts ∧ xs ≠ [] ∧ Series Eq (ProgramItem ts) i xs u.index := by
-  have loop {xs u} (hf : Program xs) (n : Nat) (i : Nat) (acc : List Decl)
-      (h : (manyLoop test p acc n).run ⟨ts,i⟩ = .ok (xs,u)) :
-      ∃ ys, xs = acc.reverse ++ ys ∧ u.tokens = ts ∧ Series Eq (ProgramItem ts) i ys u.index := by
-    induction n generalizing i acc with
-    | zero => rw [manyLoop] at h; cases h
-    | succ n ih =>
-      obtain ⟨b,hb⟩ := ht i
-      rw [manyLoop,run_bind_ok hb] at h
-      cases b
-      · cases h; exact ⟨[],by simp,rfl,.nil⟩
-      · obtain ⟨x,⟨tt,j⟩,hx,h⟩ := bind_inv h
-        have hm := many_members n (x::acc) h x (by simp)
-        obtain ⟨he,hg⟩ := hp _ _ _ hx (hf x hm)
-        change tt = ts at he
-        subst tt
-        obtain ⟨ys,hys,he,hs⟩ := ih _ _ h
-        exact ⟨x::ys,by simp [hys],he,.cons rfl hg hs⟩
-  obtain ⟨x,⟨tt,j⟩,hx,h⟩ := bind_inv h
-  obtain ⟨ys,_,hy,h⟩ := bind_inv h
-  cases h
-  obtain ⟨he,hx⟩ := hp _ _ _ hx (hf x (by simp))
-  change tt = ts at he
-  subst tt
-  obtain ⟨_,rfl,he,hs⟩ := loop (fun d hd => hf d (List.mem_cons_of_mem _ hd)) (ts.size-j) j [] hy
-  exact ⟨he,by simp,.cons rfl hx hs⟩
-
 private theorem program_block {ds}
-    (n : Nat) (h : (declarations n).run ⟨ts,i⟩ = .ok (ds,u)) (hf : Program ds) :
+    (n : Nat) (h : (declarations n).run ⟨ts,i⟩ = .ok (ds,u)) :
     u.tokens = ts ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds u.index := by
   induction n generalizing ds i u with
   | zero => rw [declarations] at h; cases h
   | succ n ih =>
     rw [declarations] at h
-    refine some_program ?_ ?_ h hf
+    refine some_series ?_ ?_ h
     · intro i; exact ⟨_,rfl⟩
-    intro i d u h hd
+    intro i d u h
     obtain ⟨v,⟨tt,j⟩,hv,h⟩ := bind_inv h
-    have hv' : ProgramDecl v.val := by obtain ⟨_,_,_,h⟩ := bind_inv h; cases h; exact hd
-    obtain ⟨he,hd⟩ := program_decl (fun _ _ _ => ih) hv hv'
+    obtain ⟨he,hd⟩ := program_decl (fun _ _ _ => ih) hv
     change tt = ts at he
     subst tt
     by_cases hs : SymbolAt ts j ";;"
@@ -239,8 +198,8 @@ private theorem program_block {ds}
       exact ⟨rfl,hd _ (.inl rfl)⟩
 
 theorem program_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
-    (hf : ∀ d ∈ ds, ProgramDecl d.val) (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
+    (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
     u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds (ts.size-1) :=
-  file_interval (shape := Program) hs (fun _ _ _ => program_covers) (fun n _ _ _ => program_block n) hf h
+  file_interval hs (fun _ _ _ => program_covers) (fun n _ _ _ => program_block n) h
 
 end Silmaril.Proofs.Logic.Lem.Surface.Parser

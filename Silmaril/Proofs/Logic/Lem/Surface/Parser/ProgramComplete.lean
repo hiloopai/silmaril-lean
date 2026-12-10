@@ -15,6 +15,8 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Relations
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.RelationsComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Program
@@ -102,6 +104,34 @@ private theorem program_read {d n} (ih : BlockReader ts n) (h : ProgramItem ts i
   | body ht hx hu he hb hne hs hr hd => exact module_read ih ht hx hu he hb hne hs hr hd hn hf
   | backends ha ht hne hs hd => exact backend_item ha ht hne hs hd hf
   | spec ht hx ha hc hy hd => exact spec_item ht hx ha hc hy hd hf
+  | relations ht hg hr hs hd =>
+    refine finish_item hf hd (fun he => ?_)
+    have hv := separated_read (p := rule) hs (delimited_bound (decl_end he).2.1) (decl_end he).2.2
+      (fun _ _ _ hx => (rule_covers hx).choose_spec.1) (by
+        rintro _ _ _ hx (ha | rfl)
+        · exact rule_read hx (expr_end_symbol ha (by decide) (by decide)).1
+        · exact rule_read hx (decl_end he).1.1)
+    obtain ⟨_,_,_,_,hx,_⟩ := hs
+    cases hx with
+    | clause hn =>
+      obtain ⟨_,_,_,_,_,ha,_⟩ := hn.covers
+      have hh := separated_read (p := relation) hr (in_bounds ha)
+        (at_exclude (by rcases name_first hn with ⟨_,hv⟩ | hv <;> simp [hv]))
+        (fun _ _ _ hx => (relation_covers hx).choose_spec.1) (fun _ _ _ hx _ => relation_read hx)
+      obtain ⟨_,_,_,_,hx,_⟩ := hr
+      have hs := relation_first hx
+      have hf := targets_complete hg (excludes hs.choose_spec (by simp)) (excludes hs.choose_spec (by simp))
+        (excludes hs.choose_spec (by simp))
+      simp only [Reads,declaration,located,bind_assoc,run_bind_ok current_run,current_start hd.1,run_bind_ok peek_run]
+      obtain ⟨_,_,ht⟩ := ht
+      simp only [ht,Option.getD_some,bind_assoc,run_bind_ok next_run,run_bind_ok hf,run_bind_ok hh,run_bind_ok hv,
+        pure_bind,finish_cover hd.1]
+  | directive ht hg hd =>
+    refine finish_item hf hd (fun he => ?_)
+    have hv := directive_complete hg (directive_end he)
+    simp only [Reads,declaration,located,bind_assoc,run_bind_ok current_run,current_start hd.1,run_bind_ok peek_run]
+    obtain ⟨_,_,ht⟩ := ht
+    simp only [ht,Option.getD_some,bind_assoc,run_bind_ok next_run,run_bind_ok hv,pure_bind,finish_cover hd.1]
   | classItem hc hd => exact finish_item hf hd (fun _ => classBlock_read hc hd.1)
   | types ht hs hd =>
     refine finish_item hf hd (fun he => ?_)
@@ -172,16 +202,37 @@ theorem parseFileNamed_complete {filename source ds} (hl : tokenize filename sou
   simp only [parseFileNamed,hl,bind,Except.bind,hr]
   rfl
 
-theorem parseFileNamed_program_iff {filename source f} (hl : tokenize filename source = .ok ts)
-    (hf : ∀ d ∈ f.decls, ProgramDecl d.val) :
+theorem parseFileNamed_iff {filename source f} (hl : tokenize filename source = .ok ts) :
     parseFileNamed filename source = .ok f ↔ f.filename = filename ∧ f.source = source ∧ f.decls ≠ [] ∧
       Series Eq (ProgramItem ts) 0 f.decls (ts.size-1) := by
   constructor
   · intro h
     obtain ⟨hn,hs,hne,ts',u,he,hr⟩ := parseFileNamed_output h
     cases he.symm.trans hl
-    exact ⟨hn,hs,hne,(program_sound (tokenize_stream hl) hf hr).2.2⟩
+    exact ⟨hn,hs,hne,(program_sound (tokenize_stream hl) hr).2.2⟩
   · rintro ⟨rfl,rfl,hne,hs⟩
     exact parseFileNamed_complete hl hs hne
+
+theorem parseFileNamed_grammar {filename source f} :
+    parseFileNamed filename source = .ok f ↔ f.filename = filename ∧ f.source = source ∧ f.decls ≠ [] ∧
+      ∃ ts, tokenize filename source = .ok ts ∧ Series Eq (ProgramItem ts) 0 f.decls (ts.size-1) := by
+  constructor
+  · intro h
+    obtain ⟨hn,hs,hne,_,_,hl,hp⟩ := parseFileNamed_output h
+    exact ⟨hn,hs,hne,_,hl,(program_sound (tokenize_stream hl) hp).2.2⟩
+  · rintro ⟨rfl,rfl,hne,_,hl,hg⟩
+    exact parseFileNamed_complete hl hg hne
+
+theorem parseFileNamed_error_iff {filename source} (hl : tokenize filename source = .ok ts) :
+    (∃ d, parseFileNamed filename source = .error d) ↔
+      ¬ ∃ ds, ds ≠ [] ∧ Series Eq (ProgramItem ts) 0 ds (ts.size-1) := by
+  constructor
+  · rintro ⟨_,he⟩ ⟨_,hn,hs⟩
+    rw [parseFileNamed_complete hl hs hn] at he
+    cases he
+  · intro hn
+    cases h : parseFileNamed filename source with
+    | error d => exact ⟨d,rfl⟩
+    | ok f => exact (hn ⟨_,((parseFileNamed_iff hl).mp h).2.2⟩).elim
 
 end Silmaril.Proofs.Logic.Lem.Surface.Parser

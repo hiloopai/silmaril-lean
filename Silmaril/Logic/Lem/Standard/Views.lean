@@ -105,6 +105,11 @@ def Prepared.syntaxRules :=
   (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl).union
     (Sugar.Adapter.standardRules t p.sets p.sugar) rfl
 
+def Prepared.casePart {r} (i : Component p.syntaxRules r p.types) :
+    Component (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl) r p.types :=
+  (Component.left (a := p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl)
+    (b := Sugar.Adapter.standardRules t p.sets p.sugar) rfl).trans i
+
 /-- Compose the symbol maps without evaluating the interpretation of the
 quantifier. The reduct equation is needed only in the proof. -/
 def fullThrough {D : TypeModel} {F G} {M : @Model D F} {N : @Model D G}
@@ -119,7 +124,7 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
     (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
   let eq₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
   let eq₂ : (p.viewRules.union _ eq₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
-  let casesPart := (Component.left eq₂).trans i
+  let casesPart := p.casePart i
   let collections := (Component.right eq₂).trans i
   let owner := (Component.left eq₁).trans casesPart
   let patterns := Pattern.Linker.hooksWith ((Component.right eq₁).trans casesPart) (views owner)

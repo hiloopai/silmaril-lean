@@ -73,14 +73,41 @@ private def annotated : Sources := [
   ("base.lem", "module Product = struct
     let choose (f : 'z -> bool) (x : 'z) (y : 'a) (n : 'a) : 'a =
       let keep (v : 'a) = v in if f x then keep y else n
+    val triple : bool -> list bool -> bool -> bool * list bool * bool
     let triple x y z = (x,y,z)
     val consume : bool * list bool * bool -> bool
     let consume xs = true
     end")]
 
+-- The carrier alone cannot witness the grouping of the unsigned export.
+#guard fails (annotated.map fun (file, text) => (file, text.replace
+  "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")) "unknown source tuple grouping"
+
+private def grouped (client : String) : Sources := [
+  ("client.lem", "import Middle module P = Middle.M " ++ client),
+  ("middle.lem", "import Base module M = Base.Inner"),
+  ("base.lem", "module Inner = struct
+    val x [`copy`] : bool * bool * bool let x = (true,false,true)
+    val y : bool * (bool * bool) let y = (true,(false,true))
+    val use : bool -> bool * bool * bool -> bool let use b p = b
+    val take : bool * (bool * bool) -> bool let take p = true
+    val give : bool -> bool * (bool * bool) let give b = (b,(b,b))
+    end")]
+
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (grouped "val keep : bool * bool * bool -> bool * bool * bool
+    let keep p = let z = p in if true then z else P.copy
+    let id a = a
+    val relay : bool * bool * bool -> bool * bool * bool
+    let relay = id
+    assert given : P.use true (relay P.x)
+    assert poly : P.take (id P.y)
+    assert forwarded : P.use true (keep P.copy)
+    assert shadowed : let copy = P.y in P.use (P.take copy) P.copy",
+    [(["Client", "given"], true), (["Client", "poly"], true),
+      (["Client", "forwarded"], true), (["Client", "shadowed"], true)]),
   (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
     (["Client", "product"], true), (["Client", "shadow"], false)]),
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
@@ -180,6 +207,25 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (grouped "let id x = x val bad : bool * bool * bool -> bool * (bool * bool) let bad = id", "tuple grouping"),
+  (grouped "let first x y = if true then x else y
+    val bad : bool * bool * bool let bad = first P.copy P.y", "tuple grouping"),
+  (grouped "let id x = x let bad = ((id P.y) : bool * bool * bool)", "tuple grouping"),
+  (grouped "let inferred = P.y let bad = (inferred : bool * bool * bool)", "tuple grouping"),
+  (grouped "let inferred = P.y val bad : bool * bool * bool let bad = inferred", "tuple grouping"),
+  (grouped "let id x = x val z : bool -> bool * bool * bool let z b = id P.y", "tuple grouping"),
+  (grouped "let z = ([P.copy; P.y] : list (bool * bool * bool))", "tuple grouping"),
+  (grouped "val z : bool * (bool * bool) let z = P.copy", "tuple grouping"),
+  (grouped "let z = (P.y : bool * bool * bool)", "tuple grouping"),
+  (grouped "assert bad : P.use true P.y", "tuple grouping"),
+  (grouped "let bad = P.use true (P.give false)", "tuple grouping"),
+  (grouped "val bad : bool * bool * bool -> bool
+      let bad (p : bool * (bool * bool)) = true", "tuple grouping"),
+  (grouped "val bad : bool * bool * bool -> bool
+      let bad p = let p = P.y in P.use true p", "tuple grouping"),
+  (grouped "val z : list (bool * bool * bool) let z = [P.y]", "tuple grouping"),
+  (grouped "val z : bool * (bool * bool * bool) let z = (true,P.y)", "tuple grouping"),
+  (grouped "let bad = if true then P.y else P.copy", "tuple grouping"),
   (one "let k (x:'a) (y:'b) = (x : 'b)", "type mismatch"),
   (one "let k (x:'a) = if x then true else false", "type mismatch"),
   (one "let k = let xs = ([] : list 'a) in true", "ambiguous annotation"),

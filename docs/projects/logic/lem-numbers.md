@@ -185,8 +185,13 @@ The replay also proves the signed formulas for the generated
 [HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
 [Isabelle](../../../tests/lem/library/numbers/NumberLaws.thy)
 functions on all strings. HOL4's `UNHEX` has the ASCII ranges
-in `unhex`. Isabelle's `integerOfChar` uses 48–57 and the single
-failure case. The helper on reversed input is a left fold.
+in `unhex`. Both kernels prove the 48–57 range and single failure
+case of `integerOfChar`. The helper on reversed input is a left
+fold. HOL4's `digits` proves that this fold gives the same integer
+as `toNum` on every decimal magnitude. Its `disagreement` proves
+that exchanging the two paths changes the result on `"f?A1"`,
+even though the helper and the selected parser live in the same
+generated theory.
 `Extra.malformed` proves that **no** failure value can make the two
 formulas agree on `"f?A1"`. Both native provers check this example
 on their generated definitions. The HOL4 residues of `f` and `?`
@@ -301,8 +306,10 @@ exactly for odd exponents. The proof splits the exponent into
 The [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
 also show that this algorithm computes powers in every multiplicative
 monoid. Both backends give the same modular word formula as Lean.
-The native proofs cover the ordinary recursive functions whose source
-bodies the Lean linker cannot yet elaborate.
+The [Lean source rule](lem-recursion.md#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
+also checks the ordinary `gen_pow_aux` body, preserving the multiplication
+order even for operations without algebraic laws. The two signed
+power bodies still lack Lean source admission.
 
 ## Printer sites and absent operations
 
@@ -387,28 +394,36 @@ the ten-file bundle, loads the complete Bool and Basic_classes files
 and checks Num with `Standard.linkFiles`, which includes the
 [adjacent inline override policy](lem-directives.md#an-unavailable-inline-default).
 The [test driver](../../../tests/lem/library/numbers/Link.lean) omits
-the three recursive powers, their dependent functions, instances,
-directives and tests. Isabelle's two primitive word powers stay in.
+only the two signed recursive powers, their dependent functions,
+instances, directives and tests.
 
 | Target | Original Num nodes | Closed Num assertions | Primitive schemes |
 | --- | --- | --- | --- |
-| HOL4 | 1383/1428 | 357/367 | 111 |
-| Isabelle | 1395/1428 | 359/367 | 109 |
+| HOL4 | 1400/1428 | 359/367 | 111 |
+| Isabelle | 1400/1428 | 359/367 | 109 |
 
-Append `--powers` followed by one or more of the names below to restore
-those groups at their original spans. Selecting all three uses every
-Num declaration. The driver reports the first failure separately on
-each target and exits with a failure if either link fails.
+Use `--focus` for a shorter check of the original numerical prelude
+and downstream power assertions. Both modes check the polymorphic
+schemes of [gen_pow_aux and gen_pow][genpow] and the monomorphic
+word powers. HOL4 must retain the ordinary word definitions.
+Isabelle records two primitive power printers. The driver checks the
+source locations and publications of selected printers and automatic
+termination requests, including those for the signed groups when
+selected. A directive cannot supply a termination proof.
+
+Use `--powers` followed by the exact set of groups to keep.
+The default is `gen_pow_aux`. Selecting it and both names below
+restores every Num declaration in the default replay. The driver reports
+the first failure separately on each target and exits with a failure if
+either link fails.
 
 | Source | Signature | First unsupported expression |
 | --- | --- | --- |
-| [gen_pow_aux][genpow] | `forall 'a. ('a -> 'a -> 'a) -> 'a -> 'a -> nat -> 'a` | Line 368 matches the exponent on 0, 1 and an offset of 2. The recursive call halves it and changes both the accumulator and the base. |
-| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Line 1507 branches on zero and sign. The recursive results are multiplied or divided by the base. |
-| [realPowInteger][realpow] | `real -> integer -> real` | Line 1688 uses the same scheme at the real type. |
+| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Blocked at line 1507, which branches on zero and sign. The recursive results are multiplied or divided by the base. |
+| [realPowInteger][realpow] | `real -> integer -> real` | Blocked at line 1688, which uses the same scheme at the real type. |
 
-The measure for the last two is the natural absolute value of the
-integer exponent. All three need the actual arithmetic and comparison
-instances at their declaration sites.
+The natural absolute value of the exponent decreases in both recurrences.
+Each uses the actual arithmetic and comparison instances at its declaration site.
 
 The driver compares the entire ordered list of assertion keys and
 expression spans with the selected source. It also checks the scheme

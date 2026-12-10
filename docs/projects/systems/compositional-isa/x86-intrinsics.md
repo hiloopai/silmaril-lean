@@ -84,6 +84,33 @@ is at offset 31, 63 or 15 within the lane. `read_bits`, `read_pack` and
   `read_arith` and `flags_arith`. `ofOutcome_runOp` relates the scalar
   profile to canonical IEEE delivery off NaN results.
 
+## Portable lane correspondence
+
+Import [VecBridge.Thms](../../../../Silmaril/X86/Intrinsics/VecBridge/Thms.lean)
+to connect the register operations to [Numeric.Vec](vec.md).
+The arithmetic and integer definitions do not import this optional bridge.
+
+* `run_observe` equates the entire output with `Vec.IEEE.masked`
+  followed by `Packed.packVec` of the values and projection of the flags.
+  This holds for any lane kernel, including x86 NaN propagation.
+* `arith_portable` replaces the five scalar kernels by portable IEEE
+  vector operations with the same rounding direction. It requires
+  non-NaN delivery only on lanes that are evaluated. Canonical and
+  x86 NaNs need not agree, even when the input operands are finite.
+  Embedded rounding discards the portable flags. Upper scalar slots
+  still copy x. The remaining inactive lanes merge old or become zero.
+* `words_select` equates packed integer arithmetic with portable
+  `zipWith`, `select` and `packVec` on every bit pattern.
+
+Importing this header adds register projections to the opt-in
+`devectorize` simp set. The [examples](../../../../Silmaril/X86/Intrinsics/VecBridge/Examples.lean)
+scalarize a reindexed composition without asserting FMA equivalence.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.VecBridge.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.VecBridge.Examples
+```
+
 ## Checks
 
 ```sh
@@ -166,6 +193,34 @@ lake build --wfail +Silmaril.X86.Intrinsics.Words.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Words.Examples
 ```
 
+## Integer products and distances
+
+[Products.Defs](../../../../Silmaril/X86/Intrinsics/Products/Defs.lean)
+and [Products.Thms](../../../../Silmaril/X86/Intrinsics/Products/Thms.lean)
+group narrow lanes and apply the writemask to the wide result.
+Use two `Words` witnesses on the same image.
+
+| Register form | Entry | Elements and order |
+| --- | --- | --- |
+| PMULUDQ, PMULDQ | `mulEven` | Unsigned or signed even dwords to qword products |
+| PMADDWD | `dot` | Signed word pairs to wrapping dword, zero accumulator |
+| PMADDUBSW | `dot` | Unsigned x and signed y byte pairs to saturating signed word, zero accumulator |
+| VPDPBUSD/S, VPDPWSSD/S | `dot` | Four unsigned × signed bytes or two signed × signed words. Add to signed dword destination, saturate only for S suffix |
+| VPMADD52LUQ/HUQ | `madd52` | Add low or high 52 product bits to the full qword modulo 2⁶⁴ |
+| PSADBW, MPSADBW, VDBPSADBW | `sad`, `multiSad`, `doubleSad` | Unsigned byte distances. MPSADBW slides the first source, DBPSADBW shuffles and slides the second |
+
+PMULUDQ, PMADDWD and PSADBW use SSE2, PMADDUBSW SSSE3, PMULDQ
+and MPSADBW SSE4.1. VEX XMM/YMM use AVX/AVX2. EVEX uses F for
+dword multiplication and BW for word multiply-add and byte distances.
+The accumulating forms require AVX512_VNNI or AVX512_IFMA (plus VL
+for shorter vectors), or their respective AVX_VNNI and AVX_IFMA
+VEX extensions. Extra VNNI signedness variants are outside this table.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Products.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Products.Examples
+```
+
 ## Selection and permutation
 
 [Permute.Defs](../../../../Silmaril/X86/Intrinsics/Permute/Defs.lean)
@@ -202,4 +257,81 @@ proves lane selection, PSHUFB block confinement and the
 ```sh
 lake build --wfail +Silmaril.X86.Intrinsics.Permute.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Permute.Examples
+```
+
+## Conversions
+
+[Convert.Defs](../../../../Silmaril/X86/Intrinsics/Convert/Defs.lean)
+uses separate source and destination witnesses. Packed conversions use the
+low `min` of the two slot counts. When narrowing, choose the actual
+destination width (at least 128 for an XMM result). The tail clears even
+with merging. When widening, surplus source slots are ignored. Scalar
+FP results copy `upper` above element zero. For legacy use the old XMM
+as `upper`. For scalar GPR input or output use a single-slot `Words`
+witness of the GPR width.
+
+| Register forms | Entry |
+| --- | --- |
+| CVT between PS/PD or SS/SD, EVEX half forms, VCVT(PH2PS/PS2PH) including X variants | `fp` uses x86 NaN payload conversion |
+| CVT from SI/USI, DQ/UDQ, QQ/UQQ, W/UW | `fromInt` with explicit signedness |
+| CVT/CVTT to those integer formats | `toInt` or scalar `toInteger`. CVTT forces toward zero. Invalid returns signed minimum or unsigned maximum |
+| ROUNDPS/PD/SS/SD | `integral`. Bit 3 suppresses precision only |
+| PMOVSX/ZX and VPMOV, VPMOVS, VPMOVUS narrowing | `resize`. Signed or unsigned input, with optional saturation to the same signedness |
+| PACKSSWB/DW, PACKUSWB/DW | `packSat`. Signed inputs, signed or unsigned saturation, x then y within each 128-bit block |
+
+For VCVTPS2PH use `.supplied (Convert.direction imm supplied)` with
+separate SAE where available. Bit 2 selects the supplied setting. Bits 1–0
+otherwise select nearest-even, down, up or toward zero. Unlike ROUND,
+bit 3 is ignored here. VCVTPS2PHX uses the ordinary rounding control.
+
+SSE covers single/GPR and SSE2 double/GPR and packed DQ forms. ROUND,
+PMOVSX/ZX and PACKUSDW require SSE4.1. VEX FP conversions use AVX,
+and half/single forms require F16C. EVEX DQ integer conversions and
+half/single conversions use AVX512F. Packed QQ conversions use DQ
+except for half precision. SH/PH extensions use FP16. EVEX PACK
+requires BW. Check the opcode table for VL and narrowing variants.
+PI (MMX) and BF16 conversions are outside this table.
+
+[Convert.Thms](../../../../Silmaril/X86/Intrinsics/Convert/Thms.lean)
+proves active-value and flag projection, inactive suppression, unconditional
+tail clearing and block-local packing.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Convert.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Convert.Examples
+```
+
+## Horizontal arithmetic and reductions
+
+[Horizontal.Defs](../../../../Silmaril/X86/Intrinsics/Horizontal/Defs.lean)
+specifies the following legacy XMM and VEX register forms.
+
+| Family | Features | Entry |
+| --- | --- | --- |
+| ADDSUBPS/PD, HADDPS/PD, HSUBPS/PD | SSE3, AVX XMM/YMM | `FP.addSub`, `FP.horizontal` |
+| DPPS, DPPD | SSE4.1, AVX XMM, AVX YMM for DPPS only | `FP.dot` |
+| PHADD/PHSUB W/D/SW | SSSE3, AVX XMM, AVX2 YMM | `Words.horizontal` |
+| PHMINPOSUW | SSE4.1, AVX XMM | `Words.minPos` |
+
+ADDSUB subtracts at even indices. Horizontal operations use adjacent
+pairs, even minus odd for subtraction. Each 128-bit block places
+results from the first source before results from the second.
+SW saturates signed words. MINPOS selects the first minimum.
+
+The dot-product high nibble gates the two or four products before
+multiplication, substituting positive zero. DPPS adds products 0 and 1,
+adds 2 and 3, then adds the sums. DPPD uses only the first pair.
+Every arithmetic stage rounds separately. The low nibble gates delivery
+of the block result. A zeroed output still observes the block's accumulated
+flags. This reporting convention exposes the same union even when every
+output bit is clear. NaNs follow the scalar profile in this tree order.
+Intel leaves horizontal NaN selection implementation-dependent.
+
+[Horizontal.Thms](../../../../Silmaril/X86/Intrinsics/Horizontal/Thms.lean)
+proves pair confinement, projection and flag accumulation. Neither a
+sequential sum nor an FMA chain is substituted for the specified reduction.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Horizontal.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Horizontal.Examples
 ```

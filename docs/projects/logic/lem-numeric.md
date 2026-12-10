@@ -288,6 +288,39 @@ at the exact arguments in the typed import.
 the induced environments. Heterogeneous equality accounts for the
 transport between Core's instantiated and substituted carriers.
 
+## Whole-family denotation
+
+[Scheme.Values](../../../Silmaril/Logic/Lem/Numeric/Shallow/Defs.lean)
+is a dependent Lean function on natural assignments satisfying the
+scheme's ranges and on arbitrary environments of pointed type carriers.
+Its codomain interprets the original symbolic type. `Scheme.valuesEquiv`
+is a bijection with models of the existing family fragment. Its inverse
+assigns each specialized Core symbol the corresponding function value,
+using `Ty.denote_erase` to transport the carrier. No finite width limit,
+parametricity assumption or identification of equal erased types is involved.
+
+`Shallow.family? development path profile` resolves a public spelling,
+checking the full scheme and both arities. Use the returned
+`FamilyValue.apply ν ok δ` or `atModel hd ν ok δ` on provably equal
+carriers. The result keeps the canonical key and the original symbol
+inclusion. A qualified lookup uses the **lowered** profile with its
+dictionary prefix. [Signature.uncurry](../../../Silmaril/Logic/Lem/Numeric/Shallow/Qualified.lean)
+takes that prefix as a tuple of dictionaries in source order.
+
+| Law | What the hypotheses establish |
+| --- | --- |
+| [`Scheme.denote_compile`, `Adapter.Match.compile`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Thms.lean) | Given faithful data and vector inclusions, compiling the whole batch yields the direct symbolic function. For any checked match, compiling the call agrees with pulling the function back along **both** substitutions. The match supplies the proof that every caller assignment admits the callee. |
+| [`Numeric.published`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Standard.lean) | A standard installation job publishing a family, its original name and right side, and a public spelling resolving to its key give a checked source body and a native equation for the entire export. The two cases cover ordinary and dictionary-passing bodies. |
+| `FamilyValue.imported`, `qualified`, `constructor`, `later` | Exact ordered imports agree with evaluation of the function. Qualified realizations agree after supplying arbitrary dictionaries. A published sized constructor agrees with its datatype interpretation. Conservative continuation preserves the whole function at the same key. |
+| [`Scheme.hol4_compile`, `isabelle_compile`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Targets.lean) | Reading fresh HOL4 definitions or decoding the extended Isabelle table gives the same function under the same primitive hypotheses. |
+| `Family.hol4_equations_iff`, `isabelle_equations_iff` | In the induced models, the comparisons of the named symbols with a compiled body hold at **all** admitted sizes iff the native functions are equal. Each comparison links both sides in a shared layout. |
+
+These target statements use the internal HOL4 vocabulary and Isabelle/HOL
+translation. The infinite quantification is in Lean. There is no single
+foreign dependent type, generated infinite file or external prover run.
+Equations for a finite list of sizes do not suffice for the converse
+implication on an infinite domain.
+
 ## Class constraints on symbolic families
 
 ```lem
@@ -446,6 +479,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Matrix
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Matrix
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 python3 -B tests/lem/numeric.py
 ```
@@ -458,13 +493,18 @@ together. They cover imports, shadowing, target selection, hidden sizes,
 aliases and uses of a single family at several widths. A
 [kernel theorem](../../../Silmaril/Logic/Lem/Numeric/Adapter/Examples.lean)
 computes a named assertion from parsed slice and index syntax.
-The [Matrix regression](../../../Silmaril/Logic/Lem/Numeric/Adapter/Standard/Tests.lean)
+The [Matrix development](../../../Silmaril/Logic/Lem/Numeric/Shallow/Matrix.lean)
 certifies the parse, the successful standard link and the exact profile
 of `Matrix.cell` on both target selections. For arbitrary natural
 arguments `[s, w, i, j]` and Core element type `a`, the explicit import
 succeeds exactly when `i < w`, `j < s` and the requested type is
-`vector a (s*w) -> a`. This theorem characterizes admission. The
-positional laws above describe evaluation.
+`vector a (s*w) -> a`. `Matrix.value` proves that the entire function
+returns `xs[s*i+j]` for arbitrary carriers and inputs. `Matrix.imported`
+gives the same equation for any typed client. The kernel identifies the
+actual final world with the specified batch. The realization law then
+handles the type-model transport. `Matrix.hol4` and `Matrix.isabelle`
+compare that export with a compiled row slice followed by a column
+access, under the same bounds and with no free correctness premises.
 
 The optional [replay](../../../tests/lem/numeric.py) checks the binding text,
 compares 27 typing decisions with Lem's identity backend, checks its

@@ -159,18 +159,42 @@ the x86 denormal-operand status bit or traps, implement a decoder,
 select hardware, or establish a performance claim. No packed
 subtraction, multiplication, division or square root is claimed.
 
+### Portable lane expression
+
+[Definitions](../../../../Silmaril/X86/Intrinsics/Interval/Vec/Defs.lean) ·
+[Equivalence](../../../../Silmaril/X86/Intrinsics/Interval/Vec/Thms.lean) ·
+[Checks](../../../../Silmaril/X86/Intrinsics/Interval/Vec/Examples.lean)
+
+Import `Silmaril.X86.Intrinsics.Interval.Vec.Thms` to express the same
+finite sum as `Vec.IEEE.add` on reflected endpoint tuples.
+`arith_eq_upward` identifies the complete XMM image packed with
+`Packed.packVec` and the five flags of **each** lane. All slots are
+active, rounding is supplied upward and flags are unsuppressed.
+Finiteness of all four source endpoints rules out NaN delivery. The
+sum may overflow. The caller assumptions of `checked` still apply.
+
+`simp only [devectorize]` reduces a lane of `upward` to the IEEE
+addition selected by its slot. `upward_eq_scalar` decodes the image,
+unions the flags and recovers the two directed scalar sums. The
+binary32 example checks that adding [0, minSubnormal] to [−1, 1]
+raises inexact only in the three upper slots. The binary64 example
+checks the stored positive zero on cancellation. Both compare the
+entire 128-bit word. The numeric core and the base interval addition
+headers remain independent of the portable tuple API.
+
 ## Check
 
 ```bash
 lake build --wfail +Silmaril.Numeric.Interval.{Thms,Examples,Arithmetic.Thms,Arithmetic.Examples}
 lake build --wfail +Silmaril.Numeric.Interval.Storage.{Thms,Examples}
-lake build --wfail +Silmaril.X86.Intrinsics.Interval.{Thms,Examples}
+lake build --wfail +Silmaril.X86.Intrinsics.Interval.{Thms,Examples,Vec.Thms,Vec.Examples}
 for m in Silmaril.Numeric.Interval.{Defs,Thms,Examples,Arithmetic.{Defs,Thms,Examples}} \
          Silmaril.Numeric.Interval.Storage.{Defs,Thms,Examples} \
          Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary},Reflection,Storage} \
          Silmaril.Numeric.Interval.Reflection.Thms \
          Silmaril.X86.Intrinsics.Interval.{Defs,Thms,Examples} \
-         Silmaril.Proofs.X86.Intrinsics.Interval.Add; do
+         Silmaril.X86.Intrinsics.Interval.Vec.{Defs,Thms,Examples} \
+         Silmaril.Proofs.X86.Intrinsics.Interval.{Add,Vec}; do
   SILMARIL_REPLAY_MODULE=$m lake env lean tools/compiler-explorer/Replay.lean || exit 1
 done
 ```

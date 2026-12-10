@@ -332,8 +332,8 @@ The first four groups of
 [`basic_type.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L3-L13)
 exercise mixed parameters and nested applications. The other two check
 the name sections of `t5` and `t6` on accepting and rejecting names.
-Changing just the pattern to an unsupported character class produces a
-diagnostic at the original type name. The last two groups
+The replay also accepts `[a-c]`. Adjacent classes such as `[a-c][0-9]`
+fall outside the admitted grammar and produce a diagnostic at the original type name. The last two groups
 of [the Coq fixture](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem)
 and 23 upstream negative snippets must produce the expected diagnostics.
 These are regression checks on the type projection in supplied environments.
