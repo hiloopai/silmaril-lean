@@ -22,6 +22,27 @@ theorem Extension.lookup (f : Extension w v) {k : Key} {c : Entry w.frag}
     (h : w.lookup k = some c) : v.lookup k = some (c.map f.hom) :=
   Proofs.lookup f k c h
 
+/-- Partial inverse for canonical identities. Fresh primitive batches
+have no computable inverse in general, so omit their new slots. -/
+abbrev World.Identities (w : World) :=
+  ∀ s (c : w.frag.Const s), Option {k : Key // w.lookup k = some ⟨s, c⟩}
+
+def Extension.moveKey (e : Extension w v) (ids : w.Identities) (s : Scheme) (c : w.frag.Const s) :
+    Option {k : Key // v.lookup k = some ⟨s, e.hom s c⟩} :=
+  (ids s c).map fun ⟨k, h⟩ => ⟨k, e.lookup h⟩
+
+def Extension.trackKeys {w v : World} : Extension w v → w.Identities → v.Identities
+  | .id _, ids => ids
+  | .comp f g, ids => g.trackKeys (f.trackKeys ids)
+  | .add w k s t fresh, ids =>
+      fun
+      | _, .inl c => (Extension.add w k s t fresh).moveKey ids _ c
+      | _, .inr .fresh => some ⟨k, by simp [World.extend]⟩
+  | .install w p h, ids =>
+      fun
+      | _, .inl c => (Extension.install w p h).moveKey ids _ c
+      | _, .inr _ => none
+
 theorem Extension.reduct (f : Extension w v) :
     @Model.reduct D _ _ f.hom (@v.model D) = @w.model D := @Proofs.reduct _ _ D f
 
@@ -47,6 +68,19 @@ theorem Claim.value_origin (c : Claim v) :
   simp only [Claim.value, Claim.term, Term.value, Term.eval_map, Extension.reduct]
   rfl
 
+theorem Claim.run_at (c : Claim v) (h : v.types = D) :
+    c.run = @Term.value _ D _ _ (v.runtimeAt h) c.term Fin.elim0 := by cases h; rfl
+
+theorem Claim.run_origin (c : Claim v) :
+    c.run = @Term.value _ c.origin.types _ _ c.origin.runtime c.checked.term Fin.elim0 := by
+  rw [c.run_at c.extension.types_eq]
+  simp only [Claim.term, Term.value, Term.eval_map, Extension.runtime_reduct]
+  rfl
+
+theorem Claim.run_map (f : Extension w v) (c : Claim w) : (c.map f).run = c.run := by
+  rw [Claim.run_origin, Claim.run_origin]
+  rfl
+
 theorem Claim.value_map (f : Extension w v) (c : Claim w) :
     @Claim.value _ D (c.map f) = @Claim.value _ D c := by
   rw [Claim.value_origin, Claim.value_origin]
@@ -63,6 +97,36 @@ theorem mem_startScope_iff {reg : Registry} {f : Surface.File} {name x : String}
         (x = p.root.val ∨ x ∈ i.requires) :=
   Proofs.visible_files
 
+variable {reg : Registry}
+
+theorem Build.ordered (b : Build t reg w inputs) :
+    inputs.Perm b.order ∧ Ordered (reg.map Prod.fst) b.order := ⟨b.perm, Proofs.ordered b.files⟩
+
+theorem DevelopmentWith.key_injective {r} (b : DevelopmentWith r D inputs)
+    {x y : Key} {c : Entry b.world.frag}
+    (hx : b.world.lookup x = some c) (hy : b.world.lookup y = some c) : x = y :=
+  Proofs.keys b.files.extension (fun _ => rfl) hx hy
+
+theorem Build.installed (b : Build t reg w inputs) {s d p}
+    (h : Job.install s d p ∈ b.files.jobs) : Installed b.world s d p := Proofs.installs b.files h
+
+/-- Active declarations from extension-only families reach a justified installation. -/
+theorem Build.adapted (b : Build t reg w inputs) {k d} (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) : Adapted b.world k d :=
+  Proofs.source_adapter b h on needs
+
+/-- A signature is either checked in scope and discharged at its exact scheme
+or receives a derivation from the selected declaration policy. -/
+theorem Build.specified (b : Build t reg w inputs) {k n ascii ty}
+    (h : InSources inputs k (.spec n ascii ty)) :
+    (∃ ns sig c, SpecifiesIn ns ty sig ∧ b.world.lookup (k ++ [n.val]) = some ⟨sig.scheme, c⟩) ∨
+      Adapted b.world k (.spec n ascii ty) := Proofs.scoped_spec b h
+
+theorem Build.defined (b : Build t reg w inputs) {k ts binding}
+    (h : InSources inputs k (.value (.plain ts binding))) (ht : selected t ts = true) :
+    (∃ n e ns spec, bindingRhs binding = some (n, e) ∧ Defines b.world (k ++ [n.val]) ns spec e) ∨
+      Adapted b.world k (.value (.plain ts binding)) := Proofs.scoped_value b h ht
+
 /-- Every dependency precedes its user. Module names are distinct. -/
 theorem Development.ordered (b : Development t inputs) :
     inputs.Perm b.order ∧ Ordered [] b.order := ⟨b.perm, Proofs.ordered b.files⟩
@@ -71,15 +135,23 @@ theorem Development.ordered (b : Development t inputs) :
 instead resolve to the same canonical key. -/
 theorem Development.key_injective (b : Development t inputs) {x y : Key} {c : Entry b.world.frag}
     (hx : b.world.lookup x = some c) (hy : b.world.lookup y = some c) : x = y :=
-  Proofs.keys b.files.extension hx hy
+  Proofs.keys b.files.extension (fun _ => rfl) hx hy
 
 /-- Every definition obligation has its required type, correct lowering and
 the same denotation after all files have been linked. -/
+theorem Build.defines (b : Build t reg w inputs) {k : Key} {spec : Option Signature}
+    {rhs : Surface.Expr} (h : Job.definition k ns spec rhs ∈ b.files.jobs) :
+    Defines b.world k ns spec rhs := Proofs.definitions b.files h
+
 theorem Development.defines (b : Development t inputs) {k : Key} {spec : Option Signature}
     {rhs : Surface.Expr} (h : Job.definition k ns spec rhs ∈ b.files.jobs) :
     Defines b.world k ns spec rhs := Proofs.definitions b.files h
 
 /-- The exact list of claims, including labels, kinds, bodies, order and scope. -/
+theorem Build.claims_eq (b : Build t reg w inputs) :
+    b.claims.map Claim.job = b.files.jobs.filter Job.isClaim :=
+  Proofs.claims b.files
+
 theorem Development.claims_eq (b : Development t inputs) :
     b.claims.map Claim.job = b.files.jobs.filter Job.isClaim :=
   Proofs.claims b.files
@@ -97,12 +169,23 @@ theorem Development.defined (b : Development t inputs) {k ts binding}
   Proofs.source_value b h ht
 
 /-- A selected source claim reaches the final fragment with its body intact. -/
+theorem Build.claimed (b : Build t reg w inputs) {k kind ts n e}
+    (h : InSources inputs k (.claim kind ts n e)) (ht : selected t (claimTargets kind ts) = true) :
+    ∃ c ∈ b.claims, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
+  Proofs.source_claim b h ht
+
 theorem Development.claimed (b : Development t inputs) {k kind ts n e}
     (h : InSources inputs k (.claim kind ts n e)) (ht : selected t (claimTargets kind ts) = true) :
     ∃ c ∈ b.claims, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
   Proofs.source_claim b h ht
 
 /-- Conversely, every linked claim comes from an active source declaration. -/
+theorem Build.claim_origin (b : Build t reg w inputs) {c : Claim b.world}
+    (h : c ∈ b.claims) :
+    ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
+      c.key = path ++ [n.val] ∧ selected t (claimTargets c.kind ts) = true :=
+  Proofs.claim_origin b h
+
 theorem Development.claim_origin (b : Development t inputs) {c : Claim b.world}
     (h : c ∈ b.claims) :
     ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
@@ -132,6 +215,13 @@ theorem Certificate.sound (proof : Certificate premises q)
     (h : ∀ c ∈ premises, @Claim.value _ D c = true) : @Claim.value _ D q = true := by
   let _ := D
   apply ToHOL.sound proof v.model Fin.elim0 (fun i => i.elim0)
+  exact List.forall_mem_map.mpr h
+
+/-- Internal HOL transfer in the designated runtime, including adapter symbols. -/
+theorem Certificate.run_sound (proof : Certificate premises q)
+    (h : ∀ c ∈ premises, c.run = true) : q.run = true := by
+  let _ := v.types
+  apply ToHOL.sound proof v.runtime Fin.elim0 (fun i => i.elim0)
   exact List.forall_mem_map.mpr h
 
 end Silmaril.Logic.Lem.Elaboration

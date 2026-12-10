@@ -14,17 +14,12 @@ variable {w v : World}
 /-- Transport a canonical identity through a linker extension. -/
 def move (e : Extension w v) (ids : Identities w) (s : Core.Scheme) (c : w.frag.Const s) :
     Option {k : Key // v.lookup k = some ⟨s, e.hom s c⟩} :=
-  (ids s c).map fun ⟨k, h⟩ => ⟨k, e.lookup h⟩
+  e.moveKey ids s c
 
-/-- Inspect the linker's actual addition history. Distinct canonical
-identities remain separate even after shadowing, opening and re-export. -/
-def track {w v : World} : Extension w v → Identities w → Identities v
-  | .id _, ids => ids
-  | .comp f g, ids => track g (track f ids)
-  | .add w k s t fresh, ids =>
-      fun
-      | _, .inl c => move (.add w k s t fresh) ids _ c
-      | _, .inr .fresh => some ⟨k, by simp [World.extend]⟩
+/-- Use the linker's canonical identity history, including its handling
+of primitive slots without an inverse name map. -/
+def track {w v : World} (e : Extension w v) : Identities w → Identities v :=
+  e.trackKeys
 
 variable {O : TypeOps} {inputs : List Surface.File} (p : Plan) (B : Library O) (S : HOL4.Signature O)
 

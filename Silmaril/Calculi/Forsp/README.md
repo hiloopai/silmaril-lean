@@ -111,6 +111,12 @@ The proofs relate the Lean interpreters to the Lean specification.
 [Checks](Checks.lean) also contains reader-level cases for finite
 comparison with C.
 
+For programs that observe spine identity, the optional
+[sharing profile](Sharing/README.md) preserves the identities of exposed
+stack and environment cells, including tails and lexical captures.
+Use `Sharing.runFile` for text input. The original entry points retain
+the fresh-snapshot behavior described above.
+
 ## Sources
 
 Anthony Bonkoski, [Forsp, a Forth+Lisp hybrid lambda calculus language](https://xorvoid.com/forsp.html)
