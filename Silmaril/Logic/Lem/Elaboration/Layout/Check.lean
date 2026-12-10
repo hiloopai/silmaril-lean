@@ -84,7 +84,9 @@ def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
         if let some result := plan t s d then
           let p ← result
           if valid : p.valid s then
-            return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid⟩
+            if names : p.matchesSpec d.val then
+              return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names⟩
+            else reject d.span "pending signature changes a source name or ASCII spelling"
           else reject d.span "conflicting or malformed adapter publication"
   action fuel t s d.span d.val
 
@@ -94,7 +96,10 @@ def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span
   | 0, _, _ => reject origin "declaration depth exhausted"
   | _+1, s, [] =>
     match h : s.pending with
-    | [] => .ok ⟨(s, []), .done h⟩
+    | [] =>
+      match hf : s.pendingFamilies with
+      | [] => .ok ⟨(s, []), .done h hf⟩
+      | (x, _) :: _ => reject origin s!"no active numeric family definition for {repr (s.key x)}"
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
   | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
     if fresh : x.val ∉ s.modules then do

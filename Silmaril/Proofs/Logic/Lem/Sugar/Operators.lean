@@ -75,9 +75,37 @@ private theorem eval_leibniz (Q : Full M) (t : Term F Γ a) (x : Val δ a) :
   exact ⟨fun h => of_decide_eq_true (h (fun z => decide (t.eval M δ ρ = z)) (by simp [z])),
     fun e f hp => e ▸ hp⟩
 
-theorem eval_singleton (Q : LogicAt M a) (t : Term F Γ a) (x : Val δ a) :
+private theorem fold_equal {α : Type} (point : α) (eq : α → α → Bool)
+    (h : ∀ x y, eq x y = true ↔ x = y) (xs ys : List α) :
+    xs.foldr (fun x k zs => if zs.isEmpty then false else
+      let p := Primitives.splitList point zs
+      if eq x p.1 then k p.2 else false) List.isEmpty ys = true ↔ xs = ys := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp
+    | cons y ys =>
+      rw [List.foldr_cons]
+      simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, show Primitives.splitList point (y :: ys) = (y, ys) from rfl]
+      by_cases hit : eq x y = true
+      · simpa only [hit, ↓reduceIte, List.cons.injEq, ← h, true_and] using ih ys
+      · simp only [hit, ↓reduceIte, Bool.false_eq_true, List.cons.injEq, ← h, false_and]
+
+private theorem eval_listEqual (P : Includes M Primitives.model)
+    (eq : Term F Γ (.arr a (setTy a))) (xs : Term F Γ (.list a))
+    (h : ∀ x y, eq.eval M δ ρ x y = true ↔ x = y) (ys : List (Val δ a)) :
+    (L.listEqual P eq xs).eval M δ ρ ys = true ↔ xs.eval M δ ρ = ys := by
+  simp only [Library.listEqual, Term.letIn, branch, Term.eval, eval_fold, Includes.eval]
+  exact fold_equal (a.denote δ).point (eq.eval M δ ρ) h (xs.eval M δ ρ) ys
+
+theorem eval_singleton (Q : EqualityAt M a) (t : Term F Γ a) (x : Val δ a) :
     (L.singleton Q t).eval M δ ρ x = true ↔ t.eval M δ ρ = x := by
   induction Q generalizing d with
+  | test op law => exact law δ ρ t x
+  | list P elem ih =>
+    exact eval_listEqual L δ ρ P (.lam (L.singleton elem (.var 0))) t
+      (fun y z => ih (ρ.push y) (.var 0) z) x
   | full Q => exact eval_leibniz L δ ρ Q t x
   | bool =>
     have eq (p q : Bool) : (p = true ↔ q = true) ↔ p = q := by cases p <;> cases q <;> decide
@@ -107,6 +135,11 @@ private theorem fold_every {α : Type} (xs : List α) (f : α → Bool) :
   | nil => simp
   | cons x xs ih => rw [List.foldr_cons, List.forall_mem_cons, ← ih]; cases f x <;> simp
 
+private theorem eval_everyList (xs : Term F Γ (.list a)) (p : Val δ a → Bool) :
+    (L.everyList xs).eval M δ ρ p = true ↔ ∀ x ∈ (show List (Val δ a) from xs.eval M δ ρ), p x = true := by
+  simp only [Library.everyList, Term.letIn, branch, Term.eval, eval_fold, Term.eval_map, L.data.agrees]
+  exact fold_every (xs.eval M δ ρ) p
+
 theorem eval_every (dom : Domain M Γ a) (p : Val δ a → Bool) :
     (dom.every L).eval M δ ρ p = true ↔ ∀ x, dom.mem δ ρ x → p x = true := by
   cases dom with
@@ -116,9 +149,9 @@ theorem eval_every (dom : Domain M Γ a) (p : Val δ a → Bool) :
     refine (eval_all_at L δ γ Q
       (fun x => (L.binary .imp).eval M δ (γ.push x) (s.eval M δ ρ x) (p x))).trans ?_
     exact forall_congr' fun x => eval_binary L δ (γ.push x) .imp _ _
-  | list xs =>
-    simp only [Domain.every, Domain.mem, Term.letIn, branch, Term.eval, eval_fold, Term.eval_map, L.data.agrees]
-    exact fold_every (xs.eval M δ ρ) p
+  | list xs => exact eval_everyList L δ ρ xs p
+  | finite ts =>
+    simp only [Domain.every, Domain.mem, eval_everyList, eval_literal, List.mem_map]
 
 theorem eval_someWhere (dom : Domain M Γ a) (p : Val δ a → Bool) :
     (dom.someWhere L).eval M δ ρ p = true ↔ ∃ x, dom.mem δ ρ x ∧ p x = true := by
@@ -134,7 +167,7 @@ theorem eval_union (dom : Domain M Γ a) (k : Term F Γ (.arr a (setTy b))) (y :
     (dom.union L k).eval M δ ρ y = true ↔ ∃ x, dom.mem δ ρ x ∧ k.eval M δ ρ x y = true := by
   exact eval_someWhere L δ ρ dom (fun x => k.eval M δ ρ x y)
 
-theorem eval_setLiteral (Q : LogicAt M a) (ts : List (Term F Γ a)) (y : Val δ a) :
+theorem eval_setLiteral (Q : EqualityAt M a) (ts : List (Term F Γ a)) (y : Val δ a) :
     (L.setLiteral Q ts).eval M δ ρ y = true ↔ ∃ t ∈ ts, t.eval M δ ρ = y := by
   simp only [Library.setLiteral, eval_union, Domain.mem, eval_literal, Term.eval]
   refine (exists_congr fun x => and_congr_right fun _ =>

@@ -31,6 +31,13 @@ theorem eval_lower {s : Core.Scheme} (hm : M.reduct ops = Data.model) (c : Symbo
     unfold Symbol.lower Symbol.meaning
     erw [eval_cast, Dictionary.project_eval M δ ρ ops hm]
     rfl
+  | inlineMethod c i alt =>
+    by_cases hp : isParam (σ (0 : Fin 1))
+    · simp only [Symbol.lower, Symbol.meaning, hp, ↓reduceIte]
+      exact eval_invoke _ alt σ ds ρ
+    · simp only [Symbol.lower, Symbol.meaning, hp, Bool.false_eq_true, ↓reduceIte]
+      erw [eval_cast, Dictionary.project_eval M δ ρ ops hm]
+      rfl
 
 theorem interpret {g : Goal n} {p : Evidence F g} {t : Term F Γ g.dict} {env : Given F Γ}
     (h : Builds env p t) (ρ : Env δ Γ) :
@@ -96,6 +103,90 @@ theorem unique {dicts : Values T δ} {t : Term (source F) Γ a} {ρ : Env δ Γ}
     obtain ⟨f, a, h₁, h₂, rfl⟩ := hx
     obtain ⟨g, b, h₃, h₄, rfl⟩ := hy
     rw [hf h₁ h₃, ha h₂ h₄]
+
+theorem retain {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a} {u : Term F Δ a}
+    {ts : List (Entry F)} (h : Translates ops rs r b t u) (hs : Retains rs ts t) :
+    Translates ops ts r b t u := by
+  induction h with
+  | var r b i => exact .var r b i
+  | bool r b v => exact .bool r b v
+  | global r b c σ xs he =>
+    refine .global r b c σ xs fun i => ?_
+    obtain ⟨p, hp, hb⟩ := he i
+    exact ⟨p, hs i p hp, hb⟩
+  | lam _ ih => exact .lam (ih hs)
+  | app _ _ hf hx => exact .app (hf hs.1) (hx hs.2)
+
+theorem retains_refl {t : Term (source F) Γ a} : Retains rs rs t := by
+  induction t with
+  | var | bool => trivial
+  | global ref => cases ref; exact fun _ _ h => h
+  | lam _ ih => exact ih
+  | app _ _ hf hx => exact ⟨hf, hx⟩
+
+section
+variable {G : Fragment} (f : Hom F G) (N : Model G) {g : Goal n} {dicts : Values T δ}
+
+private theorem build_map {g : Goal n} {p : Evidence F g} {b : Bindings Γ} {u : Term F Γ g.dict}
+    (h : Builds b.env p u) : ∃ v, Builds b.env (p.map f) v := by
+  induction h with
+  | need q ok =>
+    obtain ⟨i, hi, _⟩ := Option.map_eq_some_iff.mp ok
+    exact ⟨_, .need q (Option.map_eq_some_iff.mpr ⟨i, hi, rfl⟩)⟩
+  | use r σ eq cs xs _ ih =>
+    choose ys hy using ih
+    exact ⟨_, .use (r.map f) σ eq _ ys hy⟩
+
+theorem reinsert {ts : List (Entry G)} (ops' : Hom Data.fragment G) {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a} {u : Term F Δ a}
+    (h : Translates ops rs r b t u)
+    (hs : Retains (rs.map (Entry.map f)) ts (t.map (Symbol.map f))) :
+    ∃ v, Translates ops' ts r b (t.map (Symbol.map f)) v := by
+  induction h with
+  | var r b i => exact ⟨_, .var r b i⟩
+  | bool r b v => exact ⟨_, .bool r b v⟩
+  | lam _ ih =>
+    obtain ⟨v, hv⟩ := ih hs
+    exact ⟨.lam v, .lam hv⟩
+  | app _ _ hf hx =>
+    obtain ⟨u, hu⟩ := hf hs.1
+    obtain ⟨x, ha⟩ := hx hs.2
+    exact ⟨.app u x, .app hu ha⟩
+  | global r b c σ xs h =>
+    choose ps hp hb using h
+    have args := fun i => build_map f (hb i)
+    choose ys hy using args
+    cases c <;> refine ⟨_, .global r b _ σ ys ?_⟩ <;> intro i
+    all_goals exact ⟨(ps i).map f, hs i _ (Selected.map f (hp i)), hy i⟩
+
+theorem interpret_map (p : Evidence F g) :
+    (p.map f).interpret N δ dicts = p.interpret (N.reduct f) δ dicts := by
+  induction p with
+  | need => rfl
+  | use r σ eq xs ih =>
+    simp only [Evidence.map, Evidence.interpret]
+    erw [funext ih]
+    rfl
+
+theorem denotes_map {ts : List (Entry G)} {d} {Γ : Ctx n d} {a} {t : Term (source F) Γ a}
+    {ρ : Env δ Γ} {v : Val δ a}
+    (h : Denotes (N.reduct f) rs δ dicts t ρ v)
+    (hs : Retains (rs.map (Entry.map f)) ts (t.map (Symbol.map f))) :
+    Denotes N ts δ dicts (t.map (Symbol.map f)) ρ v := by
+  induction t with
+  | var | bool => exact h
+  | lam _ ih => exact fun x => ih (h x) hs
+  | app _ _ hf hx =>
+    obtain ⟨u, x, hu, harg, eq⟩ := h
+    exact ⟨u, x, hf hu hs.1, hx harg hs.2, eq⟩
+  | global ref =>
+    obtain ⟨_, c, σ⟩ := ref
+    obtain ⟨xs, he, eq⟩ := h
+    cases c <;> refine ⟨xs, ?_, eq⟩ <;> intro i
+    all_goals
+      obtain ⟨p, hp, hv⟩ := he i
+      exact ⟨p.map f, hs i _ (Selected.map f hp), (interpret_map f N p).trans hv⟩
+
+end
 
 variable {B : Backend F} {q : Qualified} {e : Inference.Expr (source F) 0}
 

@@ -18,7 +18,8 @@ Over `orderSig` (`zero`, `succ`, `<`) and the structure `natStructure` (ℕ):
 * Each sentence is decoded from its S-expression in the presentation `silmaril.fol.formula`
   (`irrefl_decode`, …).
 
-There is no derivation system for this logic yet, so nothing here is about derivability.
+The natural-deduction checker is in `Derivation.Thms`. For signatures with a constant,
+`Completeness.Thms` identifies its tree derivability with semantic consequence.
 -/
 
 @[expose] public section

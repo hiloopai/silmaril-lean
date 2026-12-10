@@ -37,7 +37,7 @@ local notation "V" => AtomValues.carrier (κ := κ)
 local notation "J" => typeJ (m := m)
 local notation "T" => Categorical.ofMonadicTypeModel (τ := Ty κ)
 
-local instance : LetIter.Semantics.Categorical.InstructionModel J T Φ :=
+local instance termInstructions : LetIter.Semantics.Categorical.InstructionModel J T Φ :=
   LambdaSSA.Semantics.Categorical.ofMonadicInstructionModel (τ := Ty κ) (ε := Bool) (m := m)
 
 theorem kleisli_map_of {m : Type v → Type v} [Monad m] [LawfulMonad m]

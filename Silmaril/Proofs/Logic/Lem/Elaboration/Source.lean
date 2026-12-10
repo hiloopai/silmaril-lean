@@ -55,16 +55,22 @@ private theorem source_at (b : Build t reg w inputs) (h : InSources inputs k d) 
   obtain ⟨f, hf, g⟩ := h
   exact file_at b.files rfl ⟨f, b.perm.mem_iff.mp hf, g⟩
 
-theorem source_adapter (b : Build t reg w inputs) (h : InSources inputs k d)
-    (on : active t d = true) (needs : requiresAdapter d = true) : Adapted b.world k d := by
+theorem adapter_job (b : Build t reg w inputs) (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) :
+    ∃ s span p, s.path = k ∧ p.valid s ∧ Job.install s ⟨span, d⟩ p ∈ b.files.jobs := by
   obtain ⟨s, _, _, _, _, rfl, _, block, sub⟩ := source_at b h
   cases block with
   | nest => cases needs
   | step a _ =>
     cases a with
-    | install _ _ _ valid => exact ⟨s, _, _, rfl, valid, installs b.files (sub (List.mem_cons_self ..))⟩
+    | install _ _ _ valid => exact ⟨s, _, _, rfl, valid, sub (List.mem_cons_self ..)⟩
     | inactive g => cases on.symm.trans g
     | _ => cases needs
+
+theorem source_adapter (b : Build t reg w inputs) (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) : Adapted b.world k d := by
+  obtain ⟨s, span, p, path, valid, job⟩ := adapter_job b h on needs
+  exact ⟨s, span, p, path, valid, installs b.files job⟩
 
 private theorem discharged (b : Build t reg w inputs) {sig}
     (h : Discharges mode jobs k sig) (sub : jobs ⊆ b.files.jobs) :
@@ -80,20 +86,44 @@ private theorem discharged (b : Build t reg w inputs) {sig}
     cases agree sig pending
     exact ⟨f.hom _ c, found⟩
 
-private theorem registered_files {s d p x ascii sig fs out v} (files : Files t reg w fs out v)
-    (h : Job.install s d p ∈ files.jobs) (pending : p.pending = some (x, ascii, sig)) :
-    Discharges s.adapted files.jobs (s.key x) sig := by
+private theorem following_files {s d p fs out v} (files : Files t reg w fs out v)
+    (h : Job.install s d p ∈ files.jobs) :
+    Action t s d.val (s.install p d.val) [.install s d p] ∧
+      ∃ ds u js, Layout t (s.install p d.val) ds u js ∧ js ⊆ files.jobs := by
   induction files with
   | nil => cases h
   | cons a tail ih =>
     rcases List.mem_append.mp h with h | h
-    · exact (registered a.layout h pending).widen (fun _ m => List.mem_append_left _ m)
-    · exact (ih h).widen (fun _ m => List.mem_append_right _ m)
+    · obtain ⟨act, _, _, _, g, sub⟩ := after_install a.layout h
+      exact ⟨act, _, _, _, g, fun _ m => List.mem_append_left _ (sub m)⟩
+    · obtain ⟨act, _, _, _, g, sub⟩ := ih h
+      exact ⟨act, _, _, _, g, fun _ m => List.mem_append_right _ (sub m)⟩
 
 theorem adapter_pending (b : Build t reg w inputs) {s d p x ascii sig}
     (h : Job.install s d p ∈ b.files.jobs) (pending : p.pending = some (x, ascii, sig)) :
-    ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ :=
-  discharged b (registered_files b.files h pending) (fun _ m => m)
+    ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ := by
+  obtain ⟨_, _, _, _, block, sub⟩ := following_files b.files h
+  have found : (s.install p d.val).pending.lookup x = some sig := by
+    simp [Scope.install, pending, Scope.specify]
+  have hg := discharge block found
+  exact discharged b hg sub
+
+private theorem family_discharged (b : Build t reg w inputs) {s ds u js x sig}
+    (block : Layout t s ds u js) (sub : js ⊆ b.files.jobs) (found : s.pendingFamilies.lookup x = some sig) :
+    ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile := by
+  obtain ⟨sc, _, _, mem, hx, path, hp⟩ := discharge_family block found
+  obtain ⟨_, _, f, _, provided, _⟩ := installs b.files (sub mem)
+  obtain ⟨_, a, _, hk, agrees⟩ := provided x hx
+  rw [Scope.key, path] at hk
+  exact ⟨a.map f.hom, hk, agrees sig hp⟩
+
+theorem family_pending (b : Build t reg w inputs) {s d p x ascii sig}
+    (h : Job.install s d p ∈ b.files.jobs) (pending : p.pendingFamily = some (x, ascii, sig)) :
+    ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile := by
+  obtain ⟨_, _, _, _, block, sub⟩ := following_files b.files h
+  have found : (s.install p d.val).pendingFamilies.lookup x = some sig := by
+    simp [Scope.install, pending]
+  exact family_discharged b (s := s.install p d.val) block sub found
 
 theorem scoped_spec (b : Build t reg w inputs) {n ascii ty}
     (h : InSources inputs k (.spec n ascii ty)) :
@@ -156,6 +186,96 @@ theorem source_claim (b : Build t reg w inputs) {kind ts n e} (h : InSources inp
       obtain ⟨c, hc, eq⟩ := List.mem_map.mp mem
       obtain ⟨name, _, label, body⟩ := Job.claim.inj eq
       exact ⟨c, hc, name, label, body⟩
+
+private theorem layout_install_origin {s ds u sc decl p} (block : Layout t s ds u jobs)
+    (mem : Job.install sc decl p ∈ jobs) :
+    Occurs decl.val s.path ds sc.path ∧ active t decl.val ∧ p.valid sc ∧ p.matchesSpec decl.val := by
+  induction block with
+  | done => cases mem
+  | @step _ d _ _ _ _ _ hd _ ih =>
+    rcases List.mem_append.mp mem with h | h
+    · cases d
+      cases hd with
+      | install _ on _ valid names =>
+        cases List.mem_singleton.mp h
+        exact ⟨.head, on, valid, names⟩
+      | value | claim => cases List.mem_singleton.mp h
+      | _ => cases h
+    · obtain ⟨h, rest⟩ := ih h
+      rw [path_step hd] at h
+      exact ⟨.tail h, rest⟩
+  | nest _ _ _ hb hr =>
+    rcases List.mem_append.mp mem with h | h
+    · obtain ⟨h, rest⟩ := hb h
+      exact ⟨.nest h, rest⟩
+    · obtain ⟨h, rest⟩ := hr h
+      exact ⟨.tail h, rest⟩
+
+private theorem files_install_origin {reg w fs out v s decl p} (files : Files t reg w fs out v)
+    (mem : Job.install s decl p ∈ files.jobs) :
+    InSources fs s.path decl.val ∧ active t decl.val ∧ p.valid s ∧ p.matchesSpec decl.val := by
+  induction files with
+  | nil => cases mem
+  | cons a _ ih =>
+    rcases List.mem_append.mp mem with h | h
+    · obtain ⟨h, rest⟩ := layout_install_origin a.layout h
+      exact ⟨⟨_, List.mem_cons_self .., a.name, a.named, h⟩, rest⟩
+    · obtain ⟨⟨f, hf, occ⟩, rest⟩ := ih h
+      exact ⟨⟨f, List.mem_cons_of_mem _ hf, occ⟩, rest⟩
+
+theorem install_origin (b : Build t reg w inputs) {s decl p} (mem : Job.install s decl p ∈ b.files.jobs) :
+    InSources inputs s.path decl.val ∧ active t decl.val ∧ p.valid s ∧ p.matchesSpec decl.val := by
+  obtain ⟨⟨f, hf, occ⟩, rest⟩ := files_install_origin b.files mem
+  exact ⟨⟨f, b.perm.mem_iff.mpr hf, occ⟩, rest⟩
+
+theorem pending_alias (b : Build t reg w inputs) {s d p y x}
+    (job : Job.install s d p ∈ b.files.jobs) (mem : (y, x) ∈ p.pendingAliases) :
+    (∃ sig c, s.pending.lookup x = some sig ∧ b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩) ∨
+    (∃ sig f, s.pendingFamilies.lookup x = some sig ∧
+      b.world.familyAt (s.key x) = some f ∧ sig.profile = f.profile) := by
+  have valid := (install_origin b job).2.2.1
+  have promised : s.promised x := (Bool.and_eq_true_iff.mp
+    (List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).2 _ mem)).2
+  obtain ⟨act, ds, u, js, rest, sub⟩ := following_files b.files job
+  have block : Layout t s (d :: ds) u (Job.install s d p :: js) := .step act rest
+  have all : Job.install s d p :: js ⊆ b.files.jobs := List.cons_subset.mpr ⟨job, sub⟩
+  rcases Bool.or_eq_true_iff.mp promised with h | h
+  · obtain ⟨sig, found⟩ := Option.isSome_iff_exists.mp h
+    obtain ⟨c, hc⟩ := discharged b (discharge block found) all
+    exact .inl ⟨sig, c, found, hc⟩
+  · obtain ⟨sig, found⟩ := Option.isSome_iff_exists.mp h
+    obtain ⟨f, hf, hp⟩ := family_discharged b block all found
+    exact .inr ⟨sig, f, found, hf, hp⟩
+
+theorem familySpec_origin (b : Build t reg w inputs) {ns ty} (found : b.familySpec k = some (ns, ty)) :
+    ∃ s n ascii p span sig f, InSources inputs s.path (.spec n ascii ty) ∧
+      Job.install s ⟨span, .spec n ascii ty⟩ p ∈ b.files.jobs ∧
+      s.visible = ns ∧ s.key n.val = k ∧ p.pendingFamily = some (n.val, ascii, sig) ∧
+      b.world.familyAt k = some f ∧ sig.profile = f.profile := by
+  obtain ⟨l, job, r, eq, get, _⟩ := List.findSome?_eq_some_iff.mp found
+  have mem : job ∈ b.files.jobs := by rw [eq]; simp
+  cases job with
+  | definition | claim => cases get
+  | install s d p =>
+    obtain ⟨span, d⟩ := d
+    cases d with
+    | spec n ascii scheme =>
+      cases pending : p.pendingFamily with
+      | none => simp [pending] at get
+      | some item =>
+        obtain ⟨x, y, sig⟩ := item
+        obtain ⟨occ, _, _, spelled⟩ := install_origin b mem
+        have names := (Bool.and_eq_true_iff.mp spelled).2
+        have same : x = n.val ∧ y = ascii := by simpa [pending] using names
+        rcases same with ⟨rfl, rfl⟩
+        by_cases key : s.key n.val = k
+        · simp [pending, key, guard] at get
+          obtain ⟨f, hf, hp⟩ := family_pending b mem pending
+          cases get.2
+          exact ⟨s, n, _, p, span, sig, f, occ, mem, get.1, key, pending, key ▸ hf, hp⟩
+        · simp [pending, key, guard] at get
+          cases get
+    | _ => cases get
 
 variable {ns : Namespace} {kind : Surface.ClaimKind} {e : Surface.Expr}
 

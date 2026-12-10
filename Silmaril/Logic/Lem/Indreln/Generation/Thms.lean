@@ -31,6 +31,10 @@ theorem node_iff (k : Slot B) (ρ : Env δ (clause B k).locals.types)
       ((clause B k).head.fact M δ ρ).2 = xs :=
   Proofs.node_iff M eqs k ρ sub xs
 
+theorem check_valid {i : Fin m} (v : Witness T δ B i) (xs : Args T σ δ i) :
+    check M eqs v = some xs ↔ Valid M v xs :=
+  Proofs.check_valid M eqs v xs
+
 theorem sound {i : Fin m} (w : Witness T δ B i) {xs : Args T σ δ i}
     (h : check M eqs w = some xs) : xs ∈ B.denotes M δ i :=
   Proofs.sound M eqs w h
@@ -44,5 +48,12 @@ theorem exists_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
     {i : Fin m} (xs : Args T σ δ i) :
     (∃ w : Witness T δ B i, check M eqs w = some xs) ↔ xs ∈ B.denotes M δ i :=
   ⟨fun ⟨w, hw⟩ => sound M eqs w hw, complete M eqs hc⟩
+
+/-- No decision procedure is needed to characterize the least family. -/
+theorem valid_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
+    {i : Fin m} (xs : Args T σ δ i) :
+    (∃ v : Witness T δ B i, Valid M v xs) ↔ xs ∈ B.denotes M δ i := by
+  let eqs : EqualArgs T σ δ := fun _ => Classical.typeDecidableEq _
+  simp only [← check_valid M eqs, exists_iff M eqs hc]
 
 end Silmaril.Logic.Lem.Indreln.Generation

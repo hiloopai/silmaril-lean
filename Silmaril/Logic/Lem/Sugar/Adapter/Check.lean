@@ -19,10 +19,15 @@ def check (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (
   let _ := w.types
   let _ := k.observations
   let R := p.config w.frame ns ps k
+  let ty := ty <|> literalHint w ns ps ls Γ src
   let element := match ty with
     | some (.list a) => some a
     | _ => ty.bind R.sets.element?
-  let inferred := hints w ns ps ls Γ src element
+  let inferred := match src.val with
+    | .doBlock path bs result => match R.monad? path with
+      | some m => actionHints w ns ps ls Γ m.t bs result ty
+      | none => fun _ => none
+    | _ => hints w ns ps ls Γ src element
   let hint := fun x => p.hints ns ps src x <|> inferred x
   let ⟨a, e, he⟩ ← Source.synth R (Source.linkedRecur w ns ps go) hint (locals ls Γ) src.span ty src.val
   let u := e.lower R.library

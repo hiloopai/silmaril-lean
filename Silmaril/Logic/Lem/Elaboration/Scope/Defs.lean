@@ -1,15 +1,11 @@
 module
 
-public import Silmaril.Logic.Lem.Surface.Syntax.Defs
-public import Silmaril.Logic.Lem.Core.Defs
+public import Silmaril.Logic.Lem.Elaboration.Scope.Profiles
 
 /-! # Visible and exported Lem names -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration
-
-/-- Components are separate even if an escaped identifier contains a dot. -/
-abbrev Key := List String
 
 def components (p : Surface.Path) : Key := p.root.val :: p.rest.map (·.val)
 
@@ -19,6 +15,7 @@ structure Symbols where
   types : List (String × Core.TypeCtor) := []
   constructors : List Key := []
   sources : List (Key × Surface.DeclNode) := []
+  typeBindings : List (String × Datatype.Source.Entry) := []
 
 inductive Namespace where
   | table (identity : Key) (values : List (String × Key))
@@ -44,9 +41,12 @@ def symbols : Namespace → Symbols
 /-- Leftmost lookup. Lem's environment union gives precedence to the second operand. -/
 def overlay (before incoming : Namespace) : Namespace :=
   .table before.identity (incoming.values ++ before.values) (incoming.modules ++ before.modules)
-    ⟨incoming.symbols.types ++ before.symbols.types,
-     incoming.symbols.constructors ++ before.symbols.constructors,
-     incoming.symbols.sources ++ before.symbols.sources⟩
+    {types := incoming.symbols.types ++ before.symbols.types.filter
+        (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone)
+     constructors := incoming.symbols.constructors ++ before.symbols.constructors
+     sources := incoming.symbols.sources ++ before.symbols.sources
+     typeBindings := incoming.symbols.typeBindings ++ before.symbols.typeBindings.filter
+        (fun b => (incoming.symbols.types.lookup b.1).isNone)}
 
 /-- Module paths consult only the module namespace. -/
 inductive ContainsModule : Namespace → Key → Namespace → Prop where
@@ -91,6 +91,12 @@ def typeAt (ns : Namespace) : Key → Option Core.TypeCtor
   | [] => none
   | [x] => ns.symbols.types.lookup x
   | x :: y :: xs => (ns.modules.lookup x).bind fun m => m.typeAt (y :: xs)
+
+/-- A frozen abbreviation or mixed nominal parameter profile. -/
+def typeBindingAt (ns : Namespace) : Key → Option Datatype.Source.Entry
+  | [] => none
+  | [x] => ns.symbols.typeBindings.lookup x
+  | x :: y :: xs => (ns.modules.lookup x).bind fun m => m.typeBindingAt (y :: xs)
 
 /-- Constructor lookup follows the same shadowing rules as expression lookup. -/
 def constructorAt (ns : Namespace) : Key → Option Key
@@ -144,6 +150,8 @@ structure Scope where
   inactiveNames : List String := []
   modules : List String := []
   pending : List (String × Signature) := []
+  pendingFamilies : List (String × Numeric.Source.Signature) := []
+  familySpecs : List (String × (Namespace × Surface.Scheme)) := []
   labels : List String := []
   adapted : Bool := false
   typeNames : List String := []
@@ -167,7 +175,11 @@ def leave (s : Scope) (x : String) (child : Scope) : Scope :=
 
 def available (s : Scope) (x : String) : Bool :=
   !(s.defined.contains x || s.aliases.contains x || s.inactiveNames.contains x ||
-    (s.pending.lookup x).isSome)
+    (s.pending.lookup x).isSome || (s.pendingFamilies.lookup x).isSome)
+
+/-- Forward spellings can refer only to a pending primary in this block. -/
+def promised (s : Scope) (x : String) : Bool :=
+  (s.pending.lookup x).isSome || (s.pendingFamilies.lookup x).isSome
 
 def validAlias (s : Scope) (x : String) : Option String → Bool
   | none => true
@@ -210,44 +222,79 @@ structure Publication where
   aliases : List (String × Key) := []
   pending : Option (String × Option String × Signature) := none
   typeReservations : List String := []
+  typeBindings : List (String × Datatype.Source.Entry) := []
+  families : List String := []
+  pendingFamily : Option (String × Option String × Numeric.Source.Signature) := none
+  /-- Fresh spelling and local primary. Immediate aliases still require a
+  preceding symbol or one supplied by this very job. -/
+  pendingAliases : List (String × String) := []
   deriving DecidableEq
 
 def validKey (k : Key) : Bool := !k.isEmpty && k.all (!·.isEmpty)
 
 def Publication.typeNames (p : Publication) : List String :=
-  p.types.map (·.name) ++ p.typeReservations
+  let nominal := p.types.map (·.name)
+  nominal ++ p.typeReservations ++ (p.typeBindings.map Prod.fst).filter (!nominal.contains ·)
+
+/-- A nominal profile must expand to exactly the advertised head.
+A transparent alias publishes just the binding. -/
+def Publication.validBindings (p : Publication) (s : Scope) : Bool :=
+  decide (p.typeBindings.map Prod.fst).Nodup && p.typeBindings.all fun (x, e) =>
+    let q := e.params
+    decide q.types.Nodup && decide q.lengths.Nodup &&
+    q.order.count .ty == q.types.length && q.order.count .length == q.lengths.length &&
+    (p.types.find? (·.name == x)).all (fun c =>
+      decide (q.head s.path x = c) && decide (e = q.nominal s.path x))
 
 def Publication.spellings (p : Publication) : List String :=
-  p.values ++ p.aliases.map Prod.fst ++
+  p.values ++ p.families ++ p.aliases.map Prod.fst ++ p.pendingAliases.map Prod.fst ++
+    (p.pendingFamily.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     (p.pending.toList.flatMap fun (x, ascii, _) => x :: ascii.toList)
 
 def Publication.valid (p : Publication) (s : Scope) : Bool :=
   decide p.spellings.Nodup && decide p.typeNames.Nodup &&
     (p.spellings ++ p.typeNames ++ p.metadata).all (!·.isEmpty) &&
-    p.values.all (fun x => !s.defined.contains x && !s.aliases.contains x) &&
-    p.constructors.all p.values.contains &&
+    p.validBindings s &&
+    p.values.all (fun x => !s.defined.contains x && !s.aliases.contains x && (s.pendingFamilies.lookup x).isNone) &&
+    p.families.all (fun x => !s.defined.contains x && !s.aliases.contains x && (s.pending.lookup x).isNone) &&
+    p.pendingFamily.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii &&
+      decide sig.params.types.Nodup && decide sig.params.sizes.Nodup) &&
+    p.constructors.all (p.values ++ p.families).contains &&
     p.types.all (fun c => c.modulePath == s.path) &&
     p.typeNames.all (fun x => !s.typeNames.contains x && !s.builtins.contains x &&
       !(["nat", "bool", "list"] : List String).contains x) &&
     p.subjects.all validKey && p.aliases.all (fun (x, k) => s.available x && validKey k) &&
-    p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup)
+    p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup) &&
+    p.pendingAliases.all (fun (y, x) => s.available y && validKey (s.key x) && s.promised x)
 
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
-  let subjects := (p.typeNames ++ p.values ++ p.metadata).map s.key ++ p.subjects
+  let primary := p.values ++ p.families
+  let subjects := (p.typeNames ++ primary ++ p.metadata ++
+    p.pendingFamily.toList.map Prod.fst).map s.key ++ p.subjects
   let symbols : Symbols := {
+    typeBindings := p.typeBindings
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
     sources := subjects.map fun k => (k, d)}
-  let values := p.values.map (fun x => (x, s.key x)) ++ p.aliases
+  let reserved := p.pendingFamily.toList.flatMap fun (x, ascii, _) =>
+    (x :: ascii.toList).map fun y => (y, s.key x)
+  let alts := p.pendingFamily.toList.flatMap fun e => e.2.1.toList
+  let aliases := p.aliases ++ p.pendingAliases.map fun (y, x) => (y, s.key x)
+  let values := primary.map (fun x => (x, s.key x)) ++ aliases ++ reserved
   let out := s.publish (.table [] values [] symbols)
   let out := {out with
     typeNames := p.typeNames ++ s.typeNames
-    defined := p.values ++ s.defined
-    aliases := p.aliases.map Prod.fst ++ s.aliases
+    defined := primary ++ s.defined
+    aliases := aliases.map Prod.fst ++ alts ++ s.aliases
     pending := s.pending.filter (fun e => !p.values.contains e.1)}
   let out := match p.pending with
     | none => out
     | some (x, ascii, sig) => out.specify x ascii sig
-  {out with path := s.path, adapted := s.adapted}
+  let remaining := s.pendingFamilies.filter (fun e => !p.families.contains e.1)
+  let specs := match p.pendingFamily, d with
+    | some (x, _, _), .spec _ _ ty => (x, (s.visible, ty)) :: s.familySpecs
+    | _, _ => s.familySpecs
+  {out with path := s.path, adapted := s.adapted, familySpecs := specs
+            pendingFamilies := p.pendingFamily.toList.map (fun (x, _, sig) => (x, sig)) ++ remaining}
 
 end Silmaril.Logic.Lem.Elaboration

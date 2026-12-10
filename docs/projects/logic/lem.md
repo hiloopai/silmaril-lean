@@ -138,8 +138,8 @@ On each target the standard linker checks the full [Bool][upbool] (34 jobs),
 library root stops at the module rename in [Basic_classes][basic] on line 7.
 This is a dependency failure for 26 roots. All 12 examples and the
 170 parsed negative snippets also stop in dependencies. Those failures
-do not test the invalid forms in the snippets. The Basic_classes HOL4
-import and Eq class come next. The declaration and instance
+do not test the invalid forms in the snippets. The library can record
+the HOL4 import on line 10. The declaration and instance
 checks in the related developments still need to run together on these files.
 The library inventory contains 251 / 247 candidate bodyless specifications,
 328 / 326 term representations and 35 / 14 backend imports.
@@ -168,7 +168,8 @@ their typed interfaces. These additional experiments have their own
   runtime to the generated OCaml functions with the pinned Zarith and
   string helpers and to independently computed expectations. Inputs stay
   within the machine integer range. These slices omit other declarations
-  and imports. In particular they do not test source number syntax.
+  and ordinary Lem imports. They retain the selected HOL4 and Isabelle
+  theory imports. They do not test source number syntax.
 - `failure` uses unmodified Assert_extra at two result types. The
   [HOL4 helper][hol-fail] returns `ARB`, the [Isabelle helper][isa-fail]
   declares a constant, and OCaml raises. The replay checks OCaml emission
@@ -191,18 +192,36 @@ their typed interfaces. These additional experiments have their own
 - [Adapter.installed][adapter-laws] takes a development with the standalone
   library rules and a named installation in its file jobs. It gives the
   origin and exact interpretation of the key in the final runtime.
-  `Declaration.named_after` works for library derivations under combined
-  policies. `checked_literal` recovers the [literal equations][lit]
-  for any checked scalar literal under the standalone policy, in every
-  environment. `Literal.map` and `Symbol.Realized.map` preserve these
-  facts across arbitrary linker extensions.
+  Under a combined policy, `installedIn` requires `Governed` for that
+  scope, declaration and publication. Every applicable declaration rule,
+  including those with premises, must entail the library rule there.
+  `Rules.Included` alone works in the other direction. When the library
+  derivation itself is available, use `Declaration.named_after` with
+  the extension from its result to the final world.
+- `installedSymbol` takes that same governance proof, membership of the
+  installation job for the expected publication and the canonical owner
+  and spelling. Catalog keys are provably unique. The result supplies the
+  origin and realization of that specific symbol. With a [shallow][shallow]
+  value at its scheme and key, `Symbol.shallow_eq` gives the native
+  equation at every type assignment. Use `shallow_eq_at` with the carrier
+  equality for a prepared table. The [offline examples][ex] prove that a
+  re-export and a separately linked call of `String.stringLength` compute
+  byte-list length on arbitrary inputs.
+- `checked_literal` recovers the [literal equations][lit] in every
+  environment under the library policy. `checkedLiteralIn` additionally
+  requires `GovernedLiteral` for the reserved node under a shared policy.
+  Both governance conditions compose by `union`. `Literal.map` and
+  `Symbol.Realized.map` preserve the equations across linker extensions.
 - `Symbol.hol_iff` takes realization and lookup at that key. It
   characterizes the sorted HOL value at every type instance.
   [Adapter.hol4_run_iff and Adapter.isabelle_run_iff][targets] identify
   satisfaction of a closed linked claim in the induced target models with
   its runtime Boolean result. No premise asserts the claim is true.
-- Module renames, selected library replacements and Assert_extra's
-  backend imports are retained as metadata jobs. Replacement checks use
+- Module renames, selected library replacements and the theory imports
+  in Assert_extra, Basic_classes, Num and String are retained as metadata
+  jobs. `Declaration.imports_iff` characterizes the selected open imports
+  by exact scope, target and ordered names. The published metadata adds
+  no symbols and the frame is unchanged. Replacement checks use
   the resolved key, scheme and directive operand rules. Foreign text
   supplies no evidence of a definition or of backend agreement.
 - The [initial scalar heads][initial] are unqualified. `Num.natural`,
@@ -218,6 +237,33 @@ their typed interfaces. These additional experiments have their own
   models and any HOL4 vocabulary supply. No external prover execution,
   compiler correctness or universal validity for arbitrary primitive
   interpretations follows.
+
+## Logical comparisons
+
+[Basic_classes](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L44-L66)
+uses structural equality even on functions. [Library.Basic.hooks](../../../Silmaril/Logic/Lem/Library/Basic/Defs.lean)
+takes inclusion of `Basic.rules t` and an optional full quantifier in
+the initial basis. A qualified specification at the original scheme
+selects a Leibniz equality term. The checker constructs the term from
+symbol maps without executing the quantifier. Neither infix token
+replaces the definition. The model used to interpret arbitrary predicates
+is classical. A missing quantifier is diagnosed at installation.
+
+[Basic.installed](../../../Silmaril/Logic/Lem/Library/Basic/Thms.lean)
+takes membership of the structural installation and governance of that
+publication, including rules with expression premises. It gives the
+scoped specification and the law in the final world. `Op.Realized.shallow`
+uses a typed import at that key. The [kernel replay](../../../Silmaril/Logic/Lem/Library/Basic/Tests.lean)
+checks a function-valued client on both targets with the quantifier
+abstract, then proves the re-exported equality law on `Nat → Bool`.
+
+The compiler rejects active calls to
+[`pairEqualBy`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L312-L324)
+as unbound on both targets. The adapter checks the signature and keeps
+a metadata site. It adds no prover value. The separate Core term
+`Basic.pairBy` satisfies `pairBy_law` for any two comparators. Instance
+selection and agreement of a custom comparator with equality require
+additional evidence.
 
 ## Related developments
 
@@ -246,6 +292,7 @@ their typed interfaces. These additional experiments have their own
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L907-L938
 
 [adapter]: ../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean
+[shallow]: ../../../Silmaril/Logic/Lem/Shallow/Defs.lean
 [ex]: ../../../Silmaril/Logic/Lem/Library/Adapter/Tests.lean
 [adapter-laws]: ../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean
 [equations]: ../../../Silmaril/Logic/Lem/Library/Adapter/Equations.lean

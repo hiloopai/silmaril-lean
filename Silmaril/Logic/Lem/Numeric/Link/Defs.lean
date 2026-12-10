@@ -43,14 +43,18 @@ def Global.ofEntry (e : Elaboration.Entry F) (τ : Fin e.1.arity → Ty n k) : G
 def Global.expr (g : Global F n cs) {Γ : Context n k d} : Expr F cs Γ g.type :=
   .leaf fun ν ok => let r := g.atSize ν ok; r.val.term r.property
 
+/-- Reference an admitted instance at symbolic arguments. -/
+def Family.global (p : Family F) (τ : Fin p.arity → Ty n k) (σ : Fin p.lengths → NumExpr k)
+    (ok : ∀ ν, Satisfies cs ν → Satisfies p.scheme.ranges (fun i => (σ i).eval ν)) : Global F n cs :=
+  ⟨p.scheme.body.subst τ σ, fun ν hv =>
+    ⟨⟨_, p.symbol _ (ok ν hv), fun i => (τ i).erase ν⟩, (p.scheme.body.erase_subst τ σ ν).symm⟩⟩
+
 /-- The linker supplies the scheme-preserving inclusion and both substitutions.
 Discharge *all* of the callee's ranges in the caller's numeric context. -/
 def Scheme.use? (s : Scheme m l) (f : Hom s.fragment F) (cs : List (Constraint k))
     (τ : Fin m → Ty n k) (σ : Fin l → NumExpr k) : Option (Global F n cs) :=
   if valid : (s.subst σ).ranges.all (Solver.proves cs) then
-    some ⟨s.body.subst τ σ, fun ν ok =>
-      let inst := Scheme.Instance.mk (s := s) _ (Solver.instance_sound s σ valid ν ok)
-      ⟨⟨_, f _ inst, fun i => (τ i).erase ν⟩, (s.body.erase_subst τ σ ν).symm⟩⟩
+    some (Family.global ⟨m, l, s, f⟩ τ σ (Solver.instance_sound s σ valid))
   else none
 
 end Silmaril.Logic.Lem.Numeric

@@ -41,13 +41,16 @@ def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
       return ⟨v, .install i ok rest⟩
     else if !p.providedValues s w i.world then
       reject d.span "adapter failed to supply a fresh symbol at its declared signature"
+    else if !p.providedFamilies s w i.world then
+      reject d.span "missing, conflicting or incorrectly typed numeric family"
     else reject d.span "alias has no preceding or newly published canonical value"
   | .definition k ns spec e :: jobs =>
-    match h : w.lookup k with
+    if family : (w.familyAt k).isSome then reject e.span s!"duplicate numeric family identity {repr k}"
+    else match h : w.lookup k with
     | some _ => reject e.span s!"duplicate global identity {repr k}"
     | none => (checkDefinitionWith fuel w (hooks.expression w rfl rfl) ns e spec).bind fun d => do
       let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
-      return ⟨v, .defn d.sig d.body d.agrees h rest⟩
+      return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
   | .claim _ ns _ e :: jobs =>
     (checkBodyWith fuel w (hooks.expression w rfl rfl) ns ⟨[], .bool⟩ e).bind fun t => do
       let ⟨v, rest⟩ ← compileWith fuel w hooks jobs

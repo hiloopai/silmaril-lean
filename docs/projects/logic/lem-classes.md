@@ -39,7 +39,14 @@ and [residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d
    dictionary factory. The ordinary head is a constructor applied to
    distinct variables covering all quantified parameters. The default head
    is the single variable. Explicit constraints exclude duplicates and
-   inline classes. Type aliases must already have been rejected in heads.
+   inline classes. `Source.headShape` checks the original syntax, including
+   the flat tuple restriction and nominal constructor lookup. Core encodes
+   wider tuples by right-associated products. The generated module uses
+   the full tuple arity. At use sites this representation does not
+   distinguish a flat triple from a pair with a pair on the right.
+   Ordered resolution here is over Core types. Equivalence with upstream
+   selection where those two representations have distinct instances
+   requires additional information about source tuple arity.
 2. `register` prepends the entry. It returns the previously selected
    ordinary entry for an override warning, if applicable. An old default
    does not trigger that warning. There is no specificity sort.
@@ -181,6 +188,169 @@ apply at arbitrary type assignments and supplied dictionary values.
 There is no model of unconstrained source methods in these theorems. Even
 at a single carrier two supplied dictionaries may give different answers.
 
+## Standard file linker
+
+[Hooks](../../../Silmaril/Logic/Lem/Classes/Adapter/Defs.lean) ·
+[Installation rules](../../../Silmaril/Logic/Lem/Classes/Adapter/Declaration.lean) ·
+[Theorems](../../../Silmaril/Logic/Lem/Classes/Adapter/Thms.lean) ·
+[File tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Tests.lean) ·
+[Library integration](../../../Silmaril/Logic/Lem/Classes/Adapter/Integration.lean)
+
+Use `Classes.Adapter.rules t` and `Classes.Adapter.adapter t D` at the
+target and type interpretation of the other components. The adapter works
+with `Elaboration.Adapter.combine` and `Elaboration.linkAfter`.
+`Classes.Adapter.hooks inc` takes a component with the rule inclusion and
+typed note projection. No prepass, extra primitive or class model is needed.
+
+```lean
+import Silmaril.Logic.Lem.Classes.Adapter.Defs
+import Silmaril.Logic.Lem.Elaboration.Defs
+open Silmaril.Logic.Lem
+
+def sample : Elaboration.Sources := [("sample.lem", "
+  class (Keep 'a) val keep : 'a -> 'a end
+  instance (Keep bool) let keep x = x end
+  val again : forall 'a. Keep 'a => 'a -> 'a
+  let again x = keep x
+  assert use : again true")]
+
+#eval ((Elaboration.linkSourcesWith _ Core.TypeModel.unit
+  (Classes.Adapter.adapter .ocaml Core.TypeModel.unit).hooks sample).toOption.map
+  fun b => b.development.claims.map Elaboration.Claim.run)
+-- some [true]
+```
+
+A class reserves a type name. Each active method has one Core selector
+and optional ASCII spelling of the same canonical key. If any methods
+are active, the dictionary retains all declared fields. When checking an inactive field,
+`Context.fieldScope` and `fieldView` also make inactive methods of
+visible classes available for dictionary insertion. The extra keys
+never become exported values. An instance checks each field at its
+specialized type in the preceding scope and defines a private factory.
+A constrained `val` registers the **lowered** pending signature and a
+typed note retaining the original scheme, parameter names and requirements.
+Planning uses source scopes. Installation rechecks the proposal against the
+class descriptors frozen at their declarations. A missing definition or
+a mismatch, including one caused by shadowing during planning, is an error.
+
+Abstract goals need supplied dictionaries. Rigid goals use the factories
+in the current file and reachable imports, newest registration first.
+The [reference](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3348-L3372)
+checks for an override and generates an instance module name from the
+class and type head. The adapter checks collisions with earlier instances
+and module names in the same scope. `Classes.Adapter.overrides` reads
+warnings from `inc.readNotes`. Each associates the new factory key with
+the previously selected ordinary profile. The factory itself is private.
+
+### What a successful link guarantees
+
+- `declared` covers every class, instance and explicitly constrained
+  specification in the original files, including nested modules.
+  `declaredIn` for a shared policy requires `Governed` on that node.
+  Competing direct or premise-bearing rules must imply the class rule.
+  `reachedIn` covers individual installation jobs, including value bindings.
+  `discharged` gives final lookup at the lowered type of a registered spec.
+- `Installs.read_step` says the installing component recovers the new
+  note followed by exactly its previous notes. The policy rules quantify
+  over a recovering embedding into the actual log. The concrete hooks
+  use the same component throughout. `Installed.unique` and `Reports.unique`
+  fix the symbol table and override report for a given inventory.
+- `Projections.lookup_eval`, `Defines.installed_denotes` and
+  `Constructs.installed_denotes` relate the actual symbols to their field,
+  source body or source method after any later linker extension.
+  `Expression.denotes` identifies evaluation with `Denotes` for arbitrary
+  locals. All use the standard data interpretation certified by the linker.
+  These theorems impose no algebraic law on a class.
+
+Explicit signatures and instance methods use the shared typed checker
+for source annotations. Implicit constraint generalization uses the
+annotation-free resolver. In ordinary expressions a mixed application
+can obtain an argument from another component and use its type to check
+an overloaded head. The library test exercises this path on UTF-8 strings
+at both prover targets. If a qualified body or factory needs a component such as the
+pattern or literal checker, `StepRule` uses the common linker's
+declaration premises. Each body is checked in the preceding scope
+under the declared parameters and typed private dictionary locals.
+`dictionaries` identifies a local by canonical class path and rigid
+parameter index and checks its Core type. New binders can shift its
+position. `Mixed.realizes` recovers the checked premises and shows
+that applying the installed definition, or projecting each factory
+field, gives the evaluation of the corresponding child at those
+dictionary arguments. It requires the premises certified by the
+linker, an enabled data model and any subsequent extension.
+
+To infer definitions like `pairLess`, `propose` splits tuple formals,
+uses the existing unifier and class requirements, and groups the
+resulting argument types again. For a partial application such as
+`let indirect = via (<)`, the formal list is empty. The inference-only
+`hintWorld` also exposes the schemes of ordinary names reserved by
+other components. This lets the unifier see the types of the Boolean
+operators in `pairLess` even when their uses require checked expansion
+of the target replacements from `Bool`. The shared checker checks the
+**original** syntax under that proposal. The principal and minimal
+scheme results apply to the direct resolver fragment. For the mixed
+fragment the guarantee is checking and evaluation at the proposed
+scheme. Recursive constrained declarations, mixed inactive-field
+references and constraints on symbolic lengths remain outside these rules.
+The adapter inserts dictionaries eagerly, as described below.
+
+### Classes without methods on the target
+
+The [SetType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269)
+and [MapKeyType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50)
+comparators are only available to OCaml and Coq. On HOL and Isabelle
+the adapter keeps each class identity, instance head and prerequisite.
+`active_empty` and `erased_iff` characterize exactly which class
+notes produce an empty dictionary. `Source.InstanceUsing` checks the
+complete list of named bodies against the original declaration. Its
+second lookup determines the types of the prerequisite dictionaries.
+
+[Inactive.lean](../../../Silmaril/Logic/Lem/Classes/Adapter/Inactive.lean)
+checks the original fields in a private signature. Forwarding a hidden
+method still requires the corresponding class. `InactiveFields.denotes`
+gives a unique source value for each interpretation of the private
+symbols, type assignment and set of prerequisite values, provided
+Core data is enabled. Alternatively, `Mixed.realizes` recovers each
+original field as a premise of the composed checker.
+
+The only term installed in either case abstracts the prerequisites
+and returns the Boolean tail of the empty dictionary. `installed_empty`
+proves that equation in every later world. No private name, field
+projection or interpretation of an unavailable comparison is exported.
+`checkInactive` accepts a read-only lookup of unavailable schemes.
+The file adapter currently supplies no such names.
+
+### Numeric literals
+
+The [typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L910-L920)
+adds a `Num.Numeral` constraint. The
+[transformation](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L735-L749)
+can apply `Num.fromNumeral` to the raw payload. The class hook checks
+the canonical [inline class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L33-L35),
+its visible declaration, its installed selector and the ordered
+instance evidence. Local shadowing of the spelling `fromNumeral`
+cannot redirect this lookup.
+
+For a combined policy use `(Classes.Adapter.numerals cls scalar hd).orElse hooks`.
+Both components project into the same policy at carrier model `D`.
+The equality `hd : D = Library.Scalar.types base` identifies the
+scalar payload model. For a prepared carrier table with
+`h : Library.Scalar.Realizes D`, use `base := D` and `h.eq_types.symm`.
+See [the integration tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Integration.lean)
+for an executable example. This hook uses the ordinary class policy
+and introduces no primitive or type family.
+
+Application constraints can propagate the expected result or another
+operand's type to a numeric literal. The shared checker then checks
+both original operands. No default type is guessed. Structured
+targets can use declared dictionaries to discharge prerequisites.
+A residual `Numeral 'a` is an error. `Converted.denotes` gives the
+selected evidence and proves that the emitted term applies its
+interpreted field to the exact parsed natural number, for every type
+assignment and local environment in the enabled scalar model.
+Numeric patterns, length arithmetic and backend-specific literal
+printing are outside this rule.
+
 ## Examples
 
 `Examples.runEq` accepts the parsed [Eq class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22),
@@ -216,16 +386,74 @@ For a concrete method use on each side of a later conditional default,
 the pinned OCaml output can use the default at **both** sites.
 Ending the file before the default can change the earlier result.
 
+A target-selected inline binding of an existing local method or qualified
+function installs a private, separately checked body at the original
+qualified scheme. Put the class hook before the generic replacement hook.
+Both source spellings resolve through the same canonical key. A second
+replacement on the same target is rejected. In tests with deliberately
+conflicting instance and inline bodies, pinned Lem emits the following
+choices for HOL, Isabelle and OCaml.
+
+| Use | Choice |
+| --- | --- |
+| Method at a concrete type | Project the selected instance |
+| Method at a bare parameter with an inline replacement | Call the replacement |
+| Constrained function with an inline replacement | Call the replacement |
+
+The adapter implements these choices, including the parameter test in
+`Symbol.meaning`. Checking still requires the original dictionaries.
+A new choice affects later jobs. In the pinned compiler it can also
+affect earlier jobs. In particular, a replacement of a constrained
+function changed the earlier call in the emitted OCaml program from
+false to true when comparing the prefix with the full file.
+
+For an earlier value job `Job.install s d p`, call
+`Classes.Adapter.retranslate w info s d` with the later world and
+inventory visible at the desired cutoff. This checks the original syntax
+at its original qualified scheme, using the job's lexical namespace for
+names and the supplied inventory for dictionary and replacement choices.
+The result contains a `Retranslated` certificate and satisfies
+`Defines.denotes`. It leaves installed symbols intact. Retranslation is
+local to this body. Transitive dependencies and instance factories
+already compiled in the world keep their original implementations.
+
 The caller chooses the table at translation time. To defer insertion,
 retain the typed expression over `source F`. Across a signature extension
 `f`, use `t.map (Symbol.map f)` and call `Backend.close` with the desired
 table and prefix. The new prerequisites must still be checked. Mapping a
 previously closed term by `f` preserves the factory references already
-chosen. The example installs definitions as it goes. It makes no claim
-of equivalence with every target's whole-file pass.
+chosen. For a fixed resolved term, `Translates.agree` proves equal evaluation
+of two translations in a model interpreting Core data, provided the later
+table retains the earlier selected trees at each specialized use site.
+This condition concerns just the goals occurring in the term. It excludes
+a change of resolved function or a conflicting choice at such a site.
+
+### Transport through typed imports
+
+Use `Evidence.map f` to rename factory symbols through a Core
+signature morphism. `Derivable.map_iff` and `Selected.map` show that
+ordered search preserves its choice, including the reasons for skipping
+earlier candidates. The morphism need not be injective. In a model of
+the larger signature, `Evidence.interpret_map` gives the same value
+as in the reduct.
+
+For a changed table, `Backend.reinsert` guarantees that running
+dictionary insertion again on the transported source body succeeds
+if the table retains the choices at its use sites and search decides
+those uses. `Translates.agree_map` proves equality of evaluation when
+both interpretations realize Core data.
+
+`Classes.Adapter.reinsert_after` specializes these results to the
+linker. The earlier and later tables must represent the same ordered
+canonical factory keys and profiles. Any checked extension of an
+enabled world preserves their interpretations. Given an earlier
+translation, the later world's data operations and a sufficient search
+budget, **a later translation exists** and agrees on every type and
+local environment. A changed source symbol, such as an inline
+replacement, is outside this guarantee.
 
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

@@ -80,7 +80,10 @@ def check(work, remote):
     run("make", "share_directory", cwd=src)
     run("ocamlbuild", "-use-ocamlfind", "-pkg", "yojson", "reference_directives.native",
         cwd=src / "src")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Tests",
+        "+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests",
+        "+Silmaril.Logic.Lem.Recursion.Source.Hooks",
+        "+Silmaril.Logic.Lem.Directives.Linker.Tests", "+Silmaril.Logic.Lem.Library.Adapter.Defs")
     paths = run("git", "ls-files", "*.lem", cwd=src, text=True).splitlines()
     if len(paths) != 75 or not TYPE_ERRORS | REJECTED <= set(paths):
         raise SystemExit("unexpected upstream corpus")

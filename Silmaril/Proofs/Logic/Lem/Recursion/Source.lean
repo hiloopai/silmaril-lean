@@ -24,7 +24,7 @@ private theorem revalue (q : Accepted w s bs) {ns ps ls Γ e a l}
   | global r x y z =>
     have same : q.world.lookup = q.header.declarations.lookup := by
       funext k
-      dsimp only [Accepted.world, Elaboration.World.batch, Header.declarations]
+      dsimp only [Accepted.world, Elaboration.World.batch, Header.declarations, Header.provisional]
       split <;> simp_all
     exact .global (w := q.world) r x y (by rw [same]; exact z)
   | _ => constructor <;> assumption
@@ -84,15 +84,15 @@ theorem defines {src : Binding} (hs : src ∈ bs) : q.Defines src := by
     refine .inl ⟨i, p, r, hi.symm, lk, hc, revalue q r.rhs.lowers, ?_⟩
     intro I δ old std ρ
     let _ := I
-    exact equation (M := q.group.checkedExtend q.checked old) r std
-      (q.group.checkedExtend_valid q.checked old) hc δ ρ
+    exact equation (M := q.expand old) r std
+      (q.expand_valid old) hc δ ρ
   · rw [single, List.mem_singleton] at hb
     subst t
     refine .inr ⟨i, a, e, c, hi.symm, lk, hr,
       revalue q c.nil.rhs.lowers, revalue q c.cons.rhs.lowers, ?_⟩
     intro I δ old std li xs
     let _ := I
-    exact c.equation (M := q.group.checkedExtend q.checked old) std li
-      (q.group.checkedExtend_valid q.checked old) hr δ xs
+    exact c.equation (M := q.expand old) std li
+      (q.expand_valid old) hr δ xs
 
 end Silmaril.Logic.Lem.Recursion.Source.Proofs

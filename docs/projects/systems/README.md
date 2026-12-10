@@ -15,9 +15,10 @@ Start with [Linux process semantics](process.md) for x86-64 and RISC-V, or the
 The Sail guides cover [source typing](sail/sail-source.md), [records](sail/sail-records.md),
 [kinds](sail/sail-2017-kinds.md) and [effects](sail/sail-2017-effects.md).
 
-- **[Compositional ISA](compositional-isa/README.md)** — ISA-neutral register fragments and
-  typed register layouts, with compositional simulations, instruction promotion from typed
-  footprints, and register-only x86-64 and RV64I examples.
+- **[Compositional ISA](compositional-isa/README.md)** — Typed register layouts and x86-64
+  and RV64I fragments, fixed-schema architecture categories, fetched x87 `FCHS`, finite
+  block paths and looping regions, memory request logs and finite SC-to-TSO simulations.
+  Related numeric guides cover exact values and binary floating point.
 - **x86-64 machines and processes** · [x86 machines](../../x86.md) · [x86 processes](x86.md)
   — User-mode machines (`Ext` to `Str9`, `Sse9`, `Atomic9`), function contracts, segment VCs,
   block certificates, a separation logic, the loose specification and x86 institution, static

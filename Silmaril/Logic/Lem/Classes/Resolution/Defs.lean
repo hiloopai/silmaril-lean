@@ -15,12 +15,17 @@ def isParam : Ty n → Bool
   | .param _ => true
   | _ => false
 
+def tupleParams : Ty n → Bool
+  | .prod a b => isParam a && tupleParams b
+  | t => isParam t
+
 /-- The ordinary head has one rigid constructor and only parameters below it. -/
 def flat : Ty n → Bool
   | .param _ => false
   | .bool | .nat => true
   | .list a => isParam a
-  | .arr a b | .prod a b => isParam a && isParam b
+  | .arr a b => isParam a && isParam b
+  | .prod a b => isParam a && tupleParams b
   | .named c _ ts => c.numArity == 0 && decide (∀ i, isParam (ts i))
 
 def parameters (s : Core.Scheme) : List Nat := (Inference.instantiate (n := 0) s 0).vars
@@ -80,6 +85,10 @@ inductive Evidence (F : Fragment) {n : Nat} : Goal n → Type where
   | need (p : Requirement n) : Evidence F p.goal
   | use {g} (r : Entry F) (σ : r.Args n) (eq : r.result σ = g)
       (children : ∀ i, Evidence F (r.premise σ i)) : Evidence F g
+
+def Evidence.map (f : Hom F G) : {g : Goal n} → Evidence F g → Evidence G g
+  | _, .need q => .need q
+  | _, .use r σ eq xs => .use (r.map f) σ eq fun i => (xs i).map f
 
 /-- Independent finite Horn derivability. A parameter goal remains an
 obligation, regardless of which defaults are visible. -/

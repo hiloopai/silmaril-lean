@@ -45,6 +45,15 @@ theorem node_iff (k : Slot B) (ρ : Env δ (clause B k).locals.types)
   intro _
   exact and_congr Iff.rfl ⟨Option.some.inj, congrArg some⟩
 
+theorem check_valid {i : Fin m} (v : Witness T δ B i) (xs : Args T σ δ i) :
+    check M eqs v = some xs ↔ Valid M v xs := by
+  induction v with
+  | node k ρ sub ih =>
+    rw [node_iff, Valid]
+    simp only [← rule_iff]
+    exact and_congr ⟨fun h => ⟨h, fun _ => Set.mem_univ _⟩, And.left⟩
+      (and_congr (forall_congr' fun j => ih j _) Iff.rfl)
+
 theorem sound {i : Fin m} (w : Witness T δ B i) {xs : Args T σ δ i}
     (h : check M eqs w = some xs) : xs ∈ B.denotes M δ i := by
   induction w with

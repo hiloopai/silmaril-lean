@@ -28,14 +28,23 @@ private theorem resolved {t : Ty 1} {r b : Entry F} (h : monadInfo t r b = some 
 
 theorem exports {p : Profile} {f : Frame} {ns : Namespace}
     {path : Surface.Path} {info : MonadInfo f.frag}
-    (h : p.resolveMonad f ns path = some info) : Exports p f ns path info := by
+    (h : p.resolveMonad f ns path = some info) : Exports f ns path info := by
   simp only [Profile.resolveMonad, bind, Option.bind_eq_some_iff] at h
-  obtain ⟨md, _, c, hc, _, ha, t, ht, r, hr, u, hu, b, hb, v, hv, ok⟩ := h
-  obtain ⟨rfl, rfl, rfl⟩ := resolved ok
-  have ar : c.arity = 1 ∧ c.numArity = 0 := by
-    by_contra bad
-    simp [guard, bad] at ha
-  exact ⟨md.val, c, r, b, md.property, hc, ar.1, ar.2, ht, hr, hu, hb, hv⟩
+  obtain ⟨md, _, t, _, r, hr, u, hu, b, hb, v, hv, ok⟩ := h
+  obtain ⟨ht, rfl, rfl⟩ := resolved ok
+  exact ⟨md.val, r, b, md.property, ht ▸ t.property, hr, hu, hb, hv⟩
+
+theorem fromDo {p : Profile} {f : Frame} {ns : Namespace} {ps : List String}
+    {k : Kit f p.views} {C : Child f.frag ps.length} {l : Locals ps.length} {a : Ty ps.length}
+    {e : @Expr f.types k.observations _ _ f.runtime l a}
+    {path : Surface.Path} {bs : List (Surface.Pattern × Surface.Expr)} {r : Surface.Expr}
+    (h : From (O := k.observations) (p.config f ns ps k) C l (.doBlock path bs r) e) :
+    ∃ m b, Exports f ns path m ∧ ∃ eq : a = applyT m.t b,
+      DoOf (O := k.observations) (p.config f ns ps k) C m b r l bs (eq ▸ e) := by
+  cases h with
+  | neg op _ => cases op
+  | binary op _ _ => cases op
+  | action hm hs => exact ⟨_, _, exports hm, rfl, hs⟩
 
 theorem locals_context {n : Nat} (ls : List String) (Γ : Ctx n ls.length) :
     context (locals ls Γ) = ⟨ls.length, Γ⟩ := by
@@ -96,6 +105,7 @@ private theorem range {b : Binder} {d : Domain M l.ctx a} {p : Pat M a}
   | name => exact noneNeeded fun _ => .name
   | list x hp => exact (one x).map fun _ hx => .list hx hp
   | set x hp => exact (one x).map fun _ hx => .set hx hp
+  | finite hd xs hp => exact (items xs).map fun _ hx => .finite hd hx hp
 
 private theorem query {seen : List String} {bs : List Binder} {q : Query a}
     (h : QueryOf R (linkedChild w ns ps) l seen bs q e) :
@@ -122,6 +132,7 @@ theorem premises {node : Surface.ExprNode} (h : From R (linkedChild w ns ps) l n
     | neg op x => exact (one x).map fun _ hx => .neg op hx
     | binary op x y => exact (one x).both (one y) fun _ hx hy => .binary op hx hy
     | list xs => exact (items xs).map fun _ hx => .list hx
+    | empty => exact noneNeeded fun _ => .empty
     | set xs => exact (items xs).map fun _ hx => .set hx
     | quant nonempty q => exact (query q).map fun _ hq => .quant nonempty hq
     | collect nonempty q => exact (query q).map fun _ hq => .collect nonempty hq
@@ -170,19 +181,19 @@ theorem transport (f : Elaboration.Extension w v) {t : Term w.frag Γ a}
   · rintro ⟨y, hy, hz⟩
     exact hz.trans (congrArg _ ((graph y).mpr hy).symm)
 
-theorem origin {target : Surface.Target} {basis : (D : TypeModel) → Elaboration.Basis D}
+theorem origin {r : Elaboration.Rules} (owns : Governed p r)
     {code : Linked v.frag ps.length ls.length} (h : Elaboration.Lowers v ns ps ls Γ node a code)
-    (hr : v.rules = some {rules target p with basis}) (hs : extensionOnly node = true) :
+    (hr : v.rules = some r) (hs : extensionOnly node = true) :
     Origin p v ns ps ls Γ node a code := by
   cases h with
   | adapter _ f _ _ policy why =>
     have eq := Option.some.inj (policy.symm.trans (f.rules_eq.symm.trans hr))
     rw [eq] at why
-    exact why.elim
+    exact ((owns _ _ _ _ _ _ hs _ _).1 why).elim
   | step u f _ t cs policy why children =>
     have eq := Option.some.inj (policy.symm.trans (f.rules_eq.symm.trans hr))
     rw [eq] at why
-    exact ⟨u, f, t, cs, rfl, meaning why, children⟩
+    exact ⟨u, f, t, cs, rfl, meaning ((owns u.frame ns ps ls Γ node hs a t).2 cs why), children⟩
   | _ => cases hs
 
 end Silmaril.Logic.Lem.Sugar.Adapter.Proofs

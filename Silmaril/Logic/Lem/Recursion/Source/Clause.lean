@@ -71,13 +71,12 @@ def restricted (r : Elaboration.Rules) : Elaboration.Rules :=
 
 /-- Used only to typecheck expressions. Group values are replaced
 after termination checking. -/
-def declarations : World where
-  frag := w.frag.sum h.sig.fragment
+def provisional (w : World) (G : Fragment)
+    (lookup : Elaboration.Key → Option (Entry (w.frag.sum G))) : World where
+  frag := w.frag.sum G
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
-  lookup key := match h.lookup key with
-    | some c => some (c.map Hom.right)
-    | none => (w.lookup key).map (Entry.map Hom.left)
+  lookup := lookup
   model := fun [_] => w.model.sum (fun ty _ δ => (ty.body.denote δ).point)
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime (fun ty _ δ => (@Ty.denote _ w.types δ ty.body).point)
@@ -92,10 +91,16 @@ def declarations : World where
     let _ := w.types
     exact ⟨fun _ c => Empty.elim c, by funext _ c; exact Empty.elim c⟩
 
+def declarations : World :=
+  provisional w h.sig.fragment fun key => match h.lookup key with
+    | some c => some (c.map Hom.right)
+    | none => (w.lookup key).map (Entry.map Hom.left)
+
 end Header
 
-/-- Only the four disjoint patterns already implemented by `Rules`. -/
+/-- Exhaustive splits or one whole-input variable for a helper. -/
 inductive Pattern : Ty 0 → Type where
+  | bind {a : Ty 0} (name : String) : Pattern a
   | zero : Pattern .nat
   | succ (x : String) : Pattern .nat
   | nil {a : Ty 0} : Pattern (.list a)
@@ -106,6 +111,7 @@ namespace Pattern
 variable {a : Ty 0}
 
 inductive Reads (ns : Elaboration.Namespace) : {a : Ty 0} → Surface.PatternNode → Pattern a → Prop where
+  | bind {p : Surface.Pattern} {x a} : Elaboration.DomainIn ns [] p x a → Reads ns p.val (.bind (a := a) x)
   | zero (text) : Reads ns (.lit (.num text 0)) .zero
   | succ (x) : Reads ns (.add x 1) (.succ x.val)
   | nil {a : Ty 0} : Reads ns (.list []) (.nil (a := a))
@@ -118,17 +124,19 @@ inductive Reads (ns : Elaboration.Namespace) : {a : Ty 0} → Surface.PatternNod
 
 def locals : Pattern a → List String
   | .zero | .nil => []
-  | .succ x => [x]
+  | .bind x | .succ x => [x]
   | .cons x y => [y, x]
 
 def ctx (p : Pattern a) : Ctx 0 p.locals.length :=
   match p with
   | .zero | .nil => Fin.elim0
+  | .bind _ => one a
   | .succ _ => one .nat
   | .cons (a := t) .. => (one t).push (.list t)
 
 def term (p : Pattern a) : Term builtins p.ctx a :=
   match p with
+  | .bind _ => show Term builtins (one a) a from .var 0
   | .zero => (Data.numeral 0).map Hom.left
   | .succ _ => show Term builtins (one .nat) .nat from .app (Data.succ.map Hom.left) (.var 0)
   | .nil => (Lists.nil _).map Hom.right

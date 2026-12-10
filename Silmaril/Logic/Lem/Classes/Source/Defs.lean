@@ -107,37 +107,55 @@ structure ParsedInstance where
   valid : profile.Valid
   bodies : profile.cls.Field → Surface.Expr
 
+/-- Check source shape before tuple association or abbreviation expansion
+erases distinctions. Only the outer head may be parenthesized. -/
+def headShape (ns : Namespace) : Surface.TypeNode → Bool
+  | .paren t => headShape ns t.val
+  | .var _ => true
+  | .tuple ts => ts.length >= 2 && ts.all (fun t => t.val matches .var _)
+  | .arrow l r => (l.val matches .var _) && (r.val matches .var _)
+  | .app p ts =>
+    let k := Elaboration.components p
+    ([["bool"], ["nat"], ["list"]].contains k || (ns.typeAt k).isSome) && ts.all (fun t => t.val matches .var _)
+  | _ => false
+
 /-- A bijection by primary method name. The class, prerequisites and
 right-hand sides all come from the indicated declaration. -/
-inductive InstanceIn (ns : Namespace) (lookup : Lookup) : Surface.DeclNode → ParsedInstance → Prop where
+inductive InstanceUsing (ns : Namespace) (heads lookup : Lookup) : Surface.DeclNode → ParsedInstance → Prop where
   | mk {flag quant path arg defs c} (s : SignatureIn ns lookup ⟨quant, arg⟩) (es) (bs : c.Field → Surface.Expr)
       (valid : Profile.Valid ⟨c, s.qualified, flag⟩) :
-      lookup path = some c → Methods defs es →
+      heads path = some c → headShape ns arg.val → Methods defs es →
       (c.methods.map Prod.fst).Nodup → (es.map Prod.fst).Perm (c.methods.map Prod.fst) →
       (∀ i, es.lookup (c.methods.get i).1 = some (bs i)) →
-      InstanceIn ns lookup (.instanceDef flag quant path arg defs) ⟨s.sig.params, _, valid, bs⟩
+      InstanceUsing ns heads lookup (.instanceDef flag quant path arg defs) ⟨s.sig.params, _, valid, bs⟩
 
-def readInstanceIn (ns : Namespace) (lookup : Lookup) (fuel : Nat) (d : Surface.Decl) :
-    Check {v // InstanceIn ns lookup d.val v} :=
+def readInstanceUsing (ns : Namespace) (heads lookup : Lookup) (fuel : Nat) (d : Surface.Decl) :
+    Check {v // InstanceUsing ns heads lookup d.val v} :=
   match d with
   | ⟨span, .instanceDef flag quant path arg defs⟩ =>
-    match hc : lookup path with
+    match hc : heads path with
     | none => reject path.root.span "unknown instance class"
     | some c => do
       let s ← signatureIn ns lookup fuel ⟨quant, arg⟩
       let r : Profile := ⟨c, s.qualified, flag⟩
-      if hv : r.Valid then
+      if hv : r.Valid ∧ headShape ns arg.val then
         let ⟨es, he⟩ ← methods span defs
         if hn : (c.methods.map Prod.fst).Nodup ∧ (es.map Prod.fst).Perm (c.methods.map Prod.fst) then
           let pick := fun i : c.Field => es.lookup (c.methods.get i).1
           if h : ∀ i, (pick i).isSome then
             let bs := fun i => (pick i).get (h i)
-            return ⟨⟨s.sig.params, r, hv, bs⟩, .mk s es bs hv hc he hn.1 hn.2
+            return ⟨⟨s.sig.params, r, hv.1, bs⟩, .mk s es bs hv.1 hc hv.2 he hn.1 hn.2
               (fun i => (Option.some_get (h i)).symm)⟩
           else reject span "missing instance method"
         else reject span "instance methods must match the class exactly"
       else reject span "invalid instance head or prerequisites"
   | d => reject d.span "expected an instance declaration"
+
+/-- The two lookups coincide when all method fields are retained.
+A target may use a smaller dictionary in the constraint prefix while
+still checking the head and bindings against the original class. -/
+abbrev InstanceIn (ns : Namespace) (lookup : Lookup) := InstanceUsing ns lookup lookup
+abbrev readInstanceIn (ns : Namespace) (lookup : Lookup) := readInstanceUsing ns lookup lookup
 
 -- Entry points in the initial type namespace.
 abbrev Fields := FieldsIn (.mk [] [] [])

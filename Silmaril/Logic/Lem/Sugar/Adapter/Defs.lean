@@ -45,15 +45,16 @@ structure Kit (f : Frame) (views : ViewLaws) where
   sets : @Sets.Codec f.types _ f.runtime
   full? : Option (@Full f.types _ f.runtime) := none
 
-/-- Transparent aliases over the rigid built-ins can be read directly from
-the defining declaration. Other aliases need their declaration-time scope. -/
-def monadType (md : Namespace) (c : TypeCtor) : Option (Ty 1) := do
-  if let some (.types ds) := md.symbols.sources.lookup (c.modulePath ++ [c.name]) then
-    let d ← ds.find? fun d => d.name.val == c.name
-    if let .abbrev t := d.body then
-      let [.ty x] := d.params | none
-      return (← (Elaboration.lowerType [x.val] 256 t).toOption).val
-  return .named c (fun _ => 0) (fun _ => .param 0)
+/-- Check `t 'a` in the module itself, using the same rigid variable and
+declaration-time alias expansion as an ordinary signature. -/
+def unaryT : Surface.Ty :=
+  ⟨default, .app ⟨⟨default, "t"⟩, []⟩ [⟨default, .var "a"⟩]⟩
+
+abbrev MonadType (md : Namespace) :=
+  {t : Ty 1 // Elaboration.TypeIn md ["a"] unaryT.val t}
+
+def monadType (md : Namespace) : Option (MonadType md) :=
+  (Elaboration.lowerTypeIn md ["a"] 2 unaryT).toOption
 
 def defaultResolver {views : ViewLaws} (f : Frame) (ns : Namespace) (ps : List String) (k : Kit f views) :
     @Resolver f.types k.observations _ f.runtime ps.length :=
@@ -67,7 +68,7 @@ def defaultResolver {views : ViewLaws} (f : Frame) (ns : Namespace) (ps : List S
 /-- These choices are fixed before a development is checked. The default
 resolver rejects constructors for which it has no inverse view. -/
 structure Profile where
-  monadType? : Namespace → TypeCtor → Option (Ty 1) := monadType
+  monadType? : (md : Namespace) → Option (MonadType md) := monadType
   views : ViewLaws := fun _ _ => Empty
   resolver : (f : Frame) → Namespace → (ps : List String) → (k : Kit f views) →
     @Resolver f.types k.observations _ f.runtime ps.length := defaultResolver
@@ -78,19 +79,16 @@ structure Profile where
 def Profile.resolveMonad (p : Profile) (f : Frame) (ns : Namespace) (path : Surface.Path) :
     Option (Source.MonadInfo f.frag) := do
   let md := (← ns.moduleAt (Elaboration.components path)).val
-  let c ← md.typeAt ["t"]
-  guard (c.arity == 1 && c.numArity == 0)
-  let t ← p.monadType? md c
+  let t ← p.monadType? md
   let ret ← f.lookup (← md.values.lookup "return")
   let bind ← f.lookup (← md.values.lookup "bind")
-  Source.monadInfo t ret bind
+  Source.monadInfo t.val ret bind
 
 /-- Source requirements for the qualified module in a do block. -/
-def Exports (p : Profile) (f : Frame) (ns : Namespace) (path : Surface.Path)
+def Exports (f : Frame) (ns : Namespace) (path : Surface.Path)
     (m : Source.MonadInfo f.frag) : Prop :=
-  ∃ md c r b, ns.ContainsModule (Elaboration.components path) md ∧
-    md.typeAt ["t"] = some c ∧ c.arity = 1 ∧ c.numArity = 0 ∧
-    p.monadType? md c = some m.t ∧
+  ∃ md r b, ns.ContainsModule (Elaboration.components path) md ∧
+    Elaboration.TypeIn md ["a"] unaryT.val m.t ∧
     md.values.lookup "return" = some r ∧ f.lookup r = some ⟨_, m.ret⟩ ∧
     md.values.lookup "bind" = some b ∧ f.lookup b = some ⟨_, m.bind⟩
 
@@ -126,6 +124,13 @@ def rules (target : Surface.Target) (p : Profile := {}) : Rules where
   target
   builtins := Sets.head :: Elaboration.scalarTypes
   step := Step p
+
+/-- Inversion under a combined policy needs the converse of inclusion
+on the four extension-only forms. No other expressions are restricted. -/
+def Governed (p : Profile) (r : Rules) : Prop :=
+  ∀ f ns ps ls Γ node, extensionOnly node = true → ∀ a t,
+    ¬r.expression f ns ps ls Γ node a t ∧
+    (∀ cs, r.step f ns ps ls Γ node a t cs → Step p f ns ps ls Γ node a t cs)
 
 /-- The term carries both the one-step syntax rule and derivations of every
 premise in the actual preceding world. -/

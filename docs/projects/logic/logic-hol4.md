@@ -51,7 +51,12 @@ hol4_native turnLean for (turn (O := O)) := fun _ _ f x y => f y x with rfl
 ```
 
 The [quotation](../../../Silmaril/Logic/HOL4/Notation.lean) `hol4%[...]` supports
-application, nearest-binder lookup, `fun`, `∀`, equality and `[term]` splices.
+application, nearest-binder lookup, `fun`, `∀`, `∃`, equality, `∧`, `→` and
+`[term]` splices. For an open term use `hol4%[a f h ⊢ ...]` to name the
+existing slots in binder order, nearest last. [Derived connectives](../../../Silmaril/Logic/HOL4/Connectives.lean)
+use HOL4's [existence by selection][bool] and an equality encoding of
+conjunction and implication. Their truth conditions hold in every model.
+The encoding makes no reference to a primitive implication constant.
 The expected type or surrounding applications determine binder types.
 `hol4_def%` checks concrete names and freshness. `hol4_native` introduces an
 ordinary Lean definition and an `agrees` theorem. Its final argument must
@@ -336,6 +341,188 @@ lake build --wfail Silmaril.Logic.HOL4.FromLem.Mapping.Examples.Thms \
   Silmaril.Logic.HOL4.FromLem.Indreln.Source
 ```
 
+## Named datatypes and imported options
+
+The [constructor linker](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Defs.lean)
+specializes length parameters and retains type polymorphism. `bind` looks up
+every branch by canonical Lem identity, checks coverage of the type variables
+and matches the full scheme at the qualified HOL4 key. It rejects a missing
+branch or a wrong scheme. A plan forbids collisions. The resulting `Bindings.link`
+can be used directly with `closed_agrees` or `checked_value`.
+For a larger Lem world, `visible_agrees` supplies the constructor leaf of
+`Mapping.Compatible` using the world's lookup and `Pattern.Includes`.
+Lem's internal payload, test and selector operations remain distinct from
+the public curried constructors.
+
+[The file-adapter bridge](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Linked.lean)
+uses the [linker's declaration certificate](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean).
+`linked_at` applies after any further files and requires HOL4 agreement
+with only the constructor instance in question. It recovers the curried
+runtime function from the linker's equations on ordered arguments.
+`family_after` also handles explicitly specialized numeric families.
+[`Mapping.claim_run`](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Source.lean)
+compares a translated claim with the designated runtime of its world.
+It requires compatibility of the annotation at each use. Primitive slots
+without reverse keys still require a lookup supplied by the caller.
+
+[The laws](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Thms.lean)
+use [Lem's existing datatype model](lem-datatypes.md). `realized` builds
+a simultaneous interpretation of the named constructors at all ground
+instances from a separated type library and a checked group. The group
+has a finite inhabitant for each member. In a **given** model, `make` reads
+the actual constant, converts its value using `Standard` and applies the
+arguments in order. `Implements` compares these curried primitives with
+the Lem constructors at the indicated instance. From this hypothesis
+follow injectivity, disjointness, exhaustion, simultaneous induction
+and existence and uniqueness of a fold, including recursion through
+products and lists. These are Lean laws of the named values. No imported
+recursor symbol receives a new equation by virtue of its name.
+
+### Library example
+
+[The import checker](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Imports.lean)
+consumes the shared [directive processor](lem-directives.md). It requires an
+active direct representation of each head and constructor, an imported route,
+and exact agreement with the operator table and constant signature. A bare
+quotation must resolve uniquely in the supplied inventory of the appropriate
+namespace. This profile accepts type arguments unchanged in their original
+order and excludes length parameters, combined renames and arbitrary templates.
+The caller must supply the actual visible inventories.
+
+[Lem's Maybe library][maybe] uses an existing HOL4 type. Its type declaration
+is commented out in the generated script. HOL4 [introduces the type using
+a sum and proves its recursion and induction theorems][option]. Despite the
+name `option_Axiom`, the recursion theorem has a proof. The case constant
+is derived from it.
+
+| Lem identity | HOL4 identity | Type or argument order |
+| --- | --- | --- |
+| `Maybe.maybe` (type) | `option$option` | One parameter |
+| `Maybe.Nothing` | `option$NONE` | `'a option` |
+| `Maybe.Just` | `option$SOME` | `'a → 'a option` |
+| [`Maybe.maybe d f mb`][maybecase] | [`option$option_CASE`][optioncase] | `mb d f` |
+
+[The source certificate](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Maybe/Source.lean)
+uses the type declaration and HOL directives from the library, with whitespace
+normalized. `parsed` identifies the elaborated group **and** the checked binding
+table with the ones used in the proofs. `parsed_case` separately checks the
+three-formal permutation in the value directive, in a supplied scope, and
+returns the typed HOL4 lambda. The Lean source arms use the group's test and
+selector. The library's whole file and match expression are outside this
+parsing certificate.
+
+[The example theorems](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Maybe/Thms.lean)
+give two ways to use these declarations.
+
+- `case_agrees` uses standard carriers, agreement on the two constructors
+  and the two HOL4 branch equations at the requested types. It gives equality
+  of the entire reordered function with the source arms by exhaustion.
+  `observed_entails` and `kernel_observed` need just the `SOME` equation.
+  `missing_entails` uses only the `NONE` equation.
+- `exists_model` constructs an interpretation satisfying all these hypotheses
+  at once. The [shallow eliminator](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Maybe/Case.lean)
+  selects a preimage under `SOME` if one exists. Disjointness and injectivity
+  prove the two equations. [`Library.Pin`](../../../Silmaril/Logic/HOL4/FromLem/Names/Pin.lean)
+  reserves the actual qualified type identity in a fresh slot and preserves
+  separation. `available` witnesses a suitable initial operator table.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Datatype.Maybe.Thms
+```
+
+For an independent replay with the checkouts described below, put the
+following lines in `observe.lem`.
+
+```lem
+open import Maybe
+let pick x = maybe false (fun b -> b) x
+let both b = pick (Just b)
+let missing = pick Nothing
+```
+
+Run `"$LEM/bin/lem" -hol observe.lem`. The script has SHA-256
+`5939aff99d89656b552e9636a4d287b45d0135d37dc412440e82cd8dce44ea78`.
+Include `maybe.lem` after `function.lem` when building the library scripts.
+In a theory importing `observeTheory`, prove
+`(!b. observe$both b = b) /\ (observe$missing = F)` with
+`SIMP_TAC (srw_ss()) [pick_def, both_def, missing_def]`.
+
+## Fresh datatype declarations
+
+Use [`Generated.check`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Defs.lean)
+for a new variant group. Supply the checked spelling plan, target theory,
+active Lem updates, previous type inventory, parent constant signature
+and type library with reserved operator slots. The checker requires a
+nonempty group, finite constructor witnesses, distinct available slots
+and complete constructor coverage. It adds the resolved schemes using
+`FreshName`. It rejects a clash with a parent constant even if the
+spelling plan missed it. An imported representation is ineligible.
+`Introduction.local_route` proves that each constructor has a fresh
+local key and either no fixed request or the exact requested rename.
+
+[Two expansion results](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Thms.lean)
+separate type introduction from constant declaration.
+
+- `expands` applies to a parent with standard carriers already realizing
+  the group. The reduct of the constructed model is exactly the parent.
+- `single` starts with a standard parent and a separated library. For one
+  length-free member it changes the reserved operator, installs the checked
+  Lem tree carrier and interprets every constructor at all ground
+  instances. The reduct agrees outside the new operator. This preserves
+  all old terms avoiding that slot, including selection at old types.
+  Polymorphic instances involving the new type can change.
+
+The previous type inventory must describe the actual parent. Neither result
+validates that inventory, invents proofs for foreign constants or implements
+HOL4's package. The single-slot expansion does not cover simultaneous changes
+of multiple type operators.
+
+### Recursion on the generated Peano type
+
+[Lem's `indreln2.lem`][indreln2] contains `type nat = Z | S of nat`.
+The [HOL backend][backend] emits `Hol_datatype`. It chooses `S0`
+automatically, with no rename directive. The [example plan](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Peano/Defs.lean)
+records this observed spelling and marks both routes as generated.
+The operator `indreln2$nat` is distinct from `num$num`.
+[The source checks](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Peano/Source.lean)
+parse just the datatype declaration, identify its complete Lem schema and
+check that the resulting signature and routes are the expected ones.
+`translate_zero` and `translate_succ` identify the explicit translations
+from the existing Lem relation example with the typed terms for
+`indreln2$Z` and `indreln2$S0`.
+
+[HOL4's package][datatype] saves injectivity, distinctness, induction and
+a recursion theorem named `nat_Axiom`. In the full models used here,
+[the three former sentences imply the last](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Peano/Thms.lean).
+
+- `holds_iff` interprets the three sentences. Induction over Boolean
+  predicates gives induction over Lean propositions because the model
+  contains all functions. `iso` proves the constructor enumeration is
+  bijective.
+- `unique` proves unique existence of a function satisfying
+  `h Z = a` and `h (S0 n) = f n (h n)`. The step sees the predecessor
+  as well as the recursive result. `recursion_entails` and `recursion_lower`
+  conclude the typed existential sentence at each result type in both
+  target rooms. `selected` gives the equations for a term using Hilbert
+  choice. There is no additional declared recursor name.
+- `group_realized` witnesses the laws on the checked tree interpretation.
+  `realized` witnesses them separately on the exact nominal `Nat`
+  interpretation of Lem's addition and multiplication examples.
+  `available` proves that the required separated names exist.
+
+[The executable checks and computation](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Peano/Examples.lean)
+reject occupied keys and invalid origins, honor an explicit rename and
+prove that the selected doubling function maps two to four. In the
+[backend replay below](#replaying-the-backend-example), specialize
+`nat_Axiom` with `Z` and `λn r. S0 (S0 r)`, use `SELECT_RULE`, then
+rewrite with the two clauses. Extensionality and `nat_induction`
+prove uniqueness even for steps using both arguments.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Datatype.Peano.Examples \
+  Silmaril.Logic.HOL4.FromLem.Datatype.Linked
+```
+
 ## Inductive predicates
 
 The [positive-block translation](../../../Silmaril/Logic/HOL4/FromLem/Indreln/Thms.lean)
@@ -443,7 +630,7 @@ law as `times_succ`. These script checks are independent of the Lean proofs.
 The linked input must account for imported symbols and target renamings.
 A full frontend must validate identifier syntax, free-variable identity by
 name **and type**, ancestry and instances. This increment omits HOL4 closures,
-primitive implication, general specifications, polymorphic subset definitions, datatypes,
+primitive implication, general specifications, polymorphic subset definitions, HOL4 datatype package execution,
 general recursion, the implementation of inductive packages, oracle tags and proof-trace replay.
 Lem can emit `Hol_defn` and [auxiliary termination stubs containing
 `cheat`][termination]. Such output discharges no obligation here.
@@ -475,3 +662,8 @@ separate evidence before using their equations.
 [tyrule]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/thm/std-thm.ML#L1346-L1376
 [bij]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/1/Drule.sml#L2260-L2315
 [one]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/oneScript.sml#L38-L94
+[maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L32
+[maybecase]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L91
+[option]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L20-L123
+[optioncase]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionSyntax.sml#L35-L68
+[datatype]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/datatype/Datatype.sml#L530-L581

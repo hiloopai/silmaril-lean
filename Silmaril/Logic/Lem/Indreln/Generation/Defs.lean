@@ -44,12 +44,50 @@ def constructorName (r : Rule F σ) : String := r.name ++ "_witness"
 
 variable (T) (B : Block F σ)
 
-/-- Explicit indices allow mutual witness types with different argument telescopes. -/
-inductive Witness : Fin m → Type where
-  | node (k : Slot B) (ρ : Env δ (clause B k).locals.types)
-      (sub : ∀ j, Witness (child (clause B k) j).rel) : Witness (clause B k).head.rel
+/-- A witness records only the head member, the locals and the ordered
+child members of each clause. Guard and head expressions belong to the rules. -/
+structure Constructor (n m : Nat) where
+  head : Fin m
+  locals : Telescope n
+  count : Nat
+  child : Fin count → Fin m
+
+structure Shape (n m : Nat) where
+  count : Nat
+  ctor : Fin count → Constructor n m
+
+abbrev shape : Shape n m :=
+  ⟨B.rules.length, fun k =>
+    let r := clause B k
+    ⟨r.head.rel, r.locals, (calls r.premise).length, fun j => (child r j).rel⟩⟩
+
+/-- The witness carrier depends on the shape and the field carriers
+alone. Semantic checks, including child argument equality, are separate. -/
+inductive Tree (s : Shape n m) (fields : Fin s.count → Type) : Fin m → Type where
+  | node (k : Fin s.count) (ρ : fields k)
+      (sub : ∀ j, Tree s fields ((s.ctor k).child j)) : Tree s fields (s.ctor k).head
+
+abbrev Shape.value (s : Shape n m) := Tree s (fun k => @Env n _ T δ (s.ctor k).locals.types)
+
+abbrev Witness := (shape B).value T δ
 
 variable {T B δ}
+
+@[match_pattern] abbrev Witness.node (k : Slot B) (ρ : @Env _ _ T δ (clause B k).locals.types)
+    (sub : ∀ j, Witness T δ B (child (clause B k) j).rel) : Witness T δ B (clause B k).head.rel :=
+  Tree.node (s := shape B) (fields := fun j => Env δ (clause B j).locals.types) k ρ sub
+
+/-- A derivation records one instance of a conjunctive rule. The
+premise at the full relation checks its ordinary tests. Each relation
+occurrence must then have its own derivation at the required arguments. -/
+def Valid : {i : Fin m} → Witness T δ B i → Args T σ δ i → Prop
+  | _, .node k ρ sub, xs =>
+    let r := clause B k
+    (conjunctive r.premise = true ∧ r.premise.holds M δ (fun _ => Set.univ) ρ) ∧
+      (∀ j, Valid (sub j) ((child r j).fact M δ ρ).2) ∧ (r.head.fact M δ ρ).2 = xs
+
+def conclusion : {i : Fin m} → Witness T δ B i → Args T σ δ i
+  | _, .node k ρ _ => ((clause B k).head.fact M δ ρ).2
 
 abbrev EqualArgs (T : TypeModel) (σ : Signature n m) (δ : TyEnv n) :=
   ∀ i, DecidableEq (Args T σ δ i)

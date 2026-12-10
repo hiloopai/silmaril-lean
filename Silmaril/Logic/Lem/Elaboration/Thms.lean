@@ -109,8 +109,23 @@ theorem DevelopmentWith.key_injective {r} (b : DevelopmentWith r D inputs)
     (hx : b.world.lookup x = some c) (hy : b.world.lookup y = some c) : x = y :=
   Proofs.keys b.files.extension (fun _ => rfl) hx hy
 
+/-- Family keys are unique, well formed and disjoint from ordinary values
+throughout certified imports, including private slots. -/
+theorem DevelopmentWith.validFamilies {r} (b : DevelopmentWith r D inputs) : b.world.validFamilies :=
+  Proofs.files_valid b.files rfl
+
+theorem DevelopmentWith.family_key {r} (b : DevelopmentWith r D inputs) {k f}
+    (found : b.world.familyAt k = some f) : validKey k ∧ b.world.lookup k = none :=
+  World.family_key b.validFamilies found
+
 theorem Build.installed (b : Build t reg w inputs) {s d p}
     (h : Job.install s d p ∈ b.files.jobs) : Installed b.world s d p := Proofs.installs b.files h
+
+/-- Every installation originates at an active declaration in its own lexical block. -/
+theorem Build.install_origin (b : Build t reg w inputs) {s d p}
+    (h : Job.install s d p ∈ b.files.jobs) :
+    InSources inputs s.path d.val ∧ active t d.val ∧ p.valid s ∧ p.matchesSpec d.val :=
+  Proofs.install_origin b h
 
 /-- A signature registered by an adapter must be discharged in the
 same lexical block and survive linking at its exact lowered scheme. -/
@@ -118,6 +133,38 @@ theorem Build.pending (b : Build t reg w inputs) {s d p x ascii sig}
     (h : Job.install s d p ∈ b.files.jobs) (pending : p.pending = some (x, ascii, sig)) :
     ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ :=
   Proofs.adapter_pending b h pending
+
+/-- A registered numeric scheme survives at both arities, with its
+exact constraints and open body. No representative size is chosen. -/
+theorem Build.pendingFamily (b : Build t reg w inputs) {s d p x ascii sig}
+    (h : Job.install s d p ∈ b.files.jobs) (pending : p.pendingFamily = some (x, ascii, sig)) :
+    ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile :=
+  Proofs.family_pending b h pending
+
+/-- A forward alias points to a genuine local promise. Its eventual
+realization has exactly the preceding scheme or numeric profile. -/
+theorem Build.pendingAlias (b : Build t reg w inputs) {s d p y x}
+    (job : Job.install s d p ∈ b.files.jobs) (mem : (y, x) ∈ p.pendingAliases) :
+    (∃ sig c, s.pending.lookup x = some sig ∧ b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩) ∨
+    (∃ sig f, s.pendingFamilies.lookup x = some sig ∧
+      b.world.familyAt (s.key x) = some f ∧ sig.profile = f.profile) :=
+  Proofs.pending_alias b job mem
+
+/-- Public family metadata comes from a val at its original key and
+namespace, with its advertised profile realized in the final world. -/
+theorem Build.familySpec_origin (b : Build t reg w inputs) {k ns ty} (found : b.familySpec k = some (ns, ty)) :
+    ∃ s n ascii p span sig f, InSources inputs s.path (.spec n ascii ty) ∧
+      Job.install s ⟨span, .spec n ascii ty⟩ p ∈ b.files.jobs ∧
+      s.visible = ns ∧ s.key n.val = k ∧ p.pendingFamily = some (n.val, ascii, sig) ∧
+      b.world.familyAt k = some f ∧ sig.profile = f.profile :=
+  Proofs.familySpec_origin b found
+
+/-- The job for an extension-only source occurrence, for clients
+that need to track obligations discharged by subsequent jobs. -/
+theorem Build.adaptedJob (b : Build t reg w inputs) {k d} (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) :
+    ∃ s span p, s.path = k ∧ p.valid s ∧ Job.install s ⟨span, d⟩ p ∈ b.files.jobs :=
+  Proofs.adapter_job b h on needs
 
 /-- Active declarations from extension-only families reach a justified installation. -/
 theorem Build.adapted (b : Build t reg w inputs) {k d} (h : InSources inputs k d)

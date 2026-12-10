@@ -2,7 +2,8 @@
 
 Import [`Silmaril.Logic.Lem.Pattern`](../../../Silmaril/Logic/Lem/Pattern.lean)
 to check [parsed patterns](lem-surface.md) at known types and lower ordered
-clauses to [Core terms](lem-core.md). `Pattern.Expression` also checks
+clauses to [Core terms](lem-core.md). `Pattern.Linker` supplies
+[standard file hooks](#through-the-standard-file-linker). `Pattern.Expression` checks
 [surface expressions and definitions](#checking-expressions-and-definitions)
 over linked globals. The lower-level compiler has two interfaces.
 
@@ -14,6 +15,129 @@ over linked globals. The lower-level compiler has two interfaces.
   assignment, outer environment and input. `compileTotal?` supplies the
   proof automatically when `covered clauses` succeeds. Its `none` means
   coverage still needs a proof.
+
+## Through the standard file linker
+
+[Rules and hooks](../../../Silmaril/Logic/Lem/Pattern/Linker/Defs.lean) ·
+[Source files](../../../Silmaril/Logic/Lem/Pattern/Linker/Examples/Defs.lean) ·
+[Regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Tests.lean)
+
+Use `Pattern.Linker.adapter target D` at the chosen type interpretation
+`D`. The [common linker](lem-elaboration.md) handles imports, module
+aliases, ordinary definitions, pending signatures and claims. The client
+can arrive before its dependency or continue a checked development
+with `Elaboration.linkAfter`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
+meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
+open Silmaril.Logic.Lem Elaboration Pattern.Linker
+
+def linked := linkSourcesWith (rules .hol .unit) .unit (adapter .hol .unit).hooks
+  [Examples.client, Examples.library]
+
+#guard (linked.toOption.map fun d => d.development.claims.map Claim.run) ==
+  some [true, true, false]
+example : (Examples.run Examples.pairMatch).toOption = some [(["A", "p"], true)] :=
+  Examples.pairMatch_eq
+```
+
+The library exports a polymorphic identity and `first`, which matches
+`[] | h :: _`. It binds two names with `let (enabled, sample) = (true,
+[false; true])`. The client uses the imported names in patterned functions
+and publishes three values with one nested product pattern. Its last claim
+is deliberately false. `pairMatch_eq` proves the result of a separate
+two-arm Boolean match on the bindings of a pair, starting from its source string.
+
+| Source form | Independent obligation |
+| --- | --- |
+| `match u with … end` | Check `u` in the outer scope and each body in its own pattern scope. The term denotes the first successful row. |
+| `let p = u in e` | Use the same relation with a single row. The new names are visible only in `e`. |
+| `function … end`, `fun p q … -> e`, named function parameters | Check all arms. Fully applied to any arguments, the function returns the first match on the packed input. Repeated names anywhere in one parameter group are an error. |
+| Nonrecursive `let p = u` at file or module scope | Check the annotated RHS in the preceding world. Publish exactly the typed binders, each with the value assigned by a single match of the RHS. Even a wildcard with no exported names requires a checked RHS. |
+
+The [expression rules](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Defs.lean)
+require `Covers` and the independent `First` relation for every type
+assignment and environment. `Aligned.count` accounts for all bodies,
+including unreachable ones. `Aligned.winner` identifies the original
+source position, bindings, result and failure of all earlier rows.
+`SameScope.eval_mapped` relates the local telescope to the linker's actual
+term under later extensions. The [declaration rules](../../../Silmaril/Logic/Lem/Pattern/Linker/Declaration/Defs.lean)
+require a single RHS premise, exact publication and `Binds`. The checker
+proves totality by irrefutability or an empty observation cube. It installs
+fresh definitions of the projections. `Binds.map` and `Binds.value` show
+that the symbol obtained by lookup, even in a later file, agrees with any
+relational match witness. The compiler may evaluate the RHS more than once.
+
+The [linker theorems](../../../Silmaril/Logic/Lem/Pattern/Linker/Thms.lean)
+also run in the other direction. Under the standalone policy, `origin`
+recovers a rule and all its checked children from `Lowers` for any match,
+`function`, lambda with a nonsimple first parameter or pattern `let` for
+which `bindingRhs` returns `none`. `source_bindings` starts with an active
+plain binding in the actual input of a checked development. When
+`bindingRhs` returns `none`, it recovers `SourceBindings` for that source
+path, including the extension to the final world and the lowering of the
+RHS in both worlds. In a union of policies, other rules can authorize
+the same forms. `declaration_after` transports a known pattern rule and
+`SameScope.hol_iff` gives the encoded value of a moved term in Core's
+induced sorted HOL interpretation.
+
+### Combining pattern views
+
+Use `Elaboration.Adapter.combine` for independent features. The recursive
+checker invokes the combined hooks on the input and every arm. The
+pattern component requires `Rules.Included`, `Component.declarationStep`
+and a faithful import of its unnamed Boolean, natural and list operations. `World.dataLaw` supplies
+pair projections, conditionals and natural values. The standard profile
+resolves annotations in the current namespace and fails on visible
+constructors without certified operators.
+
+For shared nominal symbols, `Profile.on M obs extend` fixes the additional
+model, observations and resolver extension. `attach base profile supply`
+passes the companion component to `supply` in each world. It can obtain an
+`ImportAt` from the carrier equality and `Component.includes`.
+The [unit example](../../../Silmaril/Logic/Lem/Pattern/Linker/ImportTests.lean)
+attaches to the scalar library for both prover targets, checks the saved
+body of a projected definition and proves
+coverage using the singleton carrier. For a custom policy use
+`rulesWith` and `hooksWith` directly. The identity and specialization
+of extra names are the profile's responsibility. Refutable views without
+a proved route can match but contribute no coverage evidence.
+
+Ordinary definitions retain principal inference where the linker supports
+it. A single pattern can also suggest a complete input type from explicit
+annotations, Boolean literals, natural offsets, products, lists and
+fully applied constructors with visible monomorphic signatures.
+File patterns can use pending monomorphic signatures. Destructuring exports monomorphic
+symbols. This profile handles active plain bindings only. It leaves
+recursive groups, overloaded expression literals and type declarations
+to other adapters. Inactive patterns with no supported lexical reservation
+are rejected. There is no default value for unproved coverage, even
+when a particular scrutinee would match.
+
+### Inferring parameters from a match
+
+In [Basic_classes][comparisons], `boolCompare b1 b2` matches `(b1, b2)`
+against four Boolean rows. `orderingIsLess r` matches `r` against `LT`
+and a wildcard. Neither function has a signature. When no expected type
+is available, [`Linker.matchDomains?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+looks for an immediate match under parentheses, blocks or a type
+annotation. It takes the first row yielding a complete type and distributes
+that type over names and products in the scrutinee. For example, matching
+`(y, x)` against `(GT, false)` suggests `bool` for `x` and `ordering` for
+`y`. Local names shadow unqualified constructors.
+
+`Linker.guided?` uses the proposal only when it determines every
+parameter. The ordinary pattern rule checks the original lambda, including
+linearity across all parameters. Its body still has to establish the
+first-match rule, coverage and a typing premise for every arm. No extra
+semantic assumption is needed. The search stops at intervening binders,
+does not combine partial type information from different rows and does
+not instantiate polymorphic constructors. Use a signature or parameter
+annotations for ambiguous cases. The [examples and rejection tests](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
+combine the generated datatype views, scalar library and pattern hooks
+on the same carriers.
 
 ## Checking expressions and definitions
 
@@ -100,9 +224,9 @@ resolver. The optional example registers the same constructors in expressions
 and patterns. A clause group must have one name and arity. Its API takes the
 scope from the caller and supplies no recursive binding or termination
 proof. The example uses the repeated `let rec … and …` syntax without calls
-to the function being defined. Top-level destructuring into several
-declarations, generalization of unannotated patterned declarations and
-unrestricted inference through pattern binders remain open.
+to the function being defined. Use the standard file hooks above for
+top-level destructuring. Generalization of unannotated patterned declarations
+and unrestricted inference through pattern binders remain open.
 
 ## Try an overlapping match
 
@@ -207,6 +331,15 @@ A negative result leaves the explicit `Covers` interface available.
 | `x + k` | On naturals, match exactly inputs of the form `x + k` and bind the difference. |
 | Vector, concatenation | Require the element count or sum of segment widths to equal the specialized width. Infer at most one unknown width from the remainder. Reject an ambiguous split or an out-of-bounds slice. |
 
+For two or more components, `Resolver.resolve_tuple` equates the entire
+result with resolution of a right fold of binary tuples at the same span.
+In particular, `(x, y, z)` uses the Core layout `(x, (y, z))`. A grouped
+first component stays grouped. `Resolver.resolve_pair_iff` resolves both
+parts in the outer lexical scope. `Pat.linear_pair_iff` requires linear
+parts with disjoint binder names. `Pat.matches_pair` threads the resulting
+environments from left to right. These laws hold for arbitrary types and
+resolvers, including when the last component is itself a product.
+
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
 `start + i` in the original vector. The example uses Core's sized `Fin k`
@@ -266,7 +399,7 @@ exhaustive and name an eliminator. Such metadata supplies neither a
 `View.law` nor a `Covers` proof here.
 
 The matching relation is specified on resolved shapes. The choice of
-constructor identities, normalized tuple layout, record keys, literal
+constructor identities, record keys, literal
 meanings, widths and the semantics of the body callback remain client
 obligations. The pattern resolver checks expected types without inferring schemes
 or solving symbolic lengths. Numeric offsets on overloaded carriers, a
@@ -288,15 +421,28 @@ The [optional comparison](../../../tests/lem/patterns.sh) requires Git,
 OCaml, ocamlbuild, ocamlfind and Zarith. It fetches the pin into a temporary
 directory and builds the upstream translator and OCaml library. It compares
 two matches on `Empty` and 128 tagged inputs, observing OCaml
-`Match_failure` as a miss. It also compares the three linked results above and
-all eight inputs to the two-argument clause example. The pinned OCaml
+`Match_failure` as a miss. It also compares the three simultaneous bindings through the standard
+linker, three results from the sibling checker and all eight inputs
+to the two-argument clause example. The pinned OCaml
 backend emits duplicate bindings for repeated `and pick` clauses. OCaml
 rejects that output, so this case uses the equivalent explicit match on
 the packed parameters. The comparison checks that HOL4 and Isabelle
 files were generated from the original definitions. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
 also exercise rejected inputs, partial records, ordering and vector segments.
 
+The same script [replays](../../../tests/lem/PatternTuples.lean) the
+complete pinned `Bool.lem`, selected ordering definitions and the
+unconstrained comparisons from `pairCompare` to `sextupleCompare`.
+It spells product types of arity three through six and probe arguments
+as nested pairs. The source patterns and bodies are unchanged. For
+each target the linker evaluates 22 Boolean assertions, nine ordering
+assertions and 45 comparison probes. Each position is tested as the
+first difference in both directions, with later differences reversed.
+The replay excludes class and instance declarations, external equality
+and backend representations of ordering.
+
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L471
 [grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1890-L1976
 [bindings]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1636-L1712

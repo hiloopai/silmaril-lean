@@ -189,7 +189,7 @@ theorem commutes_transport {inv : Map S' D' P' W' S D P W} (hi : inv.comp f = Ma
   rw [comp_store, hi, id_store]; rfl
 
 section
-variable {m : Type → Type} [Functor m] [LawfulFunctor m]
+variable {m : Type → Type _} [Functor m] [LawfulFunctor m]
 variable {hm : HandlerM m S D P (Env S D P) (Stack S D P) W}
 variable {jm : HandlerM m S' D' P' (Env S' D' P') (Stack S' D' P') W'}
 variable {km : HandlerM m S'' D'' P'' (Env S'' D'' P'') (Stack S'' D'' P'') W''}
@@ -341,7 +341,7 @@ theorem Respects.runArray (hr : f.Respects r t) (hh : f.Commutes h j)
     runArray t j n (f.config c) = f.result (runArray r h n c) := by
   rw [runArray_eq_run, runArray_eq_run, hr.run hh]
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m]
+variable {m : Type → Type _} [Monad m] [LawfulMonad m]
 variable {hm : HandlerM m S D P (Env S D P) (Stack S D P) W}
 variable {jm : HandlerM m S' D' P' (Env S' D' P') (Stack S' D' P') W'}
 

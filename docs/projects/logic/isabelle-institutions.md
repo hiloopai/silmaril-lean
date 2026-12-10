@@ -2,8 +2,15 @@
 
 This development models a fragment of Pure over Silmaril's HOL term language.
 Each choice of object axioms gives an institution and a sound deduction system.
-Adding axioms restricts models. The Isabelle/HOL example uses four rule schemas
-and admits a translation of the existing HOL Light sequent institution.
+Adding axioms restricts models. The four-schema Isabelle/HOL presentation
+admits a translation of the existing HOL Light sequent institution.
+The [native extension](isabelle-hol.md) adds extensionality, Boolean
+cases, definite description and Hilbert choice. Its inclusion induces
+an isomorphism of institutions over the same standard models.
+
+To vary the object logic, see [Isabelle/X dialects](isabelle-dialects.md).
+That construction makes the family part of a signature or a model,
+recovers these fixed-family rooms and relates proof to model consequence.
 
 Import [`Silmaril.Logic.Isabelle.Institution.Thms`](../../../Silmaril/Logic/Isabelle/Institution/Thms.lean).
 Names below are relative to `Silmaril.Logic.Isabelle`, except for the generic
@@ -16,6 +23,9 @@ universally closed assertions. That guide distinguishes proof transfer in a
 single room from consequence across coherent families of specializations.
 
 ## Two levels of proposition
+
+The [quotation guide](isabelle-quotations.md) shows how to write these
+judgments in Lean and obtain either checked syntax or its shallow meaning.
 
 [`Pure.Formula`](../../../Silmaril/Logic/Isabelle/Pure/Defs.lean) represents
 syntax of type `prop`. `Pure.Sentence S` requires a well-formed formula with
@@ -110,7 +120,9 @@ at the same valuation as the conclusion. The reduct forgets the judgment.
 Every source model expands (`HOL.modelExpansive`), so `HOL.entails_iff`
 preserves and reflects **semantic** consequence of sequents.
 `HOL.derivable_sound` transfers HOL Light kernel soundness to semantic
-consequence in the target. It supplies no translation of proof objects.
+consequence in the target. The [sequent comparison](isabelle-logics.md#hol-sequents)
+identifies the native institution with the image of this translation in
+the extended HOL presentation. Neither result translates HOL Light proof trees.
 
 ## Checked examples
 
@@ -153,9 +165,10 @@ The signature and term language are those of [Silmaril's HOL embedding](../logic
 There is no general Pure term type containing `prop`, quantification over
 `prop`, sort or type-class system, schematic instantiation, Isabelle parser,
 proof replay or completeness theorem. The deduction rules omit general
-βη conversion. The presentation omits the full `subst`, `ext`,
-`the_eq_trivial` and `True_or_False` schemas. Extending the rule set and
-relating derivations to Isabelle proof terms remain open.
+βη conversion. [`HOL.Native`](isabelle-hol.md#what-the-theory-presents)
+derives object substitution for locally closed operands and supplies
+the additional universally closed rule instances. Relating the
+derivations to Isabelle proof terms remains open.
 
 The rule names and the judgment come from Isabelle's
 [`HOL.thy`](https://github.com/isabelle-prover/mirror-isabelle/blob/ad640156771c19de787b9931c865089f9e1fd340/src/HOL/HOL.thy#L88-L126),

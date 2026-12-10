@@ -29,7 +29,7 @@ through open numeric expressions with direct specialization, including failure.
 `Core.TypeModel`, `Ty.denote_erase` and `Ty.denote_subst` preserve the entire
 pointed interpretation. The [source admission theorem](../../../Silmaril/Logic/Lem/Numeric/Source/Thms.lean)
 equates successful specialization with truth of all the named source ranges
-under the supplied environment. It requires a `Source.Specifies` derivation.
+under the supplied environment. It requires a `Source.SpecifiesIn` derivation in the lexical namespace.
 
 The [solver](../../../Silmaril/Logic/Lem/Numeric/Solver/Defs.lean) uses Lean's
 commutative ring normalizer over signed differences. Each variable denotes a
@@ -54,7 +54,129 @@ Failure of open search means unknown. Polynomial expansion can be large.
 There is no general satisfiability test or principal numeric inference claim.
 A scheme with inconsistent ranges has no admitted instance.
 
-## Source and linker interface
+## File linking
+
+[Numeric.Adapter](../../../Silmaril/Logic/Lem/Numeric/Adapter/Defs.lean)
+is a component of the [standard linker](lem-elaboration.md). The following
+entry point runs it on named files.
+
+```lean
+module
+import Silmaril.Logic.Lem.Elaboration.Defs
+import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+
+open Silmaril.Logic.Lem
+
+def checkVectors (sources : Elaboration.Sources) :=
+  Elaboration.linkSourcesWith (Numeric.Adapter.rules .hol .unit)
+    (Numeric.Vector.types .unit) (Numeric.Adapter.adapter .hol .unit).hooks sources
+```
+
+Use `Elaboration.Adapter.combine` for a shared target and type interpretation.
+The component receives rule inclusion and a faithful embedding of its primitive
+basis. `Numeric.Adapter.operations` exposes the same vector inclusion for
+pattern views. If a datatype model `D` already interprets the two initial
+heads, `Vector.types_eq` proves `Vector.types D = D` and `adapterAt` accepts
+that equality. Other nominal heads are unchanged by `Vector.types_other`.
+
+Mixed nominal names use the [shared type profiles](../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean).
+The `Source.TypeIn.binding` rule requires the declared argument kinds in
+order. At every assignment the result must agree with `Source.bindingAt`,
+which first specializes the visible definition and then substitutes type
+arguments. This preserves the canonical head of a nominal and expands a
+transparent alias. Sized constructors published in `World.familyAt` use
+the same instance selector as functions.
+
+Import [`Numeric.Adapter.Nominal.Thms`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Thms.lean)
+for the connection to [checked datatype groups](lem-datatypes.md).
+The theorems are in `Numeric.Adapter`.
+
+- `governed_with_numeric` preserves the datatype rule for each group
+  already governed by the preceding policy. It can be used with
+  `Datatype.Adapter.declaredIn` to recover the declaration from the input.
+- `instantiates` derives `Source.TypeIn` from a checked allocation, its
+  lexical type entry, and well-formed arguments fitting the entry's profile.
+- `Imported.eval_constructor` requires a published constructor family,
+  a conservative world extension, and resolution of the import path to
+  that constructor. It identifies the Core type and the curried tagged
+  injection at the client's exact sizes and type arguments.
+
+The [two-file tests](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Tests.lean)
+specialize a symbolic constructor through a reordered type alias. A later
+`open` shadows both the type and constructor. A parsed pattern unpacks
+the original value, including one constructed through an explicit typed
+import. Wrong modules, widths and argument kinds are rejected.
+
+Seed the datatype environment with `Source.vectorProfile`, the same ordered
+binding that the numeric rules put in `Rules.typeBindings`. Fixed widths in
+ordinary signatures and annotations use the common body
+checker. Its recursive calls can invoke other components. The
+[step rules](../../../Silmaril/Logic/Lem/Numeric/Adapter/Expression.lean)
+fix the source children, types, scope, element positions and bounds. Each
+operation supplies its evaluation law in every type and local environment.
+
+A symbolic `val` retains its lexical scope, including the meanings of
+imported type names. A definition uses the value and type names in scope
+at its own site. Only the selected target supplies a body. Late, conflicting or
+unmatched specifications are errors. With no `val`, the
+adapter generalizes free parameters in explicit binder and result annotations
+and rechecks the resulting type with **no assumed ranges**. This does not
+infer missing annotations or infer additional bounds.
+
+A symbolic definition must supply all of the following.
+
+- A source signature derivation or annotation-based generalization.
+- A concrete witness for the ranges, verified against every constraint.
+  The search starts at zero, propagates simple bounds and equalities and
+  can try affine pivots. Failure may mean the search was insufficient.
+- A [scoped derivation](../../../Silmaril/Logic/Lem/Numeric/Source/Expression.lean)
+  with canonical ordinary or numeric references, valid under **all**
+  assignments satisfying the ranges. A successful sample cannot establish
+  bounds, conversions or a callee's constraints.
+- A [family](../../../Silmaril/Logic/Lem/Numeric/Link/Family.lean) of Core
+  symbols at the canonical key. Its interpretation agrees with the
+  symbolic body's direct semantics at every admitted size and type
+  environment. The [batch proof](../../../Silmaril/Logic/Lem/Numeric/Adapter/Batch.lean)
+  uses the Core data and vector inclusions from the designated runtime.
+
+[Instance selection](../../../Silmaril/Logic/Lem/Numeric/Adapter/Match.lean)
+matches argument types and the expected result through arrows, products,
+lists and nominal arguments. The solver can propagate a known size through
+a declared equality and isolate a missing summand. For example, given
+`p = m + n`, an input of width 3 and a result of width 1 determine offset
+2. The returned `Match` certifies equality of the observed types and
+admission of the callee for every admitted caller assignment. The extended search has
+no general uniqueness or completeness theorem. Missing information and
+inconsistent repeated slots are errors.
+
+The same imported name can be used at several sizes, including via a
+module or ASCII alias. Use `linkAfter` to continue a certified development.
+`Numeric.Adapter.specialize` takes a public path, explicit lists of sizes
+and ordinary type arguments, and the expected Core type. `Imported.denotes`
+certifies the value at those exact arguments. `Imported.atKey` identifies
+this value in a retained carrier model for any family at the resolved key.
+This handles a
+parameter that is absent from the type, such as the index in a polymorphic
+`nth`. The ordinary Core table has no distinguished default instance.
+
+The [import laws](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
+identify the canonical symbol and admitted assignment of a call.
+For a development under the numeric policy, `linked_definition` recovers
+the active source and final binding from an installation job, and
+`linked_spec` recovers a visible specification and matching final profile
+from the declaration metadata. For a union policy, use the corresponding
+component's declaration evidence. Inclusion lets a component submit its
+rules but does not attribute every installation to it.
+`Defines.later` transports the original binding and its interpretation
+at every admitted size through any `Elaboration.Extension`. Given that binding
+and resolution of the client's public path to the same key,
+`Defines.eval_import` proves agreement with the original symbolic body
+at the exact arguments in the typed import.
+`Realization.eval_call` identifies the value with the callee body in
+the induced environments. Heterogeneous equality accounts for the
+transport between Core's instantiated and substituted carriers.
+
+## Standalone checking
 
 1. After layout and target selection, use [Source.signature](../../../Silmaril/Logic/Lem/Numeric/Source/Defs.lean)
    on the parsed specification. It partitions parameters in source order within
@@ -69,8 +191,9 @@ A scheme with inconsistent ranges has no admitted instance.
    and its type arguments at every admitted size.
 3. Use `Elaboration.bindingRhs` and [Source.check](../../../Silmaril/Logic/Lem/Numeric/Source/Check.lean).
    The result includes a derivation of `Source.Lowers`. The scoped fragment
-   supports variable binders, application, annotations, grouping, booleans,
-   bits, length variables, vector literals, indexing and slicing. Empty
+   supports variable binders, application, annotations, grouping, local
+   bindings, pairs, conditionals, booleans, bits, length variables, vector
+   literals, indexing and slicing. Empty
    literals need an element type. Unsupported forms and unproved obligations
    report source spans. Overloaded numerals, including active `0b` and `0x`
    tokens, require a numeral instance. A linker can also insert checked Core
@@ -82,13 +205,11 @@ A scheme with inconsistent ranges has no admitted instance.
    it, as in `val size : forall ''n. nat`. The [model law](../../../Silmaril/Logic/Lem/Numeric/Link/Thms.lean)
    identifies each added symbol with the independently interpreted body.
 
-These are explicit hooks. [File linking](lem-elaboration.md) still owns
-canonical names, freshness, imports and target restrictions. Its default
-entry point does not automatically dispatch to this checker. User-defined
-constructor profiles, class dictionaries, unrestricted patterns and collection
-of numeric equations from arbitrary applications require that integration.
-[Rank-one inference](lem-inference.md) can check ordinary instances after
-specialization.
+The adapter uses `Source.checkIn` with a checked, scope-dependent resolver.
+In a symbolic body, constructor patterns, record operations, recursion and
+mixed class and numeric constraints require further elaboration. Unsupported
+forms fail explicitly. [Rank-one inference](lem-inference.md) can check
+ordinary instances after specialization.
 
 ## Vector and word semantics
 
@@ -107,7 +228,8 @@ supply the positional operations and laws for the [pattern resolver](lem-pattern
   uses inclusive endpoints. For `lo ≤ hi < w`, `eval_extract` proves agreement
   at count `hi − lo + 1`. `extract_concat` proves the library's three-way
   split and reassembly for every 16-bit input. These laws concern fixed-size
-  views. `mword 'a` has a type parameter and a separate `Size` mechanism.
+  views. [`mword 'a`](lem-words.md) has a type parameter and a separate
+  `Size` mechanism.
 
 [Expr.eval_lower](../../../Silmaril/Logic/Lem/Numeric/Expression/Thms.lean)
 equates Core evaluation with direct positional semantics. It requires an
@@ -136,22 +258,33 @@ upstream acceptance or generated target code.
 ## Reproduction
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Adapter.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Examples'
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
-python3 tests/lem/numeric.py
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
+python3 -B tests/lem/numeric.py
 ```
 
 The [regressions](../../../Silmaril/Logic/Lem/Numeric/Tests.lean) parse whole
 files, specialize, recheck in Inference, and evaluate Core definitions.
-Two [upstream bindings][fixture] have added signatures. The optional
-[replay](../../../tests/lem/numeric.py) checks their text, runs Lem's identity
-backend on 14 inputs and probes the standalone OCaml helper. It needs Git,
+The [linker regressions](../../../Silmaril/Logic/Lem/Numeric/Adapter/Tests.lean)
+also run that corpus and five unmodified [upstream bindings][fixture]
+together. They cover imports, shadowing, target selection, hidden sizes,
+aliases and uses of a single family at several widths. A
+[kernel theorem](../../../Silmaril/Logic/Lem/Numeric/Adapter/Examples.lean)
+computes a named assertion from parsed slice and index syntax.
+The optional [replay](../../../tests/lem/numeric.py) checks the binding text,
+compares the common linker with Lem's identity backend on 16 inputs
+and probes the standalone OCaml helper. It needs Git,
 Python 3, OCaml, ocamlbuild, ocamlfind and Zarith. A local Lem Git checkout
 can be supplied as its argument.
 
-Nine acceptance decisions agree. Lem accepts the unsafe `atEnd` and rejects
+Ten acceptance decisions agree. Lem accepts the unsafe `atEnd` and rejects
 `nth`, `cut`, `pick` and the explicitly specified `test19` on constraints.
-The embedding proves those four safe. The OCaml backend cannot resolve
+Both checkers accept the five original bindings together. Adding a
+concrete call to `test19` with an expected result width is also rejected
+by Lem. The embedding proves bounds for all five rejected inputs.
+The OCaml backend cannot resolve
 `Vector.vector_slice` in the standalone `middle` example. The replay checks
 that failure and the difference between passing endpoint 2 and count 1.
 These observations cover the given fixtures. They do not certify the parser,

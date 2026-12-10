@@ -70,10 +70,19 @@ def requiresAdapter : Surface.DeclNode → Bool
   | .backendModules .. | .value (.inline ..) | .value (.transform ..) | .value (.recursive ..) => true
   | _ => false
 
+/-- Adapters may lower a signature, but a pending specification on a
+source val must retain its primary and ASCII spellings. -/
+def Publication.matchesSpec (p : Publication) : Surface.DeclNode → Bool
+  | .spec n ascii _ =>
+    p.pending.all (fun (x, y, _) => x == n.val && y == ascii) &&
+    p.pendingFamily.all (fun (x, y, _) => x == n.val && y == ascii)
+  | _ => true
+
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
-      p.valid s = true → Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
+      p.valid s = true → p.matchesSpec d = true →
+      Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
       Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []
@@ -106,7 +115,7 @@ inductive Occurs (d : Surface.DeclNode) : Key → List Surface.Decl → Key → 
 /-- A complete block discharges every pending specification in its own scope.
 A nested module publishes only its exports. Labels are unique throughout a file. -/
 inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Scope → List Job → Prop where
-  | done {s} : s.pending = [] → Layout target s [] s []
+  | done {s} : s.pending = [] → s.pendingFamilies = [] → Layout target s [] s []
   | step {s d ds mid out xs ys} : Action target s d.val mid xs →
       Layout target mid ds out ys → Layout target s (d :: ds) out (xs ++ ys)
   | nest {s span x body ds inner out xs ys} : x.val ∉ s.modules →

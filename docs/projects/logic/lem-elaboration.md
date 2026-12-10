@@ -106,12 +106,13 @@ resolver][deps], [compiler driver][driver], [resolved imports][imports],
 
 ## Lowering coverage
 
-This table covers [source AST families][syntax]. The parser's production
+This table covers [source AST families][syntax] in the generic checker.
+Concrete policies can add forms in the last column. The parser's production
 coverage does not measure semantic coverage.
 
 | Form | Supported | Diagnosed or deferred |
 | --- | --- | --- |
-| Types and schemes | `bool`, `nat`, `list a`, binary products, arrows, parentheses, rank-one parameters and scoped named families with type arguments | Wildcards, larger tuples, backend types, length arguments, class and range constraints |
+| Types and schemes | `bool`, `nat`, `list a`, binary products, arrows, parentheses, rank-one parameters and scoped nominal or transparent profiles with interleaved types and closed sizes | Wildcards, larger tuples, backend types, free lengths, class and range constraints |
 | Signatures and instances | Rigid `val` parameters, optional ASCII alias, checked instances, principal inference and top-level generalization for the implicit fragment | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
 | Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
 | Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, binary tuple, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
@@ -227,6 +228,7 @@ regression tests.
 | --- | --- |
 | `Publication.values` | Fresh local symbols. Each value must match any pending scheme. |
 | `Publication.aliases` | Pairs of fresh spellings and canonical keys. The target must already exist or be supplied by the same publication. The alias does not create a global identity. |
+| `Publication.pendingAliases` | Pairs of fresh spellings and local primary names. `Build.pendingAlias` recovers the preceding promise and its final exact scheme or numeric profile from the job. `Build.adaptedJob` locates a required job from its source occurrence. |
 | `Publication.pending` | Optional name, ASCII spelling and lowered signature. Registration calls `Scope.specify`. A later job in that lexical block must discharge it. |
 | `Publication.typeReservations` | Reserve class names against nominal types without creating nominal type constructors. |
 | `Publication.metadata`, `subjects` | Record the original declaration in `Symbols.sources`. Metadata names are relative to the declaring path. Subjects are already canonical, including imported and module keys. Empty keys and empty components are rejected. |
@@ -271,6 +273,62 @@ subsequent installations retain every old entry in order.
 `Component.read_note` and `Component.read_suffix` give the corresponding
 laws after projection to one component.
 
+### Transparent types and numeric families
+
+The [mixed client][mixed] parses a specification with an ASCII spelling,
+checks a constrained length expression and imports it in a new file.
+The same `nat` result type serves two different assignments with
+different values. The test also exercises a transparent type with an
+interleaved length parameter, a local type with the same spelling,
+a renamed import and conflicting symbol tables.
+
+- Use `Publication.typeBindings` for named [datatype entries][profiles].
+  A transparent entry contains its expanded symbolic body. To expose a
+  nominal type, also supply the head in `types`. Validation checks that
+  the entry then denotes that exact head. Seed mixed built-ins with
+  `Rules.typeBindings` and `builtins`. `Namespace.typeBindingAt` follows
+  module paths and type shadowing independently of value shadowing.
+- `TypeIn.binding` checks the order and counts of both parameter kinds.
+  It specializes closed sizes and substitutes Core type arguments.
+  The checker expands the symbolic type first. `Arg.expand_erase`, from
+  `Numeric.Ty.erase_subst`, identifies the two results.
+- Register `Publication.pendingFamily` with the name, optional ASCII
+  spelling and `Numeric.Source.Signature`. The installer reads
+  `s.pendingFamilies.lookup x` and, for an actual `val`,
+  `s.familySpecs.lookup x`. The latter retains the source scheme and
+  the namespace at its declaration. `Build.familySpec k` retrieves that
+  pair by canonical key from the linked jobs.
+- Advertise the primary spelling in `Publication.families`. Supply
+  pairs of canonical keys and [numeric families][family] in
+  `Primitives.families`. Both `World.familyAt` and `Frame.familyAt`
+  return the family itself. An alternate spelling uses the same
+  `aliases` field as an ordinary value. Installations reject duplicate
+  family keys and overlap with ordinary values, even in private slots.
+
+`Build.pendingFamily` gives final lookup at the two exact arities,
+ranges and open body. `World.install_family` identifies a fresh batch
+entry. `Extension.family` preserves its map through any extension.
+`Extension.family_eval` preserves the runtime value for every assignment
+satisfying the ranges and every assignment of ordinary type parameters.
+`DevelopmentWith.validFamilies` and `family_key` prove that the keys
+are well formed, unique in the table and absent from ordinary lookup
+in every certified development. `Code.defn` requires freshness in both
+tables. An adapter can use `World.compatibleNames` to check an ordinary
+batch before choosing its interpretation. `World.batch_validFamilies`
+proves this suffices even for noncomputable predicate interpretations.
+
+`Build.install_origin` traces each installation to an active declaration
+at its lexical path, including inside nested modules. Pending registrations
+on a source `val` must preserve its primary and ASCII spellings.
+`Build.familySpec_origin` connects a successful metadata lookup to that
+source occurrence, its defining namespace, the actual installation job
+and the exact final family profile. This identifies the original declaration
+node and path. It makes no claim about uniqueness of source positions.
+
+The adapter still has to establish admission, instance selection, and
+the meaning of a definition. The generic linker neither solves ranges
+nor generates source meanings for arbitrary primitive families.
+
 ### What the proofs require
 
 `Build.adapted` connects a selected extension-only declaration to a
@@ -294,7 +352,7 @@ premises in the designated runtime.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Jobs +Silmaril.Logic.Lem.Elaboration.Examples.Thms +Silmaril.Logic.Lem.Surface.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Jobs +Silmaril.Logic.Lem.Elaboration.Adapter.Families +Silmaril.Logic.Lem.Elaboration.Examples.Thms +Silmaril.Logic.Lem.Surface.Tests'
 python3 -B tests/lem/link.py
 ```
 
@@ -349,3 +407,6 @@ stops at an active directive on all 30 HOL library closures.
 [targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target.ml
 
 [directives]: ../../../Silmaril/Logic/Lem/Directives/Defs.lean
+[profiles]: ../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean
+[family]: ../../../Silmaril/Logic/Lem/Numeric/Link/Family.lean
+[mixed]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Families.lean

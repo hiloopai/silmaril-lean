@@ -114,8 +114,12 @@ is the reference for the reader expansions, closure capture and conditional
 swap. The theorems concern object code in the shared Lean machine. They make
 no claim about parsing, C allocation identities or execution by the C binary.
 
-There is no converse, divergence or error preservation theorem. For example,
-the simple source conditional requires a Boolean, while the target tag test
+The [control category](../../../Silmaril/Calculi/ForspControlCategory/README.md)
+proves the converse for λSSA terms and regions, named acyclic λRTL regions
+and flat cyclic CFGs under a stronger primitive contract. It also proves
+composition and translation of output equations and refinements. These
+results concern finite successes. For the simple expression language,
+the source conditional requires a Boolean, while the target tag test
 accepts either injection with any payload. A failed executable instruction
 signals an error. A source relation with no transition gives no success
 premise. The unary label representation and saved call frames can be costly.

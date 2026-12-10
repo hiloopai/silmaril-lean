@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Directives.Elaborate
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Thms
+public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
+public import Silmaril.Logic.Lem.Recursion.Spine.Import
 
 /-! # Atomic publication of terminating recursive function groups -/
 
@@ -21,24 +23,24 @@ def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
   letI := w.types
   let g := q.group
   let S := q.header.sig
-  let order := fun δ => measure (rank (S := S) (δ := δ))
-  let dec := g.structural_decreases q.checked w.runtime
+  let order := fun δ => measure (g.height (δ := δ))
+  let dec := fun δ => g.ranked_decreases w.runtime δ q.checked
   { frag := S.fragment
     names := q.header.lookup
     fresh := q.header.fresh
     unique := q.header.unique_key
     reference := S.model fun δ => g.evalWF w.runtime δ (order δ).wf (dec δ)
-    implementation := S.model (g.evalStructural q.checked w.runtime)
+    implementation := S.model (q.eval w.runtime)
     correct := congrArg S.model (funext fun δ =>
-      (g.evalStructural_eq q.checked w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
-    abstractModel := fun [_] => S.model (g.evalStructural q.checked w.model) }
+      (q.eval_eq w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
+    abstractModel := fun [_] => S.model (q.eval w.model) }
 
 theorem Accepted.install_eq (q : Accepted w s bs) : w.install q.primitives = q.world := rfl
 
 /-- Semantic policy independent of the recognizer and termination checker.
 The installed table is the unique total solution of the *least* partial
 semantics. Clause correspondence includes ordinary expression formation. -/
-def Declares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
+def GroupDeclares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
     (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
   ∃ (w : World) (ts : Surface.Targets) (bs : List Binding) (h : Header w s bs) (g : Group w.frag h.sig),
     w.frame = before ∧ d.val = .value (.recursive ts bs) ∧ Elaboration.selected target ts = true ∧
@@ -61,8 +63,25 @@ def Standard (w : Elaboration.Frame) : Prop :=
   @Model.reduct w.types _ _ w.data w.runtime = @Data.model w.types ∧
   @Model.reduct w.types _ _ w.lists w.runtime = @Lists.model w.types
 
+/-- Distinguish least-graph groups from closed definitions of curried
+functions. Both rules require the original source equations. -/
+def Declares (target : Surface.Target) (w : Elaboration.Frame) (s : Scope)
+    (d : Surface.Decl) (p : Publication) (v : Elaboration.Frame) : Prop :=
+  GroupDeclares target w s d p v ∨ Spine.Declares target w s d p v
+
 def policy (target : Surface.Target) : Elaboration.Rules :=
-  {target, declaration := fun w s d p v => Declares target w s d p v ∨ Requested target w s d p v}
+  {target, declaration := fun w s d p v =>
+    Declares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v}
+
+/-- Stable inversion on syntax for composed declaration policies. -/
+inductive Form : Surface.DeclNode → Prop where
+  | recursive {ts bs} : Form (.value (.recursive ts bs))
+  | termination {ts path auto} : Form (.directive (.termination ts path auto))
+  | spec {x ty} : Form (.spec x none ty)
+
+theorem policy_form {t w s d p v} (h : (policy t).declaration w s d p v) : Form d.val := by
+  rcases h with (⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, _, e, _⟩) |
+    ⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, e, _⟩ <;> rw [e] <;> constructor
 
 /-- Under a shared policy, unrelated declaration rules must not provide
 another interpretation of this particular node. -/
@@ -72,17 +91,46 @@ def Governed (r : Elaboration.Rules) (d : Surface.DeclNode) : Prop :=
 
 theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     (hp : p = {values := x.accepted.header.names}) :
-    Declares t w.frame s d p x.accepted.world.frame := by
+    GroupDeclares t w.frame s d p x.accepted.world.frame := by
   let _ := w.types
   exact ⟨w, _, _, _, _, rfl, x.source, x.active, hp, x.lists, x.accepted.source, _,
     congrArg x.accepted.header.interpreted
-      (x.accepted.group.checkedExtend_eq x.accepted.checked w.runtime)⟩
+      (x.accepted.expand_eq w.runtime)⟩
+
+/-- Use the existing demand semantics for monomorphic unary groups.
+A singleton with extra parameters or quantified types can instead
+be compiled to a closed definition. -/
+def curried (s : Scope) (b : Binding) : Bool :=
+  (b.head matches .function _ (_ :: _ :: _)) ||
+    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty)
+
+def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
+    (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl) (p : Publication) :
+    Elaboration.Check (Elaboration.Installation w s d p) := do
+  let fuel := 4 * (d.span.stop.offset - d.span.start.offset) + 1
+  match src : d.val with
+  | .value (.recursive ts [b]) =>
+    if curried s b then
+      if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
+        return ← (Spine.lower w s fuel b).bind fun ⟨o, q⟩ =>
+          let u := q.body w.data w.lists
+          .ok ⟨o.world u, .add w _ o.sig.scheme u o.fresh, r, hr, inc.2.2.1 _ _ _ _ _
+            (.inl (.inr ⟨w, ts, b, o, u, rfl, src, ok.1, ok.2, ⟨q⟩, q.implements _ _, rfl⟩))⟩
+      else Elaboration.reject d.span "inactive or mismatched recursive publication"
+  | _ => pure PUnit.unit
+  (check w s t fuel d).bind fun x => do
+    if hp : p = {values := x.accepted.header.names} then
+      return ⟨w.install x.accepted.primitives, .install w _ (by simp [hr]), r, hr, by
+        rw [x.accepted.install_eq]
+        exact inc.2.2.1 _ _ _ _ _ (.inl (.inl (x.declares hp)))⟩
+    else Elaboration.reject d.span "recursive publication does not match group names"
 
 /-- Components may be combined using `Rules.Included` and `Hooks.orElse`.
 The group bodies use the built-in expression checker only. -/
 def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
     (D : TypeModel) : Elaboration.Hooks (some r) D where
-  plan target _ d := match d.val with
+  plan target s d := match d.val with
+    | .spec x .. => if s.key x.val = Spine.Cons.key then some (.ok {values := [x.val]}) else none
     | .value (.recursive ts clauses) =>
       if Elaboration.selected target ts then some (.ok {values := (clauses.map name).eraseDups})
       else none
@@ -90,20 +138,18 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
       if Elaboration.selected target ts then some (.ok {}) else none
     | _ => none
   install w hr _ s d p _ := match src : d.val with
-    | .value (.recursive ..) => some <|
-      (check w s t (4 * (d.span.stop.offset - d.span.start.offset) + 1) d).bind fun x => do
-        if hp : p = {values := x.accepted.header.names} then
-          return ⟨w.install x.accepted.primitives, .install w _ (by simp [hr]), r, hr, by
-            rw [x.accepted.install_eq]
-            exact inc.2.2.1 _ _ _ _ _ (.inl (x.declares hp))⟩
-        else Elaboration.reject d.span "recursive publication does not match group names"
+    | .spec x .. =>
+      if s.key x.val = Spine.Cons.key then
+        some (Spine.Cons.install w hr s d p (fun v h => inc.2.2.1 _ _ _ _ v (.inr (.inr h))))
+      else none
+    | .value (.recursive ..) => some (installRecursive t r inc w hr s d p)
     | .directive (.termination ts path auto) => some <|
       match found : Directives.resolver w s.visible .function (Elaboration.components path) with
       | none => Elaboration.reject d.span "unknown function in termination directive"
       | some info =>
         if ok : Elaboration.selected t ts = true ∧ info.arity > 0 ∧ p = {} then
           .ok ⟨w, .id w, r, hr, inc.2.2.1 _ _ _ _ _
-            (.inr ⟨w, ts, path, auto, info, rfl, src, ok.1, found, ok.2.1, ok.2.2, rfl⟩)⟩
+            (.inr (.inl ⟨w, ts, path, auto, info, rfl, src, ok.1, found, ok.2.1, ok.2.2, rfl⟩))⟩
         else Elaboration.reject d.span "invalid termination directive"
     | _ => none
 

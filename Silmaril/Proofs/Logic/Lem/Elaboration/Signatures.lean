@@ -39,8 +39,8 @@ theorem mode_step {d : Surface.DeclNode} (step : Action t s d u jobs) : u.adapte
     cases a <;> first | rfl | exact fold_mode Scope.publish (fun _ _ => rfl) ms s
   | _ => rfl
 
-private theorem lookup_filter (keep : String → Bool) (hx : keep x = true)
-    (es : List (String × Signature)) :
+private theorem lookup_filter {β : Type} (keep : String → Bool) (hx : keep x = true)
+    (es : List (String × β)) :
     (es.filter fun e => keep e.1).lookup x = es.lookup x := by
   induction es with
   | nil => rfl
@@ -113,27 +113,77 @@ theorem discharge (block : Layout t s ds u jobs) (h : s.pending.lookup x = some 
       exact g.widen (fun _ m => List.mem_append_right _ m)
   | nest _ _ _ _ ih => exact (ih h).widen (fun _ m => List.mem_append_right _ m)
 
-theorem registered {atScope decl p ascii} (block : Layout t s ds u jobs)
-    (job : Job.install atScope decl p ∈ jobs) (hp : p.pending = some (x, ascii, sig)) :
-    Discharges atScope.adapted jobs (atScope.key x) sig := by
+/-- Locate the remainder of the lexical block after an installation. -/
+theorem after_install {sc d p} (block : Layout t s ds u jobs) (job : Job.install sc d p ∈ jobs) :
+    Action t sc d.val (sc.install p d.val) [.install sc d p] ∧
+      ∃ rest out js, Layout t (sc.install p d.val) rest out js ∧ js ⊆ jobs := by
   induction block with
   | done => cases job
-  | @step _ d _ _ _ _ _ hd hr ih =>
+  | @step _ decl _ _ _ _ _ hd hr ih =>
     rcases List.mem_append.mp job with m | m
-    · obtain ⟨span, node⟩ := d
+    · obtain ⟨span, node⟩ := decl
       cases hd with
-      | install =>
+      | install en on ext valid spec =>
         cases List.mem_singleton.mp m
-        have found : (atScope.install p node).pending.lookup x = some sig := by
-          simp [Scope.install, hp, Scope.specify]
-        exact (discharge hr found).widen (fun _ h => List.mem_append_right _ h)
+        exact ⟨.install en on ext valid spec, _, _, _, hr, fun _ h => List.mem_append_right _ h⟩
       | value | claim => cases List.mem_singleton.mp m
       | _ => cases m
-    · exact (ih m).widen (fun _ h => List.mem_append_right _ h)
+    · obtain ⟨a, _, _, _, b, sub⟩ := ih m
+      exact ⟨a, _, _, _, b, fun _ h => List.mem_append_right _ (sub h)⟩
   | nest _ _ _ ib ir =>
     rcases List.mem_append.mp job with m | m
-    · exact (ib m).widen (fun _ h => List.mem_append_left _ h)
-    · exact (ir m).widen (fun _ h => List.mem_append_right _ h)
+    · obtain ⟨a, _, _, _, b, sub⟩ := ib m
+      exact ⟨a, _, _, _, b, fun _ h => List.mem_append_left _ (sub h)⟩
+    · obtain ⟨a, _, _, _, b, sub⟩ := ir m
+      exact ⟨a, _, _, _, b, fun _ h => List.mem_append_right _ (sub h)⟩
+
+private theorem unchanged_families {α : Type} (op : Scope → α → Scope)
+    (h : ∀ s a, (op s a).pendingFamilies = s.pendingFamilies) (xs : List α) (s : Scope) :
+    (xs.foldl op s).pendingFamilies = s.pendingFamilies := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a _ ih => exact (ih _).trans (h s a)
+
+private theorem pending_family_step {sig : Numeric.Source.Signature} {d : Surface.DeclNode}
+    (step : Action t s d u jobs) (h : s.pendingFamilies.lookup x = some sig) :
+    (∃ span p, Job.install s ⟨span, d⟩ p ∈ jobs ∧ x ∈ p.families) ∨
+      u.pendingFamilies.lookup x = some sig := by
+  cases step with
+  | @install _ span p _ _ _ valid =>
+    by_cases hx : x ∈ p.families
+    · exact .inl ⟨_, _, List.mem_cons_self .., hx⟩
+    right
+    have old := (lookup_filter (fun y => !p.families.contains y) (by simp [hx]) _).trans h
+    cases hp : p.pendingFamily with
+    | none => simpa [Scope.install, hp] using old
+    | some item =>
+      obtain ⟨y, ascii, ty⟩ := item
+      have ne : x ≠ y := by
+        intro eq
+        subst y
+        simp [Publication.valid, hp, Scope.available, h] at valid
+      simpa [Scope.install, hp, List.lookup_cons, beq_false_of_ne ne] using old
+  | inactive => exact .inr (unchanged_families Scope.reserve (fun _ _ => rfl) _ s ▸ h)
+  | @modules a _ ms _ =>
+    right
+    have g := unchanged_families Scope.publish (fun _ _ => rfl) ms s
+    cases a <;> first | exact h | exact g ▸ h
+  | _ => exact .inr h
+
+theorem discharge_family {sig : Numeric.Source.Signature} (block : Layout t s ds u jobs)
+    (h : s.pendingFamilies.lookup x = some sig) :
+    ∃ sc d p, Job.install sc d p ∈ jobs ∧ x ∈ p.families ∧
+      sc.path = s.path ∧ sc.pendingFamilies.lookup x = some sig := by
+  induction block with
+  | done _ g => rw [g] at h; cases h
+  | step hd _ ih =>
+    rcases pending_family_step hd h with ⟨_, _, m, hx⟩ | h'
+    · exact ⟨_, _, _, List.mem_append_left _ m, hx, rfl, h⟩
+    · obtain ⟨_, _, _, m, hx, path, g⟩ := ih h'
+      exact ⟨_, _, _, List.mem_append_right _ m, hx, path.trans (path_step hd), g⟩
+  | nest _ _ _ _ ih =>
+    obtain ⟨_, _, _, m, hx, path, g⟩ := ih h
+    exact ⟨_, _, _, List.mem_append_right _ m, hx, path, g⟩
 
 theorem specified {span n ascii ty}
     (block : Layout t s (⟨span, .spec n ascii ty⟩ :: ds) u jobs) (closed : s.adapted = false) :

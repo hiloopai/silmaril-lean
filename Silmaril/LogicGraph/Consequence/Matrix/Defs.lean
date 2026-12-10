@@ -8,7 +8,7 @@ public import Silmaril.Logic.TypeTheory.ExtensionalMLTT.SExp.Examples
 public import Silmaril.Logic.Consequence.Concrete.Thms
 public import Silmaril.Logic.HOLLight.SExp.Thms
 public import Silmaril.Logic.TypeTheory.ExtensionalMLTT.SExp.Thms
-public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
+public import Silmaril.Logic.Lem.Development
 public import Silmaril.Logic.TypeTheory.LambdaPi.Institution.Thms
 public import Silmaril.Logic.Metamath.Text.RoundTrip
 public import Silmaril.Logic.Metamath.Verify.Thms
@@ -40,6 +40,18 @@ namespace Silmaril.LogicGraph.Consequence
 
 /-- The coverage matrix: `(family, declaration, supporting theorems, feature, status, note)`. -/
 def coverageRows : Silmaril.Project.MatrixRows := [
+  ("Lem developments", ``Silmaril.Logic.Lem.Development.institution,
+    [``Silmaril.Logic.Lem.Development.Embedding.satisfaction, ``Silmaril.Logic.Lem.Development.presents,
+     ``Silmaril.Logic.Lem.Development.stock_bijective, ``Silmaril.Logic.Lem.Development.recursive_expansion],
+    "institution", "proved", "Names and laws persist. Definitions expand uniquely, as do total recursive groups."),
+  ("Lem developments", ``Silmaril.Logic.Lem.Development.Target.lower,
+    [``Silmaril.Logic.Lem.Development.Target.expansive_iff, ``Silmaril.Logic.Lem.Development.hol_entails,
+     ``Silmaril.Logic.Lem.Development.hol4_entails, ``Silmaril.Logic.Lem.Development.isabelle_entails],
+    "semantic consequence", "proved", "Exact consequence over target models with admitted source reducts."),
+  ("Lem developments", ``Silmaril.Logic.Lem.Development.restrict,
+    [``Silmaril.LogicGraph.Consequence.Lem.Developments.restricts,
+     ``Silmaril.LogicGraph.Consequence.Lem.Developments.fails_reflection], "explorer: abstract", "registered",
+    "Core consequence restricts to defined environments. An independent assignment refutes reflection."),
   ("Lem core", ``Silmaril.Logic.Lem.ToHOL.lower, [``Silmaril.Logic.Lem.ToHOL.sat_iff,
     ``Silmaril.Logic.Lem.ToHOL.entails_iff, ``Silmaril.Logic.Lem.ToHOL.checked_denote,
     ``Silmaril.Logic.Lem.ToHOL.Represents.sorted_iff], "HOL specialization", "proved",

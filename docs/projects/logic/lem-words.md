@@ -1,0 +1,119 @@
+# Lem words
+
+The public entry point is `Silmaril.Logic.Lem.Library.Word.Thms`. Run
+`lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests` for the equations and
+counterexamples. The equations below are Lean proofs about the specified
+interpretations of the foreign operations. There is no import of proof objects
+from an external prover.
+
+## Carriers
+
+[Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
+declares the unary **type** operators `mword` and `itself`. Its fixed sizes
+are 312 nullary type names. No numeric parameter, implicit Size dictionary or
+zero-bit machine word is introduced. `Profile.types` extends a base table with
+these carriers and the scalar and [Num](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem)
+carriers. `Profile.word_width` gives `BitVec n` for each successfully looked up
+index name. `dimindex` gives finite cardinality on an inhabited finite type and
+1 on infinite types. Isabelle's length class requires a positive length but
+doesn't in general prescribe cardinality. A `Profile` chooses one length per
+pointed carrier, with the correct lengths on admitted nominal indices. The
+executable `fixed` profile specializes all parameters to one width. For HOL4
+use it only at instances of that dimension.
+
+## Numerical and bit equations
+
+* `Arithmetic.correct` gives unbounded arithmetic followed by conversion
+  modulo the word size. `signed_value`, `from_integer` and `Compare.correct`
+  distinguish the two readings of the same bits.
+* `quotient_agreement` equates the four sign branches of HOL4's
+  `word_quot` with signed integer division toward zero followed by wrapping.
+  No hypothesis excludes minimum divided by minus one. The pinned HOL4
+  `DIV_0` and `MOD_0` determine the zero cases. `division_zero` gives zero
+  for both quotients and the dividend for unsigned remainder.
+* `LogicOp.bit`, `Shift.bit`, `concat_bit`, `ofBl_bit`, `ofBl_toBl` and
+  `setBit_outside` describe bit numbering, sign fill and the MSB-first list.
+  [Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem)
+  uses a separate LSB-first sequence with an optional length and sign.
+* HOL4 extraction uses both inclusive endpoints. Isabelle drops the high
+  endpoint. `extract_same` needs ordered endpoints and result width
+  `hi-lo+1`. `vector_extract` relates both to the existing
+  [numeric vector primitive](lem-numeric.md) when the field is in bounds.
+* `update_same` requires ordered, in-bounds endpoints and replacement width
+  `hi-lo+1`. HOL4 `bit_field_insert` uses FCP indexing without the guard
+  of `word_bit`. `HolIndex` parameterizes the coordinate selected out of
+  range for each finite width. Isabelle splices whole bit lists. The tests
+  exhibit both a disagreement and dependence on the HOL4 choice.
+
+## Reference equations
+
+* [HOL4 words](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml),
+  [FCP](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/fcpScript.sml),
+  [bitstrings](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/bitstringScript.sml) and
+  [natural arithmetic](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/arithmeticScript.sml).
+* [Isabelle2026](https://isabelle.in.tum.de/dist/Isabelle2026.tar.gz),
+  `src/HOL/Library/{Type_Length,Word,Signed_Division}.thy` and
+  [Lem.word_update](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/Lem.thy#L104).
+* [AFP Word_Lib](https://www.isa-afp.org/entries/Word_Lib.html),
+  `sdiv_word_def`, `bit_of_bl_iff` and `bit_set_bit_word_iff`. The SHA-256
+  hashes of the inspected theory files are below.
+
+| Theory | SHA-256 |
+|---|---|
+| Signed_Division_Word | `c47ced80038f2eac554b9cbc3b3c88b17772d8483ac76e1eed19637905a9cb21` |
+| Reversed_Bit_Lists | `07e1d8f340c0412af59f46e571cc197fca33260ba83222d8f326025e6370863e` |
+| Generic_set_bit | `4f2c52b3f1fa603dce23f5e2450e0daa8cd0e49f81553e8a40fc9ece115d199a` |
+
+## Linking source files
+
+Use `adapter b P base` with `P.types base` or `adapterAt b P kept` on a
+prepared table. `kept : P.Realizes D` concerns type operators only.
+`Profile.realizes_types` supplies it on the initial table. The adapter
+composes by `Elaboration.Adapter.combine`. Put it before a generic directive
+handler to catch malformed word templates. See
+[Clients](../../../Silmaril/Logic/Lem/Library/Word/Clients.lean) for a
+composition with [Numbers](lem-numbers.md), scalars and numeral dictionaries.
+
+A scoped external specification must resolve every type and match the complete
+scheme, owner, name, target and freshness checks. Its definition refers to
+an unnamed primitive. A selected representation site requires the published
+scheme and its specific template, including operand order. Foreign text
+supplies no equations. A `val` can be interpreted without a subsequent
+template. The replay additionally requires a matching template for **each**
+installed primitive. Theory imports and Isabelle sorts remain obligations.
+The adapter does not discharge arbitrary `len` class constraints.
+
+`installed` recovers both the source derivation and the value in the final
+world from the installation job and catalogue lookup. `installedUnion`
+additionally excludes competing installation rules for that binding.
+`Symbol.shallow_eq` applies to public re-exports with the same canonical key.
+`Symbol.hol4_value` uses HOL4's conservative ground definition at a supplied
+vocabulary. `Symbol.isabelle_value` uses the encoded table and carrier
+equivalence. Both hold at arbitrary well-typed substitutions. Existing
+`Library.Adapter.hol4_run_iff` and `isabelle_run_iff` transport the truth
+of linked claims. All these results concern the **induced** models. They
+do not identify a pre-existing foreign constant from its printed name.
+
+## Replaying the release
+
+With a checkout of Lem at the revision linked above, run
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.Clients
+lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
+```
+
+The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
+the complete Num, Word and Machine_word files. It checks the names, literal
+Size instances and representations of all 312 sizes. It then selects
+primitive declarations, narrows the ordinary imports to Num, keeps one index
+(`ty8`), and links original declarations with two clients. This exercises
+14 Word operations and 36 HOL4 or 35 Isabelle Machine_word externals.
+Isabelle selects the ordinary placeholder definition of `wordToHex`.
+HOL4 selects unpadded uppercase hexadecimal digits per
+[ASCIInumbers](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml).
+The checks distinguish signed and unsigned order, wraparound, logical and
+arithmetic shifts at 32 and 64 bits, and a field with a wider result type.
+The replay exercises a slice only. Class-constrained externals, recursive
+BitSeq functions, other imported modules and the release's claims are
+outside that slice.

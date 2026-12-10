@@ -49,7 +49,8 @@ structure Draft (e : Surface.ExprNode) where
 def resolve : Nat → (e : Surface.Expr) → Check (Draft w ns blocked names ls e.val)
   | 0, e => reject e.span "rule expression depth exhausted"
   | fuel + 1, ⟨span, node⟩ =>
-    match node with
+    if w.rules.any (fun r => r.reserved ns node) then reject span "reserved rule expression"
+    else match node with
     | .ident p =>
       if ok : p.root.val ∉ names then
         match hl : ls.finIdxOf? p.root.val with

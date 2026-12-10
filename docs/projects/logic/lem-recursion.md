@@ -2,7 +2,7 @@
 
 Import [`Silmaril.Logic.Lem.Recursion`][api]. A group gives simultaneous
 equations for fresh [Core](lem-core.md) functions. The library constructs
-their least partial denotation, checks one class of termination arguments,
+their least partial denotation, checks sufficient termination conditions,
 and lowers each clause to a typed equality in sorted internal HOL.
 
 ## Linking a group from source
@@ -32,10 +32,13 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
-The [checker][sourcecheck] requires a fresh name and a visible, preceding
+### Monomorphic groups
+
+The [group checker][sourcecheck] requires a fresh name and a visible, preceding
 monomorphic arrow signature for each member. Each has a single list
 argument. Use two clauses, nil followed by cons, or one binding with
-an immediate match on its argument.
+an immediate match on its argument. A helper can instead bind the whole
+argument in one clause.
 
 ```text
 val all_true : list bool -> bool
@@ -49,8 +52,8 @@ The outer match supplies the two patterns. Both arms retain `input`
 in their scope. Clauses for different members can interleave, and
 members can use different spellings. The head and tail must be
 distinct variables.
-Results may differ between functions. Every call must pass the original
-tail. Use a tail call, bind the answer with `let`, or supply it directly
+Results may differ between functions. In a split, every call must pass
+the original tail. Use a tail call, bind the answer with `let`, or supply it directly
 as the final argument of an ordinary application such as
 `combine x (fold xs)`. An explicit `if` evaluates its guard, which
 can itself make calls, and demands only the selected arm. Both arms
@@ -61,6 +64,33 @@ symbols and nominal types are visible. Other adapters' expression
 rules are unavailable on the provisional table. Reservations apply
 to the scrutinee and arm expressions, including during rank-one
 inference. Nested matches in arm expressions are unsupported.
+
+A whole-input helper can call a member with a split, or another helper
+that appears earlier in the group. It must pass the original variable.
+For example, the first call below keeps the list intact and the return
+call goes back to `every` on a shorter list.
+
+```text
+val every : list bool -> bool
+val scan : list bool -> bool
+let rec every xs = scan xs
+    and scan xs = match xs with
+      | [] -> true
+      | x :: ys -> if x then every ys else false
+    end
+```
+
+For a group of `k` members, [`Group.height`][check] is
+`(k + 1) * rank input + priority member`. The priority is zero for
+a split, or the member's one-based index for a helper. The order of
+first appearance determines the indices. A cycle of whole-input calls
+fails even with an automatic termination directive. So can an acyclic
+chain written in an unsupported order. [`ranked_decreases`][ranked]
+proves strict descent of this measure for all old models and all type
+assignments. `ranked_of_structural` and `Accepted.expand_structural`
+show that the original strict checker still suffices and its results
+are unchanged. The [three-member example][sourcetests] exercises
+two whole-input calls, a recursive guard and a strict tail decrease.
 
 The checks yield complementary guarantees.
 
@@ -87,7 +117,8 @@ The checks yield complementary guarantees.
 - For a successful development using this policy, `Source.declared`
   starts from an active occurrence at a lexical path in the input files.
   It recovers the installation and identifies the reduct of the **final**
-  runtime with that group's least total extension. `requested` shows
+  runtime with the interpretation at that declaration. For these groups
+  this is the least total extension. `requested` shows
   that an active `termination_argument` resolves to an existing function
   and leaves this runtime unchanged. Neither mode discharges a decrease.
   Under a shared policy, `declaredIn` and `requestedIn` require
@@ -103,7 +134,7 @@ The checks yield complementary guarantees.
   final runtime and the HOL4 library's automatic names. It needs no
   external naming assumptions. `Accepted.entails_iff` preserves and
   reflects old-sentence consequence when adding the generated
-  internal HOL equations. Structural termination works over all old
+  internal HOL equations. The checked rank works over all old
   models, including ones that interpret old primitives differently.
 
 The lower-level `Source.admit` also recognizes canonical zero and successor.
@@ -122,6 +153,64 @@ leaves repeated bindings, which `ocamlopt` rejects. Writing one
 comparison. The file hook links both spellings. Both members agreed
 with the match-based OCaml output on all 511 Boolean lists of length at
 most eight. See the [OCaml pattern compilation test][ocamlpat].
+
+### Curried structural functions
+
+The same adapter uses [`Spine.lower`][spinelower] for a single binding
+with quantified types or multiple parameters. The function needs a
+preceding `val` and an immediate match on a list parameter. For example,
+Lem’s [left fold][listfold] updates its second argument and decreases
+its third.
+
+```text
+val foldl : forall 'a 'b. ('a -> 'b -> 'a) -> 'a -> list 'b -> 'a
+let rec foldl f b l = match l with
+  | [] -> b
+  | x :: xs -> foldl f (f b x) xs
+end
+```
+
+The result can itself be a function. The original parameters remain in
+scope in both arms. The head, tail and parameters must have distinct names.
+Every reference to the fresh symbol must use its declared type parameters
+unchanged, and every application must reach the selected position with the
+original tail. Other arguments may vary. The [typed check][spinecheck]
+tracks the tail under lambdas and local lets. It rejects a captured or
+shadowed tail, an escaping partial application before the selected
+position, and any recursive use in the nil arm. Both sides of a guard are
+checked. This translation gives total function values. It makes no claim
+about evaluation order, cost or stack usage in an executable backend.
+
+- [`Compiled.valid` and `Compiled.unique`][spinethms] give the original
+  curried equations and uniqueness over every old model. Length descent
+  supplies the smaller function, and `Uses.eval` needs agreement only at
+  the tail. `Compiled.correct` identifies the result with well-founded
+  evaluation of the same group.
+- The [closed body][spinefold] uses Core's right fold on a pair of the
+  suffix and the smaller function. The file hook publishes this body by
+  ordinary definition extension. [`Compiled.implements`][spineimpl]
+  characterizes the solutions at **all** carriers and type assignments
+  with standard data and list primitives. The declaration rule also
+  retains the derivation checking recursive uses.
+- [`Origin.first` and `Origin.covers`][spinetargets] relate the arm
+  semantics to ordered matching. `Origin.portable` takes a compiled
+  declaration, a later extension and a model of the resulting development
+  with standard data and list primitives. It recovers the canonical name
+  and the original equations in the reduct and all three targets.
+  The equations fix the matched argument on both sides and quantify all
+  remaining arguments by function equality. Named HOL4 models require a
+  separated type library and an injective constant link.
+
+The [regressions][spinetests] use [pinned List declarations][listlib]
+for `(++)`, `reverseAppend`, `map_tr`, `foldl`, `foldr` and `filter`.
+The external `List.(::)` import requires the exact rank-one signature.
+A cons *expression* still [resolves an operator][exprcons]. Missing
+imports and incorrect signatures fail. The client instantiates `map_tr`
+at different input and output types and observes the order of results.
+These excerpts omit backend replacements. Upstream `map` uses
+`count_map` and overloaded arithmetic. This fragment does not compile
+that wrapper, the full library, curried mutual groups, matches on
+datatype children or unresolved numerical descent.
 
 ## What the linker supplies
 
@@ -312,7 +401,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
 To inspect the upstream output, build `bin/lem` at the revision above
@@ -348,6 +437,16 @@ This replay inspects generated scripts without running either prover.
 
 [api]: ../../../Silmaril/Logic/Lem/Recursion.lean
 [defs]: ../../../Silmaril/Logic/Lem/Recursion/Defs.lean
+[spinelower]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Elaborate.lean
+[spinecheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Check.lean
+[spinethms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Thms.lean
+[spineimpl]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Lowering.lean
+[spinefold]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Fold.lean
+[spinetests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Tests.lean
+[spinetargets]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Targets.lean
+[listfold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L317-L323
+[listlib]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem
+[exprcons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1400-L1405
 [source]: ../../../Silmaril/Logic/Lem/Recursion/Source.lean
 [sourcecheck]: ../../../Silmaril/Logic/Lem/Recursion/Source/Check.lean
 [sourcethms]: ../../../Silmaril/Logic/Lem/Recursion/Source/Thms.lean
@@ -366,6 +465,7 @@ This replay inspects generated scripts without running either prover.
 [partial]: ../../../Silmaril/Logic/Lem/Recursion/Partial/Thms.lean
 [kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
 [results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean
+[ranked]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Thms.lean
 [check]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Defs.lean
 [wf]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Defs.lean
 [wfthms]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Thms.lean

@@ -35,6 +35,56 @@ theorem Translates.eval_iff {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source 
   have hd := Proofs.denotes hm h ρ
   exact ⟨fun h' => h'.unique hd, fun he => he.symm ▸ hd⟩
 
+theorem Translates.retained {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a}
+    {u : Term F Δ a} {ts : List (Entry F)} (h : Translates ops rs r b t u)
+    (hs : Retains rs ts t) : Translates ops ts r b t u :=
+  Proofs.retain h hs
+
+/-- Two insertions into the same resolved body agree when every
+previously selected tree at a use site remains selected. -/
+theorem Translates.agree {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a}
+    {u v : Term F Δ a} {ts : List (Entry F)} (h : Translates ops rs r b t u)
+    (hv : Translates ops ts r b t v) (hs : Retains rs ts t)
+    (hm : M.reduct ops = Data.model) (ρ : Env δ Δ) : u.eval M δ ρ = v.eval M δ ρ :=
+  (hv.eval_iff hm ρ _).mp (((h.retained hs).eval_iff hm ρ _).mpr rfl)
+
+theorem Retains.refl {t : Term (source F) Γ a} : Retains rs rs t := Proofs.retains_refl
+
+theorem Evidence.interpret_map {G : Fragment} (f : Hom F G) (N : Model G) {dicts : Values T δ}
+    {g : Goal n} (p : Evidence F g) :
+    (p.map f).interpret N δ dicts = p.interpret (N.reduct f) δ dicts :=
+  Proofs.interpret_map f N p
+
+/-- A typed source expression can be transported to an extended signature
+and reinterpreted under a new table if its specialized choices survive. -/
+theorem Denotes.transport {G : Fragment} (f : Hom F G) (N : Model G) {dicts : Values T δ}
+    {ts : List (Entry G)} {t : Term (source F) Γ a} {ρ : Env δ Γ} {v : Val δ a}
+    (h : Denotes (N.reduct f) rs δ dicts t ρ v)
+    (hs : Retains (rs.map (Entry.map f)) ts (t.map (Symbol.map f))) :
+    Denotes N ts δ dicts (t.map (Symbol.map f)) ρ v :=
+  Proofs.denotes_map f N h hs
+
+theorem Translates.agree_map {G : Fragment} (f : Hom F G) (N : Model G) {ops' : Hom Data.fragment G}
+    {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a} {u : Term F Δ a} {v : Term G Δ a}
+    {ts : List (Entry G)} (h : Translates ops rs r b t u)
+    (hv : Translates ops' ts r b (t.map (Symbol.map f)) v)
+    (hs : Retains (rs.map (Entry.map f)) ts (t.map (Symbol.map f)))
+    (hm : (N.reduct f).reduct ops = Data.model) (hn : N.reduct ops' = Data.model) (ρ : Env δ Δ) :
+    (u.map f).eval N δ ρ = v.eval N δ ρ := by
+  rw [Term.eval_map]
+  exact (hv.eval_iff hn ρ _).mp (Denotes.transport f N ((h.eval_iff hm ρ _).mpr rfl) hs)
+
+/-- Run insertion again in a larger signature. The budget need only
+decide the specialized constraints appearing in the transported term. -/
+theorem Backend.reinsert {G : Fragment} (B : Backend G) (f : Hom F G)
+    {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a} {u : Term F Δ a}
+    (h : Translates ops rs r b t u)
+    (hs : Retains (rs.map (Entry.map f)) B.instances (t.map (Symbol.map f)))
+    (hd : B.Decided (t.map (Symbol.map f))) :
+    ∃ v, B.translate r b (t.map (Symbol.map f)) = some v := by
+  obtain ⟨v, hv⟩ := Proofs.reinsert f B.data h hs
+  exact ⟨v, (B.translate_iff hd).mpr hv⟩
+
 variable {B : Backend F} {q : Qualified} {e : Inference.Expr (source F) 0}
 
 theorem Implements.denotes {v : Body F q.lower} (h : Implements B q e v) (hm : M.reduct B.data = Data.model) :

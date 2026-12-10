@@ -32,12 +32,57 @@ private def items (l : Locals n) (a : Ty n) : (es : List Surface.Expr) →
     let ⟨ts, hs⟩ ← items l a es
     return ⟨t :: ts, .cons ht hs⟩
 
+private def elements (l : Locals n) (span : Surface.Span) (hint : Option (Ty n)) :
+    (es : List Surface.Expr) → Result (Σ a, {ts // List.Forall₂ (fun e t => C l e a t) es ts})
+  | [] => do
+    let some a := hint | reject span "empty literal needs an element type"
+    return ⟨a, [], .nil⟩
+  | e :: es => do
+    let ⟨a, t, ht⟩ ← go l e hint
+    let ⟨ts, hs⟩ ← items go l a es
+    return ⟨a, t :: ts, .cons ht hs⟩
+
 private def logicAt (span : Surface.Span) : (a : Ty n) → Result (LogicAt M a)
   | .bool => .ok .bool
   | .prod a b => do return .prod (← logicAt span a) (← logicAt span b)
   | _ => match R.full? with
     | some Q => .ok (.full Q)
     | none => reject span "full quantification is unavailable at this type"
+
+private def equalityAt (span : Surface.Span) : (a : Ty n) → Result (EqualityAt M a)
+  | .bool => .ok .bool
+  | .prod a b => do return .prod (← equalityAt span a) (← equalityAt span b)
+  | .list a => do return .list R.patterns.primitives (← equalityAt span a)
+  | .nat => match R.sets with
+    | .nominal k => .ok k.naturals
+    | .predicate => (logicAt R span .nat).map LogicAt.equality
+  | a => (logicAt R span a).map LogicAt.equality
+
+private structure Display (l : Locals n) (e : Surface.Expr) where
+  type : Ty n
+  terms : List (Term F l.ctx type)
+  checked : ∃ es, SetDisplay R type es e ∧ List.Forall₂ (fun x t => C l x type t) es terms
+
+private def Display.wrap {l : Locals n} {e u : Surface.Expr} (v : Display (C := C) R l e)
+    (lift : ∀ {es}, SetDisplay R v.type es e → SetDisplay R v.type es u) : Display (C := C) R l u :=
+  ⟨v.type, v.terms, v.checked.imp fun _ h => ⟨lift h.1, h.2⟩⟩
+
+private def display? (l : Locals n) (hint : Option (Ty n)) (src : Surface.Expr) :
+    Option (Result (Display (C := C) R l src)) :=
+  match src with
+  | ⟨s, .set es⟩ => some do
+    let ⟨a, ts, hs⟩ ← elements go l s hint es
+    return ⟨a, ts, es, .literal, hs⟩
+  | ⟨_, .paren e⟩ => (display? l hint e).map fun r => r.map fun v => v.wrap R .paren
+  | ⟨_, .block e⟩ => (display? l hint e).map fun r => r.map fun v => v.wrap R .block
+  | ⟨s, .typed e ty⟩ =>
+    let expected := R.patterns.annotation? ty
+    (display? l (expected.bind R.sets.element?) e).map fun r => do
+      let v ← r
+      if h : expected = some (R.sets.type v.type) then return v.wrap R (.typed h)
+      else reject s "IN set annotation mismatch"
+  | _ => none
+termination_by sizeOf src
 
 private def annotation (p : Surface.Pattern) : Option (Ty n) :=
   match p with
@@ -80,7 +125,12 @@ private def range (hint : Hints n) (l : Locals n) : (src : Binder) →
     let ⟨⟨v, _⟩, h⟩ ← resolve R l p a
     return ⟨a, .list xs, v, .list hx h⟩
   | .set p e => do
-    let ⟨b, t⟩ ← go l e ((rangeHint R hint p).map R.sets.type)
+    let expected := rangeHint R hint p
+    if let some checked := display? R go l expected e then
+      let ⟨a, ts, hs⟩ ← checked
+      let ⟨⟨v, _⟩, hp⟩ ← resolve R l p a
+      return ⟨a, .finite ts, v, by obtain ⟨_, hd, ht⟩ := hs; exact .finite hd ht hp⟩
+    let ⟨b, t⟩ ← go l e (expected.map R.sets.type)
     let some a := R.sets.element? b | reject e.span "IN requires a set"
     if h : b = R.sets.type a then
       let ⟨s, hs⟩ := h ▸ t
@@ -136,7 +186,7 @@ private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
   if h : applyT m.t b = a then return ⟨b, h⟩
   else reject span "inconsistent monad parameter"
 
-private def actions (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
+private def actions (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
     (l : Locals n) :
     (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
   | [] => do
@@ -145,13 +195,13 @@ private def actions (m : MonadInfo F) (expected : Option (Ty n)) (result : Surfa
     let ⟨t, ht⟩ := eq.symm ▸ v
     return ⟨b, .core t, .done ht⟩
   | (src, rhs) :: bs => do
-    let hint := annotation R src
+    let hint := rangeHint R types src
     let ⟨u, t⟩ ← go l rhs (hint.map (applyT m.t))
     let ⟨a, eq⟩ ← payload m rhs.span u hint
     let ⟨action, ha⟩ := eq.symm ▸ t
     let ⟨⟨p, _⟩, hp⟩ ← resolve R l src a
     if total : p.irrefutable = true then
-      let ⟨b, rest, he⟩ ← actions m expected result (p.scope l) bs
+      let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) bs
       return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
     else reject src.span "do pattern requires coverage"
 
@@ -178,16 +228,6 @@ termination_by sizeOf elem
 abbrev Synth (R : Config M n) (C : Child F n) (l : Locals n) (src : Surface.ExprNode) :=
   Σ a, Checked R C l src a
 
-private def elements (l : Locals n) (span : Surface.Span) (hint : Option (Ty n)) :
-    (es : List Surface.Expr) → Result (Σ a, {ts // List.Forall₂ (fun e t => C l e a t) es ts})
-  | [] => do
-    let some a := hint | reject span "empty literal needs an element type"
-    return ⟨a, [], .nil⟩
-  | e :: es => do
-    let ⟨a, t, ht⟩ ← go l e hint
-    let ⟨ts, hs⟩ ← items go l a es
-    return ⟨a, t :: ts, .cons ht hs⟩
-
 private def listHint : Option (Ty n) → Option (Ty n)
   | some (.list a) => some a
   | _ => none
@@ -198,9 +238,12 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
   | .list es => do
     let ⟨a, ts, hs⟩ ← elements go l span (listHint expected) es
     return ⟨.list a, .list ts, .list hs⟩
+  | .set [] => do
+    let some a := expected.bind R.sets.element? | reject span "empty literal needs an element type"
+    return ⟨R.sets.type a, R.sets.pack (.empty a), .empty⟩
   | .set es => do
     let ⟨a, ts, hs⟩ ← elements go l span (expected.bind R.sets.element?) es
-    let Q ← logicAt R span a
+    let Q ← equalityAt R span a
     return ⟨R.sets.type a, R.sets.pack (.set Q ts), .set hs⟩
   | .quant u (b :: bs) body => do
     let ⟨_, e, h⟩ ← query R go hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
@@ -222,14 +265,14 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
       (fun l _ => do
         let ⟨a, t, ht⟩ ← go l elem (expected.bind R.sets.element?)
         let ⟨g, hg⟩ ← child go l pred .bool
-        let Q ← logicAt R span a
+        let Q ← equalityAt R span a
         return ⟨a, .guard g (.set Q [t]) (.set Q []), .set ht hg⟩) l [] names
     return ⟨R.sets.type a, R.sets.pack e, .image h⟩
   | .doBlock path bs result =>
     match hm : R.monad? path with
     | none => reject path.root.span "expected a module with unary t, return and bind"
     | some m => do
-      let ⟨b, e, he⟩ ← actions R go m expected result l bs
+      let ⟨b, e, he⟩ ← actions R go hint m expected result l bs
       return ⟨applyT m.t b, e, .action hm he⟩
   | .quant _ [] _ | .comprehension true _ [] _ => reject span "expected binders"
   | src => do return ⟨.bool, ← boolean R go l span src⟩

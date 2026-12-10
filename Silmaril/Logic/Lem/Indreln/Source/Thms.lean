@@ -63,8 +63,8 @@ variable {T : TypeModel} (M : Model w.frag) (δ : TyEnv b.ps.length)
 theorem executableWorld_eq (plan : (T : TypeModel) → (m : @Model T w.frag) →
     Generation.GroundPlan m b.block) : b.executableWorld plan = b.world := by
   unfold executableWorld world
-  congr 1
-  funext t; exact (plan t w.model).model_eq
+  rw [(plan w.types w.runtime).model_eq]
+  congr 1; funext t; exact (plan t w.model).model_eq
 
 theorem reduct_world : (@World.model b.world T).reduct Hom.left = w.model := rfl
 

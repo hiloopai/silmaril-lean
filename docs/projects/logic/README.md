@@ -15,10 +15,16 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   translations and Hets-style development graphs.
 - **[Axiom inclusion and the Isabelle extension functor](axiom-lattices.md)** — Raw presentations,
   closed theories, model restriction and two HOL instances with the semantics of four rule schemas.
+- **[Isabelle2026 object logics](isabelle-logics.md)** — Thirteen axiom families, their
+  unfolded institutions, native comparisons and the limits of the released rules.
 - **[The logic graph](../logic-graph.md)** — Registries of institutions, comorphisms, morphisms,
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic
   graph the records relate to, and the explorer's graph, table, registry and coverage pages.
+- **[Lem standard linker](lem-standard.md)** — Start here to link named source files,
+  resume typed imports and transfer named claims to HOL4 and Isabelle/HOL.
+- **[Defined Lem developments](lem-development.md)** — Linked names, defining
+  equations, import contracts and proof transfer for HOL, HOL4 and Isabelle/HOL.
 - **[Lem to HOL sequents](lem-targets.md)** — Specialization, shallow interpretation,
   proof borrowing and model coverage for the HOL sequent institution.
 - **[Lem to Isabelle/HOL](lem-isabelle.md)** — Pure binders, the HOL sequent bridge,
