@@ -11,6 +11,14 @@ import Silmaril.Proofs.Logic.Lem.Recursion.Spine.Ordered.Terms
 namespace Silmaril.Logic.Lem.Recursion.Spine.Ordered
 open Core
 
+/-- The residual list test selects the original constructor and tail. -/
+theorem inspect_eval {I : TypeModel} {F : Fragment} {n d} {Γ : Ctx n d} {a r : Ty n}
+    (data : Hom Data.fragment F) (lists : Hom Lists.fragment F) (M : Model F)
+    (hd : M.reduct data = Data.model) (hl : M.reduct lists = Lists.model)
+    (δ : TyEnv n) (ρ : Env δ Γ) (xs : List (Val δ a)) (z : Val δ r) (c : Val δ (branch a r)) :
+    (inspect data lists a r).eval M δ ρ xs z c = List.casesOn xs z c :=
+  Proofs.inspect_eval data lists M hd hl δ ρ xs z c
+
 variable {I : TypeModel} {v : Elaboration.Frame} {s : Elaboration.Scope} {src : Source.Binding}
   {ps : List String} {a t : Ty ps.length} (k : Template v s src ps a t) (N : Model (v.frag.sum (decl t)))
   (hd : N.reduct (v.data.comp Hom.left) = Data.model) (hl : N.reduct (v.lists.comp Hom.left) = Lists.model)

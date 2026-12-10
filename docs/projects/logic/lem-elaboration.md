@@ -355,6 +355,12 @@ give the following guarantees.
 - `Grouping.typed_iff` requires the same ambiguous key for the original
   expression and its annotation. `Grouping.list_iff` requires all
   elements of a nonempty list at the same ambiguous element key.
+  `synthGroup_list_agreement` gives this evidence directly from a
+  successful check of two or more elements with an ambiguous element
+  carrier and no expected key. It permits any hook and carrier hint.
+  Empty literals can accept a key supplied by an enclosing type or
+  another element. Only written elements enter the recursive checker.
+  Intrinsic list suffixes introduce no new hook calls.
 - `Locals.forward_self` and `Locals.forward_push` characterize legacy
   callbacks. `Hooks.runExpression_orElse`, `runGroup_orElse` and
   `runInstallKeys_orElse` preserve component order, including a first

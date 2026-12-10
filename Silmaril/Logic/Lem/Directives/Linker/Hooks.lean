@@ -42,14 +42,17 @@ def reference (inc : (rules t).Included r) (hr : w.rules = some r)
     else none
   else none
 
-def expression (inc : (rules t).Included r) (hr : w.rules = some r) :
-    ExpressionHook w := fun ns ps go ls Γ e hint =>
+def expressionGroup (inc : (rules t).Included r) (hr : w.rules = some r) :
+    GroupExpressionHook w := fun ns ps go ls Γ δ e hint _ =>
   match e with
   | ⟨_, .ident p⟩ => reference inc hr ns ps ls Γ p hint
   | ⟨_, .app f x⟩ =>
-    if mark : inlineHead t ns ls f.val then some (application inc hr go ls Γ f x hint mark)
-    else ordinaryApp t go ls Γ f x hint
+    if mark : inlineHead t ns ls f.val then some (applicationKeys inc hr go ls Γ δ f x hint mark)
+    else ordinaryAppKeys t go ls Γ δ f x hint
   | _ => none
+
+def expression (inc : (rules t).Included r) (hr : w.rules = some r) : ExpressionHook w :=
+  fun ns ps go ls Γ e hint => expressionGroup inc hr ns ps (ungrouped go) ls Γ (.empty Γ) e hint none
 
 variable {s : Scope} {d : Surface.Decl} {p : Publication}
 
@@ -129,16 +132,36 @@ a replacement. The required equation is still about this world's runtime. -/
 abbrev SiteVerifier (r : Rules) (D : TypeModel) :=
   (w : World) → w.rules = some r → w.types = D → Scope → VerifierAt w
 
+/-- Signed definitions and replacements inherit the grouping of the
+canonical key. Alias spellings must not supply a second scheme. -/
+def templateBodies (scope : Scope) (cmd : Command) (go : (ps : List String) → RecurKeys w scope.visible ps) :
+    Bodies w scope.visible := fun ps ls Γ e hint => do
+  if let .template k fresh .. := cmd then
+    if let some a := hint then
+      unless TupleShape.clear a || fresh.any (fun x => (scope.pending.lookup x).isNone) do
+        let some shape := scope.visible.schemeKey k ⟨ps.length, a⟩
+          | reject e.span "unknown tuple grouping for signed template"
+        return ← go ps ls Γ (.empty Γ) e hint (some shape.val)
+  (go ps).plain ls Γ e hint
+
 /-- Recompute the typed proposal at the exact preceding scope. The
 publication must agree with the job retained by the lexical pass. -/
+def installAt (inc : Component (rules t) r D) (agreement : SiteVerifier r D)
+    (w : World) (hr : w.rules = some r) (hd : w.types = D) (scope : Scope) (decl : Surface.Decl)
+    (pub : Publication) (go : (ps : List String) → RecurKeys w scope.visible ps) :
+    Option (Check (CheckedInstallation w scope decl pub)) :=
+  (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
+    if same : cmd.publication scope = pub then
+      (executeAt inc hr (agreement w hr hd scope) (templateBodies scope cmd go) cmd h).map fun i => same ▸ i
+    else reject decl.span "directive publication does not match its source"
+
 def hooksAt (inc : Component (rules t) r D) (agreement : SiteVerifier r D) : Hooks (some r) D where
   plan target scope decl :=
     (propose target scope decl.span decl.val).map fun result => result.map (·.val.publication scope)
+  installKeys := installAt inc agreement
   installStep w hr hd scope decl pub go :=
-    (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
-      if same : cmd.publication scope = pub then
-        (executeAt inc hr (agreement w hr hd scope) go cmd h).map fun i => same ▸ i
-      else reject decl.span "directive publication does not match its source"
+    installAt inc agreement w hr hd scope decl pub (fun ps => ungrouped (go ps))
+  expressionGroup _ hr _ := expressionGroup inc.rules hr
   expression _ hr _ := expression inc.rules hr
 
 def hooks (inc : Component (rules t) r D) (agreement : Verifier := verify) : Hooks (some r) D :=

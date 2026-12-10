@@ -31,7 +31,7 @@ def renameFree (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (sym : Su
 /-- Administrative jobs and checked type representations must preserve the frame. -/
 inductive Preserves (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.Decl) :
     Publication → Frame → Prop where
-  | spec {x y sig} : Plans t s d.val (.spec x y sig) → Preserves t w s d (specPub x y sig) w
+  | spec {x y sig shape} : Plans t s d.val (.spec x y sig shape) → Preserves t w s d (specPub x y sig shape) w
   | typeRep {k} : Plans t s d.val (.typeRep k) → Preserves t w s d (annotateKey k) w
   | ignore : Plans t s d.val .ignore → Preserves t w s d {} w
   | metadata {sym op} : Plans t s d.val (.admin sym op) → known w s sym →

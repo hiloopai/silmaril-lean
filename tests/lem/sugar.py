@@ -168,7 +168,7 @@ private def allSix : String := {json.dumps(blocks)}
                     '(Sugar.Standard.Logical.Rows.query.val.map Surface.File.source))\n')
     output = run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
-    print("38 backend definitions ran on each target. Tests 30 and 38 matched the typed logical certificates.")
+    print("38 backend definitions ran on each target. Tests 30 and 38 matched the source of the logical value theorems.")
     print("6 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
     if with_reference:

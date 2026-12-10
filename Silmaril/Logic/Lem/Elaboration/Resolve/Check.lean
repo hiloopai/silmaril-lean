@@ -22,6 +22,17 @@ def resolveTuple {w : World} {ns : Namespace} {ls : List String}
     let ⟨_, hr⟩ ← resolveTuple go r x rest
     return ⟨_, .tuple hl hr⟩
 
+/-- Suffixes of a literal are intrinsic list constructors. Only the
+original elements can contain occurrences reserved by the policy. -/
+def resolveList {w : World} {ns : Namespace} {ls : List String}
+    (go : (e : Surface.Expr) → Option {u // Resolved w ns ls e.val u}) :
+    (xs : List Surface.Expr) → Option {u // Resolved w ns ls (.list xs) u}
+  | [] => some ⟨_, .nil⟩
+  | h :: ts => do
+    let ⟨_, hh⟩ ← go h
+    let ⟨_, ht⟩ ← resolveList go ts
+    return ⟨_, .list hh ht⟩
+
 /-- Decline syntax requiring annotations, a specialized adapter, or a
 diagnostic from the ordinary checker. This pass never guesses a symbol. -/
 def resolveExpr (w : World) (ns : Namespace) :
@@ -81,11 +92,7 @@ def resolveExpr (w : World) (ns : Namespace) :
       let ⟨_, hf⟩ ← go f
       return ⟨_, .ite hc ht hf⟩
     | .tuple (l :: r :: xs) => resolveTuple go l r xs
-    | .list [] => some ⟨_, .nil⟩
-    | .list (h :: ts) => do
-      let ⟨_, hh⟩ ← go h
-      let ⟨_, ht⟩ ← go ⟨span, .list ts⟩
-      return ⟨_, .list hh ht⟩
+    | .list xs => resolveList go xs
     | _ => none
 
 variable {w : World} {ns : Namespace} {ps ls : List String} {e : Surface.ExprNode}

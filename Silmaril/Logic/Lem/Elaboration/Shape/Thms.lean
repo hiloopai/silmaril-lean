@@ -1,9 +1,10 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
+public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lookup
+import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lists
 
 /-! # Exact lookup and shadowing of source type keys -/
 
@@ -127,6 +128,17 @@ theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
       Shape.originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
   Shape.Proofs.global_instance free amb h
+
+/-- With no expected key, successful checking of two or more
+ambiguous elements supplies a common source key for *every* element.
+This holds for any composed hook and any proposed carrier. -/
+theorem synthGroup_list_agreement {hook : GroupExpressionHook w} {fuel hint span x y xs}
+    {a : Ty ps.length} {c : Checked w ns ps ls ctx (.list (x :: y :: xs)) (.list a)}
+    (ok : synthGroup w hook ns ps fuel ls ctx δ ⟨span, .list (x :: y :: xs)⟩ hint none = .ok ⟨.list a, c⟩)
+    (amb : ¬ TupleShape.clear a) :
+    ∃ item : TupleShape.Key a, Shape.Grouping w ns ps ls ctx δ x.val item.val ∧
+      ∀ i, Shape.Grouping w ns ps ls ctx δ ((y :: xs).get i).val item.val :=
+  Shape.Proofs.listAgreement ok amb
 
 theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
   Shape.Proofs.forward_self

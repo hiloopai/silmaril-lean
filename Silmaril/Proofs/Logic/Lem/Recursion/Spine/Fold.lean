@@ -12,7 +12,7 @@ open Core Indreln.Binders
 
 variable {n : Nat} {F : Fragment} {a t : Ty n} {I : TypeModel} (M : Model F) (δ : TyEnv n)
 
-private theorem close (p : Focus a t) {d : Nat} {Γ : Ctx n d}
+theorem close (p : Focus a t) {d : Nat} {Γ : Ctx n d}
     (u : Term F Γ (.arr (.list a) t)) (ρ : Env δ Γ) :
     (p.close u).eval M δ ρ = p.diagonal (u.eval M δ ρ) := by
   induction p generalizing d with

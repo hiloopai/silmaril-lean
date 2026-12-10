@@ -121,18 +121,20 @@ def templatePub (k : Key) : Option String → Publication
 
 /-- Keep a specification's ASCII spelling in the annotation history as
 well as discharging its signature by the common pending-binding rules. -/
-def specPub (x spelling : String) (sig : Signature) : Publication :=
-  {metadata := [x], pending := some (x, some spelling, sig)}
+def specPub (x spelling : String) (sig : Signature)
+    (shape : Option (Shape.Scheme sig.scheme) := none) : Publication :=
+  {metadata := [x], pending := some (x, some spelling, sig)
+   schemeKeys := shape.toList.map fun k => (x, ⟨sig.scheme, k⟩)}
 
 inductive Command where
-  | spec (x spelling : String) (sig : Signature)
+  | spec (x spelling : String) (sig : Signature) (shape : Option (Shape.Scheme sig.scheme))
   | ignore
   | admin (sym : Subject) (effect : Admin)
   | typeRep (k : Key)
   | template (key : Key) (fresh : Option String) (count : Nat) (rhs : Surface.Expr)
 
 def Command.publication (s : Scope) : Command → Publication
-  | .spec x y sig => specPub x y sig
+  | .spec x y sig shape => specPub x y sig shape
   | .ignore => {}
   | .typeRep k => annotateKey k
   | .admin sym op => adminPub s sym op
@@ -141,7 +143,8 @@ def Command.publication (s : Scope) : Command → Publication
 inductive Plans (t : Surface.Target) (s : Scope) : Surface.DeclNode → Command → Prop where
   | typeRep {d k} : SameType t s d k → Plans t s d (.typeRep k)
   | spec {x y ty sig} : simpleAscii y → SpecifiesIn s.visible ty sig →
-      Plans t s (.spec x (some y) ty) (.spec x.val y sig)
+      (shape : Option {k : Shape.Scheme sig.scheme // Shape.TypeOf s.visible sig.params ty.body.val k.val}) →
+      Plans t s (.spec x (some y) ty) (.spec x.val y sig (shape.map Subtype.val))
   | flag {n v} : Plans t s (.directive (.flag n v)) .ignore
   | admin {d sym op} : active t (.directive d) → Metadata s d sym op → Plans t s (.directive d) (.admin sym op)
   | template {d k x n e} : TemplateAt t s d k x n e → Plans t s d (.template k x n e)
