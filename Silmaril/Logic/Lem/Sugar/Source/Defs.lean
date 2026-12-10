@@ -23,6 +23,7 @@ structure Config (M : Model F) (n : Nat) where
   ns : Elaboration.Namespace
   patterns : Resolver M n
   lists : Includes M Lists.model
+  sets : Sets.Representation M := .predicate
   full? : Option (Full M) := none
   monad? : Surface.Path → Option (MonadInfo F) := fun _ => none
 
@@ -62,8 +63,8 @@ inductive Range (l : Locals n) : Binder → {a : Ty n} → Domain M l.ctx a → 
   | name {x a Q} : Range l (.name x) (a := a) (.unbounded Q) (.bind x.val)
   | list {src e a xs p hp} : C l e (.list a) xs → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
       Range l (.list src e) (.list xs) p
-  | set {src e a Q s p hp} : C l e (setTy a) s → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
-      Range l (.set src e) (.set Q s) p
+  | set {src e a Q s p hp} : C l e (R.sets.type a) s → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
+      Range l (.set src e) (.set Q (R.sets.unpack s)) p
 
 inductive Query : Ty n → Type where
   | quant (u : Bool) (body : Surface.Expr) : Query .bool
@@ -109,14 +110,15 @@ inductive From (l : Locals n) : Surface.ExprNode → {a : Ty n} → Expr M l a �
   | binary {src op x y p q} : boolCall? R.ns l src = some (.binary op x y) →
       C l x .bool p → C l y .bool q → From l src (.binary op p q)
   | list {es a ts} : List.Forall₂ (fun e t => C l e a t) es ts → From l (.list es) (.list ts)
-  | set {es a ts Q} : List.Forall₂ (fun e t => C l e a t) es ts → From l (.set es) (.set Q ts)
+  | set {es a ts Q} : List.Forall₂ (fun e t => C l e a t) es ts →
+      From l (.set es) (R.sets.pack (.set Q ts))
   | quant {u bs body t} : bs ≠ [] → QueryOf R C l [] bs (.quant u body) t →
       From l (.quant u bs body) t
   | collect {e bs g b t} : bs ≠ [] → QueryOf R C l [] bs (.list b e g) t →
       From l (.comprehension true e bs g) t
   | image {e bs g b t} :
       QueryOf R C l [] (setBinders R.ns (l.map Prod.fst) e bs) (.set b e g) t →
-      From l (.comprehension false e bs g) t
+      From l (.comprehension false e bs g) (R.sets.pack t)
   | action {path bs result m b t} : R.monad? path = some m → DoOf R C m b result l bs t →
       From l (.doBlock path bs result) t
 

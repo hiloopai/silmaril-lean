@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Defs
 public import Silmaril.Logic.Lem.Sugar.Operators.Thms
+public import Silmaril.Logic.Lem.Sugar.Sets.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Sugar.Proofs
@@ -41,6 +42,7 @@ theorem lower_iff (e : Expr M l b) (ρ : Env δ l.ctx) (v : Val δ b) :
   | binary op p q => exact truth (eval_binary L δ ρ op (p.eval M δ ρ) (q.eval M δ ρ))
   | list ts => simp only [Expr.lower, Expr.Denotes, eval_literal]; rfl
   | set Q ts => exact extensional (eval_setLiteral L δ ρ Q ts)
+  | box k inner ih => exact (k.write_iff δ ρ _ v).trans (ih ρ _)
   | guard g yes no iy in' =>
     simp only [Expr.lower, Expr.Denotes, eval_branch]
     split <;> first | exact iy ρ v | exact in' ρ v

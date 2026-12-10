@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Defs
 public import Silmaril.Logic.Lem.Sugar.Operators.Thms
+public import Silmaril.Logic.Lem.Sugar.Sets.Thms
 public import Silmaril.Logic.Lem.Core.ToHOL.Thms
 public import Silmaril.Logic.Lem.Inference.Thms
 import Silmaril.Proofs.Logic.Lem.Sugar.Lower

@@ -51,9 +51,15 @@ private def resolve (l : Locals n) (p : Surface.Pattern) (a : Ty n) :
   | .ok v => .ok ⟨v, rfl⟩
   | .error d => .error d
 
-/-- Unrestricted names have no domain expression to synthesize. The caller
-can supply their inferred monotypes by name and source location. -/
+/-- Inferred binder monotypes by name and source location. -/
 abbrev Hints (n : Nat) := Surface.Name → Option (Ty n)
+
+private def rangeHint (hint : Hints n) (src : Surface.Pattern) : Option (Ty n) :=
+  match src with
+  | ⟨_, .app ⟨x, []⟩ []⟩ => hint x
+  | ⟨_, .paren p⟩ => rangeHint hint p
+  | _ => annotation R src
+termination_by sizeOf src
 
 private structure RangeResult (R : Config M n) (C : Child F n) (l : Locals n) (src : Binder) where
   type : Ty n
@@ -68,16 +74,19 @@ private def range (hint : Hints n) (l : Locals n) : (src : Binder) →
     let Q ← logicAt R x.span a
     return ⟨a, .unbounded Q, .bind x.val, .name⟩
   | .list p e => do
-    let ⟨.list a, xs, hx⟩ ← go l e ((annotation R p).map Ty.list)
+    let ⟨.list a, xs, hx⟩ ← go l e ((rangeHint R hint p).map Ty.list)
       | reject e.span "MEM requires a list"
     let ⟨⟨v, _⟩, h⟩ ← resolve R l p a
     return ⟨a, .list xs, v, .list hx h⟩
   | .set p e => do
-    let ⟨.arr a .bool, s, hs⟩ ← go l e ((annotation R p).map setTy)
-      | reject e.span "IN requires a set predicate"
-    let ⟨⟨v, _⟩, h⟩ ← resolve R l p a
-    let Q ← logicAt R p.span a
-    return ⟨a, .set Q s, v, .set hs h⟩
+    let ⟨b, t⟩ ← go l e ((rangeHint R hint p).map R.sets.type)
+    let some a := R.sets.element? b | reject e.span "IN requires a set"
+    if h : b = R.sets.type a then
+      let ⟨s, hs⟩ := h ▸ t
+      let ⟨⟨v, _⟩, hp⟩ ← resolve R l p a
+      let Q ← logicAt R p.span a
+      return ⟨a, .set Q (R.sets.unpack s), v, .set hs hp⟩
+    else reject e.span "inconsistent set type"
 
 private def location : Binder → Surface.Span
   | .name x => x.span
@@ -182,10 +191,6 @@ private def listHint : Option (Ty n) → Option (Ty n)
   | some (.list a) => some a
   | _ => none
 
-private def setHint : Option (Ty n) → Option (Ty n)
-  | some (.arr a .bool) => some a
-  | _ => none
-
 /-- The expected type guides synthesis. Use check to enforce it. -/
 def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Option (Ty n)) :
     (src : Surface.ExprNode) → Result (Synth R C l src)
@@ -193,9 +198,9 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
     let ⟨a, ts, hs⟩ ← elements go l span (listHint expected) es
     return ⟨.list a, .list ts, .list hs⟩
   | .set es => do
-    let ⟨a, ts, hs⟩ ← elements go l span (setHint expected) es
+    let ⟨a, ts, hs⟩ ← elements go l span (expected.bind R.sets.element?) es
     let Q ← logicAt R span a
-    return ⟨setTy a, .set Q ts, .set hs⟩
+    return ⟨R.sets.type a, R.sets.pack (.set Q ts), .set hs⟩
   | .quant u (b :: bs) body => do
     let ⟨_, e, h⟩ ← query R go hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
       (fun l _ => do
@@ -211,14 +216,14 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
     return ⟨.list a, e, .collect (by simp) h⟩
   | .comprehension false elem bs pred => do
     let names := setBinders R.ns (l.map Prod.fst) elem bs
-    let infer := fun x => hint x <|> (setHint expected).bind (fun a => elementHint elem a x)
+    let infer := fun x => hint x <|> (expected.bind R.sets.element?).bind (fun a => elementHint elem a x)
     let ⟨a, e, h⟩ ← query R go infer false setTy (fun a => .set a elem pred)
       (fun l _ => do
-        let ⟨a, t, ht⟩ ← go l elem (setHint expected)
+        let ⟨a, t, ht⟩ ← go l elem (expected.bind R.sets.element?)
         let ⟨g, hg⟩ ← child go l pred .bool
         let Q ← logicAt R span a
         return ⟨a, .guard g (.set Q [t]) (.set Q []), .set ht hg⟩) l [] names
-    return ⟨setTy a, e, .image h⟩
+    return ⟨R.sets.type a, R.sets.pack e, .image h⟩
   | .doBlock path bs result =>
     match hm : R.monad? path with
     | none => reject path.root.span "expected a module with unary t, return and bind"
