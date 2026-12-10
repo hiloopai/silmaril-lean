@@ -20,6 +20,19 @@ theorem Extension.runtime_reduct (f : Extension w v) :
     @Model.reduct w.types _ _ f.hom (v.runtimeAt f.types_eq) = w.runtime :=
   Proofs.runtimeAt f rfl
 
+/-- A model change by equality also transports every saved agreement. -/
+def Frame.reinterpret (f : Frame) (M : @Model f.types f.frag) (h : M = f.runtime) : Frame :=
+  {f with runtime := M, bodyAt := h.symm ▸ f.bodyAt}
+
+theorem Frame.reinterpret_eq (f : Frame) (M : @Model f.types f.frag) (h : M = f.runtime) :
+    f.reinterpret M h = f := by cases h; rfl
+
+def Extension.reductFrame (f : Extension w v) : Frame :=
+  w.frame.reinterpret (@Model.reduct w.types _ _ f.hom (v.runtimeAt f.types_eq)) f.runtime_reduct
+
+theorem Extension.reductFrame_eq (f : Extension w v) : f.reductFrame = w.frame :=
+  Frame.reinterpret_eq _ _ _
+
 theorem Primitives.agreement (p : Primitives w) (f : Extension (w.install p) v) :
     @Model.reduct w.types _ _ (Hom.right.comp f.hom) (v.runtimeAt f.types_eq) = p.reference :=
   (congrArg (@Model.reduct w.types _ _ Hom.right) f.runtime_reduct).trans p.correct

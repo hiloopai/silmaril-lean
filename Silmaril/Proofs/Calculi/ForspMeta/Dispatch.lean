@@ -47,8 +47,8 @@ exactly the pending guest request, including its entire reply continuation. -/
 theorem dispatches (c : ListConfig S D P W) (n : Nat) (self : Val S D P W) :
     walk g Program.loop (input (n + 1) c self) =
       match dispatch g c with
-      | .inl r => expect n self r
-      | .inr (p, rest) => .ask p c.store fun a => expect n self (resume rest c.kont a) := by
+      | .transition r => expect n self r
+      | .request p rest => .ask p c.store fun a => expect n self (resume rest c.kont a) := by
   obtain ⟨ctrl, st, k⟩ := c
   cases ctrl with
   | force v rest =>

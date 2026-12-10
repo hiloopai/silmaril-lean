@@ -69,9 +69,9 @@ private theorem preserves {x : Key} (alt : Bool) (f : Extension u v)
         have g := b.found
         rw [p.fresh x c hc] at g
         cases g
-    have same : saved alt (w.install p) x = w.installAt p (saved alt w) x := by
+    have same : saved alt (w.install p) x = w.batchAt p.names p.implementation (saved alt w) x := by
       cases alt <;> rfl
-    simp only [same, World.installAt, dite_eq_left hn, h, Option.map_some]
+    simp only [same, World.batchAt, dite_eq_left hn, h, Option.map_some]
     exact ⟨_, rfl, rfl⟩
   | comp f g ih ig =>
     obtain ⟨c, hc, eq⟩ := ih b h (fun a e => safe a (List.mem_append_left _ e))

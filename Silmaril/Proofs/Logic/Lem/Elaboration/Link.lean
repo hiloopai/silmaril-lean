@@ -48,7 +48,7 @@ theorem lookup (f : Extension u v) (x : Key) (c : Entry u.frag)
       cases h : p.names x with
       | none => rfl
       | some v => rw [p.fresh x v h] at hx; cases hx
-    simp only [World.install, ne, hx, Option.map_some, Extension.hom]
+    simp only [World.install, World.batch, ne, hx, Option.map_some, Extension.hom]
   | comp e f h g => exact g (c.map e.hom) (h c hx)
 
 private def oldEntry {F G : Fragment} : Entry (F.sum G) → Option (Entry F)
@@ -79,11 +79,11 @@ private theorem splitEntry {w : World} {x : Key} {p : Primitives w}
     | .inr a => p.names x = some a := by
   cases e : p.names x with
   | none =>
-    simp only [World.install, e] at h
+    simp only [World.install, World.batch, e] at h
     obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp h
     exact ha
   | some a =>
-    simp only [World.install, e] at h
+    simp only [World.install, World.batch, e] at h
     cases Option.some.inj h
     rfl
 

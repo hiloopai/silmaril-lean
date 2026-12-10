@@ -47,6 +47,40 @@ counter belongs in `Store.world`. The [host example](Checks.lean)
 constructs code with `cons`, enters it, binds a local name and counts
 requests in a separate state monad.
 
+## Open transitions
+
+[Machine](Machine.lean) returns a `Dispatch A` indexed by a single
+`Carriers` record. Its fields are the types of symbols, data, primitive
+indices, environments, stacks and worlds, in that order.
+`Carriers.lists S D P W` selects the list representations. Two machines
+may share carrier types and use different rules, operations or handlers.
+Carriers require no laws. Execution uses the same operations as before.
+
+```lean
+module
+public import Silmaril.Calculi.Forsp.Machine
+open Silmaril.Calculi.Forsp
+
+def pending (A : Carriers) (d : Dispatch A) : Option A.P :=
+  match d with
+  | .transition _ => none
+  | .request op _ => some op
+```
+
+`dispatch rules cfg` is the common boundary for all three drivers.
+`.transition out` includes suspension, success and faults.
+`.request op rest` retains the unconsumed code. Supply the handler with
+`cfg.store` and call `resume rest cfg.kont reply` to complete that step.
+The two public equivalences `step_transition_iff` and `step_request_iff`
+characterize these cases for arbitrary primitive relations. `dispatch_view`
+and `resume_view` relate the boundary to list storage.
+
+For an existing sum consumer, `(dispatch rules cfg).toSum` returns either
+`.inl out` or `.inr (op, rest)`. `Dispatch.ofSum` is its two-sided inverse.
+`d.map resultMap primitiveMap objectMap` transports the two branches and
+respects identity and composition. The [alphabet maps](../ForspMaps/README.md)
+prove that the machine commutes with this transport.
+
 ## What is proved
 
 [Spec](Spec.lean) gives independent inductive rules over lists. Primitive
