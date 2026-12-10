@@ -1,0 +1,163 @@
+# Lem source syntax and file parser
+
+[Surface.Defs](../../../Silmaril/Logic/Lem/Surface/Defs.lean) reads a whole Lem file.
+[Surface.Syntax.Defs](../../../Silmaril/Logic/Lem/Surface/Syntax/Defs.lean) exposes the
+untyped datatypes separately. The parser has no I/O or Lean syntax extensions.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Thms
+meta import Silmaril.Logic.Lem.Surface.Defs
+
+open Silmaril.Logic.Lem.Surface
+
+#eval (parseFileNamed "demo.lem" "open import A.B let f x = x").map
+  (fun f => f.imports.map (·.root.val))
+```
+
+`parseFileNamed filename source` returns `Except Diagnostic File`.
+`parseFile source` uses `<input>` as the filename. Success retains the original
+text and all declarations in order. Failure reports a range and message.
+Physical offsets are zero-based UTF-8 bytes, with the end excluded. Diagnostic
+lines and byte columns start at one and honor line directives. Spans on names,
+types, lengths, patterns, expressions and declarations allow source lookup.
+Comments and optional separators remain in the source text. Grouping parentheses
+have nodes. Infix names in prefix position lose their surrounding punctuation
+in the name value.
+
+## Reference
+
+The [Cambridge manual](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html)
+describes file organization in §6, the grammar in §7 and backend linking and classes
+in §§8–9. For acceptance, precedence and ambiguities use the actual lexer, grammar
+and semantic actions in [rems-project/lem at `3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`][lem].
+The repository also contains a [versioned manual][manual].
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Cambridge HTML consulted | `c85516746f0649a4a444e3d2ffa318f270fcba72aec251ce88d313c0e34fbbd4` |
+| Versioned HTML | `8932a4e60d2b1bb09fbd2d8f0f40494972cad80ceb968b776e1e814ea565e567` |
+| [`src/lexer.mll`][lex] | `7831578006728b1b69098929ad0aa84c0ef47b43424e62cf233e94854f130b36` |
+| [`src/parser.mly`][grammar] | `e1865296519cacf6910af933b391868a15cb49e6a219bd96a188a3f06d8b916e` |
+| [`src/ast.ml`][ast] | `a8c94ecda0181551705ff05b9ff98479278e180c8c65376b6fabeebe377c2184` |
+| [`tests/backends/let_rec.lem`][fixture] | `203d09e29cb37cbbf5077acd1261059571c5a83af6e6419c47d4bc8785ce9c1a` |
+
+The [recursive-function fixture](../../../Silmaril/Logic/Lem/Surface/Fixtures/let_rec.lem)
+is byte-for-byte upstream source under the [Lem BSD notice](../../../NOTICES/Lem/LICENSE).
+The replay fetches the remaining inputs and builds the upstream parser in a temporary directory.
+
+## Language coverage
+
+Rule numbers are from `ocamlyacc -v` on the pinned grammar. The replay checks
+a successful reduction of every included rule in the reference and compares the
+resulting normalized trees with Lean. This measures production coverage. It
+does not establish agreement for every combination of productions.
+
+| Manual § | Source rules | Implemented forms |
+| --- | --- | --- |
+| 7.1–2 | 1–23, 48–58 | Dotted paths, prefix operators, escaped names, type and length variables, booleans, unit, bits, four integer bases, strings and characters |
+| 7.3, 7.8 | 24–47, 232–253 | Type application, backend types, lengths, products, arrows, class constraints and fixed or bounded lengths |
+| 7.4 | 61–94 | Wildcard, application, alias, annotation, offset, record, vector and vector concatenation, tuple, list, cons and literals |
+| 7.5, 7.14 | 95–211 | Application, fields, slices, infix tiers, functions, local bindings, cases, updates, quantifiers, collections, comprehensions and monadic binds |
+| 7.6 | 212–231 | Named relations, witnesses, checks, derived functions, typed binders, premises and conclusions |
+| 7.9, 7.13, 8 | 260–306, 357–361 | Seven targets, exclusions and `non_exec`, renaming, ASCII representations, fixity, special and undefined replacements, sorts, flags, messages, termination and pattern matching |
+| 7.11, 7.14–16, 9 | 254–259, 307–316, 329–334 | Specifications, classes and instances, assertions, lemmas, theorems, plain, inline, transformation and recursive bindings |
+| 7.7, 7.10, 7.17 | 317–328, 335–356, 367–376 | Type groups, name restrictions, modules, aliases, import/open/include combinations, backend imports, optional `;;` and EOF |
+
+Rules 59–60 require `Bin` and `Hex` tokens whose lexer rules are commented out.
+Active binary and hexadecimal literals produce numeric tokens. Rules 362–366
+for semicolon-separated backend names have no callers. Rules 0 and 377 are
+generated entry machinery. The unused declaration record in manual §7.12 has
+no production here.
+
+### Decisions that affect the tree
+
+- Long identifiers remain unresolved. `x.y` is one path, whereas `(x).y` is
+  a field selection. `let f x = e` binds a function and `let (f x) = e`
+  binds a pattern. `type t = C` is an abbreviation and `type t = | C`
+  declares a constructor.
+- From weakest to strongest, the infix levels are `-->`, `||`, `&&`,
+  comparison, `@` and `^`, `::`, additive, multiplicative and exponentiation.
+  Comparison, additive and multiplicative levels associate left. The others
+  associate right. `>=` and its extensions lack the right-extending alternatives
+  available to other comparison operators. Declared backend fixities do not
+  change source precedence.
+- The lexer handles nested comments, longest matches, the special spaces in
+  `( * )`, and numeric line directives. Even mid-line, a complete directive
+  ending in LF wins over `#0` or `#1`. Strings preserve spliced escape spelling
+  and decoded UTF-8. Directives and type name sections use the spliced spelling.
+  Character escapes retain their spelling and numeric code, including three-digit
+  values outside the byte range. The parser permits them. Using those values
+  as characters requires a separate range check.
+- Files and module bodies must be nonempty. The parser rejects trailing
+  unrecognized input. Backtick forms represent explicit Lem backend syntax.
+
+## Verification
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests'
+python3 tests/lem/check.py
+```
+
+The [offline guards](../../../Silmaril/Logic/Lem/Surface/Tests.lean) inspect
+scope, grouping, ranges and the recursive fixture. The [differential replay](../../../tests/lem/check.py)
+needs Git, Python 3.10+, the project Lean toolchain, 64-bit OCaml, ocamlbuild,
+ocamlfind, Zarith and Yojson. Pass a local Lem Git repository as the optional
+argument to fetch the same commit offline. It runs `Parser.file (Lexer.token [])`
+before typechecking and records reductions with `OCAMLRUNPARAM=p`.
+
+| Input | Matching ASTs | Matching rejections |
+| --- | ---: | ---: |
+| All tracked `.lem` files | 73 | 2 |
+| [Upstream type-error suite][errors] with its prelude | 170 | 1 |
+| Local cases | 54 | 69 |
+
+The 73 files have 7,213 top-level declarations and cover 321 source rules.
+The local positives bring coverage to **369 of 369**. The two rejected files
+are `tests/backends/renames.lem` and `tests/val_spec.lem`. The type-error
+suite contributes 476 declarations. Its 143rd snippet uses the postfix
+type syntax `'a list` and fails to parse.
+
+The [OCaml adapter](../../../tests/lem/reference.ml) and [Lean projection](../../../tests/lem/Compare.lean)
+compare ordered constructor trees, paths, literals, annotations, binding heads,
+rules and directives. They omit source ranges, trivia, separator flags and
+prefix-name punctuation. Rejection comparisons check failure only. The Lean
+lexer runs before parsing, so error selection and wording can differ from
+upstream. The input is a Lean UTF-8 string. Fixity and line directive numbers
+use the nonnegative range of a 64-bit OCaml int. The implementation uses
+structural recursion with input-derived bounds. Budget sufficiency and parser
+soundness and completeness are unproved.
+
+## Handoff to linking and elaboration
+
+[`File.mem_imports_iff`](../../../Silmaril/Logic/Lem/Surface/Thms.lean) holds
+for every file and path without a well-formedness hypothesis. Membership in
+`File.imports` is equivalent to occurrence in the paths of a top-level
+source `import`, `open import` or `include import`. The function follows
+[`Ast_util.get_imported_modules`][imports] and preserves order and duplicates.
+
+A loader can use [Lem's filename convention][deps] to index parsed files by
+their capitalized basename and resolve requests by the root of each path.
+It should diagnose missing, conflicting and cyclic dependencies, retain the
+full paths, and pass each file with its dependency environments to elaboration.
+For the [linked expression core](lem-core.md#interface-to-a-linker), the
+proposed next step is to walk `File.decls` in scope order, resolve paths and
+target restrictions, and map source names to scheme-indexed constant identities.
+For a supported value of core scheme `s`, elaborate `Binding Expr` to
+`Core.Linked F s.arity 0` using instantiated references, local indices
+and annotated lambdas. Check the result against `s.body` before adding it
+to `Core.Definitions F G`. Diagnose unsupported forms, including unresolved
+overloads or unhandled recursive groups, at their original spans.
+
+The parser supplies no typing, proof of a source claim, or institutional
+soundness result. Source assertions and theorems are data.
+
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
+[lex]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll
+[grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly
+[ast]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml
+[fixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/let_rec.lem
+[errors]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/type_errors/tester.ml
+[imports]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml
+[deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml
