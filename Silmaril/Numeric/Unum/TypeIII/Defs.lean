@@ -1,9 +1,10 @@
 module
 
 public import Silmaril.Numeric.Approx.Core.Defs
+public import Silmaril.Numeric.Ieee754.Bisection
 
 /-!
-# Posit Standard (2022), §§2–3.3 and 5.3
+# Posit Standard (2022), §§2–3.3, 4.1, 5.1–5.3 and 6.1
 
 Decode the *original* bits, including on the negative branch. The exponent
 field always has two positions. Missing low bits are zero.
@@ -119,6 +120,68 @@ instance {κ : Type*} [Approx.RealView κ] [Approx.ExactView Dyadic κ] :
     Approx.GeneralExactView (Posit n) κ where
   toGeneralExact p := Approx.toGeneralExact p.asGeneral
   coherent p := Approx.GeneralExactView.coherent (κ := κ) p.asGeneral
+
+/-- The exact rational observation. Only NaR gives `none`. -/
+def toRat? (p : Posit n) : Option ℚ := p.decode.map Dyadic.toRat
+
+/-- Two's-complement negation (§5.2). -/
+instance : Neg (Posit n) := ⟨fun p => ⟨-p.bits, p.valid⟩⟩
+
+/-- Nonzero payloads on each side of zero are indexed from 1 through this value. -/
+def lastPayload (n : Nat) : Nat := 2 ^ (n - 1) - 1
+
+/-- Construct a word on one sign branch. As with `BitVec.ofNat`, excess bits wrap.
+The rounding laws use this only for payloads in `[1, lastPayload n]`. -/
+def word (h : 2 ≤ n) (s : Bool) (i : Nat) : Posit n :=
+  ⟨BitVec.ofNat n ((if s then 2 ^ (n - 1) else 0) + i), h⟩
+
+/-- Rational value on one sign branch, valid for nonzero in-range payloads. -/
+def valueAt (n : Nat) (s : Bool) (i : Nat) : ℚ :=
+  ((Fields.read (n - 2) i).value s).toRat
+
+/-- The §4.1 decision value, obtained by appending a low 1 to the lower word. -/
+def threshold (n : Nat) (s : Bool) (i : Nat) : ℚ := valueAt (n + 1) s (2 * i + 1)
+
+def select (n : Nat) (s : Bool) (x : ℚ) (i : Nat) : Nat :=
+  let v := threshold n s i
+  if x < v ∨ (x = v ∧ i % 2 = 0) then i else i + 1
+
+/-- Saturate on the chosen sign branch, or bisect to find consecutive encodings. -/
+def roundIndex (n : Nat) (s : Bool) (x : ℚ) : Nat :=
+  let v := valueAt n s
+  let j := lastPayload n
+  if x < v 1 then 1
+  else if v j ≤ x then j
+  else select n s x (Ieee754.Bisection.lastLE v x 1 j)
+
+/-- Round a rational once, using the Posit Standard (2022), §4.1. -/
+def roundRat (h : 2 ≤ n) (x : ℚ) : Posit n :=
+  let s := decide (x < 0)
+  if x = 0 then zero h else word h s (roundIndex n s x)
+
+/-- Accept precisely the rational image. Failure is distinct from a NaR encoding. -/
+def ofRat? (h : 2 ≤ n) (x : ℚ) : Option (Posit n) :=
+  let p := roundRat h x
+  if p.toRat? = some x then some p else none
+
+/-- Exact saturation distance outside the nonzero range. Inside, the absolute
+error is bounded by the larger of the two distances to the §4.1 threshold. -/
+def errorBound (n : Nat) (x : ℚ) : ℚ :=
+  let s := decide (x < 0)
+  let v := valueAt n s
+  let j := lastPayload n
+  if x = 0 then 0
+  else if x < v 1 then v 1 - x
+  else if v j ≤ x then x - v j
+  else
+    let i := Ieee754.Bisection.lastLE v x 1 j
+    let t := threshold n s i
+    if x = v i then 0 else max (t - v i) (v (i + 1) - t)
+
+/-- Scientific tokens use an exact rational before the single posit rounding. -/
+instance [NeZero (n - 1)] : OfScientific (Posit n) where
+  ofScientific m s e :=
+    roundRat (by have := NeZero.ne (n - 1); omega) (OfScientific.ofScientific m s e : ℚ)
 
 end Posit
 end Silmaril.Numeric.Unum.TypeIII

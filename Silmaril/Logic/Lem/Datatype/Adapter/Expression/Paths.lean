@@ -62,6 +62,21 @@ def project (ns : Namespace) (ls : List String) :
     return ⟨.field ⟨e.span, .field e q⟩ r, .field h⟩
   | _ => none
 
+/-- No shorter visible prefix remains to be separated. -/
+def Projects.Terminal (ns : Namespace) (ls : List String) (e : Surface.ExprNode) : Prop :=
+  ∀ x, ¬ Projects ns ls e x
+
+theorem FirstPrefix.found {v p xs q r} (h : FirstPrefix v p xs q r) :
+    findPrefix v p xs = some ⟨(q, r), h⟩ := by
+  induction h <;> unfold findPrefix <;> split <;> grind
+
+theorem Projects.found {ns ls e x} (h : Projects ns ls e x) :
+    project ns ls e = some ⟨x, h⟩ := by
+  cases h <;> rename_i split <;> simp [project, split.found]
+
+theorem Projects.terminal {ns ls e} (h : project ns ls e = none) : Projects.Terminal ns ls e :=
+  fun _ step => Option.some_ne_none _ (step.found.symm.trans h)
+
 def projection (ns : Namespace) (ls : List String) (node : Surface.ExprNode) :=
   (project ns ls node).map Subtype.val
 

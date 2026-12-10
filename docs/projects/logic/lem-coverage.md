@@ -35,6 +35,7 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 | Boundary | Evidence | What remains to establish |
 | --- | --- | --- |
 | Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. `Surface.parseFileNamed` returns a located `File`. The [parser replay](lem-surface.md#verification) compares normalized trees or rejection on test inputs. | Agreement on longest match, escapes, precedence, ambiguous productions and parser fuel for arbitrary input. Production coverage gives no such equivalence. |
+| Tokens → types (§§7.1, 7.3) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`length_whole_iff`][parse-length] characterizes complete length expressions after successful tokenization. | Prove completeness for types and agreement of these grammars with the pinned parser. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. Grouped actions resolve in the incoming scope. `open` adds visibility and `include` also re-exports. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `claims_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. File search, scheduling completeness and independence of the order of unrelated files need separate proofs. A blocked dependency leaves its client untested. |
 | Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. Full source typing, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
@@ -86,6 +87,33 @@ example {target files path s} (d : Standard.Linked target files)
     Shallow.value? d.development path s = some v :=
   v.find
 ```
+
+### Overloaded calls can lose source tuple arity (§§7.15–16, 9)
+
+[`TypeIn.tuple_iff` and `Resolved.tuple_iff`][tuples] show that a flat
+tuple and its right-nested pairs can give the same Core type and implicit
+tree. The [Lem matcher][match] checks source tuple length.
+[`Reports.previous`][reports] rules out cross-arity override warnings
+at registration. [`Selected.unique`][class] fixes the dictionary evidence
+for a given **Core** goal and ordered table. Neither result establishes
+which instance a source call should use.
+
+```lem
+class (Tag 'a) val tag : 'a -> bool end
+instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
+instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
+let flat = tag (true, true, true)
+let nested = tag (true, (true, true))
+```
+
+The pinned compiler gives `true` for `flat` and `false` for `nested`.
+[Search on the erased type](lem-classes.md#standard-file-linker) can
+give `true` for both. With only the pair instance, Lem rejects `flat`
+while Core search still finds a dictionary. Even a unique outer list
+instance can repeat the mistake when it [requires a dictionary][prereqs]
+for the element. Carry source grouping through type instantiation and
+every prerequisite, or reject a call when the lost information could
+change selection or turn a missing instance into a match.
 
 ## Obligations by construct
 
@@ -169,6 +197,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
 [lexer]: ../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean
+[parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
+[parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
 [imports]: ../../../Silmaril/Logic/Lem/Surface/Thms.lean
 [files]: ../../../Silmaril/Logic/Lem/Elaboration/File/Defs.lean
 [layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean
@@ -183,6 +213,10 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [hidden]: ../../../Silmaril/Logic/Lem/Resolution/Examples.lean
 [infer]: ../../../Silmaril/Logic/Lem/Inference/Thms.lean
 [class]: ../../../Silmaril/Logic/Lem/Classes/Resolution/Thms.lean
+[tuples]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Thms.lean
+[match]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L969-L999
+[reports]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Thms.lean
+[prereqs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1056-L1091
 [size]: ../../../Silmaril/Logic/Lem/Numeric/Solver/Thms.lean
 [data]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean
 [pat]: ../../../Silmaril/Logic/Lem/Pattern/Thms.lean
