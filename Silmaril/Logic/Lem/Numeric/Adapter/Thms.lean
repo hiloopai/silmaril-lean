@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Elaboration.Defs
 import Silmaril.Proofs.Logic.Lem.Numeric.Adapter
+import Silmaril.Logic.Lem.Elaboration.Thms
+import Silmaril.Logic.Lem.Numeric.Source.Thms
 
 /-! # Observations of linked numeric symbols -/
 
@@ -85,5 +87,75 @@ theorem linked_spec {k ns ty} (h : dev.familySpec k = some (ns, ty)) :
     ∃ (sig : Source.Signature) (f : Family dev.world.frag), Source.SpecifiesIn ns ty sig ∧
       dev.world.familyAt k = some f ∧ sig.profile = f.profile :=
   Proofs.linked_spec dev h
+
+section Imports
+
+variable {r : Rules} {k : Key} {p : Surface.Path} {ns : Namespace}
+    {sizes : List Nat} {args : List (Core.Ty 0)} {a : Core.Ty 0}
+    {t : Surface.Target} {T D : Core.TypeModel} {fs : List Surface.File}
+    (inc : (rules t T).Included r) (b : DevelopmentWith r D fs)
+
+/-- The explicit Core import is complete for the public families of any
+policy containing the numeric rule. No inference or witness search is needed. -/
+theorem specialize_iff (p : Surface.Path) (sizes : List Nat) (args : List (Core.Ty 0)) (a : Core.Ty 0) :
+    (∃ u, specialize inc b p sizes args a = .ok u) ↔
+      ∃ k f, (publicNames b.exports).Resolves (components p) k ∧ b.world.familyAt k = some f ∧
+        InstanceType f.profile sizes args a :=
+  Proofs.specialize_iff inc b p sizes args a
+
+/-- Once the spelling resolves, only the installed profile determines
+acceptance. This includes constructor families and their aliases. -/
+theorem specialize_at {f : Family b.world.frag} (key : (publicNames b.exports).Resolves (components p) k)
+    (found : b.world.familyAt k = some f) :
+    (∃ u, specialize inc b p sizes args a = .ok u) ↔ InstanceType f.profile sizes args a :=
+  Proofs.specialize_at inc b key found
+
+/-- A registration in a linked file suffices. Its original profile
+determines acceptance even for a later public spelling of the key. -/
+theorem specialize_pending {s d pub x ascii sig} (job : Elaboration.Job.install s d pub ∈ b.files.jobs)
+    (pending : pub.pendingFamily = some (x, ascii, sig))
+    (key : (publicNames b.exports).Resolves (components p) (s.key x)) :
+    (∃ u, specialize inc b p sizes args a = .ok u) ↔ InstanceType sig.profile sizes args a := by
+  obtain ⟨_, found, eq⟩ := b.pendingFamily job pending
+  rw [eq, specialize_at inc b key found]
+
+/-- In declaration order the admission test means precisely the
+written ranges and the instantiated type from the defining namespace. -/
+theorem instanceType_source {ty sig} (formed : Source.SpecifiesIn ns ty sig)
+    (env : String → Nat) (tys : String → Core.Ty 0) :
+    InstanceType sig.profile (sig.params.sizes.map env) (sig.params.types.map tys) a ↔
+      (∀ c ∈ (ty.quant.getD ⟨[], [], []⟩).ranges, Source.rangeHolds env c) ∧
+      a = (sig.scheme.body.erase (fun j => env (sig.params.sizes.get j))).subst
+        (fun j => tys (sig.params.types.get j)) := by
+  rw [← formed.2.2.2.2.1.holds_iff env]
+  simp [InstanceType, Source.Signature.profile]
+
+/-- Recover the lexical signature and characterize all its explicit
+imports using the original source ranges under a named assignment. -/
+theorem specialize_source (dev : DevelopmentWith (rules t T) (Vector.types T) fs)
+    {ty} (spec : dev.familySpec k = some (ns, ty))
+    (key : (publicNames dev.exports).Resolves (components p) k) :
+    ∃ sig, Source.SpecifiesIn ns ty sig ∧
+      ∀ (env : String → Nat) (tys : String → Core.Ty 0) a,
+        (∃ u, specialize (Elaboration.Component.refl (D := Vector.types T) _).rules dev p
+          (sig.params.sizes.map env) (sig.params.types.map tys) a = .ok u) ↔
+          (∀ c ∈ (ty.quant.getD ⟨[], [], []⟩).ranges, Source.rangeHolds env c) ∧
+          a = (sig.scheme.body.erase (fun j => env (sig.params.sizes.get j))).subst
+            (fun j => tys (sig.params.types.get j)) := by
+  obtain ⟨sig, f, formed, found, eq⟩ := linked_spec dev spec
+  refine ⟨sig, formed, fun env tys a => ?_⟩
+  rw [specialize_at _ dev key found, ← eq, instanceType_source formed]
+
+/-- After a conservative extension, a spelling of the same key
+can be imported at the same arguments and has the same value. -/
+theorem specialize_after {w : World} (e : Extension w b.world) {q : Surface.Path}
+    (u : Imported w ns q sizes args a)
+    (before : ns.Resolves (components q) k) (after : (publicNames b.exports).Resolves (components p) k) :
+    ∃ z, specialize inc b p sizes args a = .ok z ∧
+      @Core.Term.value _ w.types _ _ (b.world.runtimeAt e.types_eq) z.term Fin.elim0 =
+        @Core.Term.value _ w.types _ _ w.runtime u.term Fin.elim0 :=
+  Proofs.specialize_after inc b e u before after
+
+end Imports
 
 end Silmaril.Logic.Lem.Numeric.Adapter
