@@ -27,6 +27,12 @@ theorem lower {t} (h : TypeOf ns ps t k) : TypeIn ns ps t (TupleShape.lower k) :
   | paren _ ih => exact .paren ih
   | list hp _ ih => exact .list hp ih
   | arrow _ _ ih ig => exact .arr ih ig
+  | named _ _ hn safe sizes width _ ih =>
+    rw [TupleShape.lower_named safe]
+    exact .named hn sizes width ih
+  | binding ok ks _ found args hc _ _ agree _ =>
+    rw [TupleShape.lower_subst, (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2, funext agree]
+    exact .binding found args ok
   | @tuple ts ks width _ ih =>
     match ts with
     | [] | [_] => simp at width

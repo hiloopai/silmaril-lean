@@ -8,6 +8,26 @@ public import Silmaril.Logic.Lem.TupleShape.Thms
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration.Shape
 open Core (Ty)
+open Datatype.Source (Arg)
+
+/-- Keep the ordinary arguments in source order. Lengths are specialized
+separately, using the same checked profile as the ordinary type rule. -/
+def slots (ts : List Surface.Ty) : List Surface.Ty :=
+  ts.filter fun t => (sizeArg t.val).isNone
+
+def template {ps} (e : Datatype.Source.Entry) (args : List (Arg (rigidProfile ps))) (ok : Arg.Fits args e.params) :=
+  e.body.erase (fun i => ((Arg.lengths args).get (i.cast ok.lengths.symm)).eval Fin.elim0)
+
+def actual {ps} (e : Datatype.Source.Entry) (args : List (Arg (rigidProfile ps))) (ok : Arg.Fits args e.params)
+    (i : Fin e.params.types.length) : Ty ps.length :=
+  ((Arg.types args).get (i.cast ok.types.symm)).erase Fin.elim0
+
+/-- The intrinsic applications take precedence over the namespace. -/
+def tableType (p : Surface.Path) (ts : List Surface.Ty) : Bool :=
+  match ts with
+  | [] => components p != ["bool"] && components p != ["nat"]
+  | [_] => components p != ["list"]
+  | _ => true
 
 /-- Read each component at its own source position. An ordinary carrier
 is sufficient by itself only when the grouping is unique. -/
@@ -16,6 +36,16 @@ inductive TypeOf (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty p
   | paren {t a} : TypeOf ns ps t.val a → TypeOf ns ps (.paren t) a
   | arrow {t u a b} : TypeOf ns ps t.val a → TypeOf ns ps u.val b → TypeOf ns ps (.arrow t u) (.arr a b)
   | list {p t a} : components p = ["list"] → TypeOf ns ps t.val a → TypeOf ns ps (.app p [t]) (.list a)
+  | named {p ts c sizes ks} : tableType p ts → ns.typeBindingAt (components p) = none →
+      ns.typeAt (components p) = some c → c.name ≠ "#tuple" → c.numArity = 0 →
+      (width : c.arity = ts.length) → (∀ i, TypeOf ns ps (ts.get (i.cast width)).val (ks i)) →
+      TypeOf ns ps (.app p ts) (.named c sizes ks)
+  | binding {p ts e args} (ok : Arg.Fits args e.params) (ks : Fin e.params.types.length → Ty ps.length) :
+      tableType p ts → ns.typeBindingAt (components p) = some e → TypeArgs ns ps ts args →
+      TupleShape.clear (template e args ok) → (width : e.params.types.length = (slots ts).length) →
+      (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) →
+      (∀ i, TupleShape.lower (ks i) = actual e args ok i) →
+      TypeOf ns ps (.app p ts) ((template e args ok).subst ks)
   | tuple {ts : List Surface.Ty} (ks : Fin ts.length → Ty ps.length) :
       2 ≤ ts.length → (∀ i, TypeOf ns ps (ts.get i).val (ks i)) →
       TypeOf ns ps (.tuple ts) (TupleShape.tuple (List.ofFn ks))
@@ -29,6 +59,38 @@ def clearType (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) 
     Option {a // TypeOf ns ps t.val a} := do
   let ⟨a, h⟩ ← (lowerTypeIn ns ps fuel t).toOption
   if hc : TupleShape.clear a then return ⟨a, .clear h hc⟩ else none
+
+/-- Substitute original keys only into a template whose own grouping is
+known. A frozen abbreviation can repeat or reorder parameters. Its
+erased body cannot supply a lost tuple boundary. -/
+def tableKeys (ns : Namespace) (ps : List String) (fuel : Nat)
+    (go : (t : Surface.Ty) → Option {a // TypeOf ns ps t.val a}) (p : Surface.Path) (ts : List Surface.Ty) :
+    Option {a // TypeOf ns ps (.app p ts) a} :=
+  if ht : tableType p ts then
+    let get := fun t => (go t).elim (reject t.span "unknown type argument grouping") Except.ok
+    match hb : ns.typeBindingAt (components p) with
+    | none =>
+      match hn : ns.typeAt (components p) with
+      | none => none
+      | some c =>
+        if h : c.name ≠ "#tuple" ∧ c.numArity = 0 ∧ c.arity = ts.length then do
+          let xs ← (gather fun i : Fin c.arity => get (ts.get (i.cast h.2.2))).toOption
+          let sizes := fun i : Fin c.numArity => (i.cast h.2.1).elim0 (α := Nat)
+          return ⟨.named c sizes (fun i => (xs i).val),
+            .named ht hb hn h.1 h.2.1 h.2.2 (fun i => (xs i).property)⟩
+        else none
+    | some e => do
+      let ⟨args, hs⟩ ← (typeArguments ns ps (lowerTypeIn ns ps fuel) ts).toOption
+      if ok : Arg.Fits args e.params then
+        if h : TupleShape.clear (template e args ok) ∧ e.params.types.length = (slots ts).length then do
+          let xs ← (gather fun i : Fin e.params.types.length => get ((slots ts).get (i.cast h.2))).toOption
+          let ks := fun i => (xs i).val
+          if agree : ∀ i, TupleShape.lower (ks i) = actual e args ok i then
+            return ⟨_, .binding ok ks ht hb hs h.1 h.2 (fun i => (xs i).property) agree⟩
+          else none
+        else none
+      else none
+  else none
 
 def typeKeys (ns : Namespace) (ps : List String) :
     Nat → (t : Surface.Ty) → Option {a // TypeOf ns ps t.val a}
@@ -54,7 +116,8 @@ def typeKeys (ns : Namespace) (ps : List String) :
       if h : components p = ["list"] then do
         let ⟨a, g⟩ ← go u
         return ⟨.list a, .list h g⟩
-      else clearType ns ps (fuel+1) ⟨span, .app p [u]⟩
+      else clearType ns ps (fuel+1) ⟨span, .app p [u]⟩ <|> tableKeys ns ps fuel go p [u]
+    | .app p ts => clearType ns ps (fuel+1) ⟨span, .app p ts⟩ <|> tableKeys ns ps fuel go p ts
     | t => clearType ns ps (fuel+1) ⟨span, t⟩
 
 def annotation (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) (a : Ty ps.length) :
