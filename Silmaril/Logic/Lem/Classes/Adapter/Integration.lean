@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Classes.Adapter.Thms
+import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
+meta import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Pattern.Linker.Defs
 import Silmaril.Logic.Lem.Directives.Linker.Hooks
@@ -146,6 +148,43 @@ assert present : accepts false
 
 -- On a target retaining the fields, the same declaration computes.
 #guard (mixedRun .ocaml (forwarding ++ "assert observes : mapKeyCompare true")).toOption == some [true, false]
+
+-- The default SetType instance refers to a comparison with an
+-- explicitly empty representation on both prover targets.
+private def unimplemented := "
+val defaultCompare [`cmp`] : forall 'a. 'a -> 'a -> bool
+declare hol target_rep function defaultCompare =
+declare isabelle target_rep function defaultCompare =
+declare ascii_rep function cmp = `another`
+"
+
+private def selectedDefault := "
+import Missing
+class (SetType 'a)
+  val {ocaml;coq} setElemCompare : 'a -> 'a -> bool
+end
+default_instance forall 'a. (SetType 'a)
+  let setElemCompare = Missing.another
+end
+val accepts : forall 'a. SetType 'a => 'a -> bool
+let accepts x = true
+assert has_default : accepts false
+"
+
+private def typeOnly (t : Surface.Target) (lib client : String) : Bool :=
+  let D := TypeModel.unit
+  let a := (Elaboration.Unavailable.adapter t D).combine (adapter t D) rfl
+  let ss := [("missing.lem", lib), ("client.lem", client)]
+  ((Elaboration.linkSourcesWith _ D a.hooks ss).toOption).any fun b =>
+    (b.development.world.lookup ["Missing", "defaultCompare"]).isNone &&
+      b.development.claims.map Elaboration.Claim.run == [true]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  typeOnly t unimplemented selectedDefault &&
+  typeOnly t unimplemented (selectedDefault.replace "Missing.another" "Missing.cmp") &&
+  !typeOnly t (unimplemented.replace "'a -> 'a" "bool -> 'a") selectedDefault &&
+  !typeOnly t unimplemented (selectedDefault.replace "{ocaml;coq} " "") &&
+  !typeOnly t unimplemented (selectedDefault ++ "let escape = Missing.defaultCompare")
 
 private def numbers (target : Surface.Target) (num client : String) : Elaboration.Check (List Bool) :=
   let D := Library.Scalar.types .unit

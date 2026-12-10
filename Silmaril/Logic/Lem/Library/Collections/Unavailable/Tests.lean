@@ -30,12 +30,16 @@ private def sources (spec : String) : Sources := header ++ [
 private def run (t : Surface.Target) (ss : Sources) : Check Bool := do
   let fs ← parseSources ss
   (Standard.prepare t fs).bind fun p =>
-    let a := (adapter t p.types).combine p.adapter rfl
+    let a := (adapter t p.types p.collections).combine p.adapter rfl
     (linkFilesWith _ _ a.hooks fs).map fun b =>
-      [Op.emptyBy, .mapEmptyBy, .closureByEq, .closureByCmp].all fun o =>
-        (b.world.lookup o.slot.key).isNone && b.files.jobs.any fun
-          | .install s ⟨_, .spec x none _⟩ pub => s.key x.val == o.slot.key && pub == site o
-          | _ => false
+      let ns := publicNames b.exports
+      b.separated && [Op.emptyBy, .mapEmptyBy, .closureByEq, .closureByCmp].all fun o =>
+        let k := o.slot.key
+        b.world.vacant k && ((ns.resolve default k).toOption.map Subtype.val == some k) &&
+          decide (ns.unavailable k = some o.slot.profile.plain) && b.files.jobs.any fun
+            | .install s ⟨_, .spec x none _⟩ pub =>
+              s.key x.val == k && pub.unavailable.isSome && !pub.awaitUndefined
+            | _ => false
 
 #guard [Surface.Target.hol, .isabelle].all fun t => (run t (sources emptyBy)).toOption == some true
 #guard !(run .isabelle (sources emptyBy ++ [("client.lem", "open import Set let f = Set.emptyBy")])).isOk
@@ -43,7 +47,12 @@ private def run (t : Surface.Target) (ss : Sources) : Check Bool := do
 #guard !(run .hol (sources (emptyBy.replace "emptyBy" "emptyBy [`alias`]"))).isOk
 #guard !(run .hol (sources (emptyBy ++ " " ++ emptyBy))).isOk
 #guard !(run .hol (sources (emptyBy ++ " let emptyBy = true"))).isOk
-#guard !(run .hol (sources ("open import Other " ++ emptyBy) ++ [("other.lem", "let emptyBy = true")])).isOk
+-- An unavailable spelling shadows a callable import of the same name.
+private def shadow (body : String) :=
+  sources ("open import Other " ++ emptyBy ++ body) ++ [("other.lem", "let emptyBy = true")]
+
+#guard (run .hol (shadow " let f = Other.emptyBy")).toOption == some true
+#guard !(run .hol (shadow " let f = emptyBy")).isOk
 #guard !eligible .coq .emptyBy
 #guard !eligible .ocaml .closureByCmp
 

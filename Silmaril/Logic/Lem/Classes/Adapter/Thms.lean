@@ -57,6 +57,17 @@ theorem installed_empty {z : World} (k : Key) (r : Profile)
     EmptyInstalled z (D := w.types) e.types_eq k r :=
   Proofs.installed_empty k r e
 
+/-- The private view uses the canonical key and the original unavailable
+scheme, with no dictionary arguments or executable factory. -/
+theorem Context.unavailable_symbol {k : Key} {sig : Scheme}
+    (hidden : ctx.inactive.lookup k = none) (absent : ctx.names w k = none)
+    (origin : ns.unavailable k = some sig) :
+    (ctx.checkView w ns.unavailable).lookup k =
+      some ⟨sig, Symbol.qualified ⟨sig, []⟩ (.inr k)⟩ := by
+  change ctx.checkNames w ns.unavailable k = _
+  simp [Context.checkNames, hidden, absent, origin]
+  rfl
+
 /-- The source body has a unique meaning for *each* interpretation
 of the private symbols. No such interpretation is exported. -/
 theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unavailable a)

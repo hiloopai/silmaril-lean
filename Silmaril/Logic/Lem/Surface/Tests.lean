@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Surface.Defs
 meta import Silmaril.Logic.Lem.Surface.Defs
+meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
 /-!
 # Lem parser regressions
@@ -50,6 +51,8 @@ public def positive : List String := [
   "let f = (#'a', #'\\xAB', #'\\255', #'\\999', \"\\195\\169\\n\")",
   "let f = \"λ\\\n  μ\n\\x00\"",
   "let \\\\type = \\\\λ ",
+  "let f \"\\xC3\\\n \t\\169\" = \"é\\x00\\xf0\\159\\x98\\128\"",
+  "let f = (#'\\xFF', \"\\\"\\'\\\\\\n\\r\\t\\b\")",
   "(* a (* b *) c *) let f = #1 \"origin.lem\"\n  4",
   "let _ = a >= b = if c then d else e"
 ] ++ ["**", "*", "div", "+", "-", "::", "@", "^", "=", "<", "IN", "MEM", "&&", "||", "-->"].map
@@ -72,6 +75,7 @@ public def negative : List String := [
   "let x = a >= if b then c else d", "let x = a >=+ b + fun x -> x",
   "let x = ( + )", "let x = (  *  )", "let x = (* *)", "let x = a ==> b",
   "let x = \"+\\q\"", "let x = \"\\255\"", "let x = \"unterminated", "let x = \"\\\nx\"",
+  "let x = \"\\xFF\"", "let x = \"\\xC3\"", "let x = \"\\256\"", "let x = \"\\xG0\"",
   "let x = #'ab'", "let x = `a\nb`", "let x = #0\n", "let x = 1\r\n",
   "# 4611686018427387904\nlet x = 1", "let x = \"\\999\"",
   "declare hol target_rep function f = infix left_assoc 4611686018427387904 `x`",
@@ -82,6 +86,23 @@ public def negative : List String := [
 
 #guard positive.all fun s => (parseFile s).isOk
 #guard negative.all fun s => !(parseFile s).isOk
+
+-- The byte reader works before source validation. Raw U+00FF and an
+-- escaped 0xFF have different widths. A decimal escape consumes three digits.
+#guard (Lexer.readStringBytes? "ÿ\\xFF\\2550\\x00").map (·.data.toList) ==
+  some [0xc3, 0xbf, 0xff, 0xff, 0x30, 0]
+#guard ["\"", "\\", "\\x", "\\xG0", "\\12", "\\256", "\\\nx"].all
+  fun s => (Lexer.readStringBytes? s).isNone
+
+private def stringPayload : Bool := Id.run do
+  let .ok f := parseFile "let x = \"λ\\xC3\\\n \t\\169\\000\"" | return false
+  let [d] := f.decls | return false
+  let .value (.plain _ b) := d.val | return false
+  let .lit (.str raw decoded) := b.body.val | return false
+  return raw == "λ\\xC3\\169\\000" && Literal.stringBytes decoded == [0xce,0xbb,0xc3,0xa9,0] &&
+    b.body.span.start.offset == 8 && b.body.span.stop.offset == f.source.utf8ByteSize
+
+#guard stringPayload
 
 private def recursiveFixture : Bool := Id.run do
   let .ok f := parseFile (include_str "Fixtures/let_rec.lem") | return false

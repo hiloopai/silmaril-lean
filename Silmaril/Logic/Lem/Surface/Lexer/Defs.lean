@@ -136,28 +136,45 @@ private def charLit (cs : List Char) : Option (Nat × Nat) := do
   guard (tail.head? == some '\'')
   return (c.toNat, 2)
 
-private def stringLit (start p : Position) (raw : String) (bytes : ByteArray) :
-    Nat → List Char → Except Diagnostic (Literal × Position × List Char)
+private def stringBody (start p : Position) (raw : String) (bytes : ByteArray) :
+    Nat → List Char → Except Diagnostic ((String × ByteArray) × Position × List Char)
   | 0, _ | _, [] => .error ⟨⟨start, p⟩, "unterminated string literal"⟩
-  | _+1, '"' :: cs =>
-    let q := advance p '"'
-    match String.fromUTF8? bytes with
-    | some s => .ok (.str raw s,q,cs)
-    | none => .error ⟨⟨start,q⟩, "string literal is not valid UTF-8"⟩
+  | _+1, '"' :: cs => .ok ((raw,bytes),advance p '"',cs)
   | n+1, '\\' :: cs => do
     if let '\n' :: c :: tail := cs then
       if ws c then
         let q := advanceBy p ('\\' :: '\n' :: c :: tail.takeWhile ws)
-        return ← stringLit start q raw bytes n (tail.dropWhile ws)
+        return ← stringBody start q raw bytes n (tail.dropWhile ws)
     let some (byte,k) := escape cs
       | throw ⟨⟨p,advance p '\\'⟩, "invalid string escape"⟩
     let q := advanceBy p ('\\' :: cs.take k)
     if byte > 255 then throw ⟨⟨p,q⟩, "string escape exceeds 255"⟩
-    stringLit start q (raw.push '\\' ++ String.ofList (cs.take k)) (bytes.push byte.toUInt8) n (cs.drop k)
+    stringBody start q (raw.push '\\' ++ String.ofList (cs.take k)) (bytes.push byte.toUInt8) n (cs.drop k)
   | n+1, c :: cs =>
     let bytes := if c.toNat < 128 then bytes.push c.toNat.toUInt8
       else bytes ++ (String.singleton c).toUTF8
-    stringLit start (advance p c) (raw.push c) bytes n cs
+    stringBody start (advance p c) (raw.push c) bytes n cs
+
+/-- Print an unquoted body of fixed-width, lowercase hexadecimal escapes. -/
+def escapeStringBytes (bs : List UInt8) : String :=
+  String.ofList (bs.flatMap fun b => ['\\', 'x', (b.toNat / 16).digitChar, (b.toNat % 16).digitChar])
+
+/-- Read an unquoted string body before UTF-8 validation. The result
+can contain arbitrary bytes. This low-level helper does not admit a
+source literal. An unescaped quote or malformed escape fails. -/
+def readStringBytes? (body : String) : Option ByteArray := do
+  let p : Position := {file := "<input>"}
+  let ((_,bytes),_,[]) ← (stringBody p (advance p '"') "" .empty
+    (body.utf8ByteSize + 1) (body.toList ++ ['"'])).toOption | none
+  return bytes
+
+/-- The reference validates the complete byte buffer after unescaping. -/
+private def stringLit (start p : Position) (n : Nat) (cs : List Char) :
+    Except Diagnostic (Literal × Position × List Char) := do
+  let ((raw,bytes),q,rest) ← stringBody start p "" .empty n cs
+  match String.fromUTF8? bytes with
+  | some s => .ok (.str raw s,q,rest)
+  | none => .error ⟨⟨start,q⟩, "string literal is not valid UTF-8"⟩
 
 /-- ocamllex permits this anywhere. A complete directive wins over a shorter bit literal. -/
 private def lineDirective (p : Position) (cs : List Char) : Option (Position × List Char) := do
@@ -228,7 +245,7 @@ private def scan (p : Position) (gap : Gap) (tokens : Array Token) :
           throw ⟨⟨p,advance p c⟩, "line directive number exceeds the OCaml int range"⟩
         return ← scan q .adjacent tokens n rest
     if c == '"' then
-      let (s,q,rest) ← stringLit p (advance p c) "" .empty n cs
+      let (s,q,rest) ← stringLit p (advance p c) n cs
       return ← scan q .adjacent (tokens.push ⟨.literal s, ⟨p,q⟩, gap⟩) n rest
     if c == '`' then
       let ok := fun x => x != c && x != '\t' && x != '\n' && x != '"'

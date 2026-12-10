@@ -79,8 +79,12 @@ def nominalType (ns : Namespace) (ps : List String)
   | some c =>
     if numeric : c.numArity = 0 then
       if arity : c.arity = ts.length then do
-        let xs ← gather fun (i : Fin c.arity) => go (ts.get (i.cast arity))
         let sizes := fun (i : Fin c.numArity) => (i.cast numeric).elim0 (α := Nat)
+        -- Match Scalar.atom definitionally so checked signatures reduce during kernel replay.
+        if empty : c.arity = 0 then
+          return ⟨.named c sizes (fun _ => .bool),
+            .named found numeric arity (fun i => (i.cast empty).elim0)⟩
+        let xs ← gather fun (i : Fin c.arity) => go (ts.get (i.cast arity))
         return ⟨.named c sizes (fun i => (xs i).1), .named found numeric arity (fun i => (xs i).2)⟩
       else reject p.root.span "type constructor arity mismatch"
     else reject p.root.span "unsupported numeric type argument"

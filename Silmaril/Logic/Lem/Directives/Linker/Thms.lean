@@ -19,6 +19,32 @@ variable {w u v : World} {k : Key} {sig : Signature} {t : Surface.Target}
 theorem Preserves.frame_eq {s d p before after} (h : Preserves t before s d p after) :
     after = before := by cases h <;> rfl
 
+/-- An empty RHS supplies no body, even on its own target. -/
+theorem undefined_not_template (t dst : Surface.Target) (p : Surface.Path)
+    (xs : List Surface.Name) :
+    isTemplate t (.directive (.termRep dst .function p xs .undefined)) = false := rfl
+
+/-- An explicit representation locks the canonical key for this target,
+including an empty RHS and references through other visible spellings. -/
+theorem representation_locked {ns p q xs rhs}
+    (site : .directive (.termRep t .function q xs rhs) ∈ sources ns p k) :
+    locked t ns p k := by
+  have selected : (t == t) = true := by cases t <;> rfl
+  exact List.any_eq_true.mpr ⟨_, site, selected⟩
+
+/-- A type-only key cannot supply a saved expansion. -/
+theorem no_inline_of_no_symbol (absent : w.lookup k = none) : w.inlineAt k = none := by
+  cases w.inlineAt k with
+  | none => rfl
+  | some b => cases absent.symm.trans b.found
+
+/-- Adding the unavailable-signature rules cannot bypass a template equation. -/
+theorem Accounts.unavailable {node} (mark : isTemplate t node) :
+    Accounts t (Unavailable.rules t) node := by
+  refine ⟨?_, False.elim⟩
+  intro _ _ _ _ _ h
+  cases h.1 <;> contradiction
+
 /-- The ASCII spelling denotes the original key in both namespaces. -/
 theorem published_alias (s : Scope) (d : Surface.DeclNode) (sym : Subject) (x : String) :
     let out := s.install (adminPub s sym (.ascii x true)) d
@@ -34,6 +60,16 @@ theorem linked_ascii {r : Rules} {D : Core.TypeModel} {inputs owner p name}
     (src : InSources inputs owner (.directive (.asciiRep .all .function p name))) :
     LinkedAlias b.world owner p name :=
   Proofs.linked_ascii b covers src
+
+/-- With the unavailable policy first, each unrestricted spelling refers
+to either a realized symbol or a type-only key absent from both runtimes.
+Successful source links and continuations check registry separation. -/
+theorem linked_ascii_or_unavailable {r : Rules} {D : Core.TypeModel} {inputs owner p name}
+    (b : DevelopmentWith ((Unavailable.rules r.target).union r rfl) D inputs) (checked : b.separated)
+    (covers : Accounts r.target r (.directive (.asciiRep .all .function p name)))
+    (src : InSources inputs owner (.directive (.asciiRep .all .function p name))) :
+    LinkedAlias b.world owner p name ∨ UnavailableAlias b.world owner p name :=
+  Proofs.linked_ascii_or_unavailable b checked covers src
 
 /-- Readback sees the new operation first and preserves the previous ones. -/
 theorem Metadata.published {s d sym op} (m : Metadata s d sym op) (on : installs t d) :
@@ -70,7 +106,7 @@ theorem linked_directive {D : TypeModel} {inputs : List Surface.File} {dir : Sur
       ((∃ a, Preserves t a s ⟨span, .directive dir⟩ p a) ∨ Realized t s (.directive dir) p b.world) :=
   Proofs.linked_effect b .self src on rfl
 
-/-- An active term representation, inline or transformation cannot be
+/-- A selected term template, inline or transformation cannot be
 classified as administrative. No equation is assumed by the caller. -/
 theorem linked_template {D : TypeModel} {inputs : List Surface.File} {node}
     (b : DevelopmentWith (rules t) D inputs) (src : InSources inputs k node)

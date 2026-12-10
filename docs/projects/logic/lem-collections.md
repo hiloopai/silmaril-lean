@@ -148,9 +148,16 @@ every executable value.
   swapped deletion on Isabelle even where no replacement is specified.
 
 The [kernel regression](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Tests.lean)
-re-exports the parsed `Set_helpers.fold` signature through a second
-file for both targets. Given commuting actions and an enumeration, the
-import equals the list fold for every off-domain interpretation.
+links every declaration of Set_helpers on both targets and
+re-exports `fold` through a second file. Its five dependencies are
+header slices. The client prepends the mathematical collection
+interpretation to the prepared Standard adapter, sharing its classes
+and carriers. Given commuting actions and an enumeration, the import
+equals the list fold for every off-domain interpretation.
+Applying the import to the [fromSet][fromSet] action yields each key's
+mapped value precisely on the input set, assuming finiteness and
+decidable key equality. This specialization does not link the
+`Map_extra.fromSet` body.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Catalog.Tests +Silmaril.Logic.Lem.Library.Collections.Adapter.Tests'
@@ -186,25 +193,28 @@ printer alone cannot justify an equation with bounded quantification.
 At the pinned revision 15 comparison-parameterized declarations in
 [Set][set-by], seven in [Map][map-by] and two in [Relation][closure]
 have neither a selected source body nor a HOL4 or Isabelle printer.
-The shared linker reserves inactive *definitions*. These sites only
-have specifications.
+These slots have no explicit empty replacement either.
 
-Compose `Unavailable.adapter t D lib` before the collection installer
-to retain such a specification as metadata when `lib` lacks the import.
-Use the same supply for both installers. The adapter checks the exact
-unconstrained source type, including the nominal ordering type, and
-rejects visible homonyms and duplicate sites. Its planner rejects
-conflicting active bindings. No callable symbol, alias or default is
-created. All selected ordinary equations still go to the source linker.
+Compose `Collections.Unavailable.adapter t D lib` before the collection
+installer. Use the same supply for both. For absent slots it requests
+the common [type-only publication][unavailable]. The adapter checks the
+resolved scheme, owner, unaliased spelling and freshness. The linker
+retains the original type parameter names, locks the primary spelling
+and checks the exported signatures against both runtime tables. A
+qualified homonym from another module remains usable. The local name
+cannot fall back to that earlier import.
 
 [`eligible_iff` and `count`](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Thms.lean)
 characterize the 24 slots on both targets. Extrema, ordered conversion,
 off-domain parameters and operations with internal meanings stay with
 the collection installer. `candidate_missing` excludes supplied imports.
-`checked` and `preserves` give the source obligation, absent lookup and
-unchanged frame at installation. Absence need not persist through an
-arbitrary extension that adds a new symbol. The regression checks
-final lookup, rejection of uses and the retained jobs across files.
+`checked` and `preserves` give lexical type formation, the common
+publication rule and an unchanged frame. `absent` uses the original
+job and `Build.separated` to rule out both a constant and a numeric
+family at its key in the final world and every preceding world.
+The common source and continuation checks establish separation.
+
+[unavailable]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Unavailable.Tests'
@@ -233,7 +243,8 @@ tables agree on shared keys. The HOL4 finite-map comparison still
 requires finite domains.
 
 The [executable regression](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Tests.lean)
-also links [findWithDefault][default], [find][find] and both
+uses `CrossTarget.linkSources` to check shared source identities and
+signatures before running [findWithDefault][default], [find][find] and both
 [relation conversions][convert]. It tests both branches of lookup
 through the declared Maybe constructors, uses find only on a present
 key and observes a directed relation at two different pairs.
