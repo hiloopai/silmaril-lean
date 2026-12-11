@@ -66,6 +66,53 @@ function. On every tuple of constructor inputs it must return the
 component at the declared slot. The proof uses record extensionality
 and projection after construction.
 
+## Original operands in a whole-source tree
+
+Import [Field.Whole.Check][reader]. Use `reader prepared assignment`
+with the [Whole reader][whole]. Its declaration callback uses the
+actual `CheckedInstallation` and extension. It declines unrelated
+declarations. `contract` and `law` describe, respectively, the
+allowed typing plans and the match required of the chosen trees.
+
+[Standard.Prepared.fieldPolicy][standard] rules out competing direct
+declaration rules and recovers the dedicated step with its exact
+premise list. [Field.Whole.covered_iff_supplied and ready][coverage]
+apply when the preceding world has this Standard policy, the node
+is a field directive, and the transition is authorized. Under those
+hypotheses, coverage is equivalent to `Supplied`. When supplied,
+the original operand trees exist and satisfy the matching law.
+
+| Selected declaration | Additional evidence for coverage | Meaning of the tree |
+| --- | --- | --- |
+| ASCII spelling, infix notation, empty slot | None | No operand. A checked field step and frame equality are still required. |
+| Lem expression | None | One parametric judgment on the written RHS at the preceding globals. |
+| Bare backend quotation | A symbol assignment at the residual type | One foreign leaf in the same local context. |
+
+For a Lem expression, the checker splits the allocated selector
+scheme and grouping once per formal. It checks the open RHS once.
+[Formals.lowers][formals] recovers the curried lowering used by
+`Standard.Linked.fieldRepresentation`. The [context laws][values]
+give the order of the local indices and the remaining arrow count.
+[Origin.validates and body_eval][coverage] recover the lowered
+premises and compare the closed candidate with the matched original
+tree in any later model whose reduct has the standard data and list
+operations. Adapter nodes use their checked terms and exact children.
+This result ranges over all type assignments. It does not assert
+uniqueness of elaboration.
+
+For a quotation, [Assignment][profile] is a partial function of
+preceding world, target, backend text and number of type parameters.
+Its result is a Core reference including all type arguments. The
+instance must have the remaining type after the written formals.
+The symbol can be anonymous. The table cannot assign different
+instances to the same entry. `Assigned.runtime` preserves its
+interpretation through any continuation. `Assigned.map_eq` allows
+reuse of a later table when its entry equals the image of the same
+reference. With `unassigned`, coverage of a quotation is impossible.
+A supplied entry interprets the text in this model only. It gives no
+proof of the backend name's meaning in an external prover, no
+equation with the selector, and no permission to change the projection.
+
 ## Scope and replay
 
 [The hooks][hooks] reject missing or size-indexed replacement subjects,
@@ -78,22 +125,33 @@ interpretations. The field hook declines special formats. Off-target
 Lem substitutions have a separate [private check][private].
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Field.Tests
+lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Field.Tests +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests
 python3 -B tests/lem/field_directives.py
 ```
 
 The [Lean tests][tests] prove success of both full example links, the
 external classifications and different readings of the two allocated
 slots on a constructed receiver. The source claim values are also
-checked executably. [The comparison][oracle] builds the pinned Lem
+checked executably. The [whole-source tests][example] certify the
+three selected field sites on each target. They interpret HOL4 `F`
+and Isabelle `False` using a preceding Boolean definition, prove
+its value, and reject a missing or list-valued assignment.
+[The comparison][oracle] builds the pinned Lem
 compiler and uses the same inputs. It checks printed projections and
-updates, executes the standalone OCaml example and checks six
-diagnostics. It does not submit generated code to either prover.
+updates, executes the standalone OCaml example and checks seven
+diagnostics, including incompatible nested and flat tuple arguments. It does not submit generated code to either prover.
 
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [sites]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Sites.lean
 [defs]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Defs.lean
 [output]: ../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean
+[formals]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Formals.lean
+[profile]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Defs.lean
+[values]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Values.lean
+[coverage]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Thms.lean
+[reader]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean
+[example]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Tests.lean
+[whole]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean
 [hooks]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Hooks.lean
 [thms]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Tests.lean

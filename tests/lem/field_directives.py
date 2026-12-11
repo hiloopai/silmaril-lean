@@ -13,9 +13,11 @@ from check import HERE, REV, URL, fetch, run
 
 
 def replay(work, src):
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.Field.Tests")
-    pairs, imported = json.loads(run("lake", "env", "lean", "-DautoImplicit=false",
-                                     "-DwarningAsError=true", "--run", HERE / "directives/Fields.lean"))
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.Field.Tests",
+        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests")
+    pairs, imported, grouped, quoted = json.loads(run(
+        "lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+        "--run", HERE / "directives/Fields.lean"))
 
     def emit(label, files, error=None):
         folder = work / label
@@ -58,6 +60,11 @@ def replay(work, src):
         if init not in text or update not in text:
             raise SystemExit(f"wrong construction or update in {path}")
 
+    emit("quoted", quoted)
+    emit("grouped", grouped)
+    [(filename, source)] = grouped
+    emit("flat", [(filename, source.replace("r.alt x", "r.flat x"))], "type mismatch")
+
     [(filename, original)] = pairs
     for label, old, new, error in [
         ("type", "alias r = r.other", "alias r = r", "type mismatch"),
@@ -68,7 +75,7 @@ def replay(work, src):
         ("absent", "field flag", "field missing", "unbound name: missing"),
     ]:
         emit(label, [(filename, original.replace(old, new))], error)
-    print(f"Lem {REV}. Three printers, OCaml values, imported fields and six diagnostics agree.")
+    print(f"Lem {REV}. Three printers, OCaml values, imported fields and seven diagnostics agree.")
 
 
 if __name__ == "__main__":
