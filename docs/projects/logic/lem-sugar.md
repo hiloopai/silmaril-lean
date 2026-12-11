@@ -44,7 +44,28 @@ numeral instance. `linked_ok` certifies the text entry point and
 `exported` proves the exact monomorphic type `set nat` for either
 target and every full predicate interpretation. The checker never
 invokes the quantifier. The replay compares both declarations at the
-pin. These certificates establish linking and typing only.
+pin. [`Projection.contains_iff`][logicalthms] proves membership
+exactly at 2. The proof uses the record's constructor and getter law,
+Leibniz equality and the installed numeral operation.
+
+[`Sugar.Standard.Logical.Basic`][backend] links six original unsigned
+definitions from the same file. Each is checked separately, without
+test imports. The [value theorems][logicalthms] allow either target,
+every certified full predicate interpretation and arbitrary pointed
+carriers.
+
+| Tests | Theorem | Result |
+| --- | --- | --- |
+| 48, 49 | `full`, `explicit_eq` | Both sets contain every element. |
+| 50 | `plane_full` | Every pair belongs. |
+| 51 | `product_iff` | A pair belongs iff the predicate holds on its first component and its second occurs in the list. |
+| 53 | `empty` | No element belongs. |
+| 62 | `seconds_eq` | The result is `map snd`, including repetitions and independent of the first argument. |
+
+The pin reports `SetType` constraints for the polymorphic sets. The
+logical interpretations use characteristic predicates and require no
+comparator. The certificates concern these target types. They do not
+infer an OCaml ordering dictionary.
 
 The [backend collection examples][collections] add forty definitions.
 The replay links 38 original bodies in one file on each target.
@@ -221,7 +242,10 @@ expression receives the original expected type unchanged.
 
 [`Sugar.Adapter.proposeBinding`][hints] collects equations for the
 formals, successive inputs and final body of a do block, quantifier or
-bare list comprehension. Each input sees the preceding bindings. A do
+bare comprehension. It also generalizes a bare empty set. If a child
+of a closed comprehension needs a hook outside the collector and the
+solver leaves a type variable, ordinary synthesis gets the original
+expression. Each input sees the preceding bindings. A do
 action has the module's instantiated type, and the last expression
 must already have that monadic type. Generalization numbers only the
 variables of the exported arrow. The solver proposes a type, and the
@@ -296,7 +320,40 @@ comprehension skips the row, but the generated universal raises
 `Match_failure`. The reference test checks that distinction. Expect
 partial-match warnings from OCaml for the universal and the fifth do
 block and its modified copy. The logical value theorems concern the two
-prover selections. The reference test does not invoke either external prover.
+prover selections. The `--reference` option alone does not invoke either external prover.
+
+### Native collection equations
+
+With a built [HOL4 checkout][holpin] and Isabelle2026 (`096842708b28`)
+on `PATH`, run either or both kernel checks.
+
+```sh
+python3 -B tests/lem/sugar.py --hol4 /path/to/HOL --isabelle
+```
+
+Each option includes the reference replay. The [HOL4][holproducts] and
+[Isabelle][isaproducts] theories import the printer output for the
+selected definitions with the unused `Pervasives_extra` import removed.
+Both kernels prove the implicit and empty sets, the ordered projection
+and the singleton result of test 66. HOL4 also proves the two explicit
+unrestricted comprehensions and the product law on all sets and lists.
+
+At this pin the Isabelle emitter rejects tests 49 and 50 after type
+checking. It translates test 51 to `Finite_Set.fold`. The Isabelle theorem
+`agrees_iff` proves that this result is the Cartesian product precisely
+when the set is finite or the list is empty. For the infinite set of all
+naturals and the singleton list `[True]`, it omits `(0, True)`. Thus the
+two logical source selections in Lean do not imply that the native
+printers agree on unrestricted inputs.
+
+The [HOL4 do replay][holcases] keeps every emitted equation. It also
+names the isolated theory `m` to resolve the local module references
+`m$return` and `m$bind`. The kernel proves the five closed values and
+the sixth equation for every function and input. The chosen input to
+the one-arm case is 1. The proof needs no value for a missing arm.
+The Isabelle printer leaves `do M` in the text. The isolated theory
+does not parse under `Main`, so this replay checks the emitted syntax
+only for that target's do blocks.
 
 ### Refutable do patterns
 
@@ -498,3 +555,7 @@ or acceptance by every [external backend][targets].
 [warn]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/warn.lem#L10-L11
 [projected]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L106
 [selectors]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Signature.lean
+[holpin]: https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f
+[holproducts]: ../../../tests/lem/sugar/productScript.sml
+[isaproducts]: ../../../tests/lem/sugar/Product.thy
+[holcases]: ../../../tests/lem/sugar/casesScript.sml

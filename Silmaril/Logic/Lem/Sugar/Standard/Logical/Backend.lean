@@ -7,12 +7,12 @@ import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 import all Silmaril.Logic.Lem.Sugar.Source.Names
 import all Init.Data.List.Sort.Basic
 
-/-! # Dependent ranges and a projected record in the pinned Lem tests
+/-! # Collection expressions from the pinned Lem tests
 
 The two nested ranges are from tests/backends/exps.lem at 3802cb04b53d
 (NOTICES/Lem/LICENSE). The local prelude selects the standard natural
-numeral conversion and comparison. The implicit set uses the original record and test66
-from tests/ident_backend/basic_exprs.lem at the same revision.
+numeral conversion and comparison. The remaining files select the record
+projection and six polymorphic definitions from tests/ident_backend/basic_exprs.lem.
 -/
 
 @[expose] public section
@@ -98,4 +98,89 @@ theorem exported :
     ((linked t ok q).development.world.lookup ["Basic_exprs","test66"]).map (·.1) = some ⟨0, Sets.ty .nat⟩ := by
   rcases ok with rfl | rfl <;> lem_rfl
 
+def image := (Shallow.value? (linked t ok q).development ["Basic_exprs", "test66"] ⟨0, Sets.ty .nat⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def contains (n : Nat) : Bool :=
+  let k := (linked t ok q).prepared.sets
+  cast (Sets.carrier k Fin.elim0 .nat) ((image t ok q).apply Fin.elim0) n
+
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Projection
+
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical.Basic
+open scoped Silmaril.Logic.Lem.Shallow
+open Core
+
+inductive Example where
+  | test48 | test49 | test50 | test51 | test53 | test62
+
+/-- Check each original unsigned definition in isolation. This bounds the
+cost of kernel conversion and rules out reliance on earlier definitions. -/
+def query : Example → Σ ss, Shallow.Parsed ss
+  | .test48 => ⟨_, lem_files% ["basic_exprs.lem" =>
+    "let test48 = { x | true }"]⟩
+  | .test49 => ⟨_, lem_files% ["basic_exprs.lem" =>
+    "let test49 = { x | forall x | true }"]⟩
+  | .test50 => ⟨_, lem_files% ["basic_exprs.lem" =>
+    "let test50 = { ( x,y ) | forall x y | true }"]⟩
+  | .test51 => ⟨_, lem_files% ["basic_exprs.lem" =>
+    "let test51 s1 s2 = { ( x,y ) | forall ( x IN s1 ) ( y MEM s2 ) | true }"]⟩
+  | .test53 => ⟨_, lem_files% ["basic_exprs.lem" =>
+    "let test53 = { }"]⟩
+  | .test62 => ⟨_, lem_files% ["basic_exprs.lem" =>
+    "let test62 s1 s2 = [ y | forall ( ( x,y ) MEM s2 ) | true ]"]⟩
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : TypeModel) → Lem.Standard.Predicates D)
+
+include ok in
+theorem checked (e : Example) : (Lem.Standard.linkFiles t (query e).2.val (some q)).toOption.isSome := by
+  rcases ok with rfl | rfl <;> cases e <;> lem_rfl
+
+def linked (e : Example) := (query e).2.standardWith t (some q) (checked t ok q e)
+
+theorem linked_ok (e : Example) : Lem.Standard.linkSources t (query e).1 (some q) = .ok (linked t ok q e) :=
+  (query e).2.standardWith_ok (checked t ok q e)
+
+def secondsType : Scheme :=
+  ⟨3, .arr (.param 0) (.arr (.list (.prod (.param 1) (.param 2))) (.list (.param 2)))⟩
+def unary : Scheme := ⟨1, Sets.ty (.param 0)⟩
+def pairTy : Ty 2 := .prod (.param 0) (.param 1)
+def pairs : Scheme := ⟨2, Sets.ty pairTy⟩
+def cross : Scheme := ⟨2, .arr (Sets.ty (.param 0)) (.arr (.list (.param 1)) (Sets.ty pairTy))⟩
+
+def test48 := (Shallow.value? (linked t ok q .test48).development ["Basic_exprs", "test48"] unary).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+def test49 := (Shallow.value? (linked t ok q .test49).development ["Basic_exprs", "test49"] unary).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+def test50 := (Shallow.value? (linked t ok q .test50).development ["Basic_exprs", "test50"] pairs).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+def test51 := (Shallow.value? (linked t ok q .test51).development ["Basic_exprs", "test51"] cross).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+def test53 := (Shallow.value? (linked t ok q .test53).development ["Basic_exprs", "test53"] unary).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def test62 := (Shallow.value? (linked t ok q .test62).development ["Basic_exprs", "test62"] secondsType).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+/-- The three parameters of test62 include its unused first argument. -/
+def seconds (X A B : HOL.Pointed) : X.carrier → List (A.carrier × B.carrier) → List B.carrier :=
+  (test62 t ok q).apply (fun i => if i.val == 0 then X else if i.val == 1 then A else B)
+
+def members {e k} (s : Shallow.Value (linked t ok q e).development k unary) (A : HOL.Pointed) :
+    A.carrier → Bool :=
+  let δ : TyEnv 1 := fun _ => A
+  cast (Sets.carrier (linked t ok q e).prepared.sets δ (.param 0)) (s.apply δ)
+
+def plane (A B : HOL.Pointed) : A.carrier × B.carrier → Bool :=
+  let δ : TyEnv 2 := fun i => if i.val == 0 then A else B
+  cast (Sets.carrier (linked t ok q .test50).prepared.sets δ pairTy) ((test50 t ok q).apply δ)
+
+def product (A B : HOL.Pointed) (s : A.carrier → Bool) (xs : List B.carrier) :
+    A.carrier × B.carrier → Bool :=
+  let δ : TyEnv 2 := fun i => if i.val == 0 then A else B
+  let k := (linked t ok q .test51).prepared.sets
+  cast (Sets.carrier k δ pairTy)
+    ((test51 t ok q).apply δ (cast (Sets.carrier k δ (.param 0)).symm s) xs)
+
+end Silmaril.Logic.Lem.Sugar.Standard.Logical.Basic

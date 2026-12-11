@@ -111,6 +111,43 @@ theorem contains_iff (m : Nat → Bool) (n : Nat) :
 
 end Backend
 
+/-- Equality to the constructed record in the implicit guard forces
+the selected field to be 2. Its constructor witnesses membership. -/
+theorem Projection.contains_iff (n : Nat) : Projection.contains t ok q n = true ↔ n = 2 :=
+  Logical.Proofs.Projection.contains_iff t ok q n
+
+namespace Basic
+
+theorem full (A : HOL.Pointed) (x : A.carrier) :
+    members t ok q (test48 t ok q) A x = true :=
+  Logical.Proofs.Basic.full t ok q A x
+
+theorem explicit_eq (A : HOL.Pointed) :
+    members t ok q (test49 t ok q) A = members t ok q (test48 t ok q) A :=
+  Logical.Proofs.Basic.explicit_eq t ok q A
+
+theorem plane_full (A B : HOL.Pointed) (x : A.carrier) (y : B.carrier) :
+    plane t ok q A B (x,y) = true :=
+  Logical.Proofs.Basic.plane_full t ok q A B x y
+
+/-- The logical image includes every such pair, even when the first
+range has infinite support. Repetitions in the list do not affect membership. -/
+theorem product_iff (A B : HOL.Pointed) (s : A.carrier → Bool) (xs : List B.carrier)
+    (x : A.carrier) (y : B.carrier) :
+    product t ok q A B s xs (x,y) = true ↔ s x = true ∧ y ∈ xs :=
+  Logical.Proofs.Basic.product_iff t ok q A B s xs x y
+
+theorem empty (A : HOL.Pointed) (x : A.carrier) :
+    members t ok q (test53 t ok q) A x = false :=
+  Logical.Proofs.Basic.empty t ok q A x
+
+/-- List projection preserves the order and multiplicity of the second components. -/
+theorem seconds_eq (X A B : HOL.Pointed) (x : X.carrier) (xs : List (A.carrier × B.carrier)) :
+    seconds t ok q X A B x xs = xs.map Prod.snd :=
+  Logical.Proofs.Basic.seconds_eq t ok q X A B x xs
+
+end Basic
+
 -- Specializing a nominal type with two slots also changes the executable
 -- representation of its argument vector. Both checks must still reduce.
 private def maps := lem_files% ["map.lem" => "type map 'k 'v

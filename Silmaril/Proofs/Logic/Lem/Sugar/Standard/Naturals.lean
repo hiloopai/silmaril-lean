@@ -3,10 +3,12 @@ module
 public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
 import Silmaril.Logic.Lem.Library.Standard.Thms
 import all Silmaril.Logic.Lem.Sugar.Source.Names
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 import all Init.Data.List.Sort.Basic
 import all Silmaril.Logic.Lem.Shallow.Standard
 
-/-! # The natural numbers in the two dependent backend tests
+/-! # The natural numbers in the dependent ranges and record projection
 
 External operations are installed by standard library specification jobs.
 A literal uses the earlier world's scalar payload and the selected
@@ -89,22 +91,27 @@ private def args (w : World) (k : Key) (a : Ty 0) : Args :=
   | some ⟨⟨0, _⟩, _, _, b, _⟩ => (args? a b.erase).getD Fin.elim0
   | _ => Fin.elim0
 
-private def env (name : Key) (a : Ty 0) (δ : TyEnv 0) : TyEnv 0 :=
-  let b := linked t ok q
+private def env {target ss} (b : Lem.Standard.Linked target ss) (name : Key) (a : Ty 0)
+    (δ : TyEnv 0) : TyEnv 0 :=
   fun i => @Ty.denote _ b.prepared.types δ (args b.development.world name a i)
 
 private def instanceKey : Key :=
   ["Num", Classes.Adapter.factoryName ((query.val[0]'(by decide)).decls[2]'(by decide)).span]
 
-def num (test : Test) (k : Nat) : Nat :=
-  let d := linked t ok q
+private def numAt {ss} (d : Lem.Standard.Linked t ss) (s : Stage t d.prepared)
+    (ref : Shallow.Value d.development ["Num", "natFromNumeral"] fromOp.scheme)
+    (instanceKey key : Key) (k : Nat) : Nat :=
   let dict : Ty 0 := Classes.Adapter.numeralClass.dict .nat
-  let δ := env t ok q instanceKey fromOp.scheme.body (env t ok q test.path dict Fin.elim0)
-  (fromRef t ok q).apply δ (payload t d.prepared (stage t ok q test) k)
+  let δ := env d instanceKey fromOp.scheme.body (env d key dict Fin.elim0)
+  ref.apply δ (payload t d.prepared s k)
+
+def num (test : Test) (k : Nat) : Nat :=
+  numAt t (linked t ok q) (stage t ok q test) (fromRef t ok q) instanceKey test.path k
 
 def lt (test : Test) : Nat → Nat → Bool :=
   let a := lessOp.scheme.body
-  (ltRef t ok q).apply (env t ok q ["Exps", "<"] a (env t ok q test.path a Fin.elim0))
+  let d := linked t ok q
+  (ltRef t ok q).apply (env d ["Exps", "<"] a (env d test.path a Fin.elim0))
 
 private def installs (e : Library.Adapter.Symbol) : Job → Bool
   | .install s ⟨_, .spec ..⟩ p => decide (s.key e.name = e.key ∧ p = e.publication)
@@ -145,19 +152,46 @@ private theorem payload_eq (p : Lem.Standard.Prepared t) (s : Stage t p) (k : Na
   simp only [Term.value, (Library.Adapter.Imports.scalar (symbols t p s)).eval]
   rfl
 
-private theorem from_spec (δ : TyEnv 0) :
-    cast (congrArg (fun T => raw T → Nat) (linked t ok q).prepared.scalars.eq_types.symm)
-      ((fromRef t ok q).apply δ) = @id Nat :=
-  native (linked t ok q) (fromRef t ok q) (by rcases ok with rfl | rfl <;> lem_rfl)
-    (by rcases ok with rfl | rfl <;> lem_rfl) δ
+private theorem numAt_spec {ss} (d : Lem.Standard.Linked t ss) (s : Stage t d.prepared)
+    (ref : Shallow.Value d.development ["Num", "natFromNumeral"] fromOp.scheme)
+    (installed : d.development.files.jobs.any (installs fromOp)) (found : ref.key = fromOp.key)
+    (instanceKey key : Key) (k : Nat) : numAt t d s ref instanceKey key k = k :=
+  (cast_apply d.prepared.scalars.eq_types.symm _ _).trans
+    (congr (native d ref installed found _) (payload_eq t _ _ k))
 
-theorem numeral_spec (test : Test) (k : Nat) :
-    num t ok q test k = k := by
-  unfold num
-  exact (cast_apply (linked t ok q).prepared.scalars.eq_types.symm _ _).trans
-    (congr (from_spec t ok q _) (payload_eq t _ _ k))
+theorem numeral_spec (test : Test) (k : Nat) : num t ok q test k = k :=
+  numAt_spec t (linked t ok q) (stage t ok q test) (fromRef t ok q)
+    (by rcases ok with rfl | rfl <;> lem_rfl) (by rcases ok with rfl | rfl <;> lem_rfl) instanceKey test.path k
 
 theorem lt_spec (test : Test) : lt t ok q test = (fun (a b : Nat) => decide (a < b)) :=
   less_spec t ok q _
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend.Proofs
+
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical.Projection.Proofs
+open scoped Shallow
+open Core Elaboration Backend.Proofs
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : TypeModel) → Lem.Standard.Predicates D)
+
+private def key := ["Basic_exprs", "test66"]
+private def instanceKey : Key :=
+  ["Num", Classes.Adapter.factoryName ((query.val[1]'(by decide)).decls[2]'(by decide)).span]
+
+private def stage :=
+  let d := linked t ok q
+  (before? t d.prepared key d.development.files.extension rfl rfl).get
+    (by rcases ok with rfl | rfl <;> lem_rfl)
+
+private def fromRef := (Shallow.value? (linked t ok q).development ["Num", "natFromNumeral"] fromOp.scheme).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def num (k : Nat) : Nat :=
+  numAt t (linked t ok q) (stage t ok q) (fromRef t ok q) instanceKey key k
+
+theorem num_spec (k : Nat) : num t ok q k = k :=
+  numAt_spec t (linked t ok q) (stage t ok q) (fromRef t ok q)
+    (by rcases ok with rfl | rfl <;> lem_rfl) (by rcases ok with rfl | rfl <;> lem_rfl) instanceKey key k
+
+end Silmaril.Logic.Lem.Sugar.Standard.Logical.Projection.Proofs
