@@ -56,11 +56,40 @@ declines a permuted target. Here `Composite.resolved` uses the
 [SQLite FK resolver](../../../../Semantics/SQLite/Relational/ForeignKey/Defs.lean)
 with an eligible table UNIQUE key.
 
+## Logical binding and the sole backing root
+
+Import [ParentKey.Thms](ParentKey/Thms.lean) and use
+`b.catalog.sole_index` on an admitted `b : Bound s`. It gives a
+[`ParentKey.Backing`](ParentKey/Defs.lean) proof for the witness returned
+by [`Binding.bindWithKey?`](../../../../Semantics/SQLite/Relational/ForeignKey/Resolved/ParentKey/Thms.lean).
+The resolved views use the checked row schemas' column functions and the
+two named catalog records. The parent has no primary key and one UNIQUE
+constraint. Its entire candidate list contains just the returned key.
+`valid` proves eligibility and the complete permutation. `pairs`, `slots`
+and `lookup` identify the selected FK and give exactly the `indexOrder`
+used by `Bound.satisfied_iff` in both reference orders.
+
+`descriptor` matches the constraint name, owner, key positions and
+uniqueness to `autoindex`. `record` identifies the signed root in its
+NULL-SQL catalog row. `onlyIndex` proves that `b.catalog.idx` is the
+only index object in the complete forest. `parsed` and `attached`
+tie its assembly to the same file and root. `b.projected` and
+`b.index_binding` certify the entries in that assembly.
+
+This proof requires the exact catalog above. An extra competing index
+fails `wrong_count`. Replacing the parent constraint with `UNIQUE(a,a)`
+fails `wrong_parent_sql` even if the object count stays three. SQLite
+can select a repeated-term competitor and read the same child slot twice.
+Logical eligibility alone gives no index priority or root identity in
+such catalogs.
+
 ## Verification and limits
 
 ```sh
 lake --wfail build +Silmaril.Formats.Sqlite.Schema.CompositeForeignKeyImage.Thms
+lake --wfail build +Silmaril.Formats.Sqlite.Schema.CompositeForeignKeyImage.ParentKey.Thms
 bash tools/sqlite-foreign-key/check-composite-image.sh
+bash tools/sqlite-foreign-key/check-parent-key.sh
 ```
 
 The [oracle](../../../../../tools/sqlite-foreign-key/composite_image.py)
