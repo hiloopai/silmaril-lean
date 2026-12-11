@@ -28,6 +28,14 @@ theorem Snapshot.mapped (s : Snapshot file limits) (h : s.free.image.header.auto
     PointerMap.Agrees s.free.image s.claims (edgesOf s.forest.trees) :=
   (ownership_sound s.checked).2 h
 
+/-- On an admitted auto-vacuum image every decoded catalog row has a
+checked root entry, regardless of its position in the schema. -/
+theorem Snapshot.catalog_root_mapped (s : Snapshot file limits) (ha : s.free.image.header.autoVacuum = true)
+    {cells : List Cell} (hc : tableCells? s.forest.schema.assembly = some cells)
+    {cell : Cell} (hm : cell ∈ cells) :
+    ∃ n, rootOf? cell = some n ∧ 1 < n ∧ File.pointerEntry? s.free.image n = some ⟨.root, 0⟩ :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.catalog_root_mapped s ha hc hm
+
 theorem index_projection {a : BTree.Wire.Tree.Assembly} {idx : IndexDef} {data : Report.IndexData}
     (h : indexData? a idx = some data) :
     List.Forall₂ (fun e k => indexKey? idx e = some k) a.entries data.entries :=

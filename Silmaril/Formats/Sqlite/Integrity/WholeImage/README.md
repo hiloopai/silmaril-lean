@@ -38,7 +38,8 @@ and unknown codec metadata are outside this profile.
    rooted table/index rows. Automatic index rows may have NULL SQL.
    Rootless objects and virtual tables without storage are excluded.
 2. Every `ReadTree` records a successful `BTree.Wire.Tree.assembleImage`
-   call on that image and root. `layoutOk` checks uniform leaf depth,
+   call on that image and root. `layoutOk` checks that the claim names
+   the same root as the assembly. It also checks uniform leaf depth,
    the number of projected entries, pointer/content boundaries and the
    existing `BTree.Rowid.checkSpace` check on each usable page. Table
    separators participate in `Tree.Entry.Step` but contribute no rows.
@@ -60,6 +61,8 @@ and unknown codec metadata are outside this profile.
 
 `Snapshot.parsed`, `Snapshot.owned` and `Snapshot.mapped` establish
 image identity, the exact partition and conditional pointer-map agreement.
+`Snapshot.catalog_root_mapped` ties each decoded catalog row on an admitted
+auto-vacuum image to a root greater than 1 with stored entry `(.root, 0)`.
 These statements and assembly provenance are relative to the shared
 executable readers. They do not independently verify the readers' byte
 semantics, the meaning of DDL or the safety of writing an output image.
@@ -93,9 +96,14 @@ overflow limits separately from structural errors. Ownership conflicts and
 pointer-map discrepancies are typed stops without SQL success rows. This
 path does not format physical errors as SQLite rows.
 
-The shared assembler uses bounded recursive traversal, visited pages and
-finite cell and child lists. Its recursive implementation is partial in
-Lean. Reader termination is **not** a new kernel theorem. The adapter
+For each root the [shared assembler](../../BTree/Wire/Tree/Defs.lean)
+consumes a finite cell list in `readCells` and a finite sibling list in
+`buildAll`. Every descent from `build` increases the depth, bounded by
+`maxDepth`. A successful page claim adds a fresh page to the visited
+list, bounded by `maxPages`. Page 1 yields a finite list of catalog rows,
+so only finitely many roots are attempted. This is an operational
+termination argument. The shared recursion uses Lean's `partial` and
+reader termination remains outside the kernel proofs. The adapter
 bounds its own height check by 20 and uses finite lists for all logical
 work. Unlimited removes only the diagnostic cap. Materialization, list
 search, order checks and the independent audit can require quadratic
@@ -127,3 +135,39 @@ UNIQUE keys, nullable keys and a mixed CHECK/index failure. Separate
 controls exercise storage-only admission, wrong index order, shared roots
 and resource refusal. This is finite differential evidence. It makes no
 universal SQLite parity claim.
+
+## A leading view can suppress a root diagnostic
+
+The suite also checks 18 disposable FULL and INCREMENTAL auto-vacuum
+images. Each layout has a clean copy, a copy marking index root 4 free
+and a copy giving its rightmost child the wrong parent. The child
+number comes from the shared assembly's forward edges.
+
+The harness reads the main `IntegrityCk` root vector from `EXPLAIN` for
+both unqualified pragmas. These are the measured SQLite 3.54.1 results
+for both auto-vacuum modes, with no argument and at limits 0, 1, 2
+and 2147483647. Each diagnostic is a single SQL row with the database
+heading and a newline. The suite checks the entire string.
+
+| Main root vector | Root mismatch | Child mismatch |
+|---|---|---|
+| `[6,5,3,4,1]` | Root diagnostic | Right-child diagnostic |
+| `[6,5,0,3,4,1]` | Root diagnostic | Right-child diagnostic |
+| `[0,6,5,3,4,1]` | `ok` | Right-child diagnostic |
+
+The [pragma generator](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147074)
+includes the view's zero root. The [opcode](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L103738)
+passes the vector after its count word. The [b-tree checker](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L83953)
+treats a leading zero as a partial request, skipping
+[root map checks](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84030).
+The [right-child check](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L83728)
+still runs. Increasing the diagnostic limit cannot restore a skipped check.
+
+With the live roots supplied explicitly to `checkOwnership`, all six
+clean controls succeed and all twelve mismatches return the expected
+typed entry error. This test call cannot produce a `Snapshot`. The
+production `run` returns `.error .catalog` on every image with a view,
+including the clean ones. Without a view it passes the clean images
+and returns the typed map errors on the others. Any future support for
+rootless declarations must preserve all live-root obligations separately
+from SQLite's ordered root vector and diagnostic behavior.
