@@ -73,14 +73,17 @@ theorem map_free (t : Term F Γ a) (g : Hom F G) (h : SlotFree t) : SlotFree (t.
   | lam _ ih => exact ⟨h.1, ih h.2⟩
   | app _ _ u v => exact ⟨u h.1, v h.2⟩
 
-theorem term_free {f : Inline F G} (clean : f.Clean) {Δ : Ctx n d} (h : Aligned Γ Δ) (t : Term F Γ a) :
-    SlotFree (f.term h t) := by
+theorem onTerm_free {Δ : Ctx n d} (h : Aligned Γ Δ) (t : Term F Γ a)
+    (code : Inline.On G (Lem.ToHOL.refs t)) (clean : ∀ r hr, SlotFree (code r hr)) :
+    SlotFree (Inline.onTerm h t code) := by
   induction t with
   | var i => exact cast_free _ (h i) trivial
-  | global r => exact rename_free _ _ (clean r)
+  | global r => exact rename_free _ _ (clean r _)
   | bool => trivial
-  | lam _ ih => exact ⟨translate_plain _, ih _⟩
-  | app _ _ u v => exact ⟨u h, v h⟩
+  | lam _ ih => exact ⟨translate_plain _, ih _ code clean⟩
+  | app _ _ u v =>
+    exact ⟨u h _ (fun r hr => clean r (List.mem_append_left _ hr)),
+      v h _ (fun r hr => clean r (List.mem_append_right _ hr))⟩
 
 private theorem abstract_free (ts : Ctx n k) (t : Term F (under Γ ts) a)
     (hs : ∀ i, Plain (ts i)) (ht : SlotFree t) : SlotFree (Classes.abstractArgs ts t) := by

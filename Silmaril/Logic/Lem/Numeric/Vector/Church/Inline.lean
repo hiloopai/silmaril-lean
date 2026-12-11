@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Vector.Church.Relation
+public import Silmaril.Logic.Lem.ToHOL.Defs
 
 /-! # Substituting closed selector terms into typed Lem programs -/
 
@@ -45,15 +46,31 @@ abbrev Aligned (Γ Δ : Ctx n d) := ∀ i, Δ i = translate (Γ i)
 theorem Aligned.push {Γ Δ : Ctx n d} (h : Aligned Γ Δ) (a : Core.Ty n) :
     Aligned (Γ.push a) (Δ.push (translate a)) := Fin.cases rfl h
 
+/-- Only the instances in the existing target layout need replacements.
+Proof irrelevance makes repeated occurrences agree. -/
+abbrev Inline.On (G : Fragment) (rs : List (Ref F n)) :=
+  (r : Ref F n) → r ∈ rs → Term G Fin.elim0 (translate r.type)
+
 /-- Traverse every binder and application. A closed replacement can
 be weakened under any binder without capturing a local. -/
-def Inline.term (f : Inline F G) {d} {Γ Δ : Ctx n d} {a : Core.Ty n}
-    (h : Aligned Γ Δ) : Term F Γ a → Term G Δ (translate a)
-  | .var i => h i ▸ Term.var i
-  | .global r => Indreln.Binders.rename (fun i => i.elim0) (f r)
-  | .bool b => .bool b
-  | .lam (a := a) t => .lam (f.term (h.push a) t)
-  | .app u v => .app (f.term h u) (f.term h v)
+def Inline.onTerm {d} {Γ Δ : Ctx n d} {a : Core.Ty n} (h : Aligned Γ Δ) :
+    (t : Term F Γ a) → Inline.On G (Lem.ToHOL.refs t) → Term G Δ (translate a)
+  | .var i, _ => h i ▸ Term.var i
+  | .global r, code => Indreln.Binders.rename (fun i => i.elim0) (code r (.head []))
+  | .bool b, _ => .bool b
+  | .lam (a := a) t, code => .lam (Inline.onTerm (h.push a) t code)
+  | .app u v, code =>
+    .app (Inline.onTerm h u (fun r hr => code r (List.mem_append_left _ hr)))
+      (Inline.onTerm h v (fun r hr => code r (List.mem_append_right _ hr)))
+
+def Inline.term (f : Inline F G) {Γ Δ : Ctx n d} {a : Core.Ty n}
+    (h : Aligned Γ Δ) (t : Term F Γ a) : Term G Δ (translate a) :=
+  Inline.onTerm h t (fun r _ => f r)
+
+def Inline.On.Sound {rs : List (Ref F n)} {T U : TypeModel} (code : Inline.On G rs)
+    (M : @Model (types T) F) (N : @Model U G) (δ : TyEnv n) : Prop :=
+  ∀ r hr, (relation T U δ r.type).rel (@Ref.eval _ (types T) _ M δ r)
+    (@Term.value _ U _ _ N (code r hr) δ)
 
 def Inline.closed (f : Inline F G) {a : Core.Ty n} (t : Term F Fin.elim0 a) :
     Term G Fin.elim0 (translate a) :=

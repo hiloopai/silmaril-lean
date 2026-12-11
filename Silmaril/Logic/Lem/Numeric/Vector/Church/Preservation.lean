@@ -35,12 +35,21 @@ theorem Inline.Sound.withVectors (hf : f.Sound M N) :
     Inline.Sound f.withVectors (@Model.sum (types T) _ _ M (model T)) N := by
   exact hf.sum (Inline.Sound.map (vectors_sound T U) fromPure (by funext s c; exact nomatch c))
 
+/-- Each use must be justified in this assignment. No replacements
+or agreement equations for unused global symbols are required. -/
+theorem Inline.eval_onTerm (δ : TyEnv n) (t : Term F Γ a) (code : Inline.On G (Lem.ToHOL.refs t))
+    (sound : code.Sound M N δ) {h : Aligned Γ Δ}
+    {ρ : @Core.Env _ _ (types T) δ Γ} {σ : @Core.Env _ _ U δ Δ} (env : EnvRel δ h ρ σ) :
+    (relation T U δ a).rel (@Term.eval _ (types T) _ M δ _ _ _ t ρ)
+      (@Term.eval _ U _ N δ _ _ _ (Inline.onTerm h t code) σ) :=
+  Proofs.eval_onTerm δ t code sound env
+
 theorem Inline.Sound.eval_term (hf : f.Sound M N) (δ : TyEnv n) (t : Term F Γ a)
     {h : Aligned Γ Δ} {ρ : @Core.Env _ _ (types T) δ Γ} {σ : @Core.Env _ _ U δ Δ}
     (env : EnvRel δ h ρ σ) :
     (relation T U δ a).rel (@Term.eval _ (types T) _ M δ _ _ _ t ρ)
       (@Term.eval _ U _ N δ _ _ _ (f.term h t) σ) :=
-  Proofs.eval_term hf δ t env
+  Inline.eval_onTerm δ t _ (fun r _ => hf δ r) env
 
 theorem Inline.Sound.value (hf : f.Sound M N) (δ : TyEnv n) (t : Term F Fin.elim0 a) :
     (relation T U δ a).rel (@Term.value _ (types T) _ _ M t δ)

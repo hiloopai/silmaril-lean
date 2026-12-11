@@ -380,6 +380,12 @@ a Core term over the vector signature to the empty signature.
 `data.withVectors` additionally handles the six ordinary Core data
 operations, leaving only those operations in the target signature.
 Definitions imported from other libraries need their own replacements.
+`Inline.onTerm` uses the existing `ToHOL.refs` list. It permits
+a table defined only on the instances occurring in the input term.
+`Inline.eval_onTerm` and `Inline.onTerm_free` check the corresponding
+semantic and syntactic obligations locally. `Scheme.onCode_eq` lifts
+this result to a family. No replacements are needed for unrelated
+names or unused instantiations of a polymorphic declaration.
 
 The [logical relation](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Relation.lean)
 compares ordered coordinates recursively. The target vector must

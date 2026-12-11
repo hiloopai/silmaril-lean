@@ -30,10 +30,15 @@ theorem Inline.Clean.withVectors (h : f.Clean) : Inline.Clean f.withVectors := b
   · exact h ⟨s, c, ts⟩
   · exact Proofs.map_free _ fromPure (vectors_clean ⟨s, c, ts⟩)
 
+theorem Inline.onTerm_free {Γ Δ : Ctx n d} (h : Aligned Γ Δ) {a : Core.Ty n} (t : Term F Γ a)
+    (code : Inline.On G (Lem.ToHOL.refs t)) (clean : ∀ r hr, SlotFree (code r hr)) :
+    (∀ i, Plain (Δ i)) ∧ Plain (translate a) ∧ SlotFree (Inline.onTerm h t code) :=
+  ⟨fun i => (h i).symm ▸ translate_plain _, translate_plain a, Proofs.onTerm_free h t code clean⟩
+
 theorem Inline.Clean.term {Γ Δ : Ctx n d} (hf : f.Clean) (h : Aligned Γ Δ)
     {a : Core.Ty n} (t : Term F Γ a) :
     (∀ i, Plain (Δ i)) ∧ Plain (translate a) ∧ SlotFree (f.term h t) :=
-  ⟨fun i => (h i).symm ▸ translate_plain _, translate_plain a, Proofs.term_free hf h t⟩
+  Inline.onTerm_free h t _ (fun r _ => hf r)
 
 theorem Inline.Clean.closed (hf : f.Clean) {a : Core.Ty n} (t : Term F Fin.elim0 a) :
     Plain (translate a) ∧ SlotFree (f.closed t) :=

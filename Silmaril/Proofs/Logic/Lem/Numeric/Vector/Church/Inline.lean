@@ -17,26 +17,29 @@ private theorem eval_cast (δ : TyEnv n) (σ : @Core.Env _ _ U δ Δ) {a b : Cor
     (eq ▸ t : Term G Δ b).eval N δ σ = eq ▸ t.eval N δ σ := by
   cases eq; rfl
 
-theorem eval_term (sound : f.Sound M N) (δ : TyEnv n) (t : Term F Γ a)
+theorem eval_onTerm (δ : TyEnv n) (t : Term F Γ a) (code : Inline.On G (Lem.ToHOL.refs t))
+    (sound : code.Sound M N δ)
     {h : Aligned Γ Δ} {ρ : @Core.Env _ _ (types T) δ Γ} {σ : @Core.Env _ _ U δ Δ}
     (env : EnvRel δ h ρ σ) :
     (relation T U δ a).rel (@Term.eval _ (types T) _ M δ _ _ _ t ρ)
-      (@Term.eval _ U _ N δ _ _ _ (f.term h t) σ) := by
+      (@Term.eval _ U _ N δ _ _ _ (Inline.onTerm h t code) σ) := by
   induction t with
   | var i =>
-    simp only [Inline.term, eval_cast, Term.eval]
+    simp only [Inline.onTerm, eval_cast, Term.eval]
     exact env i
   | global r =>
     let _ := U
-    rw [Inline.term, Indreln.Binders.eval_rename]
+    rw [Inline.onTerm, Indreln.Binders.eval_rename]
     have e : ∀ x y : Core.Env δ Fin.elim0, x = y := fun _ _ => funext fun i => i.elim0
     rw [e (Indreln.Binders.Ren.pull _ σ) (fun i => i.elim0)]
-    exact sound δ r
+    exact sound r _
   | bool => rfl
   | lam body ih =>
     intro x y xy
-    exact ih (Fin.cases xy (fun i => env i))
-  | app u v hu hv => exact hu env (hv env)
+    exact ih code sound (Fin.cases xy (fun i => env i))
+  | app u v hu hv =>
+    exact hu _ (fun r hr => sound r (List.mem_append_left _ hr)) env
+      (hv _ (fun r hr => sound r (List.mem_append_right _ hr)) env)
 
 theorem vectors_sound (T U : TypeModel) : vectors.Sound (model T) (noGlobals U) := by
   intro n δ r
