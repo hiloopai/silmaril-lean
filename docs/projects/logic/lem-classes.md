@@ -1401,6 +1401,44 @@ distinct answers and rejection of swapped terms and mixed operands.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Indexed.Examples
 ```
 
+### Reading an exported definition
+
+[Linked.definition?](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Read.lean)
+takes a `CrossTarget.Spine`, the public path, the plain
+`Elaboration.Signature`, the ordered class requirements and a depth
+limit. Use `CrossTarget.Spine.standard` on a Standard development.
+This reader handles `Job.install` for class-managed definitions,
+including inferred definitions with no residual requirements.
+Use [Read.definition?](lem-expression-reader.md) for a `Job.definition`.
+
+The [source certificate](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Defs.lean)
+uses the existing scheduled origin and original body check. It
+compares the complete qualification and parameter names. The
+common expression reader runs in the preceding frame with the
+original factory order. `Source.saved` proves exact term identity
+at the exported key after transport. A later override need not
+make the same choice. This is the installed definition, which can
+differ from Lem's whole-program retranslation.
+
+`source?` and `Source.read?` expose the two stages. A client can
+combine `Source.proposer` with additional rules for the same
+preceding frame. `Definition.eval` and `Definition.admitted`
+require the standard data and list operations and the interpretation
+law of those rules. For the class profile, `Certificate.denotes`,
+`hol4` and `isabelle` equate the exported and translated values to
+the source reading for every type and dictionary assignment.
+`Certificate.admitted` needs the two primitive laws in the original
+frame's reduct. These are internal interpretations of one linked program.
+
+The [regression](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Examples.lean)
+imports an ASCII alias through a module alias. Even after a conflicting
+instance, the original definition uses the earlier factory. Reversing
+identically typed constraints or renaming the parameter fails.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Examples
+```
+
 ## Build
 
 ```sh
