@@ -68,3 +68,7 @@ They cover relocation between mapped and ordinary files, the 65536-byte
 size sentinel, a 512-byte output and the reserve adjustment. Negative
 controls cover stale roots, wrong mode, wrong size and an invalid
 513-byte request. Default replay still refuses a resized output.
+One case has two explicit indexes including a composite UNIQUE key.
+The read-only test query obtains all index observations in a single
+statement per file. Reversing their order passes. Mixing in one old
+root after relocation fails.

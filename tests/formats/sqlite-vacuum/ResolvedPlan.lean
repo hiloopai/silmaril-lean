@@ -8,30 +8,35 @@ meta import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Defs
 open Silmaril.Formats Silmaril.Formats.Sqlite
 open Vacuum.ResolvedPlan
 
-private def fields (line : String) : Except String (List Value) := do
-  let values ← (← Lean.Json.parse line).getArr?
-  values.toList.mapM fun
+private def fields (j : Lean.Json) : Except String (List Value) := do
+  (← j.getArr?).toList.mapM fun
     | .null => pure .null
     | .str s => pure (.text s)
-    | j => do
-      let i ← j.getInt?
-      unless (Int64.ofInt i).toInt == i do throw "integer out of range"
+    | x => do
+      let i ← x.getInt?
+      unless (Int64.ofInt i).toInt == i do throw "integer overflow"
       return .integer (Int64.ofInt i)
 
-/-- One explicit index in these fixtures. Ask SQLite for the actual
-catalog, summary and every xinfo row, including the auxiliary locator. -/
-private def metadata (shell : String) (path : System.FilePath) : IO Metadata := do
-  let query := "
-    SELECT json_array(type,name,tbl_name,rootpage,sql) FROM sqlite_schema WHERE name='tv';
-    SELECT json_array('t',name,[unique],origin,partial) FROM pragma_index_list('t');
-    SELECT json_array('tv',seqno,cid,name,[desc],coll,[key]) FROM pragma_index_xinfo('tv')
-      ORDER BY seqno;"
-  let text ← IO.Process.run {
-    cmd := shell
-    args := #["-batch", "-readonly", "-bail", "-init", "/dev/null", path.toString, query] }
-  let rows ← IO.ofExcept ((text.trimAscii.toString.splitOn "\n").mapM fields)
-  let catalog :: summary :: terms := rows | throw (IO.userError "missing index metadata")
-  return [⟨catalog, summary, terms⟩]
+private def parse (s : String) : Except String Metadata := do
+  if s.isEmpty then return []
+  (s.trimAscii.toString.splitOn "\n").mapM fun line => do
+    let [row, summary, terms] := (← (← Lean.Json.parse line).getArr?).toList
+      | throw "bad metadata"
+    return ⟨← fields row, ← fields summary, ← (← terms.getArr?).toList.mapM fields⟩
+
+/-- Ask SQLite for every summary and ordered xinfo row in the same
+read-only statement as the catalog lookup. Binding checks coverage. -/
+private def metadata (shell : String) (db : System.FilePath) : IO Metadata := do
+  let q := "
+    select json_array(
+      json_array(s.type,s.name,s.tbl_name,s.rootpage,s.sql),
+      json_array(s.tbl_name,l.name,l.[unique],l.origin,l.partial),
+      json((select json_group_array(json_array(s.name,x.seqno,x.cid,x.name,x.[desc],x.coll,x.[key])
+                                    order by x.seqno) from pragma_index_xinfo(s.name) x)))
+    from sqlite_schema s join pragma_index_list(s.tbl_name) l on l.name=s.name
+    where s.type='index' order by s.name;"
+  let args := #["-batch", "-readonly", "-bail", "-init", "/dev/null", db.toString, q]
+  IO.ofExcept (parse (← IO.Process.run { cmd := shell, args }))
 
 private def resize (shell : String) (dir : System.FilePath) (name : String)
     (mode : Vacuum.WholePlan.Mode) (size : Nat) : IO Unit := do
@@ -42,10 +47,14 @@ private def resize (shell : String) (dir : System.FilePath) (name : String)
   let dst := dir / (name ++ "-resized")
   IO.FS.withFile dst .writeNew fun f => f.write out.data
   let fresh ← metadata shell dst
-  let _ ← IO.ofExcept ((replayMode before out fresh mode (some size)).mapError reprStr)
+  let _ ← IO.ofExcept ((replayMode before out fresh.reverse mode (some size)).mapError reprStr)
   let .error (.binding (.observation "tv")) := replayMode before out old mode (some size)
     | throw (IO.userError "accepted old metadata after relocation")
   if name == "wide" then
+    let [tv, _] := fresh | throw (IO.userError "expected two fresh witnesses")
+    let [_, tw] := old | throw (IO.userError "expected two input witnesses")
+    let .error (.binding (.observation "tw")) := replayMode before out [tv, tw] mode (some size)
+      | throw (IO.userError "accepted one stale witness among two")
     let .error (.vacuum .transition) := replayMode before out fresh mode (some 8192)
       | throw (IO.userError "accepted wrong page size")
     let .error (.vacuum .transition) :=

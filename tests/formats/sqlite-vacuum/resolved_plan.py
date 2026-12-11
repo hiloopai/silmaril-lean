@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
         sql(folder / name, "pragma page_size=4096;", f".filectrl reserve_bytes {reserve}",
             "pragma auto_vacuum=NONE;" + small)
         assert (folder / name).read_bytes()[20] == reserve
+    sql(folder / "wide", 'CREATE UNIQUE INDEX "tw" ON "t"("w", "id")')
     targets = [("stock", 0, 65536, 65536), ("wide", 2, 512, 512), ("reserve", 1, 512, 1024)]
     for name, mode, size, _ in targets:
         ref = folder / (name + "-target")
@@ -107,6 +108,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert int(sql(path, "pragma auto_vacuum")) == mode
             assert path.read_bytes()[20] == inputs[src][20]
             assert sql(path, roots) != sql(src, roots)
-        assert sql(src, records) == sql(out, records) == sql(ref, records)
+        reads = records
+        if name == "wide":
+            reads += "select w,id from t indexed by tw order by w,id;"
+        assert sql(src, reads) == sql(out, reads) == sql(ref, reads)
         assert sql(out, "pragma schema_version") == sql(ref, "pragma schema_version")
     print("three independently bound native and stock size/mode transitions passed")
