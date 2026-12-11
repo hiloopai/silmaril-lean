@@ -78,6 +78,80 @@ def scalars(default):
                 yield len(bad)
 
 
+def text_nocase(default, vectors):
+    parent = "CREATE TABLE p(k TEXT COLLATE NOCASE UNIQUE) STRICT"
+    child = "CREATE TABLE c(x TEXT COLLATE RTRIM REFERENCES p(k)) STRICT"
+    assert len(vectors) == 8
+    for case in vectors:
+        with database(default) as db:
+            assert value(db, "PRAGMA encoding") == "UTF-8"
+            db.execute(parent)
+            db.execute(child)
+            assert list(db.execute("PRAGMA index_list(p)")) == [
+                (0, "sqlite_autoindex_p_1", 1, "u", 0)]
+            terms = [r for r in db.execute("PRAGMA index_xinfo(sqlite_autoindex_p_1)") if r[5]]
+            assert terms == [(0, 0, "k", 0, "NOCASE", 1)]
+            assert list(db.execute("PRAGMA foreign_key_list(c)")) == [
+                (0, 0, "p", "x", "k", "NO ACTION", "NO ACTION", "NONE")]
+            db.executemany("INSERT INTO p VALUES(?)", ((k,) for k in case["parents"]))
+            # Seed even unsatisfied populations. Re-enable outside a transaction.
+            db.execute("PRAGMA foreign_keys=OFF")
+            assert value(db, "PRAGMA foreign_keys") == 0
+            db.executemany("INSERT INTO c(rowid,x) VALUES(?,?)", enumerate(case["children"], 1))
+            db.execute("PRAGMA foreign_keys=ON")
+            assert value(db, "PRAGMA foreign_keys") == 1
+            bad = sorted(db.execute("PRAGMA foreign_key_check(c)"))
+            assert bad == [("c", i, "p", 0) for i in case["bad"]], case
+            assert case["count"] == len(bad) and case["holds"] == (not bad), case
+    with database(default) as db:
+        db.execute(parent)
+        db.execute("INSERT INTO p VALUES(NULL),(NULL),('Ab')")
+        try:
+            db.execute("INSERT INTO p VALUES('aB')")
+        except sqlite3.IntegrityError as err:
+            assert err.sqlite_errorname == "SQLITE_CONSTRAINT_UNIQUE"
+        else:
+            raise AssertionError("NOCASE duplicate parent accepted")
+    with database(default) as db:
+        db.execute("CREATE TABLE p(k TEXT COLLATE NOCASE) STRICT")
+        db.execute("CREATE UNIQUE INDEX i ON p(k COLLATE BINARY)")
+        db.execute(child)
+        db.execute("PRAGMA foreign_keys=OFF")
+        db.execute("INSERT INTO c VALUES(NULL)")
+        db.execute("PRAGMA foreign_keys=ON")
+        assert not succeeds(db, "PRAGMA foreign_key_check(c)")
+        assert not succeeds(db, "INSERT INTO c VALUES(NULL)")
+
+    # Outside the theorem. Exclusion does not predict a SQLite refusal.
+    with database(default) as db:
+        db.execute(parent)
+        db.execute(child)
+        db.execute("INSERT INTO p VALUES(?),(CAST(x'ff' AS TEXT))", ("A\0x",))
+        db.execute("INSERT INTO c VALUES(?),(CAST(x'ff' AS TEXT))", ("a\0y",))
+        assert not list(db.execute("PRAGMA foreign_key_check(c)"))
+    with database(default) as db:
+        db.execute(parent)
+        db.execute("CREATE TABLE c(x ANY COLLATE RTRIM REFERENCES p(k)) STRICT")
+        db.execute("INSERT INTO p VALUES('7')")
+        db.execute("INSERT INTO c VALUES(7)")
+        assert value(db, "SELECT typeof(x) FROM c") == "integer"
+        assert not list(db.execute("PRAGMA foreign_key_check(c)"))
+    with database(default) as db:
+        db.execute("CREATE TABLE p(k TEXT, PRIMARY KEY(k COLLATE NOCASE)) STRICT")
+        db.execute("INSERT INTO p VALUES('Ab')")
+        db.execute("CREATE TABLE implicit(x TEXT REFERENCES p) STRICT")
+        db.execute("INSERT INTO implicit VALUES('aB')")
+        db.execute(child)
+        assert not succeeds(db, "INSERT INTO c VALUES(NULL)")
+    with database(default) as db:
+        db.execute(parent)
+        db.execute("CREATE UNIQUE INDEX extra ON p(k)")
+        db.execute(child)
+        db.execute("INSERT INTO p VALUES('Ab')")
+        db.execute("INSERT INTO c VALUES('aB')")
+        assert not list(db.execute("PRAGMA foreign_key_check(c)"))
+
+
 def actions(default):
     def child(db):
         return value(db, "SELECT coalesce((SELECT coalesce(k,1) FROM c),0)")
@@ -223,6 +297,8 @@ def main():
         print(f"default={default}: {len(expected)} {key} agree")
     boundaries(default)
     print(f"default={default}: SQLite boundary controls passed")
+    text_nocase(default, vectors["textNoCase"])
+    print(f"default={default}: 8 NOCASE populations agree and boundary controls passed")
 
 
 if __name__ == "__main__":
