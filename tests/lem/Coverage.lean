@@ -3,6 +3,8 @@ module
 import Lean.Data.Json
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
+import tests.lem.standard.Logical
+meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Tests
@@ -146,10 +148,31 @@ private theorem logical_eq (t : Surface.Target) (fs : List Surface.File) :
         (if hasNum fs then some (Standard.fullReals t) else none) := by
   rw [predicates_eq, reals_eq, staged_eq]
 
-private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String) : Json := Id.run do
+-- Use the named-source entry point for the checkpoint. The successful
+-- development retains a certificate of the parse of this entire batch.
+private def mathematicalSources (t : Surface.Target) (ss : Sources) :=
+  Standard.linkSources t ss (profile := Silmaril.Logic.Lem.Tests.Standard.mathematical t)
+
+private theorem mathematicalSources_eq (t : Surface.Target) (ss : Sources) :
+    mathematicalSources t ss = Standard.linkSources t ss (profile := Standard.mathematical t) := by
+  unfold mathematicalSources
+  rw [Silmaril.Logic.Lem.Tests.Standard.mathematical_eq]
+
+private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surface.File) : Json :=
+  let ss := fs.map fun f => (f.filename, f.source)
+  let report := fun (name : String) (r : Check (Standard.Linked t ss)) (p : Standard.Profile t) =>
+    match r with
+    | .error e => (name, failure (if (Standard.prepare t fs (profile := p)).isOk then "link" else "prepare") e)
+    | .ok d => (name, outcome root (.ok d.development) false)
+  Json.mkObj [report "standard" (Standard.linkSources t ss) {},
+    report "mathematical" (mathematicalSources t ss) (Silmaril.Logic.Lem.Tests.Standard.mathematical t)]
+
+private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String)
+    (checkpoint : Bool) : Json := Id.run do
   let blocked := fun phase err =>
     let diagnostic := failure phase err
-    Json.mkObj [("plain", diagnostic), ("library", diagnostic), ("standard", diagnostic), ("logical", diagnostic)]
+    let modes := if checkpoint then ["standard", "mathematical"] else ["plain", "library", "standard", "logical"]
+    Json.mkObj (modes.map fun m => (m, diagnostic))
   let mut files := []
   for path in paths do
     match corpus.lookup path with
@@ -157,6 +180,7 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
+  if checkpoint then return checkpointLink target root files
   let report := fun q rr =>
     let (stage, result) := staged target files q rr
     match result with
@@ -228,25 +252,33 @@ private def profile (t : Surface.Target) (f : Surface.File) : Json :=
     toJson ((reals t .unit).val.map fun e => (e.key, typeText [] e.ty))
   else Json.null
 
-private def record (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
+-- Top-level indices in the original parse, before target projection.
+-- Ordinary module actions can change scope without publishing a job.
+private def participation (t : Surface.Target) (f : Surface.File) : Json :=
+  let selected := (f.decls.zipIdx).filter fun (d, _) => active t d.val
+  Json.mkObj [("declarations", toJson f.decls.length), ("active", toJson (selected.map Prod.snd)),
+    ("moduleActions", toJson (selected.countP fun (d, _) => d.val matches .modules ..))]
+
+private def record (checkpoint : Bool) (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
   let paths := sourceClosure corpus path
   let target := fun t =>
-    let result := link corpus t path paths
+    let result := link corpus t path paths checkpoint
     match r with
     | .error _ => result
     | .ok f => result.mergeObj (Json.mkObj [
         ("inventory", toJson (inventory t [(moduleName f).getD ""] f.decls)),
-        ("import", profile t f)])
+        if checkpoint then ("participation", participation t f) else ("import", profile t f)])
   Json.mkObj [("path", toJson path), ("closure", toJson paths),
     ("imports", toJson (r.toOption.map (fun f => f.imports.map components))),
     ("hol", target .hol), ("isabelle", target .isabelle)]
 
 public def main (args : List String) : IO Unit := do
-  let dir :: paths := args | throw (IO.userError "expected corpus directory and relative paths")
+  let checkpoint := args.head? == some "--checkpoint"
+  let dir :: paths := (if checkpoint then args.drop 1 else args) | throw (IO.userError "expected corpus directory and relative paths")
   let corpus ← paths.mapM fun (path : String) => do
     let text ← IO.FS.readFile (System.FilePath.mk dir / path)
     return (path, Surface.parseFileNamed path text)
-  IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText [] e.ty))).compress
+  unless checkpoint do IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText [] e.ty))).compress
   let tasks := corpus.toArray.map fun (path, r) =>
-    Task.spawn fun _ => (record corpus path r).compress
+    Task.spawn fun _ => (record checkpoint corpus path r).compress
   for task in tasks do IO.println task.get
