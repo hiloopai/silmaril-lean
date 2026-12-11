@@ -171,3 +171,8 @@ including the clean ones. Without a view it passes the clean images
 and returns the typed map errors on the others. Any future support for
 rootless declarations must preserve all live-root obligations separately
 from SQLite's ordered root vector and diagnostic behavior.
+
+The opt-in [rootless catalog API](../Rootless/README.md) retains these
+obligations for explicitly interpreted views and triggers. It also
+offers a separate SQLite diagnostic projection. The entry points in
+this topic retain their rooted-only contract.
