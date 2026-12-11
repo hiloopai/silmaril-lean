@@ -69,8 +69,52 @@ inductive Destination (w : World) (s : Scope) (info : Inventory) (node : Surface
 abbrev Fields (w : World) (r : Profile) :=
   ∀ i, Term w.frag r.spec.ctx (r.cls.field r.spec.plain.body i)
 
-/-- All source bodies are required premises in the preceding world.
-The policy fixes their dictionary scopes and the resulting definitions. -/
+/-- Keep the head, default flag and prerequisites of the full instance.
+Index each retained body by its original position, including after a gap. -/
+def restrictInstance (a : Source.ParsedInstance) (is : List a.profile.cls.Field) : Source.ParsedInstance where
+  params := a.params
+  profile := {a.profile with cls := restrictClass a.profile.cls is}
+  valid := a.valid
+  bodies j := a.bodies (sourceField a.profile.cls is j)
+
+/-- A hidden body either checks using type-only imports or has its own
+premise in the ordinary policy. Neither route adds a runtime field. -/
+inductive Hidden (w : World) (ctx : Context) (ns : Namespace) (a : Source.ParsedInstance) (B : Backend w.frag) :
+    List a.profile.cls.Field → List (DeclPremise w.frag) → Prop where
+  | nil : Hidden w ctx ns a B [] []
+  | typed {i is cs} : InactiveField w ctx ns ns.unavailable a B i → Hidden w ctx ns a B is cs →
+      Hidden w ctx ns a B (i :: is) cs
+  | child {i is c cs} (u : Term w.frag a.profile.spec.ctx (a.profile.cls.field a.profile.spec.plain.body i)) :
+      ChildOf ns a.params (slots a.profile.spec) (a.bodies i).val u c → Hidden w ctx ns a B is cs →
+      Hidden w ctx ns a B (i :: is) (c :: cs)
+
+def checkHidden {w ns} (go : CheckChildren w ns) (ctx : Context) (a : Source.ParsedInstance)
+    (B : Backend w.frag) (fuel : Nat) : (is : List a.profile.cls.Field) →
+    Check {cs // Hidden w ctx ns a B is cs ∧ ∀ c ∈ cs, c.Lowered (w := w)}
+  | [] => .ok ⟨[], .nil, by simp⟩
+  | i :: is => do
+    let ⟨cs, checked, ok⟩ ← checkHidden go ctx a B fuel is
+    match checkInactiveField w ctx ns ns.unavailable a B i fuel with
+    | .ok h => return ⟨cs, .typed h.down checked, ok⟩
+    | .error _ =>
+      let r := a.profile
+      let ⟨(u, c), h, hc⟩ ← checkChild go ctx a.params (slots r.spec) (a.bodies i)
+        r.spec.ctx (r.cls.field r.spec.plain.body i) (fieldKey ns r i)
+      return ⟨c :: cs, .child u h checked, by simpa using And.intro hc ok⟩
+
+/-- Given the complete instance checked by `Source.InstanceUsing`,
+identify the fields to install and check the complement. -/
+inductive FactoryFields (w : World) (ctx : Context) (ns : Namespace) (a : Source.ParsedInstance) :
+    Source.ParsedInstance → List (DeclPremise w.frag) → Prop where
+  | whole : a.profile.cls ∉ ctx.erased → ctx.selection? a.profile.cls = none →
+      FactoryFields w ctx ns a a []
+  | selected {is cs} (B : Backend w.frag) : a.profile.cls ∉ ctx.erased →
+      ctx.selection? a.profile.cls = some is → B.data = w.data → Installed w ctx.factories B.instances →
+      Hidden w ctx ns a B (otherFields a.profile.cls is) cs →
+      FactoryFields w ctx ns a (restrictInstance a is) cs
+
+/-- All retained bodies are premises in the preceding world. Hidden
+bodies can also refer to unavailable names in the private typing rule. -/
 inductive Mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) :
     Elaboration.Publication → World → Note → List (DeclPremise w.frag) → Prop where
   | value {e ps q k p note c} (u : Term w.frag q.ctx q.plain.body) :
@@ -78,15 +122,15 @@ inductive Mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) :
       ChildOf s.visible ps (slots q) e.val u c →
       Mixed w s d info p (w.extend k q.lower (abstractArgs (q.domains Ty.param) u)) note [c]
   | factory (a : Source.ParsedInstance) (xs : Fields w a.profile)
-      (cs : a.profile.cls.Field → DeclPremise w.frag) {old} :
-      info.Instance s.visible d.val a → a.profile.cls ∉ info.context.erased →
+      (cs : a.profile.cls.Field → DeclPremise w.frag) {old raw extra} :
+      info.Instance s.visible d.val raw → FactoryFields w info.context s.visible raw a extra →
       freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context a.profile old →
       (∀ i, ChildOf s.visible a.params (slots a.profile.spec) (a.bodies i).val (xs i) (cs i)) →
       Mixed w s d info (instanceNames d.span)
         (w.extend (s.key (factoryName d.span)) a.profile.builder.lower
           (abstractArgs (a.profile.spec.domains Ty.param) (Dictionary.pack w.data xs)))
-        (.factory (s.key (factoryName d.span)) a.profile old) (List.ofFn cs)
+        (.factory (s.key (factoryName d.span)) a.profile old) (extra ++ List.ofFn cs)
   | inactive (a : Source.ParsedInstance) (xs : Fields w a.profile)
       (cs : a.profile.cls.Field → DeclPremise w.frag) {old} :
       info.Instance s.visible d.val a → a.profile.cls ∈ info.context.erased →
@@ -117,8 +161,14 @@ def mixedValue (go : CheckChildren w s.visible) (name : Option Elaboration.Key) 
     return ⟨_, .add w k _ _ hf, _, _, _, .value t h hv.1 hf ht, by simpa using hc⟩
   else reject d.span "invalid qualified scheme or duplicate definition"
 
-def mixedFactory (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedChange w s d info) :=
-  (info.readInstance s.visible fuel d).bind fun ⟨a, ha⟩ =>
+/-- Check every retained body at its specialized type in the original
+world. The hidden checks supply no terms to `Dictionary.pack`. -/
+def mixedFields (go : CheckChildren w s.visible) (fuel : Nat) (a : Source.ParsedInstance)
+    {extra : List (DeclPremise w.frag)} (okExtra : ∀ c ∈ extra, c.Lowered (w := w))
+    {raw} (src : info.Instance s.visible d.val raw)
+    (fieldsFor : PSum (FactoryFields w info.context s.visible raw a extra)
+      (raw = a ∧ a.profile.cls ∈ info.context.erased)) :
+    Check (CheckedChange w s d info) :=
   let r := a.profile
   let k := s.key (factoryName d.span)
   if h : freshInstance s info.context r ∧ (w.lookup k).isNone then
@@ -132,13 +182,29 @@ def mixedFactory (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedC
       intro c hc
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hc
       exact (fields i).property.2
-    if he : r.cls ∈ info.context.erased then
+    match fieldsFor with
+    | .inr ⟨ha, he⟩ =>
       (overlap w info.context (emptyProfile r) d.span fuel).bind fun ⟨_, ho⟩ =>
-      .ok ⟨_, .add w k _ _ hf, _, _, _, .inactive a xs cs ha he h.1 hf ho (fun i => (fields i).property.1), ok⟩
-    else
+      .ok ⟨_, .add w k _ _ hf, _, _, _,
+        .inactive a xs cs (ha ▸ src) he h.1 hf ho (fun i => (fields i).property.1), ok⟩
+    | .inl ha =>
       (overlap w info.context r d.span fuel).bind fun ⟨_, ho⟩ =>
-      .ok ⟨_, .add w k _ _ hf, _, _, _, .factory a xs cs ha he h.1 hf ho (fun i => (fields i).property.1), ok⟩
+      .ok ⟨_, .add w k _ _ hf, _, _, _, .factory a xs cs src ha h.1 hf ho (fun i => (fields i).property.1),
+        fun c hc => (List.mem_append.mp hc).elim (okExtra c) (ok c)⟩
   else reject d.span "duplicate instance identity"
+
+def mixedFactory (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedChange w s d info) :=
+  (info.readInstance s.visible fuel d).bind fun ⟨a, ha⟩ =>
+  if he : a.profile.cls ∈ info.context.erased then
+    mixedFields go fuel a (extra := []) (by simp) ha (.inr ⟨rfl, he⟩)
+  else
+    match hs : info.context.selection? a.profile.cls with
+    | none => mixedFields go fuel a (extra := []) (by simp) ha (.inl (.whole he hs))
+    | some is => do
+      let some ⟨rs, hr⟩ := load w info.context.factories | reject d.span "invalid class instance table"
+      let B : Backend w.frag := ⟨w.data, rs, fuel⟩
+      (checkHidden go info.context a B fuel (otherFields a.profile.cls is)).bind fun ⟨_, hh, ok⟩ =>
+        mixedFields go fuel (restrictInstance a is) ok ha (.inl (.selected B he hs rfl hr hh))
 
 /-- Recover arguments in order from the flattened inferred arrow. -/
 def tupleDomain {n} : Nat → Ty n → Option (Ty n × Ty n)
