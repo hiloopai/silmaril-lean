@@ -4,44 +4,13 @@ public import Silmaril.Logic.Lem.Library.Strings.Concat.Defs
 import all Silmaril.Logic.Lem.Library.Strings.Concat.Defs
 import all Silmaril.Logic.Lem.Library.Strings.Source.Defs
 import Silmaril.Logic.Lem.Library.Strings.Source.Thms
-import Silmaril.Logic.Lem.ToHOL.Defs
+import Silmaril.Proofs.Logic.Lem.Library.Strings.Occurrence
 
 /-! # The Standard link of the two Lem string concatenations -/
 
 namespace Silmaril.Logic.Lem.Library.Strings.Concat.Proofs
-open Core Shallow Elaboration
+open Core Shallow Elaboration Strings.Proofs.Occurrence
 set_option maxRecDepth 40000
-
-variable {t : Surface.Target}
-
--- Use the scalar component of Standard.expressionHooks. Reading at the
--- occurrence's own assignment leaves only the carrier cast to discharge.
-private def basis (p : Standard.Prepared t) : Library.Adapter.BasisIn p.types p.rules :=
-  let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
-    by unfold Standard.Prepared.coreRules; apply Component.left
-  let h : p.coreRules.target = p.termRules.target := rfl
-  let i := lib.trans ((Component.left h).trans p.expressionPart)
-  includeThrough (p.scalars.eq_types.symm ▸ i.primitives) (Library.Adapter.ownBasis t p.types)
-
-private def read (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)
-    {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : @Val _ (Scalar.types p.types) δ s.body :=
-  letI := Scalar.types p.types
-  let hd := b.files.extension.types_eq.trans p.scalars.eq_types.symm
-  let i := includeThrough (b.world.includes b.files.extension.rules_eq hd) (basis p)
-  cast (congrArg (fun T => @Val _ T δ s.body) hd) (b.world.runtime s (i.hom s (.inl op)) δ)
-
-private theorem cast_runtime {w : World} {D} (hd : w.types = D) {s} (c : w.frag.Const s) (δ : TyEnv s.arity) :
-    cast (congrArg (fun T => @Val _ T δ s.body) hd) (w.runtime s c δ) = w.runtimeAt hd s c δ := by cases hd; rfl
-
-private theorem read_eq (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)
-    {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : read p b op δ = Scalar.model p.types s op δ := by
-  unfold read
-  dsimp only
-  rw [cast_runtime]
-  let _ := Scalar.types p.types
-  let hd := b.files.extension.types_eq.trans p.scalars.eq_types.symm
-  let i := includeThrough (b.world.includes b.files.extension.rules_eq hd) (basis p)
-  exact congrFun (congrFun (congrFun i.agrees s) (.inl op)) δ
 
 variable (t : Surface.Target) (on : t = .hol ∨ t = .isabelle)
 
@@ -67,20 +36,10 @@ private def rest : Bytes := read (plan t on) (extra t on) (.string []) (assign t
 -- The inlined operator contains three monomorphic conversions. Their
 -- substitutions agree extensionally but may differ by conversion. Read
 -- their three assignments from the stored body in occurrence order.
-private abbrev Args := Fin 0 → Ty 0
-
 private def args? (w : World) (key : Key) (k : Nat) : Option (Args × Args × Args) := do
-  let b ← w.bodyAt key
-  if h : b.scheme.arity = 0 then
-    let rs : List (Ref w.frag 0) := h ▸ ToHOL.refs b.term
-    let get (i : Nat) (e : Scalar.External) : Option Args := do
-      let r ← rs[i]?
-      if eq : r.scheme = e.scheme then
-        some (cast (congrArg (fun s => Fin s.arity → Ty 0) eq) r.args)
-      else none
-    -- toString, (++), toCharList on the left, toCharList on the right.
-    return (← get k .toString, ← get (k+2) .toCharList, ← get (k+3) .toCharList)
-  else none
+  let rs ← refs? w key
+  -- toString, (++), toCharList on the left, toCharList on the right.
+  return (← arguments? rs k .toString, ← arguments? rs (k+2) .toCharList, ← arguments? rs (k+3) .toCharList)
 
 private def withHead := (args? (linked t on).development.world ["String_extra", "stringConcat"] 1).get
   (by rcases on with rfl | rfl <;> lem_rfl)
@@ -170,14 +129,6 @@ public theorem boundary (sep x y : Bytes) (xs ys : List Bytes) :
     rw [List.cons_append, List.cons_append, List.intercalate_cons_cons, ← List.cons_append, ih z,
       List.intercalate_cons_cons]
     simp only [List.append_assoc]
-
-private theorem realize {w : World} {D} (hd : w.types = D) (op : Numbers.Op D)
-    (c : w.frag.Const op.scheme) (key : w.lookup op.key = some ⟨_, c⟩)
-    (h : cast (congrArg (fun T => @Val _ T Fin.elim0 op.ty) hd)
-      (w.runtime _ c Fin.elim0) = op.value) : op.Realized w.frame := by
-  refine ⟨hd, c, key, fun δ => ?_⟩
-  cases show δ = Fin.elim0 from funext fun i => i.elim0
-  exact (cast_runtime hd c Fin.elim0).symm.trans h
 
 public theorem separated_realized :
     (separated (linked t on).prepared.types).Realized (linked t on).development.world.frame := by

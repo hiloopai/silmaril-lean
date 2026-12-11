@@ -45,7 +45,7 @@ theorem mem_combinations {k : Nat} {α : Fin k → Type}
 variable {F : Fragment} {n m d : Nat} {σ : Signature n m} {Γ : Ctx n d}
   {T : TypeModel} {δ : TyEnv n} {B : Block F σ} {i : Fin m} (M : Model F)
 
-private theorem bindVar_eq {a : Ty n} (t : Term F Γ a) (ρ : Env δ Γ) (j : Fin d)
+theorem bindVar_eq {a : Ty n} (t : Term F Γ a) (ρ : Env δ Γ) (j : Fin d)
     {y : Val δ (Γ j)} (h : bindVar j t (t.eval M δ ρ) = some y) : ρ j = y := by
   cases t <;> simp only [bindVar, reduceCtorEq] at h
   rename_i k
@@ -156,7 +156,7 @@ private theorem run_exact (fuel : Nat) : Exact M eqs (run M eqs B fuel) := by
             intro hw
             have hj := gather_ok hall j
             simp only [branch, ↓reduceDIte] at hj
-            exact ⟨j, List.mem_reverse.mpr (List.mem_finRange j), (step_spec M eqs ih j q hj).2 ρ sub hw⟩
+            exact ⟨j, List.mem_finRange j, (step_spec M eqs ih j q hj).2 ρ sub hw⟩
 
 theorem run_iff {k : Nat} {q : Inputs T σ δ i} {ws} (h : run M eqs B k i q = .ok ws)
     (w : Witness T δ B i) : w ∈ ws ↔ ∃ xs, check M eqs w = some xs ∧ Fits q xs :=
@@ -231,11 +231,30 @@ private theorem gather_succeeds {k : Nat} {E : Type} {α : Fin k → Type}
       rw [gather, ha, hs]
       exact ⟨_, rfl⟩
 
-private theorem bindVar_some {a : Ty n} (t : Term F Γ a) (j : Fin d)
+theorem bindVar_some {a : Ty n} (t : Term F Γ a) (j : Fin d)
     (h : patternVar t = some j) (x : Val δ a) : (bindVar j t x).isSome := by
   cases t <;> simp only [patternVar, reduceCtorEq] at h
   cases Option.some.inj h
   simp [bindVar]
+
+theorem bindings_cover {r : Rule F σ} {q : Inputs T σ δ r.head.rel} {ρ}
+    (h : bindings r q = .ok ρ) : Covers r (fun j => (q j).isSome) := by
+  intro k
+  have hj := gather_ok h k
+  dsimp only at hj
+  split at hj
+  next x he =>
+    obtain ⟨_, j, _, _, hx, _⟩ := List.findSome?_eq_some_iff.mp he
+    obtain ⟨z, hz, hb⟩ := Option.bind_eq_some_iff.mp hx
+    refine ⟨j, Option.isSome_iff_exists.mpr ⟨z, hz⟩, ?_⟩
+    suffices ∀ {a : Ty n} (term : Term F r.locals.types a) (v : Val δ a),
+        bindVar k term v = some x → patternVar term = some k from this _ _ hb
+    intro a term v hv
+    cases term <;> simp only [bindVar, reduceCtorEq] at hv
+    split at hv
+    · exact congrArg some ‹_›
+    · cases hv
+  next => cases hj
 
 theorem bindings_exist {r : Rule F σ} {dirs : Directions σ} (hc : Covers r (dirs r.head.rel))
     {q : Inputs T σ δ r.head.rel} (hq : HasInputs dirs q) :

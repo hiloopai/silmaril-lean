@@ -13,7 +13,7 @@ private theorem noPlain {w s l ts b pub v}
   rcases h with (wait | absent | missing) | ((sites | basic | structural | desc) | word) | coll
   · cases wait
   · cases absent.1
-  · cases missing.1
+  · rcases missing.1 with h | h <;> cases h
   · cases sites.1
   · cases basic.2 <;> cases ‹Library.Basic.Specifies ..›
   · cases structural.1
