@@ -1234,3 +1234,48 @@ as `tree`. The installed type is `'a tree -> 'a branch`. HOL4
 proves `Link (Tip (0:num)) <> Link (Tip 1)` by simplification. The
 source constructor has no parameters and takes only Boolean trees.
 Neither native result certifies the original mixed signature.
+
+### Single nominal match operands
+
+[Single.Read](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
+exports `collect? inc`, `predicate? inc` and `traversal? inc`.
+Each needs a component map from its existing rules to the actual link
+policy. `Single.bundle` adds the input law and composes with the other
+Whole readers. It checks the entire original layout, imports, publication
+and exact saved definition. An overlapping policy or an unrecognized
+symbol can make the comparison decline. No exclusive control of
+recursive declarations is needed.
+
+[Matrix.Form](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Source.lean)
+covers the unique written match of a single monomorphic clause. The
+existing `Site` judgments specify a closed grammar for every arm.
+The form consequently has no open expression holes. The parameter,
+candidate recursive function and optional forwarded argument are locals.
+[The direct meaning](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Meaning.lean)
+decomposes the original input by the realized datatype isomorphism.
+It reads the selected fields, applies the candidate to the specified
+children and uses the preceding model's library operations and prior
+predicate. The constructor import checks establish schemes. Interpreting
+calls to public constructors by the same isomorphism requires the
+datatype installation law.
+
+[Matrix.equations](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Thms.lean)
+characterizes all solutions by the existing fold or paramorphism. It
+requires standard list operations for collection, conjunction and
+universal list testing for predicates, or universal list testing for
+traversal. The earlier predicate can vary arbitrarily. `Job.runtime_inputs`
+and `Job.runtime` discharge the hypotheses for the linked runtime.
+For any installation policy, `input_law` entails the saved defining
+equation at all admitted inputs. Source uniqueness for the actual
+export also requires the prepared carriers and the specified unnamed
+fold slot in the preceding reduct. No value of the new function is
+assumed. This is a definitional installation, so pinning only fresh
+batches at this site would leave its incoming operations unconstrained.
+
+The [kernel fixtures](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Tests.lean)
+recover concrete scheduled jobs on both targets from the existing
+collector, predicate and labeled-tree programs. Run them with
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Nominal.Single.Tests
+```
