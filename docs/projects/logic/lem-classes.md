@@ -686,19 +686,23 @@ let compose R1 R2 =
 ```
 
 This proposal applies inside an unsigned function to one or more
-explicit set restrictions by pairs of unannotated variables. Names
+explicit set restrictions by unannotated variables or pairs of them. Names
 must be distinct across generators. They may shadow outer locals.
 Each domain sees the preceding bindings only. The guard and projection
 see all the bindings, with the last component at index zero.
 
 [`Restriction.PairImage.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
 characterizes typed reconstructions of the proposal for any number of
-pairs. Each domain has type `set ('a * 'b)`. The guard has type `bool`
+generators. A pair requires a domain of type `set ('a * 'b)`. A single
+name requires `set 'a`. The guard has type `bool`
 and the output is a set of the projected type. The optional symbols
 for each generator and the guarded result stay in the inference
 fragment. The common checker still checks the original syntax, source
 grouping, dictionaries and set semantics. This route does not infer
-implicit generators, mixed binder forms or arbitrary patterns.
+implicit generators, mixtures of list and set restrictions or arbitrary
+patterns. `PairImage.display_iff` relates set construction to homogeneous
+list typing. `PairImage.callback_iff` recovers the two component types
+of a single pair argument in a nested function.
 
 A set comprehension [requires](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1439-L1449)
 `Basic_classes.SetType` on the **projected element**.
@@ -707,6 +711,22 @@ The usual instance search decomposes a pair goal using the preceding
 [pair instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L350-L352).
 A standalone mathematical fragment without this class gets the plain
 result constraint. It does not represent the full library environment.
+
+Lem collects [residual requirements](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1899)
+in a set [ordered by class path and then type](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L272-L281).
+First use in an expression can give a different order. Unsigned ordinary
+definitions with multiple requirements including `Basic_classes.SetType`
+use the same [order](../../../Silmaril/Logic/Lem/Classes/Adapter/Ordering.lean)
+as image proposals. Within a class the Lean comparator uses inferred
+parameter indices. `Admitted.perm` preserves principality and minimality.
+The adapter retranslates the body under the reordered bindings, looking
+up each full class and parameter. Signed declarations retain their
+written order. Other ordinary definitions retain first-use order.
+For example, [Cmm.strict_total_order_over](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L130-L132)
+takes Eq then SetType. Its [signed callee](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L582)
+takes SetType then Eq. The [body check](../../../Silmaril/Logic/Lem/Standard/Cmm/Defs.lean)
+accounts for both positions. See the [intact PPC trial](lem-sugar.md#ppc-utils)
+for the comparison with emitted argument lists.
 
 Flat and structured function parameters use the same image constraints.
 For example, in `let seconds (_,r) = { y | forall ((x,y) IN r) | true }`,
