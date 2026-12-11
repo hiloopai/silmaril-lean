@@ -102,12 +102,12 @@ def branch (rec : Search T δ B) (k : Slot B) (q : Inputs T σ δ i) :
     Except Failure (List (Witness T δ B i)) :=
   if h : (clause B k).head.rel = i then h ▸ step M eqs rec k (h.symm ▸ q) else .ok []
 
-/-- The pinned generator prepends each clause to its member's alternatives. -/
+/-- The pinned converter prepends twice, restoring source clause order. -/
 def run (B : Block F σ) : Nat → Search T δ B
   | 0, _, _ => .error .depth
   | k + 1, _, q => do
     let bs ← gather fun j => branch M eqs (run B k) j q
-    return (List.finRange B.rules.length).reverse.flatMap bs
+    return (List.finRange B.rules.length).flatMap bs
 
 /-- Applicability does not prescribe how to find an assignment. Calls
 are justified separately by the finite derivations of the children. -/
@@ -135,7 +135,7 @@ noncomputable def instances (prev : Forest T δ B) (k : Slot B) (q : Inputs T σ
 forest at height zero contributes no derivations. -/
 noncomputable def derivations (B : Block F σ) : Nat → Forest T δ B
   | 0, _, _ => []
-  | d+1, i, q => (List.finRange B.rules.length).reverse.flatMap fun k =>
+  | d+1, i, q => (List.finRange B.rules.length).flatMap fun k =>
     if h : (clause B k).head.rel = i then h ▸ instances M (derivations B d) k (h.symm ▸ q)
     else []
 

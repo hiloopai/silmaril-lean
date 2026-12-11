@@ -166,9 +166,9 @@ private def exerciseChildren : Except String Bool := do
   let wit := named ["A", "Inner"] "Z" (n := 0)
   let validate ← read w ht "validate" (.arr wit opt)
   let rows ← read w ht "all" (.list (.prod .bool wit))
-  return bad.isNone && good == some (true, false) && head == some true &&
+  return bad.isNone && good == some (true, false) && head == some false &&
     (rows.map fun (x, u) => (x, show Option (Bool × Bool) from validate u)) ==
-      [(true, some (true, true)), (true, some (true, true)), (false, some (true, false))] &&
+      [(false, some (true, false)), (true, some (true, true)), (true, some (true, true))] &&
     d.development.claims.map Claim.run == [true]
 
 #guard exerciseChildren.toOption == some true

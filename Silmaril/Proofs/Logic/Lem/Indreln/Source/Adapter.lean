@@ -13,6 +13,23 @@ open Elaboration (Scope World Key Entry Frame Publication Rules Primitives)
 variable {w : World} {s : Scope} {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked (environment s) w s rs rules)
 
+theorem sentences {v : Frame} (h : Represents b v) :
+    ∃ (f : Hom (w.frag.sum (fragment b)) v.frag) (Y : @Model w.types (fragment b)),
+      Interprets b Y ∧ (∀ c, v.lookup (s.key (spelling b c)) = some (c.map (Hom.right.comp f))) ∧
+      ∀ p : Sentence (w.frag.sum (fragment b)),
+        (p.map f).holds ⟨v.types, v.runtime⟩ ↔ p.holds ⟨w.types, @Model.sum w.types _ _ w.runtime Y⟩ := by
+  obtain ⟨ht, f, old, hy, keys⟩ := h
+  let _ := w.types
+  let Y := (v.runtimeAt ht).reduct (Hom.right.comp f)
+  have he : (v.runtimeAt ht).reduct f = w.runtime.sum Y := by
+    funext t c
+    cases c with
+    | inl a => exact congrFun (congrFun old t) a
+    | inr a => rfl
+  have align : (⟨v.types, v.runtime⟩ : Interpretation v.frag) = ⟨w.types, v.runtimeAt ht⟩ := by
+    cases v; cases ht; rfl
+  exact ⟨f, Y, hy, keys, fun p => by rw [align, Sentence.holds_map, Interpretation.reduct, he]⟩
+
 private theorem all_items (x : Item b) : x ∈ items b := by
   unfold items
   cases x with

@@ -85,7 +85,10 @@ def nominalType (ns : Namespace) (ps : List String)
           return ⟨.named c sizes (fun _ => .bool),
             .named found numeric arity (fun i => (i.cast empty).elim0)⟩
         let xs ← gather fun (i : Fin c.arity) => go (ts.get (i.cast arity))
-        return ⟨.named c sizes (fun i => (xs i).1), .named found numeric arity (fun i => (xs i).2)⟩
+        let args := fun i => (xs i).1
+        return ⟨.named c sizes (Core.unaryArgs args), by
+          rw [Core.unaryArgs_eq]
+          exact .named found numeric arity (fun i => (xs i).2)⟩
       else reject p.root.span "type constructor arity mismatch"
     else reject p.root.span "unsupported numeric type argument"
 
@@ -196,12 +199,11 @@ def argumentAt (i : Fin m) : Ty m → Ty n → Option (Ty n)
     else none
   | _, _ => none
 
-/-- For a unary scheme, compute the argument even under a variable
-index. A substituted nominal type can then reduce under its binder. -/
+/-- Empty and singleton instantiations reduce under a nominal type binder. -/
 def rigidArgs (σ : Fin m → Ty n) : Fin m → Ty n :=
-  Core.unaryArgs σ
+  Core.nominalArgs .bool σ
 
-theorem rigidArgs_eq (σ : Fin m → Ty n) : rigidArgs σ = σ := Core.unaryArgs_eq σ
+theorem rigidArgs_eq (σ : Fin m → Ty n) : rigidArgs σ = σ := Core.nominalArgs_eq _ σ
 
 def arguments (s : Scheme) (a : Ty n) (span : Surface.Span) :
     Check {σ : Fin s.arity → Ty n // s.body.subst σ = a} :=

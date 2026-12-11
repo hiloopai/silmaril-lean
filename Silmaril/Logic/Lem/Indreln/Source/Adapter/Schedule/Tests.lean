@@ -1,0 +1,132 @@
+module
+
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+
+/-! # Generated joins at the Standard file entry points -/
+
+namespace Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
+
+open Elaboration
+
+-- Copy cannot enumerate two unbound variables. Pick supplies y,
+-- then Copy supplies z. The children of both_witness keep their source order.
+public def group := "indreln
+  [Pick : bool -> bool -> bool witness type PW; check pcheck;
+      pick : input -> output -> list PW]
+  and [Copy : bool -> bool -> bool witness type CW; check ccheck;
+      copy : input -> output -> list CW]
+  and [Join : bool -> bool -> bool witness type JW; check jcheck;
+      rows : input -> output -> list JW; first : input -> output -> option]
+  no : forall x. x ==> Pick x false
+  and yes : forall x. x ==> Pick x true
+  and same : forall x. x ==> Pick x true
+  and ident : forall x. true ==> Copy x x
+  and both : forall x y z. Copy y z && Pick x y ==> Join x z"
+
+private def client := "open import A
+  let all = rows true
+  let missing = rows false
+  let head = first true
+  let none = first false
+  let validate = jcheck
+  let bad = jcheck (both_witness true true true (ident_witness false) (yes_witness true))
+  assert existsRow : Join true false
+  lemma another : Join true true
+  assert absent : Join false true"
+
+private def read (w : World) (x : String) (a : Core.Ty 0) : Check (@Core.Val 0 w.types Fin.elim0 a) := do
+  let some ⟨s, c⟩ := w.lookup ["B", x] | reject default ("missing " ++ x)
+  if h : s = ⟨0, a⟩ then return w.runtime _ (h ▸ c) Fin.elim0
+  else reject default ("wrong type for " ++ x)
+
+private def exercise (t : Surface.Target) : Check Bool :=
+  (Standard.linkSources t [("a.lem", group)]).bind fun a =>
+  (Standard.linkAfter a [("b.lem", client)]).bind fun d => do
+  let w := d.development.world
+  let jw := named ["A"] "JW" (n := 0)
+  let row := Core.Ty.prod .bool jw
+  let pair := Core.Ty.prod .bool .bool (n := 0)
+  let all ← read w "all" (.list row)
+  let missing ← read w "missing" (.list row)
+  let validate ← read w "validate" (.arr jw (maybeTy pair))
+  let bad ← read w "bad" (maybeTy pair)
+  let first ← read w "head" (maybeTy .bool)
+  let noneRow ← read w "none" (maybeTy .bool)
+  let some r := d.prepared.results? | reject default "missing result carriers"
+  let eq : w.types = d.prepared.types := d.development.files.extension.types_eq
+  let R : Results w.types := eq.symm ▸ r
+  let value : _ → Option (Bool × Bool) := (R.maybeAt Fin.elim0 pair).symm
+  let opt : _ → Option Bool := (R.maybeAt Fin.elim0 .bool).symm
+  return d.development.claims.map Claim.run == [true, true, false] &&
+    (all.map fun (x, _) => x) == [false, true, true] &&
+    all.all (fun (x, u) => value (validate u) == some (true, x)) &&
+    missing.isEmpty && (value bad).isNone && opt first == some false && (opt noneRow).isNone
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (exercise t).toOption == some true
+
+-- An intermediate of infinite type appears only in the body. Neither
+-- finite Boolean saturation nor the old ground coverage test can apply.
+private def infinite := "indreln
+  [Copy : nat -> nat -> bool witness type CW; check chk;]
+  and [Join : nat -> nat -> bool witness type JW; check checkJoin;
+      rows : input -> output -> list]
+  ident : forall x. true ==> Copy x x
+  and both : forall x y z. Copy y z && Copy x y ==> Join x z"
+
+private def natural (t : Surface.Target) : Check Bool :=
+  (Standard.linkSources t [("a.lem", infinite), ("b.lem",
+    "open import A let all = rows let holds = Join")]).bind fun d => do
+  let w := d.development.world
+  let rows : Nat → List Nat ← read w "all" (.arr .nat (.list .nat))
+  let holds : Nat → Nat → Bool ← read w "holds" (.arr .nat (.arr .nat .bool))
+  return rows 12345 == [12345] && holds 12345 12345 && !holds 12345 17
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (natural t).toOption == some true
+
+private def run (text : String) : Check (List Bool) :=
+  (Standard.linkSources .hol [("a.lem", text)]).map fun d => d.development.claims.map Claim.run
+
+-- Repeated outputs and guards with dependencies are checked at the
+-- recovered assignment. The inconsistent row cannot escape as a witness.
+private def repeated := "indreln
+  [Pair : bool -> bool -> bool] and [Good : bool -> bool; rows : output -> list]
+  ok : forall. true ==> Pair true true
+  and wrong : forall. true ==> Pair true false
+  and off : forall. true ==> Pair false false
+  and diag : forall x. Pair x x && x ==> Good x
+  assert yes : Good true assert no : Good false
+  assert only : match rows with [b] -> b | _ -> false end"
+
+#guard (run repeated).toOption == some [true, false, true]
+
+-- A pure scheduled mode still has to return exactly one answer on every input.
+private def pureGroup := "indreln
+  [P : bool -> bool -> bool] and [Q : bool -> bool -> bool; f : input -> output]
+  p : forall x. true ==> P x x
+  and q : forall x y. P x y ==> Q x y
+  assert yes : f true assert no : f false"
+
+#guard (run pureGroup).toOption == some [true, false]
+
+-- A recursive mode. The false input only enables the base rule.
+-- Removing the guard leaves the predicates finite but the generator cyclic.
+private def recursiveGroup := "indreln [R : bool -> bool -> bool; rows : input -> output -> list]
+  base : forall. true ==> R false true
+  and step : forall x y. x && R false y ==> R x y
+  assert found : match rows true with [b] -> b | _ -> false end"
+
+#guard (run recursiveGroup).toOption == some [true]
+
+private def fails (text reason : String) : Bool :=
+  match run text with
+  | .error e => e.message.contains reason
+  | .ok _ => false
+
+#guard fails (pureGroup.replace "true ==>" "x ==>") "singleton"
+#guard fails (recursiveGroup.replace "x && R" "R") "termination"
+#guard fails (infinite.replace "Copy x y" "Copy z y") "mode"
+#guard fails (group.replace "forall x y z" "forall x (y:nat) z") "inconsistent"
+#guard fails (group.replace "forall x y z" "forall x z") "y"
+
+end Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests

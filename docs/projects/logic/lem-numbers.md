@@ -57,7 +57,9 @@ imports remain obligations and introduce no semantic symbols.
   that the other component cannot install that publication at that node.
   `scalar_excludes` proves this from disjoint keys for a plain specification.
 - `Op.Realized.map` preserves the equation under any later linker extension.
-  `Op.shallow_eq` identifies a public projection by its canonical key.
+  `Op.realized_iff` relates this invariant to equality of a closed
+  public projection at its canonical key and scheme. The reverse
+  direction also applies to ordinary source definitions.
 - `Op.hol4_iff` and `Op.isabelle_iff` characterize satisfaction of an
   arbitrary closed Boolean observation of that symbol in the induced models.
   They use the realized equation and the actual lookup. These theorems do
@@ -297,6 +299,28 @@ operator for every base and natural exponent. The standard executable
 test uses both instances together. Raising two to the power 32
 distinguishes the two widths.
 
+[Powers.HOL4.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/HOL4/Thms.lean)
+links both ordinary HOL4 word powers in a single excerpt. It imports
+the original `gen_pow_aux` and `gen_pow`, the numeral instances, and
+the natural division and remainder instances. It uses the selected
+structural equality from Basic_classes. Num opens only Basic_classes
+and binds the less-than field of `Ord nat` directly. The source
+replay checks this binding against the field in the original instance.
+
+- `agrees` proves that both public HOL4 projections succeed and equal
+  the two Isabelle clients as functions. `modular` gives the values at
+  any two bases and any natural exponent. Signed division and remainder
+  at zero are arbitrary.
+- `realized` exhibits a successful development with both equations
+  at their original keys. Use `Op.Realized.map` and the observation
+  theorems above for later extensions. The two reference operations
+  used to state these equations are never installed by this link.
+
+The proof identifies the parity test in the linked recursive function
+through Leibniz equality at the natural numbers. It then specializes
+`Recursion.NatMatch.square_eq_pow` to the word monoids. The outer
+test for a negative natural exponent always fails.
+
 The [HOL4 proofs](../../../tests/lem/library/numbers/Powers.sml)
 establish the reciprocal formulas and word power laws on the generated
 definitions. The exponent remains an unbounded natural number.
@@ -308,8 +332,22 @@ also show that this algorithm computes powers in every multiplicative
 monoid. Both backends give the same modular word formula as Lean.
 The [Lean source rule](lem-recursion.md#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
 also checks the ordinary `gen_pow_aux` body, preserving the multiplication
-order even for operations without algebraic laws. The two signed
-power bodies still lack Lean source admission.
+order even for operations without algebraic laws. For
+[rationalPowInteger][ratpow] and [realPowInteger][realpow], the
+[signed recursion checker](../../../Silmaril/Logic/Lem/Recursion/Signed/Check.lean)
+validates the tests against integer zero and the unit steps towards
+zero. Both branches take the recursive result as the first operand.
+The checker retains the initial value, product and division selected
+in the source. The absolute value of the exponent decreases.
+`Recursion.Signed.Program.valid_iff` gives the unique solution of
+the checked equation at a fixed interpretation of the imports.
+`Recursion.Signed.targets_iff` compares the corresponding HOL4 and
+Isabelle equations under that interpretation.
+The [signed kernel examples](../../../Silmaril/Logic/Lem/Recursion/Signed/Examples.lean)
+identify both selected exports with the solutions above. Their
+preludes use explicit aliases for the arithmetic and comparison methods
+and allow every HOL4 rational inverse of zero. The full replay below
+checks the original instances together in the standard interpretation.
 
 ## Printer sites and absent operations
 
@@ -345,6 +383,7 @@ These are model choices.
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
@@ -393,45 +432,37 @@ This mode needs only the pinned source files. It checks the digest of
 the ten-file bundle, loads the complete Bool and Basic_classes files
 and checks Num with `Standard.linkFiles`, which includes the
 [adjacent inline override policy](lem-directives.md#an-unavailable-inline-default).
-The [test driver](../../../tests/lem/library/numbers/Link.lean) omits
-only the two signed recursive powers, their dependent functions,
-instances, directives and tests.
+The [test driver](../../../tests/lem/library/numbers/Link.lean)
+passes the original Num file without filtering its declarations.
 
-| Target | Original Num nodes | Closed Num assertions | Primitive schemes |
+| Target | Original Num nodes | Assertion sites checked | Primitive schemes |
 | --- | --- | --- | --- |
-| HOL4 | 1400/1428 | 359/367 | 111 |
-| Isabelle | 1400/1428 | 359/367 | 109 |
+| HOL4 | 1428/1428 | 367/367 | 111 |
+| Isabelle | 1428/1428 | 367/367 | 109 |
 
-Use `--focus` for a shorter check of the original numerical prelude
-and downstream power assertions. Both modes check the polymorphic
-schemes of [gen_pow_aux and gen_pow][genpow] and the monomorphic
-word powers. HOL4 must retain the ordinary word definitions.
-Isabelle records two primitive power printers. The driver checks the
-source locations and publications of selected printers and automatic
-termination requests, including those for the signed groups when
-selected. A directive cannot supply a termination proof.
+The node count includes declarations inactive on the selected target.
+The driver checks each primitive scheme and compares the ordered list
+of assertion keys and expression spans with the original file. These
+checks establish that the statements elaborated. The independent
+prover runs below check the printed conclusions.
 
-Use `--powers` followed by the exact set of groups to keep.
-The default is `gen_pow_aux`. Selecting it and both names below
-restores every Num declaration in the default replay. The driver reports
-the first failure separately on each target and exits with a failure if
-either link fails.
+Use `--focus` for just the numerical prelude and ten downstream power
+assertions. Both modes check the polymorphic schemes of
+[gen_pow_aux and gen_pow][genpow], the three recursive installation
+sites and the absence of primitive replacements there. They check the
+selected word and field power schemes, ordinary bodies, printers and
+termination requests. A termination directive supplies no proof.
 
-| Source | Signature | First unsupported expression |
-| --- | --- | --- |
-| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Blocked at line 1507, which branches on zero and sign. The recursive results are multiplied or divided by the base. |
-| [realPowInteger][realpow] | `real -> integer -> real` | Blocked at line 1688, which uses the same scheme at the real type. |
+The driver evaluates both exported rational power functions at
+integer and fractional bases, including zero, with exponent magnitudes
+from 0 to 8. Negative exponents use the reciprocal. The standard HOL4
+interpretation sets the reciprocal of zero to zero. The full run also
+checks both signed word casts and absolute values around powers of two.
 
-The natural absolute value of the exponent decreases in both recurrences.
-Each uses the actual arithmetic and comparison instances at its declaration site.
-
-The driver compares the entire ordered list of assertion keys and
-expression spans with the selected source. It also checks the scheme
-of every Num primitive and evaluates both directions of the signed
-word conversions and both ordinary absolute values around powers of
-two. Checking the assertions records their types and locations. It
-does not prove their truth. The independent prover runs below check
-the printed statements.
+For a partial replay, use `--powers` followed by the exact group names
+to retain from `gen_pow_aux`, `rationalPowInteger` and `realPowInteger`.
+The driver removes the other groups and their dependents. Both targets
+report their first failure and the script fails if either link fails.
 
 The test-only [Logical](../../../tests/lem/library/numbers/Logical.lean)
 module exports `Silmaril.Logic.Lem.Tests.Numbers.reals t` and

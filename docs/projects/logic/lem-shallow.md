@@ -241,6 +241,121 @@ and refutes it with the Boolean identity function.
   needs sentences mapped from a common fragment, equal carrier
   interpretations and agreement on its globals at every assignment.
 
+### Proving several named goals from one batch
+
+Import [Shallow.Batch][batch] to reuse a lookup and its native statement.
+Given `h : proposition? b key = some p`, use
+`q := NamedObligation.ofEquation h`. Then `q.holds_eq h` gives
+`q.Holds = p`. Use `(q.holds_eq h).mpr hp` with a separate proof
+`hp : p`. A missing name gives `none`. Typing a false claim can
+still produce a named goal.
+
+The [Maybe client][maybe-claims] proves the [four original lemmas][maybe-laws]
+for both logical selections with `Standard.fullPredicates`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Shallow.MaybeClaims
+open Silmaril.Logic.Lem.Shallow.MaybeClaims
+
+example : (tagGoal .hol (.inl rfl)).Holds := isJustNothing .hol (.inl rfl)
+example : (bindGoal .isabelle (.inr rfl)).Holds := maybe_bind .isabelle (.inr rfl)
+```
+
+The [literal batch][maybe-source] combines the certified Boolean prefix
+with Basic_classes, Function and Maybe via `Parsed.append`.
+`Parsed.start_standard_ok` identifies the staged link with
+`Standard.linkSources` when preparation on the **same** parsed batch
+returns the supplied plan and linking with its rules, types and hooks
+succeeds. Preparation and source linking use the same predicate model,
+real model and Standard profile. `MaybeClaims.replay` discharges both
+checks with full predicates and the other defaults.
+
+| Claim | Independent pointed type parameters | Residual Eq dictionary indices |
+| --- | ---: | --- |
+| `isJustNothing` | 3 | none |
+| `fromMaybe` | 2 | 0, 1 |
+| `maybe_map` | 4 | 1, 3 |
+| `maybe_bind` | 4 | 1, 3 |
+
+`statements` checks the four native propositions together. The tag
+proof uses the imported Boolean equivalence. The other proofs rewrite
+the two constructor equations and use structural comparison. All
+dictionaries range freely. The selected inlines require no dictionary
+laws. Map and bind use one proof, with injection for map and an arbitrary
+nominal continuation for bind. The native laws need a model realizing
+the Maybe layout. The client obtains it from the allocated schema.
+
+These are source proofs for the excerpts. Each selection retains five
+foreign representation sites. Validating those representations or
+reusing the proofs in a different batch requires separate evidence.
+
+### Reusing proofs in a larger development
+
+Import [Shallow.Focused][focused] and open `Silmaril.Logic.Lem.Shallow`.
+Use [these Lean examples][focused-examples] when working with imported
+functions and qualified claims.
+
+* `lem_apply hp` infers a statement from a handwritten theorem. The kernel
+  checks conversion from the named obligation's **declaration-time**
+  denotation. `Development.obligation_origin` justifies the step back
+  through later conservative extensions. The theorem must include every
+  type and local binder.
+* `lem_apply hp via eq` uses `eq : proposition? b key = some p` and
+  `hp : p`. This can reuse a proof from another development whose
+  carriers, imports or declaration offsets differ. The equation has to
+  establish the actual proposition in the new development.
+* `Value.apply_saved` turns a saved body at the canonical key into a
+  native function equation for every instantiation. Inspect `bodyAt`
+  for the original term or `inlineAt` for the currently preferred one.
+  Supply the equality of the **scheme and term** with the saved expansion.
+  For a genuine continuation under the same plan,
+  `Development.standard_value_eq` already transports a value at its
+  canonical key and scheme.
+
+For many goals, check `views b keep` once. Each row contains the canonical
+key, starting line, type and local binder counts, and the universal
+proposition of the checked body in its own frame. The line and counts
+are useful diagnostics. They cannot justify a proof transfer on their own.
+`views_lookup` preserves first-match lookup if the filter retains **all**
+occurrences of the requested key. `views_hold` covers every retained
+obligation, even when keys repeat. Given one equation of the form
+`r.toOption.map inspect = some rows`, `accepted_of_view` and
+`success_view` recover success and the observation of that successful
+result without a second kernel evaluation of the link.
+
+### Larger literal files
+
+Use [Shallow.Replay][replay] to split conversion at token and top-level
+declaration boundaries. The command produces an ordinary singleton
+`Parsed` batch and an exact parse theorem.
+
+```lean
+module
+import all Silmaril.Logic.Lem.Shallow.Replay
+open Silmaril.Logic.Lem.Shallow
+
+set_option Elab.async false
+lem_file functions "functions.lem" => "val id : forall 'a. 'a -> 'a
+let id x = x"
+#check functions.ast
+#check functions.parse
+```
+
+The optional suffix `using candidate` checks a previously quoted AST.
+Compose singleton batches with `Parsed.append`. The command calls the
+shared scanner and parser to propose boundaries. Each block is a kernel
+conversion between states of their actual loops, with arbitrary residual
+fuel and accumulator. The final proofs check the original byte budget,
+EOF, the complete text and all positions. A wrong candidate or boundary
+fails the proof. Disabling asynchronous elaboration limits the number of
+simultaneous conversions. Individual declarations and the link itself can
+still require substantial memory.
+
+[focused]: ../../../Silmaril/Logic/Lem/Shallow/Focused.lean
+[focused-examples]: ../../../Silmaril/Logic/Lem/Shallow/FocusedExamples.lean
+[replay]: ../../../Silmaril/Logic/Lem/Shallow/Replay.lean
+
 ## What the proofs establish
 
 * [`Parsed.basic_ok` and `Parsed.link_ok`][thms] identify the staged
@@ -310,8 +425,8 @@ imports read no ambient files. The examples exercise small batches with
 default heartbeat and recursion limits.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.Manual +Silmaril.Logic.Lem.Shallow.TupleClaims
-for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims; do
+lake build --wfail +Silmaril.Logic.Lem.Shallow.FocusedExamples +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.TupleClaims +Silmaril.Logic.Lem.Shallow.StandardClaims +Silmaril.Logic.Lem.Shallow.LengthClaims +Silmaril.Logic.Lem.Shallow.MaybeClaims
+for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims StandardClaims LengthClaims Batch MaybeClaims.Source MaybeClaims; do
   lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
 done
 ```
@@ -326,6 +441,10 @@ done
 [maybe-type]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
 [maybe-elim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L87
 [standard-client]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
+[batch]: ../../../Silmaril/Logic/Lem/Shallow/Batch.lean
+[maybe-claims]: ../../../Silmaril/Logic/Lem/Shallow/MaybeClaims.lean
+[maybe-source]: ../../../Silmaril/Logic/Lem/Shallow/MaybeClaims/Source.lean
+[maybe-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L128-L189
 [standard-examples]: ../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
 [development]: ../../../Silmaril/Logic/Lem/Development/Source/Thms.lean

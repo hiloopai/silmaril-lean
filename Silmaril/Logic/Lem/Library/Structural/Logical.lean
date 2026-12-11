@@ -43,6 +43,7 @@ is used for source evaluation and it always has a checked layout. -/
 def primitiveWith (op : Operator) (other : Generic) (w : World) (h : (Maybe.group old).Realizes w.types)
     (free : w.lookup key = none) : Primitives w where
   frag := single descriptionScheme
+  symbolEq := Single.symbolEq descriptionScheme
   names k := if k = key then some ⟨_, .fresh⟩ else none
   fresh k _ hc := by by_cases e : k = key <;> simp_all
   unique k l _ hk hl := by by_cases e : k = key <;> by_cases f : l = key <;> simp_all

@@ -118,6 +118,12 @@ theorem Schedule.linkAfter (s : Schedule (imports.exports.map Prod.fst) xs order
         (Hooks.forward (w := World.start r D) adapter imports.files.extension) order e :=
   Proofs.after_classify s valid target
 
+/-- On success the linker checked the policy guards itself. -/
+theorem Schedule.after_order (s : Schedule (imports.exports.map Prod.fst) xs order)
+    {b : DevelopmentWith r D (prev ++ xs)} (ok : Elaboration.linkAfter adapter imports xs = .ok b) :
+    b.order = imports.order ++ order :=
+  Proofs.after_order s ok
+
 theorem Schedule.linkAfter_eq (s : Schedule (imports.exports.map Prod.fst) xs order)
     (s' : Schedule (imports.exports.map Prod.fst) ys order) :
     Elaboration.linkAfter adapter imports xs = (Elaboration.linkAfter adapter imports ys).map

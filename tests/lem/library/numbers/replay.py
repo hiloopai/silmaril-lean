@@ -13,6 +13,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 MODULES = "bool basic_classes function maybe num tuple list string assert_extra num_extra".split()
+POWERS = ["gen_pow_aux", "rationalPowInteger", "realPowInteger"]
 COUNTS = {"num": 367, "num_extra": 2}
 # SHA-256 of the concatenated binary SHA-256 digests in the order below.
 SOURCES = "d852dce4b15c101f1f24bfbdbe4a748ef0433ece1a66343cc53e6abeea52e69a"
@@ -161,9 +162,8 @@ def main():
     parser.add_argument("target", choices=[*GENERATED, "lean"])
     parser.add_argument("--focus", action="store_true",
                         help="check power declarations, selected printers and downstream assertions in Lean")
-    parser.add_argument("--powers", nargs="*",
-                        choices=["gen_pow_aux", "rationalPowInteger", "realPowInteger"],
-                        help="select recursive groups for the Lean replay (default: gen_pow_aux)")
+    parser.add_argument("--powers", nargs="*", choices=POWERS,
+                        help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
     if args.target != "lean" and (args.powers is not None or args.focus):
@@ -172,7 +172,7 @@ def main():
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
         if args.target == "lean":
-            powers = ["gen_pow_aux"] if args.powers is None else args.powers
+            powers = POWERS if args.powers is None else args.powers
             lean(args.lem.resolve(), Path(tmp), powers + (["--focus"] if args.focus else []))
             return
         dest = Path(tmp) / args.target

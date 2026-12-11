@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Reconstruction.Source.Defs
 public import Silmaril.Logic.Lem.Reconstruction.Thms
-public import Silmaril.Logic.Lem.Surface.Parser.Program.Thms
+import Silmaril.Logic.Lem.Surface.Parser.Source.Thms
 
 /-! # Compose the mixed file grammar with independent typing -/
 
@@ -30,11 +30,11 @@ theorem grammar {ss fs} : parseSources ss = .ok fs ↔ List.Forall₂ FileGramma
         | ok rest =>
           rw [hf, ht] at h
           cases Except.ok.inj h
-          exact .cons (Surface.parseFileNamed_grammar.mp hf) (ih.mp ht)
+          exact .cons (Surface.parseFileNamed_source_iff.mp hf) (ih.mp ht)
     · intro h
       cases h with
       | cons hf ht =>
-        rw [Surface.parseFileNamed_grammar.mpr hf, ih.mpr ht]
+        rw [Surface.parseFileNamed_source_iff.mpr hf, ih.mpr ht]
         rfl
 
 theorem source_iff {r D ss} (b : Batch [] (World.start r D)) :
