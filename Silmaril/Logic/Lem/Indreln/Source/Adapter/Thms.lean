@@ -48,6 +48,16 @@ theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
   Proofs.source_relations own a src on
 
 variable {b} in
+/-- The same canonical embedding transports every sentence, including
+higher-order uses of generated ordered lists, choices and checkers. -/
+theorem Represents.sentences {v : Frame} (h : Represents b v) :
+    ∃ (f : Hom (w.frag.sum (fragment b)) v.frag) (Y : @Model w.types (fragment b)),
+      Interprets b Y ∧ (∀ c, v.lookup (s.key (spelling b c)) = some (c.map (Hom.right.comp f))) ∧
+      ∀ p : Sentence (w.frag.sum (fragment b)),
+        (p.map f).holds ⟨v.types, v.runtime⟩ ↔ p.holds ⟨w.types, @Model.sum w.types _ _ w.runtime Y⟩ :=
+  Proofs.sentences b h
+
+variable {b} in
 /-- The expanded internal HOL declaration denotes the installed predicate. -/
 theorem Interprets.hol_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y)
     (i : Fin rs.length) (δ : TyEnv b.ps.length) :
@@ -65,6 +75,7 @@ theorem Interprets.hol_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y
 instantiation also handles cyclic groups and unbound locals. -/
 inductive Strategy where
   | ranked (plan : (T : TypeModel) → (M : @Model T w.frag) → Generation.GroundPlan M b.block)
+  | scheduled (level : Fin rs.length → Nat) (ok : Generation.Schedule.Grounded b.block level)
   | finite (assign : ∀ T δ, Generation.Finite.Assignments T δ b.block)
 
 structure Program where
@@ -82,12 +93,14 @@ variable {b} (p : Program b)
 def predicates (T : TypeModel) (M : @Model T w.frag) : @Model T (declarations b.sig) :=
   match p.strategy with
   | .ranked plan => (plan T M).model
+  | .scheduled level ok => Generation.Schedule.model M b.block (p.eqs T) level ok
   | .finite assign => Generation.Finite.model M (assign T) (p.eqs T)
 
 theorem predicates_eq (T : TypeModel) (M : @Model T w.frag) :
     p.predicates T M = (Compile.definitions b.block).model (Compile.model M) := by
   unfold predicates; cases p.strategy with
   | ranked plan => exact (plan T M).model_eq
+  | scheduled level ok => exact Generation.Schedule.model_eq M b.block b.all_conjunctive (p.eqs T) level ok
   | finite assign => exact Generation.Finite.model_eq M b.all_conjunctive (assign T) (p.eqs T)
 
 def runtime : @Model w.types (fragment b)
@@ -167,6 +180,7 @@ def chooseStrategy (eqs : ∀ T δ, Generation.EqualArgs T b.sig δ)
     (level : Fin rs.length → Nat) : Option (Strategy b) :=
   if ho : Generation.Ordered b.block level then
     some (.ranked fun T M => Generation.GroundPlan.ordered (M := M) (eqs T) level ho)
+  else if hs : Generation.Schedule.Grounded b.block level then some (.scheduled level hs)
   else if hf : Generation.Finite.Small b.block then
     some (.finite fun _ δ => Generation.Finite.assignments hf δ)
   else none
@@ -176,7 +190,7 @@ def compile (realize : Realizer w.types) (span : Surface.Span) (level : Fin rs.l
   let some eqs := Generation.argumentEq b.sig
     | Elaboration.reject span "cannot decide predicate argument equality"
   let some strategy := chooseStrategy b eqs level
-    | Elaboration.reject span "need covered decreasing calls or at most eight Boolean locals per rule"
+    | Elaboration.reject span "need decreasing scheduled calls or at most eight Boolean locals per rule"
   if ready : ModesReady b then
     let some checked := Totality.verify b w.runtime level (eqs w.types)
       | Elaboration.reject span "cannot prove mode termination or pure singleton success on all inputs"

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Generation.Predicate.Defs
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Thms
+public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Thms
 public import Silmaril.Logic.Lem.Indreln.Compile.Thms
 import Silmaril.Proofs.Logic.Lem.Indreln.Generation.Predicate
 
@@ -44,3 +44,15 @@ def ordered? (B : Block F σ) (level : Fin m → Nat := Fin.val) :
   else none
 
 end Silmaril.Logic.Lem.Indreln.Generation.GroundPlan
+
+namespace Silmaril.Logic.Lem.Indreln.Generation.Schedule
+
+open Core
+
+theorem model_eq {F : Fragment} {n m : Nat} {σ : Signature n m} {T : TypeModel}
+    (M : Model F) (B : Block F σ) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
+    (eqs : ∀ δ, EqualArgs T σ δ) (level : Fin m → Nat) (h : Grounded B level) :
+    model M B eqs level h = (Compile.definitions B).model (Compile.model M) :=
+  Proofs.model_eq M B hc eqs level h
+
+end Silmaril.Logic.Lem.Indreln.Generation.Schedule
