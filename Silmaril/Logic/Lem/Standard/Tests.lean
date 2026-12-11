@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
 import Silmaril.Logic.Lem.Library.Numbers.Fields.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
@@ -631,19 +631,10 @@ example : linkSources .hol _ (some fullPredicates) = .ok d :=
 private noncomputable def ref :=
   lem_export% d.development ["Check", "unsafe_structural_equality"] Library.Basic.Op.structural.scheme
 
-private def picked : Elaboration.Job → Bool
-  | .install s ⟨_, .spec ..⟩ p => decide (s.path = ["Basic_classes"] ∧ p = Library.Basic.structuralSite)
-  | _ => false
-
-private theorem law {t ss} (u : Linked t ss) (ok : u.development.files.jobs.any picked) :
-    Library.Basic.Op.structural.Realized u.development.world.frame := by
-  obtain ⟨⟨s, ⟨l, n⟩, p⟩ | _ | _, mem, hit⟩ := List.any_eq_true.mp ok <;> try cases hit
-  cases n <;> try cases hit
-  obtain ⟨scope, rfl⟩ := of_decide_eq_true hit; exact (u.structural mem scope).2
-
 example (f g : Nat → Bool) :
     ref.apply (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g = true ↔ f = g :=
-  (law d (by lem_rfl)).shallow ref (by lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
+  ((ToIsabelle.Basic.structural? d ["Check", "unsafe_structural_equality"]).get (by lem_rfl)).property.1.shallow
+    ref (by lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
 
 end Logical
 
