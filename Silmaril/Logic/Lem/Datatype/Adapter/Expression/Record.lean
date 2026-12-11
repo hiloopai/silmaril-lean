@@ -51,11 +51,11 @@ def assemble (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span
 
 def recordAt (p : Surface.Path) (ty : Ty ps.length) :
     Check {R : Record P w.types ps.length // R.branch.self = ty} := do
-  let some ⟨g, id⟩ := fieldKey ns p >>= P.field?
+  let some ⟨g, id⟩ := fieldKey ns p >>= P.lookupField C.types
     | reject p.root.span s!"unknown record field {repr (components p)}"
-  let some inst := g.val.schema.header.instance? id.index ty
+  let some inst := arguments? (g.law.head id.index) ty
     | reject p.root.span "field does not belong to this record type"
-  let some R := C.record g id.index inst.sizes inst.args
+  let some R := record (w := w) g id.index inst.sizes inst.args
     | reject p.root.span "expected record type"
   if h : R.branch.self = ty then return ⟨R, h⟩
   else reject p.root.span "incorrect record instance"

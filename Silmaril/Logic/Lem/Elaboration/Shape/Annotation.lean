@@ -22,10 +22,10 @@ def actual {ps} (e : Datatype.Source.Entry) (args : List (Arg (rigidProfile ps))
     (i : Fin e.params.types.length) : Ty ps.length :=
   ((Arg.types args).get (i.cast ok.types.symm)).erase Fin.elim0
 
-/-- The intrinsic applications take precedence over the namespace. -/
+/-- Only bool and list remain reserved. A visible nat can have a profile. -/
 def tableType (p : Surface.Path) (ts : List Surface.Ty) : Bool :=
   match ts with
-  | [] => components p != ["bool"] && components p != ["nat"]
+  | [] => components p != ["bool"]
   | [_] => components p != ["list"]
   | _ => true
 

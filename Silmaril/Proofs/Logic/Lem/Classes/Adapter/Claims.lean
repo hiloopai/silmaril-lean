@@ -1,0 +1,184 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Defs
+public import Silmaril.Logic.Lem.Elaboration.Code.Check
+
+public section
+namespace Silmaril.Logic.Lem.Classes.Adapter.Proofs
+open Core
+open Elaboration (inputCtx inputNames validInputs)
+
+variable {F : Fragment} {n : Nat}
+
+theorem slot {ls : List String} (Γ : Ctx n ls.length) (extra : List (String × Ty n))
+    (x : String) (a : Ty n) (distinct : (inputNames extra ls).Nodup) (member : (x, a) ∈ extra) :
+    ∃ i, (inputNames extra ls).finIdxOf? x = some i ∧ inputCtx Γ extra i = a := by
+  induction extra with
+  | nil => simp at member
+  | cons b rest ih =>
+    obtain ⟨y, t⟩ := b
+    change (y :: inputNames rest ls).Nodup at distinct
+    rcases List.mem_cons.mp member with same | later
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
+      refine ⟨⟨0, by simp [inputNames]⟩, ?_, rfl⟩
+      simp [inputNames]
+    · obtain ⟨i, hi, ht⟩ := ih (List.nodup_cons.mp distinct).2 later
+      have ne : y ≠ x := by
+        rintro rfl
+        exact (List.nodup_cons.mp distinct).1
+          (List.mem_append_left ls (List.mem_map.mpr ⟨_, later, rfl⟩))
+      refine ⟨i.succ, ?_, ht⟩
+      change (y :: inputNames rest ls).finIdxOf? x = some i.succ
+      simp [List.finIdxOf?_cons, ne, hi]
+
+theorem realized {rs : List (Entry F)} {q : Qualified} {σ : Fin q.plain.arity → Ty n}
+    {xs extra : List (String × Ty n)} (h : ClaimLeaves rs q σ xs)
+    {ls : List String} (Γ : Ctx n ls.length) (valid : validInputs extra ls) (covers : xs ⊆ extra)
+    (i : Fin q.needs.length) :
+    ∃ e : Evidence F (q.goals σ i), ∃ t, Selected rs e ∧
+      Builds (dictionaries (inputNames extra ls) (inputCtx Γ extra)).env e t := by
+  obtain ⟨es, selected, rfl⟩ := h
+  let b := dictionaries (inputNames extra ls) (inputCtx Γ extra)
+  have ok : ((es i).build b.env).isSome := (Evidence.build_isSome _ _).mpr (by
+    intro p hp
+    have mem : p ∈ (List.ofFn (fun j => (es j).requirements)).flatten :=
+      List.mem_flatten.mpr ⟨_, List.mem_ofFn.mpr ⟨i, rfl⟩, hp⟩
+    have dist := of_decide_eq_true (Bool.and_eq_true_iff.mp valid).2
+    obtain ⟨j, hj, he⟩ := slot Γ extra (dictionaryName p) p.goal.dict dist
+      (covers (List.mem_map.mpr ⟨p, mem, rfl⟩))
+    simp [Bindings.env, b, dictionaries, hj, he])
+  obtain ⟨t, ht⟩ := Option.isSome_iff_exists.mp ok
+  exact ⟨_, t, (selected i).2, Evidence.build_iff.mp ht⟩
+
+theorem checked_inputs (fuel : Nat) (w : Elaboration.World) (hook : Elaboration.GroupExpressionHook w)
+    (ns : Elaboration.Namespace) (k : Surface.ClaimKind) (e : Surface.Expr)
+    {t : Elaboration.ClaimBody w ns e.val} (h : Elaboration.checkClaimKeys fuel w hook ns k e = .ok t) :
+    t.usesInputs := by
+  unfold Elaboration.checkClaimKeys at h
+  cases he : Elaboration.closeClaimKeys fuel w hook ns k e with
+  | error err => rw [he] at h; cases h
+  | ok t' =>
+    rw [he] at h
+    change (if t'.usesInputs then Except.ok t' else Elaboration.reject _ _) = .ok t at h
+    by_cases valid : t'.usesInputs
+    · simp [valid] at h
+      subst t
+      exact valid
+    · simp [valid, Elaboration.reject] at h
+
+open Elaboration (claimSymbols Comparison)
+theorem operands {w ns ls e} (c : Comparison w ns ls e) :
+    ∃ r x y, c.matrix = .app (.app (.global r) x) y ∧ r.sym.2.isSome ∧
+      r.type = c.carrier.arr (c.carrier.arr .bool) ∧
+      HasType claimSymbols c.domains.ctx x c.carrier ∧ HasType claimSymbols c.domains.ctx y c.carrier := by
+  obtain ⟨r, x, y, eq, op, ty⟩ := c.operator
+  refine ⟨r, x, y, eq, op, ty, ?_⟩
+  have ht := c.typed
+  rw [eq] at ht
+  cases ht with
+  | app hf hy =>
+    cases hf with
+    | app hr hx =>
+      have same := (hr.unique (.global r)).trans ty
+      obtain ⟨ex, ey, _⟩ := (by simpa only [Ty.arr.injEq] using same)
+      exact ⟨ex ▸ hx, ey ▸ hy⟩
+
+theorem offered {f info k s} {p : Σ a, Elaboration.ClaimInputs a} (h : claimOffer f info k s = some p)
+    {σ : Fin p.1.arity → Ty n} {xs} (ok : p.2 σ = some xs) :
+    AdmissibleInputs f info k s p.1 σ xs := by
+  unfold claimOffer at h
+  split at h
+  · rename_i u hu
+    cases Option.some.inj h
+    exact ⟨u.present, u.sig.needs, u.table, u.frozen, u.installed, u.admissible ok⟩
+  · split at h
+    · cases Option.some.inj h
+      cases ok
+    · cases h
+
+theorem uniqueLeaves {rs : List (Entry F)} {q : Qualified} {σ : Fin q.plain.arity → Ty n}
+    {xs ys} (hx : ClaimLeaves rs q σ xs) (hy : ClaimLeaves rs q σ ys) : xs = ys := by
+  obtain ⟨es, he, rfl⟩ := hx
+  obtain ⟨fs, hf, rfl⟩ := hy
+  rw [show es = fs from funext fun i => (he i).2.unique (hf i).2]
+
+open Elaboration (pairLetType pairLetHint pairLetInputs inputProposals Inspects)
+variable {d : Nat}
+
+theorem pairLetHint_iff (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
+    (body : Inference.Expr claimSymbols (d + 2)) (c : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, Inference.forget l = pairLetHint rhs body ∧
+      HasType claimSymbols Γ l c ∧ inputProposals l = some xs) ↔
+    (∃ a b x t us vs, TupleShape.clear (.prod a b) ∧
+      Inference.forget x = rhs ∧ HasType claimSymbols Γ x (.prod a b) ∧
+      Inference.forget t = body ∧ HasType claimSymbols ((Γ.push a).push b) t c ∧
+      inputProposals x = some us ∧ inputProposals t = some vs ∧ xs = us ++ vs) := by
+  constructor
+  · rintro ⟨l, hf, ht, hp⟩
+    cases l <;> simp only [Inference.forget, pairLetHint, reduceCtorEq] at hf
+    rename_i f z
+    obtain ⟨hp1, hz⟩ := Inference.Expr.app.inj hf
+    clear hf
+    cases f <;> simp only [Inference.forget, reduceCtorEq] at hp1
+    rename_i p x
+    obtain ⟨hf, hx⟩ := Inference.Expr.app.inj hp1
+    clear hp1
+    cases p <;> simp only [Inference.forget, reduceCtorEq] at hf
+    rename_i r
+    cases z <;> simp only [Inference.forget, reduceCtorEq] at hz
+    rename_i a t
+    have he := Inference.Expr.lam.inj hz
+    cases t <;> simp only [Inference.forget, reduceCtorEq] at he
+    rename_i b t
+    obtain ⟨s, sym, σ⟩ := r
+    cases hf
+    cases ht with
+    | app first body =>
+      cases first with
+      | app op val =>
+        have shape := op.unique (.global _)
+        obtain ⟨v, h⟩ := Ty.arr.inj shape
+        obtain ⟨f, ret⟩ := Ty.arr.inj h
+        rw [v] at val
+        rw [f] at body
+        cases body with
+        | lam body =>
+          cases body with
+          | lam body =>
+            obtain ⟨us, hu, vs, hv, eq⟩ :
+                ∃ us, inputProposals x = some us ∧ ∃ vs, inputProposals t = some vs ∧
+                  TupleShape.clear (.prod (σ 0) (σ 1)) ∧ xs = us ++ vs := by
+              cases hu : inputProposals x <;> cases hv : inputProposals t <;>
+                by_cases ok : TupleShape.clear (.prod (σ 0) (σ 1)) <;>
+                simp [inputProposals, pairLetInputs, hu, hv, ok] at hp
+              exact ⟨_, rfl, _, rfl, ok, hp.symm⟩
+            exact ⟨_, _, x, t, us, vs, eq.1, hx, val, Inference.Expr.lam.inj he,
+              ret.symm ▸ body, hu, hv, eq.2⟩
+  · rintro ⟨a, b, x, t, us, vs, clear, hx, tx, ht, tt, hu, hv, rfl⟩
+    let r : Ref claimSymbols n :=
+      ⟨pairLetType, ([], some @pairLetInputs), fun i => if i.val = 0 then a else if i.val = 1 then b else c⟩
+    refine ⟨.app (.app (.global r) x) (.lam a (.lam b t)), ?_, .app (.app (.global r) tx) (.lam (.lam tt)), ?_⟩
+    · simp only [Inference.forget, pairLetHint, hx, ht, r]
+    · simp [inputProposals, pairLetInputs, r, clear, hu, hv]
+
+theorem inspected_argument (Γ : Ctx n d) {m k a} (h : @Inspects n d m k a)
+    (ht : HasType claimSymbols Γ m .bool) :
+    ∃ (ops : List (Ref claimSymbols n)) (f : Linked claimSymbols n d) (r : Ref claimSymbols n),
+      m = ops.foldr (fun op t => .app (.global op) t) (.app f (.global r)) ∧
+      (∀ op ∈ ops, op.type = .arr .bool .bool) ∧ HasType claimSymbols Γ f (.arr a .bool) ∧
+      r.sym.1 = k ∧ k ≠ [] ∧ r.sym.2.isSome ∧ r.type = a := by
+  induction h with
+  | arg f r hn hp =>
+    cases ht with
+    | app hf hr =>
+      have ha := hr.unique (.global r)
+      rw [ha] at hf
+      exact ⟨[], f, r, rfl, by simp, hf, rfl, hn, hp, rfl⟩
+  | outer op ho _ ih =>
+    cases ht with
+    | app hf hx =>
+      have hb := (Ty.arr.inj ((hf.unique (.global op)).trans ho)).1
+      obtain ⟨ops, f, r, he, hs, hr⟩ := ih (hb ▸ hx)
+      exact ⟨op :: ops, f, r, by rw [List.foldr_cons, he], by simpa using And.intro ho hs, hr⟩
+
+end Silmaril.Logic.Lem.Classes.Adapter.Proofs

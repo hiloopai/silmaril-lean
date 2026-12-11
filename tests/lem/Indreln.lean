@@ -1,9 +1,11 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Standard.Thms
+import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
 import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Thms
 meta import Silmaril.Logic.Lem.Standard.Defs
+meta import tests.lem.standard.Logical
 meta import Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
 meta import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Defs
 
@@ -39,23 +41,61 @@ private def arithmeticShape (f : Surface.File) : Bool :=
     ms.map (·.name.val) == ["mul0","mulN"]
   | _ => false
 
-private def diagnostic (t : Surface.Target) (sources : Elaboration.Sources) (expected : String) : IO Unit :=
-  match Standard.linkSources t sources with
-  | .ok _ => throw (IO.userError "unexpected link success, revisit the documented boundary")
-  | .error e =>
-    unless e.span.start.file == "indreln2.lem" && e.message.contains expected do
-      throw (IO.userError (toString e))
+private def installed (t : Surface.Target) : Elaboration.Job → Option (List String)
+  | .install s ⟨_, .relations ts rs _⟩ p =>
+    if s.path == ["Indreln2"] && Elaboration.selected t ts && !Source.generates rs then some p.values
+    else none
+  | _ => none
+
+-- Build certificates at the original active occurrences without forcing a predicate.
+private def certificates {t ss} (d : Standard.Linked t ss) :
+    Option (PLift (∃ a m : Surface.Relation, ∃ as ms,
+      a.name.val = "add" ∧ m.name.val = "mul" ∧
+      Source.Adapter.Realized d.development.world ["Indreln2"] [a] as ∧
+      Source.Adapter.Realized d.development.world ["Indreln2"] [m] ms)) :=
+  match fs : d.source.inputs.head? with
+  | none => none
+  | some f =>
+    match ds : f.decls with
+    | [_, _, ⟨_, .relations ts [a] as⟩, ⟨_, .relations us [m] ms⟩] =>
+      if h : Elaboration.moduleName f = some "Indreln2" ∧
+          a.name.val = "add" ∧ m.name.val = "mul" ∧ Elaboration.selected t ts ∧ Elaboration.selected t us then
+        have mem : f ∈ d.source.inputs := List.mem_of_head? fs
+        some ⟨a, m, as, ms, h.2.1, h.2.2.1,
+          d.relations ⟨f, mem, _, h.1, by rw [ds]; exact .tail (.tail .head)⟩ h.2.2.2.1,
+          d.relations ⟨f, mem, _, h.1, by rw [ds]; exact .tail (.tail (.tail .head))⟩ h.2.2.2.2⟩
+      else none
+    | _ => none
+
+private def predicates (t : Surface.Target) (source bool : String) : IO Unit := do
+  let sources (text : String) := [("indreln2.lem", text),
+    ("pervasives_extra.lem", "include import Bool"), ("bool.lem", bool)]
+  match Standard.linkSources t (sources source) (profile := Tests.Standard.mathematical t) with
+  | .error e => throw (IO.userError (toString e))
+  | .ok d =>
+    let peano := Source.Adapter.named ["Indreln2"] "nat" (n := 0)
+    let ternary : Core.Scheme := ⟨0, .arr peano (.arr peano (.arr peano .bool))⟩
+    let scheme x := (d.development.world.lookup ["Indreln2", x]).map Sigma.fst
+    unless (certificates d).isSome &&
+        d.development.files.jobs.filterMap (installed t) == [["add"], ["mul"]] &&
+        scheme "add" == some ternary && scheme "mul" == some ternary do
+      throw (IO.userError "expected two active predicate installations at the nominal type")
+  let requested := source.replace "[add : nat -> nat -> nat -> bool]"
+    "[add : nat -> nat -> nat -> bool; rows : input -> input -> output -> list]"
+  for (text, profile) in [(source, {}), (requested, Tests.Standard.mathematical t)] do
+    match Standard.linkSources t (sources text) (profile := profile) with
+    | .ok _ => throw (IO.userError "unexpected executable nominal program")
+    | .error e =>
+      unless e.span.start.file == "indreln2.lem" && e.message.contains "cannot decide predicate argument equality" do
+        throw (IO.userError (toString e))
 
 public def main (args : List String) : IO Unit := do
-  let dir :: libs := args | throw (IO.userError "expected work directory and library files")
+  let [dir, boolPath] := args | throw (IO.userError "expected work directory and bool.lem")
   let source ← IO.FS.readFile (dir ++ "/indreln2.lem")
   unless (Surface.parseFileNamed "indreln2.lem" source).toOption.any arithmeticShape do
     throw (IO.userError "expected the two original predicate-only groups")
-  let library ← libs.mapM fun (p : String) => do pure (p, ← IO.FS.readFile p)
-  for t in [Surface.Target.hol, .isabelle] do
-    diagnostic t (("indreln2.lem", source) :: library) "conflicting datatype publication"
-    diagnostic t [("indreln2.lem", (source.replace "nat" "peano").replace "open import Pervasives_extra" "")]
-      "cannot decide predicate argument equality"
+  let bool ← IO.FS.readFile boolPath
+  for t in [Surface.Target.hol, .isabelle] do predicates t source bool
   let join := Source.Adapter.Schedule.Tests.group.replace "; first : input -> output -> option" ""
   let mut plain := join
   for (w,c) in [("PW","pcheck"), ("CW","ccheck"), ("JW","jcheck")] do

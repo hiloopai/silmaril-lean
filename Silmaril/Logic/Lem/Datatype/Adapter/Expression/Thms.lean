@@ -30,7 +30,7 @@ theorem Input.eval_emit (x : Input R ns fs base j) :
 
 theorem Inputs.observe (xs : Inputs R ns fs base) (j : R.branch.Slot) :
     R.branch.project δ ((xs.emit f).eval M δ ρ) j = (xs.slots j).meaning M δ ρ := by
-  rw [emit, Term.eval_apps, Branch.introduction, Branch.project_build, Input.eval_emit]
+  rw [emit, Term.eval_apps, Focus.introduction, Focus.project_build, Input.eval_emit]
 
 /-- The field equations determine a unique value, including on partial updates. -/
 theorem Inputs.unique (xs : Inputs R ns fs base) (v : Val δ R.branch.self)

@@ -17,6 +17,11 @@ variable {H : Header}
 abbrev Header.values (I : TypeModel) (ν : Sizes H.lengths) (δ : TyEnv H.params)
     (a : H.Atom) := @Val _ I δ (a.val.erase ν)
 
+/-- Install a finite family of meanings computed over the same base. -/
+@[instance_reducible] def bindHeads {k} (I : TypeModel) (cs : Fin k → TypeCtor)
+    (meaning : ∀ i, (cs i).Meaning) : TypeModel :=
+  (List.finRange k).foldr (fun i J => J.bind (cs i) (meaning i)) I
+
 namespace Group
 variable {G : Group H}
 
@@ -26,8 +31,7 @@ def Checked.meaning (ok : G.Checked) (I : TypeModel) (i : H.Index) : (H.head i).
 
 /-- All carriers are built over the same input table, independently of installation order. -/
 @[instance_reducible] def Checked.install (ok : G.Checked) (I : TypeModel) : TypeModel :=
-  (List.finRange H.names.length).foldr
-    (fun i J => J.bind (H.head i) (ok.meaning I i)) I
+  bindHeads I H.head (ok.meaning I)
 
 def Realizes (G : Group H) (I : TypeModel) : Prop :=
   ∀ ν δ i, @Val _ I δ (H.self ν i) = G.Tree (H.values I ν δ) (.member i)

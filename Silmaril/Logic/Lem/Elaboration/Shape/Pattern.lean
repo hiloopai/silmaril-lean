@@ -1,0 +1,195 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+
+/-! # Source keys for the binders of an original Lem pattern -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration.Shape
+open Core (Ty Ctx)
+
+/-- A missing scheme key can be recovered only when the entire
+unspecialized scheme has unique grouping. -/
+def originalScheme (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Scheme s) :=
+  ns.schemeKey k s <|> recover s.body
+
+/-- The immediate components of a source tuple key. -/
+def parts {n} : Ty n → Option (List (Ty n))
+  | .prod a b => some [a, b]
+  | .named c _ ts => if TupleShape.tagged c then some (List.ofFn ts) else none
+  | _ => none
+
+/-- A legacy recursive hook may add locals. Preserve a key only for
+an unchanged trailing environment and recheck each requested carrier.
+New locals never inherit the key of a shadowed spelling. -/
+def Locals.forward {n} {ls : List String} {Γ : Ctx n ls.length} (δ : Locals Γ)
+    (names : List String) (ctx : Ctx n names.length) : Locals ctx := fun i => do
+  let extra := names.length - ls.length
+  guard (extra ≤ i.val && names.drop extra == ls)
+  if ok : i.val - extra < ls.length then
+    let j : Fin ls.length := ⟨i.val - extra, ok⟩
+    let k ← δ j
+    if h : Γ j = ctx i then return ⟨k.val, k.property.1, k.property.2.trans h⟩ else none
+  else none
+
+open Surface in
+/-- Include every potential binder, even a bare nullary constructor. -/
+def patternNames (src : Surface.Pattern) : List String :=
+  match src with
+  | ⟨_, .wild⟩ | ⟨_, .lit _⟩ => []
+  | ⟨_, .add x _⟩ => [x.val]
+  | ⟨_, .app p []⟩ => [p.root.val]
+  | ⟨_, .alias p x⟩ => x.val :: patternNames p
+  | ⟨_, .typed p _⟩ | ⟨_, .paren p⟩ => patternNames p
+  | ⟨_, .cons p q⟩ => patternNames p ++ patternNames q
+  | ⟨_, .app _ ps⟩ | ⟨_, .tuple ps⟩ | ⟨_, .list ps⟩
+  | ⟨_, .vector ps⟩ | ⟨_, .vectorConcat ps⟩ => ps.flatMap patternNames
+  | ⟨_, .record fs⟩ => fs.flatMap fun f => patternNames f.2
+termination_by sizeOf src
+decreasing_by
+  all_goals first
+    | decreasing_tactic
+    | have := List.sizeOf_lt_of_mem ‹f ∈ fs›; cases f; simp_all; omega
+
+end Silmaril.Logic.Lem.Elaboration.Shape
+
+namespace Silmaril.Logic.Lem.Pattern.Linker.Keys
+
+open Core (Ty Ctx)
+open Elaboration
+
+variable {n : Nat}
+
+/-- Consume exactly one arrow per written parameter or constructor
+argument. A product-valued domain keeps its own grouping. -/
+def arrows {n : Nat} : Nat → Ty n → Option (List (Ty n) × Ty n)
+  | 0, b => some ([], b)
+  | k+1, .arr a b => (arrows k b).map fun (xs, r) => (a :: xs, r)
+  | _, _ => none
+
+/-- The canonical constructor and its installed scheme agree on one
+specialization at every occurrence of each type parameter. -/
+def Domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n)
+    (ds : List (Ty n)) : Prop :=
+  ∃ k entry f, ns.constructorAt (components p) = some k ∧ w.lookup k = some entry ∧
+    Shape.originalScheme ns k entry.1 = some f ∧ ∃ τ : Fin entry.1.arity → Ty n,
+      (∀ i, TupleShape.Valid (τ i)) ∧ f.val.subst τ = ds.foldr Ty.arr out
+
+/-- Read the scheme backwards. All parameters must be visible in the
+result. Recheck the entire curried type in the language of source keys. -/
+def domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n) (count : Nat) :
+    Option {ds // ds.length = count ∧ Domains w ns p out ds} :=
+  match hk : ns.constructorAt (components p) with
+  | none => none
+  | some k =>
+    match he : w.lookup k with
+    | none => none
+    | some entry =>
+      match hf : Shape.originalScheme ns k entry.1 with
+      | none => none
+      | some f => do
+        let (ds, b) ← arrows count f.val
+        let τ ← (arguments ⟨entry.1.arity, b⟩ out p.root.span).toOption
+        let ts := ds.map (Ty.subst τ.val)
+        if ok : ts.length = count ∧
+            (∀ i, TupleShape.Valid (τ.val i)) ∧ f.val.subst τ.val = ts.foldr Ty.arr out then
+          return ⟨ts, ok.1, k, entry, f, hk, he, hf, τ.val, ok.2⟩
+        else none
+
+def element : Option (Ty n) → Option (Ty n)
+  | some (.list a) => some a
+  | _ => none
+
+/-- A path through one original pattern. Tuple positions count source
+components. The tail of a cons has the grouping of the entire list. -/
+inductive Projects (w : World) (ns : Namespace) (ps : List String) :
+    Surface.Pattern → Option (Ty ps.length) → String → Ty ps.length → Prop where
+  | name {s x k} : Projects w ns ps ⟨s, .app ⟨x, []⟩ []⟩ (some k) x.val k
+  | argument {s path q qs a ts x k} (i : Fin (q :: qs).length) :
+      ts.length = (q :: qs).length → Domains w ns path a ts →
+      Projects w ns ps ((q :: qs).get i) ts[i.val]? x k →
+      Projects w ns ps ⟨s, .app path (q :: qs)⟩ (some a) x k
+  | alias {s p x k} : Projects w ns ps ⟨s, .alias p x⟩ (some k) x.val k
+  | inner {s p x g y k} : Projects w ns ps p g y k → Projects w ns ps ⟨s, .alias p x⟩ g y k
+  | paren {s p g y k} : Projects w ns ps p g y k → Projects w ns ps ⟨s, .paren p⟩ g y k
+  | typed {s p t g y k} : Projects w ns ps p g y k → Projects w ns ps ⟨s, .typed p t⟩ g y k
+  | written {s p t u y k} : Shape.TypeOf ns ps t.val u →
+      Projects w ns ps p (some u) y k → Projects w ns ps ⟨s, .typed p t⟩ none y k
+  | tuple {s qs g y k} (i : Fin qs.length) :
+      (∀ xs ∈ g.bind Shape.parts, xs.length = qs.length) →
+      Projects w ns ps (qs.get i) ((g.bind Shape.parts).bind (·[i.val]?)) y k →
+      Projects w ns ps ⟨s, .tuple qs⟩ g y k
+  | item {s qs g y k} (i : Fin qs.length) :
+      Projects w ns ps (qs.get i) (element g) y k → Projects w ns ps ⟨s, .list qs⟩ g y k
+  | head {s p q g y k} : Projects w ns ps p (element g) y k → Projects w ns ps ⟨s, .cons p q⟩ g y k
+  | tail {s p q g y k} : Projects w ns ps q g y k → Projects w ns ps ⟨s, .cons p q⟩ g y k
+
+variable {w : World} {ns : Namespace} {ps : List String} {p : Surface.Pattern} {g : Option (Ty ps.length)}
+
+abbrev Hints (w : World) (ns : Namespace) (ps : List String) (p : Surface.Pattern) (g : Option (Ty ps.length)) :=
+  (x : String) → Option {k // Projects w ns ps p g x k}
+
+def Hints.lift {q h} (ks : Hints w ns ps p g)
+    (up : ∀ {x k}, Projects w ns ps p g x k → Projects w ns ps q h x k) : Hints w ns ps q h :=
+  fun x => (ks x).map fun k => ⟨k.val, up k.property⟩
+
+/-- Extract grouping before lowering erases it. Each returned key has a
+source path. Unknown grouping supplies no key for a whole value. -/
+def read (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Name → Bool) :
+    Nat → (p : Surface.Pattern) → (g : Option (Ty ps.length)) → Check (Hints w ns ps p g)
+  | 0, p, _ => reject p.span "pattern key depth exhausted"
+  | fuel+1, ⟨s, node⟩, g =>
+    let go := read w ns ps isBinder fuel
+    match node, g with
+    | .app ⟨x, []⟩ [], some k =>
+      return fun y => if h : x.val = y ∧ isBinder x then some ⟨k, h.1 ▸ .name⟩ else none
+    | .app path (q :: qs), some k => do
+      if TupleShape.clear (TupleShape.lower k) then return fun _ => none
+      let some ts := domains w ns path k (q :: qs).length
+        | reject s "unknown source grouping for constructor arguments"
+      let ks ← gather fun i : Fin (q :: qs).length => go ((q :: qs).get i) ts.val[i.val]?
+      return fun x => (List.finRange (q :: qs).length).findSome? fun i =>
+        (ks i).lift (.argument i ts.property.1 ts.property.2) x
+    | .alias p x, some k => do
+      let sub ← go p (some k)
+      return fun y => if h : x.val = y then some ⟨k, h ▸ .alias⟩ else sub.lift .inner y
+    | .alias p _, none => return (← go p none).lift .inner
+    | .paren p, g => return (← go p g).lift .paren
+    | .typed p ty, some k => do
+      if let some written := Shape.typeKeys ns ps (ty.span.stop.offset + 1) ty then
+        if written.val ≠ k then reject s "conflicting tuple grouping on pattern annotation"
+      return (← go p (some k)).lift .typed
+    | .typed p ty, none => do
+      match Shape.typeKeys ns ps (ty.span.stop.offset + 1) ty with
+      | none => return (← go p none).lift .typed
+      | some w => return (← go p (some w.val)).lift (.written w.property)
+    | .tuple qs, g => do
+      let parts := g.bind Shape.parts
+      if ok : ∀ xs ∈ parts, xs.length = qs.length then
+        let ks ← gather fun i : Fin qs.length => go (qs.get i) (parts.bind (·[i.val]?))
+        return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.tuple i ok) x
+      else reject s "conflicting tuple grouping on pattern input"
+    | .list qs, g => do
+      let ks ← gather fun i : Fin qs.length => go (qs.get i) (element g)
+      return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.item i) x
+    | .cons p q, g => do
+      let h ← go p (element g)
+      let t ← go q g
+      return fun x => t.lift .tail x <|> h.lift .head x
+    | _, _ => return fun _ => none
+
+variable {ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- Only new slots receive projected keys. Check the actual carrier of
+each slot and reuse the linker's suffix and shadowing discipline. -/
+def Hints.at (ks : Hints w ns ps p g) (x : String) (a : Ty ps.length) :
+    Option {k : TupleShape.Key a // Projects w ns ps p g x k.val} := do
+  let v ← ks x
+  Shape.pack a v.val v.property
+
+def Hints.extend (ks : Hints w ns ps p g) (δ : Shape.Locals Γ)
+    (xs : List String) (ctx : Ctx ps.length xs.length) : Shape.Locals ctx := fun i =>
+  if i.val < xs.length - ls.length then (ks.at (xs.get i) (ctx i)).map Subtype.val
+  else δ.forward (ls := ls) xs ctx i
+
+end Silmaril.Logic.Lem.Pattern.Linker.Keys

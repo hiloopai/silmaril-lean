@@ -53,7 +53,7 @@ theorem ctorFamily_symbol (ν : Sizes H.lengths) (ok : Numeric.Satisfies (G.ctor
     HEq ((G.ctorFamily i c).symbol ν ok) (Sym.op (G := G) ν i c .ctor) :=
   eqRec_heq (φ := fun a => G.Sym ⟨H.params, a⟩) (G.erase_ctorScheme i c ν).symm (Sym.op ν i c .ctor)
 
-private theorem model_congr {n} {D : TypeModel} {F : Fragment} (M : @Model D F) (δ : TyEnv n)
+theorem model_congr {n} {D : TypeModel} {F : Fragment} (M : @Model D F) (δ : TyEnv n)
     {a b : Ty n} (e : a = b) {u : F.Const ⟨n, a⟩} {v : F.Const ⟨n, b⟩} (eq : HEq u v) :
     HEq (M _ u δ) (M _ v δ) := by cases e; cases eq; rfl
 

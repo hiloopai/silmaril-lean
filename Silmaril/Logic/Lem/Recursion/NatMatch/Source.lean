@@ -14,8 +14,25 @@ open Elaboration (Scope World DeclPremise Publication)
 
 abbrev Row := Surface.Pattern × Surface.Expr
 
-def literal : Surface.Pattern → Option Nat
+/-- Only the builtin type constructor nat authorizes a wrapped
+literal or parameter here. The original syntax remains in the split. -/
+def isNat (ns : Elaboration.Namespace) : Surface.TypeNode → Bool
+  | .app p [] => decide (Elaboration.BuiltinNat ns p)
+  | _ => false
+
+theorem isNat_sound {t ns} (h : isNat ns t) (ps : List String) :
+    Elaboration.TypeIn ns ps t .nat := by
+  unfold isNat at h
+  split at h <;> first | exact .nat (of_decide_eq_true h) | contradiction
+
+def parameter (ns : Elaboration.Namespace) : Surface.ExprNode → Option Surface.Name
+  | .ident ⟨x, []⟩ => some x
+  | .typed ⟨_, .ident ⟨x, []⟩⟩ t => if isNat ns t.val then some x else none
+  | _ => none
+
+def literal (ns : Elaboration.Namespace) : Surface.Pattern → Option Nat
   | ⟨_, .lit (.num _ j)⟩ => some j
+  | ⟨_, .typed ⟨_, .lit (.num _ j)⟩ t⟩ => if isNat ns t.val then some j else none
   | _ => none
 
 def offset : Surface.Pattern → Option (String × Nat)
@@ -31,12 +48,12 @@ structure Split (s : Scope) (b : Source.Binding) (k : Kind) where
   pred : String
   head : ∃ f, b.head = .function f args
   shape : ∃ e x, b.body.val = .cases (some e) (List.ofFn base ++ [step]) ∧
-    e.val = .ident ⟨x, []⟩ ∧ args[k.index]?.bind Spine.binder = some x.val
+    parameter s.visible e.val = some x ∧ args[k.index]?.bind Spine.binder = some x.val
   arity : args.length = k.arity
   simple : ∀ p ∈ args, (Spine.binder p).isSome
   distinct : (Source.name b :: pred :: args.filterMap Spine.binder).Nodup
   binders : ∀ x ∈ pred :: args.filterMap Spine.binder, s.visible.constructorAt [x] = none
-  literals : ∀ i, literal (base i).1 = some i.val
+  literals : ∀ i, literal s.visible (base i).1 = some i.val
   offsetEq : offset step.1 = some (pred, k.offset)
 
 variable {w : World} {s : Scope} {b : Source.Binding} {k : Kind}

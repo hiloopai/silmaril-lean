@@ -231,6 +231,18 @@ generalization, rigid annotation parameters or a rechecked proposal. Principalit
 the fixed identities and binder structure. It does not assert uniqueness
 among interpretations of overloaded syntax.
 
+The [specialization theorems][instances] take a `Principal` witness and
+a resolution of the same source in the same world and scope.
+`Principal.check_instance` recovers the instantiated body at **every**
+substitution, and `Principal.instance_value` equates any such
+reconstruction with the polymorphic value at the substituted carriers.
+For a resolved class view, `Principal.qualified_check` reduces checking
+at a chosen constraint prefix to dictionary insertion into that
+specialized body. Both operations may fail. `Principal.qualified_iff`
+additionally needs the backend to decide search at that specialization.
+It characterizes success by validity and the ordered translation relation.
+It gives no minimality or uniqueness guarantee for the constraint prefix.
+
 Annotations, reserved names and specialized forms interrupt joint inference.
 The bidirectional checker retains annotations, checks complete instances
 by substitution into the entire scheme and can infer smaller subtrees.
@@ -261,8 +273,7 @@ for forms such as the unsigned constructor matches in
 [`maybeCompare`][maybe-compare] and [`either_setElemCompare`][either-compare].
 The linker calls it only when resolution declines an unsigned definition
 with no type annotations anywhere in its body. The hook sees the preceding
-world and frozen namespace. `none` lets the next hook try. If all decline,
-monomorphic synthesis applies.
+world and frozen namespace. `none` lets the next hook try.
 
 The first `some scheme` commits to [`checkProposal`][body-check]. It
 allocates distinct rigid names, checks that every slot occurs in the
@@ -274,6 +285,19 @@ substitution for a given instance. There is no promise of principality
 or completeness. The [adapter tests][adapters] instantiate a Boolean
 match at two types across imports and reject a bad branch, an unbound name
 and a scheme with an unused slot.
+
+If all proposals decline, [`registeredDefinition`][body-check] tries
+the registered schemes of reserved occurrences, including imported
+inline definitions. `Resolved.of_signatures` preserves lexical binding
+and every canonical symbol. A polymorphic solution supplies only the
+type for rechecking the **original** RHS with the active hooks. The
+result carries a principal witness for the resolved tree and separate
+`Proposed` evidence for the executable, which may expand an inline.
+It does not identify these two terms. A failed recheck ends the job.
+Without a polymorphic solution the checker falls back to monomorphic
+synthesis. Within a local let, `localHint` can use constraints from the
+continuation and the expected result to check the RHS at one fixed type,
+consistent with the [pinned scope rule][local-scope].
 
 The [type grammar][tuple-grammar] groups prefix application before
 products and products before right-associative arrows. For example,
@@ -618,10 +642,18 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **35 assertion values
-across 12 developments**, including false results, and checks **40 matching
+It compiles Lem's generated OCaml and compares **41 assertion values
+across 13 developments**, including false results, and checks **43 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
+
+The [instance client](../../../tests/lem/Instances.lean) uses `const`
+from [Function][function], the class and unsigned `f` from [classes.lem][cls-src],
+and tests 8, 9 and 35 from [basic_exprs.lem][expr-src]. It checks seven
+scheme arities and six assertions on each target. An incompatible local
+use, self-application and an unbound name must fail in the client.
+The [parsed kernel examples][instance-ex] use arbitrary pointed carriers
+and an arbitrary method supplied through a dictionary.
 
 The [pattern replay](../../../tests/lem/patterns.sh) checks all three
 branches of `genericCompare` on different argument types and runs
@@ -641,6 +673,11 @@ stops at an active directive on all 30 HOL library closures.
 
 [implicit]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Defs.lean
 [infer-laws]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Thms.lean
+[instances]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Instances/Thms.lean
+[instance-ex]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Instances/Examples.lean
+[local-scope]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1673-L1711
+[cls-src]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes.lem
+[expr-src]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem
 [world]: ../../../Silmaril/Logic/Lem/Elaboration/World/Defs.lean
 [runtime]: ../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean
 [hooks]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Defs.lean

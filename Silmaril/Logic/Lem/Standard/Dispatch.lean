@@ -252,18 +252,18 @@ def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
 def Prepared.basicRules (p : Prepared t) :=
   { Library.Basic.rules t with basis := predicateBasis p.predicates? }
 
-def structuralRules (t : Surface.Target) :=
-  (Library.Structural.rules t).union (Library.Structural.Description.rules t) rfl
+def structuralRules (t : Surface.Target) (plan : Option Datatype.Adapter.Prepared := none) :=
+  (Library.Structural.rules t).union (Library.Structural.Description.rulesFor t plan) rfl
 
-def Prepared.structural (p : Prepared t) : Adapter (structuralRules t) p.types :=
-  let description : Adapter (Library.Structural.Description.rules t) p.types :=
+def Prepared.structural (p : Prepared t) : Adapter (structuralRules t (some p.groups)) p.types :=
+  let description : Adapter (Library.Structural.Description.rulesFor t (some p.groups)) p.types :=
     match p.description? with
     | none => fun _ _ => {}
-    | some op => Library.Structural.Description.adapterWith t p.groups op
+    | some op => Library.Structural.Description.adapterAtPlan t p.groups op
   (Library.Structural.adapter t p.groups).combine description rfl
 
 def Prepared.printerRules (p : Prepared t) :=
-  (Library.Numbers.Sites.rules p.numbers).union (p.basicRules.union (structuralRules t) rfl) rfl
+  (Library.Numbers.Sites.rules p.numbers).union (p.basicRules.union (structuralRules t (some p.groups)) rfl) rfl
 
 def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
@@ -279,6 +279,7 @@ This presentation keeps those judgments stable as catalogues grow. -/
 abbrev Prepared.externalRules (p : Prepared t) : Rules :=
   { p.libraryRules with
     Note := p.catalogues.Note
+    claimScheme := p.catalogues.claimScheme
     familyInputs := p.catalogues.familyInputs
     expression := p.numberRules.expression
     step := p.numberRules.step

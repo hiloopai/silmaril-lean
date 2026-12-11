@@ -92,6 +92,21 @@ def prepareLeaf (k : Nat) (e : Surface.Expr) : Check (PremisePlan c ls e.val) :=
     let v ← t.check Γ e.span .bool
     return ⟨.test v.val, .test v.property⟩⟩
 
+def conjunction? (w : World) (ns : Elaboration.Namespace) : Option (PLift (Conjunction w ns)) :=
+  if empty : ns.values.lookup "&&" = none then some ⟨.syntax empty⟩
+  else if key : ns.values.lookup "&&" = some ["Bool", "&&"] then
+    match found : w.lookup ["Bool", "&&"] with
+    | none => none
+    | some ⟨s, f⟩ =>
+      if h : s = ⟨0, .arr .bool (.arr .bool .bool)⟩ then
+        let g := h ▸ f
+        let op : Bool → Bool → Bool := w.runtime ⟨0, .arr .bool (.arr .bool .bool)⟩ g Fin.elim0
+        if ok : ∀ a b, op a b = (a && b) then
+          some ⟨.imported g key (by cases h; exact found) ok⟩
+        else none
+      else none
+  else none
+
 def preparePremise : Nat → (e : Surface.Expr) → Check (PremisePlan c ls e.val)
   | 0, e => reject e.span "premise depth exhausted"
   | k+1, ⟨span, node⟩ =>
@@ -104,7 +119,7 @@ def preparePremise : Nat → (e : Surface.Expr) → Check (PremisePlan c ls e.va
       return a.map fun _ v => ⟨v.val, .block v.property⟩
     | .binop l op r =>
       if ho : op.val = "&&" then
-        if hv : c.visible.values.lookup "&&" = none then do
+        if let some ⟨hv⟩ := conjunction? w c.visible then do
           let a ← preparePremise k l
           let b ← preparePremise k r
           return ⟨a.obligations ++ b.obligations, fun Γ => do

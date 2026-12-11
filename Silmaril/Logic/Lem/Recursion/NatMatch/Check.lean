@@ -25,6 +25,11 @@ theorem validateRepeat (e : Arms F .repeat) (l : Hom Lists.fragment F) (std : M.
     Program.repeat.Validates M e :=
   Proofs.validateRepeat M e l std rules agree z s
 
+theorem validateGenerate (e : Arms F .generate) (l : Hom Lists.fragment F) (std : M.reduct l = Lists.model)
+    (put : Term F Fin.elim0 combine) (z : Linker.beta (e.base ⟨0, by decide⟩) = zeroList l)
+    (s : Linker.beta e.step = Linker.beta (nextList put)) : (Program.generate put).Validates M e :=
+  Proofs.validateGenerate M e l std put z s
+
 theorem validateSquare (e : Arms F .square) (d : Hom Data.fragment F)
     (std : M.reduct d = Data.model) (test : Input F .bool) (key : Input F .nat)
     (z : Linker.beta (e.base ⟨0, by decide⟩) = initial)
@@ -77,6 +82,19 @@ def operands (t : StepTerm w.frag .square) :
     else none
   | _ => none
 
+/-- Propose a closed operation by passing constant functions for the
+builder and the recursive oracle. This works with inline operations,
+where there may be no named symbol left to extract. The checker
+reconstructs the whole open term and compares it at arbitrary indices. -/
+def combining (data : Hom Data.fragment F) (t : StepTerm F .generate) : Term F Fin.elim0 combine :=
+  let Γ := (one elt).push (.list elt)
+  let zero : Term F Γ .nat := (Data.numeral 0).map data
+  let mk : Term F Γ builder := .lam (.var 2)
+  let prev : Term F Γ Kind.generate.type := .lam (.lam (.var 2))
+  let sub : Inline.Sub F ((one .nat).push Kind.generate.type) Γ :=
+    Fin.cases prev (Fin.cases zero fun i => i.elim0)
+  Linker.beta (.lam (.lam (.app (.app (Inline.subst sub t) mk) zero)))
+
 def compile : {k : Kind} → (e : Arms w.frag k) →
     Option {p : Program w.frag k // @Program.Validates w.types _ w.runtime _ p e}
   | .repeat, e => do
@@ -85,6 +103,12 @@ def compile : {k : Kind} → (e : Arms w.frag k) →
     let ⟨z⟩ ← sameTerm w (Inline.expand rules.templates (e.base (0 : Fin 1))) (empty w.lists)
     let ⟨s⟩ ← sameTerm w (Inline.expand rules.templates e.step) (extend w.lists)
     return ⟨.repeat, validateRepeat w.runtime e w.lists (w.listsLaw on) rules (Ranked.saved_agrees w) z s⟩
+  | .generate, e => do
+    let _ := w.types
+    let ⟨z⟩ ← sameTerm w (Linker.beta (e.base (0 : Fin 1))) (zeroList w.lists)
+    let put := combining w.data e.step
+    let ⟨s⟩ ← sameTerm w (Linker.beta e.step) (Linker.beta (nextList put))
+    return ⟨.generate put, validateGenerate w.runtime e w.lists (w.listsLaw on) put z s⟩
   | .square, e => do
     let _ := w.types
     let ⟨z⟩ ← sameTerm w (Linker.beta (e.base (0 : Fin 2))) initial

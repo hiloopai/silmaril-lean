@@ -22,12 +22,12 @@ private def residual {n} : Nat → Ty n → Option (Ty n)
 
 def constructor (p : Surface.Path) (hint : Option (Ty ps.length)) :
     Check (Synth w ns ps ls Γ (.ident p)) := do
-  let some ⟨g, i, c⟩ := ctorKey ns p >>= P.constructor?
+  let some ⟨g, i, c⟩ := ctorKey ns p >>= P.lookupCtor C.types
     | reject p.root.span "unknown constructor"
   let some ty := hint | reject p.root.span "sized constructor requires an expected type"
-  let some inst := g.val.schema.header.instance? i (resultType ty)
+  let some inst := arguments? (g.law.head i) (resultType ty)
     | reject p.root.span "incorrect constructor result type"
-  let b := C.branch g i c inst.sizes inst.args
+  let b := g.focus i c inst.sizes inst.args
   let f := C.use b
   let t := b.intro (Γ := Γ) f
   match name : (b.group.body b.index).constructorName b.tag with
@@ -35,7 +35,7 @@ def constructor (p : Surface.Path) (hint : Option (Ty ps.length)) :
   | some x =>
     if h : ls.finIdxOf? p.root.val = none ∧ ctorKey ns p = some (b.header.modulePath ++ [x]) then
       let v := C.checked t [] (Step.ctor (w := w.frame) (ps := ps) (ls := ls) b t
-        ⟨g, g.property, rfl⟩ h.1 h.2 name (b.introduction f)) (by simp)
+        g.valid h.1 h.2 name (b.introduction f)) (by simp)
       return ⟨_, v⟩
     else reject p.root.span "constructor is hidden"
 
@@ -52,9 +52,9 @@ def application (go : Recur w ns ps) (fn x : Surface.Expr) (hint : Option (Ty ps
   let ty ← hint
   let (p, k) ← spine fn.val
   guard (!(ls.contains p.root.val))
-  let ⟨g, i, c⟩ ← ctorKey ns p >>= P.constructor?
-  let inst ← g.val.schema.header.instance? i (resultType ty)
-  let b := C.branch g i c inst.sizes inst.args
+  let ⟨g, i, c⟩ ← ctorKey ns p >>= P.lookupCtor C.types
+  let inst ← arguments? (g.law.head i) (resultType ty)
+  let b := g.focus i c inst.sizes inst.args
   let .arr a r ← residual k (Ty.arrows b.arg b.self) | none
   return do
     let u ← requireType fn.span (.arr a r) (← go ls Γ fn (some (.arr a r)))

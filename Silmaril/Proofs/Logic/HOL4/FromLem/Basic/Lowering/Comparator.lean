@@ -59,6 +59,34 @@ theorem law (δ : Core.TyEnv n) (x y : @Core.Val _ d.development.world.types δ 
     change (if e then false else true) = true ↔ x ≠ y
     simpa using Bool.eq_false_iff.trans law.not
 
+section
+
+variable {O : TypeOps} {S : Signature O}
+variable (A : Ty O n) (fresh : FreshName S) (covers : ∀ i, i ∈ (cmpTy A).vars)
+  (c : Checked d a key fresh.key neg) (K : KernelModel O) (σ : Fin n → Ty O 0)
+  (δ : Core.TyEnv n) (e : @Core.Val _ d.development.world.types δ a ≃ Value K.families (A.subst σ))
+
+theorem kernel_via_iff (ν : @HOL.FreeEnv _ K.families.toHOL) :
+    letI := K.families.toHOL
+    letI := K.terms
+    let f := atType A fresh neg covers
+    (∃ v, HOL.Eval HOL.emptyBound ν HOL.emptyBoundEnv (f.ref (Γ := []) σ).lower.tm
+      (f.scheme.type.subst σ).lower v ∧ HEq v (c.via δ e)) ↔
+      (kernelRoom O).Sat (.mk K) (f.equation σ).lower := by
+  let f := atType A fresh neg covers
+  let M := (K.restrict f.target).reduct f.inclusion
+  have agrees x y : c.via δ e x y = true ↔ if neg then x ≠ y else x = y := by
+    unfold Checked.via
+    refine (law c δ (e.symm x) (e.symm y)).trans ?_
+    simp only [ne_eq, e.symm.injective.eq_iff]
+  have body : HEq (f.meaning M σ) (c.via δ e) := by
+    cases neg
+    · exact (eqT_heq_iff (Δ := []) M _ (@HOL.emptyBoundEnv _ M.families.toHOL) rfl _).mpr agrees
+    · exact (neT_heq_iff (Δ := []) M _ (@HOL.emptyBoundEnv _ M.families.toHOL) rfl _).mpr agrees
+  exact f.eval_heq_iff (Γ := []) K σ body ν (@HOL.emptyBoundEnv _ K.families.toHOL)
+
+end
+
 variable {O : TypeOps} {S : Signature O} (L : Library O) (fresh : FreshName S)
   (covers : ∀ i, i ∈ (ty L (scheme a).body).vars)
   (M : Model S) (σ : Fin n → Ty O 0)

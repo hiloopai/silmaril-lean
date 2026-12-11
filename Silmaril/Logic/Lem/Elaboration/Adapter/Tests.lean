@@ -213,6 +213,21 @@ private def guarded : Hooks (some guardedRules) TypeModel.unit where
   | .ok _ => false
   | .error e => e.message == "reserved name"
 
+-- Generalizing a registered scheme must still visit the original
+-- occurrence. A rejected explicit proposal has priority over it.
+private def forwarding : Sources := [
+  ("use.lem", "open import Base let forward x = protected x"),
+  ("base.lem", "let protected x = x")]
+
+#guard match linkSourcesWith guardedRules TypeModel.unit guarded forwarding with
+  | .ok _ => false
+  | .error e => e.span.start.file == "use.lem" && e.message == "reserved name"
+
+#guard match linkSourcesWith guardedRules TypeModel.unit
+    { guarded with propose := fun _ _ _ _ _ => some ⟨1, .bool⟩ } forwarding with
+  | .ok _ => false
+  | .error e => e.message.contains "unused type parameters"
+
 -- A synthetic pair on the right spine cannot intercept a real component
 -- or block principal inference. An actual nested pair still reaches the hook.
 private def binaryRule : Rules where

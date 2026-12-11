@@ -96,6 +96,23 @@ let plain (s : C.capitalized_ident) = names (C.CD_nullary (C.CN_id s))
 let multiple (s : C.capitalized_ident) = names (C.CD_nary (C.CN_id s) [C.TE_any])
 "
 
+/-- Exercise the two edges of the unequal-arity group and then call the
+function from the stored payload. The injected numeral has type nat. -/
+private def indexed (input : String) : Check (List Bool) := do
+  let fs ← parseSources [("schema.lem", input), ("use.lem", "
+    open import Schema
+    val tree : v bool bool bool
+    let tree = L (M (fun b -> b) (J 7))
+    assert test : match tree with
+      | J _ -> false
+      | K _ -> false
+      | L (M f (J _)) -> f true
+      | L _ -> false
+    end")]
+  (Datatype.Adapter.prepare .hol .unit fs).bind fun p =>
+    let hooks := ((p.withPatterns .hol).combine (numbers p.types) rfl).hooks
+    (linkFilesWith _ p.types hooks fs).map fun b => b.claims.map Claim.run
+
 public def main (args : List String) : IO Unit := do
   let [root] := args | throw (IO.userError "expected a pinned Lem source tree")
   let basic ← IO.FS.readFile (root ++ "/tests/ident_backend/basic_typedefs.lem")
@@ -111,3 +128,8 @@ public def main (args : List String) : IO Unit := do
   unless data == (81, [true, false, true, false, true], [4, 5, 2, 2, 2, 2], [["plain"], ["multiple"]]) do
     throw (IO.userError s!"unexpected adapter observations {repr data}")
   IO.println "81 linked groups, 11 record observations, 2 OCaml Light match branches"
+  let coq ← IO.FS.readFile (root ++ "/tests/backends/coq_test.lem")
+  let group := String.intercalate "\n" (((coq.splitOn "\n").drop 53).take 6)
+  let xs ← IO.ofExcept (indexed group)
+  unless xs == [true] do throw (IO.userError "wrong constructor or payload in mutual v/w")
+  IO.println "1 additional indexed group, nested match and function payload"
