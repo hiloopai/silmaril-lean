@@ -75,7 +75,7 @@ def row (h : Header w s bs) (fuel : Nat) (src : Binding) (p : Pattern a) (hp : p
     return ⟨hp, ok, rhs, body, proof⟩
   else reject e.span "constructor used in place of a pattern variable"
 
-def pair (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (b : Ty 0) (z t : Binding) (read : Reader h := expression h) :
+def pairWith (h : Header w s bs) (read : Reader h) (fuel : Nat) (span : Surface.Span) (b : Ty 0) (z t : Binding) :
     (a : Ty 0) → {p : Pattern a // p.Head s.visible z} → {p : Pattern a // p.Head s.visible t} →
     Check {r : Rules w.frag h.sig a b // List.Forall₂ (Corresponds h) [z, t] r.clauses}
   | .nat, ⟨.zero, hz⟩, ⟨.succ x, ht⟩ => do
@@ -87,6 +87,8 @@ def pair (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (b : Ty 0) (z t 
     let v ← row h fuel t (.cons (a := a) x y) ht b
     return ⟨.list u.body v.body, .cons ⟨_, u, rfl⟩ (.cons ⟨_, v, rfl⟩ .nil)⟩
   | _, _, _ => reject span "expected a base clause and a step clause"
+
+def pair (h : Header w s bs) := pairWith h (expression h)
 
 def resultType (ns : Elaboration.Namespace) (b : Ty 0) (fuel : Nat) :
     (ann : Option Surface.Ty) → Check { _v : Unit // ∀ t ∈ ann, Elaboration.TypeIn ns [] t.val b}
@@ -152,10 +154,10 @@ def rules (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (a b : Ty 0)
     let zp ← head s.visible fuel z a
     let tp ← head s.visible fuel t a
     if zp.val matches .cons .. then
-      let ⟨r, hr⟩ ← pair h fuel span b t z read a tp zp
+      let ⟨r, hr⟩ ← pairWith h read fuel span b t z a tp zp
       return ⟨r, .inl (.inr hr)⟩
     else
-      let ⟨r, hr⟩ ← pair h fuel span b z t read a zp tp
+      let ⟨r, hr⟩ ← pairWith h read fuel span b z t a zp tp
       return ⟨r, .inl (.inl hr)⟩
   | [src] => match a with
     | .list u => do

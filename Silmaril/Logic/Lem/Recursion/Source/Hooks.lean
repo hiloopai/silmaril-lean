@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Elaborate
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
+public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Thms
 public import Silmaril.Logic.Lem.Recursion.Source.Naturals
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Elaborate
@@ -161,7 +162,7 @@ def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy
 /-- Propose only the missing, source-anchored predicates. Reuse the
 original row checker, decreasing-rank test and least-solution installer. -/
 def installNaturals {t r D ts bs} (component : Elaboration.Component (policy t) r D)
-    (lib : Naturals.Supply t r D) (m : Elaboration.NoteMap Classes.Adapter.Note r.Note)
+    (lib : Numeric.Adapter.Constrained.Payload t r D) (m : Elaboration.NoteMap Classes.Adapter.Note r.Note)
     (w : World) (hr : w.rules = some r) (hd : w.types = D) (s : Scope) (d : Surface.Decl)
     (p : Publication) (go : Elaboration.Recur w s.visible []) (src : d.val = .value (.recursive ts bs)) :
     Elaboration.Check (Elaboration.Installation w s d p) := do
@@ -220,7 +221,7 @@ A standalone adapter without that projection cannot use a class prefix. -/
 def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
     (classes : Option (Elaboration.NoteMap Classes.Adapter.Note r.Note))
     (allNat : Option Iteration.ForallNat := none)
-    (scalar : Option (Naturals.Supply t r D) := none) : Elaboration.Hooks (some r) D :=
+    (scalar : Option (Numeric.Adapter.Constrained.Payload t r D) := none) : Elaboration.Hooks (some r) D :=
   let old := hooksIn t r component.rules D
   { old with
     install w hr hd s d p go := match src : d.val with

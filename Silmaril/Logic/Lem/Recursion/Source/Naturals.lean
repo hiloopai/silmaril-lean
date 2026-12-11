@@ -106,12 +106,6 @@ def verify (lib : Library.Adapter.Imports base w hd) (on : w.rules.isSome) (ns :
     exact atTypes hd law
   return ⟨t, ht, eq.trans ((lib.scalar.eval _ u _).trans (reference_value op base))⟩
 
-/-- Inputs already available to the numeral adapter. -/
-structure Supply (t : Surface.Target) (r : Elaboration.Rules) (D : TypeModel) where
-  base : TypeModel
-  scalar : Elaboration.Component (Library.Adapter.rules t base) r D
-  types : D = Scalar.types base
-
 abbrev Log (w : World) := Elaboration.NoteMap Classes.Adapter.Note w.frame.Note
 
 def context (w : World) (ns : Namespace) (m : Log w) : Context :=
