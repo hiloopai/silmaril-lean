@@ -52,6 +52,21 @@ theorem result (δ : TyEnv (ps e).length) : values isa e δ = answer e δ :=
   ((equation_iff isa e δ _).mp
     ((congrFun (reads isa (start isa).runtime e δ) _).trans (correct e δ _))).symm
 
+theorem carry_value (δ : TyEnv 1) (x : (δ 0).carrier) (b : Bool) :
+    (exported isa .carry).apply δ x b = x :=
+  congrFun (congrFun (result isa .carry δ) ⟨0,x⟩) b
+
+theorem guardbit_value (b : Bool) : (exported isa .guardbit).apply Fin.elim0 b = false :=
+  congrFun (result isa .guardbit Fin.elim0) ⟨0,b⟩
+
+/-- The explicit finite-depth proof permits dropping the domain condition here. -/
+theorem guardbit_graph (b y : Bool) :
+    y ∈ (group _).denote (previous isa).runtime Fin.elim0 ⟨0,b⟩ ↔
+      (exported isa .guardbit).apply Fin.elim0 b = y :=
+  (((implementation isa .guardbit).runtime Fin.elim0).graph_iff
+    (agreement isa (start isa).runtime .guardbit Fin.elim0 rfl rfl) ⟨0,b⟩ y).trans
+      (and_iff_right (total (previous isa).runtime Fin.elim0 ⟨0,b⟩))
+
 theorem targets : letI := (previous isa).types
     ClosedTargets (sides (origin isa e).bodies) (development isa e).world.runtime :=
   (origin isa e).slots.installed (implementation isa e)

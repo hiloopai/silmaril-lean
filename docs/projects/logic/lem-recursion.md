@@ -162,6 +162,73 @@ lake build --wfail "+$T"
 lake env leanchecker --fresh "$T"
 ```
 
+### Installing a unique solution
+
+Use [`Mutual.Supplied`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Supplied.lean)
+when the ordinary typed bodies have a unique solution but dependence on
+the first argument alone cannot justify the old `Program`. For each
+type assignment and predecessor interpretation, a
+[`Solution u M δ`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Solution.lean)
+supplies a table `eval` and proves that a candidate is fixed by the
+typed functional exactly when it equals `eval`.
+
+| Evidence | Constructor |
+| --- | --- |
+| An existing descent certificate | `Descent.solution`. `Program.implementation` preserves the original tables. |
+| Dependence on a well-founded order over more arguments | [`Arguments.solution`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Arguments.lean) uncurries a chosen number of arrows per member, runs `HigherOrder.run` and curries the result. `Solution.ofLocal` allows any equivalent table coordinates. Executable orders need a decision procedure. |
+| Agreement on every candidate with a demand group | `Solution.ofTotal` takes `Group.Total` and an implementation agreeing on the least graph. `Solution.ofBound` runs `Group.eval` at a depth proved sufficient for each input. |
+
+`Solution.graph_iff` recovers the least graph of an agreeing group by
+restricting the unique table to **that group's domain**. Agreement of
+total functionals alone does not identify demand. In the cyclic selector
+example, `Pick.cyclic_solution_iff` permits a unique table on singleton
+carriers. `Pick.domain` still excludes both false inputs.
+`Pick.no_implementation` rules out a solution at all type assignments.
+
+The [two original files](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Relay/Defs.lean)
+each start with `let relay f y = f y`.
+
+```lem
+val carry : forall 'a. 'a -> bool -> 'a
+let rec carry x b = if b then x else relay (carry x) true
+```
+
+At fixed `x`, rank `true` below `false`. The result is always `x`.
+On a carrier with two distinct values, no order on `x` alone works.
+
+```lem
+val guardbit : bool -> bool
+let rec guardbit b =
+  if b then false else if relay guardbit true then relay guardbit b else false
+```
+
+An arbitrary candidate can answer `true` at `true` and trigger a
+self-call at `false`. No well-founded order satisfies locality.
+The demand evaluator returns `false` on either input at depth two.
+[`Relay.of_equations` and `no_program`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Relay/Thms.lean)
+use the preceding equation and prove the old rule cannot handle either
+reading. [`carry_value`, `guardbit_graph` and `reconstructed`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Relay/File.lean)
+identify the named exports and recover both original operands. Pinned
+Lem emits deferred definitions. Standard declines both files.
+
+For another source policy, import
+[`Mutual.Batch`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Batch.lean).
+`Implementation w u` needs runtime and generic solutions at every
+assignment. `Slots.primitives` works on arbitrary typed bodies.
+`Slots.batch` accepts models at the exported schemes. In that case
+the client must justify any change of parameter order and the equations.
+Both paths require distinct fresh keys and separate authorization to
+publish. For ordinary bodies, `Supplied.atDeclaration` supplies the
+matching whole-source trees. `Solution.unique_expansion` needs solutions
+at the actual admitted imports. No result here certifies execution of
+emitted code.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Relay.Tests
+lake build --wfail "+$T"
+lake env leanchecker --fresh "$T"
+```
+
 ### Original bodies of simultaneous groups
 
 Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)
