@@ -98,4 +98,18 @@ def allSpansCoherent? (bytes : Bytes) (number : Nat) : Option Bool := do
 #guard Integrity.pageSizeOfField 1 == 65536
 #guard Integrity.contentStartOfField 0 == 65536
 
+/-! ## Page-local reserved bytes and the zero content-start field -/
+
+private def emptyLeaf (usable reserve : Nat) : File.View :=
+  let header : Array UInt8 := #[13, 0, 0, 0, 0, UInt8.ofNat (usable / 256), UInt8.ofNat usable, 0]
+  let bytes := header ++ Array.replicate (usable - 8) 0 ++ Array.replicate reserve 165
+  File.View.ofBytes ⟨ByteArray.mk bytes⟩
+
+#guard (readPage? (emptyLeaf 65536 0) 65536 2).map (·.header.contentStart) == some 65536
+#guard (readPage? (emptyLeaf 496 16) 496 2).map
+  (fun p => (p.reservedTail.length, p.reservedTail.get? 15)) == some (16, some 165)
+#guard (readPage? (emptyLeaf 496 16) 513 2).isNone
+-- The last header byte is present in the backing page but outside the usable prefix.
+#guard (readPage? (emptyLeaf 496 16) 7 2).isNone
+
 end Silmaril.Formats.Sqlite.BTree.Wire.Checks
