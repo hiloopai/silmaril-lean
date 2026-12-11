@@ -30,8 +30,8 @@ theorem lower {t} (h : TypeOf ns ps t k) : TypeIn ns ps t (TupleShape.lower k) :
   | named _ _ hn safe sizes width _ ih =>
     rw [TupleShape.lower_named safe]
     exact .named hn sizes width ih
-  | binding ok ks _ found args hc _ _ agree _ =>
-    rw [TupleShape.lower_subst, (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2, funext agree]
+  | @binding _ _ _ _ key ok ks _ found args _ _ _ agree _ =>
+    rw [TupleShape.lower_subst, TupleShape.Symbolic.lower_erase, key.property.2, funext agree]
     exact .binding found args ok
   | @tuple ts ks width _ ih =>
     match ts with
@@ -60,7 +60,7 @@ theorem bound_key {p ts e} (table : tableType p ts) (found : ns.typeBindingAt (c
     TypeOf ns ps (.app p ts) k ↔
       ∃ args, TypeArgs ns ps ts args ∧ ∃ (ok : Datatype.Source.Arg.Fits args e.params)
         (width : e.params.types.length = (slots ts).length) (ks : Fin e.params.types.length → Ty ps.length),
-        TupleShape.clear (template e args ok) ∧ k = (template e args ok).subst ks ∧
+        ∃ f, e.HasKey f ∧ k = (f.val.erase (sizes e args ok)).subst ks ∧
         (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) ∧
         (∀ i, TupleShape.lower (ks i) = actual e args ok i) := by
   constructor
@@ -71,8 +71,8 @@ theorem bound_key {p ts e} (table : tableType p ts) (found : ns.typeBindingAt (c
     | named _ missing => simp [found] at missing
     | binding ok ks _ h hs hc width keys agree =>
       cases Option.some.inj (found.symm.trans h)
-      exact ⟨_, hs, ok, width, ks, hc, rfl, keys, agree⟩
-  · rintro ⟨_, hs, ok, width, ks, hc, rfl, keys, agree⟩
+      exact ⟨_, hs, ok, width, ks, _, hc, rfl, keys, agree⟩
+  · rintro ⟨_, hs, ok, width, ks, _, hc, rfl, keys, agree⟩
     exact .binding ok ks table found hs hc width keys agree
 
 theorem annotation_tuple {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :

@@ -159,6 +159,26 @@ theorem seconds_eq (X A B : HOL.Pointed) (x : X.carrier) (xs : List (A.carrier �
 
 end Basic
 
+namespace Pats3
+
+variable (A B : HOL.Pointed)
+
+/-- The two list restrictions vary independently, even though both
+read the same list. Test 54 uses both components of the second row. -/
+theorem both_iff (p : A.carrier × B.carrier → A.carrier → B.carrier → Bool)
+    (xs : List (A.carrier × B.carrier)) :
+    both t ok A B p xs = true ↔ ∀ y ∈ xs, ∀ z ∈ xs, p y z.1 z.2 = true :=
+  Logical.Proofs.Pats3.both_iff t ok A B p xs
+
+/-- The wildcard in test 55 removes the second component from the
+predicate's arguments. Both restrictions still range over every row. -/
+theorem first_iff (p : A.carrier × B.carrier → A.carrier → Bool)
+    (xs : List (A.carrier × B.carrier)) :
+    first t ok A B p xs = true ↔ ∀ y ∈ xs, ∀ z ∈ xs, p y z.1 = true :=
+  Logical.Proofs.Pats3.first_iff t ok A B p xs
+
+end Pats3
+
 -- Specializing a nominal type with two slots also changes the executable
 -- representation of its argument vector. Both checks must still reduce.
 private def maps := lem_files% ["map.lem" => "type map 'k 'v

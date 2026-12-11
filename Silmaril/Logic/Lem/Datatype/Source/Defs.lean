@@ -73,8 +73,9 @@ structure Fresh (path : Key) (E : Env) (d : Surface.TypeDef) : Prop where
 
 /-- Abbreviations see preceding declarations. Fields see all the group's names. -/
 inductive Declares (path : Key) (E : Env) (d : Surface.TypeDef) : Env → Prop where
-  | abbrev {x t} : Fresh path E d → d.body = .abbrev x → Forms E (profile d.params) x.val (.ty t) →
-      Declares path E d (E.bind path d.name.val ⟨profile d.params, t⟩)
+  | abbrev {x t k} : Fresh path E d → d.body = .abbrev x → Forms E (profile d.params) x.val (.ty t) →
+      Frozen E (profile d.params) x.val t k →
+      Declares path E d (E.bind path d.name.val ⟨profile d.params, t, k⟩)
   | opaque : Fresh path E d → d.body = .opaque →
       Declares path E d (E.external path d.name.val (profile d.params))
   | variant {xs} : Fresh path E d → d.body = .variant xs →

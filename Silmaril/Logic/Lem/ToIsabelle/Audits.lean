@@ -16,7 +16,7 @@ import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -225,6 +225,27 @@ run_elab do
     ``Variant.Ground.Example.exports, ``Variant.Ground.Example.same, ``Variant.Ground.Example.judgments,
     ``Variant.Ground.Example.open_rejected, ``Variant.Ground.Example.mismatch_rejected,
     ``Variant.Ground.Example.hit_holds, ``Variant.Ground.Example.equation, ``Variant.Ground.Example.read_returned,
+    ``Datatype.Indexed.Ground.Client.Program.checked, ``Datatype.Indexed.Ground.Client.Program.lam,
+    ``Datatype.Indexed.Ground.Client.Program.app, ``Datatype.Indexed.Ground.Client.Program.pair,
+    ``Datatype.Indexed.Ground.Client.Program.fst, ``Datatype.Indexed.Ground.Client.Program.snd,
+    ``Datatype.Indexed.Ground.Client.Program.cons, ``Datatype.Indexed.Ground.Client.Program.nil,
+    ``Datatype.Indexed.Ground.Client.Program.branch, ``Datatype.Indexed.Ground.Client.Program.all,
+    ``Datatype.Indexed.Ground.Client.Program.equal, ``Datatype.Indexed.Ground.Client.Program.holds_iff,
+    ``Datatype.Indexed.Ground.Client.object_types,
+    ``Datatype.Indexed.Ground.Client.field_eq, ``Datatype.Indexed.Ground.Client.routed_eq,
+    ``Datatype.Indexed.Ground.Client.make, ``Datatype.Indexed.Ground.Client.test,
+    ``Datatype.Indexed.Ground.Client.caseField, ``Datatype.Indexed.Ground.Client.make_eval,
+    ``Datatype.Indexed.Ground.Client.tag_build, ``Datatype.Indexed.Ground.Client.case_eval,
+    ``Standard.Variant.Indexed.Ground.original_key, ``Standard.Variant.Indexed.Ground.publication_key,
+    ``Standard.Variant.Indexed.Ground.original_instance, ``Standard.Variant.Indexed.Ground.specialized_key,
+    ``Standard.Variant.Indexed.Ground.named,
+    ``Variant.Ground.client_iff, ``Variant.Ground.client_equation_iff,
+    ``Variant.Ground.Example.miss_false,
+    ``Variant.Ground.Example.Programs.read_bud, ``Variant.Ground.Example.Programs.read_back,
+    ``Variant.Ground.Example.Programs.hit_true, ``Variant.Ground.Example.Programs.miss_false,
+    ``Variant.Ground.Example.Programs.source_readback, ``Variant.Ground.Example.Programs.target_readback,
+    ``Variant.Ground.Example.Programs.higherOrder, ``Variant.Ground.Example.Programs.claim_readback,
+    ``Variant.Ground.Example.Programs.parsed_iff,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,

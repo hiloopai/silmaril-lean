@@ -32,7 +32,8 @@ private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
   | .opaque => return ⟨E.external path x p, .opaque fresh e⟩
   | .abbrev rhs =>
     let ⟨t, ht⟩ ← lowerType E p rhs
-    return ⟨E.bind path x ⟨p, t⟩, .abbrev fresh e ht⟩
+    let ⟨k, hk⟩ ← freeze rhs t ht
+    return ⟨E.bind path x ⟨p, t, k⟩, .abbrev fresh e ht hk⟩
   | .record fs =>
     let all := keys path fs ++ E.fields
     if fs.isEmpty then reject span s!"empty fields in {x}"

@@ -13,6 +13,12 @@ theorem notTagged {c : TypeCtor} (ok : c.name ≠ "#tuple") : tagged c = false :
   simp only [tagged, decide_eq_false_iff_not]
   exact fun h => ok (congrArg TypeCtor.name h.1)
 
+theorem clear_erase {n k} (a : Numeric.Ty n k) (ν μ : Numeric.Assignment k) :
+    clear (a.erase ν) = clear (a.erase μ) := by
+  induction a with
+  | prod x y _ _ => cases y <;> simp_all [clear, Numeric.Ty.erase, Ty.specialize]
+  | _ => simp only [clear, Numeric.Ty.erase, Ty.specialize, *]
+
 theorem allowed_erase (b) (a : Numeric.Ty n k) (ν : Numeric.Assignment k) :
     allowed b (a.erase ν) = Symbolic.allowed b a := by
   induction a <;> simp only [allowed, Symbolic.allowed, Numeric.Ty.erase, Ty.specialize, *]
