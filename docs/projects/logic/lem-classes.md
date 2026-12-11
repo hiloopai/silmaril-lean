@@ -1694,6 +1694,31 @@ whose method call selects between string literals.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Tests
 ```
 
+### Pending constrained signatures
+
+A signed definition has a separate installation for its constrained
+`val`. [`Specification.install p.classes fuel`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Specification.lean)
+checks the preceding class identities, parameter names, ordered
+requirements, type, available spellings, optional grouping, entire
+publication and a single new specification note. `Reservation.noOperands`
+justifies the empty domain for this header. `Posted.recorded` and
+`Reservation.frozen` recover the same qualification from the new log.
+`Posted.preserves` proves that lookup, families and all interpretations
+are unchanged. `Posted.absent` excludes any runtime implementation at
+this step. `Reservation.discharged` uses the completed link to find
+the later symbol at the advertised lowered scheme. A supplied external
+value or an unavailable declaration needs its own contract.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/SpecificationTests.lean)
+composes this callback, `Lexical.install` and
+[`Declarations.installReader`](lem-class-declarations.md) on both
+targets. It matches every job of the nine-declaration example and
+rejects a predicate permutation that preserves the entire publication.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.SpecificationTests
+```
+
 ## Build
 
 ```sh

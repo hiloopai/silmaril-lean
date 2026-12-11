@@ -14,8 +14,9 @@ from check import HERE, REV, URL, fetch, run
 
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.Field.Tests",
-        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests")
-    pairs, imported, grouped, quoted = json.loads(run(
+        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests",
+        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed")
+    pairs, imported, grouped, quoted, mixed = json.loads(run(
         "lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
         "--run", HERE / "directives/Fields.lean"))
 
@@ -60,6 +61,20 @@ def replay(work, src):
         if init not in text or update not in text:
             raise SystemExit(f"wrong construction or update in {path}")
 
+    folder = emit("mixed", mixed)
+    for filename, pattern, ordinary, projected in [
+        ("useAuxiliaryScript.sml", r'lem_assertion "(\w+)" ``([^`]+)``',
+         "I T", r"(<| echo := (\ x . F) |>).echo T"),
+        ("UseAuxiliary.thy", r'lemma (\w+) :\s*"([^"]+)"',
+         "id True", r"(echo ((| echo = ((\<lambda> x . False)) |))) True"),
+        ("useAuxiliary.ml", r'run_test "(\w+)" [^\n]+ \(\n([^\n]+)\n\)',
+         "echo true", "({ echo = (fun x -> false) }).echo true"),
+    ]:
+        text = (folder / filename).read_text(encoding="utf-8")
+        calls = [(label, " ".join(expr.split())) for label, expr in re.findall(pattern, text)]
+        if calls != [("ordinary", ordinary), ("projected", projected)]:
+            raise SystemExit(f"wrong function or field calls in {filename}: {calls}")
+
     emit("quoted", quoted)
     emit("grouped", grouped)
     [(filename, source)] = grouped
@@ -75,7 +90,7 @@ def replay(work, src):
         ("absent", "field flag", "field missing", "unbound name: missing"),
     ]:
         emit(label, [(filename, original.replace(old, new))], error)
-    print(f"Lem {REV}. Three printers, OCaml values, imported fields and seven diagnostics agree.")
+    print(f"Lem {REV}. Three printers, OCaml values, imported fields, mixed calls and seven diagnostics agree.")
 
 
 if __name__ == "__main__":

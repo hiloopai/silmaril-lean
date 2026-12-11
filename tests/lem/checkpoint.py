@@ -552,13 +552,16 @@ def check_completion(row, target):
     if path == "tests/ident_backend/basic_exprs.lem":
         keys = [k[1:] for k in completed["definitions"] if k[0] == "Basic_exprs"]
         # test63 and test64 are interleaved. The vector block 67–82 is a comment.
-        indices = [*range(1, 33), 63, *range(33, 48), 64, *range(48, 53), *range(54, 63), 65, 66, 83]
-        # Like Coq_exps_test.aa, the empty set test53 requires a SetType dictionary.
+        indices = [*range(1, 33), 63, *range(33, 48), 64, 52, *range(54, 63), 65, 66, 83]
+        # The four comprehension bindings and the empty display have dictionaries.
+        # They must each have an original installation and no ordinary definition.
         sites = [s for s in completed["installations"] if s["file"] == path]
-        if ([s["line"] for s in sites] != [4, 5, 6, 92] or sites[-1]["values"] != ["test53"]
-                or sites[-1]["metadata"] != ["#qualified:test53"]
-                or any(s["scope"] != ["Basic_exprs"] or s["foreign"] for s in sites)):
-            raise SystemExit(f"lost Basic_exprs qualified empty set on {target}")
+        qualified = ["test48", "test49", "test50", "test51", "test53"]
+        if ([s["line"] for s in sites] != [4, 5, 6, 86, 87, 88, 89, 92]
+                or any(s["scope"] != ["Basic_exprs"] or s["foreign"] for s in sites)
+                or any(s["values"] != [name] or s["metadata"] != ["#qualified:" + name]
+                       or s["families"] or s["unavailable"] for s, name in zip(sites[3:], qualified, strict=True))):
+            raise SystemExit(f"changed Basic_exprs qualified set bindings on {target}")
         if (keys != [["M", "v"], ["f"]] + [[f"test{i}"] for i in indices]
                 or completed.get("test58BoolArity") != 1):
             raise SystemExit(f"lost Basic_exprs partial rows, local functions or quantified Boolean on {target}")

@@ -10,8 +10,9 @@ the syntax requires no evaluation of polymorphic values.
 * [Whole developments](../logic-hol.md#what-transfers-from-lem) compare
   entailment in HOL, HOL4 and Isabelle/HOL. The [linking tutorial](lem-link-equations.md)
   works through actual files, primitive installations and goals.
-* [One shared signature](#use-one-shared-signature) gives all-model
-  consequence for ground definitions and goals.
+* [One shared signature](#use-one-shared-signature) handles polymorphic
+  histories and installations. A stronger [ground result](#ground-histories-and-unrestricted-models)
+  covers all models of the native presentation.
 * [Individual terms](#compile-and-interpret) and [proof transfer](#definitions-consequence-and-proof-transfer)
   explain the component models used by that theorem.
 * [Native operations](isabelle-hol.md) give alternatives to linked slots
@@ -21,8 +22,61 @@ the syntax requires no evaluation of polymorphic values.
 ## Use one shared signature
 
 Import [`Lem.ToIsabelle.Shared.Thms`](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Thms.lean).
-Use this API when the premises and conclusion must refer to the **same
-native constants**. The [two-file test](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Tests.lean)
+Use this API when several equations and claims must refer to the **same
+native constants**.
+
+### Polymorphic histories and installations
+
+Start with `xs := Shared.entries b`. You can append instances of saved
+equations with `ToHOL.Shared.Row.instantiate`, or add typed rows for
+primitive laws. Retain `inc : Shared.entries b ⊆ xs`. In
+[`ToHOL.Shared.Schema`](../../../Silmaril/Logic/Lem/ToHOL/Shared/Instances.lean),
+`goal inc q` locates a selected obligation and `sequent xs i` compiles
+a row. The allocator needs decidable equality of resolved references,
+which can be classical. It compares symbols and type arguments without
+evaluating values.
+
+The largest parameter count sets the width of the common type context.
+Shorter rows use its initial coordinates. Every original assignment
+extends to this context, including different default points on the same
+carrier. Booleans, naturals and full function spaces keep their standard
+interpretation. A parameter, list, product or instantiated nominal type
+gets a nullary type operator. Its carrier comes from the assignment and
+the primitive type model.
+
+In [`ToIsabelle.Shared.Schema`](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Schema.lean),
+`judgment xs i` is the Pure translation of the HOL sequent.
+`assertion xs i` retains its binding for the admitted target institution.
+
+* `project I δ` reconstructs the ordinary definitions from input table
+  `I` and gives one native model for **all** rows at assignment `δ`.
+  `models_iff` discharges the ordinary equations together. Additional
+  assumptions must hold on that reconstruction. For instances use
+  `ToHOL.Shared.law_holds` and `Row.instance_of_holds`.
+* `room_entails_iff` preserves and reflects consequence in the admitted
+  room. `entails_iff` makes the quantifiers explicit. For each permitted
+  table, assume every premise at **every** assignment before testing the
+  conclusion. `ToHOL.Shared.nonempty_iff` requires at least one permitted
+  table for model existence.
+* `borrow` transfers unrestricted native entailment back to Lem after
+  discharge of extra assumptions. For independent native models,
+  `at_model` and `admitted_iff` use [carrier and slot agreement](../../../Silmaril/Logic/Lem/ToHOL/Representation/Defs.lean)
+  with one candidate table. These comparisons allow higher target
+  universes. The canonical projection uses small carriers.
+
+The [linked box test](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/SchemaTests.lean)
+proves `forall y. (inside (Wrap accept)) y` and `inside (Wrap true)`
+and refutes `inside (Wrap false)`. Changing the installed constructor to
+ignore its argument preserves the initial guard and selector. The ordinary
+equations and both requested instances still hold, but the positive
+Boolean claim fails. The pinned installation policy excludes this model.
+This explains why the equations alone cannot characterize admitted
+consequence in general. The translation covers typed sequents in numbered
+slots. It does not produce Isabelle scripts or verify the stock printer.
+
+### Ground histories and unrestricted models
+
+The [two-file test](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Tests.lean)
 links a Boolean identity, `twice x = A.keep (A.keep x)` and a higher-order
 consumer. Ten occurrences use exactly three slots. The defining equations
 entail `apply A.keep`. One model satisfies this goal and `twice true`

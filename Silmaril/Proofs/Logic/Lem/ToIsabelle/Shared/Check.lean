@@ -7,7 +7,7 @@ namespace Silmaril.Logic.Lem.ToIsabelle.Shared.Proofs
 open Core
 open Elaboration (Build World Extension)
 
-private theorem mark_old {u v : World} (e : Extension u v) (old : ∀ s, u.frag.Const s → Bool)
+theorem mark_old {u v : World} (e : Extension u v) (old : ∀ s, u.frag.Const s → Bool)
     (s) (c : u.frag.Const s) : mark e old s (e.hom s c) = old s c := by
   induction e with
   | id | add | install | note | replace => rfl

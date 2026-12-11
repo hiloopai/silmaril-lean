@@ -121,21 +121,23 @@ Expansion can fail too. Lem can distinguish
 on the same carrier. A polymorphic constant taking only that carrier
 as its type argument cannot represent both results.
 
-For ground ordinary histories, the [shared signature compiler](logic/lem-isabelle.md#use-one-shared-signature)
-merges repeated references before translating any job.
-Under its carrier and input conditions, **one presentation** in either
-the standard HOL room or the Isabelle/HOL room preserves and reflects
-consequence among all selected goals. The [corridor](../../Silmaril/Logic/Lem/ToIsabelle/Shared/Rooms.lean)
-recovers [agreement on the entire fragment](../../Silmaril/Logic/Institution/Faithful.lean)
-without requiring equality on unused inputs.
+The [shared compiler](../../Silmaril/Logic/Lem/ToHOL/Shared/Thms.lean)
+merges repeated references across a checked history, including installations
+and polymorphic claims. **One legal signature** serves the entire history.
+For each permitted primitive table it gives **one model per pointed type
+assignment**, shared by every row. `Schema.room_entails_iff` preserves and
+reflects consequence in the admitted HOL room. `post_entails_iff` transports
+it along a model-expansive comorphism, as in
+[Isabelle/HOL](logic/lem-isabelle.md#polymorphic-histories-and-installations).
 
-Exporting arbitrary installations and universal schemas to one native
-signature remains open. The
-[joint model criteria](logic/lem-emitted.md#joint-models-and-signature-reducts)
-and [checked ground specializations](logic/isabelle-hol.md#opt-in-finite-ground-specialization)
-address parts of this problem. Finite observations alone do not cover
-a universal schema. [Checking emitted terms](logic/lem-emitted.md) and
-replaying particular proofs leave correctness of the stock printers open.
+Entailment in the unrestricted native room also suffices once all additional
+assumptions are justified in those models. The converse needs more.
+For [ground ordinary histories](logic/lem-isabelle.md#ground-histories-and-unrestricted-models)
+the [readback corridor](../../Silmaril/Logic/Lem/ToIsabelle/Shared/Rooms.lean)
+proves it under carrier and input conditions. For installed datatypes the
+ordinary equations alone can admit a faulty constructor. Finite observations
+alone do not cover universal schemas. Neither these results nor
+[checks of emitted terms](logic/lem-emitted.md) verify the stock printers.
 
 ## Write a shallow formula
 

@@ -1,0 +1,123 @@
+module
+
+import all Silmaril.Logic.Lem.Reconstruction.Whole.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
+meta import Lean.Util.CollectAxioms
+
+/-! # Combined datatype and positive-rule installations in a reversed import -/
+
+namespace Silmaril.Logic.Lem.Reconstruction.Whole.StandardTests
+open Elaboration
+open scoped Shallow
+set_option maxRecDepth 65536
+
+def files := lem_files% [
+  "client.lem" => "import Lib
+    indreln [P : bool -> bool -> bool -> bool witness type W; check chk;
+      outputs : input -> output -> output -> list]
+      seed : forall (x : bool). x ==> P x true false
+    assert seen : P (Lib.ok Lib.Tag) true false
+    assert swapped : P (Lib.ok Lib.Tag) false true",
+  "lib.lem" => "type t = | Tag
+    val ok : t -> bool
+    let ok x = true
+    let (left,right) : bool * bool = (true,false)
+    let {ocaml} inactive = true
+    val first : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a
+    let first xs = xs.[0]
+    val relay : list bool -> bool
+    val scan : list bool -> bool
+    let rec relay xs = scan xs
+    and scan xs = match xs with
+      | [] -> true
+      | x :: ys -> if x then relay ys else false
+    end"]
+
+abbrev texts {ss} (_ : Shallow.Parsed ss) := ss
+
+def project (isa : Bool) : Standard.Linked (if isa then .isabelle else .hol) (texts files) :=
+  match isa with
+  | false => lem_standard% files .hol
+  | true => lem_standard% files .isabelle
+
+theorem linked (isa) : Standard.linkSources _ _ = .ok (project isa) := by
+  cases isa <;> exact files.standard_ok (by decide +kernel)
+
+theorem covered (isa : Bool) : (readLinked? (project isa)).isSome := by
+  cases isa <;> decide +kernel
+
+def checked (isa : Bool) := (readLinked? (project isa)).get (covered isa)
+
+theorem matched (isa : Bool) :
+    (checked isa).tree.Matches (Expression.Read.Combined.Guarded.alignment (project isa).prepared
+      (Bundle.standard (project isa).prepared).law) :=
+  (checked isa).matches
+
+/-- The reader covers even the false claim. -/
+theorem observed (isa : Bool) : (project isa).development.claims.map Claim.run = [true, false] := by
+  cases isa <;> lem_rfl
+
+theorem projected (isa : Bool) :
+    (goals (project isa).development (checked isa).tree (matched isa)).map GoalTree.claim =
+      (project isa).development.obligations :=
+  goals_eq _ _ _
+
+/-- Fuel exhaustion drops the entire certificate. -/
+theorem tooShallow (isa : Bool) : (readLinked? (project isa) 0).isNone := by
+  cases isa <;> decide +kernel
+
+def methods := lem_files% ["calls.lem" => "
+  class (C 'a) val tag : 'a -> bool end
+  instance (C bool) let tag b = b end
+  let keep x = tag x
+  assert use : keep true"]
+
+def calls (isa : Bool) := methods.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem dictionaries (isa : Bool) : (readLinked? (calls isa)).isSome := by
+  cases isa <;> lem_rfl
+
+def quoted := lem_files% ["flags.lem" => "
+  type row = <| flag : bool |>
+  let no = false
+  declare hol target_rep field flag r = `F`
+  declare isabelle target_rep field flag r = `False`
+  assert seen : true"]
+
+def flags (isa : Bool) := quoted.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem declines (isa : Bool) :
+    (reportLinked (flags isa)).map (fun x => (x.fileIndex, x.jobIndex, x.accepted)) =
+      [(0,0,true), (0,1,true), (0,2,false), (0,3,true)] := by
+  cases isa <;> lem_rfl
+
+def assignment : Directives.Linker.Field.Whole.Assignment := fun w t text _ => do
+  guard ((t == .hol && text == "F") || (t == .isabelle && text == "False"))
+  let ⟨sig, c⟩ ← w.lookup ["Flags", "no"]
+  return ⟨sig, c, fun _ => .bool⟩
+
+theorem supplied (isa : Bool) :
+    let d := flags isa
+    let B := (Bundle.standard d.prepared).union (Bundle.fields d.prepared assignment)
+    (B.readDevelopment? d.prepared d.development).isSome := by
+  cases isa <;> lem_rfl
+
+def templates := lem_files% ["template.lem" => "
+  val first : forall 'a 'b. 'a -> 'b -> 'a
+  let inline first x y = x
+  declare hol target_rep function first = `K`
+  assert seen : first true false"]
+
+def inlineLink (isa : Bool) := templates.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem quotations (isa : Bool) : (readLinked? (inlineLink isa)).isSome := by
+  cases isa <;> lem_rfl
+
+run_elab do
+  for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
+      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on {ax}"
+
+end Silmaril.Logic.Lem.Reconstruction.Whole.StandardTests

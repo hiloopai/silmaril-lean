@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Shared.Syntax
-import Silmaril.Proofs.Logic.Lem.ToIsabelle.Shared.Translation
+public import Silmaril.Logic.Lem.ToHOL.Shared.Rows
 
 /-! # The shared sequents express the original equations and claims -/
 
@@ -12,26 +12,9 @@ open Development.Target (hol)
 open Elaboration (Build)
 open Institution.Metatheory.HOL (room)
 
-variable {t reg w fs} (b : Build t reg w fs)
+export Lem.ToHOL.Shared (equations_eq goals_eq solves_iff goal_iff)
 
-theorem equations_eq :
-    (collect b).equations.map (fun x => (x.1, x.2.2.source)) = hol.equations b.files.extension :=
-  Proofs.equations_eq b
-
-theorem goals_eq :
-    (collect b).goals.map (fun x => (x.1, x.2.2.source)) = Development.Target.goals Lem.ToHOL.lower b := by
-  rw [collect, Development.Target.Compilation.compile, List.map_map]
-  rfl
-
-theorem solves_iff (M : Interpretation b.world.frag) :
-    (∀ i ∈ laws b, Lem.ToHOL.family.holds M i.val.2.source) ↔ hol.Solves b.files.extension M :=
-  Proofs.solves_iff b M
-
-theorem goal_iff (M : Interpretation b.world.frag) (q : Goal b) :
-    Lem.ToHOL.family.holds M (goalSite b q).val.2.source ↔ q.val.sentence.holds M :=
-  Lem.ToHOL.sat_iff M q.val.sentence
-
-variable {b} (g : Ground b)
+variable {t reg w fs} {b : Build t reg w fs} (g : Ground b)
 
 theorem source_eq (i : Site b) : (row g i).source = i.val.2.source := by
   rcases i with ⟨⟨n, x⟩, h⟩
@@ -44,8 +27,9 @@ variable [DecidableEq (Ref b.world.frag 0)] {M : Interpretation b.world.frag}
 /-- All locals are universally quantified, including higher-order arguments. -/
 theorem sat_iff (R : Lem.ToHOL.Representation (binding g) M.terms Fin.elim0 N) (i : Site b) :
     (room (layout g).sign).Sat (.mk N) (sequent g i) ↔ Lem.ToHOL.family.holds M i.val.2.source := by
-  rw [← source_eq g i]
-  exact Proofs.row_iff R _ _ _
+  rw [← source_eq g i, Lem.ToHOL.Shared.Row.holds_iff]
+  exact (Lem.ToHOL.Shared.Batch.sat_iff (row g) R i).trans
+    ⟨fun h δ => (show Fin.elim0 = δ from funext fun j => j.elim0) ▸ h, fun h => h _⟩
 
 theorem valid_iff (R : Lem.ToHOL.Representation (binding g) M.terms Fin.elim0 N) (i : Site b) :
     Isabelle.Pure.Valid (Isabelle.HOL.expand N) (judgment g i) ↔ Lem.ToHOL.family.holds M i.val.2.source :=

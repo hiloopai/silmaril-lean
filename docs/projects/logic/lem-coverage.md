@@ -239,19 +239,99 @@ does not ask whether inference succeeds or whether a target model exists.
   imports. [Admission by equations](lem-standard.md) and validation of
   varying primitive interpretations remain separate.
 
-For a fixed Standard preparation `a`, use
-`ReaderAt A (some a.rules) a.types`. Both callbacks receive
-`w.rules = some a.rules` and `w.types = a.types` in the **current**
-world. These equalities follow the actual extensions through the
-remaining jobs and files. `R.atTypes a.types` lifts a reader that
-does not need the carrier equality. Import
-[`Whole.Union`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Union.lean)
-to combine installation readers as `R.union S.install`. The expression
-reader stays fixed. Each installation tries the left reader first.
-`Contract.Law.union_iff` requires one component to authorize and justify
-the very same plan and trees. `ChainReady.union` preserves coverage
-of a certified prefix. [Two file-specific readers](../../../Silmaril/Logic/Lem/Reconstruction/Whole/UnionTests.lean)
-each decline a different type group and jointly cover the development.
+#### Reading a Standard link
+
+Import [`Reconstruction.Whole.Standard`][whole-standard]. After
+`Standard.linkSources` succeeds with `d`, use `Whole.readLinked? d`.
+It returns `none` at the first uncovered job. On success,
+`u : Whole.Certificate (Whole.standardReader d.prepared) d.development`
+has the following projections.
+
+* `u.readings` is executable data in dependency order. For each ordinary
+  definition or claim matrix, [`Saved.Reading`][whole-readings] retains
+  the exact issued term, the reader result and the equality `read`.
+  `Saved.Reading.unique` fixes that result for this reader and saved term.
+* `u.tree` gives the whole intrinsic syntax. `u.matches` proves agreement
+  with the original script. Extraction uses classical choice for checked
+  declaration blocks and existential installation witnesses. It copies the
+  expression trees directly. Installation callbacks need not compute an
+  infinite table of operand trees.
+* `Whole.goals d.development u.tree u.matches` projects the original
+  claims. [`Guarded.targets`][whole-guarded] supplies their form laws in
+  the designated runtime. It identifies truth of each source matrix,
+  universally closed over its types and locals, with entailment in the
+  HOL4 and Isabelle/HOL rooms induced by **this** link. Reading a claim
+  does not prove it. Varying the imported operations requires new
+  realization evidence in the lexical reduct.
+
+For a diagnostic run, `Whole.reportLinked d` continues after declines.
+Filter with `fun row => !row.accepted`. The [report][whole-report]
+contains the filename, zero-based file and job indices, the exact job
+and its declaration or expression span. `report_jobs` preserves the
+job list. `reportLinked_all` equates acceptance of every row with
+success of `readLinked?`. Inactive slots and other declarations without
+jobs remain in the file syntax. They do not contribute rows.
+A compiled report measures only the input and reader settings used.
+
+For a prepared build `b`, use `R := Whole.standardReader p`.
+`R.files? b.files hr hd` checks existence without retaining all expression
+trees. [`R.certificate b hr hd ok`][whole-checked] recovers the exact
+readings given a proof that this compact check succeeded.
+`R.readBuild? b hr hd` and `R.report b hr hd` work on incremental
+suffixes. The equalities `hr` and `hd` identify the incoming rules and
+carriers. Each callback receives these equalities in its **current**
+world via the actual extensions. They are both `rfl` at the start.
+
+#### Declaration contracts
+
+[`Bundle.standard p`][whole-standard] packages the following partial
+readers. The expression search defaults to 256 steps of depth. Class
+and instance declarations use their own limit of 512. The
+[mixed kernel tests][whole-standard-tests] cover both selections, a
+reversed import, a false claim, exhaustion of the expression search,
+an explicit foreign assignment and a later success after a decline.
+
+| Selected installation | What the reader can certify |
+| --- | --- |
+| [Datatype groups][whole-dt] | Standard allocation and constructor publication outside `Num` and `Machine_word`, and groups with an inductive member even on those paths. Constructor laws follow the runtime through later extensions. |
+| [Numeric families](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Thms.lean) | A pending header can specify an empty domain. A definition requires a populated domain, all permitted size assignments, the original operand, dictionaries where applicable and its runtime equation. |
+| [Classes and instances](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Standard.lean), [qualified values](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Install.lean) | Check the registration, selected dictionary, slots, written bodies and their incoming lexical scopes. Inactive method rows of a selected instance require typing but have no selected implementation. |
+| [Pattern exports](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Read.lean) | One monomorphic initializer, a checked total pattern and the projections of each published binder. |
+| [Recursive values](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Curried/Read.lean) | Check eligible curried and simultaneous jobs. The law distinguishes ranked, ordered and interpreted bodies. A partial solution does not license unconditional total equations. |
+| [Positive relations](../../../Silmaril/Logic/Lem/Indreln/Source/Coverage/Thms.lean) | Each rule premise followed by its head arguments in source order, the predicate and generated exports. Mapped callbacks use the separate extended policy. |
+| [Directives and templates](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean) | Check the exact addition, replacement or unchanged frame, publication and operand terms. Interpret only supported tokens. Sorts and format slots retain presentation obligations. A separate format policy needs its own component. |
+| [Field directives](../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean) | Check the selector and original operand. A quoted backend literal needs an explicit assignment to a preceding symbol at the required type. The directive does not redefine the selector. |
+| [Number and string specifications](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Thms.lean) | Check a monomorphic catalogue header and saved wrapper against a unique incoming slot. Its reference value depends on that slot's interpretation. |
+
+These checks leave gaps for other primitive tables, unavailable exports,
+unsupported operand or binder forms and backend presentations. An
+unavailable slot, a spelling match or a successful link alone supplies
+no implementation law. A declined job invalidates the certificate for
+the entire candidate, while leaving open the possibility of a different
+derivation.
+
+To add an installation reader at the same policy, set
+`B := (Whole.Bundle.standard p).union (Whole.Bundle.ofInstall extra)`.
+Use `B.reader p` or `B.readDevelopment? p b`. For field quotations
+the extra bundle is `Whole.Bundle.fields p assign`.
+[`Contract.Law.union`][whole-union] requires **one** component to
+authorize and justify the same plan and trees. The callback tries the
+left component first. The erased proof gives no unique component
+provenance when both apply. `ChainReady.union` preserves coverage of
+an already certified prefix.
+
+Changing the linker's rules changes the type of the installer.
+[`Bundle.nominal p want`, `Bundle.mapped p level` and
+`Bundle.mappedNominal p level want`][whole-supplement] use the specified
+policy order. All three include local datatypes outside the two special
+paths, numeric jobs, catalogue specifications and positive relations.
+`PreservesHeaders` requires backward authorization on type, value-spec
+and plain binding jobs. Forward inclusion alone cannot justify Standard
+inversion. The [nominal test][whole-supplement-tests] checks a whole
+imported mutual family and declines the same recursive site when the
+adapter kept only its residual. The mapped variant keeps both the direct
+and mapped alternatives. Each additional installer must be justified at
+the actual policy.
 
 [The two-file example][whole-ex] checks both Standard selections. One
 nested datatype installs a fresh primitive batch, two ordinary definitions
@@ -259,13 +339,6 @@ are used, and the two claims have respectively zero and one type and
 local parameters. The declaration tree retains an inactive OCaml binding.
 The [tests][whole-tests] prove that omitting the installation contract
 makes the same batch untypable, even though the type group has no RHS.
-
-| Installation | Evidence required in addition to the linker's authorization |
-| --- | --- |
-| [Datatype groups][whole-dt] | The supplied reader inverts the allocation and constructor publication outside `Num` and `Machine_word`. Its laws follow constructors through every continuation in the designated runtime. |
-| Plain adapter, inline, transform, recursive group, instance | One family per written body, including every clause and method. Supply the binder scopes, dictionaries, grouping, instance domains and implementation laws. [Nominal row trees](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Source.lean) need a rule relating the full match or trailing parameters to those rows. |
-| Inductive relations | The [direct](lem-indreln.md#whole-declaration-coverage) and [mapped](lem-indreln.md#typing-the-original-clauses-in-the-linked-files) contracts use each premise followed by all head arguments. They identify the chosen trees, generated keys and least predicate in the designated runtime. The combined reader requires ownership of direct relations by the base policy. |
-| Directives, signatures, classes and other installations | Replacement bodies and special-format operands need trees. Even zero-operand jobs need a header/publication contract and a law for the actual transition. An external token or unavailable value gains no implementation by being retained. |
 
 Each installation operand has a nonempty family of contexts.
 `Family.sized` covers all assignments satisfying the supplied predicate.
@@ -277,13 +350,22 @@ bodies, even if some require type-only evidence. Absent layout derivations and
 jobs without a typing derivation admit no certificate for that candidate. No general
 translation of all adapters or proof of checker completeness follows.
 
+[whole-standard]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Standard.lean
+[whole-standard-tests]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/StandardTests.lean
+[whole-readings]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Readings.lean
+[whole-checked]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Checked.lean
+[whole-guarded]: ../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/GuardedTargets.lean
+[whole-report]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
+[whole-union]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Union.lean
+[whole-supplement]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Supplement/Thms.lean
+[whole-supplement-tests]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Supplement/Tests.lean
 [whole]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Thms.lean
 [whole-def]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Defs.lean
 [whole-syntax]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Syntax.lean
 [whole-match]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Matching.lean
 [whole-read]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean
 [whole-meaning]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Meaning.lean
-[whole-dt]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Datatypes.lean
+[whole-dt]: ../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Standard.lean
 [whole-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Examples.lean
 [whole-tests]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Tests.lean
 
