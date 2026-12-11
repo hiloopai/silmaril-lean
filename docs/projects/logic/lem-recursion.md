@@ -300,9 +300,10 @@ admits infinitely many equation solutions and no terminating expansion.
 
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding
 monomorphic arrow signature for each member. Each has a single list
-argument. Use two clauses, nil followed by cons, or one binding with
-an immediate match on its argument. A helper can instead bind the whole
-argument in one clause.
+argument. Use two clauses or one binding with an immediate match
+on its argument. In either spelling, each member needs one nil and
+one cons in either order. A helper can instead bind the whole argument
+in one clause.
 
 ```text
 val all_true : list bool -> bool
@@ -312,10 +313,10 @@ let rec all_true input = match input with
 end
 ```
 
-The outer match supplies the two patterns. Both arms retain `input`
-in their scope. Clauses for different members can interleave, and
-members can use different spellings. The head and tail must be
-distinct variables.
+The outer match supplies the two patterns. The nil arm retains
+`input`. The head and tail must be distinct variables. Either one
+may shadow `input` in the cons arm. Clauses for different members
+can interleave, and members can use different spellings.
 Results may differ between functions. In a split, every call must pass
 the original tail. Use a tail call, bind the answer with `let`, or supply it directly
 as the final argument of an ordinary application such as
@@ -370,8 +371,11 @@ The checks yield complementary guarantees.
   with these scalars.
 - For a [matched input][cases], `Cases.run_value` shows that substituting
   nil or the reconstructed cons for the whole input preserves each
-  original arm's value. `Cases.first` and `Cases.covers` establish
-  first-match semantics and coverage in the common pattern library.
+  original arm's value. `Cases.first_index` identifies the winning
+  row at its original zero-based position, including in a cons-first
+  match. `Cases.covers` establishes coverage in the common pattern
+  library. Direct equations are disjoint. `Rows` witnesses the pairing
+  of every original equation with its checked clause in either order.
   `Cases.equation` applies to any validating expansion with the two
   standard libraries.
 - The [declaration policy][hooks] specifies correspondence of the clauses

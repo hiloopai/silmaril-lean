@@ -29,7 +29,9 @@ structure Cases (h : Header w s bs) (src : Binding) (a b : Ty 0) where
   annotation : ∀ t ∈ src.annotation, Elaboration.TypeIn s.visible [] t.val b
   binders : ∀ x ∈ [param, hd, tl], s.visible.constructorAt [x] = none
   distinct : hd ≠ tl
-  shape : ∃ e x z c, src.body.val = .cases (some e) [(z, base), (c, step)] ∧
+  consFirst : Bool
+  shape : ∃ e x z c, src.body.val = .cases (some e)
+    (if consFirst then [(c, step), (z, base)] else [(z, base), (c, step)]) ∧
     e.val = .ident ⟨x, []⟩ ∧ x.val = param ∧
     Pattern.Reads s.visible z.val (.nil (a := a)) ∧ Pattern.Reads s.visible c.val (.cons (a := a) hd tl)
   nil : Expression h [param] (one (.list a)) base.val b
@@ -68,10 +70,15 @@ def matrix :
     List (Lem.Pattern.Clause (M.sum Lem.Pattern.Primitives.model) [(c.param, .list a)] (.list a) b) :=
   let D : Includes (M.sum Lem.Pattern.Primitives.model) Data.model := ⟨(w.data.comp Hom.left).comp Hom.left, st⟩
   let P : Includes (M.sum Lem.Pattern.Primitives.model) Lem.Pattern.Primitives.model := ⟨Hom.right, rfl⟩
-  [⟨.via (.nil P a) .wild, by exact List.nodup_nil, c.nil.rhs.term.map Hom.left⟩,
-   ⟨Pat.cons D P (.bind c.hd) (.bind c.tl), by
+  let Row := Lem.Pattern.Clause (M.sum Lem.Pattern.Primitives.model) [(c.param, .list a)] (.list a) b
+  let z : Row := ⟨.via (.nil P a) .wild, by exact List.nodup_nil, c.nil.rhs.term.map Hom.left⟩
+  let r : Row := ⟨Pat.cons D P (.bind c.hd) (.bind c.tl), by
       change [c.tl, c.hd].Nodup
-      simp [c.distinct.symm], c.cons.rhs.term.map Hom.left⟩]
+      simp [c.distinct.symm], c.cons.rhs.term.map Hom.left⟩
+  if c.consFirst then [r, z] else [z, r]
+
+/-- Index in the original match, before reducing to the disjoint list rules. -/
+def index (xs : List (Val δ a)) : Nat := if xs.isEmpty == c.consFirst then 1 else 0
 
 end Cases
 
@@ -79,9 +86,10 @@ def Cases.input {d : Ty 0} (e : .list a = d) {I : TypeModel} (δ : TyEnv 0) (xs 
     Val δ d :=
   e ▸ xs
 
-/-- Account for the complete ordered source for one member. -/
+/-- All clauses for one member. Direct constructor equations are
+disjoint and can also occur in reverse order. -/
 def Rows (h : Header w s bs) (sources : List Binding) (rs : Rules w.frag h.sig a b) : Prop :=
-  List.Forall₂ (Corresponds h) sources rs.clauses ∨
+  (List.Forall₂ (Corresponds h) sources rs.clauses ∨ List.Forall₂ (Corresponds h) sources.reverse rs.clauses) ∨
     ∃ (src : Binding) (u : Ty 0) (e : .list u = a) (c : Cases h src u b),
       sources = [src] ∧ rs = e ▸ c.rules
 

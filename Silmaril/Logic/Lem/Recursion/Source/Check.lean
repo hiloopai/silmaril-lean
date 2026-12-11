@@ -82,7 +82,7 @@ def pair (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (b : Ty 0) (z t 
     let u ← row h fuel z (.nil (a := a)) hz b
     let v ← row h fuel t (.cons (a := a) x y) ht b
     return ⟨.list u.body v.body, .cons ⟨_, u, rfl⟩ (.cons ⟨_, v, rfl⟩ .nil)⟩
-  | _, _, _ => reject span "expected the base clause followed by the step clause"
+  | _, _, _ => reject span "expected a base clause and a step clause"
 
 def resultType (ns : Elaboration.Namespace) (b : Ty 0) (fuel : Nat) :
     (ann : Option Surface.Ty) → Check { _v : Unit // ∀ t ∈ ann, Elaboration.TypeIn ns [] t.val b}
@@ -108,17 +108,22 @@ def checkCases (h : Header w s bs) (fuel : Nat) (src : Binding) (a b : Ty 0) :
       | .ident ⟨x, []⟩ =>
         let hz ← pattern s.visible fuel z (.list a)
         let hc ← pattern s.visible fuel c (.list a)
-        match hz, hc with
-        | ⟨.nil, hz⟩, ⟨.cons hd tl, hc⟩ =>
+        let build := fun (z c : Surface.Pattern) (u v : Surface.Expr) (rev : Bool)
+            (ordered : src.body.val = .cases (some e) (if rev then [(c, v), (z, u)] else [(z, u), (c, v)]))
+            (hd tl : String) (nil : Pattern.Reads s.visible z.val (.nil (a := a)))
+            (cons : Pattern.Reads s.visible c.val (.cons (a := a) hd tl)) => show Check (Cases h src a b) from do
           if ok : x.val = param ∧ hd ≠ tl ∧
               ∀ y ∈ [param, hd, tl], s.visible.constructorAt [y] = none then
             let ann ← resultType s.visible b fuel src.annotation
             let l ← expression h fuel [param] (one (.list a)) u b
             let r ← expression h fuel [tl, hd, param] (stepCtx a) v b
             return ⟨param, hd, tl, u, v, ⟨n, p, fn, eq ▸ hp⟩, ann.property, ok.2.2, ok.2.1,
-              ⟨e, x, z, c, tree, var, ok.1, hz, hc⟩, l, r⟩
+              rev, ⟨e, x, z, c, ordered, var, ok.1, nil, cons⟩, l, r⟩
           else reject span "expected a match on the argument with valid list binders"
-        | _, _ => reject span "expected nil then cons in recursive match"
+        match hz, hc with
+        | ⟨.nil, hz⟩, ⟨.cons hd tl, hc⟩ => build z c u v false tree hd tl hz hc
+        | ⟨.cons hd tl, hz⟩, ⟨.nil, hc⟩ => build c z v u true tree hd tl hc hz
+        | _, _ => reject span "expected one nil and one cons in recursive match"
       | _ => reject span "expected a match on the argument"
     else reject p.span "recursive parameter annotation mismatch"
   | _, _ => reject span "expected exactly two clauses or an exhaustive unary list match"
@@ -131,7 +136,7 @@ def plain (h : Header w s bs) (fuel : Nat) (a b : Ty 0) (src : Binding) :
     let ⟨(x, dom), hp⟩ ← Elaboration.domainIn s.visible fuel [] p (some a)
     if eq : dom = a then
       let v ← row h fuel src (.bind (a := a) x) ⟨n, p, fn, .bind (eq ▸ hp)⟩ b
-      return ⟨.plain v.body, .inl (.cons ⟨_, v, rfl⟩ .nil)⟩
+      return ⟨.plain v.body, .inl (.inl (.cons ⟨_, v, rfl⟩ .nil))⟩
     else reject p.span "recursive parameter annotation mismatch"
   | _ => reject src.body.span "expected one input variable in a helper"
 
@@ -142,8 +147,12 @@ def rules (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (a b : Ty 0)
   | [z, t] => do
     let zp ← head s.visible fuel z a
     let tp ← head s.visible fuel t a
-    let ⟨r, hr⟩ ← pair h fuel span b z t a zp tp
-    return ⟨r, .inl hr⟩
+    if zp.val matches .cons .. then
+      let ⟨r, hr⟩ ← pair h fuel span b t z a tp zp
+      return ⟨r, .inl (.inr hr)⟩
+    else
+      let ⟨r, hr⟩ ← pair h fuel span b z t a zp tp
+      return ⟨r, .inl (.inl hr)⟩
   | [src] => match a with
     | .list u => do
       if !(src.body.val matches .cases ..) then return ← plain h fuel (.list u) b src
