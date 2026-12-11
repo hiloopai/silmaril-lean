@@ -32,16 +32,16 @@ PINS = {
 }
 
 
-def check(shell, folder):
+def check(shell, folder, all_sizes=False):
     def sql(name, query, write=False):
         flags = [] if write else ["-readonly"]
         return subprocess.check_output(
             [shell, "-batch", "-bail", "-init", "/dev/null", *flags, folder / name, query], text=True)
 
-    def run_lean(driver):
+    def run_lean(driver, sizes):
         before = {p: p.read_bytes() for p in folder.iterdir()}
         subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
-                        "--run", Path(__file__).with_name(driver), folder], check=True)
+                        "--run", Path(__file__).with_name(driver), folder, *sizes], check=True)
         assert all(p.read_bytes() == data for p, data in before.items())
 
     init = "pragma page_size=512; pragma auto_vacuum=none; pragma journal_mode=delete;"
@@ -53,9 +53,24 @@ def check(shell, folder):
     (folder / "thin").write_bytes(raw)
     sql("thin", "delete from t where a>0", True)
     sql("one", init + DDL + "insert into t values(0,5,1)", True)
-    run_lean("PrepareClustered.lean")
+    sizes = [str(1 << i) for i in range(10, 17)] if all_sizes else ["1024"]
+    for name in sizes:
+        sql(name, f"pragma page_size={name};pragma auto_vacuum=none;" + DDL + ROWS, True)
+
+    # Independent, stock-clean sources outside the retained bounds.
+    kb = "pragma page_size=1024;pragma auto_vacuum=none;"
+    sql("altkey", kb + "create view w as select 0;" + DDL + "drop view w;" + ROWS, True)
+    sql("altroot", kb + "create table p(x);create table q(x);drop table p;drop table q;" + DDL + ROWS, True)
+    roots = "select rowid,rootpage from sqlite_schema"
+    assert sql("altkey", roots) == "2|2\n" and sql("altroot", roots) == "1|3\n"
+    subprocess.run([shell, "-batch", "-bail", "-init", "/dev/null", folder / "reserve"],
+                   input=kb + "\n.filectrl reserve_bytes 8\n" + DDL + ROWS,
+                   text=True, capture_output=True, check=True)
+    assert (folder / "reserve").read_bytes()[20] == 8
+    run_lean("PrepareClustered.lean", sizes)
     pairs = [("source", "mapped", "native"), ("thin", "thin-stock", "thin-native"),
              ("one", "one-stock", "one-native")]
+    pairs.extend((size, size + "-stock", size + "-native") for size in sizes)
     requests = [(src, stock, "pragma auto_vacuum=incremental;") for src, stock, _ in pairs]
     requests += [("source", "mode", "pragma auto_vacuum=full;"),
                  ("source", "size", "pragma auto_vacuum=incremental; pragma page_size=1024;")]
@@ -103,10 +118,17 @@ def check(shell, folder):
     thin[1267] += 1
     (folder / "thin-edit").write_bytes(thin)
 
+    # Damage the map or only the first interior payload of the 1 KiB Lean output.
+    larger = (folder / "1024-native").read_bytes()
+    assert larger[1024] == 1 and larger[2048] == 2 and larger[2802:2804].hex() == "1028"
+    (folder / "1024-map").write_bytes(larger[:1024] + b"\x02" + larger[1025:])
+    (folder / "1024-edit").write_bytes(larger[:2803] + b"\x29" + larger[2804:])
+    assert "Bad ptr map entry" in sql("1024-map", "pragma integrity_check")
+
     for name, pin in PINS.items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == pin
     checks = "pragma quick_check; pragma integrity_check"
-    for name in (*PINS, "thin-edit", "counter", "mode", "size"):
+    for name in ("edit", "thin-edit", "1024-edit", "counter", "mode", "size", "altroot", "altkey", "reserve"):
         assert sql(name, checks) == "ok\nok\n"
     for name in ("order", "duplicate"):
         assert sql(name, checks) == "ok\nrow not in PRIMARY KEY order for t\n"
@@ -120,12 +142,15 @@ def check(shell, folder):
     slim = sql("thin", query)
     assert sql("thin-edit", query) == slim.replace("|4134|", "|4135|") != slim
     (folder / "rows").write_text(observed)
-    run_lean("Clustered.lean")
+    assert sql("1024-edit", query) == observed.replace("|4136|", "|4137|") != observed
+    run_lean("Clustered.lean", sizes)
 
     typed = "select typeof(a),quote(a),typeof(v),quote(v),typeof(b),quote(b) from t order by b,a"
     metadata = """pragma page_size; pragma auto_vacuum; pragma freelist_count;
         pragma schema_version; select rowid,* from sqlite_schema order by rowid"""
     for src, stock, native in pairs:
+        for name in (src, stock, native):
+            assert sql(name, checks) == "ok\nok\n"
         assert sql(src, typed) == sql(native, typed) == sql(stock, typed)
         assert sql(native, metadata) == sql(stock, metadata)
     assert sql("native", "pragma page_count") == "29\n"
@@ -136,4 +161,4 @@ def check(shell, folder):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        check(sys.argv[1], Path(tmp))
+        check(sys.argv[1], Path(tmp), all_sizes="--all-sizes" in sys.argv[2:])

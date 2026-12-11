@@ -89,23 +89,34 @@ def HeightRule.accepts (rule : HeightRule) (t : BTree.Wire.Tree.PhysicalTree) : 
 instance (rule : HeightRule) (t : BTree.Wire.Tree.PhysicalTree) :
     Decidable (rule.accepts t) := by cases rule <;> unfold HeightRule.accepts <;> infer_instance
 
+/-- Only the complete traversal rule can opt into the source page size.
+There is no caller-supplied output size. -/
+inductive PageSizeRule : HeightRule → Type where
+  | fixed512 (rule : HeightRule) : PageSizeRule rule
+  | source : PageSizeRule .validated
+
+def PageSizeRule.size {rule : HeightRule} (pages : PageSizeRule rule) (h : File.Header) : Nat :=
+  match pages with
+  | .fixed512 _ => 512
+  | .source => h.pageSize
+
 def Profile (v : Verified source limits) (mode : WholePlan.Mode) (root : Nat)
-    (rule : HeightRule := .three) : Prop :=
+    (rule : HeightRule := .three) (size : Nat := 512) : Prop :=
   let h := v.snapshot.free.image.header
-  WholePlan.modeOf h = mode ∧ h.pageSize = 512 ∧ h.reserved = 0 ∧
+  WholePlan.modeOf h = mode ∧ h.pageSize = size ∧ h.reserved = 0 ∧
   v.raw.1 = 1 ∧ v.binding.tree.assembly.root = root ∧
   rule.accepts v.binding.tree.assembly.tree
 
-instance (v : Verified source limits) (m : WholePlan.Mode) (r : Nat) (rule : HeightRule) :
-    Decidable (Profile v m r rule) := by unfold Profile; infer_instance
+instance (v : Verified source limits) (m : WholePlan.Mode) (r : Nat) (rule : HeightRule) (size : Nat) :
+    Decidable (Profile v m r rule size) := by unfold Profile; infer_instance
 
 structure Replay (before : Verified source limits) (output : Bytes) (into? : Option String)
-    (rule : HeightRule := .three) where
+    (rule : HeightRule := .three) (size : Nat := 512) where
   inPlace : into? = none
   after : Verified output limits
-  old : Profile before .off 2 rule
-  fresh : Profile after .incremental 3 rule
-  geometry : Options.geometry {} before.db.image.header = .ok (512, 0)
+  old : Profile before .off 2 rule size
+  fresh : Profile after .incremental 3 rule size
+  geometry : Options.geometry {} before.db.image.header = .ok (size, 0)
   transition : InPlace.Transition before.db after.db
   names : after.binding.names = before.binding.names
   records : after.binding.tree.assembly.entries = before.binding.tree.assembly.entries
@@ -113,15 +124,17 @@ structure Replay (before : Verified source limits) (output : Bytes) (into? : Opt
 
 /-- Fixed NONE → INCREMENTAL request without resize. The caller supplies
 the actual INTO intent and the immutable post-PRAGMA preimage. -/
-def replayWith (rule : HeightRule) (before : Verified source limits) (output : Bytes)
-    (into? : Option String) : Except Failure (Replay before output into? rule) := do
+def replaySized {rule : HeightRule} (pages : PageSizeRule rule) (before : Verified source limits)
+    (output : Bytes) (into? : Option String) :
+    Except Failure (Replay before output into? rule (pages.size before.db.image.header)) := do
+  let size := pages.size before.db.image.header
   if hi : into? = none then
     match hg : Options.geometry {} before.db.image.header with
     | .error e => throw (.header e)
-    | .ok size =>
-      if hs : Profile before .off 2 rule ∧ size = (512, 0) then
+    | .ok geometry =>
+      if hs : Profile before .off 2 rule size ∧ geometry = (size, 0) then
         let after ← verify output limits
-        if ht : Profile after .incremental 3 rule then
+        if ht : Profile after .incremental 3 rule size then
           if h : InPlace.Transition before.db after.db ∧
               after.binding.names = before.binding.names ∧
               after.binding.tree.assembly.entries = before.binding.tree.assembly.entries ∧
@@ -131,6 +144,11 @@ def replayWith (rule : HeightRule) (before : Verified source limits) (output : B
         else throw .profile
       else throw .profile
   else throw .into
+
+/-- Original 512-byte entry point for either height rule. -/
+def replayWith (rule : HeightRule) (before : Verified source limits) (output : Bytes)
+    (into? : Option String) : Except Failure (Replay before output into? rule) :=
+  replaySized (.fixed512 rule) before output into?
 
 /-- Original three-level entry point. -/
 def replay (before : Verified source limits) (output : Bytes) (into? : Option String) :
