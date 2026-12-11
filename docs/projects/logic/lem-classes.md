@@ -1237,6 +1237,48 @@ budget, **a later translation exists** and agrees on every type and
 local environment. A changed source symbol, such as an inline
 replacement, is outside this guarantee.
 
+## Source trees for constrained applications
+
+[Classes.Reconstruction](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Defs.lean)
+provides a form for a qualified value or method in the
+[common syntax judgment](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean).
+The leaf retains the original path, lexical non-capture, canonical
+resolution, exposed symbol, ordered instance table, type substitution
+and one selected evidence tree per constraint. Each abstract leaf
+must have a correctly typed local slot. The source reading interprets
+these trees and invokes the symbol on their values. Ordinary application,
+lambda and infix nodes preserve the operands, which may use other
+adapters.
+
+`licensed` uses the history of the included class component at the
+original namespace. `realizes` requires the designated data primitives
+and works at every assignment of the type parameters and locals.
+`Arguments.meaning_push` and `meaning_rename` describe transport of
+abstract evidence under local binders. For an extension of the
+signature, `licensed_map` keeps the original choice. `realizes_map`
+interprets it in the reduct of the later model. These laws require no
+agreement between different instance tables.
+
+The [proposer](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Read.lean)
+uses the supplied Core type to specialize the plain source scheme.
+It requires the exact head term, including dictionary order and factory
+identity. It declines isolated heads with ambiguous source tuple
+grouping, undetermined arguments, missing local slots or inconclusive
+instance search. `openArgs?` removes precisely the dictionary lambdas
+of a stored definition and returns a proof that abstracting the
+remaining body reproduces the whole term.
+
+The [two-file example](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Examples.lean)
+reconstructs a polymorphic body and an imported call on both prover
+targets. The methods have the same Core type. Reversing their local slots
+fails reconstruction. `Examples.interprets` relates the saved definition
+to the original expression at arbitrary dictionary values in any model
+with the designated data and list primitives.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Examples
+```
+
 ## Build
 
 ```sh

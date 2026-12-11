@@ -14,6 +14,11 @@ open Core Generation
 variable {F : Fragment} {n m : Nat} {σ : Signature n m} {T : TypeModel}
   (B : Block F σ) (level : Fin m → Nat)
 
+/-- Characterize a family by least closure at one level at a time. -/
+def Layered {δ : TyEnv n} (C : Nat → Relations T σ δ → Prop) (X : Relations T σ δ) : Prop :=
+  ∀ i xs, xs ∈ X i ↔ ∀ Y : Relations T σ δ,
+    (∀ j, level j < level i → Y j = X j) → C (level i) Y → xs ∈ Y i
+
 /-- Mutual recursion is local to a level. A child may also belong to
 any earlier level. This condition does not imply terminating search. -/
 def Ordered : Prop :=

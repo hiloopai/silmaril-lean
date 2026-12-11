@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check complete pinned roots and separate pattern and enumeration slices using Standard.mathematical."""
+"""Check complete pinned roots and reduced Set slices using Standard.mathematical."""
 
 import argparse
 import json
@@ -61,6 +61,29 @@ def enumeration(work, src):
     return dest
 
 
+def comprehension(work, src):
+    """Keep the five original bodies and all thirteen claims in a smaller import graph."""
+    dest = work / "comprehension"
+    dest.mkdir()
+    for name, imports, ranges in [
+        ("bool", "", [(15, 19), (21, 21), (23, 23), (35, 39), (41, 41), (43, 43), (105, 110), (112, 113)]),
+        ("basic_classes", "Bool", [(22, 25), (55, 55), (57, 57), (59, 59), (62, 65), (70, 73),
+                                   (77, 78), (86, 86), (166, 166), (173, 174), (263, 269), (328, 334), (350, 352)]),
+        ("function", "", [(27, 28), (31, 31)]),
+        ("num", "Basic_classes", [(33, 35), (52, 54), (62, 64), (85, 87), (233, 233), (239, 241),
+                                  (292, 300), (312, 320), (331, 339)]),
+        ("set", "Bool Basic_classes Num Function", [(51, 52), (56, 59), (113, 113), (119, 120),
+            (150, 151), (444, 444), (447, 447), (451, 452), (455, 459), (513, 514), (521, 525),
+            (535, 535), (538, 538), (543, 544), (616, 616), (621, 621), (624, 624), (627, 630),
+            (637, 637), (642, 642), (644, 645), (649, 650)]),
+    ]:
+        file = dest / f"{name}.lem"
+        write_slice(src, f"library/{name}.lem", file, ranges)
+        if imports:
+            file.write_bytes(f"open import {imports}".encode() + file.read_bytes())
+    return dest
+
+
 def kernel(work, src, run):
     """Reparse selected declarations with both Boolean printer directives."""
     spans = {
@@ -99,7 +122,7 @@ set_option maxRecDepth 60000
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", nargs="?", help="local upstream Git repository")
-    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "enumeration", "kernel"), nargs="+",
+    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "enumeration", "comprehension", "kernel"), nargs="+",
                         default=["Relation", "Set_extra_isa", "Set_extra_arb", "Map_extra",
                                  "Map", "Set", "Set_helpers", "patterns", "enumeration"])
     parser.add_argument("--jobs", type=int, default=1, help="number of concurrent root links")
@@ -119,6 +142,7 @@ def main():
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         if "kernel" in args.check:
             run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Batch")
@@ -133,7 +157,7 @@ def main():
 
         tasks = []
         for name in dict.fromkeys(args.check):
-            slices = {"patterns": patterns, "enumeration": enumeration}
+            slices = {"patterns": patterns, "enumeration": enumeration, "comprehension": comprehension}
             directory = slices[name](work, src) if name in slices else src / "library"
             targets = {"Set_extra_arb": ["hol"], "Set_extra_isa": ["isabelle"]}
             for target in targets.get(name, ["hol", "isabelle"]):

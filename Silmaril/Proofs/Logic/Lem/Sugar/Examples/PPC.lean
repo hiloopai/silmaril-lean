@@ -73,7 +73,7 @@ end
 variable {t : Surface.Target} {p : Standard.Prepared t} {r : Rules} {inc : Component p.rules r p.types}
   {fs : List Surface.File} {b : DevelopmentWith r p.types fs}
 
-private theorem meaning {o : Op} (a : Installed p b o) {f : o.Value p.types}
+theorem meaning {o : Op} (a : Installed p b o) {f : o.Value p.types}
     (ok : Realized o f b.world.frame) (δ : TyEnv o.profile.plain.arity) :
     a.ref.apply δ = @lift p.types o f δ := by
   obtain ⟨_, c, found, law⟩ := ok

@@ -63,7 +63,7 @@ def domain : @Sugar.Domain w.types _ _ _ w.runtime scope Var :=
   .set (.full Q) (.app k.read (.var 0))
 
 /-- Keep the fallback branch of the compiled variable binder. -/
-def bindValue {d : Nat} {Γ : Ctx 1 d} {a u : Ty 1} (no : Term w.frag Γ a) (body : Term w.frag (Γ.push u) a) :
+def bindValue {n d : Nat} {Γ : Ctx n d} {a u : Ty n} (no : Term w.frag Γ a) (body : Term w.frag (Γ.push u) a) :
     Term w.frag Γ (u.arr a) :=
   letI := w.types
   lem_app% (.lam (.lam (.lam (Pattern.branch L.data (.bool true) (.app (.var 1) (.var 0)) (.var 2))))) [no, .lam body]

@@ -24,6 +24,12 @@ theorem ordered (p : Standard.Prepared .hol) (arb : Ordered.Arbitrary)
 
 variable {p}
 
+/-- The typed lookup and the installation identify the same runtime symbol. -/
+theorem Symbol.runtime_eq {w : World} {o : Op} (u : Symbol w o) {f : o.Value w.types}
+    (ok : Realized o f w.frame) (δ : TyEnv o.profile.plain.arity) :
+    w.runtime o.profile.lower u.sym δ = lift o f δ :=
+  Proofs.law u ok δ
+
 theorem reflexive_valid (resolved : Imports p b) (z : Symbol b.world .subset)
     (hit : b.files.jobs.any (installs .subset)) :
     (reflexive z).holds (Development.runtime b.world) :=

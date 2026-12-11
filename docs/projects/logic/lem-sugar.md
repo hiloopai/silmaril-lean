@@ -738,7 +738,8 @@ ordered parameters. The OCaml printer supplies a second check of all
 [bounded loop](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Thms.lean).
 The other 33 exports have saved bodies. A subsequent file instantiates
 the seven set helpers, including `immediate_predecessors` on
-`bool * nat`, and both body checks run again.
+`bool * nat`. The replay rechecks filter, image, closure and its
+specialization after this import.
 
 The [class proposals](lem-classes.md) retain `SetType` on the projected
 element. For a guarded image, `Restriction.GuardedImage.codomain?`
@@ -749,7 +750,7 @@ checker, which refuses the uncovered projection in strict mode.
 A class with no active methods still needs an instance at a concrete
 use site.
 
-The two [certificates](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Defs.lean)
+The filter and image [certificates](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Defs.lean)
 require an exact class note, public key, type and comparison with the
 saved code. Their [laws](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Thms.lean)
 also cover the induced HOL4 and Isabelle readings.
@@ -767,30 +768,120 @@ also cover the induced HOL4 and Isabelle readings.
   The guard rules out every failed projection. The logical image needs
   no finite-input premise.
 
-The kernel checks reduced imports and rejects exchanged filter
-branches, the dictionary-free image and a client with a missing instance.
-The large replay runs the typed checker without evaluating the
-mathematical operations. It does not kernel-reduce the whole file.
-The [PPC execution test](../../../tests/lem/partial/observations.ml)
-checks the generated OCaml filter against all 256 combinations of an
-input and a predicate on four elements.
+### Downward closure and the original declaration sites
 
-With `--hol4 "$HOLDIR" --isabelle`, the replay extracts the complete
-emitted definitions of `set_filter`, `restrict` and `set_option_map`
-into isolated theories. The [HOL4](../../../tests/lem/sugar/utilsScript.sml)
-and [Isabelle](../../../tests/lem/sugar/Utils.thy) kernels both prove
-filter membership for finite input and restriction to pairs whose two
-endpoints are in the supplied set for a finite relation. The native
-HOL4 image law holds on every input. Isabelle emits a fold for the
-image, so its law needs finite input. Both Isabelle folds return the
-empty set on infinite inputs. For example, the emitted image of
-`Some` on all natural numbers omits zero. These native proofs check
-the three original equations and their oracle dependencies. They do
-not load the other declarations of the generated theories.
+The [downward closure checker](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Defs.lean)
+starts at the public symbol and the ordered class note. It compares the
+saved term with [typed code](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Terms.lean)
+using beta reduction and certified expansion of dependencies. It keeps
+the calls to the checked operators intact. There are two distinct orders
+for a relation on types A and B. The unsigned `immediate_predecessors`
+takes Eq A, Eq B, SetType A, SetType B. The signed `Relation.inRel`
+takes SetType A, SetType B, Eq A, Eq B. The pair instance supplies
+membership on pairs. At the homogeneous call in `down_closure`, both
+type arguments coincide. Its inner variable `x` denotes an element of
+the current set and shadows the seed.
+
+The [source check](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Source.lean)
+uses `CrossTarget.Scheduled` on eight original declarations. It
+rechecks each RHS with the lexical scope and instance table at its
+installation and checks the exact stored syntax before expansion.
+`Original.denotes` uses independent selected dictionary semantics on
+direct readings (domain, range, subset). On mixed readings (closure,
+predecessors, inRel, filter and guarded image), it relates the result at
+every dictionary environment to the checked source child. `Source.eval_eq`
+transfers laws between that original reading and the same canonical
+export. It does not require later factories to resolve a fresh use
+identically. `Source.mem` and `Source.image_eq` specialize this transfer.
+
+[Source.denotation and Verified.denotation](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Denotation.lean)
+apply [Standard.Denotation.qualified](../../../Silmaril/Logic/Lem/Standard/Denotation/Thms.lean)
+to these jobs. One source reading agrees with the actual export in
+**every admitted model with standard data**. In the designated runtime,
+the closure's source judgment holds of a function precisely when it
+returns the specified bounded predecessor set for every relation and
+seed. The dictionary environment supplies Eq at slot zero and SetType
+at slot one. Injectivity of the set representation gives the converse.
+The concrete set law depends on the installed collection and predicate
+interpretations. Standard data alone gives agreement with the symbol,
+without fixing those interpretations in other models.
+
+For the ninth site, `Fix.realized` recovers the certified recursive
+arms and their source and target equations. Its premise is that the
+policy governs this recursive declaration. Standard supplies
+`governsRecursion`, the ordered supplement preserves it by
+`Scheduled.governs_collections`, and `Down.governs` handles the partial
+match and unfoldr supplements for the name `fix`.
+[Iteration.retained?](../../../Silmaril/Logic/Lem/Recursion/Iteration/Retained.lean)
+recovers the typed stop and update terms and their equation through
+subsequent installations. The checker compares them to the calls
+`f X subset X` and `f X union X` using the installed subset alias and
+union. `Fix.symbol` identifies the scheduled symbol by lookup.
+`Fix.bounded` and `Dependencies.fix_eq` identify both its original and
+final results with repeated addition of consequences, even for a
+nonmonotone transformer. Budget exhaustion alone gives no stopping proof.
+
+The [closure laws](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Thms.lean)
+use the same catalogue hypotheses as the filter. Write `R` for the
+decoded relation and `D` for the union of its domain and range.
+
+- `Dependencies.domain_eq`, `range_eq`, `edge_iff` and `pred_mem`
+  recover the projections and edge test on arbitrary types and sets.
+  No Eq method law is required by these logical set operations.
+- `Verified.exported` starts at `{x}` and adds incoming neighbors for
+  the installed size of `D`. `bounds` gives seed inclusion and path
+  soundness on every input. By `exact_iff`, the result contains all
+  predecessors along paths exactly when it is closed under incoming edges.
+- If `D` is finite, `budget_eq` gives its cardinality. Each strict
+  increase adds a new element of `D`. By `least_eq` and `mem`, the
+  export contains exactly the vertices with a path **to** `x`, including
+  the path of length zero. The seed can lie outside `D`. `nested` characterizes
+  inclusion of two closures and `targets` covers both induced readings.
+- On the infinite chain with edges from `i+1` to `i`, `chain_miss`
+  exhibits a reachable vertex omitted at zero for **every** size fallback.
+  The witness is one more than the actual budget.
+
+[Consumer.applies](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Consumer.lean)
+recovers the two dictionary terms in a later monomorphic call, including
+their environment. `Consumer.bool_mem` needs no cardinality premise.
+
+### Checks and native semantics
+
+The kernel checks reduced imports, a two-edge path and rejection of a
+reversed stopping test, seed capture, swapped SetType arguments, exchanged
+filter branches, a dictionary-free image and a client with a missing instance. The replay
+compares the two aliases and three unsigned Utils declarations of the
+[closure fixture](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Tests.lean)
+with the pin. The intact link runs the typed checker without running
+mathematical operations. The kernel does not reduce the entire import
+closure. The [OCaml test](../../../tests/lem/partial/observations.ml)
+checks 256 filters, 1,296 guarded images, and the predecessors and
+closure of four seeds on all 512 directed graphs on three vertices.
+The fourth seed is isolated.
+
+With `--hol4 "$HOLDIR" --isabelle`, the replay checks eight emitted
+definitions in isolated theories. It supplies the native relation type
+abbreviation and proves termination of the emitted countdown by the
+decreasing natural argument. The native checks reject oracle dependencies
+and exclude the other declarations of the generated theories.
+
+| Operation | [HOL4](../../../tests/lem/sugar/downScript.sml) | [Isabelle](../../../tests/lem/sugar/Down.thy) |
+| --- | --- | --- |
+| Filter and restriction | Membership for finite input | Membership for finite input, empty filter on infinite input |
+| Guarded image | [Arbitrary input](../../../tests/lem/sugar/utilsScript.sml) | [Finite input](../../../tests/lem/sugar/Utils.thy), empty on infinite input |
+| Immediate predecessors | Arbitrary relation | Exact on finite domain, empty on infinite domain |
+| Downward closure | Exact for finite endpoints, misses a path on the infinite chain | Exact for finite endpoints, only the seed on infinite endpoints |
+
+In particular, `Guarded.Verified.all_naturals` includes zero when
+mapping `Just` over all naturals. The native Isabelle fold omits zero.
+On all pairs of naturals HOL4 includes one as an immediate predecessor
+of zero. Isabelle's fold omits it. These failures prevent an unrestricted
+identification of the induced readings with the native definitions.
 
 ```sh
 L=Silmaril.Logic.Lem
-make check CHECK_TARGETS="+$L.Classes.Adapter.RestrictionTests +$L.Elaboration.Resolve.Restriction.Thms +$L.Sugar.Examples.PPC.Tests +$L.Sugar.Examples.PPC.GuardTests"
+P=$L.Sugar.Examples.PPC
+make check CHECK_TARGETS="+$L.Classes.Adapter.RestrictionTests +$L.Elaboration.Resolve.Restriction.Thms +$P.Tests +$P.GuardTests +$P.Down.Tests +$P.Down.Source +$P.Down.Consumer"
 python3 -B tests/lem/ppc_utils.py
 python3 -B tests/lem/partial_ppc.py --linked
 ```

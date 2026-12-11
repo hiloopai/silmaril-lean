@@ -14,6 +14,8 @@ Import [`Indreln.Source.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Thms.l
 to link a parsed declaration and use its checked witnesses and functions.
 Import [`Indreln.Source.Adapter.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
 to install these symbols in the standard Lem file compiler.
+For recursive calls under a list traversal, use the separate
+[mapped premise policy](#mapped-premises-in-ocaml-light).
 
 ## Compiling files
 
@@ -639,6 +641,68 @@ does not account for these list premises. The test runs neither prover.
 ```sh
 python3 tests/lem/indreln/chain.py --groups 5
 ```
+
+### Mapped premises in OCaml Light
+
+The [full replay](../../../tests/lem/indreln/Chain.lean) checks all 46 groups
+in `caml_typedef.lem` with the original preceding definitions and all 17
+imports. For HOL4 and Isabelle it compares the **lowered** schemes of all
+53 predicates, 173 witness constructors and 38 checkers to the respective
+pinned compiler environments.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests
+python3 -B tests/lem/indreln/chain.py --groups 5 --full
+```
+
+The [substitution rules](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1927-L1977)
+illustrate why checking the fields alone is insufficient. Their premise
+has the form `List.all (fun b -> b) (List.map (fun (x,y) -> R ts x y) pairs)`.
+Every row requires a derivation, yet the pin allocates **no child field**
+for these calls. An empty list imposes no such obligation.
+
+| Import under `Silmaril.Logic.Lem.Indreln` | Contract |
+| --- | --- |
+| [`Generation.Mapped.Thms`](../../../Silmaril/Logic/Lem/Indreln/Generation/Mapped/Thms.lean) | `verify_iff` equates the range of finite certificates with least membership for conjunctive rules and decidable tuple equality. `empty` recovers the ordinary block. `forget` preserves direct children. `check_iff` reconstructs the omitted evidence if the supplied test is exact on demanded facts. |
+| [`Source.Mapped.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Thms.lean) | `Each.run_eq` uses laws for the actual scoped `List.map` and `List.all`. `Body.holds_iff` separates the ordinary premise and every required row. `Group.least` and `verify_iff` refer to the original typed source clauses. |
+| [`Source.Mapped.Model.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Model/Thms.lean) | Given checked nominal codecs and full quantification, `Group.make_eq` specifies the ordered constructor fields. `checker_iff` characterizes a particular encoded witness by a complete certificate erasing to it. `checker_exact` identifies the checker's range. |
+| [`Source.Mapped.Link.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Link/Thms.lean) | `Mapped.extend` composes with the file compiler. `source_relations` recovers either policy's interpretation under base ownership. A detected nested member excludes the ordinary policy by `no_direct`. `interval` then gives unique sequential leastness at the original group ranks. `Represents.checker_exact` gives the range at the requested key. `Represents.sentences` preserves satisfaction in the final designated model. |
+
+The [reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Check.lean)
+admits a whole positive conjunct with the identity test and a saturated
+member call on each row. It checks the row list and each operand under
+the same variable or tuple pattern. Other uses of current members inside
+arguments, match arms, negations or quantifiers are rejected. The mapped
+policy handles monomorphic groups without search requests.
+
+The driver batches the first 31 declarations (173 clauses) with
+`Chain.check`. It checks backward dependencies including mapped calls.
+The following 15 declarations (137 clauses) are installed individually.
+This matters for [right-hand alternatives](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L3035-L3042)
+and [store operations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L3822-L3850),
+which negate an earlier predicate.
+
+The pin's constructor domains propose local types. For predicate-only
+groups the script requests fields in a temporary copy solely to obtain
+these proposals. An annotated copy also proposes the initial carrier
+allocation. The actual link uses `Chain.Run.file` with the original
+headers, binders, guards and heads, and checks the layouts again.
+In guards such as [`JTeq_tuple`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1910-L1914),
+the [local callback hint](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Hints.lean)
+proposes a result type and rechecks the original application.
+This is an opt-in link with nominal recursion and the mathematical
+profile. The large link's success is a runtime observation.
+The policy specifies the designated runtime. Its generic table uses
+carrier points outside that interpretation.
+
+Finite verification recurses on supplied evidence. It can run when
+the guards and tuple comparisons are executable. The nominal checker
+uses full quantification over possible finite evidence for omitted
+facts. The replay never evaluates that quantifier or claims a decision
+procedure for absence. The [kernel example](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Tests.lean)
+shows how dropping just one demand can admit a tuple excluded by
+a closed family. These results do not certify the pin's emissions,
+type inference, or a type safety theorem for OCaml Light.
 
 ### Earlier blocks and constructor inverses
 

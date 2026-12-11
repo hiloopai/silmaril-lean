@@ -41,6 +41,16 @@ theorem closed_iff (x : Closed w .bool) :
   cases Subsingleton.elim ρ (Recursion.emptyEnv Fin.elim0)
   exact e
 
+theorem bind_eq {n d : Nat} (δ : TyEnv n) {Γ : Ctx n d} {a u : Ty n}
+    (no : Term w.frag Γ a) (body : Term w.frag (Γ.push u) a)
+    (ρ : @Env n _ w.types δ Γ) :
+    letI := w.types
+    (bindValue L no body).eval w.runtime δ ρ = (Term.lam body).eval w.runtime δ ρ := by
+  let _ := w.types
+  funext x
+  simp only [bindValue, Term.eval]
+  erw [Sugar.eval_branch]; rfl
+
 section
 variable (Q : Full w) (δ : TyEnv 1) (z : Bool) (P : (δ 0).carrier → Bool) (s : @Val 1 w.types δ Pred)
 
@@ -54,15 +64,6 @@ private theorem domain_mem (x : (δ 0).carrier) :
   let _ := w.types
   simp only [domain, Sugar.Domain.mem, Term.eval]
   erw [k.read_eq]; rfl
-
-theorem bind_eq {d : Nat} {Γ : Ctx 1 d} {a u : Ty 1} (no : Term w.frag Γ a) (body : Term w.frag (Γ.push u) a)
-    (ρ : @Env 1 _ w.types δ Γ) :
-    letI := w.types
-    (bindValue L no body).eval w.runtime δ ρ = (Term.lam body).eval w.runtime δ ρ := by
-  let _ := w.types
-  funext x
-  simp only [bindValue, Term.eval]
-  erw [Sugar.eval_branch]; rfl
 
 theorem quantified_spec (all : Bool) (f : Quantified L k Q all) :
     w.runtime _ f.sym δ z P s = true ↔ Quantifies all P (h.elts δ Var s) := by

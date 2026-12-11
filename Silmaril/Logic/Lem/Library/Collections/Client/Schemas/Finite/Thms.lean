@@ -21,6 +21,13 @@ theorem negative_spec (u : Symbol w .member) (f : Negative L u) (δ : TyEnv 1) (
     w.runtime _ f.sym δ z x s = true ↔ ¬ w.runtime _ u.sym δ z x s = true :=
   Proofs.negative_spec L u f δ z x s
 
+theorem bind_eq {n d : Nat} (δ : TyEnv n) {Γ : Ctx n d} {a u : Ty n}
+    (no : Term w.frag Γ a) (body : Term w.frag (Γ.push u) a)
+    (ρ : @Env n _ w.types δ Γ) :
+    letI := w.types
+    (bindValue L no body).eval w.runtime δ ρ = (Term.lam body).eval w.runtime δ ρ :=
+  Proofs.bind_eq L δ no body ρ
+
 theorem quantified_spec (Q : Full w) (δ : TyEnv 1) (z : Bool) (P : (δ 0).carrier → Bool)
     (s : @Val 1 w.types δ Pred) (all : Bool) (f : Quantified L k Q all) :
     w.runtime _ f.sym δ z P s = true ↔ Quantifies all P (h.elts δ Var s) :=

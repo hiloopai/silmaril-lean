@@ -56,6 +56,11 @@ theorem OwnsRelations.union {l r : Rules} (hl : OwnsRelations l) (hr : OwnsRelat
     (eq : l.target = r.target) : OwnsRelations (l.union r eq) :=
   Proofs.owns_union hl hr eq
 
+theorem realized_of_justified {t span ts pub v u}
+    (h : Justified t w.frame s ⟨span, .relations ts rs rules⟩ pub v.frame)
+    (ext : Elaboration.Extension v u) : Realized u s.path rs rules :=
+  Proofs.realized_of_justified h ext
+
 /-- Every active source occurrence reaches the final designated model
 with the full set of typed symbols and their rule semantics. -/
 theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}

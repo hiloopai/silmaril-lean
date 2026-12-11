@@ -491,9 +491,16 @@ give the same result.
   preserve ordered children across groups. The checker range equals
   sequential least membership under the checked backward dependency
   condition. The [OCaml Light comparison](lem-indreln.md#ocaml-light-domains-indices-and-stores)
-  covers both child positions, lookup, index, kind and store clauses. The
-  full inventory compares direct child fields only. The pinned OCaml
-  compiler rejects repeated shift bindings and an unbound mapped predicate.
+  covers both child positions, lookup, index, kind and store clauses.
+  The [mapped premise extension](lem-indreln.md#mapped-premises-in-ocaml-light)
+  proves exactness for finite evidence, including the recursive facts
+  omitted by the pin's witness layout. The nominal checker uses full
+  quantification for those facts. With checked binder proposals and
+  nominal recursion the full replay links all 310 original clauses on
+  both selections and compares all 264 lowered value schemes. This
+  runtime result leaves inference, executable search and type safety
+  open. The pinned OCaml compiler rejects repeated shift bindings and
+  an unbound mapped predicate.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which

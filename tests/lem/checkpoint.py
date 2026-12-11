@@ -42,13 +42,14 @@ TEST_JOBS = {
     "tests/backends/pats.lem": 9,
     "tests/backends/types.lem": 17,
     "tests/ident_backend/basic_type.lem": 25,
+    "tests/ident_backend/basic_typedefs.lem": 23,
     "tests/ident_backend/identifiers.lem": 16,
 }
 POSITIVE_TESTS = TEST_JOBS.keys() | {
     "tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem",
     "tests/backends/exps.lem", "tests/backends/pats3.lem", "tests/backends/textests/out10.lem",
     "tests/ident_backend/basic_exprs.lem",
-    "tests/ident_backend/basic_typedefs.lem", "tests/ident_backend/do_notation.lem",
+    "tests/ident_backend/do_notation.lem",
 }
 # Additional root-only interpretations, strict guard line and required
 # completed root job count. No point interpretation contributes to supplied-ok.
@@ -461,6 +462,24 @@ def check_test(row, target, result):
                 or [f for s in sites for f in s["families"]] != families
                 or [s["line"] for s in sites] != [3, 5, 7, 9, 11, 13, 35, 41, 43, 49, 51]):
             raise SystemExit(f"incorrect Basic_type definitions or numeric families on {target}")
+    if path == "tests/ident_backend/basic_typedefs.lem":
+        # The mixed job contains one alias (t25), an abstract type (t24)
+        # and the constructor C17 that takes a single t25 t24 payload.
+        lines = [3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 35, 36, 38, 39, 41, 42, 44, 45, 48, 49, 51]
+        groups = [[i] for i in [27, 2, 3, 28, 13, 14, 15, 29, 30, 31, 32]]
+        groups += [[1, 12, 4, 5, 6, 24, 25, 26]]
+        groups += [[i] for i in [7, 8, 10, 11, 16, 17, 18, 19, 20, 21]] + [[22, 23]]
+        aliases = {2, 3, 7, 8, 25, 27, 28, 30, 31, 32}
+        ctors = {16: [*range(1, 11), 17], 38: [11], 39: [12], 41: [13], 42: [14], 48: [15], 49: [16]}
+        if (defs or [s["line"] for s in sites] != lines or not result.get("opaqueHeads")
+                or result.get("typedefClient") != {"trip": [7, 11], "width": True, "separated": True}):
+            raise SystemExit(f"lost Basic_typedefs publication or downstream client on {target}")
+        for s, indices in zip(sites, groups):
+            names = [f"C{i}" for i in ctors.get(s["line"], [])]
+            if (s["scope"] != [owner] or s["foreign"] or s["values"] != names or s["constructors"] != names
+                    or s["typeBindings"] != [f"t{i}" for i in indices]
+                    or s["types"] != [f"t{i}" for i in indices if i not in aliases]):
+                raise SystemExit(f"changed Basic_typedefs type group at line {s['line']} on {target}")
     if path == "tests/backends/indreln2.lem" and [s["values"] for s in sites] != [["Z", "S"], ["add"], ["mul"]]:
         raise SystemExit(f"missing original relation declarations on {target}")
     if path == "tests/backends/pats.lem":
@@ -653,6 +672,8 @@ def check_supplies(row, target, enabled):
             needed.append("widths")
         if target == "hol" and "library/set_extra.lem" in row["closure"]:
             needed.append("orderedARB")
+        if row["path"] == "tests/ident_backend/basic_typedefs.lem":
+            needed.extend(["Basic_typedefs.t22", "Basic_typedefs.t23", "Basic_typedefs.t24"])
         if row["path"] == "tests/backends/classes2.lem":
             needed.append("binaryFold")
         if row["path"] == "tests/backends/pats3.lem":
@@ -747,7 +768,7 @@ def compiled_standard(work, *, test_adapters=False):
     names = set()
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
-        modules.extend(["Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
+        modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
                         "Pattern.Partial.Standard", "Sugar.Standard.Defs"])
     for suffix in modules:
         root = "Silmaril.Logic.Lem." + suffix

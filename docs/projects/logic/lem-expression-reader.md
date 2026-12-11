@@ -62,11 +62,88 @@ is equality of functions on local environments. Combine the local laws
 with `Licensed.sum` and `Realizes.sum`. No semantics of a printer directive
 or foreign implementation follows solely from syntactic equality.
 
+## Checking a public definition
+
+Import [`Read.Linked`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Linked.lean)
+when a complete linked build supplies the terms.
+
+```lean
+Read.definition? b path sig code ok (fun ns => (proposals ns).step) fuel
+Read.ordinaryDefinition? b path sig fuel
+```
+
+The first call takes a profile family indexed by the original namespace.
+The second uses ordinary rules only. Both resolve `path` at `sig.scheme`,
+retrieve the saved body using the canonical key, then search the original
+definition jobs for that key. The RHS retains its span and uses the
+visibility of its own declaration. An explicit signature must match
+including parameter names. For an inferred signature the requested scheme
+must match and the reader uses the caller's parameter names.
+
+A returned `Read.Definition` includes the job membership, export, body
+availability and `Read.Result` for exactly `value.saved available`. Its
+`.denotes` theorem identifies the public value with the direct tree
+interpretation at any type assignment satisfying the local model laws.
+Compose it with `Shallow.Value.readHOL4_eq` or `readIsabelle_eq` for the
+induced target interpretation. Private names, family specializations,
+installation jobs and exports without saved bodies are outside this search.
+
+The [alias example](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/LinkedTests.lean)
+uses the [pinned composition operator](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L38-L39)
+from a linked excerpt and recovers its original file through an importing module.
+
+## Patterns and vectors together
+
+Import [`Read.Mixed.Thms`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Mixed/Thms.lean).
+For `d : Standard.Linked target sources` call
+
+```lean
+Read.Mixed.public? (Read.Mixed.standard d) path sig
+```
+
+For another combined policy, supply `Mixed.Inputs` with the linked
+numeric operations, pattern profile, resolver imports, rule inclusion
+and hooks. `proposer` is also usable at open sites or in a larger sum.
+Pattern arms use the full `Hooks.runGroup` chain to suggest terms. Each
+suggestion must reconstruct the exact parent and pass the joint reader
+on all its children. This includes shadowed arms. The two local
+interpretations are transported to the build's carriers by proved type
+model equalities.
+
+For a returned certificate `u`, `Mixed.lowers u` proves lowering at the
+job's namespace. `Mixed.denotes u δ` proves that the public value equals
+`Mixed.denote u δ` at every type assignment. The latter interprets
+pattern bindings by the least matching row and vectors by their direct
+positions. The pattern and vector model laws follow from the installed
+imports. `Mixed.hol4` and `Mixed.isabelle` give the same equality for
+both induced readings of **that build**. These results do not assert
+agreement between independently selected primitive models or external
+printer output.
+
+The [mixed test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Mixed/Tests.lean)
+links two complete files, supplied in reverse dependency order. One uses a
+polymorphic tuple pattern around a vector. The importing file has a match
+inside a vector. Under the two component policies, kernel conversion
+constructs both certificates for both target selections. The producer
+returns the second component for every type, and the client is the
+Boolean identity under both induced target readings. Separate executable
+checks use the full Standard policy and reject either single-profile
+reader and insufficient depth.
+
+The [pattern](lem-patterns.md) and [vector](lem-numeric.md) profiles
+determine the boundary. The reader requires a covered pattern matrix
+and closed vector positions. A linked rewrite, an unsupported symbol
+comparison or an additional form needs its own checked decomposition.
+
 ## Reproduce
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Tests
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Tests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.LinkedTests
+lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.LinkedTests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
+lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
 ```
 
 See the [kernel examples](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Tests.lean)

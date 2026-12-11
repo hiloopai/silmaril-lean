@@ -101,8 +101,8 @@ variable {m : Nat} (s : Shape 0 m)
 
 abbrev Seeds := (i : Fin m) → Option (s.value .unit Fin.elim0 i)
 
-def seedStep (prev : Seeds s) : Seeds s :=
-  Datatype.Group.tabulate fun i => prev i <|> (List.finRange s.count).findSome? fun k =>
+def seedLayer (prev : Seeds s) : Thunk (Seeds s) :=
+  Datatype.Group.tabulate.build fun i => prev i <|> (List.finRange s.count).findSome? fun k =>
     let c := s.ctor k
     if h : c.head = i ∧ ∀ j, (prev (c.child j)).isSome then
       letI := TypeModel.unit
@@ -111,11 +111,13 @@ def seedStep (prev : Seeds s) : Seeds s :=
       some (h.1 ▸ v)
     else none
 
+def seedStep (prev : Seeds s) : Seeds s := (seedLayer s prev).get
+
 /-- Materialize the entire preceding table once at each depth. Returning
 a curried function directly can rebuild the table at each child lookup. -/
 def seedTable : Nat → Thunk (Seeds s)
   | 0 => .pure fun _ => none
-  | n+1 => .pure (seedStep s (seedTable n).get)
+  | n+1 => seedLayer s (seedTable n).get
 
 def seeds (n : Nat) : Seeds s := (seedTable s n).get
 
