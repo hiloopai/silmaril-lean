@@ -806,3 +806,80 @@ executes the original PPC write, release-write and barrier builders
 and the Cmm flags literal with source dependency slices. The probes
 and updates are test clients. These checks exercise values and
 diagnostics on selected inputs.
+
+## Reading constructors and records from source
+
+Import [Datatype.Source.Expression.Thms](../../../Silmaril/Logic/Lem/Datatype/Source/Expression/Thms.lean)
+for regular, unsized groups. The expression profile is a leaf extension
+of [the source judgment](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean).
+It leaves the existing declaration checker, adapters and default search unchanged.
+
+* `Form gs ns ps` needs only the regular family table, lexical namespace
+  and type parameters. A constructor has its original path, canonical
+  name, tag and complete substitution. Its arguments use ordinary
+  application, so the same rule covers partial application. A path
+  split uses `Projects` and a final selection requires a terminal,
+  resolved field. The original path stays at the parent.
+* A record keeps all located field paths and expressions. An update
+  puts the old record first, then the written children in source order.
+  `Assignments` permutes their positions into declaration slots. Each
+  slot has the declared type and takes either a matching occurrence or
+  the old field, with evidence that the field was absent. `plan?` checks
+  proposed types without any Core terms.
+* `meaning` curries the injection or builds and projects the chosen
+  datatype carriers directly. `Layout.injection` observes the fully
+  applied constructor at any substitution. `Assignments.written`,
+  `retained` and `value_iff` characterize the result by its fields.
+* `licensed` uses the installed rules. At a constructor, `published`
+  requires the actual lookup and declaration law. `Layout.exposes`
+  obtains this from a checked occurrence and a unique allocation.
+  `realizes_runtime` derives agreement from that law and the installed
+  record operations. For another model, `realizes` uses `aligned` at
+  encountered nodes. This requires the named constructor interpretation
+  or the reduct to the selected group's model. The surrounding tree
+  also needs the ordinary data and list laws. Lexical resolution alone
+  gives no interpretation in an arbitrary target model.
+
+The [reader](../../../Silmaril/Logic/Lem/Datatype/Source/Expression/Read.lean)
+proposes nodes for the [exact-term reader](lem-expression-reader.md).
+`records` recovers the nominal instance from the saved operand or
+result type. It compares the rebuilt term with the whole original
+spine, including every projection used by a partial update. A complete
+overwrite leaves no base in that spine. Supply the base term to
+`record?` explicitly and recursively read it, even though it contributes
+no field. Request `ctor?` explicitly for the injection semantics.
+The ordinary reader tries global references first. A declining
+comparator, insufficient depth or unavailable base can prevent recovery.
+This is a sound partial reader, with no completeness claim for all Lem
+expressions or for indexed families.
+
+[Standard](../../../Silmaril/Logic/Lem/Datatype/Source/Expression/Standard.lean)
+supplies the component in a combined policy. Use `Read.Proposer.sum`,
+`Licensed.sum` and `Realizes.sum` for mixed children. The
+[mixed test](../../../Silmaril/Logic/Lem/Datatype/Source/Expression/MixedTests.lean)
+uses a match as a record update and a selector under its pattern binder.
+Both Standard selections accept the joint profile. Each profile alone declines.
+
+### Checks and native output
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Source.Expression.Tests +Silmaril.Logic.Lem.Datatype.Source.Expression.MixedTests
+```
+
+[Tests](../../../Silmaril/Logic/Lem/Datatype/Source/Expression/Tests.lean)
+imports the [pinned Either declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L16-L18)
+with a local record and client. The kernel checks the exact two record
+trees, the saved `Left` occurrence, agreement with the direct record
+meanings, and negative controls. The Boolean sequence `[true, false, true]`
+is an executable observation of the designated runtime.
+
+To check the printed terms separately, save the two literals in `files`
+under their indicated names and run the pinned `lem -hol -isa either.lem cell.lem`.
+Import the generated definitions and use the assertions from the auxiliary
+files, negating `path`. Isabelle2026 proves all three with `simp add: root_def`.
+[HOL4](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f)
+proves `seen` and `tagged` with `simp [root_def]` but rejects
+`root.either$value.either$flag` during parsing. Printing `root.value.flag`
+independently leaves both HOL4 definition scripts byte-identical. HOL4
+proves the negation of this unqualified term. There is no HOL4 theorem
+here for the original qualified spelling or general printer fidelity.

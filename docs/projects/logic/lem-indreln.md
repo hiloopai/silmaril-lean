@@ -648,7 +648,8 @@ The [full replay](../../../tests/lem/indreln/Chain.lean) checks all 46 groups
 in `caml_typedef.lem` with the original preceding definitions and all 17
 imports. For HOL4 and Isabelle it compares the **lowered** schemes of all
 53 predicates, 173 witness constructors and 38 checkers to the respective
-pinned compiler environments.
+pinned compiler environments. For the 38 checkers it also compares the
+source tuple boundaries.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests
@@ -703,6 +704,34 @@ procedure for absence. The [kernel example](../../../Silmaril/Logic/Lem/Indreln/
 shows how dropping just one demand can admit a tuple excluded by
 a closed family. These results do not certify the pin's emissions,
 type inference, or a type safety theorem for OCaml Light.
+
+#### Using a checker in another file
+
+For a monomorphic checker, the result inside `maybe` is unit, a single
+argument, or one tuple of all the arguments. Each argument keeps its
+own grouping. For example, three Boolean arguments and two arguments
+of types `bool` and `bool * bool` have the same lowered result carrier.
+Only the first accepts the pattern `Just (x,y,z)`.
+
+[`Adapter.checkerKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
+reads the predicate header in the declaring scope and checks erasure
+against the generated carrier. It stores a key only for ambiguous carriers
+with a checked source grouping. [`publication_checkerKey` and `installed_slot`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
+recover the original request and type evidence and describe both local
+and exported lookup, including precedence of prior specifications.
+The [kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/GroupingTests.lean)
+checks acceptance and rejection through `Standard.linkFiles` on both targets.
+
+Pinned Lem emits the [client that takes a substitution witness](../../../tests/lem/indreln/idxsub.lem)
+on both selections. It rejects the [client that constructs one](../../../tests/lem/indreln/idxsub_client.lem)
+at `JTinxsub_tuple_witness`. The pin [registers the constructor](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1527-L1563)
+with the [default empty target set](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L135-L154)
+for [value references](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1211-L1225).
+Silmaril makes those constructors callable. The full replay requires the
+pin's diagnostic and runs both clients after the original link. It checks
+all components returned by `JTidxsub_check` for `TE_any`, an empty
+`TE_tuple` and `TE_constr [] TC_int`, plus a mismatched tag.
+These cases need no omitted evidence or symbolic equality.
 
 ### Earlier blocks and constructor inverses
 
@@ -795,6 +824,69 @@ of finite iterates from the empty family.
   [`immediate_iff` and `derives_iff`](../../../Silmaril/Logic/Lem/Indreln/Ground/Thms.lean)
   identify one unfolding and finite derivability in `Semantics.SOS`. The
   correspondence is proved by induction on premises.
+
+### Ground rules from typed source syntax
+
+Import [`Indreln.Source.Syntax.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Thms.lean).
+The [source clauses](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Defs.lean)
+are indexed by the original located rules. A clause carries the ordered
+types of the written locals and checks their names and annotations.
+Each test and argument retains its [typed expression tree](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean).
+A recursive call names a member, supplies its full argument list
+and appears as a whole conjunct. Parentheses, blocks and the
+resolution of `&&` survive. `links_iff` proves that the emit image
+of this syntax is exactly `RuleLinks`. `read` chooses one such
+reading for a linked group. The equivalences hold for every exact
+reading. They require neither unique typing nor a complete parser
+or inference algorithm.
+
+`ground` evaluates the source trees. Each assignment passing the
+ordinary Boolean tests contributes one rule with the instantiated
+child facts, in order, and the instantiated head. Duplicate children
+are retained. Different instances yielding the same ground rule
+give one element of this set.
+
+| Theorem | What agrees |
+|---|---|
+| `Reading.ground_iff` | Membership and the exact list and head in `Linked.Produces` |
+| `Reading.ground_eq` | The source set and `Block.ground` |
+| `Reading.derives_iff` | Finite source derivability and membership in the simultaneous least family |
+| `Reading.witness_iff` | Source derivability and existence of a valid finite witness |
+| `Reading.query_iff` | Truth of the expanded query in induced sorted HOL and derivability of the evaluated source atom |
+
+For an arbitrary earlier model, `Laws` requires the designated data
+and list primitives and the expression handler's `Realizes` law for
+the given type assignment. A split conjunction has logical conjunction
+semantics. Resolution of an imported `Bool.&&` as conjunction is
+checked at the declaration-time runtime. Other globals keep their
+values in the chosen model. The default extension handler uses the
+licensed operation in its original frame with the checked children.
+An independent interpretation of an extension requires its own
+`Realizes` proof. In particular the rule theorem does not give a new
+specification for an opaque foreign operation.
+
+For a checked development use `Syntax.source_relations` with
+`OwnsRelations`, an input occurrence and its selection. The resulting
+`Group` retains the policy active before installation and the equality
+of the adapter's frame with that earlier frame. `Group.laws` discharges
+the primitive and default handler obligations. `Group.canonical`
+identifies the final key, and `Group.accepts_iff` proves that its
+predicate accepts a tuple exactly when the source instances derive it.
+This includes later importing files, arbitrary type assignments and
+function-valued operands. It requires no search strategy or decidable
+equality. This API covers the `RuleLinks` grammar. Traversals that
+apply a new relation in a callback need separate positivity and
+grounding rules.
+
+The [regression](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tests.lean)
+proves `Q true` using two occurrences of `P true` and excludes
+`Q false` despite its self-loop. It kernel-checks both Standard links
+of the original declarations and an importing client. The executable
+checks the client's two claim results on each target.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Syntax.Tests'
+```
 
 ## Core declarations and internal HOL
 
