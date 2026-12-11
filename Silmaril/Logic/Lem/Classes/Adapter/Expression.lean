@@ -160,6 +160,7 @@ def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
           { acc with next := h.next, equations := (elem, h.type) :: h.equations ++ acc.equations,
                      hasOverload := acc.hasOverload || h.hasOverload }) init
       | .binop a op b => go start ⟨e.span, Elaboration.operatorApp a op b⟩
+      | .cons a b => go start ⟨e.span, Elaboration.operatorApp a ⟨a.span, "::"⟩ b⟩
       | .paren x | .block x => go start x
       | .typed _ t =>
         match Elaboration.lowerTypeIn ns ps fuel t with

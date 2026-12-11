@@ -29,6 +29,13 @@ theorem runs {full? profile} {d : Linked ss manual} (ok : linkSources ss manual 
       Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa :=
   Proofs.runs ok
 
+/-- Independent policies use the same checks. A successful coverage
+procedure and the remaining requirements suffice. -/
+theorem Spine.checkSelections_ok {α : Type} {h : Spine .hol ss} {i : Spine .isabelle ss}
+    (c : Spine.SelectionChecks h i manual) (coverage : Unit → Check α) {a}
+    (ran : coverage () = .ok a) : h.checkSelections i manual coverage = .ok ⟨a, c⟩ :=
+  Proofs.selections_ok c coverage ran
+
 /-- Exact for this joint policy, including when the jobs came from resumed developments. -/
 theorem compare_iff (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
     (compare h i manual).isOk ↔ Consistent h i manual :=

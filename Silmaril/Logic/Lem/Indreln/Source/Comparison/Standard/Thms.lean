@@ -13,7 +13,7 @@ theorem hooks_eq_logical {t} (p : Standard.Prepared t) (h : p.predicates?.isSome
   Proofs.full p h
 
 open Elaboration (Scope World Publication compileWith)
-variable {t : Surface.Target} {p : Standard.Prepared t} {w v : World}
+variable {t : Surface.Target} {p : Setup t} {w v : World}
   {F : Core.Fragment} {n m} {σ : Signature n m} {B : Block F σ} {f : Core.Hom F w.frag}
   {D} (Q : Adapter.Full D) {s : Scope} {d : Surface.Decl} {pub : Publication}
   (c : Reconstructed t w s d pub f B) (plain : ¬ generates c.batch.group.members)
@@ -22,7 +22,7 @@ variable {t : Surface.Target} {p : Standard.Prepared t} {w v : World}
 The conclusion is equality at the actual compiler, with the same fuel
 and without introducing any new hook. -/
 theorem Reconstructed.prepend (ext : Prefix (w := w) p) (fuel : Nat)
-    (supply : p.predicates?.isSome) (first : uncontested p ext fuel s d pub)
+    (supply : p.prepared.predicates?.isSome) (first : uncontested p ext fuel s d pub)
     {jobs : List Elaboration.Job}
     (tail : ∃ code, compileWith fuel (c.world Q plain) (p.hooks.forward (c.advance p Q plain ext)) jobs =
       .ok ⟨v, code⟩) :

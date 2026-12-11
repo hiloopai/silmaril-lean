@@ -72,4 +72,8 @@ def OtherBody.power? {k} (a : OtherBody d k l rhs) (ok : t = .hol ∨ t = .isabe
     some ⟨.inr ⟨h.1, by cases h.1; exact a.intPow ok h.2⟩⟩
   else none
 
+namespace Spine.OtherBody
+export CrossTarget.OtherBody (next stable number natPow intPow power?)
+end Spine.OtherBody
+
 end Silmaril.Logic.Lem.CrossTarget

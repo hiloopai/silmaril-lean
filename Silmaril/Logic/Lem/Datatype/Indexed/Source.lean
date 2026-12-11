@@ -116,7 +116,8 @@ def lowerField (prior : Prior) (E : Env) (heads : H.Index → TypeCtor) (q : Pro
     (x : Surface.Ty) : Check {f : Labeled heads (q.head path name) // Forms E q x.val (.ty f.2.template) ∧ prior.Supports f.2} := do
   let ⟨t, ht⟩ ← lowerType E q x
   let some ⟨f, hf, r⟩ := classifyUsing prior heads (q.head path name) t
-    | reject x.span "unsupported recursive occurrence or undeclared external operator"
+    | reject x.span (FullSet.diagnostic (.named (q.head path name) Adapter.anchor Ty.param)
+        (t.erase Adapter.anchor))
   return ⟨f, hf.symm ▸ ht, r⟩
 
 def body (prior : Prior) (E : Env) (heads : H.Index → TypeCtor) (path : Key) (d : Surface.TypeDef) :

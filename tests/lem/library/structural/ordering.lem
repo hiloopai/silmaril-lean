@@ -18,3 +18,8 @@ assert before : lt (Either.either_setElemCompare compareAt boolCompare (Either.L
 assert after : gt (Either.either_setElemCompare compareAt boolCompare (Either.Right false) (Either.Left yes))
 assert nested : lt (Either.either_setElemCompare (Maybe.maybeCompare compareAt) boolCompare
   (Either.Left Maybe.Nothing) (Either.Left (Maybe.Just Function.id)))
+let fb (f : bool -> bool) (b : bool) = boolCompare (f false) b
+let bf (b : bool) (f : bool -> bool) = boolCompare b (f true)
+assert hetero_option : lt (Maybe.maybeCompare fb (Maybe.Just no) (Maybe.Just true))
+assert hetero_left : gt (Either.either_setElemCompare fb bf (Either.Left yes) (Either.Left false))
+assert hetero_right : lt (Either.either_setElemCompare fb bf (Either.Right false) (Either.Right Function.id))

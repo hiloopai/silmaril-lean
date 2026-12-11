@@ -21,10 +21,15 @@ def supplied (d : Standard.Linked t ss) (e : Symbol) : Bool := (jobs d).any (dec
 
 /-- An unrestricted polymorphic field operator requires one-bit original
 words at every type assignment. Other primitives require only the two jobs. -/
-def portable (d : Linked ss manual) (e : Symbol) : Prop :=
-  supplied d.hol e ∧ supplied d.isa e ∧ ∀ δ, e.FieldBound (Standard.wordProfile d.hol.prepared.size) δ
+def portableOf (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle ss) (e : Symbol) : Prop :=
+  supplied hol e ∧ supplied isa e ∧ ∀ δ, e.FieldBound (Standard.wordProfile hol.prepared.size) δ
 
-def keys (d : Linked ss manual) (k : Key) : Prop := ∃ e, portable d e ∧ e.key = k
+abbrev portable (d : Linked ss manual) := portableOf d.hol d.isa
+
+def keysOf (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle ss) (k : Key) : Prop :=
+  ∃ e, portableOf hol isa e ∧ e.key = k
+
+abbrev keys (d : Linked ss manual) := keysOf d.hol d.isa
 
 abbrev fragment (d : Linked ss manual) := dependencies (world d.hol) (world d.isa) (keys d)
 

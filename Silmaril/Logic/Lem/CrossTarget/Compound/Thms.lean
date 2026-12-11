@@ -54,12 +54,21 @@ theorem binding {u : World} (ok : AgreesOn u l r) {key s} {x : l.frag.Const s} {
     HEq (l.runtime s x) (r.runtime s y) :=
   Proofs.binding ok found left right
 
+/-- Agreement of closed bodies identifies the symbols they denote at
+every assignment of the common scheme's type parameters. -/
+theorem symbols_agree {types : l.types = r.types} {s}
+    {x : Body l.frag s} {y : Body r.frag s} {a : l.frag.Const s} {b : r.frag.Const s}
+    (left : l.runtime s a = @Term.value _ l.types _ _ l.runtime x)
+    (right : r.runtime s b = @Term.value _ r.types _ _ r.runtime y) (ok : Agree types x y) :
+    HEq (l.runtime s a) (r.runtime s b) :=
+  Proofs.symbols_agree left right ok
+
 /-- Both local comparisons and cross-target agreement of the retranslated
 bodies imply agreement of the registered symbols themselves. -/
 theorem compared {types : l.types = r.types} {key s} {x : Body l.frag s} {y : Body r.frag s}
     (left : Compared l key x) (right : Compared r key y) (ok : Agree types x y) :
     HEq (l.runtime s left.symbol) (r.runtime s right.symbol) :=
-  Proofs.compared left right ok
+  symbols_agree left.value.2 right.value.2 ok
 
 variable {types : (world b.hol).types = (world b.isa).types}
 

@@ -33,11 +33,11 @@ private theorem classify {span ts p t after}
     (decl : Source.Declares t w s ⟨span, .value (.recursive ts [b])⟩ p after) :
     ∃ (o : Origin w s b), o.kind = k ∧ o.Admitted after := by
   rcases decl with hg | hc | ho | hr | hn | hs
-  · obtain ⟨_, _, _, h, _, _, eq, _⟩ := hg
+  · obtain ⟨_, _, _, ⟨_, h⟩, _, _, eq, _, _, inputs, _⟩ := hg
     cases eq
     obtain ⟨i, hi⟩ := List.get_of_mem (h.covers b (.head _))
     have bad := (h.member i).spec
-    rw [hi, pending] at bad
+    rw [hi, inputs.pending pending] at bad
     cases bad
   · obtain ⟨_, _, o, _, eq, _⟩ := hc
     cases eq

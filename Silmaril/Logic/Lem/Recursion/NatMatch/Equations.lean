@@ -56,7 +56,7 @@ def Arms.solutions (e : Arms F k) : Development.PrimitiveRelation F (Spine.decl 
 theorem Origin.lookup {w : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding}
     (o : Origin w s b) (q : Program w.frag o.kind) :
     (w.install (o.primitives q)).lookup (s.key (Source.name b)) = some ⟨⟨1, o.kind.type⟩, .inr .fresh⟩ := by
-  simp only [Elaboration.World.install, Elaboration.World.batch, Origin.primitives, Plan.names, ite_true]
+  simp only [Elaboration.World.install, Elaboration.World.batch, Origin.primitives, Origin.batch, Plan.names, ite_true]
   rfl
 
 def RealizedAt (w : Elaboration.World) (s : Elaboration.Scope) (bs : List Source.Binding)

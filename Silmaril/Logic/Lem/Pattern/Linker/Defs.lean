@@ -181,11 +181,13 @@ def expressionHookWith (i : Component (rulesWith P target D) r D) (hr : w.rules 
     Option (Check (Synth w ns ps ls Γ e.val)) :=
   let required := reserved ns e.val
   let guide := hint.isNone && (e.val matches .lambda ..)
-  if required || guide then do
+  let localFn := !required && (e.val matches .letIn ⟨.function .., _, _⟩ _ | .letIn ⟨_, _, ⟨_, .lambda ..⟩⟩ _)
+  if required || guide || localFn then do
     let lib := imports i hr hd
     let ⟨l, s⟩ := locals ls Γ
     let R := P.resolver h lib ns ps
-    let guided := if guide then guidedWith? R go l keys e.span e.val else none
+    let guided := if guide then guidedWith? R go l keys e.span e.val
+      else if localFn then localFunctionWith? R go l keys e.span hint e.val else none
     let check ← guided <|> if required then some (checkNodeWith R go l keys e.span hint e.val) else none
     return do
       let v ← check

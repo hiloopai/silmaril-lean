@@ -37,9 +37,25 @@ theorem checkAscription_eq {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.len
 
 def instanceArgs (s : Scheme) (hint : Option (Ty ps.length)) (span : Surface.Span) :
     Check (Fin s.arity → Ty ps.length) := do
-  if h : s.arity = 0 then return fun i => Fin.elim0 (Fin.cast h i)
+  if h : s.arity = 0 then
+    let empty : Fin s.arity → Ty ps.length := fun i => Fin.elim0 (Fin.cast h i)
+    -- A nullary nominal constructor must agree with inference beneath
+    -- its type argument binder. Keep the ordinary empty substitution
+    -- for structural types so existing closed references reduce directly.
+    if let .named .. := s.body then return rigidArgs empty
+    return empty
   let some a := hint | reject span "polymorphic reference requires a complete type instance"
   return (← arguments s a span).val
+
+/-- A curried monomorphic constructor can return a nominal type under
+several arrows. Match the pattern hint only for the resolved constructor.
+Keep the original reduction of ordinary and polymorphic references. -/
+def constructorArgs {m n : Nat} (ns : Namespace) (path key : Key) (args : Fin m → Ty n) : Fin m → Ty n :=
+  if m == 0 && ns.constructorAt path == some key then rigidArgs args else args
+
+theorem constructorArgs_eq {m n : Nat} (ns : Namespace) (path key : Key) (args : Fin m → Ty n) :
+    constructorArgs ns path key args = args := by
+  simp only [constructorArgs, rigidArgs_eq, ite_self]
 
 def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (p : Surface.Path) (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.ident p)) :=
@@ -55,7 +71,7 @@ def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.l
       else reject p.root.span s!"no preceding definition of {repr k}"
     | some ⟨s, c⟩ =>
       let args ← instanceArgs (ps := ps) s hint p.root.span
-      let r : Ref w.frag ps.length := ⟨s, c, args⟩
+      let r : Ref w.frag ps.length := ⟨s, c, constructorArgs ns (components p) k args⟩
       return ⟨r.type, .global r, .global r hl hk h⟩
 
 def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Pattern) (hint : Option (Ty ps.length)) :
@@ -232,7 +248,7 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       let cons := (Lists.cons (Γ := Γ) a).map w.lists
       return ⟨.list a, .app (.app cons x) xs.term, .list hx xs.lowers⟩
     | .cons h t => do
-      let ⟨a, u, hu⟩ ← go ⟨span, operatorApp h ⟨h.span, "::"⟩ t⟩ hint
+      let ⟨a, u, hu⟩ ← recur ls Γ δ ⟨span, operatorApp h ⟨h.span, "::"⟩ t⟩ hint group
       return ⟨a, u, .cons hu⟩
     | .lit _ => reject span "unsupported literal"
     | .tuple _ => reject span "expected at least two tuple components"
@@ -292,11 +308,17 @@ def needsCompoundKeys.any : List Surface.Expr → Bool
 
 end
 
+/-- Collection expressions that require their own key even without
+a signature. This includes the full application of a rebound (::). -/
+def checksListKey (e : Surface.ExprNode) : Bool :=
+  e matches .list (_ :: _ :: _) | .cons ..
+
 /-- With no expected group, a list of several ambiguous elements still
-needs one common key. This also applies to a root expression hook. -/
+needs one common key. For cons require the scoped operator's
+application key, even if an expression hook supplied the term. -/
 def checkListKeys (fuel : Nat) (δ : Shape.Locals Γ) (e : Surface.Expr)
     (v : Synth w ns ps ls Γ e.val) : Check (Synth w ns ps ls Γ e.val) :=
-  if (e.val matches .list (_ :: _ :: _)) && !TupleShape.clear v.1 &&
+  if checksListKey e.val && !TupleShape.clear v.1 &&
       (v.2.shape (Shape.read fuel) δ).isNone then
     reject e.span "unknown or conflicting list element grouping"
   else .ok v
@@ -337,7 +359,7 @@ def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps :
         | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
     match group with
     | none =>
-      if e.val matches .list (_ :: _ :: _) then result.bind (checkListKeys (fuel+1) δ e)
+      if checksListKey e.val then result.bind (checkListKeys (fuel+1) δ e)
       else result
     | some expected => do
       let t ← result

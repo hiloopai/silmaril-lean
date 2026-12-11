@@ -2,8 +2,8 @@ module
 
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
-import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
-meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
+import Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Thms
+meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Thms
 
 open Silmaril.Logic.Lem Standard.VerifiedTargets.Emitted Library.Numbers.Emitted
 
@@ -36,22 +36,23 @@ private def verify {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO U
     unless (paired? d c lookalike).isNone do throw (IO.userError "accepted another true conclusion")
     IO.println s!"{reprStr t} verified source and native {c.label}"
 
-private def discrete {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO Unit := do
-  let mut eqs := 0
-  let mut ords := 0
-  for xs in rows do
-    let some label := xs[3]? | throw (IO.userError "missing name")
-    if label.startsWith "real_test" ||
-        ["integer_test29","rational_test28","rational_test29"].contains label then continue
-    let owner := if label.startsWith "integerOfString_" then "Num_extra" else "Num"
-    let some c := Arithmetic.observe? d [owner, label] xs
-      | throw (IO.userError s!"failed numerical comparison at {owner}.{label}")
-    let result : Bool := Arithmetic.eval c.term
-    unless result do throw (IO.userError s!"matched a false assertion at {label}")
-    match c.matched with
-    | .inl _ => eqs := eqs + 1
-    | .inr _ => ords := ords + 1
-  unless (eqs, ords) == (153, 40) do throw (IO.userError "incomplete numerical readback")
+private def batch {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO Unit := do
+  let some p := Reals.power? d | throw (IO.userError "unverified realPowInteger")
+  let ops := p.pos.site.program p.checked
+  if (Reals.method? d ops.mul p.div.term).isSome || (Reals.method? d ops.div p.mul.term).isSome then
+    throw (IO.userError "accepted swapped power operations")
+  let bs := p.inputs
+  unless bs.primitives.length == 13 do throw (IO.userError "missing real primitive")
+  match Batch.check d bs rows with
+  | .error msg => throw (IO.userError msg)
+  | .ok result =>
+    let counts := [Batch.Kind.equality, .order, .real, .projected, .raw].map (result.val.count ·)
+    let openReads := if t == .hol then 2 else 0
+    unless counts == [153, 40, 38, 2, openReads] do throw (IO.userError s!"unexpected counts {counts}")
+    IO.println s!"{reprStr t} paired all 233 nonword claims in order with {openReads} additional open reads"
+  let first :: second :: tail := rows | throw (IO.userError "missing numerical rows")
+  for bad in [second :: first :: tail, first :: first :: tail, first :: tail] do
+    if (Batch.check d bs bad).isOk then throw (IO.userError "accepted incorrect numerical rows")
   -- These substitutions preserve truth. The second even preserves the operands.
   for (label,other) in [("nat_test1","nat_test2"),("nat_test9","nat_test10"),
       ("rational_test7","rational_test8"),("integerOfString_test_1","integerOfString_test_2")] do
@@ -59,26 +60,10 @@ private def discrete {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO
     let owner := if label.startsWith "integerOfString_" then "Num_extra" else "Num"
     unless (Arithmetic.observe? d [owner, label] (xs.set 3 label)).isNone do
       throw (IO.userError s!"accepted {other} at {label}")
-  IO.println s!"{reprStr t} matched {eqs} equalities and {ords} order claims"
-
-private def reals {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO Unit := do
-  let bs := Reals.bindings d
-  unless bs.length == 13 do throw (IO.userError "missing real primitive")
-  let mut checked := 0
-  for xs in rows do
-    let some label := xs[3]? | throw (IO.userError "missing name")
-    unless label.startsWith "real_test" || label == "integer_test29" do continue
-    if label.startsWith "real_test5" then continue
-    let some c := Reals.observe? d bs ["Num",label] xs
-      | throw (IO.userError s!"failed real comparison at {label}")
-    unless c.predicate.run do throw (IO.userError s!"matched a false real assertion at {label}")
-    checked := checked + 1
-  unless checked == 34 do throw (IO.userError "incomplete real observations")
-  for (label,other) in [("real_test7","real_test8"),("real_test28","real_test29")] do
+  for (label,other) in [("real_test5a","real_test5b"),("real_test7","real_test8"),("real_test28","real_test29")] do
     let [xs] := rows.filter (fun xs => xs[3]? == some other) | throw (IO.userError s!"missing {other}")
     unless (Reals.observe? d bs ["Num",label] (xs.set 3 label)).isNone do
       throw (IO.userError s!"accepted {other} at {label}")
-  IO.println s!"{reprStr t} matched {checked} claims involving mathematical reals"
 
 /-- A separate three-file regression. The original batch is never edited. -/
 private def refutable (t : Surface.Target) (files : Elaboration.Sources) : IO Unit := do
@@ -106,6 +91,8 @@ assert wrong : ((0 : nat) = 1)"
   let key := ["Num","wrong"]
   let some c := Arithmetic.observe? d key (row ++ zero ++ one) | throw (IO.userError "rejected false claim")
   let result : Bool := Arithmetic.eval c.term
+  let b : Reals.Inputs d := {primitives := []}
+  if (Batch.check d b [row ++ zero ++ one]).isOk then throw (IO.userError "batch accepted a false claim")
   if result || (Arithmetic.observe? d key (row ++ one ++ zero)).isSome then
     throw (IO.userError "incorrect order or value of false claim")
 
@@ -123,4 +110,4 @@ public def main (args : List String) : IO Unit := do
   refutable t files
   match link t files with
   | .error e => throw (IO.userError (reprStr e))
-  | .ok d => verify d rows; discrete d rows; reals d rows
+  | .ok d => verify d rows; batch d rows

@@ -53,39 +53,39 @@ public theorem availability_ok {t u r r' w v xs ys} {a : Build t r w xs} {b : Bu
   rw [all_ok (fun _ ok => dite_eq_left ok) _ h.schemes]
   rfl
 
-public theorem qualifications_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
-    (sites : List Site) (m : QualifiedMatch h i) : checkQualifications h i sites = .ok ⟨m⟩ := by
-  unfold checkQualifications
+public theorem qualifications_ok {h : Spine .hol ss} {i : Spine .isabelle ss}
+    (sites : List Site) (m : Spine.QualifiedMatch h i) : Spine.checkQualifications h i sites = .ok ⟨m⟩ := by
+  unfold Spine.checkQualifications
   exact all_ok (fun _ ok => dite_eq_left ok) _ m
 
-private theorem selections_ok {α : Type} {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
-    (c : SelectionChecks h i manual) (test : Unit → Check α) {v} (pass : test () = .ok v) :
-    checkSelections h i manual test = .ok ⟨v, c⟩ := by
-  unfold checkSelections
+public theorem selections_ok {α : Type} {h : Spine .hol ss} {i : Spine .isabelle ss}
+    (c : Spine.SelectionChecks h i manual) (test : Unit → Check α) {v} (pass : test () = .ok v) :
+    Spine.checkSelections h i manual test = .ok ⟨v, c⟩ := by
+  unfold Spine.checkSelections
   dsimp only
   simp only [availability_ok c.availability, dite_eq_left c.names]
   have src := audit_ok c.source
-  unfold rows at src
+  unfold Spine.rows at src
   rw [src, pass, qualifications_ok _ c.qualified]
-  have typ := all_ok (fun s => typed_ok s (profile (world h) s.key) (profile (world i) s.key)
-    (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)) _ c.typed
-  unfold rows at typ
-  simp only [typ, all_ok (f := checkOwner (aliases h i)) (fun _ ok => dite_eq_left ok) _ c.owners,
-    all_ok (fun j => all_ok (fun k => compatible_ok k (location j) (profile (world h) k) (profile (world i) k))
+  have typ := all_ok (fun s => typed_ok s (profile (Spine.world h) s.key) (profile (Spine.world i) s.key)
+    (((Spine.qualifications h).lookup s.key).map Qualification.plain) (fun _ => (Spine.groupedPair? h i s.key).isSome)) _ c.typed
+  unfold Spine.rows at typ
+  simp only [typ, all_ok (f := checkOwner (Spine.aliases h i)) (fun _ ok => dite_eq_left ok) _ c.owners,
+    all_ok (fun j => all_ok (fun k => compatible_ok k (location j) (profile (Spine.world h) k) (profile (Spine.world i) k))
       (published j)) _ c.installed,
-    all_ok (fun j => all_ok (scope_ok j) (jobs i)) _ c.frozen, dite_eq_left c.publicScope]
+    all_ok (fun j => all_ok (scope_ok j) (Spine.jobs i)) _ c.frozen, dite_eq_left c.publicScope]
   rfl
 
 public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
     (c : Consistent h i manual) : compare h i manual = .ok ⟨c⟩ := by
   have pass := all_ok (f := checkCoverage h i) (fun _ ok => dite_eq_left ok) _ c.coverage
-  rw [compare, selections_ok c.toSelectionChecks _ pass]
+  rw [compare, checkSelections, selections_ok c.toSelectionChecks _ pass]
   rfl
 
 private theorem inspection_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
     (c : SelectionChecks h i manual) : inspectCoverage h i manual = .ok ⟨coverageGaps h i, rfl, c⟩ := by
   let xs : {xs // xs = coverageGaps h i} := ⟨_, rfl⟩
-  rw [inspectCoverage, selections_ok c (fun _ => .ok xs) rfl]
+  rw [inspectCoverage, checkSelections, selections_ok c (fun _ => .ok xs) rfl]
   rfl
 
 public theorem link_ok {full? profile} {d : Linked ss manual}

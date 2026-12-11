@@ -89,6 +89,23 @@ Standard can still differ in what they accept.
 
 ### When both selections link but comparison fails
 
+For a combined adapter, construct a [`Spine.ofCombined`][spine]
+from the preparation, the embedding of Standard into the combined
+policy, the actual hooks and the returned `SourceDevelopmentWith`.
+Use `Spine.standard` for an ordinary Standard result. The two
+inputs must index the same original sources. Each component reads its
+own typed log. `Spine.target_eq` identifies the selected target.
+
+`Spine.checkSelections` is the common check of declarations,
+qualifications, implementations and scopes. Its return type includes
+these requirements. `Spine.checkSelections_ok` gives the converse
+when its supplied coverage procedure succeeds. The selection checks
+alone leave excluded ordinary bodies open. `Spine.checkFinal`
+separately rechecks a named installation at both final instance
+tables, with the same denotation guarantee as the Standard API.
+
+[spine]: ../../../Silmaril/Logic/Lem/CrossTarget/Spine.lean
+
 Call `inspectCoverage h i manual` on the two original Standard results.
 In place of stopping at the first excluded ordinary body that cannot
 be rechecked, it collects every such declaration in source order.
@@ -109,16 +126,74 @@ reported bodies.
 For example, the [Machine_word release profile](lem-words.md) enables
 all 312 widths. Both selections link the original nine imports and
 Machine_word with 50 and 51 root assertions respectively. Only
-Isabelle selects `size_test` among the two provers. Strict comparison
+Isabelle selects `size_test` among the two provers. Standard joint comparison
 declines [`wordFromNatural`][word-alt] at line 1361. The OCaml body
 uses a type-only injection and the `Size` class. A HOL printer and an
 Isabelle inline occur between the `val` and that body. Six other
 OCaml alternatives also lack an adjacent live specification.
 The [independent word theorem][word-independent] still compares
 installed catalogue operations under its width condition.
+Pass `--release-widths` to the [joint library replay][corpus] to
+repeat this inspection with the unchanged closure. Its `releaseWidths`
+entry lists both selections' root labels and the seven gaps with
+source locations. The [driver][word-inspection] obtains carrier
+equality independently via `linked_types_eq`. It uses
+`linkSources_inspected` to identify the strict outcome with that of
+the release profile without linking either selection twice. The
+supplement leaves the default profile's diagnostics and counts intact.
+
+### Private typing of nonadjacent OCaml definitions
+
+Import [CrossTarget.Private.Thms][private-body]. Given two independent
+spines on the same original sources, run `Spine.checkStrict h i`.
+It checks all the selection requirements, including the preceding
+specification rule by default, plus equality of the ordered final
+factory keys and profiles. `Spine.Strict.excluded` recovers the
+original RHS and evidence from one of two checks.
+
+1. The adjacent plain check above uses the world before the `val`.
+2. For an OCaml-only ordinary binding, the [private checker][private-check]
+   can start in the world immediately after an installation. It
+   reconstructs the original reservations across inactive, jobless
+   siblings. `Private.Body.atSource` recovers the exact declaration
+   and a continuation of its layout. `preceded` locates the installed
+   `val` in the preceding part of that block. Ambiguous spans fail.
+
+In the second case the checker reads the ordered constraints in the
+specification's own class environment. The qualified type must agree
+between selections and lower to the actual scheme both at the body
+and in each final world. The two body scopes must agree on resolution
+and on the ordered visible instance table. The original RHS supplies
+a mixed class declaration premise in each private world, using just
+the declared dictionary locals and the preceding policy and hooks.
+This supports the phantom parameter of `size` and overloaded zero.
+
+`view_hidden` excludes a nonrecursive subject from ordinary lookup.
+`view_fresh` identifies every additional symbol with a typed,
+previously unavailable local specification. `foreignPreceded` locates
+that specification and its adjacent OCaml printer before the body.
+Foreign names must consist of nonempty identifier components. The
+private frame has pointed carriers for typing only. Neither selection
+executes the body or exports the private symbol. No OCaml compiler,
+printer denotation or equality of alternative bodies is assumed.
+
+The seven Machine_word alternatives above pass this check. The
+[regression][private-tests] also checks that late or absent factories,
+a missing printer, a later injection, an incorrect argument and a
+self-reference fail. It retains the independent rejection by
+`compare` and the final-instance failure for the hidden supplier.
+Use `Spine.checkFinal` for a particular selected definition even when
+both ordered factory lists match. Excluded recursive groups, ambiguous
+result grouping and arbitrary intervening layout actions remain
+outside private coverage.
+
+[private-body]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Thms.lean
+[private-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Check.lean
+[private-tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Tests.lean
 
 [word-alt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1354-L1369
 [word-independent]: ../../../Silmaril/Logic/Lem/Library/Word/Agreement/Thms.lean
+[word-inspection]: ../../../tests/lem/CrossWidths.lean
 
 ## Guarantees on success
 
@@ -605,7 +680,7 @@ developments intact and gives no end-to-end claim about emission.
   aliases. It cannot follow a qualified path or an open to an imported
   constant on an inactive backend. Inspect
   `d.inactive` and each selection's `foreignSites` separately.
-- Excluded ordinary bodies require the paired check above. It declines
+- Standard joint coverage uses the adjacent paired check. It declines
   recursive groups, intervening declarations, qualified signatures,
   length parameters and ambiguous tuples. An unselected inline may remain
   when the name has an installed profile, as with [`Bool.imp`][bool]. Its inactive body has no
@@ -665,8 +740,8 @@ memory than the ordinary replay. It leaves the repository unchanged.
 ### Whole mathematical library replay
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests
-python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Library.Tests
+python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool --release-widths
 ```
 
 The [runner][corpus] uses the same checking profile as the
@@ -699,6 +774,11 @@ and 37 open obligations of its own. The runner retains the diagnostics
 before checking its expectations. A new joint rejection on any
 individually accepted library root fails the regression. Separate
 acceptance alone is still insufficient for arbitrary source batches.
+
+At [`bf1d82aa24`](https://github.com/hiloopai/silmaril-lean/commit/bf1d82aa24a67541903e406e1db416a8ce6ec360)
+the default mathematical run also accepted Set, Map, Map_extra and
+Word. All 21 pairs passed the joint, manual and carrier checks.
+The other nine failed in both individual links.
 
 For [Num][natPow], the replay requires all 1,428 original declarations
 and 367 closed claims on each selection. Including Bool and
@@ -737,6 +817,32 @@ key and the line of each selection's retranslated job. These are
 and `maybeEqual` at line 44 of [Maybe][maybe]. The latter checks the
 original binding in the presence of the inline override at line 47.
 Other definitions have no individual final-instance certificate here.
+
+For Num, Set and Map, the `libraryAgreement` report checks the
+shared labels of the root file. It requires unique claim keys
+throughout each development, including the unchanged imports, as
+in `Compound.Named.atSource`.
+It records the admitted numerical and collection keys and leaves
+those definitions intact during up to three expansion passes. It
+also uses structural equality, nominal operations and the scalar
+payloads read by the lexer. Each claim has a pass count or `null`
+when the comparison declines.
+
+| Root | Named root obligations | Agreements required by the regression |
+| --- | ---: | ---: |
+| [Num][num-powers] | 367 | 293 |
+| [Set][set-refl] | 89 | 8 |
+| [Map][map-source] | 41 | 25 |
+
+The matched Num assertions include `nat_test5` and `int_test5`.
+Neither selection runs the OCaml power definition. The Set matches
+include the open laws `union_in`, `difference_in`, `intersection_in`
+and `isSubsetOf_def`. All four open Map lemmas match, including
+`lookup_insert` and `member_insert`. The replay leaves the comparison of the
+fixed-width power assertions open. It gives no local instance
+replay for these root claims.
+
+[num-powers]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1753-L1760
 
 These are executable runs of the proof-producing checker. The kernel
 regressions cover smaller inputs, including a changed tag and

@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
 public import Silmaril.Logic.Lem.Classes.Grouping.Thms
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Grouped
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Projections
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Targets
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Notes
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Claims
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Bodies
@@ -110,6 +111,20 @@ theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSy
   Proofs.pairLetHint_iff Γ rhs body c xs
 
 open Elaboration in
+/-- A ground ascription in the inference view fixes the operand and
+result at its lowered type. It preserves exactly the operand's ordered
+dictionary inputs, even when they do not occur in the result type. -/
+theorem ascriptionInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (e : Surface.Expr) (ty : Surface.Ty)
+    (fuel : Nat) (b : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .typed e ty⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l b ∧ inputProposals l = some xs) ↔
+    ∃ a t, (lowerTypeIn ns [] (fuel+1) ty).toOption = some a ∧ b = a.val.subst Fin.elim0 ∧
+      matrixHint w ns ls fuel e = some (Inference.forget t) ∧ HasType claimSymbols Γ t b ∧
+      inputProposals t = some xs :=
+  Proofs.ascriptionInputs_iff Γ s e ty fuel b xs
+
+open Elaboration in
 /-- In the inference view an unrestricted binder adds exactly one
 monomorphic local. Its body must be Boolean, and its dictionary
 premises survive in their original order. -/
@@ -164,6 +179,22 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     letI := w.types
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
+
+/-- A single arm and its pattern lambda make the same qualified scheme
+proposal. Installation still checks the original body via `Mixed.value`. -/
+theorem proposeWith_function (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag)))
+    (fuel : Nat) (s : Surface.Span) (p : Surface.Pattern) (body : Surface.Expr) :
+    proposeWith w ctx ns atom fuel ⟨s, .cases none [(p, body)]⟩ =
+      proposeWith w ctx ns atom fuel ⟨s, .lambda [p] body⟩ := rfl
+
+/-- When the ordinary resolver stops at an operand, cons hints retain
+the constraints of the actual operator in this scope. -/
+theorem hintsIn_cons {ps ls : List String} (Γ : Fin ls.length → Inference.Pattern ps.length)
+    (fuel start : Nat) (s : Surface.Span) (x xs : Surface.Expr)
+    (miss : Elaboration.resolveExpr (hintWorld w ctx) ns (fuel+1) ls ⟨s, .cons x xs⟩ = none) :
+    hintsIn w ctx ns ps ls Γ (fuel+1) start ⟨s, .cons x xs⟩ =
+      hintsIn w ctx ns ps ls Γ fuel start ⟨s, Elaboration.operatorApp x ⟨x.span, "::"⟩ xs⟩ := by
+  rw [hintsIn, miss]
 
 open Inference in
 /-- A rigid application proposal is satisfiable. Every solution of the
@@ -226,6 +257,51 @@ theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (
       (s.pending.lookup y).isSome :=
   Proofs.primary_eq_iff ne
 
+/-- Recover the selected original method names and their types, in
+source order, from the fields of the runtime dictionary. -/
+theorem targetClass_fields {path flag name p ms c}
+    (h : Source.ClassIn ns path (.classDef flag name (.ty p) ms) c) (t : Surface.Target) :
+    Source.FieldsIn ns p.val (activeMethods t ms)
+      (targetClass c (activeFields t (.classDef flag name (.ty p) ms) c)).methods :=
+  Proofs.targetFields h t
+
+/-- A proper selection is recorded under the complete class descriptor. -/
+theorem selection_add (info : Inventory) (c : Class) (is : List c.Field) (h : properSelection c is) :
+    (info.add (.cls c is)).context.selection? c = some is := by
+  simp [Inventory.add, Context.selection?, h, Fin.cast_refl]
+
+/-- The indices that need a hidden check are exactly those that cannot
+be observed at any position of the restricted dictionary. -/
+theorem otherFields_iff (c : Class) (is : List c.Field) (i : c.Field) :
+    i ∈ otherFields c is ↔ ¬∃ j, sourceField c is j = i := by
+  rw [Proofs.sourceField_mem]
+  simp [otherFields]
+
+/-- Specialization and body selection refer to the same original field. -/
+theorem restrictInstance_field (a : Source.ParsedInstance) (is : List a.profile.cls.Field)
+    (j : (restrictClass a.profile.cls is).Field) :
+    let r := a.profile
+    let i := sourceField r.cls is j
+    (restrictInstance a is).profile.cls.field r.spec.plain.body j = r.cls.field r.spec.plain.body i ∧
+      (restrictInstance a is).bodies j = a.bodies i := by
+  exact ⟨congrArg (fun x => x.2.subst (fun _ => a.profile.spec.plain.body)) (restrictClass_get _ _ j), rfl⟩
+
+/-- Selecting fields preserves the instance head, prerequisites and default status. -/
+theorem FactoryFields.profile {raw a cs} (h : FactoryFields w ctx ns raw a cs) :
+    a.profile.cls = ctx.carrierClass raw.profile.cls ∧ a.profile.spec = raw.profile.spec ∧
+    a.profile.isDefault = raw.profile.isDefault ∧ a.params = raw.params :=
+  Proofs.factoryProfile h
+
+/-- Each omitted body has a private typing and dictionary insertion, or
+an independent lowering in the preceding composed policy. -/
+theorem Hidden.checked {a B js cs} (h : Hidden w ctx ns a B js cs)
+    (hc : ∀ c ∈ cs, c.Lowered (w := w)) (i : a.profile.cls.Field) (hi : i ∈ js) :
+    InactiveField w ctx ns ns.unavailable a B i ∨
+      ∃ (u : Term w.frag a.profile.spec.ctx (a.profile.cls.field a.profile.spec.plain.body i))
+        (c : Elaboration.DeclPremise w.frag),
+        ChildOf ns a.params (slots a.profile.spec) (a.bodies i).val u c ∧ c.Lowered (w := w) :=
+  Proofs.hidden h hc i hi
+
 /-- Every new definition keeps its interpretation through arbitrary
 later linker extensions, including continuation from typed imports. -/
 theorem installed_value {v : World} (k : Key) (s : Core.Scheme) (t : Body w.frag s)
@@ -253,15 +329,27 @@ theorem installed_empty {z : World} (k : Key) (r : Profile)
 scheme, with no dictionary arguments or executable factory. -/
 theorem Context.unavailable_symbol {k : Key} {sig : Scheme}
     (hidden : ctx.inactive.lookup k = none) (absent : ctx.names w k = none)
-    (origin : ns.unavailable k = some sig) :
-    (ctx.checkView w ns.unavailable).lookup k =
+    (origin : ns.unavailable k = some sig) (plain : constraintCount? k ns = some 0)
+    (free : ctx.typeOnly.lookup k = none) :
+    (ctx.checkView w ns ns.unavailable).lookup k =
       some ⟨sig, Symbol.qualified ⟨sig, []⟩ (.inr k)⟩ := by
-  change ctx.checkNames w ns.unavailable k = _
-  simp [Context.checkNames, hidden, absent, origin]
+  change ctx.checkNames w ns ns.unavailable k = _
+  simp [Context.checkNames, Context.privateSpec, hidden, absent, origin, plain, free]
   rfl
 
 /-- The source body has a unique meaning for *each* interpretation
 of the private symbols. No such interpretation is exported. -/
+theorem InactiveField.denotes {unavailable a B i} (h : InactiveField w ctx ns unavailable a B i)
+    (enabled : w.rules.isSome) (he : B.data = w.data) :
+    letI := w.types
+    let r := a.profile
+    ∃ (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      TypedAt (ctx.checkView w ns unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
+      ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        ∃! x, Denotes (w.runtime.sum extra) (B.instances.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
+          t (fun j => j.elim0) x :=
+  Proofs.inactive_denotes h enabled he
+
 theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unavailable a)
     (enabled : w.rules.isSome) (i : a.profile.cls.Field) :
     letI := w.types
@@ -269,11 +357,13 @@ theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unav
     ∃ (rs : List (Entry w.frag))
       (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
       Installed w ctx.factories rs ∧
-      TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
+      TypedAt (ctx.checkView w ns unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
       ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
         ∃! x, Denotes (w.runtime.sum extra) (rs.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
-          t (fun j => j.elim0) x :=
-  Proofs.inactive_denotes h enabled i
+          t (fun j => j.elim0) x := by
+  obtain ⟨B, he, hr, fields⟩ := h
+  obtain ⟨t, ht, hu⟩ := (fields i).denotes enabled he
+  exact ⟨B.instances, t, hr, ht, hu⟩
 
 theorem Projections.lookup_eval {v z : World} {c : Class} {is : List c.Field} (h : Projections c w is v)
     (enabled : w.rules.isSome) (ext : Extension v z) (i : c.Field) (hi : i ∈ is) :

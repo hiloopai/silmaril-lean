@@ -7,6 +7,12 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Standard.TheSpec.Thms
 meta import Silmaril.Logic.Lem.Standard.TheSpec.Thms
+import tests.lem.library.words.Logical
+meta import tests.lem.library.words.Logical
+import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
+meta import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
+import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
+meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
 import Silmaril.Logic.Lem.Library.Tests
 meta import Silmaril.Logic.Lem.Library.Tests
 
@@ -158,6 +164,58 @@ private theorem mathematicalSources_eq (t : Surface.Target) (ss : Sources) :
   unfold mathematicalSources
   rw [Silmaril.Logic.Lem.Tests.Standard.mathematical_eq]
 
+-- These opt-in interpretations do not discharge any printer obligation.
+-- The extern is link-only. The list equation is guarded by a finite trace.
+open Library.Lists
+private def outside : Unfoldr.Outside := fun _ _ _ _ => []
+
+@[extern "lem_test_no_unfoldr_evaluator"]
+private def unfoldSeed (prior : List Core.TypeCtor) (D : Core.TypeModel)
+    (δ : Core.TyEnv 2) (f : Recursion.Unfold.State δ → @Core.Val 2 D δ Recursion.Unfold.output)
+    (x : Recursion.Unfold.State δ) : List (Recursion.Unfold.Item δ) :=
+  Unfoldr.table outside prior D δ f x
+
+private def guarded : Unfoldr.Supply outside := ⟨unfoldSeed, rfl⟩
+
+private def extras (t : Surface.Target) (paths : List String) : List String :=
+  (if paths.contains "library/list_extra.lem" then ["unfoldr"] else []) ++
+  (if paths.contains "library/machine_word.lem" then ["widths"] else []) ++
+  (if t == .hol && paths.contains "library/set_extra.lem" then ["orderedARB"] else [])
+
+private def extraLink (t : Surface.Target) (root : String) (fs : List Surface.File)
+    (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
+  let ss := fs.map fun f => (f.filename, f.source)
+  let add := extras t (fs.map (·.filename))
+  let profile := if add.contains "widths" then { base with words? := some words } else base
+  match Standard.prepare t fs (profile := profile) with
+  | .error e => failure "prepare" e
+  | .ok p =>
+    let extend := fun (dst : Surface.Target) (plan : Standard.Prepared dst)
+        (r : Rules) (a : Elaboration.Adapter r plan.types) (ht : dst = r.target) =>
+      let check := fun (policy : Rules) (hooks : Hooks (some policy) plan.types) =>
+        match linkSourcesWith policy plan.types hooks ss with
+        | .error e => failure "link" e
+        | .ok b => outcome root (.ok b.development) false
+      if add.contains "unfoldr" then check _ ((Unfoldr.adapterWith u dst plan.groups).combine a ht).hooks
+      else check _ a.hooks
+    match t, p with
+    | .hol, q =>
+      if add.contains "orderedARB" then
+        extend .hol q _ (Collections.Ordered.adapter q (fun _ _ _ => [])) rfl
+      else extend .hol q _ q.adapter rfl
+    | dst, q => extend dst q _ q.adapter rfl
+
+private def supplied (t : Surface.Target) (root : String) (fs : List Surface.File) :=
+  extraLink t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
+    Silmaril.Logic.Lem.Tests.Words.release guarded
+
+private theorem supplied_eq (t : Surface.Target) (root : String) (fs : List Surface.File) :
+    supplied t root fs = extraLink t root fs (Standard.mathematical t)
+      Word.Configuration.release ⟨Unfoldr.table outside, rfl⟩ := by
+  unfold supplied
+  rw [Silmaril.Logic.Lem.Tests.Standard.mathematical_eq, Silmaril.Logic.Lem.Tests.Words.release_eq]
+  rfl
+
 private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surface.File) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let report := fun (name : String) (r : Check (Standard.Linked t ss)) (p : Standard.Profile t) =>
@@ -173,11 +231,14 @@ private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surfa
     report "mathematical" (mathematicalSources t ss) (Silmaril.Logic.Lem.Tests.Standard.mathematical t)]
 
 private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String)
-    (checkpoint : Bool) : Json := Id.run do
+    (checkpoint retry : Bool) : Json := Id.run do
+  let add := if retry then extras target paths else []
   let blocked := fun phase err =>
     let diagnostic := failure phase err
     let modes := if checkpoint then ["standard", "mathematical"] else ["plain", "library", "standard", "logical"]
-    Json.mkObj (modes.map fun m => (m, diagnostic))
+    let data := Json.mkObj (modes.map fun m => (m, diagnostic))
+    if add.isEmpty then data
+    else data.mergeObj (.mkObj [("supplies", toJson add), ("supplied", diagnostic)])
   let mut files := []
   for path in paths do
     match corpus.lookup path with
@@ -185,7 +246,10 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
-  if checkpoint then return checkpointLink target root files
+  if checkpoint then
+    let data := checkpointLink target root files
+    if add.isEmpty then return data
+    return data.mergeObj (.mkObj [("supplies", toJson add), ("supplied", supplied target root files)])
   let report := fun q rr =>
     let (stage, result) := staged target files q rr
     match result with
@@ -264,10 +328,10 @@ private def participation (t : Surface.Target) (f : Surface.File) : Json :=
   Json.mkObj [("declarations", toJson f.decls.length), ("active", toJson (selected.map Prod.snd)),
     ("moduleActions", toJson (selected.countP fun (d, _) => d.val matches .modules ..))]
 
-private def record (checkpoint : Bool) (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
+private def record (checkpoint retry : Bool) (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
   let paths := sourceClosure corpus path
   let target := fun t =>
-    let result := link corpus t path paths checkpoint
+    let result := link corpus t path paths checkpoint retry
     match r with
     | .error _ => result
     | .ok f => result.mergeObj (Json.mkObj [
@@ -278,7 +342,8 @@ private def record (checkpoint : Bool) (corpus : Corpus) (path : String) (r : Ch
     ("hol", target .hol), ("isabelle", target .isabelle)]
 
 public def main (args : List String) : IO Unit := do
-  let checkpoint := args.head? == some "--checkpoint"
+  let retry := args.head? == some "--supplements"
+  let checkpoint := retry || args.head? == some "--checkpoint"
   let dir :: paths := (if checkpoint then args.drop 1 else args) | throw (IO.userError "expected corpus directory and relative paths")
   let corpus ← paths.mapM fun (path : String) => do
     let text ← IO.FS.readFile (System.FilePath.mk dir / path)
@@ -287,5 +352,5 @@ public def main (args : List String) : IO Unit := do
   if checkpoint then IO.println (toJson (Library.Adapter.libraryOwners, catalog)).compress
   else IO.println (toJson catalog).compress
   let tasks := corpus.toArray.map fun (path, r) =>
-    Task.spawn fun _ => (record checkpoint corpus path r).compress
+    Task.spawn fun _ => (record checkpoint retry corpus path r).compress
   for task in tasks do IO.println task.get

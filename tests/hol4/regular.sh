@@ -12,7 +12,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cd "$dir"
 cp "$repo"/tests/lem/isabelle_variant/{grove,client}.lem .
-cp "$repo/tests/hol4/verifyGroveScript.sml" .
+cp "$repo"/tests/hol4/{CheckedGoals,verifyGroveScript}.sml .
 (cd "$LEMLIB" && "$LEM/bin/lem" -hol -wl ign -auxiliary_level none -outdir "$dir" bool.lem basic_classes.lem)
 "$LEM/bin/lem" -hol -auxiliary_level none grove.lem client.lem
 sha256sum -c <<'HASH'

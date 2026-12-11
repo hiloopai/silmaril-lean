@@ -22,6 +22,14 @@ open Silmaril.Logic.Lem.Numeric.Adapter
 #eval IO.println (Lean.toJson (Tests.referenceCases ++ Standard.Tests.referenceCases, Standard.Tests.productCases)).compress
 """
 
+INDEXED = b"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests
+meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests
+#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Indexed.cases).compress
+"""
+
 CLASSES = r"""
 module
 meta import Lean.Data.Json
@@ -182,6 +190,54 @@ def check_test28(src, work, fixtures):
           "Pinned HOL errors and Isabelle leaves the pattern uncompiled.")
 
 
+def check_indexed(src, work):
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests")
+    cases = json.loads(run("lake", "env", "lean", "--stdin", input=INDEXED))
+    schemes = {
+        "basic": "forall ''n. (vector bool ''n) -> Nodes.t4 ''n",
+        "lists": "forall ''n 'a. (vector (list 'a) ''n) -> Nodes.pack 'a ''n",
+        "phantom": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
+        "sumField": "forall ''n ''p 'a. (Nodes.tag (''n + ''p) 'a) -> Nodes.pack 'a ''n ''p",
+        "shiftField": "forall ''n ''p 'a. (Nodes.tag (1 + ''n) 'a) -> Nodes.pack 'a ''n ''p",
+        "scale": "forall ''n. (vector bool (''n * 2)) -> vector bool (''n * 2)",
+        "hidden": "forall ''a ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
+        "noRange": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
+    }
+    original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
+    differences = set()
+    for name, (inputs, (accepted, observations)) in cases:
+        if name == "basic" and inputs[0][1].splitlines() != original[6:9]:
+            raise SystemExit("indexed declarations differ from pinned basic_type")
+        for filename, text in inputs:
+            (work / filename).write_text(text, encoding="utf-8")
+        if accepted != (observations is not None):
+            differences.add(name)
+        for target in ("-ident", "-hol", "-isa"):
+            result = subprocess.run(
+                [src / "bin/lem", target, "-print_env", "-wl", "ign", *(f for f, _ in inputs)],
+                cwd=work, env=dict(os.environ, LEMLIB=str(src / "library")),
+                timeout=60, capture_output=True, text=True,
+            )
+            if not accepted:
+                error = "numeric expression mismatch" if name in ("sum", "shift", "clash") else "type mismatch"
+                error = "Type error: " + error
+            else:
+                error = "unimplemented feature Recursive function with nvars" if target == "-hol" else ""
+            if result.returncode != int(bool(error)) or error not in result.stderr:
+                raise SystemExit(f"{name} unexpected {target} result\n{result.stderr}")
+            if target == "-ident" and name in schemes:
+                if "val mk : " + schemes[name] not in " ".join(result.stdout.split()):
+                    raise SystemExit(f"{name} unexpected inferred scheme")
+            if target == "-isa" and name == "lists":
+                theory = (work / "Client.thy").read_text()
+                if "('a list),_)vector" not in theory or "Pack (Tag x)" not in theory:
+                    raise SystemExit("pinned Isabelle application or erased width changed")
+    if differences != {"grouped", "hidden", "noRange", "split", "extra", "sum", "shift"}:
+        raise SystemExit(f"unexpected indexed acceptance differences {sorted(differences)}")
+    print(f"{len(cases)} two-file indexed clients on both Standard targets, "
+          f"{len(differences)} expected typing differences, both pinned printers checked")
+
+
 def check_classes(src, work, translate):
     module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
     run("lake", "build", "--wfail", module + ".Tests", module + ".Integration",
@@ -267,6 +323,7 @@ def check(work, remote):
         "probe.ml", cwd=lib)
     run(lib / "probe", cwd=lib)
     print(f"{len(cases)} cases, {len(differences)} expected acceptance differences, OCaml probes passed")
+    check_indexed(src, work)
     check_classes(src, work, translate)
 
 

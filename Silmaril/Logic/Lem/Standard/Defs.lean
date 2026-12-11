@@ -163,6 +163,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let lists := Library.Lists.adapter t p.types r ((Component.left l).trans listPart)
   let allNat := p.predicates?.map fun q => Recursion.Iteration.ForallNat.ofModel q.val q.property
   let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes) allNat
+    (some ⟨_, scalar, p.scalars.eq_types.symm⟩)
   let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
   let views v w hr hd := { p.stringViews scalar v w hr hd with
@@ -237,11 +238,11 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let reps := Directives.Linker.Carriers.adapter t (if t == .hol then p.abstracts else [])
       r ((Component.left both).trans policy)
     let unavailablePart := (Component.right both).trans policy
-    let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.extendedRules t).target := rfl
-    let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.rules t).union _ targets).target := rfl
+    let targets : (Unavailable.Inactive.rules t).target = (Library.Collections.Unavailable.extendedRules t).target := rfl
+    let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.Inactive.rules t).union _ targets).target := rfl
     let wait := Directives.Linker.Fallback.adapter t p.types r ((Component.left fallback).trans unavailablePart)
     let absent := (Component.right fallback).trans unavailablePart
-    let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
+    let missing := Unavailable.Inactive.adapter t p.types r ((Component.left targets).trans absent)
     let unavailable := Library.Collections.Unavailable.extendedHooks p.collections
       ((Component.right targets).trans absent) inventory
     let lib := (Component.right same).trans catalogues

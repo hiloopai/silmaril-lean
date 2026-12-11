@@ -76,7 +76,7 @@ def proposedClass (t : Surface.Target) (ns : Namespace) (fuel : Nat) : Source.Lo
     | _ => none
   let owner := ((ns.moduleAt k.dropLast).map (·.val)).getD origin.val
   let c ← (Source.readClassIn (ns.overlay owner) fuel k.dropLast ⟨path.root.span, d⟩).toOption
-  return if (activeFields t d c.val).isEmpty then emptyClass c.val else c.val
+  return targetClass c.val (activeFields t d c.val)
 
 /-- Recover an overload's public scheme only if its dictionary-taking
 scheme matches the installed one at the resolved key. -/
@@ -89,7 +89,12 @@ def publicQualification (t : Surface.Target) (ns md : Namespace) (key : Elaborat
     | .classDef .. => do
       let c ← (Source.readClassIn scope 256 key.dropLast ⟨default, d⟩).toOption
       let i ← Source.method? c t name
-      pure (c.val.signature i)
+      let is := activeFields t d c.val
+      if properSelection c.val is then
+        let dst := restrictClass c.val is
+        let j ← (List.finRange dst.methods.length).find? (fun j => sourceField c.val is j == i)
+        pure (dst.signature j)
+      else pure (c.val.signature i)
     | .spec _ _ s =>
       ((Source.signatureIn scope (proposedClass t scope 256) 256 s).toOption).map
         Source.SignatureIn.qualified

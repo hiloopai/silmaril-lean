@@ -177,6 +177,19 @@ def guidedWith? (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) :
 def guided? (span : Surface.Span) : (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node)) :=
   guidedWith? R go l none span
 
+/-- Only guide local functions with missing parameter types. Solve the
+initializer and its uses together, then recheck both in their original
+scopes. An indeterminate solve leaves the ordinary let checker in charge. -/
+def localFunctionWith? (keys : Option (Keys.Context w ns ps)) (span : Surface.Span)
+    (hint : Option (Ty ps.length)) : (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node))
+  | .letIn b body => do
+    let v := Expression.localBinding R b
+    let .lambda params _ := v.2.val | none
+    guard (params.any fun p => (Expression.annotated R p).isNone)
+    let (_, r) ← Constraints.mixedHints R ns l [(v.1, body)] (some v.2) none hint
+    return checkInputWith R go l keys v.2 [(v.1, body)] (.letIn b body) span (some r)
+  | _ => none
+
 def checkNodeWith (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) (hint : Option (Ty ps.length)) :
     (e : Surface.ExprNode) → Check (ResultStep R ns l e)
   | .cases (some x) rows => checkInputWith R go l keys x rows (.cases ..) span hint

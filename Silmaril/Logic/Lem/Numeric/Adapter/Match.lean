@@ -144,12 +144,9 @@ structure Match (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations 
   agrees : ∀ ν, Satisfies cs ν → ∀ e ∈ obs,
     (e.1.erase (fun i => (sizes i).eval ν)).subst (fun i => (types i).erase ν) = e.2.erase ν
 
-def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
-    (sp : Surface.Span) : Check (Match s cs obs) := do
-  let candidates := obs.foldl (fun acc e => acc.append (collect e.1 e.2)) ({} : Slots m l n k)
-  let some σ := Solver.solve? cs candidates.sizes <|>
-      Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs <|> Candidate.rename? candidates.sizes
-    | reject sp "undetermined or inconsistent numeric instance"
+/-- Check all observations and callee ranges for a proposed size substitution. -/
+def checkMatch (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
+    (candidates : Slots m l n k) (σ : Fin l → NumExpr k) (sp : Surface.Span) : Check (Match s cs obs) := do
   let τ ← Elaboration.gather fun i =>
     match candidates.types.lookup i with
     | some a => .ok a
@@ -162,5 +159,13 @@ def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n
         exact Solver.compatible_sound (List.all_eq_true.mp agrees e mem) ν ok⟩
     else reject sp "inconsistent nominal or type arguments"
   else reject sp "unproved numeric instance constraints"
+
+def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
+    (sp : Surface.Span) : Check (Match s cs obs) := do
+  let candidates := obs.foldl (fun acc e => acc.append (collect e.1 e.2)) ({} : Slots m l n k)
+  let some σ := Solver.solve? cs candidates.sizes <|>
+      Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs <|> Candidate.rename? candidates.sizes
+    | reject sp "undetermined or inconsistent numeric instance"
+  checkMatch s cs obs candidates σ sp
 
 end Silmaril.Logic.Lem.Numeric.Adapter

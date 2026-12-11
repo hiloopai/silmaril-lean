@@ -1,26 +1,13 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Defs
+public import Silmaril.Logic.Lem.Recursion.NatMatch.Program
 
 /-! # Curried recursion on a natural number with literal and offset patterns -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Recursion.NatMatch
 open Core
-
-abbrev elt : Ty 1 := .param 0
-abbrev op : Ty 1 := .arr elt (.arr elt elt)
-
-abbrev builder : Ty 1 := .arr .nat elt
-abbrev combine : Ty 1 := .arr elt (.arr (.list elt) (.list elt))
-
-inductive Kind where
-  | repeat | square | generate
-
-def Kind.type : Kind → Ty 1
-  | .repeat => .arr .nat (.arr elt (.list elt))
-  | .generate => .arr builder (.arr .nat (.list elt))
-  | .square => .arr op (.arr elt (.arr elt (.arr .nat elt)))
 
 def Kind.rest : Kind → Ty 1
   | .repeat => .arr elt (.list elt)
@@ -72,36 +59,13 @@ def Valid (N : Model (F.sum (Spine.decl k.type))) : Prop :=
 
 end Arms
 
-/-- No algebraic laws on `mul`. The test comes from the checked body. -/
-def square {α : Type} (test : Nat → Bool) (mul : α → α → α) (a b : α) : Nat → α
-  | 0 => a
-  | 1 => mul a b
-  | j + 2 =>
-    let n := j + 2
-    square test mul (if test n then a else mul a b) (mul b b) (n / 2)
-termination_by n => n
-decreasing_by exact Nat.div_lt_self (by omega) (by decide)
-
-/-- Structural decrease is independent of the interpretation of the
-combining operation. Its order matters for the resulting list. -/
-def generate {α : Type} (put : α → List α → List α) (mk : Nat → α) : Nat → List α
-  | 0 => []
-  | j + 1 => put (mk j) (generate put mk j)
-
-inductive Program (F : Fragment) : Kind → Type where
-  | repeat : Program F .repeat
-  | generate (put : Term F Fin.elim0 combine) : Program F .generate
-  | square (test : Term F (one (.nat : Ty 1)) .bool) : Program F .square
-
-def predicate (M : Model F) (δ : TyEnv 1) (test : Term F (one (.nat : Ty 1)) .bool) (n : Nat) : Bool :=
-  test.eval M δ ((emptyEnv δ).push (a := .nat) n)
-
 namespace Program
 
-def value (M : Model F) (δ : TyEnv 1) : {k : Kind} → Program F k → Val δ k.type
-  | _, .repeat => List.replicate
-  | _, .generate put => NatMatch.generate (put.value M δ)
-  | _, .square test => NatMatch.square (predicate M δ test)
+/-- Transport the inputs of the installed program along later definitions. -/
+def map {G : Fragment} (f : Hom F G) : {k : Kind} → Program F k → Program G k
+  | _, .repeat => .repeat
+  | _, .generate put => .generate (put.map f)
+  | _, .square test => .square (test.map f)
 
 /-- Compare one unfolding for *arbitrary* recursive oracles, including
 ones that violate the equations. This also checks higher-order arguments. -/
@@ -122,4 +86,12 @@ def table (p : Program F k) (M : Model F) : Model (Spine.decl k.type)
   | _, .fresh, δ => p.value M δ
 
 end Program
+
+/-- A named program in the designated runtime of the final world. -/
+structure Installed (w : Elaboration.World) (key : Elaboration.Key) (k : Kind) where
+  sym : w.frag.Const ⟨1,k.type⟩
+  program : Program w.frag k
+  found : w.lookup key = some ⟨_,sym⟩
+  equation : ∀ δ, w.runtime _ sym δ = @Program.value w.types _ w.runtime δ k program
+
 end Silmaril.Logic.Lem.Recursion.NatMatch

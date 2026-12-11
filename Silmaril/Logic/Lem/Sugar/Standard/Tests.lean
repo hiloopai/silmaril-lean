@@ -134,11 +134,13 @@ private def client5 := "
   let triple x = match x with Nothing -> [] | Just (a,b,c) -> [a;b;c] end
   assert found : exists (1::1::1::[] MEM [triple test5]). true"
 
+private def naturalNumerals := "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+    val natFromNumeral : numeral -> nat
+    instance (Numeral nat) let fromNumeral n = natFromNumeral n end"
+
 private def sources (src : String) : Sources := [
   ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a"),
-  ("num.lem", "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
-    val natFromNumeral : numeral -> nat
-    instance (Numeral nat) let fromNumeral n = natFromNumeral n end"),
+  ("num.lem", naturalNumerals),
   ("blocks.lem", prefix5 ++ src ++ client5)]
 
 private def completeFiles (t : Surface.Target) (fs : Sources) : Check (List Bool) :=
@@ -315,5 +317,88 @@ private def images (t : Surface.Target) (src : String) : Check (List Bool) :=
   !(images t "let bad xs = {x | forall (x MEM xs) | y}").isOk &&
   !(images t "let bad xs = {if x then x else [x] | forall (x MEM xs) | x}").isOk &&
   !(images t "let bad xs = {if x then (x,x,x) else (x,(x,x)) | forall (x MEM xs) | x}").isOk
+
+-- The printer reservation must leave the canonical conjunction's
+-- monomorphic type usable for both otherwise ambiguous empty domains.
+private def conjunction (t : Surface.Target) (src : String) : Check (List Bool) :=
+  let lib := "val (&&) [`and`] : bool -> bool -> bool
+    let (&&) x y = if x then y else false
+    declare hol target_rep function (&&) = infix right_assoc 0 `/\\`
+    declare isabelle target_rep function (&&) = infix right_assoc 0 `\\<and>`"
+  (Lem.Standard.linkSources t [("bool.lem", lib), ("exports.lem", "include import Bool")]).bind fun base =>
+    (Lem.Standard.linkAfter base [("client.lem", "open import Exports " ++ src)]).map
+      fun d => d.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (conjunction t "let test61 = forall ( x IN {} ) ( y MEM [ ] ) . x && y
+    assert empty : test61
+    assert hit : exists (x IN {true}) (y MEM [false]). x && y").toOption == some [true,false] &&
+  !(conjunction t "let bad = forall (x IN {}) (y MEM [[]]). x && y").isOk &&
+  !(conjunction t "let bad = exists (x MEM []) (x IN {}). x && x").isOk &&
+  !(conjunction t "let bad = forall (x MEM []). if x then x && x else [x]").isOk
+
+private def why (t : Surface.Target) (body : String) :=
+  match Lem.Standard.linkSources t [("query.lem", body)] with
+  | .error e => some e.message
+  | .ok _ => none
+
+-- A rigid slot permits the otherwise unused binder only under a
+-- full interpretation. Other unresolved inputs remain errors.
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let free := "missing inferred type for y"
+  let signed := "val p : forall 'a. bool let p = exists x y . x"
+  why t signed == some "full quantification is unavailable at this type" &&
+  why t "let p = exists x y . x" == some free &&
+  why t (signed.replace "x y ." "x y z .") == some free &&
+  why t ("let forget z = true " ++ signed.replace ". x" ". if x then forget {y | true} else false") ==
+    some free &&
+  why t (signed.replace ". x" ". if x then (exists y. y) else false") ==
+    some "full quantification is unavailable at this type" &&
+  why t (signed.replace "forall 'a." "forall 'a 'b.") == some free &&
+  why t (signed.replace "exists x y . x" "exists x y . if x then y else x") == none
+
+-- The operator is resolved through a re-export. The flat head and
+-- both lists are inferred. The other head has a signed nested pair.
+private def listImports : Sources := [
+  ("list.lem", "val (::) : forall 'a. 'a -> list 'a -> list 'a
+    declare ascii_rep function (::) = `cons`
+    declare hol target_rep function cons = infix `::`
+    declare isabelle target_rep function cons = infix `#`"),
+  ("num.lem", naturalNumerals),
+  ("keys.lem", "include import List Num
+    let flat = (true,false,true)
+    val nested : bool * (bool * bool)
+    let nested = (true,(false,true))
+    let fs = flat::[]
+    let ns = nested::[]")]
+
+private def consChecks (t : Surface.Target) : Check (List (Option (List Bool))) :=
+  (Lem.Standard.linkSources t listImports).map fun lib =>
+    let run := fun src =>
+      ((Lem.Standard.linkAfter lib [("client.lem", "open import Keys " ++ src)]).map
+        fun d => d.development.claims.map Claim.run).toOption
+    let shadow := "val (::) : bool * bool * bool -> list (bool * (bool * bool)) -> bool
+      let (::) _ _ = true assert ok : "
+    [run "let test8 = 1::(2:nat)::[3;4;5;]
+       assert good : exists ([1;2;3;4;5] MEM [test8]). true
+       val a : list (bool * bool * bool)
+       let a = flat::fs
+       let b = nested::ns
+       let c = []::[fs]
+       assert first : exists ((x,y,z) MEM a). x
+       assert last : exists ((x,(y,z)) MEM b). z",
+     run (shadow ++ "flat::ns"),
+     run (shadow ++ "nested::ns"),
+     run (shadow ++ "flat::fs"),
+     run "let bad = 1::2::[3]",
+     run "let bad = 1::(2:nat)::[false]",
+     run "let bad = flat::ns",
+     run "let bad = nested::fs",
+     run "val bad : list (bool * (bool * bool)) let bad = flat::[]",
+     run "let bad = if true then flat::[] else nested::[]",
+     run "let ignore x = true let bad = ignore ((true,true,true)::[(true,(true,true))])"]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (consChecks t).toOption == some ([some [true,true,true], some [true]] ++ List.replicate 9 none)
 
 end Silmaril.Logic.Lem.Sugar.Standard.Tests

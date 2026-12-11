@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
 import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Logical
+import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Naturals
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Sugar.Source.Names
 import all Init.Data.List.Sort.Basic
@@ -111,10 +112,20 @@ theorem contains_iff (m : Nat → Bool) (n : Nat) :
 
 end Backend
 
+/-- The later annotation determines the first numeral and all three
+tail numerals. The installed operator preserves their order. -/
+theorem Chain.test8_eq : (Chain.test8 t ok).apply Fin.elim0 = ([1,2,3,4,5] : List Nat) :=
+  Chain.Proofs.test8_eq t ok
+
 /-- Equality to the constructed record in the implicit guard forces
 the selected field to be 2. Its constructor witnesses membership. -/
 theorem Projection.contains_iff (n : Nat) : Projection.contains t ok q n = true ↔ n = 2 :=
   Logical.Proofs.Projection.contains_iff t ok q n
+
+/-- The original existential has a witness at every pointed
+instantiation of the type assigned to the unused second binder. -/
+theorem Unused.holds_true (A : HOL.Pointed) : Unused.holds t ok q A = true :=
+  Logical.Proofs.unused_true t ok q A
 
 namespace Basic
 

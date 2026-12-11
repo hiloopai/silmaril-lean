@@ -75,8 +75,9 @@ In both cases it checks `start + width = stop` against the original
 ranges. An incorrect hint or a candidate corrupted by integer division
 cannot authorize a slice.
 
-For each formal parameter, `solve?` looks for an equation whose left side is
-a constant plus a positive constant times that parameter. Evaluations at zero
+For each formal parameter, `solve?` preserves a direct observation of
+that slot verbatim. For other left sides it looks for a constant plus
+a positive constant times the parameter. Evaluations at zero
 and a unit assignment propose the coefficients. Polynomial equality verifies
 the affine shape. Division of the proposed difference gives a candidate.
 Substitution and a second check cover every equation, including nonlinear
@@ -223,6 +224,87 @@ certifies the value at those exact arguments. `Imported.atKey` identifies
 this value in a retained carrier model for any family at the resolved key.
 This handles a parameter absent from the type, such as the index in a polymorphic
 `nth`. The ordinary Core table has no distinguished default instance.
+
+### Inferring domains from sized results
+
+An unsigned function can omit named parameter types when the result
+annotation determines them. For example, these are two complete files.
+
+```lem
+(* nodes.lem *)
+type tag ''w 'a = Tag of vector 'a ''w
+and pack 'a ''w = Pack of tag ''w (list 'a)
+```
+
+```lem
+(* client.lem *)
+open import Nodes
+let mk x : pack 'a ''n = Pack (Tag x)
+```
+
+Here `x` has type `vector (list 'a) ''n`. The two members have
+different argument orders. The inner constructor is instantiated at
+lists, the outer at elements.
+
+- [`Adapter.fromResult?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Domains.lean)
+  runs after forward synthesis fails. It follows canonical family
+  applications, conditionals and vector literals in the declaring
+  scope. It does not look through shadowing binders. Each spine keeps
+  its original operands, in order. The ordinary numeric installer
+  rechecks the entire source against the proposed arrow, with empty
+  inferred ranges and an admission witness. Explicit specifications
+  still determine their own domains and ranges.
+- [`Adapter.determine?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
+  requires an independent pivot for every length and an observation
+  of every type slot. `Determined.unique` identifies **any** Core
+  substitution giving the observed result at an admitted assignment.
+  [The proof](../../../Silmaril/Proofs/Logic/Lem/Numeric/Determination.lean)
+  inverts the specialized nominal heads and nested arguments before
+  invoking `solve?_unique`. The usual `Match` also proves agreement and
+  admission. `clear_erase` makes the tuple check on the whole arrow
+  independent of the chosen size sample. Renaming variables in a
+  noninjective width cannot justify inferring a missing domain.
+- [`Shallow.FamilyValue.indexed` and `Numeric.Adapter.Imported.eval_indexed`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed.lean)
+  require the original indexed export, member name and nonzero numeric
+  arity, a conservative extension, and the same canonical key.
+  They identify the whole function and its explicitly typed instances
+  in the original model. `Numeric.indexed_injection` gives its
+  pointwise meaning as the curried tagged injection.
+- For the two files above, [`Numeric.Indexed.value`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Thms.lean)
+  identifies the linked family with the composition of the two
+  injections at **every** width and pointed element carrier.
+  `specializes` characterizes exactly the accepted Core type at
+  `[n]` and `[a]`. `imported` identifies any such import.
+  `hol4` and `isabelle` identify the compiled batch in the induced
+  target models. The only source target restriction is HOL4 or
+  Isabelle. The HOL4 theorem takes a vocabulary and name stem.
+
+[The differential tests](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Tests.lean)
+use the [original declarations of E and F][sizeddecls] and fresh
+two-file clients, with both `linkSources` and `linkAfter`. They also
+exercise a second size present only in a nominal result, forwarding
+through imported functions, and a positive affine pivot.
+
+The pinned typechecker accepts five cases that the fallback declines.
+They contain a tuple whose grouping is lost, a hidden size, a missing
+lower bound, a noninjective sum, or an unobserved ordinary parameter.
+The pin introduces a fresh hidden parameter in one printed scheme and
+omits the lower bound in another. Conversely, its
+[numeric comparison][sizecompare] reports a mismatch at child
+indices `w + j` and `w + 1` in `Pack (payload x)`. With identical
+declarations it accepts `Pack x` and prints the expected field indices
+in both schemes. Standard checks the nested applications at those
+widths and rejects a specialization at the outer width alone. The pinned HOL printer reports
+`Recursive function with nvars` on the reference-positive clients.
+The Isabelle printer writes underscores for the lengths of `mk`.
+The model theorems make no claim about loading those generated files
+in a prover.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests
+python3 tests/lem/numeric.py
+```
 
 ### Explicit family imports
 
@@ -1017,3 +1099,6 @@ extend the behavior of the pinned checker.
 [typedefs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem#L10-L14
 [lexbits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L250-L257
 [exprfixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L108-L138
+
+[sizeddecls]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L7-L9
+[sizecompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1294-L1322

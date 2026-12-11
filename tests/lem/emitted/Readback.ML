@@ -1,7 +1,13 @@
 structure Readback = struct
+  fun wordBits (Type ("Numeral_Type.num1", [])) = 1
+    | wordBits (Type ("Numeral_Type.bit0", [a])) = 2 * wordBits a
+    | wordBits _ = error "unsupported word index"
+
   fun typ (Type ("HOL.bool", [])) = ["bool"]
     | typ (Type ("Nat.nat", [])) = ["nat"]
     | typ (Type ("Int.int", [])) = ["int"]
+    | typ (Type ("Word.word", [a])) =
+        (case wordBits a of 32 => ["word32"] | 64 => ["word64"] | _ => error "unsupported word width")
     | typ (Type ("Rat.rat", [])) = ["rat"]
     | typ (Type ("Real.real", [])) = ["real"]
     | typ (Type ("String.char", [])) = ["char"]
@@ -9,6 +15,7 @@ structure Readback = struct
     | typ (Type ("Option.option", [a])) = "option" :: typ a
     | typ (Type ("Lem_basic_classes.ordering", [])) = ["ordering"]
     | typ (Type ("List.list", [a])) = "list" :: typ a
+    | typ (Type ("Sum_Type.sum", [a,b])) = "sum" :: typ a @ typ b
     | typ (Type ("Product_Type.prod", [a,b])) = "prod" :: typ a @ typ b
     | typ (Type ("fun", [a,b])) = "arr" :: typ a @ typ b
     | typ _ = error "unsupported type"

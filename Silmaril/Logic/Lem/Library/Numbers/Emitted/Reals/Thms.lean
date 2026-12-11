@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Source
-public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Native
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Power
 import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Reals.Native
 
 /-! # Compare mathematical real assertions in the complete link and the kernel export -/
@@ -20,7 +19,7 @@ theorem predicate_eq {isa v p} (h : predicate? isa v = some p) :
     v.value (model isa) Fin.elim0 = p.run :=
   inspect_valid (native_valid isa) v p h
 
-variable {t ss} (d : Standard.Linked t ss) (bs : Bindings d) (k : Elaboration.Key) (xs : Fields)
+variable {t ss} (d : Standard.Linked t ss) (bs : Inputs d) (k : Elaboration.Key) (xs : Fields)
 
 /-- The two analyses must return the same comparison, operands and negation. -/
 structure Observation where
