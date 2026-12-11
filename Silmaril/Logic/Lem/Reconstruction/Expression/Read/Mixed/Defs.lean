@@ -83,16 +83,22 @@ def public? (path : Key) (sig : Elaboration.Signature) (fuel := 256) :
   definition? b path sig _ _ (fun ns => (proposer i sig.params ns fuel).step) fuel
 
 /-- Recover the installed copies and Standard dispatch at a specific world. -/
-def standardAt {target : Surface.Target} (p : Standard.Prepared target) (site : WorldAt p.rules p.types) :
-    InputsAt site p.types :=
+def standardWith {target : Surface.Target} (p : Standard.Prepared target)
+    (inc : Component p.rules r p.types) (site : WorldAt r p.types) : InputsAt site p.types :=
   let hr := site.rules_eq
   let hd := site.types_eq
-  let v := cast (congrArg (Component (Numeric.Adapter.rules target p.types) p.rules) p.vectors.symm) p.numericPart
-  let lib := p.patternImports (.refl _) site.world hr hd
+  let v := cast (congrArg (Component (Numeric.Adapter.rules target p.types) r) p.vectors.symm)
+    (p.numericPart.trans inc)
+  let lib := p.patternImports inc site.world hr hd
   let eq : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns target p.types).target := rfl
-  let casesPart := p.casePart (p.syntaxPart p.expressionPart)
+  let casesPart := p.casePart (p.syntaxPart (p.expressionPart.trans inc))
+  have casesRule : (Pattern.Linker.rulesWith p.patterns r.target p.types).Included r := by
+    rw [← inc.rules.1]; exact ((Component.right eq).trans casesPart).rules
   ⟨Numeric.Adapter.operations v hr (hd.trans p.vectors.symm), p.patterns, lib.1, lib.2,
-    ((Component.right eq).trans casesPart).rules, p.hooks⟩
+    casesRule, p.adapter r inc⟩
+
+abbrev standardAt {target : Surface.Target} (p : Standard.Prepared target) (site : WorldAt p.rules p.types) :=
+  standardWith p (.refl _) site
 
 def standard {target : Surface.Target} {ss : Sources} (d : Standard.Linked target ss) :
     Inputs d.development d.prepared.types :=

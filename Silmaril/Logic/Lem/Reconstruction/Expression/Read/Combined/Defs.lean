@@ -14,58 +14,59 @@ namespace Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined
 open Core Elaboration
 open Classes.Reconstruction
 
-namespace At
-variable {target : Surface.Target} (p : Standard.Prepared target) (site : Mixed.WorldAt p.rules p.types)
+namespace Under
+variable {target : Surface.Target} (p : Standard.Prepared target) {r : Rules} (inc : Component p.rules r p.types)
+  (site : Mixed.WorldAt r p.types)
   (ps : List String) (ns : Namespace)
 
 def context : Classes.Adapter.Context :=
-  (Classes.Adapter.inventory (p.classes.readNotes site.rules_eq) ns).context
+  (Classes.Adapter.inventory ((p.classes.trans inc).readNotes site.rules_eq) ns).context
 
 theorem scalarTypes : site.world.types = Library.Scalar.types p.types :=
   site.types_eq.trans p.scalars.eq_types.symm
 
 def scalars : Library.Adapter.Imports p.types site.world (scalarTypes p site) :=
-  let i := cast (congrArg (Component (Library.Adapter.rules target p.types) p.rules) p.scalars.eq_types.symm)
-    (p.scalarPart p.expressionPart)
+  let i := cast (congrArg (Component (Library.Adapter.rules target p.types) r) p.scalars.eq_types.symm)
+    ((p.scalarPart p.expressionPart).trans inc)
   includeThrough (i.includes site.rules_eq (scalarTypes p site))
     (Library.Adapter.ownBasis target p.types)
 
 def datatypes : Datatype.Adapter.Runtime p.groups site.world :=
-  Datatype.Source.Expression.standardRuntime p (.refl _) site.world
+  Datatype.Source.Expression.standardRuntime p inc site.world
     site.rules_eq site.types_eq
 
-def kit := Sugar.Source.Meaning.kit p (.refl _) site.world
+def kit := Sugar.Source.Meaning.kit p inc site.world
   site.rules_eq site.types_eq
 
-abbrev config := p.sugar.config site.world.frame ns ps (kit p site)
+abbrev config := p.sugar.config site.world.frame ns ps (kit p inc site)
 
 abbrev forms : Forms ps :=
   let w := site.world
-  let cls := Forms.sum (Classes.Reconstruction.Form w (context p site ns) ns ps) (Indexed.Form w (context p site ns) ns ps)
-  let basic := Forms.sum (Inline.Form w target ns ps) (Mixed.forms (Mixed.standardAt p site) ps ns)
+  let cls := Forms.sum (Classes.Reconstruction.Form w (context p inc site ns) ns ps) (Indexed.Form w (context p inc site ns) ns ps)
+  let basic := Forms.sum (Inline.Form w target ns ps) (Mixed.forms (Mixed.standardWith p inc site) ps ns)
   let more := Forms.sum (Datatype.Source.Expression.Form p.groups.families ns ps)
-    (Sugar.Source.Meaning.forms (O := (kit p site).observations) (config p site ps ns))
-  (cls.sum (Literals.Form (scalars p site) (context p site ns) ns ps)).sum (basic.sum more)
+    (Sugar.Source.Meaning.forms (O := (kit p inc site).observations) (config p inc site ps ns))
+  (cls.sum (Literals.Form (scalars p inc site) (context p inc site ns) ns ps)).sum (basic.sum more)
 
-def code : Handler (forms p site ps ns) (Site.Code site.world.frag) :=
+def code : Handler (forms p inc site ps ns) (Site.Code site.world.frag) :=
   Handler.sum (Handler.sum (Handler.sum Classes.Reconstruction.code Indexed.code) Literals.code)
-    (Handler.sum (Handler.sum Inline.code (Mixed.code (Mixed.standardAt p site) ps ns))
-      (Handler.sum (Datatype.Source.Expression.code (datatypes p site))
-        (Sugar.Source.Meaning.code (O := (kit p site).observations) (config p site ps ns))))
+    (Handler.sum (Handler.sum Inline.code (Mixed.code (Mixed.standardWith p inc site) ps ns))
+      (Handler.sum (Datatype.Source.Expression.code (datatypes p inc site))
+        (Sugar.Source.Meaning.code (O := (kit p inc site).observations) (config p inc site ps ns))))
 
-def ready : Condition (forms p site ps ns) site.world.frag :=
+def ready : Condition (forms p inc site ps ns) site.world.frag :=
   Condition.sum (Condition.sum (Condition.sum Classes.Reconstruction.ready Indexed.ready) Literals.ready)
-    (Condition.sum (Condition.sum Inline.ready (Mixed.ready (Mixed.standardAt p site) ps ns))
-      (Condition.sum (Datatype.Source.Expression.published (datatypes p site))
-        (Sugar.Source.Meaning.ready (O := (kit p site).observations) (config p site ps ns))))
+    (Condition.sum (Condition.sum Inline.ready (Mixed.ready (Mixed.standardWith p inc site) ps ns))
+      (Condition.sum (Datatype.Source.Expression.published (datatypes p inc site))
+        (Sugar.Source.Meaning.ready (O := (kit p inc site).observations) (config p inc site ps ns))))
 
 /-- For a complete overwrite the Core term has no projection of the
 original record. Recover that operand at the nominal type. It must
 pass the same recursive reader as each written field. -/
 def records (go : Recur site.world ns ps) :
     Proposer site.world (X := Datatype.Source.Expression.Form p.groups.families ns ps)
-      (Datatype.Source.Expression.code (datatypes p site)) (Datatype.Source.Expression.published (datatypes p site)) :=
-  let offer := Datatype.Source.Expression.records (ps := ps) (datatypes p site) ns
+      (Datatype.Source.Expression.code (datatypes p inc site)) (Datatype.Source.Expression.published (datatypes p inc site)) :=
+  let offer := Datatype.Source.Expression.records (ps := ps) (datatypes p inc site) ns
   fun q t => offer q t <|> match q, t with
     | ⟨ls, Γ, .record (some old) fs, a⟩, t => do
       let some (label, _) := fs.head? | none
@@ -73,30 +74,49 @@ def records (go : Recur site.world ns ps) :
       let some row := Datatype.Source.Expression.rowAt? p.groups k a | none
       let b := row.layout.self
       let .ok u := (go ls Γ old (some b)).bind (requireType old.span b) | none
-      Datatype.Source.Expression.record? (datatypes p site) row fs (some old) t (some u.term)
+      Datatype.Source.Expression.record? (datatypes p inc site) row fs (some old) t (some u.term)
     | _, _ => none
 
 /-- Grouped class calls recover operands when the head is ambiguous.
 For inlines in compound claims the clause hook preserves the payload
 parameters of nullary constructors chosen by universal closure. -/
-def proposer (fuel : Nat) : Proposer site.world (code p site ps ns) (ready p site ps ns) :=
+def proposer (fuel : Nat) (hooks : Hooks (some r) p.types := p.adapter r inc) : Proposer site.world (code p inc site ps ns) (ready p inc site ps ns) :=
   let w := site.world
   let hr := site.rules_eq
   let hd := site.types_eq
-  let hook := p.hooks.runGroup w hr hd
+  let hook := hooks.runGroup w hr hd
   let go := synthUsing w (clauseHookKeys fuel w hook) ns ps fuel
-  let cls := Classes.Reconstruction.proposer w (context p site ns) ns (ps := ps) fuel
-  let call := Indexed.proposer w (context p site ns) ns (ps := ps) fuel
-  let basic := (Inline.proposer target go).sum (Mixed.proposer (Mixed.standardAt p site) ps ns fuel)
-  let sug := Sugar.Source.Meaning.standard p (.refl _) w hr hd ns ps
-  let more := (records p site ps ns go).sum fun q u => if Sugar.Adapter.handles q.node then sug q u else none
-  let lits := Literals.proposer (scalars p site) (context p site ns) ns (ps := ps) fuel
+  let cls := Classes.Reconstruction.proposer w (context p inc site ns) ns (ps := ps) fuel
+  let call := Indexed.proposer w (context p inc site ns) ns (ps := ps) fuel
+  let basic := (Inline.proposer target go).sum (Mixed.proposer { Mixed.standardWith p inc site with hooks } ps ns fuel)
+  let sug := Sugar.Source.Meaning.standard p inc w hr hd ns ps
+  let more := (records p inc site ps ns go).sum fun q u => if Sugar.Adapter.handles q.node then sug q u else none
+  let lits := Literals.proposer (scalars p inc site) (context p inc site ns) ns (ps := ps) fuel
   ((cls.sum call).sum lits).sum (basic.sum more)
 
 /-- Check an open expression, including callbacks in new local scopes. -/
-def reader (fuel := 256) : Reader site.world ns (code p site ps ns) (ready p site ps ns) :=
-  read _ _ _ _ (proposer p site ps ns fuel).step fuel
+def reader (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) : Reader site.world ns (code p inc site ps ns) (ready p inc site ps ns) :=
+  read _ _ _ _ (proposer p inc site ps ns fuel hooks).step fuel
 
+end Under
+
+namespace At
+variable {target : Surface.Target} (p : Standard.Prepared target) (site : Mixed.WorldAt p.rules p.types)
+  (ps : List String) (ns : Namespace)
+
+abbrev context := Under.context p (.refl _) site ns
+theorem scalarTypes : site.world.types = Library.Scalar.types p.types := Under.scalarTypes p site
+abbrev scalars := Under.scalars p (.refl _) site
+abbrev datatypes := Under.datatypes p (.refl _) site
+abbrev kit := Under.kit p (.refl _) site
+abbrev config := Under.config p (.refl _) site ps ns
+abbrev forms : Forms ps := Under.forms p (.refl _) site ps ns
+abbrev code : Handler (forms p site ps ns) (Site.Code site.world.frag) := Under.code p (.refl _) site ps ns
+abbrev ready : Condition (forms p site ps ns) site.world.frag := Under.ready p (.refl _) site ps ns
+abbrev records := Under.records p (.refl _) site ps ns
+abbrev proposer (fuel : Nat) := Under.proposer p (.refl _) site ps ns fuel
+abbrev reader (fuel := 256) : Reader site.world ns (code p site ps ns) (ready p site ps ns) :=
+  Under.reader p (.refl _) site ps ns fuel
 end At
 
 variable {target : Surface.Target} {ss : Sources} (d : Standard.Linked target ss)

@@ -13,33 +13,40 @@ variable {target : Surface.Target} {ss : Sources} (d : Standard.Linked target ss
 theorem includesInline (p : Standard.Prepared target) : (Directives.Linker.rules target).Included p.rules := by
   refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> right <;> right <;> right <;> left <;> right <;> assumption
 
-namespace At
-variable (p : Standard.Prepared target) (site : Mixed.WorldAt p.rules p.types) (ns : Namespace)
+theorem includesInlineWith (p : Standard.Prepared target) {r : Rules} (inc : Component p.rules r p.types) :
+    (Directives.Linker.rules target).Included r := by
+  obtain ⟨a, b, c, e⟩ := includesInline p
+  obtain ⟨x, y, z, w⟩ := inc.rules
+  refine ⟨a.trans x, ?_, ?_, ?_⟩ <;> intros <;> first | apply y; apply b; assumption | apply z; apply c; assumption | apply w; apply e; assumption
 
-theorem licensed : Licensed site.world ns (code p site ps ns) (ready p site ps ns) :=
+namespace Under
+variable (p : Standard.Prepared target) {r : Rules} (inc : Component p.rules r p.types)
+  (site : Mixed.WorldAt r p.types) (ns : Namespace)
+
+theorem licensed : Licensed site.world ns (code p inc site ps ns) (ready p inc site ps ns) :=
   let hr := site.rules_eq
   Licensed.sum
     (Licensed.sum
-      (Licensed.sum (Classes.Reconstruction.licensed p.classes hr rfl)
-        (Indexed.licensed p.classes hr rfl))
-      (Literals.licensed hr (p.scalarPart p.expressionPart).rules p.classes rfl))
+      (Licensed.sum (Classes.Reconstruction.licensed (p.classes.trans inc) hr rfl)
+        (Indexed.licensed (p.classes.trans inc) hr rfl))
+      (Literals.licensed hr ((p.scalarPart p.expressionPart).trans inc).rules (p.classes.trans inc) rfl))
     (Licensed.sum
-      (Licensed.sum (Inline.licensed (includesInline p) hr) (Mixed.licensed (Mixed.standardAt p site) ns))
-      (Licensed.sum (Datatype.Source.Expression.licensed (datatypes p site))
-        (Sugar.Source.Meaning.standard_licensed p (.refl _) site.world hr ns ps (kit p site))))
+      (Licensed.sum (Inline.licensed (includesInlineWith p inc) hr) (Mixed.licensed (Mixed.standardWith p inc site) ns))
+      (Licensed.sum (Datatype.Source.Expression.licensed (datatypes p inc site))
+        (Sugar.Source.Meaning.standard_licensed p inc site.world hr ns ps (kit p inc site))))
 
 abbrev runtime := site.world.runtimeAt site.types_eq
 
-noncomputable def meaning (δ : TyEnv ps.length) : Handler (forms p site ps ns) (@Site.Value ps p.types δ) :=
+noncomputable def meaning (δ : TyEnv ps.length) : Handler (forms p inc site ps ns) (@Site.Value ps p.types δ) :=
   let hd := site.types_eq
   Handler.sum
     (Handler.sum
       (Handler.sum (Classes.Reconstruction.meaning (runtime p site) δ) (Indexed.meaning (runtime p site) δ))
       (Mixed.onTypes p.scalars.eq_types (Literals.meaning (site.world.runtimeAt (scalarTypes p site)) δ)))
     (Handler.sum
-      (Handler.sum (Inline.meaning (runtime p site) δ) (Mixed.meaning (Mixed.standardAt p site) ns δ))
-      (Handler.sum (Mixed.onTypes hd (Datatype.Source.Expression.meaning (Datatype.Source.Expression.carriers (datatypes p site)) δ))
-        (Sugar.Source.Meaning.valueAt (config p site ps ns) hd δ)))
+      (Handler.sum (Inline.meaning (runtime p site) δ) (Mixed.meaning (Mixed.standardWith p inc site) ns δ))
+      (Handler.sum (Mixed.onTypes hd (Datatype.Source.Expression.meaning (Datatype.Source.Expression.carriers (datatypes p inc site)) δ))
+        (Sugar.Source.Meaning.valueAt (config p inc site ps ns) hd δ)))
 
 theorem constructors :
     letI := p.types
@@ -51,7 +58,7 @@ theorem constructors :
 replacement and no equivalence of selected dictionaries is assumed. -/
 theorem realizes (δ : TyEnv ps.length) :
     letI := p.types
-    Realizes (runtime p site) δ (code p site ps ns) (ready p site ps ns) (meaning p site ns δ) :=
+    Realizes (runtime p site) δ (code p inc site ps ns) (ready p inc site ps ns) (meaning p inc site ns δ) :=
   letI := p.types
   let hd := site.types_eq
   let data := (constructors p site).1
@@ -61,9 +68,32 @@ theorem realizes (δ : TyEnv ps.length) :
       (Mixed.realizes_onTypes (scalarTypes p site) hd
         (Literals.realizes (by rw [site.rules_eq]; rfl) δ)))
     (Realizes.sum
-      (Realizes.sum (Inline.realizesAt hd δ) (Mixed.realizes (Mixed.standardAt p site) ns δ))
-      (Realizes.sum (Mixed.realizes_onTypes rfl hd (Datatype.Source.Expression.realizes_runtime (datatypes p site) δ))
-        (Sugar.Source.Meaning.realizesAt (config p site ps ns) hd δ)))
+      (Realizes.sum (Inline.realizesAt hd δ) (Mixed.realizes (Mixed.standardWith p inc site) ns δ))
+      (Realizes.sum (Mixed.realizes_onTypes rfl hd (Datatype.Source.Expression.realizes_runtime (datatypes p inc site) δ))
+        (Sugar.Source.Meaning.realizesAt (config p inc site ps ns) hd δ)))
+
+end Under
+
+namespace At
+variable (p : Standard.Prepared target) (site : Mixed.WorldAt p.rules p.types) (ns : Namespace)
+abbrev runtime := Under.runtime p site
+
+noncomputable abbrev meaning (δ : TyEnv ps.length) : Handler (forms p site ps ns) (@Site.Value ps p.types δ) :=
+  Under.meaning p (.refl _) site ns δ
+
+theorem licensed : Licensed site.world ns (code p site ps ns) (ready p site ps ns) :=
+  Under.licensed p (.refl _) site ns
+
+theorem constructors :
+    letI := p.types
+    (runtime p site).reduct site.world.data = Data.model ∧
+    (runtime p site).reduct site.world.lists = Lists.model :=
+  Under.constructors p site
+
+theorem realizes (δ : TyEnv ps.length) :
+    letI := p.types
+    Realizes (runtime p site) δ (code p site ps ns) (ready p site ps ns) (meaning p site ns δ) :=
+  Under.realizes p (.refl _) site ns δ
 
 end At
 

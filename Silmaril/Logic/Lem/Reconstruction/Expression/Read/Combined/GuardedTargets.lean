@@ -22,7 +22,7 @@ theorem goalRealized (x : Whole.GoalTree (alignment p L) v) (on : v.rules.isSome
 
 /-- Both rooms use the designated interpretation of the same link.
 The installation law of a whole-source certificate remains separate. -/
-theorem targets (b : DevelopmentWith p.rules p.types fs) (x : Whole.GoalTree (alignment p L) b.world) :
+theorem targets {r : Rules} (b : DevelopmentWith r p.types fs) (x : Whole.GoalTree (alignment p L) b.world) :
     let S := Development.adapted b
     let truth := x.Holds (Development.runtime x.claim.origin) (goalMeaning x)
     (∀ V, ((Development.hol4 V).I.obj S).Entails ∅ (HOL4.FromLem.Family.sentence V x.claim.sentence) ↔ truth) ∧
