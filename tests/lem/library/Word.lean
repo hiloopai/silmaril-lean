@@ -229,8 +229,7 @@ private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) :
   must (← SequenceTests.run t [typeOnly maybeFile "maybe", typeOnly word "bitSequence"])
     "wrong BitSeq constructor or pattern value"
 
-/-- Keep the original bindings and narrow the imports. The recursive
-list checker needs a signature for dest_init_aux. -/
+/-- Keep the original bindings and narrow the imports. -/
 private def bodySlice (f : Surface.File) (uses names carriers : List String) : Surface.File :=
   { f with decls := f.decls.filterMap fun d => match d.val with
     | .modules .openImport paths =>
@@ -264,8 +263,6 @@ private def bodyFiles (boolFile basic maybeFile tuple num ls word : Surface.File
   let ls := bodySlice ls ["Maybe", "Num", "Basic_classes", "Tuple"]
     ["::", "++", "reverseAppend", "reverse", "map_tr", "count_map", "map", "length",
      "dest_init_aux", "dest_init", "splitAtAcc", "splitAt", "take", "drop", "splitWhile_tr", "splitWhile", "dropWhile"] []
-  let aux ← Surface.parseFileNamed "list.lem"
-    "val dest_init_aux : forall 'a. list 'a -> 'a -> list 'a -> list 'a * 'a"
   let word := bodySlice word ["Maybe", "Bool", "List", "Num", "Basic_classes"]
     ["bitSequence", "bitSeqNot", "WordNot", "bitSeqFromBoolList", "resizeBitSeq", "cleanBitSeq", "bitSeqArithmeticShiftRight",
      "WordAsr"] ["bitSequence"]
@@ -285,7 +282,7 @@ val fromBits : list bool -> bitSequence
 let fromBits xs = match bitSeqFromBoolList xs with
   | Nothing -> BitSeq Nothing false []
   | Just x -> x end"
-  return [boolean, classes, maybeFile, tuple, num, {ls with decls := aux.decls ++ ls.decls}, word, client]
+  return [boolean, classes, maybeFile, tuple, num, ls, word, client]
 
 /-- The unannotated shorten_opt match begins with a polymorphic Nothing.
 Supply its expected result when the ordinary compiler checks the rows. -/

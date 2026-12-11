@@ -125,8 +125,9 @@ public theorem prepared_same {fs} {p : Standard.Prepared .hol} {q : Standard.Pre
     {a : Standard.Profile .hol} {b : Standard.Profile .isabelle}
     (hol : Standard.prepare .hol fs full (profile := a) = .ok p)
     (isa : Standard.prepare .isabelle fs full (profile := b) = .ok q)
-    (eq : p.layouts = q.layouts) :
+    (eq : p.layouts = q.layouts) (words : a.words? = b.words? := by rfl) :
     p.types = q.types ∧ HEq p.results? q.results? := by
+  cases a; cases b; cases words
   have hl := prepared_layouts hol
   have il := prepared_layouts isa
   rw [← eq] at il

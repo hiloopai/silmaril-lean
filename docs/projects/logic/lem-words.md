@@ -76,6 +76,14 @@ returns an error before any attempt to link.
   dictionary checks still apply. A cast uses the destination type's
   dimension independently of a dictionary's numeric payload.
 
+The [joint carrier theorem](lem-cross-target.md) takes equality of the
+two optional configurations as well as the witness layouts. Equality
+of the admitted names alone does not suffice. The
+[regression](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Tests.lean)
+jointly links `ty8` and `mword` on both targets. With cardinality
+on one side and constant length eight on the other, the interpretations
+of `mword bool` have four and 256 values respectively.
+
 [`Mixed.standard`](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Standard/Thms.lean)
 proves that Standard links the three-width sources on both selections.
 It resolves all four client functions and recovers the exact signed
@@ -388,7 +396,7 @@ in a temporary directory for the three-way comparison's polymorphic
 structural equality. The tests call the Boolean order methods. There
 is no evaluator for universal quantification. For the
 [List dependencies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem),
-it supplies a type for `dest_init_aux` and keeps the original bindings,
+the checker infers the type of `dest_init_aux`. The slice keeps the original bindings,
 including the recursive marker on `splitAt`.
 It omits List's target-specific inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
