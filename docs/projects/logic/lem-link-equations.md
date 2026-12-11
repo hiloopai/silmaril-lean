@@ -289,7 +289,8 @@ primitive laws exclude this model.
   an inline replacement, to equality on primitive inputs at **all** type
   assignments and locals once the model solves the history.
 * [Data and patterns](lem-patterns.md) need the appropriate constructor,
-  observer and first-match laws. A total default on a miss only describes
+  observer and first-match laws. [Declared constructor families](lem-pattern-families.md)
+  have additional case equations and a coverage obligation. A total default on a miss only describes
   the chosen completion. [Recursion](lem-recursion.md) needs a least-solution
   or termination argument to justify the intended source behavior.
   `recursive_expansion` requires totality at every assignment.

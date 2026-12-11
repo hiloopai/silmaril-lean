@@ -31,6 +31,16 @@ private theorem all_reducts (R : Interpretation z.frag → Prop) :
     exact h X hs hi
   · exact fun h X hs hi => h _ ((E.admitted_iff P e C X).mpr ⟨hs, hi⟩)
 
+include cover in
+public theorem site_iff {rest : Extension u z} (h : Cut e pre rest)
+    (R : Interpretation u.frag → Prop) :
+    (∀ X : B.Mod (c.sig z.frag), E.Solves e X →
+      permitted P e C ((c.mod _ X).reduct (includeImports e)) → R ((c.mod _ X).reduct rest.hom)) ↔
+      ∀ M ∈ (reachable P rest (follow P pre C)).admitted, R M := by
+  refine (all_reducts E cover P C (fun N => R (N.reduct rest.hom))).trans ?_
+  rw [admitted_reachable, ← h.contract P C]
+  exact ⟨fun ok _ ⟨N, adm, eq⟩ => eq ▸ ok N adm, fun ok N adm => ok _ ⟨N, adm, rfl⟩⟩
+
 include cover cut in
 public theorem primitive_iff (R : PrimitiveRelation u.frag p.frag) :
     (∀ X : B.Mod (c.sig z.frag), E.Solves e X →

@@ -14,6 +14,12 @@ theorem eval_rename {T : TypeModel} {F : Fragment} {n d k : Nat} {Γ : Ctx n d} 
     (rename r t).eval M δ ρ = t.eval M δ (r.pull ρ) :=
   Proofs.eval_rename M δ t r ρ
 
+/-- Binding a telescope leaves the enclosing environment unchanged. -/
+theorem pull_outer {T : TypeModel} {n d k : Nat} {Γ : Ctx n d} {Δ : Ctx n k}
+    (δ : TyEnv n) (ρ : Env δ Γ) (xs : Env δ Δ) :
+    (outer Γ Δ).pull (extend ρ xs) = ρ :=
+  Proofs.pull_outer δ ρ xs
+
 /-- Reading the newly bound telescope recovers the arguments in source order. -/
 theorem pull_inner {T : TypeModel} {n d k : Nat} {Γ : Ctx n d} {Δ : Ctx n k}
     (δ : TyEnv n) (ρ : Env δ Γ) (xs : Env δ Δ) :
