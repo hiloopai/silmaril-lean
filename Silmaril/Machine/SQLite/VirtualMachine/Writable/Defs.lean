@@ -653,4 +653,21 @@ def runScript (footprint : Footprint) (cat : Catalog) (fuel : Nat) :
         match runScript footprint cat fuel rest final.committed with
         | (later, last) => (events ++ later, last)
 
+/-- A write cursor can also observe existing rows. -/
+def Footprint.relevant (F : Footprint) (t : TableId) : Bool :=
+  F.allows (.table t .read) || F.allows (.table t .write)
+
+def Footprint.Agree (F : Footprint) (s t : Store) : Prop :=
+  ∀ i, F.relevant i = true → s i = t i
+
+def Footprint.replace (F : Footprint) (outside s : Store) : Store :=
+  fun i => if F.relevant i then s i else outside i
+
+/-- Use a common outside store because successful halt commits the entire working store. -/
+def Config.reframe (c : Config) (F : Footprint) (outside : Store) : Config :=
+  { c with working := F.replace outside c.working, committed := F.replace outside c.committed }
+
+def Outcome.reframe (o : Outcome) (F : Footprint) (outside : Store) : Outcome :=
+  { o with config := o.config.reframe F outside }
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable

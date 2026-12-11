@@ -187,4 +187,46 @@ info: 'Silmaril.Machine.SQLite.VirtualMachine.Writable.run_eq_top' depends on ax
 #guard_msgs in
 #print axioms Silmaril.Machine.SQLite.VirtualMachine.Writable.run_eq_top
 
+private def changed := store.set secrets []
+
+example : changed secrets ≠ store secrets := by decide
+
+private theorem agrees : policy.Agree store changed := by
+  intro i hi
+  by_cases e : i = secrets
+  · subst i
+    exact False.elim ((by decide : policy.relevant secrets ≠ true) hi)
+  · simp [changed, Store.set, e]
+
+/-- Reuse the original insert calculation and preserve the new attached table. -/
+example :
+    let out := run policy cat (insertAudit 0) 10 (Config.initial changed)
+    out.config.committed audit = some [(1, [.integer 42])] ∧
+      out.config.committed secrets = some [] ∧ out.result = .halted := by
+  rw [run_agree cat _ _ agrees]
+  decide
+
+open Silmaril.X86.Stencils.HexLoop
+
+private def prefixRun (n : Nat) (c : Config) :=
+  (run policy cat (insertAudit 0) n c).config
+
+/-- Split after opening the cursor. The second prefix uses the live cursor invariant. -/
+private theorem insertSeq (K : Config → Prop) (back : ∀ n c, K (prefixRun n c) → K c) :
+    Triple K (· = (Config.initial store).reframe policy changed)
+      (· = (prefixRun 5 (prefixRun 2 (Config.initial store))).reframe policy changed) :=
+  (run_triple changed cat _ 2 (inv_initial policy store) (back 2)).seq
+    (run_triple changed cat _ 5 (run_safe policy cat _ 2 store).1 (back 5))
+
+/-- Reach a successful commit by continuing this same program for finite prefixes. -/
+private inductive ReachesCommit : Config → Prop where
+  | done {c} : c.halted = some 0 → c.committed audit = some [(1, [.integer 42])] →
+      c.committed secrets = some [] → ReachesCommit c
+  | more (n : Nat) (c : Config) : ReachesCommit (prefixRun n c) → ReachesCommit c
+
+example : ReachesCommit ((Config.initial store).reframe policy changed) := by
+  apply insertSeq ReachesCommit ReachesCommit.more _ rfl
+  rintro _ rfl
+  apply ReachesCommit.done <;> decide
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable.Checks
