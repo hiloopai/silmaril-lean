@@ -36,6 +36,13 @@ theorem Site.linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : O
     Nonempty (Linked l P) :=
   Proofs.linked l ok
 
+/-- A written result annotation recovers the entire matched family,
+its permutation of the source and the member at this position. -/
+theorem Rows.annotated {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
+    (u : Rows a s bs) (k : Fin bs.length) (ann : (bs.get k).annotation ≠ none) :
+    ∃ m covers i, u = .matched m covers ∧ (m i).index = k :=
+  Proofs.annotated u k ann
+
 /-- Every unsigned binding has exactly the local environment and
 residual used by a particular constructor equation. This needs no
 assumption about which recognition procedure was run. -/
@@ -44,5 +51,21 @@ theorem Rows.unsigned {a : Family} {s : Scope} {bs : List (Surface.Binding Surfa
     ∃ post i c, ∃ e : Equation a i c s bs post,
       e.index = k ∧ u.env i c = e.env ∧ u.residual i c = e.residual :=
   Proofs.unsigned u k bare
+
+namespace Split
+
+/-- Every label specialization keeps the preceding parameters and both
+nominal carriers of the original function, including their sizes. -/
+theorem labeledType_subst {n k} (xs : Fin k → Ty 0) (σ : Fin 1 → Ty n)
+    (c d : TypeCtor) (s : Fin c.numArity → Nat) (t : Fin d.numArity → Nat)
+    (u : Fin c.arity → Ty 0) (v : Fin d.arity → Ty 0) :
+    let a := Ty.named c s u
+    let b := Ty.named d t v
+    (labeledType? k (Ty.arrows xs (.arr a b))).map (·.subst σ) =
+      some (Ty.arrows (fun j => (xs j).subst Fin.elim0)
+        (.arr (.list (.prod (σ 0) (a.subst Fin.elim0))) (.list (.prod (σ 0) (b.subst Fin.elim0))))) :=
+  Proofs.labeledType_subst xs σ c d s t u v
+
+end Split
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual

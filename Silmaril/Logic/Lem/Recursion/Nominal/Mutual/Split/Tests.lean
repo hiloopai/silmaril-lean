@@ -1,5 +1,8 @@
 module
 
+import Silmaril.Logic.Lem.Library.Lists.Mapping.Tests
+meta import Silmaril.Logic.Lem.Library.Lists.Mapping.Tests
+
 import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
 
@@ -68,5 +71,36 @@ private def rejects (from_ to_ : String) : Bool :=
 #guard rejects "and push Nil y" "and push _ y"
 #guard rejects "push xs last" "push (Next x xs) last"
 #guard rejects "and recolor b" "and other b"
+
+private def relabel := "open import Syntax Walk List
+  let lift b rows = List.map (fun (key,t) -> (key, Walk.recolor b t)) rows"
+
+private def useLabels := "open import Syntax Adapt
+  let inspect = [
+    (match lift true [(false,Const false)] with [(false,Const true)] -> true | _ -> false end);
+    (match lift false [(Nil,Const true)] with [(Nil,Const false)] -> true | _ -> false end)]"
+
+private def mapped (t : Surface.Target) (lib code : String) (consumer : Bool) : Check (List Bool) :=
+  let deps := Library.Lists.Mapping.Tests.files lib ++
+    [("syntax.lem",syntaxFile), ("walk.lem",functions), ("adapt.lem",code)]
+  (parseSources (if consumer then deps ++ [("client.lem",useLabels)] else deps)).bind fun fs =>
+  (Standard.prepare t fs).bind fun p =>
+  (linkFilesWith _ _ (adapter p).hooks fs).bind fun dev => do
+    if !consumer then return []
+    let _ := dev.world.types
+    let obs ← dev.exported ⟨⟨default,"Client"⟩, [⟨default,"inspect"⟩]⟩ (.list .bool)
+    return obs.term.value dev.world.runtime Fin.elim0
+
+private def labeled (t : Surface.Target) : Bool :=
+  let lib := Library.Lists.Mapping.Tests.source
+  (mapped t lib relabel true).toOption == some [true,true] &&
+    -- A different function at the same key must keep its actual meaning.
+    (mapped t (lib.replace "count_map f l 0" "[]") relabel true).toOption == some [false,false] &&
+    match mapped t lib (relabel.replace "recolor b t" "recolor t t") false with
+    | .error e => e.span.start.file == "adapt.lem"
+    | .ok _ => false
+
+#guard labeled .hol
+#guard labeled .isabelle
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Split.Tests

@@ -69,7 +69,7 @@ def group? (P : Datatype.Adapter.Prepared) (t : Surface.Target) (s : Scope) (d :
   layout? P t s d <|> Split.layout? P t s d
 
 def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types) : Hooks (some r) P.types where
-  propose _ _ _ ns e := Split.wrapper? P ns e
+  propose w _ _ ns e := Split.wrapper? P ns e <|> Split.labeled? w ns e
   plan target s d := (group? P target s d.val).map fun x => .ok x.publication
   installStep w hr hd s d pub go := (group? P t s d.val).map fun (x : Layout P t s d.val) => do
     if ok : pub = x.publication ∧ x.family.Available s w.frame ∧ ∀ i, (x.family.member i).imported w.frame then

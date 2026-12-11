@@ -62,7 +62,7 @@ if __name__ == "__main__":
     parser.add_argument("--full", action="store_true", help="also report whole-file diagnostics")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--equations", action="store_true",
-                      help="check unsigned nominal equations in lines 1273–1321 and 1336–1470")
+                      help="check unsigned nominal equations in lines 1273–1321 and 1334–1470")
     mode.add_argument("--mutual", action="store_true",
                         help="check the original first 1251 lines and run OCaml (requires ocamlbuild and zarith)")
     args = parser.parse_args()

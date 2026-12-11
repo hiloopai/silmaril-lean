@@ -59,7 +59,7 @@ private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.Fil
     let _ := dev.world.types
     let answer ← dev.exported ⟨⟨default, "Client"⟩, [⟨default, "inspect"⟩]⟩ (.list .bool)
     let observed : List Bool := answer.term.value dev.world.runtime Fin.elim0
-    let expected := if split then List.replicate 6 true else if large then List.replicate 8 true else
+    let expected := if split || large then List.replicate 8 true else
       [true,true,true,false,true,true,false,true,false,true,false,true,false,true]
     return observed == expected
 
@@ -89,7 +89,7 @@ public def main (args : List String) : IO Unit := do
     else if large then String.intercalate "\n" ((text.splitOn "\n").take 1251) ++ "\n"
     else if split then
       let lines := ((text.splitOn "\n").take 1470).zipIdx.map fun (line, n) =>
-        if n < 304 || (n ≥ 1272 && n < 1321) || n ≥ 1335 then line else ""
+        if n < 304 || (n ≥ 1272 && n < 1321) || n ≥ 1333 then line else ""
       String.intercalate "\n" lines
     else String.intercalate "\n" fragment
   let files ← imports root (← IO.ofExcept (Surface.parseFileNamed name input))
@@ -105,5 +105,5 @@ public def main (args : List String) : IO Unit := do
     else
       unless ← IO.ofExcept result do throw (IO.userError "wrong collector result")
       let total := if split then equations.length else 6 + if large then sites.length else 0
-      let observations := if split then 6 else if large then 8 else 14
+      let observations := if split || large then 8 else 14
       IO.println s!"{repr t}: recovered {total} functions through {files.length - 1} imports, passed {observations} observations."

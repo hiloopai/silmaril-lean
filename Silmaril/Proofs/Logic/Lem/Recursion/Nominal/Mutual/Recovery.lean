@@ -65,6 +65,20 @@ theorem linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : Owns P
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp nameIn
   exact ⟨⟨x, i, key, pub, w, job.extension.comp ext, terms, (x.all_iff terms).mp lowered, h, imp, lib, exports.after ext⟩⟩
 
+theorem annotated {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
+    (u : Rows a s bs) (k : Fin bs.length) (ann : (bs.get k).annotation ≠ none) :
+    ∃ m covers i, u = .matched m covers ∧ (m i).index = k := by
+  have mem := List.mem_finRange k
+  cases u with
+  | matched m covers =>
+    obtain ⟨i, key⟩ := List.mem_ofFn.mp (covers.mem_iff.mpr mem)
+    exact ⟨m, covers, i, rfl, key⟩
+  | split post rows distinct covers =>
+    obtain ⟨i, _, atSort⟩ := List.mem_flatMap.mp (covers.mem_iff.mpr mem)
+    obtain ⟨c, index⟩ := List.mem_ofFn.mp atSort
+    rw [← index, (rows i c).written] at ann
+    exact (ann rfl).elim
+
 theorem unsigned {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
     (u : Rows a s bs) (k : Fin bs.length) (bare : (bs.get k).annotation = none) :
     ∃ post i c, ∃ e : Equation a i c s bs post,
@@ -80,5 +94,30 @@ theorem unsigned {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Ex
     obtain ⟨i, _, atSort⟩ := List.mem_flatMap.mp (covers.mem_iff.mpr mem)
     obtain ⟨c, index⟩ := List.mem_ofFn.mp atSort
     exact ⟨post, i, c, rows i c, index, rfl, rfl⟩
+
+open Split (labeledType?)
+
+private theorem ground {n} (a : Ty 0) (σ : Fin 1 → Ty n) :
+    (a.subst Fin.elim0).subst σ = a.subst Fin.elim0 := by
+  rw [Ty.subst_comp]
+  exact congrArg a.subst (funext fun j => j.elim0)
+
+theorem labeledType_subst {n k} (xs : Fin k → Ty 0) (σ : Fin 1 → Ty n)
+    (c d : TypeCtor) (s : Fin c.numArity → Nat) (t : Fin d.numArity → Nat)
+    (u : Fin c.arity → Ty 0) (v : Fin d.arity → Ty 0) :
+    let a := Ty.named c s u
+    let b := Ty.named d t v
+    (labeledType? k (Ty.arrows xs (.arr a b))).map (·.subst σ) =
+      some (Ty.arrows (fun j => (xs j).subst Fin.elim0)
+        (.arr (.list (.prod (σ 0) (a.subst Fin.elim0))) (.list (.prod (σ 0) (b.subst Fin.elim0))))) := by
+  induction k with
+  | zero => simp only [Ty.arrows, labeledType?, Option.map_some, Ty.subst, mappedArgs_eq, ground]
+  | succ k ih =>
+    specialize ih (fun j => xs j.succ)
+    dsimp only at ih ⊢
+    rw [Ty.arrows, labeledType?, Ty.arrows]
+    cases hs : labeledType? k (Ty.arrows (fun j => xs j.succ) (.arr (.named c s u) (.named d t v))) <;>
+      simp only [hs, Option.map_none, Option.map_some, Option.some.injEq, reduceCtorEq] at ih
+    simp only [Option.map_some, Ty.subst, ground, ih]
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Proofs

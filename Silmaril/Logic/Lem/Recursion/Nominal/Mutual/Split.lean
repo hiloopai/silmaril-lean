@@ -138,6 +138,37 @@ def wrapper? (P : Prepared) (ns : Namespace) (e : Expr) : Option Core.Scheme := 
       hint a ns [] name 256 rhs.val
     return ⟨0, Core.Ty.arrows pre.get (.arr a.self a.self)⟩
 
+/-- Forward the first `n` arguments of a ground traversal. The
+remaining argument and result become lists with a free label type. -/
+def labeledType? : Nat → Core.Ty 0 → Option (Core.Ty 1)
+  | 0, .arr a@(.named ..) b@(.named ..) =>
+    let lift : Core.Ty 0 → Core.Ty 1 := fun t => Core.Ty.list (.prod (.param 0) (t.subst Fin.elim0))
+    some (.arr (lift a) (lift b))
+  | n+1, .arr a b => (labeledType? n b).map (.arr (a.subst Fin.elim0))
+  | _, _ => none
+
+/-- Propose the type of a label-preserving map of a previously
+linked nominal traversal. Neither the map nor the callback is
+replaced. The ordinary checker lowers both at the rigid label. -/
+def labeled? (w : World) (ns : Namespace) (e : Expr) : Option Core.Scheme := do
+  let .lambda ps rhs := e.val | none
+  let xs ← ps.mapM (binder ns)
+  let input ← xs.getLast?
+  let ⟨(path, [cb, arg]), _⟩ ← Classes.Adapter.spine rhs.val | none
+  let op ← (ns.resolve path.root.span (components path)).toOption
+  guard (op.val == ["List", "map"] && !xs.contains path.root.val && localName arg == some input)
+  let .lambda [pat] body := Ranked.Accumulator.grouped cb.val | none
+  let (x, [label]) ← Traversal.childBinders ns true pat | none
+  let .tuple [l, v] := Ranked.Accumulator.grouped body.val | none
+  let ⟨(fn, args), _⟩ ← Classes.Adapter.spine v.val
+  let names := x :: label :: xs
+  guard (names.Nodup && !names.contains fn.root.val && localName l == some label)
+  guard (args.mapM localName == some (xs.dropLast ++ [x]))
+  let k ← (ns.resolve fn.root.span (components fn)).toOption
+  let ⟨⟨0, a⟩, _⟩ ← w.lookup k.val | none
+  guard (TupleShape.clear a)
+  return ⟨1, ← labeledType? xs.dropLast.length a⟩
+
 def layout? (P : Prepared) (t : Target) (s : Scope) : (d : DeclNode) → Option (Layout P t s d)
   | .value (.recursive ts bs) =>
     if active : selected t ts then do
