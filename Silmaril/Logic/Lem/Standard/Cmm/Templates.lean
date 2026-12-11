@@ -46,9 +46,9 @@ def every (s : Term w.frag Γ set) (b : Term w.frag (Γ.push elt) .bool) : Term 
   let dom := Domain.set (.full i.full) (.app (i.sets.read (a := elt)) s)
   .app (dom.every i.lib) (.lam (Pattern.branch i.lib.data (.bool true) b (.bool true)))
 
-def edge (r : Term w.frag Γ rel) (x y : Term w.frag Γ elt) : Term w.frag Γ .bool :=
+def edge (m : Schemas.Symbol w .member) (r : Term w.frag Γ rel) (x y : Term w.frag Γ elt) : Term w.frag Γ .bool :=
   letI := w.types
-  let member := Term.global (Γ := Γ) ⟨_, u.member.sym, fun _ => pair⟩
+  let member := Term.global (Γ := Γ) ⟨_, m.sym, fun _ => pair⟩
   lem_app% member [.bool true, lem_app% ((Data.pair elt elt).map i.lib.data.hom) [x, y], r]
 
 def bin (op : Connective) (x y : Term w.frag Γ .bool) : Term w.frag Γ .bool :=
@@ -58,23 +58,23 @@ def bin (op : Connective) (x y : Term w.frag Γ .bool) : Term w.frag Γ .bool :=
 abbrev ctx := (((Ctx.push Fin.elim0 .bool).push eqDict).push rel).push set
 
 def reflexive : Term w.frag ctx .bool :=
-  every i (.var 0) (edge i u (.var 2) (.var 0) (.var 0))
+  every i (.var 0) (edge i u.member (.var 2) (.var 0) (.var 0))
 
 def transitive : Term w.frag ctx .bool :=
   every i (.var 0) (every i (.var 1) (every i (.var 2)
-    (bin i .imp (edge i u (.var 4) (.var 2) (.var 1))
-      (bin i .imp (edge i u (.var 4) (.var 1) (.var 0)) (edge i u (.var 4) (.var 2) (.var 0))))))
+    (bin i .imp (edge i u.member (.var 4) (.var 2) (.var 1))
+      (bin i .imp (edge i u.member (.var 4) (.var 1) (.var 0)) (edge i u.member (.var 4) (.var 2) (.var 0))))))
 
 def antisymmetric : Term w.frag ctx .bool :=
   letI := w.types
   every i (.var 0) (every i (.var 1)
-    (bin i .imp (edge i u (.var 3) (.var 1) (.var 0))
-      (bin i .imp (edge i u (.var 3) (.var 0) (.var 1))
+    (bin i .imp (edge i u.member (.var 3) (.var 1) (.var 0))
+      (bin i .imp (edge i u.member (.var 3) (.var 0) (.var 1))
         (.app (i.lib.singleton (.full i.full) (.var 1)) (.var 0)))))
 
 def total : Term w.frag ctx .bool :=
   every i (.var 0) (every i (.var 1)
-    (bin i .disj (edge i u (.var 3) (.var 1) (.var 0)) (edge i u (.var 3) (.var 0) (.var 1))))
+    (bin i .disj (edge i u.member (.var 3) (.var 1) (.var 0)) (edge i u.member (.var 3) (.var 0) (.var 1))))
 
 def totalBody : Term w.frag Fin.elim0 totalType :=
   .lam (.lam (.lam (.lam (bin i .conj

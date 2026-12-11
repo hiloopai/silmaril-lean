@@ -11,19 +11,22 @@ open Core Elaboration
 variable {t : Surface.Target} {reg : Registry} {w : World} {fs : List Surface.File}
     (b : Build t reg w fs)
 
-structure OrderPrinter where
+structure InstalledPrinter (o : Printer) where
   scope : Scope
   decl : Surface.Decl
-  site : Site scope decl.val
-  installed : Job.install scope decl publication ∈ b.files.jobs
+  site : Site scope o decl.val
+  installed : Job.install scope decl o.publication ∈ b.files.jobs
 
-def orderPrinter? : Option (OrderPrinter b) :=
+def printer? (o : Printer) : Option (InstalledPrinter b o) :=
   b.files.jobs.attach.findSome? fun
     | ⟨.install s d pub, h⟩ => do
       guard (s.path == ["Cmm"])
-      let site ← site? s d.val
-      if e : pub = publication then return ⟨s, d, site.down, e ▸ h⟩ else none
+      let site ← site? s o d.val
+      if e : pub = o.publication then return ⟨s, d, site.down, e ▸ h⟩ else none
     | _ => none
+
+abbrev OrderPrinter := InstalledPrinter b .order
+abbrev orderPrinter? := printer? b .order
 
 /-- A necessary typing obligation for using this raw backend head
 at all ground instances of the explicit source arguments. -/
@@ -45,18 +48,18 @@ theorem OrderPrinter.blocks (o : OrderPrinter b) : ¬ OrderPrinterTypeChecks b :
   obtain ⟨τ, eq⟩ := h o (fun _ => .bool)
   exact ill_typed τ eq
 
-theorem Site.owner {s d} (h : Site s d) : s.path = ["Cmm"] := by cases h; assumption
+theorem Site.owner {s k d} (h : Site s k d) : s.path = ["Cmm"] := by cases h; assumption
 
-theorem OrderPrinter.origin (o : OrderPrinter b) : InSources fs ["Cmm"] o.decl.val ∧ active t o.decl.val := by
+theorem InstalledPrinter.origin {k} (o : InstalledPrinter b k) : InSources fs ["Cmm"] o.decl.val ∧ active t o.decl.val := by
   have h := b.install_origin o.installed
   exact ⟨o.site.owner ▸ h.1, h.2.1⟩
 
-theorem Site.foreign {s d l} (h : Site s d) : foreignSite (.install s ⟨l, d⟩ publication) := by
+theorem Site.foreign {s k d l} (h : Site s k d) : foreignSite (.install s ⟨l, d⟩ k.publication) := by
   cases h
   rfl
 
-theorem OrderPrinter.retained (o : OrderPrinter b) :
-    Job.install o.scope o.decl publication ∈ b.files.jobs.filter foreignSite :=
+theorem InstalledPrinter.retained {k} (o : InstalledPrinter b k) :
+    Job.install o.scope o.decl k.publication ∈ b.files.jobs.filter foreignSite :=
   List.mem_filter.mpr ⟨o.installed, o.site.foreign⟩
 
 end Silmaril.Logic.Lem.Standard.Cmm

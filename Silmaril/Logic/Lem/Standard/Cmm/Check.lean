@@ -13,11 +13,11 @@ open Library.Lists.Inline.Check (Symbol resolve matchBody)
 
 variable (w : World)
 
-/-- Keep the three named imports. Other expansions require an original
+/-- Keep the named collection imports. Other expansions require an original
 saved body and the matching symbol identity at its whole scheme. -/
 def unfoldImports : Inline.Rules w.frag := fun s c =>
   match w.observe s c with
-  | .definition k => if [Library.Collections.Op.member, .union, .subset].any (·.slot.key == k) then none
+  | .definition k => if [Library.Collections.Op.member, .union, .subset, .finite].any (·.slot.key == k) then none
       else Recursion.Ranked.savedRules w s c
   | _ => none
 
