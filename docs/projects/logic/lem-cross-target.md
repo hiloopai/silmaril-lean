@@ -126,7 +126,7 @@ reported bodies.
 For example, the [Machine_word release profile](lem-words.md) enables
 all 312 widths. Both selections link the original nine imports and
 Machine_word with 50 and 51 root assertions respectively. Only
-Isabelle selects `size_test` among the two provers. Strict comparison
+Isabelle selects `size_test` among the two provers. Standard joint comparison
 declines [`wordFromNatural`][word-alt] at line 1361. The OCaml body
 uses a type-only injection and the `Size` class. A HOL printer and an
 Isabelle inline occur between the `val` and that body. Six other
@@ -141,6 +141,55 @@ equality independently via `linked_types_eq`. It uses
 `linkSources_inspected` to identify the strict outcome with that of
 the release profile without linking either selection twice. The
 supplement leaves the default profile's diagnostics and counts intact.
+
+### Private typing of nonadjacent OCaml definitions
+
+Import [CrossTarget.Private.Thms][private-body]. Given two independent
+spines on the same original sources, run `Spine.checkStrict h i`.
+It checks all the selection requirements, including the preceding
+specification rule by default, plus equality of the ordered final
+factory keys and profiles. `Spine.Strict.excluded` recovers the
+original RHS and evidence from one of two checks.
+
+1. The adjacent plain check above uses the world before the `val`.
+2. For an OCaml-only ordinary binding, the [private checker][private-check]
+   can start in the world immediately after an installation. It
+   reconstructs the original reservations across inactive, jobless
+   siblings. `Private.Body.atSource` recovers the exact declaration
+   and a continuation of its layout. `preceded` locates the installed
+   `val` in the preceding part of that block. Ambiguous spans fail.
+
+In the second case the checker reads the ordered constraints in the
+specification's own class environment. The qualified type must agree
+between selections and lower to the actual scheme both at the body
+and in each final world. The two body scopes must agree on resolution
+and on the ordered visible instance table. The original RHS supplies
+a mixed class declaration premise in each private world, using just
+the declared dictionary locals and the preceding policy and hooks.
+This supports the phantom parameter of `size` and overloaded zero.
+
+`view_hidden` excludes a nonrecursive subject from ordinary lookup.
+`view_fresh` identifies every additional symbol with a typed,
+previously unavailable local specification. `foreignPreceded` locates
+that specification and its adjacent OCaml printer before the body.
+Foreign names must consist of nonempty identifier components. The
+private frame has pointed carriers for typing only. Neither selection
+executes the body or exports the private symbol. No OCaml compiler,
+printer denotation or equality of alternative bodies is assumed.
+
+The seven Machine_word alternatives above pass this check. The
+[regression][private-tests] also checks that late or absent factories,
+a missing printer, a later injection, an incorrect argument and a
+self-reference fail. It retains the independent rejection by
+`compare` and the final-instance failure for the hidden supplier.
+Use `Spine.checkFinal` for a particular selected definition even when
+both ordered factory lists match. Excluded recursive groups, ambiguous
+result grouping and arbitrary intervening layout actions remain
+outside private coverage.
+
+[private-body]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Thms.lean
+[private-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Check.lean
+[private-tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Tests.lean
 
 [word-alt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1354-L1369
 [word-independent]: ../../../Silmaril/Logic/Lem/Library/Word/Agreement/Thms.lean
@@ -631,7 +680,7 @@ developments intact and gives no end-to-end claim about emission.
   aliases. It cannot follow a qualified path or an open to an imported
   constant on an inactive backend. Inspect
   `d.inactive` and each selection's `foreignSites` separately.
-- Excluded ordinary bodies require the paired check above. It declines
+- Standard joint coverage uses the adjacent paired check. It declines
   recursive groups, intervening declarations, qualified signatures,
   length parameters and ambiguous tuples. An unselected inline may remain
   when the name has an installed profile, as with [`Bool.imp`][bool]. Its inactive body has no

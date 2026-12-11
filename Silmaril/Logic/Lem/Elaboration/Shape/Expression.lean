@@ -207,6 +207,8 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
   | slice {ls Γ δ} {x first last a n lo hi} : Grouping w ns ps ls Γ δ x.val (vec a n) →
       ClosedSize first lo → ClosedSize last hi → lo ≤ hi → hi ≤ n →
       Grouping w ns ps ls Γ δ (.access x first (some last)) (vec a (hi-lo))
+  | cons {ls Γ δ h t a} : Grouping w ns ps ls Γ δ (operatorApp h ⟨h.span, "::"⟩ t) a →
+      Grouping w ns ps ls Γ δ (.cons h t) a
   | binop {ls Γ δ l op r a} : Grouping w ns ps ls Γ δ (operatorApp l op r) a →
       Grouping w ns ps ls Γ δ (.binop l op r) a
   | ite {ls Γ δ c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
@@ -250,6 +252,14 @@ inductive DomainScope (w : World) (ns : Namespace) (ps : List String) :
 end
 
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- The operator retains its lexical identity and may have been rebound. -/
+theorem Grouping.cons_iff {δ h t a} :
+    Grouping w ns ps ls Γ δ (.cons h t) a ↔
+      Grouping w ns ps ls Γ δ (operatorApp h ⟨h.span, "::"⟩ t) a := by
+  refine ⟨?_, .cons⟩
+  intro v
+  cases v with | clear c => exact .clear c | cons k => exact k
 
 /-- Ambiguous result grouping comes from the original element in the
 scope of all preceding restrictions, including implicit set binders. -/
@@ -719,6 +729,15 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
         have ht : Grouping w ns ps ls Γ δ arg.val t.val.val := t.property
         if agree : t.val.val = u then pack a v (Grouping.app (key ▸ h) (agree ▸ ht)) else none
       | _ => none
+    | .cons h t => do
+      -- Either operand might be empty. The scoped application must
+      -- justify the candidate, including if the operator was rebound.
+      let candidate := hint <|> do
+        let .list b := a | none
+        if let some k := go h.val b then return ← keyAt a (.list k.val.val)
+        return (← go t.val a).val
+      let k ← recur (operatorApp h ⟨h.span, "::"⟩ t) a candidate
+      return ⟨k.val, .cons k.property⟩
     | .binop l op r => (go (operatorApp l op r) a).map fun x => ⟨x.val, .binop x.property⟩
     | .ite _ t f => do
       let ⟨x, h⟩ ← go t.val a

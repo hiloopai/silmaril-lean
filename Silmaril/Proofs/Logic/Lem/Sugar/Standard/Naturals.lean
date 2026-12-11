@@ -8,7 +8,7 @@ import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 import all Init.Data.List.Sort.Basic
 import all Silmaril.Logic.Lem.Shallow.Standard
 
-/-! # The natural numbers in the dependent ranges and record projection
+/-! # The natural numbers in the cons chain, dependent ranges and record projection
 
 External operations are installed by standard library specification jobs.
 A literal uses the earlier world's scalar payload and the selected
@@ -195,3 +195,36 @@ theorem num_spec (k : Nat) : num t ok q k = k :=
     (by rcases ok with rfl | rfl <;> lem_rfl) (by rcases ok with rfl | rfl <;> lem_rfl) instanceKey key k
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Projection.Proofs
+
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical.Chain.Proofs
+open scoped Shallow
+open Core Elaboration Backend.Proofs
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+
+private def key := ["Exps","test8"]
+private def instanceKey : Key :=
+  ["Num", Classes.Adapter.factoryName ((query.val[1]'(by decide)).decls[2]'(by decide)).span]
+
+private def stage :=
+  let d := linked t ok
+  (before? t d.prepared key d.development.files.extension rfl rfl).get
+    (by rcases ok with rfl | rfl <;> lem_rfl)
+
+private def fromRef := (Shallow.value? (linked t ok).development ["Num", "natFromNumeral"] fromOp.scheme).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+private def num (k : Nat) : Nat :=
+  numAt t (linked t ok) (stage t ok) (fromRef t ok) instanceKey key k
+
+private theorem num_spec (k : Nat) : num t ok k = k :=
+  numAt_spec t (linked t ok) (stage t ok) (fromRef t ok)
+    (by rcases ok with rfl | rfl <;> lem_rfl) (by rcases ok with rfl | rfl <;> lem_rfl) instanceKey key k
+
+theorem test8_eq : (test8 t ok).apply Fin.elim0 = ([1,2,3,4,5] : List Nat) := by
+  have h : (test8 t ok).apply Fin.elim0 = [1,2,3,4,5].map (num t ok) := by
+    rcases ok with rfl | rfl <;> lem_rfl
+  rw [h, funext (num_spec t ok)]
+  rfl
+
+end Silmaril.Logic.Lem.Sugar.Standard.Logical.Chain.Proofs

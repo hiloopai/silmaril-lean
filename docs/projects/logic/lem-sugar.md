@@ -160,6 +160,23 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   noncomputable. Both preserve the linked definition of ordinary Boolean calls.
   Jointly inferable lists can use the native rules, including generalization of
   `[]`. A later element can constrain an earlier empty or overloaded element.
+  In a [cons chain][cons], `Adapter.consHint` offers a type only
+  when the lexical binding and installed scheme identify `List.(::)`,
+  the ordinary resolver needs help and the proposed grouping is
+  unambiguous. The checker then elaborates the original expression.
+  For grouped inputs, [`Grouping.cons_iff`][grouping] equates the
+  grouping of cons with that of the scoped operator application.
+  [`synthGroup_cons_agreement`][keyproof] proves that every successful
+  check, with any hook, has such a key at the inferred carrier and
+  agrees with any requested key. This rule also covers a rebound
+  operator with different argument types. Unambiguous carriers have
+  a unique result key. For an ambiguous result, neither an empty tail
+  nor the requested key alone establishes the grouping of the application.
+  With a scoped cons declaration and a ground natural numeral instance,
+  [`Chain.linked_ok`][backend] proves linking of the original unsigned
+  test 8 in a three-file Standard development. [`Chain.test8_eq`][logicalthms]
+  proves the value `[1,2,3,4,5]` in either selection. The proof uses
+  the scalar conversion law for each imported numeral.
 * `Profile.resolver` supplies the pattern resolver. The default supports
   built-in patterns and rejects constructors without a certified view.
   A combined policy can fix extra constructor evidence in `Profile.views`.
@@ -601,3 +618,5 @@ or acceptance by every [external backend][targets].
 [unused]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
 [isado]: ../../../tests/lem/sugar/DoSyntax.thy
 [isacases]: ../../../tests/lem/sugar/Cases.thy
+[cons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L34-L36
+[keyproof]: ../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean

@@ -55,6 +55,10 @@ private theorem in_block {k ds path bs} (h : BlockIn k ds path bs) : block path 
   | root => exact fun _ mem => mem
   | child _ mem ih => exact fun _ h => ih (nested mem h)
 
+public theorem source_mem {inputs f n path bs x} (hf : f ∈ inputs) (hn : moduleName f = some n)
+    (src : BlockIn [n] f.decls path bs) (m : x ∈ bs) : (path, x) ∈ declarations inputs :=
+  List.mem_flatMap.mpr ⟨f, hf, List.mem_flatMap.mpr ⟨n, Option.mem_toList.mpr hn, in_block src (here m)⟩⟩
+
 public theorem next {ss t k l rhs} {d : Spine t ss} (a : Spine.OtherBody d k l rhs)
     {path node} (mem : (path, ⟨l, node⟩) ∈ declarations d.source.inputs) :
     a.site.scope.path = path ∧ a.site.scope.remaining[1]? = some ⟨l, node⟩ := by
@@ -68,7 +72,7 @@ public theorem next {ss t k l rhs} {d : Spine t ss} (a : Spine.OtherBody d k l r
     have span : x.span = l := Option.some.inj adj
     have m : x ∈ a.site.scope.block := by rw [hb]; simp
     have src : (a.site.scope.path, x) ∈ declarations d.source.inputs :=
-      List.mem_flatMap.mpr ⟨f, hf, List.mem_flatMap.mpr ⟨n, Option.mem_toList.mpr hn, in_block blockIn (here m)⟩⟩
+      source_mem hf hn blockIn m
     have p : (a.site.scope.path, x) ∈ atSpan d.source.inputs l := List.mem_filter.mpr ⟨src, by simp [span]⟩
     have q : (path, ⟨l, node⟩) ∈ atSpan d.source.inputs l := List.mem_filter.mpr ⟨mem, by simp⟩
     obtain ⟨y, hy⟩ := List.length_eq_one_iff.mp a.unique
