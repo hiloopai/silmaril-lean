@@ -10,7 +10,7 @@ trap 'rm -rf "$scratch"' EXIT
 
 amalg="$ROOT/corpus/sqlite/upstream/sqlite-amalgamation-3540100"
 shell="$scratch/sqlite3"
-gcc -O2 -DSQLITE_THREADSAFE=1 -I "$amalg" \
+gcc -O0 -DSQLITE_THREADSAFE=1 -I "$amalg" \
   "$amalg/shell.c" "$amalg/sqlite3.c" -ldl -lm -lpthread -o "$shell"
 
 lean_exe="$ROOT/.lake/build/bin/sqlite_vacuum_lean"
