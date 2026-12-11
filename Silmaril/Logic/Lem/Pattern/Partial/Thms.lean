@@ -37,4 +37,18 @@ theorem atInput_iff (R : Resolver M n) (L : Includes M Lists.model)
   let h := Proofs.atInput_returns R L u cs δ ρ
   ⟨fun e => e ▸ h, h.unique⟩
 
+open Elaboration Linker
+variable {P : Profile} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+  {src : Surface.Expr} {rows : Expression.Rows} {b : Ty ps.length}
+
+/-- Inversion works also for terms built by the original total rules.
+`SameScope.eval_mapped` carries the result to the final runtime. -/
+theorem origin {q : Rules} {v : World} {t : Term v.frag Γ b}
+    (only : GovernedExpr P q (.cases (some src) rows)) (hr : v.rules = some (Partial.rules P q))
+    (h : Lowers v ns ps ls Γ (.cases (some src) rows) b t.erase) :
+    ∃ (w : World) (f : Extension w v) (u : Term w.frag Γ b) (cs : List (Premise w.frag ps)),
+      t = u.map f.hom ∧ Step P w.frame ns ps ls Γ (.cases (some src) rows) b u cs ∧
+      ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase :=
+  Proofs.origin only hr h
+
 end Silmaril.Logic.Lem.Pattern.Partial
