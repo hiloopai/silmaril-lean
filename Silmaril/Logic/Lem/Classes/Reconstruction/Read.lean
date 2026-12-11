@@ -27,6 +27,17 @@ def arguments? (b : Bindings Γ) (rs : List (Entry F)) (depth : Nat)
   let ps ← collect fun i => atGoal (u.signature.goals σ i)
   return ⟨⟨fun i => (ps i).val, fun i => (ps i).property.2⟩, fun i => (ps i).property.1⟩
 
+/-- When the plain type leaves a parameter undetermined, try the
+sole rigid parameter of the caller. Each required class must have a
+typed slot at that parameter. This only proposes a substitution. -/
+def localArgument? (b : Bindings Γ) (u : Symbol F s) (a : Ty n) :
+    Option {σ : Fin s.arity → Ty n // s.body.subst σ = a} := do
+  guard (s.arity == 1 && n == 1 && !u.needs.isEmpty)
+  let i ← (List.finRange n).head?
+  guard (u.needs.all fun p => (b ⟨p.cls, i⟩).isSome)
+  let σ := fun _ : Fin s.arity => Ty.param i
+  if eq : s.body.subst σ = a then some ⟨σ, eq⟩ else none
+
 variable {w : World} {ctx : Adapter.Context} {ns : Namespace} {ps ls : List String}
     {Γ : Ctx ps.length ls.length} {a : Ty ps.length} {p : Surface.Path}
 
@@ -47,10 +58,11 @@ def proposer (w : World) (ctx : Adapter.Context) (ns : Namespace) (depth := 128)
       let .ok ⟨k, hk⟩ := ns.resolve p.root.span (Elaboration.components p) | none
       let some ⟨⟨s, u⟩, found⟩ := (ctx.names w k).attach | none
       if needs : u.needs ≠ [] then
-        let .ok ⟨σ, eq⟩ := Elaboration.arguments s a p.root.span | none
+        let slots := Adapter.dictionaries ls Γ
+        let some ⟨σ, eq⟩ := (Elaboration.arguments s a p.root.span).toOption <|> localArgument? slots u a | none
         if hc : Adapter.clearCall u σ then
           let some ⟨rs, installed⟩ := Adapter.load w ctx.factories | none
-          let some ⟨ds, selected⟩ := arguments? (Adapter.dictionaries ls Γ) rs depth u σ | none
+          let some ⟨ds, selected⟩ := arguments? slots rs depth u σ | none
           let r : Reference w ctx ns ps ls Γ p :=
             ⟨k, free, hk, s, u, Adapter.Context.exposes found, needs, σ, rs, installed, ds⟩
           r.propose ⟨hc, selected⟩ found eq t

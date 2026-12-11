@@ -21,17 +21,20 @@ def Synth.monoRef {w : World} {ns : Namespace} {e : Surface.ExprNode} :
 /-- Embed resolved names, checked scalar operands and intrinsic syntax
 in a fragment used only by inference. The caller can supply a type
 constraint for each kind of restricted predicate and an optional
-set of constraints for set displays and images. None supplies a lowering rule. -/
+set of constraints for set displays and images. An inner ascription
+can use a private local of type `a → a` to require the child and result
+to have type `a`. None of these proposals supplies a lowering rule. -/
 def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.frag G)
     (atom : Surface.Expr → Option (Entry w.frag))
     (predicate : (k : Restriction) → Option (G.Const k.scheme))
     (fuel : Nat) (ls : List String) (e : Surface.Expr)
-    (image : Option (Restriction.PairImage.Ops G) := none) :
+    (image : Option (Restriction.PairImage.Ops G) := none)
+    (ascription : (d : Nat) → Surface.Ty → Option (Fin d) := fun _ _ => none) :
     Option (Inference.Expr G ls.length) :=
   match fuel with
   | 0 => none
   | k+1 => do
-    let recur := fun names src => proposalTree w ns symbols atom predicate k names src image
+    let recur := fun names src => proposalTree w ns symbols atom predicate k names src image ascription
     let go := recur ls
     match e.val with
     | .ident _ =>
@@ -45,6 +48,7 @@ def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.fr
       guard (s.arity == 0)
       return .global (symbols _ c)
     | .paren x | .block x => go x
+    | .typed x t => return .app (.var (← ascription ls.length t)) (← go x)
     | .app f x => return .app (← go f) (← go x)
     | .binop l op r => go ⟨e.span, operatorApp l op r⟩
     | .cons l r => go ⟨e.span, operatorApp l ⟨l.span, "::"⟩ r⟩

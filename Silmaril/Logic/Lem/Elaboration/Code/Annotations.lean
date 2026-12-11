@@ -9,22 +9,6 @@ namespace Silmaril.Logic.Lem.Elaboration
 
 namespace Annotation
 
-mutual
-
-/-- Numeric variables are a separate kind of parameter. -/
-def ty : Surface.TypeNode → List String
-  | .var x => [x]
-  | .wild | .length _ => []
-  | .paren ⟨_, a⟩ => ty a
-  | .arrow ⟨_, a⟩ ⟨_, b⟩ => ty a ++ ty b
-  | .app _ ts | .backend _ ts | .tuple ts => types ts
-
-def types : List Surface.Ty → List String
-  | [] => []
-  | ⟨_, t⟩ :: ts => ty t ++ types ts
-
-end
-
 /- Keep every annotation for checking in the declaration scope. -/
 namespace Source
 
