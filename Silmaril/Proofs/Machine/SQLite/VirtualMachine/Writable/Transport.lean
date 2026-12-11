@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Proofs.Machine.SQLite.VirtualMachine.Writable.Safety
 
+public import Silmaril.Semantics.Continuation.Thms
+
 public section
 namespace Silmaril.Proofs.Machine.SQLite.VirtualMachine.Writable
 open Silmaril.Machine.SQLite.VirtualMachine.Writable
@@ -108,5 +110,20 @@ theorem run_agree (cat : Catalog) (code : RawProgram) (fuel : Nat) {w : Store}
     · rfl
   simpa only [Config.reframe, Config.initial, he] using
     run_reframe s cat code fuel (inv_initial F w)
+
+open Silmaril.X86.Stencils.HexLoop
+
+theorem script_triple (cat : Catalog) (fuel : Nat) (G : List Event → Store → Prop)
+    (outside w : Store) (es : List Event) (code : RawProgram) (rest : List RawProgram)
+    {o : Outcome} (h : run F cat code fuel (Config.initial w) = o) :
+    Triple (ScriptState.goal F cat fuel G)
+      (· = ⟨code :: rest, es, F.replace outside w⟩)
+      (· = ⟨rest, es ++ o.events, F.replace outside o.config.committed⟩) := by
+  rintro _ rfl k
+  have hr := (run_reframe outside cat code fuel (inv_initial F w)).trans
+    (congrArg (fun x => x.reframe F outside) h)
+  change run F cat code fuel (Config.initial (F.replace outside w)) = _ at hr
+  simpa only [ScriptState.goal, runScript, hr, Outcome.reframe, Config.reframe,
+    List.append_assoc] using k _ rfl
 
 end Silmaril.Proofs.Machine.SQLite.VirtualMachine.Writable

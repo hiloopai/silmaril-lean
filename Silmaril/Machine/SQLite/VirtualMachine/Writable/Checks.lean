@@ -229,4 +229,27 @@ example : ReachesCommit ((Config.initial store).reframe policy changed) := by
   rintro _ rfl
   apply ReachesCommit.done <;> decide
 
+private def readAudit : RawProgram :=
+  #[op "Transaction" 0 1, op "OpenWrite" 0 3 0, op "Rewind" 0 5,
+    op "Column" 0 0 1, op "ResultRow" 1 1, op "Halt"]
+
+private def observed (es : List Event) (s : Store) : Prop :=
+  es = [.touch (.db mainDb .write), .touch (.table audit .write), .write audit, .commit,
+        .touch (.db mainDb .write), .touch (.table audit .write), .row [.integer 42], .commit] ∧
+    s secrets = some []
+
+/-- A fresh cursor reads the preceding statement's committed insert. Both
+commits are witnessed explicitly in the event stream. -/
+example : ScriptState.goal policy cat 10 observed
+    ⟨[insertAudit 0, readAudit], [], policy.replace changed store⟩ := by
+  let first := run policy cat (insertAudit 0) 10 (Config.initial store)
+  have a := script_triple (F := policy) cat 10 observed changed store [] (insertAudit 0)
+    [readAudit] rfl
+  have b := script_triple (F := policy) cat 10 observed changed first.config.committed
+    first.events readAudit [] rfl
+  apply (a.seq b) _ rfl
+  rintro _ rfl
+  simp only [ScriptState.goal, runScript, List.append_nil, observed]
+  decide
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable.Checks

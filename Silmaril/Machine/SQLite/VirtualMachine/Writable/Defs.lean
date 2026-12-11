@@ -670,4 +670,18 @@ def Config.reframe (c : Config) (F : Footprint) (outside : Store) : Config :=
 def Outcome.reframe (o : Outcome) (F : Footprint) (outside : Store) : Outcome :=
   { o with config := o.config.reframe F outside }
 
+/-- A statement boundary in the wired script runner. -/
+structure ScriptState where
+  pending : List RawProgram
+  events : List Event
+  store : Store
+
+/-- Observe the accumulated events and final committed store. Fuel resets per
+statement. Even on fault, exhaustion or nonzero halt, runScript appends events
+and continues from committed, dropping the result and all other VM fields. -/
+def ScriptState.goal (F : Footprint) (cat : Catalog) (fuel : Nat)
+    (G : List Event → Store → Prop) (x : ScriptState) : Prop :=
+  let rest := runScript F cat fuel x.pending x.store
+  G (x.events ++ rest.1) rest.2
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable

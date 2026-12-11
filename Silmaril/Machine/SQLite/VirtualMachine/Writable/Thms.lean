@@ -196,4 +196,15 @@ theorem run_triple (s : Store) (cat : Catalog) (code : RawProgram) (fuel : Nat)
   apply back
   exact k _ (congrArg Outcome.config (run_reframe s cat code fuel inv))
 
+/-- Consume one statement using its reference outcome. The same outside store
+threads through successive triples. This proves the script observation goal,
+without asserting that any individual statement succeeded. -/
+theorem script_triple (cat : Catalog) (fuel : Nat) (G : List Event → Store → Prop)
+    (outside w : Store) (es : List Event) (code : RawProgram) (rest : List RawProgram)
+    {o : Outcome} (h : run F cat code fuel (Config.initial w) = o) :
+    Triple (ScriptState.goal F cat fuel G)
+      (· = ⟨code :: rest, es, F.replace outside w⟩)
+      (· = ⟨rest, es ++ o.events, F.replace outside o.config.committed⟩) :=
+  Proofs.Machine.SQLite.VirtualMachine.Writable.script_triple cat fuel G outside w es code rest h
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable
