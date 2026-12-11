@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Labels
-public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Expanded
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Inline.Read
 public import Silmaril.Logic.Lem.Pattern.Source.Standard
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Read
 
@@ -30,32 +30,32 @@ def lists := w.listsIncludes v.active rfl
 
 abbrev patterns : Forms [] := Pattern.Source.Form (ps := []) (v.resolver ns)
 abbrev calls : Forms [] := Classes.Reconstruction.Form w (v.classes ns) ns []
-abbrev imports : Forms [] := Expanded.Form w ns [] v.target
+abbrev imports : Forms [] := Read.Inline.Form w v.target ns []
 abbrev forms : Forms [] :=
   Forms.sum (Forms.sum (Labels.Form ns) (v.patterns ns)) (Forms.sum (v.calls ns) (v.imports ns))
 
 def code : Handler (v.forms ns) (Site.Code w.frag) :=
   Handler.sum
     (@Handler.sum [] (Labels.Form ns) (v.patterns ns) _ (Labels.code w) (Pattern.Source.code v.lists))
-    (@Handler.sum [] (v.calls ns) (v.imports ns) _ Classes.Reconstruction.code Expanded.code)
+    (@Handler.sum [] (v.calls ns) (v.imports ns) _ Classes.Reconstruction.code Read.Inline.code)
 
 def ready : Condition (v.forms ns) w.frag :=
   Condition.sum
     (@Condition.sum [] (Labels.Form ns) (v.patterns ns) _ (Labels.ok v.profile.patterns w) Pattern.Source.strict)
-    (@Condition.sum [] (v.calls ns) (v.imports ns) _ Classes.Reconstruction.ready Expanded.ready)
+    (@Condition.sum [] (v.calls ns) (v.imports ns) _ Classes.Reconstruction.ready Read.Inline.ready)
 
 noncomputable def meaning (δ : TyEnv 0) : Handler (v.forms ns) (@Site.Value [] w.types δ) :=
   Handler.sum
     (@Handler.sum [] (Labels.Form ns) (v.patterns ns) _ (Labels.meaning δ) (Pattern.Source.meaning (ps := []) δ))
     (@Handler.sum [] (v.calls ns) (v.imports ns) _
-      (Classes.Reconstruction.meaning (ps := []) w.runtime δ) (Expanded.meaning (ps := []) δ))
+      (Classes.Reconstruction.meaning (ps := []) w.runtime δ) (Read.Inline.meaning (ps := []) w.runtime δ))
 
 def propose (go : Recur w ns []) : Read.Proposer w (v.code ns) (v.ready ns) :=
   let lib := v.profile.patternImports v.part w v.active v.carriers
   let pairs := Labels.propose (P := v.profile.patterns) lib.1 lib.2 go
   let cases := Pattern.Source.propose (v.resolver ns) v.lists (Pattern.Linker.lower go)
   let refs := Classes.Reconstruction.proposer (ps := []) w (v.classes ns) ns
-  (pairs.sum cases).sum (refs.sum (Expanded.propose v.target w ns []))
+  (pairs.sum cases).sum (refs.sum (Read.Inline.proposer v.target go))
 
 end ScopeData
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written

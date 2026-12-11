@@ -44,8 +44,8 @@ theorem valid : Nonempty (Solution site p.groups) := linkedAt site (.adapterFor 
 
 private def expanded? (b : Bool) :=
   let w := checked.development.world
-  let e : Surface.ExprNode := .ident ⟨⟨default,"yes"⟩, []⟩
-  (Expanded.propose .hol w site.scope.visible [] ⟨[], Fin.elim0, e, .bool⟩ (.bool b)).isSome
+  (Reconstruction.Expression.Read.Inline.reference? (ps := []) (ls := []) (Γ := Fin.elim0) (w := w)
+    .hol site.scope.visible ⟨⟨default, "yes"⟩, []⟩ (.bool b)).isSome
 
 example : expanded? true = true := by lem_rfl
 example : expanded? false = false := by lem_rfl

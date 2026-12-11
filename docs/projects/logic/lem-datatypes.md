@@ -747,6 +747,9 @@ strict adapter. For the selective adapter use
 `selected : want k`. `Written.Owns.union` combines ownership proofs
 including `.predicate` and `.collect`. The site identifies an active
 source installation and its canonical public export.
+[`Written.Relations`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Relations.lean)
+provides `Written.ownsRelations` and `Written.Owns.mapped` when
+combining original nominal equations with mapped inductive groups.
 
 - `Written.covers` accounts for every binding occurrence and match row.
   `Solution.origin` locates each RHS in the actual job. In split rows
@@ -776,8 +779,8 @@ matching symbols and type arguments. An artificial map for unused
 slots must disappear before reading. The
 [installed profile](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Scope.lean)
 combines labeled callbacks, strict first-match clauses, qualified
-class references and marked inline identifiers. The last are
-interpreted at their public symbol. The code uses the saved typed
+class references and [marked inline uses](lem-expression-reader.md). Marked identifiers
+are interpreted at their public symbol. The code uses the saved typed
 body and its existing agreement proof. All children use the joint
 profile, including underneath newly bound variables.
 
@@ -806,7 +809,7 @@ replacement for the linked map.
 
 The checker has bounded search and tries one plain callback spelling
 at a time per row. More general combinations of explicit and
-partially applied callbacks, contracted inline applications and
+partially applied callbacks, complex inline substitutions and
 indexed recursive groups can require other derivations. This result
 concerns the linked mathematical runtime and its chosen lexical
 interpretations. It does not prove termination or correctness of
