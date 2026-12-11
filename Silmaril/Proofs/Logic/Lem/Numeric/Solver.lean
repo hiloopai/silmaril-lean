@@ -255,6 +255,9 @@ private theorem pivot_inj {l : Nat} (i : Fin l) (e : NumExpr l × NumExpr k)
     (h : (pivot? i e).isSome) (μ μ' : Assignment l) (eq : e.1.eval μ = e.1.eval μ') :
     μ i = μ' i := by
   unfold pivot? at h
+  split at h
+  · rename_i direct
+    simpa only [direct, NumExpr.eval] using eq
   dsimp only at h
   split at h
   · rename_i valid

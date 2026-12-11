@@ -184,9 +184,11 @@ abbrev Equations (l k : Nat) := List (NumExpr l × NumExpr k)
 def Solves (eqs : Equations l k) (μ : Assignment l) (ν : Assignment k) : Prop :=
   ∀ e ∈ eqs, e.1.eval μ = e.2.eval ν
 
-/-- Probe an affine equation, then *prove* that the formal size has that shape.
+/-- Keep a directly observed slot verbatim. Otherwise probe an affine
+equation, then *prove* that the formal size has that shape.
 The coefficient must be positive so the equation determines the parameter. -/
 def pivot? (i : Fin l) (e : NumExpr l × NumExpr k) : Option (NumExpr k) :=
+  if e.1 = .var i then some e.2 else
   let offset := e.1.eval fun _ => 0
   let scale := (e.1.eval fun j => if i = j then 1 else 0) - offset
   let affine := NumExpr.add (.lit offset) (.mul (.lit scale) (.var i))

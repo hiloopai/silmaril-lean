@@ -35,6 +35,16 @@ theorem FamilyValue.qualified {T prior scope x rhs} {i : Numeric.Adapter.Constra
     q.sig.uncurry (v.atModel hv) = q.denote hd :=
   (congrArg q.sig.uncurry (v.realized hv m found)).trans (q.uncurry_denote hd)
 
+/-- Identify a named whole family from a model inclusion at its canonical key. -/
+theorem FamilyValue.ofIncludes {F T} {M : @Core.Model T F} {g : Family F}
+    (v : FamilyValue b path g.profile) (hd : b.world.types = T)
+    (f : @Pattern.Includes T _ _ (b.world.runtimeAt hd) M)
+    (found : letI := T; b.world.familyAt v.key = some (g.map f.hom)) :
+    v.atModel hd = g.denote M := by
+  let _ := T
+  let u : FamilyValue b path g.profile := ⟨v.key, v.resolves, (g.map f.hom).hom, found⟩
+  exact (v.atModel_eq u hd rfl).trans (congrArg g.denote f.agrees)
+
 /-- A sized nominal constructor is the same native family as in
 the original datatype model, also after conservative extensions. -/
 theorem FamilyValue.constructor {prior : World} {H : Datatype.Header} {G : Datatype.Group H}
@@ -45,8 +55,7 @@ theorem FamilyValue.constructor {prior : World} {H : Datatype.Header} {G : Datat
     v.atModel e.types_eq = (G.ctorFamily i tag).denote law.model := by
   let _ := prior.types
   obtain ⟨f, found, _⟩ := Datatype.Adapter.ExposesFamily.after e exposed
-  let u : FamilyValue b path (G.ctorFamily i tag).profile := ⟨v.key, v.resolves, ((G.ctorFamily i tag).map f.hom).hom, key.symm ▸ found⟩
-  exact (v.atModel_eq u e.types_eq rfl).trans (congrArg (G.ctorFamily i tag).denote f.agrees)
+  exact v.ofIncludes e.types_eq f (key.symm ▸ found)
 
 theorem FamilyValue.later {gs other} (v : FamilyValue b path p) {b' : Build t reg w gs}
     (e : Extension b.world b'.world) (u : FamilyValue b' other p) (key : v.key = u.key) :
