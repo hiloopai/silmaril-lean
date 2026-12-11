@@ -70,6 +70,15 @@ end PartialDomain.Template
 
 namespace Annotation
 
+/-- If numbering cannot introduce a hole, the ordinary formation
+judgment is necessary as well as sufficient. -/
+theorem fits_complete {t : Surface.Ty}
+    (h : ∀ u k, PartialDomain.numberWith (PartialDomain.written t) t 0 = some (u, k) → k = 0) :
+    Fits ns ps t a ↔ TypeIn ns ps t.val a := by
+  refine ⟨fun ok => ok.resolve_right ?_, Or.inl⟩
+  rintro ⟨_, v, _⟩; obtain ⟨u, k, run, nz, _⟩ := v.formed.2
+  exact nz (h u k run)
+
 theorem slot_context {n} {ts : List (Ty n)} {a : Ty n} {i}
     (h : ascriptionSlot ts (withAscriptions ls ts).length a = some i) :
     constraintContext ls ts i = Inference.Pattern.encode Inference.Pattern.rigid (.arr a a) :=

@@ -466,7 +466,9 @@ the two inputs can have different types.
   assignments give the same type exactly when they agree on that block.
 - [Ordinary source typing](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean)
   retains the original annotation. `Typed.ascription_iff` requires
-  `Annotation.Fits` and a typed child at the same carrier. The
+  `Annotation.Fits` and a typed child at the same carrier.
+  `Annotation.fits_complete` recovers the original `TypeIn` rule
+  when numbering introduces no holes. The
   term reader rechecks the supplied child. The [shape reader](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Thms.lean)
   also checks its tuple boundaries. `Ascription.unique` proves that
   the full or partial annotation determines at most one grouping

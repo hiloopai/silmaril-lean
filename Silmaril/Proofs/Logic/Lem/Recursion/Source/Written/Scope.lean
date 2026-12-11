@@ -53,7 +53,7 @@ theorem checked (c : Elaboration.Checked h.declarations env.visible [] ls Γ e a
 
 theorem unannotate (ann : Option Surface.Ty) (src : Surface.Expr)
     (t : Tree h.declarations.lookup env.visible [] (ordinary []) ls Γ (Elaboration.annotate ann src).val a) :
-    (∀ ty ∈ ann, Elaboration.TypeIn env.visible [] ty.val a) ∧
+    (∀ ty ∈ ann, Elaboration.Annotation.Fits env.visible [] ty a) ∧
     ∃ u : Tree h.declarations.lookup env.visible [] (ordinary []) ls Γ src.val a, u.emit noForms = t.emit noForms := by
   cases ann with
   | none => exact ⟨by simp, t, rfl⟩

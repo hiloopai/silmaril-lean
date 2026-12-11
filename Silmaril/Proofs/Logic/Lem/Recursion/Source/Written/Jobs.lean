@@ -14,7 +14,7 @@ variable {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs} {I 
   {i : Fin h.names.length} {δ : TyEnv 0}
 
 private theorem row_source {p : Pattern (h.sig.dom i)} (r : Row h src p (h.sig.cod i)) :
-    (∀ t ∈ src.annotation, Elaboration.TypeIn env.visible [] t.val (h.sig.cod i)) ∧
+    (∀ t ∈ src.annotation, Elaboration.Annotation.Fits env.visible [] t (h.sig.cod i)) ∧
     Nonempty (Plain h p.locals p.ctx src.body r.rhs.term) := by
   obtain ⟨u, hu⟩ := checked r.rhs
   obtain ⟨ann, t, ht⟩ := unannotate src.annotation src.body u
