@@ -225,12 +225,19 @@ compares those failures or partial effects.
 [generated.sh](generated.sh) regenerates both p-code targets with the
 [pinned Sail compiler](../backends/sail/toolchain.sh) and
 [Lean support](https://github.com/rems-project/lean-sail/tree/e4745c82fe329f162700020dcd31da6b342473b9).
-It verifies the SHA-256 of each Sail source and emitted Lean model.
-It stages the [length](../backends/sail/Check.lean.in) and
-[codec](../short-sail/Calls.lean.in) target proofs in a disposable directory,
+It verifies the SHA-256 of each Sail source and emitted Lean model before
+compiling. The emitters and support checkout remain untouched.
+[Module staging](stage-modules.py) copies the sources to a separate tree,
+adds `module`, public imports and exposed public visibility for reduction
+across imports, and adds `meta` annotations only for the `match_bv`
+elaborator and the necessary elaboration imports. A reverse check recovers
+every input byte after removing those annotations, including each emitted
+model's definitions. The [length](../backends/sail/Check.lean.in) and
+[codec](../short-sail/Calls.lean.in) target proofs are staged as modules too,
 reusing only the codec input constructors from the oracle ABI. No x86
-tables or oracle theorems enter the proof. It audits imports and axioms
-and freshly replays [NativeTargets](Generated.lean.in).
+tables or oracle theorems enter the proof. [NativeTargets](Generated.lean.in)
+checks module metadata for the staged imports, audits axioms and the
+reference boundary, and is independently replayed with `leanchecker --fresh`.
 
 `graph_equivalent` covers the shared CFG. `generated_equivalent` and
 `generated_order` use the actual emitted dispatchers. Length observes EAX

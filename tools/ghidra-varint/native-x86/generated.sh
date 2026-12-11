@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Optional, isolated replay of the two generated p-code targets. The
-# generators use legacy Lean files. Keep them out of the root project.
+# Optional, isolated module-system replay of the two generated p-code targets.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 root=$PWD
@@ -18,6 +17,8 @@ git init -q "$tmp/support"
 git -C "$tmp/support" fetch -q --depth=1 https://github.com/rems-project/lean-sail \
   e4745c82fe329f162700020dcd31da6b342473b9
 git -C "$tmp/support" checkout -q --detach FETCH_HEAD
+stage="$base/native-x86/stage-modules.py"
+python3 -B "$stage" "$tmp/support" "$tmp/modules/support" --library Sail
 
 generate() (
   local dir=$tmp/$1 backend=$2 emitter=$3 lib=$4
@@ -26,9 +27,10 @@ generate() (
   python3 -B "$backend/sail/$emitter.py" "$dir/$1.json" "$dir"
   cd "$dir"
   echo "$5  model.sail" | sha256sum -c -
-  sail --warn-error --lean --lean-lib-path "$tmp/support" -o "$lib" model.sail
-  cd "$lib"
-  echo "$6  $lib/Model.lean" | sha256sum -c -
+  sail --warn-error --lean --lean-lib-path "$tmp/modules/support" -o "$lib" model.sail
+  (cd "$lib"; echo "$6  $lib/Model.lean" | sha256sum -c -)
+  python3 -B "$stage" "$dir/$lib" "$tmp/modules/$lib" --library "$lib"
+  cd "$tmp/modules/$lib"
   lake update --keep-toolchain
   lake build --wfail "+$lib.Model"
 )
@@ -42,9 +44,8 @@ generate codec "$base/backends/codec" emit_codec Lift \
 # Compile the existing target proofs with a separate name for the length
 # lift. For the codec retain the input constructors and the target-side
 # lemmas through completed_unique, omitting the x86 oracle and its tables.
-mkdir "$tmp/proofs"
-export LEAN_PATH="$tmp/proofs:$tmp/codec/Lift/.lake/build/lib/lean:$tmp/length/LengthLift/.lake/build/lib/lean:$tmp/support/.lake/build/lib/lean:$rootpath"
-cd "$tmp/proofs"
+mkdir "$tmp/proof-inputs"
+cd "$tmp/proof-inputs"
 {
   echo 'import Silmaril.Machine.Ghidra.Varint.Monotonicity.Thms
 namespace GeneratedABI
@@ -67,6 +68,9 @@ for unit in Dispatch Paths Packing Slices Memory Calls; do
       "$base/short-sail/$unit.lean.in" > "$unit.lean"
 done
 echo 'end ShortSail' >> Calls.lean
+python3 -B "$stage" "$tmp/proof-inputs" "$tmp/proofs"
+export LEAN_PATH="$tmp/proofs:$tmp/modules/Lift/.lake/build/lib/lean:$tmp/modules/LengthLift/.lake/build/lib/lean:$tmp/modules/support/.lake/build/lib/lean:$rootpath"
+cd "$tmp/proofs"
 for unit in ABI LengthTarget Dispatch Paths Packing Slices Memory Calls; do
   echo "$unit"
   lean -DwarningAsError=true -o "$unit.olean" "$unit.lean"

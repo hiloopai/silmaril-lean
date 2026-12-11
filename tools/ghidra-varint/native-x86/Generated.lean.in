@@ -1,10 +1,15 @@
-import LengthTarget
-import Calls
-import Silmaril.Machine.X86.SqliteVarint.Short.Thms
-import Silmaril.Machine.Ghidra.Backends.Thms
-import Silmaril.Machine.Ghidra.Backends.Codec.Thms
+module
 
-/-! Legacy driver assembled beside the two freshly generated Sail targets.
+public import LengthTarget
+public import Calls
+public import Silmaril.Machine.X86.SqliteVarint.Short.Thms
+public import Silmaril.Machine.Ghidra.Backends.Thms
+public import Silmaril.Machine.Ghidra.Backends.Codec.Thms
+meta import Lean
+
+@[expose] public section
+
+/-! Compare the two freshly generated Sail targets with the native reference.
 Neither Lift nor LengthLift is an x86 reference. -/
 
 namespace NativeTargets
@@ -115,11 +120,23 @@ end NativeTargets
 
 open NativeTargets Lean in
 run_cmd do
-  for mod in (← getEnv).header.moduleNames do
-    let m := mod.toString.toLower
+  let header := (← getEnv).header
+  let names := header.moduleNames.map Name.toString
+  let proofs := #["ABI", "LengthTarget", "Dispatch", "Paths", "Packing", "Slices", "Memory", "Calls"]
+  unless header.isModule && names.size == header.moduleData.size do
+    throwError "NativeTargets lacks module-system metadata"
+  for required in proofs ++ #["Sail.BitVec", "LengthLift.Model", "Lift.Model"] do
+    unless names.contains required do
+      throwError "missing generated replay import {required}"
+  for (name, data) in names.zip header.moduleData do
+    if proofs.contains name || name == "Sail" || name.startsWith "Sail." ||
+        name.startsWith "LengthLift." || name.startsWith "Lift." then
+      unless data.isModule do throwError "legacy generated replay import {name}"
+    let m := name.toLower
     if m.startsWith "silmaril." && (m.contains "oracle" || m.contains "acl2" ||
         (m.contains "sail" && m != "silmaril.ssa.sail.defs")) then
-      throwError "unexpected reference dependency {mod}"
+      throwError "unexpected reference dependency {name}"
+  logInfo "NativeTargets, both emitted models, Sail support and staged proofs use the module system"
   for n in [``graph_equivalent, ``length_output, ``codec_output,
       ``generated_equivalent, ``generated_order] do
     let used ← collectAxioms n
