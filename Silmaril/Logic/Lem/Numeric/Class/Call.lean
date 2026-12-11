@@ -40,7 +40,7 @@ def term : Term w.frag Γ (u.type n) := Dictionary.project w.data ((u.ref n).ter
 def value {D : TypeModel} (M : @Model D w.frag) (δ : TyEnv n) : @Core.Val _ D δ (u.type n) :=
   Dictionary.get δ (u.layout ▸ (u.ref n).eval M δ) u.index
 
-private theorem value_cast {D : TypeModel} (M : @Model D w.frag) (δ : TyEnv n) (ρ : Core.Env δ Γ)
+theorem value_cast {D : TypeModel} (M : @Model D w.frag) (δ : TyEnv n) (ρ : Core.Env δ Γ)
     (r : Ref w.frag n) {a} (h : r.type = a) :
     (r.term h).eval M δ ρ = (h ▸ r.eval M δ : Core.Val δ a) := by cases h; rfl
 

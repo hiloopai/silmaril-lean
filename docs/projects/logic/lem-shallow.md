@@ -440,6 +440,68 @@ simplify its implementation. The `keep` regression checks such a call
 without claiming a proof of its equation. Run
 `lake build --wfail +Silmaril.Logic.Lem.Shallow.Sized.Tests`.
 
+### Interleaved claims in a complete source batch
+
+Add `including_sizes` to `lem_standard%` to check claims anywhere
+in the original files, including an imported file. Use `lem_size_goal%`
+for either kind of obligation in this history. For example, with
+`import all Silmaril.Logic.Lem.Shallow.Sized.History.Link` and
+`import Silmaril.Logic.Lem.Shallow.Sized.History.Thms`, in a
+`noncomputable section` inside `Silmaril.Logic.Lem.Shallow`, write
+
+```lean
+set_option maxRecDepth 16000
+def files := lem_files% ["client.lem" => "open import Lib
+lemma early : forall f v. if (f : vector bool ''n -> bool) v then true else flip (f v)
+let flip b = if b then true else false
+assert local_test : flip true",
+  "lib.lem" => "let flip b = if b then false else true"]
+def b := lem_standard% files .hol with Standard.fullPredicates including_sizes
+def q := lem_size_goal% b ["Client", "early"]
+theorem imported (n : Nat) (_ : Core.TyEnv 0) (f : (Fin n → Bool) → Bool) (v : Fin n → Bool) :
+    (if f v then true else if f v then false else true) = true := by cases f v <;> rfl
+theorem early : q.Targets b := (q.targets_iff b).mpr (q.viaCurried b imported (by lem_rfl))
+```
+
+The [regression](../../../Silmaril/Logic/Lem/Shallow/Sized/History/Tests.lean)
+also proves a nested claim in the imported file and the fixed assertion. It
+checks the complete ordered list for both selections. On Isabelle/HOL
+the same matrix occurs again after the local definition. That later
+claim is false at length zero. A reference to a future declaration or
+to an unimported file fails checking.
+
+* [History.link](../../../Silmaril/Logic/Lem/Shallow/Sized/History/Link.lean)
+  returns a `History.Linked` for the complete parse. It uses the
+  common preparation, dependency picker, registry, planner and
+  forwarded hooks. The per-file `planned`, `compiled` and `checked`
+  equations identify the actual runs. Ordinary code runs once on the
+  ordered projection. Each family is checked in the world at its
+  original position in that code.
+* [History.Chain.placed](../../../Silmaril/Logic/Lem/Shallow/Sized/History/Thms.lean)
+  identifies the origin and remaining extension of each goal.
+  `schedule` gives the common linker's unique dependency order.
+  `goals_eq` preserves the order, multiplicity, namespace and body of
+  all selected claims. `original_iff` relates them to occurrences in
+  the input files. `Route.fixed` preserves the compiler's obligations.
+* [Goal.sentences](../../../Silmaril/Logic/Lem/Shallow/Sized/History/Meaning.lean)
+  uses the final Core signature. A fixed job contributes one sentence.
+  A family contributes the range over all natural assignments after
+  mapping its selected symbols through the remaining extension.
+  `family_models_iff` uses the final model's reduct at the original
+  site. `Linked.targets_iff` concerns all selected **goals** in the
+  designated runtime and its induced target models. For fixed jobs
+  `Holds` uses the checked lexical body. `fixed_source_iff` additionally
+  accepts a matching Whole tree with its lexical realization laws.
+
+The mixed history is separate from `Standard.Linked`. It does not
+assert that a fixed-context source link succeeded or that a single
+finite target layout contains infinitely many sizes. The family
+checker has the same domain and syntax limits as the terminal checker.
+Files with name restrictions must use ordinary jobs throughout so
+the existing name inspector can check the complete code. No failed
+family falls back to an ordinary claim. Run
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.Sized.History.Tests`.
+
 ## Polymorphic claims
 
 Use `lem_goal%` for a claim with type parameters or when its form is

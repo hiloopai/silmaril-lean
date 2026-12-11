@@ -19,26 +19,38 @@ inductive Form (w : World) (notes : List Note) (ns : Namespace) (ps : List Strin
   | method {ls Γ p} (u : Call w notes ns p) :
       ls.finIdxOf? p.root.val = none → TupleShape.clear (u.type ps.length) →
       Form w notes ns ps ⟨ls, Γ, .ident p, u.type ps.length⟩ Fin.elim0
+  | family {ls Γ p} (u : Qualified.Closed w notes ns p Γ) :
+      ls.finIdxOf? p.root.val = none → Form w notes ns ps ⟨ls, Γ, .ident p, u.type⟩ Fin.elim0
 
 def code : Handler (Form w notes ns ps) (Site.Code w.frag)
   | _, _, _, .method u _ _, _ => u.term
+  | _, _, _, .family u _, _ => u.term
 
 def value {D : TypeModel} (M : @Model D w.frag) (δ : TyEnv ps.length) :
     Handler (Form w notes ns ps) (@Site.Value ps D δ)
   | _, _, _, .method u _ _, _, _ => u.value M δ
+  | _, _, _, .family u _, _, ρ => u.value M δ ρ
+
+private theorem rule {r} (hr : w.rules = some r) (m : NoteMap Note r.Note)
+    {q n qs} (tag : Form w (history hr m) ns ps q (n := n) qs) (xs : ∀ i, (qs i).Code w.frag) :
+    Expression w.frame ns ps q.locals q.ctx q.node q.type (code tag xs) := by
+  cases tag with
+  | method u free clear => exact .method w hr m u free clear
+  | family u free => exact .family w hr m u free
 
 theorem licensed {t r} (hr : w.rules = some r) (m : NoteMap Note r.Note)
     (inc : (rules t).Included r) (ok : Condition (Form w (history hr m) ns ps) w.frag) :
     Licensed w ns code ok := by
-  rintro _ _ _ @⟨ls, Γ, p, u, free, clear⟩ _ _ _
-  have h := inc.2.1 _ _ _ _ _ _ _ _ (.method (Γ := Γ) w hr m u free clear)
-  simpa [Elaboration.Checked.adapt, Core.Term.map_id, Site.Lowered, code] using (Elaboration.Checked.adapt u.term hr h).lowers
+  intro _ _ _ tag xs _ _
+  have h := inc.2.1 _ _ _ _ _ _ _ _ (rule hr m tag xs)
+  simpa [Elaboration.Checked.adapt, Core.Term.map_id, Site.Lowered] using (Elaboration.Checked.adapt _ hr h).lowers
 
 theorem realizes {D : TypeModel} (M : @Model D w.frag) (δ : TyEnv ps.length)
     (data : M.reduct w.data = Core.Data.model) (ok : Condition (Form w notes ns ps) w.frag) :
     Realizes M δ code ok (value M δ) := by
-  rintro _ _ _ ⟨u, _, _⟩ _ _; funext ρ
-  exact u.eval M data δ ρ
+  intro _ _ _ tag _ _; funext ρ; cases tag with
+  | method u _ _ => exact u.eval M data δ ρ
+  | family u _ => exact u.head.correct _ _ u.args M δ ρ
 
 def ready : Condition (Form w notes ns ps) w.frag := fun _ _ => True
 
@@ -47,13 +59,19 @@ the original path again and compare the entire projected factory term. -/
 def proposer (w : World) (notes : List Note) (ns : Namespace) :
     Read.Proposer w (X := Form w notes ns ps) code ready
   | ⟨ls, Γ, .ident p, a⟩, term => do
-    let .ok u := resolve w notes ns p {result := some (Ty.ofCore .param a)} | none
-    if h : ls.finIdxOf? p.root.val = none ∧ TupleShape.clear (u.type ps.length) then
-      if eq : u.type ps.length = a then
-        let tag : Form w notes ns ps ⟨ls, Γ, .ident p, a⟩ Fin.elim0 := eq ▸ Form.method u h.1 h.2
-        let some ⟨same⟩ := Read.same? w (code tag (fun i => i.elim0)) term | none
-        return ⟨0, Fin.elim0, tag, fun i => i.elim0, same, trivial⟩
-      else none
+    if h : ls.finIdxOf? p.root.val = none then
+      let ex := {result := some (Ty.ofCore .param a) : Source.Expected (Ty ps.length 0)}
+      let tag : Form w notes ns ps ⟨ls, Γ, .ident p, a⟩ Fin.elim0 ←
+        match resolve w notes ns p ex with
+        | .ok u =>
+          if eq : u.type ps.length = a ∧ TupleShape.clear (u.type ps.length) then
+            some (eq.1 ▸ Form.method u h eq.2)
+          else none
+        | .error _ => do
+          let .ok u := Qualified.closed w notes ns p Γ ex | none
+          if eq : u.type = a then some (eq ▸ Form.family u h) else none
+      let some ⟨same⟩ := Read.same? w (code tag (fun i => i.elim0)) term | none
+      return ⟨0, Fin.elim0, tag, fun i => i.elim0, same, trivial⟩
     else none
   | _, _ => none
 

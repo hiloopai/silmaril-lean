@@ -1365,9 +1365,18 @@ for a two-file Boolean identity that nests both lets and rejects changes
 to the tag, payload and selected binder. Executable checks also cover
 a short list, unknown length and a shadowed module name.
 
+A [polymorphic regression](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Unary/Tests.lean)
+links the [Maybe declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17).
+Both `Unary.names?` and `Runtime.maker` reject the published
+`Maybe.Just` symbol in place of the allocated injection. The maker's
+curried expression head also differs from that public symbol. The kernel
+proves both distinctions and equality of the three functions at every
+payload type on both selections.
+
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Tests
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Tests +Silmaril.Logic.Lem.Pattern.Source.Guard.Unary.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Guard.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Guard.Unary.Tests
 ```
 
 #### Inferring a local initializer from its uses

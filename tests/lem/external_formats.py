@@ -60,26 +60,25 @@ def check_inventory(rows, output):
     # The driver compares entire located declarations in each file
     # against the parsed selection. Guard the size of the demand too.
     seen = Counter()
-    missing = Counter()
     for row in rows:
         target, path, line, kind, covered = row.split("\t")
         if kind == "type" and path == "library/machine_word.lem":
             kind = "word"
-        if kind in ("admin", "word"):
-            if covered != "true":
-                raise SystemExit(f"no {kind} evidence at {path}:{line} for {target}")
-            seen[target, kind] += 1
-        elif covered == "false":
-            missing[target, kind] += 1
-    if seen != {("hol", "admin"): 147, ("isabelle", "admin"): 102,
-                ("hol", "word"): 314, ("isabelle", "word"): 314}:
-        raise SystemExit(f"different selected library headers {seen}")
+        if covered != "true":
+            raise SystemExit(f"no {kind} evidence at {path}:{line} for {target}")
+        seen[target, kind] += 1
+    counts = {
+        "hol": dict(admin=147, word=314, type=17, quotation=175, replacement=61, operator=85,
+                    imports=17, deferred=8, format=2, unavailable=5),
+        "isabelle": dict(admin=102, word=314, type=15, quotation=146, replacement=58, operator=117,
+                         imports=9, deferred=8, sorts=2, unavailable=5),
+    }
+    if seen != {(t, k): n for t, kinds in counts.items() for k, n in kinds.items()}:
+        raise SystemExit(f"different library demand {seen}")
     if output:
         output.write_text("\n".join(rows) + "\n", encoding="utf-8")
-    print(f"{sum(seen.values())} selected administrative and word type directives checked.")
-    for target in ("hol", "isabelle"):
-        gaps = ", ".join(f"{n} {k}" for (t, k), n in sorted(missing.items()) if t == target)
-        print(f"{target} directives outside the combined reader: {gaps or 'none'}.")
+    for target, kinds in counts.items():
+        print(f"{target} selected directives, imports and deferred inlines checked: {sum(kinds.values())}.")
 
 
 def replay(work, src, lean, env, inventory):
@@ -124,7 +123,7 @@ def replay(work, src, lean, env, inventory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path)
-    parser.add_argument("--inventory", type=Path, help="save selected non-field directives and reader results as TSV")
+    parser.add_argument("--inventory", type=Path, help="save selected directives, imports and deferred inline results as TSV")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -132,7 +131,8 @@ if __name__ == "__main__":
         run("make", "bin/lem", cwd=src)
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.External.Tests",
             "+Silmaril.Logic.Lem.Directives.Linker.Whole.Tests",
-            "+Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests")
+            "+Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests",
+            "+Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests")
         env = driver_environment(work, coverage=True)
         lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
                 *compiled_standard(work), "--run", HERE / "directives/External.lean"]

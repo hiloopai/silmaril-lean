@@ -1,5 +1,8 @@
 module
 
+import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
+
 import Lean.Data.Json
 import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Sum
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Sum
@@ -28,6 +31,12 @@ private def verify {t r} (p : Standard.Prepared t) (std : Component p.rules r p.
         pc.cls.path == ["Classes2", "Count"] && pc.index.val == 0 && pc.result == .nat do
       reject default "wrong source signature"
     let some _ := x.sum? part | reject default "cannot certify the selected counting and addition methods"
+    let read := Binary.Written.bundle inc (p.classes.trans part)
+    unless (CrossTarget.Scheduled.sites b.files).any (fun a =>
+        a.decl.span == x.decl.span && (a.pub.values.map a.scope.key).contains ["Classes2", "to_num_bintree"] &&
+        (read.install (a.through.rules_eq.symm.trans b.files.extension.rules_eq)
+          (a.through.types_eq.symm.trans b.files.extension.types_eq) a.install).isSome) do
+      reject x.decl.span "cannot justify the original recursive match at the installed symbol"
     let more ← parseSources [("client.lem", client)]
     let values ← (linkAfter hooks b more).bind observe
     unless values == [2, 15, 2, 15, 10, 9] do reject default s!"unexpected client values {values}"

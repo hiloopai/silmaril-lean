@@ -3,10 +3,12 @@ module
 import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Models.Linked
 import Silmaril.Logic.Lem.Development.Targets.Equations.Source.Thms
 import Silmaril.Logic.Lem.Development.Examples.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Shared.Whole
+import Silmaril.Logic.HOL4.FromLem.Shared.Whole
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
-/-! # A changed import below a strict pattern, on both target selections -/
+/-! # Varying imports and selected claims on both target selections -/
 
 namespace Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Models.Tests
 open Core Elaboration
@@ -190,10 +192,154 @@ private theorem broken (isa : Bool) :
     cases isa <;> lem_rfl
   exact Bool.false_ne_true (actual.symm.trans (congrFun (congrFun wrong.symm _) false))
 
+namespace Selected
+open ToHOL.Shared.Whole (Reading)
+open Development (linked pinned)
+
+-- Both claims are read in the same namespace. Only the second uses the
+-- preferred body, whose value on false is wrong in the identity model.
+private def files := lem_files% ["test.lem" => "open import A
+  assert chosen : let input = false in if input then input else true
+  assert expanded : input false"]
+
+private def link (isa : Bool) :=
+  (buildWith (target isa) [("A", ⟨marked, [], []⟩)] (pre isa) (p isa).hooks 1 files.val).toOption.get
+    (by cases isa <;> lem_rfl)
+
+private def cert (isa : Bool) :=
+  (Guarded.expressions (p isa) 16).certificate (link isa) rfl rfl (by cases isa <;> lem_rfl)
+
+private noncomputable def goal (isa : Bool) (i : Fin 2) : Reading (cert isa) :=
+  let gs := Whole.goals (link isa) (cert isa).tree (cert isa).matches
+  have len : gs.length = 2 := by cases isa <;> lem_rfl
+  ⟨gs[i.val]'(len.symm ▸ i.isLt), List.getElem_mem _⟩
+
+private def finalModel (isa keep : Bool) : Interpretation (link isa).world.frag :=
+  (show (pre isa).frag = (link isa).world.frag by cases isa <;> lem_rfl) ▸
+    Development.join (Development.runtime (hidden isa)) (table keep)
+
+private abbrev room (isa : Bool) := linked (link isa) pinned (contract isa)
+
+private theorem choices (isa : Bool) : (room isa).contract.admitted = Set.range (finalModel isa) := by
+  let old := Development.runtime (hidden isa)
+  have before : (contract isa).admitted = Set.range (fun k => Development.join old (table k)) := by
+    ext N
+    constructor
+    · rintro ⟨⟨h, k, e⟩, _⟩
+      refine ⟨k, ?_⟩
+      have eq := Development.join_reduct N
+      rw [e] at eq
+      exact (congrArg (fun X => Development.join X (@table X.types k)) h.symm).trans eq
+    · rintro ⟨k, rfl⟩
+      exact (Development.admitted_primitives _ _ _).mpr ⟨rfl, k, rfl⟩
+  have same : ((room isa).contract.admitted = Set.range (finalModel isa)) =
+      ((contract isa).admitted = Set.range (fun k => Development.join old (table k))) := by cases isa <;> lem_rfl
+  exact same.mpr before
+
+private def input (isa keep : Bool) : (room isa).Model :=
+  ⟨finalModel isa keep, (choices isa).symm ▸ Set.mem_range_self keep⟩
+
+private noncomputable abbrev lexical {isa} (M : (room isa).Model) (x : Reading (cert isa)) :=
+  M.val.reduct x.val.claim.extension.hom
+
+private theorem carriers {isa} (M : (room isa).Model) : (link isa).world.types = M.val.types := by
+  obtain ⟨k, eq⟩ := (Set.ext_iff.mp (choices isa) M.val).mp M.property
+  rw [← eq]
+  cases isa <;> lem_rfl
+
+private noncomputable def meaning {isa} (M : (room isa).Model) (x : Reading (cert isa)) :
+    x.val.Meaning M.val.types :=
+  Guarded.meaningAt (p isa) _ _ _ (x.val.claim.extension.types_eq.symm.trans (carriers M)) (lexical M x).terms
+
+private theorem chosen (isa : Bool) (M : (room isa).Model) :
+    let x := goal isa 0
+    x.val.LocallyRealized (lexical M x) (meaning M x) ∧ x.val.Holds (lexical M x) (meaning M x) := by
+  obtain ⟨k, h⟩ := (Set.ext_iff.mp (choices isa) M.val).mp M.property
+  have eq : input isa k = M := Subtype.ext h
+  rw [← eq]
+  constructor
+  · apply Guarded.locallyRealized
+    · cases isa <;> lem_rfl
+    · cases isa <;> lem_rfl
+    · cases isa <;> lem_show (True ∧ True ∧ True ∧ True) <;> exact ⟨trivial, trivial, trivial, trivial⟩
+  · intro δ ρ
+    cases isa <;> lem_rfl
+
+open Development.Target (permitted permitted_iff)
+open Standard.VerifiedTargets (Imports restore)
+open ToHOL.Shared.Whole (inputs_iff_of_local job)
+
+private def restored (isa : Bool) (I : Interpretation (Imports (link isa).files.extension))
+    (ok : permitted pinned (link isa).files.extension (contract isa) I) : (room isa).Model :=
+  ⟨restore _ I, (permitted_iff _ _ _ I).mp ok⟩
+
+private theorem wrong (isa : Bool) :
+    let x := goal isa 0
+    let y := goal isa 1
+    ∃ I ok, let M := restored isa I ok
+      ¬ x.val.Realized (lexical M x) (meaning M x) ∧ ¬ y.val.LocallyRealized (lexical M y) (meaning M y) := by
+  intro x y
+  let M := input isa false
+  let e := (link isa).files.extension
+  let I := M.val.reduct (Standard.VerifiedTargets.includeImports e)
+  have ok := ((Development.Target.hol.admitted_iff pinned e (contract isa) M.val).mp M.property).2
+  have eq : restored isa I ok = M := Subtype.ext (Standard.VerifiedTargets.restore_reduct e M.property)
+  refine ⟨I, ok, ?_⟩
+  rw [eq]
+  have same : x.val.Realized (lexical M x) (meaning M x) =
+      y.val.Realized (lexical M y) (meaning M y) := by cases isa <;> lem_rfl
+  have yes : y.val.claim.sentence.holds M.val := by intro δ ρ; cases isa <;> lem_rfl
+  have no : ¬ y.val.Holds (lexical M y) (meaning M y) := by
+    let D := M.val.types
+    have eq : y.val.Holds (lexical M y) (meaning M y) =
+        (∀ (δ : TyEnv 0) (_ : @Env 0 0 D δ Fin.elim0), false = true) := by cases isa <;> lem_rfl
+    exact fun h => Bool.false_ne_true (eq.mp h Fin.elim0 (fun i => i.elim0))
+  have miss : ¬ y.val.LocallyRealized (lexical M y) (meaning M y) :=
+    fun law => no ((y.val.holds_iff_of_local _ _ law).mp yes)
+  exact ⟨fun law => miss (same.mp law).toLocal, miss⟩
+
+-- The consequence projection needs no promise about the unselected claim.
+private theorem valid (isa : Bool) :
+    (Development.plain.room (room isa)).Entails ∅ (job (cert isa) (goal isa 0)).val.sentence := by
+  let μ := fun I ok => meaning (restored isa I ok)
+  have iff := inputs_iff_of_local (cert isa) pinned (contract isa) μ ∅ (goal isa 0) (by
+    rintro I ok x (rfl | h)
+    · exact (chosen isa (restored isa I ok)).1
+    · exact h.elim)
+  erw [Set.image_empty, Set.image_empty] at iff
+  exact iff.mpr (fun I ok _ => (chosen isa (restored isa I ok)).2)
+
+open ToHOL.Shared (entries)
+open HOL4.FromLem.Shared (Scope jointRoom conclusion)
+variable (isa : Bool)
+
+-- Feed the same projected consequence to the existing room theorems.
+private theorem isabelle_valid {xs : List (ToHOL.Shared.Entry (link isa).world.frag)} (inc : entries (link isa) ⊆ xs)
+    [DecidableEq (Ref (link isa).world.frag (ToHOL.Shared.Schema.width xs))] :
+    (Development.isabelle.I.obj (room isa)).Entails ∅
+      (ToIsabelle.Shared.Schema.assertion (F := (link isa).world.frag) xs
+        (ToHOL.Shared.Schema.goal inc (job (cert isa) (goal isa 0)))) := by
+  have e := ToIsabelle.Shared.Schema.room_entails_iff inc pinned (contract isa) ∅ (job (cert isa) (goal isa 0))
+  erw [Set.image_empty, Set.image_empty] at e
+  exact e.mp (valid isa)
+
+private theorem hol4_valid {O : HOL4.TypeOps} {B : HOL4.FromLem.Library O} {S : HOL4.Signature O}
+    (s : Scope (link isa) B S) (V : HOL4.FromLem.Parameters B (ToHOL.Shared.Schema.width (entries (link isa))))
+    (sep : B.Separated) (inj : Function.Injective (fun k => (s k).key)) :
+    (jointRoom (b := link isa) pinned (contract isa) s V).Entails ∅ (conclusion s V (job (cert isa) (goal isa 0))) := by
+  have e := HOL4.FromLem.Shared.entails_iff (b := link isa) pinned (contract isa) s V sep inj
+    ∅ (job (cert isa) (goal isa 0))
+  erw [Set.image_empty, Set.image_empty] at e
+  exact e.mp (valid isa)
+
+end Selected
+
 run_cmd do
   for n in [``fixed, ``let_hits, ``runtime_laws, ``meaning_runtime, ``realizes_ready, ``Guarded.realizes_ready,
       ``Guarded.meaning_runtime, ``Guarded.eval_model, ``Guarded.target_model_iff, ``qualified, ``Guarded.qualified,
-      ``admitted, ``ops, ``changed, ``broken] do
+      ``admitted, ``ops, ``changed, ``broken, ``Guarded.locallyRealized, ``Whole.GoalTree.Realized.toLocal,
+      ``ToHOL.Shared.Whole.inputs_iff_of_local, ``Selected.chosen, ``Selected.wrong,
+      ``Selected.isabelle_valid, ``Selected.hol4_valid] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"

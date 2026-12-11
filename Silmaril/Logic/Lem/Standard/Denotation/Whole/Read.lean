@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Standard.Denotation.Whole.NumExtra.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.NumTypes.Thms
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Install
 import Silmaril.Logic.Lem.Datatype.Source.Whole.Thms

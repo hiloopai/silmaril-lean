@@ -17,6 +17,14 @@ namespace Guarded
 variable {C : Whole.Contract} {L : Whole.Contract.Law C}
   (x : Whole.GoalTree (alignment p L) v) (N : Interpretation v.frag)
 
+/-- Apply the independent guarded meanings to the operations used by this claim. -/
+theorem locallyRealized (M : Interpretation x.claim.origin.frag) (h : x.claim.origin.types = M.types) :
+    letI := M.types
+    M.terms.reduct x.claim.origin.data = Data.model → M.terms.reduct x.claim.origin.lists = Lists.model →
+    x.tree.Meets (code p _ _ _) (laws p _ _ _ h M.terms) →
+    x.LocallyRealized M (meaningAt p _ _ _ h M.terms) :=
+  fun data lists ops => ⟨data, lists, fun δ => ⟨_, ops, realizes_model p _ _ _ h M.terms data δ⟩⟩
+
 /-- Local laws at the original claim, even when later policy notes
 or replacements select different operations. -/
 theorem holds_model_iff (h : x.claim.origin.types = N.types) :
@@ -25,7 +33,7 @@ theorem holds_model_iff (h : x.claim.origin.types = N.types) :
     M.terms.reduct x.claim.origin.data = Data.model → M.terms.reduct x.claim.origin.lists = Lists.model →
     x.tree.Meets (code p _ _ _) (laws p _ _ _ h M.terms) →
     (x.claim.sentence.holds N ↔ x.Holds M (meaningAt p _ _ _ h M.terms)) :=
-  fun data lists ops => (Sentence.holds_map _ N _).trans (Models.Proofs.origin x _ h data lists ops)
+  fun data lists ops => x.holds_iff_of_local N _ (locallyRealized x _ h data lists ops)
 
 universe U V
 /-- Modelwise satisfaction at any institution reached by a Core comorphism. -/
