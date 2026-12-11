@@ -27,6 +27,11 @@ def proof(lib, target):
     prover = "hol" if target == "hol" else "isabelle"
     selected = ",\n".join(files)
     agreement = "\n".join(paired(target, n, c) for n, c in [(28, "negative"), (29, "reduced")])
+    if target == "hol":
+        # Keep elaboration of the ground agreement statements from
+        # normalizing the entire linked world and both open trees.
+        agreement = ("attribute [local irreducible] d q28 q29 s28 s29 methods raw_negative raw_reduced\n"
+                     + agreement)
     return f"""namespace Projection
 open Shallow
 set_option maxRecDepth 100000
