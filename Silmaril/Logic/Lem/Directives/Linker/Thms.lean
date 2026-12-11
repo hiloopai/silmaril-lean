@@ -136,6 +136,15 @@ theorem Installs.realized {s d p cs} (h : Installs t w.frame s d p u.frame cs)
     (e : Extension w u) (f : Extension u v) : Realized t s d.val p v :=
   Proofs.realized e f h ok
 
+/-- A function replacement publishing a name checks its curried
+source at the preceding signature. Later jobs preserve the equation. -/
+theorem Installs.definesPromise {s l dst id xs e p cs x}
+    (h : Installs t w.frame s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩ p u.frame cs)
+    (key : p.values = [x]) (ok : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c)
+    (first : Extension w u) (rest : Extension u v) :
+    DefinesPromise t dst s x id xs e v :=
+  Proofs.definesPromise first rest h key ok
+
 /-- Every active directive in the input of a checked development is
 accounted for by preservation or by a source equation in the final world. -/
 theorem linked_directive {D : TypeModel} {inputs : List Surface.File} {dir : Surface.Directive}

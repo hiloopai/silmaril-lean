@@ -1166,6 +1166,84 @@ derivation. It handles size parameters absent from the type.
 | `Body.eval` | For that realization, every admitted size, type environment and ordered dictionary tuple gives the direct symbolic value of the body after uncurrying the installed symbol. |
 | `AtUse.denotes`, `Applies.denotes` | At a checked symbolic occurrence or ordinary call, the independent class semantics specifies exactly the evaluated value. This uses the adapted world's data law, the visible factory table and the lexical dictionaries. |
 
+### Classes indexed by a length
+
+The class parameter itself can be a length. Use
+[`Numeric.Class.standard p`](../../../Silmaril/Logic/Lem/Numeric/Class/Standard.lean)
+with a prepared Standard plan `p`, or compose `Class.adapter t D`
+before the ordinary class and numeric adapters. Pass the resulting
+`.hooks` to `Elaboration.linkFilesWith` or `linkSourcesWith`.
+`Class.part p` and `Class.base p` identify the two components.
+This supplement leaves the default Standard reader and the
+ordinary type-parameter class rules unchanged.
+
+```lem
+class (C ''n) val run : vector bool ''n -> bool end
+instance (C 2) let run v = v.[1] end
+let test = (run : vector bool 2 -> bool)
+```
+
+* [`ClassIn`](../../../Silmaril/Logic/Lem/Numeric/Class/Defs.lean)
+  checks each method in the declaring namespace with one size slot
+  and no ordinary parameters. The full method order determines the
+  dictionary. Active selectors are families with one hidden input.
+  The class reserves a name without introducing a nominal type.
+* [`Header.selector_correct`](../../../Silmaril/Logic/Lem/Numeric/Class/Selector.lean)
+  identifies the Core projection with the dictionary component at
+  every width, including zero, for every input dictionary.
+  [`Selectors.realized`](../../../Silmaril/Logic/Lem/Numeric/Class/Thms.lean)
+  transports this entire table to the final class world.
+* [`InstanceIn`](../../../Silmaril/Logic/Lem/Numeric/Class/Instance.lean)
+  requires a literal width, a visible numeric class and exactly one
+  body per method. The [linker](../../../Silmaril/Logic/Lem/Numeric/Class/Adapter.lean)
+  checks every normalized body in the preceding world at its
+  specialized type, even for hidden methods. One ordinary definition
+  packs the dictionary. `Instance.imported` preserves each component
+  through any later extension. `Instance.source` identifies it with
+  a reading of the **same** body given realized child forms.
+* [`Call`](../../../Silmaril/Logic/Lem/Numeric/Class/Call.lean)
+  checks the resolved selector, its profile and the newest factory
+  at the canonical class key and inferred width. The original
+  operands or expected result guide inference. The selector is
+  inlined as for ordinary classes. `Call.eval` needs the data
+  interpretation for projections.
+  [`Meaning.proposer`](../../../Silmaril/Logic/Lem/Numeric/Class/Meaning.lean)
+  composes with other expression readers. It reselects the factory
+  and compares the entire term. Use the preceding world if there
+  has been an override. [`Meaning.denotes`](../../../Silmaril/Logic/Lem/Numeric/Class/Read.lean)
+  relates a saved definition to its direct source meaning.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Numeric/Class/Tests.lean)
+read the above client on both Standard selections. With explicit
+vector carriers they also prove the result is the second element
+for every input, including both induced target readings. Executable
+tests cover multiple methods, reordered bodies, aliases, imports,
+overrides, shadowing, width zero and rejection cases. Ambiguous
+tuple grouping, abstract numeric class constraints and inferred
+polymorphic forwarding are outside this supplement's coverage.
+
+The [pinned checker][numericinstance] rejects variable or default
+numeric instances. Its generated module name ends in `const`,
+so two literal instances of one class need distinct modules.
+The header passes `-ident`, `-isa` and `-hol`. The width-two,
+multi-module and explicit-bit clients pass `-ident` and `-isa`.
+Their HOL runs exceeded a 12-second limit. The original
+[`classes.lem`][numericclassfixture] fails at `0b0000` with an
+unsatisfied vector numeral constraint. The separate signed client
+uses four explicit bit elements. Pinned Lem accepts the zero-width
+instance alone but reports free variables on the empty-vector
+assertion. It accepts an index equal to the width, which the
+embedding rejects to keep element selection in bounds.
+These comparisons do not establish foreign printer correctness.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Tests
+```
+
+[numericinstance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3310-L3371
+[numericclassfixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/classes.lem#L61-L72
+
 ### Tuple grouping in numeric calls
 
 A flat triple and a pair ending in a pair can have the same Core

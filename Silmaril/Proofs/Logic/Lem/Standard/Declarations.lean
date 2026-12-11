@@ -155,7 +155,7 @@ private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
     | mk on addr ps uniq lhs rhs => exact fun _ _ => ⟨_, rfl, .mk on addr ps uniq lhs rhs fun _ => rfl⟩
   case template eq =>
     cases eq
-    case infixName | replacement =>
+    case infixName | replacement | fromSpec =>
       have checked := temp _ _ _ _ rfl
       cases cs
       · contradiction
@@ -684,6 +684,15 @@ public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
   all_goals cases cs with
   | none => exact rule.elim (fun h => (h.1 certified).elim) (fun h => (defined h.2.1).elim)
   | some children => exact Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail
+
+public theorem definesPromise {ss} (d : Linked t ss) {s l dst id xs e x}
+    (job : Job.install s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩
+      {values := [x]} ∈ d.development.files.jobs) :
+    Directives.Linker.DefinesPromise t dst s x id xs e d.development.world := by
+  obtain ⟨_, _, first, tail, cs, rule, checked⟩ := installed d (d.development.installed job)
+  cases cs with
+  | none => exact rule.elim (fun h => (h.1 rfl).elim) (fun h => by cases h.2.1)
+  | some children => exact Directives.Linker.Installs.definesPromise rule.2 rfl (checked children rfl) first tail
 
 section
 open Core Directives.Linker

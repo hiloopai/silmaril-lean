@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Compare original paired-checker inputs with stock Lem before code generation."""
+"""Compare original paired-checker inputs with stock Lem and inspect two emitted assertions."""
 
 import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -17,16 +18,33 @@ import Silmaril.Logic.Lem.CrossTarget.Patterns.Tests
 meta import Silmaril.Logic.Lem.CrossTarget.Patterns.Tests
 import Silmaril.Logic.Lem.CrossTarget.Unused.Tests
 meta import Silmaril.Logic.Lem.CrossTarget.Unused.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Whole.PromiseTests
+meta import Silmaril.Logic.Lem.Directives.Linker.Whole.PromiseTests
 open Silmaril.Logic.Lem.CrossTarget
-#eval IO.println (Lean.toJson ((Patterns.Tests.cases.map fun (ss, stock, _) =>
-  (ss, [stock,stock,stock,stock])) ++ Unused.Tests.cases)).compress
+def ordinary := (Patterns.Tests.cases.map fun (ss, stock, _) =>
+  (ss, [stock,stock,stock,stock])) ++ Unused.Tests.cases
+#eval IO.println (Lean.toJson (ordinary, Silmaril.Logic.Lem.Directives.Linker.Whole.PromiseTests.cases)).compress
 """
+
+
+def emitted(folder, src, name, isa):
+    run(src / "bin/lem", "-wl", "ign", "-hol", "-isa", name, cwd=folder,
+        env=dict(os.environ, LEMLIB=str(src / "library")))
+    stem = Path(name).stem
+    hol_text = (folder / (stem + "AuxiliaryScript.sml")).read_text()
+    isa_text = (folder / (stem.capitalize() + "Auxiliary.thy")).read_text()
+    h = re.findall(r'lem_assertion\s+"p"\s+``([^`]+)``', hol_text)
+    i = re.findall(r'lemma p\s*:\s*"\s*(.*?)\s*"', isa_text)
+    if h != ["T"] or i != [isa]:
+        raise SystemExit(f"unexpected printed assertion in {name}: {h}, {i}")
 
 
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Patterns.Tests",
-        "+Silmaril.Logic.Lem.CrossTarget.Unused.Tests")
-    batches = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "--stdin", input=CASES))
+        "+Silmaril.Logic.Lem.CrossTarget.Unused.Tests", "+Silmaril.Logic.Lem.Directives.Linker.Whole.PromiseTests")
+    ordinary, promises = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "--stdin", input=CASES))
+    batches = ordinary + promises
+    pending = {"exact.lem": "True", "branch.lem": "False"}
     modes = [[], ["-hol"], ["-isa"], ["-hol", "-isa"]]
     for index, (batch, results) in enumerate(batches):
         folder = work / str(index)
@@ -45,8 +63,13 @@ def replay(work, src):
                 raise SystemExit(f"case {index}, flags {flags}, expected {ok}\n{p.stderr}")
         if set(p.name for p in folder.iterdir()) != {name for name, _ in batch}:
             raise SystemExit(f"unexpected generated files for case {index}")
+        if index >= len(ordinary) and len(batch) == 1 and batch[0][0] in pending:
+            name = batch[0][0]
+            emitted(folder, src, name, pending.pop(name))
+    if pending:
+        raise SystemExit(f"missing assertion samples: {sorted(pending)}")
     print(f"{len(batches)} unchanged batches checked by Standard and paired checks, "
-          f"{len(modes) * len(batches)} stock Lem source checks")
+          f"{len(modes) * len(batches)} stock Lem source checks, 4 printed assertion bodies")
 
 
 if __name__ == "__main__":

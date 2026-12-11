@@ -1,8 +1,9 @@
 module
 
-import all Silmaril.Logic.Lem.Reconstruction.Whole.Standard
+import all Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Thms
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Library.Structural.Combinators
 meta import Lean.Util.CollectAxioms
 
 /-! # Reading whole Standard histories at both target selections -/
@@ -117,6 +118,30 @@ theorem quotations (isa : Bool) : (readLinked? (inlineLink isa)).isSome := by
 
 private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
 
+/-- The alias specification and plain binding in Lem's `library/function.lem:50–51`. -/
+private def aliasLink (isa : Bool) :=
+  Library.Structural.Combinators.applyFiles.standard (target isa) (by cases isa <;> lem_rfl)
+
+theorem aliased (isa : Bool) :
+    (reportLinked (aliasLink isa)).map JobResult.accepted = [true, true] := by
+  cases isa <;> lem_rfl
+
+-- The two signatures are from Lem 3802cb04, library/set.lem:66,113 (NOTICES/Lem/LICENSE).
+private def sets := lem_files% [
+  "basic_classes.lem" => "type ordering = LT | EQ | GT
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end",
+  "set.lem" => "open import Basic_classes
+    val emptyBy : forall 'a. ('a -> 'a -> ordering) -> set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool"]
+
+private def collection (isa : Bool) := sets.standard (target isa) (by cases isa <;> lem_rfl)
+
+theorem suppliedAndAbsent (isa : Bool) :
+    let d := collection isa
+    (readLinked? d).isSome ∧ (d.development.world.lookup ["Set", "IN"]).isSome ∧
+      (d.development.world.lookup ["Set", "emptyBy"]).isNone := by
+  cases isa <;> exact ⟨by lem_rfl, by lem_rfl, by lem_rfl⟩
+
 private def bools := lem_files% ["bool.lem" => "
   val not : bool -> bool
   let not x = match x with true -> false | false -> true end
@@ -157,12 +182,29 @@ private theorem originalDescription (isa : Bool) :
 
 theorem described (isa : Bool) : (readLinked? (description isa)).isSome := by cases isa <;> lem_rfl
 
+private def part (isa : Bool) :=
+  Bundle.mappedComponent (description isa).prepared.rules (fun _ => 0) (description isa).prepared.types
+
+private def extended (isa : Bool) :=
+  descFiles.link _ _ ((description isa).prepared.adapter _ (part isa)) (by cases isa <;> lem_rfl)
+
+/-- Compare the same two installations. Allocation inversion alone leaves THE open. -/
+private def report (isa addDescription : Bool) :=
+  let p := (description isa).prepared
+  let back := Supplement.mapped (r := p.rules) (fun _ => 0)
+  let B := (Bundle.component p (part isa)).withAllocations p back.allocations
+  let B := if addDescription then B.withDescription p back.description else B
+  ((B.readerWith p (part isa)).report (extended isa).development rfl rfl).map JobResult.accepted
+
+theorem descriptionCheck (isa : Bool) : report isa false = [true, false] ∧ report isa true = [true, true] := by
+  cases isa <;> constructor <;> lem_rfl
+
 end
 
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
-      ``originalDescription, ``described, ``boolean, ``booleanInputs, ``Certificate.justified,
-      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
+      ``suppliedAndAbsent, ``aliased, ``originalDescription, ``described, ``descriptionCheck, ``boolean, ``booleanInputs, ``Certificate.justified,
+      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.report_nodup, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"
