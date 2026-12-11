@@ -10,17 +10,36 @@ open Core Elaboration Literals
 open Directives Recursion.Ranked
 variable {t : Surface.Target} {ss : Sources}
 
+/-- Put the carrier equality in the evidence attached to each primitive.
+Casting a homomorphism across an extensional type equality can prevent
+kernel reduction of the symbol comparator. -/
+def scalarImports {w : World} {r : Rules} {B D : TypeModel}
+    (lib : Component (Library.Adapter.rules t B) r D) (e : D = Scalar.types B)
+    (hr : w.rules = some r) (hd : w.types = D) : Library.Adapter.Imports B w (hd.trans e) :=
+  let f : Hom Library.Adapter.fragment w.frag := fun s c => (lib.includes hr hd).hom s ⟨c, e.symm⟩
+  letI := Scalar.types B
+  ⟨f, by
+    cases e
+    exact (includeThrough (lib.includes hr hd) (Library.Adapter.ownBasis t B)).agrees⟩
+
+open Library.Standard.Numeral (op publishes) in
+def numerals? (d : Standard.Linked t ss) :
+    Option ((k : Nat) → {u : Closed d.development.world .nat // Equations.value u = k}) := do
+  let p := d.prepared
+  let b := d.development
+  let some s := Shallow.value? b op.key op.scheme | none
+  if h : s.key = op.key ∧ b.files.jobs.any publishes then
+    let lib := scalarImports (p.scalarPart p.expressionPart) p.scalars.eq_types.symm
+      b.files.extension.rules_eq b.files.extension.types_eq
+    return fun k => ⟨_, numeral d s h.1 h.2 _ lib k⟩
+  else none
+
 def inputs (d : Standard.Linked t ss) (ready : d.prepared.collections?.isSome) : Input d.development.world :=
   let p := d.prepared
   let b := d.development
   let m := p.collections?.get ready
   let hd := b.files.extension.types_eq
   let align := transparent p.carriers
-  let scalar := p.scalarPart p.expressionPart
-  let basis := p.scalars.eq_types.symm ▸ scalar.primitives
-  let eq := hd.trans p.scalars.eq_types.symm
-  let lib : Library.Adapter.Imports p.types b.world eq := includeThrough (b.world.includes b.files.extension.rules_eq eq)
-    (includeThrough basis (Library.Adapter.ownBasis t p.types))
   { base := p.types, same := hd.trans align
     on := by rw [b.files.extension.rules_eq]; rfl
     target := t, codec := align ▸ p.results?
@@ -28,10 +47,7 @@ def inputs (d : Standard.Linked t ss) (ready : d.prepared.collections?.isSome) :
     has := fun o => b.files.jobs.any (installs o)
     installed := fun o has => transported align p.carriers _ _ _ _ o
       (by rw [← p.collections_eq (Option.some_get ready).symm]; exact realized d has)
-    numeral := fun k =>
-      letI := Scalar.types p.types
-      ⟨((.app (Scalar.External.fromNumeral .nat).term (Scalar.payload k) :
-        Term Scalar.fragment Fin.elim0 .nat).map lib.scalar.hom), numeral eq lib k⟩
+    numeral? := numerals? d
     sets := Literals.codec p b (.refl _) }
 
 variable {w : World} (i : Input w) {n d : Nat} {Γ : Ctx n d} {a : Ty n}
@@ -62,14 +78,15 @@ def number? (candidates : List Nat) (raw : Raw w) : Option (Atom i .nat) := do
   let f ← f.check Fin.elim0 (.arr Scalar.numeral .nat)
   let x ← x.check Fin.elim0 Scalar.numeral
   let g := field w i.on f
-  let y := field w i.on (.app g.val x)
+  let y := Term.app g.val x
+  let basis ← i.numeral?
   let _ := w.types
-  have e : Equations.value y.val = Equations.value (.app f x) :=
-    y.property.trans (congrFun g.property (Equations.value x))
+  have e : Equations.value y = Equations.value (.app f x) :=
+    congrFun g.property (Equations.value x)
   candidates.findSome? fun k => do
-    let z := i.numeral k
-    let ⟨same⟩ ← equal? i y.val z.val
-    have a : i.v y.val = k := (same Fin.elim0 _).trans ((natural i.same _).trans z.property)
+    let z := basis k
+    let ⟨same⟩ ← equal? i y z.val
+    have a : i.v y = k := (same Fin.elim0 _).trans ((natural i.same _).trans z.property)
     return ⟨.app f x, k, ((natural i.same _).trans (e.symm.trans (natural i.same _).symm)).trans a⟩
 
 def bit? : Raw w → Option (Atom i .bool)

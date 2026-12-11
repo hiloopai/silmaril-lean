@@ -1,20 +1,27 @@
 module
 
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
-
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
 import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs
+meta import Lean.Util.CollectAxioms
 
 /-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
 
 open Silmaril.Logic.Lem Elaboration Library.Collections
+
+open Client.Schemas.Maps in
+run_elab do
+  for name in [``Client.Schemas.Maps.check, ``Certificate.atOrigin, ``Certificate.hol4, ``Certificate.isabelle] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unapproved axiom {ax} in {name}"
 
 private def requireOK {α : Type} : Check α → IO α
   | .ok x => pure x
@@ -169,6 +176,15 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
 open Client.Schemas in
 private def mapLaws {ss t} (d : Standard.Linked t ss) (linked : link t ss = .ok d) : IO Unit := do
   let certify := Maps.check d linked
+  let key := ["Map", "lookup_insert_1"]
+  unless (Maps.check d linked [] key).isNone do
+    throw (IO.userError "missing numeral evidence gave a signed result")
+  let some c := certify key | throw (IO.userError "missing lookup certificate")
+  let s := c.goal.claim.sentence
+  let reuse : Maps.Reader d.development.world := fun _ _ =>
+    some ⟨{s with body := Maps.expand _ t s.body}, c.result, (Maps.expanded t s).trans c.correct⟩
+  unless (Maps.certify? d reuse key).isSome && (Maps.certify? d reuse ["Map", "lookup_insert_3"]).isNone do
+    throw (IO.userError "did not distinguish the two lookup statements")
   for q in d.development.obligations do
     let [owner, name] := q.key | continue
     unless owner == "Map" || owner == "Map_extra" do continue

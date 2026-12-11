@@ -48,6 +48,11 @@ def certify? (read : Reader d.development.world) (key : Key) : Option (Certifica
 open Development
 variable {d} {key : Key} (q : Certificate d key)
 
+/-- The sign also characterizes the original typed body before subsequent imports. -/
+theorem Certificate.atOrigin :
+    q.goal.claim.body.sentence.holds (runtime q.goal.claim.origin) ↔ q.result = true :=
+  (obligation_origin q.goal.claim).symm.trans q.correct
+
 /-- Internal HOL4 translation, including the converse for negative conclusions. -/
 theorem Certificate.hol4 (V : HOL4.FromLem.Family.Supply) :
     ((hol4 V).I.obj (adapted d.development)).Entails ∅

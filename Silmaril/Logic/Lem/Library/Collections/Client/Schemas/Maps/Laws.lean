@@ -27,11 +27,15 @@ theorem expanded (t : Surface.Target) (s : Sentence w.frag) :
       s.holds (Development.runtime w) :=
   Proofs.expanded t s
 
-theorem numeral {D : TypeModel} (h : w.types = Scalar.types D) (a : Library.Adapter.Imports D w h) (k : Nat) :
-    letI := Scalar.types D
-    Equations.value (((.app (Scalar.External.fromNumeral .nat).term (Scalar.payload k) :
-      Term Scalar.fragment Fin.elim0 .nat).map a.scalar.hom)) = k :=
-  Proofs.numeral h a k
+open Library.Standard.Numeral (op publishes) in
+theorem numeral {t ss} (d : Standard.Linked t ss)
+    (s : Shallow.Value d.development op.key op.scheme) (name : s.key = op.key)
+    (live : d.development.files.jobs.any publishes)
+    (hd : d.development.world.types = Scalar.types d.prepared.types)
+    (lib : Library.Adapter.Imports d.prepared.types d.development.world hd) (k : Nat) :
+    letI := Scalar.types d.prepared.types
+    Equations.value (.app ((Ref.mk _ s.symbol Fin.elim0).term rfl) ((Scalar.payload k).map lib.scalar.hom)) = k :=
+  Proofs.numeral d s name live hd lib k
 
 theorem transported {D E : TypeModel} (e : D = E) (c : Carriers D) (z : Carriers E)
     (t : Surface.Target) (r : Option (Indreln.Source.Adapter.Results D)) (off : Supply D) (o : Op)

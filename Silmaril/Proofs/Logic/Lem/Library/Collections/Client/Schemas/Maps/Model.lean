@@ -50,17 +50,33 @@ theorem expanded (t : Surface.Target) (s : Sentence w.frag) :
   change (∀ δ ρ, (expand w t s.body).eval w.runtime δ ρ = true) ↔ ∀ δ ρ, s.body.eval w.runtime δ ρ = true
   simp only [expand, Linker.eval_beta, Inline.eval_rules _ _ _ (agrees w t)]
 
-theorem numeral {D : TypeModel} (h : w.types = Scalar.types D) (a : Library.Adapter.Imports D w h) (k : Nat) :
-    letI := Scalar.types D
-    Equations.value (((.app (Scalar.External.fromNumeral .nat).term (Scalar.payload k) :
-      Term Scalar.fragment Fin.elim0 .nat).map a.scalar.hom)) = k := by
-  let _ := Scalar.types D
-  have law := a.scalar.eval Fin.elim0
-    (.app (Scalar.External.fromNumeral .nat).term (Scalar.payload k) : Term Scalar.fragment Fin.elim0 .nat)
-    (fun j => j.elim0)
-  have same {D' : TypeModel} (eq : w.types = D') (t : Closed w .nat) :
-      Equations.value t = @Term.value _ D' _ _ (w.runtimeAt eq) t Fin.elim0 := by cases eq; rfl
-  exact (same h _).trans law
+open Library.Standard.Numeral (op publishes) in
+theorem numeral {t ss} (d : Standard.Linked t ss)
+    (s : Shallow.Value d.development op.key op.scheme) (name : s.key = op.key)
+    (live : d.development.files.jobs.any publishes)
+    (hd : d.development.world.types = Scalar.types d.prepared.types)
+    (lib : Library.Adapter.Imports d.prepared.types d.development.world hd) (k : Nat) :
+    letI := Scalar.types d.prepared.types
+    Equations.value (.app ((Ref.mk _ s.symbol Fin.elim0).term rfl) ((Scalar.payload k).map lib.scalar.hom)) = k := by
+  have inst : op.Realized d.prepared.types d.development.world.frame := by
+    obtain ⟨⟨u, ⟨l, n⟩, p⟩ | _ | _, mem, hit⟩ := List.any_eq_true.mp live <;> try cases hit
+    cases n <;> try cases hit
+    obtain ⟨scope, rfl⟩ := of_decide_eq_true hit
+    exact (d.external (e := op) mem scope).2
+  obtain ⟨_, c, hc, law⟩ := inst
+  have lookup := s.found
+  rw [name] at lookup
+  cases eq_of_heq (Sigma.mk.inj (Option.some.inj (lookup.symm.trans hc))).2
+  let _ := Scalar.types d.prepared.types
+  let f : Ref d.development.world.frag 0 := ⟨_, s.symbol, Fin.elim0⟩
+  have same {D' : TypeModel} (eq : d.development.world.types = D')
+      (u : Closed d.development.world .nat) :
+      Equations.value u = @Term.value _ D' _ _ (d.development.world.runtimeAt eq) u Fin.elim0 := by cases eq; rfl
+  erw [same hd]
+  simp only [Term.value, Term.eval]
+  erw [lib.scalar.eval]
+  erw [eq_of_heq (f.eval_term rfl (d.development.world.runtimeAt hd) Fin.elim0 (Recursion.emptyEnv _))]
+  exact congrFun (law _) k
 
 theorem transported {D E : TypeModel} (e : D = E) (c : Carriers D) (z : Carriers E)
     (t : Surface.Target) (r : Option (Indreln.Source.Adapter.Results D)) (off : Supply D) (o : Op)

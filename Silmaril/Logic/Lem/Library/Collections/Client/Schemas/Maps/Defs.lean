@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Fold.Check
+public import Silmaril.Logic.Lem.Library.Standard.Numeral.Defs
 public import Silmaril.Logic.Lem.Standard.Variant.Thms
 
 /-! # Exact interpretations and partial observations for linked Map claims -/
@@ -28,7 +29,7 @@ structure Input (w : World) where
   has : Op → Bool
   installed : ∀ o, has o → ∃ f, (carriers base).mathematical target codec off o = some f ∧
     Realized o f w.frame
-  numeral : (k : Nat) → {t : Closed w .nat // Equations.value t = k}
+  numeral? : Option ((k : Nat) → {t : Closed w .nat // Equations.value t = k})
   sets : Codec w
 
 variable {w : World} (i : Input w) {n d : Nat} {Γ : Ctx n d} {a : Ty n}
