@@ -732,9 +732,7 @@ The Lean proof establishes satisfaction in the linked interpretation.
 Checker success on the full files is observed by running the test.
 Neither the Isabelle datatype package nor the Lem printer is verified here.
 A different prover model still needs compatible slot values and carrier
-conversions. The bridge covers regular groups. Standard's indexed groups
-with varying parameter profiles and printer support for numeric parameters
-are separate questions.
+conversions. The next section handles indexed groups.
 
 [regular]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Linked.lean
 [regular-defs]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Defs.lean
@@ -745,6 +743,130 @@ are separate questions.
 [grove-client]: ../../../tests/lem/isabelle_variant/client.lem
 [grove-check]: ../../../tests/lem/isabelle_variant/Check.lean
 [grove-inspect]: ../../../tests/lem/isabelle_variant/Inspect.thy
+
+### Simultaneous indexed datatypes
+
+A recursive edge can change the member, width vector and type arguments.
+For example, these two Lem declarations are one group.
+
+```ocaml
+type vine ''w 'a = Leaf of 'a | Rise of ('a * knot (''w + 1) (bool * 'a))
+and knot ''n 'b = Load of 'b | Back of list (vine 2 bool)
+```
+
+The [indexed bridge][indexed] uses [Standard's finite shapes and typed
+payloads](lem-datatypes.md). Each recursive position inside a product or
+list is interpreted at the assignment computed by **its own** label.
+Assignments include distinguished points and phantom arguments. External
+fields keep their Core carriers, including functions and old nominal
+types. The representation needs no countability assumption, common
+parameter profile or bound on the number of reachable instances.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
+
+open Silmaril.Logic.Lem
+open ToIsabelle.Variant.Indexed
+
+#check Datatype.Indexed.Coordinates.view_iff
+#check Standard.Variant.Indexed.Exported.atFamily
+#check view_judgment_iff
+#check Example.linked
+#check Example.ground
+#check Example.equation
+#check Example.assertions
+```
+
+The [shared coordinates][indexed-coordinates] start from a realization
+`h : L.Realizes D` of the allocated labels in the type model.
+`carrier h` identifies each nominal instance with its finite shapes and
+payloads. `out L D` splits one node into a tag and ordered fields.
+`field`, `args` and `callable` transport nested fields, vectors of
+fields and curried functions. `canonical` proves that construction
+commutes with these maps. `cases_hit` and `cases_curried` transport
+guarded selection and exhaustive case analysis.
+
+There are two ways to justify another target with the same external fields.
+
+- For constructor branches alone, `representable_iff` requires the fold
+  from finite shapes to be **bijective at every member and assignment**.
+  This is necessary and sufficient for a family of bijections preserving
+  the constructors. By fold uniqueness those branches determine the maps.
+- For an exhaustive bijective decomposition `View`, take its inverse as
+  the injections. `fold_injective` reflects equality down every recursive
+  position. Thus `view_iff` requires only **surjectivity** of the fold.
+  Exhaustive one-step decomposition alone does not rule out infinite trees.
+
+The [shared link check][indexed-link] verifies an installation at the
+lexical path and uniqueness of the **whole schema** at the ordered names,
+excluding regular namesakes. `requested` uses the published constructor
+at the composed type assignment. `sized` retains every admissible
+numeric specialization. `operation` handles the anonymous pattern basis.
+With Core's point on a wrong tag, equality of the whole table is equivalent
+to preservation of the injections (`table_eq_iff`). A different convention
+for unguarded projections requires a separate comparison.
+
+Each finite frame gives typed HOL terms and a Pure judgment in the existing
+Isabelle/HOL room. Its operation table comes from the decomposition.
+`reduct` identifies this table inside the linked runtime.
+`judgment_iff` and `view_judgment_iff` preserve and reflect satisfaction,
+including for judgments outside the compiler image. `linked_iff` handles
+translated Core sentences. `Variant.selection_equation` is a deep
+projection law for open constructor arguments. These are semantic results
+in a family of models. They do not generate a polymorphic Isabelle
+`datatype` command or Isabelle kernel proofs.
+
+#### Indexed client and printer checks
+
+The [kernel-checked example][indexed-example] links literal Vine and Client
+files. `ground` lists every field of `vine 2 bool` and
+`knot 3 (bool * bool)`. The pair edge increases the width and changes the
+argument. The list edge returns to the original type. `equation` proves
+`read (bud x) = x` for the linked symbols in the deep room.
+`assertions` proves the first claim and refutes the deliberately false
+`read fallen` on the back edge.
+
+Run the [indexed replay][indexed-test] with the same Lem and Isabelle pins
+as the regular replay.
+
+```sh
+sh tests/lem/isabelle_indexed/replay.sh /path/to/lem
+```
+
+The replay takes its source bytes from the Lean example. Both Standard
+selections accept the original and return the same two Booleans even if
+the width increment changes or the child arguments are swapped.
+The original schema check rejects both changes. Selecting HOL in Standard
+does not run HOL4.
+
+Isabelle2026 rejects three unmodified Lem outputs at the declaration.
+
+| Input | Diagnostic |
+| --- | --- |
+| Vine and its client | `Malformed command syntax` at line 10 of `Vine.thy`, starting with `datatype( ''w 'a) vine` |
+| A recursive branch at a list argument | `Wrong type arguments in recursive type "'a list branch" (expected "'a branch")` |
+| [Upstream v and w][indexed-upstream], with three and one parameters | `Mutually recursive types must have the same type parameters` |
+
+The latter two errors come from Isabelle's [datatype package][indexed-package].
+The width example fails before these checks. The test also runs a separate
+Lem input with the two closed instances named `vine2` and `knot3`.
+[Inspect.thy][indexed-inspect] imports the generated definitions, proves
+the two read equations, the positive claim and the negation of the false
+claim, and checks 13 full theorem terms for the same dependencies as in
+the regular replay. It omits the generated auxiliary file that asks for
+the false claim. This independent replay checks a hand-written ground
+specialization. A verified translation to such a finite set of declarations
+would also need closure under all recursive edges and a proof relating the
+new constants to the indexed ones. Some groups visit infinitely many types.
+
+[indexed]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Thms.lean
+[indexed-coordinates]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Thms.lean
+[indexed-link]: ../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Thms.lean
+[indexed-example]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Example.lean
+[indexed-test]: ../../../tests/lem/isabelle_indexed/replay.sh
+[indexed-upstream]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem#L54-L59
+[indexed-package]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Tools/BNF/bnf_fp_def_sugar.ML
+[indexed-inspect]: ../../../tests/lem/isabelle_indexed/Inspect.thy
 
 ### Unique description
 
