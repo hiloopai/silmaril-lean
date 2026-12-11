@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Classes.Grouping.Defs
 public import Silmaril.Logic.Lem.Classes.Link.Thms
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Expression
+public import Silmaril.Logic.Lem.Sugar.Sets.Type
 
 /-! # Lower an overload without exposing dictionary arguments in Lem syntax -/
 
@@ -144,11 +145,16 @@ def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
         let r := go l.next x
         ⟨r.next, .var start, (l.type, Inference.Pattern.arrow r.type (.var start)) ::
           (l.equations ++ r.equations), l.hasOverload || r.hasOverload⟩
-      | .list xs =>
+      | .list xs | .set xs =>
+        let isSet := e.val matches .set _
+        if isSet && ns.typeAt ["set"] != some Sugar.Sets.head then unknown else
         -- Share one fresh element variable across this literal. A rigid
         -- element in either operand can constrain all the others.
         let elem : Inference.Pattern ps.length := .var start
-        let init : Hints ps.length := ⟨start+1, .con .list (fun _ => elem), [], false⟩
+        let ty : Inference.Pattern ps.length :=
+          if isSet then .con (.named Sugar.Sets.head Fin.elim0) (fun _ => elem)
+          else .con .list (fun _ => elem)
+        let init : Hints ps.length := ⟨start+1, ty, [], false⟩
         xs.foldl (fun acc x =>
           let h := go acc.next x
           { acc with next := h.next, equations := (elem, h.type) :: h.equations ++ acc.equations,

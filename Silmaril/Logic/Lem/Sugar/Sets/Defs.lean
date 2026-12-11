@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Operators.Defs
+public import Silmaril.Logic.Lem.Sugar.Sets.Type
 
 /-! # A nominal set type at the source boundary -/
 
@@ -8,11 +9,7 @@ public import Silmaril.Logic.Lem.Sugar.Operators.Defs
 namespace Silmaril.Logic.Lem.Sugar.Sets
 open Core Pattern
 
-abbrev head : TypeCtor := ⟨[], "set", 1, 0⟩
-
 variable {n d : Nat} {Γ : Ctx n d} {a : Ty n}
-
-def ty (a : Ty n) : Ty n := .named head Fin.elim0 (fun _ => a)
 
 def meaning : head.Meaning := fun _ args => arrCarrier (args 0) ⟨Bool, false⟩
 
