@@ -27,6 +27,11 @@ def inputs(pin):
     yield "modules", ("module MyMod = struct\n  let keep a b = a\nend\n"
                       "declare {lem} rename module MyMod = NewMod\n"
                       "val call : bool -> bool -> bool\nlet call x y = MyMod.keep x y\n")
+    yield "box", ("type box 'a = Empty | Box of 'a\n"
+                  "val wrap : forall 'a. 'a -> box 'a\nlet lem_transform wrap x = Box x\n"
+                  "val make : forall 'a. 'a -> box 'a\nlet make x = wrap x\n")
+    yield "tag", ("type tag = Left | Right\nlet lem_transform yes = true\n"
+                  "assert left : match Left with Left -> yes | Right -> false end\n")
     yield "selection", ("let keep b x = b\ndeclare {hol} rename function keep = ret\n"
                         "theorem always : forall x. keep true x\nlemma never : keep false ([] : list 'a)\n")
     types = display(10, 11) + "val copy : set nat -> set nat\nlet copy x = x\n"
@@ -49,6 +54,8 @@ def inputs(pin):
 # Require evidence that the selected transformations actually ran.
 CHANGES = {
     "inline": "let call a b c=  other_existing_function b c",
+    "box": "let make x=  Box x",
+    "tag": "assert left : match Left with Left -> true | Right -> false end",
     "fold": "let call f l x=  foldr f x l",
     "sets": "val copy : SET NAT NAT -> SET NAT NAT",
     "num": "val copy : nat -> nat",
@@ -98,7 +105,7 @@ def linked := Relinked.parsed src dst plan (by lem_rfl) (by lem_rfl)
 abbrev b := linked.val
 def names := renames src.val
 """
-    fixtures = {"functions_fixed": "Rename", "sets": "SetAlias", "capture": "Capture"}
+    fixtures = {"functions_fixed": "Rename", "sets": "SetAlias", "capture": "Capture", "box": "Box"}
     if case in fixtures:
         fixture = fixtures[case]
         header += f"""

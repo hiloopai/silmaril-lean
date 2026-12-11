@@ -13,6 +13,10 @@ namespace Silmaril.Logic.Lem.Library.Numbers.Emitted
 open Core Standard.VerifiedTargets.Emitted
 variable {t : Surface.Target} {ss : Elaboration.Sources} {d : Standard.Linked t ss}
 
+theorem Source.EqualAt.iff {v a} (x : Source.EqualAt d v a) :
+    @Term.value _ d.development.world.types _ _ d.development.world.runtime v Fin.elim0 = true ↔
+      Source.eval d x.args.lhs = Source.eval d x.args.rhs := Proofs.equalAt x
+
 theorem Source.Equality.iff {k a} {q : Shallow.NamedClaim d.development k} (x : Source.Equality d q a) :
     q.Holds ↔ Source.eval d x.args.lhs = Source.eval d x.args.rhs := Proofs.equality x
 

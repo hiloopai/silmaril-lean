@@ -55,18 +55,16 @@ def elaborate (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visibl
     Check {o : Origin w s b // o.slot.map = m} := do
   let fn := Source.name b
   let span := b.body.span
-  let some ⟨ps, t, slot, same⟩ := Spine.Ordered.Qualified.read w s b m
+  let some ⟨ps, t, slot, same⟩ := Spine.Ordered.Qualified.resolveSlot w s b m
     | reject span "expected one frozen iteration constraint"
   let some a := k.state? t | reject span "unsupported recursive state signature"
   if ht : t = k.type a then
     let slot' : Slot w.frame s b ps (k.type a) := ht ▸ slot
-    if spec : s.pending.lookup fn = some ⟨ps, slot'.type⟩ ∧ s.visible.values.lookup fn = some (s.key fn) then
-      match fresh : w.lookup (s.key fn) with
-      | none =>
-        let x ← check (go ps) k slot'
-        return ⟨⟨⟨ps, k, a, slot', spec.1, fresh, spec.2, x.rows, x.arms⟩, x.children⟩, by cases ht; exact same⟩
-      | some _ => reject span "expected a fresh recursive name"
-    else reject span "recursive signature disagrees with the frozen class constraint"
+    match fresh : w.lookup (s.key fn) with
+    | none =>
+      let x ← check (go ps) k slot'
+      return ⟨⟨⟨ps, k, a, slot', fresh, x.rows, x.arms⟩, x.children⟩, by cases ht; exact same⟩
+    | some _ => reject span "expected a fresh recursive name"
   else reject span "expected an endomorphism of the state type"
 
 def Origin.primitives (o : Origin w s b) (p : Kernel w.frag o.slot.dict o.state) (q : o.kind.Supply) :
@@ -85,7 +83,7 @@ def supply (q : Option ForallNat) : (k : Kind) → Option k.Supply
 def install {t r ts d pub} (w : World) (hr : w.rules = some r) (s : Scope)
     (go : ∀ ps, Elaboration.Recur w s.visible ps) (b : Source.Binding) (k : Kind) (m : Log w)
     (allNat : Option ForallNat) (src : d.val = .value (.recursive ts [b]))
-    (sel : Elaboration.selected t ts = true) (hp : pub = {values := [Source.name b]})
+    (sel : Elaboration.selected t ts = true) (hp : pub = Spine.Ordered.Qualified.publication s b)
     (inc : ∀ v cs, Step t w.frame s d pub v cs → r.declarationStep w.frame s d pub v cs) :
     Check (Elaboration.CheckedInstallation w s d pub) :=
   (elaborate w s go b k m).bind fun ⟨o, _⟩ => do

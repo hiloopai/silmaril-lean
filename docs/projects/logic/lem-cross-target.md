@@ -397,7 +397,9 @@ Import [CrossTarget.Compound.Check](../../../Silmaril/Logic/Lem/CrossTarget/Comp
 Given a joint link `d` and equal final carrier tables `types`, build
 a list of pairs of symbols with equal meanings at their **entire**
 schemes. Start with `Compound.basis d types` for conditionals, pair
-operations, lists and successor. Supply any needed numerals as a list.
+operations, lists and successor. Supply any needed Core natural
+number literals as a list. Lem's overloaded numerals use a separate
+[scalar payload](#using-installed-library-operations-in-a-compound-claim).
 
 - `Compound.ofKey? a.property key` recovers a pair from the checked
   dependency chain above. `Pair.ofReduct` also accepts a common
@@ -467,6 +469,48 @@ dependencies or differently expressed equal functions. It compares
 installed meanings. Local final-instance replay covers only the
 requested declarations. It gives no guarantee for other rewrites or
 output of a prover printer.
+
+### Using installed library operations in a compound claim
+
+Import [CrossTarget.Compound.Library.Thms][paired-library]. For two
+successful Standard links `h` and `i`, a `Compound.Registered`
+contains a pair and the exact world lookup of each symbol at the
+canonical key. Use its `.val` in the list of pairs.
+
+| Operation | Requirements |
+| --- | --- |
+| `Compound.number? h i carriers on key` | Equal prepared type tables and equal real-operation enablement. `number?_iff` characterizes success by [Num admission][num-admission], including both installation jobs. |
+| `Compound.collection? d ok layouts op` | A joint mathematical link and equal witness layouts. `collection?_iff` identifies success with `d.uniformCollection op` below. |
+| `Compound.structural? h i` | Both [structural equality lookups][structural] certify equality at every pointed type. |
+
+`Compound.scalar h i carriers x` pairs the unnamed scalar operation
+`x` embedded by the Standard expression adapter. For the payload of
+an overloaded Lem numeral, use `.numeral n`. The claim also needs
+agreement of the method that converts that payload. A registered
+function and an anonymous primitive are different symbols. Each
+occurrence must match its own pair.
+
+Supply `(keep := keys)` to `term?`, `sentence?`, `named?` or
+`Compound.checkFinal` to leave particular definitions intact while
+expanding their callers. The default is the empty list. The name
+hint can only suppress an expansion. It cannot justify a symbol
+match, change a local replay or authorize an additional rewrite.
+
+The [kernel tests][paired-library-tests] compare the original
+[subset reflexivity lemma][set-refl] with reduced imports. A second
+test unfolds an ordinary caller of `Num.natDiv`, retaining
+`Num.natLess` at its registered symbol. Without the latter
+restriction, the comparison reaches an unpaired anonymous primitive.
+It also declines without the certified division pair. The quantified
+claim asks whether `x / x < x` for every natural number. At one the
+inequality is false. The kernel test proves agreement of the two
+statements and leaves their validity open.
+
+[paired-library]: ../../../Silmaril/Logic/Lem/CrossTarget/Compound/Library/Thms.lean
+[paired-library-tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Compound/Library/Tests.lean
+[structural]: ../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Standard.lean
+[num-admission]: ../../../Silmaril/Logic/Lem/Library/Numbers/Agreement/Thms.lean
+[set-refl]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L393-L418
 
 ### Mathematical collections
 
