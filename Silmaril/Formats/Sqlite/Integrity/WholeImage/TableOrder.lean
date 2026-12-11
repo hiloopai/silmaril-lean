@@ -23,17 +23,22 @@ def ordinary (name : String) : Bool :=
     (c.isAlpha || c == '_') && cs.all (fun x => x.isAlphanum || x == '_') &&
       !(name.toLower.startsWith "sqlite_")
 
-/-- Each index must follow its exactly spelled owner. Consuming the owner
-excludes a second index. The caller checks distinct names and coherence. -/
-def supported : List String → List (Object × Assembly) → Bool
+/-- Traverse in schema rowid order. Tables stay available to every later
+explicit index. The caller checks distinct names and coherence. -/
+def owners : List String → List (Object × Assembly) → Bool
   | _, [] => true
   | available, (o, a) :: rest =>
     ordinary o.row.name && o.row.type == o.definition.typeName &&
     o.row.name == o.definition.name && o.row.tableName == o.definition.tableName &&
     o.row.rootPage > 1 && o.row.rootPage == a.root && !o.row.sql.isEmpty &&
     match o.definition with
-    | .table t => supported (t.name :: available) rest
-    | .index i => available.contains i.table && supported (available.erase i.table) rest
+    | .table t => owners (t.name :: available) rest
+    | .index i => available.contains i.table && owners available rest
+
+/-- The number of indexes is independent of the table count. SQLite's
+pinned schema object limit includes the implicit root. -/
+def supported (available : List String) (items : List (Object × Assembly)) : Bool :=
+  items.length + 1 ≤ 10000000 && owners available items
 
 /-- The ASCII branch of strHash, with unsigned 32-bit wrap. -/
 def bucket (name : String) : Nat :=
