@@ -14,8 +14,8 @@ variable {t : Surface.Target} {w : World}
 section
 attribute [local irreducible] Standard.Prepared.rules
 
-/-- Standard in the linker's actual rule set. An optional earlier handler
-can serve other declarations, but must decline both predicates. -/
+/-- Standard in the linker's actual rule set. The comparison checks
+that any earlier handler declines the declaration being identified. -/
 structure Setup (t : Surface.Target) where
   prepared : Standard.Prepared t
   rules : Elaboration.Rules
@@ -45,6 +45,8 @@ def usingAdapter (a : Elaboration.Adapter p.prepared.rules p.prepared.types) :=
 
 def hooks := p.usingAdapter p.prepared.adapter
 
+theorem standard_hooks (p : Standard.Prepared t) : (standard p).hooks = p.hooks := rfl
+
 theorem combined_hooks (p : Standard.Prepared t) {r} (a : Elaboration.Adapter r p.types)
     (h : r.target = p.rules.target) :
     (combined p a h).hooks = (a.combine p.adapter h).hooks := rfl
@@ -67,7 +69,8 @@ def uncontested (ext : Prefix (w := w) p) (fuel : Nat) (s : Scope) (d : Surface.
     (pub : Publication) : Bool :=
   let hooks := p.hooks.forward ext
   let go := fun ps => Elaboration.synthGroup w (hooks.runGroup w rfl rfl) s.visible ps fuel
-  ((p.usingAdapter (p.prepared.adapterWith (fun _ _ => {}))).runInstallKeys w ext.rules_eq ext.types_eq s d pub go).isNone
+  let others := p.usingAdapter (p.prepared.adapterWith (fun _ _ => {}))
+  (others.runInstallKeys w ext.rules_eq ext.types_eq s d pub go).isNone
 
 variable {F : Core.Fragment} {n m} {σ : Signature n m} {B : Block F σ} {f : Core.Hom F w.frag}
   {D} (Q : Adapter.Full D) {s : Scope} {d : Surface.Decl} {pub : Publication}

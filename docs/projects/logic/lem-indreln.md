@@ -590,6 +590,23 @@ handler can cause rejection. The differential test replaces the base result
 and separately swaps the earlier addition inputs. Both variants link yet
 fail comparison. Rejection alone gives no semantic counterexample.
 
+#### Combining Standard with another adapter
+
+For a prepared plan `p`, the lower-level checks take
+[`Source.Comparison.Setup.standard p`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Standard/Defs.lean).
+To put an adapter `a` first, use `cfg := Setup.combined p a h`,
+where `h` identifies its target with `p.rules.target`.
+`Setup.combined_hooks` gives exactly `(a.combine p.adapter h).hooks`.
+
+Given `ok : Elaboration.linkFilesWith cfg.rules cfg.prepared.types cfg.hooks fs = .ok d`,
+`Examples.Arithmetic.linkedFiles? cfg ok` checks the same two jobs.
+`linkedFiles_outputs` proves `Outputs d.world` on success.
+The priority check keeps the actual expression hooks and the earlier
+adapter, disabling only Standard's relation handler. A regression puts
+another relation handler first. It links the same source, but the
+comparison declines both targets. Replacing it with a handler that
+abstains restores the certificate.
+
 #### Pinned comparison
 
 The [differential test](../../../tests/lem/indreln.py) checks the original
