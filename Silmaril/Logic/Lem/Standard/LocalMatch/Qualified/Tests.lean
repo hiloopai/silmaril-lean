@@ -99,7 +99,9 @@ let fetch program t prior a inst =
   | Nothing -> (a = t.here) && (program a = Just inst)
   end
 let act s m = if s.here then apply (function | Just b -> b | Nothing -> false end) m else false
-let step s = fold (fun i (a,b) -> if i.here then a else b) s (true,false)
+let step s = fold (fun i (a,b) -> if i.here then a else b) s (true,false)"]
+
+private def client := "open import Lib Test
 let off = <| here = false |>
 let on = <| here = true |>
 let identity x = Just x
@@ -107,7 +109,7 @@ assert shadow : fetch identity off (Just on) true true
 assert miss : fetch identity off Nothing true true
 assert payload : fetch identity on Nothing true false
 assert message : act on (Just true)
-assert fold_result : step on"]
+assert fold_result : step on"
 
 private def maybeTy {n} (a : Ty n) : Ty n :=
   .named ⟨["Lib"], "maybe", 1, 0⟩ Fin.elim0 fun _ => a
@@ -123,7 +125,7 @@ private def inspect (t : Surface.Target) : Elaboration.Check Bool :=
       (b.world.bodyAt k).isSome && (Shallow.value? b k ty).isSome
     saved "fetch" ⟨1, fetch.foldr Ty.arr .bool⟩ &&
       saved "act" ⟨0, (state 0).arr ((maybeTy .bool).arr .bool)⟩ &&
-      saved "step" ⟨0, (state 0).arr .bool⟩ && b.claims.length == 5
+      saved "step" ⟨0, (state 0).arr .bool⟩
 
 example : inspect .hol = .ok true ∧ inspect .isabelle = .ok true :=
   ⟨by lem_rfl, by lem_rfl⟩
@@ -132,7 +134,7 @@ private def sources {ss} (_ : Shallow.Parsed ss) := ss
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   let run := fun a b =>
-    let ss := (sources files).map fun (n,s) => (n, s.replace a b)
+    let ss := (sources files ++ [("consumer.lem", client)]).map fun (n,s) => (n, s.replace a b)
     (linkSources t ss).toOption.map fun d => d.development.claims.map (·.run)
   run "a = b" "a = b" == some [true,false,false,true,true] &&
     run "a = b" "true" == some [true,false,true,true,true] &&
