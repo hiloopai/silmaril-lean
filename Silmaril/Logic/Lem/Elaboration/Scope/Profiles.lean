@@ -182,14 +182,14 @@ instance (xs : List (Arg p)) (q : Profile) : Decidable (Arg.Fits xs q) :=
 
 def expand (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params) : p.Ty :=
   e.body.subst (fun i => Template.arguments (types xs) (i.cast ok.types.symm))
-    (fun i => (lengths xs).get (i.cast ok.lengths.symm))
+    (fun i => Template.lengthArgs (lengths xs) (i.cast ok.lengths.symm))
 
 theorem expand_erase (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
     (ν : Sizes p.lengths.length) :
     (expand e xs ok).erase ν =
       (e.body.erase (fun i => ((lengths xs).get (i.cast ok.lengths.symm)).eval ν)).subst
         (fun i => ((types xs).get (i.cast ok.types.symm)).erase ν) :=
-  by rw [expand, Template.arguments_eq, Numeric.Ty.erase_subst]
+  by rw [expand, Template.arguments_eq, Template.lengthArgs_eq, Numeric.Ty.erase_subst]
 
 end Arg
 

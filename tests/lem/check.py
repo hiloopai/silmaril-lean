@@ -81,6 +81,69 @@ def type_errors(src, work):
     return files
 
 
+def compare_lexer(work, exe):
+    # Raw Unicode, byte escapes and a splice inside a multibyte encoding.
+    splice = '"λ\\xC3\\\n \t\\169" x\ny'
+    good = [
+        "", " (*α (*😀\n*) ß*)\t", "x y  z\tw\nu(*λ*)v",
+        "''n 'a name_2' \\\\λ \\\\😀 `λ😀`", "#0 #1",
+        'x(*λ*)#0 "源.lem" notes\ny #9\nz', '# 7 "incomplete\nx',
+        "0x 0o8 0b2 0Xff 0O17 0B011 001 123456789012345678901234567890",
+        '"é😀" "\\195\\169" "\\xF0\\159\\x98\\128"', '"α\nβ"', splice,
+        "#'\\999'", " ".join(f"#'\\x{n:02x}'" for n in range(256)),
+    ]
+    bad = [
+        "λ", "#'λ'", "x(*😀(*α*)", "`λ\t`", "x\r\ny",
+        '# 4611686018427387904 "x"\nx', '"λ\\q"', '"😀', '"\\\nx"',
+        '"\\256"', '"\\xC3λ"', '"\\xF0\\x9F"', '"\\xC0\\x80"',
+    ]
+    # Boundaries of UTF-8 lengths, the surrogate range and the scalar ceiling.
+    for digits in ("e0a080", "ed9fbf", "efbfbf", "f0908080", "f48fbfbf",
+                   "e08080", "eda080", "f08fbfbf", "f4908080", "f888808080"):
+        payload = bytes.fromhex(digits)
+        try:
+            payload.decode("utf-8")
+            group = good
+        except UnicodeDecodeError:
+            group = bad
+        group.append('"' + "".join(f"\\x{n:02x}" for n in payload) + '"')
+    for n in range(256):
+        (good if n < 128 else bad).append(f'"\\x{n:02x}"')
+    paths = []
+    for i, text in enumerate(good + bad):
+        path = work / f"lex-{i}.lem"
+        path.write_bytes(text.encode("utf-8"))
+        paths.append(path)
+    lean = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+               "--run", HERE / "Compare.lean", "--lex", *paths).splitlines()
+    ocaml = run(exe, "--lex", *paths).splitlines()
+    for i, (text, left, right) in enumerate(zip(good + bad, lean, ocaml, strict=True)):
+        ours, theirs = json.loads(left), json.loads(right)
+        if (ours is not None) != (i < len(good)):
+            raise SystemExit(f"unexpected lexer result for {text!r}")
+        # Predict OCaml's lexbuf positions. Its string subrule leaves the
+        # start on the final quote and calls new_line *after* the indentation.
+        for t in ours or []:
+            span = t["span"]
+            if text == splice:
+                for p in span.values():
+                    if p["line"] == 2:
+                        p["column"] -= 2
+            if isinstance(t["kind"], dict) and "str" in t["kind"].get("literal", {}).get("value", {}):
+                # These probes have no internal quotes or directives.
+                end = span["stop"]
+                raw = text.encode("utf-8")
+                start = raw.rindex(b'"', 0, end["offset"] - 1)
+                expected = dict(file="", offset=start, line=raw[:start].count(b"\n") + 1,
+                                column=start - raw.rfind(b"\n", 0, start))
+                if span["start"] != expected:
+                    raise SystemExit(f"misplaced string opening in {text!r}")
+                span["start"] = dict(end, offset=end["offset"] - 1, column=end["column"] - 1)
+        if ours != theirs:
+            raise SystemExit(f"token or position mismatch for {text!r}")
+    print(f"Lexer probes: {len(good)} token streams, {len(bad)} rejections")
+
+
 def check(work, remote):
     src = checkout(work, remote)
     paths = run("git", "ls-files", "*.lem", cwd=src).decode().splitlines()
@@ -99,6 +162,7 @@ def check(work, remote):
         samples.append(p)
     results = dict(zip(samples + inputs, map(json.loads, rows[1:]), strict=True))
     exe = src / "src/reference.native"
+    compare_lexer(work, exe)
     corpus = [(src / p, results[src / p]) for p in paths if p not in REJECTED]
     count, hits = compare(exe, corpus, True)
     compare(exe, [(src / p, results[src / p]) for p in sorted(REJECTED)], False)

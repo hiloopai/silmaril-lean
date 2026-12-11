@@ -42,7 +42,7 @@ abbrev nullary : Scheme := ⟨1, Ty.named Structural.Maybe.head Datatype.Adapter
 abbrev unary : Scheme := ⟨1, .arr (.param 0) (Ty.named Structural.Maybe.head Datatype.Adapter.anchor Ty.param)⟩
 
 /-- The singleton substitution produced when generalizing the unannotated alias. -/
-def σ (i : Fin 1) := Inference.Pattern.quantify [0] (0 + i.val)
+def σ : Fin 1 → Ty 1 := unaryArgs fun i => Inference.Pattern.quantify [0] (0 + i.val)
 abbrev inst (s : Ty 1) : Scheme := ⟨1, s.subst σ⟩
 
 def noneRef := (value? (linked t on).development ["Transform", "None"] (inst nullary.body)).get

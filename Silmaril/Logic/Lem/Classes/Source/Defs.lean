@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Passing.Defs
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 
 /-! # Located Lem class declarations and constrained signatures
 
@@ -75,6 +76,7 @@ structure SignatureIn (ns : Namespace) (lookup : Lookup) (s : Surface.Scheme) wh
   needs : List (Requirement sig.params.length)
   classes : Constraints lookup sig.params (predicates s) needs
   valid : Qualified.Valid ⟨sig.scheme, needs⟩
+  shape : Option {k : Elaboration.Shape.Scheme sig.scheme // Elaboration.Shape.TypeOf ns sig.params s.body.val k.val}
 
 def SignatureIn.qualified {ns lookup s} (v : SignatureIn ns lookup s) : Qualified := ⟨v.sig.scheme, v.needs⟩
 
@@ -82,7 +84,8 @@ def signatureIn (ns : Namespace) (lookup : Lookup) (fuel : Nat) (s : Surface.Sch
     Check (SignatureIn ns lookup s) := do
   let ⟨sig, hs⟩ ← Elaboration.signatureIn ns fuel (withoutClasses s)
   let ⟨qs, hq⟩ ← constraints lookup sig.params (predicates s)
-  if h : Qualified.Valid ⟨sig.scheme, qs⟩ then return ⟨sig, hs, qs, hq, h⟩
+  if h : Qualified.Valid ⟨sig.scheme, qs⟩ then
+    return ⟨sig, hs, qs, hq, h, Elaboration.Shape.specification (s := withoutClasses s) fuel hs⟩
   else reject s.body.span "duplicate constraint or explicit use of an inline class"
 
 inductive Methods : List Surface.ValueDef → List (String × Surface.Expr) → Prop where

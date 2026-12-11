@@ -103,12 +103,16 @@ def domains (R : Resolver M n) : (ps : List Surface.Pattern) → Option (Ty n) �
 def params (p : Surface.Pattern) (ps : List Surface.Pattern) : Surface.Pattern :=
   if ps.isEmpty then p else ⟨p.span, .tuple (p :: ps)⟩
 
-def resultType (R : Resolver M n) (go : Lower F n) (l : Locals n) (a : Ty n)
+def resultTypeWith (R : Resolver M n) (go : Surface.Pattern → Lower F n) (l : Locals n) (a : Ty n)
     (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) : Result (Ty n) := do
   if let some r := hint then return r
   let (src, rhs) :: _ := rows | reject span "expected a nonempty match"
   let ⟨p, _⟩ ← R.resolve l src a
-  return (← go (p.scope l) rhs none).1
+  return (← go src (p.scope l) rhs none).1
+
+def resultType (R : Resolver M n) (go : Lower F n) (l : Locals n) (a : Ty n)
+    (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) : Result (Ty n) :=
+  resultTypeWith R (fun _ => go) l a rows span hint
 
 def matchInput (R : Resolver M n) (go : Lower F n) (l : Locals n)
     (u : Typed F l) (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) :

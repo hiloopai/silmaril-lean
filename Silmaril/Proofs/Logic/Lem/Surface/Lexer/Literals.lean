@@ -157,29 +157,6 @@ private theorem body_spec (start p : Position) (raw : String) (bytes : ByteArray
       (Literal.stringBytes (String.singleton c)) (by simp) (by simp [String.toList_push])
       (by simp +zetaDelta [plain_bytes, Literal.stringBytes]) (fun _ hd => .plain hq he hd)
 
-private def StringResult (a : Nat) (p : Position) (cs : List Char) :
-    Except Diagnostic (Literal × Position × List Char) → Prop
-  | .ok (s,q,rest) => ∃ raw text xs, s = .str raw text ∧ cs = (xs ++ ['"']) ++ rest ∧
-      q.offset = p.offset + byteSize (xs ++ ['"']) ∧ StringBody xs raw.toList (Literal.stringBytes text)
-  | .error d => InRange a (p.offset + byteSize cs) d
-
-private theorem string_spec (start p : Position) (n : Nat) (cs : List Char)
-    (hs : start.offset < p.offset) (hn : cs.length ≤ n) :
-    StringResult start.offset p cs (stringLit start p n cs) := by
-  have h := body_spec start p "" .empty n cs hs hn
-  unfold stringLit
-  cases he : stringBody start p "" .empty n cs <;> rw [he] at h
-  · exact h
-  · rename_i v
-    obtain ⟨⟨raw, bytes⟩, q, rest⟩ := v
-    obtain ⟨xs, ys, bs, rfl, hq, hd, ht, hb⟩ := h
-    simp only [bind, Except.bind, String.fromUTF8?]
-    by_cases hv : bytes.IsValidUTF8 <;> simp only [hv, ↓reduceDIte]
-    · refine ⟨_, _, _, rfl, rfl, hq, ?_⟩
-      change StringBody xs raw.toList bytes.data.toList
-      simpa [ht, hb] using hd
-    · simp [StringResult, InRange, hq]; omega
-
 private theorem escape_complete {e n} (h : EscapeCode e n) (rest : List Char) :
     escape (e ++ rest) = some (n,e.length) := by
   cases h <;> try rfl
@@ -203,41 +180,44 @@ private theorem escape_not_lf {e n} (h : EscapeCode e n) (rest : List Char) :
   apply ByteArray.ext
   simp
 
--- Conversely, one more step than the body length suffices, even when
--- every step consumes only one character. The extra step reads the quote.
-private theorem body_complete {xs ys bs} (hd : StringBody xs ys bs)
-    (start p : Position) (raw : String) (buf : ByteArray) (k : Nat) (hk : xs.length < k) :
-    stringBody start p raw buf k (xs ++ ['"']) =
-      .ok ((raw ++ String.ofList ys, buf ++ bs.toByteArray), advanceBy p (xs ++ ['"']), []) := by
+-- A physical body prefix consumes at most one step per scalar. The
+-- boundary prevents a trailing splice from swallowing more indentation.
+private theorem body_prefix {xs ys bs} (hd : StringBody xs ys bs)
+    (rest : List Char) (hr : rest.head?.any ws = false)
+    (start p : Position) (raw : String) (buf : ByteArray) (k : Nat) (hk : xs.length ≤ k) :
+    ∃ j, k ≤ xs.length + j ∧ stringBody start p raw buf k (xs ++ rest) =
+      stringBody start (advanceBy p xs) (raw ++ String.ofList ys) (buf ++ bs.toByteArray) j rest := by
   induction hd generalizing p raw buf k with
-  | nil =>
-    cases k with
-    | zero => omega
-    | succ => simp [stringBody, advanceBy]
+  | nil => exact ⟨k, by simp, by simp [advanceBy]⟩
   | @plain c xs ys bs hq he _ ih =>
     cases k with
-    | zero => omega
+    | zero => simp at hk
     | succ k =>
       simp only [List.cons_append]
-      rw [stringBody, plain_bytes, ih _ _ _ _ (by simp at hk; omega)]
-      · simp [← String.toList_inj, Literal.stringBytes, advanceBy, ByteArray.append_assoc]
+      obtain ⟨j, hj, heq⟩ := ih (advance p c) (raw.push c) (buf ++ (String.singleton c).toUTF8) k (by simp at hk; omega)
+      refine ⟨j, by simp; omega, ?_⟩
+      rw [stringBody, plain_bytes, heq]
+      · congr 1 <;> simp [← String.toList_inj, Literal.stringBytes, ByteArray.append_assoc]
       · exact hq
       · exact he
   | @escape e n xs ys bs he hn _ ih =>
     cases k with
-    | zero => omega
+    | zero => simp at hk
     | succ k =>
       simp only [List.cons_append, List.append_assoc]
+      obtain ⟨j, hj, heq⟩ := ih (advanceBy p ('\\' :: e)) (raw.push '\\' ++ String.ofList e)
+        (buf.push n.toUInt8) k (by simp at hk; omega)
+      refine ⟨j, by simp; omega, ?_⟩
       rw [stringBody]
       · simp only [escape_complete he, show ¬ n > 255 by omega, ↓reduceIte,
           List.take_left, List.drop_left]
-        rw [ih _ _ _ _ (by simp at hk; omega)]
-        simp [← String.toList_inj, ByteArray.ext_iff, advanceBy]
+        rw [heq]
+        congr 1 <;> simp [← String.toList_inj, ByteArray.ext_iff, advanceBy]
       · intro c tail hh
         exact escape_not_lf he _ (by rw [hh]; rfl)
   | @splice indent xs ys bs hne hw hend _ ih =>
     cases k with
-    | zero => omega
+    | zero => simp at hk
     | succ k =>
       cases indent with
       | nil => contradiction
@@ -245,19 +225,34 @@ private theorem body_complete {xs ys bs} (hd : StringBody xs ys bs)
         change (c :: cs).all ws = true at hw
         simp only [List.all_cons, Bool.and_eq_true] at hw
         simp only [List.cons_append, List.append_assoc]
+        obtain ⟨j, hj, heq⟩ := ih (advanceBy p ('\\' :: '\n' :: c :: cs)) raw buf k (by simp at hk; omega)
+        refine ⟨j, by simp; omega, ?_⟩
         rw [stringBody]
-        have hz : (xs ++ ['"']).takeWhile ws = [] ∧
-            (xs ++ ['"']).dropWhile ws = xs ++ ['"'] := by
+        have hz : (xs ++ rest).takeWhile ws = [] ∧
+            (xs ++ rest).dropWhile ws = xs ++ rest := by
           cases xs with
-          | nil => exact ⟨rfl, rfl⟩
+          | nil => cases rest with
+            | nil => exact ⟨rfl, rfl⟩
+            | cons x xs => change ws x = false at hr; simp [hr]
           | cons x xs =>
             change ws x = false at hend
             simp [hend]
         have hs := List.all_eq_true.mp hw.2
         simp only [hw.1, ↓reduceIte, List.takeWhile_append_of_pos hs,
           List.dropWhile_append_of_pos hs, hz.1, hz.2, List.append_nil]
-        rw [ih _ _ _ _ (by simp at hk; omega)]
+        rw [heq]
         simp [advanceBy]
+
+-- Conversely, one more step than the body length suffices, even when
+-- every step consumes only one character. The extra step reads the quote.
+private theorem body_complete {xs ys bs} (hd : StringBody xs ys bs)
+    (start p : Position) (raw : String) (buf : ByteArray) (k : Nat) (hk : xs.length < k) (rest : List Char := []) :
+    stringBody start p raw buf k (xs ++ '"' :: rest) =
+      .ok ((raw ++ String.ofList ys, buf ++ bs.toByteArray), advanceBy p (xs ++ ['"']), rest) := by
+  obtain ⟨j, hj, he⟩ := body_prefix hd ('"' :: rest) rfl start p raw buf k (by omega)
+  cases j with
+  | zero => omega
+  | succ => simp [he, stringBody, advanceBy]
 
 theorem readStringBytes?_iff {body bytes} :
     readStringBytes? body = some bytes ↔ ∃ raw, StringBody body.toList raw bytes.data.toList := by

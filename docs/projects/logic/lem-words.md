@@ -202,7 +202,7 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 
 The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
 and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
-prove equations for the two accumulators and all nine public operations
+prove equations for the three recursive helpers and all twelve public operations
 in `Bodies.Operation`. They reduce the generated list helpers to native
 folds, last elements and prefix operations. The resize equation covers
 every optional width and raw sequence. Both provers also check signed
@@ -211,6 +211,11 @@ at every bit. For output bit `j` within the result width, both read input
 bit `lo + j`, with one additional guard in HOL4, `lo + j ≤ hi`. For
 bits 1 through 0 of an all-ones byte with an eight-bit result,
 `narrow_field` gives 3 in HOL4 and 255 in Isabelle.
+
+The `logical_sequence`, `shift_sequence` and `left_sequence` laws give
+the sign and low bits of each shift after trimming. Both provers check
+`logical_difference` on a four-bit word with all bits set. A logical
+right shift by two gives 7 in Word and 3 in Machine_word.
 
 The two `update_bit` laws describe the native insertion and splice.
 Writing an all-ones byte to positions 0 through 1 of a zero byte gives
@@ -247,7 +252,11 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
 eleven complete files including all 535 declarations of Word and all
 1,492 of Machine_word. It checks the names, literal Size instances and
-representations of all 312 sizes. The first slice narrows the ordinary
+representations of all 312 sizes. For each size and target it links a
+client using the original `Size` instance, `size_itself`,
+`wordFromBitlist`, `word_length` and `lsb`. It checks the result of
+both length queries and the low bit. Each client uses its own Standard
+development. The first larger slice narrows the ordinary
 imports to Bool, Maybe and Num, keeps one index (`ty8`), and links
 original declarations with three clients through `Standard.linkFiles`.
 Both word carriers are present. The test recovers the byte 255 from
@@ -325,21 +334,47 @@ the release bindings with `lem_files%`. The pinned replay checks the
 literal bytes in the original files. `Operation.declared_eq` checks
 each operation's source signature. The proof uses a specialized import
 context with explicit scalar and Boolean methods, the Numeral selector
-and actual datatype operators. Seventeen List bindings are compiled at
+and actual datatype operators. Eighteen List bindings are compiled at
 the required Boolean instance. `Site.check` checks their nonrecursive
 right-hand sides, including the `splitAt` wrapper. `Loop.valid` obtains
 equations of the recursive bodies from the spine compiler's descent
-proof. List induction covers the switch to tail recursion in
+proof for eight List helpers. The ninth uses the successor clauses below. List induction covers the switch to tail recursion in
 `count_map` at 5000. `Site.publish_eq` identifies the cached evaluation
 with an ordinary definition extension.
 
 [Operation.meaning](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
-gives equality of whole functions for these five operations and the four
-signed conversions below. For any HOL4 model or Isabelle/HOL
+gives equality of whole functions for these five operations, the
+three functions using sign or zero padding and the four signed
+conversions below. For any HOL4 model or Isabelle/HOL
 table whose reduct agrees with the translated imports, `hol4_iff` and
 `isabelle_iff` characterize satisfaction of the translated defining
 equation by the new symbol having the reference meaning. They leave
 the new symbol unconstrained in the hypotheses.
+
+### Reading a fixed number of bits and shifting
+
+[`PaddingLaws`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/PaddingLaws.lean)
+proves `toList_eq`, `shl_eq` and `shr_eq` on raw allocated sequences.
+`boolListFrombitSeq` reads its explicit count irrespective of the
+length stored in the sequence. For example, a zero-length sequence
+with negative sign and prefix `[false]` yields `[false,true,true]`
+at count three. `toList_length` recovers the requested count.
+`list_roundtrip` reads any nonempty list back at its original length,
+including redundant sign bits.
+`toList_machine` gives the machine bit list after cleaning and reversal.
+`shl_machine_iff` and `shr_machine_iff` give the exact machine
+agreement conditions below for the **compiled** shifts.
+
+`replicate_fixed` runs the original Boolean instance of
+[`List.replicate`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L593)
+on a decreasing count. Its zero and successor clauses and the
+[List uniqueness theorem](../../../Silmaril/Logic/Lem/Library/Lists/Equations/Thms.lean)
+give `replicate_iff`. `withReplicate_install` identifies the
+publication of this implementation with a certified batch.
+`pad_fixed` verifies a closed Core fold for the original
+`boolListFrombitSeqAux` binding. Its base case evaluates the checked
+clause on the empty prefix. `pad_iff` proves that the unique solution
+takes the requested bits and pads any deficit with copies of the sign.
 
 ### Signed integers in both directions
 
@@ -388,7 +423,7 @@ equality. Only division by two and nonnegative inputs to
 `naturalFromInteger` occur on the selected paths.
 
 [`Recurrence`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Recurrence.lean)
-also translates the two **recursive equations**, applying the compiled
+also translates the three **recursive equations**, applying the compiled
 right-hand side to a fresh symbol. `Recurrence.isabelle_iff` fixes the
 old table. `Recurrence.hol4_iff` assumes the standard type interpretation
 and a linking of symbols to an arbitrary extension of the old runtime.
@@ -413,7 +448,7 @@ signature and binding, their typing and lowering derivations and the
 all-input meaning. `Recurrence.replayed` recovers the original recursive
 binding, its lowering derivation with the recursive name in scope, and
 the unique solution. The release test runs the comparisons on all
-eleven Word terms and seventeen List dependencies. It also typechecks
+fifteen Word terms and eighteen List dependencies. It also typechecks
 `let bitSeqNot x = x` and verifies that this change fails replay.
 Checking the release hashes and running the comparison on those files
 are executable tests. The quoted bindings and the replay implications
@@ -436,7 +471,7 @@ table over the given imports. `Recurrence.hol4_candidate` works at a
 supplied named link if its names are injective and the type library is
 separated. It constructs a model for every candidate. The examples
 reject identity as complement and an empty writer as the digit
-recurrence. The comparison concerns satisfaction of these eleven
+recurrence. The comparison concerns satisfaction of these fifteen
 equations under the indicated imports. It does not identify arbitrary
 Standard runs, whole target institutions, or pre-existing symbols
 by their printer names.
@@ -448,13 +483,13 @@ definitions independently of the linker. They do not replace source
 definitions. The following Lean theorems cover the content of the five
 conversion lemmas in Word.
 
-| Source lemma | Lean result |
-|---|---|
-| `boolListFrombitSeq_len` | `length_boolList` |
-| `bitSeqFromBoolList_nothing` | `fromBoolList_none` |
-| `boolListFromInteger_inverse_1` | `integer_infinite` |
-| `boolListFromInteger_inverse_2` | `infinite_integer` |
-| `integerFromBitSeq_inv` | `fromInteger_unbounded` |
+| Source lemma | Reference result in `BitSeq` | Compiled result in `Bodies` |
+|---|---|---|
+| `boolListFrombitSeq_len` | `length_boolList` | `toList_length` |
+| `bitSeqFromBoolList_nothing` | `fromBoolList_none` | `from_nothing` |
+| `boolListFromInteger_inverse_1` | `integer_infinite` | `read_write_bits` |
+| `boolListFromInteger_inverse_2` | `infinite_integer` | `write_read_bits` |
+| `integerFromBitSeq_inv` | `fromInteger_unbounded` | `read_write_unbounded` |
 
 `clean_twice`, `clean_test` and `clean_value` prove that normalization is
 idempotent and preserves bit tests and the integer. `integer_eq` interprets

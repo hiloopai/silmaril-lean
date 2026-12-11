@@ -65,6 +65,8 @@ val both : forall 'a. Tag 'a => 'a -> 'a -> bool
 let both x y = tag x
 val other : forall 'a. Tag 'a => 'a -> list 'a -> bool
 let other x y = tag x
+val boxed : forall 'a. Tag 'a => (bool * 'a) -> bool
+let boxed (decision, x) = tag x
 "
 
 private def tagUses := "
@@ -77,12 +79,17 @@ assert r : tag [(true,(true,true))]
 assert a : right (false,(true,true,true))
 assert b : right (false,(true,(true,true)))
 assert c : both (true,true,true) (false,true,false)
+assert direct : other (true,true,true) [(true,true,true)]
+assert indirect : other (true,(true,true)) [(true,(true,true))]
+assert pair : boxed (true,(true,true))
+assert more : boxed (true,(true,true,true))
 "
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (mixedRun t (tags ++ tagUses)).toOption == some [true,false,true,false,true,false,true] &&
+  (mixedRun t (tags ++ tagUses)).toOption == some [true,false,true,false,true,false,true,true,false,false,true] &&
   !(mixedRun t (pairTag ++ "assert bad : tag (true,true,true)")).isOk &&
   !(mixedRun t (tags ++ "let x = (true,true,true) assert bad : tag x")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : boxed (true,true,true)")).isOk &&
   !(mixedRun t (tags ++ "assert bad : both (true,true,true) (true,(true,true))")).isOk &&
   !(mixedRun t (tags ++ "assert bad : other (true,true,true) [(true,(true,true))]")).isOk &&
   !(mixedRun t (tags ++ "assert bad : tag [(true,true,true);(true,(true,true))]")).isOk
@@ -113,8 +120,10 @@ let inline via f = f
 let indirect = via (<)
 assert partial : indirect false true
 let tripleLess (x1, x2, x3) (y1, y2, y3) = (x1, (x2, x3)) < (y1, (y2, y3))
-assert last : tripleLess (true, (true, false)) (true, (true, true))
-assert tie : tripleLess (true, (true, false)) (true, (true, false))
+assert last : tripleLess (true, true, false) (true, true, true)
+assert tie : tripleLess (true, true, false) (true, true, false)
+let tripleGreater x y = tripleLess y x
+assert swapped : tripleGreater (true, true, true) (true, true, false)
 "
 
 private def inactive := "
@@ -135,13 +144,15 @@ assert second : both false
 "
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false] &&
+  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false, true] &&
+  !(mixedRun t (pairs ++ "assert bad : tripleGreater (true, (true, true)) (true, (true, false))")).isOk &&
   (mixedRun t twins).toOption == some [false, true] &&
   (mixedRun t inactive).isOk &&
   !(mixedRun t (inactive ++ "assert no : hidden true")).isOk &&
   !(mixedRun t (inactive ++ "class (D 'a) val active : 'a -> bool end
       instance (D bool) let active x = hidden x end")).isOk
 
+#guard !(mixedRun .hol (pairs ++ "assert bad : tripleLess (true, (true, false)) (true, (true, true))")).isOk
 #guard !(mixedRun .hol (twins.replace "R 'x, L 'x =>" "L 'x =>")).isOk
 #guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
 #guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk

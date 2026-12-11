@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
 import Silmaril.Logic.Lem.Pattern.Linker.ImportTests
+import Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
 import Silmaril.Logic.Lem.Pattern.Linker.TupleTests
 import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Tests
 meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs

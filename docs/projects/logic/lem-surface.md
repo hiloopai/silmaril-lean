@@ -25,7 +25,7 @@ Comments and optional separators remain in the source text. Grouping parentheses
 have nodes. Infix names in prefix position lose their surrounding punctuation
 in the name value.
 
-The optional [file theorem header](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean)
+The optional [file theorem header](../../../Silmaril/Logic/Lem/Surface/Parser/Source/Thms.lean)
 characterizes success and rejection for the [whole grammar](#mixed-files-and-whole-source-equivalence).
 It covers every declaration constructor at every module depth.
 
@@ -133,6 +133,84 @@ upstream. The input is a Lean UTF-8 string. Fixity and line directive numbers
 use the nonnegative range of a 64-bit OCaml int. The implementation uses
 structural recursion with input-derived bounds.
 
+A separate token replay checks 146 streams and 146 rejections. It
+includes all 256 hexadecimal character codes, all single-byte string
+escapes, Unicode boundary cases, nested comments, gaps, directives,
+escaped identifiers and quoted backend names. It checks payloads,
+byte offsets, logical positions and EOF. For string tokens, OCaml's
+subsidiary rule leaves the lexbuf start on the **closing quote**.
+Also, OCaml calls `Lexing.new_line` **after** splice indentation.
+Lean includes both quotes and counts the indentation in the new line's
+byte column. The replay checks Lean's opening quote and accounts for
+these two differences explicitly. It compares lexical rejection without
+equating OCaml exception text or positions to Lean diagnostics.
+
+### Character grammar
+
+The [character grammar](../../../Silmaril/Logic/Lem/Surface/Lexer/Grammar/Defs.lean)
+specifies the physical text, lookahead, payload and locations independently
+of the scanning loop. It shares the keyword and infix-word classifier
+`word`, the character and string relations, Lean's UTF-8 predicate and
+the existing token types.
+
+- `Run.longest` proves maximality against any other prefix in the same
+  character class. `NumberSyntax` assigns a positional value to the
+  maximal decimal, binary, octal or hexadecimal digits. A base marker
+  counts only with a valid first digit. Thus `0x` splits into `0` and
+  `x`. `Atom` distinguishes two-character punctuation from operator
+  runs, prime-prefixed variables, bits, characters and identifiers.
+  Escaped identifiers interpret **each UTF-8 byte as Latin-1**.
+  Backtick names retain the original Unicode text.
+- `Balance` parses nested comment delimiters up to the first return
+  to zero. `Directive` requires a decimal line number and a terminating
+  LF with no intervening CR. A complete quoted name changes the
+  logical file. A directive resets the gap to adjacent, even after a
+  comment. One space following adjacency gives the single-space gap.
+  A second space, tab, LF or comment gives the other gap.
+- `after` counts LF characters and bytes since the last LF. It composes
+  across concatenation. A directive overrides the logical line and
+  column but still advances the byte offset through the LF.
+- `Fault` and `BrokenBody` specify the first failed lexical form and
+  the diagnostic's exact message and range. Cases include unclosed
+  comments, backend names and strings, oversized directives, invalid
+  escapes, escapes above 255, invalid decoded UTF-8 and invalid tokens.
+
+In the [theorem header](../../../Silmaril/Logic/Lem/Surface/Lexer/Grammar/Thms.lean),
+`ScanSyntax.total` and `ScanSyntax.unique` give exactly one result for
+every character list, starting position and gap. `tokenize_iff`
+identifies that result with the public lexer, including on empty or
+malformed input. The proof works for any scanner budget at least the
+remaining scalar count. A string body of length `n` needs at most
+`n + 1` steps through its closing quote. These are recursive budgets.
+They impose no external size limit and give no bound on total runtime.
+
+The [file theorem header](../../../Silmaril/Logic/Lem/Surface/Parser/Source/Thms.lean)
+combines this result with the declaration grammar. For example, an
+unmatched opening comment determines the exact file diagnostic, even
+with arbitrarily many nested delimiters.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Source.Thms
+
+open Silmaril.Logic.Lem.Surface Lexer
+
+example {fn src file decl} (h : parseFileNamed fn src = .ok file) (hm : decl ∈ file.decls) :
+    ∃ xs : List Char, xs ≠ [] ∧
+      src.toByteArray.extract decl.span.start.offset decl.span.stop.offset = (String.ofList xs).toByteArray := by
+  obtain ⟨xs, hs, hn⟩ := parseFileNamed_decl_slice h hm
+  exact ⟨xs, hn, hs.extract⟩
+
+example (fn : String) {xs n} (h : Balance [] 1 xs (n+1)) :
+    let p : Position := {file := fn}
+    let cs := '(' :: '*' :: xs
+    parseFileNamed fn (String.ofList cs) =
+      .error ⟨⟨p, after p cs⟩, "unterminated comment"⟩ := by
+  apply parseFileNamed_lex_error
+  rw [String.toList_ofList]
+  exact .fault (.comment h)
+```
+
 ### Physical token ranges
 
 The [lexer theorems](../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean)
@@ -163,14 +241,17 @@ example {filename source ts t op} (h : tokenize filename source = .ok ts)
   exact hx.extract
 ```
 
-The [source relations](../../../Silmaril/Logic/Lem/Surface/Lexer/Source/Defs.lean)
-also give identifier spellings, variable syntax, numeric spelling and decimal
-value. They check delimiters for skipped comments and directives. They do
-not specify longest match, nondecimal numeral values, logical line
-and column numbers or the choice of diagnostic. The token stream theorem
-is one-way. The [file grammar](#mixed-files-and-whole-source-equivalence)
-below has sufficient parser budgets. Equivalence with the external
-lexer and parser remains open.
+The stronger judgment projects to this partition via `ScanSyntax.stream`.
+`ScanSyntax.lexeme` recovers a token's actual prefix, spelling, suffix
+and exact lexical production. `ScanSyntax.error_slice` locates a
+nonempty diagnostic slice on a lexical failure. `Slice.unique` and
+`Slice.extract` identify the exact bytes. For character access,
+`Slice.scalars` supplies indices into `source.toList` and proves that
+encoding the corresponding prefixes gives the byte offsets.
+`byteSize_bounds` gives one to four bytes per scalar. Using the offsets
+directly as character indices can select the wrong text or exceed the
+list length. Raw input is a Lean string, so arbitrary ill-formed UTF-8
+source buffers are outside the theorem.
 
 ### String and character bytes
 
@@ -697,6 +778,18 @@ semicolon. Recursive clauses have a name, at least one parameter and
 an optional result type. Every clause except the last stops before
 `and`. Bodies admit all the expression productions.
 
+The [source theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Source/Thms.lean)
+start with arbitrary filename, source text and candidate file.
+`parseFileNamed_source_iff` equates success with matching filename and
+source, a nonempty declaration list, and a `ScanSyntax` derivation of
+tokens admitting that exact tree through EOF. Neither a lexing nor
+a parsing premise appears in the grammar. `parseFileNamed_rejected_iff`
+distinguishes lexical failure from a valid stream with no complete
+nonempty derivation. `parseFileNamed_lex_error` propagates the exact
+lexical diagnostic. `Parser.Covers.slice` applies to every covered
+token interval. `parseFileNamed_decl_slice` specializes it to top-level
+declarations, excluding optional trailing separators.
+
 The [file theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean)
 cover every declaration constructor.
 
@@ -758,19 +851,18 @@ example {fn src ts xs ys} (hl : Lexer.tokenize fn src = .ok ts)
   exact congrArg File.decls (Except.ok.inj eq)
 ```
 
-The [identity function example][module-test] computes the lexer for
-`let f x = x` and derives the entire located AST without evaluating
-the parser. `Series.program_ordered` gives source order for every
+The [identity function example][module-test] derives every token and
+the located AST of `let f x = x` without evaluating either scanner or
+parser. `Series.program_ordered` gives source order for every
 grammatical block in a lexed file. The earlier `file_program` and
 `parseFileNamed_program_iff` still accept a proof of the directive-free
 `ProgramDecl` restriction. `parseFileNamed_modules_iff` retains the
 original module-only judgment and symbol filter.
 
-The equivalence is with the Lean grammar, including its precedence,
-name and stopping rules. The whole-source statement uses the actual
-lexer. It does not assert that the one-way stream invariants characterize
-every lexical choice. Agreement with the independent OCaml parser is
-measured by the differential suite above.
+The equivalence uses the Lean grammars, including their classification
+tables, precedence and stopping rules. Formal equivalence with the
+OCaml lexer, parser conflict decisions and UTF-8 validator remains open.
+The differential suite measures agreement on the inputs above.
 
 ## Handoff to linking and elaboration
 

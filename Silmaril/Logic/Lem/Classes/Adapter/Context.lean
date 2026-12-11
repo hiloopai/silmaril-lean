@@ -15,6 +15,7 @@ or shadowing. Factories are ordered by registration, newest first. -/
 structure Context where
   methods : List (Key × (Σ c : Class, c.Field)) := []
   qualified : List (Key × Qualified) := []
+  inferred : List (Key × Elaboration.Shape.Binding) := []
   factories : List (Key × Profile) := []
   inactive : List (Key × (Σ c : Class, c.Field)) := []
   erased : List Class := []

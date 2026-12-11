@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
-public import Silmaril.Logic.Lem.Classes.Adapter.Grouped
+public import Silmaril.Logic.Lem.Classes.Adapter.Keys
 public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 
 /-! # Type classes in the standard Lem file linker -/
@@ -31,7 +31,7 @@ def retranslate (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl) (f
     match hs : info.original s (s.key (primary s x)) with
     | none => reject d.span "missing original qualified binding"
     | some (ps, q) => do
-      let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel
+      let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel (some (s.key (primary s x)))
       have eq : q = out.1 := by
         obtain ⟨_, _, _, _, _, _, ha, _⟩ := ho
         exact ha.1
@@ -59,25 +59,42 @@ inductive ApplicationRule :
     (f : Frame) → Namespace → (ps ls : List String) → (Γ : Core.Ctx ps.length ls.length) →
     Surface.ExprNode → (a : Core.Ty ps.length) → Core.Term f.frag Γ a → List (Elaboration.Premise f.frag ps) → Prop where
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
-      {ns ps ls Γ f x a t cs} :
-      Application w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ (.app f x) t cs →
+      {ns ps ls Γ δ f x a key t cs} :
+      KeyedApplication w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ
+        (Inputs w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ) δ (.app f x) key t cs →
       ApplicationRule w.frame ns ps ls Γ (.app f x) a t cs
+
+/-- Preserve the definition note used by qualification clients. The
+extra note carries grouping only when the source justifies it. -/
+def record {policy : Rules} (v : World) (hr : v.rules = some policy)
+    (m : NoteMap Note policy.Note) (n : Note) (extra : Option Note) : World :=
+  let u := v.prepend (v.noteOf hr (m.put n))
+  match extra with
+  | none => u
+  | some e => u.prepend (v.noteOf hr (m.put e))
+
+def recording {policy : Rules} (v : World) (hr : v.rules = some policy)
+    (m : NoteMap Note policy.Note) (n : Note) : (extra : Option Note) → Extension v (record v hr m n extra)
+  | none => .note v _
+  | some _ => (Extension.note v _).comp (.note _ _)
 
 /-- The typed log must grow by the very note whose publication and
 definition(s) have been justified in the preceding scope. -/
 inductive DeclarationRule (t : Surface.Target) :
     Frame → Scope → Surface.Decl → Publication → Frame → Prop where
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
-      {s d p v note} (f : Extension w v) :
+      {s d p v note} (f : Extension w v)
+      {extra : Option {e // InferredNote (inventory ((w.notesFor hr).filterMap m.get?) s.visible) s d note e}} :
       Installs t w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note →
-      DeclarationRule t w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame
+      DeclarationRule t w.frame s d p (record v (f.rules_eq.trans hr) m note (extra.map Subtype.val)).frame
 
 inductive StepRule :
     (w : Frame) → Scope → Surface.Decl → Publication → Frame → List (Elaboration.DeclPremise w.frag) → Prop where
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
-      {s d p v note cs} (f : Extension w v) :
+      {s d p v note cs} (f : Extension w v)
+      {extra : Option {e // InferredNote (inventory ((w.notesFor hr).filterMap m.get?) s.visible) s d note e}} :
       Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
-      StepRule w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame cs
+      StepRule w.frame s d p (record v (f.rules_eq.trans hr) m note (extra.map Subtype.val)).frame cs
 
 /-- Offer a dictionary for each type parameter appearing in a constrained
 argument. This is conservative for composite instances. Ordinary ordered
@@ -101,40 +118,60 @@ def rules (t : Surface.Target) : Rules where
   expression := ExpressionRule
   step := ApplicationRule
 
+/-- Use the same rules for the common checker and for clients of
+`Hooks.expression`. The latter have no local grouping evidence. -/
+def expressionKeys {t policy D} (inc : Component (rules t) policy D) (fuel : Nat)
+    (w : World) (hr : w.rules = some policy) : Elaboration.KeyExpressionHook w :=
+  fun ns ps go ls Γ δ e hint =>
+    let ctx := (inventory (inc.readNotes hr) ns).context
+    let ordinary := fun (t : Surface.Expr) => expressionWith w ctx ns ps ls Γ t hr
+      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint δ
+    match e with
+    | ⟨span, .app f x⟩ =>
+      keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
+        (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint <|>
+      ordinary ⟨span, .app f x⟩
+    | t => ordinary t
+
+/-- Construct the extension and its destination together. When no key
+is inferred the runtime then reduces through a single `World.prepend`
+without repeatedly inspecting the optional history in dependent casts. -/
+def writeNotes {t policy D} (inc : Component (rules t) policy D)
+    (v : World) (hr : v.rules = some policy) (n : Note) (extra : Option Note) :
+    Σ u : World, {_f : Extension v u // u = record v hr inc.notes n extra} :=
+  match extra with
+  | none => ⟨_, .note v (inc.note hr n), rfl⟩
+  | some e => ⟨_, recording v hr inc.notes n (some e), rfl⟩
+
 def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     Elaboration.Hooks (some policy) D where
   plan _ s d :=
     if handles s d fuel then some (plan t s d fuel) else none
-  installStep w hr _ s d p go :=
+  installKeys w hr _ s d p go :=
     if handles s d fuel then some <| do
       let info := inventory (inc.readNotes hr) s.visible
       match change t w s d info fuel with
       | .ok ⟨v, f, expected, note, h⟩ =>
         if eq : expected = p then
-          let n := inc.note (f.rules_eq.trans hr) note
-          have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
-            .mk w hr inc.notes f (eq ▸ h)
-          return ⟨_, f.comp (.note v n), policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
+          let extra := inferredNote info s d note
+          let ⟨u, ext, hu⟩ := writeNotes inc v (f.rules_eq.trans hr) note (extra.map Subtype.val)
+          have decl : (rules t).declaration w.frame s d p u.frame :=
+            hu.symm ▸ .mk w hr inc.notes f (extra := extra) (eq ▸ h)
+          return ⟨_, f.comp ext, policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
         else reject d.span "publication disagrees with the frozen class signature"
       | .error err =>
         unless d.val matches .instanceDef .. | .value .. do throw err
         let ⟨v, f, expected, note, cs, h, ok⟩ ← mixed w s d info go fuel
         if eq : expected = p then
-          let n := inc.note (f.rules_eq.trans hr) note
-          have decl : (rules t).declarationStep w.frame s d p (v.prepend n).frame cs :=
-            .mk w hr inc.notes f (eq ▸ h)
-          return Elaboration.Installation.step (f.comp (.note v n)) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
+          let extra := inferredNote info s d note
+          let ⟨u, ext, hu⟩ := writeNotes inc v (f.rules_eq.trans hr) note (extra.map Subtype.val)
+          have decl : (rules t).declarationStep w.frame s d p u.frame cs :=
+            hu.symm ▸ .mk w hr inc.notes f (extra := extra) (eq ▸ h)
+          return Elaboration.Installation.step (f.comp ext) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
-  expression w hr _ ns ps go ls Γ e hint :=
-    let ctx := (inventory (inc.readNotes hr) ns).context
-    let grouped : Option (Elaboration.Check (Elaboration.Synth w ns ps ls Γ e.val)) :=
-      match e with
-      | ⟨_, .app f x⟩ => groupedApp ctx go ls Γ fuel hr f x
-          (fun _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint
-      | _ => none
-    grouped <|> expressionWith w ctx ns ps ls Γ e hr
-      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
+  expressionKeys w hr _ := expressionKeys inc fuel w hr
+  expression w hr _ ns ps go ls Γ := expressionKeys inc fuel w hr ns ps go ls Γ (.empty Γ)
 
 /-- Compose with the regular hooks in a policy containing both
 components. The scalar inclusion identifies the payload's exact model. -/

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Check
 
 /-! # Pattern expression steps using the linker's recursive checker -/
 
@@ -58,16 +59,20 @@ where
     | [] => some Fin.elim0
     | p :: qs => do return Fin.cases (← suggest p) (← collect suggest qs)
 
-def resultType (a : Ty ps.length) (rows : Rows) (span : Surface.Span)
+def resultTypeWith (body : Surface.Pattern → Recur w ns ps) (a : Ty ps.length) (rows : Rows) (span : Surface.Span)
     (hint : Option (Ty ps.length)) : Check (Ty ps.length) :=
-  match Expression.resultType R (lower go) l a rows span hint with
+  match Expression.resultTypeWith R (fun p => lower (body p)) l a rows span hint with
   | .ok r => .ok r
   | .error err =>
     match Constraints.resultHint R ns l a rows with
     | some r => .ok r
     | none => .error err
 
-def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
+def resultType (a : Ty ps.length) (rows : Rows) (span : Surface.Span)
+    (hint : Option (Ty ps.length)) : Check (Ty ps.length) :=
+  resultTypeWith R l (fun _ => go) a rows span hint
+
+def checkInputWith (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
     (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
   for (p, _) in rows do checkRowShape p src
@@ -75,13 +80,26 @@ def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
   let ⟨⟨a, u⟩, ok⟩ ← match recur go l src domain with
     | .ok v => pure v
     | .error err =>
-      match Constraints.inputHint R ns l src rows resultHint with
-      | some a => recur go l src (some a)
+      -- An overloaded RHS can be outside ordinary inference even
+      -- when the scrutinee has a unique monotype on its own.
+      let mono := fun () => parameterHint w ns (src.span.stop.offset + 1) _ (scope l).val src
+      match (Constraints.inputHint R ns l src rows resultHint).orElse mono with
+      | some a =>
+        -- Do not erase conflicting groups by retrying at a common
+        -- Core type, for example on a list of flat and nested triples.
+        if keys.any (fun c => (c.inputKey src a).isNone) then .error err
+        else recur go l src (some a)
       | none => .error err
-  let r ← resultType R go l a rows span resultHint
-  let m ← Expression.admit R l a r (Expression.expect (lower go) r) rows span
+  let choose := keys.elim (fun _ => go) (fun c => c.input R src a)
+  let r ← resultTypeWith R l choose a rows span resultHint
+  let m ← Expression.admitWith R l a r (fun p => Expression.expect (lower (choose p)) r) rows span
   return ⟨r, m.atInput u, _, denotes_input h u m, by
-    simpa only [List.forall_mem_cons] using And.intro ok (bodies_checked go m)⟩
+    simpa only [List.forall_mem_cons] using And.intro ok (bodies_checkedWith choose m)⟩
+
+def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
+    (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
+    Check (ResultStep R ns l e) :=
+  checkInputWith R go l none src rows h span resultHint
 
 def parameterTypes (rows : Rows) (p : Surface.Pattern) (qs : List Surface.Pattern)
     (hint : Option (Ty ps.length)) (ctor : Surface.Path → Nat → Option (Ty ps.length) := fun _ _ => none) :
@@ -93,14 +111,21 @@ def parameterTypes (rows : Rows) (p : Surface.Pattern) (qs : List Surface.Patter
     | none => Expression.domains R [p] none
   | qs, hint => Expression.domains R (p :: qs) hint
 
-def checkAt {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
+def checkAtWith (keys : Option (Keys.Context w ns ps)) {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
     (h : Parameters e (k+1) rows) (span : Surface.Span) (result : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
-  let r ← resultType R go l (packed ts) rows span result
-  let m ← Expression.admit R l (packed ts) r (Expression.expect (lower go) r) rows span
-  return ⟨_, m.curried, _, denotes_parameters h m, bodies_checked go m⟩
+  let choose := keys.elim (fun _ => go) (fun c => c.parameters R (k+1) (packed ts))
+  let r ← resultTypeWith R l choose (packed ts) rows span result
+  let m ← Expression.admitWith R l (packed ts) r (fun p => Expression.expect (lower (choose p)) r) rows span
+  return ⟨_, m.curried, _, denotes_parameters h m, bodies_checkedWith choose m⟩
 
-def checkParameters (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
+def checkAt {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
+    (h : Parameters e (k+1) rows) (span : Surface.Span) (result : Option (Ty ps.length)) :
+    Check (ResultStep R ns l e) :=
+  checkAtWith R go l none ts rows h span result
+
+def checkParametersWith (keys : Option (Keys.Context w ns ps))
+    (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
     (h : Parameters e (qs.length+1) rows) (span : Surface.Span) (hint : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
   let (ts, result) ← match parameterTypes R rows p qs hint (constructorDomain? R ns (l.map Prod.fst)) with
@@ -110,28 +135,41 @@ def checkParameters (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Ro
       else match (Constraints.parameterType R ns l (qs.length + 1) rows).bind Constraints.known with
         | some a => Expression.domains R (p :: qs) (some a)
         | none => .error err
-  checkAt R go l ts rows h span result
+  checkAtWith R go l keys ts rows h span result
+
+def checkParameters (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
+    (h : Parameters e (qs.length+1) rows) (span : Surface.Span) (hint : Option (Ty ps.length)) :
+    Check (ResultStep R ns l e) :=
+  checkParametersWith R go l none p qs rows h span hint
 
 /-- Decline a simple lambda without a complete proposal so other components
 and the ordinary checker retain their own inference paths. -/
-def guided? (span : Surface.Span) : (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node))
+def guidedWith? (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) :
+    (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node))
   | .lambda (p :: qs) rhs => do
     guard ((p :: qs).any fun q => (Expression.annotated R q).isNone)
     let ts ← matchDomains? R ns (l.map Prod.fst) (p :: qs) rhs
-    return checkAt R go l ts [(Expression.params p qs, rhs)] (.lambda ..) span none
+    return checkAtWith R go l keys ts [(Expression.params p qs, rhs)] (.lambda ..) span none
   | _ => none
 
-def checkNode (span : Surface.Span) (hint : Option (Ty ps.length)) :
+def guided? (span : Surface.Span) : (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node)) :=
+  guidedWith? R go l none span
+
+def checkNodeWith (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) (hint : Option (Ty ps.length)) :
     (e : Surface.ExprNode) → Check (ResultStep R ns l e)
-  | .cases (some x) rows => checkInput R go l x rows (.cases ..) span hint
+  | .cases (some x) rows => checkInputWith R go l keys x rows (.cases ..) span hint
   | .letIn b rhs =>
     let val := Expression.localBinding R b
-    checkInput R go l val.2 [(val.1, rhs)] (.letIn b rhs) span hint
+    checkInputWith R go l keys val.2 [(val.1, rhs)] (.letIn b rhs) span hint
   | .cases none ((p, rhs) :: rows) =>
-    checkParameters R go l p [] ((p, rhs) :: rows) (.cases _) span hint
+    checkParametersWith R go l keys p [] ((p, rhs) :: rows) (.cases _) span hint
   | .lambda (p :: qs) rhs =>
-    checkParameters R go l p qs [(Expression.params p qs, rhs)] (.lambda ..) span hint
+    checkParametersWith R go l keys p qs [(Expression.params p qs, rhs)] (.lambda ..) span hint
   | _ => reject span "expected a nonempty pattern expression"
+
+def checkNode (span : Surface.Span) (hint : Option (Ty ps.length)) :
+    (e : Surface.ExprNode) → Check (ResultStep R ns l e) :=
+  checkNodeWith R go l none span hint
 
 /-- Leave ordinary variable binders to the principal source checker. -/
 def reserved (ns : Namespace) : Surface.ExprNode → Bool
