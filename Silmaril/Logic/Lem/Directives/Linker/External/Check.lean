@@ -63,25 +63,39 @@ def operands (go : Bodies w s.visible) (ps ls : List String) (Γ : Ctx ps.length
     return ⟨⟨e, A, u.term⟩ :: hs.val, congrArg (e :: ·) hs.property.1,
       List.forall_mem_cons.mpr ⟨u.lowers, hs.property.2⟩⟩
 
-/-- Split just the declared prefix and reconstruct the entire scheme.
-The anonymous parameters cannot accidentally bind source annotations. -/
-def checkInputs (go : Bodies w s.visible) (a : Special t s d) (sig : Scheme) :
-    Check {p : Inputs w.frame a // p.scheme = sig ∧ p.Checked} := do
-  let l := a.id.root.span
+/-- A declared prefix, regardless of whether the RHS is a term or
+a list of independently typed special-format operands. -/
+structure Prefix (arity : Nat) where
+  params : List String
+  domains : Ctx params.length arity
+  result : Ty params.length
+  rigid : params = inferredNames params.length
+  clear : TupleShape.clear (Ty.arrows domains result)
+
+def Prefix.scheme {m} (p : Prefix m) : Scheme := ⟨p.params.length, Ty.arrows p.domains p.result⟩
+
+/-- Split just the declared prefix and reconstruct the entire scheme. -/
+def splitPrefix (l : Surface.Span) (m : Nat) (sig : Scheme) :
+    Check {p : Prefix m // p.scheme = sig} := do
   let ps := inferredNames sig.arity
   let arity : ps.length = sig.arity := by simp [ps, inferredNames]
   let ty : Ty ps.length := arity.symm ▸ sig.body
-  let some (ds, result) := Pattern.Linker.Keys.arrows a.locals.length ty
-    | reject l "too many special formals"
-  if count : ds.length = a.locals.length then
-    let Γ : Ctx ps.length a.locals.length := fun i => ds.get (i.cast count.symm)
+  let some (ds, result) := Pattern.Linker.Keys.arrows m ty
+    | reject l "too many representation formals"
+  if count : ds.length = m then
+    let Γ : Ctx ps.length m := fun i => ds.get (i.cast count.symm)
     let scheme : Scheme := ⟨ps.length, Ty.arrows Γ result⟩
     if ok : scheme = sig ∧ TupleShape.clear (Ty.arrows Γ result) then
-      let holes ← operands go ps a.locals Γ a.operands
-      let p : Inputs w.frame a := ⟨ps, Γ, result, by rw [arity], ok.2, holes.val, holes.property.1⟩
-      return ⟨p, ok.1, holes.property.2⟩
-    else reject l "special format needs an unambiguous ordinary scheme"
-  else reject l "wrong special prefix length"
+      return ⟨⟨ps, Γ, result, by rw [arity], ok.2⟩, ok.1⟩
+    else reject l "representation needs an unambiguous ordinary scheme"
+  else reject l "wrong representation prefix length"
+
+def checkInputs (go : Bodies w s.visible) (a : Special t s d) (sig : Scheme) :
+    Check {p : Inputs w.frame a // p.scheme = sig ∧ p.Checked} := do
+  let ⟨b, hb⟩ ← splitPrefix a.id.root.span a.locals.length sig
+  let holes ← operands go b.params a.locals b.domains a.operands
+  return ⟨⟨b.params, b.domains, b.result, b.rigid, b.clear, holes.val, holes.property.1⟩,
+    hb, holes.property.2⟩
 
 /-- Never bind hidden dictionary parameters as source formals. -/
 def check (go : Bodies w s.visible) (a : Special t s d) :

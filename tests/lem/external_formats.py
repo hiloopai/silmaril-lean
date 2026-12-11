@@ -59,6 +59,27 @@ def replay(work, src, lean, env):
     batches, _, emitted = closures(work, src)
     names = [b[0] for b in batches if b[0] in emitted]
     rows = run(*lean, src, *names, env=env, text=True).splitlines()
+    # Installation order in the unmodified union. Bool value jobs use
+    # a separate library policy. Function includes inline and ASCII jobs.
+    lines = {
+        "hol": {
+            "bool": [7, 21, 35, 41, 58, 64, 81, 87, 105, 112],
+            "function": [7, 20, 28, 31, 43, 50, 51, 54, 56, 57, 58, 69],
+            "machine_word": [1658],
+            "map": [76],
+        },
+        "isabelle": {
+            "bool": [7, 23, 35, 43, 58, 66, 81, 88, 105, 113],
+            "function": [7, 19, 28, 42, 50, 51, 54, 56, 57, 58, 68],
+            "machine_word": [14, 36],
+        },
+    }
+    installations = [row for row in rows if row.startswith("whole\t")]
+    if installations != [f"whole\t{t}\tlibrary/{module}.lem\t{n}" for t, cases in lines.items()
+                         for module, ns in cases.items() for n in ns]:
+        raise SystemExit("different Whole installation sites\n" + "\n".join(installations))
+    print(f"{len(installations)} exact Whole installation checks passed.")
+    rows = [row for row in rows if not row.startswith("whole\t")]
     expected = [
         "isabelle\tlibrary/machine_word.lem\t14\tMachine_word.mword\tsorts\tlen",
         "isabelle\tlibrary/machine_word.lem\t36\tMachine_word.itself\tsorts\tlen",
@@ -79,7 +100,8 @@ if __name__ == "__main__":
         work = Path(tmp)
         src = fetch(work, args.repository.resolve() if args.repository else URL)
         run("make", "bin/lem", cwd=src)
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.External.Tests")
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.External.Tests",
+            "+Silmaril.Logic.Lem.Directives.Linker.Whole.Tests")
         env = driver_environment(work, coverage=True)
         lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
                 *compiled_standard(work), "--run", HERE / "directives/External.lean"]

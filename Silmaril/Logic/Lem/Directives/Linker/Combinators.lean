@@ -45,27 +45,31 @@ def combinators (t : Surface.Target) : Rules where
   target := t
   expression _ _ _ _ _ := Combinator t
 
-/-- A hint supplies the type parameters only. The caller checks the full
-type, and the directive adapter must still prove the symbol equation. -/
+/-- A hint supplies the type parameters only. Both the linker and
+the independent source reader check the entire resulting type. -/
+def combinator? (t : Surface.Target) (text : String) (ty : Ty n) :
+    Option (Σ a, {b : Term F Γ a // Combinator t (.backend text) a b}) :=
+  let checked {a : Ty n} (b : Term F Γ a) (h : Combinator t (.backend text) a b) :=
+    (⟨a, b, h⟩ : Σ a, {b : Term F Γ a // Combinator t (.backend text) a b})
+  if h : isIdentity t text then match ty with
+    | .arr a _ => some (checked (identity a) (.id h))
+    | _ => none
+  else if h : (t == .hol) ∧ text = "K" then match ty with
+    | .arr a (.arr b _) => some (checked (keep a b) (h.2.symm ▸ .const h.1))
+    | _ => none
+  else if h : (t == .hol || t == .isabelle) ∧ text = "o" then match ty with
+    | .arr (.arr b c) (.arr (.arr a _) _) => some (checked (comp a b c) (h.2.symm ▸ .compose h.1))
+    | _ => none
+  else if h : (t == .hol) ∧ text = "combin$C" then match ty with
+    | .arr (.arr a (.arr b c)) _ => some (checked (flip a b c) (h.2.symm ▸ .commute h.1))
+    | _ => none
+  else none
+
 def quotations (t : Surface.Target) (D : TypeModel) : Adapter (combinators t) D := fun _ inc => {
-  expression w hr _ ns ps _ ls Γ
-    | ⟨_, .backend text⟩, some ty =>
-      let checked {a : Ty ps.length} (b : Term w.frag Γ a)
-          (h : Combinator t (.backend text) a b) : Check (Synth w ns ps ls Γ (.backend text)) :=
-        .ok ⟨a, Checked.adapt b hr (inc.rules.2.1 _ _ _ _ _ _ _ _ h)⟩
-      if h : isIdentity t text then match ty with
-        | .arr a _ => some (checked (identity a) (.id h))
-        | _ => none
-      else if h : (t == .hol) ∧ text = "K" then match ty with
-        | .arr a (.arr b _) => some (checked (keep a b) (h.2.symm ▸ .const h.1))
-        | _ => none
-      else if h : (t == .hol || t == .isabelle) ∧ text = "o" then match ty with
-        | .arr (.arr b c) (.arr (.arr a _) _) => some (checked (comp a b c) (h.2.symm ▸ .compose h.1))
-        | _ => none
-      else if h : (t == .hol) ∧ text = "combin$C" then match ty with
-        | .arr (.arr a (.arr b c)) _ => some (checked (flip a b c) (h.2.symm ▸ .commute h.1))
-        | _ => none
-      else none
+  expression w hr _ _ _ _ _ Γ
+    | ⟨_, .backend text⟩, some ty => do
+      let ⟨a, b, h⟩ ← combinator? (F := w.frag) (Γ := Γ) t text ty
+      return .ok ⟨a, Checked.adapt b hr (inc.rules.2.1 _ _ _ _ _ _ _ _ h)⟩
     | _, _ => none }
 
 end Silmaril.Logic.Lem.Directives.Linker.Examples
