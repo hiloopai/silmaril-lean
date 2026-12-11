@@ -152,6 +152,38 @@ def text_nocase(default, vectors):
         assert not list(db.execute("PRAGMA foreign_key_check(c)"))
 
 
+def any_to_text(default, vectors):
+    assert len(vectors) == 9
+    disagreements = set()
+    for case in vectors:
+        with database(default) as db:
+            assert value(db, "PRAGMA encoding") == "UTF-8"
+            db.execute("CREATE TABLE p(k TEXT COLLATE NOCASE UNIQUE) STRICT")
+            db.execute("CREATE TABLE c(x ANY COLLATE RTRIM REFERENCES p(k)) STRICT")
+            db.executemany("INSERT INTO p VALUES(?)", ((k,) for k in case["parents"]))
+            db.execute("PRAGMA foreign_keys=OFF")
+            assert value(db, "PRAGMA foreign_keys") == 0
+            db.executemany("INSERT INTO c(rowid,x) VALUES(?,?)", enumerate(case["children"], 1))
+            db.execute("PRAGMA foreign_keys=ON")
+            assert value(db, "PRAGMA foreign_keys") == 1
+            bad = sorted(db.execute("PRAGMA foreign_key_check(c)"))
+            assert bad == [("c", i, "p", 0) for i in case["bad"]], case
+            assert case["count"] == len(bad) and case["holds"] == (not bad), case
+            classes = {str: "text", int: "integer", type(None): "null"}
+            assert list(db.execute("SELECT x,typeof(x) FROM c ORDER BY rowid")) == [
+                (x, classes[type(x)]) for x in case["children"]]
+            rendered = db.execute("SELECT CAST(x AS TEXT) FROM c WHERE typeof(x)='integer' "
+                                  "ORDER BY rowid")
+            assert [s for s, in rendered] == case["renderings"]
+            # Test plain column equality independently of the FK oracle.
+            for rowid, x, left, right in db.execute(
+                    "SELECT c.rowid,x,p.k=c.x,c.x=p.k FROM p CROSS JOIN c "
+                    "WHERE typeof(x)='integer' AND p.k=CAST(c.x AS TEXT)"):
+                assert (left, right) == (0, 0) and rowid not in case["bad"]
+                disagreements.add(x)
+    assert disagreements == {0, 7, -7, -(2**63), 2**63 - 1}
+
+
 def actions(default):
     def child(db):
         return value(db, "SELECT coalesce((SELECT coalesce(k,1) FROM c),0)")
@@ -299,6 +331,8 @@ def main():
     print(f"default={default}: SQLite boundary controls passed")
     text_nocase(default, vectors["textNoCase"])
     print(f"default={default}: 8 NOCASE populations agree and boundary controls passed")
+    any_to_text(default, vectors["anyToText"])
+    print(f"default={default}: 9 ANY-to-TEXT populations agree and 5 equality contrasts passed")
 
 
 if __name__ == "__main__":
