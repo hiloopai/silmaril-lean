@@ -112,6 +112,76 @@ proves the result for **every** pointed carrier, whose point witnesses
 the inner existential. Unsigned proposals require every parameter to
 occur in the export type. They cannot preserve this hidden parameter.
 
+### Checking the original imports
+
+Run `python3 -B tests/lem/sugar.py --whole` from the checkout with the
+[pinned compiler's build dependencies][compiler]. The
+[driver][whole] checks the 28 library files identified by Lem's printed
+module environment. They include both `List` modules, both `Set`
+modules, `Maybe`, `Map`, `Relation`, `Num`, `Word` and `Machine_word`.
+The driver checks the unchanged [do file][blocks] with the same imported
+world on both the strict and completed paths. It verifies the canonical
+identity and exact scheme of every public test. Separate computable
+probes observe the results. In addition to the six probes above, test 6
+applied to a function incrementing each argument returns `Just 14`
+from 3. Two other inputs reach `Nothing` at different actions.
+
+The base uses the mathematical Standard profile, release word widths,
+guarded `unfoldr` with an empty list off the termination domain, and an
+explicit empty-list interpretation of HOL4's arbitrary ordered-list
+function. No sorting or enumeration law follows from that choice.
+`replay_eq` identifies the stored interpreter supplies with those
+mathematical interpretations. The test does not execute them, discharge
+the imported claims, or claim that every external site has a source body.
+Test 5 is the only reason for specifying the additional completion of
+an unmatched do pattern. Strict linking reports the location of that
+pattern. The original computation reaches the successful arm.
+
+For a host that combines several adapters, `Sugar.Standard.extendComponent`
+lifts the inclusion of the standard rules through the extra symbols.
+Pass that inclusion, the completion symbol and the host hooks to
+`Sugar.Standard.completeDo`. [`completeDo_declarations` and
+`completeDo_other`][docheck] prove preservation of the host's
+planning, proposals and keyed installations and of expression dispatch
+outside do with the same recursive callback.
+
+Each selection prints a JSON record with the two revisions, the
+dependency list and separate results for the following checks.
+
+* `wholeRoots` reports the first Lean error or the job count for each
+  other complete client. It also records whether Lem rejected the file,
+  checked it but failed to print it, or emitted target code.
+* `slices` checks 75 canonical export schemes at their original module
+  names and source spans. These use subsets of the declarations in
+  `basic_exprs` (21), `exps` (46), `pats3` (5), `warn`,
+  `typing_problems` and `holtest` (one each). No source annotation
+  or operator is supplied by the test. The reserved Boolean conjunction
+  in test 61 constrains both empty domains through its installed type.
+  The original arguments and operator are still checked.
+* `lists` observes 15 `exps` exports. The two numeric cons chains
+  both yield `[1,2,3,4,5]`. All nine list comprehensions preserve order
+  and multiplicity, including the empty results for nonmatching list
+  patterns. The four universals include a query applied to three nested
+  lists. These checks use the imported numeral and addition methods.
+* `crossProducts` evaluates both `pats3` list universals at Boolean
+  pairs. It checks the empty domain, a singleton and two domains of
+  two distinct pairs. A pair of rows agreeing only at the first
+  component distinguishes the two predicates. The remaining exports
+  are checked at their schemes without executing their bodies.
+* `withoutSignatures` records the original results before any hints.
+  `addedSignatures` checks eleven more exports separately.
+  In `typing_problems` test 2 the two predicates receive the same
+  ground signatures as the preceding example. Test 58 receives its
+  otherwise hidden parameter. `holtest` test 13 receives the source
+  equality constraint. In `sets`, which Lem rejects
+  at the ambiguous numeral in `s2`, the test keeps all eight definitions,
+  supplies natural types for `s2` and `inc2_set`, and omits eight
+  signatures with no bodies. All library dependencies remain unchanged.
+* `Holtest.test11` checks the Boolean export after annotating the
+  otherwise ambiguous zero as a natural number. Unlike the preceding
+  signatures, this is an edit inside a body. The driver also reports
+  the original diagnostic.
+
 ## File linker
 
 ```lean
@@ -464,7 +534,7 @@ the first action is `f x`. If it gives `Just a`, the next is `f (a + 4)`.
 If that gives `Just b`, the result is `f (a + b)`. Either preceding
 failure returns `Nothing`. This proof is in the smaller typed import
 environment. The replay also exercises the source module's own
-definitions of `M.return` and `M.bind` with test imports.
+definitions of `M.return` and `M.bind` with both test and full imports.
 
 ## Correctness across files
 
@@ -631,3 +701,5 @@ or acceptance by every [external backend][targets].
 [isacases]: ../../../tests/lem/sugar/Cases.thy
 [cons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L34-L36
 [keyproof]: ../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean
+[whole]: ../../../tests/lem/sugar/Whole.lean
+[compiler]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
