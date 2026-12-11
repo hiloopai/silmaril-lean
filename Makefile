@@ -49,6 +49,7 @@ CHECK_TARGETS += sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.Re
 CHECK_TARGETS += sqlite-clustered-report-regression +Silmaril.Formats.Sqlite.Integrity.Clustered.Thms
 CHECK_TARGETS += sqlite-clustered-null-regression +Silmaril.Formats.Sqlite.Integrity.Clustered.Diagnostic.Thms
 CHECK_TARGETS += sqlite-owner-report-regression +Silmaril.Formats.Sqlite.Integrity.OwnerReport.Thms
+CHECK_TARGETS += +Silmaril.Formats.Sqlite.Integrity.LeafOrder.Thms
 CHECK_TARGETS += sqlite-result-csv-regression +Silmaril.Formats.Sqlite.ResultInterop.Csv.Checks
 CHECK_TARGETS += sqlite-result-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Parquet.Checks
 CHECK_TARGETS += sqlite-result-text-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks
