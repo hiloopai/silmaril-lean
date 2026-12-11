@@ -353,7 +353,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
 
   The [Whole audit](../../../tests/lem/examples/Readings.lean) uses
   each closure's actual hooks. It extends the library bundle with
-  PPC relation readings and checked nominal equations for OCaml Light.
+  PPC relation readings and mutual nominal equations for OCaml Light.
+  [Single](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
+  reads the Cmm traversal and the OCaml Light collection and predicate
+  folds. The [local selector](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Defs.lean)
+  admits the ordinary recursive reader when the additional rules cannot
+  issue the given group. It declines if their syntax may apply.
   Cmm keeps the target-specific traversal and parameter patterns.
   OCaml Light installs witnesses in their written order, with checked
   binder proposals from the pin. PPC keeps guarded library operations,

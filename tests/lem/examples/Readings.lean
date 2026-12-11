@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Library.Whole.Defs
 public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
+public import Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Nominal
 public import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
 public import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Defs
 
@@ -16,6 +17,8 @@ namespace Silmaril.Logic.Lem.Tests.ExampleReadings
 open Elaboration Reconstruction.Whole Supplement Recursion.Nominal Indreln.Source
 open Lem.Standard.Denotation.Whole (PreservesDescription)
 open CrossTarget.Scheduled (SpecPolicy)
+open Recursion.Unfold.Written (Governed)
+open Recursion.Unfold.Written.Local (Selector)
 open Lean (Json toJson)
 variable {t : Surface.Target} {a b r : Rules} (p : Lem.Standard.Prepared t)
 
@@ -25,17 +28,18 @@ private theorem description {c : Rules} (h : PreservesDescription a b) (i : Pres
 
 private theorem setupBack (add : List String) :
     let c := Supplements.setup add Supplements.guarded t p
-    PreservesAllocations c.prepared.rules c.rules ∧ SpecPolicy c.prepared c.rules := by
+    PreservesAllocations c.prepared.rules c.rules ∧ SpecPolicy c.prepared c.rules ∧ Governed c.rules := by
   unfold Supplements.setup
   split
   · split <;> split
-    · exact ⟨(ordered _ _).trans (unfoldr _), SpecPolicy.unfoldr (SpecPolicy.ordered _ _) rfl⟩
-    · exact ⟨ordered _ _, SpecPolicy.ordered _ _⟩
-    · exact ⟨unfoldr _, SpecPolicy.unfoldr (SpecPolicy.standard _) rfl⟩
-    · exact ⟨.refl _, SpecPolicy.standard _⟩
+    · exact ⟨(ordered _ _).trans (unfoldr _), SpecPolicy.unfoldr (SpecPolicy.ordered _ _) rfl,
+        (Governed.ordered _ _).unfoldr⟩
+    · exact ⟨ordered _ _, SpecPolicy.ordered _ _, .ordered _ _⟩
+    · exact ⟨unfoldr _, SpecPolicy.unfoldr (SpecPolicy.standard _) rfl, (Governed.standard _).unfoldr⟩
+    · exact ⟨.refl _, SpecPolicy.standard _, .standard _⟩
   · split
-    · exact ⟨unfoldr _, SpecPolicy.unfoldr (SpecPolicy.standard _) rfl⟩
-    · exact ⟨.refl _, SpecPolicy.standard _⟩
+    · exact ⟨unfoldr _, SpecPolicy.unfoldr (SpecPolicy.standard _) rfl, (Governed.standard _).unfoldr⟩
+    · exact ⟨.refl _, SpecPolicy.standard _, .standard _⟩
 
 private theorem searchBack (P : Pattern.Linker.Profile) (eq : t = r.target) :
     PreservesHeaders r ((Recursion.Spine.Search.rules P t).union r eq) := by
@@ -68,7 +72,7 @@ private theorem ppcBack (paths : List String) :
     PreservesAllocations c.prepared.rules (PPC.policies paths p) ∧
       PreservesDescription c.prepared.rules (PPC.policies paths p) := by
   let c := PPC.setup paths p
-  obtain ⟨back, spec⟩ := setupBack p (Supplements.extras t paths)
+  obtain ⟨back, spec, _⟩ := setupBack p (Supplements.extras t paths)
   have partials : PreservesHeaders c.rules (Pattern.Partial.rules c.prepared.patterns c.rules) :=
     fun _ _ _ _ _ _ => id
   have more := partials.trans (searchBack c.prepared.patterns (PPC.component paths p).rules.1)
@@ -110,6 +114,31 @@ private theorem ppcRelations (paths : List String) : OwnsRelations (PPC.policies
     · cases bad.1
     · exact no.elim
   exact (search.union partials (PPC.component paths p).rules.1).union types rfl
+
+-- The extra search rule needs a constructor in the first cons row.
+-- Other recursive installations can still use the list reader.
+private def searchRows (b : Recursion.Source.Binding) : Bool :=
+  match b.body.val with
+  | .cases (some _) [(p, _), _] => (Recursion.Spine.Search.fields p).isSome
+  | _ => false
+
+private def searchSelector (P : Pattern.Linker.Profile) : Selector (Recursion.Spine.Search.rules P t) :=
+  fun _ _ _ _ bs _ _ =>
+    if h : bs.any searchRows then none else some ⟨by
+      refine ⟨False.elim, ?_⟩
+      intro cs step
+      cases step with
+      | search o _ =>
+        obtain ⟨_, _, _, _, _, _, _, rows, _, fields, _⟩ := o.layout.rows
+        simp [searchRows, rows, fields] at h⟩
+
+private def ordinaryPPC (paths : List String) : Selector (PPC.policies paths p) :=
+  let c := PPC.setup paths p
+  have g : Governed (Pattern.Partial.rules c.prepared.patterns c.rules) :=
+    (setupBack p (Supplements.extras t paths)).2.2
+  let v : Selector (Unavailable.Signatures.rules t ["MachineDefTypes"]) :=
+    fun _ _ _ _ _ _ _ => some ⟨⟨(fun h => by cases h.1), fun _ h => h.elim⟩⟩
+  ((searchSelector c.prepared.patterns).union (.global g) (PPC.component paths p).rules.1).union v rfl
 
 private theorem traversal (eq : t = r.target) :
     PreservesHeaders r ((Traversal.rules p.groups t).union r eq) := by
@@ -153,6 +182,16 @@ private theorem owns (q : Separate.Prepared t) :
   refine ⟨?_, fun _ e => e.elim⟩
   rintro ⟨_, _, _, _, _, _, _, bad, _⟩; cases bad
 
+private def separateSelector (q : Separate.Prepared t) : Selector (Separate.policy t q.codec) :=
+  fun _ _ _ _ _ _ _ => some ⟨by
+    refine ⟨?_, fun _ e => e.elim⟩
+    rintro ⟨_, _, _, _, _, _, _, bad, _⟩; cases bad⟩
+
+private def mappedSelector (level : String → Nat) : Selector (Mapped.policy t level) :=
+  fun _ _ _ _ _ _ _ => some ⟨by
+    refine ⟨?_, fun _ e => e.elim⟩
+    rintro ⟨_, _, _, _, _, _, _, bad, _⟩; cases bad⟩
+
 private def kind : Job → String
   | .definition .. => "definition"
   | .claim .. => "claim"
@@ -192,6 +231,34 @@ private theorem parameters (P : Pattern.Linker.Profile) (q : Rules) :
     PreservesHeaders q (Pattern.Partial.Parameter.rules P q) :=
   fun _ _ _ _ _ _ => id
 
+-- Ordinary list definitions may precede the labeled nominal traversal.
+private def traversalRows : Surface.DeclNode → Bool
+  | .value (.recursive _ [⟨.function _ [_, _], none,
+      ⟨_, .cases (some _) [(⟨_, .app _ [_]⟩, _), (⟨_, .app _ [_]⟩, _)]⟩⟩]) => true
+  | _ => false
+
+private theorem traversalShape {s a name d} (site : Traversal.Site t s a name d) : traversalRows d := by
+  cases site; rfl
+
+private def traversalSelector : Selector (Traversal.rules p.groups t) :=
+  fun _ _ _ ts bs _ _ =>
+    if h : traversalRows (.value (.recursive ts bs)) then none
+    else some ⟨⟨fun ⟨x, _⟩ => (h (traversalShape x.site)).elim, fun _ bad => bad.elim⟩⟩
+
+private theorem cmmBase (q : Lem.Standard.Prepared .hol) : Governed (Lem.Standard.Cmm.printers q) := by
+  constructor
+  · rintro w s l ts bs pub v (⟨_, bad, _⟩ | ⟨_, _, bad, _⟩ | std)
+    · cases bad
+    · cases bad
+    · exact (Governed.standard q).1 w s l ts bs pub v std
+  · rintro w s l ts bs pub v cs (no | no | std)
+    · exact no.elim
+    · exact no.elim
+    · exact (Governed.standard q).2 w s l ts bs pub v cs std
+
+private def parameterSelector (P : Pattern.Linker.Profile) (sel : Selector r) :
+    Selector (Pattern.Partial.Parameter.rules P r) := sel
+
 private def cmm (root : Surface.File) (ss : Sources) : Json :=
   match t, p with
   | .hol, q =>
@@ -200,7 +267,9 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let back := (printers q).trans (traversal q (r := Lem.Standard.Cmm.printers q) rfl)
     let common := headerBundle q i h (back.trans (parameters q.patterns _))
     let a := (Lem.Standard.Cmm.traversalPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
-    check q root ss i h (common.union (Single.bundle (Single.traversal? a)))
+    let sel := (traversalSelector q).union (.global (cmmBase q)) rfl
+    let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
+    check q root ss i h ((common.union (Single.bundle (Single.traversal? a))).union ordinary)
   | .isabelle, q =>
     let trav := Component.right (a := Traversal.rules q.groups .isabelle) (b := q.rules) rfl
     let i := trav.trans (Pattern.Partial.Parameter.component q.patterns _ q.types)
@@ -208,7 +277,9 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let common := headerBundle q i h ((traversal q (r := q.rules) rfl).trans (parameters q.patterns _))
     let a := (Component.left (a := Traversal.rules q.groups .isabelle) (b := q.rules) rfl).trans
       (Pattern.Partial.Parameter.component q.patterns _ q.types)
-    check q root ss i h (common.union (Single.bundle (Single.traversal? a)))
+    let sel := (traversalSelector q).union (.global (Governed.standard q)) rfl
+    let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
+    check q root ss i h ((common.union (Single.bundle (Single.traversal? a))).union ordinary)
   | _, _ => Report.failure "prepare" ⟨default, "expected HOL4 or Isabelle"⟩
 
 -- The separate-witness extension retains the original declaration order.
@@ -238,7 +309,9 @@ private def light (q : Separate.Prepared t) (root : Surface.File) (ss : Sources)
   let coll := (Component.left (a := Collect.rules p.groups t) (b := R) rfl).trans (toPred.trans suffix)
   let pred := (Component.left (a := Predicate.rules p.groups t) (b := S) rfl).trans suffix
   let single := (Single.bundle (Single.collect? coll)).union (Single.bundle (Single.predicate? pred))
-  check p root ss last hooks ((common.union nominal).union single)
+  let pick := (separateSelector q).union ((mappedSelector (t := t) level).union (.nominal p) rfl) rfl
+  let ordinary := Recursion.Unfold.Written.Local.bundle pick p.types
+  check p root ss last hooks (((common.union nominal).union single).union ordinary)
 
 def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Surface.Ty)) : Json :=
   match parseSources ss with
@@ -263,6 +336,7 @@ def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Sur
         have back := ppcBack q paths
         let common := Library.Whole.bundleWith c.prepared i h back.1 back.2
         let relations := Bundle.ofReader (Coverage.reader (ppcRelations q paths)) c.prepared.types
-        check c.prepared root ss i h (common.union relations)
+        let ordinary := Recursion.Unfold.Written.Local.bundle (ordinaryPPC q paths) c.prepared.types
+        check c.prepared root ss i h ((common.union relations).union ordinary)
 
 end Silmaril.Logic.Lem.Tests.ExampleReadings
