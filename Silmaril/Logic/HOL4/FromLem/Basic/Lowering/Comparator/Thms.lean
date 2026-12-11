@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Comparator.Defs
+public import Silmaril.Logic.HOL4.Definition.Parallel.Thms
 import Silmaril.Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator
 
 public section
@@ -79,3 +80,25 @@ theorem models (sep : L.Separated) :
   Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator.models L covers f c routes sep
 
 end Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Comparator.Checked
+
+namespace Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Comparator.Export
+
+open Lem
+
+variable {ss : Elaboration.Sources} {d : Lem.Standard.Linked .hol ss}
+  {O : TypeOps} {L : Library O} {I : Type} (xs : I → Export d L)
+
+/-- One model simultaneously interprets the imported product operations and
+every checked export. A plan may use any subset of the generated routes.
+Nonemptiness supplies the Basic primitive contract from one checked body. -/
+theorem models [Nonempty I] (distinct : Function.Injective (fun i => (xs i).name.key))
+    (sep : L.Separated) :
+    ∃ K : KernelModel O, @FromLem.Standard O d.development.world.types L K.families ∧
+      (∀ A B, (kernelRoom O).Sat (.mk K) (Product.equations L A B).lower) ∧
+      (∀ i τ, (kernelRoom O).Sat (.mk K) ((xs i).decl.equation τ).lower) ∧
+      (∀ (p : Mapping.Plan), (∀ r ∈ p.val, ∃ i, r = (xs i).route) →
+        ∀ S m (σ : Fin m → Ty O 0) (r : Core.Ref (fragment p d.development.world L S) m),
+          Required (K.restrict S) σ r) :=
+  Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator.joint_models xs distinct sep
+
+end Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Comparator.Export

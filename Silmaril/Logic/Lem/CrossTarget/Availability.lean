@@ -28,7 +28,7 @@ separately from these file chains may have no source job here. -/
 def unavailableSpan (k : Key) (js : List Job) : Surface.Span :=
   (js.findSome? fun
     | .install s d p => do
-      let (x, _, _) ← p.unavailable
+      let x ← p.unavailable.map Prod.fst <|> p.qualifiedUnavailable.map Prod.fst
       if s.key x == k then some d.span else none
     | _ => none).getD default
 

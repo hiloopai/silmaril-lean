@@ -22,6 +22,19 @@ theorem Arms.targets_iff (e : Arms F a t) (l : Hom Lists.fragment F) (N : Model 
     e.Targets l N ↔ e.Valid N :=
   Proofs.targets_iff e l N std
 
+/-- For nonempty input, separating the empty row preserves the first
+successful result, even for overlapping head patterns. -/
+theorem Split.scan_cons {ns ix b} (d : Split ns b ix) {e rs} (shape : b.body.val = .cases (some e) rs)
+    {α : Type} (test : Row → Option α)
+    (miss : ∀ p, rowPattern p.val = .list [] → test (p, d.base) = none) :
+    rs.findSome? test = (d.rows.map ConsArm.row).findSome? test :=
+  Proofs.scan_cons d shape test miss
+
+/-- The first empty pattern in the literal source supplies the base. -/
+theorem Split.scan_nil {ns ix b} (d : Split ns b ix) {e rs} (shape : b.body.val = .cases (some e) rs) :
+    (rs.findSome? fun r => if rowPattern r.1.val matches .list [] then some r.2 else none) = some d.base :=
+  Proofs.scan_nil d shape
+
 variable {w v : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding} (o : Origin w s b)
 
 theorem bindSelf_eval {d : Nat} {Γ : Ctx n d} (z : Term F (Γ.push t) t)

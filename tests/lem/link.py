@@ -53,15 +53,16 @@ def assertions(d, expected):
         raise SystemExit(f"{d.name} expected {expected}, got {actual}, exit {result.returncode}")
 
 
+def unique(pattern, text):
+    match, = re.findall(pattern, text, re.M)
+    return match
+
+
 def library(work, src):
     """Extract actual declarations at the pin. Keep library bytes out of the repo."""
     lib = src / "library"
     flags = (lib / "bool.lem").read_text(encoding="utf-8")
     arrows = (lib / "function.lem").read_text(encoding="utf-8")
-
-    def unique(pattern, text):
-        match, = re.findall(pattern, text, re.M)
-        return match
 
     not_def = unique(r"^val not : .*\nlet not b = [^\n]+\n.*\n.*\nend$", flags)
     checks = unique(r"^assert not_1 : .*\nassert not_2 : .*$", flags)
@@ -95,14 +96,54 @@ def library(work, src):
     return [(ss, expected) for ss in samples]
 
 
+def instances(work, src):
+    """Use the same original declarations in Standard and in generated OCaml."""
+    arrows = (src / "library/function.lem").read_text(encoding="utf-8")
+    classes = (src / "tests/backends/classes.lem").read_text(encoding="utf-8")
+    exprs = (src / "tests/ident_backend/basic_exprs.lem").read_text(encoding="utf-8")
+    decls = [unique(r"^val const : .*\nlet inline const .*$", arrows),
+             unique(r"^class .*\n.*\nend\n\nlet f .*$", classes)]
+    decls.extend(unique(rf"^let test{i} = .*$", exprs) for i in (8, 9, 35))
+    clients = ["""
+        instance (Cl bool)
+          let a x y = if x then y else false
+        end
+        let hold x y = const x y
+        let localFn x = let g y = const y false in g x
+        let forward = Helpers.const
+        assert first : f true true
+        assert second : hold (test9 test8 true) false
+        assert third : (forward test8 false) true
+        assert fourth : (localFn test8) true
+        assert empty : match (test35 : list bool) with [] -> true | h :: t -> false end
+        assert negative : f true false
+    """, "let bad = let g x = const x true in (g true, g [true])",
+         "let bad x = const (x x) true", "let bad x = const missing x"]
+    helpers = ("helpers.lem", "\n".join(decls))
+    cases = [[("client.lem", "open import Helpers\n" + c), helpers] for c in clients]
+    file = work / "instances.json"
+    file.write_text(json.dumps(cases), encoding="utf-8")
+    results = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                  "--run", HERE / "Instances.lean", file, text=True)
+    labels = ["first", "second", "third", "fourth", "empty", "negative"]
+    expected = [[["Client", x], x != "negative"] for x in labels]
+    if list(map(json.loads, results.splitlines())) != [expected, expected]:
+        raise SystemExit("inferred client claims differ")
+    return (cases[0], expected), cases[1:]
+
+
 def check(work, remote):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Elaboration.Tests",
-        "+Silmaril.Logic.Lem.Elaboration.Examples.Thms", "+Silmaril.Logic.Lem.Elaboration.Adapter.Tests")
+        "+Silmaril.Logic.Lem.Elaboration.Examples.Thms", "+Silmaril.Logic.Lem.Elaboration.Adapter.Tests",
+        "+Silmaril.Logic.Lem.Elaboration.Resolve.Instances.Examples",
+        "+Silmaril.Logic.Lem.Elaboration.Resolve.Instances.Thms")
     demo, (good, bad) = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
     good.append((demo, [[["B", "p"], True], [["B", "q"], True]]))
     good.extend(library(work, src))
+    client, errors = instances(work, src)
+    good.append(client)
     for i, (sources, expected) in enumerate(good):
         d = work / f"good-{i}"
         r = translate(src, d, sources, "-ocaml")
@@ -114,9 +155,14 @@ def check(work, remote):
         if r.returncode != 1 or not any(msg in r.stderr for msg in
                 ("Type error", "Unknown dependency", "Circular build")):
             raise SystemExit(f"bad-{i} expected a type or dependency error\n{r.stderr}")
+    for i, (sources, reason) in enumerate(zip(
+            errors, ["type mismatch", "failed occurs check", "unbound variable"], strict=True)):
+        r = translate(src, work / f"type-{i}", sources, "-hol")
+        if r.returncode != 1 or "Type error" not in r.stderr or reason not in r.stderr:
+            raise SystemExit(f"type-{i} expected {reason}\n{r.stderr}")
     count = sum(len(expected) for _, expected in good)
     print(f"{len(good)} OCaml developments, {count} matching assertion values, "
-          f"{len(bad)} matching HOL-target rejections")
+          f"{len(bad) + len(errors)} matching HOL-target rejections")
 
 
 if __name__ == "__main__":
