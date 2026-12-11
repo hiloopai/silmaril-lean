@@ -898,7 +898,7 @@ The full certificates expose `fixed`, `fixed_count` and `fixed_joint`
 in both namespaces. The last theorem has **no hypotheses**. It
 exhibits one model per target satisfying all 136 interpreted
 assertions together. The tables below refer to those 136 claims.
-The exact labels include [`int64_from_int_33_0`][conversions],
+The exact labels include [`int64_from_int_33_0`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2330),
 which widens a 32-bit zero.
 
 | Target | Qualified constants | Ground instances | Occurrences |
@@ -947,8 +947,8 @@ Without it the checks still use this signature.
 **Isabelle/HOL.** [`Slots.used`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Models.lean)
 collects the actual occurrences. `slot_iff` proves that two use
 the same slot exactly when the qualified name and monotype agree.
-`Slots.source_iff` requires a comparison, the typed read and its
-membership in the batch, and one representation in the shared
+`Slots.source_iff` requires a comparison, membership of its
+fields in the batch and one representation in the shared
 room. This representation fixes the carrier bijections and
 encoded constants at the used slots. `Slots.joint` supplies a
 witness. The additional `discrete_joint` theorem includes all
@@ -957,6 +957,16 @@ witness. The additional `discrete_joint` theorem includes all
 carrier uses `Arithmetic.digit`, a bijection with the positive
 naturals. Code zero denotes one. The constructor equations recover
 doubling and doubling plus one at every input.
+
+`Cartesian.shared_sources` and `Slots.shared_sources` each
+exhibit one model in which every compared proposition holds
+exactly when its checked source body evaluates to true in
+the world at its declaration. This includes false propositions.
+The HOL4 result takes scalar bijections and covers every resolved
+read. The Isabelle result takes a list of fields and covers each
+comparison on a row in that list. Neither requires the truth of
+any assertion. Both use the named source lookup and the typed
+operand comparison described above.
 
 These are models of the signatures used in the observations.
 The Isabelle slots specialize the printed polymorphic constants.

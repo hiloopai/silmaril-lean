@@ -45,6 +45,17 @@ theorem models (A : Carriers B H) : ∃ m : Meaning H, ∀ {xs} (x : Resolved B 
   obtain ⟨m,h⟩ := Proofs.models (S := S) A
   exact ⟨m,fun x => h x (Standard.VerifiedTargets.Emitted.read_exact x.decoded).2.2⟩
 
+/-- The same model preserves and reflects the original source value
+for every compared proposition, including false ones. -/
+theorem shared_sources (A : Carriers B H) :
+    ∃ m : Meaning H, ∀ {ss k xs} {d : Standard.Linked .hol ss}
+      (o : Observation d k xs) (x : Resolved B S xs),
+      let q := o.named.claim
+      x.agrees A m ∧ ((HOL4.kernelRoom _).Sat (.mk (kernel m)) x.sentence.lower ↔
+        @Core.Term.value _ q.origin.types _ _ q.origin.runtime q.checked.term Fin.elim0 = true) := by
+  obtain ⟨m,h⟩ := models (S := S) A
+  exact ⟨m,fun o x => ⟨h x,(x.source_iff o (h x)).trans o.named.holds_iff⟩⟩
+
 /-- Evidence checked on literal rows, independently of the source link. -/
 structure Certified where
   fields : Fields

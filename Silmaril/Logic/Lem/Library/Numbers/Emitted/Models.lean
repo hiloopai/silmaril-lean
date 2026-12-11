@@ -79,11 +79,22 @@ theorem iff {N : (room.{u} rows).Mod} (A : Aligned N)
   exact (used rows).sentence_iff (locals rows) model N A v _ _
 
 theorem source_iff {ss k} {d : Standard.Linked .isabelle ss} (o : Observation d k xs)
-    {N : (room.{u} rows).Mod} (A : Aligned N) (hit : xs ∈ rows)
-    (e : read (table true) (xs.take 4) .bool xs = some v) :
-    Isabelle.Pure.Valid N.obj.as (sentence hit e) ↔ o.named.Holds := by
+    {N : (room.{u} rows).Mod} (A : Aligned N) (hit : xs ∈ rows) :
+    Isabelle.Pure.Valid N.obj.as (sentence hit o.decoded) ↔ o.named.Holds := by
   have obs : (table true).truth? model xs = some o.named.claim.run := o.observed
-  rw [iff A hit e, obs, Option.some.injEq]; rfl
+  rw [iff A hit o.decoded, obs, Option.some.injEq]; rfl
+
+/-- One model for all comparisons on these fields. No input
+assumption specifies which of the source propositions are true. -/
+theorem shared_sources (rows : List Fields) :
+    ∃ N : (room.{0} rows).Mod, Nonempty (Aligned N) ∧ ∀ {ss k xs} {d : Standard.Linked .isabelle ss}
+      (o : Observation d k xs) (hit : xs ∈ rows),
+      let q := o.named.claim
+      Isabelle.Pure.Valid N.obj.as (sentence hit o.decoded) ↔
+        @Core.Term.value _ q.origin.types _ _ q.origin.runtime q.checked.term Fin.elim0 = true :=
+  let b := (used rows).binding (locals rows)
+  let A := b.representation model Fin.elim0
+  ⟨Isabelle.HOL.model (b.model model Fin.elim0), ⟨A⟩, fun o hit => (source_iff o A hit).trans o.named.holds_iff⟩
 
 def Satisfied (rows : List Fields) (N : (room.{u} rows).Mod) : Prop :=
   Nonempty (Aligned N) ∧ ∀ xs (hit : xs ∈ rows),

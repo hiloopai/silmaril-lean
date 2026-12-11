@@ -46,11 +46,14 @@ namespace Observation
 theorem value (c : Observation d key xs) : eval c.term = c.named.claim.run :=
   c.matched.elim (fun p => Bool.eq_iff_iff.mpr p.iff) (fun p => p.value)
 
+theorem decoded (c : Observation d key xs) :
+    Standard.VerifiedTargets.Emitted.read (table (t == .isabelle)) (xs.take 4) .bool xs = some c.term := by
+  have e := c.read
+  rw [Subject.decode, ((Subject.claim c.named).fields e).1, Option.bind_some] at e; exact e
+
 theorem observed (c : Observation d key xs) :
     (table (t == .isabelle)).truth? model xs = some c.named.claim.run := by
-  have e := c.read
-  rw [Subject.decode, ((Subject.claim c.named).fields e).1, Option.bind_some] at e
-  rw [ImportsTable.truth?, e]; exact congrArg some c.value
+  rw [ImportsTable.truth?, c.decoded]; exact congrArg some c.value
 
 open HOL4.FromLem in
 theorem hol4_iff {d : Standard.Linked .hol ss} (c : Observation d key xs)

@@ -59,7 +59,8 @@ example (rows : List Certified) :
 
 run_elab do
   for n in [``resolve?, ``Code.value, ``Resolved.iff, ``Resolved.source_iff, ``models,
-      ``widen_iff, ``narrow_iff, ``joint, ``Slots.slot_iff, ``Slots.iff, ``Slots.source_iff, ``Slots.joint] do
+      ``widen_iff, ``narrow_iff, ``shared_sources, ``joint, ``Slots.slot_iff, ``Slots.iff,
+      ``Slots.source_iff, ``Slots.shared_sources, ``Slots.joint] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on {ax}"
