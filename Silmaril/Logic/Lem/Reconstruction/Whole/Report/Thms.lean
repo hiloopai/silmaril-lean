@@ -21,6 +21,12 @@ theorem report_jobs (b : Build t reg w fs) (hr : w.rules = r) (hd : w.types = D)
     (R.report b hr hd).map JobResult.job = b.files.jobs :=
   Proofs.report_jobs R b.files hr hd 0
 
+/-- Even if names or spans coincide and several readers accept one job,
+every pair of file and job indices occurs at most once. -/
+theorem report_nodup (b : Build t reg w fs) (hr : w.rules = r) (hd : w.types = D) :
+    ((R.report b hr hd).map (fun x => (x.fileIndex, x.jobIndex))).Nodup :=
+  (Proofs.report_distinct R b.files hr hd 0).1
+
 /-- A kernel proof about this report suffices for `ReaderAt.certificate`.
 A compiled diagnostic run alone is a finite observation. -/
 theorem report_all (b : Build t reg w fs) (hr : w.rules = r) (hd : w.types = D) :

@@ -204,7 +204,7 @@ end
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
       ``suppliedAndAbsent, ``aliased, ``originalDescription, ``described, ``descriptionCheck, ``boolean, ``booleanInputs, ``Certificate.justified,
-      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
+      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.report_nodup, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

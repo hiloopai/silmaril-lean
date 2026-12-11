@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Whole.Bundle
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Report.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Whole.Standard
 public import Silmaril.Logic.Lem.Pattern.Source.Whole.Read
+public import Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Read
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
@@ -117,14 +118,17 @@ def directives {r D P} {A : Alignment P} (c : Directives.Linker.Whole.Config t r
     (R : ReaderAt A (some r) D) : Bundle (some r) D :=
   let builtin := ofInstall (Directives.Linker.Whole.builtin c).install
   let extra := ofInstall (Directives.Linker.Whole.reader A c R.expression).install
-  (builtin.union extra).restrict
+  -- Both readers check the same offer. With no children a different
+  -- expression reader has nothing left to discharge.
+  (builtin.union (extra.restrict (fun d => !(operands d).isEmpty))).restrict
     (· matches .directive .. | .spec .. | .value (.plain ..) | .value (.inline ..) | .value (.transform ..))
 
-/-- Word type printers and administrative steps at the exact incoming
-scope. A termination request leaves the equations unchanged. -/
+/-- Check pattern registration, word type printers and administrative
+steps. A termination request leaves the equations unchanged. -/
 def librarySites {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
-  (ofInstall (Directives.Linker.Whole.LibrarySites.reader _ t inc.rules.1.symm p.machine)).restrict
-    (· matches .directive ..)
+  let patterns := (ofInstall (Pattern.Source.Whole.Families.reader p inc)).restrict (· matches .directive (.patternMatch ..))
+  let headers := ofInstall (Directives.Linker.Whole.LibrarySites.reader _ t inc.rules.1.symm p.machine)
+  (patterns.union headers).restrict (· matches .directive ..)
 
 /-- Headers with a pending class implementation, a type-only inactive
 sibling, or a saved definition have separate contracts. -/
