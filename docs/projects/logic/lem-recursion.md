@@ -2042,7 +2042,7 @@ Isabelle/HOL models. `NoTotal.targets` excludes a total selector there.
 the linked symbol in the parent interpretation. These results do not
 certify an external printer or prover run.
 
-To read the partial history, use [`Out10.Written.bundle p`][outbundle]
+To read the two installations, use [`Out10.Written.bundle p`][outbundle]
 with `Out10.standard p` and `(Out10.adapter p).hooks`. The callback
 at line 29 reuses `Nominal.Mutual.Whole.Inputs.pinned?`. It checks
 the primitive step and recovers the selected source equations from
@@ -2050,6 +2050,15 @@ the defining policy. At line 38 `Reading.operand` locates each of
 the three premises and six head arguments in the original declaration.
 The request for `eval` stays on that declaration. The
 [contract][outspec] also requires that the name be vacant.
+
+Use `Out10.Written.withOrdinary p` for an importing development.
+The reduction policy cannot authorize recursive definitions, and
+the nominal policy always publishes scheme keys. At declarations
+without those keys, `Written.selector` enables the existing
+ordinary recursion checks. This lets the [test checkpoint](lem-positive-tests.md)
+require all five Out10 jobs and all 17 original imports. The
+mathematical histories cover 2,583 jobs for HOL4 and 2,537 for
+Isabelle/HOL. Both keep the selector refutation.
 
 `Reading.facts_eq` identifies finite derivations from these original
 trees with those of the witness batch in any preceding model with

@@ -14,7 +14,10 @@ open scoped Shallow
 set_option Elab.async false
 set_option maxRecDepth 60000
 
-private def input := lem_files% ["out10.lem" => "
+private def input := lem_files% [
+  "bits.lem" => "let rec any (xs : list bool) : bool =
+    match xs with [] -> false | x :: ys -> if x then true else any ys end",
+  "out10.lem" => "import Bits
 type term = Var of bool | Lam of bool * term | App of term * term
 let (=) x y = if x then y else if y then false else true
 let rec free (k:bool) (u:term) : bool =
@@ -24,13 +27,13 @@ let rec free (k:bool) (u:term) : bool =
   | App l r -> if free k l then true else free k r
   end
 assert blocked : free true (Lam true (Var true))
-assert left : free true (App (Var true) (Var false))
+assert left : Bits.any [free true (App (Var true) (Var false))]
 assert right : free false (App (Var true) (Lam true (Var false)))"]
 
 private def check (t : Surface.Target) : Check (List Bool × List (List String × Nat)) :=
   (Standard.prepare t input.val).bind fun p =>
     (linkFilesWith _ _ (adapter p).hooks input.val).map fun b =>
-      let rd := bundle p
+      let rd := withOrdinary p
       let sites := (CrossTarget.Scheduled.sites b.files).filterMap fun z =>
         if (rd.install (z.through.rules_eq.symm.trans b.files.extension.rules_eq)
             (z.through.types_eq.symm.trans b.files.extension.types_eq) z.install).isSome then
@@ -39,7 +42,7 @@ private def check (t : Surface.Target) : Check (List Bool × List (List String �
       (b.claims.map Claim.run, sites)
 
 theorem matched (isa : Bool) :
-    ((check (if isa then .isabelle else .hol)).map Prod.snd) = .ok [(["free"], 1)] := by
+    ((check (if isa then .isabelle else .hol)).map Prod.snd) = .ok [(["any"], 1), (["free"], 1)] := by
   cases isa <;> lem_rfl
 
 #guard [.isabelle, .hol].all (fun t => (check t).toOption.map Prod.fst == some [false, true, true])
@@ -56,7 +59,7 @@ theorem parent_rejected (isa : Bool) :
 
 run_elab do
   for name in [``Site.written, ``Site.realized, ``Reading.facts_eq, ``Reading.operand, ``Reading.no_selector,
-      ``Reading.specification_iff, ``Reading.pinned, ``ready, ``bundle, ``scheduled, ``at_inputs, ``hol4, ``isabelle,
+      ``Reading.specification_iff, ``Reading.pinned, ``ready, ``withOrdinary, ``scheduled, ``at_inputs, ``hol4, ``isabelle,
       ``matched, ``parent_rejected] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

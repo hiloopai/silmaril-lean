@@ -101,7 +101,7 @@ parameter grant is available to that reader. Both extra readers
 are restricted to the issuing file by `inFile_outside`. The
 [Out10 reader](lem-recursion.md#substitution-and-reduction-in-out10)
 covers the substitution and all the original reduction operands.
-The checkpoint requires all five root jobs of this partial history.
+The checkpoint requires all five root jobs and all 17 imports of this partial history.
 It keeps the total selector refutation separate from successful links.
 
 The [kernel regression][boundary] withholds the reader for an

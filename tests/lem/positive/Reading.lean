@@ -114,7 +114,7 @@ def partialReader :=
   let inc := Out10.standard p
   let normal := Authority.standard p
   let hooks := (Out10.adapter p).hooks
-  (bundle p inc (normal.extend (out10 p)) hooks (some (Out10.Written.bundle p))).readerWith p inc 256 hooks
+  (bundle p inc (normal.extend (out10 p)) hooks (some (Out10.Written.withOrdinary p))).readerWith p inc 256 hooks
 
 def exception (x : JobResult) : Json :=
   let kind := match x.job with

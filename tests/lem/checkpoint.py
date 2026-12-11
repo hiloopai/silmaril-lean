@@ -661,6 +661,8 @@ def check_readings(row, t, counts):
         if ([f for f, _ in imports] != [f for f in result["order"] if f != path]
                 or any(type(ok) is not bool for _, ok in imports)):
             raise SystemExit(f"incomplete import readings for {path} on {t} with {mode}")
+        if partial and not all(ok for _, ok in imports):
+            raise SystemExit(f"incomplete imports of the Out10 refutation on {t}")
         if (typed["truth"] is not None or "claims" in result
                 or any(c["file"] == path for c in result["closedClaims"] + result["openClaims"])):
             raise SystemExit(f"unexpected claim or evaluation in {path} on {t}")

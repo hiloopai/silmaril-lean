@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Written.Defs
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Bundle
+public import Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Nominal
 import Silmaril.Proofs.Logic.Lem.Recursion.Examples.Out10.Written.Reduction
 
 /-! # Source substitution and reduction at the inputs of a refuted Out10 link -/
@@ -93,5 +93,18 @@ primitive laws. No ordinary success is reported for the refused mode. -/
 def bundle (p : Standard.Prepared t) : Whole.Bundle (some (rules p)) p.types :=
   let nominal := Whole.Bundle.ofInstall (Whole.InstallReader.atTypes (Nominal.Mutual.Whole.Inputs.pinned? (owns p)) p.types)
   nominal.union (.ofInstall (reader p))
+
+open Unfold.Written.Local (Selector)
+
+/-- The reduction component cannot license a recursive definition.
+A nominal fold always publishes scheme keys. All other recursive
+groups may be proposed to the ordinary reader at their original scopes. -/
+def selector (p : Standard.Prepared t) : Selector (rules p) :=
+  let exceptional : Selector (policy t) := fun _ _ _ _ _ _ _ =>
+    some ⟨fun ⟨_, e, _⟩ => Bool.noConfusion e.site, fun _ h => h.elim⟩
+  exceptional.union (Selector.written.union (.global (.standard p)) rfl) rfl
+
+def withOrdinary (p : Standard.Prepared t) : Whole.Bundle (some (rules p)) p.types :=
+  (bundle p).union (Unfold.Written.Local.bundle (selector p) p.types)
 
 end Silmaril.Logic.Lem.Recursion.Examples.Out10.Written
