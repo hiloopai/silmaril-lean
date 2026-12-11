@@ -88,7 +88,7 @@ private theorem keeps_fold {α : Type} (f : Scope → α → Scope)
 
 private theorem keeps_step {d} (a : Action t s d u jobs) : Keeps s u := by
   cases a with
-  | inactive => exact keeps_fold Scope.reserve (fun _ _ => keeps_publish ..) _ s
+  | @inactive d xs => cases d <;> exact keeps_fold Scope.reserve (fun _ _ => keeps_publish ..) xs s
   | @modules m _ ms _ =>
     cases m <;> first | exact fun _ g => g | exact keeps_fold _ keeps_publish ms s
   | @install _ _ p =>

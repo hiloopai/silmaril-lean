@@ -123,14 +123,10 @@ def functionKeys (s : Scope) (r : Surface.Relation) : List (String × Elaboratio
   (List.finRange r.functions.length).filterMap fun j => (functionKey? s r j).map FunctionKey.binding
 
 def publication (s : Scope) (rs : List Surface.Relation) (rules : List Surface.Rule) : Publication :=
-  let ctors := rules.filterMap fun r =>
-    if rs.any (fun m => m.name.val == r.relation.val && m.witness.isSome)
-    then some (r.name.val ++ "_witness") else none
-  let aux := rs.flatMap fun r => r.check.toList.map (·.val) ++ r.functions.map (·.1.val)
-  {values := rs.map (·.name.val) ++ aux ++ ctors
+  {values := valueNames rs rules
    schemeKeys := (rs.filterMap fun r => (checkerKey? s r).map CheckerKey.binding) ++ rs.flatMap (functionKeys s)
    types := (witnessNames rs).map (nullary s.path)
-   constructors := ctors}
+   constructors := constructorNames rs rules}
 
 def plan (_target : Surface.Target) (s : Scope) (d : Surface.Decl) :
     Option (Elaboration.Check Publication) :=

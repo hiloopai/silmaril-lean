@@ -35,7 +35,7 @@ fixed, but reservations and hence lexical name resolution can change. -/
 inductive Reach (t : Surface.Target) : Scope → List Surface.Decl → Scope → Surface.Span → Prop where
   | here {s x xs} : Reach t s (x :: xs) s x.span
   | skip {s x xs names v l} : active t x.val = false → reservations s x.val = some names →
-      names.any s.aliases.contains = false → Reach t (s.advance (names.foldl Scope.reserve s)) xs v l → Reach t s (x :: xs) v l
+      names.any s.aliases.contains = false → Reach t (s.skip x.val names) xs v l → Reach t s (x :: xs) v l
 
 def reach? (t : Surface.Target) (l : Surface.Span) (s : Scope) :
     (xs : List Surface.Decl) → Option {v // Reach t s xs v l}
@@ -47,7 +47,7 @@ def reach? (t : Surface.Target) (l : Surface.Span) (s : Scope) :
       | none => none
       | some ys =>
         if free : ys.any s.aliases.contains = false then do
-          let ⟨v, hv⟩ ← reach? t l (s.advance (ys.foldl Scope.reserve s)) xs
+          let ⟨v, hv⟩ ← reach? t l (s.skip x.val ys) xs
           return ⟨v, .skip off h free hv⟩
         else none
     else none

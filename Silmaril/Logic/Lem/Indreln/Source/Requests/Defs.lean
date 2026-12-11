@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Generation.Mode.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Names
 public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
 
 /-! # Witness, checker and function requests on a relation header -/
@@ -89,8 +90,6 @@ def readMode (wit : Option String) :
 
 variable {n : Nat} {F : Core.Fragment} (rs : List Surface.Relation)
   {σ : Signature n rs.length} (B : Block F σ)
-
-def witnessNames : List String := rs.filterMap fun r => r.witness.map (·.val)
 
 def extras : List String :=
   (rs.flatMap fun r => (r.check.toList.map (·.val)) ++ r.functions.map (·.1.val)) ++

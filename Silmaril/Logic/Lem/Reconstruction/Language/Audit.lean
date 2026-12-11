@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Composition
 public import Silmaril.Logic.Lem.Reconstruction.Language.Text
 public import Silmaril.Logic.Lem.Reconstruction.Language.Sized.Mixed.Targets
 public import Silmaril.Logic.Lem.Reconstruction.Language.Operations
+public import Silmaril.Logic.Lem.Reconstruction.Language.Inactive
 public import Silmaril.Logic.Lem.Reconstruction.Language.Ordinary
 public import Silmaril.Logic.Lem.Reconstruction.Language.PatternNamed
 public import Silmaril.Logic.Lem.Reconstruction.Language.PatternNumber
@@ -381,9 +382,17 @@ reservations fail in the actual incoming scope. -/
 def site (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) : Report :=
   if active t d then declaration d
   else if d matches .claim .. then [.rule ``Action.inactiveClaim]
-  else if (reservations s d).isSome then [.rule ``Action.inactive, .rule ``reservations]
   else if d matches .value (.transform ..) then declaration d
-  else [.limit ``inactiveBindings "Inactive layout needs named bindings or a predicate group without auxiliaries."]
+  else match reservations s d with
+    | none => [.limit ``reservations "Layout needs known binder roles, named inline or recursive heads, and fresh witness types."]
+    | some xs =>
+      if xs.any s.aliases.contains then [.limit ``Action.inactive "A reserved name clashes with a local ASCII alias."]
+      else [.rule ``Action.inactive, .rule ``reservations, .law ``Inactive.decl_iff, .law ``Inactive.trace_iff,
+          .law ``Inactive.lookup, .law ``Inactive.unavailable] ++
+        match d with
+        | .value (.plain ..) => [.law ``Inactive.destructure, .law ``Inactive.binders]
+        | .relations .. => [.law ``Inactive.relations, .law ``Inactive.constructor, .law ``Inactive.witness]
+        | _ => []
 
 theorem scheduled {t s d j} (h : Whole.Route t s d [j]) :
     site t s d.val = declaration d.val := by

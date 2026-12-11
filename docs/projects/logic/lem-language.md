@@ -376,9 +376,25 @@ meaning does not imply that any valuation satisfies it.
   have a separate conditional judgment at a fixed type, size and
   dictionary assignment. Both routes require decomposable premises.
 * [Inactive layout](../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean)
-  can reserve named values and predicates. It lacks a reservation for
-  destructuring and for relation groups with generated names.
-  Dropping the names would change later shadowing. Aliases must
+  reads plain patterns in the preceding namespace.
+  [`Inactive.binders`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Inactive.lean)
+  identifies the reserved list with typed binding occurrences when the
+  resolver agrees on bare-name roles. Unknown constructor arities
+  can prevent admission. Relations reserve the
+  active adapter's predicates, requested functions and checkers, witness
+  constructors and fresh nominal types. For admissible reservations,
+  `decl_iff` fixes the successor and leaves the store unchanged.
+  `trace_iff` retains the original site and gives every job to the
+  continuation. In the [two-file test](../../../Silmaril/Logic/Lem/Reconstruction/Language/InactiveTests.lean),
+  `let {hol} (x,y) = (false,true)` shadows `Prior.x` even on Isabelle.
+  Only the qualified import still supplies the old value. An excluded
+  witness type also hides an imported abbreviation. This rule does
+  not check excluded bodies or infer additional names from the
+  [pin's mode search](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L2048-L2155).
+  Stock Lem may typecheck a reference to an excluded checker or
+  function without emitting it. Here a reserved key needs a real
+  implementation for value lookup. Files with nominal name restrictions
+  still have the separate `NameRestriction.Inspected` obligation. ASCII aliases must
   remain compatible with local reservations.
 * For [§8.2][representations], the
   [indexed template rule](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Defs.lean)

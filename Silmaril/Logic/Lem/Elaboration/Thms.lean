@@ -394,6 +394,13 @@ theorem Scope.specAlias_iff {s : Scope} {y} : s.specAlias y ↔
         (s.visible.unavailableAt (s.key x)).isSome) :=
   Proofs.spec_alias_iff
 
+/-- An unselected declaration with resolved reservations can only
+advance its original scope. No installer or expression job can intervene. -/
+theorem Action.inactive_effect {s d xs u js} (a : Action t s d u js)
+    (off : active t d = false) (names : reservations s d = some xs) :
+    u = s.skip d xs ∧ js = [] :=
+  Proofs.inactive_effect off names a
+
 /-- An inactive definition at this alias only advances the source cursor.
 It cannot discharge a promise, shadow the key or supply an implementation. -/
 theorem Action.inactive_specAlias {s u : Scope} {ts b n rhs jobs}

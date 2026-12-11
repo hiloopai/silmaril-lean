@@ -117,6 +117,8 @@ inactive alternative may suppress a name already promised as an alias. -/
 def localNames (d : Surface.DeclNode) : List String :=
   match d with
   | .spec n ascii _ => n.val :: ascii.toList
+  | .value (.plain _ b) =>
+    (inactiveBindings d).getD [] ++ Pattern.Expression.namesWith (fun _ => true) (headPattern b)
   | _ => (inactiveBindings d).getD []
 
 /-- Sufficient finite check for one private spelling. An include in

@@ -50,7 +50,7 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
       | none => reject span "unsupported bindings in inactive declaration"
       | some xs =>
         if ok : xs.any s.aliases.contains = false then
-          .ok ⟨(s.advance (xs.foldl Scope.reserve s), []), .inactive ht hx ok⟩
+          .ok ⟨(s.skip d xs, []), .inactive ht hx ok⟩
         else reject span "inactive binding clashes with an ASCII alias"
   | true => match d, h with
     | .modules a paths, _ => do

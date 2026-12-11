@@ -169,7 +169,10 @@ private theorem step {node} (a : Action t s node u js) (h : InScope k sig u) :
   | install _ _ _ _ _ check => exact installation check h
   | spec | scopedSpec | value => exact .inl (names_only rfl h)
   | claim | inactiveClaim => exact .inl h
-  | inactive => exact .inl (reserve_list _ h)
+  | @inactive _ xs =>
+    left
+    apply reserve_list xs
+    cases node <;> first | exact h | exact names_only rfl h
   | modules g => exact .inl (use_modules g h)
   | «alias» _ hm =>
     rcases put_module h with hs | hs

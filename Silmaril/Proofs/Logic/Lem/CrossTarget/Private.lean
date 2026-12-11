@@ -34,17 +34,6 @@ public theorem file_sites {t reg w fs out v} (c : Files t reg w fs out v) {a : A
     · obtain ⟨m, ⟨e⟩, endSite⟩ := ih later
       exact ⟨List.mem_append_right _ m, ⟨f.code.extension.comp e⟩, endSite⟩
 
-private theorem inactive {t s node names v js} (off : active t node = false)
-    (hs : reservations s node = some names) (act : Action t s node v js) :
-    v = s.advance (names.foldl Scope.reserve s) ∧ js = [] := by
-  cases act with
-  | inactive _ h => cases Option.some.inj (hs.symm.trans h); exact ⟨rfl, rfl⟩
-  | install _ h => cases h.symm.trans off
-  | value h => cases h.symm.trans off
-  | claim h => cases h.symm.trans off
-  | inactiveClaim => cases hs
-  | modules | «alias» | scopedSpec | spec => cases off
-
 private theorem suffix {t s ds v l} (h : Reach t s ds v l) {pre out js}
     (remaining : s.remaining = ds) (src : s.block = pre ++ ds) (laid : Layout t s ds out js) :
     ∃ x xs, v.remaining = x :: xs ∧ x.span = l ∧ s.block = prior v ++ x :: xs ∧
@@ -57,7 +46,7 @@ private theorem suffix {t s ds v l} (h : Reach t s ds v l) {pre out js}
     cases laid with
     | nest => cases off
     | step act rest =>
-      obtain ⟨rfl, rfl⟩ := inactive off hs act
+      obtain ⟨rfl, rfl⟩ := act.inactive_effect off hs
       exact ih (pre := pre ++ [x]) (by change s.remaining.tail = xs; rw [remaining]; rfl)
         (by change s.block = _; simp [src]) rest
 

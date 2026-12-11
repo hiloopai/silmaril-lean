@@ -216,6 +216,12 @@ private theorem reserves (xs : List String) (s : Scope) :
   | nil => exact ⟨rfl, rfl, rfl, rfl⟩
   | cons x _ ih => exact ih (s.reserve x)
 
+private theorem skips (xs : List String) (s : Scope) (d : Surface.DeclNode) :
+    let u := s.skip d xs
+    u.modules = s.modules ∧ u.exports.identity = s.exports.identity ∧
+    u.exports.modules = s.exports.modules ∧ u.requests = s.requests := by
+  cases d <;> exact reserves xs s
+
 private theorem installs (s : Scope) (p : Publication) (d : Surface.DeclNode) :
     let u := s.install p d
     u.modules = s.modules ∧ u.exports.identity = s.exports.identity ∧
@@ -236,7 +242,7 @@ private theorem atomic {s d u js} (h : Action t s d u js) :
     exact ⟨rfl, rfl, id, fun _ => rfl⟩
   | @inactive d xs bad =>
     have nb : moduleBinder d = none := by cases d <;> first | rfl | cases bad
-    obtain ⟨names, ident, mods, _⟩ := reserves xs s
+    obtain ⟨names, ident, mods, _⟩ := skips xs s d
     rw [nb]
     exact ⟨ident, names, fun hx => names.symm ▸ hx, fun _ => congrArg (List.map Prod.fst) mods⟩
   | @modules a _ ms =>
@@ -286,7 +292,7 @@ private theorem action_count {s u js span d} (a : Action t s d u js) :
   | @inactive d xs bad =>
     have hz : countImports [⟨span, d⟩] = 0 := by cases d <;> first | rfl | cases bad
     rw [hz]
-    exact congrArg List.length (reserves xs s).2.2.2
+    exact congrArg List.length (skips xs s d).2.2.2
   | @modules a ps ms h =>
     rw [(effects s a ms).2.2.1]
     have eq : ps.length = ms.length := by induction h <;> simp_all

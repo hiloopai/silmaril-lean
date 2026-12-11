@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Names
+public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Names
 
 /-! # File and module declaration rules -/
 
@@ -48,13 +50,13 @@ this same key has a preceding definition for the selected target. -/
 def Scope.reserve (s : Scope) (x : String) : Scope :=
   {s.publish (.mk [] [(x, s.key x)] []) with inactiveNames := x :: s.inactiveNames}
 
+/-- Scope-free inventory. A plain pattern head needs the incoming scope
+before its binders can be determined (see `reservations`). -/
 def inactiveBindings : Surface.DeclNode → Option (List String)
   | .value (.plain _ b) | .value (.inline _ b) =>
     (bindingRhs b).map fun (x, _) => [x.val]
   | .value (.recursive _ bs) => bs.mapM fun b => (bindingRhs b).map (·.1.val)
-  | .relations _ rs _ => if rs.all (fun r =>
-      r.witness.isNone && r.check.isNone && r.functions.isEmpty) then
-      some (rs.map (·.name.val)) else none
+  | .relations _ rs rules => some (Indreln.Source.valueNames rs rules)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
@@ -66,12 +68,55 @@ def Scope.specAlias (s : Scope) (y : String) : Bool :=
     k == s.key x && s.exports.values.lookup y == some k &&
       (s.promised x || (s.visible.unavailableAt k).isSome)
 
+/-- Interpret the written head as a pattern. In a function-shaped let
+this branch is taken only for a visible constructor. -/
+def headPattern (b : Surface.Binding Surface.Expr) : Surface.Pattern :=
+  (Pattern.Expression.localBindingWith (fun _ => true) b).1
+
+/-- Constructor arities come from the preceding scope. If a potential
+binder names a tagged constructor with no variant declaration, decline
+instead of guessing its arity. -/
+def patternReservations (ns : Namespace) (pat : Surface.Pattern) : Option (List String) :=
+  let xs := NameRestriction.rowNames ns [] pat
+  if xs.any (fun x => (ns.constructorAt [x]).any (fun k => (NameRestriction.variantArity? ns k).isNone))
+  then none else some xs
+
+def plainReservations (s : Scope) (b : Surface.Binding Surface.Expr) : Option (List String) :=
+  match bindingRhs b with
+  | some (x, _) =>
+    if s.specAlias x.val then some []
+    else if (s.visible.constructorAt [x.val]).isNone then some [x.val]
+    else patternReservations s.visible (headPattern b)
+  | none => patternReservations s.visible (headPattern b)
+
+/-- Nominal identities and constructor tags affect later lookup even
+when no predicate or witness implementation is selected. -/
+def Scope.witnessTypes (s : Scope) (rs : List Surface.Relation) : List Core.TypeCtor :=
+  (Indreln.Source.witnessNames rs).map fun x => ⟨s.path, x, 0, 0⟩
+
+def Scope.reserveWitnesses (s : Scope) : Surface.DeclNode → Scope
+  | .relations _ rs rules =>
+    let symbols : Symbols :=
+      {types := (s.witnessTypes rs).map fun c => (c.name, c)
+       constructors := (Indreln.Source.constructorNames rs rules).map s.key}
+    {s.publish (.table [] [] [] symbols) with typeNames := Indreln.Source.witnessNames rs ++ s.typeNames}
+  | _ => s
+
+/-- Advance once for the entire original declaration. No signature,
+body, implementation or obligation is introduced. -/
+def Scope.skip (s : Scope) (d : Surface.DeclNode) (xs : List String) : Scope :=
+  let v := xs.foldl Scope.reserve s
+  let u := v.reserveWitnesses d
+  s.advance {v with visible := u.visible, exports := u.exports, typeNames := u.typeNames}
+
 /-- Inactive inlines such as Bool.imp and other-target definitions
 at a local signature's ASCII spelling leave the identity intact. -/
 def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
   match d with
   | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
-  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter (!s.specAlias ·)
+  | .value (.plain _ b) => plainReservations s b
+  | .relations _ rs _ =>
+    if ({types := s.witnessTypes rs} : Publication).valid s then inactiveBindings d else none
   | _ => inactiveBindings d
 
 /-- All module paths in one action resolve in the same pre-action environment. -/
@@ -128,7 +173,7 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
       Action target s (.spec x ascii ty)
         (s.specify x.val ascii sig (some ty.body) (shape.map fun z => ⟨sig.scheme, z.val⟩)) []
   | inactive {d xs} : active target d = false → reservations s d = some xs →
-      (xs.any s.aliases.contains) = false → Action target s d (s.advance (xs.foldl Scope.reserve s)) []
+      (xs.any s.aliases.contains) = false → Action target s d (s.skip d xs) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →
       Action target s (.claim k ts x e) (s.advance {s with labels := x.val :: s.labels}) []
   | modules {a ps ms} : ModuleGroup s.visible ps ms →

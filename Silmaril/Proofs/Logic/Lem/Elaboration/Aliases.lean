@@ -24,12 +24,23 @@ theorem spec_alias_iff : s.specAlias y ↔
     refine ⟨mem, s.key x, found, ?_⟩
     simpa [Scope.key, List.getLast?_append] using And.intro exported g
 
+theorem inactive_effect {t s node names v js} (off : active t node = false)
+    (hs : reservations s node = some names) (act : Action t s node v js) :
+    v = s.skip node names ∧ js = [] := by
+  cases act with
+  | inactive _ h => cases Option.some.inj (hs.symm.trans h); exact ⟨rfl, rfl⟩
+  | install _ h => cases h.symm.trans off
+  | value h => cases h.symm.trans off
+  | claim h => cases h.symm.trans off
+  | inactiveClaim => cases hs
+  | modules | «alias» | scopedSpec | spec => cases off
+
 theorem inactive_spec_alias {ts b n e jobs}
     (off : selected t ts = false) (rhs : bindingRhs b = some (n, e)) (h : s.specAlias n.val) :
     Action t s (.value (.plain ts b)) u jobs ↔ u = s.advance s ∧ jobs = [] := by
   have inactive : active t (.value (.plain ts b)) = false := off
   have names : reservations s (.value (.plain ts b)) = some [] := by
-    simp [reservations, inactiveBindings, rhs, h]
+    simp [reservations, plainReservations, rhs, h]
   constructor
   · intro a
     cases a with

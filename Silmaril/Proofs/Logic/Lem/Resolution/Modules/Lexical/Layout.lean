@@ -38,6 +38,12 @@ private theorem reserve (s : Scope) (xs : List String) :
     rw [List.reverse_cons, List.map_append]
     exact h.trans (ih _)
 
+private theorem skips (s : Scope) (d : Surface.DeclNode) (xs : List String) :
+    Adds s (s.skip d xs) (xs.reverse.map fun x => (x, s.key x)) := by
+  have h := reserve s xs
+  cases d <;> try exact h
+  exact h.trans (ys := []) ⟨rfl, rfl, added .., added ..⟩
+
 private theorem append_values (a : Namespace) (vs : Bindings) (sym : Symbols) :
     (a.overlay (.table [] vs [] sym)).values = vs ++ a.values := rfl
 
@@ -98,7 +104,7 @@ private theorem step {t s span d u v xs ds jobs sites} (a : Action t s d u xs)
   | value on rhs =>
     exact binding rfl (.ordinary on (.value rhs)) h ⟨rfl, rfl, added .., added ..⟩
   | inactive off res =>
-    exact binding (inactive_binding off res) (.inactive off res (record off)) h (reserve s _)
+    exact binding (inactive_binding off res) (.inactive off res (record off)) h (skips s _ _)
   | claim | inactiveClaim =>
     obtain ⟨es, rs, b, e, r⟩ := h
     exact ⟨es, rs, .claim b, e, r⟩

@@ -89,22 +89,6 @@ def stripArgs {d : Nat} : Nat → Linked F n d → Option (Linked F n d)
 def binder (span : Surface.Span) (x : String) : Surface.Pattern :=
   ⟨span, .app ⟨⟨span, x⟩, []⟩ []⟩
 
-/-- The canonical declaration retains constructor arities even for a
-re-export or a family with symbolic lengths. Without evidence of a
-nullary head, do not drop a potential binder. -/
-def nullary (ns : Namespace) (k : Key) : Bool :=
-  match ns.symbols.sources.lookup k with
-  | some (.types ds) => ds.any fun d => match d.body with
-    | .variant cs => cs.any fun (x, args) => k.getLast? == some x.val && args.isEmpty
-    | _ => false
-  | _ => false
-
-def rowBinder (ns : Namespace) (ls : List String) (x : Surface.Name) : Bool :=
-  ls.contains x.val || !(ns.constructorAt [x.val]).any (nullary ns)
-
-def rowNames (ns : Namespace) (ls : List String) (p : Surface.Pattern) : List String :=
-  Pattern.Expression.namesWith (rowBinder ns ls) p
-
 def rowParams (ns : Namespace) (p : Surface.Pattern) (ls : List String := []) : List Surface.Pattern :=
   (rowNames ns ls p).reverse.map (binder p.span)
 
