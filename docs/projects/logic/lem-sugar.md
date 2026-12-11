@@ -149,10 +149,24 @@ pattern with the wrong arity fails even if its body ignores all
 the components. A local collection initializer can supply the key
 for a later pattern match. [The regressions][groupchecks] check both
 prover selections after importing signed flat and nested tuples. The
-kernel proves that a block using the imported list monad returns both
-copies of an arbitrary Boolean triple. Further checks recover a
+kernel proves that a block using the imported list monad and a
+comprehension over two dependent lists each return both copies of an
+arbitrary Boolean triple. Further checks recover a
 triple from a constructor argument under a restriction and in a
 completed do block.
+
+[`Sugar.Standard.comprehensionAgreement`][docheck] proves validity,
+agreement with the checked Core type and source grouping at the exact
+requested key, for any expression hook. At an ambiguous key,
+[`Shape.Grouping.comprehension_element`][grouping] recovers the list
+or nominal set constructor, the sequence of scopes and the derivation
+at the original element. Each `MEM` or `IN` restriction projects keys
+from its own input in the preceding scope. Both branches of a
+conditional must agree. A set display uses the same element rule as
+a list. An implicit set closes its names once in the outer scope.
+Without a key, an unrestricted name can only be skipped when it
+cannot expose an older binding. If the reader cannot infer the type
+of a restriction, an annotation on its domain can help.
 
 [`Sugar.Standard.doAgreement`][docheck] specializes
 `Elaboration.synthGroup_expected` to do blocks. For any expression

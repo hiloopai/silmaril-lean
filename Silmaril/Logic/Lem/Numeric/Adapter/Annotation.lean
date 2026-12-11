@@ -34,7 +34,8 @@ end
 
 def annotations : Surface.ExprNode → List Surface.Ty
   | .lambda ps e =>
-    (ps.filterMap fun p => (Elaboration.simple p).bind Prod.snd) ++ annotations e.val
+    ps.filterMap Source.annotation ++ annotations e.val
+  | .cases none [(p, e)] => (Source.annotation p).toList ++ annotations e.val
   | .typed _ t => [t]
   | .paren e | .block e => annotations e.val
   | _ => []
@@ -53,5 +54,20 @@ def infer (w : Frame) (ns : Namespace)
   let env : Source.Signature := ⟨ps, [], .bool⟩
   let ⟨a, _⟩ ← Source.synthIn (resolve w ns env) fuel [] rhs {}
   return ⟨⟨ps, [], a⟩, rfl, rfl⟩
+
+/-- For an unsigned, fixed-width pattern, try an arbitrary element carrier.
+Only the scheme crosses the proposal boundary. The ordinary pattern
+linker checks the entire original expression and all projection views. -/
+def proposePattern (w : Frame) (ns : Namespace) (rhs : Surface.Expr) : Option Core.Scheme := do
+  let (p, body) ← match rhs.val with
+    | .lambda [p] e | .cases none [(p, e)] => some (p, e)
+    | _ => none
+  let fuel := 4 * rhs.span.stop.offset + 1
+  let s : Source.Signature := ⟨⟨["a"], []⟩, [], .bool⟩
+  let width ← Source.knownWidth ns s fuel p
+  let a : s.params.Ty := .vector (.param 0) width
+  let c ← (Source.readCapture ns s fuel p a).toOption
+  let b ← (Source.synthIn (resolve w ns s) fuel (c.val.scope []) body {}).toOption
+  return ⟨1, (Ty.arr a b.1).erase Fin.elim0⟩
 
 end Silmaril.Logic.Lem.Numeric.Adapter

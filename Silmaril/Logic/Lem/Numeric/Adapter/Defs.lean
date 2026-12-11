@@ -85,6 +85,7 @@ def install (i : Component (rules target T) r (Vector.types T))
 def adapter (target : Surface.Target) (T : TypeModel) :
     Elaboration.Adapter (rules target T) (Vector.types T) := fun _ i => {
   plan := plan
+  propose w _ _ := proposePattern w.frame
   install _ hr hd s d p _ := install i hr hd s d p
   expressionKeys _ hr hd ns ps go ls Γ δ e hint :=
     (operations i hr hd).hookKeys ns ps go ls Γ δ e hint <|>

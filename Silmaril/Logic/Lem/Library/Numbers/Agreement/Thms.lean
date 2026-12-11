@@ -10,6 +10,28 @@ public section
 namespace Silmaril.Logic.Lem.Library.Numbers.Agreement
 open Core Elaboration CrossTarget
 
+/-- A successful one-sided check gives the actual HOL4 equation and
+the corresponding type-only signature in the Isabelle export registry. -/
+theorem holOnly_spec {ss manual} (d : Linked ss manual) {k} (h : holOnly d k) :
+    ∃ e, d.hol.prepared.numbers.lookup k = some e ∧ e.key = k ∧ e.Realized (world d.hol).frame ∧
+      Sites.unavailable .isabelle k = some e.ty ∧
+      (k, ⟨[], e.ty⟩) ∈ d.isa.development.exports.unavailable :=
+  Proofs.holOnly_spec d h
+
+/-- No world in the Isabelle chain has a value or a family at the key. -/
+theorem holOnly_absent {ss manual} (d : Linked ss manual) {k} (h : holOnly d k)
+    {v : World} (prior : Extension v (world d.isa)) :
+    v.lookup k = none ∧ v.familyAt k = none := by
+  obtain ⟨_, _, _, _, _, mem⟩ := holOnly_spec d h
+  exact d.isa.development.noImplementation d.consistent.availability.right mem prior
+
+/-- This includes any public alias or re-export resolving to the key. -/
+theorem holOnly_refuse {ss manual} (d : Linked ss manual) {k} (h : holOnly d k)
+    {name} (res : (exports d.hol).Resolves name k) (sp : Surface.Span) :
+    (d.require name sp).isOk = false := by
+  obtain ⟨_, _, _, _, _, mem⟩ := holOnly_spec d h
+  exact d.refuse (List.mem_append_right _ mem) res sp
+
 /-- Standard chooses zero quotient, dividend remainder and zero
 rational inverse at zero. These choices make the retained tables equal. -/
 theorem shared (D : TypeModel) :

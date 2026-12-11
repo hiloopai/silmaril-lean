@@ -1,0 +1,10 @@
+open import Basic_classes Grove
+val request : forall 'a. 'a -> tree 'a
+let request x = Fork (Tip x, [Link GT (Tip x); Bud])
+val pick : forall 'a. 'a -> tree 'a -> 'a
+let pick d t = match t with
+  | Fork (_, [Link GT (Tip v); Bud]) -> v
+  | _ -> d
+end
+val twice : forall 'a. 'a -> tree (tree 'a)
+let twice x = request (request x)

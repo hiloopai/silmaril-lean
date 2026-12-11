@@ -159,7 +159,7 @@ private def extraSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
   let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
   unless extra.decls.length == 31 && actual == labels t "Num_extra" extra && claims.length == 2 do
     reject default s!"unexpected Num_extra assertion set ({claims.length})"
-  let names := ["naturalOfString", "integerDiv_t", "integerRem_t", "integerRem_f"]
+  let names := Tests.Numbers.extraPrimitives
   for x in names do
     let key := ["Num_extra", x]
     let some ty := Sites.unavailable .isabelle key | reject default s!"no expected scheme for {key}"
@@ -177,7 +177,8 @@ private def extraSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
       if s.path == ["Num_extra"] then some (span.start.line, pub == {}) else none
     | .install s ⟨span, .spec x ..⟩ pub =>
       if s.path == ["Num_extra"] && t == .isabelle && names.contains x.val then
-        some (span.start.line, pub == Sites.missingSite x.val) else none
+        let expected := (Sites.unavailable t (s.key x.val)).map (Sites.missingSite x.val)
+        some (span.start.line, some pub == expected) else none
     | _ => none
   let lines := if t == .hol then [20, 45, 68, 73, 78] else [16, 45, 50, 66, 71, 76]
   unless jobs == lines.map (fun i => (i, true)) do

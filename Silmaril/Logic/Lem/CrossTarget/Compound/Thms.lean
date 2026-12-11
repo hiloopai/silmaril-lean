@@ -1,0 +1,64 @@
+module
+
+public import Silmaril.Logic.Lem.CrossTarget.Compound.Defs
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Compound
+
+/-! # From matched symbols to open terms, universal closure and target entailment -/
+
+public section
+namespace Silmaril.Logic.Lem.CrossTarget.Compound
+open Core Elaboration
+
+variable {l r : World} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
+
+/-- Renaming preserves the whole left runtime, including unmatched symbols. -/
+theorem rename_eq (pairs : List (Pair l r)) (types : l.types = r.types) :
+    letI := l.types
+    (l.runtime.sum (r.runtimeAt types.symm)).reduct (rename pairs) = l.runtime :=
+  Proofs.rename_eq pairs types
+
+/-- Arbitrary result types and arbitrary assignments in the common context. -/
+theorem agree (pairs : List (Pair l r)) (types : l.types = r.types)
+    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat)
+    (h : (expand l x k).map (rename pairs) = (expand r y k).map Hom.right) :
+    Agree types x y :=
+  Proofs.agree pairs types x y k h
+
+theorem aligned (pairs : List (Pair l r)) (types : l.types = r.types)
+    (p : Sentence l.frag) (q : Sentence r.frag) (k : Nat)
+    (h : ((expand l p.body k).map (rename pairs)).close = ((expand r q.body k).map Hom.right).close) :
+    Aligned types p q :=
+  Proofs.aligned pairs types p q k h
+
+theorem Aligned.holds_iff {types : l.types = r.types} {p q} (ok : Aligned types p q) :
+    p.holds (Development.runtime l) ↔ q.holds (Development.runtime r) :=
+  Proofs.holds_iff ok
+
+variable {ss : Sources} {manual : Bool} {b : Linked ss manual} {k : Key}
+
+/-- Both target translations of the actual named obligations have the
+same validity under their respective linked contracts. -/
+theorem Aligned.targets {types : (world b.hol).types = (world b.isa).types}
+    {x : Shallow.NamedObligation b.hol.development k} {y : Shallow.NamedObligation b.isa.development k}
+    (ok : Aligned types x.claim.sentence y.claim.sentence) (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj b.hol.signature).Entails ∅ (HOL4.FromLem.Family.sentence V x.claim.sentence) ↔
+      (Development.isabelle.I.obj b.isa.signature).Entails ∅ (ToIsabelle.translate y.claim.sentence) :=
+  (Development.obligation_target_iff x ((Development.toHOL4 V).ρ.app _) (Development.hol4_expansive V _)).symm.trans
+    (ok.holds_iff.trans (Development.obligation_target_iff y (Development.toIsabelle.ρ.app _)
+      (Development.isabelle_expansive _)))
+
+/-- Use the existing checked dependency chain to supply a single named pair. -/
+theorem binding {u : World} (ok : AgreesOn u l r) {key s} {x : l.frag.Const s} {y : r.frag.Const s}
+    {c : u.frag.Const s} (found : u.lookup key = some ⟨s, c⟩)
+    (left : l.lookup key = some ⟨s, x⟩) (right : r.lookup key = some ⟨s, y⟩) :
+    HEq (l.runtime s x) (r.runtime s y) :=
+  Proofs.binding ok found left right
+
+/-- Both local comparisons and cross-target agreement of the retranslated
+bodies imply agreement of the registered symbols themselves. -/
+theorem compared {types : l.types = r.types} {key s} {x : Body l.frag s} {y : Body r.frag s}
+    (left : Compared l key x) (right : Compared r key y) (ok : Agree types x y) :
+    HEq (l.runtime s left.symbol) (r.runtime s right.symbol) :=
+  Proofs.compared left right ok
+
+end Silmaril.Logic.Lem.CrossTarget.Compound
