@@ -94,6 +94,38 @@ private def pragmaPreimages (shell : String) (dir : System.FilePath) : IO Unit :
       else
         let _ ← IO.ofExcept ((replayMode early out fresh mode).mapError reprStr)
 
+/-- Each successful verification contains the full unlimited empty verdict for
+its independently bound snapshot. Catalog order must survive report reordering. -/
+private def fourTables (shell : String) (dir : System.FilePath) : IO Unit := do
+  let src := dir / "four-before"
+  let source : Bytes := ⟨← IO.FS.readBinFile src⟩
+  let old ← metadata shell src
+  let before ← IO.ofExcept ((verify source old).mapError reprStr)
+  let out ← IO.ofExcept ((proposeMode before .incremental).mapError reprStr)
+  IO.FS.withFile (dir / "four-native") .writeNew fun f => f.write out.data
+  for name in ["four-native", "four-stock"] do
+    let dst := dir / name
+    let bytes : Bytes := ⟨← IO.FS.readBinFile dst⟩
+    let fresh ← metadata shell dst
+    let _ ← IO.ofExcept ((replayMode before bytes fresh .incremental).mapError reprStr)
+    for (index, i) in ["av", "bv", "cv", "dv"].zipIdx do
+      let some prior := old[i]? | throw (IO.userError "missing original index")
+      let some current := fresh[i]? | throw (IO.userError "missing relocated index")
+      let .error (.binding (.observation a)) :=
+          replayMode before bytes (fresh.set i prior) .incremental
+        | throw (IO.userError s!"{name}: expected refusal of old {index}")
+      let .error (.binding (.observation b)) := verify source (old.set i current)
+        | throw (IO.userError s!"source: expected refusal of relocated {index}")
+      unless a == index && b == index do throw (IO.userError "wrong index refusal")
+  let bad := dir / "four-damaged"
+  let .error (.vacuum (.issues ⟨[.missing "av" 4], 1⟩)) :=
+      replayMode before ⟨← IO.FS.readBinFile bad⟩ (← metadata shell bad) .incremental
+    | throw (IO.userError "expected one full-check issue on av")
+  let wider := dir / "four-negative"
+  let .error (.vacuum (.stopped (.unsupported "schema hash profile"))) :=
+      verify ⟨← IO.FS.readBinFile wider⟩ (← metadata shell wider)
+    | throw (IO.userError "expected refusal of two indexes on one of four tables")
+
 public def main (args : List String) : IO Unit := do
   let [shell, folder] := args | throw (IO.userError "expected pinned shell and scratch directory")
   let dir := System.FilePath.mk folder
@@ -147,3 +179,4 @@ public def main (args : List String) : IO Unit := do
   resize shell dir "wide" .incremental 512
   resize shell dir "reserve" .full 512
   pragmaPreimages shell dir
+  fourTables shell dir
