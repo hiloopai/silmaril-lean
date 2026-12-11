@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
 public import Silmaril.Logic.Lem.Classes.Adapter.TupleMethod
+public import Silmaril.Logic.Lem.Classes.Adapter.Structured.Defs
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
@@ -276,7 +277,11 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
   let (ps, body) := match (proposalHead rhs).val with
     | .lambda args b => (args, b)
     | _ => ([], rhs)
-  let groups ← ps.mapM formalGroup
+  let some groups := ps.mapM formalGroup | do
+    let rs ← load w ctx.factories
+    let problem ← Structured.collect w ctx ns atom fuel ps body
+    let q ← Structured.infer ⟨w.data, rs.val, fuel⟩ problem
+    return {q with needs := orderedRequirements q.needs}
   let input := Elaboration.curry groups.flatten body
   let widths := groups.map List.length
   let v := hintWorld w ctx

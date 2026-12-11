@@ -142,8 +142,13 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
     | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩
     | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
     | .lambda ps body => do
-      guard (ps.all fun p => (formalGroup p).isSome)
-      implicitUseIn ns (nested || !ps.isEmpty) n body
+      if ps.all fun p => (formalGroup p).isSome then
+        implicitUseIn ns (nested || !ps.isEmpty) n body
+      else
+        -- Only a leading parameter group can be generalized this way.
+        -- Leave ordinary pattern proposals and nested scopes unchanged.
+        guard (!nested && implicitUseIn ns true n body == some true)
+        return true
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]
