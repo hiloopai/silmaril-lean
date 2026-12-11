@@ -1,10 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Shallow.Reading
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Meaning
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Standard
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Goals
-public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Read
 import all Silmaril.Logic.Lem.Shallow.Reading
 import all Silmaril.Logic.Lem.CrossTarget.Scheduled.Thms
@@ -83,13 +81,25 @@ structure Matched (d : Standard.Linked t ss) (A : Alignment P) where
   tree : BatchTree P d.prepared.rules.target d.source.inputs (eraseBuild d.development)
   agrees : tree.Matches A
 
+/-- Keep the actual expression readings when projecting a checked batch. -/
+noncomputable def Matched.ofCertificate (d : Standard.Linked t ss)
+    {r : ReaderAt A (some d.prepared.rules) d.prepared.types} (u : Whole.Certificate r d.development) :
+    Matched d A := ⟨u.tree, u.matches⟩
+
+/-- For clients with an existing proof-only check of the whole batch. -/
 noncomputable def readWhole (d : Standard.Linked t ss) (r : ReaderAt A (some d.prepared.rules) d.prepared.types)
     (h : (r.files? d.development.files rfl rfl).isSome) : Matched d A :=
-  let ok := r.covers d.development rfl rfl h
-  ⟨ok.choose, ok.choose_spec⟩
+  Matched.ofCertificate d (r.certificate d.development rfl rfl h)
+
+/-- Retain the executable readings without choosing a batch or any installation trees. -/
+scoped macro "lem_certificate% " d:term:max : term =>
+  `((readLinked? $d 64).get (by as_aux_lemma => lem_rfl))
+
+scoped macro "lem_certificate% " d:term:max " using " r:term:max : term =>
+  `((ReaderAt.readBuild? $r (Standard.Linked.development $d) rfl rfl).get (by as_aux_lemma => lem_rfl))
 
 scoped macro "lem_whole% " d:term:max " using " r:term:max : term =>
-  `(readWhole $d $r (by lem_rfl))
+  `(Matched.ofCertificate $d (lem_certificate% $d using $r))
 
 open Expression.Read.Combined
 
@@ -98,9 +108,9 @@ the contracts for installations at the prepared carriers. -/
 scoped macro "lem_whole% " d:term:max " with " installs:term:max : term =>
   `(lem_whole% $d using (Guarded.reader (Standard.Linked.prepared $d) $installs 64))
 
-/-- Default to the Standard datatype installation law. -/
+/-- Use the shared Standard installation bundle and its guarded expression reader. -/
 scoped macro "lem_whole% " d:term:max : term =>
-  `(lem_whole% $d with ((Datatypes.reader (Standard.Linked.prepared $d)).atTypes _).install)
+  `(Matched.ofCertificate $d (lem_certificate% $d))
 
 namespace Matched
 variable {d : Standard.Linked t ss} (m : Matched d A) {k : Key}
