@@ -27,6 +27,10 @@ private def run (ss : Sources) (t : Surface.Target) (k : Elaboration.Key := ["Cl
 private def signed := edit batch "let rec to_num_bintree"
   "val to_num_bintree : forall 'a. Count 'a => bintree 'a -> nat\nlet rec to_num_bintree"
 private def alternate := edit batch "let (+) = natAdd" "let (+) x y = y"
+private def later := edit batch "instance forall 'a. Count 'a =>" "instance (NumAdd nat)
+  let (+) x y = y
+end
+instance forall 'a. Count 'a =>"
 
 private def targets := [Surface.Target.hol, .isabelle]
 
@@ -42,6 +46,8 @@ private def rejects (ss : Sources) :=
 #guard accepts signed
 #guard accepts (edit signed "(t : bintree 'a) = match" "t : nat = match")
 #guard accepts alternate [1,8,1,8,1,0] (sum := false)
+-- A later instance affects the product instances but cannot change the fold or its sum certificate.
+#guard accepts later [2,15,2,15,1,0]
 #guard accepts (edit batch "to_num_bintree t1 + to_num_bintree t2"
   "Num.numAdd (to_num_bintree t1) (to_num_bintree t2)")
 

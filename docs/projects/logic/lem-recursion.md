@@ -1233,8 +1233,12 @@ The default Standard policy is unchanged.
 * [`Linked.sum? std`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Sum.lean)
   additionally checks the leaf projection, the selected addition
   dictionary and the saved scalar primitive. Success proves the sum
-  law for every supplied weight function and tree. Replacing addition
-  by a projection changes the computed fold and fails this extra check.
+  law for every supplied weight function and tree. The
+  [scope tests](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Tests.lean)
+  replace addition with the right projection. If selected before the
+  fold, it changes the tree results and fails the sum check. If
+  introduced after the fold, it changes only the later product results
+  and the original sum certificate is still recoverable.
 
 The [kernel fixture](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Thms.lean)
 keeps the complete original root and reduces the imports to four
