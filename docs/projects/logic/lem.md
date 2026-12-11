@@ -269,6 +269,61 @@ The executable profile needs full predicate equality in 59 closures.
 Both profiles linked 4 / 6 wholly inactive manual displays, including
 2 / 4 rejected by the reference. They contribute no jobs.
 
+### Library follow-up
+
+At `1055186828b6ec337549daea44e40d5711b86e9b`, a replay of all
+30 unmodified library roots reached **11 mathematical links** for
+each selection. It compared their original ASTs, import closures and
+compiler decisions with the full checkpoint. The executable count
+remained three. [Function_extra](lem-structural.md) contributed
+17 jobs. The replay now requires all 12 closed assertions, the
+`THE` specification, its theory and printer sites, and the open
+`THE_spec` lemma with one type parameter and the Eq dictionary.
+It does not discharge the lemma.
+
+On that revision all 19 mathematical failures first reached
+[List.splitAt_append](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L654-L661).
+The subsequent [pair binding rule](https://github.com/hiloopai/silmaril-lean/pull/10976)
+addresses inference of the universal binder types through a pair
+pattern. No new total for examples or tests follows from this library run.
+
+### Client theory imports
+
+The client policy also handles the
+[Isabelle library import](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L262-L264)
+and the [HOL4 relation theory import](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L702-L705).
+Put the following declarations at file scope in a client.
+
+```lem
+open import {isabelle} `$LIB_DIR/Lem`
+open import {hol} `set_relationTheory`
+```
+
+The [kernel example][std-example] links the two original displays
+under their own filenames. Exactly one job is selected on each
+target. It is a foreign site with the original name. Both runtime
+registries remain empty at every key. The check does not locate a
+theory on disk or interpret its declarations. The checkpoint now
+requires that outcome for each display separately and compares
+`Library.Adapter.libraryOwners` with all 30 pinned module names.
+
+[`Declaration.clientImports_iff`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean)
+applies to the library component at a single top-level name outside
+that list. Its open-import rule requires target selection and the
+exact singleton for that target. The publication is metadata only
+and the frame is unchanged. `theoryImports_library` preserves the
+original scoped policy at every listed name.
+
+A second 92-root replay at
+`970f3482bd1ebfbc9e8832e8aa246a587c5a29ad`, before the library
+follow-up, changed just four of the 368 results. Both profiles
+gained display 41 for HOL4 and 7 for Isabelle. Of all 26 displays,
+10 / 12 linked and six per target had jobs. The other links are
+wholly inactive. [Display 43](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L14-L18)
+still lacks the required `Map` owner under its standalone filename.
+A separate replay under `map.lem` linked the type and retained its
+printer. It is excluded from the counts.
+
 ## Measured baseline
 
 This run used Silmaril `92ee4f72ea9b593f036eca62f2271077b9ff371d`

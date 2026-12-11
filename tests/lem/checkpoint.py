@@ -78,12 +78,39 @@ def classify(row, target):
     return "scope-only" if len(active) == participation["moduleActions"] else "active"
 
 
+def check_manual_import(row, target):
+    """The other selection must have no jobs. A theory import has no source bindings."""
+    sites = {"manual/display7.lem": ("isabelle", "$LIB_DIR/Lem"),
+             "manual/display41.lem": ("hol", "set_relationTheory")}
+    if row["path"] not in sites:
+        return
+    dst, name = sites[row["path"]]
+    data = row[target]
+    expected = [[name]] if dst == target else []
+    if [s["name"] for s in data["inventory"] if s["kind"] == "backendImport"] != expected:
+        raise SystemExit(f"unexpected theory import for {row['path']} on {target}")
+    for mode in POLICIES:
+        result = data[mode]
+        if (result["phase"] != "ok" or result["jobs"] != len(expected)
+                or len(result["installations"]) != len(expected)):
+            raise SystemExit(f"incomplete theory import for {row['path']} on {target}")
+        for site in result["installations"]:
+            # A theory obligation contains just its source coordinates and
+            # metadata. All other publication fields must be empty.
+            allowed = {"file", "line", "scope", "foreign", "metadata"}
+            if (site["file"] != row["path"] or site["line"] != 1 or not site["foreign"]
+                    or site["scope"] != [Path(row["path"]).stem.capitalize()]
+                    or site["metadata"] != ["backend imports"]
+                    or any(v for k, v in site.items() if k not in allowed)):
+                raise SystemExit(f"unexpected theory publication in {row['path']} on {target}")
+
+
 def check_library(row, target):
     path = row["path"]
     result = row[target]["mathematical"]
     if path in OPEN_LEMMAS:
         check_structural(path, result, target)
-    if path not in ("library/num.lem", "library/set_helpers.lem"):
+    if path not in ("library/num.lem", "library/set_helpers.lem", "library/function_extra.lem"):
         return
     if result["phase"] != "ok":
         raise SystemExit(f"failed mathematical {path} link on {target}: {result}")
@@ -95,6 +122,21 @@ def check_library(row, target):
         if (row["ast"]["declarations"] != 1428 or len(assertions) != 367
                 or any(publications.count(site) != 1 for site in expected)):
             raise SystemExit(f"incomplete original Num on {target}")
+    elif path == "library/function_extra.lem":
+        expected = [5, 37] if target == "hol" else [6, 39]
+        foreign = [s["line"] for s in sites if s["foreign"]]
+        assertions = [c for c in result["closedClaims"] if c["file"] == path and c["kind"] == "assert"]
+        opened = [c for c in result["openClaims"] if c["file"] == path]
+        if publications != [(36, "THE")] or foreign != expected or len(assertions) != 12 or len(opened) != 1:
+            raise SystemExit(f"incomplete original Function_extra on {target}")
+        lemma, = opened
+        if (lemma["key"] != ["Function_extra", "THE_spec"] or lemma["kind"] != "lemma"
+                or len(lemma["params"]) != 1 or lemma["line"] != 41):
+            raise SystemExit(f"missing polymorphic THE_spec on {target}")
+        a = "'" + lemma["params"][0]
+        comparator = f"({a} -> {a} -> bool)"
+        if lemma["binders"] != [["#dictionary:13:Basic_classes2:Eq:0", f"({comparator} * ({comparator} * bool))"]]:
+            raise SystemExit(f"incorrect Eq input for THE_spec on {target}")
     else:
         foreign = [s["line"] for s in sites if s["foreign"]]
         if publications != [(34, "fold")] or foreign != [37 if target == "hol" else 38]:
@@ -156,6 +198,7 @@ def summarize(rows, baseline):
             counts["checked"] += ref["phase"] == "checked"
             counts["emitted"] += ref.get("emitted", False)
             check_library(row, t)
+            check_manual_import(row, t)
             for mode, before in POLICIES.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
@@ -194,7 +237,9 @@ def checkpoint(work, remote, jobs, baseline):
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
                  src, *roots, env=driver_environment(work))
-    rows = list(map(json.loads, output.splitlines()))
+    owners, *rows = map(json.loads, output.splitlines())
+    if sorted(owners) != sorted(Path(p).stem.capitalize() for p in roots if roots[p]["group"] == "library"):
+        raise SystemExit("the protected module names differ from the pinned library")
     if [r["path"] for r in rows] != list(roots):
         raise SystemExit("incomplete named-source replay")
     for row in rows:
