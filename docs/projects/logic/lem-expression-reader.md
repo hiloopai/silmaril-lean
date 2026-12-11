@@ -5,6 +5,9 @@ checks an existing, typed Core term against an original Lem expression.
 Use it when a saved body or a callback already supplies the type arguments
 and the application structure. It does no inference of global instances.
 
+For a complete Standard link start with [the combined reader](#standard-links).
+For an individual expression the smaller API below works in any world.
+
 ## Ordinary expressions
 
 In `Silmaril.Logic.Lem.Reconstruction.Expression`, call
@@ -135,6 +138,125 @@ determine the boundary. The reader requires a covered pattern matrix
 and closed vector positions. A linked rewrite, an unsupported symbol
 comparison or an additional form needs its own checked decomposition.
 
+## Standard links
+
+Import [`Read.Combined.Thms`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Thms.lean).
+For a Standard link `d` use
+
+```lean
+Read.Combined.reader d ps ns fuel ls Γ e t
+Read.Combined.public? d path sig
+```
+
+The first call checks an open term. The second retrieves a public
+definition job and its saved term. After ordinary rules the reader
+tries constrained references and grouped class applications, scalar
+literals, marked inline uses, patterns, vectors, records and sugar. It obtains the class inventory from the final
+world and the visibility from the original site. `Combined.proposer`
+can itself be extended by `Proposer.sum`. The default fuel is 256.
+
+`Combined.eval` proves equality on all local environments.
+`Combined.lowers`, `denotes`, `hol4` and `isabelle` specialize the
+public definition laws. They use the designated model, including the
+actual factory selections, ordered pattern tests and positional vector
+operations. The [composed reader test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Tests.lean)
+places a class call under a contracted inline, inside a case, inside a
+vector. A smaller kernel example reads a constant function whose
+operand disappears in Core. That operand must still have a source tree.
+
+### Grouped methods and records under binders
+
+An ambiguous class head can require every operand. The
+[grouped call reader](lem-classes.md) checks the original tuple shapes,
+the schemes, and the chosen factories recursively. The
+[record reader](lem-datatypes.md) checks the selector path or the supplied
+fields in source order. When an overwrite leaves no projection of the
+old record in Core, `Combined.records` asks the linker for its term at
+the nominal type. The reader still checks the original operand.
+An ordinary constructor name is read at its exact global reference.
+Use the separate datatype constructor proposal for its injection law.
+
+The [sugar reader](lem-sugar.md) checks lists, sets, comprehensions,
+quantifiers and do blocks with the installed pattern views and logical
+supply. A second client in the same test uses a comprehension and
+a complete record overwrite. The new field matches a local selector
+and calls a method inside an inline and a vector. A flat triple and
+a pair containing a pair erase to the same right-nested pair, but select
+different dictionaries. Both targets return `[true]` and `[false]`,
+respectively. Swapping their saved terms or presenting the method as
+foreign text fails.
+
+### Scalar literals and numeral methods
+
+[`Read.Literals.proposer`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Literals/Read.lean)
+uses the installed scalar symbols for unit, bit, byte characters and
+decoded strings. It checks the character bound before narrowing.
+Boolean literals already have an ordinary rule. Each bit profile checks
+its own installed symbol. Vector displays and position rules remain
+in the numeric profile.
+
+For a decoded number `k` the reader asks the existing class adapter
+to convert at the exact result type. This requires the absolute
+[`Num.Numeral` declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L27-L35),
+an unambiguous concrete head and a resolvable dictionary. The proposal
+compares the whole term including the payload and factory. The lexer
+checks spelling. The reader takes the decoded value from the supplied
+node and retains its spelling. Distinct valid spellings can emit the
+same Core term.
+
+`Selects` reads a dictionary from the installed table, factory
+interpretations and open environment. `available` proves existence
+from a conversion trace. `Selects.unique` uses uniqueness of the
+table and the evidence tree. `converted_eq` and `realizes_model`
+require only agreement on the scalar and data reducts over the scalar
+carriers. They evaluate the dictionary's field at `k` without assuming
+an arithmetic law for the instance. `realizes` discharges these
+conditions for an enabled world with the installed scalar imports.
+
+The [test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Literals/Tests.lean)
+uses a Boolean numeral instance returning true for every payload.
+Kernel conversion constructs the scalar/class certificate for both
+targets and rejects a substituted method with the same result.
+The full Standard executable test rejects a changed payload and a
+character code of 511 in place of 255.
+
+### Search limits
+
+The combined profile reads ordinary expressions and the extensions above.
+Its coverage is partial. In particular,
+
+* Backend quotations have no source rule here. A resolved name with a
+  foreign printer directive denotes the installed symbol. Inspect
+  `Standard.Linked.foreignSites` separately for external obligations.
+* A size variable belongs to the numeric family judgment. The reader
+  takes closed vector positions and cannot infer a free size assignment.
+* Uncovered matches, refutable do without a completion, unresolved
+  grouping or private exports, and schemes without a comparable saved
+  body may fail. The reader does not add arbitrary values.
+
+### Selected inline expansions
+
+The optional [inline reader](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Inline/Read.lean)
+checks the mark, lexical resolution and preferred saved body at a
+reference. A marked application uses the linker's type hints and
+expression hooks to propose both original operands. It checks the exact
+result of `Directives.Inline.apply` and visits both source children.
+It can decline if inference cannot recover an invisible type parameter,
+the selected expansion changed, or the actual rewrite has another shape.
+
+The direct meaning uses the symbol at the given substitution and
+ordinary function application. `Inline.realizes_iff` characterizes
+realization of **the whole profile** at every parameter list and type
+assignment by satisfaction of `Inline.equations w target ns`. The
+equations cover preferred saved bodies at marked, resolved spellings
+in the given namespace. Necessity follows by taking an unapplied
+generic reference. A single application may need fewer equations.
+Beta contraction needs none. `Inline.admitted` applies when a model
+contract includes these laws. `Inline.runtime_equations` supplies them
+in the designated runtime. An [open-contract counterexample](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Inline/Tests.lean)
+admits the identity where the saved implementation is constant true.
+No semantics is assigned to a printer string by this check.
+
 ## Reproduce
 
 ```sh
@@ -144,7 +266,32 @@ lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.LinkedTest
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.LinkedTests
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Literals.Tests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Inline.Tests +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Tests
 ```
 
 See the [kernel examples](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Tests.lean)
 and [source judgments](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean).
+
+### Intact import closure
+
+The [opt-in driver](../../../tests/lem/ExpressionReader.lean) reads the
+unchanged [Bool, Basic_classes and Function files](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library)
+and one new client in reverse dependency order. Eight definition jobs
+belong to the client. It checks every explicitly typed ordinary
+definition job, 21 on HOL4 and 19 on Isabelle. This is an executable
+regression. The mathematical predicate supply is used only for linking.
+No mathematical predicates or foreign programs are run. Installation
+jobs and assertions are outside these counts.
+
+Set `LEM` to a clean checkout of the revision above. From the
+Silmaril repository run
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms
+dir=$(mktemp -d)
+f=tests/lem/library/numbers/Logical
+mkdir -p "$dir/$(dirname "$f")"
+lake env lean -DwarningAsError=true -o "$dir/$f.olean" "$f.lean"
+LEAN_PATH="$dir:$(lake env printenv LEAN_PATH)" lean -DwarningAsError=true --run tests/lem/ExpressionReader.lean "$LEM/library"
+```

@@ -1,8 +1,8 @@
 module
 
 import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
-meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
+import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Linked
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Linked
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked
@@ -31,8 +31,8 @@ private def sites : List (String × Nat) :=
 
 private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
-  (linkFilesWith _ _ (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks fs).bind fun dev => do
-    let base := (Mutual.rules p.groups t).union p.rules rfl
+  (linkFilesWith _ _ (Predicate.extend p rfl (Collect.extend p rfl (Mutual.Written.adapter p))).hooks fs).bind fun dev => do
+    let base := (Mutual.Written.rules p.groups t).union p.rules rfl
     let r := (Collect.rules p.groups t).union base rfl
     unless split do
       let bool := Component.left (a := Predicate.rules p.groups t) (b := r) rfl
@@ -50,12 +50,22 @@ private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.Fil
       unless x.decl.span.start.line == 323 && y.decl.span.start.line == 538 do
         reject default "wrong collector declaration"
     if large || split then
-      have owner : Mutual.Owns p.groups ((Predicate.rules p.groups t).union r rfl) :=
-        Mutual.Owns.predicate.union (Mutual.Owns.collect.union (.adapter p) rfl) rfl
+      have owner : Mutual.Written.Owns p.groups ((Predicate.rules p.groups t).union r rfl) :=
+        Mutual.Written.Owns.predicate.union (Mutual.Written.Owns.collect.union (.adapter p) rfl) rfl
+      let mut seen := []
+      let mut count := 0
       for (name, line) in (if split then equations else sites) do
         let some l := Mutual.site? dev ["Caml_typedef",name] | reject default ("missing traversal " ++ name)
-        have _ := l.linked owner
+        have _ := Mutual.Written.linked l owner
         unless l.loc.start.line == line do reject l.loc ("wrong traversal site for " ++ name)
+        unless seen.contains line do
+          seen := line :: seen
+          for b in l.bs do
+            count := count + match b.annotation, b.body.val with
+              | some _, .cases (some _) rows => rows.length
+              | _, _ => 1
+      unless (seen.length, count) == (if split then (6,64) else (15,220)) do
+        reject default "unexpected number of recursive groups or written right-hand sides"
     let _ := dev.world.types
     let answer ← dev.exported ⟨⟨default, "Client"⟩, [⟨default, "inspect"⟩]⟩ (.list .bool)
     let observed : List Bool := answer.term.value dev.world.runtime Fin.elim0
@@ -104,6 +114,9 @@ public def main (args : List String) : IO Unit := do
       | .error e => IO.println s!"{repr t}: complete file blocked at {e}"
     else
       unless ← IO.ofExcept result do throw (IO.userError "wrong collector result")
+      if large || split then
+        IO.println (if split then "Checked all 64 original RHSs in 6 split groups."
+          else "Checked all 220 original RHSs in 15 signed groups.")
       let total := if split then equations.length else 6 + if large then sites.length else 0
       let observations := if split || large then 8 else 14
       IO.println s!"{repr t}: recovered {total} functions through {files.length - 1} imports, passed {observations} observations."

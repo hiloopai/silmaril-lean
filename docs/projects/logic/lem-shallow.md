@@ -42,6 +42,75 @@ resulting declarations can use ordinary imports. Expose definitions if
 subsequent modules need to reduce them. Prove equations once and use
 `rw` or `simp` on those equations in larger proofs.
 
+## Read an imported definition and prove the whole link
+
+[ReadingExamples](../../../Silmaril/Logic/Lem/Shallow/ReadingExamples.lean)
+is a runnable two-file tutorial. Build it with
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.ReadingExamples`.
+Use `import all Silmaril.Logic.Lem.Shallow.Reading` in the file that
+checks the literals and `open scoped Silmaril.Logic.Lem.Shallow`.
+The client imports a polymorphic conditional and proves a theorem about
+an arbitrary predicate on its arguments.
+
+```lean
+def sig : Elaboration.Signature := ⟨["a"], .arr .bool (.arr (.param 0) (.arr (.param 0) (.param 0)))⟩
+def imported := lem_read% linked.development ["Choice", "pick"] sig
+def pickNat : Bool → Nat → Nat → Nat := lem_at% imported.value [⟨Nat, 0⟩]
+example : pickNat false 3 5 = 5 := by lem_rfl
+
+def goal := lem_goal% linked.development ["Client", "prefer"]
+theorem proved : goal.Holds := by lem_apply_curried prefer
+theorem transferred : Shallow.TargetsHold linked.development := by lem_targets [proved]
+```
+
+Here `linked` comes from `lem_standard%` and `prefer` is a handwritten
+Lean theorem using the imported function equations. The tutorial certifies
+the exact `Standard.linkSources` result. `Reconstruction.sources_eraseBuild`
+recovers every input file in dependency order, including the text and spans.
+In this example the scheduler reverses the two files.
+
+The [reading](../../../Silmaril/Logic/Lem/Shallow/Reading.lean) retains
+the canonical public value, the located `.rhs`, the defining namespace
+and job, and the intrinsic `.result.tree`. Its `.result.emits` certifies
+equality with the saved Core term. Rewrite with `imported.meaning_eq δ`
+to use native function equations on the source tree at any type assignment.
+This requires an enabled policy, as supplied by Standard. The ordinary
+[reader](lem-expression-reader.md) checks parameter names on signed jobs.
+The default depth is 64. Supply `depth n` to change it. An exhausted
+search, unsupported form, absent saved body or wrong signature can prevent
+reading even when the link succeeds. Inspect `Read.ordinaryDefinition?`
+for an optional result. Custom forms use `Read.definition?` with their
+own handlers and realization laws.
+
+For cases and vector positions, `lem_import% linked ["Flag", "flip"] flipSig`
+uses `Read.Mixed.public?` with the profiles from `Read.Mixed.standard linked`.
+The tutorial shows the ordinary reader declining a Boolean match and the
+mixed reader certifying its first matching arm on the Isabelle selection.
+`Read.Mixed.denotes` identifies the native function with this source
+meaning. `Read.Mixed.hol4` and `Read.Mixed.isabelle` identify the induced
+target values. Use `Read.Mixed.public?` directly to vary the depth or inputs.
+
+`lem_targets [h₁, h₂]` checks the full ordered list of obligations against
+the claims proved by the supplied `.Holds` theorems. A name collision
+cannot hide a different body. For larger proofs use `Shallow.targets_iff`
+with coverage by membership. The [whole-link laws](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Instances.lean)
+give all equations and goals in internal standard HOL, every supplied HOL4
+vocabulary and the induced Isabelle/HOL model. All three interpret **one**
+selected link in its designated runtime. This does not run external provers
+or change source target selection. The tutorial refutes a well-typed
+assertion in a continuation and proves that the extended transfer is false.
+
+For a different model, `imported.admitted` identifies the exported symbol
+with the interpretation of the same tree in that model. It requires
+membership in the linked contract, a key absent from the starting world,
+and standard data and list operations. The model may interpret other
+imports differently. [Admission by source clauses](../../../Silmaril/Logic/Lem/Standard/Denotation/Source/Thms.lean)
+requires permitted primitive inputs, realization laws for the chosen clauses,
+their source equations and every uncovered history equation. For goal
+transfer to another realization of the runtime,
+`EquationCompiler.runtime_goals_at` requires all compiled equations and
+agreement on the entire primitive input table, including carriers.
+
 ## Standard imports
 
 [Shallow.Standard][standard-client] uses the [standard linker][standard].
@@ -722,6 +791,54 @@ then passed in 96 s / 18.79 GiB. The complete `compileWith` success
 test failed kernel conversion at 122 s / 21.08 GiB. The Isabelle
 mathematical plan passed preparation. Neither a whole Num or List
 link nor the truth of their claims follows from these checks.
+
+#### Resume a scalar halving check
+
+A later HOL run certified the first 73 Num jobs and located the next
+at [`gen_pow_aux`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375).
+The [small power fixture](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean)
+uses that declaration unchanged after a local nine-declaration prelude.
+On this fixture, reduction of the Standard link stops when
+`Recursion.NatMatch.halve` compares the divisor to two. The numeral
+method and payload use scalar inclusions transported across type models.
+The kernel cannot reduce the projection of their homomorphisms.
+
+The [checked client](../../../Silmaril/Logic/Lem/Shallow/HalvingExample.lean)
+imports `Silmaril.Logic.Lem.Shallow.Halving` and opens the
+`Shallow.Halving` scope. With the certified `files` from the fixture,
+it uses the following steps.
+
+```lean
+lem_halve cut := Standard.linkFiles .hol files.val
+noncomputable def batch := Shallow.success cut.val (by lem_rfl)
+noncomputable def linked := Standard.Linked.mk batch.val.1 ⟨_, files.property, batch.val.2⟩
+theorem exactLink : Standard.linkSources .hol _ = .ok linked :=
+  Standard.linkSources_of_files files.property (cut.property.trans batch.property)
+```
+
+[`Halving.halve_iff`](../../../Silmaril/Logic/Lem/Shallow/Halving.lean)
+retains rigidity, recovery of the call and verification of the division
+operator. `Halving.primitive_eq` reads a symbol through a proved
+inclusion at its actual type assignment. The command proposes the two
+inclusions, their assignments and the surrounding continuation. The
+kernel checks the exact scalar application and that plugging the
+original test back in gives the requested computation. `cut.property`
+certifies `request = cut.val`. The remaining computation must still
+succeed. A closed compiler batch can be used in place of the file link.
+
+This command handles one blocked check in a closed expression. Search
+follows at most 128 recursor arguments and recognizes the combined
+scalar model's natural conversion and numeral payload. A different
+reduction shape can defeat the search. The general `Halving.resume`
+theorem accepts another proof of the same observation. Use ordinary
+reduction when the carriers already agree definitionally.
+
+Build the HOL smoke test with
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.HalvingExample`.
+For the optional Isabelle run, change the two `.hol` selections in a
+copy to `.isabelle`. Both selections certified the source link and the
+polymorphic exponent-one equation on the small fixture. This leaves
+the full Num closure, its other recursive jobs and its claims open.
 
 [large-inputs]: ../../../tests/lem/shallow/LibraryInputs.lean
 

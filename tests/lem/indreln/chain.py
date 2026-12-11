@@ -96,6 +96,20 @@ def complete_tables(work, lines, lem, flag, env, report, printed):
     return "".join(sorted(expected)), "".join(proposals)
 
 
+def checker_client(work, source, lem, flag, target, env):
+    """The pin permits taking a witness as input but not naming its constructor in an expression."""
+    cmd = [lem, flag, "-wl", "ign", "-outdir", work, source, HERE / "indreln/idxsub.lem"]
+    run(*cmd, cwd=work, env=env)
+    emitted = work / ("idxsubScript.sml" if target == "hol" else "Idxsub.thy")
+    if not emitted.is_file():
+        raise ValueError(f"missing {target} checker client")
+    result = subprocess.run([*cmd, HERE / "indreln/idxsub_client.lem"],
+                            cwd=work, env=env, capture_output=True, text=True)
+    diagnostic = f"unbound variable for targets {{{target}}}: JTinxsub_tuple_witness"
+    if result.returncode == 0 or diagnostic not in result.stderr:
+        raise ValueError(f"unexpected {target} constructor availability")
+
+
 def replay(work, remote, count, full):
     src = fetch(work, remote)
     root = "examples/ocaml_light/caml_typedef.lem"
@@ -112,6 +126,7 @@ def replay(work, remote, count, full):
         selected.append("JTtps_kind")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Chain.Tests",
         "+Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal",
+        "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.GroupingTests",
         "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests")
     lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     report = run(*lean, "--run", HERE / "indreln/Requests.lean", src / root, text=True)
@@ -135,6 +150,7 @@ def replay(work, remote, count, full):
             if path == src / root:
                 if full:
                     complete.append(complete_tables(work, lines, lem, flag, env, report, printed))
+                    checker_client(work, path, lem, flag, target, env)
                 else:
                     inventory(report, printed)
             rows = re.findall(r"^  val (\w+_witness : [^\n]*(?:\n {4,}[^\n]*)*)", printed, re.M)
@@ -189,6 +205,8 @@ def replay(work, remote, count, full):
         if out.splitlines() != ["-hol 310 264", "-isa 310 264"]:
             raise ValueError("incomplete OCaml Light link")
         print("Both selections linked all 46 original groups and 310 clauses and matched 264 symbol schemes.")
+        print("Matched all 38 checker groupings and ran four JTidxsub observations on each selection.")
+        print("Pinned Lem emitted the witness-taking client and rejected the constructor expression on both targets.")
 
 
 if __name__ == "__main__":

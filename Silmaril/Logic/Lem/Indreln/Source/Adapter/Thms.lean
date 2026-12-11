@@ -22,6 +22,24 @@ open Elaboration (Scope World Key Entry Frame Publication Rules Primitives)
 variable {w : World} {s : Scope} {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked (environment s) w s rs rules)
 
+/-- Every additional grouping in the publication comes from an
+original checker request, type derivation and grouped result. -/
+theorem publication_checkerKey {item} (h : item ∈ (publication s rs rules).schemeKeys) :
+    ∃ r ∈ rs, ∃ k : CheckerKey s r, k.binding = item := by
+  obtain ⟨r, hr, hk⟩ := List.mem_filterMap.mp h
+  obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp hk
+  exact ⟨r, hr, k, eq⟩
+
+/-- At an installed name both scopes retain the original promise, if
+present, and otherwise select exactly the published checker grouping. -/
+theorem installed_slot {x : String} (d : Surface.DeclNode)
+    (hx : x ∈ (publication s rs rules).values) :
+    let p := publication s rs rules
+    let out := s.install p d
+    out.visible.schemeSlot (s.key x) = some (s.promisedKey x <|> p.schemeKeys.lookup x) ∧
+      out.exports.schemeSlot (s.key x) = some (s.promisedKey x <|> p.schemeKeys.lookup x) :=
+  Proofs.installed_slot d hx
+
 theorem fresh (ha : Advertised b) (k c) (h : lookup b k = some c) : w.lookup k = none :=
   Proofs.fresh b ha k c h
 
@@ -48,6 +66,15 @@ def symbolEq (ha : Advertised b) : (fragment b).SymbolEq :=
 theorem symbolEq_iff (ha : Advertised b) (ty : Scheme) (x y : (fragment b).Const ty) :
     (symbolEq b ha ty x y).isSome ↔ x = y :=
   Fragment.SymbolEq.ofDecidable_iff _ ty x y
+
+/-- The previous frame fixes the interpretation of guards and operands,
+including the data and list primitives used before installation. -/
+theorem represents_of_justified {t span ts pub v u}
+    (h : Justified t w.frame s ⟨span, .relations ts rs rules⟩ pub v.frame)
+    (ext : Elaboration.Extension v u) :
+    ∃ (prev : World) (l : Linked (environment s) prev s rs rules),
+      w.frame = prev.frame ∧ Advertised l ∧ Represents l u.frame :=
+  Proofs.represents_of_justified h ext
 
 theorem policy_owns (t : Surface.Target) : OwnsRelations (policy t) :=
   fun _ _ _ _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad

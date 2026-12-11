@@ -1384,7 +1384,7 @@ the image of an original premise. `mappedReady_map` establishes this
 for transported children. `realizes_map` interprets the retained
 factories in the reduct.
 
-The reader supplies no extra keys for ambiguous locals. It declines a
+The standalone `Indexed.proposer` supplies no extra keys for ambiguous locals. It declines a
 prefix if an unconsumed domain could have more than one grouping.
 This prevents the ordinary application rule from using a successful
 prefix to bypass a conflicting later operand. A bare higher-order
@@ -1399,6 +1399,110 @@ distinct answers and rejection of swapped terms and mixed operands.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Indexed.Examples
+```
+
+### Reading a saved definition with scoped keys
+
+Use [`Classes.Grouping.Scoped.public?`](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Standard.lean)
+with a Standard link, public path, requested signature and depth bound.
+It can read a class call on a local tuple even when the Core type does
+not determine the immediate tuple width. It checks an **existing**
+`Job.definition` translation. For class-managed `Job.install` sites,
+see [the exported definition reader](#reading-an-exported-definition).
+
+The [term reader](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Read.lean)
+finds the original job in its lexical namespace and reads the exact
+saved body. In a let, it proposes a key for the initializer in the
+incoming scope and pushes that key for the body. In a lambda, the
+binder annotation or the enclosing arrow can supply the domain.
+Unknown slots hide older bindings of the same name. The indexed
+reader checks the source operands in this scope and compares the
+selected head, including its hidden arguments, with the saved head.
+It still refuses an ambiguous unconsumed domain.
+
+The [second pass](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Check.lean)
+returns a proof of `Tracks` for the **same tree**. It checks
+specialization at the recorded global arguments, annotations, both
+branches, each let initializer and each ordered extension child.
+The outer key comes from the installed or declared scheme, with
+recovery only for a uniquely grouped scheme. A custom `Hint`
+may supply intermediate keys. A `Plan` supplies child scopes and
+keys satisfying the local rule of an extension. Neither replaces
+the recursive checks. `At.sum` and `Plan.sum` combine profiles.
+`indexedPlan` also checks trees from the original indexed reader.
+
+* [`Scoped.tracked_call`](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Thms.lean)
+  identifies the saved call's local environment and result key.
+  `Scoped.application` derives `KeyedApplication` with
+  `Shape.Typed` for every operand of the actual dictionary head,
+  including in a combined profile. This uses the same table,
+  specialization and evidence as `Indexed.Call.evidence_unique`.
+* `Certificate.typed` gives extrinsic shape typing on the original
+  RHS. `Certificate.lowers` gives the lowering of that RHS to the
+  saved term. `Certificate.denotes` identifies the public value
+  with the source tree's interpretation in the linked runtime at
+  every type assignment. For other models, `Scoped.realizes`
+  requires the designated data operations. The expression evaluation
+  theorem also requires the designated lists.
+
+The [two-file test](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Tests.lean)
+uses imported aliases, an inferred polymorphic identity and two
+inferred tuple values. The kernel checks two uses of a local on a
+flat triple, then a shadowing let and a method call inside the
+conditional operand on a nested pair. On both targets it identifies
+the selected factory and **both** operand keys, proves the opposite
+Boolean answers and checks the signed function domain. It proves
+that the original empty-scope reader declines both let calls. A
+forged key for the unused outer initializer survives the term check
+but fails the shape check.
+
+Success is decidable for these bounded proposals. Failure can mean
+missing keys, insufficient depth, an unsupported form, or a changed
+instance table whose new choice differs from the saved term. This
+profile covers ordinary expressions and indexed calls. Other forms
+need their own rules. No completeness of inference or equivalence
+to unrestricted upstream elaboration follows.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Grouping.Scoped.Tests
+```
+
+### Reading an exported definition
+
+[Linked.definition?](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Read.lean)
+takes a `CrossTarget.Spine`, the public path, the plain
+`Elaboration.Signature`, the ordered class requirements and a depth
+limit. Use `CrossTarget.Spine.standard` on a Standard development.
+This reader handles `Job.install` for class-managed definitions,
+including inferred definitions with no residual requirements.
+Use [Read.definition?](lem-expression-reader.md) for a `Job.definition`.
+
+The [source certificate](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Defs.lean)
+uses the existing scheduled origin and original body check. It
+compares the complete qualification and parameter names. The
+common expression reader runs in the preceding frame with the
+original factory order. `Source.saved` proves exact term identity
+at the exported key after transport. A later override need not
+make the same choice. This is the installed definition, which can
+differ from Lem's whole-program retranslation.
+
+`source?` and `Source.read?` expose the two stages. A client can
+combine `Source.proposer` with additional rules for the same
+preceding frame. `Definition.eval` and `Definition.admitted`
+require the standard data and list operations and the interpretation
+law of those rules. For the class profile, `Certificate.denotes`,
+`hol4` and `isabelle` equate the exported and translated values to
+the source reading for every type and dictionary assignment.
+`Certificate.admitted` needs the two primitive laws in the original
+frame's reduct. These are internal interpretations of one linked program.
+
+The [regression](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Examples.lean)
+imports an ASCII alias through a module alias. Even after a conflicting
+instance, the original definition uses the earlier factory. Reversing
+identically typed constraints or renaming the parameter fails.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Examples
 ```
 
 ## Build

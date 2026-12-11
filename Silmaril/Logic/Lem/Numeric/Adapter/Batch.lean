@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Link.Thms
+public import Silmaril.Logic.Lem.Numeric.Link.Symbols
 public import Silmaril.Logic.Lem.Elaboration.World.Thms
 
 /-! # Interpretation of a whole family by one conservative extension -/
@@ -79,6 +80,7 @@ variable {w : World} (hd : w.types = Vector.types T)
 symbolic expressions with positional vector semantics. -/
 def batch (key : Elaboration.Key) : Primitives w where
   frag := s.fragment
+  symbolEq := s.symbolEq
   families := [(key, ⟨n, k, s, Hom.id _⟩)]
   names _ := none
   fresh _ _ h := nomatch h
