@@ -42,8 +42,14 @@ structure Profile where
 def fixed (n : Nat) (pos : 0 < n) : Profile :=
   ⟨fun _ => n, fun _ => pos, (· == n), fun _ _ h => (beq_iff_eq.mp h).symm⟩
 
+/-- Compute a candidate structurally so kernel replay can reduce a
+nominal application. Six digits suffice for the release. Acceptance
+still requires the full canonical name. -/
+def widthCandidate (name : String) :=
+  ((name.toList.drop 2).take 6).foldl (fun n c => 10*n + (c.toNat - '0'.toNat)) 0
+
 def Profile.lookup (P : Profile) (name : String) : Option Nat := do
-  let n ← (name.drop 2).toString.toNat?
+  let n := widthCandidate name
   guard (name == "ty" ++ toString n && n > 0 && (n ≤ 257 || extraWidths.contains n) && P.admits n)
   return n
 
