@@ -67,7 +67,7 @@ These statements and assembly provenance are relative to the shared
 executable readers. They do not independently verify the readers' byte
 semantics, the meaning of DDL or the safety of writing an output image.
 
-The logical stage admits at most three user tables and explicit ascending
+The logical stage supports rooted rowid tables and explicit ascending
 integer/NULL keys with integer rowid suffixes. Index order is a shared
 admission condition. `index_projection` and `index_records` give the
 position-by-position key projection and length. `Quick` requires row
@@ -80,6 +80,58 @@ WITHOUT ROWID, automatic indexes, partial or expression indexes,
 collations, text and real keys, STRICT typing and general DDL are outside
 logical admission. A storage-only snapshot may still be available.
 Foreign keys remain a separate check.
+
+## Table order on a fresh connection
+
+[TableOrder.order](TableOrder.lean) selects the traversal for logical
+reports only. Physical claims, forward edges and the schema forest stay
+in catalog order. The input must follow schema rowid order, as obtained
+from the same snapshot. Each table travels with its complete assembly.
+The index list and row traversal within each table are unchanged.
+
+| Rooted user tables | Logical order after catalog agreement |
+|---:|---|
+| 0–3 | Reverse catalog order, with the existing index and declaration checks |
+| 4–29 | First hash resize under the profile below |
+| 30 or more | `.unsupported "schema hash order"` |
+
+For 4–29, every object must have nonempty SQL, a matching root above 1,
+and exact agreement on type, name and owner. Names must match
+`[A-Za-z_][A-Za-z0-9_]*` and exclude the case-insensitive `sqlite_`
+prefix. An index must follow its exactly named table, with at most
+one explicit index per table. Failure of this additional check returns
+`.unsupported "schema hash profile"`. Earlier physical, declaration
+and catalog checks can stop first. The caller still owes a faithful
+interpretation of ordinary tables and supported indexes. The separate
+[Rootless](../Rootless/Defs.lean) and [Report.collect](../Report/Run.lean)
+size restrictions remain in force.
+
+SQLite 3.54.1 [seeds the main schema](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L148670)
+under the name [sqlite_master](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L16444)
+and [loads rows in rowid order](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L148816).
+Explicit indexes do not add table hash entries. At the fourth user table,
+the [growth rule](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L39333)
+requests 15 buckets for five entries. The [hash implementation](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L39123)
+reinserts the old traversal, including the implicit schema table, then
+inserts the incoming table. Each insertion precedes the first member of
+its bucket or starts a new bucket at the global head. The model removes
+the implicit entry only after all insertions. The next growth condition
+is met at 31 entries including the implicit one.
+
+This models a fresh main schema with a successful first allocation
+yielding 15 buckets. SQLite uses the actual allocation size and can
+continue after a failed resize. The file cannot attest to the allocator
+or the connection's history. Neither is covered by the order proofs.
+
+`TableOrder.order_small`, `order_first` and `order_large` specify the
+three branches. `order_perm` preserves multiplicities and
+`order_binding` identifies the originating object and assembly in
+both directions. `order_mapM` transports a successful per-table
+projection to catalog order up to permutation. `logical_perm` preserves
+both predicates on complete table data. The messages at a given limit
+can change with order. `issues_phases` gives the exact concatenation of
+all count discrepancies followed by all row groups, matching the
+[pragma phases](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147074).
 
 ## Reports and limits
 
@@ -135,6 +187,20 @@ UNIQUE keys, nullable keys and a mixed CHECK/index failure. Separate
 controls exercise storage-only admission, wrong index order, shared roots
 and resource refusal. This is finite differential evidence. It makes no
 universal SQLite parity claim.
+
+The table-order controls compare complete ordered name/root bindings
+against both main `IntegrityCk` vectors with root 1 removed. The original
+claims must still follow schema rowid order. Clean and NOT NULL controls
+cover 3, 4, 5 and 29 tables. A collision with `sqlite_master` at five
+tables distinguishes the historical name from `sqlite_schema`. The
+four-table indexed controls cover roots moved by SQLite VACUUM and two
+count errors followed by mode-specific row errors. For the 12 admitted
+images the suite checks 162 exact observations at zero, every positive
+limit through one beyond the total, and unlimited. It also compares the
+default SQL rows with budget zero. Both 30-table images stop even at
+limit 1. Their SQLite rows are checked separately. Additional stops
+cover two indexes on one table, non-ASCII names, spelling disagreement,
+shared ownership, a view and exhausted page limits.
 
 ## A leading view can suppress a root diagnostic
 
