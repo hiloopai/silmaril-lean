@@ -14,16 +14,19 @@ theorem unique {Y Z} (h : b.Specifies Y) (k : b.Specifies Z) : Y = Z := by
     rw [Headers.read, Headers.read] at eq
     exact eq
 
-theorem lookup (i : Fin b.ms.length) : b.families.lookup (b.key i) = some (b.header.family i) := by
-  obtain ⟨v⟩ := b.family.populated
-  have nd : (List.ofFn (memberNames b.ms)).Nodup := by
-    change (List.ofFn ((fun x : Surface.Relation => x.name.val) ∘ b.ms.get)).Nodup
+theorem member_lookup {ms : List Surface.Relation} (members : (ms.map (·.name.val)).Nodup)
+    {α : Type} (scope : Elaboration.Scope) (val : Fin ms.length → α) (i : Fin ms.length) :
+    let key := fun j => scope.key (memberNames ms j)
+    ((List.finRange ms.length).map fun j => (key j, val j)).lookup (key i) = some (val i) := by
+  intro key
+  have nd : (List.ofFn (memberNames ms)).Nodup := by
+    change (List.ofFn ((fun x : Surface.Relation => x.name.val) ∘ ms.get)).Nodup
     rw [← List.map_ofFn, List.ofFn_get]
-    exact (b.family.group v).members
-  have inj : Function.Injective b.key := fun _ _ h =>
+    exact members
+  have inj : Function.Injective key := fun _ _ h =>
     List.nodup_ofFn.mp nd (List.singleton_inj.mp (List.append_cancel_left h))
-  suffices ∀ js : List (Fin b.ms.length), i ∈ js →
-      (js.map fun j => (b.key j, b.header.family j)).lookup (b.key i) = some (b.header.family i) from
+  suffices ∀ js : List (Fin ms.length), i ∈ js →
+      (js.map fun j => (key j, val j)).lookup (key i) = some (val i) from
     this _ (List.mem_finRange i)
   intro js
   induction js with
@@ -31,7 +34,7 @@ theorem lookup (i : Fin b.ms.length) : b.families.lookup (b.key i) = some (b.hea
   | cons j js ih =>
     by_cases h : i = j
     · subst j; simp
-    · have ne : (b.key i == b.key j) = false := beq_eq_false_iff_ne.mpr (fun e => h (inj e))
+    · have ne : (key i == key j) = false := beq_eq_false_iff_ne.mpr (fun e => h (inj e))
       simpa [List.lookup_cons, ne, h] using ih
 
 end Silmaril.Logic.Lem.Indreln.Source.Sized.Proofs
