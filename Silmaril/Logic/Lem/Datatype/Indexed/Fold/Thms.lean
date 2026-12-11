@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Indexed.Fold.Defs
+public import Silmaril.Logic.Lem.Datatype.Indexed.Operators
 import Silmaril.Proofs.Logic.Lem.Datatype.Indexed.Fold
 
 /-! # Induction and unique structural folds on parameter-changing datatypes -/
@@ -38,5 +39,28 @@ theorem fold_unique
       b i q c (fun j => Label.mapChildren q f (L.slot i c j) (xs j))) :
     f = h.fold b :=
   Proofs.fold_unique h b f eqn
+
+variable (i : H.Index) (q : Instance (heads i)) (c : G.Tag i)
+  (xs : Curried.Args q.2 (L.args i q.1 c))
+
+theorem nodeCount_make :
+    h.nodeCount i q (h.make i q c xs) =
+      L.countNodes D i q c (fun j => Label.mapChildren q h.nodeCount (L.slot i c j) (xs j)) :=
+  h.fold_eq (L.countNodes D) i q c xs
+
+/-- Every recursive position of a constructor, including inside a list
+or product, has a strictly smaller constructor count. -/
+theorem child_lt (j : G.Slot i c) :
+    Label.All q (fun k r y => h.nodeCount k r y < h.nodeCount i q (h.make i q c xs))
+      (L.slot i c j) (xs j) :=
+  Proofs.child_lt h i q c xs j
+
+/-- A successful tag test gives the same bound on the actual selected
+fields. There is no such requirement on the default for a missed tag. -/
+theorem select_lt (x : Carrier D (heads i) q) (hit : h.test i q c x = true) (j : G.Slot i c) :
+    Label.All q (fun k r y => h.nodeCount k r y < h.nodeCount i q x)
+      (L.slot i c j) (h.select i q c x j) := by
+  have smaller := h.child_lt i q c (h.select i q c x) j
+  rwa [h.make_select i q c x hit] at smaller
 
 end Silmaril.Logic.Lem.Datatype.Indexed.Labels.Realizes

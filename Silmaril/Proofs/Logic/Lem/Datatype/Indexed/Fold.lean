@@ -104,4 +104,36 @@ theorem fold_unique
   rw [eqn, fold_eq]
   exact congrArg (b k r c) (funext fun j => congr_map r _ _ (ih j))
 
+private theorem le_sum {xs : List Nat} {n : Nat} (mem : n ∈ xs) : n ≤ xs.sum := by
+  induction xs with
+  | nil => cases mem
+  | cons x xs ih =>
+    rw [List.sum_cons]
+    rcases List.mem_cons.mp mem with rfl | h
+    · exact Nat.le_add_right _ _
+    · exact (ih h).trans (Nat.le_add_left ..)
+
+private theorem all_lt {p : TypeCtor} (q : Instance p) {s : Field H}
+    (a : Label heads p s) (x : Val q.2 (a.template.erase q.1)) {n : Nat}
+    (lt : Results.total s (a.context D q) (Label.mapChildren q h.nodeCount a x) < n) :
+    Label.All q (fun i r y => h.nodeCount i r y < n) a x := by
+  induction a with
+  | atom => trivial
+  | child => exact lt
+  | prod a b l r =>
+    exact ⟨l _ (lt_of_le_of_lt (Nat.le_add_right ..) lt), r _ (lt_of_le_of_lt (Nat.le_add_left ..) lt)⟩
+  | list a ih =>
+    intro y hy
+    apply ih
+    exact lt_of_le_of_lt (le_sum (List.mem_map_of_mem (List.mem_map_of_mem hy))) lt
+
+theorem child_lt (i : H.Index) (q : Instance (heads i)) (c : G.Tag i)
+    (xs : Curried.Args q.2 (L.args i q.1 c)) (j : G.Slot i c) :
+    Label.All q (fun k r y => h.nodeCount k r y < h.nodeCount i q (h.make i q c xs))
+      (L.slot i c j) (xs j) := by
+  apply all_lt
+  unfold Realizes.nodeCount
+  rw [fold_eq]
+  exact Nat.lt_succ_of_le (le_sum (List.mem_ofFn.mpr ⟨j, rfl⟩))
+
 end Silmaril.Logic.Lem.Datatype.Indexed.Labels.Proofs

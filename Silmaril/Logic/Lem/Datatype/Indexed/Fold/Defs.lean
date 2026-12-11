@@ -23,6 +23,15 @@ def Results.at (R : Results heads) : (s : Field H) → Context heads s → Type
   | .prod a b, q => R.at a q.1 × R.at b q.2
   | .list a, q => List (R.at a q)
 
+/-- Sum counts from recursive positions only. An external payload may
+itself be a datatype or a function. It contributes zero. -/
+def Results.total : (s : Field H) → (q : Context heads s) →
+    Results.at (fun _ _ => Nat) s q → Nat
+  | .atom _, _, _ => 0
+  | .member _, _, n => n
+  | .prod a b, q, xy => total a q.1 xy.1 + total b q.2 xy.2
+  | .list a, q, xs => (List.map (total a q) xs).sum
+
 namespace Label
 variable {p : TypeCtor} (q : Instance p)
 
@@ -65,6 +74,13 @@ def Branches.algebra (b : L.Branches D R) : L.Algebra D (fun s q _ => R.at s q) 
 def Realizes.fold (h : L.Realizes D) (b : L.Branches D R)
     (i : H.Index) (q : Instance (heads i)) (x : Carrier D (heads i) q) : R i q :=
   b.algebra.fold (cast (h i q.1 q.2) x)
+
+def countNodes (L : Labels G heads) (D : TypeModel) : L.Branches D (fun _ _ => Nat) :=
+  fun i q c ns => (List.ofFn fun j => Results.total (G.field i c j) ((L.slot i c j).context D q) (ns j)).sum + 1
+
+/-- Number of constructor occurrences from this mutual group. -/
+def Realizes.nodeCount (h : L.Realizes D) (i : H.Index) (q : Instance (heads i))
+    (x : Carrier D (heads i) q) : Nat := h.fold (L.countNodes D) i q x
 
 end Labels
 end Silmaril.Logic.Lem.Datatype.Indexed
