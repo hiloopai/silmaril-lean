@@ -81,3 +81,14 @@ One case has two explicit indexes including a composite UNIQUE key.
 The read-only test query obtains all index observations in a single
 statement per file. Reversing their order passes. Mixing in one old
 root after relocation fails.
+
+The four-table NONE → INCREMENTAL regression uses the first
+[schema-hash resize](../../Integrity/WholeImage/README.md#table-order-on-a-fresh-connection).
+The post-PRAGMA source, native proposal and stock result each require
+fresh metadata and an empty unlimited full report. Both replays relocate
+all eight roots. The shell checks catalog order and typed values via
+table and forced-index reads. Swapping one stale index observation
+fails binding. A same-count index mismatch passes stock quick checking
+but produces one missing-row issue on both full checks. A separate
+stock-clean four-table image with two indexes on one owner remains
+unsupported. These are finite controls on the pure replay API.
