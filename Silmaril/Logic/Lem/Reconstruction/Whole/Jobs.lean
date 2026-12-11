@@ -49,6 +49,13 @@ def Saved.Typed (b : Saved w) (P : Profile) : Prop := (b.context P).Typed w b.ns
 
 abbrev Saved.Tree (b : Saved w) (P : Profile) := (b.context P).Tree w b.ns b.site.node
 
+/-- In particular, a schema's displayed matrix must come from
+`Closes` on the written claim. A type alone cannot justify it. -/
+def Row.Checked {j} : Row j → Prop
+  | .definition (k := k) (ns := ns) (spec := spec) (rhs := e) w sig b => ∃ u, Equation w u k ns spec e sig b
+  | .claim (ns := ns) (e := e) w b => b.Typed w ns e.val
+  | .install (s := s) (d := d) (p := p) (w := w) (u := u) _ => Authorized w u s d p ∧ p.provided s w u
+
 def Row.Typed (P : Profile) {j} : Row j → Prop
   | .definition (ns := ns) (rhs := rhs) _ sig b => (Saved.definition ns rhs sig b).Typed P
   | .claim (ns := ns) (e := e) _ b => (Saved.claim ns e b).Typed P

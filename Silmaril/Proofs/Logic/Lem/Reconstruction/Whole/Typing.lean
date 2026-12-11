@@ -88,4 +88,21 @@ theorem append {mid u xs ys} (a : Chain reg w xs mid u) (b : Chain mid u ys out 
   | nil => simp [ChainTyped, Chain.append]
   | cons _ _ ih => simp only [Chain.append, ChainTyped, ih, and_assoc]
 
+private theorem installed_row {s d p} (r : Row (.install s d p)) (h : r.Typed P) :
+    ∃ (u z : World) (e : Extension u z), Covered P.install e s d p := by
+  cases r with | install e => exact ⟨_, _, e, h⟩
+
+theorem require_install {s d p} (a : Chain reg w fs out v) (h : ChainTyped P t a)
+    (job : Job.install s d p ∈ a.jobs) :
+    ∃ (u z : World) (e : Extension u z), Covered P.install e s d p := by
+  induction a with
+  | nil => cases job
+  | cons a tail ih =>
+    rcases List.mem_append.mp job with left | right
+    · obtain ⟨i, he⟩ := List.get_of_mem left
+      have hr : ∃ r : Row (a.jobs.get i), r.Typed P := ⟨_, h.1.2 i⟩
+      rw [he] at hr
+      exact hr.elim installed_row
+    · exact ih h.2 right
+
 end Silmaril.Logic.Lem.Reconstruction.Whole.Proofs

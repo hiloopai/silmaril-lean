@@ -50,5 +50,6 @@ def selectedOperands (t : Surface.Target) : List Surface.Decl → List Surface.E
   | [] => []
   | ⟨_, .moduleDef _ body⟩ :: ds => selectedOperands t body ++ selectedOperands t ds
   | d :: ds => (if active t d.val then operands d.val else []) ++ selectedOperands t ds
+termination_by ds => sizeOf ds
 
 end Silmaril.Logic.Lem.Reconstruction.Whole

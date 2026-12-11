@@ -84,4 +84,14 @@ theorem routed (b : Block t s ds u js) {d j} (h : (d, j) ∈ b.schedule) :
     · exact ih tail
   | nest _ _ _ _ _ ib ih => exact (List.mem_append.mp h).elim ib ih
 
+theorem position (b : Block t s ds u js) (i : Fin js.length) :
+    ∃ d sc, b.schedule[i.val]? = some (d, js.get i) ∧ Route t sc d [js.get i] := by
+  have h := congrArg (fun l : List Job => l[i.val]?) (jobs b)
+  rw [List.getElem?_map, List.getElem?_eq_getElem i.isLt] at h
+  obtain ⟨⟨d, j⟩, atIdx, eq⟩ := Option.map_eq_some_iff.mp h
+  change j = js.get i at eq
+  subst j
+  obtain ⟨sc, rt⟩ := routed b (List.mem_of_getElem? atIdx)
+  exact ⟨d, sc, atIdx, rt⟩
+
 end Silmaril.Logic.Lem.Reconstruction.Whole.Proofs

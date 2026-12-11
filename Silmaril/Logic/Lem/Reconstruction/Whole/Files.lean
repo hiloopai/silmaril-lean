@@ -45,6 +45,21 @@ def ChainTree.schedule {P t reg w fs out v} (a : Chain reg w fs out v) :
   | .nil .. => fun _ => []
   | .cons _ tail => fun x => x.1.block.schedule ++ ChainTree.schedule tail x.2
 
+structure FileAt (P : Profile) (t : Surface.Target) (file : Surface.File) where
+  imports : Registry
+  before : World
+  after : World
+  issued : File before after
+  syntaxTree : FileTree P t imports file issued
+
+/-- Access by dependency-order index retains the file's incoming
+registry and both worlds, including files with no semantic jobs. -/
+def ChainTree.get {P reg w fs out v} (a : Chain reg w fs out v) :
+    ChainTree P t a → (i : Fin fs.length) → FileAt P t (fs.get i) :=
+  match a with
+  | .nil .. => fun _ i => i.elim0
+  | .cons b tail => fun x i => Fin.cases ⟨reg, w, _, b, x.1⟩ (ChainTree.get tail x.2) i
+
 def ChainTree.append {P t reg mid out w u v xs ys} (a : Chain reg w xs mid u) :
     (b : Chain mid u ys out v) →
     ChainTree P t a → ChainTree P t b → ChainTree P t (a.append b) :=
