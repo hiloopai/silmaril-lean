@@ -71,3 +71,18 @@ by the reader. Neither premise follows from the checksum or original size.
 ```sh
 lake --wfail build +Silmaril.Formats.Sqlite.RollbackJournal.PageRead.Thms +Silmaril.Formats.Sqlite.RollbackJournal.PageRead.Checks
 ```
+
+## Optional full coverage profile
+
+[`recognizeDense?`](Profile/Thms.lean) checks whether every original page
+number is present. After range and uniqueness checks, the record count
+equals the original size exactly when the sparse reader has that full
+`PageRead.HasCount`. The check needs no loop over the original size and
+accepts unsorted records. A range containing the pending-byte page cannot
+satisfy this profile. The bounded graph and its page projection use the
+shared `Recognizer.Profile` operations. This check cannot establish original
+contents. The synthetic dense example deliberately repeats a payload.
+
+```sh
+lake --wfail build +Silmaril.Formats.Sqlite.RollbackJournal.Profile.Thms +Silmaril.Formats.Sqlite.RollbackJournal.Profile.Checks
+```

@@ -46,3 +46,16 @@ at every page and both boundaries.
 ```sh
 lake --wfail build +Silmaril.Formats.Sqlite.Wal.PageRead.Thms +Silmaril.Formats.Sqlite.Wal.PageRead.Checks
 ```
+
+## Optional commit-at-EOF profile
+
+[`recognizeCommitted?`](Profile/Thms.lean) accepts a nonempty valid WAL
+ending exactly at a commit. It reuses the last-commit and prefix lengths
+from the original scan. Both `committedProfile` and `wholeProfile` use
+the shared `Recognizer.Profile Valid`. Their bounded graphs are exactly
+their restrictions by byte size. A header alone or a valid uncommitted
+suffix can satisfy `Whole` without satisfying `Committed`.
+
+```sh
+lake --wfail build +Silmaril.Formats.Sqlite.Wal.Wire.Profile.Thms +Silmaril.Formats.Sqlite.Wal.Wire.Profile.Checks
+```
