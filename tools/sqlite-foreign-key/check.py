@@ -169,6 +169,27 @@ def trace(db, statements, observe=one_key):
     return observations
 
 
+def autocommit(default):
+    seed = ["INSERT INTO p VALUES(7)", "INSERT INTO p VALUES(8)",
+            "INSERT INTO c(rowid,k) VALUES(1,7)"]
+    spare = "DELETE FROM p WHERE id=8"
+    referenced = "DELETE FROM p WHERE id=7"
+    for commands, outcomes in [
+        ([spare], ["ok"]),
+        ([referenced], ["fk"]),
+        (["BEGIN", spare, "COMMIT"], ["ok", "ok", "ok"]),
+        (["BEGIN", referenced, "COMMIT", "INSERT INTO p VALUES(7)", "COMMIT"],
+         ["ok", "ok", "fk", "ok", "ok"]),
+    ]:
+        with database(default) as db:
+            db.execute("CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT")
+            db.execute("CREATE TABLE c(k INTEGER REFERENCES p(id) ON DELETE NO ACTION "
+                       "DEFERRABLE INITIALLY DEFERRED) STRICT")
+            steps = trace(db, seed + commands)
+            assert [s["status"] for s in steps] == ["ok"] * len(seed) + outcomes
+            yield steps
+
+
 def generated(default):
     actions = ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"]
     for action, deferred, force, update in product(actions, range(2), range(2), range(2)):
@@ -358,11 +379,11 @@ def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
     vectors.update(json.loads(Path(sys.argv[3]).read_text()))
-    for cases in (names, indices, scalars, actions, edits, generated, composite):
+    for cases in (names, indices, scalars, actions, edits, generated, autocommit, composite):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
-            if cases in (generated, composite):
+            if cases in (generated, autocommit, composite):
                 for step, (left, right) in enumerate(zip(lean, sqlite, strict=True)):
                     assert left == right, (key, i, step, left, right)
             else:

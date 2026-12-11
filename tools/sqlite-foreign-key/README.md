@@ -180,6 +180,27 @@ allocation. The model explicitly refuses both. No triggers, recursive
 edges, multirow statements, other constraints or conflict clauses are
 modeled by this editor.
 
+### Autocommit
+
+[`Engine.write_autocommit_iff`](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Autocommit/Thms.lean)
+requires enabled enforcement, no deferral override, no open transaction,
+zero counters and initial validity of every engine edge. Given successful
+generation, the write accepts exactly when all candidate edges hold.
+The only successor is `s.finish (e.after x)`, with zero counters and no
+open transaction. The plan supplies exact timed deltas. Between valid
+endpoints each edge contributes zero. In the other direction, tracking
+and the finished frame imply validity. `Engine.write_generation_error`
+preserves the original refusal before the gate. The caller remains
+responsible for catalog coverage and the generator's action schedule.
+
+Four paired traces per build use a deferred NO ACTION reference to parent
+7 and an unreferenced parent 8. Deleting 8 succeeds either way. Deleting
+7 fails in autocommit. Inside BEGIN it succeeds, COMMIT fails, and
+reinserting 7 permits retry. See the pinned [implicit commit path](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L90875-L90920).
+The harness compares visible rows, diagnostics and transaction status.
+Retaining the input on refusal is a harness policy. The theorem gives
+no SQLite post-error state or storage guarantee.
+
 ## Two overlapping composite references
 
 [IntegerWrites.Composite](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Thms.lean)
