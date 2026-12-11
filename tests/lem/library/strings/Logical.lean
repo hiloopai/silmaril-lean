@@ -29,9 +29,11 @@ private def ranges : List (String × List (Nat × Nat)) :=
    ("list_extra", [(1, 30), (39, 46), (97, 99), (111, 125)]),
    ("string", []),
    ("set_helpers", [(1, 18)]), ("sorting", [(1, 15)]),
-   ("set", [(1, 43), (183, 188)]), ("set_extra", [(1, 25), (83, 89)]),
+   ("set", [(1, 43), (113, 122), (183, 188), (513, 522)]), ("set_extra", [(1, 25), (83, 89)]),
    ("map", [(1, 18), (44, 50), (119, 123), (232, 243)]),
-   ("show", []), ("string_extra", []), ("relation", [(1, 18)]), ("show_extra", [])]
+   ("show", []), ("string_extra", []),
+   ("relation", [(1, 38), (73, 74), (228, 233), (281, 284), (420, 424), (620, 630), (689, 695)]),
+   ("show_extra", [])]
 
 private def read (dir : System.FilePath) : IO (List Surface.File) :=
   ranges.mapM fun (name, spans) => do
@@ -42,13 +44,10 @@ private def read (dir : System.FilePath) : IO (List Surface.File) :=
       spans.any (fun (lo, hi) => lo ≤ d.span.start.line && d.span.start.line ≤ hi)
     return { f with decls := f.decls.filter select }
 
--- Keep all four number instances. Optionally include the unannotated
--- set formatter and its instance, without the intervening relation formatter.
-private def showExtra (sets : Bool) (fs : List Surface.File) :=
+-- Keep all four number instances. The second probe below uses the complete file.
+private def numbersOnly (fs : List Surface.File) :=
   fs.map fun f => if moduleName f != some "Show_extra" then f else
-    { f with decls := f.decls.filter fun d =>
-        let n := d.span.start.line
-        n ≤ 20 || sets && (n == 22 || n == 38) }
+    { f with decls := f.decls.filter fun d => d.span.start.line ≤ 20 }
 
 private def display := "open import Num Show Show_extra
 val natDisplay : nat -> string
@@ -109,7 +108,9 @@ private def check (t : Surface.Target) (fs client collections : List Surface.Fil
                 ["Show", "stringFromMaybe"], ["Show", "stringFromPair"], ["Show", "stringFromListAux"],
                 ["Show", "stringFromList"], ["Transform", "List", "fold_right"],
                 ["Migration_client", "legacy_project"], ["Set", "size"], ["Set_extra", "choose"],
-                ["Set_extra", "toList"], ["Map", "lookup"], ["Map", "all"], ["Map", "any"]] do
+                ["Set_extra", "toList"], ["Map", "lookup"], ["Map", "all"], ["Map", "any"],
+                ["Relation", "isTransitive"], ["Relation", "transitiveClosure"],
+                ["Relation", "withoutTransitiveEdges"]] do
       unless (d.world.lookup key).isSome do reject default s!"missing value {key}"
 
     -- Reuse the imports without adding specifications to the original aliases.
@@ -124,14 +125,15 @@ private def check (t : Surface.Target) (fs client collections : List Surface.Fil
           reject default s!"missing collection client {name}"
       return none
 
--- The original unannotated formatter needs SetType via Set_extra.toList.
--- Report any failure in Show_extra. A missing or broken import is an error.
-private def checkSet (t : Surface.Target) (fs : List Surface.File) : Check (Option Surface.Diagnostic) :=
-  match link t (showExtra true fs) with
+-- Run all of Show_extra, including both unannotated formatters. Only diagnostics
+-- in that file are expected. Keep the original Relation and Set declarations.
+private def checkExtra (t : Surface.Target) (fs : List Surface.File) : Check (Option Surface.Diagnostic) :=
+  match link t fs with
   | .error e => if e.span.start.file == "show_extra.lem" then .ok (some e) else .error e
   | .ok ⟨_, d⟩ =>
-    if d.separated && (d.world.lookup ["Show_extra", "stringFromSet"]).isSome
-    then .ok none else reject default "missing set display or overlapping registry"
+    if d.separated && (d.world.lookup ["Show_extra", "stringFromSet"]).isSome &&
+        (d.world.lookup ["Show_extra", "stringFromRelation"]).isSome
+    then .ok none else reject default "missing set or relation display or overlapping registry"
 
 public def main (args : List String) : IO Unit := do
   let [dir, path] := args | throw (IO.userError "expected Lem library and migration input JSON")
@@ -142,8 +144,8 @@ public def main (args : List String) : IO Unit := do
   let probe ← IO.ofExcept ((Surface.parseFileNamed "display.lem" display).mapError toString)
   let fs ← read dir
   for t in [Surface.Target.hol, .isabelle] do
-    let diag ← IO.ofExcept ((check t (showExtra false fs) (client ++ [probe]) collections).mapError toString)
+    let diag ← IO.ofExcept ((check t (numbersOnly fs) (client ++ [probe]) collections).mapError toString)
     IO.println s!"{repr t} elaborated 28 String and 14 String_extra assertions with Show and sliced imports"
     IO.println s!"{repr t} collection aliases {diag.map toString |>.getD "linked"}"
-    let sets ← IO.ofExcept ((checkSet t fs).mapError toString)
-    IO.println s!"{repr t} set display {sets.map toString |>.getD "linked"}"
+    let extra ← IO.ofExcept ((checkExtra t fs).mapError toString)
+    IO.println s!"{repr t} complete Show_extra {extra.map toString |>.getD "linked"}"

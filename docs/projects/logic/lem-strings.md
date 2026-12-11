@@ -383,10 +383,16 @@ It also retains the full Basic_classes, Bool, Function, Maybe and
 Tuple files. The Num, List and List_extra ranges include the original
 equality and ordering instances, the index and replication recursions
 and the partial lookup. Both targets check all four Show_extra numeric
-instances and the migration client. The separate set display probe
-adds the original `stringFromSet` and `Show (set 'a)` instance. It
-reports the missing inferred parameter type at [line 22][showextra].
-The relation formatter is covered by the native runs below.
+instances and the migration client. The test also requires the
+original relation operations for transitivity, transitive closure
+and edge pruning, including their dependencies and selected printers.
+
+A separate probe then tries the **whole** [Show_extra file][showextra].
+It requires both unannotated formatters on success. A diagnostic
+in Show_extra is reported with its original location. In particular,
+line 22 requires inference of the set element type and its
+`SetType` constraint. An import failure fails the test. The native
+runs below cover the entire Show_extra file and its dependencies.
 
 The mathematical link checks the names, order and both byte offsets
 of all 28 String and 14 String_extra assertion expressions. It checks
