@@ -29,6 +29,13 @@ theorem Group.Agrees.result (k : Fin rs.length) (Y : Relations T σ δ) (ρ : En
     ((g.rule k).emit code).result M δ Y ρ = (g.rule k).result M δ μ Y ρ :=
   Proofs.result h k Y ρ
 
+/-- This describes the whole operator even for a moving head. A
+client may prove monotonicity by finding a different firing rule. -/
+theorem Group.Agrees.contributes (Y : Relations T σ δ) (i : Fin ms.length) (xs : Args T σ δ i) :
+    xs ∈ Indreln.Positive.consequences M δ g.clauses Y i ↔
+      ∃ k ρ, (g.rule k).enabled M δ μ Y ρ ∧ (g.rule k).result M δ μ Y ρ = ⟨i, xs⟩ :=
+  Proofs.contributes h Y i xs
+
 theorem Group.Agrees.closed_iff (Y : Relations T σ δ) :
     Indreln.Positive.Closed M δ g.clauses Y ↔ g.Closed M δ μ Y :=
   Proofs.closed_iff h Y
