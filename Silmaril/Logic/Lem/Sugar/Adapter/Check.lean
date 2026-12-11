@@ -64,6 +64,8 @@ def expression (incl : (rules target p).Included r) (w : World) (policy : w.rule
         let some k := kit | Elaboration.reject src.span "missing certified expression primitives"
         let v ← check p w k ns ps go ls Γ src h ty
         return v.link incl policy
+    else if ty.isNone && (src.val matches .cons ..) then
+      (consHint w ns ps ls Γ src).map fun a => go ls Γ src (some a)
     else match src with
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with
@@ -88,6 +90,8 @@ def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w
           (u.2.shape (Elaboration.Shape.read (src.span.stop.offset + 1)) δ).isNone then
         Elaboration.reject src.span "unknown or conflicting collection element grouping"
       return u
+    else if ty.isNone && (src.val matches .cons ..) then
+      (consHint w ns ps ls Γ src).map fun a => go ls Γ δ src (some a) group
     else match src with
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with
