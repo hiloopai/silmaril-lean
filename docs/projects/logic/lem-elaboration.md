@@ -353,9 +353,10 @@ coverage does not measure semantic coverage.
 In the annotation-free fragment, [rank-one inference](lem-inference.md)
 supplies missing lambda domains and fresh type arguments at every global
 use. It solves application, conditional, tuple, list and local-binding
-constraints together. At an unsigned declaration boundary, generalize in
-order of first occurrence in the result type. A phantom parameter or
-hidden variable absent from that type makes the declaration ambiguous.
+constraints together. At an unsigned declaration boundary, principal
+inference generalizes in order of first occurrence in the result type.
+A phantom parameter or hidden variable absent from that type makes
+implicit instantiation ambiguous.
 Local bindings remain monomorphic. Signed bodies and claims check at a
 rigid type. Fully determined atoms keep their explicit instances.
 
@@ -367,9 +368,12 @@ agreement with a supplied signature, monomorphic synthesis, principal
 generalization, rigid annotation parameters or a rechecked proposal.
 The separate [quantified projection rule](lem-sugar.md#a-type-parameter-absent-from-the-boolean-result)
 preserves a parameter bound in the body but absent from the result type.
-It makes no claim of unique reconstruction after type erasure. Principality concerns
-the fixed identities and binder structure. It does not assert uniqueness
-among interpretations of overloaded syntax.
+A [bare scheme alias](lem-sugar.md#forwarding-a-scheme-through-a-bare-name)
+can transfer such a parameter by the identity substitution at the
+registered scheme. Neither rule promises unique reconstruction after
+type erasure. Principality concerns the fixed identities and binder
+structure. It does not assert uniqueness among interpretations of
+overloaded syntax.
 
 The [specialization theorems][instances] take a `Principal` witness and
 a resolution of the same source in the same world and scope.

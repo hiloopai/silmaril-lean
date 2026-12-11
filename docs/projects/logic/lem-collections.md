@@ -755,6 +755,43 @@ Isabelle choice. The original Set files contain no direct
 `setCompareBy` claim. These equations alone do not discharge
 ordinary `toOrderedList` assertions.
 
+The [selected method checker][selected-methods] goes one step further.
+`Enumeration.selected?` checks the body of `Set_extra.setCompare`,
+including the projection from the actual five-field Ord dictionary.
+`selected_occurrence` retains arbitrary substitutions and both implicit
+arguments. For the finite interpretation,
+[`hol_compatible_iff` and `isabelle_compatible_iff`][selected-agreement]
+identify agreement on **all finite sets** with agreement of the first
+field on **all elements**. Even a comparator without order laws can
+be distinguished on singleton sets. The HOL4 result requires the finite
+function at this carrier.
+
+`hol_agreement` and `isabelle_agreement` relate the selected result
+to the ordinary ordered lists of both operands. They require finiteness,
+`Std.TransCmp`, `Std.LawfulEqCmp` and a `Coherent` dictionary whose
+first and third fields give the named comparison and its weak order.
+HOL4 also requires agreement with the finite choice on the two actual
+applications. [`finite_agrees_iff`][choice-criterion] reduces this last
+condition to sorted, duplicate-free enumeration. The natural dictionary
+checker follows the selected projections and saved aliases. It checks
+the complete `genericCompare` branch order, the imported less-than and
+less-or-equal operations and the equality test. An undefined default
+comparison supplies none of these guarantees.
+
+[`comparisonSite?`][named-compare] returns an equivalence for a named
+natural-set comparison against an original constructor. `tagAt_hol`
+retains the actual choice. `canonical_compare` and `tagAt_isabelle`
+reduce the finite case to lexicographic comparison of sorted distinct
+values. The `enumeration` replay adds a separate client comparing
+`{6,1,2}` to `{1,3}`. Its LT assertion holds for finite HOL4 and
+Isabelle and is false for the empty HOL4 choice. This client does
+not count toward the original claims.
+
+[selected-methods]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Methods.lean
+[selected-agreement]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Agreement.lean
+[choice-criterion]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Finite/Thms.lean
+[named-compare]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Comparison.lean
+
 The [kernel tests][ordered-tests] exercise shared-prefix comparisons
 and the linked consumer on the empty set and a singleton. Mutations
 check an operand swap, a changed continuation, a wrong constructor
@@ -774,7 +811,7 @@ saved body without evaluating noncomputable operations.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Ordered.Finite.Tests +Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Tests'
-python3 -B tests/lem/collection_roots.py /path/to/lem --check Set_extra_arb Set_extra_isa
+python3 -B tests/lem/collection_roots.py /path/to/lem --check Set_extra_arb Set_extra_isa enumeration
 HOLDIR=/path/to/HOL python3 -B tests/lem/library/collections/ordered.py /path/to/lem hol
 python3 -B tests/lem/library/collections/ordered.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
 ```
@@ -878,8 +915,8 @@ uses key zero and the Boolean argument `bad`. False refutes
 conjunction for every possible second operand. A local tactic
 extracts the universal predicates and constructs the counterexample
 proof. The kernel checks conversion to the entire claim. No lookup,
-dictionary or numeral equation is assumed. The other six original
-quantification assertions are outside this proof.
+dictionary or numeral equation is assumed. The [signed checker](#all-map-and-map_extra-obligations)
+also covers the other six assertions.
 
 [Client.MapEmpty](../../../Silmaril/Logic/Lem/Library/Collections/Client/MapEmpty.lean)
 discharges the original [member_empty][map-empty] from its ordinary
@@ -927,9 +964,133 @@ an explicit parameter. `Set_extra_isa` uses the unmodified profile.
 The other five roots use that profile on both selections.
 The table counts obligations, including unproved and false claims.
 
+### All Map and Map_extra obligations
+
+On each selection the [intact replay][map-client] finds **37 true and
+four false Map sentences, and two true Map_extra sentences**.
+The Map_extra run checks the 41 inherited Map sentences again in the
+extended world. No Map or Map_extra key remains undecided. This count
+excludes obligations of other imported modules.
+
+The following inventory uses the original [Map][map-source] and
+[Map_extra][map-extra-source] names. Ranges include both endpoints.
+Only the second row contains polymorphic lemmas. All other sites are
+closed assertions.
+
+| Operation | Proved on both selections | Refuted on both |
+| --- | --- | --- |
+| Update and emptiness | `insert_equal_singleton`, `commutative_insert_1`, `commutative_insert_2`, `empty_null` | |
+| Lookup and membership laws | `lookup_empty`, `lookup_insert`, `member_empty`, `member_insert` | |
+| Lookup and membership examples | `lookup_insert_1`–`3`, `lookup_empty_0`, `find_insert_0`, `member_insert_1`–`3` | |
+| Lists and finite sets | `fromList_0`–`1`, `toSet_0`–`2`, `domain_0`–`2`, `range_0`–`2` | |
+| Quantification | `any_0`, `any_2`, `all_1`, `all_3` | `any_1`, `any_3`, `all_0`, `all_2` |
+| Deletion, image and size | `delete_insert_1`–`2`, `delete_delete`, `map_0`, `empty_size`, `singleton_size` | |
+| Map_extra | `find_insert_1`, `find_insert_2` | |
+
+Given a successful Standard link, [`Client.Schemas.Maps.check d linked`][map-check]
+returns a function from qualified keys to optional [certificates][map-certificate].
+Each certificate contains the actual named lookup and proves
+`goal.Holds ↔ result = true`. `Certificate.atOrigin` gives the same
+equivalence at the declaration's world. `Certificate.hol4` (with a
+family name supply) and `Certificate.isabelle` characterize entailment
+with empty premises under the fixed internal interpretations. A negative
+sign refutes the source sentence and rules out entailment in those
+theories. A missing certificate conveys no truth value.
+
+* The checker obtains pointwise equations from the collection installation
+  jobs. It unfolds only agreeing saved bodies and compares the complete
+  typed sentence, including residual inputs and type arguments, after
+  beta contraction. Names select obligations. They supply no truth rule.
+* [Polymorphic proofs][map-poly] quantify over both types, all maps,
+  keys, values and dictionary inputs. The checker verifies the actual
+  equality projection or full structural test. No law of an arbitrary
+  residual comparison dictionary is assumed. Lookup and pattern matching
+  require the same [allocated Maybe group][map-codec] for the codec,
+  constructors, recognizer and selector.
+* [Finite observations][map-finite] commute with updates and erasures.
+  Equality of finite maps reflects equality of their lookup functions.
+  The checked List left fold gives later pairs priority. The
+  [original printers][map-from-list] specify HOL4 `FUPDATE_LIST FEMPTY l`
+  and Isabelle `Map.map_of (reverse l)`. This duplicate-key test is
+  distinct from the opposite biases of the [two unions](#finite-maps-and-the-two-unions).
+  HOL4's ordinary `delete` swaps operands of `deleteSwap`. Isabelle
+  installs `delete` directly. Size uses only provably finite domains.
+* [The counterexample][map-counterexample] specializes the two
+  unrestricted quantifiers at key zero and a Boolean falsifying the
+  first conjunct, independently of the second. Outer negations give
+  all eight signs. [Entrywise tests](#quantification-in-the-map-source-and-its-printers)
+  have different results. These certificates do not validate emitted
+  native terms.
+* `Map.find_insert_0` tests `lookup`. Both Map_extra tests take the
+  successful branch of the saved `find` body. The unselected failure
+  branch stays in the typed comparison. Missing-key behavior and a
+  general equation with `FAPPLY` or `map_find` remain unspecified here.
+
+The default search tries numeral candidates 0 through 42 against the
+installed scalar terms. The caller may supply another list. The map
+and list readers allow 12 steps each. Unsupported syntax, failed
+comparison and exhausted search never yield a refutation.
+The regression removes numeral evidence and tries a valid lookup
+certificate at a different lookup sentence.
+
+The kernel checks the compositional proofs. The four intact links,
+lookups and acceptance results above run in the Lean interpreter.
+The interpreter's success is not a kernel proof of success on the
+complete literal files. No classical collection operation is executed
+and no compiler result is used as a proof.
+
+The separate [kernel replay][map-batches] extracts the original
+assertions and lemmas from the same pin, keeping the relevant
+definitions and signatures with reduced imports. The commented-out
+examples for `Map_extra.fromSet` and `fold` are outside the inventory.
+The script proposes keys, signs and numeral candidates. For each
+batch and both selections [`linked_ok`, `inventory`, `signs` and
+`certified`][map-replay] prove the Standard source link, the exact
+ordered inventory, the signed results and the existence of a
+certificate for every row. These proofs cover the literal batches.
+They do not identify a reduced world with an intact world.
+
+The [replay helpers][map-helpers] put the carrier equality inside
+the evidence for scalar symbols. This allows the kernel to compare
+numeral payloads and the string literal in the unselected failure
+branch of `find`. When the class adapter infers `bool -> bool`, the
+helpers pass the literal pair of Boolean types to the operand check.
+This avoids repeatedly reducing the outer negation's type inference
+inside the nested updates of `commutative_insert_2`. They prove
+equality with the original Standard hooks on **all** inputs before
+substituting them. The replay audits the transitive axioms of linking,
+coverage and target transfer.
+
+```sh
+python3 -B tests/lem/collection_roots.py --check Map Map_extra --jobs 2
+LEAN_NUM_THREADS=3 python3 -B tests/lem/map_claims.py
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms'
+```
+
+The kernel command runs 14 batches, one at a time. The script checks
+that the batches partition the 43 active keys. The `update`, `commute`
+and `image` groups run separately to limit peak memory during conversion.
+Use `--group laws find` for just the four polymorphic lemmas and the
+two Map_extra claims.
+Both scripts accept the path to a local Lem Git repository.
+
+[map-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
+[map-extra-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L26
+[map-from-list]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L146-L156
+[map-client]: ../../../tests/lem/library/CollectionRoots.lean
+[map-batches]: ../../../tests/lem/map_claims.py
+[map-replay]: ../../../tests/lem/library/collections/MapReplay.lean
+[map-helpers]: ../../../tests/lem/library/collections/MapCertificates.lean
+[map-check]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Thms.lean
+[map-certificate]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Certificate.lean
+[map-poly]: ../../../Silmaril/Proofs/Logic/Lem/Library/Collections/Client/Schemas/Maps/Polymorphic.lean
+[map-codec]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lookup.lean
+[map-finite]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Finite.lean
+[map-counterexample]: ../../../Silmaril/Proofs/Logic/Lem/Library/Collections/Client/Schemas/Maps/Expressions.lean
+
 ### Proofs that apply to intact imports
 
-The [claim checkers][schemas] take a linked development and evidence
+The [Set and Set_extra checkers][schemas] take a linked development and evidence
 that collection imports survive linking. `Client.Schemas.standard`
 and `ordered` provide that evidence for the two policies. The latter
 works for every choice of the arbitrary function. The replay requires
@@ -971,7 +1132,33 @@ only member. The [kernel client][equation-tests] rejects a comparator
 that always returns true, an alias for the same element and a choice
 from the empty set.
 
-All three checkers compare the parameter count, every binder type and the
+With Set_extra as root, [Enumeration][enum-claims] also proves the
+five [size assertions][size-orig] and six [conversion assertions][lists-orig].
+Pass its `sizeRule?`, `unorderedRule?` or `orderedRule?` to
+`Schemas.certify?`. The numeral reader checks both the selected
+conversion and the scalar payload against candidate natural values.
+Size counts distinct elements. The unordered rule checks that every
+permutation of the distinct values is allowed, including all six in
+`toList_1`. For multi-element inputs it checks the number of alternatives
+before constructing permutations. For list equations it checks the
+saved `listEqualBy` and the actual element equality.
+
+[`hol?` and `isabelle?`][enum-bodies] recover the two ordinary
+`toOrderedList` definitions. HOL4 sorts an arbitrary valid enumeration
+using the checked insertion sort. This path is independent of ARB.
+Isabelle calls the ordered import with the weak order. `ordered_eq`
+uses only the weak field, the displayed permutation and sortedness.
+The replay additionally insists on the compatible comparison field.
+The separate seven-file slice changes each field independently,
+exchanges two output elements, duplicates a permutation and counts
+a repeated input twice. All five changes link but lose the certificate.
+
+[enum-claims]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Thms.lean
+[enum-bodies]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Conversions.lean
+[size-orig]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L183-L194
+[lists-orig]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L83-L119
+
+All the named checkers compare the parameter count, every binder type and the
 complete body after beta contraction, including the global symbols
 and their type arguments. The [literal reader][schema-literals] only
 suggests inputs. Its result alone confers no proof. Missing symbols
@@ -990,10 +1177,13 @@ Neither theorem asserts agreement with a printed external implementation.
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
-The intact replay requires 22 Set claims on either target and
-7 HOL4 or 4 Isabelle Set_extra claims. Counting imported Set
-certificates again in each root gives 231 applications over 29
-distinct qualified keys.
+In the intact Set_extra closures the replay requires 27 of the 89
+Set claims on each selection, plus 13 of 18 HOL4 or 10 of 15
+Isabelle Set_extra claims. Other roots importing Set still check the
+22 claims in the table. The five remaining Set_extra keys are the
+two polymorphic choice laws and three unbounded iteration assertions.
+The separate reduced proofs and native iteration refutations above
+have different hypotheses.
 The full-file checks run in the Lean interpreter. Success on the entire
 pinned closure has not been reduced in the kernel. An absent
 certificate leaves the truth of the obligation open.

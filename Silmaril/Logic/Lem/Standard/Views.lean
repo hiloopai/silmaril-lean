@@ -142,6 +142,24 @@ def Prepared.tupleProposal (w : World) (ns : Namespace) (e : Surface.Expr) : Opt
   let s ← Sugar.Adapter.proposeBinding p.sugar w ns (curry groups.flatten ⟨e.span, body⟩)
   return ⟨s.arity, ← Classes.Adapter.regroup (groups.map List.length) s.body⟩
 
+/-- A visible monomorphic callee can fix the types of overloaded
+operands several applications deep. Require a unique solution at every
+allocated slot. Only the arrow goes back to the source checker. -/
+def applicationProposal (w : World) (ns : Namespace) (e : Surface.Expr) : Option Scheme := do
+  let (args, body) := Annotation.formals e.val
+  guard (!args.isEmpty)
+  let (name, n) ← Datatype.Adapter.spine body
+  guard (n > 0 && !args.any fun a => (simple a).any (fun (x, _) => x.val == name.root.val))
+  let key ← (ns.resolve name.root.span (components name)).toOption
+  let ⟨sig, _⟩ ← w.lookup key.val
+  guard (sig.arity == 0)
+  let expr ← matrixHint w ns [] (4 * e.span.stop.offset + 1) e
+  let g := Inference.generate (n := 0) Fin.elim0 0 expr
+  let sol ← (Pattern.Linker.Constraints.Shape.mk g.next g.constraints).solveClosed
+  let ty ← Pattern.Linker.Constraints.known (g.type.subst sol.subst)
+  guard (TupleShape.clear ty)
+  return ⟨0, ty⟩
+
 /-- Both consumers see the same nominal observations and vector operators.
 The enclosing component supplies their reference inclusions after every import. -/
 def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.syntaxRules r p.types)
@@ -171,7 +189,7 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
     some {k with observations := v.observations, views? := some ⟨v, rfl⟩}
   let proposed := { sugar with
     propose := fun w hr hd ns e => do
-      let s ← p.tupleProposal w ns e <|> sugar.propose w hr hd ns e
+      let s ← p.tupleProposal w ns e <|> sugar.propose w hr hd ns e <|> applicationProposal w ns e
       if s.arity == 0 then return s
       let R := p.patterns.resolver (views owner w hr hd) (Pattern.Linker.imports inc hr hd) ns []
       return (LocalMatch.refineLiterals R ns e s).getD s }

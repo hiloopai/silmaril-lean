@@ -1,0 +1,5 @@
+open import Pervasives Cmm
+val join : set (bool * nat) -> set (nat * int) -> set (bool * int)
+let join r s = Cmm.compose r s
+val happens : bool * int * list (string * set (nat * nat)) -> bool
+let happens xs = Cmm.consistent_hb xs

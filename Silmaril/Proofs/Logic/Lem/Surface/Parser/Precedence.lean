@@ -49,7 +49,7 @@ theorem terminal_spec {s} (h : terminal? s = some t) :
     simp only [h', Option.map_some, Option.some.injEq, summary, Prod.mk.injEq] at eq
     exact ⟨congrArg some eq.1.symm, eq.2.1, by simpa using congrArg (· = true) eq.2.2⟩
 
-private theorem exists_terminal (h : infixInfo op.val = some (w,r)) :
+theorem exists_terminal (h : infixInfo op.val = some (w,r)) :
     ∃ t, terminal? op.val = some t := by
   have hs := classify op.val
   cases he : terminal? op.val with

@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Shallow.Focused
 public import Silmaril.Logic.Lem.Shallow.Manual
 import all Silmaril.Logic.Lem.Shallow.Replay
 import all Silmaril.Logic.Lem.Shallow.Checkpoint
+import all Silmaril.Logic.Lem.Standard.Carriers
 
 /-! # Reusing the imported list equations and a handwritten proof -/
 
@@ -137,3 +138,58 @@ example : (Elaboration.linkFilesWith prep.val.rules prep.val.types prep.val.hook
 
 end
 end Silmaril.Logic.Lem.Shallow.FocusedExamples.Batches
+
+namespace Silmaril.Logic.Lem.Shallow.FocusedExamples.Shared
+set_option maxRecDepth 8192
+noncomputable section
+
+-- Use depends on the second file. Color is allocated before either root is linked.
+def common := lem_files% ["use.lem" => "open import Lib
+let yes = id true", "lib.lem" => "let id x = x"]
+def colors := lem_files% ["color.lem" => "type color = Red | Blue
+val observeColor : color -> bool
+let observeColor c = true"]
+def a := (lem_files% ["a.lem" => "open import Use Color
+assert pass : observeColor Red"]).append colors
+def b := colors.append (lem_files% ["b.lem" => "open import Use Color
+assert fail : false"])
+def profile := Standard.mathematical .hol
+lem_plan plan for .hol from (common.append a).val with profile
+attribute [local irreducible] plan Standard.Prepared.rules
+def start := Checkpoint.start 0 plan common.val
+lem_cache saved from start
+def shared : Checkpoint.Cache plan common.val := saved
+def imports := common.cached plan shared
+def aCursor := Checkpoint.continueFrom 0 imports a.val
+def aCache := shared.append (aCursor.finish (by lem_rfl))
+def aLink := (common.append a).cached plan aCache
+example : Standard.linkSources .hol _ (profile := profile) = .ok aLink :=
+  (common.append a).cached_ok plan aCache plan.checked
+
+def bCursor := Checkpoint.continueFrom 0 imports b.val
+-- Compose existing Prepared.start and Standard.linkAfter certificates directly.
+def tailB := bCursor.finish (by lem_rfl)
+def bLink := b.cachedAfter imports tailB
+theorem started : imports.prepared.start _ = .ok imports := Checkpoint.start_iff.mpr shared.property
+theorem both : bLink.prepared.start _ = .ok bLink :=
+  Checkpoint.extend_ok started (b.cachedAfter_ok imports tailB)
+example : Standard.linkSources .hol _ (profile := profile) = .ok bLink :=
+  Checkpoint.source_iff.mpr ⟨by lem_rfl, Checkpoint.start_iff.mp both⟩
+
+def sorted := shared.reindex (.of_ordered shared.scheduled.ordered)
+example : sorted.val.world = shared.val.world := rfl
+
+example : aLink.development.order.map Surface.File.filename =
+    ["lib.lem", "use.lem", "color.lem", "a.lem"] := by lem_rfl
+example : (lem_claim% aLink.development ["A", "pass"]).Holds := by lem_rfl
+example : ¬(lem_claim% bLink.development ["B", "fail"]).Holds := by
+  lem_show ¬ (false = true)
+  decide
+example : (Elaboration.linkAfter plan.hooks shared.val common.val).isOk = false := by lem_rfl
+
+example : Standard.prepare .hol common.val (profile := profile) ≠ .ok plan := by
+  intro same
+  have wrong := congrArg (fun r => r.toOption.map (fun p => p.groups.families.length)) same
+  exact (by lem_show some 0 ≠ some 1; decide : _ ≠ _) wrong
+end
+end Silmaril.Logic.Lem.Shallow.FocusedExamples.Shared

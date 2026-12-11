@@ -2,12 +2,55 @@ module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+import Silmaril.Proofs.Logic.Lem.Numeric.Grouped
 
 /-! # Numeric specialization of linked Lem type definitions and constructors -/
 
 public section
 namespace Silmaril.Logic.Lem.Numeric.Adapter
 open Elaboration (Scope World Namespace Extension components)
+
+section
+open Elaboration
+open Pattern.Linker.Keys (ConstructorScheme)
+variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Core.Ctx ps.length ls.length}
+  {δ : Shape.Locals Γ} {xs : List Surface.Expr} {s : Core.Scheme} {p : Surface.Path}
+  {σ : Fin s.arity → Core.Ty ps.length}
+
+/-- For an ambiguous scheme the source key comes from the same
+canonical constructor as the expression, even through an alias. -/
+theorem InstanceKeys.canonical (u : InstanceKeys w ns ps ls δ xs s σ (some p))
+    {k : Key} (r : ns.Resolves (components p) k) (amb : ¬ TupleShape.clear s.body) :
+    Datatype.Adapter.IndexedName w ns p k ∧
+      ConstructorScheme w ns p (Datatype.Adapter.resultType u.result) ⟨s, u.key⟩ :=
+  Proofs.canonical u r amb
+
+/-- Even with no result guide, an ambiguous constructor scheme
+specializes to an arrow satisfying the common first-class expression
+rule. The supplied operand keys and the residual key suffice. -/
+theorem InstanceKeys.indexed_arrow (u : InstanceKeys w ns ps ls δ xs s σ (some p))
+    {k : Key} (r : ns.Resolves (components p) k) (free : ls.finIdxOf? p.root.val = none)
+    (amb : ¬ TupleShape.clear s.body) {c : Core.TypeCtor} (name : c.name ≠ "#tuple")
+    {ν : Assignment c.numArity} {τ : Fin c.arity → Core.Ty ps.length} {rest : List (Core.Ty ps.length)}
+    (out : u.inst.result.val = rest.foldr Core.Ty.arr (.named c ν τ)) :
+    Shape.Grouping w ns ps ls Γ δ (.ident p) ((u.domains ++ rest).foldr Core.Ty.arr (.named c ν τ)) :=
+  Proofs.indexed_arrow u r free amb name out
+
+/-- Constructor expressions and patterns agree on every grouped
+payload. The equation includes the domains still to be supplied at
+a partial application and uses the original order of both slot kinds. -/
+theorem InstanceKeys.indexed_domains {x : Shape.IndexedMember} {items : List (Ty x.parent.arity x.parent.numArity)}
+    (name : x.parent.name ≠ "#tuple")
+    (decl : x.key.val = items.foldr Ty.arr (.named x.parent Core.NumExpr.var Ty.param))
+    (ν : Assignment x.parent.numArity) (τ : Fin x.parent.arity → Core.Ty ps.length)
+    (known : ConstructorScheme w ns p (.named x.parent ν τ) (x.specialize ν))
+    {σ : Fin x.parent.arity → Core.Ty ps.length}
+    (u : InstanceKeys w ns ps ls δ xs (x.specialize ν).scheme σ (some p))
+    {rest : List (Core.Ty ps.length)} (out : u.inst.result.val = rest.foldr Core.Ty.arr (.named x.parent ν τ)) :
+    (∀ i, TupleShape.Valid (τ i)) ∧ u.domains ++ rest = items.map (fun a => (a.erase ν).subst τ) :=
+  Proofs.indexed_domains name decl ν τ known u out
+
+end
 
 /-- Adding the numeric component preserves the datatype declaration rule
 for each group already governed by the shared policy. -/

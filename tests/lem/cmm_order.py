@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Replay both Cmm imports, the source order and its incompatible HOL4 printer."""
+"""Replay both complete Cmm links, the partial equations and the incompatible HOL4 order printer."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,10 +18,43 @@ from cmm_printers import CMM, HOL, HOL_REV, emit, pinned, replay
 CALLER = "3e4e193af18627adaab6fac46cd315e251cb8112c4e9d3674185220a32995643"
 
 
+def check_signatures(src, out):
+    """Check both the types and the actual leading arguments of the emitted functions."""
+    cmd = [src / "lem", "-wl", "ign", "-outdir", out, "-auxiliary_level", "none"]
+    cpp = src / "examples/cpp"
+    env = dict(os.environ, LEMLIB=str(src / "library"))
+    text = run(*cmd, "-print_env", "cmm.lem", cwd=cpp, env=env, text=True)
+    printed = " ".join(text.split())
+    run(*cmd, "-ocaml", "cmm.lem", HERE / "standard/cmm_instances.lem", cwd=cpp, env=env)
+    emitted = (out / "cmm.ml").read_text(encoding="utf-8")
+    caller = (out / "cmm_instances.ml").read_text(encoding="utf-8")
+    for name, needs, body in (
+        ("consistent_hb", [("Eq", "a"), ("SetType", "a")],
+         "('c * 'b * (list (string * (set ('a * 'a))))) -> bool"),
+        ("compose", [("Eq", "a"), ("SetType", "b"), ("SetType", "c")],
+         "(set ('b * 'a)) -> (set ('a * 'c)) -> set ('b * 'c)"),
+    ):
+        context = " ".join(f"(Basic_classes.{cls} '{var})" for cls, var in needs)
+        if printed.count(f"val {name} : forall 'a 'b 'c. {context} => {body}") != 1:
+            raise ValueError(f"unexpected compiler signature of Cmm.{name}")
+        args = re.findall(rf"^let {name}\s+((?:dict_\w+\s+)*)", emitted, re.MULTILINE)
+        expected = [f"dict_Basic_classes_{cls}_{var}" for cls, var in needs]
+        if len(args) != 1 or args[0].split() != expected:
+            raise ValueError(f"unexpected emitted dictionary arguments of Cmm.{name}")
+        # The middle of compose and the relation element of consistent_hb are nat.
+        types = {"a": "nat", "b": "bool", "c": "Num_int"} if name == "compose" else {"a": "nat"}
+        actual = re.findall(rf"\bCmm\.{name}\s+((?:instance_\w+\s+)*)", caller)
+        expected = [f"instance_Basic_classes_{cls}_{types[var]}_dict" for cls, var in needs]
+        if len(actual) != 1 or actual[0].split() != expected:
+            raise ValueError(f"unexpected caller dictionaries for Cmm.{name}")
+    print("Pinned compiler confirmed both schemes, the emitted dictionary order and the caller instances.")
+
+
 def native(src, out, hol):
     if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
         raise ValueError("expected the pinned HOL4 checkout")
     emit(src, out)
+    check_signatures(src, out)
     cpp = src / "examples/cpp"
     (cpp / "order_use.lem").write_text(
         "open import Pervasives Cmm\n"
@@ -42,7 +76,7 @@ def native(src, out, hol):
     log = failure.stdout + failure.stderr
     if not failure.returncode or b"type-analysis" not in log or b"LocA (13, 72)" not in log:
         raise ValueError("expected a HOL4 typing error at the first actual argument")
-    print("HOL4 proved the comparison and rejected the original printer at the Boolean caller.")
+    print("HOL4 proved the comparison, partial equations and composition, and rejected the order printer at the Boolean caller.")
 
 
 def main():
@@ -51,12 +85,12 @@ def main():
     parser.add_argument("--hol4", type=Path, help="also replay the generated scripts in a built HOL4 checkout")
     args = parser.parse_args()
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Cmm.Tests",
-        "+Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Linked")
+        "+Silmaril.Logic.Lem.Standard.Cmm.Parameters.Tests", "+Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Linked")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, str(args.repo.resolve()) if args.repo else URL)
         pinned(src / "examples/cpp/cmm.lem", CMM)
-        env, libs = driver_environment(work, coverage=True), compiled_standard(work)
+        env, libs = driver_environment(work), compiled_standard(work)
 
         def validate(t):
             return run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",

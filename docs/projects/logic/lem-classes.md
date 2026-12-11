@@ -1303,3 +1303,44 @@ asymmetric or accepts several distinct keys. `structural` equates
 the linked result to ordinary lookup when the explicit inline
 selects structural equality and the Lean key carrier has decidable
 equality. The kernel example imports only the relevant declarations.
+
+### Ordered list patterns and permutation tests
+
+The four [OCaml Light declarations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1252-L1271)
+have no written signatures. Three details affect their meaning.
+
+* In `list_distinct`, the singleton row takes priority over the
+  cons row. Its outer formal still denotes the whole list. In the
+  cons row the same spelling denotes the tail. Each body is checked
+  in its own scope. The singleton body has no access to a recursive
+  result on the current list.
+* `perms` tries the cons row first. Only when both components
+  bind variables does the final wildcard cover exactly the empty
+  list. The original wildcard and both checked expressions remain
+  in `Ordered.Fallback`. A local recursive `insert` can shadow
+  an opened value at a different key.
+* `list_perm` is marked recursive but has no recursive call.
+  `Qualified.Tests` relates the original applications to their
+  visible names and operands. `Qualified.Residual` requires the
+  frozen predicate and a selected dictionary tree with exactly one
+  remaining class requirement. For membership of a list, the
+  selected list factory determines the class on the element.
+  The checker still elaborates the whole body and checks that it
+  is independent of the recursive slot.
+
+[The general row equations](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Thms.lean)
+hold at every type and dictionary when the model interprets the
+data and list primitives as specified. [The source example](../../../Silmaril/Logic/Lem/Classes/Adapter/Permutations/Input.lean)
+uses the original four bodies, equality and membership excerpts,
+and small recursive implementations of map, append and concat.
+[The linked results](../../../Silmaril/Logic/Lem/Classes/Adapter/Permutations/Thms.lean)
+identify the exact enumeration with `List.permutations'`, preserving
+order and duplicate outputs. For every dictionary, `test_value`
+compares the first input on the left with each permutation of the
+second. Structural equality gives `Nodup` and `Perm`. Agreement
+with `Perm` on all lists also implies structural equality, by
+testing singleton lists.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.Permutations.Thms +Silmaril.Logic.Lem.Classes.Adapter.Permutations.Tests
+```

@@ -348,7 +348,10 @@ public def rejected : List (Sources × String) := [
 #guard fails (one "let id x = x let bad = (id : bool -> nat)") "inconsistent type instance"
 #guard fails (one "let id x = x assert bad : id (true : nat)") "type mismatch"
 #guard fails (one "let bad = let id = fun x -> x in (id true, id [true])") "inconsistent"
-#guard fails (one "val phantom : forall 'a. bool let phantom = true let bad = phantom") "ambiguous"
+-- A bare alias retains the registered scheme. A compound use still
+-- cannot infer its hidden argument from the result alone.
+#guard (values (one "val phantom : forall 'a. bool let phantom = true let alias = phantom")).isOk
+#guard fails (one "val phantom : forall 'a. bool let phantom = true let bad = (phantom, true)") "ambiguous"
 #guard fails (one "let f x x = x") "duplicate parameter"
 #guard fails (one "let id x = x assert bad : let id = false in id true") "non-function"
 

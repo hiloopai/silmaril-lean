@@ -388,7 +388,20 @@ variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
 
 -- A real use of an undetermined type is still ambiguous, even with full predicates.
 private def observed := lem_files% ["bad.lem" => "let bad = exists x y . y x"]
-private def implicitUse := lem_files% ["query.lem" => "let p = exists x y . x let use = p"]
+private def implicitUse := lem_files% ["query.lem" => "let p = exists x y . x let use = if p then true else false"]
+private def ascribed := lem_files% ["query.lem" => "let p = exists x y . x val use : bool let use = p"]
+private def mixed := lem_files% ["mixed.lem" => "val f : forall 'a 'b. 'b -> 'b
+let f x = x
+let copy = f"]
+private def ordered := mixed.standard t (by rcases ok with rfl | rfl <;> lem_rfl)
+
+-- Keep both parameters in declaration order, even when the first is phantom.
+example : (Shallow.value? (ordered t ok).development ["Mixed","copy"]
+    ⟨2, .arr (.param 1) (.param 1)⟩).isSome := by rcases ok with rfl | rfl <;> lem_rfl
+
+include ok in
+example : (Lem.Standard.linkFiles t ascribed.val (some q)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
 
 include ok in
 example : (Lem.Standard.linkFiles t observed.val (some q)).isOk = false := by

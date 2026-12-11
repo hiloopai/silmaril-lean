@@ -125,6 +125,23 @@ def test58 := (Shallow.value? (linked t ok q).development ["Basic_exprs", "test5
 
 def holds (A : HOL.Pointed) : Bool := (test58 t ok q).apply (fun _ => A)
 
+/-- Resume in a second named file. Both aliases inherit the hidden
+parameter of the resolved declaration. -/
+def client := lem_files% ["client.lem" => "import Basic_exprs
+let use = Basic_exprs.test58
+let another = use"]
+
+def aliased := client.resume (linked t ok q) (by rcases ok with rfl | rfl <;> lem_rfl)
+
+theorem aliased_ok : Lem.Standard.linkAfter (linked t ok q) _ = .ok (aliased t ok q) :=
+  client.resume_ok (linked t ok q) (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def useRef := (Shallow.value? (aliased t ok q).development ["Client", "use"] ⟨1, .bool⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def another := (Shallow.value? (aliased t ok q).development ["Client", "another"] ⟨1, .bool⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
 end Unused
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical

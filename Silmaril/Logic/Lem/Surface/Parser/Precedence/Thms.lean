@@ -16,6 +16,9 @@ theorem terminal_spec {s t} (h : terminal? s = some t) :
       a.extending = !s.startsWith ">=" ∧ (t = .ColonColon ↔ s = "::") :=
   Proofs.terminal_spec h
 
+theorem exists_terminal {op : Name} {w r} (h : infixInfo op.val = some (w,r)) :
+    ∃ t, terminal? op.val = some t := Proofs.exists_terminal h
+
 variable {ts : Array Token} {i j : Nat} {x : Expr}
 
 /-- Arbitrary application and right-atomic leaves. Records use level 5

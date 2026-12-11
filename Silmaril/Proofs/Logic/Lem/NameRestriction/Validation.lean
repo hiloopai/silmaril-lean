@@ -21,18 +21,18 @@ theorem eventually (h : Sites ns ls Γ e t xs) : ∃ k, ∀ fuel ≥ k, collect 
     rintro (_|k) enough
     · omega
     · simp [collect, a]
-  | literal | nil =>
+  | literal | nil | emptyVector =>
     refine ⟨1, ?_⟩
     rintro (_|k) enough
     · omega
     · rfl
-  | paren _ ih | block _ ih | typed _ ih | binop _ ih | cons _ ih =>
+  | paren _ ih | block _ ih | typed _ ih | binop _ ih | cons _ ih | access _ ih =>
     obtain ⟨k, h⟩ := ih
     refine ⟨k+1, ?_⟩
     rintro (_|f) enough
     · omega
     · rw [collect, h f (by omega)]; rfl
-  | app _ _ ih jh | pair _ _ ih jh | tuple _ _ ih jh | list _ _ ih jh =>
+  | app _ _ ih jh | pair _ _ ih jh | tuple _ _ ih jh | list _ _ ih jh | vector _ _ ih jh =>
     obtain ⟨k, h⟩ := ih
     obtain ⟨l, g⟩ := jh
     refine ⟨max k l + 1, ?_⟩

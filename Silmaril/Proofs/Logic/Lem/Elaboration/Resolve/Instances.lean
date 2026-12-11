@@ -55,6 +55,43 @@ theorem erased_ambiguous (b : Term F (Fin.elim0 : Ctx n 0) .bool)
 
 variable {w : World} {ns : Namespace} {e : Surface.ExprNode} {s : Scheme} {b : Body w.frag s}
 
+private theorem erase_instRef {F n m} (σ : Fin n → Ty m) (r : Ref F n) {a : Ty n} (eq : r.type = a) :
+    (instantiate (Γ := Fin.elim0) (Δ := Fin.elim0) σ (fun i => i.elim0) (r.term eq)).erase =
+      .global (instRef σ r) := by
+  cases eq
+  exact Ref.erase_term ..
+
+theorem alias_spec (h : SchemeAlias w ns e s b.erase) :
+    ∃ (p : Surface.Path) (k : Key) (c : w.frag.Const s), e = .ident p ∧
+      ns.Resolves (components p) k ∧ w.lookup k = some ⟨s, c⟩ ∧
+      (∀ {m : Nat} (σ : Fin s.arity → Ty m),
+        (instantiate (Δ := Fin.elim0) σ (fun i => i.elim0) b).erase = .global ⟨s, c, σ⟩) ∧
+      ∀ (D : TypeModel) (M : @Model D w.frag) δ, b.value M δ = M s c δ := by
+  obtain ⟨p, k, c, rfl, res, found, eq⟩ := h
+  let r := Ref.mk s c Ty.param
+  have ht := Term.erase_injective (eq.trans (r.erase_term s.body.subst_id).symm)
+  refine ⟨p, k, c, rfl, res, found, ?_⟩
+  rw [ht]
+  exact ⟨fun σ => erase_instRef σ r s.body.subst_id,
+    fun D M δ => eq_of_heq (r.eval_term s.body.subst_id M δ _)⟩
+
+theorem alias_erased_rejected (h : SchemeAlias w ns e s b.erase)
+    (σ τ : Fin s.arity → Ty m) (same : s.body.subst σ = s.body.subst τ) (diff : σ ≠ τ) :
+    Inference.check Fin.elim0 (Inference.forget b.erase) (s.body.subst τ) = none := by
+  obtain ⟨_, _, c, _, _, _, eq⟩ := h
+  rw [eq]
+  refine Option.eq_none_iff_forall_ne_some.mpr fun v hv => ?_
+  let x := Ref.mk s c σ
+  let y := Ref.mk s c τ
+  have xeq : x.type = s.body.subst τ := same
+  have yeq : y.type = s.body.subst τ := rfl
+  have uniq := ((Inference.check_eq_some_iff v).mp hv).2
+  have hxy := uniq (x.term xeq) (y.term yeq)
+    (by rw [Ref.erase_term]; rfl) (by rw [Ref.erase_term]; rfl)
+  have erase := congrArg Term.erase hxy
+  rw [Ref.erase_term, Ref.erase_term] at erase
+  exact diff (eq_of_heq (Ref.mk.inj (Linked.global.inj erase)).2.2)
+
 theorem check_instance (p : Principal w ns e s b) {u} (r : Resolved w ns [] e u)
     (σ : Fin s.arity → Ty m) :
     Inference.check Fin.elim0 u (s.body.subst σ) = some (instantiate σ (fun i => i.elim0) b) := by

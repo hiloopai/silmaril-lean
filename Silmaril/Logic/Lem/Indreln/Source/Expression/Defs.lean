@@ -18,9 +18,13 @@ open Core Elaboration
 /-- A syntactic restriction, independent of worlds, inference and search. -/
 inductive Ordinary (names : List String) : Surface.ExprNode → Prop where
   | ident {p} : p.root.val ∉ names → Ordinary names (.ident p)
+  | field {x label} : Ordinary names x.val → Ordinary names (.field x label)
+  | set {xs} : (∀ x ∈ xs, Ordinary names x.val) → Ordinary names (.set xs)
   | bool {b} : Ordinary names (.lit (.bool b))
   | num {s n} : Ordinary names (.lit (.num s n))
   | str {s x} : Ordinary names (.lit (.str s x))
+  | lambda {ps e} : Ordinary names e.val → Ordinary names (.lambda ps e)
+  | quant {b x e} : Ordinary names e.val → Ordinary names (.quant b [.name x] e)
   | app {f x} : Ordinary names f.val → Ordinary names x.val → Ordinary names (.app f x)
   | binop {a op b} : Ordinary names (operatorApp a op b) → Ordinary names (.binop a op b)
   | cons {a b} : Ordinary names (operatorApp a ⟨a.span, "::"⟩ b) → Ordinary names (.cons a b)
@@ -31,6 +35,50 @@ inductive Ordinary (names : List String) : Surface.ExprNode → Prop where
       Ordinary names (.tuple (l :: m :: r :: xs))
   | paren {e} : Ordinary names e.val → Ordinary names (.paren e)
   | block {e} : Ordinary names e.val → Ordinary names (.block e)
+
+/-- Positioned value references in the admitted grammar. A field label is
+in the record namespace. An infix operator is a value reference. -/
+inductive Refers (x : String) : Surface.ExprNode → Prop where
+  | ident {p} : p.root.val = x → Refers x (.ident p)
+  | field {e label} : Refers x e.val → Refers x (.field e label)
+  | set {e xs} : e ∈ xs → Refers x e.val → Refers x (.set xs)
+  | lambda {ps e} : Refers x e.val → Refers x (.lambda ps e)
+  | quant {b y e} : Refers x e.val → Refers x (.quant b [.name y] e)
+  | fn {f a} : Refers x f.val → Refers x (.app f a)
+  | arg {f a} : Refers x a.val → Refers x (.app f a)
+  | binop {a op b} : Refers x (operatorApp a op b) → Refers x (.binop a op b)
+  | cons {a b} : Refers x (operatorApp a ⟨a.span, "::"⟩ b) → Refers x (.cons a b)
+  | listHead {h xs} : Refers x h.val → Refers x (.list (h :: xs))
+  | listTail {h xs} : Refers x (.list xs) → Refers x (.list (h :: xs))
+  | pairLeft {l r} : Refers x l.val → Refers x (.tuple [l, r])
+  | pairRight {l r} : Refers x r.val → Refers x (.tuple [l, r])
+  | tupleHead {l m r xs} : Refers x l.val → Refers x (.tuple (l :: m :: r :: xs))
+  | tupleTail {l m r xs} : Refers x (.tuple (m :: r :: xs)) → Refers x (.tuple (l :: m :: r :: xs))
+  | paren {e} : Refers x e.val → Refers x (.paren e)
+  | block {e} : Refers x e.val → Refers x (.block e)
+
+mutual
+
+/-- Syntax requiring the expression policies, including locally reserved identifiers.
+An imported path alone does not enable the adapted route. -/
+def hasAdapterForm (ls : List String) (reserved : Surface.ExprNode → Bool) : Surface.ExprNode → Bool
+  | .set _ | .field .. | .lit (.num ..) | .lit (.str ..) | .lambda .. | .quant .. => true
+  | .ident p => reserved (.ident p) || p.root.val == "=" || (!p.rest.isEmpty && ls.contains p.root.val)
+  | .app ⟨_, f⟩ ⟨_, x⟩ | .cons ⟨_, f⟩ ⟨_, x⟩ => hasAdapterForm ls reserved f || hasAdapterForm ls reserved x
+  | .binop ⟨_, l⟩ op ⟨_, r⟩ => reserved (.ident ⟨op, []⟩) || op.val == "=" || hasAdapterForm ls reserved l || hasAdapterForm ls reserved r
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => hasAdapterForm ls reserved e
+  | .list xs | .tuple xs => hasAdapterForms ls reserved xs
+  | _ => false
+
+def hasAdapterForms (ls : List String) (reserved : Surface.ExprNode → Bool) : List Surface.Expr → Bool
+  | [] => false
+  | ⟨_, e⟩ :: es => hasAdapterForm ls reserved e || hasAdapterForms ls reserved es
+
+end
+
+def adapted (w : World) (ns : Namespace) (ls : List String) (e : Surface.ExprNode) : Bool :=
+  let reserved := fun x => w.rules.any fun r => r.reserved ns x
+  reserved e || hasAdapterForm ls reserved e
 
 /-- Evidence for a resolved expression before its types have been inferred. -/
 inductive Resolved (w : World) (ns : Namespace) (blocked : List Key) (ls : List String) :
@@ -120,5 +168,12 @@ def TermLinks (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode)
   Ordinary names e ∧ Resolved w ns blocked ls e (Inference.forget t.erase) ∧
     Lowers w ns ps ls Γ e a t.erase ∧
     Inference.Unambiguous Γ (Inference.forget t.erase) a
+
+/-- The adapter alternative excludes groups requesting search. Both
+routes lower the unchanged source under the same ordered binder telescope. -/
+def ExpressionLinks (noModes : Bool) (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode)
+    {a : Ty ps.length} (t : Term w.frag Γ a) : Prop :=
+  Ordinary names e ∧ Lowers w ns ps ls Γ e a t.erase ∧
+    (TermLinks w ns blocked names ps ls Γ e t ∨ (noModes = true ∧ blocked = [] ∧ adapted w ns ls e = true))
 
 end Silmaril.Logic.Lem.Indreln.Source

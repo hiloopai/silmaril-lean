@@ -68,6 +68,41 @@ def quantifiedProjection? : (e : Surface.ExprNode) → Option {sig // Quantified
     else none
   | _ => none
 
+section
+open Core
+variable {w : World} {ns : Namespace} {e : Surface.ExprNode} {s : Scheme}
+
+theorem SchemeAlias.of_resolved {p : Surface.Path} {c : w.frag.Const s}
+    (r : Resolved w ns [] (.ident p) (.global c)) :
+    SchemeAlias w ns (.ident p) s (.global ⟨s, c, Ty.param⟩) := by
+  cases r with | global _ _ key sym => exact ⟨p, _, c, rfl, key, sym, rfl⟩
+
+theorem SchemeAlias.lowers {sig : Signature} {t : Body w.frag sig.scheme}
+    (h : SchemeAlias w ns e sig.scheme t.erase) :
+    Lowers w ns sig.params [] Fin.elim0 e sig.result t.erase := by
+  obtain ⟨p, k, c, rfl, res, found, eq⟩ := h
+  exact (Resolved.global c rfl res found).lowers t.erase_typed (by rw [eq]; rfl)
+
+/-- Called only after ordinary resolution, hook dispatch and failed
+principal inference. Decline ambiguous tuple groupings. The argument
+vector is fixed by the declaration, never inferred from the result. -/
+def schemeAlias? : (src : Surface.Expr) → {u // Resolved w ns [] src.val u} →
+    Option {d : Definition w ns src none // SchemeAlias w ns src.val d.sig.scheme d.body.term.erase}
+  | ⟨_, .ident p⟩, ⟨.global (s := sig) c, ok⟩ => do
+    guard (TupleShape.clear sig.body)
+    let a := asSignature (inferredNames sig.arity) sig (by simp [inferredNames])
+    guard (decide (a.val.params.Nodup ∧ ¬ a.val.UsesParams))
+    let r := Ref.mk sig c Ty.param
+    have hr : r.type = sig.body := sig.body.subst_id
+    let val : {b : Body w.frag sig // SchemeAlias w ns (.ident p) sig b.erase} :=
+      ⟨r.term hr, (r.erase_term hr).symm ▸ SchemeAlias.of_resolved ok⟩
+    let u : {b : Body w.frag a.val.scheme // SchemeAlias w ns (.ident p) a.val.scheme b.erase} :=
+      a.property.symm ▸ val
+    return ⟨⟨a.val, ⟨u.val, u.property.lowers⟩, .inr ⟨rfl, .inr (.inr (.inr (.inr u.property)))⟩⟩, u.property⟩
+  | _, _ => none
+
+end
+
 def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
@@ -84,18 +119,22 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
     if let some u := resolveExpr w ns fuel [] e then
       if let some result := hook ns [] (synthGroup w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none none then
         return mono (← result.bind (checkListKeys fuel (.empty _) e))
-      let g ← generalizeResolved e.span u
-      -- Keep the principal Core witness. The additional pass can only
-      -- reject a use which fails at that rigid scheme in the source scope.
-      if groupedGlobal u.val || needsCompoundKeys e.val then
-        let _ ← checkBodyGroup fuel w hook ns g.sig e (Shape.exportKey w ns none e g.sig)
-      return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
+      match generalizeResolved e.span u with
+      | .error err =>
+        let some d := schemeAlias? e u | throw err
+        return d.val
+      | .ok g =>
+        -- Keep the principal Core witness. The additional pass can only
+        -- reject a use which fails at that rigid scheme in the source scope.
+        if groupedGlobal u.val || needsCompoundKeys e.val then
+          let _ ← checkBodyGroup fuel w hook ns g.sig e (Shape.exportKey w ns none e g.sig)
+        return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
     if bare : annotations = [] then
       if let some ⟨sig, h⟩ := quantifiedProjection? e.val then
         let b ← checkBodyGroup fuel w hook ns sig e
         if retained : QuantifiedProjection.binds b.term.erase then
-          return ⟨sig, b, .inr ⟨rfl, .inr (.inr (.inr ⟨h, retained⟩))⟩⟩
+          return ⟨sig, b, .inr ⟨rfl, .inr (.inr (.inr (.inl ⟨h, retained⟩)))⟩⟩
         reject e.span "quantified domain parameter absent from lowering"
       if let some scheme := propose ns e then
         return (← checkProposalKeys fuel w hook ns e bare scheme).val

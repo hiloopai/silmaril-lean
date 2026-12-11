@@ -61,17 +61,18 @@ theorem probes_iff (ok : letI := d.development.world.types; Probe.Determines (d.
   rw [eq.mpr h]; exact ok.solves p hp
 
 include std in
-theorem lookup_value {a : Core.Ty 0} {c : d.development.world.frag.Const ⟨0, a⟩} {r : Core.Ref F 0}
+theorem lookup_iff {a : Core.Ty 0} {c : d.development.world.frag.Const ⟨0, a⟩} {r : Core.Ref F 0}
     {k : Elaboration.Key} (name : d.development.world.lookup k = some ⟨r.scheme, f _ r.sym⟩)
-    (saved : d.development.world.lookup k = some ⟨_, c⟩) (ok : Required d L f K r) :
-    HEq ((L.globals [] r).closed (K.restrict S)) (d.development.world.runtime _ c Fin.elim0) := by
+    (saved : d.development.world.lookup k = some ⟨_, c⟩) :
+    HEq ((L.globals [] r).closed (K.restrict S)) (d.development.world.runtime _ c Fin.elim0) ↔ Required d L f K r := by
   let _ := d.development.world.types
-  have h := (Lem.Standard.VerifiedTargets.Emitted.named_global_iff L (d.development.world.runtime.reduct f)
-    (K.restrict S) std r).mpr ok
+  have h := named_global_iff L (d.development.world.runtime.reduct f) (K.restrict S) std r
+  suffices same : HEq (r.eval (d.development.world.runtime.reduct f) Fin.elim0)
+      (d.development.world.runtime _ c Fin.elim0) from
+    ⟨fun x => h.mp (x.trans same.symm), fun x => (h.mpr x).trans same⟩
   obtain ⟨s, b, t⟩ := r
   obtain ⟨rfl, e⟩ := Sigma.mk.inj (Option.some.inj (name.symm.trans saved))
   cases eq_of_heq e
-  refine h.trans ?_
   have ht : (fun i => (t i).denote Fin.elim0) = Fin.elim0 := funext fun i => i.elim0
   exact (cast_heq _ _).trans (by rw [ht]; rfl)
 
@@ -90,6 +91,21 @@ theorem row_iff (u : Row d L f) (uses : ∀ r ∈ Lem.ToHOL.refs u.rhs, Required
     (fun e => eq_of_heq (e.trans rhs.symm))).trans (Emitted.named_global_iff L M N std u.ref))
 
 include std in
+theorem eval_map {m} {Γ : Core.Ctx 0 m} {a : Core.Ty 0} (x : Core.Term F Γ a)
+    (ok : ∀ r ∈ Lem.ToHOL.refs x, Required d L f K r) {Δ} (v : Slots B Γ Δ)
+    (ρ : @Core.Env _ _ d.development.world.types Fin.elim0 Γ)
+    (η : Env K.families (Δ.map (Fam.subst Fin.elim0)))
+    (vars : ∀ i, HEq ((Term.var ((v i).subst Fin.elim0)).denote (K.restrict S) η) (ρ i)) :
+    HEq (((translate L x v).subst Fin.elim0).denote (K.restrict S) η)
+      (Lem.Datatype.Indexed.Ground.Client.run d.development.world.runtime (x.map f) ρ) := by
+  let _ := d.development.world.types
+  let M := d.development.world.runtime.reduct f
+  let N := K.restrict S
+  have h := eval_uses (L := L) (M := M) (N := N) std Fin.elim0 x ((Mapping.onUses_iff _ _).mpr ok) v
+  rw [show params N.families (Fin.elim0 : Fin 0 → _) = Fin.elim0 from funext fun i => i.elim0] at h
+  exact (h ρ η vars).trans (heq_of_eq (Core.Term.eval_map f _ _ x ρ).symm)
+
+include std in
 theorem compare_iff {m} {Γ : Core.Ctx 0 m} {a : Core.Ty 0} (x y : Core.Term F Γ a)
     (ok : ∀ r ∈ Lem.ToHOL.refs x ++ Lem.ToHOL.refs y, Required d L f K r) :
     letI := d.development.world.types
@@ -98,15 +114,15 @@ theorem compare_iff {m} {Γ : Core.Ctx 0 m} {a : Core.Ty 0} (x y : Core.Term F �
         (y.map f).eval d.development.world.runtime Fin.elim0 ρ := by
   let _ := d.development.world.types
   let N := K.restrict S
-  have he : params N.families (Fin.elim0 : Fin 0 → _) = Fin.elim0 := funext fun i => i.elim0
-  rw [sat_lower, ← he]
-  apply closeGround_iff (N := N) Fin.elim0 (value_ty std Fin.elim0)
+  have he : params K.families (Fin.elim0 : Fin 0 → _) = Fin.elim0 := funext fun i => i.elim0
+  have val := value_ty std (Fin.elim0 : Fin 0 → _)
+  rw [he] at val
+  rw [sat_lower]
+  apply closeGround_iff (N := N) Fin.elim0 val Γ
   intro Δ v ρ η vars
-  erw [Core.Term.eval_map f, Core.Term.eval_map f]
-  have hx := eval_uses (L := L) (M := d.development.world.runtime.reduct f) (N := N) std Fin.elim0 x ((Mapping.onUses_iff _ _).mpr
-    (fun r hr => ok r (List.mem_append_left _ hr))) v ρ η vars
-  have hy := eval_uses (L := L) (M := d.development.world.runtime.reduct f) (N := N) std Fin.elim0 y ((Mapping.onUses_iff _ _).mpr
-    (fun r hr => ok r (List.mem_append_right _ hr))) v ρ η vars
+  obtain ⟨left, right⟩ := List.forall_mem_append.mp ok
+  have hx := eval_map std x left v ρ η vars
+  have hy := eval_map std y right v ρ η vars
   exact (Term.denote_eq_iff _ _ _ _).trans
     ⟨fun e => eq_of_heq (hx.symm.trans ((heq_of_eq e).trans hy)),
      fun e => eq_of_heq (hx.trans ((heq_of_eq e).trans hy.symm))⟩

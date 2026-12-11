@@ -140,6 +140,22 @@ def Code.lower : {a : Ty 0} → {s : Shape a} → {u : Closed F a} →
 abbrev Meaning (H : HOL4.Families O) := @HOL.TermModel _ _ (families H).toHOL
 def kernel (m : Meaning H) := HOL4.KernelModel.mk (families H) m
 
+def valueOf (m : Meaning H) (c : HOL4.Instance (ops O) 0) : HOL4.Value (families H) c.type :=
+  @HOL.TermModel.denote _ _ _ m (.const c) _ rfl
+
+/-- Keep every principal declaration visible in P, at every substitution. -/
+@[instance_reducible] noncomputable def keep (P : HOL4.Signature (ops O)) (m n : Meaning H) : Meaning H := by
+  classical
+  letI := (families H).toHOL
+  exact { denote := fun
+    | .const c, t, h =>
+      @HOL.TermModel.denote _ _ _ (if c.visible P then m else n) (.const c) t h }
+
+theorem closed_cast_eq {m n : Meaning H} {a b : HOL4.Ty (ops O) 0} (t : HOL4.Term S [] a) (h : a = b)
+    (he : t.closed ((kernel m).restrict S) = t.closed ((kernel n).restrict S)) :
+    (h ▸ t : HOL4.Term S [] b).closed ((kernel m).restrict S) =
+      (h ▸ t : HOL4.Term S [] b).closed ((kernel n).restrict S) := by cases h; exact he
+
 /-- The only equations needed concern named symbols in this
 expression, at their observed instances. Logical equality is derived. -/
 def Declaration.Law {r} (x : Declaration B S r) (A : Carriers B H) (m : Meaning H) : Prop :=

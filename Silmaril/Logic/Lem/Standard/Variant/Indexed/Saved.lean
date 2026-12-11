@@ -84,14 +84,18 @@ def resultHead : Ty 0 → Ty 0
 /-- A recursive edge can compute the right width with a different
 indexing function. Compare the symbol before transporting it along
 extensional equality of width vectors. -/
-def identifyAdapter? (z : Ref d.development.world.frag 0) :
-    Option (PLift (z = (adapterCtor C k c d A).ref)) := do
-  let xs ← Adapter.arguments? (S.heads (P.origin k)) (resultHead z.type)
-  if widths : ∀ i, xs.sizes i = (P.point k).widths i then
-    let a := adapterRef C k c d A
-    let e ← Directives.Linker.sameRef d.development.world.symbolEq z (a xs.sizes)
-    return ⟨e.down.trans (congrArg a (funext widths))⟩
+def identifyAt? (w : World) (head : TypeCtor) (ν : Sizes head.numArity)
+    (ref : Sizes head.numArity → Ref w.frag 0) (z : Ref w.frag 0) (atType : Ty 0) :
+    Option (PLift (z = ref ν)) := do
+  let xs ← Adapter.arguments? head atType
+  if widths : ∀ i, xs.sizes i = ν i then
+    let e ← Directives.Linker.sameRef w.symbolEq z (ref xs.sizes)
+    return ⟨e.down.trans (congrArg ref (funext widths))⟩
   else none
+
+def identifyAdapter? (z : Ref d.development.world.frag 0) :
+    Option (PLift (z = (adapterCtor C k c d A).ref)) :=
+  identifyAt? _ (S.heads (P.origin k)) (P.point k).widths (adapterRef C k c d A) z (resultHead z.type)
 
 inductive Channel where
   | published

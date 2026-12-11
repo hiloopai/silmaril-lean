@@ -15,6 +15,19 @@ open Core Elaboration
 variable {w : World} {ns : Namespace} {blocked : List Key} {names ps ls : List String} {Γ : Ctx ps.length ls.length}
   {a : Ty ps.length} {e : Surface.ExprNode} {x : Inference.Expr w.frag ls.length}
 
+/-- Applies to operator names, dotted receivers and every display element. -/
+theorem Ordinary.excludes (ok : Ordinary names e) {z} (ref : Refers z e) : z ∉ names :=
+  Proofs.excludes ref ok
+
+theorem ExpressionLinks.lowers {noModes} {t : Term w.frag Γ a}
+    (h : ExpressionLinks w ns blocked names ps ls noModes Γ e t) : Lowers w ns ps ls Γ e a t.erase :=
+  h.2.1
+
+theorem ExpressionLinks.generated {t : Term w.frag Γ a}
+    (h : ExpressionLinks w ns blocked names ps ls false Γ e t) :
+    TermLinks w ns blocked names ps ls Γ e t :=
+  h.2.2.resolve_right fun bad => Bool.false_ne_true bad.1
+
 theorem Resolved.shared (r : Resolved w ns blocked ls e x) : Elaboration.Resolved w ns ls e x :=
   Proofs.shared r
 

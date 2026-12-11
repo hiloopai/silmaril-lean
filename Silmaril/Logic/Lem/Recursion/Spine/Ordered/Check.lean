@@ -245,6 +245,8 @@ def Template.body {v : Elaboration.Frame} :
     {a t : Ty ps.length} → (k : Template v s src ps a t) → Compiled k.arms →
       {u : Term v.frag Fin.elim0 t // k.arms.Implements v.data v.lists u}
   | _, _, .whole pos _ _ u, q => ⟨q.base, constant_implements pos u q _ _⟩
+  | _, _, .qualified (.whole pos _ _ u), q =>
+    ⟨q.base, constant_implements (.next _ pos) (Qualified.base u) q _ _⟩
   | _, _, _, q => ⟨q.body v.data v.lists, q.implements _ _⟩
 
 structure Certified (w : World) (s : Scope) (src : Source.Binding) where
@@ -272,6 +274,28 @@ def Certified.install {t r ts d p} (x : Certified w s src) (hr : w.rules = some 
   let ⟨_, f, hf⟩ := x.plan.install u
   Elaboration.Installation.step f hr x.plan.code.premises
     (inc _ _ ⟨ts, src, x.plan, u, hd, sel, pub, rfl, ⟨x.compiled⟩, implements, hf⟩) x.children
+
+def lowerFallback (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps)
+    (src : Source.Binding) (p : Fallback s src) : Check (Certified w s src) := do
+  let fn := Source.name src
+  let span := src.body.span
+  let ⟨sig, spec⟩ ← Spine.signature w s (Fallback.hint src)
+  let t := sig.result
+  let some ⟨a, pos⟩ := focus? t 0 | reject span "expected a list domain"
+  if first : pos.index = 0 then
+    match fresh : w.lookup (s.key fn) with
+    | some _ => reject span "expected a fresh recursive name"
+    | none =>
+      let check := bindParameters (go sig.params)
+      let z ← Elaboration.requireType p.z.span t (← check 1 [fn] (one t) p.empty (some t))
+      let c ← Elaboration.requireType p.c.span (.arr a t)
+        (← check 2 [fn, p.tail] (rowCtx a t) p.nonempty (some (.arr a t)))
+      let code : Template w.frame s src sig.params a t := .fallback pos first p z.term c.term
+      let some q := compile code.arms | reject span "cannot prove descent in wildcard match"
+      return ⟨⟨sig, fresh, a, code, .plain (Fallback.hint_name src ▸ spec)⟩, by
+        simp [code, Template.premises]
+        rintro _ (rfl | rfl) <;> first | exact z.lowers | exact c.lowers, q⟩
+  else reject span "expected a match on the first list"
 
 def lowerWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps)
     (src : Source.Binding) : Check (Certified w s src) := do

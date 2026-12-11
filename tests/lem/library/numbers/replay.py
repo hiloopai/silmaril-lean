@@ -237,6 +237,12 @@ def numerical_model(target, labels):
     else:
         args = "numerical"
         api, prop = "Joint.Slots", "∃ N, Joint.Slots.Satisfied.{0} (numerical.map Subtype.val) N"
+    extension = []
+    if target == "hol":
+        extension.append(f"theorem numerical_extends (m : Joint.Hol.Meaning) (P : Silmaril.Logic.HOL4.Signature Joint.Hol.O) : "
+                         f"(∃ n, (Joint.Hol.kernel n).restrict P = (Joint.Hol.kernel m).restrict P ∧ "
+                         f"Joint.Hol.SatisfiedOn {args} n) ↔ Joint.Hol.Compatible (Joint.Hol.used {args}) P m := "
+                         f"Joint.Hol.extend_joint_iff {args} m P")
     fields = "numerical.map " + ("Joint.Hol.Certified.row" if target == "hol" else "Subtype.val")
     t = "hol" if target == "hol" else "isabelle"
     return [f"def numerical : List {api}.Certified := [\n  " + ",\n  ".join(labels) + "]",
@@ -244,7 +250,7 @@ def numerical_model(target, labels):
             f"theorem numerical_joint : {prop} := {api}.joint {args}",
             f"theorem numerical_sources {{ss}} {{d : Standard.Linked .{t} ss}} {{b}} "
             f"(ok : Joint.check d b ({fields})) : Joint.Verified d ({fields}) ∧ {prop} := "
-            f"{api}.complete {args} ok"]
+            f"{api}.complete {args} ok", *extension]
 
 
 def kernel_claims(tmp, target, data, schemes=None, projection_lib=None):
@@ -257,7 +263,7 @@ def kernel_claims(tmp, target, data, schemes=None, projection_lib=None):
         check_bundle([projection_lib / (n + ".lem") for n in MODULES], SOURCES)
         script.append(projections.IMPORTS)
     if full:
-        script.append("public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Thms")
+        script.append("public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Transport.Thms")
     script.append("""public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Library.Numbers.Emitted.Defs
@@ -326,7 +332,7 @@ set_option maxRecDepth 16384
         if target == "isa":
             script.extend(joint_model(target, "discrete", discrete, 329))
     if projection_lib:
-        script.append(projections.proof(projection_lib, target))
+        script.append(projections.proof(projection_lib, target, numerical))
     script.append(f"end {namespace}")
     dest.write_text("\n\n".join(script) + "\n")
     stack = ["-s", "256000"] if projection_lib else []
