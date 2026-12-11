@@ -1,0 +1,55 @@
+(* Exercise the original generated OCaml functions, including Match_failure. *)
+open MachineDefValue
+
+let optional_images () =
+  let dict = { Lem_basic_classes.setElemCompare_method = Int.compare } in
+  (* All functions from four indices to {None, Some 0, Some 1} and
+     all subsets of those indices. Distinct inputs can have equal images. *)
+  for code = 0 to 80 do
+    let f x =
+      match code / [|1; 3; 9; 27|].(x) mod 3 with
+      | 0 -> None
+      | n -> Some (n - 1)
+    in
+    for mask = 0 to 15 do
+      let xs = List.filter (fun x -> mask land (1 lsl x) <> 0) [0; 1; 2; 3] in
+      let got = MachineDefUtils.set_option_map dict f (Pset.from_list Int.compare xs) in
+      let want = List.sort_uniq Int.compare (List.filter_map f xs) in
+      if Pset.elements got <> want then failwith "incorrect guarded image"
+    done
+  done
+
+let observe thunk = try Some (thunk ()) with Match_failure _ -> None
+
+let operations () =
+  let cases = List.map (fun i -> intToV i, Some i)
+    [Int32.min_int; -1l; 0l; 1l; Int32.max_int] @
+    [Rigid (Symbolic "v"), None; Flexible 0, None] in
+  List.iter (fun (x, a) ->
+    let want = Option.map (fun i -> intToV (Int32.neg i)) a in
+    if observe (fun () -> unop Int32.neg x) <> want then failwith "incorrect unary case";
+    List.iter (fun (y, b) ->
+      let want = match a, b with
+        | Some i, Some j -> Some (intToV (Int32.sub i j))
+        | _ -> None
+      in
+      if observe (fun () -> binop () Int32.sub x y) <> want then failwith "incorrect binary case"
+    ) cases
+  ) cases
+
+let substitutions () =
+  let cases = [Flexible 0; Flexible 1; Rigid (Symbolic "v"); intToV 0l] in
+  let entries = None :: List.map Option.some cases in
+  let put k v m = match v with None -> m | Some y -> Pmap.add k y m in
+  List.iter (fun a -> List.iter (fun b ->
+    let m = put 0 a (put 1 b (Pmap.empty Int.compare)) in
+    List.iter (fun x ->
+      let rigid, want = match x with
+        | Rigid _ -> true, x
+        | Flexible k -> false, Option.value ~default:x (if k = 0 then a else b)
+      in
+      if is_determined x <> rigid || subst_var m x <> want then failwith "incorrect substitution"
+    ) cases
+  ) entries) entries
+
+let () = optional_images (); operations (); substitutions ()
