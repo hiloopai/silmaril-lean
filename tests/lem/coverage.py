@@ -317,7 +317,8 @@ def driver_environment(work, *, coverage=False):
     modules = ["library/numbers", "standard"]
     if coverage:
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms",
-            "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter", "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs")
+            "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter", "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs",
+            "+Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs")
         modules.append("library/words")
     for name in modules:
         module = Path("tests/lem") / name / "Logical.lean"

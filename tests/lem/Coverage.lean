@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs
+meta import Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 import tests.lem.standard.Logical
@@ -178,14 +180,28 @@ private def unfoldSeed (prior : List Core.TypeCtor) (D : Core.TypeModel)
 private def guarded : Unfoldr.Supply outside := ⟨unfoldSeed, rfl⟩
 
 private def extras (t : Surface.Target) (paths : List String) : List String :=
+  (if paths == ["manual/display43.lem"] then ["Display43.map"] else []) ++
   (if paths.contains "library/list_extra.lem" then ["unfoldr"] else []) ++
   (if paths.contains "library/machine_word.lem" then ["widths"] else []) ++
   (if t == .hol && paths.contains "library/set_extra.lem" then ["orderedARB"] else [])
+
+-- The client supplies a distinct qualified head. The printer text in
+-- the report comes from the linked job, never the operator's meaning.
+private def opaqueMapLink (t : Surface.Target) (root : String) (ss : Sources) : Json :=
+  match Shallow.Manual.OpaqueMap.link t ss with
+  | .error e => failure "link" e
+  | .ok d =>
+    let b := d.source.development
+    let tokens := b.files.jobs.filterMap fun
+      | .install _ ⟨_, .directive (.typeRep _ _ [] ⟨_, .backend name []⟩)⟩ _ => some name
+      | _ => none
+    (outcome root (.ok b) false).mergeObj (.mkObj [("typePrinters", toJson tokens)])
 
 private def extraLink (t : Surface.Target) (root : String) (fs : List Surface.File)
     (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let add := extras t (fs.map (·.filename))
+  if add.contains "Display43.map" then opaqueMapLink t root ss else
   let profile := if add.contains "widths" then { base with words? := some words } else base
   match Standard.prepare t fs (profile := profile) with
   | .error e => failure "prepare" e
