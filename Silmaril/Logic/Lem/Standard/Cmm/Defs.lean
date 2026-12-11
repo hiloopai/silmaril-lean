@@ -15,7 +15,9 @@ abbrev nativeType := rel.arr (set.arr .bool)
 abbrev eqDict := Library.Collections.eqType.dict elt
 abbrev overType := Ty.bool.arr nativeType
 abbrev totalType := Ty.bool.arr (eqDict.arr nativeType)
-abbrev orderType := Ty.bool.arr (eqDict.arr sourceType)
+/-- The unsigned Cmm wrapper has Eq before SetType. The signed
+Relation.isTotalOrderOn above keeps its declared SetType, Eq prefix. -/
+abbrev orderType := eqDict.arr (Ty.bool.arr sourceType)
 abbrev orderScheme : Scheme := ⟨1, orderType⟩
 
 variable {α : Type} (s : α → Bool) (r : α × α → Bool)
@@ -66,7 +68,7 @@ def Names.flip (x : Names w) : Term w.frag Fin.elim0 (Ty.bool.arr sourceType) :=
 def Names.combine (x : Names w) (i : Inputs w.frame) : Body w.frag orderScheme :=
   letI := w.types
   .lam (.lam (.lam (.lam (lem_app% (i.lib.binary .conj) [
-    lem_app% (Indreln.Binders.global x.relation.sym) [.var 3, .var 1, .var 0],
-    lem_app% (Indreln.Binders.global x.total.sym) [.var 3, .var 2, .var 0, .var 1]]))))
+    lem_app% (Indreln.Binders.global x.relation.sym) [.var 2, .var 1, .var 0],
+    lem_app% (Indreln.Binders.global x.total.sym) [.var 2, .var 3, .var 0, .var 1]]))))
 
 end Silmaril.Logic.Lem.Standard.Cmm

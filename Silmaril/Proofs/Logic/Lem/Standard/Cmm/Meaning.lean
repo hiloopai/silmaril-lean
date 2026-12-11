@@ -143,7 +143,7 @@ private theorem use_name {k a} (x : Library.Lists.Inline.Check.Symbol w k a) :
   eq_of_heq (Ref.eval_term ⟨_, x.sym, Ty.param⟩ (Ty.subst_id _) w.runtime δ ρ)
 
 theorem combined (c : Certified w) :
-    c.names.order.value δ b q s r = true ↔
+    c.names.order.value δ q b s r = true ↔
       c.names.relOver.value δ b r s = true ∧ c.names.total.value δ b q r s = true := by
   let _ := w.types
   rw [← c.order_eq]

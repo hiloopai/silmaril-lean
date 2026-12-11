@@ -110,6 +110,7 @@ def main():
             subprocess.run(args, cwd=ROOT, env=env, check=True)
 
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Thms",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Enumeration.Comparison",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         if "kernel" in args.check:

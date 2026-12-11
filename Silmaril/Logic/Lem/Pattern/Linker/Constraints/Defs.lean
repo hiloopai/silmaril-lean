@@ -78,4 +78,12 @@ def Solution.visible (s : Solution t extra) (a : TypeExpr n) : Bool :=
   let vars := (a.subst s.subst).vars
   (List.range t.next).all fun i => (s.subst i).vars.all vars.contains
 
+/-- Under fixed enclosing parameters, interpretations of any two unifiers
+that agree on the proposed type must agree on every allocated slot. -/
+def Table.DeterminedBy (t : Table w ns n rows) (extra : Equations n) (a : TypeExpr n) : Prop :=
+  ∀ (m : Nat) (δ : Fin n → Ty m) (σ τ : Inference.Subst (@Inference.Head.arity n)),
+    Inference.Solves σ (extra ++ t.equations) → Inference.Solves τ (extra ++ t.equations) →
+    ∀ v u : Nat → Ty m, Inference.Pattern.decode δ v (a.subst σ) = Inference.Pattern.decode δ u (a.subst τ) →
+      ∀ i < t.next, Inference.Pattern.decode δ v (σ i) = Inference.Pattern.decode δ u (τ i)
+
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints

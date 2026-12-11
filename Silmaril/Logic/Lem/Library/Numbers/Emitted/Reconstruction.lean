@@ -97,7 +97,7 @@ variable (c : Claim) (q : Shallow.NamedClaim d.development c.key)
 /-- The original let and comparison are retained. Compare the two
 function bodies before applying the primitive laws. Only the signed
 literals and the right operand are checked by evaluating closed terms. -/
-structure Reconstruction where
+structure Shape where
   supported : t = .hol ∨ t = .isabelle
   L : Entries d
   bind : LetParts q.claim.term
@@ -107,11 +107,13 @@ structure Reconstruction where
   eqCheck : (matchEq? d equality Q (.letIn bind.seed expr.op)).isSome
   fracCheck : (compare? (d := d) args.op (fraction L)).isSome
   lhsCheck : (compare? (d := d) (.lam expr.lhs) (reconstruct L)).isSome
+
+structure Reconstruction extends Shape d c q where
   numerator : eval d args.lhs = c.n
   denominator : eval d args.rhs = (4 : Int)
   rhs : eval d (.letIn bind.seed expr.rhs) = c.rhs c.input
 
-def reconstruction? : Option (Reconstruction d c q) := do
+def shape? : Option (Shape d c q) := do
   let L ← entries? d
   let e ← ToIsabelle.Basic.structural? d
   let b ← letParts? q.claim.term
@@ -123,12 +125,16 @@ def reconstruction? : Option (Reconstruction d c q) := do
   if ok : Adapter.prover t ∧ E ∧ F ∧ X then
     have supported : t = .hol ∨ t = .isabelle := by
       have ht := ok.1; cases t <;> first | exact Or.inl rfl | exact Or.inr rfl | cases ht
-    let n : Int := eval d a.lhs
-    let m : Int := eval d a.rhs
-    let r : Rat := eval d (.letIn b.seed x.rhs)
-    if vals : n = c.n ∧ m = 4 ∧ r = c.rhs c.input then
-      return ⟨supported, L, b, a, x, e, ok.2.1, ok.2.2.1, ok.2.2.2, vals.1, vals.2.1, vals.2.2⟩
-    else none
+    return ⟨supported,L,b,a,x,e,ok.2.1,ok.2.2.1,ok.2.2.2⟩
+  else none
+
+def reconstruction? : Option (Reconstruction d c q) := do
+  let s ← shape? d c q
+  let n : Int := eval d s.args.lhs
+  let m : Int := eval d s.args.rhs
+  let r : Rat := eval d (.letIn s.bind.seed s.expr.rhs)
+  if vals : n = c.n ∧ m = 4 ∧ r = c.rhs c.input then
+    return ⟨s,vals.1,vals.2.1,vals.2.2⟩
   else none
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Source

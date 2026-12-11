@@ -588,6 +588,113 @@ replacement for `cvalue` names `location_hol` or
 [type-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2816-L2867
 [cmm-types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197
 
+## Checking a native replacement at a use
+
+[`Readback.sites`][native-sites] inventories original foreign type and
+term declarations for any selection of destinations. Start with
+[`selected b`][native-check] to inspect a linked target. It keeps every
+native installation, even one already interpreted by the source linker.
+`Site.original` recovers the exact source declaration, including its span.
+`selected_iff` proves coverage by owner and declaration node. These
+lists are independent of Standard's list of unresolved printer jobs.
+
+1. Supply [`Names`][native-rules] for the output environment. It maps
+   tokens at a target and ground type to qualified kernel names. Its type
+   entries give the tags exported by the native reader. Both maps default
+   to no interpretation.
+2. `Site.term?` checks lexical resolution, canonical lookup, the source
+   instance, and a typed candidate against the operands. `Written` and
+   `Abstracts` check applications, parentheses and the indices of the
+   original formals under lambdas. Each quoted occurrence must resolve
+   uniquely by qualified name and ground type. Infix representations can
+   name a bare operation. `Site.type?` checks an ordinary nominal head
+   and its arguments in order, including implicit arguments of a bare
+   constructor. It reads the entire native type. The two Core types can
+   differ.
+3. Supply the **remaining semantic obligations** for this particular
+   instance. A type needs a bijection between the two interpreted
+   carriers. For a function, [`AgreesAt`][native-laws] concerns the given
+   prefix of actual arguments, and `all_iff` characterizes first-class
+   agreement. [`transport_iff`][native-client] allows distinct carriers,
+   environments and binder counts. `TermUse.program` takes argument
+   programs and the operation law on their reachable inputs. Its result
+   composes with the existing [ground client][ground-client] through
+   application and abstraction. `Program.checked` rechecks both terms.
+4. In common coordinates, [`certify?`][native-imports] compares the
+   canonical source implementation from the linked history with the
+   source side of an existing `Emitted.ClaimTable`. The table's proved
+   operation law yields `Import.agrees`. `Import.transfer` uses a
+   dependency schedule for the references in the native template to
+   switch models. `Import.row` feeds the same ordered checker in an
+   enclosing [`Expanded` comparison][native-expansion]. The latter
+   must reconstruct the actual decoded output as well as the source.
+
+The fields and token dictionary require provenance from the selected
+native environment. A match alone proves neither the provenance nor
+the operation law. Unknown tokens, foreign annotations, special formats,
+indexed heads and general type expressions have no automatic discharge.
+The full syntax stays in `sites`. A successful check at one instance
+does not retire the other instances or the sites of another target.
+There is no execution of foreign code or change to linker policy.
+The [word](https://github.com/hiloopai/silmaril-lean/pull/11199) and
+[generated HOL4 client](https://github.com/hiloopai/silmaril-lean/pull/11218)
+developments retain their respective native interpretations.
+
+### Two original comparisons
+
+* [Maybe][native-option] links the [option declarations][maybe-ctors]
+  and [eliminator][maybe-cases] to the Boolean instance of `maybe_3`.
+  HOL4 takes the scrutinee first. Isabelle takes it last. In the linked
+  layout, `present_eq` and `elim_eq` cover every Boolean payload, branch
+  and scrutinee. `remaining` computes exactly Boolean equality and
+  negation after the two replacement rows. `refutes` changes the
+  interpretation of only the constructor to always return None.
+  This countermodel violates the constructor law. Neither native kernel
+  uses that interpretation. `Certificate.observation` also supplies the
+  existing HOL4 and Isabelle/HOL model theorems.
+* [Fractions][native-fraction] checks both ordered applications in
+  [Num][frac-source]. The native reader uses the `Num.integer`
+  coordinate for `int`. The tests keep `Num.int` distinct and use
+  the integer bijection at the original type sites. Isabelle's
+  `Fract` agrees everywhere. With independent HOL4 reciprocal choices
+  `s` and `t` at zero, `rat_cons n d` agrees exactly when
+  `d ≠ 0 ∨ (n : Rat) * s = t`. Both choices zero give agreement on
+  every call. Both choices one disagree at `n = d = 0`.
+  This result uses the [signed fraction laws][fraction-model] and
+  an exact linked excerpt.
+
+```sh
+R=Silmaril.Logic.Lem.Directives.Readback
+make check CHECK_TARGETS="+$R.Tests"
+lake env leanchecker --fresh "$R.Tests"
+python3 -B tests/lem/directive_readback.py --hol4 "$HOLDIR"
+```
+
+The optional [two-kernel replay][native-replay] uses the prerequisites
+and exporters of the [structural comparison](lem-verified-targets.md).
+It fetches the Lem pin, links all four original files, checks the
+three sites and compares the complete proposition. Both targets reject
+changing only the discarded default. The full-file driver runs the
+proof-producing checker. The [kernel regressions][native-tests] also
+reject a permutation of equal-typed arguments, an empty name table,
+an ambiguous kernel identity and surplus type fields.
+
+[native-rules]: ../../../Silmaril/Logic/Lem/Directives/Readback/Defs.lean
+[native-check]: ../../../Silmaril/Logic/Lem/Directives/Readback/Check.lean
+[native-laws]: ../../../Silmaril/Logic/Lem/Directives/Readback/Thms.lean
+[native-client]: ../../../Silmaril/Logic/Lem/Directives/Readback/Client.lean
+[native-imports]: ../../../Silmaril/Logic/Lem/Directives/Readback/Imports.lean
+[native-option]: ../../../Silmaril/Logic/Lem/Directives/Readback/Options.lean
+[native-fraction]: ../../../Silmaril/Logic/Lem/Directives/Readback/Fractions.lean
+[native-tests]: ../../../Silmaril/Logic/Lem/Directives/Readback/Tests.lean
+[ground-client]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Defs.lean
+[native-expansion]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Thms.lean
+[fraction-model]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Fractions/Thms.lean
+[maybe-ctors]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L32
+[maybe-cases]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L96
+[frac-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1487-L1491
+[native-replay]: ../../../tests/lem/directive_readback.py
+
 ## Source type substitutions
 
 Use [`Carriers.prepare`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Prepare.lean)

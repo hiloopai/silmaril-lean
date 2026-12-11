@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Indexed.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
 public import Silmaril.Logic.Lem.Elaboration.Shape.Demand
@@ -96,6 +97,22 @@ def domains (ns : Namespace) (ls : List String) (isList : Bool) (e : Surface.Exp
     (bs : List (Surface.Binder Surface.Expr)) :=
   if isList then bs else Sugar.Source.setBinders ns ls e bs
 
+/-- A qualified declaration can supply a written key. In its absence
+the unspecialized plain scheme must admit exactly one key. -/
+def QualifiedKey (ns : Namespace) (k : Key) (s : Core.Scheme) (x : Scheme s) : Prop :=
+  ns.schemeKey k s = some x ∨ ns.schemeBinding k = none ∧ ∀ y : Scheme s, y = x
+
+def qualifiedKey (ns : Namespace) (k : Key) (s : Core.Scheme) :
+    Option {x // QualifiedKey ns k s x} :=
+  match h : ns.schemeKey k s with
+  | some x => some ⟨x, .inl h⟩
+  | none =>
+    if missing : ns.schemeBinding k = none then
+      if clear : TupleShape.clear s.body then
+        some ⟨TupleShape.ofClear _ clear, .inr ⟨missing, fun y => y.eq_of_clear clear⟩⟩
+      else none
+    else none
+
 /-- The application uses a registered source scheme that is a
 suffix of the installed scheme at the same parameter indices. The
 term checker separately selects and supplies the hidden arguments. -/
@@ -113,7 +130,7 @@ structure QualifiedFit {n : Nat} (w : World) (ns : Namespace) (ls : List String)
   registered : ((w.claimSignatures ns).lookup name).map Sigma.fst = some plain
   installed : hidden ≠ [] ∧ entry.1 = ⟨plain.arity, hidden.foldr Ty.arr plain.body⟩
   key : Scheme plain
-  declared : ns.schemeKey name plain = some key
+  declared : QualifiedKey ns name plain key
   args : Fin plain.arity → Ty n
   fit : Specialization key args ds b none
 
@@ -135,12 +152,10 @@ def qualifiedFit {n} (w : World) (ns : Namespace) (ls : List String)
         if arity : entry.1.arity = s.arity then do
           let hidden := hiddenArgs s.body (arity ▸ entry.1.body)
           if h : hidden ≠ [] ∧ entry.1 = ⟨s.arity, hidden.foldr Ty.arr s.body⟩ then
-            match declared : ns.schemeKey k s with
-            | none => none
-            | some x => do
-              let ⟨σ, _⟩ ← (arguments s ((ds.map TupleShape.lower).foldr Ty.arr b) p.root.span).toOption
-              let fit ← specialize x σ ds b none
-              return ⟨p, hp, k, free, hk, entry, found, s, hidden, reg, h, x, declared, σ, fit⟩
+            let ⟨x, declared⟩ ← qualifiedKey ns k s
+            let ⟨σ, _⟩ ← (arguments s ((ds.map TupleShape.lower).foldr Ty.arr b) p.root.span).toOption
+            let fit ← specialize x σ ds b none
+            return ⟨p, hp, k, free, hk, entry, found, s, hidden, reg, h, x, declared, σ, fit⟩
           else none
         else none
   else none
@@ -161,6 +176,10 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
       w.lookup k = some entry → sourceScheme w ns k entry.1 = some x →
       (∀ i, TupleShape.Valid (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
+  | indexedKey {ls Γ δ p k a} : ls.finIdxOf? p.root.val = none →
+      Datatype.Adapter.IndexedName w ns p k →
+      Pattern.Linker.Keys.Domains w ns p (Datatype.Adapter.resultType a) (Datatype.Adapter.argumentTypes a) →
+      Grouping w ns ps ls Γ δ (.ident p) a
   | valuePath {ls Γ δ p next a} : Datatype.Adapter.Projects ns ls (.ident p) next →
       Grouping w ns ps ls Γ δ next a → Grouping w ns ps ls Γ δ (.ident p) a
   | fieldPath {ls Γ δ e p next a} : Datatype.Adapter.Projects ns ls (.field e p) next →
@@ -314,7 +333,18 @@ def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
   | none => do
     let ⟨k, hk⟩ ← (ns.resolve p.root.span (components p)).toOption
     match found : w.lookup k with
-    | none => none
+    | none => do
+      if h : ns.constructorAt (components p) = some k then
+        let out ← hint.map (fun v => Datatype.Adapter.resultType v.val) <|>
+          (recover (Datatype.Adapter.resultType a)).map Subtype.val
+        let .named head sizes args := out | none
+        let out := Ty.named head sizes args
+        let ds ← Pattern.Linker.Keys.domains w ns p out (Datatype.Adapter.argumentTypes a).length
+        let key := ds.val.foldr Ty.arr out
+        pack a key (Grouping.indexedKey hl ⟨hk, h, found⟩ (by
+          simpa [key, out, Datatype.Adapter.argumentTypes_foldr, Datatype.Adapter.resultType_foldr,
+            Datatype.Adapter.argumentTypes, Datatype.Adapter.resultType] using ds.property.2))
+      else none
     | some c =>
       match hx : sourceScheme w ns k c.1 with
       | none => none
@@ -346,9 +376,9 @@ def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
   | fuel+1, .field e p => do
     if let some next := Datatype.Adapter.project ns ls (.field e p) then
       return ← headType w ns ps ls Γ fuel next.val
-    let ⟨f, _⟩ ← ns.fieldBinding p
-    let .arr dom cod := f.scheme.body | none
     let a ← headType w ns ps ls Γ fuel e.val <|> parameterHint w ns fuel ls Γ e
+    let ⟨f, _⟩ ← ns.fieldBindingAt p a
+    let .arr dom cod := f.scheme.body | none
     let σ ← (arguments ⟨_, dom⟩ a e.span).toOption
     return cod.subst σ.val
   | fuel+1, .record (some e) _ =>
@@ -460,7 +490,8 @@ def residual (w : World) (ns : Namespace) (ls : List String) :
 
 def arrowProposal {n} (w : World) (ns : Namespace) (ls : List String) (fuel : Nat)
     (f : Surface.ExprNode) (arg result : Option (Ty n)) : Option (Ty n × Ty n) := do
-  let ⟨m, .arr a b⟩ ← residual w ns ls fuel f | none
+  let some ⟨m, .arr a b⟩ := residual w ns ls fuel f
+    | result.bind (Datatype.Adapter.indexedArrow w ns ls f)
   let pick := fun i : Fin m => arg.bind (argumentAt i a) <|> result.bind (argumentAt i b)
   if h : ∀ i, (pick i).isSome then
     let τ := rigidArgs fun i => (pick i).get (h i)
@@ -667,7 +698,7 @@ def recordCandidate {n} (ns : Namespace) (fs : List (Surface.Path × Surface.Exp
     (child : Surface.ExprNode → Ty n → Option (Ty n)) : Option (TupleShape.Key a) := do
   let .named c sz ts := a | none
   let inputs := fs.filterMap fun (p, e) => do
-    let ⟨f, _⟩ ← ns.fieldBinding p
+    let ⟨f, _⟩ ← ns.fieldBindingAt p a
     let .arr src dst := f.key.val | none
     let σ ← (arguments ⟨_, TupleShape.lower src⟩ a p.root.span).toOption
     let value ← child e.val ((TupleShape.lower dst).subst σ.val)

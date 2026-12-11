@@ -130,6 +130,50 @@ private theorem generator (Γ : Ctx n d) (op : Ops F)
     let σ : Fin 3 → Ty n := fun i => if i.val = 0 then a else if i.val = 1 then b else v
     exact ⟨.arr a (.arr b (Sugar.Sets.ty v)), ⟨_, ⟨σ, rfl⟩, hx⟩, (lam ..).mpr ((lam ..).mpr hb)⟩
 
+private theorem one (Γ : Ctx n d) (op : Ops F)
+    (xs : Inference.Expr F d) (body : Inference.Expr F (d+1)) (out : Ty n) :
+    Typed Γ (.app (.app (.global op.bindOne) xs) (.lam body)) out ↔
+      ∃ a v, out = Sugar.Sets.ty v ∧ Typed Γ xs (Sugar.Sets.ty a) ∧
+        Typed (Γ.push a) body (Sugar.Sets.ty v) := by
+  simp only [app, global]
+  constructor
+  · rintro ⟨β, ⟨α, ⟨σ, he⟩, hx⟩, hb⟩
+    obtain ⟨dom, tail⟩ := Ty.arr.inj he
+    obtain ⟨arg, ret⟩ := Ty.arr.inj tail
+    subst α; subst β
+    exact ⟨_, _, ret, hx, (lam ..).mp hb⟩
+  · rintro ⟨a, v, rfl, hx, hb⟩
+    let σ : Fin 2 → Ty n := fun i => if i.val = 0 then a else v
+    exact ⟨.arr a (Sugar.Sets.ty v), ⟨_, ⟨σ, rfl⟩, hx⟩, (lam ..).mpr hb⟩
+
+theorem callback_iff (Γ : Ctx n d) (op : PairImage.Ops F) (body : Inference.Expr F (d+2)) (out : Ty n) :
+    (∃ l, Inference.forget l = .app (.global op.uncurry) (.lam (.lam body)) ∧ HasType F Γ l out) ↔
+      ∃ a b c, out = .arr (.prod a b) c ∧
+        ∃ l, Inference.forget l = body ∧ HasType F ((Γ.push a).push b) l c := by
+  change Typed Γ _ out ↔ ∃ a b c, out = .arr (.prod a b) c ∧ Typed ((Γ.push a).push b) body c
+  simp only [app, global]
+  constructor
+  · rintro ⟨α, ⟨σ, he⟩, hb⟩
+    obtain ⟨dom, ret⟩ := Ty.arr.inj he
+    subst α
+    exact ⟨_, _, _, ret, (lam ..).mp ((lam ..).mp hb)⟩
+  · rintro ⟨a, b, c, rfl, hb⟩
+    let σ : Fin 3 → Ty n := fun i => if i.val = 0 then a else if i.val = 1 then b else c
+    exact ⟨.arr a (.arr b c), ⟨σ, rfl⟩, (lam ..).mpr ((lam ..).mpr hb)⟩
+
+theorem display_iff (Γ : Ctx n d) (op : Ops F) (xs : Inference.Expr F d) (out : Ty n) :
+    (∃ l, Inference.forget l = .app (.global op.ofList) xs ∧ HasType F Γ l out) ↔
+      ∃ a, out = Sugar.Sets.ty a ∧ ∃ l, Inference.forget l = xs ∧ HasType F Γ l (.list a) := by
+  change Typed Γ _ out ↔ ∃ a, out = Sugar.Sets.ty a ∧ Typed Γ xs (.list a)
+  simp only [app, global]
+  constructor
+  · rintro ⟨α, ⟨σ, he⟩, hx⟩
+    obtain ⟨dom, ret⟩ := Ty.arr.inj he
+    subst α
+    exact ⟨_, ret, hx⟩
+  · rintro ⟨a, rfl, hx⟩
+    exact ⟨.list a, ⟨fun _ => a, rfl⟩, hx⟩
+
 theorem sequence (op : Ops F) (child : Child F) (pred elem : Surface.Expr)
     (ls : List String) (Γ : Ctx n ls.length) (gs : List Generator) (out : Ty n) :
     Reconstructs Γ (tree op child pred elem ls gs) out ↔ Typing child pred elem ls Γ gs out := by
@@ -153,14 +197,22 @@ theorem sequence (op : Ops F) (child : Child F) (pred elem : Surface.Expr)
   | cons g gs ih =>
     constructor
     · rintro ⟨l, h, ht⟩
-      rw [tree] at h
-      obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨a, t, v, rfl, ⟨_, rfl, tx⟩, ⟨_, rfl, tb⟩⟩ :=
-        (generator Γ op x b out).mp ⟨l, (Option.some.inj h).symm, ht⟩
-      exact .step ⟨_, hx, tx⟩ ((ih ..).mp ⟨_, hb, tb⟩)
+      cases g <;> rw [tree] at h <;>
+        obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h <;>
+        obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
+      · obtain ⟨a, t, v, rfl, ⟨_, rfl, tx⟩, ⟨_, rfl, tb⟩⟩ :=
+          (generator Γ op x b out).mp ⟨l, (Option.some.inj h).symm, ht⟩
+        exact .step ⟨_, hx, tx⟩ ((ih ..).mp ⟨_, hb, tb⟩)
+      · obtain ⟨a, v, rfl, ⟨_, rfl, tx⟩, ⟨_, rfl, tb⟩⟩ :=
+          (one Γ op x b out).mp ⟨l, (Option.some.inj h).symm, ht⟩
+        exact .one ⟨_, hx, tx⟩ ((ih ..).mp ⟨_, hb, tb⟩)
     · intro h
       cases h with
+      | one x b =>
+        obtain ⟨x, hx, tx⟩ := x
+        obtain ⟨b, hb, tb⟩ := (ih ..).mpr b
+        obtain ⟨l, eq, ht⟩ := (one Γ op _ _ _).mpr ⟨_, _, rfl, ⟨x, rfl, tx⟩, ⟨b, rfl, tb⟩⟩
+        exact ⟨l, by simp only [tree, hx, hb, bind, Option.bind_some, pure, eq], ht⟩
       | step x b =>
         obtain ⟨x, hx, tx⟩ := x
         obtain ⟨b, hb, tb⟩ := (ih ..).mpr b

@@ -24,7 +24,11 @@ public theorem zpow :
 private theorem symbol (isa : Bool) (s : Symbol) :
     (view .unit s.ty).valid (s.run isa) (s.image isa) := by
   cases s with
-  | prim p => exact Prim.valid isa p
+  | prim p =>
+    cases p <;> try {simp only [Symbol.run, Symbol.image, Symbol.ty]; apply Prim.valid}
+    apply mapped
+    intro _ _ h
+    cases eq_of_heq h; exact heq_of_eq (Rat.cast_natCast (α := ℝ) _).symm
   | zeroN | numZero | one | intOne | intZero => intro _ h; cases Option.some.inj h; rfl
   | bit1 | bit2 | high | low | num | toInt | intNeg | intNum | natNum =>
     apply mapped

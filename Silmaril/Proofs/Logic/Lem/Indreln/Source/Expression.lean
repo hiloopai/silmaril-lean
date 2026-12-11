@@ -19,6 +19,11 @@ theorem shared (r : Resolved w ns blocked ls e x) : Elaboration.Resolved w ns ls
   | bool => exact .bool
   | app _ _ hf hx => exact .app hf hx
   | binop _ ih => exact .binop ih
+  | cons _ ih => exact .cons ih
+  | pair _ _ ha hb => exact .pair ha hb
+  | tuple _ _ ha hb => exact .tuple ha hb
+  | nil => exact .nil
+  | list _ _ ha hb => exact .list ha hb
   | paren _ ih => exact .paren ih
   | block _ ih => exact .block ih
 

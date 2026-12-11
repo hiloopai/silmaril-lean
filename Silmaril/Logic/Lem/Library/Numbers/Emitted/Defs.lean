@@ -108,16 +108,17 @@ def ops (isa : Bool) : List Op :=
 def table (isa : Bool) : ImportsTable F :=
   ⟨fun r => Op.name isa (Ground.op r.sym), (ops isa).map ref⟩
 
-abbrev D := Rational.types .unit
+abbrev D := Rational.types (Standard.realBase .unit)
 
 /-- HOL4's bijective binary digits are 1 and 2. Isabelle uses 0 and 1
-above the positive base One. The latter constructors never generate zero. -/
+above the positive base One. Store the predecessor of that positive number. -/
 def model (isa : Bool) (z : Rat) : @Model D F
   | _, .op .zero, _ => (0 : Nat)
-  | _, .op .bit1, _ | _, .op .high, _ => fun (n : Nat) => 2*n+1
-  | _, .op .bit2, _ => fun (n : Nat) => 2*n+2
+  | _, .op .bit1, _ | _, .op .low, _ => fun (n : Nat) => 2*n+1
+  | _, .op .bit2, _ | _, .op .high, _ => fun (n : Nat) => 2*n+2
   | _, .op .numeral, _ => id
-  | _, .op .inject, _ | _, .op .integer, _ => Int.ofNat
+  | _, .op .inject, _ => Int.ofNat
+  | _, .op .integer, _ => fun (n : Nat) => Int.ofNat (n+1)
   | _, .op .neg, _ => Int.neg
   | _, .op .ofInt, _ => Rat.ofInt
   | _, .op .cons, _ => Rational.holCons z
@@ -126,8 +127,7 @@ def model (isa : Bool) (z : Rat) : @Model D F
   | _, .op .div, _ => if isa then Rational.divide .isabelle () else Rational.divide Standard.holNumbers z
   | _, .op .eq, _ => fun (x y : Rat) => decide (x = y)
   | _, .op .holLet, _ => fun f x => f x
-  | _, .op .one, _ => (1 : Nat)
-  | _, .op .low, _ => fun (n : Nat) => 2*n
+  | _, .op .one, _ => (0 : Nat)
   | _, .op .intOne, _ => (1 : Int)
   | _, .op .fract, _ => Rat.divInt
   | _, .op .quotient, _ => fun (q : Rat) => (q.num, denominator q)

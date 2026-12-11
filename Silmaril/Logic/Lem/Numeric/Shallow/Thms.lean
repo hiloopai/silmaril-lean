@@ -21,15 +21,24 @@ theorem Family.denote_at (f : Family F) (M : @Model T F)
 /-- Any Core instance giving the observed arguments and result is admitted
 and has the value of the inferred specialization. This identifies the
 right-hand side of the Core and target compilation equations. -/
+theorem Adapter.Match.Unique.value_at {s : Scheme m l} {cs : List (Constraint k)}
+    {obs : Adapter.Observations m l n k} {u : Adapter.Match s cs obs} (unique : u.Unique)
+    (v : s.Values T) (ν : Assignment k) (ok : Satisfies cs ν) (δ : TyEnv n)
+    (μ : Assignment l) (τ : Fin m → Core.Ty n) (h : ∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν) :
+    letI := T
+    ∃ accepted : Satisfies s.ranges μ,
+      HEq (Scheme.Values.pull v u.types u.sizes u.admitted ν ok δ) (v μ accepted (fun j => (τ j).denote δ)) := by
+  obtain ⟨rfl, rfl⟩ := unique ν ok μ τ h
+  exact ⟨u.admitted ν ok, Proofs.pull_at u v ν ok δ⟩
+
 theorem Adapter.Match.Determines.value_at {s : Scheme m l} {cs : List (Constraint k)}
     {obs : Adapter.Observations m l n k} {u : Adapter.Match s cs obs} (unique : u.Determines)
     (v : s.Values T) (ν : Assignment k) (ok : Satisfies cs ν) (δ : TyEnv n)
     (μ : Assignment l) (τ : Fin m → Core.Ty n) (h : ∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν) :
     letI := T
     ∃ accepted : Satisfies s.ranges μ,
-      HEq (Scheme.Values.pull v u.types u.sizes u.admitted ν ok δ) (v μ accepted (fun j => (τ j).denote δ)) := by
-  obtain ⟨rfl, rfl⟩ := unique.unique ν ok μ τ h
-  exact ⟨u.admitted ν ok, Proofs.pull_at u v ν ok δ⟩
+      HEq (Scheme.Values.pull v u.types u.sizes u.admitted ν ok δ) (v μ accepted (fun j => (τ j).denote δ)) :=
+  unique.unique.value_at v ν ok δ μ τ h
 
 /-- Checking additional operands preserves the value at every admitted
 assignment when the original observations determine the instance. -/
