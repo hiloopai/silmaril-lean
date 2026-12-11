@@ -906,6 +906,12 @@ read from one interpretation along the actual installation maps.
   have no certificates. `pinnedReader` joins the datatype and
   recursive contracts on the same operands. It retains the ordinary
   expression reader and declines installations without a batch.
+* [`Inputs.combined p want`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Combined.lean)
+  uses `Guarded.readerWith` with the actual nominal hooks. It keeps
+  the same installation law. The
+  [split example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Mixed.lean)
+  checks the whole `definitions_snoc` project, including a nested
+  match in the client. The ordinary expression reader declines it.
 * `solves_iff` characterizes the required table on the prepared
   carriers. The preceding model must interpret data and lists, the
   selected map, the strict pattern views and the inline equations.
@@ -933,7 +939,7 @@ It rejects any missing, repeated or unexpected key in the module.
 It does not certify unrelated installation kinds or the entire import chain.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Example +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Tests
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Example +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Tests +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Mixed
 ```
 
 ## Reproduce
