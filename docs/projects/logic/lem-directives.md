@@ -734,6 +734,64 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.Tests
 python3 -B tests/lem/external_formats.py /path/to/lem
 ```
 
+### Library headers and printed word types
+
+Compose [`LibrarySites.reader`](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/LibrarySites/Read.lean)
+with `Whole.builtin` or another `ReaderAt` via `ReaderAt.union`.
+Supply the policy target equation and `P.Realizes D` for the chosen
+word profile and prepared type model. `Standard.Prepared.machine`
+supplies the latter even when other adapters extend the policy.
+
+The [header rules](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/LibrarySites/Defs.lean)
+require the identity transition and the exact publication. A termination
+request must resolve to a function of positive arity. It gives no termination
+evidence. The two word module renames require their original module and
+destination. A numerical warning requires both the scoped unavailable
+signature and a vacant runtime key. The header entails that there are
+zero written expression operands. `Header.bijective` gives unique extension
+of every admitted primitive assignment.
+
+For a [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
+type representation, `carrier_at` recovers the original syntax, owner,
+visible nominal head, ordered formals and interpreted operator.
+[`spelling_iff`](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/LibrarySites/Thms.lean)
+characterizes the existing `Word.typeRepOK` check on HOL4 and Isabelle.
+
+| Source form | Printed head | Pointed carrier in `table P` |
+|---|---|---|
+| `mword 'a` | HOL4 `words$word` or Isabelle `Word.word`, applied to the same `'a` | `BitVec (P.width a)` with zero |
+| `itself 'a` | `itself` applied to the same `'a` | `Unit` |
+| `tyN` with an admitted release width | Canonical decimal `N` with no arguments | `Word.index N` |
+
+One partial table fixes the operator for every occurrence of a backend,
+token and arity. `Carrier.agrees_iff` characterizes the entry required
+of another table. `Carrier.Agrees.inst` specializes it under substitution.
+`Carrier.Agrees.after` preserves it across any later extension.
+`wordAt_width` evaluates both printed operators in `mword tyN` to
+`BitVec N` with zero. `wordAt_transport` needs agreement on just these
+two entries. These are laws for a **chosen carrier interpretation**.
+Native import resolution, a representation relation for a differently
+encoded carrier, Isabelle `len` membership and the meanings of printed
+word operations require their own evidence.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/LibrarySites/Tests.lean)
+link an importing client on both selections and reject changes to the
+target, token, width, bound variable, owner, request and publication.
+The replay compares the ordered, located declarations in each parsed file
+with the issued jobs. It checks 147 HOL4 and 102 Isabelle administrative
+directives and 314 word type printers per selection in the configured
+29-root union. It requires the word reader itself to justify each carrier.
+The optional TSV lists successes and misses by selection, file, line and
+form for non-field directives other than pattern families. A miss means
+this pair of readers supplied no evidence. Other library contracts can
+apply. Only a successful check of every job certifies a whole development.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests
+python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directives.tsv
+```
+
 ## Checking a native replacement at a use
 
 [`Readback.sites`][native-sites] inventories original foreign type and
