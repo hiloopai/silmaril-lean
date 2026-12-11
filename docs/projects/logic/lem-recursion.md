@@ -1240,6 +1240,13 @@ The [kernel fixture](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classe
 keeps the complete original root and reduces the imports to four
 Num slices and a re-export. `Classes2.count_eq` identifies the resolved
 function with `Count.compute` for every type assignment and dictionary.
+[`Classes2.count_leaf`, `count_node` and `descent`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Named.lean)
+use the resolved `Leaf` and `Node` symbols in the same link. Change
+the first recursive call to use the parent and the pinned compiler
+still emits both scripts. The adapter refuses this change.
+`Classes2.no_parent_solution` proves the resulting two equations have
+no total solution when any leaf has positive weight.
+
 The [separate executable replay](../../../tests/lem/recursion/classes2.py)
 gets the 29-file closure from the pinned compiler, compares the syntax
 trees, checks the sum law under the [shared supplements](../../../tests/lem/standard/Supplements.lean)
@@ -1253,7 +1260,7 @@ supplies the Lean descent proof.
 
 ```sh
 B=Silmaril.Logic.Lem.Recursion.Nominal.Binary
-make check CHECK_TARGETS="+$B.Classes2.Thms +$B.Tests"
+make check CHECK_TARGETS="+$B.Classes2.Named +$B.Tests"
 PYTHONPATH=tests/lem python3 -B -m recursion.classes2
 ```
 

@@ -56,7 +56,7 @@ def replay(work, remote):
     if len(paths) != 29 or len(set(paths)) != 29 or ROOT not in paths:
         raise ValueError("incomplete original import closure")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
-        "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Classes2.Thms", "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Tests")
+        "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Classes2.Named", "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Tests")
     ast = ast_hashes(src, paths)
     if any(tree is None for tree in ast.values()):
         raise ValueError("missing projected syntax tree")
