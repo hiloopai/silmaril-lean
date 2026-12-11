@@ -35,4 +35,12 @@ def admitted (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle tt
 abbrev fragment (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle tt) :=
   dependencies (world hol) (world isa) (fun k => admitted hol isa k = true)
 
+/-- Check the HOL4 installation and the Isabelle type-only entry at
+the original Num_extra key. This inspects jobs and types only. -/
+def holOnly {manual} (d : Linked ss manual) (k : Key) : Bool :=
+  match d.hol.prepared.numbers.lookup k with
+  | none => false
+  | some e => provided d.hol k && decide (Sites.unavailable .isabelle k = some e.ty ∧
+      (k, ⟨[], e.ty⟩) ∈ d.isa.development.exports.unavailable)
+
 end Silmaril.Logic.Lem.Library.Numbers.Agreement

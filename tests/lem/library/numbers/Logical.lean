@@ -9,6 +9,9 @@ import Silmaril.Logic.Lem.Library.Numbers.Fields.Defs
 namespace Silmaril.Logic.Lem.Tests.Numbers
 open Core Library Library.Numbers Standard
 
+/-- Num_extra supplies a primitive only on HOL4 for these four source specifications. -/
+public def extraPrimitives := ["naturalOfString", "integerDiv_t", "integerRem_t", "integerRem_f"]
+
 private abbrev M (D : TypeModel) := Rational.types (realBase D)
 
 -- No external symbol of this name is provided. Only partial applications

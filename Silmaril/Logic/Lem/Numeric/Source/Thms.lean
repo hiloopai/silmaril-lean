@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Check
+public import Silmaril.Logic.Lem.Numeric.Source.Pattern.Thms
 
 /-! # Admission is exact with respect to the named source constraints -/
 

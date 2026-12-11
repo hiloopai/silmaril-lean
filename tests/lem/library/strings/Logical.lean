@@ -6,7 +6,7 @@ meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 
-/-! # Typecheck selected original string declarations with the full equality imports -/
+/-! # Check complete String, String_extra and Show files with sliced imports -/
 
 open Silmaril.Logic.Lem Elaboration
 
@@ -21,7 +21,7 @@ private theorem link_eq (t : Surface.Target) (fs : List Surface.File) :
 
 -- Parse complete files first. Retain each selected node, including
 -- both byte offsets, exactly as it occurred in the original input.
-private def ranges (t : Surface.Target) : List (String × List (Nat × Nat)) :=
+private def ranges : List (String × List (Nat × Nat)) :=
   [("bool", []), ("basic_classes", []), ("maybe", []), ("function", []), ("tuple", []),
    ("num", [(1, 95), (123, 123), (137, 137), (150, 150), (233, 363), (418, 561),
             (587, 655), (1154, 1229), (2137, 2143), (2180, 2185), (2191, 2195)]),
@@ -29,22 +29,25 @@ private def ranges (t : Surface.Target) : List (String × List (Nat × Nat)) :=
    ("list_extra", [(1, 30), (39, 46), (97, 99), (111, 125)]),
    ("string", []),
    ("set_helpers", [(1, 18)]), ("sorting", [(1, 15)]),
-   ("set", [(1, 43), (183, 188)]), ("set_extra", [(1, 25), (83, 89)]),
+   ("set", [(1, 43), (113, 122), (183, 188), (513, 522)]), ("set_extra", [(1, 25), (83, 89)]),
    ("map", [(1, 18), (44, 50), (119, 123), (232, 243)]),
-   ("show", [(1, 25), (45, 55)]),
-   ("string_extra", [(1, 35), (107, 154)] ++ if t == .hol then [(49, 58), (69, 106)] else [])] ++
-  if t == .hol then
-    [("relation", [(1, 18)]), ("show_extra", [(1, 20)])]
-  else []
+   ("show", []), ("string_extra", []),
+   ("relation", [(1, 38), (73, 74), (228, 233), (281, 284), (420, 424), (620, 630), (689, 695)]),
+   ("show_extra", [])]
 
-private def read (dir : System.FilePath) (t : Surface.Target) : IO (List Surface.File) :=
-  (ranges t).mapM fun (name, spans) => do
+private def read (dir : System.FilePath) : IO (List Surface.File) :=
+  ranges.mapM fun (name, spans) => do
     let file := name ++ ".lem"
     let text ← IO.FS.readFile (dir / file)
     let f ← IO.ofExcept ((Surface.parseFileNamed file text).mapError toString)
     let select := fun (d : Surface.Decl) => spans.isEmpty ||
       spans.any (fun (lo, hi) => lo ≤ d.span.start.line && d.span.start.line ≤ hi)
     return { f with decls := f.decls.filter select }
+
+-- Keep all four number instances. The second probe below uses the complete file.
+private def numbersOnly (fs : List Surface.File) :=
+  fs.map fun f => if moduleName f != some "Show_extra" then f else
+    { f with decls := f.decls.filter fun d => d.span.start.line ≤ 20 }
 
 private def display := "open import Num Show Show_extra
 val natDisplay : nat -> string
@@ -79,7 +82,7 @@ private def check (t : Surface.Target) (fs client collections : List Surface.Fil
     Check (Option Surface.Diagnostic) :=
   (link t (fs ++ client)).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
-    for (owner, count) in [("String", 28), ("String_extra", if t == .hol then 14 else 0)] do
+    for (owner, count) in [("String", 28), ("String_extra", 14)] do
       let some f := fs.find? (fun f => moduleName f == some owner) | reject default s!"missing {owner}"
       let labels := f.decls.filterMap fun decl => match decl.val with
         | .claim .assertion ts name e =>
@@ -89,11 +92,25 @@ private def check (t : Surface.Target) (fs client collections : List Surface.Fil
       let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
       unless actual == labels && actual.length == count do
         reject default s!"missing, added or changed {owner} assertions"
+    -- Both helpers are live. The two unsigned wrappers switch from
+    -- external values on HOL4 to live definitions on Isabelle.
+    for name in ["stringFromNatHelper", "stringFromNaturalHelper", "stringFromNat", "stringFromNatural",
+                 "stringFromInt", "stringFromInteger"] do
+      let key := ["String_extra", name]
+      let external := t == .hol && ["stringFromNat", "stringFromNatural"].contains name
+      unless (d.world.lookup key).isSome && (p.numbers.lookup key).isSome == external do
+        reject default s!"unexpected numeric binding {key}"
+    for name in ["natDisplay", "naturalDisplay", "signed", "integerDisplay"] do
+      unless (d.world.lookup ["Display", name]).isSome do reject default s!"missing display {name}"
+    -- The ordinary Isabelle wrapper still uses full equality at runtime.
     if t == .hol then numeric p d
     for key in [["String", "makeString"], ["String_extra", "nth"], ["String_extra", "stringLess"],
-                ["Show", "stringFromMaybe"], ["Show", "stringFromPair"], ["Transform", "List", "fold_right"],
+                ["Show", "stringFromMaybe"], ["Show", "stringFromPair"], ["Show", "stringFromListAux"],
+                ["Show", "stringFromList"], ["Transform", "List", "fold_right"],
                 ["Migration_client", "legacy_project"], ["Set", "size"], ["Set_extra", "choose"],
-                ["Set_extra", "toList"], ["Map", "lookup"], ["Map", "all"], ["Map", "any"]] do
+                ["Set_extra", "toList"], ["Map", "lookup"], ["Map", "all"], ["Map", "any"],
+                ["Relation", "isTransitive"], ["Relation", "transitiveClosure"],
+                ["Relation", "withoutTransitiveEdges"]] do
       unless (d.world.lookup key).isSome do reject default s!"missing value {key}"
 
     -- Reuse the imports without adding specifications to the original aliases.
@@ -108,6 +125,16 @@ private def check (t : Surface.Target) (fs client collections : List Surface.Fil
           reject default s!"missing collection client {name}"
       return none
 
+-- Run all of Show_extra, including both unannotated formatters. Only diagnostics
+-- in that file are expected. Keep the original Relation and Set declarations.
+private def checkExtra (t : Surface.Target) (fs : List Surface.File) : Check (Option Surface.Diagnostic) :=
+  match link t fs with
+  | .error e => if e.span.start.file == "show_extra.lem" then .ok (some e) else .error e
+  | .ok ⟨_, d⟩ =>
+    if d.separated && (d.world.lookup ["Show_extra", "stringFromSet"]).isSome &&
+        (d.world.lookup ["Show_extra", "stringFromRelation"]).isSome
+    then .ok none else reject default "missing set or relation display or overlapping registry"
+
 public def main (args : List String) : IO Unit := do
   let [dir, path] := args | throw (IO.userError "expected Lem library and migration input JSON")
   let json ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile path))
@@ -115,8 +142,10 @@ public def main (args : List String) : IO Unit := do
   let client ← IO.ofExcept ((parseSources ss).mapError toString)
   let collections ← IO.ofExcept ((parseSources larger).mapError toString)
   let probe ← IO.ofExcept ((Surface.parseFileNamed "display.lem" display).mapError toString)
+  let fs ← read dir
   for t in [Surface.Target.hol, .isabelle] do
-    let fs ← read dir t
-    let diag ← IO.ofExcept ((check t fs (client ++ if t == .hol then [probe] else []) collections).mapError toString)
-    IO.println s!"{repr t} elaborated 28 String and {if t == .hol then 14 else 0} String_extra assertions"
+    let diag ← IO.ofExcept ((check t (numbersOnly fs) (client ++ [probe]) collections).mapError toString)
+    IO.println s!"{repr t} elaborated 28 String and 14 String_extra assertions with Show and sliced imports"
     IO.println s!"{repr t} collection aliases {diag.map toString |>.getD "linked"}"
+    let extra ← IO.ofExcept ((checkExtra t fs).mapError toString)
+    IO.println s!"{repr t} complete Show_extra {extra.map toString |>.getD "linked"}"

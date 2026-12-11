@@ -298,8 +298,16 @@ The proof shows that the datatype planner returns identical results
 for fixed inputs and initial carriers on *any* two targets. It follows
 nested modules and imports and proves that differences in the hint
 for empty representations cannot affect allocation. Both the prepared
-carriers and the optional Maybe codec agree. The initial plans for
-resumed batches can depend on additional files.
+carriers and the optional Maybe codec agree.
+
+For independent runs use `prepared_same left right layouts words` on
+the two successful `Standard.prepare` equations for the same files.
+For `Standard.linkSources` equations over identical source strings,
+`linked_prepared_same` gives the same pair of conclusions and
+`linked_types_eq` gives equality at the final worlds. Even the
+predicate and real overrides can differ. These results require neither
+joint acceptance nor agreement of the installed values. Resuming an
+earlier batch can change the inputs to its initial allocation.
 
 For ordinary definitions the [agreement checker][agree-check] can
 establish the primitive agreements too. Give `d.agreement? types keys`
@@ -349,6 +357,52 @@ Failure is inconclusive. Pattern binders, opaque operations and
 alternative terms with the same meaning can fall outside rigid
 resolution or typed syntax comparison. This checks the installed
 meanings. It does not validate a later backend rewrite.
+
+### Comparing compound named statements
+
+Import [CrossTarget.Compound.Check](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Check.lean).
+Given a joint link `d` and equal final carrier tables `types`, build
+a list of pairs of symbols with equal meanings at their **entire**
+schemes. Start with `Compound.basis d types` for conditionals, pair
+operations, lists and successor. Supply any needed numerals as a list.
+
+- `Compound.ofKey? a.property key` recovers a pair from the checked
+  dependency chain above. `Pair.ofReduct` also accepts a common
+  fragment with equal runtime reducts.
+- `Compound.checkFinal d types pairs name` runs `d.checkFinal`,
+  compares the original class qualifications and checks agreement
+  of both retranslated bodies using the preceding pairs. Add
+  `result.pair` to the list. The result retains both local replays,
+  the resolved public key and its two typed lookups.
+- `Compound.named? d types pairs key` looks up the first named
+  obligation on each selection, including polymorphic lemmas.
+  `result.aligned.holds_iff` transfers truth or refutation.
+  `Aligned.targets` identifies validity of the two actual translated
+  statements in their designated linked institutions.
+
+The [proof](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Thms.lean)
+maps both terms into a sum of their fragments. Only a certified
+pair can move a left symbol into the right summand. The sum model
+restricts to the original runtimes along both maps. The syntax check
+includes type arguments, lambda domains and the **whole** context,
+even unused locals. Agreement holds pointwise for every common type
+and local assignment, including dictionaries. `term?` also accepts
+non-Boolean terms. Both checks can recognize a pair of observed full
+quantifiers. The optional `passes` argument unfolds saved definitions
+using their runtime equations before the beta comparison.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Tests.lean)
+use a class method in two tagged definitions and transfer a compound
+claim through its ASCII alias. Another claim branches on a flag with
+different definitions. It holds on HOL4 and a constant-false dictionary
+refutes it on Isabelle. A separate pair passes both local dictionary
+replays but fails the cross-target body comparison.
+
+The check is sufficient. It can decline opaque symbols, unlisted
+dependencies or differently expressed equal functions. It compares
+installed meanings. Local final-instance replay covers only the
+requested declarations. It gives no guarantee for other rewrites or
+output of a prover printer.
 
 ### Mathematical collections
 

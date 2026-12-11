@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prove native comparison equations, then compare the stored schemes with Standard.
+# Check generated comparisons and signed casts in HOL4 and linked Standard clients.
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 HOL=$(cd "${HOL:?set HOL to the HOL4 checkout}" && pwd)
@@ -11,11 +11,12 @@ export LEMLIB="$LEM/library"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cd "$dir"
-cp "$repo"/tests/hol4/{domains.lem,verifyDomainsScript.sml} .
+cp "$repo"/tests/hol4/{domains.lem,casts.lem,verifyDomainsScript.sml} .
 (cd "$LEMLIB" && "$LEM/bin/lem" -hol -wl ign -auxiliary_level none -outdir "$dir" \
    bool.lem basic_classes.lem function.lem maybe.lem num.lem)
-"$LEM/bin/lem" -hol domains.lem
+"$LEM/bin/lem" -hol domains.lem casts.lem
 cat >scripts.sha256 <<'HASH'
+bd0c35fea4320e9bb617a543e541da8dcba8ce4e7885c419c0b07adfa39b29bb  castsScript.sml
 2d9d2788718a1102a5ea000f496a1ba2080769bf4666297df84738b08fd0f671  domainsScript.sml
 b6b304d843aaeb4817d883470aa0c56498790db2757729ecebcb9604dc0eb95a  lem_basic_classesScript.sml
 8da6a70f6b685d7bf70b5a2738edc263e78a5af81ca469b603e143e9ecd76640  lem_boolScript.sml
@@ -32,12 +33,13 @@ mv lem_numScript.sml num.original
   cat num.original
 } >lem_numScript.sml
 "$HOL/bin/Holmake" -I "$HOL/src/real/analysis" -I "$HOL/src/sort" \
-  -I "$HOL/src/n-bit" -I "$HOL/src/rational" verifyDomainsTheory.uo
+  -I "$HOL/src/integer" -I "$HOL/src/n-bit" -I "$HOL/src/rational" verifyDomainsTheory.uo
 tail -n +2 lem_numScript.sml | cmp num.original -
 mv num.original lem_numScript.sml
 sha256sum --quiet -c scripts.sha256
 cd "$repo"
-lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Tests
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Tests \
+  Silmaril.Logic.HOL4.FromLem.Word.Signed.Linked Silmaril.Logic.HOL4.FromLem.Word.Signed.Client.Thms
 logical=tests/lem/library/numbers
 mkdir -p "$dir/$logical"
 lake env lean -DwarningAsError=true -o "$dir/$logical/Logical.olean" "$logical/Logical.lean"

@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from check import URL, fetch, run
+from coverage import driver_environment
 
 CASES = b"""
 module
@@ -30,25 +31,40 @@ import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests
+meta import Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests
+import tests.lem.standard.Logical
+meta import tests.lem.standard.Logical
 open Silmaril.Logic.Lem Numeric.Adapter.Constrained
+open Numeric.Source.PatternTests (edges fixed types aliases)
 #eval show IO Unit from do
   let some dir ← IO.getEnv "LEMLIB" | throw (IO.userError "missing LEMLIB")
   let bool ← IO.FS.readFile (dir ++ "/bool.lem")
-  let basic := (← IO.FS.readFile (dir ++ "/basic_classes.lem")).splitOn "\n"
+  let full ← IO.FS.readFile (dir ++ "/basic_classes.lem")
+  let basic := full.splitOn "\n"
   let lines := [(5,5), (22,25), (275,278)].flatMap fun (a,b) => (basic.drop (a-1)).take (b+1-a)
   let ss := [("bool.lem", bool), ("basic_classes.lem", String.intercalate "\n" lines)]
   for target in [Surface.Target.hol, .isabelle] do
     let .ok seed := Standard.linkSources target ss
       | throw (IO.userError s!"could not link the equality declarations for {repr target}")
     let clients := Tests.comparisons.map fun (name, text, _, expected) => (name, text, expected)
-    for (name, text, expected) in ("rowEq", Tests.rowEq, some [true, false]) :: clients do
+    let extras := [("rowEq", Tests.rowEq, some [true, false]), ("edges", edges, some [true, false])]
+    for (name, text, expected) in extras ++ clients do
       let client := [("client.lem", text)]
       let batch := Integration.run target (client ++ ss)
       let later := (Standard.linkAfter seed client).map fun d => d.development.claims.map Elaboration.Claim.run
       let values := expected.map (List.replicate 22 true ++ ·)
       unless batch.toOption == values && later.toOption == values do
         throw (IO.userError s!"unexpected {repr target} results for {name}: {repr batch}, {repr later}")
-  IO.println (Lean.toJson (Tests.extracts, Tests.comparisons, Tests.rowEq)).compress
+    -- Do not force the mathematical profile's noncomputable operations.
+    let whole := [("bool.lem", bool), ("basic_classes.lem", full), ("client.lem", edges)]
+    let .ok linked := Standard.linkSources target whole (profile := Silmaril.Logic.Lem.Tests.Standard.mathematical target)
+      | throw (IO.userError "complete Basic_classes with symbolic pattern failed to link")
+    let keys := linked.development.claims.map Elaboration.Claim.key
+    unless keys.length == 33 && keys.drop 31 == [["Client", "emptyMiddle"], ["Client", "unequal"]] &&
+        (linked.development.world.familyAt ["Client", "edges"]).isSome do
+      throw (IO.userError "missing family or closed claims in mathematical link")
+  IO.println (Lean.toJson ((Tests.extracts, Tests.comparisons, Tests.rowEq), [fixed, types, aliases, edges])).compress
 """
 
 PROBE = """
@@ -71,13 +87,42 @@ def check_product(name, text, work, translate):
         raise SystemExit(f"{name} unexpected nonlinear Lem result\n{result.stderr}")
 
 
+def check_patterns(src, work, translate, fixtures):
+    fixed, types, aliases, edges = fixtures
+    directory = src / "tests/ident_backend"
+    for file, fixture, lines in [
+        ("basic_pats", fixed, [42, 44]),
+        ("basic_type", types, [35, 37, 39, 41, 43, 45, 49, 51]),
+        ("basic_typedefs", aliases, [10, 12, 13, 14]),
+    ]:
+        original = (directory / (file + ".lem")).read_text().splitlines()
+        if fixture.splitlines() != [original[i - 1].rstrip() for i in lines]:
+            raise SystemExit(f"{file} vector input differs from pinned source")
+
+    pats = (directory / "basic_pats.lem").read_text().splitlines()
+    for source, error in [
+        (fixed, None), (types, None), (aliases, None),
+        (edges.split("assert")[0], None), (edges, "assertion contains free type variables"),
+        ("open import Pervasives_extra\n" + pats[44], None),
+        (pats[45], "Num.Numeral vector"), ("\n".join(pats[47:52]), "Num.Numeral vector"),
+    ]:
+        (work / "demo.lem").write_text(source, encoding="utf-8")
+        result = translate("-ident")
+        if result.returncode != int(error is not None) or (error and error not in result.stderr):
+            raise SystemExit(f"unexpected pattern fixture result\n{result.stderr}")
+    print("14 original bindings, 8 Lem pattern/type decisions, full Basic_classes with edges: "
+          "33 closed claims linked per target (mathematical claims not evaluated)")
+
+
 def check_classes(src, work, translate):
     module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
-    run("lake", "build", "--wfail", module + ".Tests", module + ".Integration")
-    extracts, (cases, row_eq) = json.loads(
+    run("lake", "build", "--wfail", module + ".Tests", module + ".Integration",
+        "+Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests")
+    (extracts, (cases, row_eq)), fixtures = json.loads(
         run("lake", "env", "lean", "--stdin", input=CLASSES.encode(),
-            env=dict(os.environ, LEMLIB=str(src / "library")))
+            env=dict(driver_environment(work), LEMLIB=str(src / "library")))
     )
+    check_patterns(src, work, translate, fixtures)
     bools = (src / "library/bool.lem").read_text().splitlines()
     basic = (src / "library/basic_classes.lem").read_text().splitlines()
     pinned = [bools[14:19] + bools[104:110], basic[21:25], basic[274:278]]

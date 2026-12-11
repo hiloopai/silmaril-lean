@@ -44,6 +44,19 @@ theorem update_eq (g : List α → Nat → α → List α) (nil : ∀ n e, g [] 
   | nil => simp [nil]
   | cons x xs ih => cases n <;> simp [cons, ih]
 
+theorem list_update_index_iff (xs : List Nat) :
+    (∀ i n e : Nat, i < xs.length → n < xs.length →
+      (xs.set n e)[i]? = if i = n ∧ n < xs.length then some e else xs[e]?) ↔ xs.length ≤ 1 := by
+  constructor
+  · intro h
+    by_contra! long
+    have len : 0 < xs.length := by omega
+    have bad := h 0 1 xs.length len long
+    simp [len] at bad
+  · intro small i n e hi hn
+    have : i = n := by omega
+    simp [this, hn]
+
 theorem index_eq {μ : Type} (view : μ ≃ Option α) (g : List α → Nat → μ)
     (nil : ∀ n, g [] n = view.symm none)
     (cons : ∀ x xs n, g (x :: xs) n = if n = 0 then view.symm (some x) else g xs (n - 1))
