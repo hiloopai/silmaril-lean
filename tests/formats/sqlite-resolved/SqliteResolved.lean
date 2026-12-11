@@ -1,7 +1,7 @@
 module
 import Batteries.Data.Except
 import Lean.Data.Json
-import Silmaril.Formats.Sqlite.Integrity.Resolved.Defs
+import Silmaril.Formats.Sqlite.Integrity.Resolved.Unique.Defs
 
 open Lean (Json toJson)
 open Silmaril.Formats Silmaril.Formats.Sqlite Silmaril.Formats.Sqlite.Integrity
@@ -63,7 +63,32 @@ private def check (file : Bytes) (obs : List Observation) : IO Json := do
       (key, toJson (Report.observe p b c.trace).rows))) :: result
   return Json.mkObj result
 
+/-- Only the explicit metadata goes into the bridge. Compare the derived
+automatic observation afterwards against SQLite's independent introspection. -/
+private def uniqueBinding (file : Bytes) (obs : List Observation) : IO Json := do
+  let .ok s := WholeImage.read file
+    | return Json.mkObj [("stop", toJson "physical")]
+  let supplied := obs.filter fun o => o.summary[3]? == some (.text "c")
+  if supplied.length > 1 then throw (IO.userError "expected at most one explicit observation")
+  match Resolved.Unique.bind s supplied.head? with
+  | .error why => return Json.mkObj [("stop", toJson (reprStr why))]
+  | .ok b =>
+    let expected := obs.filter fun o => o.summary[3]? == some (.text "u")
+    unless expected == [b.observation] do throw (IO.userError "derived automatic metadata mismatch")
+    if (Resolved.bind s obs).toOption.isSome then throw (IO.userError "legacy binding accepted NULL SQL")
+    let pair := fun (p : IndexDef × BTree.Wire.Tree.Assembly) =>
+      Json.mkObj [("name", toJson p.1.name), ("owner", toJson p.1.table),
+        ("positions", toJson p.1.columns), ("unique", toJson p.1.unique),
+        ("root", toJson p.2.treeClaim.root)]
+    return Json.mkObj [("automatic", pair b.automatic),
+      ("explicit", (b.extra.explicit?.map pair).getD .null),
+      ("ownerSQL", toJson b.decl.row.sql), ("ownerRoot", toJson b.slots.owner.2.assembly.treeClaim.root),
+      ("records", toJson b.automatic.2.entries.length)]
+
 public def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected fixture path and JSON observations on stdin")
+  let (path, probe) ← match args with
+    | [path] => pure (path, _root_.check)
+    | ["--unique", path] => pure (path, uniqueBinding)
+    | _ => throw (IO.userError "expected fixture path and JSON observations on stdin")
   let obs ← IO.ofExcept ((Json.parse (← (← IO.getStdin).getLine)).bind observations)
-  IO.println (← check ⟨← IO.FS.readBinFile path⟩ obs).compress
+  IO.println (← probe ⟨← IO.FS.readBinFile path⟩ obs).compress

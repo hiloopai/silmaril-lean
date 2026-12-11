@@ -17,6 +17,127 @@ TABLE = 'CREATE TABLE "t"("v" INT, "id" INTEGER PRIMARY KEY, "w" INTEGER, "note"
 INDEX = 'CREATE INDEX "tv" ON "t"("v");'
 
 
+def unique_controls(build, query, metadata):
+    """Bind declarations even when entries disagree. SQL rows here come only from SQLite."""
+    auto = "sqlite_autoindex_t_1"
+    plain = 'CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "v" INT, "w" INTEGER) STRICT'
+    owner = plain.replace(') STRICT', ', UNIQUE("v")) STRICT')
+    explicit = 'CREATE INDEX "z" ON "t"("w");'
+    rows = 'INSERT INTO t VALUES(-9,10,20),(41,11,21),(57,NULL,NULL),(99,NULL,NULL);'
+    stats = {"bindings": 0, "reference reports": 0, "refusals": 0}
+
+    def probe(file, obs):
+        return json.loads(subprocess.check_output(
+            [LEAN, "--unique", file], input=json.dumps(obs) + "\n", text=True))
+
+    def bound(file, positions, quick=(), full=(), records=4):
+        digest = hashlib.sha256(file.read_bytes()).digest()
+        obs, expected = metadata(file)
+        table, = query(file, "SELECT rootpage,sql FROM sqlite_schema WHERE type='table'")
+        indexes = {item["name"]: item for item in expected[1:]}
+        actual = probe(file, obs)
+        assert actual == {"ownerRoot": table["rootpage"], "ownerSQL": table["sql"],
+                          "automatic": indexes[auto], "explicit": indexes.get("z"),
+                          "records": records}, (file.name, actual)
+        assert actual["automatic"]["positions"] == positions
+        stats["bindings"] += 1
+        for mode, errors in [("quick_check", quick), ("integrity_check", full)]:
+            for limit in (None, 0, 1, 2, 3, 2147483647):
+                arg = "" if limit is None else f"({limit})"
+                result = [r[mode] for r in query(file, f"PRAGMA {mode}{arg}")]
+                assert result == (list(errors[:limit or 100]) or ["ok"]), (file.name, mode, result)
+                stats["reference reports"] += 1
+        assert hashlib.sha256(file.read_bytes()).digest() == digest
+        return obs
+
+    def refuse(file, reason, obs=()):
+        result = probe(file, obs)
+        assert set(result) == {"stop"} and result["stop"].split(".")[-1] == reason, (file.name, result)
+        stats["refusals"] += 1
+
+    def fixture(label, ddl=owner, extra="", change="", mode="NONE", data=rows):
+        return build("unique-" + label, ddl + ";" + extra + data, mode, change)
+
+    stock = fixture("stock")
+    original = bound(stock, [1])
+    missing = [f"row {i} missing from index {auto}" for i in (1, 2)]
+    switched = fixture("key", change="""UPDATE sqlite_schema SET
+        sql=replace(sql,'UNIQUE("v")','UNIQUE("w")') WHERE name='t';""")
+    changed = bound(switched, [2], full=missing)
+    assert original[0]["catalog"] == changed[0]["catalog"]
+    assert stock.read_bytes()[512:] == switched.read_bytes()[512:]
+
+    # A complete, conventional root need not contain a correct population.
+    rewrite = (f"UPDATE sqlite_schema SET sql='{owner}' WHERE name='t';"
+               f"UPDATE sqlite_schema SET name='{auto}',sql=NULL WHERE name='q';")
+    short = fixture("short", plain, 'CREATE INDEX q ON t(v) WHERE id>41;', rewrite)
+    counts = ["wrong # of entries in index " + auto]
+    bound(short, [1], counts, counts + missing, records=2)
+    dup = fixture("duplicate-key", plain, 'CREATE INDEX q ON t(v);', rewrite,
+                  data=rows.replace('41,11,21', '41,10,21'))
+    bound(dup, [1], full=["non-unique entry in index " + auto])
+
+    composite = owner.replace('UNIQUE("v")', 'UNIQUE("w", "v")')
+    bound(fixture("composite", composite, mode="FULL"), [2, 1])
+    bound(fixture("implicit-rowid", owner.replace(' PRIMARY KEY', '')), [1])
+    both = fixture("both", extra=explicit)
+    obs = bound(both, [1])
+    mapped = fixture("rebound", extra=explicit, mode="FULL")
+    moved = bound(mapped, [1])
+    assert moved[0]["catalog"][3] != obs[0]["catalog"][3]
+    assert moved[1]["terms"] == obs[1]["terms"] and moved[1]["catalog"][3] != obs[1]["catalog"][3]
+    refuse(mapped, "companion", obs)
+    late = fixture("late", extra=explicit.replace("CREATE INDEX", "CREATE UNIQUE INDEX"),
+                   change=f"UPDATE sqlite_schema SET rowid=5 WHERE name='{auto}';", mode="FULL")
+    rebound = bound(late, [1])
+    assert [o["summary"][3] for o in rebound] == ["c", "u"]
+    refuse(both, "companion")
+    refuse(stock, "companion", obs)
+    refuse(late, "companion", obs)
+    forged = copy.deepcopy(obs)
+    forged[1]["terms"][0][2:4] = [1, "v"]
+    refuse(both, "companion", forged)
+
+    for tag, patch, reason in [
+        ("owner", "tbl_name='other'", "automatic"),
+        ("slot", "name='sqlite_autoindex_t_2'", "automatic"),
+        ("case", "name='sqlite_autoindex_T_1'", "automatic"),
+        ("blank", "sql=''", "automatic"),
+        ("sql", "sql='CREATE INDEX q ON t(v)'", "automatic"),
+        ("early", "rowid=-1", "declaration"),
+        ("root", "rootpage=2", "physical"),
+        ("outside", "rootpage=99", "physical"),
+    ]:
+        refuse(fixture(tag, change=f"UPDATE sqlite_schema SET {patch} WHERE name='{auto}';"), reason)
+    # Both pages still have a single claim, but their tree families disagree.
+    refuse(fixture("family", change="UPDATE sqlite_schema SET rootpage=5-rootpage;"), "automatic")
+    refuse(fixture("ambiguous", change="""UPDATE sqlite_schema SET
+                   sql=replace(sql,'"w" INTEGER','"V" INTEGER') WHERE name='t';"""), "declaration")
+    # A missing slot with no unclaimed pages, and two NULL records with distinct roots.
+    refuse(fixture("missing", plain, change=f"UPDATE sqlite_schema SET sql='{owner}' WHERE name='t';"),
+           "catalog")
+    refuse(fixture("duplicate-row", extra=explicit, change=
+                   f"UPDATE sqlite_schema SET name='{auto}',sql=NULL WHERE name='z';"), "companion")
+    refuse(fixture("extra", extra=explicit + 'CREATE INDEX "q" ON "t"("v");'), "catalog")
+    for tag, ddl in [
+        ("pk", plain.replace("INTEGER PRIMARY KEY", "INT PRIMARY KEY")),
+        ("pk-and-unique", owner.replace("INTEGER PRIMARY KEY", "INT PRIMARY KEY")),
+        ("replace", owner.replace('UNIQUE("v")', 'UNIQUE("v") ON CONFLICT REPLACE')),
+        ("abort", owner.replace('UNIQUE("v")', 'UNIQUE("v") ON CONFLICT ABORT')),
+        ("coalesced", owner.replace('UNIQUE("v")', 'UNIQUE("v"), UNIQUE("v" DESC)')),
+        ("two", owner.replace('UNIQUE("v")', 'UNIQUE("v"), UNIQUE("w")')),
+        ("repeated", owner.replace('UNIQUE("v")', 'UNIQUE("v", "v")')),
+        ("desc", owner.replace('UNIQUE("v")', 'UNIQUE("v" DESC)')),
+        ("collate", owner.replace('UNIQUE("v")', 'UNIQUE("v" COLLATE NOCASE)')),
+        ("not-null", owner.replace('"v" INT', '"v" INT NOT NULL')),
+        ("text", owner.replace('"v" INT', '"v" TEXT')),
+        ("alias", owner.replace('UNIQUE("v")', 'UNIQUE("id")')),
+        ("inline", plain.replace('"v" INT', '"v" INT UNIQUE')),
+    ]:
+        refuse(fixture(tag, ddl, data=""), "declaration")
+    return stats
+
+
 def compare(tmp):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -174,10 +295,12 @@ def compare(tmp):
     assert query(wrong_type, "PRAGMA integrity_check") != [{"integrity_check": "ok"}]
     refused(wrong_type, "CHECK expression")
 
+    automatic = unique_controls(build, query, metadata)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
     print("Resolved integrity controls passed", counts)
+    print("UNIQUE declaration controls passed", automatic)
 
 
 if __name__ == "__main__":
