@@ -711,8 +711,40 @@ For the standard sized vector, `Projects.vector_iff` and
 `Projects.segment_iff` preserve the element key through indexing
 and segmentation. The segment widths must sum to the original width.
 The reader can recover one missing width from the rest.
-Ambiguous fixed fields lacking a scheme key and record projections
-still need separate source information.
+
+#### Datatype fields
+
+A single row can disagree with a record declaration even when the
+nominal input type has no parameters. For instance, the Standard
+linker accepts this definition.
+
+```lem
+type cell = <| pos : bool * bool * bool |>
+val pick : cell -> bool
+let pick x = match x with <| pos = (_,b,_) |> -> b end
+```
+
+Changing the pattern to `(_,(b,_))` fails. This also holds for
+`Box of (bool * bool * bool)` and for a field of type `'a` in
+`cell (bool * bool * bool)`. See the [pinned field and tuple rules][fieldRules].
+
+The [datatype publication](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Scope.lean)
+freezes keys for unsized selectors and ambiguous constructor schemes.
+`constructor_origin` and `selector_origin` recover the source parent,
+label and ordered annotations from membership in the corresponding
+publication table. `Member.FieldOf` requires datatype formation in the
+declaring environment, a grouping derivation with the same type bindings
+at every referenced path, and agreement of the lowered field types.
+
+The term checker and Sugar share `Namespace.fieldAt` with the pattern
+reader. A field label is distinct from a value. `Keys.Projects.field_iff`
+requires an original field position and a selector from the resolved
+module under the canonical label. `Keys.Selects.lowered` gives one
+substitution for both source and Core selector types. Constructor
+patterns check their fields even when the nominal input itself has
+unique grouping. A nested nominal field can carry another product.
+Length-indexed fields and abbreviations with unrecoverable grouping
+still need additional source evidence.
 
 For simultaneous file bindings, `Destructured.grouped` records
 [`Keys.Supported`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Declaration.lean)
@@ -1045,6 +1077,14 @@ and 16 paired conflicts against the pinned type checker. The kernel
 regressions check both versions of the `Producer.p` example and
 derive `Shape.InferredOrigin` for its retained pair key.
 
+The `--members` replay checks 11 more paired programs through an
+import, module alias and include. It covers both spellings of fields,
+nested constructors, substitution, shadowing and reexported projections.
+The original Isabelle emitter cannot print a record pattern on a file
+binding. The replay uses a one-arm match there. Both internal targets
+also check the separate file binding and all its clients.
+
+[fieldRules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1056-L1115
 [genericKeys]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
 [tupleRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1107-L1115
 [vectorRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1148

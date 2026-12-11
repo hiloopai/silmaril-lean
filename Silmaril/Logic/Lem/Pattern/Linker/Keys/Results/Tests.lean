@@ -339,7 +339,9 @@ public def client (xs : List String) := "open import Bridge\n" ++
 
 public def accepted := client (probes.map Prod.fst)
 
-private def check (t : Surface.Target) : Check Bool :=
+private def compare (producer bridge : String) (probes : List (String × String)) (t : Surface.Target) :
+    Check Bool :=
+  let accepted := client (probes.map Prod.fst)
   (Standard.linkSources t [("start.lem", producer), ("bridge.lem", bridge)]).bind fun imports =>
   (Standard.linkAfter imports [("use.lem", accepted)]).map fun out =>
     out.development.claims.map Claim.run == List.replicate probes.length true &&
@@ -349,7 +351,8 @@ private def check (t : Surface.Target) : Check Bool :=
         | .error e => e.message.contains "grouping"
         | .ok _ => false
 
-public def passes := [Surface.Target.hol, .isabelle].all fun t => (check t).toOption == some true
+public def passes := [Surface.Target.hol, .isabelle].all fun t =>
+  (compare producer bridge probes t).toOption == some true
 
 #guard passes
 
@@ -369,5 +372,78 @@ private def instances (t : Surface.Target) : Check (List Bool) :=
 #guard (instances .isabelle).toOption == some [true,false,false]
 
 end Imports
+
+namespace Members
+
+public def producer := "
+  type fixed = <| pos : bool * bool * bool |>
+  type cell 'a = <| value : 'a |>
+  type box = Box of (bool * bool * bool)
+  type wrap = Wrap of box
+  type tag 'a = Tag of (bool * 'a)
+  let fixed = <| pos = (false,true,false) |>
+  val make : forall 'a. 'a -> cell 'a
+  let make x = <| value = x |>
+  let flat = (false,true,false)
+  let nest = (false,(true,false))
+  let item = Box flat
+  let outer = Wrap item
+  let tagged = Tag nest
+  module R = struct
+    type pair = <| pos : bool * (bool * bool) |>
+  end
+  let other = <| R.pos = (false,(true,false)) |>
+"
+
+public def bridge := "import Start
+module M = Start
+include M
+let part = match fixed with <| M.pos = p |> -> p end
+let (Box bound) = item"
+
+public def probes : List (String × String) := [
+  ("match M.other with <| M.R.pos = (_,(b,_)) |> -> b end",
+   "match M.other with <| M.R.pos = (_,b,_) |> -> b end"),
+  ("match part with (_,b,_) -> b end",
+   "match part with (_,(b,_)) -> b end"),
+  ("match bound with (_,b,_) -> b end",
+   "match bound with (_,(b,_)) -> b end"),
+  ("match fixed with <| pos = (_,b,_) |> -> b end",
+   "match fixed with <| pos = (_,(b,_)) |> -> b end"),
+  ("match make flat with <| M.value = (_,b,_) |> -> b end",
+   "match make flat with <| M.value = (_,(b,_)) |> -> b end"),
+  ("match make nest with <| value = (_,(b,_)) |> -> b end",
+   "match make nest with <| value = (_,b,_) |> -> b end"),
+  ("match item with M.Box (_,b,_) -> b end",
+   "match item with M.Box (_,(b,_)) -> b end"),
+  ("match outer with Wrap (Box (_,b,_)) -> b end",
+   "match outer with Wrap (Box (_,(b,_))) -> b end"),
+  ("match tagged with Tag (_,(b,_)) -> b end",
+   "match tagged with Tag (_,b,_) -> b end"),
+  ("let flat = nest in match fixed with <| M.pos = flat |> -> match flat with (_,b,_) -> b end end",
+   "let flat = nest in match fixed with <| M.pos = flat |> -> match flat with (_,(b,_)) -> b end end"),
+  ("match item with Box x -> match x with (_,b,_) -> b end end",
+   "match item with Box x -> match x with (_,(b,_)) -> b end end")]
+
+public def passes := [Surface.Target.hol, .isabelle].all fun t =>
+  (Imports.compare producer bridge probes t).toOption == some true
+
+#guard passes
+
+-- The upstream Isabelle emitter rejects this file-level record pattern.
+-- Keep it separate from the three-target comparison.
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let lhs := bridge.replace "let part = match fixed with <| M.pos = p |> -> p end" "let <| M.pos = part |> = fixed"
+  (Imports.compare producer lhs probes t).toOption == some true
+
+private def conflict := lem_files% ["cell.lem" => "
+  type cell = <| pos : bool * bool * bool |>
+  val pick : cell -> bool
+  let pick x = match x with <| pos = (_,(b,_)) |> -> b end"]
+
+private theorem rejects_field :
+    diagnostic conflict.val = some "conflicting tuple grouping on pattern input" := by lem_rfl
+
+end Members
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests
