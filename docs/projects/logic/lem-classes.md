@@ -1279,6 +1279,45 @@ with the designated data and list primitives.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Examples
 ```
 
+### Calls that need the source grouping
+
+[Indexed.proposer](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Read.lean)
+can be combined with the isolated-head proposer using `Read.Proposer.sum`.
+It splits off exactly the written operands of an application. Each one
+becomes a separate child in the common reader. The remaining Core head
+supplies the type at which to check the declared or inferred scheme.
+`Adapter.Domains` requires a source key for every operand.
+`Shape.Specialization` requires a single solution for the parameters
+in the language of keys. The reader checks the entire lowered head
+against the saved term, including the identities of nested factories.
+
+[Call.evidence_unique](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Thms.lean)
+proves that any solution of those same equations and selection in the
+same table gives exactly the same evidence tree. `Call.rule` establishes
+the class adapter's application judgment. `licensed` supplies the
+corresponding step of the composed policy. The model law applies at
+every type assignment and local environment with the designated data
+operations. In a larger world, `mappedReady` requires each child to be
+the image of an original premise. `mappedReady_map` establishes this
+for transported children. `realizes_map` interprets the retained
+factories in the reduct.
+
+The reader supplies no extra keys for ambiguous locals. It declines a
+prefix if an unconsumed domain could have more than one grouping.
+This prevents the ordinary application rule from using a successful
+prefix to bypass a conflicting later operand. A bare higher-order
+reference that needs its receiver's type key is outside this form.
+
+In the [imported example](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Examples.lean)
+the two operands of both saved calls are identical Core terms. The
+flat triple selects a different instance from the pair containing
+a pair. On both targets the kernel checks the original jobs, the
+distinct answers and rejection of swapped terms and mixed operands.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Indexed.Examples
+```
+
 ## Build
 
 ```sh
