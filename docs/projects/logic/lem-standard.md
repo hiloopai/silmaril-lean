@@ -392,10 +392,42 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   BitwiseCompatibility on HOL4 exports only types for its seven operations.
   In all seven Value closures the adapted HOL4 checker rejects the
   declaration at line 116 and the producer rejects its `lxor` use at
-  line 117. The producer checks OCaml Light on both targets. The adapted
-  checker currently reaches an external relation at line 1548.
-  Cmm typechecks for Isabelle but the producer cannot emit its unrestricted
-  comprehension. Its 15 theorem obligations remain visible on both targets.
+  line 117.
+
+  Pinned Lem emits OCaml Light for both targets. With each declaration
+  linked separately, the mathematical profile stops at the nominal
+  traversal on line 324.
+  Both `adapted` and its `mappedWithoutBatch` control stop at
+  [line 1548](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1536-L1550).
+  The second control includes binder proposals for all 310 rules.
+  The printed `JdomE_cons_witness` needs a recursive `JdomE` child
+  followed by a child from the **earlier** `JdomEB` declaration.
+  Treating that second call as a Boolean guard would lose a field.
+
+  `witnessInterval` runs the [existing interval checker](lem-indreln.md#mapped-premises-in-ocaml-light)
+  on the same root and 17 imports. It contributes **no** `adapted-ok`
+  count. `Chain.check` joins the 31 witnessed groups and retains their
+  order, heads, binders and premises. The 15 later groups stay separate.
+  Temporary requests and annotations only propose types and layouts.
+  The checker compares 264 lowered schemes and 38 checker result groupings.
+  This link uses no extra policy for partial matches or parameters.
+  On each selection the pin emits a witness-taking client but rejects
+  an expression naming `JTinxsub_tuple_witness`. The modeled client
+  checks three successful substitutions and one mismatched tag.
+  These cases require no omitted child evidence. For nonempty mapped
+  premises the mathematical checker quantifies over finite evidence.
+  This gives no executable decision procedure or agreement with generated
+  prover code. The [separate OCaml tests](lem-indreln.md#ocaml-light-domains-indices-and-stores)
+  cover repeated `shiftt` bindings and an unbound `jTidxsub`.
+
+  Cmm typechecks for Isabelle but the producer cannot emit its
+  unrestricted comprehension. On both targets `withoutParameters`
+  fails coverage at `det_read` on line 937. The [parameter policy](#link-the-untouched-cmm-file)
+  chooses the result carrier's point on a miss and keeps explicit match
+  coverage strict. The replay checks all [15 theorem obligations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L2167-L2254)
+  in source order, including keys and body lines. `closedClaims` means
+  the propositions have no free schema parameters. They contain
+  quantifiers and remain unevaluated and unproved by this checkpoint.
 - For a separate mathematical HOL4 link, append `--ppc-recovery` to
   the example checkpoint command. This adds a `hol.recovered` entry
   for each of the seven Value closures and leaves `hol.adapted` and
