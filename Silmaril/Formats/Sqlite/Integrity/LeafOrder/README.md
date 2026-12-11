@@ -1,51 +1,66 @@
 # Observing an inverted rowid leaf
 
-[LeafOrder.inspect](Defs.lean) returns a witness of **damage** or a stop.
-It has no pass result. It is separate from the strict reader, integrity
-verdicts and all replay and write gates.
+[LeafOrder.inspectTarget](Defs.lean) returns an observation of **damage**
+or a stop. It works on one closed, immutable main image with no hot
+journal. It has no pass result, strict snapshot, replay or write API.
 
-## Inputs and evidence
-
-Use a closed, immutable main database with no hot journal. Supply an
-[OwnerReport.Plan](../OwnerReport/README.md) on a **separate** strictly
-read template and the suspected catalog slot. The template need not
-have the same data. Only the catalog, roles and schedule are reused.
+## From rejected bytes to observations
 
 ```lean
--- a : OwnerReport.Plan s, bad : OwnerReport.Slot s
-let d ← LeafOrder.inspect a bad file limits
-let selected := d.batch.observe profile budget
+-- k is a zero-based catalog position. supply : LeafOrder.Supply
+let x ← LeafOrder.inspectTarget file k supply limits
+let selected := x.batch.observe profile budget
 return (selected.atoms, selected.render)
 ```
 
-- `Frame.rejected` requires the target's actual strict read to fail
-  with `.layout` at this root. A successful strict read gives
-  `.strictReadSucceeded`, even if the image has logical errors.
-- The observer reruns freelist admission and reads page 1 strictly on
-  the target. `Frame.catalog` checks equality of the **entire decoded
-  cell list**, including catalog rowids, SQL, names, owners and roots.
-  The [shared Wire assembler][wire] reads every slot from the admitted
-  target image. Root, family, layout and whole-image ownership are
-  checked on those assemblies. No target Snapshot is constructed.
-- All trees including page 1 must be single leaves with covered spans,
-  complete numbered cells, payload header bytes at least 2, and no
-  freeblocks, fragments or overflow. No reserved tails, freelist or
-  auto-vacuum. Only the selected rowid leaf fails order. Its keys
-  must be distinct and at least one adjacent pair must be inverted.
-- The same declarations select **target** assemblies for every owner
-  and secondary. Existing count and row producers must finish on all
-  of them. A limit, unsupported record, failed index projection or
-  producer disagreement gives a stop, even if SQLite could return
-  a physical row at a small cap. There is no partial logical result.
+1. `prepare file k limits` requires the strict read to fail with
+   `.layout` at the root of slot `k`. A successful strict read gives
+   `.strictReadSucceeded`, even if the image has logical errors.
+   Other physical failures and reader limits remain stops.
+2. Rerun freelist admission and strictly read page 1. For **every**
+   decoded cell in catalog order, apply `WholeImage.rootOf?` and
+   the [shared Wire assembler][wire] on the admitted image. The
+   resulting `Prepared` contains a `Frame` with the original cells,
+   per-root reader equalities, layout checks and whole-image ownership.
+   The selected rowid leaf fails order. Every other root passes layout.
+3. `supply` sees only an [OwnerReport.Catalog](../OwnerReport/Defs.lean).
+   Each numbered site contains a complete decoded cell, root and
+   physical family. Propose owners and their secondaries in scan order
+   using the existing declaration and metadata bindings. No template
+   or historical data is required. `OwnerReport.select` checks exact
+   declarations and roles, complete slot coverage, distinct roots
+   including page 1, ordinary distinct names and the traversal schedule.
+   A `Selection` alone carries no physical evidence.
+4. `finish` requires distinct signed rowids and a nonempty inversion
+   list. It runs every existing logical producer on the **target**
+   assemblies. Unsupported records, failed index projections and
+   disagreements stop the observation at every budget. No logical
+   result is inferred from a strict failure alone.
 
-The schedule is inherited from the checked plan. It assumes a fresh
-main schema with at most three user tables, ordinary names and the
-existing canonical declarations. Catalog positions decrease within the
-owner list and within each owner's explicit indexes. Clustered primary
-storage has one slot. Automatic indexes, clustered secondaries, table
-filters and other connection histories are outside this interface.
-A caller with only the damaged file still lacks a constructor for
-checked roles over a forest **without** a Snapshot.
+All trees including page 1 must be single leaves with covered spans,
+complete numbered cells, payload header bytes at least 2, and no
+freeblocks, fragments or overflow. No reserved tails, freelist or
+auto-vacuum. The [schedule](../OwnerReport/README.md) assumes a fresh
+main schema with at most three user tables and the existing canonical
+declarations. No automatic indexes, clustered secondaries, table filters
+or other connection histories. The caller still supplies role candidates
+and index metadata. This interface does not discover arbitrary SQL.
+
+## Template compatibility
+
+`inspect plan bad file limits` remains available. It uses the same
+`prepare` and `finish` and additionally requires equality of the
+template and target catalog views. This checks every decoded cell
+including rowid, SQL, names, owners and roots, plus the storage
+families. The template supplies no trees, counts, issues or verdict.
+Physical preparation now precedes template comparison. For inputs
+failing both, a physical stop can therefore precede a catalog stop.
+
+Changing a supported declaration calls for new matching candidates.
+The target-only entry point has no earlier catalog to compare against.
+It refuses a stale witness and may report the new interpretation with
+a fresh one. Callers needing an exact previous catalog can pin that
+view in the supplier or use the template entry point.
 
 ## Pinned SQLite traversal
 
@@ -99,6 +114,18 @@ low-limit prefix alone cannot justify continuation.
 
 [Thms.lean](Thms.lean) relates the modeled observations.
 
+- `no_snapshot` rules out even the existence of a strict
+  `WholeImage.Snapshot` on the same target and reader limits.
+  `catalog_unique` pins the entire catalog by those inputs.
+- `supplied` identifies the exact proposed roles on success.
+  `target_stop` preserves preparation errors. `template_mismatch`
+  stops the compatibility entry point on different catalog views.
+- `prepare_complete` reconstructs preparation from any frame.
+  `from_witness` recovers the same uncapped, tagged batch from a
+  damage witness if the supplier proposes its roles. It needs no
+  independent success assumption. `overlap` equates both outcomes,
+  including stops, when prepared catalogs and proposed roles match.
+  Equality holds before mode selection, capping and rendering.
 - `slot_read`, `coverage`, `selected`, `plain_layout`, `layout` and
   `rejected` pin the target assemblies and strict failure.
 - `cells`, `entries`, `sites` and `right_to_left` relate the forward
@@ -120,7 +147,12 @@ python3 -I tests/formats/sqlite-owner-report/check.py
 
 The [harness][tests] checks the binary hashes and source ID, both
 [fixed mixed catalog orders][hashes], separated signed inversions,
-a single inversion and 101 inversions in one row. It compares exact
+a single inversion and 101 inversions in one row. It checks the old
+and target-only entries against each other. Two more inputs rename
+the indexed column using page 1 alone. Old metadata is refused and
+fresh target metadata changes the NOT NULL message. Wrong roles,
+owners, ordering, omitted slots, repeated or missing physical roots
+and unclaimed pages all stop. The harness compares exact
 strings and issue counts for both modes at limits 0–9, default and
 unlimited. For unlimited, the shell uses 2147483647, sufficient on
 these finite cases. Counts are inferred from physical lines and

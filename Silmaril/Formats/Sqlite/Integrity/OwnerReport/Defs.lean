@@ -13,34 +13,53 @@ open Clustered
 
 variable {file : Bytes} {limits : Limits}
 
-abbrev Slot (s : Snapshot file limits) := Fin s.forest.objects.length
+/-- Only the declaration and location participate in role selection.
+Neither a tree nor a physical verdict can be recovered from this view. -/
+structure Site where
+  cell : Cell
+  root : Nat
+  family : LeafKind
+  deriving DecidableEq
+
+structure Catalog where
+  size : Nat
+  get : Fin size → Site
+  deriving DecidableEq
+
+def catalogOf (s : Snapshot file limits) : Catalog :=
+  ⟨s.forest.objects.length, fun i =>
+    let p := s.forest.objects.get i
+    ⟨p.1, p.2.assembly.root, p.2.assembly.family⟩⟩
+
+instance : CoeOut (Snapshot file limits) Catalog := ⟨catalogOf⟩
+
+abbrev Slot (s : Catalog) := Fin s.size
 
 def cell (s : Snapshot file limits) (i : Slot s) := (s.forest.objects.get i).1
 def tree (s : Snapshot file limits) (i : Slot s) := (s.forest.objects.get i).2.assembly
 
+section Roles
+
 /-- A secondary is attached to a rowid owner only. -/
-structure Secondary (s : Snapshot file limits) where
+structure Secondary (s : Catalog) where
   pos : Slot s
   decl : Resolved.Index
 
-inductive Storage (s : Snapshot file limits) where
+inductive Storage (s : Catalog) where
   | rowid (decl : Schema.LeafCatalog.Binding) (indexes : List (Secondary s))
   | primary (names : Schema.Clustered.Names)
 
-structure Owner (s : Snapshot file limits) where
+structure Owner (s : Catalog) where
   pos : Slot s
   storage : Storage s
 
-variable {s : Snapshot file limits}
-
-def Secondary.pair (i : Secondary s) : WholeImage.IndexOrder.Pair :=
-  (Resolved.indexDef i.decl.binding, tree s i.pos)
+variable {s : Catalog}
 
 def Secondary.Matches (i : Secondary s) (d : Schema.LeafCatalog.Binding) : Prop :=
   Resolved.ownerKey i.decl.owner = Resolved.ownerKey d ∧
-  SchemaRow.ofRecord? (cell s i.pos).record = some i.decl.row ∧
-  (cell s i.pos).record = i.decl.observation.catalog ∧
-  (tree s i.pos).root = i.decl.row.rootPage ∧ (tree s i.pos).family = .index
+  SchemaRow.ofRecord? (s.get i.pos).cell.record = some i.decl.row ∧
+  (s.get i.pos).cell.record = i.decl.observation.catalog ∧
+  (s.get i.pos).root = i.decl.row.rootPage ∧ (s.get i.pos).family = .index
 
 instance (i : Secondary s) (d : Schema.LeafCatalog.Binding) : Decidable (i.Matches d) := by
   unfold Secondary.Matches
@@ -59,8 +78,8 @@ def Owner.names (o : Owner s) : List String := o.name :: o.indexes.map (·.decl.
 /-- Validate the exact original catalog object and physical family. A
 clustered primary root is a table and contributes exactly one slot. -/
 def Owner.Matches (o : Owner s) : Prop :=
-  let a := tree s o.pos
-  let c := cell s o.pos
+  let a := s.get o.pos
+  let c := a.cell
   match o.storage with
   | .rowid d xs =>
     SchemaRow.ofRecord? c.record = some d.row ∧ a.root = d.row.rootPage ∧
@@ -74,11 +93,11 @@ instance (o : Owner s) : Decidable o.Matches := by
   cases o.storage <;> infer_instance
 
 /-- Coverage does not choose traversal order. Page 1 is implicit. -/
-def Covers (s : Snapshot file limits) (os : List (Owner s)) : Prop :=
+def Covers (s : Catalog) (os : List (Owner s)) : Prop :=
   let slots := os.flatMap Owner.slots
   let names := os.flatMap Owner.names
-  slots.Perm (List.finRange s.forest.objects.length) ∧
-  (1 :: slots.map (fun i => (tree s i).root)).Nodup ∧
+  slots.Perm (List.finRange s.size) ∧
+  (1 :: slots.map (fun i => (s.get i).root)).Nodup ∧
   (names.map nameKey).Nodup ∧ names.all WholeImage.TableOrder.ordinary = true
 
 instance (os : List (Owner s)) : Decidable (Covers s os) := by unfold Covers; infer_instance
@@ -91,6 +110,19 @@ def ScanOrder (os : List (Owner s)) : Prop :=
       o.indexes.Pairwise (fun x y => y.pos < x.pos)
 
 instance (os : List (Owner s)) : Decidable (ScanOrder os) := by unfold ScanOrder; infer_instance
+
+structure Selection (s : Catalog) where
+  owners : List (Owner s)
+  coherent : ∀ o ∈ owners, o.Matches
+  covers : Covers s owners
+  order : ScanOrder owners
+
+end Roles
+
+variable {s : Snapshot file limits}
+
+def Secondary.pair (i : Secondary s) : WholeImage.IndexOrder.Pair :=
+  (Resolved.indexDef i.decl.binding, tree s i.pos)
 
 structure Plan (s : Snapshot file limits) where
   owners : List (Owner s)
@@ -107,12 +139,20 @@ inductive Stop where
   | projection
   deriving DecidableEq, Repr
 
-def certify (s : Snapshot file limits) (os : List (Owner s)) : Except Stop (Plan s) :=
+def Plan.selection (a : Plan s) : Selection (catalogOf s) :=
+  ⟨a.owners, a.coherent, a.covers, a.order⟩
+
+instance : CoeOut (Plan s) (Selection (catalogOf s)) := ⟨Plan.selection⟩
+
+def select (s : Catalog) (os : List (Owner s)) : Except Stop (Selection s) :=
   if h : ∀ o ∈ os, o.Matches then
     if hc : Covers s os then
       if ho : ScanOrder os then .ok ⟨os, h, hc, ho⟩ else .error .schedule
     else .error .coverage
   else .error .declaration
+
+def certify (s : Snapshot file limits) (os : List (Owner s)) : Except Stop (Plan s) :=
+  (select s os).map fun a => ⟨a.owners, a.coherent, a.covers, a.order⟩
 
 /-- Uncapped, tagged logical atoms. No SQL rendering or physical batch. -/
 structure Groups where
