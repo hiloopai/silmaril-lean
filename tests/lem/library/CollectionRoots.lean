@@ -4,6 +4,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
@@ -20,6 +22,7 @@ open Client.Schemas.Maps in
 run_elab do
   for name in [``Client.Schemas.Maps.check, ``Certificate.atOrigin, ``Certificate.hol4, ``Certificate.isabelle,
       ``Client.Schemas.Finite.decide?, ``Client.Schemas.Finite.Choice.prove?, ``Client.Schemas.Finite.Cases.decide?,
+      ``Client.Schemas.Finite.Comprehension.prove?, ``Client.Schemas.Finite.Comprehension.decide?,
       ``Client.Schemas.Finite.Laws.prove?, ``Client.Schemas.Finite.quantified_toList] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
@@ -274,6 +277,48 @@ private def finiteLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r
     certify b (choice .sing)
 
 open Client.Schemas in
+private def comprehensionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
+    (mutation : Option (String × Option Bool) := none) : IO Unit := do
+  let read := Finite.Comprehension.decide? b part h (List.range 25)
+  let proveLaw := Finite.Comprehension.prove? b imports part h
+  let sites := [Finite.Comprehension.Site.big, .sigma, .cross]
+  if let some (name, expected) := mutation then
+    let key := ["Set",name]
+    unless (b.obligation? key).isSome do throw (IO.userError s!"mutation removed {key}")
+    let got := if let some site := sites.find? (·.key == key) then (proveLaw site).map (fun _ => true)
+      else (read key).map (·.2.val)
+    unless got == expected do throw (IO.userError s!"mutation at {key}: got {got}, expected {expected}")
+    return
+  for site in sites do certify b (proveLaw site)
+  for key in ["bigunion_0", "bigunion_1", "bigunion_2", "bigunion_3", "map_1", "map_2",
+      "bigunionmap_0", "bigunionmap_1", "Sigma_1", "cross_1"] do
+    let some ⟨q,v,iff⟩ := read ["Set",key] | throw (IO.userError s!"unrecognized {key}")
+    if yes : v then certify b (some ⟨q, iff.mpr yes⟩)
+    else throw (IO.userError s!"false claim {key}")
+
+private def comprehensionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
+  let run := fun (sources : Sources) (mutation : Option (String × Option Bool)) => do
+    let result := link t sources
+    let .ok d := result | requireOK (result.map fun _ => ())
+    comprehensionLaws d.development (.refl _) (Client.Schemas.standard d)
+      (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) mutation
+  run ss none
+  let cases := [
+    ("num.lem", "let ( * ) = natMult", "let ( * ) = natAdd", "map_2", some false),
+    ("set.lem", "; {3;2;4}", "; {3;2;2}", "bigunion_1", some false),
+    ("set.lem", "(3,9)", "(2,9)", "Sigma_1", some false),
+    ("set.lem", "(3,false)", "(3,true)", "cross_1", some false),
+    ("set.lem", "(s IN bs) (x IN s) | true", "(s IN bs) (x IN s) | false", "bigunionmap_1", none),
+    ("set.lem", "(b IN sb a) | true", "(b IN sb a) | false", "Sigma_2", none),
+    ("set.lem", "cross s1 s2 = sigma", "cross s1 s2 <> sigma", "cross_by_sigma", none)]
+  for (file, old, new, key, expected) in cases do
+    let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
+    unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
+    run changed (some (key, expected))
+  IO.println "  refuted four changed equations and rejected three changed statements or definitions"
+
+open Client.Schemas in
 private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
     (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
     (inputs : Option (Enumeration.Inputs b.world)) (ordinary : Option (Enumeration.Conversion h))
@@ -321,6 +366,9 @@ private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : B
     if slice || root == "Set" || root == "Set_extra" then
       patternLaws d.development (.refl _) (Client.Schemas.standard d)
         (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
+    if !slice && (root == "Set" || root == "Set_extra") then
+      comprehensionLaws d.development (.refl _) (Client.Schemas.standard d)
+        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
     if slice then changedPatterns ss t
     if slice then mutations ss t
     checked d.development root slice
@@ -346,6 +394,7 @@ private def checkARB (ss : Sources) (root : String) (slice := false) (negative :
   conversionLaws b part imports h (Ordered.Lex.holInputs? p arb b) (Client.Schemas.Enumeration.hol? b imports h) negative
   unless slice do
     patternLaws b part imports h
+    comprehensionLaws b part imports h
     setLaws b part imports true
 
 open Client.Schemas.Enumeration in
@@ -455,6 +504,9 @@ public def main (args : List String) : IO Unit := do
     | "hol" => pure .hol
     | "isabelle" => pure .isabelle
     | _ => throw (IO.userError "unknown target")
+  if name == "comprehension" then
+    IO.println s!"comprehension {backend}"
+    return ← comprehensionSlice (← sourcesFor dir [] ["Set"]) t
   if name == "enumeration" then
     IO.println s!"enumeration {backend}"
     return ← conversionSlice (← sourcesFor dir [] ["Set_extra"]) t

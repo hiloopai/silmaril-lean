@@ -1370,6 +1370,48 @@ of the `choose_in` template without declaring it false.
 [finite-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Tests.lean
 [set-any-all]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L86-L106
 
+[Finite.Comprehension.prove?][comp-laws] covers three polymorphic
+lemmas. [Finite.Comprehension.decide?][comp-check] returns the same
+signed result as the predicate checker for ten closed equations.
+
+| Original definitions | Polymorphic lemmas | Closed assertions |
+| --- | --- | --- |
+| [Union of a family][big-site] | `bigunion_in` | `bigunion_0` through `bigunion_3` |
+| [Image and union of images][image-sites] | | `map_1`, `map_2`, `bigunionmap_0`, `bigunionmap_1` |
+| [Dependent and ordinary products][product-sites] | `Sigma_2`, `cross_by_sigma` | `Sigma_1`, `cross_1` |
+
+`big_spec`, `image_spec`, `flattened_spec`, `sigma_spec` and
+`cross_spec` describe the matched definitions in any linked world
+with the set codec and full quantification. They hold for arbitrary
+sets and functions, even with infinite carriers and noninjective
+images. For example, `(x,y)` belongs to `sigma s f` exactly when
+`x` belongs to `s` and `y` belongs to `f x`. `flattened_spec`
+checks the call to `map` at a set-valued type and the call to
+`bigunion` at the result element type. The two membership lemmas
+also require the installed membership operation. The product rules
+retain the arguments to the [pair-specific dictionary][pair-source].
+`cross_by_sigma`
+checks the constant function and the selected set equality factory.
+None requires an ordering law or a choice of enumeration.
+
+The closed checker reads nested displays and products, verifies the
+scalar method and its operands under a lambda, and compares the
+resulting lists by two-way inclusion. It uses no equality decision
+on the nominal set carrier. The [kernel examples][comp-tests] check
+`bigunion_in` and `Sigma_2` on both selections with reduced imports.
+The five-file `comprehension` replay refutes four changed equations,
+including one where the multiplication instance selects addition.
+Changing a comprehension guard or a polymorphic conclusion instead
+leaves the claim unrecognized.
+
+[comp-laws]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Comprehension/Thms.lean
+[comp-check]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Comprehension/Closed/Thms.lean
+[pair-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L350-L352
+[comp-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Comprehension/Tests.lean
+[big-site]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L444-L459
+[image-sites]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L513-L544
+[product-sites]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L616-L650
+
 All the named checkers compare the parameter count, every binder type and the
 complete body after beta contraction, including the global symbols
 and their type arguments. The [literal reader][schema-literals] only
@@ -1389,12 +1431,12 @@ Neither theorem asserts agreement with a printed external implementation.
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
-In the intact Set and Set_extra closures the replay requires 67 of
+In the intact Set and Set_extra closures the replay requires 80 of
 89 Set claims on each selection. It requires 15 of 18 HOL4 or
 12 of 15 Isabelle Set_extra claims. Other roots importing Set still
-check the 22 Set claims in the first table. The 22 Set keys outside this replay cover
-splitting, big union, images, dependent and ordinary products, and
-bounded iteration. The remaining Set_extra keys are the three unbounded iteration assertions.
+check the 22 Set claims in the first table. The nine Set keys outside this replay are
+`split_simple` and the eight bounded iteration assertions.
+The remaining Set_extra keys are the three unbounded iteration assertions.
 The separate reduced proofs and native iteration refutations above
 have different hypotheses.
 The full-file checks run in the Lean interpreter. Success on the entire
@@ -1425,9 +1467,10 @@ reference parser and selected declaration indices.
 ```sh
 python3 -B tests/lem/collection_sites.py
 python3 -B tests/lem/collection_roots.py --jobs 2
+python3 -B tests/lem/collection_roots.py --check comprehension
 LEAN_NUM_THREADS=4 python3 -B tests/lem/collection_roots.py --check kernel
 s=Silmaril.Logic.Lem.Library.Collections.Client.Schemas
-make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Laws.Thms"
+make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Comprehension.Tests"
 ```
 
 Use `--check Set_extra` to run both selections without the arbitrary

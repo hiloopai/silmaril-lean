@@ -11,6 +11,19 @@ open Core Indreln.Binders
 variable {T : TypeModel} {F : Fragment} {n d k : Nat} {M : Model F} {δ : TyEnv n}
   {Γ : Ctx n d} {Δ : Ctx n k} {a : Ty n} {rs : List (Entry F)} {ops : Hom Data.fragment F}
 
+/-- Local dictionary lookup reads the exact slots of the open environment. -/
+theorem Bindings.eval_env (b : Bindings Γ) (ρ : Env δ Γ) :
+    (fun p => (b.env p).map fun t => t.eval M δ ρ) = b.values ρ :=
+  Proofs.values_env (M := M) b ρ
+
+theorem Bindings.values_rename (b : Bindings Γ) (r : Ren Γ Δ) (ρ : Env δ Δ) :
+    (b.rename r).values ρ = b.values (r.pull ρ) :=
+  Proofs.values_rename b r ρ
+
+theorem Bindings.values_push (b : Bindings Γ) (ρ : Env δ Γ) (x : Val δ a) :
+    (b.push a).values (ρ.push x) = b.values ρ :=
+  Proofs.values_push b ρ x
+
 theorem Qualified.eval_invoke (q : Qualified) (c : F.Const q.lower) (σ : Fin q.plain.arity → Ty n)
     (ds : ∀ i, Term F Γ (q.domains σ i)) (ρ : Env δ Γ) :
     (q.apply c σ ds).eval M δ ρ = q.invoke M δ c σ (fun i => (ds i).eval M δ ρ) :=

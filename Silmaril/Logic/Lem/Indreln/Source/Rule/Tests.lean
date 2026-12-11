@@ -156,7 +156,8 @@ private theorem checked (t : Surface.Target) (h : t = .hol ∨ t = .isabelle) :
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (results t).toOption == some [none, some false] &&
-  ["(forall z. P z)", "((fun z -> P z) x)"].all fun bad =>
+  ["(forall z. P z)", "((fun z -> P z) x)", "(match P x with true -> x | false -> x end)",
+   "(match x with true -> x | false -> P x end)"].all fun bad =>
     rejects t ("indreln [P : bool -> bool witness type W; check pc;] c : forall x. " ++
       bad ++ " ==> P x") "forbidden relation"
 

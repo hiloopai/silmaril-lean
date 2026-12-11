@@ -1,8 +1,10 @@
 module
 
 import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
+import Silmaril.Logic.Lem.Indreln.Source.Mapped.Link.Thms
 import Silmaril.Logic.Lem.Standard.Thms
 import tests.lem.standard.Logical
+meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Link.Thms
 meta import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 meta import Silmaril.Logic.Lem.Standard.Thms
 meta import tests.lem.standard.Logical
@@ -23,8 +25,8 @@ private def policy {t} (p : Standard.Prepared t) :=
   (Predicate.rules p.groups t).union
     ((Collect.rules p.groups t).union ((Mutual.rules p.groups t).union p.rules rfl) rfl) rfl
 
-private def hooks {t} (p : Standard.Prepared t) : Hooks (some (policy p)) p.types :=
-  (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks
+private def nominal {t} (p : Standard.Prepared t) : Elaboration.Adapter (policy p) p.types :=
+  Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))
 
 private theorem owns {t} (p : Standard.Prepared t) : Adapter.OwnsRelations (policy p) :=
   Adapter.OwnsRelations.predicate.union
@@ -41,7 +43,7 @@ private def run (t : Surface.Target) (f : Surface.File) (rest : List Surface.Fil
   (Chain.check focus pre.length count).bind fun c =>
   let fs := c.file :: rest
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
-  (linkFilesWith _ _ (hooks p) fs).bind fun d => do
+  (linkFilesWith _ _ (nominal p).hooks fs).bind fun d => do
     if on : selected t .all ∧ moduleName focus = some "Caml_typedef" then
       have _ := c.linked (owns p) d (.head _) on.2 on.1
       unless c.relations.map (·.name.val) == ["JdomEB", "JdomE", "Jlookup_EB", "Jidx_bound", "JTtps_kind"].take count do
@@ -67,7 +69,7 @@ private def reductions (t : Surface.Target) (f : Surface.File) (rest : List Surf
     n ≤ 304 || (1341 ≤ n && n ≤ 1470) || [410,447,3099,3129,3803,3822].contains n}
   let fs := focus :: rest
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
-  (linkFilesWith _ _ (hooks p) fs).bind fun d => do
+  (linkFilesWith _ _ (nominal p).hooks fs).bind fun d => do
     if on : selected t .all ∧ moduleName focus = some "Caml_typedef" then
       let mut sites := []
       for item in focus.decls.attach do
@@ -83,12 +85,80 @@ private def reductions (t : Surface.Target) (f : Surface.File) (rest : List Surf
         reject default "incomplete reduction groups"
     else reject default "wrong selection or input"
 
+private def params : Surface.TypeNode → List Surface.Ty
+  | .arrow a ⟨_, b⟩ => a :: params b
+  | _ => []
+
+-- Only the allocation pass receives these annotations. Every clause
+-- of c.file comes from the original file with its original binders.
+private def propose {f : Surface.File} (c : Chain.Run f)
+    (hints : Surface.Rule → Option Surface.Ty) : Check Surface.File := do
+  let cs ← c.clauses.mapM fun r => do
+    let some a := hints r | reject r.name.span "missing proposed telescope"
+    let as := params a.val
+    unless as.length == r.binders.length do reject r.name.span "different field count"
+    return {r with binders := (r.binders.zip as).map fun ((x, _),ty) => (x, some ty)}
+  return {f with decls := c.before ++ [⟨c.declaration.span, .relations .all c.relations cs⟩]}
+
+private def complete (t : Surface.Target) (f hints table : Surface.File) (rest : List Surface.File) : Check Unit :=
+  let start := f.decls.findIdx (·.span.start.line == 1476)
+  let anns := hints.decls.filterMap fun d => match d.val with
+    | .spec x _ scheme => some (x.val, scheme.body)
+    | _ => none
+  let fields := fun r : Surface.Rule => anns.lookup r.name.val
+  (Chain.check f start 31).bind fun c =>
+  (propose c fields).bind fun seed =>
+  (Standard.prepare t (seed :: rest) (profile := Tests.Standard.mathematical t)).bind fun p =>
+  match p.predicates?, p.results? with
+  | some q, some r =>
+    let supply : Mapped.Supply p.types := ⟨q, p.layouts, p.witnessFields, p.witnesses, r⟩
+    let adapter := Mapped.extend (Chain.layer c.groups) supply
+      (fun s _ => s.path == ["Caml_typedef"]) fields (nominal p)
+    let inputs := c.file :: rest
+    (linkFilesWith _ _ adapter.hooks inputs).bind fun dev => do
+      if on : selected t .all ∧ moduleName f = some "Caml_typedef" ∧
+          Mapped.hasNested c.relations c.clauses then
+        have _ := Mapped.interval c (owns p) dev (.head _) on.2.1 on.1 on.2.2
+        let mut nested := []
+        for item in c.file.decls.attach do
+          if item.val.span.start.line ≥ 2898 then
+            match hd : item.val.val with
+            | .relations .all [rel] rules =>
+              if generates [rel] then reject item.val.span "unexpected generated values"
+              have src : InSources inputs ["Caml_typedef"] (.relations .all [rel] rules) :=
+                ⟨c.file, .head _, _, on.2.1, hd ▸ occurs item.property⟩
+              have _ := Mapped.source_relations (owns p) dev src on.1
+              if hit : Mapped.hasNested [rel] rules then
+                have _ := Mapped.source_nested (owns p) dev src on.1 hit
+                nested := nested ++ [rel.name.val]
+            | _ => reject item.val.span "expected a reduction group"
+        unless nested == ["JM_matchP", "JM_match"] && c.after.length == 15 &&
+            c.clauses.length == 173 && (c.after.flatMap Chain.rules).length == 137 do
+          reject default "incomplete relation interval"
+        unless anns.length == 310 && table.decls.length == 264 do reject default "incomplete table"
+        let ns := (fileScope dev.exports dev.world f "Caml_typedef").visible.overlay (publicNames dev.exports)
+        for d in table.decls do
+          let .spec x _ ty := d.val | reject d.span "expected a symbol scheme"
+          let expected ← signatureIn ns 256 ty
+          let some sym := dev.world.lookup ["Caml_typedef", x.val] | reject d.span ("missing " ++ x.val)
+          unless sym.1 == expected.val.scheme do reject d.span ("different scheme for " ++ x.val)
+      else reject default "wrong selection or missing nested premise"
+  | _, _ => reject default "missing predicate model or result codec"
+
 public def main (args : List String) : IO Unit := do
-  let size :: paths := args | throw (IO.userError "expected group count and paths")
-  let count := size.toNat!
+  let size :: args := args | throw (IO.userError "expected group count and paths")
+  let paths := if size == "--full" then args.drop 2 else args
   let ss ← paths.mapM fun (p : String) => do return (p, ← IO.FS.readFile p)
   let base :: rest ← IO.ofExcept (parseSources ss) | throw (IO.userError "missing root")
   unless rest.length == 17 do throw (IO.userError "expected all 17 imports")
   for (flag, t) in [("-hol", Surface.Target.hol), ("-isa", .isabelle)] do
-    for row in ← IO.ofExcept (run t base rest count) do IO.println (flag ++ " " ++ row)
-    if count ≥ 4 then IO.ofExcept (reductions t base rest)
+    if size == "--full" then
+      let [table, hints] := args.take 2 | throw (IO.userError "expected tables")
+      let read := fun (path : String) => do
+        IO.ofExcept (Surface.parseFileNamed path (← IO.FS.readFile path))
+      IO.ofExcept (complete t base (← read hints) (← read table) rest)
+      IO.println (flag ++ " 310 264")
+    else
+      let count := size.toNat!
+      for row in ← IO.ofExcept (run t base rest count) do IO.println (flag ++ " " ++ row)
+      if count ≥ 4 then IO.ofExcept (reductions t base rest)

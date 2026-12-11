@@ -18,7 +18,7 @@ public theorem collection_binding {o} (both : d.uniformCollection o) :
   exact ⟨⟨_, ⟨o, both, rfl⟩, c, z, hc, hz⟩, rfl⟩
 
 open Indreln.Source.Adapter (Results)
-private theorem catalogue {D E : TypeModel} (l : Carriers D) (r : Carriers E)
+public theorem catalogue {D E : TypeModel} (l : Carriers D) (r : Carriers E)
     {a : Option (Results D)} {b : Option (Results E)}
     (types : D = E) (codec : HEq a b) (o : Op) (un : o ≠ .mapUnion) (ord : o ≠ .ordered) :
     HEq (l.mathematical .hol a (Standard.partialChoices .hol (Standard.collectionDefaults D)) o)

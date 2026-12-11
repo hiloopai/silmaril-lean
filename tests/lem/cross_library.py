@@ -272,6 +272,25 @@ def verify_scheduled(roots, whole):
         raise SystemExit(f"expected 144 paired ordinary bodies, found {both}")
     print(f"Confirmed final-instance conformance within both selections for all {both} paired ordinary bodies.")
 
+    # These are equations across targets for registered symbols. Do
+    # not infer them from the intra-target preservation counts above.
+    excluded = {("Map", "union"), ("Set_extra", "toOrderedListBy")}
+    dual = {k for k, pair in batch.items() if all(pair[t]["kind"] == "val" for t in ("hol", "isa"))}
+    sizes = {("Machine_word", op) for op in ("wordFromBitlist", "wordFromNumeral", "zeroExtend", "signExtend")}
+    collections = dual - sizes - excluded
+    if not (sizes | excluded) <= dual or len(collections) != 27:
+        raise SystemExit("changed dual specification inventory")
+    for row in [*roots, whole]:
+        installed = {tuple(a["key"]) for a in row["scheduled"]}
+        for group, expected in (("collections", collections), ("sizes", sizes), ("recursions", set(recursive))):
+            found = row["agreement"].get(group) if row.get("agreement") else None
+            wanted = sorted(expected & installed)
+            if found is None or sorted(map(tuple, found)) != wanted:
+                name = "whole" if row is whole else row["sources"][0]
+                raise SystemExit(f"changed {group} agreement for {name}: expected {wanted}, got {found}")
+    print(f"Cross-target agreement for {len(collections)} collection, {len(sizes)} Size and "
+          f"{len(recursive)} recursive symbols. Two nonuniform and three mixed installations excluded.")
+
 
 def claim_site(c):
     return tuple(c["key"]), c["file"], c["line"], c["kind"]
@@ -406,7 +425,9 @@ def replay(work, src, compiled=False, jobs=1, release_widths=False, supplements=
     if supplements:
         verify_references(work, src, jobs, batches, rejected)
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Private.Tests",
-            "+Silmaril.Logic.Lem.CrossTarget.Scheduled.Tests", "+Silmaril.Logic.Lem.CrossTarget.Scheduled.SetTests")
+            "+Silmaril.Logic.Lem.CrossTarget.Scheduled.Tests", "+Silmaril.Logic.Lem.CrossTarget.Scheduled.SetTests",
+            "+Silmaril.Logic.Lem.CrossTarget.Scheduled.IterationTests", "+Silmaril.Logic.Lem.Library.Word.Configuration.Standard",
+            "+Silmaril.Logic.Lem.Library.Word.Agreement.Selected.Thms")
     env = driver_environment(work, coverage=supplements)
     driver = "CrossSupplied.lean" if supplements else "CrossLibrary.lean"
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
