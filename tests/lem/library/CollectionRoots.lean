@@ -6,6 +6,10 @@ import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
 meta import Lean.Util.CollectAxioms
