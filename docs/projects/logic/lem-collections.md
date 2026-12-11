@@ -1217,6 +1217,12 @@ requires a finite element type. Ground comparison and numeral terms
 are candidates. The checker lifts them back under the original
 binders and compares the complete polymorphic sentence.
 For set equality it checks the selected factory and its projections.
+The original [equality directives][equal-printers] can inline the
+structural test into `Set.setEqual`. `Choice.method?` accepts this
+form only after an expansion justified by the saved definitions.
+The [specialized Boolean dictionary][equal-bool] selects equivalence.
+`Laws.boolEquality?` follows the projections and verifies that
+method on every Boolean pair.
 
 [Finite.Choice.prove?][choice-checker] certifies the polymorphic
 `choose_sing` and `choose_in` laws. The first checks the inline
@@ -1229,13 +1235,15 @@ The [kernel examples][finite-tests] check singleton choice on both
 selections and refute strict inclusion of the empty set in itself.
 The latter refutation transfers to the internal HOL4 theory. The
 seven-file mutation replay refutes three altered statements and
-refuses to certify six altered definitions or statements. For
+refuses to certify seven altered definitions or statements. For
 example, redirecting the selected `>` field to `natLess` makes
 `any_1` false. Changing the definition of `null` causes rejection
 of the `choose_in` template without declaring it false.
 
 [finite-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Thms.lean
 [laws-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Laws/Thms.lean
+[equal-printers]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L78
+[equal-bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L275-L278
 [size-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L196-L197
 [choice-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Choice/Thms.lean
 [finite-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Tests.lean

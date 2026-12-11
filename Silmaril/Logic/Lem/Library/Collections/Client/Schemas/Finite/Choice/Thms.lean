@@ -12,6 +12,17 @@ open Core Elaboration Literals Equations
 open Standard.VerifiedTargets.Emitted.Comparison (match?)
 variable {w : World} {L : LogicLib w} {Q : Full w} {k : Codec w} {e : Structural L Q}
 
+/-- The pinned equality printers can inline the structural test. Open
+only saved bodies with runtime agreement and recheck the expansion. -/
+def method? (key : Key) {a : Scheme} (t : Body w.frag a) :
+    Option (Standard.VerifiedTargets.Emitted.Comparison.Match key t) :=
+  match? key t <|> do
+    let _ := w.types
+    let b := Directives.Inline.expand (Recursion.Ranked.savedRules w).templates t
+    let checked ← match? (a := a) key b
+    return ⟨checked.sym, checked.found, fun δ => (checked.agrees δ).trans
+      (Directives.Inline.eval_rules w.runtime δ _ (Recursion.Ranked.saved_agrees w) t _)⟩
+
 theorem equal (eq : Equal L Q e) (δ : TyEnv 1) (D : @Val 1 w.types δ (Ordered.Consumer.dict Var))
     (x y : (δ 0).carrier) : w.runtime _ eq.sym δ D x y = true ↔ x = y :=
   Proofs.equal L Q eq δ D x y
@@ -67,11 +78,11 @@ def rule? (s : Site) : Option (Valid b.world) := do
   if hc : b.files.jobs.any (installs .choose) then
     match s with
     | .sing =>
-      let eq ← match? ["Basic_classes","#inline:="] (equalBody L Q e)
+      let eq ← method? ["Basic_classes","#inline:="] (equalBody L Q e)
       return ⟨_, sing_valid b imports part c hc eq⟩
     | .member =>
       let m ← symbol? b.world .member
-      let f ← match? ["Set","setEqual"] (setBody L Q e)
+      let f ← method? ["Set","setEqual"] (setBody L Q e)
       let g ← match? (← factoryKey? b.world) (factory L Q f)
       let no ← match? ["Set","null"] (nullBody L Q k g)
       if hm : b.files.jobs.any (installs .member) then

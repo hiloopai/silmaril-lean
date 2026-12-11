@@ -69,6 +69,19 @@ def operands? {arity d : Nat} (a : Ty 0) (x : Core.Linked w.frag arity d) :
     head <|> operands? a f <|> operands? a y
   | _ => none
 
+/-- Basic_classes has a specific Eq bool instance with equiv in its
+first field. Reduced imports may use full structural equality. -/
+def boolEquality? (L : LogicLib w) (op : Closed w (Basic.cmpTy .bool)) :
+    Option (PLift (Recursion.Ranked.Equality w op)) :=
+  letI := w.types
+  Recursion.Ranked.equality w on 6 op <|> show Option (PLift (Recursion.Ranked.Equality w op)) from
+    Enumeration.through? (a := Basic.cmpTy .bool) on
+      (P := fun f => ∀ x y : Bool, f x y = true ↔ x = y) (fun u => do
+        let ⟨eq⟩ ← Enumeration.sameValue? u (L.binary .equiv)
+        return ⟨fun x y => by
+          erw [eq]
+          exact (Sugar.eval_binary L Fin.elim0 _ .equiv x y).trans Bool.eq_iff_iff.symm⟩) 4 op
+
 inductive Site where
   | subsetEq | subsetDef | filterEmpty | filterInsert | nullSize | singletonSize
 
@@ -106,7 +119,7 @@ def rule? (s : Site) (q : Sentence b.world.frag) : Option (Valid b.world) := do
   let on : b.world.rules.isSome := by rw [b.files.extension.rules_eq]; rfl
   let Q ← full? b.world Basic.Op.structural.key
   let e ← match? Basic.Op.structural.key (Basic.structural L Q)
-  let f ← match? ["Set","setEqual"] (setBody L Q e)
+  let f ← method? ["Set","setEqual"] (setBody L Q e)
   let g ← match? (← factoryKey? b.world) (factory L Q f)
   match s with
   | .subsetEq =>
@@ -118,7 +131,7 @@ def rule? (s : Site) (q : Sentence b.world.frag) : Option (Valid b.world) := do
     let z ← symbol? b.world .subset
     let m ← symbol? b.world .member
     let (op,_) ← operands? .bool q.body.erase
-    let ⟨law⟩ ← Recursion.Ranked.equality b.world on 6 op
+    let ⟨law⟩ ← boolEquality? on L op
     if hit : b.files.jobs.any (installs .subset) ∧ b.files.jobs.any (installs .member) then
       return ⟨subsetDef L Q z m op, subsetDef_valid p.carriers z (subset_import b imports hit.1)
         m (member_import b imports hit.2) op law⟩

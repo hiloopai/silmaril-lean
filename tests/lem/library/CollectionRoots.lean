@@ -414,6 +414,7 @@ private def conversionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
     ("set.lem", "notMember e s = not (e IN s)", "notMember e s = (e IN s)", ["Set","nin_1"], none),
     ("set.lem", "null s = (s = {})", "null s = (s = s)", ["Set_extra","choose_in"], none),
     ("set.lem", "size (singleton x) = 1", "size (singleton x) = 0", ["Set","null_singleton"], none),
+    ("basic_classes.lem", "let (=) = equiv", "let (=) x y = true", ["Set","isSubsetOf_def"], none),
     ("set.lem", "e IN s1 --> e IN s2", "e IN s2 --> e IN s1", ["Set","isSubsetOf_def"], none),
     ("set.lem", "(if (P e) then insert", "(if not (P e) then insert", ["Set","filter_insert"], none),
     ("set_extra.lem", "choose {x} = x", "choose {x} <> x", ["Set_extra","choose_sing"], none)]
@@ -421,7 +422,7 @@ private def conversionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
     let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
     unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
     run changed (some (.predicate key expected))
-  IO.println "  refuted three changed predicates and rejected six changed statements or definitions"
+  IO.println "  refuted three changed predicates and rejected seven changed statements or definitions"
 
 public def main (args : List String) : IO Unit := do
   let [dir, name, backend] := args
