@@ -178,6 +178,12 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
   | block {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
   | typed {ls Γ δ e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
       Grouping w ns ps ls Γ δ (.typed e t) a
+  | record {ls Γ δ a} {base : Option Surface.Expr} {fs : List (Surface.Path × Surface.Expr)}
+      (ks : Fin fs.length → Ty ps.length) :
+      (∀ e ∈ base, Grouping w ns ps ls Γ δ e.val a) →
+      (∀ i, Pattern.Linker.Keys.Selects ns (fs.get i).1 a (ks i)) →
+      (∀ i, Grouping w ns ps ls Γ δ (fs.get i).2.val (ks i)) →
+      Grouping w ns ps ls Γ δ (.record base fs) a
   | nil {ls Γ δ a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.list []) (.list a)
   | list {ls Γ δ e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
       (∀ i, Grouping w ns ps ls Γ δ (es.get i).val a) → Grouping w ns ps ls Γ δ (.list (e :: es)) (.list a)
@@ -611,6 +617,64 @@ def readArms (w : World) (ns : Namespace) (ps : List String) (s : DoScope ps.len
     return ⟨key, ss, ⟨ne, k.property.1, fun i => (arms i).property⟩, fun i => (results i).down⟩
   else none
 
+/-- Each supplied value must instantiate its own declared selector at
+one common record key. An update keeps the key of the preceding value. -/
+def Supplied (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (base : Option Surface.Expr) (fs : List (Surface.Path × Surface.Expr))
+    (a : Ty ps.length) (ks : Fin fs.length → Ty ps.length) : Prop :=
+  (∀ e ∈ base, Grouping w ns ps ls Γ δ e.val a) ∧
+  ∀ i, Pattern.Linker.Keys.Selects ns (fs.get i).1 a (ks i) ∧
+    Grouping w ns ps ls Γ δ (fs.get i).2.val (ks i)
+
+/-- A field may determine an otherwise ambiguous parameter of the
+record. All selectors and values are checked again at the proposal. -/
+def recordCandidate {n} (ns : Namespace) (fs : List (Surface.Path × Surface.Expr)) (a : Ty n)
+    (child : Surface.ExprNode → Ty n → Option (Ty n)) : Option (TupleShape.Key a) := do
+  let .named c sz ts := a | none
+  let inputs := fs.filterMap fun (p, e) => do
+    let ⟨f, _⟩ ← ns.fieldBinding p
+    let .arr src dst := f.key.val | none
+    let σ ← (arguments ⟨_, TupleShape.lower src⟩ a p.root.span).toOption
+    let value ← child e.val ((TupleShape.lower dst).subst σ.val)
+    if h : c.arity = f.scheme.arity then
+      return fun (i : Fin c.arity) => argumentAt (i.cast h) dst value
+    else none
+  let params ← (gather fun i : Fin c.arity =>
+    ((recover (ts i)).map Subtype.val <|> inputs.findSome? (· i)).elim
+      (reject default "unknown grouping of record parameter") Except.ok).toOption
+  keyAt a (.named c sz (rigidArgs params))
+
+/-- Also used when the record head is clear but a fixed field is
+ambiguous. A clear result alone cannot justify a supplied value. -/
+def readRecord (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (base : Option Surface.Expr) (fs : List (Surface.Path × Surface.Expr))
+    (a : Ty ps.length) (hint : Option (TupleShape.Key a))
+    (child : (t : Surface.ExprNode) → (b : Ty ps.length) → Option (TupleShape.Key b) →
+      Option {x : TupleShape.Key b // Of w ns ps ls Γ δ t x}) :
+    Option {v : TupleShape.Key a × (Fin fs.length → Ty ps.length) //
+      Supplied w ns ps ls Γ δ base fs v.1.val v.2} := do
+  let k ← hint <|> recover a <|> (base.bind fun e => (child e.val a none).map Subtype.val) <|>
+    recordCandidate ns fs a fun t b => (child t b none).map fun x => x.val.val
+  let check := fun (e : Surface.Expr) (key : Ty ps.length) => do
+    let lower := TupleShape.lower key
+    let candidate ← keyAt lower key
+    let x ← child e.val lower (some candidate)
+    if eq : x.val.val = key then
+      some (⟨eq ▸ x.property⟩ : PLift (Grouping w ns ps ls Γ δ e.val key))
+    else none
+  let original ← (show Option (PLift (∀ e ∈ base, Grouping w ns ps ls Γ δ e.val k.val)) from
+    match base with
+    | none => some ⟨by simp⟩
+    | some e => (check e k.val).map fun h => ⟨by simpa using h.down⟩)
+  let xs ← (gather (α := fun i : Fin fs.length =>
+      {b // Pattern.Linker.Keys.Selects ns (fs.get i).1 k.val b ∧
+        Grouping w ns ps ls Γ δ (fs.get i).2.val b}) fun i => do
+    let f := fs.get i
+    let some b := Pattern.Linker.Keys.selector ns f.1 k.val | reject f.1.root.span "unknown field grouping"
+    let some v := check f.2 b.val | reject f.2.span "conflicting field grouping"
+    return ⟨b.val, b.property, v.down⟩).toOption
+  return ⟨(k, fun i => (xs i).val), original.down, fun i => (xs i).property⟩
+
 def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) → Option (TupleShape.Key a) →
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
@@ -627,6 +691,9 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let ⟨k, hk⟩ ← annotation ns ps fuel t a
       let ⟨x, hx⟩ ← recur e.val a (some k)
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
+    | .record base fs => do
+      let v ← readRecord w ns ps ls Γ δ base fs a hint recur
+      return ⟨v.val.1, .record v.val.2 v.property.1 (fun i => (v.property.2 i).1) (fun i => (v.property.2 i).2)⟩
     | .vector [] => do
       let (b, _) ← vectorParts (← hint).val
       if valid : TupleShape.Valid b then pack a _ (Grouping.emptyVector valid) else none

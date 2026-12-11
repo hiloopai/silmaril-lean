@@ -29,11 +29,20 @@ def Runtime.expression {P : Prepared} {w : World} (C : Runtime P w) : Expression
       | .app fn x => C.application Γ go fn x hint
       | _ => none
 
+/-- Keep both the expected record key and the scope of each supplied
+field. All other nodes continue through ordinary dispatch. -/
+def Runtime.recordHook {P : Prepared} {w : World} (C : Runtime P w) : GroupExpressionHook w
+  | ns, ps, go, ls, Γ, δ, ⟨span, .record base fs⟩, hint, group =>
+    let recur : Recur w ns ps := fun xs ctx e ty => go xs ctx (δ.forward (ls := ls) xs ctx) e ty none
+    some (C.recordExpr recur Γ span base fs hint δ group)
+  | _, _, _, _, _, _, _, _, _ => none
+
 /-- Use with Adapter.combine or supply an inclusion from the shared policy. -/
 def Prepared.adapter (P : Prepared) (t : Surface.Target) : Elaboration.Adapter (P.rules t) P.types :=
   fun r i => {
     plan := P.plan
     install w hr hd s d p _ := P.install r i.rules.2.2.1 w hr hd s d p
+    expressionGroup _ hr hd := Runtime.recordHook ⟨t, r, hr, hd, hd.symm ▸ i⟩
     expression _ hr hd := Runtime.expression ⟨t, r, hr, hd, hd.symm ▸ i⟩ }
 
 /-- Convenience entry point for this component alone. Combined clients prepare

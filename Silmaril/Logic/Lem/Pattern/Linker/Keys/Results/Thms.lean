@@ -24,6 +24,13 @@ theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.P
       ∃ τ : Fin s.arity → Ty ps.length, (∀ i, TupleShape.Valid (τ i)) ∧ k = g.val.subst τ :=
   Proofs.imported_iff f found stored free path amb
 
+/-- A grouped record uses one record type for its update base and
+every supplied selector and value, irrespective of source order. -/
+theorem record_iff {base fs} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.record base fs) k ↔
+      ∃ ks, Shape.Supplied w ns ps ls Γ δ base fs k ks :=
+  Proofs.record_iff amb
+
 /-- All rows produce one source type. Each sees only its own projections
 and the outer locals. This applies even to a shadowed or unreachable arm. -/
 theorem match_iff (amb : ¬ TupleShape.clear k) :
