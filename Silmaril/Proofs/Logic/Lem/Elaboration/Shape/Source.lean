@@ -118,7 +118,7 @@ theorem global_key {p : Surface.Path}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
     Grouping w ns ps ls Γ δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
-        Shape.originalScheme ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ := by
+        Shape.sourceScheme w ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ := by
   constructor
   · intro h
     cases h with
@@ -132,7 +132,7 @@ theorem global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
     (h : Of w ns ps ls Γ δ (.ident p) x) :
     ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
-      originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
+      sourceScheme w ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) := by
   have unknown : ¬ TupleShape.clear x.val := by
     intro hc

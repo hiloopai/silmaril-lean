@@ -52,7 +52,7 @@ structure Equation (w u : World) (k : Key) (ns : Namespace) (spec : Option Signa
   lowers : Lowers w ns sig.params [] Fin.elim0 e.val sig.result b
   agrees : SignatureOK w ns e.val spec sig b
   fresh : w.lookup k = none ∧ w.familyAt k = none
-  next : ∀ a : Body w.frag sig.scheme, a.erase = b → w.extend k sig.scheme a = u
+  next : ∀ a : Body w.frag sig.scheme, a.erase = b → w.extend k sig.scheme a (Shape.exportKey w ns spec e sig) = u
 
 /-- The exact declaration policy, including lowered premises if the rule
 uses them. Its extension is data because it selects the map on symbols. -/

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Defs
 public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
+import Silmaril.Logic.Lem.Resolution.Thms
 
 /-! # Grouping of original pattern results -/
 
@@ -10,6 +11,28 @@ namespace Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs
 open Core Elaboration
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
+
+theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.Path}
+    {s : Scheme} {c : w.frag.Const s} {g : Shape.Scheme s}
+    (found : w.lookup name = some ⟨s, c⟩) (stored : w.inferred.lookup name = some ⟨s, g⟩)
+    (free : ls.finIdxOf? p.root.val = none) (path : ns.Resolves (components p) name)
+    (amb : ¬TupleShape.clear k) :
+    Shape.Grouping v ns ps ls Γ δ (.ident p) k ↔
+      ∃ τ : Fin s.arity → Ty ps.length, (∀ i, TupleShape.Valid (τ i)) ∧ k = g.val.subst τ := by
+  have kept := (f.inferred_lookup found).trans stored
+  have key : Shape.sourceScheme v ns name s = some g :=
+    (Shape.sourceScheme_inferred kept ns s g).mpr rfl
+  have lookup := f.lookup found
+  change v.lookup name = some ⟨s, f.hom s c⟩ at lookup
+  rw [Shape.Grouping.global_iff free amb]
+  constructor
+  · rintro ⟨id, entry, x, σ, hp, he, hx, valid, eq⟩
+    cases path.unique hp
+    cases Option.some.inj (lookup.symm.trans he)
+    cases Option.some.inj (key.symm.trans hx)
+    exact ⟨σ, valid, eq⟩
+  · rintro ⟨τ, valid, eq⟩
+    exact ⟨name, _, g, τ, path, lookup, key, valid, eq⟩
 
 theorem match_iff (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls Γ δ (.cases (some src) rows) k ↔ ∃ a ss,

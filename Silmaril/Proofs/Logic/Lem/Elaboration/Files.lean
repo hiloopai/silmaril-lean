@@ -12,8 +12,8 @@ variable {w v z : World} {k : Key} {ns : Namespace} {spec : Option Signature} {e
 
 theorem defines_add (sig : Signature) (body : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
     (agree : Admitted w ns e.val spec sig body.term) (fresh : w.lookup k = none)
-    (tail : Extension (w.extend k sig.scheme body.term) v) : Defines v k ns spec e := by
-  let f := (Extension.add w k sig.scheme body.term fresh).comp tail
+    {group : Option (Shape.Scheme sig.scheme)} (tail : Extension (w.extend k sig.scheme body.term group) v) : Defines v k ns spec e := by
+  let f := (Extension.add w k sig.scheme body.term fresh group).comp tail
   let sym : (w.extend k sig.scheme body.term).frag.Const sig.scheme := .inr .fresh
   refine ⟨sig, w, body.term, f, tail.hom _ sym, agree, fresh, body.lowers, ?_, ?_, ?_, ?_⟩
   · rw [Term.erase_map]
@@ -49,12 +49,53 @@ theorem definitions (files : Files target reg w fs out v) (h : Job.definition k 
     · exact code_defines a.code rest.extension h
     · exact ih h
 
+private theorem inferred_add (sig : Signature) (body : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
+    (agree : Admitted w ns e.val none sig body.term) (fresh : w.lookup k = none)
+    (g : Option {x : Shape.Scheme sig.scheme // Shape.Of w ns sig.params [] Fin.elim0 (.empty _) e.val x})
+    (tail : Extension (w.extend k sig.scheme body.term (g.map Subtype.val)) v) (hw : w.inferredBound)
+    {b : Shape.Binding} (stored : v.inferred.lookup k = some b) : Shape.InferredOrigin v k ns e b := by
+  have atKey : (w.extend k sig.scheme body.term (g.map Subtype.val)).lookup k =
+      some ⟨sig.scheme, .inr .fresh⟩ := by simp [World.extend]
+  rw [inferred_lookup tail atKey] at stored
+  cases g with
+  | none =>
+    obtain ⟨c, hc⟩ := hw k b stored
+    rw [fresh] at hc
+    cases hc
+  | some x =>
+    simp [World.extend] at stored
+    exact ⟨w, sig, body.term, x.val, tail, fresh, stored.symm, agree, body.lowers,
+      x.property, lookup tail k _ atKey⟩
+
+private theorem inferred_code {jobs : List Job} (code : Code w jobs v) (tail : Extension v z)
+    (hw : w.inferredBound) (h : Job.definition k ns none e ∈ jobs)
+    {b : Shape.Binding} (stored : z.inferred.lookup k = some b) : Shape.InferredOrigin z k ns e b := by
+  induction code with
+  | done => cases h
+  | claim _ _ ih => exact ih tail hw ((List.mem_cons.mp h).resolve_left (by simp))
+  | install i _ _ ih => exact ih tail (inferred_bound i.extension hw) ((List.mem_cons.mp h).resolve_left (by simp))
+  | defn sig t ok fresh rest ih =>
+    rcases List.mem_cons.mp h with eq | mem
+    · cases eq
+      exact inferred_add sig t ok fresh.1 (Shape.inferExport _ _ _ _ _) (rest.extension.comp tail) hw stored
+    · exact ih tail (inferred_bound (.add _ _ sig.scheme t.term fresh.1 _) hw) mem
+
+theorem inferred_files (files : Files target reg w fs out v) (hw : w.inferredBound)
+    (job : Job.definition k ns none e ∈ files.jobs) {b : Shape.Binding}
+    (stored : v.inferred.lookup k = some b) : Shape.InferredOrigin v k ns e b := by
+  induction files with
+  | nil => cases job
+  | cons a rest ih =>
+    rcases List.mem_append.mp job with h | h
+    · exact inferred_code a.code rest.extension hw h stored
+    · exact ih (inferred_bound a.code.extension hw) h stored
+
 private theorem code_valid {jobs} (code : Code w jobs v) (ok : w.validFamilies) :
     v.validFamilies := by
   induction code with
   | done => exact ok
   | claim _ _ ih => exact ih ok
-  | defn _ _ _ fresh _ ih => exact ih (extend_valid _ _ ok fresh.2)
+  | defn sig t _ fresh _ ih => exact ih (extend_valid sig.scheme t.term ok fresh.2)
   | install i supplied _ ih =>
     have families := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp supplied).1).2
     exact ih (Bool.and_eq_true_iff.mp families).1

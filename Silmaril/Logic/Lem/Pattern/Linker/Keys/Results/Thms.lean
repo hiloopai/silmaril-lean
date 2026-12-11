@@ -12,6 +12,18 @@ open Core Elaboration
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
 
+/-- After any number of later files, every unshadowed spelling that
+resolves to this identity has exactly the grouped instances of the
+original export. Plain Core equality cannot move a tuple boundary. -/
+theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.Path}
+    {s : Scheme} {c : w.frag.Const s} {g : Shape.Scheme s}
+    (found : w.lookup name = some ⟨s, c⟩) (stored : w.inferred.lookup name = some ⟨s, g⟩)
+    (free : ls.finIdxOf? p.root.val = none) (path : ns.Resolves (components p) name)
+    (amb : ¬TupleShape.clear k) :
+    Shape.Grouping v ns ps ls Γ δ (.ident p) k ↔
+      ∃ τ : Fin s.arity → Ty ps.length, (∀ i, TupleShape.Valid (τ i)) ∧ k = g.val.subst τ :=
+  Proofs.imported_iff f found stored free path amb
+
 /-- All rows produce one source type. Each sees only its own projections
 and the outer locals. This applies even to a shadowed or unreachable arm. -/
 theorem match_iff (amb : ¬ TupleShape.clear k) :

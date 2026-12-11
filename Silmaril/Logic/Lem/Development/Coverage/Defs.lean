@@ -20,7 +20,7 @@ def canExtend (P : InstallPolicy) {u v : World} (e : Extension u v)
     (Q : Predicate (Interpretation v.frag)) : Predicate (Interpretation u.frag) :=
   match e with
   | .id .. | .note .. | .replace .. => Q
-  | .add _ _ _ t _ => Directives.Inline.extend (Elaboration.define t) ⁻¹' Q
+  | .add _ _ _ t .. => Directives.Inline.extend (Elaboration.define t) ⁻¹' Q
   | .install _ p _ => {M | ∃ a, join M a ∈ (P p).admitted ∧ join M a ∈ Q}
   | .comp a b => canExtend P a (canExtend P b Q)
 

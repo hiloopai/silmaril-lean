@@ -76,7 +76,7 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
       let g ← generalizeResolved e.span u
       -- Keep the principal Core witness. The additional pass can only
       -- reject a use which fails at that rigid scheme in the source scope.
-      if groupedGlobal u.val || needsListKeys e.val then
+      if groupedGlobal u.val || needsCompoundKeys e.val then
         let _ ← checkBodyGroup fuel w hook ns g.sig e
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
@@ -372,7 +372,10 @@ def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     | none =>
       let checked := checkDefinitionKeys (some k) fuel w (hooks.runGroup w rfl rfl) (hooks.propose w rfl rfl) ns e spec
       checked.bind fun d => do
-        let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
+        let group := Shape.exportKey w ns spec e d.sig
+        if spec.isNone && !TupleShape.clear d.sig.result && group.isNone then
+          reject e.span "unknown tuple grouping for inferred definition"
+        let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term group) hooks jobs
         return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
   | .claim _ ns kind e :: jobs =>
     (checkClaimKeys fuel w (hooks.runGroup w rfl rfl) ns kind e).bind fun t => do
