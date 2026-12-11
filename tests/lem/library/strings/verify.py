@@ -166,8 +166,8 @@ def main():
     parser.add_argument("lem", type=Path, help="pinned Lem tree with bin/lem built for prover tests")
     parser.add_argument("target", choices=("standard", "isa", "hol"))
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
-    parser.add_argument("--full-list", action="store_true",
-                        help="Standard only. Keep Num, List, List_extra and Sorting with guarded unfoldr.")
+    parser.add_argument("--full-list", "--full-imports", action="store_true",
+                        help="Standard only. Keep every display import with guarded unfoldr and an explicit HOL4 ARB.")
     args = parser.parse_args()
     if args.full_list and args.target != "standard":
         parser.error("--full-list requires the standard selection")

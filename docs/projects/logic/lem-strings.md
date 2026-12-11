@@ -467,7 +467,7 @@ make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Recursion.Ranked.Tests \
 +Silmaril.Logic.Lem.Standard.Tests"
 python3 -B tests/lem/library/strings/verify.py /path/to/lem standard
-python3 -B tests/lem/library/strings/verify.py /path/to/lem standard --full-list
+python3 -B tests/lem/library/strings/verify.py /path/to/lem standard --full-imports
 ```
 
 The [regressions][tests] continue a linked source chain and check
@@ -517,24 +517,42 @@ The native runner compares both signatures with Lem's `-print_env`.
 The [class guide][classes] explains why the inferred order differs
 from the explicit order at `Relation.transitiveClosure`.
 
-With `--full-list`, Num, List, List_extra and Sorting are intact.
-This gives String, String_extra and Show their complete original
-imports. The ordinary mathematical profile rejects the unguarded
-[`List_extra.unfoldr`][unfoldr] equation, which has no finite-list
-solution for a producer that repeats its state forever. This mode
-adds the [opt-in checked rule][unfoldadapter] to the Standard plan,
-using the [trace semantics][unfolddomain] and the empty list off
-the termination domain. The driver stores the certified table
-without evaluating it.
+Both modes link a separate, explicitly typed client. Its selector
+takes two Booleans and the two possible set displays. The inputs
+come from the real transitivity, pruning and membership operations.
+The client uses `stringFromSet` but never calls `stringFromRelation`.
+The [equation checker][migrationequation] compares its elaborated
+body with the saved body of `stringFromRelation`. Success gives
+agreement for all type assignments and arguments and under arbitrary
+type substitution in both induced target models. Changing the second
+membership test to use the original relation still typechecks and
+fails this comparison. The native triangle below shows why the
+change matters. This is a replay of a proof-producing check. The
+imported operations retain their own semantics and printer obligations.
 
-The larger mode passes all of Transform except [line 213][find]
-and requires the 14 Set, 7 Pmap and 21 remaining List aliases.
-Its import facade also re-exports the selected Map_extra and
-Set_helpers declarations and Sorting. The Set, Set_helpers,
-Set_extra, Map, Map_extra and Relation dependencies used by
-these tests remain sliced. Coverage of a binding here means that
-it linked at its canonical name. The prover runs below separately
-check selected equations.
+With `--full-imports` (also spelled `--full-list`), **every file
+imported by String, String_extra, Show and Show_extra is intact**.
+The driver also keeps Map and Map_extra for the migration clients.
+The larger run uses two explicit parameters.
+
+- The ordinary mathematical profile rejects the unguarded
+  [`List_extra.unfoldr`][unfoldr] equation. It has no finite-list
+  solution for a producer that repeats its state forever. The
+  [opt-in rule][unfoldadapter] uses [finite traces][unfolddomain]
+  and the empty list outside the termination domain.
+- HOL4 prints [`Set_extra.toOrderedListBy`][arbsite] as `ARB` at a
+  function type. The [ordered-list adapter][arb] takes the function
+  as a parameter. As in the migration replay, it is instantiated
+  with a constant empty list. This gives no sorting guarantee.
+  Show_extra uses `toList`, a separate operation.
+
+Neither parameter is evaluated. Both modes check the complete list
+of unavailable Transform signatures. The larger mode keeps the
+migration file except [line 213][find] and requires 14 Set, 7 Pmap
+and 21 remaining List aliases. Its Pervasives_extra facade still
+re-exports only the modules needed by these clients. The separate
+[migration checker][migrations] tests the one-name repair and
+can request all 28 dependencies.
 
 The mathematical link checks the names, order and both byte offsets
 of all 28 String and 14 String_extra assertion expressions. It checks
@@ -760,3 +778,6 @@ dictionaries or implementation of the other migration aliases.
 [maybedisplay]: ../../../Silmaril/Logic/Lem/Library/Strings/MaybeDisplay/Defs.lean
 [maybelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/MaybeDisplay/Thms.lean
 [maybeview]: ../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Thms.lean
+[arbsite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L106-L113
+[arb]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Thms.lean
+[migrationequation]: ../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Thms.lean

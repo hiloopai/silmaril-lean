@@ -1,10 +1,10 @@
 """Run the five complete import closures and positive tests on unmodified source slices."""
 
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
@@ -159,7 +159,11 @@ def verify(lib, dest, full_list=False):
     cases = dest / "cases.json"
     cases.write_text(json.dumps([(n, (ss, names)) for n, ss, names, _ in rows]))
     subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",
-                    "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter"], check=True)
+                    "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
+                    "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs",
+                    "+Silmaril.Logic.Lem.Library.Transform.Specifications.Defs",
+                    "+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Link",
+                    "+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Thms"], check=True)
     log = subprocess.check_output(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                                    "--run", HERE / "Standard.lean", cases], text=True)
     for row, result in zip(rows, map(json.loads, log.splitlines()), strict=True):
@@ -191,13 +195,11 @@ def verify(lib, dest, full_list=False):
     # for predicate quantification or the collection operations.
     client = dest / "migration.json"
     client.write_text(json.dumps(migration(lib, collections=True, full_list=full_list)))
-    run = ["lake", "env", "lean", "-DwarningAsError=true"]
-    search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
-    env = dict(os.environ, LEAN_PATH=search)
-    for src in [Path("tests/lem/library/numbers/Logical.lean"), Path("tests/lem/standard/Logical.lean")]:
-        out = (dest / src).with_suffix(".olean")
-        out.parent.mkdir(parents=True)
-        subprocess.run([*run, "-o", out, src], env=env, check=True)
+    sys.path.insert(0, str(HERE.parents[1]))
+    from coverage import compiled_libraries, driver_environment
+
+    env = driver_environment(dest)
+    libs = compiled_libraries() if full_list else []
     mode = ["--full-list"] if full_list else []
-    subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", *mode, lib, client],
-                   env=env, check=True)
+    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
+                    *libs, "--run", HERE / "Logical.lean", *mode, lib, client], env=env, check=True)

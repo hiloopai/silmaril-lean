@@ -1,6 +1,14 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Library.Transform.Specifications.Defs
+meta import Silmaril.Logic.Lem.Library.Transform.Specifications.Defs
+import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Link
+meta import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Link
+import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Thms
+meta import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Defs
+import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
+meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
 import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
 meta import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
 import tests.lem.standard.Logical
@@ -8,7 +16,7 @@ meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 
-/-! # Check the four complete string and display files with selected imports -/
+/-! # Check the four complete string and display files in both selections -/
 
 open Silmaril.Logic.Lem Elaboration
 
@@ -38,21 +46,13 @@ private def ranges : List (String × List (Nat × Nat)) :=
    ("relation", [(1, 38), (73, 74), (228, 233), (281, 284), (420, 424), (620, 630), (689, 695)]),
    ("show_extra", [])]
 
-private def read (dir : System.FilePath) (fullList := false) : IO (List Surface.File) :=
-  let imports := if fullList then ranges ++ [("map_extra", [(1, 24)])] else ranges
+private def read (dir : System.FilePath) (fullImports := false) : IO (List Surface.File) :=
+  let imports := if fullImports then ranges ++ [("map_extra", [])] else ranges
   imports.mapM fun (name, spans) => do
     let file := name ++ ".lem"
     let text ← IO.FS.readFile (dir / file)
     let f ← IO.ofExcept ((Surface.parseFileNamed file text).mapError toString)
-    -- Complete imports of String, String_extra and Show.
-    let spans := if fullList then match name with
-      | "list" | "list_extra" | "num" | "sorting" => []
-      | "set_helpers" => spans ++ [(34, 40)]
-      | "set" => spans ++ [(48, 75), (86, 92), (97, 103), (150, 154), (332, 337),
-                            (596, 604), (616, 627), (657, 661)]
-      | "map" => spans ++ [(71, 78), (163, 170), (181, 184), (214, 216), (259, 269)]
-      | _ => spans
-    else spans
+    if fullImports then return f
     let select := fun (d : Surface.Decl) => spans.isEmpty ||
       spans.any (fun (lo, hi) => lo ≤ d.span.start.line && d.span.start.line ≤ hi)
     return { f with decls := f.decls.filter select }
@@ -111,7 +111,7 @@ private def formatters {t r fs} (p : Standard.Prepared t) (part : Component p.ru
       reject default s!"incorrect inferred or lowered signature for {key}"
 
 private def checked {t r fs} (p : Standard.Prepared t) (part : Component p.rules r p.types)
-    (d : DevelopmentWith r p.types fs) (fullList : Bool) : Check Unit := do
+    (d : DevelopmentWith r p.types fs) (fullImports : Bool) : Check Unit := do
   unless d.separated do reject default "overlapping registry"
   for (owner, count) in [("String", 28), ("String_extra", 14)] do
     let some f := fs.find? (fun f => moduleName f == some owner) | reject default s!"missing {owner}"
@@ -151,7 +151,10 @@ private def checked {t r fs} (p : Standard.Prepared t) (part : Component p.rules
     unless (d.world.lookup ["Collections_client", name]).isSome do
       reject default s!"missing collection client {name}"
 
-  if fullList then
+  let absent := d.exports.unavailable.filter fun x => x.1.head? == some "Transform"
+  unless decide (absent.Perm Library.Transform.Specifications.signatures) do
+    reject default "changed unavailable Transform declarations"
+  if fullImports then
     let aliases := [
       ("Set", ["add", "for_all", "exist", "cardinal", "from_list", "is_empty", "image",
                "set_sigma", "equal", "finite", "fold", "choose", "to_list", "lfp"]),
@@ -175,31 +178,79 @@ private def atSeed (old : List TypeCtor) (D : TypeModel) (δ : TyEnv 2)
     (x : Recursion.Unfold.State δ) : List (Recursion.Unfold.Item δ) :=
   Unfoldr.table (fun _ _ _ _ => []) old D δ f x
 
+-- A separate client factors the printing decision into two tests and two strings.
+-- It uses the set formatter from Show_extra but does not use its relation formatter.
+private def rendered := "open import Basic_classes String Set Relation Show_extra
+val selectDisplay : bool -> bool -> string -> string -> string
+let inline selectDisplay trans contained full shorter =
+  if trans then (if contained then full else \"trancl of \" ^ shorter) else full
+
+val edges : forall 'a. Eq 'a, SetType 'a => ('a * 'a -> string) -> set ('a * 'a) -> string
+let edges f r =
+  let small = Relation.withoutTransitiveEdges r in
+  selectDisplay (Relation.isTransitive r) (forall (e IN r). e IN small)
+    (Show_extra.stringFromSet f r) (Show_extra.stringFromSet f small)"
+
+open Directives.Refactoring in
+private def relation {r D fs} (h : Hooks (some r) D) (d : DevelopmentWith r D fs) : Check Unit := do
+  let some rhs := d.world.bodyAt ["Show_extra", "stringFromRelation"] |
+    reject default "missing stored relation formatter"
+  let wrong := rendered.replace "e IN small" "e IN r"
+  let gs ← parseSources [("rendered.lem", rendered), ("tautology.lem", wrong)]
+  return ← (Imports.suffix h d gs).bind fun b => do
+    let e := b.val.files.extension
+    let some eq := Imports.equation? (s := rhs.scheme) e ["Rendered", "edges"] rhs.term |
+      reject default "unable to prove the factored relation display"
+    have _ := eq.original.trans (funext rhs.agrees).symm
+    have _ := fun (n : Nat) (τ : Fin rhs.scheme.arity → Core.Ty n) => eq.targets τ
+    -- The changed membership test is well typed but must fail the equation check.
+    let key := ["Tautology", "edges"]
+    unless decide ((b.val.world.lookup key).map Sigma.fst = some rhs.scheme) do
+      reject default "the negative example changed type"
+    if (Imports.equation? (s := rhs.scheme) e key rhs.term).isSome then
+      reject default "accepted testing membership in the input instead of the pruned relation"
+
 open Library.Lists in
-private def check (t : Surface.Target) (fs : List Surface.File) (fullList : Bool) : Check Unit :=
-  if fullList then
-    (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
-      let supply : Unfoldr.Supply (fun _ _ _ _ => []) := ⟨atSeed, rfl⟩
-      let a := (Unfoldr.adapterWith supply t p.groups).combine p.adapter rfl
-      (linkFilesWith _ p.types a.hooks fs).bind fun d => do
-        unless (d.world.lookup Unfoldr.key).isSome do reject default "missing guarded unfoldr"
-        checked p (Component.right (a := Unfoldr.rules t) (b := p.rules) rfl) d true
-  else (link t fs).bind fun ⟨p, d⟩ => checked p (.refl _) d false
+private def guarded {fs : List Surface.File} {t r} (p : Standard.Prepared t) (base : Adapter r p.types)
+    (part : Component p.rules r p.types) (hr : (Unfoldr.rules t).target = r.target) : Check Unit :=
+  let supply : Unfoldr.Supply (fun _ _ _ _ => []) := ⟨atSeed, rfl⟩
+  let a := (Unfoldr.adapterWith supply t p.groups).combine base hr
+  (linkFilesWith _ p.types a.hooks fs).bind fun d => do
+    unless (d.world.lookup Unfoldr.key).isSome do reject default "missing guarded unfoldr"
+    relation a.hooks d
+    checked p (part.trans (Component.right hr)) d true
+
+open Library.Collections in
+private def check (t : Surface.Target) (fs : List Surface.File) (fullImports : Bool) : Check Unit :=
+  if fullImports then
+    let prepare := fun u => Standard.prepare u fs (profile := Tests.Standard.mathematical u)
+    -- HOL4 prints ARB at the *function* type of toOrderedListBy.
+    -- Use the same explicit parameter as tests/lem/directives/Transform.lean.
+    -- Neither this parameter nor any collection assertion is evaluated.
+    if t == .hol then (prepare .hol).bind fun p =>
+      let arb : Ordered.Arbitrary := fun _ _ _ => []
+      guarded (fs := fs) p (Ordered.adapter p arb)
+        (Component.right (a := rules (Ordered.supply p arb) .hol) (b := p.rules) rfl) rfl
+    else (prepare t).bind fun p => guarded (fs := fs) p p.adapter (.refl _) rfl
+  else (link t fs).bind fun ⟨p, d⟩ => do
+    relation p.adapter.hooks d
+    checked p (.refl _) d false
 
 public def main (args : List String) : IO Unit := do
-  let fullList := args.head? == some "--full-list"
-  let [dir, path] := (if fullList then args.drop 1 else args) |
+  let fullImports := args.head? == some "--full-list"
+  let [dir, path] := (if fullImports then args.drop 1 else args) |
     throw (IO.userError "expected Lem library and migration input JSON")
   let json ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile path))
   let ss : Sources ← IO.ofExcept (Lean.fromJson? json)
   let client ← IO.ofExcept ((parseSources ss).mapError toString)
   let probe ← IO.ofExcept ((Surface.parseFileNamed "display.lem" display).mapError toString)
-  let fs ← read dir fullList
+  let fs ← read dir fullImports
   let runs := [Surface.Target.hol, .isabelle].map fun t =>
-    (t, Task.spawn fun _ => check t (fs ++ client ++ [probe]) fullList)
+    (t, Task.spawn fun _ => check t (fs ++ client ++ [probe]) fullImports)
   for (t, run) in runs do
     IO.ofExcept (run.get.mapError toString)
-    let scope := if fullList then "complete imports with guarded unfoldr" else "sliced imports"
+    let scope := if fullImports then "complete imports with guarded unfoldr" else "sliced imports"
     IO.println s!"{repr t} elaborated 28 String and 14 String_extra assertions with Show and {scope}"
     IO.println s!"{repr t} linked complete Show_extra, both formatter signatures and the collection migration client"
-    if fullList then IO.println s!"{repr t} linked 14 Set, 7 Pmap and 21 List aliases in Transform without List.find"
+    IO.println s!"{repr t} checked the relation display equation and rejected the tautological inclusion test"
+    if fullImports then IO.println s!"{repr t} linked 14 Set, 7 Pmap and 21 List aliases in Transform without List.find"
