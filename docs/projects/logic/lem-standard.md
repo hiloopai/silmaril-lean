@@ -344,6 +344,42 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.
+- Use the same checkpoint to inspect original source jobs without
+  running any example or generated client.
+
+  ```sh
+  python3 -B tests/lem/checkpoint.py --examples --supplements --whole-examples --native --out /tmp/readings.json
+  ```
+
+  The [Whole audit](../../../tests/lem/examples/Readings.lean) uses
+  each closure's actual hooks. It extends the library bundle with
+  PPC relation readings and checked nominal equations for OCaml Light.
+  Cmm keeps the target-specific traversal and parameter patterns.
+  OCaml Light installs witnesses in their written order, with checked
+  binder proposals from the pin. PPC keeps guarded library operations,
+  partial patterns, search and type-only signatures. It never recovers
+  operations unavailable on HOL4. `--native` compiles the checker.
+  The reference selections are HOL4 and Isabelle/HOL.
+
+  Each `whole.root` row identifies one issued job, its source
+  declaration, position, form, number of outer operands and reader
+  result. A group counts once. `rhs` lists the outer value forms
+  in clause order. A decline does not by itself diagnose an inner
+  expression. The checkpoint compares the complete projected syntax
+  to the pinned parser, checks the jobs against the active declarations
+  and lists selected module actions and signatures without jobs in
+  `noJob`. An incomplete link reports its diagnostic and has no rows.
+
+  `exampleReadings` separates upstream checking from successful linking.
+  Only issued jobs of checked roots count towards `positiveRootForms`.
+  Generated output is a separate upstream observation. For each target
+  and imported path, identical lists of job kinds, source offsets and
+  matches share one entry with all the roots that used it. A different
+  contextual result gets its own entry. Imported rows do not increase
+  root totals. A match means the reader justified the original job
+  under the indicated policy. A claim match covers its matrix and
+  says nothing about its truth. `allMatched` requires every job of
+  the entire closure, including imports.
 - The [example checkpoint](../../../tests/lem/checkpoint.py) accepts a
   separate, optional policy for the twelve complete pinned example roots.
   Run it from the repository root with the [compiler prerequisites](../../../tests/lem/check.py).
