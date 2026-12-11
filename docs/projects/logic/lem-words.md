@@ -51,13 +51,38 @@ Executable checks observe five true assertions and one intentionally
 false assertion. The kernel certificate leaves their truth values open.
 The fixture does not cover the complete import closure.
 
+`right_shifts_eq_iff` proves a property of both right shifts in the
+reconstructed world. On every pair of 32-bit words, the functions
+looked up as `BitwiseCompatibility.asr` and `BitwiseCompatibility.lsr`
+return the same result exactly when the unsigned count is zero or the
+input's sign bit is clear. For a positive count and a set sign bit,
+bit 31 distinguishes the results even for counts of 32 or more.
+
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.SizeTests \
   +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs \
+  +Silmaril.Logic.Lem.Library.Word.Laws \
   +Silmaril.Logic.Lem.Reconstruction.Meaning.Thms \
   +Silmaril.Logic.Lem.Shallow.Batch +Silmaril.Logic.Lem.Shallow.Replay
 lake env lean -DwarningAsError=true tests/lem/examples/Compatibility.lean
 ```
+
+The optional [reference replay](../../../tests/lem/ppc.py) needs Git,
+Make, OCaml, ocamlbuild, findlib and Zarith. Run
+`python3 -B tests/lem/ppc.py` from the root, optionally passing a local
+Lem Git repository. It reads both clients and their named observations
+from the Lean test. It checks the two originals and the selected lines
+of MachineDefUtils and MachineDefValue against the pinned bytes.
+
+With complete upstream dependencies, the Isabelle printer emits both
+clients. The HOL4 printer rejects the shift client at `lsl` and the
+[allocator client](lem-patterns.md#unit-and-destructuring-lets) at
+`lxor` in MachineDefValue. With **only** MachineDefValue reduced to
+the allocator slice, HOL4 emits the three named assertions and
+compiled OCaml agrees with both Lean selections on their outcomes.
+The last one is deliberately false. The replay checks the resulting
+exit status and all three names and values. It does not run either
+prover or compare the partial functions elsewhere in the imports.
 
 ## Carriers
 
