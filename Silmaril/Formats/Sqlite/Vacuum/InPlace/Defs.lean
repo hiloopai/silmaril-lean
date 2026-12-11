@@ -10,6 +10,36 @@ interpretation must describe the actual DDL. A plan authorizes no file I/O.
 A publisher would still need an exclusive transaction on exactly these source
 bytes, a durable rollback protocol, and connection/cache invalidation. -/
 @[expose] public section
+namespace Silmaril.Formats.Sqlite.Vacuum
+
+/-- Common image obligations. Each consumer fixes the size and counter
+policy and must independently check both images and the request. -/
+def ImageTransition (before after : Supported) (size counter : Nat) : Prop :=
+  after.observation = before.observation ∧
+  after.image.header.pageSize = size ∧
+  after.image.header.reserved = before.image.header.reserved ∧
+  after.image.header.schemaCookie = (before.image.header.schemaCookie + 1) % 2^32 ∧
+  after.image.header.changeCounter = counter ∧
+  after.image.header.versionValidFor = after.image.header.changeCounter ∧
+  after.image.header.freelistCount = 0
+
+instance (before after : Supported) (size counter : Nat) :
+    Decidable (ImageTransition before after size counter) := by
+  unfold ImageTransition
+  infer_instance
+
+/-- Set the counter pair and optionally the writer version in a framed
+image. The caller must replay the resulting bytes. -/
+def stampHeader (counter : Nat) (version? : Option Nat) (bytes : Bytes) : Bytes :=
+  let header := (bytes.data.extract 0 100).data.toList
+  let header := writeAt 24 4 counter (writeAt 92 4 counter header)
+  let header := match version? with
+    | none => header
+    | some version => writeAt 96 4 version header
+  ⟨(Bytes.ofList header).data ++ bytes.data.extract 100 bytes.length⟩
+
+end Silmaril.Formats.Sqlite.Vacuum
+
 namespace Silmaril.Formats.Sqlite.Vacuum.InPlace
 
 open Silmaril.Formats
@@ -21,16 +51,9 @@ inductive Failure where
   | rebuild (reason : Error)
   deriving Repr
 
-/-- Common obligations at a resolved output size. The caller must
-independently validate the request and both images. -/
+/-- Advance the source counter only for an in-place rebuild. -/
 def TransitionAt (before after : Supported) (size : Nat) : Prop :=
-  after.observation = before.observation ∧
-  after.image.header.pageSize = size ∧
-  after.image.header.reserved = before.image.header.reserved ∧
-  after.image.header.schemaCookie = (before.image.header.schemaCookie + 1) % 2^32 ∧
-  after.image.header.changeCounter = (before.image.header.changeCounter + 1) % 2^32 ∧
-  after.image.header.versionValidFor = after.image.header.changeCounter ∧
-  after.image.header.freelistCount = 0
+  ImageTransition before after size ((before.image.header.changeCounter + 1) % 2^32)
 
 instance (before after : Supported) (size : Nat) : Decidable (TransitionAt before after size) := by
   unfold TransitionAt
@@ -53,9 +76,7 @@ structure Candidate (interp : Integrity.Interpretation) (source : Bytes) where
     decodeSupported bytes = .ok after ∧ Transition before after
 
 def advanceCounter (counter : Nat) (bytes : Bytes) : Bytes :=
-  let header := (bytes.data.extract 0 100).data.toList
-  let header := writeAt 24 4 (counter + 1) (writeAt 92 4 (counter + 1) header)
-  ⟨(Bytes.ofList header).data ++ bytes.data.extract 100 bytes.length⟩
+  stampHeader (counter + 1) none bytes
 
 /-- Neither invalid nor unsupported verdicts may produce a candidate. -/
 def prepare (interp : Integrity.Interpretation) (source : Bytes) :

@@ -19,16 +19,27 @@ structure Request (before : Verified source limits) (opt : Options) (into? : Opt
   noReserve : opt.reserve? = none
   geometry : opt.geometry before.db.image.header = .ok (1024, 0)
 
+/-- Geometry shared by in-place and detached resize. This carries no
+assumption about which file receives the output. -/
+def Geometry (before : Verified source limits) (opt : Options) : Prop :=
+  Profile before .off 2 .validated 512 ∧ opt.pageSize? = some 1024 ∧
+    opt.reserve? = none ∧ opt.geometry before.db.image.header = .ok (1024, 0)
+
+def checkGeometry (before : Verified source limits) (opt : Options) :
+    Except Failure (PLift (Geometry before opt)) := do
+  match hg : opt.geometry before.db.image.header with
+  | .error e => throw (.header e)
+  | .ok geometry =>
+    if h : Profile before .off 2 .validated 512 ∧ opt.pageSize? = some 1024 ∧
+        opt.reserve? = none ∧ geometry = (1024, 0) then
+      return ⟨⟨h.1, h.2.1, h.2.2.1, h.2.2.2 ▸ hg⟩⟩
+    else throw .profile
+
 def checkRequest (before : Verified source limits) (opt : Options) (into? : Option String) :
     Except Failure (PLift (Request before opt into?)) := do
   if hi : into? = none then
-    match hg : opt.geometry before.db.image.header with
-    | .error e => throw (.header e)
-    | .ok geometry =>
-      if h : Profile before .off 2 .validated 512 ∧ opt.pageSize? = some 1024 ∧
-          opt.reserve? = none ∧ geometry = (1024, 0) then
-        return ⟨⟨hi, h.1, h.2.1, h.2.2.1, h.2.2.2 ▸ hg⟩⟩
-      else throw .profile
+    let ⟨h⟩ ← checkGeometry before opt
+    return ⟨⟨hi, h.1, h.2.1, h.2.2.1, h.2.2.2⟩⟩
   else throw .into
 
 structure Replay (before : Verified source limits) (output : Bytes) (opt : Options)
