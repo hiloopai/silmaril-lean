@@ -597,6 +597,16 @@ The `manual` field checks `Preceded` on the normalized rows.
 `compare_manual` proves this is equivalent to acceptance in manual mode
 for such a pair.
 
+At [`3cc1b6bd77`](https://github.com/hiloopai/silmaril-lean/commit/3cc1b6bd77e9c638a30058df6c8feb6f051c5b10)
+the original `List.lookupBy` linked. This raised the number of
+successful pairs from 11 to 17 of 30. All 17 passed joint comparison,
+manual mode and the carrier check. The additional roots were Either,
+List, Num_extra, Show, Sorting and String. List contributed 137 closed
+and 37 open obligations of its own. The runner retains the diagnostics
+before checking its expectations. A new joint rejection on any
+individually accepted library root fails the regression. Separate
+acceptance alone is still insufficient for arbitrary source batches.
+
 For [Num][natPow], the replay requires all 1,428 original declarations
 and 367 closed claims on each selection. Including Bool and
 Basic_classes, that is 398 closed claims per selection. It checks
