@@ -13,7 +13,7 @@ variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
   {n k : Nat} {l : Locals n} {r : Ty n}
 
 /-- Short of coverage, use the same selectors and order of abstraction
-as a covered row. Only the unreachable fallback is replaced. -/
+as a covered row. Only the fallback is replaced. -/
 def curried (R : Resolver M n) (L : Includes M Lists.model) (ts : Ctx n (k+1))
     (cs : List (Clause M l (packed ts) r)) : Term F l.ctx (Ty.arrows ts r) :=
   let shift := Directives.Inline.shift l.ctx (packed ts)
