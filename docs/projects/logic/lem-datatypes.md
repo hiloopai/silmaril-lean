@@ -304,13 +304,64 @@ recurses through `set ('a * tree 'a)`. Both stock packages reject the
 printed type. A representation by finite sets would require separate
 justification.
 
-Both provers accept `type choice = Done | Ask of (bool -> choice)`
-and `type fan 'a = Stop | Children of ('a -> fan 'a)`. Standard
-declines both. A Boolean domain admits two ordered positions. An
-arbitrary domain need not admit a finite enumeration, so the existing
-natural-number constructor count cannot justify general traversal.
-Datatype formation and termination of recursive function bodies are
-separate obligations.
+### Positive function results
+
+```text
+type tree = Leaf | Fork of (bool -> tree)
+type board 'a = Tile of 'a | Four of ((bool * bool) -> board 'a)
+type layers = Node of (bool -> bool -> list layers)
+```
+
+For a recursive field, [`Input.read?`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Input.lean)
+checks that the expanded domain consists of Booleans and binary
+products of supported domains. Its result includes equality to the
+original template. `Input.equiv` identifies indices with **all** typed
+inputs at every assignment. `mem_enum` and `nodup` cover each once.
+The codomain is classified recursively. Domain occurrences, including
+ones hidden under a second arrow, fail the check.
+
+[`Seed.power`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Defs.lean)
+is a well-founded tree with a subtree at each input. Since the domain
+is inhabited, a power has a witness exactly when its codomain does.
+An empty list suffices for `layers`. Deleting `Leaf` from `tree` leaves
+no witness. The indexed shape has a distinct power tag even though
+the unlabeled slot layout uses a list. The regular ground checker
+declines this slot.
+
+[`erase_power` and `Realizes.apply_field`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Thms.lean)
+preserve the typed arrow and identify application at an input with
+interpretation of its subtree. The same constructor inversion,
+exhaustiveness and selection laws apply. [`inductionOn`, `fold_eq`,
+`fold_unique` and `child_lt`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Fold/Thms.lean)
+now give induction hypotheses at every input, a pointwise fold and a
+strict count bound at every recursive position. Equal values returned
+at different inputs are counted separately.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Indexed.Power.Example +Silmaril.Logic.Lem.Datatype.Indexed.Tests
+```
+
+The [Boolean example](../../../Silmaril/Logic/Lem/Datatype/Indexed/Power/Example.lean)
+reads the complete linked source and proves the two Boolean results
+by constructor inversion. Each translated assertion is entailed in
+the linked target institution exactly when its tested input is true.
+The executable import tests check the two board observations and
+count five nodes in both the board and the curried list example.
+
+For a separate native test, save `src` as `branch.lem` and concatenate
+`board` and `squares` from the executable tests as `square.lem`.
+Print with `lem -hol -isa`. In each prover, import the generated
+primary theories and negate the second auxiliary proposition
+(`no` or `right`). The same simplifications as above prove these
+signed observations, omitting `tip_def` for the board. Function
+extensionality and datatype injectivity give equality of the two
+branches exactly when they agree at every input.
+
+Both provers also accept `type fan 'a = Stop | Children of ('a -> fan 'a)`.
+Standard declines it. An arbitrary domain need not admit a finite
+enumeration. Earlier nominal domains and arrows inside a wrapper's
+external slot are also outside this check. No rule for recursive
+function bodies follows from datatype formation.
 
 ## Standard file linker
 
@@ -711,7 +762,9 @@ preserving each slot after alias expansion. The indexed API also
 accepts different counts and changing arguments. Both admit recursion
 directly and through lists and products. Type arguments on recursive
 edges may mention parameters and previously available heads. Recursive
-occurrences inside those arguments or under arrows are unsupported.
+occurrences inside those arguments are unsupported. The indexed API
+also admits [positive function results](#positive-function-results)
+over closed Boolean products.
 Only the indexed API traverses earlier nominal wrappers, subject to
 the polynomial field check above. Dependent result indices and open length
 constraints are outside this fragment. Acceptance of a parameter-changing
