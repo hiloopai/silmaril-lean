@@ -26,9 +26,11 @@ def indexData? (a : Assembly) (idx : IndexDef) : Option IndexData :=
       if adjacentOk (fun x y => decide (x < y)) keys then some ⟨idx, a.treeClaim, keys⟩
       else none
 
-def materialize {file : Bytes} {limits : Limits} (schema : Schema)
-    (snapshot : Snapshot file limits) : Except Stop (List TableData) := do
-  let items ← snapshot.forest.objects.mapM fun (cell, t) => do
+/-- Logical projection of rooted objects. The caller separately checks
+catalog completeness, ownership and any declarations without storage. -/
+def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
+    (objects : List (Cell × ReadTree image limits)) : Except Stop (List TableData) := do
+  let items ← objects.mapM fun (cell, t) => do
     let some obj := objectOf? schema.interp cell | throw (.unsupported "declaration")
     unless obj.definition.kind = t.assembly.family do throw (.unsupported "root family")
     return (obj, t.assembly)
@@ -52,6 +54,10 @@ def materialize {file : Bytes} {limits : Limits} (schema : Schema)
         throw (.unsupported "table key")
       return data
     return ⟨table, a.treeClaim, rows, data⟩
+
+def materialize {file : Bytes} {limits : Limits} (schema : Schema)
+    (snapshot : Snapshot file limits) : Except Stop (List TableData) :=
+  materializeObjects schema snapshot.forest.objects
 
 /-- Independent acceptance criteria over the materialized rows. -/
 def Quick (schema : Schema) (tables : List TableData) : Prop :=

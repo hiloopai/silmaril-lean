@@ -44,7 +44,13 @@ theorem parsed (s : Snapshot file limits) : File.parse? file = some s.free.image
     · contradiction
   · contradiction
 
-private theorem root_gt_one {cell : Cell} {n : Nat} (h : rootOf? cell = some n) :
+theorem claim_root {image : File.Image} (t : ReadTree image limits) :
+    t.assembly.treeClaim.root = t.assembly.root := by
+  have h := t.layout
+  simp only [WholeImage.layoutOk, Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1.1.1.1
+
+theorem root_gt_one {cell : Cell} {n : Nat} (h : rootOf? cell = some n) :
     1 < n := by
   unfold rootOf? at h
   split at h
@@ -63,9 +69,7 @@ theorem catalog_root_mapped (s : Snapshot file limits) (ha : s.free.image.header
   have hr : rootOf? obj.1 = some a.root := s.forest.roots obj ho
   have hn := root_gt_one hr
   refine ⟨a.root, hr, hn, ?_⟩
-  have hl := obj.2.layout
-  simp only [layoutOk, Bool.and_eq_true, beq_iff_eq] at hl
-  have he : a.treeClaim.root = a.root := hl.1.1.1.1
+  have he : a.treeClaim.root = a.root := claim_root obj.2
   have ht : a ∈ s.forest.trees :=
     List.mem_cons_of_mem _ (List.mem_map.mpr ⟨obj, ho, rfl⟩)
   have hclaim : a.treeClaim ∈ s.claims.trees := List.mem_map.mpr ⟨a, ht, rfl⟩
