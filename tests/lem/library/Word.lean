@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
+meta import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 
@@ -413,6 +415,11 @@ private def source (dir name hash : String) : IO Surface.File := do
   for (file, literal) in Bodies.Text.excerpts do
     if file == name && !input.contains literal then
       throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
+  for (file, text) in Bodies.Text.original Mixed.client do
+    if file == name then
+      for part in text.splitOn "\n\n" do
+        if part != "open import Num" && !input.contains part then
+          throw (IO.userError s!"missing mixed-width declaration in {name}: {part.take 64}")
   IO.ofExcept ((Surface.parseFileNamed name input).mapError toString)
 
 public def main (args : List String) : IO Unit := do
