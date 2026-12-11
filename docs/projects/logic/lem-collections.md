@@ -995,8 +995,11 @@ LEAN_NUM_THREADS=3 python3 -B tests/lem/map_claims.py
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms'
 ```
 
-The kernel command runs one batch at a time. Use `--group laws find`
-for just the four polymorphic lemmas and the two Map_extra claims.
+The kernel command runs 14 batches, one at a time. The script checks
+that the batches partition the 43 active keys. The `update`, `commute`
+and `image` groups run separately to limit peak memory during conversion.
+Use `--group laws find` for just the four polymorphic lemmas and the
+two Map_extra claims.
 Both scripts accept the path to a local Lem Git repository.
 
 [map-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
@@ -1013,9 +1016,9 @@ Both scripts accept the path to a local Lem Git repository.
 [map-finite]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Finite.lean
 [map-counterexample]: ../../../Silmaril/Proofs/Logic/Lem/Library/Collections/Client/Schemas/Maps/Expressions.lean
 
-### Set proofs that apply to intact imports
+### Proofs that apply to intact imports
 
-The [claim checkers][schemas] take a linked development and evidence
+The [Set and Set_extra checkers][schemas] take a linked development and evidence
 that collection imports survive linking. `Client.Schemas.standard`
 and `ordered` provide that evidence for the two policies. The latter
 works for every choice of the arbitrary function. The replay requires
