@@ -126,4 +126,19 @@ theorem forwarded_at {s l ts binding pub x rhs path}
 
 end
 
+variable {t : Surface.Target} {d : Surface.Decl} {p : Publication} {f : Extension w v}
+
+theorem matches_of_models {C} {i : Installation C f s d p} (h : Models t T i (runtime v)) :
+    Matches t T i := by
+  obtain ⟨eq, law, src, yes⟩ := h
+  exact ⟨f.runtime_reduct, law, src, f.runtime_reduct ▸ yes⟩
+
+theorem promise_of_contract (i : Installation (contract t T) f s d p) (h : Promise d p) :
+    Matches t T i := by
+  obtain ⟨plan, ⟨law, src⟩, ys⟩ := i
+  refine ⟨f.runtime_reduct, law, src, ?_⟩
+  obtain ⟨x, ascii, ty, sig, orig, hp, hs⟩ := h
+  cases src <;> cases orig
+  exact ⟨sig, hp, hs⟩
+
 end Silmaril.Logic.Lem.Numeric.Source.Whole.Proofs
