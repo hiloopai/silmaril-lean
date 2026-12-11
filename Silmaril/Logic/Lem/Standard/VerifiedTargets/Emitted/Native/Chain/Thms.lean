@@ -13,6 +13,15 @@ open Core
 variable {F : Fragment} {ok : Ref F 0 → Prop}
   {eq : F.SymbolEq} {imports goal : List (Ref F 0)} {ds : List (Equation ok)}
 
+theorem check_subset (h : check eq imports ds goal) {xs} (sub : xs ⊆ goal) : check eq imports ds xs :=
+  Proofs.check_subset h sub
+
+/-- One schedule for a whole import table covers every read from it. -/
+theorem check_read {a t reg w fs} {b : Elaboration.Build t reg w fs} {s : Subject b a}
+    {I : ImportsTable F} {v : Term F Fin.elim0 a} {xs} (e : s.decode I xs = some v)
+    (h : check eq imports ds I.instances) : check eq imports ds (Lem.ToHOL.refs v) :=
+  check_subset h (s.uses e)
+
 /-- Once the imports agree, the native equations hold exactly when
 all their declared instances and the requested observations agree. -/
 theorem holds_iff (h : check eq imports ds goal) (base : ∀ r ∈ imports, ok r) :
