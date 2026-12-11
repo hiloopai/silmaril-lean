@@ -188,11 +188,6 @@ private def separateSelector (q : Separate.Prepared t) : Selector (Separate.poli
     refine ⟨?_, fun _ e => e.elim⟩
     rintro ⟨_, _, _, _, _, _, _, bad, _⟩; cases bad⟩
 
-private def mappedSelector (level : String → Nat) : Selector (Mapped.policy t level) :=
-  fun _ _ _ _ _ _ _ => some ⟨by
-    refine ⟨?_, fun _ e => e.elim⟩
-    rintro ⟨_, _, _, _, _, _, _, bad, _⟩; cases bad⟩
-
 private def kind : Job → String
   | .definition .. => "definition"
   | .claim .. => "claim"
@@ -316,7 +311,7 @@ private def light (q : Separate.Prepared t) (root : Surface.File) (ss : Sources)
   let coll := (Component.left (a := Collect.rules p.groups t) (b := R) rfl).trans (toPred.trans suffix)
   let pred := (Component.left (a := Predicate.rules p.groups t) (b := S) rfl).trans suffix
   let single := (Single.bundle (Single.collect? coll)).union (Single.bundle (Single.predicate? pred))
-  let pick := (separateSelector q).union ((mappedSelector (t := t) level).union (.nominal p) rfl) rfl
+  let pick := (separateSelector q).union ((Bundle.mappedSelector (t := t) level).union (.nominal p) rfl) rfl
   let ordinary := Recursion.Unfold.Written.Local.bundle pick p.types
   check p root ss last hooks (((common.union nominal).union single).union ordinary)
 
