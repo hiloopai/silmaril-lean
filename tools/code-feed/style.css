@@ -1,0 +1,46 @@
+body { margin:8px auto; width:85%; background:#f6f6ef; color:#171713; font:13px Verdana,Geneva,sans-serif }
+html { background:white }
+button { background:none; border:0; padding:0; font:inherit; color:inherit; cursor:pointer }
+button:hover { text-decoration:underline }
+header,dialog>div { display:flex; align-items:center; gap:16px; background:#ff6600; padding:4px; position:sticky; top:0; z-index:2 }
+#home { font-size:15px; font-weight:bold; white-space:nowrap }
+b { display:inline-block; color:white; border:1px solid white; width:21px; line-height:21px; margin-right:2px }
+small,#close { margin-left:auto; margin-right:6px; white-space:nowrap }
+[aria-current=true] { font-weight:bold }
+article { padding:15px 16px 4px 0; display:grid; grid-template-columns:44px 24px minmax(0,1fr); content-visibility:auto; contain-intrinsic-size:auto 203px }
+.rank,.vote { color:#727269; line-height:20px; text-align:right }
+.vote { align-self:start; text-align:center; font-size:12px }
+.vote:hover,.vote[aria-pressed=true] { color:#bd4900; text-decoration:none }
+section { overflow-wrap:anywhere }
+.title { font-size:15px; text-align:left; line-height:20px; overflow-wrap:anywhere }
+.kind,.meta { font-size:11px; color:#65655e }
+.meta { line-height:19px }
+.meta button { text-align:left; overflow-wrap:anywhere }
+pre { background:#fffffc; overflow:auto; margin:5px 0 0; padding:8px 0; border:1px solid #e4e4da; font:13px/1.52 ui-monospace,Consolas,"DejaVu Sans Mono",monospace; tab-size:2 }
+code { display:block; width:max-content; min-width:100%; font:inherit }
+.line { display:block; padding-right:12px }
+.line::before { content:attr(data-n); display:inline-block; width:4ch; text-align:right; color:#74746c; border-right:1px solid #eeeede; padding:0 9px 0 4px; margin-right:12px; font-size:11px }
+.kw { color:#913352 }
+.type { color:#225888 }
+.literal { color:#246452 }
+.comment { color:#68685f }
+.mark { background:#ffedcc }
+#more { margin:18px 6%; }
+button:disabled { cursor:default; text-decoration:none }
+dialog { padding:0; border:0; width:min(96%,1100px) }
+dialog::backdrop { background:#17171388 }
+dialog>div { padding:10px; overflow-wrap:anywhere }
+dialog pre { margin:0; height:72vh }
+body:has(dialog[open]) { overflow:hidden }
+@media(max-width:760px) {
+ body { width:100%; margin:0 }
+ header { gap:5px; flex-wrap:wrap; justify-content:space-between; padding:6px }
+ small { display:none }
+ nav { font-size:12px }
+ article { grid-template-columns:32px 22px minmax(0,1fr); padding-right:8px }
+ section pre { margin-left:-46px }
+ code { width:auto; white-space:pre-wrap; overflow-wrap:anywhere }
+ .line { padding-left:54px }
+ .line::before { margin-left:-54px }
+ .meta { font-size:12px; line-height:21px }
+}
