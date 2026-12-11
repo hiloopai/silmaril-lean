@@ -103,6 +103,15 @@ def schemeAlias? : (src : Surface.Expr) → {u // Resolved w ns [] src.val u} �
 
 end
 
+/-- Recheck the complete source under the original hooks. This route
+requires visible parameters but makes no principality claim. -/
+def checkFormals (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (err : Surface.Diagnostic) :
+    Check {d : Definition w ns e none // InferredFormals w ns e.val d.sig} := do
+  let ⟨sig, h⟩ ← Annotation.inferFormals fuel w ns e err
+  let b ← checkBodyGroup fuel w hook ns sig e (Shape.exportKey w ns none e sig)
+  return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inl (.inr h))⟩⟩, h⟩
+
 def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
@@ -146,19 +155,22 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
       | .ok t => return mono t
       | .error err =>
         if annotations.isEmpty then throw err
-        let some h := groundBinding? ns fuel e.val | throw err
-        let some scheme := propose ns e | throw err
-        if unique : TupleShape.clear scheme.body then
-          return (← checkEligible fuel w hook ns e scheme (.inr ⟨h.down, unique⟩)).val
-        else reject e.span "unknown tuple grouping in binding proposal"
-    let ⟨a, body⟩ ← synthUsing w hook ns ps fuel [] Fin.elim0 e none
-    let sig : Signature := ⟨ps, a⟩
-    if ok : sig.UsesParams then
-      return ⟨sig, body, .inr ⟨rfl, .inr (.inl ⟨rfl, ok⟩)⟩⟩
-    else
-      let used := (Inference.instantiate (n := 0) sig.scheme 0).vars
-      let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
-      reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
+        if let some h := groundBinding? ns fuel e.val then
+          if let some scheme := propose ns e then
+            if unique : TupleShape.clear scheme.body then
+              return (← checkEligible fuel w hook ns e scheme (.inr ⟨h.down, unique⟩)).val
+            else reject e.span "unknown tuple grouping in binding proposal"
+        return (← checkFormals fuel w hook ns e err).val
+    match synthUsing w hook ns ps fuel [] Fin.elim0 e none with
+    | .error err => return (← checkFormals fuel w hook ns e err).val
+    | .ok ⟨a, body⟩ =>
+      let sig : Signature := ⟨ps, a⟩
+      if ok : sig.UsesParams then
+        return ⟨sig, body, .inr ⟨rfl, .inr (.inl (.inl ⟨rfl, ok⟩))⟩⟩
+      else
+        let used := (Inference.instantiate (n := 0) sig.scheme 0).vars
+        let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
+        reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
 
 def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
   checkDefinitionKeys none fuel w hook.withoutKeys.withoutGroup

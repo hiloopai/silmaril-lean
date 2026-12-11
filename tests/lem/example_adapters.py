@@ -1,7 +1,9 @@
 """Additional whole-example policies and export checks for checkpoint.py."""
 
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
 from check import HERE, run
@@ -50,6 +52,54 @@ def signatures(path, text):
     return f"open import {modules}\n" + "".join(specs).replace("(Basic_classes.Eq 'a) =>", "Basic_classes.Eq 'a =>")
 
 
+def witness_interval(work, src, row, refs, compiled, env):
+    """Compare the same OCaml Light sources under the separate interval policy."""
+    # The standalone chain driver also imports checkpoint. Load it only
+    # during the example replay, after that module has been initialized.
+    sys.path.insert(0, str(HERE / "indreln"))
+    from chain import checker_client, complete_tables, inventory
+
+    files = row["closure"]
+    if files[0] != LIGHT or len(files) != 18:
+        raise SystemExit("expected OCaml Light and all 17 imports")
+    lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *compiled, "--run"]
+    source = src / LIGHT
+    report = run(*lean, HERE / "indreln/Requests.lean", source, text=True, env=env)
+    lines = source.read_bytes().splitlines(keepends=True)
+    lem = src / "bin/lem"
+    lib = dict(os.environ, LEMLIB=str(src / "library"))
+    tables = {}
+    for t, flag in TARGETS.items():
+        ref, printed = refs[LIGHT, t]
+        if not ref.get("emitted") or sorted(ref["modules"]) != sorted(map(owner, files)):
+            raise SystemExit(f"different OCaml Light imports on {t}")
+        tables[t] = complete_tables(work, lines, lem, flag, lib, report, printed)
+        checker_client(work, source, lem, flag, t, lib)
+    if tables["hol"] != tables["isabelle"]:
+        raise SystemExit("different OCaml Light binder proposals or generated schemes")
+    symbols, hints = work / "symbols.lem", work / "hints.lem"
+    for path, text in zip((symbols, hints), tables["hol"], strict=True):
+        path.write_text(text, encoding="utf-8")
+    # Pass only the named originals as sources. Chain.check batches the
+    # witnessed interval internally. Its scratch allocation is rechecked.
+    output = run(*lean, HERE / "indreln/Chain.lean", "--full", symbols, hints,
+                 *(src / f for f in files), text=True, env=env)
+    for (t, flag), result in zip(TARGETS.items(), output.splitlines(), strict=True):
+        heads, rules = inventory(report, refs[LIGHT, t][1])
+        schemes = len(tables[t][0].splitlines())
+        if result != f"{flag} {len(rules)} {schemes}":
+            raise SystemExit(f"missing OCaml Light interval or client checks on {t}")
+        checks = [c for _, c in heads.values() if c != "-"]
+        children, = [deps for name, _, _, *deps in rules if name == "JdomE_cons"]
+        row[t]["witnessInterval"] = {
+            "batchedGroups": 31, "clauses": len(rules), "predicates": list(heads),
+            "schemes": schemes, "checkerGroupings": checks, "JdomE_cons": children,
+            "modelClient": "checked", "producerWitnessInput": "emitted",
+            "producerConstructorClient": "rejected",
+        }
+    return hints
+
+
 def replay(work, src, rows, refs, compiled, env, *, recover=False):
     examples = {r["path"]: r for r in rows if r["group"] == "examples"}
     manifest = work / "examples.json"
@@ -71,14 +121,14 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False):
         requests.append((row["closure"], specs))
     manifest.write_text(json.dumps(requests), encoding="utf-8")
     modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
-               "Recursion.Nominal.Collect.Adapter", "Recursion.Nominal.Mutual.Adapter",
-               "Recursion.Nominal.Predicate.Adapter"]
+               "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Link.Thms"]
     run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules))
+    hints = [witness_interval(work, src, examples[LIGHT], refs, compiled, env)] if LIGHT in examples else []
     run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
         "-o", work / "tests/lem/examples/Recovery.olean", HERE / "examples/Recovery.lean", env=env)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled, "--run", HERE / "examples/Whole.lean", src, manifest,
-                 "recover" if recover else "selected", env=env)
+                 "recover" if recover else "selected", *hints, env=env)
     expected = []
     for path, row in examples.items():
         expected.extend((path, t) for t in TARGETS)
@@ -142,6 +192,35 @@ def rejection(r, path, line, column, message):
         raise SystemExit(f"changed first rejection at {path}:{line}:{column}: {observed}")
 
 
+def check_light(data):
+    rejection(data["mathematical"], LIGHT, 324, 3, "expected an exhaustive outer list match")
+    r = data["adapted"]
+    for attempt in (r, r["mappedWithoutBatch"]):
+        rejection(attempt, LIGHT, 1548, 2, "external relation in a generated block")
+    interval = data["witnessInterval"]
+    predicates = [name for _, kind, name in data["selectedNames"] if kind == "relation"]
+    if (len(data["selectedSites"]["relations"]) != 46 or predicates != interval["predicates"]
+            or interval["JdomE_cons"] != ["JdomE", "JdomEB"]):
+        raise SystemExit("different OCaml Light relation sites or witness dependencies")
+
+
+def check_cmm(data, t):
+    if t == "hol":
+        rejection(data["mathematical"], CMM, 1, 1, 'no active definition for ["Cmm", "minimal_elements"]')
+    else:
+        rejection(data["mathematical"], CMM, 295, 3, "cannot infer recursive list signature")
+    r = data["adapted"]
+    rejection(r["withoutParameters"], CMM, 937, 5, "pattern coverage unproved")
+    # Each pinned Cmm theorem body starts one line after its header.
+    # Closed records a concrete obligation, including internal quantifiers.
+    expected = [(s["kind"], s["scope"] + s["name"], s["line"] + 1)
+                for s in data["inventory"] if s["kind"] == "theorem"]
+    found = [(s["kind"], s["key"], s["line"]) for s in r["closedClaims"] if s["file"] == CMM]
+    if (len(expected) != 15 or found != expected or "claims" in r
+            or any(s["file"] == CMM for s in r["openClaims"])):
+        raise SystemExit(f"expected 15 ordered, unevaluated Cmm theorems on {t}")
+
+
 def check(row, t, by_path):
     path = row["path"]
     label = f"{path} on {t}"
@@ -175,11 +254,13 @@ def check(row, t, by_path):
     printed = set(reference["upstream"]["printedValues"])
     if any(name not in printed for _, _, name in data["selectedNames"]):
         raise SystemExit(f"selected declaration missing from the producer's environment in {label}")
+    if path == LIGHT:
+        check_light(data)
+        return
     if r["phase"] != "ok":
-        if path == LIGHT and r["phase"] == "link" and r["file"] == LIGHT and r["line"] >= 1548:
-            return
         raise SystemExit(f"lost adapted link in {label}: {r}")
-
+    if path == CMM:
+        check_cmm(data, t)
     order = r["order"]
     if not r["separated"] or not r["rootJobs"]:
         raise SystemExit(f"unavailable name interpreted or empty root in {label}")
@@ -214,7 +295,7 @@ def check(row, t, by_path):
                      and s["scope"] == [module] and x["name"] in s["values"] and not s["foreign"]]
             if len(sites) != 1:
                 raise SystemExit(f"missing predicate installation in {label}: {x}")
-        elif path != LIGHT and not x["saved"] and (module, x["name"]) != ("MachineDefUtils", "fix"):
+        elif not x["saved"] and (module, x["name"]) != ("MachineDefUtils", "fix"):
             raise SystemExit(f"lost checked body in {label}: {x}")
     for file, expected in ((CMM, "named_predicate_tree_measure"), (TYPES, "compare_instruction_instance")):
         if file in positions:

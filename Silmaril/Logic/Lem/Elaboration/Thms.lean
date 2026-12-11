@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Core.Institution.Thms
+import Silmaril.Proofs.Logic.Lem.Elaboration.Formals
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Block
 import Silmaril.Proofs.Logic.Lem.Elaboration.Aliases
@@ -40,6 +41,24 @@ theorem PartialDomain.Forms.unique_args {t : Surface.Ty} {sig : Signature} (h : 
 theorem Annotated.unique_args {sig : Signature} (h : Annotated e sig) {n : Nat}
     {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
   h.2.unique_args eq
+
+/-- At any fixed interpretation of the written slots, quantifying the
+residuals gives exactly the types obtained from solutions of the equations.
+This concerns the constraint problem, independent of source hook selection. -/
+theorem Annotation.formal_instances {m} (ps : List String) (p : Inference.Pattern ps.length)
+    (δ : Fin ps.length → Ty m) {eqs : Inference.Equations (@Inference.Head.arity ps.length)} {μ}
+    (h : Inference.solve eqs = some μ) (t : Ty m) :
+    let a := p.subst μ
+    let xs := a.vars.eraseDups
+    (∃ σ, (∀ i, σ (Annotation.writtenSlot ps xs.length i) = δ i) ∧
+      (Annotation.quantifyFormals ps a xs).subst σ = t) ↔
+      ∃ τ ρ, Inference.Solves τ eqs ∧ Inference.Pattern.decode δ ρ (p.subst τ) = t :=
+  Proofs.formal_instances ps p δ h t
+
+/-- Even the implicitly generalized slots are determined by the instance. -/
+theorem InferredFormals.unique_args {sig : Signature} (h : InferredFormals w ns e sig) {n : Nat}
+    {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
+  h.used.unique_args eq
 
 /-- An annotated proposal has a uniquely grouped scheme. Every written
 type forms before introducing the scheme's parameters. -/
