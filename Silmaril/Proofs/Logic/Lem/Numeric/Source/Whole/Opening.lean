@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Pattern.Thms
-public import Silmaril.Logic.Lem.Numeric.Source.Whole.Header
+public import Silmaril.Logic.Lem.Numeric.Source.Whole.Wrapping
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Forward
 
 public section
@@ -28,19 +28,19 @@ theorem outer {b name rhs} (h : bindingRhs b = some (name, rhs)) : Outer b.body.
 
 variable {gs : Resolution F s} {t : Expr F s.scheme.ranges (ctx ls) a}
 
-theorem open_body (h : LowersIn gs ls e t k) (outer : Outer raw e) :
+theorem open_body_eq (h : LowersIn gs ls e t k) (outer : Outer raw e) :
     ∃ (u : OpenTerm F s) (j : s.params.Ty) (hdr : Header gs.ns raw u.locals u.type ls e a),
-      LowersIn gs u.locals raw u.term j ∧ hdr.Agrees (u := u) t := by
+      LowersIn gs u.locals raw u.term j ∧ hdr.wrap u.term = t ∧ hdr.Agrees (u := u) t := by
   have self {l x b k} {v : Expr F s.scheme.ranges (ctx l) b}
       (seen : LowersIn gs l x v k) :
       ∃ (u : OpenTerm F s) (j : s.params.Ty) (hdr : Header gs.ns x u.locals u.type l x b),
-        LowersIn gs u.locals x u.term j ∧ hdr.Agrees (u := u) v :=
-    ⟨⟨l, b, v⟩, k, .raw, seen, fun _ _ _ _ _ _ => rfl⟩
+        LowersIn gs u.locals x u.term j ∧ hdr.wrap u.term = v ∧ hdr.Agrees (u := u) v :=
+    ⟨⟨l, b, v⟩, k, .raw, seen, rfl, fun _ _ _ _ _ _ => rfl⟩
   have orig := h
   induction h with
   | convert _ ih | keyedConvert _ _ ih =>
-    obtain ⟨u, j, closed, body, law⟩ := ih outer (by assumption)
-    refine ⟨u, j, .convert (by assumption) closed, body, ?_⟩
+    obtain ⟨u, j, closed, body, eq, law⟩ := ih outer (by assumption)
+    refine ⟨u, j, .convert (by assumption) closed, body, by simp only [Header.wrap, eq], ?_⟩
     intro T M ν ok δ ρ
     simp only [Header.close, Expr.eval]
     rw [law T M ν ok δ ρ]
@@ -48,25 +48,31 @@ theorem open_body (h : LowersIn gs ls e t k) (outer : Outer raw e) :
     cases outer with
     | raw => exact self orig
     | ann opened =>
-      obtain ⟨u, j, closed, body, law⟩ := ih opened prev
-      exact ⟨u, j, .typed ty closed, body, law⟩
+      obtain ⟨u, j, closed, body, eq, law⟩ := ih opened prev
+      exact ⟨u, j, .typed ty closed, body, eq, law⟩
   | lam lin dom prev ih =>
     cases outer with
     | raw => exact self orig
     | param opened =>
-      obtain ⟨u, j, closed, body, law⟩ := ih opened prev
-      refine ⟨u, j, .lam lin dom closed, body, ?_⟩
+      obtain ⟨u, j, closed, body, eq, law⟩ := ih opened prev
+      refine ⟨u, j, .lam lin dom closed, body, by simp only [Header.wrap, eq], ?_⟩
       intro T M ν ok δ ρ
       exact funext fun _ => law T M ν ok δ _
   | patternLam lin dom prev ih =>
     cases outer with
     | raw => exact self orig
     | param opened =>
-      obtain ⟨u, j, closed, body, law⟩ := ih opened prev
-      refine ⟨u, j, .capture _ lin dom closed, body, ?_⟩
+      obtain ⟨u, j, closed, body, eq, law⟩ := ih opened prev
+      refine ⟨u, j, .capture _ lin dom closed, body, by simp only [Header.wrap, eq], ?_⟩
       intro T M ν ok δ ρ
       exact funext fun x => (law T M ν ok δ _).trans (Capture.lambda_eq ν ok δ _ _ ρ _ x).symm
   | _ => cases outer; exact self orig
+
+theorem open_body (h : LowersIn gs ls e t k) (outer : Outer raw e) :
+    ∃ (u : OpenTerm F s) (j : s.params.Ty) (hdr : Header gs.ns raw u.locals u.type ls e a),
+      LowersIn gs u.locals raw u.term j ∧ hdr.Agrees (u := u) t := by
+  obtain ⟨u, j, hdr, hu, _, val⟩ := open_body_eq h outer
+  exact ⟨u, j, hdr, hu, val⟩
 
 open Adapter (Forward ForwardForm ForwardArgs)
 open Reconstruction.Expression

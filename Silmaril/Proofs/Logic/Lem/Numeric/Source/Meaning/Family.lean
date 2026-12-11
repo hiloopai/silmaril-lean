@@ -1,10 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Family
-public import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Symbolic.Thms
+public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Varying.Thms
 public import Silmaril.Logic.Lem.Numeric.Shallow.Forward
-import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Symbolic
-import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.References
 
 public section
 namespace Silmaril.Logic.Lem.Numeric.Source.Meaning.Proofs
@@ -27,13 +25,24 @@ theorem of_call {ps xs Γ b} {t : Core.Term w.frag Γ b} (h : Adapter.Call w ns 
     rw [Instances.inclusion_eq found present]
     rfl
 
+theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
+    (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν) (μ : Meanings (Vector.types T) X)
+    (global : ∀ p g key, gs.valid p g key → Adapter.Reference w gs.ns p g)
+    (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Adapter.Lifted w gs.ns ls raw n a t)
+    (use : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
+      Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls (.ident p) t)
+    (h : LowersIn gs ls e u k) :
+    Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls e u := by
+  have reading := Varying.read_using (hd := hd) (ok := ok) (P := fun M => M = w.runtime)
+    (μ := fun _ => μ) global nums (fun xs p a t free valid => by
+      obtain ⟨r, hr⟩ := use xs p a t free valid
+      exact ⟨r, fun M eq _ => by subst M; exact hr⟩) h
+  exact reading.at w.runtime rfl (Varying.runtime_payloads ν ok u)
+
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)
     (h : LowersIn (Adapter.resolution w ns s) ls e u k) :
-    Reads w.lookup ns (w.runtimeAt hd) ok (values (ns := ns) hd ok (fun _ => noForms)) ls e u := by
-  apply read (gs := Adapter.resolution w ns s) _ _ _ h
-  · exact fun _ _ _ _ free valid => reference hd ok _ free valid.reference
-  · exact fun _ _ _ _ _ impossible => False.elim impossible
-  · exact fun _ _ _ _ _ valid => numeral hd ok _ valid
+    Reads w.lookup ns (w.runtimeAt hd) ok (values (ns := ns) hd ok (fun _ => noForms)) ls e u :=
+  (Varying.read_plain hd ok h).at w.runtime trivial (Varying.runtime_payloads ν ok u)
 
 variable {rhs : Surface.Expr} {spec : Option (Namespace × Surface.Scheme)}
 
@@ -59,11 +68,9 @@ theorem read_qualified (hd : v.types = Vector.types T)
     (ok : Satisfies s.scheme.ranges ν) (h : LowersIn (Adapter.Constrained.resolution ctx' ds) ls e z k) :
     Reads v.lookup ctx'.visible (v.runtimeAt hd) ok
       (values (w := v.frame) (ns := ctx'.visible) hd ok
-        (Methods.value (b := ctx') (ds := ds) (ok := ok) (v.runtimeAt hd))) ls e z := by
-  apply read (gs := Adapter.Constrained.resolution ctx' ds) _ _ _ h
-  · exact fun _ _ _ _ free valid => reference (w := v.frame) hd ok _ free valid.1.reference
-  · exact fun _ _ _ _ free valid => inserted ok hd data free valid
-  · exact fun _ _ _ _ _ valid => numeral (w := v.frame) hd ok _ valid
+        (Methods.value (b := ctx') (ds := ds) (ok := ok) (v.runtimeAt hd))) ls e z :=
+  (Varying.read_qualified hd ok h).at v.runtime ((Varying.data_at (w := v.frame) hd _).mp data)
+    (Varying.runtime_payloads (w := v.frame) ν ok z)
 
 variable {i : Adapter.Constrained.Site v} {scope : Elaboration.Scope} {x : String}
 
