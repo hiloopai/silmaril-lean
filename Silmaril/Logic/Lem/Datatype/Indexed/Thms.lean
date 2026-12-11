@@ -59,6 +59,22 @@ theorem Realizes.congr {L : Labels G heads} {I J : TypeModel} (h : L.Realizes I)
   refine ⟨L.ready_of old h.ready, fun i ν δ => ?_⟩
   rw [kept, L.value_eq old (s := .member i) (ν, δ)]; exact h.carrier i ν δ
 
+section Powers
+variable {L I} {p : TypeCtor} {s : Field H} (d : Input) (a : Label heads p s)
+
+theorem erase_power (ν : Sizes p.numArity) :
+    (Label.power d a).template.erase ν = .arr (d.template.erase ν) (a.template.erase ν) := rfl
+
+/-- Evaluation recovers exactly the subtree at the selected input. -/
+theorem Realizes.apply_field (h : L.Realizes I) (q : Instance p) (r : a.Ready I)
+    (x : L.Value I (.power d a.form) (a.context I q)) (j : d.Index) :
+    h.fieldEquiv q (.power d a) r x (d.equiv I q.1 q.2 j) =
+      h.fieldEquiv q a r ((L.powerEquiv I d _ x) j) :=
+  congrArg (fun k => h.fieldEquiv q a r ((L.powerEquiv I d _ x) k))
+    ((d.equiv I q.1 q.2).symm_apply_apply j)
+
+end Powers
+
 section Wrapped
 variable {L I} {p : TypeCtor} {s : Field H} (w : Positive.Wrapper)
     (safe : w.head :: w.header.old ⊆ H.old) (ws : Fin w.head.numArity → NumExpr p.numArity)

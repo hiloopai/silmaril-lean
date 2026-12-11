@@ -39,7 +39,18 @@ def children? {n : Nat} {A : Fin n → Type 1} (f : ∀ i, Option (A i)) : Optio
   | _+1 => do
     let h ← f 0
     let tl ← children? (fun i => f i.succ)
-    return Fin.cases h tl
+    return consArg h tl
+
+/-- The original dependent tuple equation, including early failure.
+Lookup visits just one tail per successor instead of evaluating all
+unused predecessors of the index through nested finite inductions. -/
+theorem children?_succ {n : Nat} {A : Fin (n + 1) → Type 1} (f : ∀ i, Option (A i)) :
+    children? f = (do
+      let h ← f 0
+      let tl ← children? (fun i => f i.succ)
+      return Fin.cases h tl) := by
+  rw [children?]
+  simp only [consArg_eq_cases]
 
 def Proposal.read? (p : Proposal w code ok q t) (go : Reader w ns code ok) :
     Option (Result w ns code ok q.locals q.ctx q.node t) := do

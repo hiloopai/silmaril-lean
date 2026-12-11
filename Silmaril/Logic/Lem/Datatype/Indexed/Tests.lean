@@ -219,6 +219,29 @@ assert second : match top with | Roll (Kids [(_, _); (b, _)]) -> b | _ -> true e
 #guard rejected "type batch 'a = Kids of list (bool * ('a -> bool))"
   ("open import Schema " ++ tree) "unsupported recursive"
 
+-- A product domain has four inputs. A curried domain has two inputs
+-- at each of two levels. Equal leaves still count as distinct visits.
+private def board := "type board 'a = Tile of 'a | Four of ((bool * bool) -> board 'a)"
+private def squares := "
+let top = Four (fun (a, b) -> Tile (if a then b else true))
+assert left : match top with | Four g -> (match g (false,true) with | Tile b -> b | _ -> false end) | _ -> false end
+assert right : match top with | Four g -> (match g (true,false) with | Tile b -> b | _ -> true end) | _ -> true end"
+
+private def layered := "type tree = Node of (bool -> bool -> list tree)"
+private def levels := "open import Schema
+let tip = Node (fun b c -> [])
+let x (n : nat) = Node (fun b c -> [tip])"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let use := "open import Schema\n" ++ squares ++ " let x (n : nat) = top"
+  (run t false board use).toOption == some [true, false] &&
+  (run t true board use).toOption == some [true, false] &&
+  count t board use == some 5 && count t layered levels == some 5
+
+#guard rejected "type tree = Fork of (bool -> tree)" "open import Schema" "finite constructor"
+#guard rejected "type tree = Leaf | Fork of (bool -> (tree -> tree))" "open import Schema" "unsupported recursive"
+#guard rejected "type tree = Leaf | Fork of ((tree -> bool) -> tree)" "open import Schema" "unsupported recursive"
+
 private def sized := "type sized ''w 'a = Box of 'a
 type steps ''n = Leaf of bool | Next of sized (''n + 1) (steps (''n + 2))"
 

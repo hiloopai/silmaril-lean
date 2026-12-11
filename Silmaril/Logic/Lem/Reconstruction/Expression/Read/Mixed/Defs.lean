@@ -57,18 +57,25 @@ def ready : Condition (forms i ps ns) b.world.frag :=
     (Condition.sum (Pattern.Source.strict (R := R)) (Pattern.Source.Guard.Unary.ready (v := R) ns))
     (Vectors.ready (w := b.world) (ps := ps))
 
-/-- A constructor can leave a payload type undetermined until a later
-arm is checked. Only the scrutinee is requested without a type hint.
-All arms still use their original scopes and the supplied result type. -/
+/-- A later arm or the body of a local let can determine the input
+type. Retry only an untyped input that failed on its own. The original
+rows, their distinct scopes and the supplied result type constrain the
+proposal. Child readback and exact re-emission remain mandatory. -/
 def patternInput (go : Recur b.world ns ps) (q : Site ps) : Pattern.Expression.Lower b.world.frag ps.length :=
+  let R := resolver i ps ns
   let plain := Pattern.Linker.lower go
-  match q.node with
-  | .cases (some _) rows => fun l src hint =>
+  let input (rows : Pattern.Expression.Rows) : Pattern.Expression.Lower b.world.frag ps.length := fun l src hint =>
     match plain l src hint, hint with
     | .error _, none =>
-      Pattern.Linker.withInput (resolver i ps ns) go l none src rows src.span (some q.type)
+      Pattern.Linker.withInput R go l none src rows src.span (some q.type)
         (fun a _ u _ _ => .ok ⟨a, u⟩)
     | result, _ => result
+  match q.node with
+  | .cases (some _) rows => input rows
+  | .letIn bind rhs =>
+    letI := b.world.types
+    letI := i.patterns.observations i.views
+    input [((Pattern.Expression.localBinding R bind).1, rhs)]
   | _ => plain
 
 /-- The combined reader supplies Standard's lexical constructor checker.

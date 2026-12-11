@@ -54,6 +54,10 @@ def classifyUsing (prior : Prior) (heads : H.Index → TypeCtor) (p : TypeCtor)
         exact if ok : ∀ j, Template.Uses H.old (ts j) then
           some ⟨⟨_, .child i ws (fun j => ⟨ts j, ok j⟩)⟩, rfl, fun _ _ => trivial⟩ else none
       else none
+  | .arr a b => do
+    let ⟨d, hd⟩ ← Input.read? a
+    let ⟨x, hx, rx⟩ ← classifyUsing prior heads p b
+    return ⟨⟨_, .power d x.2⟩, congrArg₂ Numeric.Ty.arr hd hx, rx⟩
   | .prod a b => do
     let ⟨x, hx, rx⟩ ← classifyUsing prior heads p a
     let ⟨y, hy, ry⟩ ← classifyUsing prior heads p b

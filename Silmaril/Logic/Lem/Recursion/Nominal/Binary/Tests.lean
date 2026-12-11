@@ -1,5 +1,10 @@
 module
 
+meta import Lean.Util.CollectAxioms
+
+import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
+
 import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Sum
 import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Classes2.Input
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Sum
@@ -22,6 +27,12 @@ private def run (ss : Sources) (t : Surface.Target) (k : Elaboration.Key := ["Cl
     let part := Component.left (a := rules p.groups t) (b := p.rules) (D := p.types) rfl
     let std := Component.right (a := rules p.groups t) (b := p.rules) (D := p.types) rfl
     let some x := check? part (p.classes.trans std) b k | reject default "missing count equation"
+    let read := Written.bundle part (p.classes.trans std)
+    unless (CrossTarget.Scheduled.sites b.files).any (fun a =>
+        (a.pub.values.map a.scope.key).contains k &&
+        (read.install (a.through.rules_eq.symm.trans b.files.extension.rules_eq)
+          (a.through.types_eq.symm.trans b.files.extension.types_eq) a.install).isSome) do
+      reject default "missing original operand or equation"
     return ((x.sum? std).isSome, ← observe b)
 
 private def signed := edit batch "let rec to_num_bintree"
@@ -105,5 +116,11 @@ private def pick (t : Surface.Target) (ss : Sources) : Check Bool :=
 
 #guard targets.all fun t => (pick t choice).toOption == some true &&
   (pick t (edit choice "(q : bool) = p" "(q : bool) = q")).toOption == some false
+
+run_elab do
+  for name in [``Written.equation_iff, ``Written.Reading.runtime, ``Written.Reading.valid, ``Written.reader] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on unapproved axiom {ax}"
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Binary.Tests

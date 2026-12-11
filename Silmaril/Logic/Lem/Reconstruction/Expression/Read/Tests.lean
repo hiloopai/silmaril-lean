@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Thms
+meta import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Forms
 import Silmaril.Logic.Lem.Reconstruction.Examples.Defs
 import all Silmaril.Logic.Lem.Shallow.Notation
 
@@ -20,6 +21,14 @@ private def ns : Namespace := .mk [] [] []
 private abbrev Closed := Term w.frag (n := 0) Fin.elim0
 private def accepts (e : Surface.ExprNode) {a : Ty 0} (t : Closed a) :=
   (ordinary? w ns (ps := []) [] Fin.elim0 e t).isSome
+
+-- Late arms in a wide matrix still have their original dependent types.
+private def wide (miss : Option (Fin 44)) :=
+  children? (A := fun i : Fin 44 => ULift.{1} (Fin (i.val + 1))) fun i =>
+    if miss == some i then none else some ⟨Fin.last i.val⟩
+
+#guard (wide none).any fun slots => (List.finRange 44).all fun i => (slots i).down.val == i.val
+#guard (wide (some 43)).isNone
 
 -- Ordinary names and lambdas need no global comparator.
 example (u : World) (s : Namespace) :

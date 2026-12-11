@@ -16,6 +16,7 @@ theorem field_apply (e : Maps L D R) (a : Label heads p s) (r : a.Ready D)
   | atom | child => rfl
   | prod a b ia ib => exact congrArg₂ Prod.mk (ia r.1 x.1) (ib r.2 x.2)
   | list a ih => exact congrArg (fun f => List.map f x) (funext (ih r))
+  | power d _ ih => exact funext fun j => ih r (x (d.equiv D q.1 q.2 j))
   | wrap w _ ws a ih =>
     exact congrArg (fun f => (Label.unpack q w ws a r.1 x).map f) (funext (ih r.2))
 
@@ -33,6 +34,10 @@ theorem field_equiv (h : L.Realizes D) (a : Label heads p s) (r : a.Ready D)
     change List.map _ (List.map _ xs) = List.map _ xs
     rw [List.map_map]
     exact congrArg (fun f => List.map f xs) (funext (ih r))
+  | power d a ih =>
+    funext j
+    exact (congrArg (field (carrier h) q a r) (h.apply_field d a q r x j)).trans
+      (ih r ((L.powerEquiv D d _ x) j))
   | wrap w safe ws a ih =>
     change (Label.unpack q w ws a r.1 (h.fieldEquiv q (.wrap w safe ws a) r x)).map _ = _
     erw [h.unpack_field w safe ws a q r x, Positive.Polynomial.Layer.map_comp]
