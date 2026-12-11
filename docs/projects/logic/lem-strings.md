@@ -87,6 +87,12 @@ the absolute value.
   HOL4 decimal representation and inversion for every natural
   number. `read_signed` gives both parser inverses for every
   integer and every Isabelle failure value.
+- `parse_unsigned` and `parse_signed` compose these linked
+  displays with **both** [original Num_extra signed parsers][linkedparser].
+  Either parser recovers the integer, including for an unsigned
+  display of a natural. The HOL4 parser's division and remainder
+  parameters at zero are arbitrary. The links share byte strings
+  as a carrier and need no common choice on malformed input.
 - `unsigned_realized` and `signed_realized` give canonical
   lookup and the assignment equations for [typed observations][obs].
 
@@ -587,3 +593,4 @@ dictionaries or implementation of the other migration aliases.
 [decimalfiles]: ../../../Silmaril/Logic/Lem/Library/Strings/DecimalDisplay/Defs.lean
 [decimalproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/DecimalDisplay.lean
 [frominteger]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2137-L2147
+[linkedparser]: ../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Isabelle/Thms.lean
