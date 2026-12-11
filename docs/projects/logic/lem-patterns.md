@@ -159,9 +159,10 @@ File patterns can use pending monomorphic signatures. Destructuring exports mono
 symbols. This profile handles active plain bindings only. It leaves
 recursive groups, overloaded expression literals and type declarations
 to other adapters. Inactive patterns with no supported lexical reservation
-are rejected. The default policy requires coverage even when a
-particular scrutinee would match. See [explicit partial
-matches](#explicit-partial-matches) for the separate opt-in.
+are rejected. Explicit matches and function parameters require global
+coverage by default. A local binding can also carry a [proof for its
+initializer](#successful-constructor-lets). The two [optional
+policies](#explicit-partial-matches) each add one expression rule.
 
 ### Unit and destructuring lets
 
@@ -201,6 +202,33 @@ in a declaration slice. The kernel checks the Isabelle export as
 checks the type and three observations on both selections after two
 calls. The separate HOL slice omits the unavailable `lxor` call in the
 rest of MachineDefValue. See the [replay commands](lem-words.md#ppc-bitwise-compatibility).
+
+### Successful constructor lets
+
+The [pinned Exps file][expsLet] contains
+
+```text
+let test67a = let Just (x : nat) = Just (2:nat) in x
+```
+
+The single pattern does not cover `Nothing`. When coverage fails,
+[Standard](../../../Silmaril/Logic/Lem/Standard/Views.lean) can still
+prove that the initializer always matches. The [constructor
+checker](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Guard.lean)
+requires a visible, unshadowed unary constructor, the same specialized
+introduction as the resolved pattern and an irrefutable payload pattern.
+It compares typed symbols and all type arguments. The checker rechecks
+the payload and the body in their respective scopes. It never evaluates
+a user function to decide safety.
+
+[`guardedRow`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Guard.lean)
+proves the compiled test true and the value equal to the winning row
+at every type assignment and outer environment. The term feeds the
+payload to the pattern binders directly. `InputCoverage` requires this
+visited-input property for local bindings and global coverage for cases.
+An unknown initializer, a different tag, a refutable payload or an
+uncomparable symbol cannot justify this shortcut. Neither optional
+policy below adds a fallback for a local binding or a file pattern.
 
 ### Byte characters in both standard targets
 
@@ -989,7 +1017,7 @@ order or cost guarantee.
 
 ## Explicit partial matches
 
-Standard and the standalone pattern linker require a coverage certificate.
+Standard and the standalone pattern linker require coverage for explicit matches.
 For a **nonempty match with a scrutinee**, clients may instead choose a
 total logical interpretation. Import
 [`Pattern.Partial.Standard`](../../../Silmaril/Logic/Lem/Pattern/Partial/Standard.lean),
@@ -1039,6 +1067,53 @@ or emitted syntax follows from a source type signature.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Policy +Silmaril.Logic.Lem.Pattern.Partial.Targets \
   +Silmaril.Logic.Lem.Pattern.Partial.Image +Silmaril.Logic.Lem.Pattern.Partial.Tests
 ```
+
+### Refutable function parameters
+
+The [original `test81`][expsPair] takes one pair.
+
+```text
+let test81 (x, []) = x
+```
+
+The default and explicit-match policies reject it. To opt in for
+patterned lambdas, pass `p.parameterRules`, `p.types` and
+`p.parameterHooks` to the same linker. Use `p.parameterOver inc prior`
+or `p.pointOver inc prior` when the prior adapter already extends
+Standard on the prepared carriers. The inclusion `inc` identifies the
+Standard basis. These two extensions are independent. The parameter
+hook needs a type proposal. It leaves `function` rows, explicit
+matches and recursive admission to the other rules.
+
+[`Parameter.curried_iff`](../../../Silmaril/Logic/Lem/Pattern/Partial/Parameter/Thms.lean)
+uses the original number and order of arguments, including any
+product-valued arguments. At a saturated application the winning row
+gives the value. Only a miss takes the point of the result type.
+Tuple grouping, binder linearity and the body are checked in both
+cases. `Prepared.parameterOrigin` inverts the combined rule when the
+first binder is non-simple. For other rule unions,
+`Parameter.origin` additionally requires that the prior policy governs
+this lambda. An ordinary simple prefix can have its own lowering.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Pattern/Partial/Exps.lean)
+link the original bindings with reduced imports on both selections.
+The natural numeral is 2 by the [Standard installation
+law](../../../Silmaril/Logic/Lem/Library/Standard/Numeral/Thms.lean).
+For any two pointed carriers, the second function returns `x` on
+`(x, [])`. The optional model returns the first carrier's point on
+`(x, y :: ys)`. Both induced readings of the saved bodies agree with
+these functions. With the shared mathematical supplements, intact
+Exps links on both selections with the parameter opt-in. Strict
+matching reaches line 114 and rejects it.
+
+The pinned printers give the empty-list equation. The
+[OCaml replay](../../../tests/lem/partial_ppc.py) checks that intact
+Exps raises `Match_failure` during initialization at `test40`.
+It compares the two generated declarations with those from an
+isolated source slice and runs the latter. There the nonempty-list
+application raises `Match_failure`. The logical point assigns a value
+on an input left unspecified by the equation. It makes no claim
+about OCaml failure or either native prover's choice of value.
 
 ### Two PPC source slices
 
@@ -1126,6 +1201,59 @@ observes `Match_failure` on uncovered machine inputs. These finite
 observations do not prove correspondence with the emitted HOL code.
 In particular, the mathematical fold law does not specify a native
 fold on an infinite set.
+
+### Checking the PPC equations with other imports
+
+[`Partial.Linked.check?`](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Defs.lean)
+requires a public export at the canonical key and scheme, a saved body
+and a typed comparison after head beta contraction. A failed comparison
+is inconclusive. A successful one equates the two bodies under every
+interpretation of their shared symbols. `Checked.value` and
+`Checked.targets` then transport the function across the equality of
+the initial and final carrier tables. This also works with additional
+policies that can intercept declarations. The check establishes the
+meaning of the actual body. Its source provenance comes from the link.
+
+* [`Image.verify?`](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Thms.lean)
+  uses the prepared Maybe branches, nominal set codec and full
+  quantifier. `Image.mem` characterizes membership by an input mapped
+  to the allocated `Just` introduction. No finiteness assumption is needed.
+* [`Machine.verify?`](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Machine/Defs.lean)
+  checks `intToV`, `unop`, `binop` and `is_determined`.
+  The [laws](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Machine/Thms.lean)
+  classify inputs by the nested pattern introductions. On a hit the
+  result applies the named RHS constructors to the operation's result
+  in source order. For arbitrary extra policies these laws keep the
+  pattern introduction and named constructor interpretations separate.
+  Identifying them needs constructor agreement. The reduced batch above
+  proves that identification.
+* [`Substitution.verify?`](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Substitution/Defs.lean)
+  uses the actual closed dictionary applications at `Map.member` and
+  `Map.lookup`. It checks the whole body, including repeated lookup.
+  [`rigid_eq` and `flex_eq`](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Substitution/Thms.lean)
+  fix determined values and give one-step substitution on a
+  non-determined flexible input. For the latter, membership must
+  agree with presence at that key. Only a present entry needs a
+  lookup equation at the allocated `Just` branch. A body comparison
+  by itself does not discharge these map interpretation hypotheses.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Exps \
+  +Silmaril.Logic.Lem.Pattern.Partial.Linked.Tests
+python3 -B tests/lem/partial_ppc.py --linked
+```
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Tests.lean)
+checks the six bodies on reduced imports and rejects an empty image
+at the correct name and scheme. The optional compiled checker
+repeats all six comparisons with the 28 intact library dependencies,
+the shared [supplements](../../../tests/lem/standard/Supplements.lean),
+intact BitwiseCompatibility and MachineDefFreshIds, MachineDefUtils
+lines 1–61 and 204–211, and the selected MachineDefValue declarations
+above. The two PPC files are slices. This run neither evaluates
+mathematical supplies nor kernel-reduces the large links. Keep it
+separate from the [intact example checkpoint](lem-words.md#whole-example-checkpoint).
+The pinned HOL4 compiler rejects intact MachineDefValue at `lxor`.
 
 ## Reference and limits
 
@@ -1290,3 +1418,6 @@ also check the separate file binding and all its clients.
 [isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
 [ocaml]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L864
 [metadata]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3003-L3033
+
+[expsLet]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L53
+[expsPair]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L114

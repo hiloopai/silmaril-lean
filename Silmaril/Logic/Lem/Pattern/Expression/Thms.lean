@@ -49,6 +49,12 @@ theorem RowMatrix.winner {x : Val δ a} {y : Val δ r} {i : Nat}
 
 end Semantics
 
+/-- The currier uses source order even when a parameter is itself a product. -/
+theorem eval_currier {d} {Γ : Ctx n d} (D : Includes M Data.model) (δ : TyEnv n) (ρ : Env δ Γ)
+    (ts : Ctx n (k+1)) (xs : Env δ ts) (f : Val δ (packed ts) → Val δ r) :
+    Curried.uncurry δ ts r ((currier D r ts).eval M δ ρ f) xs = f (pack δ ts xs) :=
+  Proofs.eval_currier D δ ρ ts xs f
+
 variable {ts : Ctx n (k+1)}
 
 /-- The relation uses the outer environment before introduction of any Core argument. -/
@@ -57,7 +63,7 @@ theorem RowMatrix.curried_iff (m : RowMatrix R l (packed ts) r body rows) (δ : 
     Curried.uncurry δ ts r (m.curried.eval M δ ρ) xs = y ↔
       ∃ i, First δ ρ (pack δ ts xs) m.clauses i y := by
   change Curried.uncurry δ ts r ((currier R.data r ts).eval M δ ρ (m.fn.eval M δ ρ)) xs = y ↔ _
-  erw [Proofs.eval_currier]
+  erw [eval_currier]
   exact m.fn_iff δ ρ _ y
 
 open Core.ToHOL in

@@ -18,6 +18,15 @@ theorem pointOrigin {v : World} {ns ps ls Γ src rows b} {u : Term v.frag Γ b}
       ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase :=
   Pattern.Partial.origin (p.governsPatterns trivial) hr h
 
+/-- At a first non-simple parameter, recover the ordered row and every body obligation. -/
+theorem parameterOrigin {v : World} {ns ps ls Γ x xs rhs b} {u : Term v.frag Γ b}
+    (hr : v.rules = some p.parameterRules) (hx : simple x = none)
+    (h : Lowers v ns ps ls Γ (.lambda (x :: xs) rhs) b u.erase) :
+    ∃ (w : World) (f : Extension w v) (z : Term w.frag Γ b) (cs : List (Premise w.frag ps)),
+      u = z.map f.hom ∧ Pattern.Partial.Parameter.Step p.patterns w.frame ns ps ls Γ (.lambda (x :: xs) rhs) b z cs ∧
+      ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase :=
+  Pattern.Partial.Parameter.origin (p.governsPatterns hx) hr hx h
+
 theorem pointGovernsSugar : Sugar.Adapter.Governed p.sugar p.pointRules := by
   intro f ns ps ls Γ e he a u
   obtain ⟨no, step⟩ := p.governsSugar f ns ps ls Γ e he a u
