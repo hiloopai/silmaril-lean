@@ -116,8 +116,10 @@ history. Either of those declines may disappear.
 The [kernel regression][boundary] withholds the reader for an
 imported type and still checks the client and the following library
 value. Restoring the reader recovers the certificate on both
-selections. For a signed recursive import and an unsigned client,
-both recursion readers are needed. The runs on the intact corpus
+selections. Another import has a signed fold and an unsigned
+recursive match. The client gives an independent unsigned clause
+the same name as the match. Both readers are needed for the
+certificate. The runs on the intact corpus
 are executable observations.
 For a successful root check, `rootReady` uses `Row.Reading.matched`
 to prove that every root job has a matching source tree. Using this
@@ -133,7 +135,14 @@ carries the original ordered operation through the inclusion into
 the containing policy. The [test selectors][selectors] authorize
 the [shared recursion reader][local-rec] at an individual installation.
 A binary fold needs a unary leaf and a binary node in that order.
-Unsigned clauses require every member's name to be available.
+Unsigned clauses require every member's name to be available. The
+[installation policy][clause-policy] also records the adapter's
+existing exclusion of a match or conditional as a singleton body.
+This matters for the unsigned helpers in List and Word. In particular
+[`integerFromBoolListAux`][word-aux] has a monomorphic saved body.
+`Clauses.reference` retains the full `Step` judgment.
+`forgetSearch` embeds the installation policy into this reference
+policy. `Rows.eligible` covers every interleaving of a group.
 The selectors decline when these necessary conditions hold.
 `binary_declines` and `clauses_declines` prove that an installation
 admitted by the competing rule cannot pass its selector. Neither
@@ -163,6 +172,8 @@ jq -r '.roots[] | select(.group == "tests") | . as $r |
 [build-read]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Readings.lean
 [selectors]: ../../../tests/lem/positive/Imports.lean
 [local-rec]: ../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Read.lean
+[clause-policy]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Source.lean
+[word-aux]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L173-L178
 [read-jobs]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
 [bounds]: ../../../tests/lem/checkpoint.py
 [clause-read]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Written/Read.lean

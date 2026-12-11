@@ -70,8 +70,9 @@ theorem clauses_unsigned {w s d pub v cs} (h : Clauses.Step t w s d pub v cs) :
 
 def clauses (t : Surface.Target) : Selector (Clauses.rules t) :=
   fun _ s _ ts bs _ _ =>
-    if h : unsigned s (.value (.recursive ts bs)) then none
-    else some ⟨False.elim, fun _ x => (h (clauses_unsigned x)).elim⟩
+    let d := Surface.DeclNode.value (.recursive ts bs)
+    if h : Clauses.eligible d ∧ unsigned s d then none
+    else some ⟨False.elim, fun _ x => (h ⟨x.2, clauses_unsigned x.1⟩).elim⟩
 
 open Source.Written (decl)
 
@@ -81,10 +82,12 @@ theorem binary_declines {g w s span ts bs pub v}
   have yes : binaryShape (.value (.recursive ts bs)) := binary_shape h
   simp [binary, yes]
 
-theorem clauses_declines {w s ts bs pub v cs} (span)
-    (h : Clauses.Step t w s (.value (.recursive ts bs)) pub v cs) :
+theorem clauses_declines {w s span ts bs pub v cs}
+    (h : (Clauses.rules t).declarationStep w s (decl span ts bs) pub v cs) :
     clauses t w s span ts bs pub v = none := by
-  simp [clauses, clauses_unsigned h]
+  have yes : Clauses.eligible (.value (.recursive ts bs)) ∧ unsigned s (.value (.recursive ts bs)) :=
+    ⟨h.2, clauses_unsigned h.1⟩
+  simp [clauses, yes]
 
 end Imports
 end Silmaril.Logic.Lem.Tests.Positive

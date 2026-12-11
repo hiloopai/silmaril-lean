@@ -47,10 +47,11 @@ open Elaboration
 def mixed := lem_files% [
   "use.lem" => "import Lib let rec keep (x : bool) = x",
   "lib.lem" => "val f : list bool -> bool
-let rec f l = match l with [] -> true | x :: xs -> f xs end"]
+let rec f l = match l with [] -> true | x :: xs -> f xs end
+let rec keep (l : list bool) : bool = match l with [] -> true | x :: xs -> keep xs end"]
 
-/-- Signed recursion is read by the local selector. The unsigned
-client must have its own clause reader. -/
+/-- The imported unsigned match and the unsigned client have the
+same name. Only the client can use the clause rule. -/
 def checks (t : Surface.Target) : Check (Bool × Bool × Bool) :=
   (Lem.Standard.prepare t mixed.val).bind fun p =>
     let inc := Component.right (a := Recursion.Clauses.rules t) (b := p.rules) (D := p.types) rfl

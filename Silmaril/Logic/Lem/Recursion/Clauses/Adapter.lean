@@ -17,14 +17,14 @@ variable {t : Surface.Target} {r : Elaboration.Rules} {D : TypeModel}
 
 def single (go : Recur w s.visible []) (u : Binding) (g : Ty 0)
     (src : d.val = .value (.recursive ts [u])) (sel : selected t ts)
-    (out : pub = publication [u]) : Check (CheckedInstallation w s d pub) := do
+    (out : pub = publication [u]) (pick : eligible d.val) : Check (CheckedInstallation w s d pub) := do
   let some ⟨e, he⟩ := (rhs u).attach | reject d.span "expected a function clause"
   if ok : Fresh w.frame s (name u) ∧ TupleShape.clear g then
     (close? go [name u] (one g) e g).bind fun ⟨body, h⟩ => do
       let f := Extension.add w _ ⟨0, g⟩ body ok.1.2.2.2.1
       let cs := [independent s [name u] (one g) e body]
       have law : (rules t).declarationStep w.frame s d pub (w.extend _ ⟨0, g⟩ body).frame cs := by
-        change Step t _ _ d.val pub _ _
+        refine ⟨?_, pick⟩
         rw [src, out]
         exact Step.single (v := w.frame) body sel he ok.1 ok.2
       return Installation.step f hr cs (inc.declarationStep _ _ _ _ _ _ law)
@@ -56,7 +56,7 @@ def group (go : Recur w s.visible []) (m : Rows s) (a b g : Ty 0)
       if fresh : v.lookup (s.key y) = none then
         let j := Extension.add v (s.key y) ⟨0, g⟩ (e.peer.map Hom.left) fresh
         have law : (rules t).declarationStep w.frame s d pub (m.output w.frame e u) (m.premises e) := by
-          change Step t _ _ d.val pub _ _
+          refine ⟨?_, src ▸ m.eligible ts⟩
           rw [src, out]
           exact Step.group (v := w.frame) m e u sel ok.1 ok.2.1 ok.2.2.1 ok.2.2.2 ⟨q⟩ (e.implements q _ _)
         return Installation.step (f.comp j) hr (m.premises e) (inc.declarationStep _ _ _ _ _ _ law) checked
@@ -80,10 +80,10 @@ def hooks (std : Component p.rules r p.types) (part : Component (rules t) r p.ty
           propose (w := w) (p.patterns.resolver ev lib s.visible []) s.visible bs
         match rows : bs with
         | [u] =>
-          -- Leave recursive matches and guard chains with their existing adapters.
-          if u.body.val matches .cases .. | .ite .. then none
-          let some g := (infer ()).bind (·.lookup (name u)) | none
-          return single part hr (go []) u g (by rw [← rows]; exact src) ok.1 (by rw [← rows]; exact ok.2)
+          if pick : eligible d.val then
+            let some g := (infer ()).bind (·.lookup (name u)) | none
+            return single part hr (go []) u g (by rw [← rows]; exact src) ok.1 (by rw [← rows]; exact ok.2) pick
+          else none
         | _ =>
           let some ⟨m, he⟩ := rows? s bs | none
           let some tys := infer () | none

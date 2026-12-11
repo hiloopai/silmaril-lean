@@ -22,7 +22,7 @@ theorem clauses : PreservesHeaders r ((Recursion.Clauses.rules t).union r h) := 
   rintro w s ⟨l, d⟩ pub v form ((no | direct) | ⟨cs, step | std⟩)
   · exact no.elim
   · exact .inl direct
-  · cases step <;> contradiction
+  · cases step.1 <;> contradiction
   · exact .inr ⟨cs, std⟩
 
 theorem binary (g : Datatype.Adapter.Prepared) :
