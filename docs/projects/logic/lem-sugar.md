@@ -79,6 +79,20 @@ logical interpretations use characteristic predicates and require no
 comparator. The certificates concern these target types. They do not
 infer an OCaml ordering dictionary.
 
+The [qualified test 51](../../../tests/lem/sugar/Qualified.lean)
+uses the same declaration with a small class and pair instance.
+`Classes.Reconstruction.Linked.source?` recovers the original
+installation, its ordered constraints, and the term in the preceding
+world. Reversing the two constraints is rejected even though both
+lower to Boolean slots. The sugar proposer reads the open body at
+that site. For every certified predicate interpretation, type
+assignment and dictionary environment, `exported` identifies the
+applied export with that tree's direct meaning. `member` and the
+induced target readings give the product law above for arbitrary
+sets and lists. Run this kernel fixture with `--whole`, which also
+[checks the full library imports](#checking-the-original-imports).
+Native filtering and image operations can differ on infinite inputs.
+
 The [backend collection examples][collections] add forty definitions.
 The replay links 38 original bodies in one file on each target.
 It uses the original datatype declarations, the catalogued `Set.union`,
