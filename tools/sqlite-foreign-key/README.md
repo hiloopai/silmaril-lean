@@ -272,13 +272,44 @@ the construction. `generator_refuses` proves that the existing
   installs the candidate in the same transaction with pending zero.
   There are no deferred edges, so direct modeled commit succeeds.
 
+### Computable sibling candidate
+
+[`Sibling.candidate d id first depth`](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Sibling/Candidate/Defs.lean)
+returns `Except Refusal (Patch d)`. It takes one checked store, a
+parent rowid, the action order and the available depth. The parent cut
+and both child passes read that store. No caller supplies a parent key,
+child matches or event list. The constructor has no connection or
+policy argument and does not change `Composite.generate`.
+
+The [candidate theorems](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Sibling/Candidate/Thms.lean)
+separate construction from enforcement.
+
+* `candidate_eq_schedule` and `candidate_ok_iff` identify the entire
+  successful patch with the proof-only schedule for the same inputs,
+  including both edit observations. `candidate_exact` preserves
+  survivor multiplicities and `candidate_null` covers either NULL.
+* `candidate_depth_zero` gives `.error .depthLimit` even for a missing
+  target. At any positive depth construction succeeds. `candidate_absent`
+  proves that a missing rowid leaves the whole store unchanged.
+* Success alone establishes neither FK satisfaction nor accurate
+  counters. `candidate_statement` transfers the two zero immediate
+  events and the statement and commit results under the same initial
+  validity, tracking and mode premises as `sibling_statement`.
+
+This API assumes the closed profile above and a supplied depth bound.
+It does not read DDL, inspect triggers, measure SQLite stack usage,
+select a physical index or model storage failures.
+
 Run `bash tools/sqlite-foreign-key/check.sh` from the repository root.
 The [kernel examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Sibling/Examples.lean)
 cover disjoint hits (F selects rowids 1 and 5, R selects 2), a shared hit
-(both select 3), two partial NULLs and a missing parent rowid. The
-SQLite 3.54.1 probes compare both tables to the proved filters, check
-total changes, FK diagnostics and direct commit, and reverse the two
-clauses. Diagnostic IDs reverse declaration order on this pin. Neither
+(both select 3), two partial NULLs and a missing parent rowid.
+[`Vectors.lean`](Vectors.lean) runs the constructor in both orders and
+evaluates the plan, statement and commit on success. The
+[SQLite 3.54.1 probes](check.py) compare each clause order with both
+computed results, checking full rows, total changes, FK diagnostics and
+direct commit. The event and pending checks are model-only.
+Diagnostic IDs reverse declaration order on this pin. Neither
 IDs nor clause order are used to infer an execution trace. With either
 FK build default and either recursive-trigger setting, depth 1 suffices.
 At depth 0 fresh EXPLAIN and DELETE fail even for a missing target.

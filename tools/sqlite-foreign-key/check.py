@@ -621,10 +621,13 @@ def boundaries(default):
 
 
 def siblings(default, fixture):
-    """Compare both clause orders to the filters in sibling_cascade_exact."""
-    assert [case["id"] for case in fixture["cases"]] == [1, 3, 99]
-    for order, recursive, depth, case in product(
-            [("a,b", "b,a"), ("b,a", "a,b")], [0, 1], [0, 1], fixture["cases"]):
+    """Compare each SQLite clause order with both computed Lean action orders."""
+    assert [(case["id"], case["depth"]) for case in fixture["cases"]] == list(
+        product([1, 3, 99], [0, 1]))
+    for order, recursive, case in product(
+            [("a,b", "b,a"), ("b,a", "a,b")], [0, 1], fixture["cases"]):
+        depth = case["depth"]
+        attempts = [case["forwardFirst"], case["reverseFirst"]]
         with database(default) as db:
             db.execute(f"PRAGMA recursive_triggers={recursive}")
             assert value(db, "PRAGMA recursive_triggers") == recursive
@@ -646,6 +649,7 @@ def siblings(default, fixture):
             assert db.getlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH) == depth
             sql = f"DELETE FROM p WHERE rowid={case['id']}"
             if depth == 0:
+                assert attempts == ["depth", "depth"]
                 for probe in ("EXPLAIN " + sql, sql):
                     assert not succeeds(db, probe, "triggers nested too deep")
                 db.execute("ROLLBACK")
@@ -653,12 +657,16 @@ def siblings(default, fixture):
             before = db.total_changes
             db.execute(sql)
             assert db.in_transaction
-            # total_changes includes FK actions. A shared hit contributes once.
-            assert db.total_changes - before == sum(
-                len(fixture[t]) - len(case[t]) for t in ("p", "c"))
-            for table in ("p", "c"):
-                actual = list(db.execute(f"SELECT rowid,* FROM {table} ORDER BY rowid"))
-                assert actual == sorted(map(tuple, case[table])), (order, case, table, actual)
+            for result in attempts:
+                # These are model checks. SQLite's internal counters are not observed.
+                assert result["events"] == [[False, 0], [False, 0]]
+                assert result["pending"] == 0 and result["commit"] is True
+                # total_changes includes FK actions. A shared hit contributes once.
+                assert db.total_changes - before == sum(
+                    len(fixture[t]) - len(result[t]) for t in ("p", "c"))
+                for table in ("p", "c"):
+                    actual = list(db.execute(f"SELECT rowid,* FROM {table} ORDER BY rowid"))
+                    assert actual == sorted(map(tuple, result[table])), (order, case, table, actual)
             assert not list(db.execute("PRAGMA foreign_key_check"))
             db.execute("COMMIT")
             assert not db.in_transaction
@@ -684,7 +692,7 @@ def main():
     assert observed == vectors["statements"], (observed, vectors["statements"])
     print(f"default={default}: {len(observed)} three-edge statement gates agree")
     siblings(default, vectors["siblings"])
-    print(f"default={default}: 12 sibling cascades agree and 12 depth controls passed")
+    print(f"default={default}: 12 sibling cascades and 12 depth controls agree with both candidates")
 
 
 if __name__ == "__main__":

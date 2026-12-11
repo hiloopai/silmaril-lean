@@ -12,6 +12,7 @@ lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Examples \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Sibling.Examples \
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Sibling.Candidate.Thms \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Examples \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Examples \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Cascade.Thms
