@@ -45,6 +45,66 @@ def succeeds(db, sql, message="foreign key mismatch"):
         return False
 
 
+def statements(default):
+    """Three independent probes of a NO ACTION statement in an open transaction."""
+    parents = {"i": [0, 1, 3], "d": [0, 2], "e": [0, 1, 2]}
+
+    def seed(db):
+        assert value(db, "PRAGMA defer_foreign_keys") == 0
+        for name, keys in parents.items():
+            db.execute(f"CREATE TABLE {name}(k INTEGER PRIMARY KEY) STRICT")
+            db.executemany(f"INSERT INTO {name} VALUES(?)", [(k,) for k in keys])
+        db.execute("CREATE TABLE c(k INTEGER REFERENCES i(k) "
+                   "REFERENCES d(k) DEFERRABLE INITIALLY DEFERRED "
+                   "REFERENCES e(k) DEFERRABLE INITIALLY DEFERRED) STRICT")
+        db.execute("INSERT INTO c VALUES(0)")
+
+    def counts(db):
+        ids = {row[0]: row[2] for row in db.execute("PRAGMA foreign_key_list(c)")}
+        assert sorted(ids.values()) == sorted(parents)
+        bad = []
+        for table, rowid, parent, fk_id in db.execute("PRAGMA foreign_key_check(c)"):
+            assert (table, rowid, parent) == ("c", 1, ids[fk_id])
+            bad.append(parent)
+        return [bad.count(name) for name in parents]
+
+    def gate(db, sql, params=()):
+        try:
+            db.execute(sql, params)
+            return True
+        except sqlite3.IntegrityError as err:
+            assert err.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY
+            return False
+
+    update = "UPDATE c SET k=?"
+    for key in (2, 3, 0):
+        # Recount the candidate separately, even if the enabled gate will refuse it.
+        with database(default) as probe:
+            seed(probe)
+            probe.execute("PRAGMA foreign_keys=OFF")
+            assert value(probe, "PRAGMA foreign_keys") == 0
+            probe.execute(update, (key,))
+            candidate = counts(probe)
+
+        with database(default) as db:
+            seed(db)
+            db.execute("BEGIN")
+            db.execute(update, (1,))
+            before = counts(db)
+            ok = gate(db, update, (key,))
+            assert db.in_transaction
+            assert value(db, "SELECT k FROM c") == (key if ok else 1)
+            assert counts(db) == (candidate if ok else before)
+            # A refused statement has no modeled successor. Skip COMMIT on that branch.
+            commit = gate(db, "COMMIT") if ok else None
+            if not commit:
+                assert db.in_transaction
+                db.execute("ROLLBACK")
+                assert value(db, "SELECT k FROM c") == 0 and counts(db) == [0, 0, 0]
+            assert not db.in_transaction
+            yield dict(key=key, before=before, candidate=candidate, accepted=ok, commit=commit)
+
+
 def indices(default):
     for idx in ["UNIQUE INDEX i ON p(b,a)", "INDEX i ON p(b,a)",
                 "UNIQUE INDEX i ON p(b,a) WHERE a>0", "UNIQUE INDEX i ON p(a)",
@@ -242,6 +302,9 @@ def main():
         print(f"default={default}: {len(expected)} {key} agree")
     boundaries(default)
     print(f"default={default}: SQLite boundary controls passed")
+    observed = list(statements(default))
+    assert observed == vectors["statements"], (observed, vectors["statements"])
+    print(f"default={default}: {len(observed)} three-edge statement gates agree")
 
 
 if __name__ == "__main__":
