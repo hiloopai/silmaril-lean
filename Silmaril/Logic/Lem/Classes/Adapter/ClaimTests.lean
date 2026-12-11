@@ -193,6 +193,97 @@ private def indexedScope (t : Surface.Target) : Bool :=
 
 #guard [Surface.Target.hol, .isabelle].all indexedScope
 
+private def member := "
+let not x = if x then false else true
+val member : forall 'k 'v. MapKeyType 'k, SetType 'k, Eq 'k => 'k -> map 'k 'v -> bool
+let inline member k m = k = k
+lemma member_empty : (forall k. not (member k empty))
+lemma bare : (forall k. member k empty)
+"
+
+-- Inspect the lowered term as well as the printed parameter count.
+-- The empty map must retain two distinct parameters in their original positions.
+private def mapInstance {F : Core.Fragment} : {n d : Nat} → Core.Linked F n d → Bool
+  | _, _, .global r =>
+    match r.type with
+    | .arr _ (.named c _ args) =>
+      c == Library.Collections.mapHead &&
+        (List.ofFn args).map (fun a => match a with | .param i => some i.val | _ => none) == [some 0, some 1]
+    | _ => false
+  | _, _, .app f x => mapInstance f || mapInstance x
+  | _, _, .lam _ t => mapInstance t
+  | _, _, _ => false
+
+private def memberScope (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("maybe.lem", maybe), ("map.lem", map ++ member)]
+  let imported := "open import Map lemma use : (forall k. not (not (member k Map.empty)))"
+  match Standard.linkSources t (src ++ [("checks.lem", imported)]) with
+  | .error _ => false
+  | .ok d =>
+    let os := d.development.obligations.drop 1
+    os.map (·.key) == [["Map","member_empty"],["Map","bare"],["Checks","use"]] &&
+      os.all (fun c => match c.body with
+        | .concrete _ => false
+        | .schema ls ds _ _ m =>
+          ds.params.length == 2 && c.body.usesInputs && mapInstance m.term.erase &&
+            ls == ["#dictionary:3:Map10:MapKeyType:0","#dictionary:13:Basic_classes7:SetType:0",eq0,"k"]) &&
+      ["assert bad : not (member true empty)", "lemma bad : forall k. member k missing",
+       "let forget a b = true lemma bad : forall k. forget [] (member k empty)"].all fun bad =>
+        !(Standard.linkSources t (src ++ [("checks.lem", "open import Map " ++ bad)])).isOk
+
+#guard [Surface.Target.hol, .isabelle].all memberScope
+
+private def num := "
+class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+val natFromNumeral : numeral -> nat
+instance (Numeral nat) let fromNumeral n = natFromNumeral n end
+"
+
+private def split := "
+open import Num Basic_classes List
+instance (Eq nat) let (=) x y = true end
+val (++) : forall 'a. list 'a -> list 'a -> list 'a
+let (++) xs ys = ys
+let (||) x y = if x then true else y
+let (&&) x y = if x then y else false
+val length : forall 'a. list 'a -> nat
+let length xs = 0
+val null : forall 'a. list 'a -> bool
+let null xs = true
+val splitAt : forall 'a. nat -> list 'a -> (list 'a * list 'a)
+let splitAt n xs = ([], xs)
+lemma site : true
+"
+
+private def splitScope (t : Surface.Target) : Bool :=
+  let src := [("num.lem", num), ("basic_classes.lem", basics), ("list.lem", list), ("split.lem", split)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d => Id.run do
+    let some site := d.development.obligations.getLast? | return false
+    let bind := "forall n xs. let (xs1,xs2) = splitAt n xs in "
+    for (text, expected) in [(bind ++ "(xs = xs1 ++ xs2)", [eq0]),
+        (bind ++ "((length xs1 = n) || ((length xs1 = length xs) && null xs2))", []),
+        ("forall n xs. let (xs,n) = (n,xs) in (length n = xs)", [])] do
+      let some c := inputs site text | return false
+      unless c.params.length == 1 do return false
+      let σ := fun (_ : Fin c.params.length) => Core.Ty.param (0 : Fin 1)
+      unless c.types.map (Core.Ty.subst σ) == [.nat, .list (.param 0)] do return false
+      let some ds := c.extra σ | return false
+      unless ds.map Prod.fst == expected do return false
+    for bad in [bind ++ "xs1", bind ++ "xs = missing",
+                "forall n xs. let (x,x) = splitAt n xs in x = xs",
+                "forall n xs. let (x,y) = null xs in x = y"] do
+      unless (Surface.parseFileNamed "bad.lem" ("lemma p: " ++ bad)).isOk do return false
+      if (inputs site bad).isSome then return false
+    return true
+
+#guard [Surface.Target.hol, .isabelle].all splitScope
+
+-- A flat triple and a right-nested pair have the same Core carrier.
+example : (Elaboration.pairLetInputs (n := 0)
+    (fun i => if i.val = 1 then .prod .bool .bool else .nat)).isNone := by decide +kernel
+
 -- A generic client cannot add unused premises or impersonate a
 -- source binder. Conflicting types for one private name are rejected.
 private def malformed (bad : Elaboration.ClaimInputs ⟨1, .arr (.param 0) .bool⟩) : String :=
