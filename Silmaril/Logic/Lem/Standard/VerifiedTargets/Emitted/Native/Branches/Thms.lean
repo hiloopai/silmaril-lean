@@ -130,6 +130,21 @@ variable {D : TypeModel} {F : Fragment} {l : Layout 0} (b : Binding F l)
 theorem Instances.ofSlots_ok (unique : b.refs.Nodup) : (Instances.ofSlots b A).Slots b A :=
   Proofs.ofSlots_ok b A unique
 
+theorem Instances.ofSlots_eq (unique : b.refs.Nodup)
+    (v : Instances D F) (ok : v.Slots b A) {r} (hr : r ∈ b.refs) :
+    ofSlots b A r = v r :=
+  Proofs.ofSlots_eq b A unique v ok hr
+
+/-- The same standard model satisfies the premises and gives the pulled-back
+slot values at every instance, including any initial instances in the table. -/
+theorem ImportsTable.isabelle_exists (I : ImportsTable F) (locals : List (Ty 0))
+    {M : @Model D F} {base bs} (s : Branch.Specifies I M base bs) (dom : bs.flatMap Branch.domains ⊆ locals) :
+    ∃ (Z : ((Isabelle.rooms.{0} Isabelle.HOL.axioms).obj (I.layout locals).sign).Mod)
+      (E : AtomEquiv D (I.layout locals) Fin.elim0 Z.obj.as.object),
+      (∀ r ∈ I.instances, (Instances.ofSlots (I.binding locals) E).agrees M r) ∧
+      ∀ p ∈ I.premises locals s dom, Isabelle.Pure.Valid Z.obj.as p :=
+  Proofs.isabelle_exists M I locals s dom
+
 variable {α : Type} {A : α → Ty 0} {D : TypeModel}
   (I : ImportsTable (Ground.fragment A)) (locals : List (Ty 0))
   (N : ((Isabelle.rooms.{u} Isabelle.HOL.axioms).obj (I.layout locals).sign).Mod)

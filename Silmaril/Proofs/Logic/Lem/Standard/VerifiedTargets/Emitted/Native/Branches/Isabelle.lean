@@ -52,4 +52,49 @@ theorem Proofs.ofSlots_ok (unique : b.refs.Nodup) : (Instances.ofSlots b A).Slot
   refine move v (.user hs (l.valid.lookup hs) rfl (by simp)) (ground _ _) ?_
   exact (cast_heq _ _).trans (convert _ _ et eq _).symm
 
+theorem Proofs.ofSlots_eq (unique : b.refs.Nodup)
+    (v : Instances D F) (ok : v.Slots b A) {r} (hr : r ∈ b.refs) :
+    Instances.ofSlots b A r = v r := by
+  classical
+  have k := List.getElem?_idxOf hr
+  let ρ := HOLLight.Carrier.assignment []
+  exact (A.encode ρ r.type (b.covers hr)).injective
+    (HOLLight.ConstEval.unique (Proofs.ofSlots_ok b A unique ρ k) (ok ρ k))
+
+variable (M : @Model D F)
+
+private def canonicalAtoms : AtomEquiv D l Fin.elim0 (b.model M Fin.elim0) :=
+  fun a h => Equiv.cast (by
+    simp only [Binding.model, typeModel, List.getElem?_idxOf h])
+
+private theorem canonical_encode (ρ : HOLLight.TypeValuation.{0}) (a : Ty 0) (h : Covers l.types a) :
+    (canonicalAtoms b M).encode ρ a h = encode D Fin.elim0 ρ h := by
+  induction a with
+  | arr a c i j =>
+    apply Equiv.ext
+    intro f; funext y
+    let e := encode D Fin.elim0 ρ (covers_arr.mp h).1
+    obtain ⟨x, rfl⟩ := e.surjective y
+    refine Eq.trans ?_ (encode_apply D Fin.elim0 ρ h f x).symm
+    rw [AtomEquiv.encode, i, j]
+    exact congrArg (fun t => encode D Fin.elim0 ρ (covers_arr.mp h).2 (f t)) (e.symm_apply_apply x)
+  | _ => rfl
+
+private theorem ofSlots_canonical (unique : b.refs.Nodup) {r} (hr : r ∈ b.refs) :
+    (Instances.ofSlots b (canonicalAtoms b M)).agrees M r := by
+  apply Proofs.ofSlots_eq b _ unique (Instances.ofModel M) _ hr
+  intro ρ _ _ hk
+  rw [canonical_encode]; exact b.eval_global M _ ρ hk
+
+theorem Proofs.isabelle_exists (I : ImportsTable F) (locals : List (Ty 0))
+    {base bs} (s : Branch.Specifies I M base bs) (dom : bs.flatMap Branch.domains ⊆ locals) :
+    ∃ (Z : ((Isabelle.rooms.{0} Isabelle.HOL.axioms).obj (I.layout locals).sign).Mod)
+      (E : AtomEquiv D (I.layout locals) Fin.elim0 Z.obj.as.object),
+      (∀ r ∈ I.instances, (Instances.ofSlots (I.binding locals) E).agrees M r) ∧
+      ∀ p ∈ I.premises locals s dom, Isabelle.Pure.Valid Z.obj.as p := by
+  classical
+  exact ⟨Isabelle.HOL.model _, canonicalAtoms _ M,
+    fun _ h => ofSlots_canonical _ M (List.nodup_dedup _) (List.mem_dedup.mpr h),
+    I.consistent locals s dom⟩
+
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted

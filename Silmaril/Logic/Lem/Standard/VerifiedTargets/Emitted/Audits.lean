@@ -91,6 +91,7 @@ run_elab do
       ``ClaimTable.canonical_hol4_iff, ``ClaimTable.hol4_ordered_iff, ``ClaimTable.isabelle_ordered_iff,
       ``Equation.slice_iff, ``Equation.check_slice, ``ClaimTable.hol4_slice_iff, ``ClaimTable.isabelle_slice_iff,
       ``Branch.fields_eq, ``Branch.resolved, ``ImportsTable.name_slot, ``ImportsTable.consistent, ``Instances.ofSlots_ok,
+      ``Instances.ofSlots_eq, ``ImportsTable.isabelle_exists,
       ``Ground.hol4_equations_iff, ``Ground.isabelle_equations_iff, ``Ground.realize, ``ClaimTable.Observation.domains,
       ``ClaimTable.hol4_branches_iff, ``ClaimTable.isabelle_branches_iff,
       ``Options.exists_model, ``Options.available, ``Options.consistent, ``Options.specifies, ``Options.declared_iff,
