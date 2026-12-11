@@ -15,7 +15,7 @@ open scoped Shallow
 
 abbrev key : Elaboration.Key := ["Num", "rationalFromFrac"]
 
-variable (p : Profile) (z : p.choice Rat)
+variable (p : Library.Numbers.Profile) (z : p.choice Rat)
 
 abbrev world := (imported p z).development.world
 abbrev history := (imported p z).development.files.extension

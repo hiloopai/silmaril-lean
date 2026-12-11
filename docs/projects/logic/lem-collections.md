@@ -414,3 +414,32 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Equalit
 [basic-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L60
 [map-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L26-L32
 [set-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L48-L54
+
+## Enumerating finite maps
+
+[Client.Entries](../../../Silmaril/Logic/Lem/Library/Collections/Client/Entries.lean)
+links the opaque type and the [Map_extra.toList specification][entries]
+with its printers. The replay verifies the pinned declarations in
+the proof literal. The mathematical supply shares the prepared
+Standard carriers and classes. `primitive` identifies the effective
+export by checking the primitive inclusion and the mapped reference
+in the world immediately before installation.
+
+* `enumerates_iff` characterizes finite domains by complete graph
+  enumeration. `mem_iff`, `keys_nodup` and `length_eq` give the
+  entries, uniqueness of each key and the domain cardinality.
+* `lookup_eq` recovers each optional value by Lean list lookup.
+  It needs a lawful Boolean comparison on keys. The Boolean client
+  tests an absent key and a key bound to false.
+* `perm` compares the lists up to permutation under independent
+  class arguments and interpretations on finite domains.
+  `infinite` identifies the supplied result outside that domain.
+
+These proofs leave the native list order and external printers
+unspecified. They apply to the imported operation in a source slice.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Entries'
+```
+
+[entries]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L64-L69

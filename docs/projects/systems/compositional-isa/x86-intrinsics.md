@@ -75,8 +75,8 @@ and limits for the remaining register families.
 * [MM operands and additional VNNI signedness variants](x86-register-variants.md)
 * [Reciprocal, inverse root and exponential estimates](x86-estimates.md)
 
-In particular, the SCALEF equivalence theorem bounds the exponent by
-4096 in magnitude. VPDPWUUDS follows the unsigned operation listing
+For binary16/32/64, SCALEF agrees with IEEE scaling for every finite
+exponent source and non-NaN first source. VPDPWUUDS follows the unsigned operation listing
 where Intel's prose disagrees. Estimate enclosures require a relative
 error premise for the delivered value.
 

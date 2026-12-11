@@ -12,11 +12,12 @@ open Elaboration
 variable {t : Surface.Target}
 
 public inductive Area where
-  | ordinary | basic | word | collections
+  | ordinary | basic | word | collections | description
   deriving DecidableEq
 
 @[expose] public def area : Key → Area
   | ["Basic_classes"] => .basic
+  | ["Function_extra"] => .description
   | ["Word"] | ["Machine_word"] => .word
   | ["Map"] | ["Map_extra"] | ["Set"] | ["Set_helpers"] | ["Set_extra"] | ["Relation"] => .collections
   | _ => .ordinary

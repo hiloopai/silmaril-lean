@@ -1,5 +1,5 @@
 theory String_Display
-  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws
+  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws Migration_client
 begin
 
 termination Lem_string.concat by lexicographic_order
@@ -140,10 +140,25 @@ lemma display_relation:
      else stringFromSet f r)"
   by (auto simp add: stringFromRelation_def Let_def)
 
+lemma migration_option:
+  "legacy_absent = None"
+  "legacy_present x = Some x"
+  "legacy_project d legacy_absent = d"
+  "legacy_project d (legacy_present legacy_absent) = d"
+  "legacy_project d (legacy_present (legacy_present x)) = x"
+  by (simp_all add: legacy_absent_def legacy_present_def legacy_project_def)
+
+lemma migration_list:
+  "legacy_both xs ys = xs @ ys"
+  "legacy_first (x # xs) = x"
+  "legacy_rest (x # xs) = xs"
+  "legacy_folded f xs z = List.foldr f xs z"
+  by (simp_all add: legacy_both_def legacy_first_def legacy_rest_def legacy_folded_def)
+
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list display_set display_relation}
+    quote_bytes display_list display_set display_relation migration_option migration_list}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"
 \<close>

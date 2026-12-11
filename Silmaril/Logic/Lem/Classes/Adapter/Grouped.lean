@@ -8,7 +8,7 @@ public import Silmaril.Logic.Lem.Classes.Grouping.Source
 @[expose] public section
 namespace Silmaril.Logic.Lem.Classes.Adapter
 open Core
-open Elaboration (World Namespace Recur Premise Check reject)
+open Elaboration (World Namespace Premise)
 
 variable {F : Fragment} {n d : Nat} {s : Scheme} {Γ : Ctx n d}
 
@@ -56,22 +56,6 @@ inductive Applied (ls : List String) (Γ : Ctx ps.length ls.length) :
   | cons {a b c} {f : Term F Γ (.arr a b)} {t : Term F Γ a} {u : Term F Γ c} {x xs cs} :
       Applied ls Γ (.app f t) xs u cs → Applied ls Γ f (x :: xs) u (⟨ls, Γ, x.val, a, t⟩ :: cs)
 
-structure CheckedArgs (w : World) (ns : Namespace) {a} (u : Term w.frag Γ a) (xs : List Surface.Expr) where
-  type : Ty ps.length
-  term : Term w.frag Γ type
-  children : List (Premise w.frag ps)
-  applied : Applied ls Γ u xs term children
-  lowers : ∀ c ∈ children, Elaboration.Lowers w ns ps c.locals c.ctx c.node c.type c.term.erase
-
-def checkArgs (go : Recur w ns ps) : {a : Ty ps.length} → (u : Term w.frag Γ a) →
-    (xs : List Surface.Expr) → Check (CheckedArgs w ns u xs)
-  | _, u, [] => .ok ⟨_, u, [], .nil _, by simp⟩
-  | .arr a _, f, x :: xs => do
-    let t ← Elaboration.requireType x.span a (← go ls Γ x (some a))
-    let b ← checkArgs go (.app f t.term) xs
-    return ⟨b.type, b.term, t.premise :: b.children, .cons b.applied, List.forall_mem_cons.mpr ⟨t.lowers, b.lowers⟩⟩
-  | _, _, x :: _ => reject x.span "too many overloaded arguments"
-
 /-- Specialization is a proposal. The rule below independently requires
 canonical lookup, per-operand premises and all selected factory trees. -/
 def proposeArgs (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
@@ -98,26 +82,5 @@ inductive Application (w : World) (ctx : Context) (ns : Namespace) (ps ls : List
       Exposes w ctx k ⟨s, u⟩ → Installed w ctx.factories rs →
       (∀ i, Argument (dictionaries ls Γ).env rs xs u σ i (ts i)) →
       Applied ls Γ (u.lower w.data σ ts) xs out cs → Application w ctx ns ps ls Γ e out cs
-
-def groupedApp (ctx : Context) (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
-    (fuel : Nat) {r : Elaboration.Rules} (hr : w.rules = some r) (f x : Surface.Expr)
-    (accept : ∀ a t cs, Application w ctx ns ps ls Γ (.app f x) t cs → r.step w.frame ns ps ls Γ (.app f x) a t cs)
-    (hint : Option (Ty ps.length)) : Option (Check (Elaboration.Synth w ns ps ls Γ (.app f x))) := do
-  let ⟨(p, xs), origin⟩ ← spine (.app f x)
-  if free : ls.finIdxOf? p.root.val = none then
-    let ⟨k, name⟩ ← (ns.resolve p.root.span (Elaboration.components p)).toOption
-    let ⟨⟨s, u⟩, found⟩ ← expose w ctx k
-    guard (!(Symbol.needs u).isEmpty)
-    let σ ← proposeArgs w ctx ns ps ls Γ fuel s xs hint
-    guard (!clearUse u σ)
-    return do
-      let some ⟨rs, installed⟩ := load w ctx.factories | reject f.span "invalid class table"
-      let some ds := collect fun i => argument (dictionaries ls Γ).env rs xs u σ i fuel
-        | reject f.span "missing dictionary or undetermined or inconsistent source tuple grouping"
-      let ts := fun i => (ds i).val
-      let b ← checkArgs go (Symbol.lower w.data u σ ts) xs
-      let rule := accept _ _ _ (.intro u σ ts origin free name found installed (fun i => (ds i).property) b.applied)
-      return ⟨b.type, Elaboration.Checked.adaptStep b.term b.children hr rule b.lowers⟩
-  else none
 
 end Silmaril.Logic.Lem.Classes.Adapter

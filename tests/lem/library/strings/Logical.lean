@@ -1,0 +1,102 @@
+module
+
+import Lean.Data.Json
+import tests.lem.library.numbers.Logical
+meta import tests.lem.library.numbers.Logical
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+
+/-! # Typecheck selected original string declarations with the full equality imports -/
+
+open Silmaril.Logic.Lem Elaboration
+
+-- Use the kernel-checked supply from the Num replay. Never run an
+-- assertion or attempt to evaluate the polymorphic predicate quantifier.
+private def link (t : Surface.Target) (fs : List Surface.File) :=
+  Standard.linkFiles t fs (some Tests.Numbers.predicates)
+
+private theorem link_eq (t : Surface.Target) (fs : List Surface.File) :
+    link t fs = Standard.linkFiles t fs (some Standard.fullPredicates) := by
+  rw [link, Tests.Numbers.predicates_eq]
+
+-- Parse complete files first. Retain each selected node, including
+-- both byte offsets, exactly as it occurred in the original input.
+private def ranges (t : Surface.Target) : List (String × List (Nat × Nat)) :=
+  [("bool", []), ("basic_classes", []), ("maybe", []), ("function", []), ("tuple", []),
+   ("num", [(1, 95), (123, 123), (137, 137), (150, 150), (233, 363), (418, 561),
+            (587, 655), (1154, 1229), (2137, 2143), (2180, 2185), (2191, 2195)]),
+   ("list", [(1, 41), (183, 196), (316, 328), (339, 349), (468, 478)]), ("assert_extra", []),
+   ("list_extra", [(1, 30), (39, 46), (97, 99), (111, 125)]),
+   ("string", [(1, 72), (83, 152), (159, 171)]),
+   ("show", [(1, 25), (45, 55)]),
+   ("string_extra", [(1, 35), (107, 154)] ++ if t == .hol then [(49, 58), (69, 106)] else [])] ++
+  if t == .hol then
+    [("relation", [(1, 18)]), ("set", [(31, 31)]), ("set_extra", [(13, 13)]), ("show_extra", [(1, 20)])]
+  else []
+
+private def read (dir : System.FilePath) (t : Surface.Target) : IO (List Surface.File) :=
+  (ranges t).mapM fun (name, spans) => do
+    let file := name ++ ".lem"
+    let text ← IO.FS.readFile (dir / file)
+    let f ← IO.ofExcept ((Surface.parseFileNamed file text).mapError toString)
+    let select := fun (d : Surface.Decl) => spans.isEmpty ||
+      spans.any (fun (lo, hi) => lo ≤ d.span.start.line && d.span.start.line ≤ hi)
+    return { f with decls := f.decls.filter select }
+
+private def display := "open import Num Show Show_extra
+val natDisplay : nat -> string
+let natDisplay x = show x
+val naturalDisplay : natural -> string
+let naturalDisplay x = show x
+val signed : int -> string
+let signed x = show x
+val integerDisplay : integer -> string
+let integerDisplay x = show x"
+
+-- The HOL4 dictionaries have executable magnitude and sign operations.
+-- Test them with the complete Ord instances, including their compare fields.
+open Core Library in
+private def numeric {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) : Check Unit := do
+  let rt := d.world.runtimeAt (d.files.extension.types_eq.trans p.scalars.eq_types.symm)
+  let read (name : String) (a : Ty 0) : Check (@Val 0 (Scalar.types p.types) Fin.elim0 (.arr a Scalar.string)) :=
+    (d.exported ⟨⟨default, "Display"⟩, [⟨default, name⟩]⟩ (.arr a Scalar.string)).map
+      (fun u => @Term.value _ (Scalar.types p.types) _ _ rt u.term Fin.elim0)
+  let natDisplay : Nat → List UInt8 ← read "natDisplay" .nat
+  let natural : Nat → List UInt8 ← read "naturalDisplay" Scalar.natural
+  let signed : Int → List UInt8 ← read "signed" Scalar.int
+  let integer : Int → List UInt8 ← read "integerDisplay" Scalar.integer
+  for n in [0, 1, 10021, 10^40 + 9] do
+    let bytes := (toString n).toUTF8.data.toList
+    unless natDisplay n == bytes && natural n == bytes do reject default s!"unsigned display at {n}"
+    for i in [Int.ofNat n, -Int.ofNat n] do
+      let digits := (toString i).toUTF8.data.toList
+      unless signed i == digits && integer i == digits do reject default s!"signed display at {i}"
+
+private def check (t : Surface.Target) (fs : List Surface.File) : Check Unit :=
+  (link t fs).bind fun ⟨p, d⟩ => do
+    unless d.separated do reject default "overlapping registry"
+    for (owner, count) in [("String", 24), ("String_extra", if t == .hol then 14 else 0)] do
+      let some f := fs.find? (fun f => moduleName f == some owner) | reject default s!"missing {owner}"
+      let labels := f.decls.filterMap fun decl => match decl.val with
+        | .claim .assertion ts name e =>
+          if selected t ts then some ([owner, name.val], e.span.start.offset, e.span.stop.offset) else none
+        | _ => none
+      let claims := d.claims.filter (fun c => c.key.head? == some owner)
+      let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
+      unless actual == labels && actual.length == count do
+        reject default s!"missing, added or changed {owner} assertions"
+    if t == .hol then numeric p d
+    for key in [["String_extra", "nth"], ["String_extra", "stringLess"], ["Show", "stringFromMaybe"],
+                ["Show", "stringFromPair"], ["Transform", "List", "fold_right"], ["Migration_client", "legacy_project"]] do
+      unless (d.world.lookup key).isSome do reject default s!"missing value {key}"
+
+public def main (args : List String) : IO Unit := do
+  let [dir, path] := args | throw (IO.userError "expected Lem library and migration input JSON")
+  let json ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile path))
+  let ss : Sources ← IO.ofExcept (Lean.fromJson? json)
+  let client ← IO.ofExcept ((parseSources ss).mapError toString)
+  let probe ← IO.ofExcept ((Surface.parseFileNamed "display.lem" display).mapError toString)
+  for t in [Surface.Target.hol, .isabelle] do
+    let fs ← read dir t
+    IO.ofExcept ((check t (fs ++ client ++ if t == .hol then [probe] else [])).mapError toString)
+    IO.println s!"{repr t} elaborated 24 String and {if t == .hol then 14 else 0} String_extra assertions"

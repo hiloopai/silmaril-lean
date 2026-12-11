@@ -310,10 +310,23 @@ takes that prefix as a tuple of dictionaries in source order.
 | Law | What the hypotheses establish |
 | --- | --- |
 | [`Scheme.denote_compile`, `Adapter.Match.compile`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Thms.lean) | Given faithful data and vector inclusions, compiling the whole batch yields the direct symbolic function. For any checked match, compiling the call agrees with pulling the function back along **both** substitutions. The match supplies the proof that every caller assignment admits the callee. |
+| [`Entails.subst`, `admitted_comp`, `Scheme.Values.pull_id`, `pull_comp`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Composition.lean) | If each stage preserves admission, the original arithmetic obligations hold after substitution. Pulling back a native function twice agrees with pulling back once by the composed type and size substitutions. `Ty.subst_comp` identifies the two presentations of the result type. |
+| `Family.compile_comp`, `Adapter.Realization.denote_comp` | With faithful primitives, pulling back a compiled call agrees with compiling the composed call. With a realization of the first call in a later world, that world's call to the wrapper agrees with the direct call in the original world. |
 | [`Numeric.published`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Standard.lean) | A standard installation job publishing a family, its original name and right side, and a public spelling resolving to its key give a checked source body and a native equation for the entire export. The two cases cover ordinary and dictionary-passing bodies. |
 | `FamilyValue.imported`, `qualified`, `constructor`, `later` | Exact ordered imports agree with evaluation of the function. Qualified realizations agree after supplying arbitrary dictionaries. A published sized constructor agrees with its datatype interpretation. Conservative continuation preserves the whole function at the same key. |
 | [`Scheme.hol4_compile`, `isabelle_compile`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Targets.lean) | Reading fresh HOL4 definitions or decoding the extended Isabelle table gives the same function under the same primitive hypotheses. |
 | `Family.hol4_equations_iff`, `isabelle_equations_iff` | In the induced models, the comparisons of the named symbols with a compiled body hold at **all** admitted sizes iff the native functions are equal. Each comparison links both sides in a shared layout. |
+
+[Matrix.Diagonal](../../../Silmaril/Logic/Lem/Numeric/Shallow/Diagonal.lean)
+uses the original [parsed Matrix.cell](../../../Silmaril/Logic/Lem/Numeric/Shallow/Matrix.lean).
+The first specialization takes the diagonal of a square matrix and
+makes each element a vector of length equal to the diagonal index.
+The second chooses index `n` and side `n + 1`. The solver certifies
+each substitution. Transporting the original bound gives
+`(n + 1) * n + n < (n + 1) * (n + 1)`. Both translated batches
+return the vector at that position for every natural `n`, including
+zero, and every input. These specializations are typed clients of the
+parsed export. They require no new Lem syntax.
 
 These target statements use the internal HOL4 vocabulary and Isabelle/HOL
 translation. The infinite quantification is in Lean. There is no single
@@ -479,7 +492,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
-lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Matrix
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Matrix +Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Matrix
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 python3 -B tests/lem/numeric.py

@@ -1,0 +1,15 @@
+open import Transform
+val legacy_absent : forall 'a. maybe 'a
+let legacy_absent = None
+val legacy_present : forall 'a. 'a -> maybe 'a
+let legacy_present x = Some x
+val legacy_folded : forall 'a 'b. ('a -> 'b -> 'b) -> list 'a -> 'b -> 'b
+let legacy_folded f xs acc = Transform.List.fold_right f xs acc
+val legacy_project : forall 'a. 'a -> maybe (maybe 'a) -> 'a
+let legacy_project d y = match y with None -> d | Some None -> d | Some (Some a) -> a end
+val legacy_both : forall 'a. list 'a -> list 'a -> list 'a
+let legacy_both xs ys = Transform.List.append xs ys
+val legacy_first : forall 'a. list 'a -> 'a
+let legacy_first xs = Transform.List.hd xs
+val legacy_rest : forall 'a. list 'a -> list 'a
+let legacy_rest xs = Transform.List.tl xs

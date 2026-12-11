@@ -32,15 +32,33 @@ def arithmeticName (base : TypeModel) (t : Surface.Target) (k : Key) :
   (arithmetic base t).operations.attach.findSome? fun e =>
     if e.val.key == k then some ⟨_, .op e.val e.property⟩ else none
 
+/-- Comparing imported names is sufficient only because the selected
+catalogue has no repeated keys. -/
+theorem arithmetic_distinct :
+    ((arithmetic base t).operations.map Numbers.Op.key).Nodup := by
+  change [["Num","naturalDiv"],["Num","naturalMod"],["Num","naturalFromInteger"]].Nodup
+  decide
+
+def arithmeticIdsAt (base : TypeModel) (t : Surface.Target) :
+    {a b : Scheme} → (x : Numbers.Symbol (arithmetic base t) a) →
+    (y : Numbers.Symbol (arithmetic base t) b) → Option (PLift (HEq x y))
+  | _, _, .op x hx, .op y hy =>
+    if h : x.key = y.key then
+      some ⟨by cases List.inj_on_of_nodup_map (arithmetic_distinct t) hx hy h; rfl⟩
+    else none
+
+def arithmeticIds (base : TypeModel) (t : Surface.Target) : (arithmetic base t).fragment.SymbolEq :=
+  fun _ x y => (arithmeticIdsAt base t x y).map fun e => ⟨eq_of_heq e.down⟩
+
 def Site.batch {s : Representation.Shapes (Scalar.types base)} {t}
     (d : Site s t) {F : Fragment} (names : Key → Option (Entry F))
-    (N : @Model (Scalar.types base) F) : Site s t :=
-  let w := d.world.batch names (d.types.symm ▸ N) (fun [_] a _ δ => (a.body.denote δ).point)
+    (N : @Model (Scalar.types base) F) (cmp : F.SymbolEq := .unknown) : Site s t :=
+  let w := d.world.batch names (d.types.symm ▸ N) (fun [_] a _ δ => (a.body.denote δ).point) (symbolEq := cmp)
   letI := Scalar.types base
   ⟨w,d.enabled,d.types,includeThrough ⟨Hom.left, by cases d with | mk v _ hd _ => cases v; cases hd; rfl⟩ d.ops⟩
 
 def numbers :=
-  (Compiled.withResizeBitSeq s t).batch (arithmeticName base t) (arithmetic base t).model
+  (Compiled.withResizeBitSeq s t).batch (arithmeticName base t) (arithmetic base t).model (arithmeticIds base t)
 
 /-- Monomorphic structural equality on natural. Build it from the
 Num order primitives so that checking a digit needs no quantifier. -/

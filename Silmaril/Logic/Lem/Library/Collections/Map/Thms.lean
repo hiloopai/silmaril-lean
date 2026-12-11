@@ -26,6 +26,10 @@ theorem prefer_comm_iff : prefer m n = prefer n m ↔ ∀ k ∈ domain m ∩ dom
 theorem domain_eq : Prod.fst '' graph m = domain m :=
   Proofs.domain_eq m
 
+/-- Each key occurs with at most one value in a partial function's graph. -/
+theorem graph_injOn : Set.InjOn Prod.fst (graph m) :=
+  Proofs.graph_injOn m
+
 theorem finite_graph_iff : (graph m).Finite ↔ (domain m).Finite :=
   Proofs.finite_graph_iff m
 

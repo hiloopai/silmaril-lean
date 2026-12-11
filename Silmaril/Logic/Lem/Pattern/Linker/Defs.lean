@@ -173,16 +173,19 @@ def imports (i : Component (rulesWith P target D) r D) (hr : w.rules = some r) (
     letI := w.types
     ⟨w.dataLaw (by simp [hr]), includeThrough (i.includes hr rfl) (Basis.onSelf Primitives.model)⟩
 
-def expressionHook (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
-    (hd : w.types = D) (h : P.Evidence w.frame) : ExpressionHook w := fun ns ps go ls Γ e hint =>
+def expressionHookWith (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
+    (hd : w.types = D) (h : P.Evidence w.frame)
+    (ns : Namespace) (ps : List String) (go : Recur w ns ps) (keys : Option (Keys.Context w ns ps))
+    (ls : List String) (Γ : Ctx ps.length ls.length) (e : Surface.Expr) (hint : Option (Ty ps.length)) :
+    Option (Check (Synth w ns ps ls Γ e.val)) :=
   let required := reserved ns e.val
   let guide := hint.isNone && (e.val matches .lambda ..)
   if required || guide then do
     let lib := imports i hr hd
     let ⟨l, s⟩ := locals ls Γ
     let R := P.resolver h lib ns ps
-    let guided := if guide then guided? R go l e.span e.val else none
-    let check ← guided <|> if required then some (checkNode R go l e.span hint e.val) else none
+    let guided := if guide then guidedWith? R go l keys e.span e.val else none
+    let check ← guided <|> if required then some (checkNodeWith R go l keys e.span hint e.val) else none
     return do
       let v ← check
       let t := s.outward v.term
@@ -191,6 +194,19 @@ def expressionHook (i : Component (rulesWith P target D) r D) (hr : w.rules = so
       let ok := i.rules.2.2.2 _ _ _ _ _ _ _ _ _ rule
       return ⟨v.type, Checked.adaptStep t v.children hr ok v.checked⟩
   else none
+
+def expressionHook (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
+    (hd : w.types = D) (h : P.Evidence w.frame) : ExpressionHook w :=
+  fun ns ps go => expressionHookWith i hr hd h ns ps go none
+
+def expressionHookKeys (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
+    (hd : w.types = D) (h : P.Evidence w.frame)
+    (ns : Namespace) (ps : List String) (go : RecurKeys w ns ps)
+    (ls : List String) (Γ : Ctx ps.length ls.length) (δ : Shape.Locals Γ)
+    (e : Surface.Expr) (hint group : Option (Ty ps.length)) :
+    Option (Check (Synth w ns ps ls Γ e.val)) :=
+  let unkeyed : Recur w ns ps := fun xs ctx t a => go xs ctx (δ.forward (ls := ls) xs ctx) t a none
+  expressionHookWith i hr hd h ns ps unkeyed (some ⟨go, ls, Γ, δ, group⟩) ls Γ e hint
 
 def hooksWith (i : Component (rulesWith P target D) r D)
     (evidence : (w : World) → w.rules = some r → w.types = D → P.Evidence w.frame) :
@@ -209,6 +225,7 @@ def hooksWith (i : Component (rulesWith P target D) r D)
       return Installation.step v.extension hr cs rule
         (by simpa only [cs, List.forall_mem_singleton, DeclPremise.Lowered, Justified] using v.checked)
   expression w hr hd := expressionHook i hr hd (evidence w hr hd)
+  expressionGroup w hr hd := expressionHookKeys i hr hd (evidence w hr hd)
   propose w hr hd ns e :=
     Constraints.propose (P.resolver (evidence w hr hd) (imports i hr hd) ns []) ns e
 

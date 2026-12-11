@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Inactive
+public import Silmaril.Logic.Lem.Classes.Adapter.Interfaces
 public import Silmaril.Logic.Lem.Classes.Adapter.Publication
 
 /-! # Typing and installation of class-specific declaration bodies -/
@@ -15,6 +16,7 @@ inductive Note where
   | factory (k : Key) (r : Profile) (overridden : Option Profile)
   | specification (k : Key) (q : Spec)
   | definition (k : Key) (q : Qualified)
+  | inferred (k : Key) (x : Elaboration.Shape.Binding)
   | replacement (k : Key)
 
 /-- Freeze identities at their declarations. Subsequent definitions
@@ -36,6 +38,7 @@ def Inventory.add (info : Inventory) : Note → Inventory
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
   | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
+  | .inferred k x => { info with context.inferred := (k, x) :: info.context.inferred }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
@@ -54,6 +57,32 @@ abbrev Inventory.readInstance (info : Inventory) (ns : Namespace) :=
 has an empty dictionary prefix. -/
 def Inventory.spec (info : Inventory) (s : Scope) (x : String) : Option Spec :=
   info.specs.lookup (s.key x) <|> (s.pending.lookup x).map fun sig => (sig.params, ⟨sig.scheme, []⟩)
+
+def interfaceSource : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
+  | .lambda ps e => (ps, e.val)
+  | e => ([], e)
+
+/-- An optional second note must justify the inferred grouping from
+the same unsigned job in the original lexical environment. -/
+inductive InferredNote (info : Inventory) (s : Scope) (d : Surface.Decl) : Note → Note → Prop where
+  | mk {q : Qualified} {k x rhs} (a : Elaboration.Shape.Scheme q.plain) :
+      binding d.val = some (x, rhs) → s.key (primary s x) = k → info.spec s (primary s x) = none →
+      Inferred info.context s.visible (interfaceSource rhs.val).1 (interfaceSource rhs.val).2 a →
+      InferredNote info s d (.definition k q) (.inferred k ⟨q.plain, a⟩)
+
+def inferredNote (info : Inventory) (s : Scope) (d : Surface.Decl) :
+    (n : Note) → Option {m // InferredNote info s d n m}
+  | .definition k q =>
+    if TupleShape.clear q.plain.body then none else
+    match h : binding d.val with
+    | none => none
+    | some (x, rhs) =>
+      if ok : s.key (primary s x) = k ∧ (info.spec s (primary s x)).isNone then do
+        let u := interfaceSource rhs.val
+        let ⟨a, ha⟩ ← inferKey info.context s.visible u.1 u.2 q.plain
+        return ⟨_, .mk a h ok.1 (Option.isNone_iff_eq_none.mp ok.2) ha⟩
+      else none
+  | _ => none
 
 /-- The alternate body must have exactly the original qualified scheme.
 Retain declared names for annotations and use hidden names for inference. -/
@@ -111,10 +140,12 @@ def overrides (notes : List Note) : List (Key × Profile) :=
 to the preceding world and the frozen metadata for subsequent uses. -/
 inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) : Elaboration.Publication → World → Note → Prop where
-  | cls (c : Class) {flag x arg ms v} :
+  | cls (c : Class) {flag x arg ms v}
+      {keys : List {slot // MethodKey s.visible arg (activeMethods target ms) slot}} :
       d.val = .classDef flag x arg ms → clearMethods s (activeMethods target ms) →
       Source.ClassIn s.visible s.path d.val c → Projections c w (activeFields target d.val c) v →
-      Installs target w s d info (classNames s x.val (activeMethods target ms)) v (.cls c (activeFields target d.val c))
+      Installs target w s d info (classNames s x.val (activeMethods target ms) (keys.map Subtype.val))
+        v (.cls c (activeFields target d.val c))
   | instanceDef (a : Source.ParsedInstance) (body : Body w.frag a.profile.builder.lower) {old} :
       info.Instance s.visible d.val a →
       a.profile.cls ∉ info.context.erased → freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
@@ -154,11 +185,12 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) (fuel : Nat) : Check (Change target w s d info) := do
   let lookup := info.constraints s.visible
   match hd : d.val with
-  | .classDef _ _ _ ms =>
+  | .classDef _ _ arg ms =>
     if h : clearMethods s (activeMethods target ms) then
       (Source.readClassIn s.visible fuel s.path d).bind fun ⟨c, hc⟩ => do
         let ⟨v, f, hf⟩ ← project d.span c w (activeFields target d.val c)
-        return ⟨v, f, _, _, .cls c hd h hc hf⟩
+        let keys := methodKeys s.visible arg (activeMethods target ms) fuel
+        return ⟨v, f, _, _, .cls c (keys := keys) hd h hc hf⟩
     else reject d.span "duplicate or invalid method name"
   | .instanceDef .. =>
     (info.readInstance s.visible fuel d).bind fun ⟨v, hv⟩ =>
@@ -188,7 +220,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         | some sym =>
           if fresh : (w.lookup (alternative k)).isNone then
             have hf := Option.isNone_iff_eq_none.mp fresh
-            (definition w info.context s.visible e (some req) fuel).bind fun ⟨out, ho⟩ =>
+            (definition w info.context s.visible e (some req) fuel (some k)).bind fun ⟨out, ho⟩ =>
               .ok ⟨_, .add w (alternative k) _ out.2 hf, _, _, .replacement k e req out sym.val hr hs sym.property hf ho⟩
           else reject d.span "duplicate inline replacement"
     | none =>
@@ -198,7 +230,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         let k := s.key (primary s x)
         if fresh : (w.lookup k).isNone then
           have hf := Option.isNone_iff_eq_none.mp fresh
-          (definition w info.context s.visible e (info.spec s (primary s x)) fuel).bind fun ⟨out, ho⟩ =>
+          (definition w info.context s.visible e (info.spec s (primary s x)) fuel (some k)).bind fun ⟨out, ho⟩ =>
             .ok ⟨_, .add w k _ out.2 hf, _, _, .value x e out h hf ho⟩
         else reject d.span "duplicate qualified definition"
 
