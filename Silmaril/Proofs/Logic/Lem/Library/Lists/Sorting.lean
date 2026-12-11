@@ -97,4 +97,33 @@ theorem trans_iff :
     rw [sorted_hol]
     exact ⟨List.IsChain.pairwise, List.Pairwise.isChain⟩
 
+theorem insert_preserves_iff :
+    (∀ e xs, isSortedBy p xs = true → isSortedBy p (insertBy p e xs) = true) ↔ Std.Total (R p) := by
+  constructor
+  · intro h
+    refine ⟨fun x y => ?_⟩
+    by_cases c : p x y = true
+    · exact .inl c
+    · have sorted := h y [x] (by simp [isSortedBy])
+      rw [insert_cons, ite_eq_right c] at sorted
+      exact .inr (by simpa [isSortedBy, R] using sorted)
+  · intro ht e xs hs
+    let _ := ht
+    induction xs with
+    | nil => simp [insertBy, isSortedBy]
+    | cons x xs ih =>
+      rw [insert_cons]
+      split
+      next hxe =>
+        cases xs with
+        | nil => simp [insertBy, isSortedBy, hxe]
+        | cons y ys =>
+          simp only [isSortedBy, Bool.and_eq_true] at hs
+          have tail := ih hs.2
+          rw [insert_cons] at tail ⊢
+          cases c : p y e <;> simp_all [isSortedBy]
+      next hxe =>
+        have hex : p e x = true := (total_of (R p) e x).resolve_right hxe
+        simp [isSortedBy, hs, hex]
+
 end Silmaril.Logic.Lem.Library.Lists.Sorting.Proofs
