@@ -75,4 +75,62 @@ theorem Plan.portable (o : Plan w.frame s src) (u : Elaboration.Body w.frag o.si
   obtain ⟨lookup, d, l, valid, _⟩ := o.code.arms.portable u ok P C tail A data lists
   exact ⟨lookup, o.code.realize _ d l law valid⟩
 
+namespace Qualified
+variable {u : Ty ps.length} {slot : Slot v s src ps u} (c : Clauses slot a)
+  (M : Model (v.frag.sum (decl slot.type)))
+
+/-- At each recursive use the original name denotes exactly the
+current candidate at the current dictionary. No method law is needed. -/
+theorem Clauses.step_eq (data : M.reduct (v.data.comp Hom.left) = Data.model)
+    (lists : M.reduct (v.lists.comp Hom.left) = Lists.model)
+    (δ : TyEnv ps.length) (dm : Val δ slot.dict) (xs : List (Val δ a)) :
+    c.arms.value M δ xs dm = c.selected M δ dm xs :=
+  Proofs.Qualified.step_eq M δ dm c data lists xs
+
+theorem Slot.recorded (d : Slot v s src ps u) (ns : Elaboration.Namespace) :
+    (Classes.Adapter.inventory ((d.mark :: v.notes).filterMap d.map.get?) ns).context.qualified.lookup
+        (s.key (Source.name src)) = some (scheme d.req u) := by
+  simp [Slot.mark, d.map.recover, Classes.Adapter.inventory, Classes.Adapter.Inventory.visible, Classes.Adapter.Inventory.add]
+
+variable {slot : Slot w.frame s src ps u}
+
+/-- Follow the canonical symbol, independently of changes to overload
+resolution or shadowing by a later open. -/
+theorem Clauses.after (cs : Clauses slot a) (body : Term w.frag Fin.elim0 slot.type)
+    (ok : cs.arms.Implements w.data w.lists body)
+    (tail : Elaboration.Extension
+      ((w.extend (s.key (Source.name src)) ⟨ps.length, slot.type⟩ body).prepend slot.mark) z)
+    (data : @Model.reduct w.types _ _ w.data w.runtime = @Data.model w.types)
+    (lists : @Model.reduct w.types _ _ w.lists w.runtime = @Lists.model w.types) :
+    z.lookup (s.key (Source.name src)) = some ⟨(scheme slot.req u).lower, tail.hom _ (.inr .fresh)⟩ ∧
+      letI := w.types
+      let N : Model (w.frame.frag.sum (decl slot.type)) := (z.runtimeAt tail.types_eq).reduct tail.hom
+      cs.Equations N ∧ cs.arms.Targets w.lists N := by
+  let _ := w.types
+  refine ⟨tail.lookup (c := ⟨⟨ps.length, slot.type⟩, .inr .fresh⟩) (ite_eq_left rfl), ?_⟩
+  erw [tail.runtime_reduct]
+  exact (Template.qualified cs).realize _ data lists trivial ((ok _ _ data lists _).mpr rfl)
+
+/-- The note changes no contract. In an admitted final model the
+preceding definitions and primitives may have different interpretations. -/
+theorem Clauses.portable (cs : Clauses slot a) (body : Term w.frag Fin.elim0 slot.type)
+    (ok : cs.arms.Implements w.data w.lists body) (P : Development.InstallPolicy)
+    (C : Development.Contract w.frag)
+    (tail : Elaboration.Extension
+      ((w.extend (s.key (Source.name src)) ⟨ps.length, slot.type⟩ body).prepend slot.mark) z)
+    (A : (Development.Signature.mk z (Development.follow P tail
+      (C.define (Elaboration.define (s := ⟨ps.length, slot.type⟩) body)))).Model)
+    (data : @Model.reduct A.val.types _ _ z.data A.val.terms = @Data.model A.val.types)
+    (lists : @Model.reduct A.val.types _ _ z.lists A.val.terms = @Lists.model A.val.types) :
+    z.lookup (s.key (Source.name src)) = some ⟨(scheme slot.req u).lower, tail.hom _ (.inr .fresh)⟩ ∧
+      letI := A.val.types
+      let N : Model (w.frame.frag.sum (decl slot.type)) := A.val.terms.reduct tail.hom
+      cs.Equations N ∧ cs.arms.Targets w.lists N := by
+  let _ := A.val.types
+  let step := Elaboration.Extension.note (w.extend (s.key (Source.name src)) ⟨ps.length, slot.type⟩ body) slot.mark
+  obtain ⟨key, hd, hl, valid, _⟩ := cs.arms.portable body ok P C (step.comp tail) A data lists
+  exact ⟨key, (Template.qualified cs).realize _ hd hl trivial valid⟩
+
+end Qualified
+
 end Silmaril.Logic.Lem.Recursion.Spine.Ordered
