@@ -91,7 +91,7 @@ theorem decode_eq_iff (τ : Nat → Core.Ty m) (p : Pattern n) :
       exact congrArg (applyHead δ h) (funext fun i =>
         (ih i).mpr fun x hx => he x (Mono.mem_vars_con.mpr ⟨i, hx⟩))
 
-private theorem decode_instance (p : Pattern 0) (args : Fin m → Core.Ty k) :
+theorem decode_instance (p : Pattern 0) (args : Fin m → Core.Ty k) :
     (decode Fin.elim0 ρ p).subst args = decode Fin.elim0 (fun x => (ρ x).subst args) p := by
   induction p with
   | var => rfl

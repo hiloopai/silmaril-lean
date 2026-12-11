@@ -76,6 +76,24 @@ theorem encodeRow_injective (i : Fin rs.length) (j : Functions rs i)
     (b.mode i j).pack xs u = (b.mode i j).pack ys v :=
   Proofs.encodeRow_injective b C δ i j hw xs ys u v h
 
+/-- A single covered leaf with an applicable assignment contributes
+exactly one list row, including its multiplicity, at any instance. -/
+theorem list_leaf (k : Slot b.block) (j : Functions rs (clause b.block k).head.rel)
+    (one : List.finRange b.block.rules.length = [k])
+    (leaf : (calls (clause b.block k).premise).length = 0)
+    (hl : (b.mode _ j).choice = .list) (hc : (b.mode _ j).Covered b.block)
+    (hw : AllowedMode b _ j) {f : Val δ (Item.fn (b := b) _ j).type}
+    (hf : Meaning b C M δ (.fn _ j) f)
+    (xs : Env δ (Positions.types (b.mode _ j) true)) (ρ : Env δ (clause b.block k).locals.types)
+    (ok : Applicable M (clause b.block k) ((b.mode _ j).inputs (Positions.expand (b.mode _ j) true xs)) ρ) :
+    let r := clause b.block k
+    let mode := b.mode _ j
+    let u := Witness.node k ρ (fun a => (a.cast leaf).elim0)
+    Curried.uncurry δ (Positions.types mode true) (wrapTy (payloadTy b _ j) mode.choice) f xs =
+      encodeResult C.results (payloadTy b _ j) (encodeRow b C _ j hw) mode.choice
+        (hl.symm ▸ [mode.pack (r.head.fact M δ ρ).2 u]) :=
+  Proofs.list_leaf b C M δ k j one leaf hl hc hw hf xs ρ ok
+
 theorem function_spec (i : Fin rs.length) (j : Functions rs i)
     {f : Val δ (Item.fn (b := b) i j).type} (h : Meaning b C M δ (.fn i j) f)
     (ys : (b.mode i j).Tuple T δ true) :

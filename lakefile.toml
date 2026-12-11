@@ -927,6 +927,11 @@ srcDir = "tests/formats/sqlite-tranche"
 root = "Compatibility"
 
 [[lean_exe]]
+name = "sqlite-reports-regression"
+srcDir = "tests/formats/sqlite-reports"
+root = "SqliteReports"
+
+[[lean_exe]]
 name = "sqlite-result-csv-regression"
 srcDir = "tests/formats/sqlite-result-csv"
 root = "SqliteResultCsv"

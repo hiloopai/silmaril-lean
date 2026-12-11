@@ -8,11 +8,6 @@ public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
-/-- The parameters not determined by matching this type, in declaration order. -/
-def remaining {n} (a : Ty n) : List (Fin n) :=
-  let used := (Inference.instantiate (n := 0) ⟨n,a⟩ 0).vars
-  (List.finRange n).filter fun i => !used.contains i.val
-
 /-- Each missing slot is an independent parameter of the new declaration.
 Substitution checks the entire domain, including repeated occurrences. -/
 structure Forwards {n m} (domain : Ty n) (input : Ty 0) (args : Fin n → Ty m) : Prop where
@@ -46,6 +41,10 @@ def forwardArgs? {n} (domain : Ty n) (input : Ty 0) (m : Nat) :
   let .isTrue retains := (inferInstance : Decidable (∀ i, args (xs.get i) = .param (i.cast ar))) | none
   return ⟨args,eq,ar,retains⟩
 
+def Phantom.declines (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (ps : List String) (node : Surface.Expr) (hint : Option (Ty ps.length)) : Bool :=
+  (hook ns ps (synthGroup w hook ns ps fuel) [] Fin.elim0 (.empty _) node hint none).isNone
+
 /-- This is a declaration boundary only. Honor reservations and hooks
 on both the application and its head, and recheck the argument under
 the new parameters. Grouped types need a separate source key. -/
@@ -63,8 +62,7 @@ def appliedScheme? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns :
         let head : Surface.Expr := ⟨loc,.ident p⟩
         let src : Surface.Expr := ⟨span,.app head x⟩
         guard (!w.rules.any (fun r => r.reserved ns src.val || r.reserved ns head.val))
-        let declines := fun (ps : List String) (node : Surface.Expr) hint =>
-          (hook ns ps (synthGroup w hook ns ps (fuel - 1)) [] Fin.elim0 (.empty _) node hint none).isNone
+        let declines := Phantom.declines (fuel - 1) w hook ns
         guard (declines [] src none && declines [] head none)
         let t ← (synthUsing w hook ns [] (fuel - 1) [] Fin.elim0 x none).toOption
         let ps := inferredNames (remaining a).length
@@ -83,5 +81,64 @@ def appliedScheme? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns :
           congrArg (fun f => Linked.app f u.term.erase) (r.erase_term eq)⟩
       | _ => none
   | _ => none
+
+namespace Phantom
+
+/-- The reserved-node check is in `resolveExpr`. At each source node,
+also respect the expression hooks, including an explicit refusal. This
+route handles ungrouped global applications in a closed scope. -/
+def ordinary (w : World) (ns : Namespace) (hook : GroupExpressionHook w) (ps : List String) :
+    Nat → Surface.Expr → {a : Ty ps.length} → Term w.frag Fin.elim0 a → Bool
+  | 0, _, _, _ => false
+  | k+1, e, a, t => Id.run do
+    -- Only the arguments hidden in global references may vary. Recover
+    -- the ground visible type to consult hooks in the original scope too.
+    let ⟨0, ground⟩ := (Inference.instantiate (n := 0) ⟨_, a⟩ 0).scheme | return false
+    let unhandled := declines k w hook ns
+    return TupleShape.clear a && unhandled [] e none && unhandled [] e (some ground) &&
+      unhandled ps e none && unhandled ps e (some a) &&
+      match e.val, t with
+      | .paren x, t | .block x, t => ordinary w ns hook ps k x t
+      | .ident _, .global r => TupleShape.clear r.scheme.body
+      | .lit (.bool _), .bool _ => true
+      | .app f x, .app u v => ordinary w ns hook ps k f u && ordinary w ns hook ps k x v
+      | _, _ => false
+
+/-- Check the complete joint instance, even at an occurrence whose
+result type alone could not determine its arguments. -/
+def application? (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+    (ns : Namespace) (e : Surface.Expr) : Option ((sig : Signature) ×
+      {t : Checked w ns sig.params [] Fin.elim0 e.val sig.result // Forwarded w ns e.val sig.params t.term.erase}) := do
+  let u ← resolveExpr w ns fuel [] e
+  guard (u.val matches .app ..)
+  match ok : Inference.infer (n := 0) Fin.elim0 u.val with
+  | none => none
+  | some p => do
+    let ps := inferredNames p.residuals.length
+    let .isTrue nonempty := (inferInstance : Decidable (ps ≠ [])) | none
+    have ar : p.residuals.length = ps.length := by simp [ps, inferredNames]
+    let ρ : Nat → Ty ps.length := ar ▸ Inference.Pattern.quantify p.residuals
+    let l := p.link Fin.elim0 ρ
+    let .isTrue held := (inferInstance : Decidable (slots l = List.ofFn Ty.param)) | none
+    let a := Inference.Pattern.decode Fin.elim0 ρ p.type
+    match typed : l.check Fin.elim0 a with
+    | none => none
+    | some t => do
+      guard (ordinary w ns hook ps fuel e t)
+      have eq := (Linked.check_eq_some_iff t).mp typed
+      have erased : Inference.forget t.erase = u.val := eq ▸ (Inference.infer_sound ok Fin.elim0 ρ).1
+      have src : Resolved w ns [] e.val (Inference.forget t.erase) := erased.symm ▸ u.property
+      let body : Checked w ns ps [] Fin.elim0 e.val a := ⟨t, src.lowers t.erase_typed rfl⟩
+      return ⟨⟨ps,a⟩, body, src, nonempty, eq ▸ held, p, erased ▸ ok, ar, eq⟩
+
+/-- A Boolean application with hidden instances remains a schema.
+The outer statement has no added term binders or dictionaries. -/
+def claim? (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+    (ns : Namespace) (e : Surface.Expr) : Option (ClaimBody w ns e.val) :=
+  match application? fuel w hook ns e with
+  | some ⟨⟨ps,.bool⟩,t,h⟩ => some (.schema [] ⟨ps, Fin.elim0⟩ e.val (.phantom t h) t)
+  | _ => none
+
+end Phantom
 
 end Silmaril.Logic.Lem.Elaboration

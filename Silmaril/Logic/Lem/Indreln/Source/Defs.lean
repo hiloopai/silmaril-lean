@@ -50,8 +50,7 @@ def Fresh (B : Block w.frag σ) : Prop :=
   values.Nodup ∧ "&&" ∉ values ∧ (∀ x ∈ values, (w.lookup (s.key x)).isNone) ∧
     (∀ i, FitsSpec s (B.names i) ⟨n, predicateTypes σ i⟩) ∧
     (∀ x ∈ extras rs B, s.available x) ∧ (witnessNames rs).Nodup ∧
-    (∀ x ∈ witnessNames rs, x ∉ reserved ++ E.typeNames) ∧
-    (generates rs = true → n = 0)
+    (∀ x ∈ witnessNames rs, x ∉ reserved ++ E.typeNames)
 
 instance (B : Block w.frag σ) : Decidable (Fresh E w s rs B) := by
   unfold Fresh

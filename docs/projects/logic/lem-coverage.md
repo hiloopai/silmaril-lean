@@ -91,7 +91,7 @@ Reading a claim leaves its truth to prove.
 | Complete `demo.lem` | Outcome and source evidence at the recheck |
 | --- | --- |
 | `val f : bool -> bool`<br>`declare hol target_rep function f x = x`<br>`declare isabelle target_rep function f x = x`<br>`assert p : f true` | Default. The selected body discharges the signature. |
-| `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | Supply the unused type argument at the assertion. The default fails to infer it. |
+| `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | At the recheck, the assertion needed an explicit type argument. [The current default quantifies it](lem-patterns.md#hidden-type-arguments-in-assertions). |
 | `let f x = ((x,x) : _ * _)` | Default. The two holes can be instantiated independently before checking the body. |
 | `let apply f x = f x`<br>`let rec flip b = if b then false else apply flip true` | Supply the [higher-order proof](#explicit-witnesses-and-limits-of-automation). Replacing the final `true` by `b` admits two solutions. |
 | `val f : forall 'a. list 'a -> bool`<br>`val g : forall 'a. list 'a -> bool`<br>`let rec f l = match l with [] -> true \| x :: xs -> g xs end`<br>`and g l = match l with [] -> false \| x :: xs -> f xs end` | Default. The two functions share a parameter and both calls shorten the list. |
@@ -142,15 +142,13 @@ Nearby cases have the following source proofs.
   `Annotation.Fits` requires either full formation or a recoverable
   template. An alias that erases a hole also fails that requirement.
 * [Polymorphic pattern exports](lem-patterns.md#polymorphic-pattern-exports)
-  share the initializer's quantifiers. Follow
-  `let (f,g) = ((fun x -> x),(fun x -> x))` and `let u = f ()` with
-  `let p = f true`. Both selections read all three jobs. With
-  `assert p : f true` instead, inference fails. Supply the instance
-  `[bool, τ]` in the claim's preceding world. For **any** ground
-  Core type `τ`, [`Read.ordinary?`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Thms.lean)
-  recovers the original tree and the checked assertion evaluates to
-  true. This is a search limitation. The pin rejects the analogous
-  polymorphic local let.
+  share the initializer's quantifiers. The default reader checks all
+  three jobs of the original `demo.lem` above, including `assert p : f true`
+  after `let u = f ()`. In an importing client, `f (g true)` retains
+  independent hidden arguments for the two calls. The
+  [source and target proofs](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/PhantomTests.lean)
+  establish both assertions and refute `f (f false)`. The pin rejects
+  the analogous polymorphic local let.
 * For mutual nesting inside recursive arguments, the [unary
   rule](#nested-type-arguments-77) covers only iterations of one head.
 

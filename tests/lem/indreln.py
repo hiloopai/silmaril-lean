@@ -204,6 +204,59 @@ def scope(work, remote):
               focused, *inputs, text=True, env=env).strip())
 
 
+def schemes(work, remote):
+    """Compare the kernel fixtures with both backends, including frontend refusals."""
+    mod = "Silmaril.Logic.Lem.Indreln.Source.Adapter.Polymorphic.Tests"
+    run("lake", "build", "--wfail", "+" + mod)
+    src = fetch(work, remote)
+    run("make", "bin/lem", cwd=src)
+    env = dict(os.environ, LEMLIB=str(src / "library"))
+    # Read just the strings from the parsed fixtures, never a logical model.
+    driver = work / "Sources.lean"
+    driver.write_text(f"""module
+import all {mod}
+import Lean.Data.Json
+open Silmaril.Logic.Lem {mod}
+def text {{ss}} (_ : Shallow.Parsed ss) := ss.head!.2
+#eval IO.println (Lean.toJson [text copy, text empty, text Rejections.direct, text Rejections.renamed,
+  text Rejections.ctor, text Rejections.payload, text Rejections.every]).compress
+""")
+    copy, empty, direct, renamed, ctor, payload, every = json.loads(
+        run("lake", "env", "lean", "-DwarningAsError=true", driver, text=True))
+    for target, output, some in [("-hol", "probeScript.sml", "SOME"), ("-isa", "Probe.thy", "Some")]:
+        def emit(text, *, error=None, warning=None):
+            (work / "probe.lem").write_text(text + "\n")
+            out = work / output
+            out.unlink(missing_ok=True)
+            p = subprocess.run([src / "bin/lem", target, "probe.lem"], cwd=work, env=env,
+                               capture_output=True, text=True, timeout=120)
+            if error:
+                if p.returncode == 0 or error not in p.stderr:
+                    raise ValueError(f"expected {target} to reject {error}: {p.stderr}")
+                return ""
+            p.check_returncode()
+            if warning and warning not in p.stderr:
+                raise ValueError(f"missing {target} warning: {warning}")
+            return re.sub(r"\s+", "", out.read_text())
+
+        def expect(data, *tokens):
+            for token in tokens:
+                if token not in data:
+                    raise ValueError(f"missing {target} emission: {token}")
+
+        expect(emit(copy), "solve", "[input]", "generic", "Copy")
+        emit(direct, error="type mismatch")
+        emit(renamed, error="type mismatch")
+        # The two backends need Maybe.Just/Nothing to print a checker.
+        prefix = "open import Maybe\n"
+        wrapper = "\nval generic : forall 'a. tree -> maybe (list 'a)\nlet generic x = verify x"
+        expect(emit(prefix + empty + wrapper), "Start_witness", "verify", some + "[]", "generic")
+        emit(prefix + ctor, error="unbound variable")
+        expect(emit(prefix + payload), "tree=Step_witness", "'a")
+        expect(emit(prefix + every, warning="incomplete witness"), "Step_witness", "Reach")
+        print(f"{target} polymorphic modes, checkers, rigid calls and incomplete-witness warning matched.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", help="local Lem repository containing the pin")
@@ -211,11 +264,14 @@ if __name__ == "__main__":
     group.add_argument("--scope", action="store_true", help="prepare Caml_typedef and check JdomEB on its datatype prefix")
     group.add_argument("--guarded", choices=("hol", "isabelle"),
                         help="check the 29 unchanged files with the guarded list adapter and all word widths")
+    group.add_argument("--schemes", action="store_true", help="compare polymorphic relation auxiliaries")
     args = parser.parse_args()
     remote = str(Path(args.repository).resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as directory:
         if args.scope:
             scope(Path(directory), remote)
+        elif args.schemes:
+            schemes(Path(directory), remote)
         elif args.guarded:
             guarded(Path(directory), remote, args.guarded)
         else:

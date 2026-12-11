@@ -388,7 +388,9 @@ use. It solves application, conditional, tuple, list and local-binding
 constraints together. At an unsigned declaration boundary, principal
 inference generalizes in order of first occurrence in the result type.
 A phantom parameter or hidden variable absent from that type makes
-implicit instantiation ambiguous.
+implicit instantiation ambiguous. A separate rule for
+[closed global applications](lem-patterns.md#hidden-type-arguments-in-assertions)
+retains the hidden instances in unsigned definitions and Boolean claims.
 Local bindings remain monomorphic. Signed bodies and claims check at a
 rigid type. Fully determined atoms keep their explicit instances.
 

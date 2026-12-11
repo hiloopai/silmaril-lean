@@ -125,15 +125,17 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
       (⟨⟨[], t.1⟩, t.2, .inl rfl⟩ : Definition w ns e none)
     if fuel == 0 then reject e.span "expression depth exhausted"
     if let some ⟨sig,t,h⟩ := appliedScheme? fuel w hook ns e then
-      return ⟨sig,t,.inr ⟨rfl,.inr (.inr (.inr (.inr (.inr h))))⟩⟩
+      return ⟨sig,t,.inr ⟨rfl,.inr (.inr (.inr (.inr (.inr (.inl h)))))⟩⟩
     -- Resolved trees have no annotations. A root hook still has priority.
     if let some u := resolveExpr w ns fuel [] e then
       if let some result := hook ns [] (synthGroup w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none none then
         return mono (← result.bind (checkListKeys fuel (.empty _) e))
       match generalizeResolved e.span u with
       | .error err =>
-        let some d := schemeAlias? e u | throw err
-        return d.val
+        if let some d := schemeAlias? e u then return d.val
+        if let some ⟨sig,t,h⟩ := Phantom.application? fuel w hook ns e then
+          return ⟨sig,t,.inr ⟨rfl,.inr (.inr (.inr (.inr (.inr (.inr h)))))⟩⟩
+        throw err
       | .ok g =>
         -- Keep the principal Core witness. The additional pass can only
         -- reject a use which fails at that rigid scheme in the source scope.
@@ -397,7 +399,11 @@ def closeClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
         else reject e.span "invalid claim dictionary inputs"
       else reject e.span "overlapping polymorphic claim scopes"
     if let some result := comparisonClaim? fuel w hook ns e then return ← result
-  return .concrete (← checkBodyGroup fuel w hook ns ⟨[], .bool⟩ e)
+  match checkBodyGroup fuel w hook ns ⟨[], .bool⟩ e with
+  | .ok t => return .concrete t
+  | .error err =>
+    let some schema := Phantom.claim? fuel w hook ns e | throw err
+    return schema
 
 /-- A proposed private binder must occur in the actual checked term.
 Untrusted signature hints cannot add unused premises to an obligation. -/
