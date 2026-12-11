@@ -4,7 +4,7 @@ import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Composition
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
-import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.Examples
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Maybe
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Thms
@@ -62,6 +62,35 @@ example {D : Core.TypeModel} (e : Order.X D ≃ ToIsabelle.Basic.Order.carrier.{
     (read : Instances D Order.fragment) :
     Equation.check Ground.symbolEq Order.base (Order.steps e read false) [Order.ref .last] = false := rfl
 
+-- Equality is shared at Bool, but keeps a separate option instance.
+example : Joint.table.instances.length = 17 := by decide +kernel
+
+example : Joint.table.slot ((Boolean.ref (.bin .equiv)).map Joint.boolMap) =
+    Joint.table.slot ((Options.ref .equiv).map Joint.optionMap) := rfl
+
+example : Joint.table.slot ((Options.ref .equiv).map Joint.optionMap) ≠
+    Joint.table.slot ((Options.ref .eq).map Joint.optionMap) := by
+  have eq := Joint.table.slot_eq_iff Joint.unique
+    (Joint.options.mem (Options.ref .equiv) (by simp [Options.table]))
+    (Joint.options.mem (Options.ref .eq) (by simp [Options.table]))
+  exact fun h => (by decide +kernel : Joint.table.key ((Options.ref .equiv).map Joint.optionMap) ≠
+    Joint.table.key ((Options.ref .eq).map Joint.optionMap)) (eq.mp h)
+
+-- Two assignments to the same qualified negation cannot be realized
+-- when one has the identity truth table.
+private def requested (_ : Bool) := (Boolean.ref .neg).map Joint.boolMap
+private def operation (b : Bool) : @Core.Val _ Core.TypeModel.unit Fin.elim0 (requested b).type :=
+  if b then Bool.not else id
+
+example : ¬ ∃ (Z : ((Isabelle.rooms.{0} Isabelle.HOL.axioms).obj (Joint.table.layout []).sign).Mod)
+    (E : Lem.ToHOL.AtomEquiv Core.TypeModel.unit (Joint.table.layout []) Fin.elim0 Z.obj.as.object),
+    ∀ i, Instances.ofSlots (Joint.table.binding []) E (requested i) = operation i := by
+  rw [Ground.slots_realizable_iff Joint.table requested operation [] Joint.unique
+    (fun _ => Joint.bools.mem _ (List.mem_cons_self ..))]
+  intro ok
+  have bad : Bool.not = id := eq_of_heq (ok true false rfl)
+  cases congrFun bad false
+
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.source, ``Checked.unique, ``Checked.fields,
@@ -92,6 +121,9 @@ run_elab do
       ``Equation.slice_iff, ``Equation.check_slice, ``ClaimTable.hol4_slice_iff, ``ClaimTable.isabelle_slice_iff,
       ``Branch.fields_eq, ``Branch.resolved, ``ImportsTable.name_slot, ``ImportsTable.consistent, ``Instances.ofSlots_ok,
       ``Instances.ofSlots_eq, ``ImportsTable.isabelle_exists,
+      ``HOL4Batch.realizable_iff, ``Ground.slots_realizable_iff, ``Joint.available, ``Joint.hol4,
+      ``ImportsTable.slot_eq_iff, ``ImportsTable.Placement.sentence_iff, ``ImportsTable.Placement.equation_iff,
+      ``Joint.unique, ``Joint.bool_ok, ``Joint.order_ok, ``Joint.option_ok,
       ``Ground.hol4_equations_iff, ``Ground.isabelle_equations_iff, ``Ground.realize, ``ClaimTable.Observation.domains,
       ``ClaimTable.hol4_branches_iff, ``ClaimTable.isabelle_branches_iff,
       ``Options.exists_model, ``Options.available, ``Options.consistent, ``Options.specifies, ``Options.declared_iff,
