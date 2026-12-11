@@ -4,6 +4,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Split.Closed
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Split.Closed
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
@@ -23,7 +25,9 @@ run_elab do
   for name in [``Client.Schemas.Maps.check, ``Certificate.atOrigin, ``Certificate.hol4, ``Certificate.isabelle,
       ``Client.Schemas.Finite.decide?, ``Client.Schemas.Finite.Choice.prove?, ``Client.Schemas.Finite.Cases.decide?,
       ``Client.Schemas.Finite.Comprehension.prove?, ``Client.Schemas.Finite.Comprehension.decide?,
-      ``Client.Schemas.Finite.Laws.prove?, ``Client.Schemas.Finite.quantified_toList] do
+      ``Client.Schemas.Finite.Laws.prove?, ``Client.Schemas.Finite.quantified_toList,
+      ``Client.Schemas.Finite.Iteration.decide?, ``Client.Schemas.Finite.Split.decide?,
+      ``Client.Schemas.Finite.Split.member_reverses, ``Client.Schemas.Finite.Split.member_spec] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {name}"
@@ -319,6 +323,49 @@ private def comprehensionSlice (ss : Sources) (t : Surface.Target) : IO Unit := 
   IO.println "  refuted four changed equations and rejected three changed statements or definitions"
 
 open Client.Schemas in
+private def splitLaw {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
+    (expected : Option Bool := some true) (original := true) : IO Unit := do
+  let key := ["Set","split_simple"]
+  unless (b.obligation? key).isSome do throw (IO.userError "missing split_simple")
+  let result := Finite.Split.decide? b part h (List.range 8) key
+  unless result.map (·.2.val) == expected do throw (IO.userError s!"unexpected split result {result.map (·.2.val)}")
+  if original then
+    let some ⟨q,v,iff⟩ := result | throw (IO.userError "unrecognized split")
+    if yes : v then certify b (some ⟨q,iff.mpr yes⟩)
+    else throw (IO.userError "false split claim")
+    unless (Finite.Split.variants? b part imports).isSome do
+      throw (IO.userError "unrecognized split or splitMember")
+
+private def splitSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
+  let run := fun (input : Sources) (expected : Option Bool) => do
+    let result := link t input
+    let .ok d := result | requireOK (result.map fun _ => ())
+    splitLaw d.development (.refl _) (Client.Schemas.standard d)
+      (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
+      expected (input == ss)
+  run ss (some true)
+  let cases := [
+    ("set.lem", "(4, 0)", "(3, 1)", some true),
+    ("set.lem", "(4, 0)", "(3, 0)", some false),
+    ("basic_classes.lem", "let (>)  = pairGreater", "let (>)  = pairLess", some false),
+    ("set.lem", "((>) p) s, filter ((<) p)", "((<) p) s, filter ((>) p)", none),
+    ("basic_classes.lem", "&& (x2 < y2)", "&& (x2 <= y2)", none),
+    ("num.lem", "let (<=) = naturalLessEqual", "let (<=) = naturalGreaterEqual", none)]
+  for (file, old, new, expected) in cases do
+    let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
+    unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
+    run changed expected
+  let swapped := ss.map fun (k,x) =>
+    (k,x.replace "((<) p) s, p IN s, filter ((>) p)" "((>) p) s, p IN s, filter ((<) p)")
+  unless swapped != ss do throw (IO.userError "missing splitMember mutation")
+  let result := link t swapped
+  let .ok d := result | requireOK (result.map fun _ => ())
+  unless (Client.Schemas.Finite.Split.variants? d.development (.refl _) (Client.Schemas.standard d)).isNone do
+    throw (IO.userError "accepted swapped splitMember")
+  IO.println "  proved a second-coordinate split, refuted two variants and refused four changed definitions"
+
+open Client.Schemas in
 private def iterationLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
     (part : Component p.rules r p.types) (imports : Imports p b) (gov : CrossTarget.Scheduled.SpecPolicy p r)
     (h : Carriers b.world.types) (extra : Bool) (mutation : Option (Key × Option Bool) := none) : IO Unit := do
@@ -413,6 +460,8 @@ private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : B
         (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
       iterationLaws d.development (.refl _) (Client.Schemas.standard d) (CrossTarget.Scheduled.SpecPolicy.standard _)
         (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) (root == "Set_extra")
+      splitLaw d.development (.refl _) (Client.Schemas.standard d)
+        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
     if slice then changedPatterns ss t
     if slice then mutations ss t
     checked d.development root slice
@@ -439,6 +488,7 @@ private def checkARB (ss : Sources) (root : String) (slice := false) (negative :
   unless slice do
     patternLaws b part imports h
     comprehensionLaws b part imports h
+    splitLaw b part imports h
     iterationLaws b part imports (CrossTarget.Scheduled.SpecPolicy.ordered p arb) h true
     setLaws b part imports true
 
@@ -549,6 +599,9 @@ public def main (args : List String) : IO Unit := do
     | "hol" => pure .hol
     | "isabelle" => pure .isabelle
     | _ => throw (IO.userError "unknown target")
+  if name == "split" then
+    IO.println s!"split {backend}"
+    return ← splitSlice (← sourcesFor dir [] ["Set"]) t
   if name == "iteration" then
     IO.println s!"iteration {backend}"
     return ← iterationSlice (← sourcesFor dir [] ["Set_extra"]) t

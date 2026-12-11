@@ -1464,6 +1464,41 @@ a changed update, a different remainder method and an unstabilized image.
 [lfp-bound]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L687
 [lfp-unbound]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L158
 
+[Finite.Split.variants?][split-laws] matches the two [split definitions][split-sites]
+and the shared filter. It checks the membership job and uses `Schemas.Imports`
+to recover its law. With rules enabled, `split_spec` works at every
+type assignment and both dictionary arguments. The first set keeps
+elements `x` for which the selected `(>) p x` is true. The second
+uses `(<) p x`. `member_reverses` proves that `splitMember` exchanges
+these two sets. Its middle result is true exactly for pivots in the
+input set by `member_spec`. These laws require neither finiteness nor
+an order on the element type.
+
+`methods?` matches [pairLess and pairGreater][pair-less] at the
+polymorphic scheme. `less_eq` and `greater_eq` recover the first
+component's strict and weak comparisons and the second component's
+strict comparison. With a partial order on the first carrier and
+agreement of those three tests, `lex_iff` gives the lexicographic
+relation. The second carrier needs only a relation.
+
+[Split.decide?][split-closed] reads each field actually used in
+`split_simple`. It checks the natural-number methods, the equality
+test for pairs of sets, the pivot and the three displays. For pivot
+`(3,0)` the first set contains `(1,0)` and `(2,0)`, the second
+`(4,0)` through `(6,0)`. Replacing `(4,0)` with `(3,1)` on both
+sides also succeeds. Replacing it with the pivot, or binding `(>)`
+to `pairLess`, gives a refutation. Changing the filter order,
+pair comparison body or natural weak method leaves the split
+unrecognized. Reordering `splitMember` breaks the paired check.
+The [kernel tests][split-tests] match both polymorphic comparisons,
+both splits and membership on reduced links for both selections.
+
+[split-laws]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Split/Thms.lean
+[split-closed]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Split/Closed.lean
+[split-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Split/Tests.lean
+[split-sites]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L374-L384
+[pair-less]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L336-L348
+
 All the named checkers compare the parameter count, every binder type and the
 complete body after beta contraction, including the global symbols
 and their type arguments. The [literal reader][schema-literals] only
@@ -1483,10 +1518,10 @@ Neither theorem asserts agreement with a printed external implementation.
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
-In the intact Set and Set_extra closures the replay requires 88 of
+In the intact Set and Set_extra closures the replay requires all
 89 Set claims on each selection. It requires all selected Set_extra claims,
 18 on HOL4 and 15 on Isabelle. Other roots importing Set still
-check the 22 Set claims in the first table. The remaining Set key is `split_simple`.
+check the 22 Set claims in the first table.
 The separate reduced proofs and native iteration refutations above
 have different hypotheses.
 The full-file checks run in the Lean interpreter. Success on the entire
@@ -1517,10 +1552,10 @@ reference parser and selected declaration indices.
 ```sh
 python3 -B tests/lem/collection_sites.py
 python3 -B tests/lem/collection_roots.py --jobs 2
-python3 -B tests/lem/collection_roots.py --check comprehension iteration
+python3 -B tests/lem/collection_roots.py --check comprehension iteration split
 LEAN_NUM_THREADS=4 python3 -B tests/lem/collection_roots.py --check kernel
 s=Silmaril.Logic.Lem.Library.Collections.Client.Schemas
-make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Comprehension.Tests +$s.Finite.Iteration.Tests"
+make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Comprehension.Tests +$s.Finite.Iteration.Tests +$s.Finite.Split.Tests"
 ```
 
 Use `--check Set_extra` to run both selections without the arbitrary
