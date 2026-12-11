@@ -224,4 +224,33 @@ theorem function_rows {u : Synth w ns ps ls Γ (.cases none rows)} {a b}
     simpa [eq, TupleShape.lower, arrow] using k.property.2
   exact ⟨⟨x, hv.1, he.1⟩, ⟨y, hv.2, he.2⟩, ss, hp, hr⟩
 
+theorem selector_unique {p f g} (hf : ns.HasSelector p f) (hg : ns.HasSelector p g) :
+    f = g := by
+  obtain ⟨k, m, h, hm, hf⟩ := hf
+  obtain ⟨j, q, e, hq, hg⟩ := hg
+  cases Option.some.inj (h.symm.trans e)
+  cases hm.unique hq
+  exact Option.some.inj (hf.symm.trans hg)
+
+theorem instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.numArity → Nat}
+    {body item : Ty c.arity} {f : TupleShape.Key body} {τ : Fin c.arity → Ty n} {b : Ty n}
+    (known : ns.HasSelector r ⟨⟨c.arity, body⟩, f⟩)
+    (decl : f.val = .arr (.named c sizes Ty.param) item) :
+    Selects ns r (.named c sizes τ) b ↔ (∀ i, TupleShape.Valid (τ i)) ∧ b = item.subst τ := by
+  have instantiate (σ : Fin c.arity → Ty n) :
+      f.val.subst σ = .arr (.named c sizes σ) (item.subst σ) := by
+    rw [decl, Ty.subst, Ty.subst_named]
+    rfl
+  constructor
+  · rintro ⟨g, hg, σ, valid, eq⟩
+    cases selector_unique known hg
+    change f.val.subst σ = .arr (.named c sizes τ) b at eq
+    rw [instantiate] at eq
+    obtain ⟨same, value⟩ := Ty.arr.inj eq
+    have : σ = τ := ((Ty.named_eq_iff ..).mp same).2
+    subst σ
+    exact ⟨valid, value.symm⟩
+  · rintro ⟨valid, rfl⟩
+    exact ⟨_, known, τ, valid, instantiate τ⟩
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs

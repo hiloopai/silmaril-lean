@@ -27,6 +27,8 @@ structure Symbols where
   /-- An explicit absence masks older entries for the same canonical key. -/
   schemeKeys : List (Key × Option Shape.Binding) := []
   typeBindings : List (String × Datatype.Source.Entry) := []
+  /-- Record selectors have their own namespace, separate from values. -/
+  fieldKeys : List (Key × Shape.Binding) := []
 
 inductive Namespace where
   | table (identity : Key) (values : List (String × Key))
@@ -57,6 +59,7 @@ def overlay (before incoming : Namespace) : Namespace :=
      constructors := incoming.symbols.constructors ++ before.symbols.constructors
      unavailable := incoming.symbols.unavailable ++ before.symbols.unavailable
      schemeKeys := incoming.symbols.schemeKeys ++ before.symbols.schemeKeys
+     fieldKeys := incoming.symbols.fieldKeys ++ before.symbols.fieldKeys
      sources := incoming.symbols.sources ++ before.symbols.sources
      typeBindings := incoming.symbols.typeBindings ++ before.symbols.typeBindings.filter
         (fun b => (incoming.symbols.types.lookup b.1).isNone)}
@@ -150,6 +153,36 @@ def constructorAt (ns : Namespace) : Key → Option Key
     guard (ns.values.lookup x).isNone
     let m ← ns.modules.lookup x
     m.constructorAt (y :: xs)
+
+def fieldNames (ds : List Surface.TypeDef) : List String :=
+  ds.flatMap fun d => match d.body with | .record xs => xs.map (·.1.val) | _ => []
+
+/-- Fields have a separate namespace in Lem. A field prefix takes
+precedence over a module prefix when splitting projections. -/
+def localField (ns : Namespace) (x : String) : Option Key :=
+  ns.symbols.sources.findSome? fun (k, node) => match node with
+    | .types ds => if k.getLast? == some x && (fieldNames ds).contains x then some k else none
+    | _ => none
+
+def fieldAt (ns : Namespace) : Key → Option Key
+  | [] => none
+  | [x] => localField ns x
+  | x :: y :: xs => (ns.modules.lookup x).bind fun m => fieldAt m (y :: xs)
+
+/-- Use the module and canonical field chosen by ordinary selector
+resolution. A same-named value cannot supply or shadow this key. -/
+def HasSelector (ns : Namespace) (p : Surface.Path) (f : Shape.Binding) : Prop :=
+  ∃ k m, ns.fieldAt (components p) = some k ∧
+    ns.ContainsModule (components p).dropLast m ∧ m.symbols.fieldKeys.lookup k = some f
+
+def fieldBinding (ns : Namespace) (p : Surface.Path) : Option {f // ns.HasSelector p f} :=
+  match hk : ns.fieldAt (components p) with
+  | none => none
+  | some k => do
+    let ⟨m, hm⟩ ← ns.moduleAt (components p).dropLast
+    match hf : m.symbols.fieldKeys.lookup k with
+    | none => none
+    | some f => return ⟨f, k, m, hk, hm, hf⟩
 
 end Namespace
 
@@ -301,6 +334,7 @@ structure Publication where
   awaitUndefined : Bool := false
   confirmsUndefined : Option String := none
   unavailableAliases : List (String × Key) := []
+  fieldKeys : List (String × Shape.Binding) := []
   deriving DecidableEq
 
 def validKey (k : Key) : Bool := !k.isEmpty && k.all (!·.isEmpty)
@@ -329,6 +363,7 @@ def Publication.spellings (p : Publication) : List String :=
 /-- A key can only describe a primary introduced by this job.
 A signed value inherits the original grouping, including its absence. -/
 def Publication.validKeys (p : Publication) (s : Scope) : Bool :=
+  decide (p.fieldKeys.map Prod.fst).Nodup && p.fieldKeys.all (p.metadata.contains ·.1) &&
   decide (p.schemeKeys.map Prod.fst).Nodup && p.schemeKeys.all (fun (x, _) =>
     (p.pending.map Prod.fst == some x) ||
       (p.values.contains x && (s.pending.lookup x).isNone))
@@ -369,6 +404,7 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     unavailable := unavailable
     schemeKeys := (primary.map fun x => (s.key x, s.promisedKey x <|> p.schemeKeys.lookup x)) ++
       p.aliases.filterMap (fun (_, k) => (s.visible.schemeSlot k).map (k, ·))
+    fieldKeys := p.fieldKeys.map fun (x, b) => (s.key x, b)
     typeBindings := p.typeBindings
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
