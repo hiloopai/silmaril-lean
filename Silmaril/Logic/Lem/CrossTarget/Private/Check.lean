@@ -77,11 +77,6 @@ def check (d : Spine t ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr) (fu
     else reject l "private alternative requires the preceding and final symbol at the declared type"
   else reject l "ambiguous location or missing preceding local val"
 
-/-- Compare the ordered canonical factories, including default status and
-prerequisites. Equality of their bodies requires a separate check. -/
-@[instance_reducible] def profileEq : DecidableEq Classes.Profile
-  | ⟨c, q, f⟩, ⟨a, p, g⟩ => decidable_of_iff (c = a ∧ q = p ∧ f = g) (by simp)
-
 attribute [local instance] profileEq
 
 def Body.instances {d : Spine t ss} {k l rhs} (a : Body d k l rhs) :=
