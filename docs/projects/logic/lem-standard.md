@@ -941,23 +941,33 @@ runtime. A job consisting only of definitions does not impose this pin.
 | Datatype | Reuse `Reconstruction.Whole.Datatypes.law`. With a primitive batch, `named_datatype` transports every constructor injection for regular unsized allocations whose constructor keys are fresh and have no saved definition. `pinned_datatype` also covers sized and indexed allocations when the batch is pinned. |
 | `Function_extra.THE` | `description_covered` uses `Linked.descriptionAt`, the exact Maybe allocation, publication and absence of an original definition. `ReferenceAt P Description.key` suffices for `description_at`. Both default primitive policies preserve this slot. `Description.spec` and `missing` characterize the result at every assignment. |
 | Catalogue wrapper | `wrapper_covered` reflects a `Catalogue` and its publication to the lexical site. Under any policy, `wrapper_valid` identifies the exported value with the incoming slot. Its independent specification holds exactly when that slot realizes the named operation. `libraryAlong_hom` identifies the same slot after earlier installations. |
+| Qualified value | `qualified_iff` reduces the input law under any primitive policy to the [class contract](lem-classes.md#checking-a-whole-installation) for the chosen trees. Given standard data and lists in the preceding model, `qualifiedMeaning` gives the new symbol's equation at every type and dictionary assignment and the written body's equation in every lexical environment. |
 
-For a Standard plan `p`, extend a Whole reader on the same carriers
-with the [specification callback][whole-read].
+For a Standard plan `p`, pass the [value callback][whole-read] to
+the [prepared expression reader](lem-expression-reader.md#whole-developments).
 
 ```lean
-let r := (Reconstruction.Whole.Datatypes.reader p).atTypes p.types
-let combined := r.union (Standard.Denotation.Whole.specificationReader p
-  (Standard.Denotation.Whole.fresh_at _))
+let values := Standard.Denotation.Whole.valueReader p
+  (Standard.Denotation.Whole.fresh_at _)
+let reader := Reconstruction.Expression.Read.Combined.Guarded.reader p values
 ```
 
-`combined.files?` uses the existing traversal. The datatype component
-supplies its designated-runtime law. Use `named_datatype` as above
-for the varying-model obligation. The specification component supplies
-both the contract and input law. `descriptionReader` and
-`wrapperReader` can also be used separately. The wrapper comparator
-can cross a type transport that blocks kernel reduction. In that case
-check the stored syntax directly and use `wrapper_covered`.
+On success, `reader.covers` gives a batch matching the input law.
+Use `aligned` with the identity implication for installations.
+`descriptionReader`, `wrapperReader` and `qualifiedReader` also work
+separately. `unionReader` uses Whole's first successful reader.
+On a plan authorized by both contracts, it requires that either input
+law entail the other for the chosen trees. Both specification laws are
+valid. Specifications and qualified definitions are disjoint by operand
+count.
+
+Extend the reader with `reader.union ((Reconstruction.Whole.Datatypes.reader
+p).atTypes p.types).install` to check datatype jobs as well.
+This callback supplies the designated-runtime law. Apply
+`named_datatype` or `pinned_datatype` for the candidate model.
+The scalar wrapper comparator can cross a type transport that blocks
+kernel reduction. In that case check the stored syntax directly and
+use `wrapper_covered`.
 
 The [kernel regression][whole-tests] links `Maybe` and resumes with
 `Num` and `Function_extra`. It matches the entire three-file batch.
@@ -965,15 +975,26 @@ HOL4 and Isabelle/HOL each admit models above two different inputs.
 Both satisfy unique description. Switching just the addition slot to
 subtraction falsifies the catalogue specification while preserving
 every compiled equation. Full pinning cannot cover both inputs.
+A second check recovers a two-dictionary body before an inline
+replacement. The executable regression combines a scalar wrapper,
+a datatype, a definition and a pattern match in an assertion.
 
-These rules do not supply arbitrary foreign implementations or validate
-printer tokens. For varying models, indexed families need a law for their
-operator inclusion at all sizes. Recursive groups need equations at the
-current preceding interpretation and a justification of their solution.
-Freezing a table computed from different imports can violate those equations.
-An installed qualified job may wrap its written body in lambdas. Its
-call-site equation alone does not reconstruct the individual operands
-with their original binders and dictionaries.
+These callbacks leave other supply laws to their subject contracts.
+
+- Arbitrary foreign implementations and printer tokens need independent
+  specifications. Varying indexed families need an operator law at all sizes.
+- For [simultaneous recursion](lem-recursion.md#original-bodies-of-simultaneous-groups),
+  `Written.assignment_iff` uses the checked rows, standard data and lists
+  and totality at the preceding model. `Cut.recursive_iff` tests the
+  recomputed table on every input that can pass the suffix. Freezing
+  a table computed from different imports can violate those equations.
+  [Nominal groups](lem-datatypes.md#complete-recursive-operands-and-primitive-assignments)
+  and [inductive relations](lem-indreln.md#whole-declaration-coverage)
+  have their own assignment theorems.
+- The qualified callback supports ordinary terms and the separate and
+  grouped class rules. Structured formals and inline expansions need
+  the class lexical profile and its additional realization laws.
+  Instance bodies need a separate certificate.
 
 [whole-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
 [whole-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean

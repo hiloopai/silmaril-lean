@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Defs
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Datatypes
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.External
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Policies
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Qualified
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Sites
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Target
 
@@ -154,6 +155,22 @@ theorem wrapper_covered {ss k} {d : CrossTarget.Spine t ss} (b : Catalogue d k)
   Proofs.wrapper_covered b pub
 
 theorem wrapper_valid (P : InstallPolicy) : wrapperMeaning.Valid P := fun x => Proofs.wrapper_law x
+
+/-- This qualified job adds a definition and notes. It has an expansion
+under any primitive policy. Exact source matching suffices for every
+type and dictionary assignment in every model realizing data and lists. -/
+theorem qualified_iff {target : Surface.Target} {r : Rules} {D : TypeModel}
+    {inc : Component (Classes.Adapter.rules target) r D} (P : InstallPolicy)
+    (i : Reconstruction.Whole.Installation (Classes.Reconstruction.Whole.contract inc) f s d p) :
+    inputLaw P (qualifiedMeaning inc) i ↔ Classes.Reconstruction.Whole.law inc i :=
+  Proofs.qualified_iff P i
+
+/-- A specification has no written operand. A qualified definition has one. -/
+theorem specifications_not_qualified {g : Datatype.Adapter.Prepared} {target : Surface.Target}
+    {r : Rules} {D : TypeModel} {inc : Component (Classes.Adapter.rules target) r D}
+    {plan : Reconstruction.Whole.Plan d} (h : wrappers.union (description g) f s d p plan) :
+    ¬ Classes.Reconstruction.Whole.contract inc f s d p plan :=
+  Proofs.specifications_not_qualified h
 
 /-- Every admitted initial model determines one consistent table,
 including all freshly allocated primitives, when reduct is bijective. -/

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Classes
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
 public import Silmaril.Logic.Lem.Standard.Denotation.Source.Thms
 
@@ -69,6 +70,27 @@ def wrapperMeaning : Meaning wrappers :=
   fun {_ _} {f} {s d p} _ N => ∀ b : Wrapper f s d p,
     let slot := (N.reduct f.hom).terms _ (b.imports _ (catalogueSlot b.op))
     N.terms _ b.sym = slot ∧ (HEq (N.terms _ b.sym) (b.op.meaning N.types) ↔ HEq slot (b.op.meaning N.types))
+
+open Classes.Reconstruction.Whole in
+open Reconstruction.Expression (Handler) in
+/-- Fix the header, ordered dictionaries and exact written subtree.
+The right sides use the independent grouped and isolated call meanings.
+The equation for the written operand holds in every local environment. -/
+def qualifiedMeaning {t : Surface.Target} {r : Rules} {D : TypeModel}
+    (inc : Component (Classes.Adapter.rules t) r D) : Meaning (contract inc) :=
+  fun {w v} {f} {s d p} i N =>
+    letI := N.types
+    let M := N.terms.reduct f.hom
+    law inc i ∧
+    ∀ (x : Header inc f s d p) (b : Classes.Reconstruction.Whole.Body (classes inc) x),
+      i = b.installation → ∃ c, v.lookup x.key = some ⟨x.q.lower, c⟩ ∧ (
+        M.reduct w.data = Data.model → M.reduct w.lists = Lists.model →
+        ∀ δ : TyEnv x.sig.params.length,
+          let μ : Handler (x.expr (classes inc)).forms (Reconstruction.Expression.Site.Value δ) :=
+            meaning inc x.on x.types s.visible M δ
+          (∀ xs : Env δ (x.q.domains Ty.param), Curried.uncurry δ _ x.sig.result (N.terms _ c δ) xs =
+            b.result.tree.denote M δ μ (Classes.Reconstruction.Linked.namedValues x.q xs)) ∧
+          (b.focus.body.tree.emit (x.expr (classes inc)).code).eval M δ = b.focus.body.tree.denote M δ μ)
 
 /-- All contracts that authorize this plan must agree with the same
 model and the same operand trees. At least one applies by construction. -/

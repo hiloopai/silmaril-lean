@@ -3,9 +3,12 @@ module
 import all Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
+import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Examples
+import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Guarded
 import Silmaril.Logic.Lem.Shallow.Batch
 import Silmaril.Logic.Lem.Development.Targets.Equations.Instances
 meta import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
+meta import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Guarded
 meta import Lean.Util.CollectAxioms
 
 /-! # One joint assignment for a linked datatype and two library specifications -/
@@ -27,15 +30,34 @@ private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .
 private def arith := base.append (lem_files% ["num.lem" =>
   "import Maybe
 val natAdd : nat -> nat -> nat
-let copy = natAdd"])
+let copy = natAdd
+assert chosen : match true with true -> true | false -> false end"])
 private def readArithmetic (isa : Bool) : Bool :=
   let link := arith.standard (target isa) (by cases isa <;> decide +kernel)
   let p := link.prepared
   let r := (Reconstruction.Whole.Datatypes.reader p).atTypes p.types
-  let full := r.union (specificationReader p (fresh_at _))
+  let expr := Reconstruction.Expression.Read.Combined.Guarded.reader p r.install 32
+  let full := expr.union (valueReader p (fresh_at _))
   (r.files? link.development.files rfl rfl).isNone && (full.files? link.development.files rfl rfl).isSome
 
 #guard readArithmetic true && readArithmetic false
+
+-- The same source-tagged subtree and ordered dictionaries must work
+-- in every candidate, including after the subsequent inline replacement.
+section
+open Classes.Reconstruction.Whole.Examples
+
+private theorem readsProbe (isa : Bool) :
+    let a := (probe isa).val
+    (valueReader (project isa).prepared (fresh_at _) 32 a.rules a.types a.install).isSome := by
+  cases isa <;> lem_rfl
+
+private theorem qualifiedProbe (isa : Bool) (policy : Development.InstallPolicy) C
+    (N : (Development.linked (link isa).development policy C).Model) :
+    qualifiedMeaning (link isa).classes (checked isa).2.installation (N.val.reduct (probe isa).val.suffix.hom) :=
+  site_admitted _ (probe isa).property _ ((qualified_iff policy _).mpr (Classes.Reconstruction.Whole.Examples.exact isa)) C N
+
+end
 
 noncomputable section
 private def prepared (isa : Bool) := Shallow.success (Standard.linkFiles (target isa) base.val
@@ -341,7 +363,9 @@ run_elab do
       ``site_inputs, ``site_iff, ``site_admitted, ``ready_installations_iff, ``aligned, ``matched, ``no_body,
       ``fresh_at, ``pinned_at, ``opaque_value, ``named_datatype, ``pinned_datatype,
       ``description_covered, ``description_valid, ``description_at, ``wrapper_covered, ``wrapper_valid,
-      ``specificationReader, ``readsTHE, ``assignment, ``fresh_assignment, ``Justified.joint, ``Justified.target, ``started, ``resumed,
+      ``unionReader, ``specificationReader, ``readsTHE, ``qualified_iff, ``qualifiedReader,
+      ``specifications_not_qualified, ``valueReader, ``readsProbe, ``qualifiedProbe,
+      ``assignment, ``fresh_assignment, ``Justified.joint, ``Justified.target, ``started, ``resumed,
       ``exactSource, ``justified, ``pinFails, ``hol4Case, ``isabelleCase] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

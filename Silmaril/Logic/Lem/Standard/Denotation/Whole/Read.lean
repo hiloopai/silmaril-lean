@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Union
 import Silmaril.Proofs.Logic.Lem.Standard.Declarations
 
-/-! # Source and policy evidence for installed library specifications -/
+/-! # Source and policy evidence for installed specifications and qualified values -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Standard.Denotation.Whole
@@ -12,6 +12,20 @@ open Elaboration CrossTarget.Scheduled Library.Structural
 open Reconstruction.Whole (InstallReaderAt)
 
 variable {t : Surface.Target} (a : Prepared t) {P : Development.InstallPolicy}
+
+/-- Whole's first successful reader chooses a plan and trees. If both
+contracts authorize them, the other input law must follow as well. -/
+def unionReader {S T : Reconstruction.Whole.Contract} {R : Meaning S} {Q : Meaning T}
+    {r : Option Rules} {D : Core.TypeModel}
+    (l : InstallReaderAt (inputLaw P R) r D) (m : InstallReaderAt (inputLaw P Q) r D)
+    (overlap : ∀ {w v} {f : Extension w v} {s d p} (plan : Reconstruction.Whole.Plan d)
+      (h : S f s d p plan) (k : T f s d p plan) (trees : plan.Trees w s),
+      inputLaw P R ⟨plan, h, trees⟩ ↔ inputLaw P Q ⟨plan, k, trees⟩) :
+    InstallReaderAt (inputLaw P (Meaning.union R Q)) r D :=
+  fun hr hd i => (InstallReaderAt.union l m hr hd i).map fun ⟨h⟩ => ⟨by
+    obtain ⟨_, ⟨x, rfl, ok⟩ | ⟨x, rfl, ok⟩⟩ := h
+    · exact ⟨x.left, (union_iff _).mpr ⟨fun _ => ok, fun k => (overlap _ x.authorized k _).mp ok⟩⟩
+    · exact ⟨x.right, (union_iff _).mpr ⟨fun k => (overlap _ k x.authorized _).mpr ok, fun _ => ok⟩⟩⟩
 
 /-- Check the active header, actual publication and absence of a
 definition. The Standard rule supplies the operation and exact layout. -/
@@ -48,8 +62,23 @@ def wrapperReader (P : Development.InstallPolicy) (fuel := 512) :
 valid for every authorized plan, even if the first reader succeeds. -/
 def specificationReader (ref : ReferenceAt P Description.key) (fuel := 512) :
     InstallReaderAt (inputLaw P (Meaning.union wrapperMeaning (descriptionMeaning a.groups))) (some a.rules) a.types :=
-  fun hr hd i =>
-    (InstallReaderAt.union (wrapperReader a P fuel) (descriptionReader a ref) hr hd i).map fun ⟨h⟩ =>
-      ⟨h.elim fun x _ => ⟨x, Meaning.Valid.union (wrapper_valid P) (description_valid ref) x⟩⟩
+  unionReader (wrapperReader a P fuel) (descriptionReader a ref)
+    (fun _ _ _ _ => iff_of_true (wrapper_valid P _) (description_valid ref _))
+
+/-- Use the class reader at the original header and ordered dictionaries.
+The successful result identifies the actual addition and the written child. -/
+def qualifiedReader (P : Development.InstallPolicy) (fuel := 256) :
+    InstallReaderAt (inputLaw P (qualifiedMeaning a.classes)) (some a.rules) a.types :=
+  fun {_ s d pub} hr hd i =>
+    (Classes.Reconstruction.Whole.read? a.classes i.extension s d pub hr hd fuel).map fun ⟨_, b⟩ =>
+      ⟨b.installation, (qualified_iff P _).mpr b.matches⟩
+
+/-- The two specification contracts and qualified values for one
+prepared link. Pass this callback to a Whole expression reader. -/
+def valueReader (ref : ReferenceAt P Description.key) (fuel := 512) :
+    InstallReaderAt (inputLaw P (Meaning.union (Meaning.union wrapperMeaning (descriptionMeaning a.groups))
+      (qualifiedMeaning a.classes))) (some a.rules) a.types :=
+  unionReader (specificationReader a ref fuel) (qualifiedReader a P fuel)
+    (fun _ h k _ => (specifications_not_qualified h k).elim)
 
 end Silmaril.Logic.Lem.Standard.Denotation.Whole
