@@ -136,7 +136,8 @@ runtime collision with an unavailable signature after the complete chain.
 preparation with valid built-ins on a supported target.
 
 `Standard.linkFiles_eq_of_schedule` gives identical builds up to the input
-index when the schedule and relation witness layouts agree. The machine
+index when the schedule agrees. `Standard.layouts_eq_of_schedule` covers
+the lexical witness proposals on that same schedule. The machine
 width is invariant under permutation with distinct names. Independent
 siblings can still supply conflicting instances to a common client.
 [The example][schedule-example] returns opposite answers when the siblings

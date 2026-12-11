@@ -74,6 +74,38 @@ private def client := "import A
 private def prepare (src : String) : Check Layouts := do
   Layouts.prepare .hol (← parseSources [("a.lem", src)])
 
+-- The import is submitted last. Both the type and its constructor are
+-- reached through the alias inside the nested module.
+private def payloads : Sources := [
+  ("user.lem", "import Lib module X = Lib
+    module Local = struct
+      indreln [R : X.binding -> bool witness type W;]
+      both : forall flag n. true ==> R (X.Pair (X.Box n) flag)
+      and single : forall flag. true ==> R (X.Single flag)
+    end"),
+  ("lib.lem", "type box 'a = Box of 'a
+    type binding = Pair of box nat * bool | Single of bool")]
+
+private def scopedLayouts (ss : Sources) : Check Layouts := do
+  Layouts.prepare .hol (← parseSources ss)
+
+#guard (scopedLayouts payloads).toOption.any fun ls =>
+  (ls.lookup (nullary ["User", "Local"] "W")).any fun r =>
+    let g := r.layout.group
+    List.ofFn (fun k => List.ofFn (g.ctor k).locals.types) == [[.bool, .nat], [.bool]]
+
+private def needsDecl := "indreln [P : b -> bool witness type W;] p : forall x. true ==> P x"
+
+#guard !(prepare needsDecl).isOk
+#guard !(prepare (needsDecl ++ " type b = | B")).isOk
+#guard !(scopedLayouts [("a.lem", "type b = | B"), ("other.lem", needsDecl)]).isOk
+#guard !(prepare ("module X = struct type b = | B end " ++ needsDecl)).isOk
+#guard (prepare ("module X = struct type b = | B end open X " ++ needsDecl)).isOk
+#guard !(prepare ("type b = Pair of bool * nat " ++
+  needsDecl.replace "==> P x" "==> P (Pair x x)")).isOk
+#guard !(prepare ("type b = Pair of nat * bool " ++
+  needsDecl.replace "==> P x" "==> P (Pair x)")).isOk
+
 private def layouts : Layouts := (prepare generatedSource).toOption.getD []
 
 private def read {D : Core.TypeModel} (w : World) (ht : w.types = D)

@@ -69,46 +69,69 @@ def Protected.advanceIndexed (Q : Protected I heads) (s : Scope) (k : Key) (ds :
     coversIndexed := List.forall_mem_cons.mpr ⟨fun _ hc => hc, fun g hg _ hc => sub (P.coversIndexed g hg hc)⟩ }
   ⟨plan, fun _ hc => sub (Q.within hc), fun c hc => (agree c (Q.within hc)).trans (Q.agrees c hc)⟩
 
+/-- Thread auxiliary data through the existing dependency and module walk.
+The ordinary pass carries just the protected plan. -/
+structure Scan (I : TypeModel) (heads : List TypeCtor) (α : Type 1) where
+  get : α → Protected I heads
+  put : α → Protected I heads → α
+  other : α → Scope → Surface.Decl → Check α
+
+abbrev Scan.plain : Scan I heads (Protected I heads) :=
+  ⟨fun p => p, fun _ p => p, fun p _ _ => .ok p⟩
+
+/-- A read-only observer sees precisely the prefix before a skipped declaration. -/
+def Scan.observe {β : Type} (f : Prepared → Scope → Surface.Decl → β → Check β) :
+    Scan I heads (Protected I heads × β) :=
+  ⟨Prod.fst, fun x p => (p, x.2), fun x s d => (f x.1.plan s d x.2).map (x.1, ·)⟩
+
+variable {α : Type 1}
+
 /-- This pass allocates carriers only. Every original declaration,
 including declarations skipped here, goes to the actual file linker. -/
-def prepareScope (target : Surface.Target) : Nat → Protected I heads → Scope → List Surface.Decl →
-    Check (Protected I heads × Scope)
+@[specialize] def scanScope (scan : Scan I heads α) (target : Surface.Target) :
+    Nat → α → Scope → List Surface.Decl → Check (α × Scope)
   | _, P, s, [] => .ok (P, s)
   | 0, _, _, d :: _ => reject d.span "datatype preparation depth exhausted"
   | n+1, P, s, d :: rest => do
     match d.val with
     | .moduleDef x body =>
-      let (P', child) ← prepareScope target n P (s.enter x.val) body
-      prepareScope target n P' (s.leave x.val child) rest
+      let (P', child) ← scanScope scan target n P (s.enter x.val) body
+      scanScope scan target n P' (s.leave x.val child) rest
     | .modules .. | .moduleAlias .. =>
       (action n target s d.span d.val).bind fun next =>
-        prepareScope target n P next.val.1 rest
+        scanScope scan target n P next.val.1 rest
     | .types ds =>
+      let Q := scan.get P
       let some first := ds.head? | reject d.span "empty type declaration"
-      let E := environment P.plan.ledger s.visible ds
+      let E := environment Q.plan.ledger s.visible ds
       let key := s.key first.name.val
       match Source.elaborate s.path E ds with
       | .ok b =>
         let p := publication b
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
-        prepareScope target n (P.advance s key ds b) (s.install p d.val) rest
-      | .error _ => (P.plan.elaborateIndexed s.path E ds).bind fun b => do
+        scanScope scan target n (scan.put P (Q.advance s key ds b)) (s.install p d.val) rest
+      | .error _ => (Q.plan.elaborateIndexed s.path E ds).bind fun b => do
         let p := indexedPublication b.val
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
-        prepareScope target n (P.advanceIndexed s key ds b) (s.install p d.val) rest
-    | _ => prepareScope target n P s rest
+        scanScope scan target n (scan.put P (Q.advanceIndexed s key ds b)) (s.install p d.val) rest
+    | _ => (scan.other P s d).bind fun q => scanScope scan target n q s rest
 
-def prepareFiles (target : Surface.Target) (builtins : List TypeCtor) :
-    Nat → Protected I heads → Registry → List Surface.File → Check (Protected I heads)
+abbrev prepareScope := scanScope (Scan.plain (I := I) (heads := heads))
+
+@[specialize] def scanFiles (scan : Scan I heads α) (target : Surface.Target) (builtins : List TypeCtor) :
+    Nat → α → Registry → List Surface.File → Check α
   | _, P, _, [] => .ok P
   | 0, _, _, f :: _ => reject (origin f) "datatype file budget exhausted"
   | n+1, P, reg, f :: fs => do
     let some p := pick reg (f :: fs) | reject (origin f) "cyclic datatype dependencies"
     let some name := moduleName p.file | reject (origin p.file) "invalid module name"
-    let w := World.start {target, builtins, typeBindings := P.plan.mixedBuiltins} P.plan.types
+    let q := (scan.get P).plan
+    let w := World.start {target, builtins, typeBindings := q.mixedBuiltins} q.types
     let start := fileScope reg w p.file name
-    let (P', s) ← prepareScope target (4 * p.file.source.utf8ByteSize + 1) P start p.file.decls
-    prepareFiles target builtins n P' ((name, ⟨s.exports, accessible reg s.requests, []⟩) :: reg) p.rest
+    let (P', s) ← scanScope scan target (4 * p.file.source.utf8ByteSize + 1) P start p.file.decls
+    scanFiles scan target builtins n P' ((name, ⟨s.exports, accessible reg s.requests, []⟩) :: reg) p.rest
+
+abbrev prepareFiles := scanFiles (Scan.plain (I := I) (heads := heads))
 
 def initialEnv (builtins : List TypeCtor) (external : Source.Env) : Check Source.Env := do
   unless validBuiltins builtins do reject default "invalid datatype built-ins"
