@@ -124,11 +124,15 @@ def replay(work, src):
 
 
 def kernel_bool(work, src, mathematical=False):
-    """Prove the joint link and all designated Boolean observations from the original bytes."""
+    """Check the joint link, original equations and observations from the original bytes."""
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Boolean.Installation.Thms",
+        "+Silmaril.Logic.Lem.Directives.Linker.Whole.Read")
     original = (src / "library/bool.lem").read_bytes().decode("utf-8")
     path = work / "JointBool.lean"
     proof = """module
 import Silmaril.Logic.Lem.CrossTarget.Thms
+import all Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
+import all Silmaril.Logic.Lem.Directives.Linker.Whole.Read
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
@@ -159,9 +163,32 @@ private def good {t ss} (d : Standard.Linked t ss) : Bool :=
   let xs := observations d
   xs.length == 22 && xs.all Prod.snd
 
+private def complete {t ss} (d : Standard.Linked t ss) : Prop :=
+  Library.Boolean.Installation.Complete d.prepared.rules.target (Scheduled.sites d.development.files)
+
+private def directives {t} (p : Standard.Prepared t) : Directives.Linker.Whole.Config t p.rules p.types :=
+  {selected := rfl, hooks := p.hooks, classes := some p.classes}
+
+private def aligned {t ss} (d : Standard.Linked t ss) : Prop :=
+  let A := (Directives.Linker.Whole.alignment (Directives.Linker.Whole.handlers t) t).union
+    (Library.Boolean.Installation.law t)
+  ∃ x : Reconstruction.Whole.BatchTree _ d.prepared.rules.target d.source.inputs
+    (Reconstruction.eraseBuild d.development), x.Matches A
+
+private theorem holTree : aligned h :=
+  ((Directives.Linker.Whole.builtin (directives h.prepared)).union Library.Boolean.Installation.reader).covers
+    h.development rfl rfl (by lem_rfl)
+
+private theorem isaTree : aligned i :=
+  ((Directives.Linker.Whole.builtin (directives i.prepared)).union Library.Boolean.Installation.reader).covers
+    i.development rfl rfl (by lem_rfl)
+
 theorem original : ∃ d, linkSources sources true (profile := preset) = .ok d ∧
-    (world d.hol).types = (world d.isa).types ∧ good d.hol ∧ good d.isa :=
-  ⟨pair, ok, ((pair.typesEq? ok).get (by lem_rfl)).down, by lem_rfl, by lem_rfl⟩
+    (world d.hol).types = (world d.isa).types ∧ good d.hol ∧ good d.isa ∧
+    complete d.hol ∧ complete d.isa ∧ aligned d.hol ∧ aligned d.isa :=
+  ⟨pair, ok, ((pair.typesEq? ok).get (by lem_rfl)).down, by lem_rfl, by lem_rfl,
+    Library.Boolean.Installation.complete (by lem_rfl), Library.Boolean.Installation.complete (by lem_rfl),
+    holTree, isaTree⟩
 run_elab do
   for ax in ← Lean.collectAxioms ``original do
     unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
@@ -174,7 +201,9 @@ end Silmaril.Logic.Lem.CrossTarget
     path.write_text(proof.replace("BOOL_TEXT", json.dumps(original, ensure_ascii=False)), encoding="utf-8")
     subprocess.run(["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false",
                     "-DwarningAsError=true", str(path)], cwd=ROOT, check=True)
-    print("Kernel checked the original Bool joint link, equal carriers, 22 true claims per selection and their axiom audit")
+    print("Kernel checked the original Bool joint link, equal carriers, matching Whole trees, "
+          "six installation contracts "
+          "and 22 true claims per selection, with an axiom audit")
 
 
 if __name__ == "__main__":
