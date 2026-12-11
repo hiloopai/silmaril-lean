@@ -19,7 +19,7 @@ private meta def saveBatch (out src : Ident) : CommandElabM Bool := do
     let r ← Term.elabTermAndSynthesize term none
     let .ok x := Kernel.whnf (← getEnv) {} r | throwError "cannot reduce this Lem batch"
     if x.isAppOfArity ``Option.none 1 then return false
-    unless x.isAppOfArity ``Option.some 2 do throwError "stuck reducing Lem compiler result"
+    unless x.isAppOfArity ``Option.some 2 do throwError "stuck reducing Lem batch result"
     let ty := (← Meta.inferType r).appArg!
     let a := ShareCommon.shareCommon' x.appArg!
     addDecl (.defnDecl {
@@ -53,11 +53,36 @@ scoped macro "lem_plan " name:ident " for " target:term:max " from " fs:term:max
       (Standard.prepare $target (lem_allocation% $fs) (profile := $profile)) (by lem_rfl)).val
     theorem $checked : Standard.prepare $target $fs (profile := $profile) = .ok $name := by lem_rfl)
 
-/-- Check one compiler batch and retain a named continuation. -/
-scoped elab "lem_checkpoint " out:ident " from " src:ident : command => do
-  unless ← saveBatch out src do throwError "no successful pending Lem compiler batch"
+/-- Save a scope and check the requested residual fuel and declarations.
+The result is a certificate for the entire segment. -/
+scoped elab "lem_scope " out:ident " from " r:ident " leaving " n:term:max " and " ds:term:max : command => do
+  let id := (← getCurrNamespace) ++ out.getId.str "scope"
+  let term ← `((Declarations.boundary? $r).map (·.2.1))
+  liftTermElabM do
+    let tm ← Term.elabTermAndSynthesize term none
+    let env ← getEnv
+    let .ok opt := Kernel.whnf env {} tm | throwError "cannot reduce this layout request"
+    if opt.isAppOfArity ``Option.none 1 then throwError "failed Lem layout segment"
+    unless opt.isAppOfArity ``Option.some 2 do throwError "stuck reducing layout boundary"
+    let .ok data := Kernel.whnf env {} opt.appArg! | throwError "cannot reduce this scope"
+    addDecl (.defnDecl {
+      name := id, type := mkConst ``Elaboration.Scope, levelParams := [],
+      hints := .regular 1, safety := .safe, value := ShareCommon.shareCommon' data })
+  let scope := mkIdent id
+  elabCommand (← `(noncomputable def $out := Declarations.pin $r $n $scope $ds (by lem_rfl)))
 
-/-- Cache each remaining compiler call. Finish with the ordinary link
+/-- Check one layout or compiler batch and retain a named continuation. -/
+scoped elab "lem_checkpoint " out:ident " from " src:ident : command => do
+  unless ← saveBatch out src do throwError "no successful pending Lem batch"
+
+/-- Supply an independently checked result. Conversion compares the *request*
+and the type of its result, without comparing two whole linked developments. -/
+scoped macro "lem_checkpoint " out:ident " from " src:ident " using " proof:term : command =>
+  `(noncomputable def $out :=
+    let cert : {x // request (Cursor.steps $src) = .ok x} := Eq.mp (by lem_rfl) $proof
+    Cursor.commit $src cert.val cert.property)
+
+/-- Cache each remaining layout or compiler call. Finish with the ordinary link
 equation. A failed check cannot construct the resulting subtype. -/
 scoped elab "lem_cache " out:ident " from " src:ident : command => do
   let mut cursor := src

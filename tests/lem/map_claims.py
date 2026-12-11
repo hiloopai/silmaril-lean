@@ -20,6 +20,8 @@ DEPENDENCIES = {
     "Basic_classes": ("Bool", [(22, 25), (55, 59), (62, 63), (77, 78), (86, 86),
                                (166, 166), (173, 174), (263, 269), (275, 278)]),
     "Num": ("Bool Basic_classes", [(33, 35), (233, 233), (239, 249)]),
+    "Function": ("", [(77, 78)]),
+    "Tuple": ("", [(62, 66)]),
     "List": ("", [(317, 322)]),
     "Maybe": ("Bool Basic_classes", [(15, 17), (35, 35), (47, 52)]),
     "Set": ("Bool Basic_classes", [(51, 52), (56, 59), (113, 113), (183, 183)]),
@@ -35,7 +37,9 @@ GROUPS = {
     "image": ("Num", EQUALITY + [(289, 289), (296, 297)]),
     "lookup": ("Num Maybe", [(119, 119), (125, 130)]),
     "member": ("Num Set", MEMBER + [(221, 223)]),
-    "quantifiers": ("Num Maybe", [(119, 119), (232, 236), (241, 253)]),
+    "quantifiers": ("Num Function Maybe Tuple", [
+        (16, 17), (63, 64), (76, 78), (119, 119), (163, 163), (168, 169), (232, 236), (241, 253),
+    ]),
     "delete": ("Num Set", EQUALITY + MEMBER + [(103, 104), (260, 261), (265, 267), (271, 273)]),
     "size": ("Num Set", [(85, 86), (181, 181), (309, 310), (315, 316)]),
     "fromList": ("Num List", EQUALITY + FOLD + [(152, 156)]),
@@ -112,8 +116,9 @@ def main():
             env = {**os.environ, "LEAN_PATH": os.pathsep.join(filter(None, paths))}
             subprocess.run(cmd, cwd=ROOT, env=env, check=True)
 
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms",
-            "+Silmaril.Logic.Lem.Shallow.Batch")
+        maps = "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps"
+        api = maps + (".Lowering.Thms" if "quantifiers" in args.group else ".Thms")
+        run("lake", "build", "--wfail", api, "+Silmaril.Logic.Lem.Shallow.Batch")
         helpers = Path("tests/lem/library/collections/MapCertificates.lean")
         (work / helpers).parent.mkdir(parents=True)
         run(*LEAN, "-o", (work / helpers).with_suffix(".olean"), helpers)
@@ -126,7 +131,14 @@ def main():
             file.write_text(source, encoding="utf-8")
             try:
                 run(*LEAN, "-R", directory, "-o", file.with_suffix(".olean"), file, directory=directory)
-                run(*LEAN, HERE / "library/collections/MapReplay.lean", directory=directory)
+                replay = HERE / "library/collections/MapReplay.lean"
+                if group == "quantifiers":
+                    output = (work / helpers).with_name("MapReplay.olean")
+                    run(*LEAN, "-o", output, replay, directory=directory)
+                    run(*LEAN, replay.with_name("MapLowering.lean"), directory=directory)
+                    print("Kernel checked both Map definitions, printers and lowerings.", flush=True)
+                else:
+                    run(*LEAN, replay, directory=directory)
             except subprocess.CalledProcessError:
                 return group
             print(f"{group}: kernel checked {len(rows)} signs on each target", flush=True)

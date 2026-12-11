@@ -31,6 +31,12 @@ theorem representable_iff :
     (∃ m, Preserves h b m) ↔ ∀ i q, Function.Bijective (fold b i q) :=
   Proofs.representable_iff h b
 
+/-- Disjoint, injective branches suffice even if some target values have no tag. -/
+theorem fold_injective_of
+    (mono : ∀ i q, Function.Injective (fun t : Σ c, Args L D R i q c => b i q t.1 t.2)) :
+    ∀ i q, Function.Injective (h.fold b i q) :=
+  Proofs.fold_injective_of h b mono
+
 include h in
 /-- Disjoint, injective constructors make the fold faithful. The proof
 reflects equality recursively through products, lists and wrapper positions. -/
