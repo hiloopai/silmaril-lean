@@ -45,6 +45,13 @@ def beneath (ns : Namespace) (guess : Hint ps) (fuel : Nat) (δ : Locals Γ)
         | _ => (none, none)
       let k := ((Elaboration.Shape.domainKey ns ps fuel p d domain).toOption.join) <|> Elaboration.Shape.recover d
       ((δ.push d k).forward (ls := name.val :: ls) q.locals q.ctx, result)
+  | .app f _, b, .app (a := d) _ _, q =>
+    -- An ordinary receiver can determine a callback's unannotated
+    -- domain. The shape pass checks both the function and its argument.
+    let input := if (d matches .arr ..) && !TupleShape.clear d && q.type == d then
+      ((guess ⟨ls, Γ, f.val, .arr d b⟩ δ).bind Check.arrow?).map (·.1.val)
+    else none
+    (δ.forward q.locals q.ctx, input)
   | .typed _ t, a, _, q =>
     (δ.forward q.locals q.ctx, (Elaboration.Shape.annotation ns ps fuel t a).map fun k => k.val.val)
   | .paren _, _, _, q | .block _, _, _, q | .ite .., _, _, q =>

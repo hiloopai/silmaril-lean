@@ -19,6 +19,11 @@ private theorem stored_cast {F : Fragment} {w : World} {k : Key} {q p : Qualifie
     (b : Elaboration.Body F q.lower) (f : Hom F w.frag) (e : q = p) (h : Stored w k (b.map f)) :
     Stored w k ((e ▸ b : Elaboration.Body F p.lower).map f) := by cases e; exact h
 
+theorem namedTerm_eval {F : Fragment} {T : TypeModel} (q : Qualified) (t : Term F q.ctx q.plain.body)
+    (M : @Model T F) (δ : TyEnv q.plain.arity) (xs : Env δ (q.domains Ty.param)) :
+    (namedTerm q t).eval M δ (namedValues q xs) = t.eval M δ (extend (fun i => i.elim0) xs) :=
+  eval_reindex M δ t _ (slots_depth q)
+
 variable {t : Surface.Target} {ss : Elaboration.Sources} {d : CrossTarget.Spine t ss}
     {path : Key} {sig : Elaboration.Signature} {needs : List (Requirement sig.params.length)}
     (u : Source d path sig needs)
@@ -45,8 +50,7 @@ theorem eval {M : @Model T u.world.frag} {m : Handler X (Site.Value δ)}
     Curried.uncurry δ _ sig.result (u.term.value M δ) xs =
       v.result.tree.denote M δ m (namedValues (qualified sig needs) xs) := by
   refine (eval_open _ _ v.opened M δ _ xs).trans ?_
-  exact (eval_reindex M δ v.opened.val (extend (fun i => i.elim0) xs)
-    (slots_depth (qualified sig needs))).symm.trans (congrFun (v.result.eval hd hl hm) _)
+  exact (namedTerm_eval (qualified sig needs) v.opened.val M δ xs).symm.trans (congrFun (v.result.eval hd hl hm) _)
 
 theorem admitted {P : Development.InstallPolicy} {C : Development.Contract (World.start d.policy d.types).frag}
     (N : (Development.linked d.development P C).Model) (δ : TyEnv sig.params.length) :
