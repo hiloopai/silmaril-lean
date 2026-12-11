@@ -46,8 +46,12 @@ def family := linked.prepared.groups.families[0]'(by decide +kernel)
 def prior := family.schema.header.old
 
 /-- Check the source order and every field against the allocator's actual layout. -/
-def checked : Source.Checked linked.prepared.groups (Schema.header prior) (Schema.group prior) :=
-  ⟨family, by lem_rfl, by lem_rfl, Source.shape_injective (by lem_rfl)⟩
+def checked : Source.Checked linked.prepared.groups (Schema.header prior) (Schema.group prior) where
+  f := family
+  one := by lem_rfl
+  regular := by lem_rfl
+  hd := by lem_rfl
+  eq := Source.shape_injective (by lem_rfl)
 
 /-- Retain the finite indexing functions of the inferred instance for kernel
 reduction. The export and the Boolean parameter are checked independently. -/
