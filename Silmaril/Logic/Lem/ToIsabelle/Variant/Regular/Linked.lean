@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Model
+public import Silmaril.Logic.Lem.Standard.Variant.Imports
 public import Silmaril.Logic.Lem.ToIsabelle.Variant.Thms
 public import Silmaril.Logic.Lem.ToIsabelle.Variant.Slots
 
@@ -28,17 +29,10 @@ def simultaneous? (expected : List TypeCtor → Schema) :
     Option {old // Variant.Exported d.development.world (expected old)} := do
   let f ← Library.Structural.findGroup d.prepared.groups expected
   let k := expected f.val
+  let ds ← Standard.Variant.declaration? d k.header.modulePath k.header.names
+  guard (2 ≤ ds.val.length)
   if unique : Variant.Unique d.prepared.groups k then
-    d.development.files.jobs.attach.findSome? fun
-      | ⟨.install scope ⟨_, .types (x :: y :: ds)⟩ _, job⟩ =>
-        if ok : scope.path = k.header.modulePath ∧
-            (Datatype.Source.inductives (x :: y :: ds)).map (·.name.val) = k.header.names
-        then some ⟨f.val, by
-          have src := (d.development.install_origin job).1
-          rw [ok.1] at src
-          exact ofDeclared d (d.datatypes src (by simp) (by simp)) ok.2 unique⟩
-        else none
-      | _ => none
+    return ⟨f.val, ofDeclared d ds.property.1 ds.property.2 unique⟩
   else none
 
 variable {H : Header} {G : Group H} (h : G.Realizes d.development.world.types)
@@ -46,11 +40,7 @@ variable {H : Header} {G : Group H} (h : G.Realizes d.development.world.types)
 /-- The final frame includes the same anonymous tests, projections and
 build operations used by pattern lowering. -/
 def imports : @Pattern.Includes d.development.world.types _ _ d.development.world.runtime h.model :=
-  let p := d.prepared
-  let owner := (Component.left (a := p.viewRules) (b := Pattern.Linker.rulesWith p.patterns .isabelle p.types) rfl).trans
-    (p.casePart (p.syntaxPart p.expressionPart))
-  let v := p.views owner d.development.world d.development.files.extension.rules_eq d.development.files.extension.types_eq
-  includeThrough v.data.includes (Datatype.Adapter.inclusion h)
+  includeThrough (Standard.Variant.basis d) (Datatype.Adapter.inclusion h)
 
 def link : Hom G.fragment d.development.world.frag :=
   letI := d.development.world.types

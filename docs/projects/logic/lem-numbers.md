@@ -697,6 +697,58 @@ checks the exact two free names and types, then abstracts
 `Numerator` first and `Denominator` second over the original term.
 The resulting function has no theorem asserting its universal truth.
 
+### Pairing the rational reconstruction claims
+
+Use the two outputs of `--readback` in the following commands.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests
+python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields
+python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields
+```
+
+[Tests 28 and 29](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2017-L2022)
+bind the fractions −11/4 and 8/4. The latter has reduced coordinates
+(2, 1). The [source checker](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Reconstruction.lean)
+splits the actual let and compares the fraction constructor and the
+function under the binder after inlining. It resolves the five
+operations at their own schemes and installation jobs. The equality
+test checks the two-method dictionary against the installed structural
+equality. The signed input arguments and the right operand are checked
+in the linked interpretation.
+
+The [theorems](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Thms.lean)
+derive the constructor equation on **all** integer pairs and the
+identity of the left operand on **every** rational. In particular,
+both named source claims hold. `Paired.read` checks the selected
+output header and exact term. `Paired.observed` identifies the value
+of the original closed fields with the source result.
+`OpenPair.function_eq` interprets the separately decoded HOL4
+expression on **all** choices of numerator, denominator and inverse of
+zero. For input `x` and projection results `a, b`, `Native.criterion`
+gives the following exact test.
+
+| Denominator | Agreement with the source |
+| --- | --- |
+| Nonzero | `a = x * b` |
+| Zero | `a * inverseOfZero = x` |
+
+The intended projections always pass. The constant pair (0, 1)
+always fails on these two inputs. The two HOL4 universal closures
+are therefore false. Isabelle calls the two projections of
+`quotient_of` directly. The [deep model laws](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Targets.lean)
+require the usual carrier and symbol agreements at the used HOL4
+instances or an Isabelle representation of the actual term.
+
+The replay checks the six *literal* kernel exports in Lean's kernel,
+then links all ten unchanged inputs. The resulting expression checks
+are interpreter runs of proof-producing functions with the success
+types `Paired` and `OpenPair`. Lean does not reduce the entire
+ten-file link in the kernel. Swapping the free functions or
+substituting the other true statement fails. Association of the
+exported fields and primitive tables with the external provers is
+tested separately. These results do not certify the upstream compiler.
+
 [afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library

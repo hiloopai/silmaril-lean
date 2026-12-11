@@ -119,12 +119,13 @@ where
     | k + 1, .arr _ b => applied? k b
     | _, _ => none
 
-/-- Suggest the scalar character type only where the profile knows the
+/-- Suggest a scalar type only where the profile knows the
 literal. Other profiles can still check it at an explicit type. -/
 def literalType? {I : TypeModel} {O : @Observations I} {M : @Model I F}
     (R : Resolver M n) (lit : Surface.Literal) : Option (Ty n) :=
   match lit with
   | .bool _ => some .bool
+  | .unit => (R.constant? lit Library.Scalar.unit).map fun _ => Library.Scalar.unit
   | .char .. => (R.constant? lit Library.Scalar.char).map fun _ => Library.Scalar.char
   | _ => none
 

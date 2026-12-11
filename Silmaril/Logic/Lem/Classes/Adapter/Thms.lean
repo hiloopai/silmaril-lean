@@ -60,6 +60,30 @@ theorem comparison_operands {ls e} (c : Elaboration.Comparison w ns ls e) :
 
 open Elaboration (claimSymbols pairLetHint inputProposals Inspects)
 
+/-- In the signature view, typing the entire Boolean application tree
+is equivalent to typing both operands at every comparison site. -/
+theorem comparisons_iff {n d} {m : Linked claimSymbols n d} {b} (t : Elaboration.ComparisonTree m b)
+    (Γ : Ctx n d) (c : Ty n) :
+    HasType claimSymbols Γ m c ↔ c = b ∧ t.Operands Γ := Proofs.comparisons_iff t Γ c
+
+/-- The shared binder domains and the carriers together determine
+all generalized arguments. No two comparisons need have the same carrier. -/
+theorem comparisons_determine {ls e n} (p : Elaboration.Comparisons w ns ls e)
+    (σ τ : Fin p.domains.params.length → Ty n)
+    (domains : ∀ i, (p.domains.ctx i).subst σ = (p.domains.ctx i).subst τ)
+    (carriers : ∀ a ∈ p.tree.carriers, a.subst σ = a.subst τ) : σ = τ := by
+  apply Elaboration.Signature.UsesParams.unique_args p.visible
+  simp only [Ty.subst_arrows, domains, Proofs.sameCarriers _ _ _ carriers]
+
+open Elaboration in
+/-- A set in a comparison resolves exactly when the nominal constructor
+is visible and each original element resolves in the shared scope. -/
+theorem comparisonSet_iff {ls} (xs : List Surface.Expr) (u : Inference.Expr claimSymbols ls.length) :
+    ComparisonSource w ns ls (.set xs) u ↔ ns.typeAt ["set"] = some Sugar.Sets.head ∧
+      ∃ ts : List (Surface.Expr × Inference.Expr claimSymbols ls.length), ts.map Prod.fst = xs ∧
+        (∀ p ∈ ts, ComparisonSource w ns ls p.1.val p.2) ∧ setHint (ts.map Prod.snd) = u :=
+  Proofs.comparisonSet_iff xs u
+
 /-- A typed proposal for a nominal set is equivalent to separate
 typings of all its elements at one type, with exactly the dictionary
 premises of the elements concatenated in source order. -/

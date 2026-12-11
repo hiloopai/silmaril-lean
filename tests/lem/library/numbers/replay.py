@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -195,10 +196,37 @@ def lean(src, tmp, options, driver="Link.lean"):
                    env=dict(os.environ, LEAN_PATH=search), check=True)
 
 
+def kernel_projections(tmp, target, data):
+    """Convert the actual ordered fields, including the two open terms, in the kernel."""
+    dest = tmp / "Projections.lean"
+    script = """module
+
+import Silmaril.Logic.Lem.Library.Numbers.Emitted.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Library.Numbers.Emitted.Defs
+import all Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Defs
+
+open Silmaril.Logic.Lem Standard.VerifiedTargets.Emitted Library.Numbers.Emitted
+open scoped Shallow
+"""
+    isa = "true" if target == "isa" else "false"
+    for line in data.decode().splitlines():
+        xs = line.split()
+        if xs[3] not in ("rational_test28", "rational_test29"):
+            continue
+        c = ".negative" if xs[3] == "rational_test28" else ".reduced"
+        ty, term = ("openTy", "Native.raw") if xs[1] == "open" else (".bool", f"Native.closed {isa}")
+        script += (f"\nexample : read (Native.table {isa}) {json.dumps(xs[:4])} {ty} "
+                   f"{json.dumps(xs)} = some ({term} {c}) := by lem_rfl\n")
+    dest.write_text(script)
+    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "-DmaxRecDepth=16384", dest],
+                   cwd=HERE.parents[3], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
-    parser.add_argument("target", choices=[*GENERATED, "lean", "agreement"])
+    parser.add_argument("target", choices=[*GENERATED, "lean", "agreement", "paired"])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--focus", dest="mode", action="store_const", const="--focus",
                       help="check power declarations, selected printers and downstream assertions in Lean")
@@ -208,7 +236,10 @@ def main():
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     parser.add_argument("--readback", type=Path, help="save native nonword kernel terms to this file")
+    parser.add_argument("--fields", type=Path, help="pinned native readback to check against the source")
     args = parser.parse_args()
+    if (args.target == "paired") != (args.fields is not None):
+        parser.error("paired requires --fields, which only applies to paired")
     if args.readback and args.target not in GENERATED:
         parser.error("--readback requires hol or isa")
     if args.target == "agreement":
@@ -221,6 +252,17 @@ def main():
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
+        if args.target == "paired":
+            fields = args.fields.read_bytes()
+            digest = sha256(fields).hexdigest()
+            target = next((k for k, v in READBACK.items() if v == digest), None)
+            if not target:
+                raise SystemExit("expected one complete pinned HOL4 or Isabelle numerical readback")
+            checked = Path(tmp) / "native.fields"
+            kernel_projections(Path(tmp), target, fields)
+            checked.write_bytes(fields)
+            lean(args.lem.resolve(), Path(tmp), [target, checked], driver="Paired.lean")
+            return
         if args.target == "lean":
             powers = POWERS if args.powers is None else args.powers
             lean(args.lem.resolve(), Path(tmp), powers + ([args.mode] if args.mode else []))

@@ -104,10 +104,21 @@ private def annotation (p : Surface.Pattern) : Option (Ty n) :=
   | _ => none
 termination_by sizeOf p
 
+/-- The key of a nominal input does not record the grouping of its fields.
+Until field keys can be projected, require a unique grouping for every
+selected payload, even under a constructor or an alias. -/
+private def clearFields : {a : Ty n} → Pat M a → Bool
+  | _, .wild | _, .bind _ => true
+  | _, .both p q => clearFields p && clearFields q
+  | a, .via (b := b) v p =>
+    (!(a matches .named ..) || !(v.shape matches .field _) || TupleShape.clear b) && clearFields p
+
 private def resolve (l : Locals n) (p : Surface.Pattern) (a : Ty n) :
     Result {v // R.patterns.resolve l p a = .ok v} :=
   match R.patterns.resolve l p a with
-  | .ok v => .ok ⟨v, rfl⟩
+  | .ok v =>
+    if clearFields v.val then .ok ⟨v, rfl⟩
+    else reject p.span "unknown tuple grouping of a nominal field in a binder"
   | .error d => .error d
 
 /-- Inferred binder monotypes by name and source location. -/
