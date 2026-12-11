@@ -371,8 +371,10 @@ meaning does not imply that any valuation satisfies it.
 * The [ordered clause](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates)
   and [qualified relation](lem-qualified-relations.md) rules share
   a parameter and range domain and allow permutations of the same
-  predicates. Generated auxiliaries need ordinary predicates and
-  decomposable premises, with the rigid profiles described above.
+  predicates. Whole-group exports with auxiliaries need ordinary
+  headers. [Qualified and sized auxiliaries](lem-rigid-auxiliaries.md)
+  have a separate conditional judgment at a fixed type, size and
+  dictionary assignment. Both routes require decomposable premises.
 * [Inactive layout](../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean)
   can reserve named values and predicates. It lacks a reservation for
   destructuring and for relation groups with generated names.

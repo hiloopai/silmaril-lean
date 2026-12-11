@@ -14,6 +14,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Extras.Implementation
 public import Silmaril.Logic.Lem.Reconstruction.Language.DatatypesThms
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Ordered
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Ascii
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Indexed.Thms
 
@@ -338,7 +339,8 @@ def relations (rs : List Surface.Relation) : Report :=
      .rule ``Groups.Relations.Profile.mono, .rule ``Groups.Relations.Profile.checkers,
      .rule ``Groups.Relations.Profile.lists, .law ``Groups.Relations.Requests.fixed,
      .law ``Groups.Relations.Exports.of_interprets, .law ``Groups.Relations.Exports.of_program,
-     .limit ``Groups.Relations.Requests "Ordinary decomposable groups only. Rigid auxiliaries use fixed-field checkers or witness-free list modes."] ++ rs.flatMap auxiliaries
+     .rule ``Groups.Relations.Rigid.Typed, .law ``Groups.Relations.Rigid.Binding.installed,
+     .limit ``Groups.Relations.Requests "Whole-group exports need ordinary headers. Qualified and sized auxiliaries require a finite presentation and a program at the same rigid assignment."] ++ rs.flatMap auxiliaries
   else [.rule ``Groups.Relations.Exports.predicates]
 
 def instanceRow : Surface.ValueDef → Report
