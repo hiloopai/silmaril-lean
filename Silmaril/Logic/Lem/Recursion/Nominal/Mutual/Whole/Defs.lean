@@ -46,6 +46,24 @@ def Matches (P : Datatype.Adapter.Prepared) (t : Surface.Target) {C : Reconstruc
 
 theorem Group.matches (g : Group P t f s d p) : Matches P t g.installation := ⟨g, rfl, .rfl⟩
 
+/-- The actual context and tree at this position, even in a larger policy. -/
+def chosen {C : Reconstruction.Whole.Contract} (x : Reconstruction.Whole.Installation C f s d p)
+    (j : Fin (Reconstruction.Whole.operands d.val).length) (ν : (x.plan j).Index) :
+    Operand w s.visible ((Reconstruction.Whole.operands d.val).get j).val :=
+  ⟨(x.plan j).context ν, x.trees j ν⟩
+
+/-- Positional agreement with the trees used by the direct equations.
+The bijection identifies every occurrence, including repeated text. -/
+theorem Matches.operands {C : Reconstruction.Whole.Contract} {x : Reconstruction.Whole.Installation C f s d p}
+    (h : Matches P t x) :
+    ∃ g : Group P t f s d p, x.plan = g.installation.plan ∧
+      ∀ k ν, chosen x (order g.layout k) ν =
+        (operand g.layout.rows g.source.trees g.heads k).move (congrArg (·.val) (at_order g.layout k)) := by
+  obtain ⟨q, _, u⟩ := x
+  obtain ⟨g, rfl, same⟩ := h
+  cases eq_of_heq same
+  exact ⟨g, rfl, fun k _ => original_at g.layout g.heads k⟩
+
 /-- The equations of the original operands on candidate functions.
 Read the preceding globals in the reduct along this very extension. -/
 def Group.Equations (g : Group P t f s d p) (δ : TyEnv 0) (b : g.layout.family.Table (I := w.types) δ) : Prop :=

@@ -46,7 +46,7 @@ def replay(work, remote, full, mutual=False, equations=False):
     env = driver_environment(work)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked",
         "+Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked",
-        "+Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Linked")
+        "+Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Thms")
     cmd = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
            *compiled_standard(work), "--run", HERE / "recursion/Collect.lean", src, client]
     if equations or mutual:

@@ -49,7 +49,7 @@ theorem inhabited (g : Group P t f s d p) : 0 < (Reconstruction.Whole.operands d
   have all (rs : Rows a s g.layout.bs) : Nonempty (Slot rs) := by
     cases rs with
     | matched => exact ⟨i⟩
-    | split => exact ⟨⟨i,c⟩⟩
+    | split => exact ⟨⟨i, c⟩⟩
   obtain ⟨k⟩ := all g.layout.rows
   exact Nat.zero_lt_of_lt (order g.layout k).isLt
 

@@ -77,9 +77,21 @@ abbrev Arms := (c : a.G.Tag i) → Tree get s.visible [] X
 abbrev Input (e : Surface.ExprNode) :=
   Tree get s.visible [] (Forms.sum (Form m) X) (locals m) (ctx m) e (a.self i)
 
-def Reads {e : Surface.ExprNode} (t : Input m (get := get) (X := X) e) : Prop :=
-  ∀ [TypeModel] (M : Model F) (δ : TyEnv 0) (H : Handler (Forms.sum (Form m) X) (Site.Value δ))
-    (ρ : Env δ (ctx m)), t.denote (ps := []) M δ H ρ = ρ 0
+/-- A path to parameter zero through exactly the grouping nodes Lem
+allows on the scrutinee. There is no semantic premise. -/
+inductive Reads (m : Member a i s bs) {get : Lookup F} {X : Forms []} :
+    {e : Surface.ExprNode} → Input m (get := get) (X := X) e → Prop where
+  | var {p : Surface.Path} (bare : p.rest = []) (hit : (locals m).finIdxOf? p.root.val = some 0) :
+      Reads m (.var (i := 0) bare hit)
+  | paren {e : Surface.Expr} {z : Input m (get := get) (X := X) e.val} : Reads m z → Reads m (.paren z)
+  | block {e : Surface.Expr} {z : Input m (get := get) (X := X) e.val} : Reads m z → Reads m (.block z)
+
+theorem Reads.eval {e : Surface.ExprNode} {z : Input m (get := get) (X := X) e} (hit : Reads m z)
+    (M : @Model I F) (δ : TyEnv 0) (H : Handler (Forms.sum (Form m) X) (Site.Value δ))
+    (ρ : Env δ (ctx m)) : z.denote (ps := []) M δ H ρ = ρ 0 := by
+  induction hit with
+  | var => rfl
+  | paren _ ih | block _ ih => exact ih
 
 def assemble (e : Surface.Expr) (var : Traversal.localName e = some m.form.input.name.val)
     (z : Input m (get := get) (X := X) e.val) (ts : Arms m (get := get) (X := X)) :

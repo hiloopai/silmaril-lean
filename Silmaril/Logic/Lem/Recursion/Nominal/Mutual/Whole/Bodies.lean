@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.SignedMatch
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Trailing
+import Silmaril.Proofs.Logic.Lem.Recursion.Nominal.Mutual.Whole.Trailing
 
 /-! # Original operands of nominal recursive declarations -/
 
@@ -11,6 +12,16 @@ open Core Elaboration Reconstruction.Expression
 variable {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
     {u : Rows a s bs} {w : World} {X : Forms []} {ts : Written.Trees u w.lookup X}
 
+/-- The unwrapped split body returns the declared sort. Its parameters
+after the pivot have all moved into the local context. -/
+theorem Trailing.result {i : a.Id} {c : a.G.Tag i} {post : List (Ty 0)}
+    (e : Equation a i c s bs post)
+    {v : Tree w.lookup s.visible [] X (Written.locals e.env) (Written.ctx e.env)
+      (curry e.after e.row.2).val (a.out i)}
+    (b : Written.Boundary w.lookup s.visible X e.row.2 e.after v) :
+    (Trailing.inner b).type = a.self i :=
+  Trailing.Proofs.result b post.get _ e.outputSize e.output
+
 /-- One complete match per signed function, one equation per constructor
 for split definitions. Both are indexed by occurrences, never text. -/
 def Slot : Rows a s bs → Type
@@ -19,7 +30,7 @@ def Slot : Rows a s bs → Type
 
 def position : (u : Rows a s bs) → Slot u → Fin bs.length
   | .matched ms _, i => (ms i).index
-  | .split _ es .., ⟨i,c⟩ => (es i c).index
+  | .split _ es .., ⟨i, c⟩ => (es i c).index
 
 def Heads : (u : Rows a s bs) → Written.Trees u w.lookup X → Type 1
   | .matched ms _, _ => (i : a.Id) → Signed.Start (ms i) w.lookup X
@@ -43,7 +54,7 @@ def operand : (u : Rows a s bs) → (ts : Written.Trees u w.lookup X) → Heads 
   | .matched ms _, ts, start, i =>
     let z := start i
     Operand.move ⟨Signed.context (ms i) X, z.treeOf (ts i)⟩ z.atSource.symm
-  | .split _ es .., _, ends, ⟨i,c⟩ =>
+  | .split _ es .., _, ends, ⟨i, c⟩ =>
     let z := ends i c
     Operand.move ⟨Trailing.context z, Trailing.bare z⟩ (congrArg (·.body.val) (es i c).written.symm)
 
@@ -55,10 +66,10 @@ def rhs (M : @Model I w.frag) (δ : TyEnv 0) (H : Handler X (Site.Value δ))
     (h : a.G.Realizes I) (f : a.Table (I := I) δ) :
     (u : Rows a s bs) → (ts : Written.Trees u w.lookup X) → Heads u ts →
       (i : a.Id) → (c : a.G.Tag i) → Inputs (I := I) δ a i c → a.Args (I := I) δ → Val δ (a.out i)
-  | .matched ms _, arms, start, i,c,xs,vs =>
+  | .matched ms _, arms, start, i, c, xs, vs =>
     ((start i).treeOf (arms i)).denote (ps := []) M δ (Handler.sum (Signed.meaning (ms i) h δ) H)
       (Signed.env (ms i) δ f (h.make Fin.elim0 δ i c xs) vs)
-  | .split _ es .., _, ends, i,c,xs,vs =>
+  | .split _ es .., _, ends, i, c, xs, vs =>
     Trailing.close δ (ends i c) ((Trailing.bare (ends i c)).denote (ps := []) M δ H)
       (Written.env (es i c).env δ f (h.make Fin.elim0 δ i c xs) xs vs)
 

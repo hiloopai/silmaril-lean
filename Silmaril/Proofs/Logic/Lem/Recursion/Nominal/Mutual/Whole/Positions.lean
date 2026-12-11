@@ -16,7 +16,7 @@ private theorem all_slots (k : Slot u) : k ∈ slots u := by
   cases u with
   | matched => exact List.mem_finRange k
   | split =>
-    obtain ⟨i,c⟩ := k
+    obtain ⟨i, c⟩ := k
     exact List.mem_flatMap.mpr ⟨i, List.mem_finRange _, List.mem_ofFn.mpr ⟨c, rfl⟩⟩
 
 private theorem perm (u : Rows a s bs) :
@@ -26,7 +26,7 @@ private theorem perm (u : Rows a s bs) :
     change ((List.finRange _).map fun i => (m i).index).Perm _
     rwa [← List.ofFn_eq_map]
   | split post e _ h =>
-    change (((List.finRange _).flatMap fun i : a.Id => List.ofFn fun c => (⟨i,c⟩ : Sigma a.G.Tag)).map
+    change (((List.finRange _).flatMap fun i : a.Id => List.ofFn fun c => (⟨i, c⟩ : Sigma a.G.Tag)).map
       fun k => (e k.1 k.2).index).Perm _
     simpa only [List.map_flatMap, List.map_ofFn, Function.comp_def, Equations.positions] using h
 

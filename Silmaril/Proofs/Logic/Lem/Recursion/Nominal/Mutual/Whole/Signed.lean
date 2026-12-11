@@ -16,10 +16,10 @@ private theorem lift (e : Surface.ExprNode) :
   fun_induction grouped e
   · intro h
     obtain ⟨z, v⟩ := ‹_ → _› h
-    exact ⟨.paren z, v⟩
+    exact ⟨.paren z, .paren v⟩
   · intro h
     obtain ⟨z, v⟩ := ‹_ → _› h
-    exact ⟨.block z, v⟩
+    exact ⟨.block z, .block v⟩
   · exact id
 
 theorem scrutinee (e : Surface.Expr) (var : Traversal.localName e = some m.form.input.name.val) :
@@ -30,9 +30,7 @@ theorem scrutinee (e : Surface.Expr) (var : Traversal.localName e = some m.form.
   next x eq =>
     rw [eq]
     have name := Option.some.inj var
-    refine ⟨.var (i := 0) rfl (by simp [name, locals, List.finIdxOf?_cons]), ?_⟩
-    intro _ M δ H ρ
-    exact Tree.denote.eq_2 ..
+    exact ⟨.var (i := 0) rfl (by simp [name, locals, List.finIdxOf?_cons]), .var ..⟩
   next => contradiction
 
 variable (δ : TyEnv 0) (f : a.Table (I := I) δ) (x : Val δ (a.self i)) (vs : a.Args (I := I) δ)
@@ -58,8 +56,8 @@ theorem evaluate (e : Surface.Expr) (var : Traversal.localName e = some m.form.i
     let y := h.make Fin.elim0 δ i c xs
     (assemble m e var z ts).denote (ps := []) M δ (Handler.sum (meaning m h δ) H) (env m δ f y vs) =
       (ts c).denote (ps := []) M δ H (Written.env (m.env c) δ f y xs vs) := by
-  dsimp only [assemble, Tree.denote, Handler.sum, meaning, Fin.cons_zero]
-  erw [Fin.cons_zero, valid]
+  dsimp only [assemble, Tree.denote, Handler.sum, meaning]
+  erw [Fin.cons_zero, Reads.eval m valid]
   simp only [functions_env, arguments_env]
   erw [h.out_make]
   erw [Fin.cons_succ, Tree.denote_mapForms]
