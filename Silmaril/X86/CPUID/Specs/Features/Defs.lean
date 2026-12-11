@@ -1,22 +1,18 @@
 module
 
 public import Silmaril.X86.CPUID.Specs.Sets.Defs
+public import Silmaril.X86.CPUID.Specs.Enumeration.Defs
 
 /-! Feature coordinates shared by requirements, MSR gates and CPU profiles. -/
 
 @[expose] public section
 namespace Silmaril.X86.CPUID.Specs
 
-inductive OutputWord where
-  | eax | ebx | ecx | edx
-  deriving DecidableEq, Repr
-
-def OutputWord.get (r : OutputWord) (w : CPUIDWords) : UInt32 :=
-  match r with
-  | .eax => w.eax
-  | .ebx => w.ebx
-  | .ecx => w.ecx
-  | .edx => w.edx
+abbrev OutputWord := CPUID.OutputWord
+namespace OutputWord
+export CPUID.OutputWord (eax ebx ecx edx)
+abbrev get (o : OutputWord) (w : CPUIDWords) : UInt32 := CPUID.OutputWord.get o w
+end OutputWord
 
 structure Coordinate where
   query : CPUIDQuery
@@ -25,10 +21,15 @@ structure Coordinate where
 
 def Coordinate.read (k : Coordinate) (c : Oracle) : UInt32 := k.output.get (c k.query)
 
-/-- Leaf 7 additionally enumerates its highest subleaf in 7.0:EAX. -/
+/-- Use the same discovery checks as checked page reads. -/
 def Coordinate.supported (k : Coordinate) (p : QueryPolicy) (c : Oracle) : Bool :=
-  p.supports c k.query &&
-    (k.query.leaf != 7 || (p.supports c ⟨7, 0⟩ && k.query.subleaf ≤ (c ⟨7, 0⟩).eax))
+  p.enumerated c k.query
+
+/-- A single witness must satisfy the bundle, support this coordinate, and
+return the requested value. Unavailable coordinates have no possible bits. -/
+def possibleBit (B : BundleSpec) (p : QueryPolicy) (k : Coordinate) (i : Fin 32)
+    (value : Bool) : Prop :=
+  ∃ c, B c ∧ k.supported p c ∧ (k.read c).toNat.testBit i.val = value
 
 /-- A selection of QEMU CPUID feature words. Each designates one 32-bit output. -/
 inductive FeatureWord where

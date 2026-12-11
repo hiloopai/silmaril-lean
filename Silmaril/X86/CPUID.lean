@@ -2,6 +2,7 @@ module
 
 public import Silmaril.X86.CPUID.Defs
 public import Silmaril.X86.CPUID.Thms
+public import Silmaril.X86.CPUID.Indexed.Thms
 
 /-!
 # Abstract CPUID data

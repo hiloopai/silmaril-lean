@@ -69,6 +69,55 @@ These laws describe the selected enumeration and fallback contract. They do
 not validate every architectural leaf. Additional constraints can be
 intersected with `Lawful p m fallback` as bundle predicates.
 
+### Checked enumeration
+
+[`QueryPolicy.enumerated`](../../../Silmaril/X86/CPUID/Specs/Enumeration/Defs.lean)
+combines `supports` with `enumerationGuard`. The following rules use
+[Intel SDM Vol. 1, 253665-093US, tables 21-17–18](https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf#page=464)
+and [tables 21-34–36](https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf#page=480).
+The processor's basic maximum must reach the requested basic leaf.
+The policy must admit the query and each required probe.
+
+| Leaf | Additional checks |
+| --- | --- |
+| 7 | Require 0.0 and 7.0. The index must be at most the full unsigned 7.0:EAX. |
+| 0Dh | Require 0.0, 1.0 and XSAVE (1.0:ECX bit 26). Indices 0 and 1 are discovery records. For a component, require both records and a set bit at the index in either 0D.0 EDX:EAX or 0D.1 EDX:ECX. |
+| All others | Only the caller's policy and the reported window checks apply. |
+
+The component range is **2 through 62 decimal**, following the
+[SDM enumeration loop](https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf#page=482).
+Indices 63 and above are rejected. Requiring both discovery records
+for components is a conservative choice when the caller masks one.
+The masks report supported bits of XCR0 and IA32_XSS. Live register
+settings, OSXSAVE, current accessibility of individual states and
+reserved-bit legality are outside this check. The synthetic high-half
+tests exercise the 64-bit encoding even where current tables reserve bits.
+These rules do not depend on which manual profile interprets the reply.
+
+| Observation | Raw | Policy only | Checked enumeration |
+| --- | --- | --- | --- |
+| Words | `c.result q` | `p.read? c.result q` | `p.checkedRead? c.result q` |
+| Typed result | `observe c t` | `p.observe? c t` | `p.checkedObserve? c t` |
+| Indexed page | `c.page q` | `c.policyPage? p q` | `c.page? p q` |
+
+`Coordinate.supported` uses `enumerated`. `page?_supported` proves
+agreement for every coordinate. `possibleBit_checked` requires a
+successful checked page from a witness in the bundle set.
+[`EnumerationConsistent p`](../../../Silmaril/X86/CPUID/Specs/Enumeration/Thms.lean)
+is an optional bundle predicate equivalent to agreement between
+`supports` and `enumerated` at every query. Under this assumption
+checked and policy-only reads agree, and `Lawful` fallback applies
+to every rejected checked read. Policy holes remain legal.
+
+The [regressions](../../../Silmaril/X86/CPUID/Indexed/EnumerationTests.lean)
+show why `Lawful` alone is insufficient. A policy admits 7.1 even
+though 7.0 reports maximum zero. The checked SHA-512 observation is
+`none` for both set and clear raw bits. Raising the maximum to one
+allows `some true` and `some false` respectively. Intel specifies zero
+words for out-of-bounds leaf-7 subleaves. The nonzero test reply
+deliberately violates that rule. The guard rejects it without rewriting
+the raw oracle or imposing a fallback on other bundles.
+
 ## Reasoning about sets
 
 [`project B q w`](../../../Silmaril/X86/CPUID/Specs/Sets/Defs.lean)
@@ -97,10 +146,25 @@ profiles admit the same leaf-0 reply, yet no bundle satisfies both profiles.
 
 [`FeatureNeed.present`](../../../Silmaril/X86/CPUID/Specs/Features/Defs.lean)
 checks support and an output bit. `featureResultSpec` leaves other queries
-unconstrained. `present_iff` relates its lift to the support check. Feature
-coordinates in leaf 7 additionally require support for subleaf 0 and check
-the index against `7.0:EAX`. An advertisement alone cannot establish that
+unconstrained. `present_iff` relates its lift to the support check. All feature
+coordinates use checked enumeration as described above. An advertisement alone cannot establish that
 an instruction is usable in the current OS or execution mode.
+
+`possibleBit B p k i v` asks whether **one** bundle in B both supports
+coordinate k under p and returns Boolean value v at bit i. A clear bit
+has a witness for `false`. If every bundle rejects the coordinate,
+neither value is possible. Two different witnesses may allow both values.
+Possibility is monotone in B. For feature coordinates, a possible `true`
+is equivalent to the existence of a bundle advertising the feature.
+
+The [indexed API](../../../Silmaril/X86/CPUID/Indexed/Thms.lean) connects
+this predicate to `Pages.Data.bit` and proves that either profile's AVX2
+selector at 7.0 agrees with `present` given coordinate support.
+The [tests](../../../Silmaril/X86/CPUID/Indexed/Tests.lean) exhibit both
+RTM values in the union of the selected Haswell profiles. Under active
+TSX clearing only `false` remains possible. Intel's named HLE and RTM
+selectors then return `some false` at supported 7.0. The AMD profile
+has no RTM selector there.
 
 `MSRState` maps 32-bit addresses to optional 64-bit values. A supplied value
 asserts the MSR exists. `visibleRead?` combines a state-dependent query filter
@@ -211,6 +275,14 @@ accelerator behavior are outside these profiles. `haswellEither_clear`
 proves that imposing the active TSX gate on this union selects exactly the
 v2 set. This is an intersection of constraints on observations. It does
 not describe a CPU changing model or stepping when an MSR is written.
+
+The supplied tables for both alternatives admit 0Dh indices 0, 1 and 3
+under the sparse policy. Their leaf-1 XSAVE bit and both component
+masks are zero. These policy-lawful tables fail `EnumerationConsistent`.
+The checked page at 0D.3 is unavailable and neither bit value is possible
+there for either fixed table. The selected profile masks omit XSAVE,
+which QEMU's full Haswell definition includes. A restriction on one
+witness does not exclude other bundles satisfying the same partial profile.
 
 ## CpuInfo extraction
 
