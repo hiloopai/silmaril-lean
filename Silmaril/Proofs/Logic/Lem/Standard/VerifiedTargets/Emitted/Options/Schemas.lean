@@ -79,6 +79,37 @@ theorem bind_eq (o : Input D A) (f : A.carrier → Input D B) :
   · exact absent_eq ..
   · exact Equiv.apply_symm_apply ..
 
+open Library.Structural.Maybe (ty)
+
+private def symbols : List (Σ s, Sym s) :=
+  [⟨_, .both⟩, ⟨_, .neg⟩, ⟨_, .eq⟩, ⟨_, .every⟩, ⟨_, .identity⟩,
+   ⟨_, .absent⟩, ⟨_, .present⟩, ⟨_, .test false⟩, ⟨_, .test true⟩,
+   ⟨_, .first⟩, ⟨_, .last⟩, ⟨_, .map⟩, ⟨_, .bind⟩]
+
+private theorem in_symbols {s} (x : Sym s) : ⟨s, x⟩ ∈ symbols := by
+  cases x <;> simp [symbols]
+
+private theorem symbols_distinct (isa : Bool) :
+    (symbols.map fun x => key isa x.2).Nodup := by cases isa <;> decide +kernel
+
+private theorem option_inj {m n} (σ τ : Fin m → Ty n) (i : Fin m) :
+    (ty (.param i)).subst σ = (ty (.param i)).subst τ ↔ σ i = τ i := by
+  change ty (σ i) = ty (τ i) ↔ _
+  exact ⟨fun e => congrFun (eq_of_heq (Ty.named.inj e).2.2) 0, congrArg ty⟩
+
+private theorem type_inj {n} {s} (x : Sym s) (σ τ : Fin s.arity → Ty n)
+    (eqn : s.body.subst σ = s.body.subst τ) : σ = τ := by
+  cases x <;> simp only [Ty.subst, Ty.arr.injEq, option_inj, and_self, and_true] at eqn <;>
+    simp [funext_iff, Fin.forall_fin_succ, *]
+
+theorem typed_key_injective {n} (isa : Bool) :
+    Function.Injective (fun r : Ref fragment n => (key isa r.sym, r.type)) := by
+  rintro ⟨s, x, σ⟩ ⟨t, y, τ⟩ eqn
+  have e := List.inj_on_of_nodup_map (symbols_distinct isa) (in_symbols x) (in_symbols y) (congrArg Prod.fst eqn)
+  cases e
+  cases type_inj x σ τ (congrArg Prod.snd eqn)
+  rfl
+
 theorem specializes_eval {w} (L : Options.Inputs w) (o : Options.Op) (ho : o ≠ .ne) :
     letI := w.types
     HEq ((specialize o ho).eval (model (coordinates rfl L.valid)) Fin.elim0)

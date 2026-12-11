@@ -59,6 +59,13 @@ private theorem target_iff (isa : Bool) (l : Law) :
       fun H _ => (HOL4.FromLem.Family.sat_iff ..).mpr H⟩
   · simp only [targetHolds, ↓reduceIte, ToIsabelle.satisfaction, ToIsabelle.restrict_expand]
 
+/-- Comparison and discharge for any of the four named source obligations. -/
+theorem law_iff (l : Law) : targetHolds isabelleProfile l ↔ (sourceGoal l).Holds :=
+  (target_iff isabelleProfile l).trans (schema_iff l)
+
+theorem law_sat (l : Law) : targetHolds isabelleProfile l :=
+  (law_iff l).mpr (named _ _ _ (schema_mem l))
+
 /-- A typed proposition for every actual readback. Its target
 satisfaction is equivalent to the named source obligation, which
 the independent source proof discharges. -/
@@ -67,8 +74,7 @@ theorem schemas_sat : ∀ xs ∈ schemas, ∃ l : Law, xs = l.fields isabellePro
   rw [schemaFields]
   intro xs hit
   obtain ⟨l, _, rfl⟩ := List.mem_map.mp hit
-  have eq := (target_iff isabelleProfile l).trans (schema_iff l)
-  exact ⟨l, rfl, eq, eq.mpr (named _ _ _ (schema_mem l))⟩
+  exact ⟨l, rfl, law_iff l, law_sat l⟩
 
 run_elab do
   for thm in [``schemaFields, ``schemaKeys, ``schemaModel_eq, ``schemaLookup, ``schema_iff, ``schemas_sat] do
