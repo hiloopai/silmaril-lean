@@ -29,6 +29,15 @@ inductive RHSAt : String → Surface.Binding Surface.Expr → Surface.Expr → P
 namespace Written
 open Reconstruction.Expression
 variable {F : Fragment} {I : TypeModel} {X : Forms []} {w : World}
+/-- Every binding occurrence of the group is represented. For an
+annotated match this includes all rows, even ones with identical text. -/
+def Covers (u : Rows a s bs) (j : Fin bs.length) : Prop :=
+  (∃ (i : a.Id) (m : Member a i s bs), m.index = j ∧
+    ∀ k : Fin m.form.rows.length, let c := k.cast m.count.symm
+      u.env i c = m.env c ∧ u.rhs i c = (m.form.rows.get k).2) ∨
+  ∃ post i c, ∃ e : Equation a i c s bs post,
+    e.index = j ∧ u.env i c = e.env ∧ u.rhs i c = curry e.after e.row.2
+
 variable (u : Rows a s bs)
 
 /-- This judgment uses only canonical keys and schemes for globals. Every

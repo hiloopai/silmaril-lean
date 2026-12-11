@@ -23,6 +23,17 @@ theorem origin {a : Family} {s bs} (rows : Rows a s bs) (i : a.Id) (c : a.G.Tag 
     rw [z.written, ← z.name]
     exact .split
 
+theorem covers {a : Family} {s bs} (rows : Rows a s bs) (j : Fin bs.length) : Covers rows j := by
+  have h := List.mem_finRange j
+  cases rows with
+  | matched m perm =>
+    obtain ⟨i, pos⟩ := List.mem_ofFn.mp (perm.mem_iff.mpr h)
+    exact .inl ⟨i, m i, pos, fun _ => ⟨rfl, rfl⟩⟩
+  | split post e distinct perm =>
+    obtain ⟨i, _, hm⟩ := List.mem_flatMap.mp (perm.mem_iff.mpr h)
+    obtain ⟨c, pos⟩ := List.mem_ofFn.mp hm
+    exact .inr ⟨post, i, c, e i c, pos, rfl, rfl⟩
+
 theorem union (l : Owns P r want) (h : Owns P q want) (eq : r.target = q.target) : Owns P (r.union q eq) want := by
   intro w s loc ts bs p v ne
   obtain ⟨dl, sl⟩ := l w s loc ts bs p v ne

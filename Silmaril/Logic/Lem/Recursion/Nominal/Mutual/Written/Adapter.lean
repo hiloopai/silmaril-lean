@@ -38,7 +38,7 @@ def checkRows (std : Component p.rules r p.types) (w : World) (hr : w.rules = so
   | some m =>
     match read? x b m.val (scope.code s.visible) (scope.ready s.visible) (scope.propose s.visible go).step with
     | none => none
-    | some c => some (.read w scope b m.val m.property c)
+    | some c => some (.read w scope ⟨rfl, rfl⟩ b m.val m.property c)
 
 /-- The ordinary planner, constructor checks, residual lowering and
 installation are unchanged. Failure of readback is a defining-site error. -/

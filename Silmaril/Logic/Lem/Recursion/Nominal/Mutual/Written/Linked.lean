@@ -15,6 +15,9 @@ theorem origin {a : Family} {s bs} (rows : Rows a s bs) (i : a.Id) (c : a.G.Tag 
     ∃ j : Fin bs.length, RHSAt (a.fn i) (bs.get j) (rows.rhs i c) :=
   Proofs.origin rows i c
 
+theorem covers {a : Family} {s bs} (rows : Rows a s bs) (j : Fin bs.length) : Covers rows j :=
+  Proofs.covers rows j
+
 theorem Owns.union (l : Owns P r want) (h : Owns P q want) (eq : r.target = q.target) :
     Owns P (r.union q eq) want := Proofs.union l h eq
 
@@ -70,6 +73,17 @@ theorem exact (f : u.group.layout.family.Table (I := u.group.before.types) δ) :
       f = table δ (dev.world.runtimeAt u.group.exports.same) u.group.exports.symbol := by
   erw [u.group.exports.unique δ]
   exact u.source.equations_iff u.group.realization δ f
+
+/-- Globals may equivalently be read in the final world along the
+embedding of the declaring world. Pattern and dictionary selection
+still use the original lexical scope. -/
+theorem final_iff (f : u.group.layout.family.Table (I := u.group.before.types) δ) :
+    let M := dev.world.runtimeAt u.group.exports.same
+    Equations u.source.trees (@Model.reduct u.group.before.types _ _ u.group.extension.hom M) δ
+      (u.source.meaning δ) u.group.realization f ↔ f = table δ M u.group.exports.symbol := by
+  dsimp only
+  erw [u.group.extension.runtime_reduct]
+  exact u.exact δ f
 
 theorem satisfies :
     Equations u.source.trees u.group.before.runtime δ (u.source.meaning δ) u.group.realization
