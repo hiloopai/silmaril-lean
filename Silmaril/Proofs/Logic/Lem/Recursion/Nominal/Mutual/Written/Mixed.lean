@@ -26,14 +26,11 @@ theorem licensed : Licensed w ns (v.code ns) (v.ready ns) := fun tag cs =>
     (Licensed.sum (Classes.Reconstruction.licensed (v.profile.classes.trans v.part) v.active rfl)
       (Read.Inline.licensed (directives v) v.active)) tag cs
 
-theorem realizes (δ : TyEnv 0) :
-    @Realizes [] (v.forms ns) w.types w.frag w.runtime δ (v.code ns) (v.ready ns) (v.meaning ns δ) :=
+theorem realizesAt {M : @Model w.types w.frag} (h : v.Laws ns M) (δ : TyEnv 0) :
+    @Realizes [] _ w.types _ M δ (v.code ns) (v.ready ns) (v.meaningAt ns M δ) :=
   letI := w.types
-  have data := w.dataLaw (by simp [v.active])
-  fun tag cs => Realizes.sum
-    (Realizes.sum (Labels.realizes (P := v.profile.patterns) _ data δ)
-      (Pattern.Source.realizes (ps := []) (R := v.resolver ns) v.lists δ))
-    (Realizes.sum (Classes.Reconstruction.realizes (ps := []) (ctx := v.classes ns) _ δ data)
-      (Read.Inline.realizesAt (ps := []) (w := w) rfl δ)) tag cs
+  fun op cs => Realizes.sum (Realizes.sum (Labels.realizes M h.data δ) (h.patterns δ))
+    (Realizes.sum (Classes.Reconstruction.realizes (ps := []) (ctx := v.classes ns) M δ h.data)
+      (Read.Inline.realizes (ps := []) ⟨w.types, M⟩ h.imports δ)) op cs
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.ScopeData.Proofs
