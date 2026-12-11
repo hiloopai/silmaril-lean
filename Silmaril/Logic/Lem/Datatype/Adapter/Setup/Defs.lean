@@ -111,7 +111,7 @@ def Prepared.readyLabel? (P : Prepared) {H : Header} {heads : H.Index → TypeCt
     let a ← P.readyLabel? x
     let b ← P.readyLabel? y
     return ⟨a.down, b.down⟩
-  | _, .list x => P.readyLabel? x
+  | _, .list x | _, .power _ x => P.readyLabel? x
   | _, .wrap w _ _ x => do
     let v ← P.wrapper? w.head
     if e : v.val = w then

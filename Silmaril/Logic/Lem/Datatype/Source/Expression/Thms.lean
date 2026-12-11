@@ -36,10 +36,15 @@ theorem realizes {D : TypeModel} (L : Carriers P.families D) (M : @Model D w.fra
     Realizes (X := Form P.families ns ps) M δ (code C) (aligned C L M) (meaning L δ) :=
   Proofs.realizes C L M δ
 
+/-- A published operation supplies the primitive alignment at the lexical runtime. -/
+theorem aligned_runtime {q : Site ps} {n} {qs : Fin n → Site ps} (tag : Form P.families ns ps q qs)
+    (cs : ∀ i, (qs i).Code w.frag) (h : published C tag cs) : aligned C (carriers C) w.runtime tag cs :=
+  Proofs.runtime C tag cs h
+
 theorem realizes_runtime (δ : TyEnv ps.length) :
     letI := w.types
     Realizes (X := Form P.families ns ps) w.runtime δ (code C) (published C) (meaning (carriers C) δ) :=
-  fun tag cs h => realizes C (carriers C) w.runtime δ tag cs (Proofs.runtime C tag cs h)
+  fun tag cs h => realizes C (carriers C) w.runtime δ tag cs (aligned_runtime C tag cs h)
 
 variable {gs : List Adapter.Family} {D : TypeModel} {n : Nat} {ls : List String}
     {Γ : Ctx ps.length ls.length} {fs : Fields} {qs : Fin n → Site ps}

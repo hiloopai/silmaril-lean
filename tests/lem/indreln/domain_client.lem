@@ -1,0 +1,18 @@
+open import Pervasives
+open import Caml_typedef
+
+val cons : names -> name -> JdomEwitness
+let cons ns n =
+  JdomE_cons_witness ns [] EB_tv n JdomE_empty_witness JdomEB_type_param_witness
+
+val success : JdomEwitness -> bool
+let success w = match JdomE_check w with
+  Just ([EB_tv], [Name_tv]) -> true | _ -> false end
+val rejected : JdomEwitness -> bool
+let rejected w = match JdomE_check w with
+  Nothing -> true | _ -> false end
+
+assert domain : success (cons [] Name_tv)
+(* First component agrees in each case. The second component must also agree. *)
+assert earlier : rejected (cons [] (Name_l 0))
+assert recursive : rejected (cons [Name_tv] Name_tv)

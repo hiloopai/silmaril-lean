@@ -3,10 +3,12 @@ module
 import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Thms
 import Silmaril.Logic.Lem.Standard.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
 import tests.lem.standard.Logical
 meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Thms
 meta import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 meta import Silmaril.Logic.Lem.Standard.Thms
+meta import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
 meta import tests.lem.standard.Logical
 
 /-! Compare the installed schemes with the pinned backend environments. -/
@@ -120,12 +122,109 @@ private def matchedFiles {P A policy t reg w fs out v} (R : @Reconstruction.Whol
     (if a.name == "Caml_typedef" then matchedCode R a.code hr else []) ++
       matchedFiles R tail (a.code.extension.rules_eq.trans hr)
 
-private def complete (t : Surface.Target) (f hints table : Surface.File) (rest clients : List Surface.File) : Check Unit :=
+private def compare {r D inputs} (adapter : Elaboration.Adapter r D)
+    (dev : DevelopmentWith r D inputs) (f table : Surface.File) (clients : List Surface.File) : Check Unit := do
+  unless table.decls.length == 264 do reject default "incomplete table"
+  let ns := (fileScope dev.exports dev.world f "Caml_typedef").visible.overlay (publicNames dev.exports)
+  let checks := (f.decls.flatMap Chain.members).filterMap fun r => r.check.map (·.val)
+  let mut matched := 0
+  for d in table.decls do
+    let .spec x _ ty := d.val | reject d.span "expected a symbol scheme"
+    let expected ← signatureIn ns 256 ty
+    let k := ["Caml_typedef", x.val]
+    let some sym := dev.world.lookup k | reject d.span ("missing " ++ x.val)
+    unless sym.1 == expected.val.scheme do reject d.span ("different scheme for " ++ x.val)
+    if checks.contains x.val then
+      let some shape := Shape.specification 256 expected.property | reject d.span ("unknown pinned grouping for " ++ x.val)
+      unless Shape.sourceScheme dev.world ns k expected.val.scheme == some shape.val do
+        reject d.span ("different checker grouping for " ++ x.val)
+      matched := matched + 1
+  unless matched == 38 do reject default "incomplete checker table"
+  let observed ← (linkAfter adapter.hooks dev clients).map fun next =>
+    fun x => (next.claims.filter (fun cl => cl.key.head? == some x)).map Claim.run
+  if clients.any (fun c => moduleName c == some "Domain_client") then
+    unless observed "Domain_client" == [true, true, true] do reject default "unexpected JdomE result"
+  unless observed "Idxsub_client" == [true, true, true, false] do reject default "unexpected JTidxsub result"
+
+private def sites {w js v} : Code w js v → List (Nat × List String × List String)
+  | .done _ => []
+  | .defn _ _ _ _ tail | .claim _ tail => sites tail
+  | .install (d := d) _ _ tail =>
+    if d.val matches .relations .. then
+      (d.span.start.line, (Chain.members d).map (·.name.val), (Chain.rules d).map (·.name.val)) :: sites tail
+    else sites tail
+
+private def fileSites {t reg w fs out v} : Files t reg w fs out v → List (Nat × List String × List String)
+  | .nil .. => []
+  | .cons a tail =>
+    (if a.name == "Caml_typedef" then sites a.code else []) ++ fileSites tail
+
+-- For the domain client only. Decide equality with a nullary constructor
+-- using its allocated discriminator. Any other comparison retains the
+-- mathematical fallback. Codec.with_eqs proves this changes no value.
+private def nearLiteral {α : Type} (a : α) (test : ∀ x, Decidable (x = a))
+    (fallback : DecidableEq α) : DecidableEq α := fun x y =>
+  letI := test x
+  letI := test y
+  if h : x = a then h.symm ▸ decidable_of_iff (y = a) eq_comm
+  else if e : y = a then isFalse fun q => h (q.trans e)
+  else fallback x y
+
+private def nominalEq {t} (p : Separate.Prepared t) (a : Core.Ty 0) (ctor : String)
+    (fallback : DecidableEq (@Core.Val 0 p.standard.types Fin.elim0 a)) :
+    Option (DecidableEq (@Core.Val 0 p.standard.types Fin.elim0 a)) := do
+  let _ := p.standard.types
+  let ⟨g,i,c⟩ ← p.standard.groups.lookupCtor rfl ["Caml_typedef", ctor]
+  let inst ← Datatype.Adapter.arguments? (g.law.head i) a
+  let b := g.focus i c inst.sizes inst.args
+  if h : b.self = a ∧ (b.group.layout b.index b.tag).arity = 0 then
+    let M := b.law.model
+    let inc : Pattern.Includes M M := ⟨Core.Hom.id _, rfl⟩
+    let point := (b.useOp inc (.literal h.2)).value M Fin.elim0
+    let test : Core.Val Fin.elim0 b.self → Bool := (b.useOp inc .test).value M Fin.elim0
+    let dec := fun x => decidable_of_iff (test x = true) (b.literal inc Fin.elim0 h.2 x)
+    return h.1 ▸ nearLiteral point dec (h.1.symm ▸ fallback)
+  else none
+
+private def argEq {t} (p : Separate.Prepared t) (a : Core.Ty 0) :
+    DecidableEq (@Core.Val 0 p.standard.types Fin.elim0 a) :=
+  match a with
+  | .list x =>
+    letI := argEq p x
+    inferInstanceAs (DecidableEq (List (@Core.Val 0 p.standard.types Fin.elim0 x)))
+  | ty =>
+    let Q := p.supply.predicates
+    let fallback := fun x y : @Core.Val 0 p.standard.types Fin.elim0 ty =>
+      decidable_of_iff (Q.test x y = true) (Q.test_iff x y)
+    ((nominalEq p ty "EB_tv" fallback) <|> (nominalEq p ty "Name_tv" fallback)).getD fallback
+
+@[instance_reducible] private def domainEq {t} (p : Separate.Prepared t) : Indreln.Generation.EqualArgs p.standard.types p.family.sig Fin.elim0 :=
+  fun i x y =>
+    if ["JdomEB", "JdomE"].contains (p.family.member i).name then
+      letI (j : Fin (p.family.sig i).arity) := argEq p ((p.family.sig i).types j)
+      decidable_of_iff (∀ j, x j = y j) funext_iff.symm
+    else p.codec.eqs i x y
+
+private def separate (t : Surface.Target) (f table : Surface.File) (rest clients : List Surface.File)
+    (fields : Surface.Rule → Option Surface.Ty) : Check (List Nat) :=
+  let inputs := f :: rest
+  let path := ["Caml_typedef"]
+  (Separate.prepare t inputs path fields (Tests.Standard.mathematical t)).bind fun p =>
+  let reductions := Mapped.extend (fun _ => 0) p.supply (fun s _ => s.path == path) fields (nominal p.standard)
+  let adapter := Separate.extend {p.codec with eqs := domainEq p} p.supply.predicates fields reductions
+  (linkFilesWith _ _ adapter.hooks inputs).bind fun dev => do
+    let groups := f.decls.filter (fun d => d.val matches .relations ..)
+    let expected := groups.map fun d =>
+      (d.span.start.line, (Chain.members d).map (·.name.val), (Chain.rules d).map (·.name.val))
+    unless groups.length == 46 && (groups.flatMap Chain.rules).length == 310 &&
+        p.family.members.length == 38 && p.family.slots.length == 173 && fileSites dev.files == expected do
+      reject default "missing or reordered separate relation installation"
+    compare adapter dev f table clients
+    return (fileSites dev.files).map Prod.fst
+
+private def complete (t : Surface.Target) (f table : Surface.File) (rest clients : List Surface.File)
+    (fields : Surface.Rule → Option Surface.Ty) : Check Unit :=
   let start := f.decls.findIdx (·.span.start.line == 1476)
-  let anns := hints.decls.filterMap fun d => match d.val with
-    | .spec x _ scheme => some (x.val, scheme.body)
-    | _ => none
-  let fields := fun r : Surface.Rule => anns.lookup r.name.val
   (Chain.check f start 31).bind fun c =>
   (propose c fields).bind fun seed =>
   (Standard.prepare t (seed :: rest) (profile := Tests.Standard.mathematical t)).bind fun p =>
@@ -165,42 +264,36 @@ private def complete (t : Surface.Target) (f hints table : Surface.File) (rest c
         unless nested == ["JM_matchP", "JM_match"] && c.after.length == 15 &&
             c.clauses.length == 173 && (c.after.flatMap Chain.rules).length == 137 do
           reject default "incomplete relation interval"
-        unless anns.length == 310 && table.decls.length == 264 do reject default "incomplete table"
-        let ns := (fileScope dev.exports dev.world f "Caml_typedef").visible.overlay (publicNames dev.exports)
-        let checks := c.relations.filterMap fun r => r.check.map (·.val)
-        let mut matched := 0
-        for d in table.decls do
-          let .spec x _ ty := d.val | reject d.span "expected a symbol scheme"
-          let expected ← signatureIn ns 256 ty
-          let k := ["Caml_typedef", x.val]
-          let some sym := dev.world.lookup k | reject d.span ("missing " ++ x.val)
-          unless sym.1 == expected.val.scheme do reject d.span ("different scheme for " ++ x.val)
-          if checks.contains x.val then
-            let some shape := Shape.specification 256 expected.property | reject d.span ("unknown pinned grouping for " ++ x.val)
-            unless Shape.sourceScheme dev.world ns k expected.val.scheme == some shape.val do
-              reject d.span ("different checker grouping for " ++ x.val)
-            matched := matched + 1
-        unless matched == 38 do reject default "incomplete checker table"
-        let observed ← (linkAfter adapter.hooks dev clients).map fun next =>
-          (next.claims.filter (fun cl => cl.key.head? == some "Idxsub_client")).map Claim.run
-        unless observed == [true, true, true, false] do reject default "unexpected JTidxsub result"
+        compare adapter dev f table clients
       else reject default "wrong selection or missing nested premise"
   | _, _ => reject default "missing predicate model or result codec"
 
 public def main (args : List String) : IO Unit := do
   let size :: args := args | throw (IO.userError "expected group count and paths")
-  let paths := if size == "--full" then args.drop 2 else args
+  let full := size == "--full" || size == "--separate"
+  let paths := if full then args.drop 2 else args
   let ss ← paths.mapM fun (p : String) => do return (p, ← IO.FS.readFile p)
   let base :: rest ← IO.ofExcept (parseSources ss) | throw (IO.userError "missing root")
   unless rest.length == 17 do throw (IO.userError "expected all 17 imports")
   for (flag, t) in [("-hol", Surface.Target.hol), ("-isa", .isabelle)] do
-    if size == "--full" then
+    if full then
       let [table, hints] := args.take 2 | throw (IO.userError "expected tables")
       let read := fun (path : String) => do
         IO.ofExcept (Surface.parseFileNamed path (← IO.FS.readFile path))
-      let clients ← ["idxsub.lem", "idxsub_client.lem"].mapM fun path => read ("tests/lem/indreln/" ++ path)
-      IO.ofExcept (complete t base (← read hints) (← read table) rest clients)
-      IO.println (flag ++ " 310 264")
+      let inputs := ["idxsub.lem", "idxsub_client.lem"] ++ (if size == "--separate" then ["domain_client.lem"] else [])
+      let clients ← inputs.mapM fun path => read ("tests/lem/indreln/" ++ path)
+      let anns := (← read hints).decls.filterMap fun d => match d.val with
+        | .spec x _ scheme => some (x.val, scheme.body)
+        | _ => none
+      unless anns.length == 310 do throw (IO.userError "incomplete binder proposals")
+      let fields := fun r : Surface.Rule => anns.lookup r.name.val
+      let schemes ← read table
+      if size == "--separate" then
+        let lines ← IO.ofExcept (separate t base schemes rest clients fields)
+        IO.println (flag ++ " " ++ String.intercalate " " (lines.map toString))
+      else
+        IO.ofExcept (complete t base schemes rest clients fields)
+        IO.println (flag ++ " 310 264")
     else
       let count := size.toNat!
       for row in ← IO.ofExcept (run t base rest count) do IO.println (flag ++ " " ++ row)

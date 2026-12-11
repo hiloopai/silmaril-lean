@@ -18,6 +18,9 @@ theorem Each.run_eq (u : Each c ls Γ e) (L : Library w c.visible) (ρ : @Env 0 
     u.run ρ L test = ((Body.each u).demands ρ).all test :=
   Proofs.each u L ρ test
 
+theorem Body.conjunctive (p : Body c ls Γ e) : Generation.conjunctive p.direct = true :=
+  Proofs.conjunctive p
+
 theorem Body.holds_iff (p : Body c ls Γ e) (L : Library w c.visible) (ρ : @Env 0 _ w.types Fin.elim0 Γ)
     (X : Relations w.types σ Fin.elim0) :
     p.holds ρ L X ↔ p.direct.holds w.runtime Fin.elim0 X ρ ∧ ∀ f ∈ p.demands ρ, f.holds X :=
@@ -31,7 +34,7 @@ variable {E : Environment} {s : Elaboration.Scope} {rs : List Surface.Relation} 
 theorem all_conjunctive : ∀ r ∈ g.block.rules, Generation.conjunctive r.premise = true := by
   intro r hr
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hr
-  exact Proofs.conjunctive (g.clauses i).body
+  exact (g.clauses i).body.conjunctive
 
 theorem closed_iff (X : Relations w.types g.sig Fin.elim0) :
     g.Closed X ↔ Generation.Mapped.Closed w.runtime g.demands X :=

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Classes2.Input
 public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Targets
+public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 /-! # The recovered Classes2 function at both selections -/
@@ -32,6 +33,15 @@ attribute [local irreducible] prepared source linked
 abbrev tree := (linked isa).layout.tree
 abbrev world := (dev isa).world
 abbrev ops := (linked isa).ops
+
+/-- Check the original Whole job at its actual predecessor. -/
+theorem written :
+    (CrossTarget.Scheduled.sites (dev isa).files).any (fun a =>
+      (a.pub.values.map a.scope.key).contains key &&
+      ((Written.bundle (selectedPart isa) (cls isa)).install
+        (a.through.rules_eq.symm.trans (dev isa).files.extension.rules_eq)
+        (a.through.types_eq.symm.trans (dev isa).files.extension.types_eq) a.install).isSome) := by
+  cases isa <;> lem_rfl
 
 theorem equations : (ops isa).Correct (linked isa).h (linked isa).fn.value :=
   (linked isa).equations

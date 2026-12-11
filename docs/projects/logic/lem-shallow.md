@@ -380,6 +380,66 @@ supplies a carrier and a point. Lean checks arity and the function type.
 For already constructed Core terms, [`lem_value%` and `lem_app%`][core]
 remain available.
 
+## Claims quantified over vector lengths
+
+Use [Sized.Check](../../../Silmaril/Logic/Lem/Shallow/Sized/Check.lean)
+for a final file of size-polymorphic lemmas or theorems over a Standard
+link. Each source claim denotes a family of Core sentences. Each member
+has its own context and matrix on the same imported signature. The
+ordinary `lem_standard%` and `lem_goal%` keep their fixed-context API.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Shallow/Sized/Tests.lean)
+prove the following claim under both HOL4 and Isabelle/HOL selection.
+Import `all Silmaril.Logic.Lem.Shallow.Sized.Check` and
+`Silmaril.Logic.Lem.Shallow.Sized.Thms`. Inside
+`Silmaril.Logic.Lem.Shallow`, in a `noncomputable section`, write
+
+```lean
+def input := lem_files% ["sizes.lem" =>
+  "lemma p : forall f v. if (f : vector bool ''n -> bool) v then f v else true"]
+def lib := lem_standard% (lem_files% []) .hol with Standard.fullPredicates
+def file := lem_sizes% lib input
+def q := lem_size_goal% file ["Sizes", "p"]
+
+theorem repeated (n : Nat) (_ : Core.TyEnv 0) (f : (Fin n → Bool) → Bool) (v : Fin n → Bool) :
+    (if f v then f v else true) = true := by cases f v <;> rfl
+
+theorem proved : q.SourceHolds lib ∧ q.Targets lib := by
+  have hp := q.viaCurried lib repeated (by lem_rfl)
+  exact ⟨(q.source_iff lib).mpr hp, (q.targets_iff lib).mpr hp⟩
+```
+
+The Lean theorem takes one natural per distinct written length in
+first-occurrence order, then a pointed type assignment, then one
+argument per universal binder in source order. Zero is included.
+The tests also prove a two-length, one-type claim by using the equation
+of a named import, and refute a different well-typed claim.
+
+[File](../../../Silmaril/Logic/Lem/Shallow/Sized/Defs.lean) retains the
+exact parse, Standard planner equation and ordered jobs. The
+[correspondence theorems](../../../Silmaril/Logic/Lem/Shallow/Sized/Thms.lean)
+relate selected occurrences and checked claims in both directions.
+`Claim.reads` supplies an intrinsic tree of the original matrix at each
+size. `SourceHolds` uses that selected reading. `targets_iff` concerns
+the same imported runtime in internal HOL, every generated HOL4
+vocabulary and the induced Isabelle/HOL table. In varying models,
+`ground_iff` requires the standard data and vector interpretations.
+`models_iff` identifies satisfaction of the entire sentence range.
+`entails_iff` reflects consequences when the target covers the admitted
+models of the development contract. Checking a claim adds no premise.
+
+Keep definitions and installations in the imports. The terminal file
+requires an unrestricted leading `forall`, a written size in an
+ascription and enough domain information from ascriptions or their
+function arguments. The numeric checker rechecks the Boolean matrix
+and proves bounds and callee constraints for **all** sizes. There is
+no inference of a positive lower bound, class dictionary or unknown
+binder type. Name restrictions and other selected jobs are declined.
+A numeric import can check even when kernel conversion alone cannot
+simplify its implementation. The `keep` regression checks such a call
+without claiming a proof of its equation. Run
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.Sized.Tests`.
+
 ## Polymorphic claims
 
 Use `lem_goal%` for a claim with type parameters or when its form is

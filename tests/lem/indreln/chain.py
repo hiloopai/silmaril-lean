@@ -103,11 +103,27 @@ def checker_client(work, source, lem, flag, target, env):
     emitted = work / ("idxsubScript.sml" if target == "hol" else "Idxsub.thy")
     if not emitted.is_file():
         raise ValueError(f"missing {target} checker client")
-    result = subprocess.run([*cmd, HERE / "indreln/idxsub_client.lem"],
-                            cwd=work, env=env, capture_output=True, text=True)
-    diagnostic = f"unbound variable for targets {{{target}}}: JTinxsub_tuple_witness"
-    if result.returncode == 0 or diagnostic not in result.stderr:
-        raise ValueError(f"unexpected {target} constructor availability")
+    for client, ctor in [("idxsub_client", "JTinxsub_tuple_witness"), ("domain_client", "JdomE_cons_witness")]:
+        result = subprocess.run([*cmd, HERE / f"indreln/{client}.lem"],
+                                cwd=work, env=env, capture_output=True, text=True)
+        diagnostic = f"unbound variable for targets {{{target}}}: {ctor}"
+        if result.returncode == 0 or diagnostic not in result.stderr:
+            raise ValueError(f"unexpected {target} availability of {ctor}")
+
+
+def separate(driver, inputs, report, env):
+    """Require 46 distinct installation lines in the independent request inventory's order."""
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Separate.Thms",
+        "+Silmaril.Logic.Lem.Shallow.Standard")
+    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+        HERE / "indreln/Separate.lean", env=env)
+    expected = list(dict.fromkeys(int(line.split()[1]) for line in report.splitlines() if line.startswith("member ")))
+    out = run(*driver, "--separate", *inputs, text=True, env=env)
+    for flag, result in zip(["-hol", "-isa"], out.splitlines(), strict=True):
+        target, *lines = result.split()
+        if target != flag or len(expected) != 46 or list(map(int, lines)) != expected:
+            raise ValueError(f"different OCaml Light installation schedule on {flag}")
+    return expected
 
 
 def replay(work, remote, count, full):
@@ -129,7 +145,8 @@ def replay(work, remote, count, full):
         "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.GroupingTests",
         "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests",
         "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests",
-        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Tests")
+        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Tests",
+        "+Silmaril.Logic.Lem.Indreln.Source.Separate.Standard")
     lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     report = run(*lean, "--run", HERE / "indreln/Requests.lean", src / root, text=True)
     env = dict(os.environ, LEMLIB=str(src / "library"))
@@ -206,11 +223,14 @@ def replay(work, remote, count, full):
         out = run(*driver, "--full", *paths, *inputs, text=True, env=env)
         if out.splitlines() != ["-hol 310 264", "-isa 310 264"]:
             raise ValueError("incomplete OCaml Light link")
-        print("Both selections linked all 46 original groups and 310 clauses and matched 264 symbol schemes.")
+        print("The interval control checked 310 clauses and 264 schemes on both selections.")
         print("The mapped Whole reader accepted 724 + 36 + 48 original operands at three installations on each target.")
         print("The combined reader accepted all 1,306 relation operands in their 16 issued jobs on each target.")
+        separate(driver, [*paths, *inputs], report, env)
+        print("Both selections installed all 46 original groups separately and matched the same 264 schemes.")
+        print("JdomE accepted the two correct children and rejected each wrong second tuple component.")
         print("Matched all 38 checker groupings and ran four JTidxsub observations on each selection.")
-        print("Pinned Lem emitted the witness-taking client and rejected the constructor expression on both targets.")
+        print("Pinned Lem emitted the witness-taking client and rejected both constructor clients on both targets.")
 
 
 if __name__ == "__main__":
@@ -218,7 +238,7 @@ if __name__ == "__main__":
     parser.add_argument("--remote", default=URL, help="repository containing the Lem pin")
     parser.add_argument("--groups", type=int, choices=[2, 4, 5], default=2,
                         help="end the witness interval at domain, index or kind")
-    parser.add_argument("--full", action="store_true", help="also link all clauses with the mapped adapter")
+    parser.add_argument("--full", action="store_true", help="also check the original separate sites and the mapped interval")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         replay(Path(tmp), args.remote, args.groups, args.full)

@@ -431,6 +431,18 @@ theorem Development.defined (b : Development t inputs) {k ts binding}
     ∃ n e ns spec, bindingRhs binding = some (n, e) ∧ Defines b.world (k ++ [n.val]) ns spec e :=
   Proofs.source_value b h ht
 
+/-- Claim coverage and provenance before choosing the representation of the typed matrix. -/
+theorem Layout.claimed {s ds u jobs k kind ts n e} (block : Layout t s ds u jobs)
+    (h : Occurs (.claim kind ts n e) s.path ds k) (ht : selected t (claimTargets kind ts) = true) :
+    ∃ ns, Job.claim (k ++ [n.val]) ns kind e ∈ jobs :=
+  Proofs.layout_claim block h ht
+
+theorem Layout.claim_origin {s ds u jobs k ns kind e} (block : Layout t s ds u jobs)
+    (h : Job.claim k ns kind e ∈ jobs) :
+    ∃ path ts n, Occurs (.claim kind ts n e) s.path ds path ∧
+      k = path ++ [n.val] ∧ selected t (claimTargets kind ts) = true :=
+  Proofs.layout_origin block h
+
 /-- A selected source claim reaches the final fragment with its body intact. -/
 theorem Build.claimed (b : Build t reg w inputs) {k kind ts n e}
     (h : InSources inputs k (.claim kind ts n e)) (ht : selected t (claimTargets kind ts) = true) :
