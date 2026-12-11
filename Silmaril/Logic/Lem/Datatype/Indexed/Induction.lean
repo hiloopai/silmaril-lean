@@ -26,7 +26,7 @@ structure Algebra (P : L.Motive D) where
     (left : P _ _ x) (right : P _ _ y) : P (.prod a b) (u, v) ((L.pairEquiv D u v).symm (x, y))
   many {a} (q : Context heads a) (n : Nat) (xs : Fin n → L.Value D a q)
     (ih : ∀ j, P _ _ (xs j)) : P (.list a) q ((L.manyEquiv D q).symm ⟨n, xs⟩)
-  wrapped (w : Positive.Wrapper) {a} (q : Context heads a) (t : w.Shape) (xs : Positive.Pos t → L.Value D a q)
+  wrapped (w : Positive.Wrapper) {a} (q : Context heads a) (t : w.Shape) (xs : (w.paths t).Index → L.Value D a q)
     (ih : ∀ j, P _ _ (xs j)) : P (.wrap w a) q ((L.wrapEquiv D w q).symm ⟨t, xs⟩)
 
 variable {L D} {P : L.Motive D} (b : L.Algebra D P)

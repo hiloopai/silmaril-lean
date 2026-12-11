@@ -102,6 +102,26 @@ private theorem decodeFrom (h : b.data.toList.drop i = cs.flatMap String.utf8Enc
     simp only [hn, pos, ↓reduceIte, Char.ofNat_toNat, ih tail, Array.toList_push, indexed,
       List.append_assoc, List.singleton_append]
 
+private theorem offset (pre post : List Char) (i : Nat) :
+    (((indexed i (pre ++ post)).map Prod.snd)[pre.length]?).getD
+      (i + ((pre ++ post).flatMap String.utf8EncodeChar).length) =
+    i + (pre.flatMap String.utf8EncodeChar).length := by
+  induction pre generalizing i with
+  | nil => cases post <;> simp [indexed]
+  | cons c pre ih =>
+    simpa [indexed, Nat.add_assoc] using ih (i+c.utf8Size)
+
+private theorem off (pre post : List Char) :
+    (source (pre ++ post)).off pre.length = (pre.flatMap String.utf8EncodeChar).length := by
+  simpa [source, LexSource.off] using offset pre post 0
+
+public theorem loc (pre literal post : List Char) :
+    (source (pre ++ literal ++ post)).loc pre.length (pre.length + literal.length) =
+      ⟨(pre.flatMap String.utf8EncodeChar).length,
+        (pre.flatMap String.utf8EncodeChar).length + (literal.flatMap String.utf8EncodeChar).length⟩ := by
+  rw [LexSource.loc, ← List.length_append, off, List.append_assoc, off]
+  simp
+
 public theorem decode (h : b.data.toList = cs.flatMap String.utf8EncodeChar) :
     decodeUtf8 b = .ok (indexed 0 cs).toArray := by
   simpa [decodeUtf8] using decodeFrom (b := b) (i := 0) (cs := cs) (by simpa using h) #[]

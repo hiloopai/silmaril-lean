@@ -74,6 +74,41 @@ This explains why the equations alone cannot characterize admitted
 consequence in general. The translation covers typed sequents in numbered
 slots. It does not produce Isabelle scripts or verify the stock printer.
 
+### Read the original source in both rooms
+
+Import [`ToIsabelle.Shared.Whole`](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Whole.lean)
+and [`Shallow.Whole`](../../../Silmaril/Logic/Lem/Shallow/Whole.lean).
+After `lem_standard%` links the files, `lem_certificate%` checks the
+whole schedule. [`ToHOL.Shared.Whole.Reading u`](../../../Silmaril/Logic/Lem/ToHOL/Shared/Whole.lean)
+selects a goal tree from that certificate. `job u` recovers its
+obligation without a second name lookup. `covers` includes every
+selected obligation.
+
+* For each permitted input, interpret the tree in the reconstructed
+  model restricted to the claim's original scope. `GoalTree.Realized`
+  requires standard data and lists and agreement of the expression
+  forms with their supplied meanings there. `shallow_iff` (HOL) and
+  `project_iff` (Isabelle/HOL) equate satisfaction at **all** pointed
+  assignments with this lexical source truth.
+* `rooms_iff` gives the same consequence test in both admitted rooms.
+  Only the premises and conclusion require realization. Within each
+  input they share a single reconstruction. Carriers and form meanings
+  may vary between inputs.
+* To justify installed primitives in those models, use
+  [`withInputLaw` and `matched`](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean).
+  `ToHOL.Shared.Whole.installation` relates the certified meaning at
+  each installation to every retained slot from that scope. One witness
+  works for every permitted input. The installation reader certifies
+  existence without asserting uniqueness. Coverage alone does not
+  justify a primitive or establish a claim.
+
+The [checked client](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/WholeTests.lean)
+imports `Wire` and instantiates `choose` at both `packet 'a` and
+`bool`. It pins the initial table and the constructor batch, exhibits
+a permitted input and checks the packet slot against the saved source
+body. With that same input the equations, `routed` and `yes` hold,
+while `no` fails. This is semantic transfer checked by Lean.
+
 ### Ground histories and unrestricted models
 
 The [two-file test](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Tests.lean)

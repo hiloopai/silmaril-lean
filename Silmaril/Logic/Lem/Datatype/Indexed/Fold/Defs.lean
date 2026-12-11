@@ -32,7 +32,7 @@ def Results.total : (s : Form H) → (q : Context heads s) →
   | .member _, _, n => n
   | .prod a b, q, xy => total a q.1 xy.1 + total b q.2 xy.2
   | .list a, q, xs => (List.map (total a q) xs).sum
-  | .wrap _ a, q, x => ((Positive.positions x.1).map fun j => total a q (x.2 j)).sum
+  | .wrap w a, q, x => ((w.paths x.1).enum.map fun j => total a q (x.2 j)).sum
 
 namespace Label
 variable {p : TypeCtor} (q : Instance p)

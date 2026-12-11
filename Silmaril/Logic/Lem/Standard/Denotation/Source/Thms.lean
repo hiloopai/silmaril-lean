@@ -16,19 +16,36 @@ open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression
 
 variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss} {k : Key} {a : Origin d k}
 
+/-- Track the chosen component through any history, including when
+several copies of the scalar basis have identical reference values. -/
+theorem libraryHereWith_along (p : Prepared t) {r : Rules} (inc : Component p.rules r p.types)
+    {w v : World} (hr : w.rules = some r) (hd : w.types = p.types) (e : Extension w v) :
+    letI := Library.Scalar.types p.types
+    (libraryHereWith p inc (e.rules_eq.trans hr) (e.types_eq.trans hd)).hom =
+      (libraryHereWith p inc hr hd).hom.comp e.hom :=
+  Proofs.libraryHereWith_along p inc hr hd e
+
 /-- The scalar inclusion used in an intermediate world refers to the
 original input symbols, even after a carrier transport. -/
 theorem libraryAlong_hom (p : Prepared t) {w : World} (e : Extension (World.start p.rules p.types) w) :
     letI := Library.Scalar.types p.types
     (libraryHere p e.rules_eq e.types_eq).hom = (libraryImports p).comp e.hom :=
-  Proofs.libraryAlong_hom p e
+  libraryHereWith_along p (.refl _) rfl rfl e
+
+/-- The chosen component has the full standard table in the runtime
+of any preceding world with these rules and carriers. -/
+theorem libraryHereWith_basis (p : Prepared t) {r : Rules} (inc : Component p.rules r p.types)
+    {w : World} (hr : w.rules = some r) (hd : w.types = p.types) :
+    letI := Library.Scalar.types p.types
+    (Development.runtime w).reduct (libraryHereWith p inc hr hd).hom = ⟨_, Library.Adapter.model p.types⟩ :=
+  Proofs.libraryHereWith_basis p inc hr hd
 
 /-- In the designated input, the scalar and Boolean primitives have
 the prescribed interpretation. Other inputs must establish this law
 or supply narrower operation-specific justifications. -/
 theorem library_basis (p : Prepared t) :
     (Development.runtime (World.start p.rules p.types)).reduct (libraryImports p) =
-      ⟨_, Library.Adapter.model p.types⟩ := Proofs.library_basis p
+      ⟨_, Library.Adapter.model p.types⟩ := libraryHereWith_basis p (.refl _) rfl rfl
 
 /-- A standard library table suffices for every certified wrapper
 over that inclusion. -/

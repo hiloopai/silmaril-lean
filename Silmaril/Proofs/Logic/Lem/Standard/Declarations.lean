@@ -460,14 +460,12 @@ public theorem wordIn (a : Prepared t) {r fs s l x ty e}
   exact law
 
 open Library.Structural.Description in
-public theorem descriptionStep (a : Prepared t) {before : World} {s l x ty pub}
-    (hr : before.rules = some a.rules) (i : CheckedInstallation before s ⟨l, .spec x none ty⟩ pub)
-    (scope : s.path = ["Function_extra"]) (published : pub = publication) :
-    Specifies s (.spec x none ty) ∧ before.lookup key = none ∧ AtPlan a.groups i.world.frame := by
-  subst pub
-  obtain ⟨_, reg, law⟩ := i.justified
-  cases Option.some.inj (reg.symm.trans hr)
-  obtain ⟨_, rule⟩ := dispatch a (law.imp_right fun ⟨cs, h, _⟩ => ⟨cs, h⟩)
+public theorem descriptionRule (a : Prepared t) {w s l x ty v}
+    (h : a.rules.declaration w s ⟨l, .spec x none ty⟩ publication v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ publication v cs)
+    (scope : s.path = ["Function_extra"]) :
+    Specifies s (.spec x none ty) ∧ w.lookup key = none ∧ AtPlan a.groups v := by
+  obtain ⟨_, rule⟩ := dispatch a h
   have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [scope]; decide) x)
   rw [specRule, scope] at spec
   exact ⟨spec.2.1, spec.2.2.1, spec.2.2.2.2⟩
@@ -479,7 +477,9 @@ public theorem descriptionAt {ss} (d : Linked t ss) {s l x ty}
     Specifies s (.spec x none ty) ∧ AtPlan d.prepared.groups d.development.world.frame := by
   obtain ⟨_, i, tail, _⟩ := d.development.installed job
   have hr := (i.extension.comp tail).rules_eq.symm.trans d.development.files.extension.rules_eq
-  obtain ⟨spec, _, h⟩ := descriptionStep d.prepared hr i scope rfl
+  obtain ⟨_, reg, law⟩ := i.justified
+  cases Option.some.inj (reg.symm.trans hr)
+  obtain ⟨spec, _, h⟩ := descriptionRule d.prepared (law.imp_right fun ⟨cs, ok, _⟩ => ⟨cs, ok⟩) scope
   exact ⟨spec, h.after tail⟩
 
 open Library.Structural.Description in

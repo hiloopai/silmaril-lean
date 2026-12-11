@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Model.Thms
+public import Silmaril.Logic.Lem.Datatype.Positive.Polynomial.Tree
 
 /-! # Parameter positions of an earlier regular datatype -/
 
@@ -12,26 +12,15 @@ variable {H : Header} {G : Group H} {s : Field H}
 
 /-- Uniform polynomial signatures. Every external slot is the type
 parameter itself. Member references, pairs and lists are structural. -/
-def uniform : Field H → Bool
-  | .atom a => a.val.param?.isSome
-  | .member _ => true
-  | .prod x y => uniform x && uniform y
-  | .list x => uniform x
-
+def uniform : Field H → Bool := Polynomial.valid (fun a => a.val.param?.isSome)
 abbrev Uniform (G : Group H) := ∀ i c j, uniform (G.field i c j) = true
 
-/-- Paths to the parameter leaves of a shape. -/
-def Pos : {s : Field H} → G.Seed s → Type
-  | _, .atom .. => Unit
-  | _, .node _ _ xs => Σ j, Pos (xs j)
-  | _, .pair x y => Pos x ⊕ Pos y
-  | _, .many _ xs => Σ j, Pos (xs j)
+abbrev holes (_ : H.Atom) := Polynomial.Container.param
 
-def positions : {s : Field H} → (t : G.Seed s) → List (Pos t)
-  | _, .atom .. => [()]
-  | _, .node _ _ xs => (List.finRange _).flatMap fun j => (positions (xs j)).map (Sigma.mk j)
-  | _, .pair x y => (positions x).map Sum.inl ++ (positions y).map Sum.inr
-  | _, .many _ xs => (List.finRange _).flatMap fun j => (positions (xs j)).map (Sigma.mk j)
+/-- In a uniform group every external leaf is a hole. -/
+def Pos (t : G.Seed s) := (Polynomial.paths holes t).Index
+
+def positions (t : G.Seed s) : List (Pos t) := (Polynomial.paths holes t).enum
 
 /-- A value of the wrapper is determined by its shape and one value
 of the type argument per position. The argument may be empty. -/
@@ -59,17 +48,13 @@ end Layer
 variable {V : H.Atom → Type} {A : Type}
   (ok : Uniform G) (param : ∀ a, uniform (.atom a) → V a = A)
 
-def split : {s : Field H} → G.Tree V s → uniform s → Layer G s A
-  | _, .atom a x, h => .atom a (cast (param a h) x)
-  | _, .node i c xs, _ => .node i c (fun j => split (xs j) (ok i c j))
-  | _, .pair x y, h => .pair (split x (Bool.and_eq_true_iff.mp h).1) (split y (Bool.and_eq_true_iff.mp h).2)
-  | _, .many n xs, h => .many n (fun j => split (xs j) h)
+def asHole (a : H.Atom) (h : uniform (.atom a)) : V a ≃ (holes a).Applied A :=
+  (Equiv.cast (param a h)).trans Polynomial.Container.paramEquiv
 
-def fill : {s : Field H} → (t : G.Seed s) → (Pos t → A) → uniform s → G.Tree V s
-  | _, .atom a _, xs, h => .atom a (cast (param a h).symm (xs ()))
-  | _, .node i c ts, xs, _ => .node i c (fun j => fill (ts j) (fun p => xs ⟨j, p⟩) (ok i c j))
-  | _, .pair t u, xs, h => .pair (fill t (xs ∘ Sum.inl) (Bool.and_eq_true_iff.mp h).1)
-      (fill u (xs ∘ Sum.inr) (Bool.and_eq_true_iff.mp h).2)
-  | _, .many n ts, xs, h => .many n (fun j => fill (ts j) (fun p => xs ⟨j, p⟩) h)
+def split (t : G.Tree V s) (h : uniform s) : Layer G s A :=
+  Polynomial.split holes ok (asHole param) t h
+
+def fill (t : G.Seed s) (xs : Pos t → A) (h : uniform s) : G.Tree V s :=
+  Polynomial.fill holes ok (asHole param) t xs h
 
 end Silmaril.Logic.Lem.Datatype.Positive

@@ -187,8 +187,37 @@ assert originalEast : match original.east with | Leaf b -> b | _ -> false end"
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   nested t pairRecord treeRecord updateTree [false, true, true] 5
 #guard rejected pairRecord "open import Schema type tree = Node of branches tree" "finite constructor"
-#guard rejected "type branches 'a = <| west : 'a; east : bool |>"
-  ("open import Schema " ++ treeRecord) "unsupported recursive"
+-- tests/backends/types.lem line 12. Only f3 contains a recursive child.
+private def labeled := "type t5 'a = <| f3 : 'a; f4 : bool |>"
+private def usesRecord := "
+let r = <| f3 = Leaf; f4 = true |>
+let x (n : nat) = Wrap <| r with f3 = Wrap r |>
+assert kept : match Wrap r with | Wrap z -> z.f4 | _ -> false end"
+
+private def marked := "type marked 'a = Ended of bool | More of bool * 'a"
+private def path := "type path = Step of marked path"
+private def trace := "
+let tip = Step (Ended false)
+let top = Step (More true tip)
+assert outer : match top with | Step (More b _) -> b | _ -> false end
+assert inner : match top with | Step (More _ (Step (Ended b))) -> b | _ -> true end"
+
+private def batch := "type batch 'a = Kids of list (bool * 'a)"
+private def tree := "type tree = Roll of batch tree"
+private def visits := "
+let tip = Roll (Kids [])
+let top = Roll (Kids [(true, tip); (false, tip)])
+assert first : match top with | Roll (Kids [(a, _); (_, _)]) -> a | _ -> false end
+assert second : match top with | Roll (Kids [(_, _); (b, _)]) -> b | _ -> true end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  nested t labeled "type tree = Leaf | Wrap of t5 tree" usesRecord [true] 3 &&
+  nested t marked path (trace ++ " let x (n : nat) = top") [true, false] 2 &&
+  nested t batch tree (visits ++ " let x (n : nat) = top") [true, false] 3
+#guard rejected labeled "open import Schema type tree = Wrap of t5 tree" "finite constructor"
+#guard rejected "type batch 'a = Kids of (bool * 'a)" ("open import Schema " ++ tree) "finite constructor"
+#guard rejected "type batch 'a = Kids of list (bool * ('a -> bool))"
+  ("open import Schema " ++ tree) "unsupported recursive"
 
 private def sized := "type sized ''w 'a = Box of 'a
 type steps ''n = Leaf of bool | Next of sized (''n + 1) (steps (''n + 2))"

@@ -37,6 +37,15 @@ and are deliberately omitted when changing the interpretation. -/
 def interpreted (v : World) (N : Interpretation v.frag) : Frame :=
   {v.frame with types := N.types, runtime := N.terms, bodyAt := fun _ => none}
 
+/-- Extra rules that publish THE on its original header must delegate
+to the base rule. Other declarations may be shadowed. -/
+def PreservesDescription (base r : Rules) : Prop :=
+  ∀ w s l x ty v, s.path = ["Function_extra"] →
+    let d : Surface.Decl := ⟨l, .spec x none ty⟩
+    let pub := Library.Structural.Description.publication
+    (r.declaration w s d pub v ∨ ∃ cs, r.declarationStep w s d pub v cs) →
+      base.declaration w s d pub v ∨ ∃ cs, base.declarationStep w s d pub v cs
+
 /-- No expression is written at this val. The header, exact Maybe
 layout and mathematical operation are obligatory. Absence of an
 original saved body distinguishes a primitive from a definition. -/
@@ -63,6 +72,14 @@ structure Wrapper {w v : World} (f : Extension w v) (s : Scope) (d : Surface.Dec
   syntaxEq : CrossTarget.Scheduled.Stored v op.key (s := op.scheme) (op.body.map (imports.comp f.hom))
 
 def wrappers : Reconstruction.Whole.Contract := fun f s d pub _ => Nonempty (Wrapper f s d pub)
+
+def Wrapper.installation {w v : World} {f : Extension w v} {s d pub} (b : Wrapper f s d pub) :
+    Reconstruction.Whole.Installation wrappers f s d pub :=
+  have out : (Reconstruction.Whole.operands d.val).length = 0 := by
+    have h := b.spec
+    generalize d.val = src at h ⊢
+    cases h; rfl
+  ⟨fun i => (Fin.cast out i).elim0, ⟨b⟩, fun i => (Fin.cast out i).elim0⟩
 
 /-- The incoming operation is an obligation on the preceding model.
 The equivalence also detects an incorrect incoming assignment. -/

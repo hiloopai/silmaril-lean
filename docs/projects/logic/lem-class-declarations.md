@@ -19,6 +19,16 @@ An existing `Whole.ReaderAt` can use `reader.union (installReader p)`.
 one job use `scheduled? linked site`. The [value adapter][values] handles
 ordinary dictionary-abstracted definitions and replacements separately.
 
+With a larger policy `r`, pass the actual component
+`i : Elaboration.Component p.rules r p.types` and proposal hooks to
+`installReaderWith p i (hooks := hooks)`. It plugs into
+`Reconstruction.Whole.Bundle.ofInstall` or `Guarded.readerWith`.
+`scheduledWith? p i source site (hooks := hooks)` returns the individual
+certificate at the preceding scope. `standardWith?` also works on a
+single extension. The declaration fuel defaults to 512 independently
+of the budget for definitions and claims. The hooks default to
+`p.adapter r i`.
+
 ## What gets checked
 
 Lem [checks all the methods][source] with the header prerequisites in scope.
@@ -33,6 +43,10 @@ bindings can differ from the order of fields in the class.
   overlap report, the note and the addition of one fresh factory. The reader
   opens its exact prerequisite binders and nested pairs, including the Boolean
   tail of an empty dictionary.
+* For either form, the new note must contain the checked declaration
+  details and precede the unchanged earlier notes of this component.
+  `requires_note` excludes coverage if a competing handler leaves that
+  log unchanged. Inclusion of the rules alone does not authorize a job.
 * `Factory.written_once`, `Factory.active_once` and `Field.slot_none` relate
   source positions, original fields and retained dictionary slots. Binding
   focus extracts the original expression from its parameter and annotation
@@ -68,10 +82,19 @@ from their source reading.
 The class-call vocabulary needs no further primitive law. The inline
 vocabulary requires the preferred [inline equations][inline] of that scope.
 The literal vocabulary requires the installed scalar carriers and primitive
-table. These alternatives are tried separately. A single instance requiring
-both extensions, further pattern syntax, missing symbol comparison or
-exhausted fuel can make the reader decline. Failure does not refute a
-declaration. Selection is frozen here. For backend re-lookup, see
+table. The reader tries each before using the [combined lexical
+reader][combined] for methods mixing calls, literals, patterns, inlines,
+records or other supported forms. `Factory.aligned` identifies the
+combined reader's class inventory with the one used for the original
+header and method slots. Hook proposals must reconstruct the saved term.
+
+For the combined case, `Language.Basis` requires the prepared carriers
+and realization of the source operations in the **preceding** model at
+all type assignments. `Language.runtime` proves this condition for the
+designated interpretation using `Combined.Under.realizes`. No equation
+for the new factory is part of that premise. Unsupported syntax, missing
+symbol comparison or exhausted fuel can still cause a decline. Failure
+does not refute a declaration. Selection is frozen here. For backend re-lookup, see
 [checking the original scoped calls][reselection] and [semantic
 coherence when the choice changes][coherence].
 
@@ -120,6 +143,40 @@ def withSpecifications {t} (p : Standard.Prepared t) :=
   `ReferenceAt` law. A batch with primitive installations needs its
   own expansion argument.
 
+### Signed values and supplemental policies
+
+Import [Whole.Models][models] and [Whole.Under][under] from the class
+value adapter as well as `Declarations.Admission`. This composition
+uses the same component and hooks throughout.
+
+```lean
+open Classes.Reconstruction.Declarations
+open Reconstruction.Expression.Read.Combined
+open Standard.Denotation.Whole (unionReader)
+
+def withSignedValues {t} (p : Standard.Prepared t) {r : Elaboration.Rules}
+    (i : Elaboration.Component p.rules r p.types)
+    (hooks : Elaboration.Hooks (some r) p.types) (P : Development.InstallPolicy)
+    (fuel := 256) :=
+  Guarded.readerWith p i
+    (unionReader (inputReaderWith p i P (hooks := hooks))
+      (Classes.Reconstruction.Whole.withSignatures P
+        (Classes.Reconstruction.Whole.Under.install p i fuel (hooks := hooks)) fuel)
+      (fun _ h k _ => (not_signed h k).elim))
+    fuel (hooks := hooks)
+```
+
+`not_signed` proves disjoint authorization from the original declaration
+forms. `signed_no_batches` proves absence of new primitives when every
+installation is a class, an instance, a constrained reservation or a
+qualified definition. Each admitted preceding model then extends uniquely
+under any installation policy. More generally, `runtime_target` takes a
+schedule justified under the pinned policy and a model-expansive equation
+compiler. It gives one target model satisfying the history and installation
+meanings, with source agreement at every recovered class or instance,
+even if the history includes primitive batches. This last theorem fixes
+the initial model to the designated interpretation.
+
 ## Replay and limits
 
 The [two-file example][examples] permutes and hides fields, supplies a local
@@ -139,6 +196,20 @@ arbitrary admitted preceding models. These results concern the
 institutional equation compilers. They make no assertion about an
 external prover or printer.
 
+The [supplemental client][supplemental] links two source files with two
+copies of the same policy. The kernel checks all ten HOL4 or nine
+Isabelle jobs with the active component. The second copy declines every
+job in this example. It cannot authorize the default instance at any
+fuel. The default's Boolean match calls a method via a prerequisite.
+The HOL-only inline changes this call while the direct Boolean instance
+call stays true. In each selected link one internal target model agrees
+with the original method and gives the following assertion results.
+
+| Selection | `Client.direct` | `Client.yes` | `Client.no` |
+| --- | --- | --- | --- |
+| HOL4 | true | false | false |
+| Isabelle | true | true | false |
+
 The [pinned fixture][pinned] reuses the full [classes3.lem][upstream] and
 the reduced numeral imports in [TargetValues][target]. The kernel checks
 its class and instance jobs with scalar, class, pattern and inactive-signature
@@ -148,7 +219,7 @@ symbol comparisons is obstructed by transport between type models.
 
 ```sh
 root=Silmaril.Logic.Lem.Classes.Reconstruction.Declarations
-make check CHECK_TARGETS="+$root.Tests +$root.AdmissionTests"
+make check CHECK_TARGETS="+$root.Tests +$root.AdmissionTests +$root.SupplementalTests"
 for f in Silmaril/{Logic,Proofs/Logic}/Lem/Classes/Reconstruction/Declarations/*.lean; do
   m=${f%.lean}
   lake env leanchecker "${m//\//.}" || exit 1
@@ -178,6 +249,10 @@ lean -DwarningAsError=true --run tests/lem/classes/Declarations.lean "$LEM/libra
 ```
 
 [standard]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Standard.lean
+[combined]: ../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Thms.lean
+[models]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Models.lean
+[under]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Under.lean
+[supplemental]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/SupplementalTests.lean
 [admission]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Admission.lean
 [admissiontests]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/AdmissionTests.lean
 [joint]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
