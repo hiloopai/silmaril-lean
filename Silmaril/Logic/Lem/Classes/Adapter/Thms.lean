@@ -166,6 +166,22 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
 
+/-- A single arm and its pattern lambda make the same qualified scheme
+proposal. Installation still checks the original body via `Mixed.value`. -/
+theorem proposeWith_function (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag)))
+    (fuel : Nat) (s : Surface.Span) (p : Surface.Pattern) (body : Surface.Expr) :
+    proposeWith w ctx ns atom fuel ⟨s, .cases none [(p, body)]⟩ =
+      proposeWith w ctx ns atom fuel ⟨s, .lambda [p] body⟩ := rfl
+
+/-- When the ordinary resolver stops at an operand, cons hints retain
+the constraints of the actual operator in this scope. -/
+theorem hintsIn_cons {ps ls : List String} (Γ : Fin ls.length → Inference.Pattern ps.length)
+    (fuel start : Nat) (s : Surface.Span) (x xs : Surface.Expr)
+    (miss : Elaboration.resolveExpr (hintWorld w ctx) ns (fuel+1) ls ⟨s, .cons x xs⟩ = none) :
+    hintsIn w ctx ns ps ls Γ (fuel+1) start ⟨s, .cons x xs⟩ =
+      hintsIn w ctx ns ps ls Γ fuel start ⟨s, Elaboration.operatorApp x ⟨x.span, "::"⟩ xs⟩ := by
+  rw [hintsIn, miss]
+
 open Inference in
 /-- A rigid application proposal is satisfiable. Every solution of the
 joint equations, under every interpretation of remaining variables,

@@ -153,6 +153,20 @@ def matrixHint (w : World) (ns : Namespace) (ls : List String) :
     let go := matrixHint w ns ls k
     match e.val with
     | .lit (.num ..) => some (.global (s := ⟨1, .param 0⟩) ([], none))
+    | .typed x ty => do
+      let a ← (lowerTypeIn ns [] (k+1) ty).toOption
+      -- Constrain the operand as well as the result. Keep any dictionary
+      -- requirements in the operand, including beneath this ascription.
+      return .app (.global (s := ⟨0, .arr a.val a.val⟩) ([], none)) (← go x)
+    | .tuple (x :: y :: xs) => do
+      let parts ← (x :: y :: xs).mapM go
+      let last ← parts.getLast?
+      return parts.dropLast.foldr (fun u v =>
+        .app (.app (.global ((w.claimSignatures ns).data _ .pair)) u) v) last
+    | .lambda (p :: ps) body => do
+      let (x, none) ← simple p | none
+      guard (distinct (p :: ps) ∧ ns.constructorAt [x.val] = none)
+      return .lam (← matrixHint w ns (x.val :: ls) k (curry ps body))
     | .set xs => do
       guard (ns.typeAt ["set"] == some Sugar.Sets.head)
       return setHint (← xs.mapM go)

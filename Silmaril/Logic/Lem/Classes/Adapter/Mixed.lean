@@ -273,7 +273,7 @@ theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified := do
-  let (ps, body) := match rhs.val with
+  let (ps, body) := match (proposalHead rhs).val with
     | .lambda args b => (args, b)
     | _ => ([], rhs)
   let groups ← ps.mapM formalGroup

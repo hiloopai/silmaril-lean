@@ -572,9 +572,14 @@ def armCarrier (w : World) (ns : Namespace) (ps : List String) :
       guard (armNames w ns ls p).isEmpty
       armCarrier w ns ps fuel ls ctx rhs
     | .lambda (p :: qs) rhs => do
-      let (x, some ty) ← simple p | none
+      let (x, ann) ← simple p
+      -- Recover only a determined carrier. The grouping reader below
+      -- must independently justify every domain and the original result.
+      let some ty := ann | inferredMono ctx (← matrixHint w ns ls (fuel+1) e)
       let a ← (lowerTypeIn ns ps fuel ty).toOption
-      let b ← armCarrier w ns ps fuel (x.val :: ls) (ctx.push a.val) (curry qs rhs)
+      let body := curry qs rhs
+      let b ← armCarrier w ns ps fuel (x.val :: ls) (ctx.push a.val) body <|> do
+        inferredMono (ctx.push a.val) (← matrixHint w ns (x.val :: ls) fuel body)
       return .arr a.val b
     | _ => none
 

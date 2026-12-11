@@ -74,6 +74,15 @@ theorem constrainMixed_letIn {obs : @Observations w.types}
       constrainMixed R ns fuel l ⟨span, .cases (some binding.2) [(binding.1, body)]⟩ t := by
   cases fuel <;> rfl
 
+/-- A local function constrains its first parameter in a fresh arm scope.
+The curried tail sees that arm's bindings and the inherited outer scope. -/
+theorem constrainMixed_lambda {obs : @Observations w.types}
+    (R : @Resolver w.types obs _ w.runtime n) (fuel : Nat) (l : Bindings n)
+    (s : Surface.Span) (p : Surface.Pattern) (ps : List Surface.Pattern) (body : Surface.Expr) (t : TypeExpr n) :
+    constrainMixed R ns fuel l ⟨s, .lambda (p :: ps) body⟩ t =
+      constrainMixed R ns fuel l ⟨s, .cases none [(p, curry ps body)]⟩ t := by
+  cases fuel <;> rfl
+
 /-- At the same source arity, the tuple equation constrains each
 component in order, for every interpretation of the type variables.
 Different arities still require the separate source grouping check. -/
