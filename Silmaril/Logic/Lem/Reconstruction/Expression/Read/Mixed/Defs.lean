@@ -109,14 +109,13 @@ def standardWith {target : Surface.Target} (p : Standard.Prepared target)
     (inc : Component p.rules r p.types) (site : WorldAt r p.types) : InputsAt site p.types :=
   let hr := site.rules_eq
   let hd := site.types_eq
-  let v := cast (congrArg (Component (Numeric.Adapter.rules target p.types) r) p.vectors.symm)
-    (p.numericPart.trans inc)
+  let v := Numeric.Adapter.operationsAt p.vectors (p.numericPart.trans inc) hr hd
   let lib := p.patternImports inc site.world hr hd
   let eq : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns target p.types).target := rfl
   let casesPart := p.casePart (p.syntaxPart (p.expressionPart.trans inc))
   have casesRule : (Pattern.Linker.rulesWith p.patterns r.target p.types).Included r := by
     rw [← inc.rules.1]; exact ((Component.right eq).trans casesPart).rules
-  ⟨Numeric.Adapter.operations v hr (hd.trans p.vectors.symm), p.patterns, lib.1, lib.2,
+  ⟨v, p.patterns, lib.1, lib.2,
     casesRule, p.adapter r inc⟩
 
 abbrev standardAt {target : Surface.Target} (p : Standard.Prepared target) (site : WorldAt p.rules p.types) :=

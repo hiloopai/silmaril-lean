@@ -144,7 +144,7 @@ def Prepared.collections (p : Prepared t) : Library.Collections.Supply p.types :
 
 def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=
-  atCarriers (Numeric.Adapter.adapter t p.types) p.vectors
+  ⟨Numeric.Adapter.adapterUsing p.vectors, Numeric.Adapter.adapterUsing_eq p.vectors⟩
 
 /-- Require dictionary translation for every free overloaded reference,
 even in clients of the ordinary expression adapter on its own. -/

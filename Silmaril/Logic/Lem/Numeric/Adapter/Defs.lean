@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Numeric.Vector.Symbols
 public import Silmaril.Logic.Lem.Numeric.Adapter.Call
 public import Silmaril.Logic.Lem.Numeric.Adapter.Declaration
 public import Silmaril.Logic.Lem.Elaboration.File.Defs
+public import Silmaril.Logic.Lem.Elaboration.World.Carriers
 
 /-! # The numeric component of the standard Lem file linker -/
 
@@ -32,6 +33,21 @@ def operations (i : Component (rules target T) r (Vector.types T))
   types := hd
   vec := includeThrough (i.includes hr hd) (Basis.onSelf (Vector.model T))
   permits := i.rules.2.2.2 w.frame
+
+/-- Preserve reducible symbol projections when the prepared carriers
+agree with the vector model only by an extensional equality. -/
+def operationsAt {D : TypeModel} (h : Vector.types T = D) (i : Component (rules target T) r D)
+    (hr : w.rules = some r) (hd : w.types = D) : Operations T w r where
+  policy := hr
+  types := hd.trans h.symm
+  vec := Basis.includeAt (Vector.model T) h hd (i.includes hr hd)
+  permits := i.rules.2.2.2 w.frame
+
+theorem operationsAt_eq {D : TypeModel} (h : Vector.types T = D) (i : Component (rules target T) r D)
+    (hr : w.rules = some r) (hd : w.types = D) :
+    operationsAt h i hr hd =
+      operations (cast (congrArg (Component (rules target T) r) h.symm) i) hr (hd.trans h.symm) := by
+  cases h; rfl
 
 theorem calls (inc : (rules target T).Included r) (hr : w.rules = some r) : Calls w r :=
   ⟨hr, inc.2.1 w.frame⟩
@@ -127,17 +143,25 @@ def install (i : Component (rules target T) r (Vector.types T))
         some (.ok ⟨w, .id w, r, hr, i.rules.2.2.1 _ _ _ _ _ (.spec (eq ▸ effect))⟩)
       else some (reject d.span "incorrect numeric publication")
 
-def adapter (target : Surface.Target) (T : TypeModel) :
-    Elaboration.Adapter (rules target T) (Vector.types T) := fun _ i => {
+def adapterUsing {D : TypeModel} (h : Vector.types T = D) :
+    Elaboration.Adapter (rules target T) D := fun _ i => {
   plan := plan
   propose w _ _ := proposePattern w.frame
-  install _ hr hd s d p _ := install i hr hd s d p
+  install _ hr hd s d p _ :=
+    install {i with primitives := h.symm ▸ i.primitives} hr (hd.trans h.symm) s d p
   expressionKeys _ hr hd ns ps go ls Γ δ e hint :=
-    (operations i hr hd).hookKeys ns ps go ls Γ δ e hint <|>
+    (operationsAt h i hr hd).hookKeys ns ps go ls Γ δ e hint <|>
     (calls i.rules hr).hookKeys ns ps go ls Γ δ e hint
   expression _ hr hd ns ps go ls Γ e hint :=
-    (operations i hr hd).hookKeys ns ps go ls Γ (.empty Γ) e hint <|>
+    (operationsAt h i hr hd).hookKeys ns ps go ls Γ (.empty Γ) e hint <|>
     (calls i.rules hr).hook ns ps go ls Γ e hint }
+
+def adapter (target : Surface.Target) (T : TypeModel) :
+    Elaboration.Adapter (rules target T) (Vector.types T) := adapterUsing rfl
+
+theorem adapterUsing_eq {D : TypeModel} (h : Vector.types T = D) :
+    adapterUsing h = cast (congrArg (Elaboration.Adapter (rules target T)) h) (adapter target T) := by
+  cases h; rfl
 
 /-- Use the same hooks on an enclosing datatype model that retains the two
 initial interpretations. See `Vector.types_eq`. -/
