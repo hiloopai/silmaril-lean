@@ -507,14 +507,36 @@ needs `MapKeyType` on the key and `Eq` on the optional value's payload.
   checked term. A method can still ignore a dictionary it receives.
   `Obligation` retains the original scope under subsequent installations.
 
-The additional comparison rule covers ordinary type parameters in
-homogeneous overloaded comparisons, optionally under an unrestricted
-leading universal. It declines uncertain product grouping, hidden
-arguments and exhausted instance search. Generalization by this rule
-is unavailable to assertions. Solving a claim's constraints gives
-neither its truth nor a class law. Run the signed, inferred, override,
-shadowing and malformed-prefix regressions with
-`lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.ClaimTests`.
+In [Relation.rel_comp_3](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L160-L168)
+two comparisons share the binder `r`. If `r` relates α to β, the
+first result relates α to γ and the second relates δ to β. Solving
+the whole Boolean matrix at once keeps γ and δ independent.
+`Elaboration.inferComparisons` records the resolved signature view,
+a typing and a `ComparisonTree`. Each leaf has a qualified operator
+and two operands of the same type. Surrounding operators are
+monomorphic and take Boolean arguments.
+
+- `comparisons_iff` characterizes typing of the tree by independent
+  typings of its operands in the same context. `comparisons_determine`
+  says that substitutions agreeing on the binder domains and every
+  comparison carrier agree on all generalized arguments.
+- `ComparisonTree.sites` retains the operator keys and types in order.
+  `comparisonsHook` matches the original scope, position and resolved
+  operator. The composed checker elaborates the original applications,
+  including the connective. It can still refuse them.
+- In [Relation.rel_apply_empty](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L281-L290)
+  the comparison with `{}` exposes the result element type. The source
+  binder only determines the input element type. `comparisonSet_iff`
+  and `setHint_iff` account for the visible nominal set constructor,
+  each element and its dictionary requirements in order.
+
+These rules admit an unrestricted leading universal. They decline
+uncertain product grouping, hidden arguments and exhausted instance
+search. Assertions cannot use them to generalize. Solving the
+constraints gives neither the truth of an obligation nor a class law.
+Run `lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.ClaimTests`
+for the source regressions. The relation fixture checks both argument
+vectors in Core and evaluates a deliberately different connective.
 
 Two more forms arise in the pinned library.
 

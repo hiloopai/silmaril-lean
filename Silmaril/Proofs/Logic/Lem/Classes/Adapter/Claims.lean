@@ -67,21 +67,53 @@ theorem checked_inputs (fuel : Nat) (w : Elaboration.World) (hook : Elaboration.
     · simp [valid, Elaboration.reject] at h
 
 open Elaboration (claimSymbols Comparison)
+theorem comparisons_iff {d} {m : Linked claimSymbols n d} {b} (t : Elaboration.ComparisonTree m b)
+    (Γ : Ctx n d) (c : Ty n) :
+    HasType claimSymbols Γ m c ↔ c = b ∧ t.Operands Γ := by
+  induction t generalizing c with
+  | test a _ ty _ =>
+    constructor
+    · intro h
+      cases h with
+      | app hf hy =>
+        cases hf with
+        | app hr hx =>
+          obtain ⟨ex, rest⟩ := Ty.arr.inj ((hr.unique (.global _)).trans ty)
+          obtain ⟨ey, ret⟩ := Ty.arr.inj rest
+          exact ⟨ret, ex ▸ hx, ey ▸ hy⟩
+    · rintro ⟨rfl, hx, hy⟩
+      exact .app (.app (ty ▸ .global _) hx) hy
+  | op _ ty =>
+    constructor
+    · exact fun h => ⟨(h.unique (.global _)).trans ty, trivial⟩
+    · rintro ⟨rfl, _⟩
+      exact ty ▸ .global _
+  | apply f x hf hx =>
+    constructor
+    · intro h
+      cases h with
+      | app fn arg =>
+        obtain ⟨eq, ht⟩ := (hf _).mp fn
+        exact ⟨(Ty.arr.inj eq).2, ht, ((hx _).mp arg).2⟩
+    · rintro ⟨rfl, left, right⟩
+      exact .app ((hf _).mpr ⟨rfl, left⟩) ((hx _).mpr ⟨rfl, right⟩)
+
+theorem sameCarriers {k} (as : List (Ty k)) (σ τ : Fin k → Ty n)
+    (same : ∀ a ∈ as, a.subst σ = a.subst τ) :
+    (as.foldr Ty.arr .bool).subst σ = (as.foldr Ty.arr .bool).subst τ := by
+  induction as with
+  | nil => rfl
+  | cons a as ih =>
+    obtain ⟨head, tail⟩ := List.forall_mem_cons.mp same
+    simpa only [List.foldr_cons, Ty.subst] using congr (congrArg Ty.arr head) (ih tail)
+
 theorem operands {w ns ls e} (c : Comparison w ns ls e) :
     ∃ r x y, c.matrix = .app (.app (.global r) x) y ∧ r.sym.2.isSome ∧
       r.type = c.carrier.arr (c.carrier.arr .bool) ∧
       HasType claimSymbols c.domains.ctx x c.carrier ∧ HasType claimSymbols c.domains.ctx y c.carrier := by
   obtain ⟨r, x, y, eq, op, ty⟩ := c.operator
-  refine ⟨r, x, y, eq, op, ty, ?_⟩
-  have ht := c.typed
-  rw [eq] at ht
-  cases ht with
-  | app hf hy =>
-    cases hf with
-    | app hr hx =>
-      have same := (hr.unique (.global r)).trans ty
-      obtain ⟨ex, ey, _⟩ := (by simpa only [Ty.arr.injEq] using same)
-      exact ⟨ex ▸ hx, ey ▸ hy⟩
+  let t := Elaboration.ComparisonTree.test (x := x) (y := y) c.carrier op ty c.clear
+  exact ⟨r, x, y, eq, op, ty, ((comparisons_iff t _ _).mp (eq ▸ c.typed)).2⟩
 
 theorem offered {f info k s} {p : Σ a, Elaboration.ClaimInputs a} (h : claimOffer f info k s = some p)
     {σ : Fin p.1.arity → Ty n} {xs} (ok : p.2 σ = some xs) :
@@ -104,6 +136,43 @@ theorem uniqueLeaves {rs : List (Entry F)} {q : Qualified} {σ : Fin q.plain.ari
 
 open Elaboration (setHint inputProposals)
 variable {d : Nat}
+
+open Elaboration (ComparisonSource Resolved)
+
+private theorem noSet {w ns ls xs u} (h : Resolved w ns ls (.set xs) u) : False := by cases h
+
+theorem comparisonSet_iff {w ns ls} (xs : List Surface.Expr) (u : Inference.Expr claimSymbols ls.length) :
+    ComparisonSource w ns ls (.set xs) u ↔ ns.typeAt ["set"] = some Sugar.Sets.head ∧
+      ∃ ts : List (Surface.Expr × Inference.Expr claimSymbols ls.length), ts.map Prod.fst = xs ∧
+        (∀ p ∈ ts, ComparisonSource w ns ls p.1.val p.2) ∧ setHint (ts.map Prod.snd) = u := by
+  induction xs generalizing u with
+  | nil =>
+    constructor
+    · intro h
+      cases h with
+      | ordinary h => exact (noSet h).elim
+      | empty h => exact ⟨h, [], rfl, by simp, rfl⟩
+    · rintro ⟨h, ts, he, _, rfl⟩
+      cases ts with
+      | nil => exact .empty h
+      | cons => cases he
+  | cons x xs ih =>
+    constructor
+    · intro h
+      cases h with
+      | ordinary h => exact (noSet h).elim
+      | @insert _ _ a as ha has =>
+        obtain ⟨head, ts, he, ht, hu⟩ := (ih _).mp has
+        exact ⟨head, (x,a) :: ts, by simp [he], List.forall_mem_cons.mpr ⟨ha, ht⟩,
+          by simp only [List.map_cons, setHint, hu]⟩
+    · rintro ⟨h, ts, he, ht, rfl⟩
+      cases ts with
+      | nil => cases he
+      | cons p ts =>
+        obtain ⟨hx, hes⟩ := List.cons.inj he
+        subst x
+        obtain ⟨hx, ht⟩ := List.forall_mem_cons.mp ht
+        exact .insert hx ((ih _).mpr ⟨h, ts, hes, ht, rfl⟩)
 
 private theorem set_inj {a b : Ty n} (e : Sugar.Sets.ty a = Sugar.Sets.ty b) : a = b :=
   congrFun (eq_of_heq (Ty.named.inj e).2.2) 0

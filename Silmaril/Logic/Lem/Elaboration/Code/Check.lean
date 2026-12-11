@@ -203,6 +203,50 @@ def comparisonBody (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
       return ⟨.app fn.term arg.term, .app fn.lowers arg.lowers⟩
     | e => reject e.span "expected a binary comparison"
 
+/-- Associate each comparison with its own position and canonical
+operator. Only Boolean applications and transparent grouping intervene. -/
+def ComparisonTree.sites {n d} (fuel : Nat) {m : Core.Linked claimSymbols n d} {b}
+    (t : ComparisonTree m b) (e : Surface.Expr) :
+    Option {xs : List (Surface.Span × Key × Core.Ty n) // xs.map Prod.snd = t.tests} :=
+  match fuel with
+  | 0 => none
+  | k+1 =>
+    match t with
+    | .test (r := r) a .. => some ⟨[(e.span, r.sym.1, a)], rfl⟩
+    | .op .. => some ⟨[], rfl⟩
+    | .apply f x =>
+      match e.val with
+      | .paren u | .block u => sites k (.apply f x) u
+      | .binop l sym r => sites k (.apply f x) ⟨e.span, operatorApp l sym r⟩
+      | .app u v => do
+        let left ← sites k f u
+        let right ← sites k x v
+        return ⟨left.val ++ right.val, by rw [List.map_append, left.property, right.property, tests]⟩
+      | _ => none
+termination_by structural fuel
+
+/-- An expanded infix application can share a span with its left child.
+Check the resolved operator and scope before forwarding a type hint.
+The original policy retains priority, including explicit refusals. -/
+def comparisonsHook (w : World) (hook : GroupExpressionHook w) (fuel : Nat) (ps locals : List String)
+    (sites : List (Surface.Span × Key × Core.Ty ps.length)) : GroupExpressionHook w :=
+  fun ns qs go ls Γ δ e hint group =>
+    let original := fun _ : Unit => hook ns qs go ls Γ δ e hint group
+    if same : ps = qs ∧ ls = locals then
+      match sites.filter (fun site => site.1 == e.span) with
+      | [] => original ()
+      | [(_, k, a)] =>
+        let atSite := do
+          let u ← resolveComparison w ns ls fuel e
+          let .app (.app (.global r) _) _ := u.val | none
+          guard (r.1 == k && r.2.isSome)
+        if atSite.isSome then some do
+          let t ← comparisonBody w hook ns qs ls Γ (same.1 ▸ a) fuel e
+          return ⟨.bool, t⟩
+        else original ()
+      | _ => some (reject e.span "overlapping comparison sites")
+    else original ()
+
 /-- Follow the right argument through applications and transparent grouping.
 Match the resolved key again when passing a hint to the original checker. -/
 def operandSpan : Surface.ExprNode → Surface.Span → Option Surface.Span
@@ -233,7 +277,7 @@ def predicateHook (w : World) (hook : GroupExpressionHook w) (ps : List String)
 def comparisonClaim? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
     (e : Surface.Expr) : Option (Check (ClaimBody w ns e.val)) :=
   let check := fun ls (body : Surface.Expr) (scope : MatrixScope ns e.val ls body.val) => do
-    let some c := inferComparison w ns fuel ls body | do
+    let some c := inferComparisons w ns fuel ls body | do
       let span ← operandSpan body.val body.span
       let c ← inferQualifiedPredicate w ns fuel ls body
       some do
@@ -247,9 +291,11 @@ def comparisonClaim? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns
     some do
       let ⟨extra, h⟩ ← requireInputs body.span ((inputProposals c.matrix).map List.eraseDups)
       if ok : validInputs extra ls then
-        let t ← comparisonBody w hook ns c.domains.params (inputNames extra ls)
-          (inputCtx c.domains.ctx extra) c.carrier fuel body
-        return ClaimBody.schema _ _ body.val (.comparison c scope h ok) t
+        let some sites := c.tree.sites fuel body | reject body.span "unsupported comparison context"
+        let forward := comparisonsHook w hook fuel c.domains.params (inputNames extra ls) sites.val
+        let t ← requireType body.span .bool (← synthUsing w forward ns c.domains.params fuel
+          (inputNames extra ls) (inputCtx c.domains.ctx extra) body (some .bool))
+        return ClaimBody.schema _ _ body.val (.comparisons c scope h ok) t
       else reject body.span "invalid comparison dictionary inputs"
   match head : leadingUniversal e.val with
   | none => check [] e .closed
