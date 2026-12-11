@@ -45,6 +45,16 @@ private theorem collections (h : Sugar.Sets.Realizes D) (Q : Sugar.Adapter.Profi
 private theorem lists : Governed P (Library.Lists.rules target) (.value (.plain ts b)) :=
   ⟨fun h => (nomatch h.2.1), fun h => h.elim⟩
 
+private theorem fieldExpr (a : Datatype.Adapter.Prepared) (he : Encloses e) :
+    GovernedExpr P (Directives.Linker.Field.rules a target) e :=
+  let h := GovernedExpr.directives (P := P) (target := target) he
+  ⟨h.direct, h.children⟩
+
+private theorem fieldDecl (a : Datatype.Adapter.Prepared) (hn : bindingRhs b = none) :
+    Governed P (Directives.Linker.Field.rules a target) (.value (.plain ts b)) :=
+  let h := Governed.directives (P := P) (target := target) (ts := ts) hn
+  ⟨h.direct, fun step => step.elim h.children fun bad => nomatch bad⟩
+
 public theorem standardExpr (p : Standard.Prepared target) (he : Encloses e) :
     GovernedExpr p.patterns p.rules e := by
   unfold Standard.Prepared.rules
@@ -60,7 +70,7 @@ public theorem standardExpr (p : Standard.Prepared target) (he : Encloses e) :
     | exact .classes he
     | exact .datatype p.groups he
     | exact .library _ he
-    | exact .directives he
+    | exact fieldExpr p.groups he
     | exact .ordering he
     | exact boolean he
     | exact combinators he
@@ -83,7 +93,7 @@ public theorem standardDecl (p : Standard.Prepared target) (hn : bindingRhs b = 
     | exact .classes hn
     | exact .datatype p.groups
     | exact .library _ hn
-    | exact .directives hn
+    | exact fieldDecl p.groups hn
     | exact .ordering
     | exact recursion
     | exact relations

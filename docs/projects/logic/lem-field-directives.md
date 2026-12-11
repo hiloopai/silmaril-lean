@@ -24,6 +24,8 @@ where present. It doesn't export the other members of that module.
 The example exercises construction, projection and update through
 `import`, `open import` and a qualified alias across a continuation.
 A display-only spelling cannot be used in any of these expressions.
+[Output.ofBuild][output] recovers each display name from the saved
+scope and keeps field and function subjects distinct across files.
 
 ## A representation is external
 
@@ -91,6 +93,7 @@ diagnostics. It does not submit generated code to either prover.
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [sites]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Sites.lean
 [defs]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Defs.lean
+[output]: ../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean
 [hooks]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Hooks.lean
 [thms]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Tests.lean
