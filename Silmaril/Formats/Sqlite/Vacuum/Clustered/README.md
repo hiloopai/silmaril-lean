@@ -10,8 +10,7 @@ cannot establish connection, journal or locking state.
 The [clustered binder](../../Schema/Clustered/README.md) checks one sole
 canonical STRICT table with declared columns (a INTEGER, v INT, b INT)
 and PRIMARY KEY (b, a), WITHOUT ROWID. Identifiers can vary. Replay
-requires signed catalog key 1, roots 2 → 3, equal page sizes and zero
-reserve. Secondary and automatic index entries are outside the profile.
+requires equal page sizes, zero reserve and output root 3 with key 1. Secondary and automatic index entries are outside the profile.
 
 | Replay | Generation | Page size | Height |
 | --- | --- | --- | --- |
@@ -19,8 +18,16 @@ reserve. Secondary and automatic index entries are outside the profile.
 | `replayWith .validated` | `prepareWith .validated` | 512 | Independently checked |
 | `replaySized .source` | `prepareSized .source` | From source | Independently checked |
 
-The source-size option always uses the complete traversal rule.
-Neither API takes a requested output page size.
+These entry points still require source root 2 and signed catalog key 1.
+To derive the source root from the bound catalog, use
+`replayCatalog policy .source` and `prepareCatalog policy .source`.
+The two opt-in policies require complete traversal evidence and keep
+the legal source page size. Neither takes a requested output size.
+
+| Policy | Source → output catalog rowid | Original transition |
+| --- | --- | --- |
+| `.keep` | 1 → 1 | Required |
+| `.twoToOne` | 2 → 1 | Provably false |
 
 ## Which bounds come from the transition?
 
@@ -34,18 +41,44 @@ original wrappers.
 
 [Supported.observation](../Admission.lean) retains signed catalog keys
 and omits physical root numbers. The transition requires the same key.
-Key 1 and source root 2 are explicit profile bounds. The decoder
-binds each catalog root to its own image and the writer copies the
-key when remapping the root. A sole object need not have key 1 or
-source root 2.
+The decoder binds each catalog root to its own image. Verified.rootOwned
+derives an in-bounds, unreserved tree claim at that signed root.
+Verified.owned gives exclusive ownership. Replay.declarations identifies
+both complete catalog records with the same owner, kind and SQL at
+their respective roots. Replay.catalogKeys gives the two signed keys.
 
-Replay.catalogRoots relates the signed roots to the bound assemblies.
+Replay.catalogRoots retains the fixed-root result for the original wrappers.
 For one rooted object, the allocator takes ordinal 2. The first map
 occupies page 2 and the lock page lies beyond page 3 for any legal
 size. Replay.allocation proves agreement of the assigned page and
 planned largest root with the output root. Replay.rootEntry derives
 the actual largest root and root entry with parent 0 from the output
 catalog, tree claims and checked map.
+
+## When the catalog rowid changes
+
+The [SQLite 3.54.1 amalgamation](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c)
+explains the singleton case. `sqlite3RunVacuum` attaches an initially
+empty database and executes the rooted table's SQL there (lines
+162389–162486). There is only one eligible declaration. Its table name
+is outside the reserved `sqlite_` namespace. `sqlite3StartTable` reserves
+a schema slot with `OP_NewRowid` (128182–128222). On an empty catalog
+that opcode chooses 1 (102059–102066). `sqlite3EndTable` fills the same
+slot by rowid (129760–129775). No source catalog key is copied. This
+argument assumes the pinned build, a fresh catalog, unchanged DDL and
+successful ordinary execution. It needs no ordering assumption about
+multiple declarations. It is not a proof of the SQLite C code.
+
+`sqlite_schema.rowid` is observable even though the user table is
+WITHOUT ROWID. For `.keep`, Replay.keep establishes the original
+InPlace.Transition. For `.twoToOne`, CatalogRule.plan changes only the
+sole catalog key in the writer input and comparison view. The
+immutable source, raw payload, header and binding stay intact.
+Replay.rewritten gives exact observation equality after this single
+substitution. Replay.changed proves inequality of the real observations
+and failure of the original transition. The original geometry and
+header checks still apply because the plan uses the source image.
+Neither policy renumbers user keys or accepts another source key.
 
 ## Evidence on each image
 
@@ -98,7 +131,7 @@ relative to the assembled page evidence and shared byte readers.
 
 ## Preservation
 
-Replay requires the existing [InPlace.Transition](../InPlace/Defs.lean)
+Replay on the selected plan requires [InPlace.Transition](../InPlace/Defs.lean)
 and [geometry check](../Rebuild.lean). These preserve observation
 metadata, page size and reserve, advance the cookie and counter modulo
 2³², require the new version-valid-for counter and empty the freelist.
@@ -107,7 +140,7 @@ The bound names, entire ordered Wire entry list and reconstructed
 declared rows must also match. Interior records may move to leaves
 and vice versa. Replay.rows relates every output entry to the original
 declared row at that position. Replay.lookup preserves signed tuple
-lookups. reject_records_sized rules out even an independently clean change
+lookups. reject_records_catalog rules out even an independently clean change
 to the record stream. These results depend on the shared readers and
 decoder. They imply no physical layout parity or general SQLite
 behavior.
@@ -177,7 +210,14 @@ pages. Both outputs have 15 pages, zero free pages and 11 interior
 records, down from 12. The original 512-byte wrappers refuse this
 pair. Source-sized replay still refuses a stock resize, a damaged
 root map and a clean interior payload edit. Stock-clean sources
-with reserve 8, key 2 or root 3 also remain outside the profile.
+with reserve 8, key 2 or root 3 still fail the original wrappers.
+
+The 1024-byte catalog tests independently exercise roots 2 → 3 and
+3 → 3 at key 1, and key 2 → 1 at roots 2 → 3. Direct SELECT compares
+`rowid`, `_rowid_`, `oid`, and lookups of keys 1 and 2 on each image.
+A clean target keeping key 2 satisfies the original transition but
+fails the rewrite. A changed owner or interior payload also fails.
+Redirecting the source catalog to an intact leaf fails ownership.
 
 Append `--all-sizes` to the Python command to repeat the 480-row
 comparison at every legal size. The ordinary regression uses 512

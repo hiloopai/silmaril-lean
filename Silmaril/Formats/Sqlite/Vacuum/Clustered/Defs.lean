@@ -100,42 +100,66 @@ def PageSizeRule.size {rule : HeightRule} (pages : PageSizeRule rule) (h : File.
   | .fixed512 _ => 512
   | .source => h.pageSize
 
+/-- New catalog rules require complete traversal evidence. Only twoToOne
+changes the observation, and only for a sole catalog key of 2. -/
+inductive CatalogRule : HeightRule → Type where
+  | fixed {rule : HeightRule} : CatalogRule rule
+  | keep : CatalogRule .validated
+  | twoToOne : CatalogRule .validated
+
+def CatalogRule.root {rule} (catalog : CatalogRule rule) (v : Verified source limits) : Nat :=
+  match catalog with
+  | .fixed => 2
+  | .keep | .twoToOne => v.binding.root.toInt.toNat
+
+def CatalogRule.key {rule} : CatalogRule rule → Int64
+  | .fixed | .keep => 1
+  | .twoToOne => 2
+
+/-- A writer input and comparison view only. The verified source, header,
+raw schema payload, root, primary records and claims remain untouched. -/
+def CatalogRule.plan {rule} (catalog : CatalogRule rule) (v : Verified source limits) : Supported :=
+  let db := v.db
+  { db with objects := match catalog with
+    | .fixed | .keep => db.objects
+    | .twoToOne => db.objects.map fun o => { o with schema := { o.schema with rowid := 1 } } }
+
 def Profile (v : Verified source limits) (mode : WholePlan.Mode) (root : Nat)
-    (rule : HeightRule := .three) (size : Nat := 512) : Prop :=
+    (rule : HeightRule := .three) (size : Nat := 512) (key : Int64 := 1) : Prop :=
   let h := v.snapshot.free.image.header
   WholePlan.modeOf h = mode ∧ h.pageSize = size ∧ h.reserved = 0 ∧
-  v.raw.1 = 1 ∧ v.binding.tree.assembly.root = root ∧
+  v.raw.1 = key ∧ v.binding.tree.assembly.root = root ∧
   rule.accepts v.binding.tree.assembly.tree
 
-instance (v : Verified source limits) (m : WholePlan.Mode) (r : Nat) (rule : HeightRule) (size : Nat) :
-    Decidable (Profile v m r rule size) := by unfold Profile; infer_instance
+instance (v : Verified source limits) (m : WholePlan.Mode) (r : Nat) (rule : HeightRule) (size : Nat)
+    (key : Int64) : Decidable (Profile v m r rule size key) := by unfold Profile; infer_instance
 
 structure Replay (before : Verified source limits) (output : Bytes) (into? : Option String)
-    (rule : HeightRule := .three) (size : Nat := 512) where
+    (rule : HeightRule := .three) (size : Nat := 512) (catalog : CatalogRule rule := .fixed) where
   inPlace : into? = none
   after : Verified output limits
-  old : Profile before .off 2 rule size
+  old : Profile before .off (catalog.root before) rule size catalog.key
   fresh : Profile after .incremental 3 rule size
   geometry : Options.geometry {} before.db.image.header = .ok (size, 0)
-  transition : InPlace.Transition before.db after.db
+  transition : InPlace.Transition (catalog.plan before) after.db
   names : after.binding.names = before.binding.names
   records : after.binding.tree.assembly.entries = before.binding.tree.assembly.entries
   declared : after.rows = before.rows
 
 /-- Fixed NONE → INCREMENTAL request without resize. The caller supplies
 the actual INTO intent and the immutable post-PRAGMA preimage. -/
-def replaySized {rule : HeightRule} (pages : PageSizeRule rule) (before : Verified source limits)
-    (output : Bytes) (into? : Option String) :
-    Except Failure (Replay before output into? rule (pages.size before.db.image.header)) := do
+def replayCatalog {rule : HeightRule} (catalog : CatalogRule rule) (pages : PageSizeRule rule)
+    (before : Verified source limits) (output : Bytes) (into? : Option String) :
+    Except Failure (Replay before output into? rule (pages.size before.db.image.header) catalog) := do
   let size := pages.size before.db.image.header
   if hi : into? = none then
     match hg : Options.geometry {} before.db.image.header with
     | .error e => throw (.header e)
     | .ok geometry =>
-      if hs : Profile before .off 2 rule size ∧ geometry = (size, 0) then
+      if hs : Profile before .off (catalog.root before) rule size catalog.key ∧ geometry = (size, 0) then
         let after ← verify output limits
         if ht : Profile after .incremental 3 rule size then
-          if h : InPlace.Transition before.db after.db ∧
+          if h : InPlace.Transition (catalog.plan before) after.db ∧
               after.binding.names = before.binding.names ∧
               after.binding.tree.assembly.entries = before.binding.tree.assembly.entries ∧
               after.rows = before.rows then
@@ -144,6 +168,12 @@ def replaySized {rule : HeightRule} (pages : PageSizeRule rule) (before : Verifi
         else throw .profile
       else throw .profile
   else throw .into
+
+/-- Original key 1 and source root 2. -/
+def replaySized {rule : HeightRule} (pages : PageSizeRule rule) (before : Verified source limits)
+    (output : Bytes) (into? : Option String) :
+    Except Failure (Replay before output into? rule (pages.size before.db.image.header)) :=
+  replayCatalog .fixed pages before output into?
 
 /-- Original 512-byte entry point for either height rule. -/
 def replayWith (rule : HeightRule) (before : Verified source limits) (output : Bytes)

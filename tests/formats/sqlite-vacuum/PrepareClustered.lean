@@ -51,4 +51,19 @@ public def main (args : List String) : IO Unit := do
     let src : Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
     let .error (.input .profile) := prepareSized .source src limits none
       | throw (IO.userError name)
+  for name in ["1024", "altroot", "altkey"] do
+    let src : Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
+    let policy := if name == "altkey" then CatalogRule.twoToOne else CatalogRule.keep
+    let result ← IO.ofExcept ((prepareCatalog policy .source src limits none).mapError reprStr)
+    let dest := dir / (name ++ "-native")
+    if name == "1024" then
+      unless result.bytes.data == (← IO.FS.readBinFile dest) do throw (IO.userError "changed allocation")
+    else
+      IO.FS.writeBinFile dest result.bytes.data
+    let other := if name == "altkey" then CatalogRule.keep else CatalogRule.twoToOne
+    let .error (.input .profile) := prepareCatalog other .source src limits none
+      | throw (IO.userError "wrong catalog policy")
+  let broken : Bytes := ⟨← IO.FS.readBinFile (dir / "redirected")⟩
+  let .error (.input (.stopped (.physical (.ownership _)))) := prepareCatalog .keep .source broken limits none
+    | throw (IO.userError "unowned pages after root redirection")
   IO.println "clustered candidate, parent-link and profile controls passed"
