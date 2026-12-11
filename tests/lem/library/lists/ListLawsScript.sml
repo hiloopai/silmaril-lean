@@ -57,4 +57,57 @@ val dest = checked "dest" (prove (
        (REVERSE acc ++ FRONT (x::xs), LAST (x::xs))``,
   Induct >> simp [dest_init_aux_def, listTheory.FRONT_DEF, listTheory.LAST_DEF]));
 
+open listTheory rich_listTheory sortingTheory;
+val _ = numLib.prefer_num();
+
+val map_tr_law = checked "map_tr_law" (prove (
+  ``!xs a f. map_tr a f xs = REVERSE a ++ MAP f xs``,
+  Induct >> simp [map_tr_def]));
+val count_map_law = checked "count_map_law" (prove (
+  ``!xs n f. count_map f xs n = MAP f xs``,
+  Induct >> simp [count_map_def, map_tr_law]));
+
+(* The saved equation requires a well-founded decrease on the third argument. *)
+val split_eq = let
+  val eq = Q.INST [`R` |-> `measure (\(a,n,xs). LENGTH xs)`] splitAtAcc_def
+  fun discharge (t, result) =
+    PROVE_HYP (prove (t, simp [prim_recTheory.measure_thm])) result
+in checked "split_eq" (foldl discharge eq (hyp eq)) end;
+val split_law = checked "split_law" (prove (
+  ``!xs n a. splitAtAcc a n xs = (REVERSE a ++ TAKE n xs, DROP n xs)``,
+  Induct >> Cases_on `n` >> simp [Once split_eq]));
+
+val part = checked "part" (prove (
+  ``!xs p a b. PART p xs a b =
+        (REVERSE (FILTER p xs) ++ a, REVERSE (FILTER (\x. ~p x) xs) ++ b)``,
+  Induct >> rw [PART_DEF] >> simp []));
+val every = checked "every" (prove (
+  ``!xs p a. FOLDL (\r e. p e /\ r) a xs = (EVERY p xs /\ a)``,
+  Induct >> simp [] >> metis_tac []));
+val exists = checked "exists" (prove (
+  ``!xs p a. FOLDL (\r e. p e \/ r) a xs = (EXISTS p xs \/ a)``,
+  Induct >> simp [] >> metis_tac []));
+
+val insert_perm = checked "insert_perm" (prove (
+  ``!xs p x. PERM (INSERT_SORT_INSERT p x xs) (x::xs)``,
+  Induct >> rw [INSERT_SORT_INSERT_def] >>
+  metis_tac [PERM_TRANS, PERM_CONS_IFF, PERM_REFL, PERM_SWAP_AT_FRONT]));
+val fold_perm = checked "fold_perm" (prove (
+  ``!xs acc p. PERM (FOLDL (\l e. INSERT_SORT_INSERT p e l) acc xs) (acc ++ xs)``,
+  Induct >> simp [] >> rpt gen_tac >>
+  irule PERM_TRANS >> qexists_tac `INSERT_SORT_INSERT p h acc ++ xs` >>
+  simp [] >> irule PERM_TRANS >> qexists_tac `(h::acc) ++ xs` >>
+  SIMP_TAC (srw_ss() ++ permLib.PERM_ss) [insert_perm] >> metis_tac [insert_perm, PERM_SYM]));
+val fold_sorted = checked "fold_sorted" (prove (
+  ``!xs p acc. total p /\ SORTED p acc ==> SORTED p (FOLDL (\l e. INSERT_SORT_INSERT p e l) acc xs)``,
+  Induct >> simp [] >> metis_tac [insertion_sorted, total_def]));
+
+val update_index = checked "update_index" (prove (
+  ``!l n e i. list_index (LUPDATE e n l) i =
+    (if i = n /\ n < LENGTH l then SOME e else list_index l i)``,
+  rw [index, EL_LUPDATE]));
+
+val index_cases = BETA_RULE (Q.SPEC
+  `\n. list_index (u:'a list) n = list_index v n` arithmeticTheory.FORALL_NUM);
+
 val _ = export_theory();

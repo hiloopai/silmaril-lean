@@ -55,13 +55,75 @@ and Maybe head. It does not elaborate the whole dependency closure.
 
 ## Native prover checks
 
-The [native replay][native] compiles all ten unmodified files in the
-import closure with pinned Lem. Each prover checks the 136 List,
-17 List_extra and 15 Sorting assertions. It also checks all four
-quantified List_extra lemmas, including the unused binder in
-`nth_index`. These are proofs of the original **printed propositions**.
-They do not establish validity of all polymorphic Lem claims or
-agreement of every source binding with its printer.
+The [native replay][native] compiles all ten unmodified files in
+the import closure with pinned Lem. Each prover checks all 136 List,
+17 List_extra and 15 Sorting **printed assertions**. The same
+kernels check the following outcomes for all 54 named source lemmas.
+
+| Source | Proved | Proved with order laws | Refuted |
+|---|---:|---|---|
+| List | 37 | | list_update_index |
+| List_extra | 4 | | |
+| Sorting | 9 | insertSort_2 and sort_5 | insertBy_1 |
+
+The [four dictionary-based sorting statements][ordclaims] print
+a free order dictionary. The replay binds the dictionary universally
+and retains the unused `cmp` argument. Both permutation statements
+hold for any dictionary. The sortedness proofs require a total
+comparison for HOL4 insertion sort. For HOL4 quicksort and both
+Isabelle sorts the proofs also require transitivity. Here totality
+means that at least one direction holds even for equal arguments.
+The aggregate counts refer to the generated statements, including
+the equality and comparison operations selected by each printer.
+
+The fallback in [List.list_update_index][updclaim] reads position
+`e`, the element being inserted, which restricts the list to natural
+numbers. Update position 1 of [7, 8] with 2 and read position 0.
+The result is Some 7, but the claimed fallback gives None. Each
+prover refutes the printed statement and proves the corrected law
+at arbitrary element types. In Lean, [Equations.update_index][eqs]
+uses the original position `i`. Even when both `i` and `n` must
+be in range, `list_update_index_iff` shows that the printed law
+holds for every such pair and every inserted value exactly on
+lists of length at most one.
+
+### Equations for target printers
+
+The compiler also generates equations comparing the ordinary
+clauses with their printed implementations. A recursive call inside
+an equation may already use the target function. Most inline
+printers in the selected files have an equation. The compiler
+does not emit one for every site. The [proof methods][methods]
+check the entire ordered inventory.
+
+| File | HOL4 | Isabelle |
+|---|---|---|
+| List | 25 proved | 28 proved |
+| List_extra | 6 proved on their domains | 5 proved on their domains |
+| Sorting | isSortedBy proved | isSortedBy, insertBy and insertSortBy refuted in general and proved with restrictions |
+
+The native proofs establish termination of `map_tr`, `count_map`
+and `splitAtAcc` where the generated theories defer it. The map
+proof covers every counter including the switch to the tail-recursive
+helper at 5000. The HOL4 partition proof accounts for the reversal
+in its printer. Isabelle's findIndices proof tracks the initial
+index of the helper.
+
+The partial operations require nonempty lists, an in-range index
+for nth or equal lengths for HOL4 zipSameLength. Isabelle's adjacent
+sorting equation holds under transitivity. Its insertion clause
+holds on sorted lists with a total antisymmetric comparison. Its
+left and right insertion folds agree under totality, antisymmetry
+and transitivity. The three negations use natural numbers with
+successor, the empty relation and the universal relation respectively.
+
+These proofs concern the native theories. A compiler-generated
+equation which already uses a printer on both sides can reduce to
+reflexivity. The equation alone gives no independent identification
+of a definition saved by the common Lean linker. The sections
+below state those comparisons and the needed carrier interpretations.
+
+### Running the native suites
 
 Build `bin/lem` from the [pinned source][lib]. Use
 [HOL4 b92a6db5][holrev] or [Isabelle2026][isarev] with the
@@ -72,14 +134,18 @@ HOLDIR=/path/to/HOL python3 -B tests/lem/library/lists/verify.py /path/to/lem ho
 python3 -B tests/lem/library/lists/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
 ```
 
-The script checks the release identifiers, hashes of the original
-sources and generated theories, and ordered source labels. It ports
-the HOL4 computation flag to the pinned API, replaces the auxiliary
-assertion proofs and checks the four lemma statements from a separate
-auxiliary output. It rejects hypotheses and oracle dependencies.
-The assertion checks also reject free term variables. The theories
-prove the indexing laws and give the two different insertion results
-for the same transitive comparator.
+The script checks the release identifiers, hashes of original and
+generated files, and ordered labels. It ports the HOL4 computation
+flag, removes two empty HOL4 quantifier prefixes and supplies proofs.
+It labels additional domain and order premises and negated
+statements separately. Each source result and printer equation is
+checked for free term variables, hidden hypotheses and oracle
+dependencies.
+
+[ordclaims]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/sorting.lem#L133-L170
+[updclaim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L786-L787
+[methods]: ../../../tests/lem/library/lists/obligations.py
+[eqs]: ../../../Silmaril/Logic/Lem/Library/Lists/Equations/Thms.lean
 
 ### Native unfoldr
 

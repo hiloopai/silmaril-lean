@@ -1,4 +1,4 @@
-"""Check the original list library assertions and laws in the two native provers."""
+"""Check the pinned list assertions, named lemmas and printer equations in both native provers."""
 
 import argparse
 from hashlib import sha256
@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+
+from obligations import obligations
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "numbers"))
@@ -25,46 +27,28 @@ GENERATED = {
     "isa": "e0f6f8360171d551a544e266e71bd75bf8e57e520c2b7ac988b0f3c532e5e096",
     "hol": "4d3d3fe3d1e34cec5c056f20c1690bb8e34bbd737719be6a941191a7e4bec8af",
 }
-
-
-# Methods for all four universally quantified source lemmas in List_extra.
-EXTRA = {
-    "head_tail_cons": ("Cases >> simp []", "by auto"),
-    "init_last_append": ("Cases >> simp [listTheory.APPEND_FRONT_LAST]", "by simp"),
-    "init_last_dest": ("Cases >> simp [dest_init_def, dest]",
-                       "by (intro allI, rename_tac l, case_tac l) (simp_all add: dest)"),
-    "nth_index": ("simp [index]", "by simp"),
-}
-EXTRA_DIGEST = {
-    "hol": "fdeeeeec67e7bbf6509bd70930d6f0f5ceee3f9b21f706923b9b8fedc38a84e9",
-    "isa": "9b2c15ad606a5c1f1ff5225aeea8db57c665de7146498ad8ba2a9ca8ed608e4b",
+AUXILIARY = {
+    "hol": "d80603416e5e20ee178ceb1d50b7427335991424d4da257dbdc1d1331e79fb4f",
+    "isa": "6f5ca875fad7be3f71b7965e0ddac18d52a6fd8e79b69bdfcc3a282e2941d6b8",
 }
 
 
-def extra_claims(src, dest, target, flags):
-    """Take only the named source terms from the all-lemmas auxiliary output."""
+def auxiliary(src, dest, target, flags):
+    """Extract all source lemmas and printer equations, separately from the assertions."""
     lib = src / "library"
-    text = (lib / "list_extra.lem").read_text()
-    if re.findall(r"^lemma\s+(\w+)\s*:", text, re.M) != list(EXTRA):
-        raise SystemExit("unexpected List_extra lemmas")
-    aux = dest / "extra"
+    aux = dest / "aux"
     aux.mkdir()
+    files = [f"{n}.lem" for n in COUNTS]
+    labels = [label for name in files for label in
+              re.findall(r"^lemma\s+(\w+)\s*:", (lib / name).read_text(), re.M)]
+    if len(labels) != 54 or len(set(labels)) != len(labels):
+        raise SystemExit("unexpected lemma inventory")
     subprocess.run([src / "bin/lem", *flags, "-outdir", aux, "-wl", "ign", "-auxiliary_level",
-                    "all", "-only_auxiliary", "list_extra.lem"], cwd=lib,
+                    "all", "-only_auxiliary", *files], cwd=lib,
                    env=dict(os.environ, LEMLIB=str(lib)), check=True)
-    path = aux / ("Lem_list_extraAuxiliary.thy" if target == "isa" else "lem_list_extraAuxiliaryScript.sml")
-    if sha256(path.read_bytes()).hexdigest() != EXTRA_DIGEST[target]:
-        raise SystemExit("unexpected List_extra auxiliary output")
-    body = path.read_text()
-    proofs = []
-    for name, (tac, method) in EXTRA.items():
-        if target == "isa":
-            term, = re.findall(rf'^lemma {name}:\n("[^"]*")$', body, re.M)
-            proofs.append(f"lemma {name}:\n{term}\n{method}\n")
-        else:
-            term, = re.findall(rf'^val {name} = store_thm\("{name}",\n(``[^`]*``),', body, re.M)
-            proofs.append(f'val _ = checked "{name}" (prove ({term}, {tac}));')
-    return "\n".join(proofs) + "\n"
+    paths = sorted(aux.iterdir())
+    check_bundle(paths, AUXILIARY[target])
+    return obligations(target, labels, "\n".join(p.read_text() for p in paths))
 
 
 def generate(src, dest, target):
@@ -92,7 +76,7 @@ def generate(src, dest, target):
     check_bundle(paths + support, GENERATED[target])
     for path in support:
         shutil.copy(path, dest)
-    return labels, extra_claims(src, dest, target, flags)
+    return labels, auxiliary(src, dest, target, flags)
 
 
 ISA_AUDIT = r"""ML_val \<open>
@@ -107,7 +91,7 @@ end
 """
 
 
-def isabelle(dest, labels, extra, archive):
+def isabelle(dest, labels, proofs, archive):
     if subprocess.check_output(["isabelle", "version", "-i"], text=True).strip() != ISA_REV:
         raise SystemExit("expected Isabelle2026")
     if not archive or sha256(archive.read_bytes()).hexdigest() != WORD_LIB:
@@ -122,7 +106,7 @@ def isabelle(dest, labels, extra, archive):
         body = body.removesuffix("end").replace("| normalization)", "| code_simp)")
         f.write_text(body + ISA_AUDIT % " ".join(names))
     laws = (HERE / "ListLaws.thy").read_text().rstrip().removesuffix("end")
-    (dest / "ListLaws.thy").write_text(laws + extra + ISA_AUDIT % " ".join(EXTRA))
+    (dest / "ListLaws.thy").write_text(laws + "\n".join(proofs.values()) + ISA_AUDIT % " ".join(proofs))
     (dest / "ROOT").write_text("""session Lem_List_Assertions = HOL +
   sessions "HOL-Library" "HOL-Combinatorics" "Word_Lib"
   theories Lem_listAuxiliary Lem_list_extraAuxiliary Lem_sortingAuxiliary ListLaws
@@ -131,7 +115,7 @@ def isabelle(dest, labels, extra, archive):
                     "-d", dest.parent / "Word_Lib", "-D", dest], check=True)
 
 
-def hol(dest, labels, extra):
+def hol(dest, labels, proofs):
     root = Path(os.environ["HOLDIR"]).resolve()
     if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != HOL_REV:
         raise SystemExit("expected the pinned HOL4 checkout")
@@ -152,7 +136,7 @@ def hol(dest, labels, extra):
     (dest / "Holmakefile").write_text(includes + " $(HOLDIR)/src/real/analysis $(HOLDIR)/src/sort\n")
     end = "val _ = export_theory();"
     laws = (HERE / "ListLawsScript.sml").read_text().rstrip().removesuffix(end)
-    (dest / "ListLawsScript.sml").write_text(laws + extra + end + "\n")
+    (dest / "ListLawsScript.sml").write_text(laws + "\n".join(proofs.values()) + end + "\n")
     subprocess.run([root / "bin/Holmake", *roots, "ListLawsTheory.uo"], cwd=dest, check=True)
     for n, names in labels.items():
         log = (dest / ".hol/logs" / ("lem_" + n + "AuxiliaryTheory")).read_text()
@@ -169,12 +153,20 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / args.target
         dest.mkdir()
-        labels, extra = generate(args.lem.resolve(), dest, args.target)
+        labels, proofs = generate(args.lem.resolve(), dest, args.target)
         if args.target == "isa":
-            isabelle(dest, labels, extra, args.word_lib)
+            isabelle(dest, labels, proofs, args.word_lib)
         else:
-            hol(dest, labels, extra)
-        print(f"{args.target} proved {sum(COUNTS.values())} closed assertions, {len(EXTRA)} List_extra lemmas and the list laws.")
+            hol(dest, labels, proofs)
+        print(f"{args.target} proved {sum(COUNTS.values())} closed assertions.")
+        for label, names in (("Source lemmas", [k for k in proofs if k.startswith("src_")]),
+                             ("Printer proofs (including ordered versions)", [k for k in proofs if "_def_lemma" in k])):
+            refuted = [k for k in names if k.endswith("_false")]
+            guarded = [k for k in names if k.endswith(("_ordered", "_on_domain"))]
+            print(f"{label}: {len(names) - len(refuted) - len(guarded)} unconditional,"
+                  f" {len(guarded)} conditional, {len(refuted)} refuted.")
+            for name in refuted + guarded:
+                print("  " + name)
 
 
 if __name__ == "__main__":
