@@ -1,7 +1,9 @@
 module
 
 import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Thms
+import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
 meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Defs
+meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
 
 /-! # Inference through sized applications on the two Standard targets -/
 
@@ -36,6 +38,14 @@ private def inputs {ss : Sources} (_ : Shallow.Parsed ss) := ss
 private def use (lib code : String) : Sources :=
   [("nodes.lem", lib), ("client.lem", "open import Nodes\n" ++ code)]
 
+private def independent := "type tag ''w 'a = Tag of vector 'a ''w
+let keep (x : vector 'a ''k) (y : vector 'b ''n) = x"
+private def reorder := "let mk (y : vector 'a ''i) x : tag ''j 'b = Tag (keep x y)"
+private def readback := "
+let read (p : tag 2 bool) = match p with Tag xs -> (xs : vector bool 2).[1] end
+assert yes : read (mk [|false|] [|false;true|])
+assert no : read (mk [|true|] [|true;false|])"
+
 /-- Pinned typechecking and expected Standard observations. Rejection
 is distinct from successful installation with no assertions. -/
 public def cases : List (String × List (String × String) × Bool × Option (List Bool)) :=
@@ -47,6 +57,17 @@ let pick b u v : pack 'a ''i ''j = if b then mk u else mk v"), true, some []),
    ("mixed", use first "let mk x (y : vector 'a ''i) : pack 'a ''i ''j = Pack (first y x)", true, some []),
    ("scale", use "let twice (v : vector bool (2 * ''w)) = v"
      "let mk x : vector bool (2 * ''n) = twice x", true, some []),
+   ("nominal", inputs Operands.nodes ++ inputs Operands.client, true, some []),
+   ("nominalTyped", inputs Operands.nodes ++ inputs Operands.annotated, true, some []),
+   ("joint", use independent (reorder ++ readback), true, some [true, false]),
+   ("jointTyped", use independent (reorder.replace ") x :" ") (x : vector 'b ''j) :" ++ readback),
+     true, some [true, false]),
+   ("operand", use independent "let mk x y : tag ''i 'a = Tag (keep x (y : vector 'a ''i))", true, some []),
+   ("noResult", use (independent.replace "vector 'b ''n" "vector 'a ''k")
+     "let mk x (y : vector 'a ''i) = keep x y", true, some []),
+   ("partial", use independent "let mk x : vector 'b ''n -> vector 'a ''k = keep x", true, some []),
+   ("typeConflict", use (independent.replace "vector 'b ''n" "vector 'a ''n") reorder, false, none),
+   ("sizeConflict", use (independent.replace "vector 'b ''n" "vector 'b ''k") reorder, false, none),
    ("wrongHead", use decl "let mk x : pack 'a ''n ''p = Tag x", false, none),
    ("clash", use decl "let mk x : pack 'a ''n ''p = Pack (Tag (x : vector 'a 2))", false, none),
    ("shadow", use payload "let mk (payload : bool) x : pack 'a ''n ''p = Pack (payload x)", false, none),
@@ -90,6 +111,22 @@ private def check (t : Surface.Target) (ss : Sources) (expected : Option (List B
   let a : Ty 0 2 := .vector .bool (.add (.var 0) (.mul (.lit 2) (.var 1)))
   let s : Scheme 0 2 := ⟨[], .arr a a⟩
   (Adapter.select s [] [(a, a)] default).isOk && (Adapter.determine? s [] a a default).isNone
+
+-- Neither the second operand nor the result alone determines keep.
+-- Also check the actual nested client's exported order of both kinds.
+#guard
+  let x := Ty.vector (.param 0) (.var 0)
+  let y := Ty.vector (.param 1) (.var 1)
+  let s : Scheme 2 2 := ⟨[], .arr x (.arr y x)⟩
+  let probe := fun arg res =>
+    (Adapter.determineBy? s [] (Adapter.observe s.body ⟨[none, arg], res⟩) default).isSome
+  !probe (some x) none && !probe none (some y) && probe (some x) (some y)
+
+#guard [Surface.Target.hol, .isabelle].all fun t => Id.run do
+  let .ok d := Standard.linkSources t (use independent reorder) | return false
+  let p : FamilyProfile := ⟨2, 2, [], .arr (.vector (.param 0) (.var 0))
+    (.arr (.vector (.param 1) (.var 1)) Operands.tag)⟩
+  return (Shallow.family? d.development ["Client", "mk"] p).isSome
 
 -- Keep the ordinary element and both length slots in declared order.
 -- The second size does not occur in the field or in the input vector.

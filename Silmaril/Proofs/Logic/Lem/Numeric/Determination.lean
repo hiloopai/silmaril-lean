@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Numeric.Adapter.Match
 public import Silmaril.Logic.Lem.TupleShape.Defs
 
-/-! # Inverting the observations of a numeric result type -/
+/-! # Inverting a list of specialized type observations -/
 
 public section
 namespace Silmaril.Logic.Lem.Numeric.Adapter.Proofs
@@ -51,14 +51,24 @@ private theorem collected (a : Ty m l) (b : Ty n k)
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp mem
       exact ih i _ (congrFun (eq_of_heq args) i)
 
-theorem determined {a : Ty m l} {b : Ty n k} {cs : List (Constraint k)}
-    (sizes : (Solver.solve? cs (collect a b).sizes).isSome)
-    (types : ∀ i, i ∈ (collect a b).types.map Prod.fst) (ok : Satisfies cs ν)
+private theorem collected_all (obs : Observations m l n k)
+    (h : ∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν) : Solved μ τ ν (collectAll obs) := by
+  have all := fold μ τ ν (obs.map fun e => collect e.1 e.2) {} (by simp [Solved, Solver.Solves])
+    (by
+      intro x mem
+      obtain ⟨e, he, rfl⟩ := List.mem_map.mp mem
+      exact collected μ τ ν _ _ (h e he))
+  simpa only [List.foldl_map, collectAll] using all
+
+theorem determined {obs : Observations m l n k} {cs : List (Constraint k)}
+    (sizes : (Solver.solve? cs (collectAll obs).sizes).isSome)
+    (types : ∀ i, i ∈ (collectAll obs).types.map Prod.fst) (ok : Satisfies cs ν)
     {μ' : Assignment l} {τ' : Fin m → Core.Ty n}
-    (h : (a.erase μ).subst τ = b.erase ν) (h' : (a.erase μ').subst τ' = b.erase ν) :
+    (h : ∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν)
+    (h' : ∀ e ∈ obs, (e.1.erase μ').subst τ' = e.2.erase ν) :
     μ = μ' ∧ τ = τ' := by
-  obtain ⟨s, t⟩ := collected μ τ ν a b h
-  obtain ⟨s', t'⟩ := collected μ' τ' ν a b h'
+  obtain ⟨s, t⟩ := collected_all μ τ ν obs h
+  obtain ⟨s', t'⟩ := collected_all μ' τ' ν obs h'
   obtain ⟨_, eq⟩ := Option.isSome_iff_exists.mp sizes
   refine ⟨((Solver.solve?_unique eq ν ok μ).mp s).trans ((Solver.solve?_unique eq ν ok μ').mp s').symm, ?_⟩
   funext i
