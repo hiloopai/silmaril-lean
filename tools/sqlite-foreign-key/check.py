@@ -163,11 +163,14 @@ def trace(db, statements, observe=one_key):
             }[err.sqlite_errorname]
         except sqlite3.OperationalError as err:
             name = sql.split()[-1]
-            if (not sql.startswith(("RELEASE ", "ROLLBACK TO "))
-                    or err.sqlite_errorname != "SQLITE_ERROR"
-                    or str(err) != f"no such savepoint: {name}"):
+            if err.sqlite_errorname != "SQLITE_ERROR":
                 raise
-            status = f"missing {name.lower()}"
+            if sql.startswith(("RELEASE ", "ROLLBACK TO ")) and str(err) == f"no such savepoint: {name}":
+                status = f"missing {name.lower()}"
+            elif sql.startswith("DELETE ") and str(err) == "triggers nested too deep":
+                status = "depth"
+            else:
+                raise
         # Clean traces only. Pending is a diagnostic recount, not VDBE introspection.
         observations.append({
             "status": status, "tx": db.in_transaction,
@@ -351,8 +354,76 @@ def distinct(default):
             ], observe)
 
 
+def chain_fixture(db):
+    db.execute("CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT")
+    db.execute("CREATE TABLE m(id INTEGER PRIMARY KEY REFERENCES p(id) ON DELETE CASCADE) STRICT")
+    db.execute("CREATE TABLE l(k INTEGER REFERENCES m(id) ON DELETE CASCADE) STRICT")
+    db.execute("INSERT INTO p VALUES(6),(7),(8),(9)")
+    db.execute("INSERT INTO m VALUES(6),(7),(8)")
+    db.execute("INSERT INTO l VALUES(7),(6),(7),(NULL),(7)")
+
+
+def chain_rows(db):
+    counts = {"m": 0, "l": 0}
+    for child, _, parent, fk in db.execute("PRAGMA foreign_key_check"):
+        assert fk == 0 and parent == {"m": "p", "l": "m"}[child]
+        counts[child] += 1
+    return {"p": [i for i, in db.execute("SELECT id FROM p ORDER BY id")],
+            "m": [i for i, in db.execute("SELECT id FROM m ORDER BY id")],
+            "l": [list(r) for r in db.execute("SELECT rowid,k FROM l ORDER BY rowid")],
+            "counts": [counts["m"], counts["l"]]}
+
+
+def chain(default):
+    for recursive, depth in product(range(2), range(3)):
+        with database(default) as db:
+            chain_fixture(db)
+            db.execute(f"PRAGMA recursive_triggers={recursive}")
+            assert value(db, "PRAGMA recursive_triggers") == recursive
+            db.setlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH, depth)
+            assert db.getlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH) == depth
+            # Missing root, no middle, no leaves, and three leaves.
+            deletes = [f"DELETE FROM p WHERE id={i}" for i in (0, 9, 8, 7)]
+            yield trace(db, ["BEGIN", *deletes, "COMMIT"], chain_rows)
+    with database(default) as db:
+        chain_fixture(db)
+        db.execute("PRAGMA foreign_keys=OFF")
+        assert value(db, "PRAGMA foreign_keys") == 0
+        db.setlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH, 0)
+        yield trace(db, ["DELETE FROM p WHERE id=7"], chain_rows)
+
+
 def boundaries(default):
     """SQLite-only controls outside the vector grids."""
+    with database(default) as db:
+        # Instrument a separate run at the default depth. Observe the
+        # levels without asserting any order among the three siblings.
+        chain_fixture(db)
+        db.execute("CREATE TABLE log(level, roots, mids, leaves)")
+        for table in ("p", "m", "l"):
+            db.execute(f"CREATE TRIGGER observe_{table} AFTER DELETE ON {table} BEGIN "
+                       f"INSERT INTO log SELECT '{table}', (SELECT count(*) FROM p WHERE id=7), "
+                       "(SELECT count(*) FROM m WHERE id=7), (SELECT count(*) FROM l WHERE k=7); END")
+        db.execute("DELETE FROM p WHERE id=7")
+        assert db.execute("SELECT * FROM log ORDER BY rowid").fetchall() == [
+            ("l", 0, 0, 2), ("l", 0, 0, 1), ("l", 0, 0, 0), ("m", 0, 0, 0), ("p", 0, 0, 0),
+        ]
+
+    with database(default) as db:
+        chain_fixture(db)
+        original = chain_rows(db)
+        db.execute("BEGIN")
+        db.setlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH, 1)
+        # EXPLAIN prepares the trigger subprograms without executing the DELETE.
+        assert not succeeds(db, "EXPLAIN DELETE FROM p WHERE id=0", "triggers nested too deep")
+        assert not succeeds(db, "DELETE FROM p WHERE id=7", "triggers nested too deep")
+        assert db.in_transaction and chain_rows(db) == original
+        db.setlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH, 2)
+        db.execute("DELETE FROM p WHERE id=7")
+        assert value(db, "SELECT count(*) FROM l") == 2
+        db.execute("ROLLBACK")
+        assert chain_rows(db) == original
+
     with database(default) as db:
         # A storage-capacity failure during a write can lose the transaction.
         # Constrain only this in-memory database, without exhausting host space.
@@ -493,11 +564,11 @@ def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
     vectors.update(json.loads(Path(sys.argv[3]).read_text()))
-    for cases in (names, indices, scalars, actions, edits, generated, composite, nested, outer, distinct):
+    for cases in (names, indices, scalars, actions, edits, generated, composite, nested, outer, distinct, chain):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
-            if cases in (generated, composite, nested, outer, distinct):
+            if cases in (generated, composite, nested, outer, distinct, chain):
                 for step, (left, right) in enumerate(zip(lean, sqlite, strict=True)):
                     assert left == right, (key, i, step, left, right)
             else:

@@ -270,6 +270,52 @@ In the pin, child writes [look up the named table and its key](../../corpus/sqli
 Parent writes use the [incoming FK list by table name](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138517-L138519)
 to [select scans](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138860-L138901).
 
+## Two levels of DELETE CASCADE
+
+[IntegerWrites.Cascade](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Cascade/Defs.lean)
+models this freshly prepared root delete. Both references are immediate.
+
+```sql
+CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT;
+CREATE TABLE m(id INTEGER PRIMARY KEY REFERENCES p(id) ON DELETE CASCADE) STRICT;
+CREATE TABLE l(k INTEGER REFERENCES m(id) ON DELETE CASCADE) STRICT;
+DELETE FROM p WHERE id = ?;
+```
+
+The two aliases make the root and middle selections unique. Leaves can
+share the same key or contain NULL. The schedule computes the following
+edits from the old keys.
+
+1. Remove the addressed root. This changes the parent side of `m → p`.
+2. Remove the referencing middle row, if present. The **same** checked
+   edit changes the child side of `m → p` and the parent side of `l → m`.
+3. Remove every leaf referencing that deleted middle row. This changes
+   the child side of `l → m`. NULL and unrelated leaves survive.
+
+Those are the only edges and tables. With enforcement disabled only the
+root deletion runs. Each call to `TableEdit.eraseWhere` terminates by
+decreasing the remaining row count. The chain has two action levels
+regardless of the number of siblings. The plan sequences the edits on
+each edge and passes both events to `Engine.write` once. In the
+[executable example](WriteVectors.lean), intermediate violation counts
+are (1,0), then (0,3), then (0,0). These are modeled recounts.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Cascade/Thms.lean) | Result |
+| --- | --- |
+| `resolved`, `catalog_iff`, `checked_counts` | Both named aliases resolve. The edges cover all catalog FKs and their counts agree with scalar lookup. |
+| `induced_iff`, `eraseWhere_exact`, `write_exact` | Selection agrees with the existing cascade action. Every accepted write leaves exactly the filtered populations, up to permutation and with multiplicity. |
+| `cascade_holds`, `clean_events`, `write_valid` | From valid rows with enforcement on, surviving children retain their witnesses or exemption. Each completed edge has zero net delta and the catalog stays valid. |
+| `depth_refused`, `admitted_iff` | With enforcement on, a limit below two returns `.depthLimit` with no successor, even for a missing root. From valid rows and tracked counters the write succeeds exactly at limits of at least two. |
+
+In 3.54.1 the [preparation check](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L160130-L160141)
+can return `SQLITE_ERROR` with `triggers nested too deep` before row
+selection. The pin places [FK actions after deletion](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L134087-L134098)
+and [invokes them with enforcement on](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L139268-L139280).
+For this depth refusal the client retains the input. The model excludes
+storage failures, cached programs, user triggers, sibling ordering,
+branching middle rows, cycles, competing effects and other actions.
+It makes no claim about the general runtime frame limit.
+
 ## Nested savepoints
 
 [Savepoint.step and run](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Defs.lean)
@@ -340,7 +386,7 @@ From the project root on Linux with the pinned Lean toolchain, a C compiler,
 sha256sum and CPython 3.11+ dynamically linked to libsqlite3.so.0, run
 
 ```sh
-lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Examples
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Cascade.Thms
 tools/sqlite-foreign-key/check.sh
 ```
 
@@ -372,9 +418,14 @@ cross the two timing flags with forced deferral, recover FK ids by
 table name, and check the declared columns and actions. They include a
 NULL child, a transfer of debt between edges, two children sharing a
 key, parent loss and repair, local conflicts and commit retry.
-The two-edge suites partition diagnostic rows by declaration and override
+The preceding two-edge suites partition diagnostic rows by declaration and override
 to compare all three modeled counters. SQLite's internal counters are
-unobserved. SQLite-only controls show full rollback restoring a
+unobserved. The cascade suite adds seven traces and 37 observations.
+It crosses limits 0, 1 and 2 with recursive_triggers off and on, and
+checks disabled enforcement separately. SQLite-only controls confirm
+the preparation error with EXPLAIN, retry at a higher limit and full
+rollback. A separate instrumented run observes AFTER DELETE callbacks
+at the leaf, middle and root levels. Other controls show full rollback restoring a
 pre-existing orphan and a page-limited write returning SQLITE_FULL
 and losing the transaction. Other controls cover diagnostics, resets,
 trigger timing and recursive cascade rollback. The script is opt-in.

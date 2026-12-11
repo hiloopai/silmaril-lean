@@ -12,7 +12,7 @@ namespace Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
 open Silmaril.Relational.ForeignKey (Edit Plan Exclusive Edge)
 
 inductive Refusal where
-  | unsupported | localConstraint | restricted | foreignKey
+  | unsupported | localConstraint | restricted | foreignKey | depthLimit
   deriving DecidableEq, Repr
 
 /-- Move one matching occurrence to the front. The permutation preserves
@@ -66,18 +66,37 @@ def insert (d : CheckedTable model sem T) (r : TableRow model T) : Except Refusa
       fun _ scan cs => .parent cs d.rows r (scan _ _ _ h)⟩
   else .error .localConstraint
 
+/-- Removing a single occurrence preserves local validity. The original
+checked row and its permutation supply the parent scan certificate. -/
+def erase (d : CheckedTable model sem T) {test : TableRow model T → Bool}
+    (x : Pick test d.rows) : TableEdit d :=
+  let h := perm_valid T d.2 x.perm
+  ⟨⟨x.rest, ⟨fun r m => h.1 r (.tail _ m), (List.pairwise_cons.mp h.2).2⟩⟩,
+    fun _ ps => .seq (.reorder x.perm (.refl ps)) (.reverse (.child x.rest ps x.row)),
+    fun _ scan cs => .seq (.reorder (.refl cs) x.perm)
+      (.reverse (.parent cs x.rest x.row (scan _ _ _ h)))⟩
+
 def replace (d : CheckedTable model sem T) {test : TableRow model T → Bool}
     (x : Pick test d.rows) (replacement : Option (TableRow model T)) :
     Except Refusal (TableEdit d) := do
-  if h : T.TableValid model sem x.rest then
-    let removed : TableEdit d := ⟨⟨_, h⟩,
-      fun _ ps => .seq (.reorder x.perm (.refl ps)) (.reverse (.child x.rest ps x.row)),
-      fun _ scan cs => .seq (.reorder (.refl cs) x.perm)
-        (.reverse (.parent cs x.rest x.row (scan _ _ _ (perm_valid T d.2 x.perm))))⟩
-    match replacement with
-    | none => return removed
-    | some r => return removed.seq (← insert removed.after r)
-  else throw .localConstraint
+  let removed := erase d x
+  match replacement with
+  | none => return removed
+  | some r => return removed.seq (← insert removed.after r)
+
+/-- Delete matching occurrences. Each recursive call has one fewer row.
+The number of siblings is independent of the FK action depth. -/
+def eraseWhere (d : CheckedTable model sem T) (test : TableRow model T → Bool) : TableEdit d :=
+  match pick test d.rows with
+  | none => .keep d
+  | some x =>
+    let removed := erase d x
+    removed.seq (eraseWhere removed.after test)
+termination_by d.rows.length
+decreasing_by
+  change x.rest.length < d.rows.length
+  rw [x.perm.length_eq]
+  exact Nat.lt_succ_self _
 
 def change (d : CheckedTable model sem T) (id : Int64) (replacement : Option (TableRow model T)) :
     Except Refusal (TableEdit d) := do

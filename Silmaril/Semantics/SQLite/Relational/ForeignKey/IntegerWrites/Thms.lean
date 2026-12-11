@@ -38,6 +38,11 @@ theorem pick_miss {α : Type} (test : α → Bool) (xs : List α) :
     pick test xs = none ↔ ∀ x ∈ xs, test x = false :=
   Proofs.SQLite.Relational.ForeignKey.IntegerWrites.pick_miss test xs
 
+theorem eraseWhere_exact {T : TableSchema Affinity Unit} (d : CheckedTable model sem T)
+    (test : TableRow model T → Bool) :
+    (TableEdit.eraseWhere d test).after.rows.Perm (d.rows.filter fun r => !test r) :=
+  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.eraseWhere_exact d test
+
 theorem schema_valid (d : Store) : SchemaValid d.snapshot.catalog :=
   Proofs.SQLite.Relational.ForeignKey.IntegerWrites.schema_valid d
 
