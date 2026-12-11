@@ -197,4 +197,95 @@ theorem order_mapM {items : List (Object × Assembly)} {ts : List Pair}
     ∃ ws, (pairs items).mapM f = .ok ws ∧ vs.Perm ws :=
   mapM_perm f (order_perm h) hv
 
+namespace IndexOrder
+
+open Silmaril.Formats.Sqlite.Integrity.WholeImage.IndexOrder (select link)
+variable (owner : String) (items : List (Object × Assembly))
+
+theorem select_reverse :
+    select owner (IndexOrder.pairs items.reverse) = (select owner (IndexOrder.pairs items)).reverse := by
+  simp [select, IndexOrder.pairs, List.filterMap_reverse, List.filter_reverse]
+
+private theorem fold_link (xs acc : List IndexOrder.Pair) :
+    xs.foldl (link owner) acc = (select owner xs).reverse ++ acc := by
+  induction xs generalizing acc with
+  | nil => rfl
+  | cons i xs ih =>
+    rw [List.foldl_cons, ih]
+    by_cases h : SameName owner i.1.table <;> simp [select, link, h]
+
+theorem select_links :
+    select owner (IndexOrder.pairs items.reverse) = (IndexOrder.pairs items).foldl (link owner) [] := by
+  rw [select_reverse, fold_link, List.append_nil]
+
+theorem select_mapM (f : IndexOrder.Pair → Except Stop Report.IndexData)
+    {vs : List Report.IndexData} (hv : (select owner (IndexOrder.pairs items.reverse)).mapM f = .ok vs) :
+    ∃ ws, (select owner (IndexOrder.pairs items)).mapM f = .ok ws ∧ vs.Perm ws := by
+  rw [select_reverse] at hv
+  exact mapM_perm f (List.reverse_perm _) hv
+
+end IndexOrder
+
+theorem index_binding {a : Assembly} {idx : IndexDef} {data : Report.IndexData}
+    (h : indexData? a idx = some data) : data.spec = idx ∧ data.claim = a.treeClaim := by
+  unfold indexData? at h
+  split at h
+  · contradiction
+  split at h
+  · contradiction
+  split at h
+  · cases Option.some.inj h
+    exact ⟨rfl, rfl⟩
+  · contradiction
+
+theorem order_expanded {items : List (Object × Assembly)} {ts : List Pair}
+    (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length)
+    (h : order items = .ok ts) :
+    supported [] items = true ∧ ts = (firstResize (pairs items)).filterMap id := by
+  unfold order at h
+  dsimp only at h
+  split at h
+  · omega
+  split at h
+  · contradiction
+  split at h
+  · exact ⟨by assumption, (Except.ok.inj h).symm⟩
+  · contradiction
+
+private theorem owners_index {o : Object} {a : Assembly} {i : IndexDef}
+    (hi : o.definition = .index i) (left right : List (Object × Assembly)) (seen : List String)
+    (h : owners seen (left ++ (o, a) :: right) = true) :
+    o.row.name = i.name ∧ o.row.tableName = i.table ∧ o.row.rootPage = a.root ∧
+      (i.table ∈ seen ∨ ∃ t ∈ TableOrder.pairs left, t.1.name = i.table) := by
+  induction left generalizing seen with
+  | nil =>
+    simp only [List.nil_append, owners, hi, Bool.and_eq_true, beq_iff_eq,
+      List.contains_iff_mem] at h
+    exact ⟨h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.2, .inl h.2.1⟩
+  | cons first rest ih =>
+    rcases first with ⟨obj, tree⟩
+    cases hd : obj.definition with
+    | index j =>
+      simp only [List.cons_append, owners, hd, Bool.and_eq_true] at h
+      simpa only [TableOrder.pairs, List.filterMap_cons, Object.table?, hd, Option.map_none]
+        using ih _ h.2.2
+    | table t =>
+      simp only [List.cons_append, owners, hd, Bool.and_eq_true] at h
+      obtain ⟨hn, ho, hr, hm⟩ := ih _ h.2
+      refine ⟨hn, ho, hr, ?_⟩
+      simp only [TableOrder.pairs, List.filterMap_cons, Object.table?, hd, Option.map_some]
+      rcases hm with hm | ⟨pair, hh, he⟩
+      · rcases List.mem_cons.mp hm with he | hb
+        · exact .inr ⟨(t, tree), .head _, he.symm⟩
+        · exact .inl hb
+      · exact .inr ⟨pair, .tail _ hh, he⟩
+
+theorem supported_index {o : Object} {a : Assembly} {i : IndexDef}
+    (hi : o.definition = .index i) (left right : List (Object × Assembly))
+    (h : supported [] (left ++ (o, a) :: right) = true) :
+    o.row.name = i.name ∧ o.row.tableName = i.table ∧ o.row.rootPage = a.root ∧
+      ∃ t ∈ TableOrder.pairs left, t.1.name = i.table := by
+  simp only [supported, Bool.and_eq_true] at h
+  simpa using owners_index hi left right [] h.2
+
 end Silmaril.Proofs.Formats.Sqlite.Integrity.WholeImage
