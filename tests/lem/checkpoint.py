@@ -213,6 +213,26 @@ def check_displays(row, target):
                     or "no injective constructor" not in r.get("message", "")):
                 raise SystemExit(f"lost full-set obstruction in {label} with {mode}")
         return
+    if blocks == (43,):
+        if path != "manual/display43.lem" or ref["phase"] != "checked" or not ref["emitted"]:
+            raise SystemExit(f"changed opaque declaration in {label}")
+        for mode in POLICIES:
+            r = data[mode]
+            if ((r["phase"], r.get("file"), r.get("line"), r.get("column")) != ("link", path, 1, 6)
+                    or "opaque" not in r.get("message", "")):
+                raise SystemExit(f"expected an unsupplied map family in {label} with {mode}")
+        if "supplied" in data:
+            r = data["supplied"]
+            line, token = (4, "fmap") if target == "hol" else (3, "Map.map")
+            if (r["phase"] != "ok" or r["rootJobs"] != 2 or r["typePrinters"] != [token]
+                    or len(r["installations"]) != 2):
+                raise SystemExit(f"missing opaque map declaration or printer in {label}")
+            a, b = r["installations"]
+            if (any(s["file"] != path or s["scope"] != ["Display43"] or s["values"] for s in (a, b))
+                    or a["line"] != 1 or a["foreign"] or a["types"] != ["map"] or a["typeBindings"] != ["map"]
+                    or b["line"] != line or not b["foreign"] or b["types"] or b["subjects"] != [["Display43", "map"]]):
+                raise SystemExit(f"incorrect qualified map publication in {label}")
+        return
     if ref["phase"] != "checked":
         for mode in (*POLICIES, "supplied"):
             r = data.get(mode, {})
@@ -220,11 +240,6 @@ def check_displays(row, target):
                 raise SystemExit(f"active link of reference-rejected display {label} with {mode}")
         return
     r = data.get("supplied", data["mathematical"])
-    if blocks == (43,) and r["phase"] != "ok":
-        if ((r["phase"], r.get("file"), r.get("line"), r.get("column")) != ("link", path, 1, 6)
-                or "opaque" not in r.get("message", "")):
-            raise SystemExit(f"expected an unsupplied opaque map family in {label}: {status(r)}")
-        return
     if blocks == (12,) and "supplied" not in data and r["phase"] != "ok":
         return  # Pervasives_extra needs the extra library interpretations.
     if r["phase"] != "ok" or (r["rootJobs"] > 0) != (data["selection"] == "active"):
@@ -541,6 +556,8 @@ def check_supplies(row, target, enabled):
     """Reserve the extra run for named dependencies with an explicit additional interpretation."""
     needed = []
     if enabled:
+        if row["closure"] == ["manual/display43.lem"]:
+            needed.append("Display43.map")
         if "library/list_extra.lem" in row["closure"]:
             needed.append("unfoldr")
         if "library/machine_word.lem" in row["closure"]:

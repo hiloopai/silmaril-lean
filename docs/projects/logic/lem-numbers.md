@@ -666,7 +666,7 @@ It ports the generated calls to `Lib.with_flag` to `HOLFlags.with_bflags`.
 [Assertions.sml](../../../tests/lem/library/numbers/Assertions.sml)
 replaces the auxiliary test runner and loads [Lem's support theory][lemhol].
 The tests prove `w2int w = w2i w` for every word width and identify
-both generated integer-to-word functions with `i2w`. They discharge the
+all four generated `FromInteger` and `FromInt` functions with `i2w`. They discharge the
 termination hypotheses of both signed power equations by the measure
 `Num (ABS e)`. Each saved assertion must have the expected closed
 conclusion, no hypotheses and no oracle tag other than `DISK_THM`.
@@ -713,12 +713,15 @@ rows. The paired commands accept either export.
 Use the two outputs of `--readback FILE --include-words` for the
 whole development. The two smaller exports still work. The optional
 `--certificate` files can be checked again with `lake env lean`
-and imported as ordinary Lean modules.
+and imported as ordinary Lean modules. To include the HOL4
+principal types, add `--schemes hol.schemes` to both the native
+full readback and the HOL4 paired command.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests \
-  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Tests
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Tests \
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Tests
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields --certificate HolNum.lean
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields --certificate IsaNum.lean
 ```
@@ -727,8 +730,8 @@ python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fie
 uses the actual linked source claims. `Batch.numerical` selects
 both modules with every label. The original `Batch.selected`
 excludes labels containing `int32` or `int64`. The driver chooses
-the selection from the digest of the export. On HOL4 it inserts the two open reads directly
-after their closed instances. The numerical comparisons below can
+the selection from the digest of the export. On HOL4 it inserts the two open reads
+directly after their closed instances. The numerical comparisons below can
 pair false propositions too. The batch accepts only true closed
 claims and checks the additional functions separately.
 
@@ -793,8 +796,8 @@ require the usual carrier and symbol agreements at the used HOL4
 instances or an Isabelle representation of the actual term.
 
 The replay checks these six literal rows along with every other
-native assertion, then links all ten unchanged inputs. The resulting expression checks
-are interpreter runs of proof-producing functions with the success
+native assertion, then links all ten unchanged inputs. The
+resulting expression checks are interpreter runs of proof-producing functions with the success
 types `Paired` and `OpenPair`. Lean does not reduce the entire
 ten-file link in the kernel. Swapping the free functions or
 substituting the other true statement fails. Association of the
@@ -888,6 +891,111 @@ The [HOL4 Cartesian word representation](logic-hol4.md#signed-casts-through-a-sh
 gives a bijection for the words and a coordinate law for signed
 casts. The assertions do not establish all possible word operations
 at every input, or certify Machine_word or Word.
+
+### One model per target for the fixed-width claims
+
+The full certificates expose `fixed`, `fixed_count` and `fixed_joint`
+in both namespaces. The last theorem has **no hypotheses**. It
+exhibits one model per target satisfying all 136 interpreted
+assertions together. The tables below refer to those 136 claims.
+The exact labels include [`int64_from_int_33_0`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2330),
+which widens a 32-bit zero.
+
+| Target | Qualified constants | Ground instances | Occurrences |
+| --- | ---: | ---: | ---: |
+| HOL4 | 35 | 53 | 1,916 |
+| Isabelle/HOL | 25 | 46 | 1,884 |
+
+**HOL4.** The
+[Cartesian lowering](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Defs.lean)
+handles the applications in these rows. Boolean equality on each
+carrier uses the kernel equality through `Basic.eqT`. Every other
+occurrence needs a declaration. `resolve?` checks the kernel name,
+visibility and entire substituted type against the decoded term.
+It uses `num$num`, `integer$int` and the actual saturated
+Cartesian products with indices of sizes 32 and 64.
+`Word.equiv` numbers the coordinates from the low bit.
+Each `resolved_<label>` certifies the typing and lookups.
+The optional file contains the 35 principal types obtained from
+`prim_mk_const`, including equality. With that file the generated
+`principal_<index>` theorems check the original type operators
+and parameter indices against the
+[signature](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Signature.lean).
+Without it the checks still use this signature.
+
+- [`Resolved.source_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Thms.lean)
+  takes a successful typed source comparison on the same fields
+  and a model in the Cartesian families. It requires bijections
+  for the two scalar carriers and `Declaration.Law` for each
+  used external instance. A law identifies the constant's
+  denotation with the table entry transported through the
+  bijections, including function arguments and results. This
+  leaves 49 external instances. Equality follows by injectivity.
+- [`widen_iff` and `narrow_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Laws.lean)
+  reduce the two `sw2sw` laws to HOL4's output-bit condition.
+  Copy the source bit at the same index when present. Above
+  the source width, copy its sign bit.
+- The same header characterizes the laws for all eight ordinary
+  HOL4 functions at the two widths. `PowerLaw` raises the
+  unsigned reading to an unbounded natural exponent before
+  reduction. `AbsLaw` reduces the magnitude of the signed
+  reading. `MagnitudeLaw` converts the magnitude of the integer
+  input and restores its sign in the word. The corresponding
+  [HOL4 computations](../../../tests/lem/library/numbers/Powers.sml)
+  prove equations in terms of `w2n`, `w2i`, `n2w` and `i2w`.
+  The Lean equivalences use the specified bit and scalar
+  representations. They do not import the HOL4 proofs.
+- `Cartesian.models` proves joint consistency for **all** resolved
+  reads. Distinct source shapes remain distinct at the HOL4 types.
+  The reader's unique resolution therefore fixes the value at a
+  name and substituted type. The interpretation needs no default
+  value at any used instance. A test refutes the well-typed
+  signed comparison `0 < -1` in the same model as any batch of
+  true claims. Other tests reject an unsigned cast, a wrong
+  width and a signature missing its declarations.
+- `Cartesian.extend_joint_iff` characterizes when such a model
+  can preserve a given interpretation on a parent signature.
+  Each used declaration already visible there must satisfy its
+  law at the used ground instances. This is also sufficient.
+  The model keeps **every** parent declaration at **all**
+  substitutions and assigns the other declarations coherently.
+  `extend_iff` gives the same criterion for alignment of any
+  indexed collection of resolved terms, including false ones.
+  Truth of a few samples alone need not imply alignment.
+
+**Isabelle/HOL.** [`Slots.used`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Models.lean)
+collects the actual occurrences. `slot_iff` proves that two use
+the same slot exactly when the qualified name and monotype agree.
+`Slots.source_iff` requires a comparison, membership of its
+fields in the batch and one representation in the shared
+room. This representation fixes the carrier bijections and
+encoded constants at the used slots. `Slots.joint` supplies a
+witness. The additional `discrete_joint` theorem includes all
+329 discrete assertions in a single room. The discrete
+[positive digit](https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Num.thy)
+carrier uses `Arithmetic.digit`, a bijection with the positive
+naturals. Code zero denotes one. The constructor equations recover
+doubling and doubling plus one at every input.
+
+`Cartesian.shared_sources` and `Slots.shared_sources` each
+exhibit one model in which every compared proposition holds
+exactly when its checked source body evaluates to true in
+the world at its declaration. This includes false propositions.
+The HOL4 result takes scalar bijections and covers every resolved
+read. The Isabelle result takes a list of fields and covers each
+comparison on a row in that list. Neither requires the truth of
+any assertion. Both use the named source lookup and the typed
+operand comparison described above.
+
+These are models of the signatures used in the observations.
+The Isabelle slots specialize the printed polymorphic constants.
+Their interpretations and the HOL4 instance laws are explicit
+conditions on any other model. No result identifies either
+witness with a model of an entire external prover installation.
+The standalone kernel proofs concern literal readbacks. The
+external association with sources, native proofs, declarations
+and binary exports remains a separate, hash-checked replay.
+Acceptance of the two full source links still runs in the interpreter.
 
 ### Comparing mathematical real observations
 

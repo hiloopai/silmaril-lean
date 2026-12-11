@@ -145,6 +145,33 @@ def Prepared.setPatterns (p : Prepared t) {r} (inc : Component (Library.Collecti
     some ⟨p.setPatternLaws (Option.some_get on).symm, ⟨hd, i⟩, w.listsIncludes hr rfl⟩
   else none
 
+/-- A later projection can fix a residual type of a partially applied
+function. Use the selector scheme only for constraints. Both operands
+still check in the preceding world with the common grouping checks. -/
+def Prepared.fieldArguments (p : Prepared t) {r} (inc : Component (Classes.Adapter.rules t) r p.types) :
+    Hooks (some r) p.types where
+  expressionGroup w hr _ ns ps go ls Γ δ e hint group :=
+    match e with
+    | ⟨span, .app f x⟩ => do
+      guard (f.val matches .app ..)
+      let .field receiver label := (Datatype.Adapter.projection ns ls x.val).getD x.val | none
+      let sig ← p.groups.fieldScheme? ns label
+      let ctx := (Classes.Adapter.inventory (inc.readNotes hr) ns).context
+      let fuel := 4 * span.stop.offset + 1
+      let hints := Classes.Adapter.hints w ctx ns ps ls Γ fuel
+      let l := hints 1 f
+      let μ ← Inference.solve l.equations
+      guard (!(l.type.subst μ).vars.isEmpty)
+      let h := hints l.next receiver
+      let arg := Inference.Mono.var h.next
+      let eq := (Inference.instantiate sig (h.next + 1), Inference.Pattern.arrow h.type arg)
+      let right := Classes.Adapter.Hints.mk (h.next + 1 + sig.arity) arg (eq :: h.equations) h.hasOverload
+      let b := (hint.map (Inference.Pattern.encode Inference.Pattern.rigid)).getD (.var 0)
+      let (dom, cod) ← l.solveArrow right b
+      guard (TupleShape.clear (.arr dom cod))
+      return checkPolyApp fuel go δ f x dom cod group
+    | _ => none
+
 /-- Numerals and qualified recursion read the class log through the
 same inclusion as the class installer. -/
 def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
@@ -170,7 +197,8 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
     sets? := sets.bind (fun c => p.setPatterns c w hr hd) }
   let casesPart := p.viewHooks a (p.syntaxPart i) views full
   let classes := Classes.Adapter.adapter t p.types
-  let bindings := qualified.orElse (casesPart.orElse (classes r cls))
+  let applications := (p.fieldArguments cls).orElse (classes r cls)
+  let bindings := qualified.orElse (casesPart.orElse applications)
   numbers.orElse (core.orElse bindings)
 
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
@@ -214,6 +242,15 @@ def Prepared.declarationHooks (p : Prepared t) {r} (i : Component p.sourceRules 
   let generic := hooksAt ((Component.right h₁).trans sites) agreement
   (relations r ((Component.left h₃).trans dec)).orElse
     ((order.orElse generic).orElse (tokens r ((Component.right h₂).trans dirs)))
+
+/-- An ordinary application result also commits at the grouped entry
+point. Otherwise a later inline handler can recursively check the
+arguments before yielding to the earlier answer. -/
+def earlyApplications {r D} (a : Hooks r D) : Hooks r D :=
+  { a with
+    expressionGroup w hr hd ns ps go ls Γ δ e hint group :=
+      if e.val matches .app .. then a.runGroup w hr hd ns ps go ls Γ δ e hint group
+      else a.expressionGroup w hr hd ns ps go ls Γ δ e hint group }
 
 def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
     Adapter p.rules p.types :=
@@ -263,7 +300,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     -- Only an ordinary unavailable default may defer. Bool and qualified
     -- bindings keep their dedicated checks ahead of the inline rules.
     let directives := reps.orElse (wait.orElse dec)
-    let source := bindings.orElse (missing.orElse directives)
+    let source := (earlyApplications bindings).orElse (missing.orElse directives)
     let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
     protectSites (imports.orElse source)
 

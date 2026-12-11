@@ -69,6 +69,28 @@ end Inactive
 
 namespace Records
 
+-- The first operand leaves the type of the second undetermined.
+-- Both the ordinary and qualified head need the later selector's type.
+private def operands := "
+type data = <| enabled : bool; payload : list bool |>
+class (Tag 'a) val tag : 'a -> bool end
+instance (Tag bool) let tag b = b end
+val ordinary : forall 'a. bool -> 'a -> bool
+let ordinary b x = b
+val qualified : forall 'a 'b. Tag 'a => 'a -> 'b -> bool
+let qualified b x = tag b
+val run : data -> bool
+let run r = FN r.enabled r.payload
+assert yes : run <| enabled = true; payload = [] |>
+assert no : run <| enabled = false; payload = [] |>"
+
+#guard [Surface.Target.hol, .isabelle].all fun t => ["ordinary", "qualified"].all fun fn =>
+  let src := operands.replace "FN" fn
+  let check := fun text => run t [("sample.lem", text)]
+  (check src).toOption == some [true, false] &&
+    !(check (src.replace "r.payload" "r.unknown")).isOk &&
+    !(check (src.replace "r.enabled" "r.payload")).isOk
+
 private def moduleText := "type box 'a = <| item : 'a; saved : bool |>
 type event = <| payload : box bool; flag : bool |>"
 

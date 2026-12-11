@@ -1,6 +1,7 @@
 module
 
 public import Consumers
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Maybe
 meta import Lean.Util.CollectAxioms
 
 /-! # One Isabelle/HOL signature per batch of native equations and consumers -/
@@ -55,8 +56,66 @@ theorem option_sat (hit : xs ∈ options)
   (opts.isabelle_branches_iff _ (optionClaim hit).2 N E (Options.nativeSpec optionInputs.view)
     (List.subset_append_left ..) _ base laws).mpr (holds _)
 
+def sharedTypes := boolTypes ++ (orderTypes ++ optionTypes)
+def shared := Joint.model orderInputs.view optionInputs.view
+def native := Isabelle.HOL.model ((Joint.table.binding sharedTypes).model shared Fin.elim0)
+
+theorem boolCovered : boolTypes ⊆ sharedTypes := List.subset_append_left ..
+theorem orderCovered : orderTypes ⊆ sharedTypes := fun _ h => List.mem_append_right _ (List.mem_append_left _ h)
+theorem optionCovered : optionTypes ⊆ sharedTypes := fun _ h => List.mem_append_right _ (List.mem_append_right _ h)
+
+section
+variable {F : Fragment} (T : ClaimTable world F) (p : T.names.Placement Joint.table)
+  {bs rows} (cov : T.names.batchDomains bs rows ⊆ sharedTypes)
+
+def claimIn {k} {q : Shallow.NamedClaim client.development k} (c : T.Observation q xs) (hit : xs ∈ rows) :=
+  p.sentence sharedTypes c.checked.term (fun _ h => cov (c.domains hit h)) ((Subject.claim q).uses c.checked.decoded)
+
+def equationIn {base} (s : Branch.Specifies T.names T.model base bs) (b : Branch F) (hb : b ∈ bs) :=
+  p.equation sharedTypes b
+    (fun _ h => cov (List.mem_append_left _ (List.mem_flatMap.mpr ⟨b, hb, h⟩)))
+    (fun _ h => s.covered (List.mem_flatMap.mpr ⟨b, hb, h⟩))
+
+variable (ok : p.Agrees T.model shared)
+
+include ok in
+theorem claimIn_sat {k} {q : Shallow.NamedClaim client.development k} (c : T.Observation q xs) (hit : xs ∈ rows) :
+    Isabelle.Pure.Valid native.obj.as (claimIn T p cov c hit) :=
+  (p.sentence_iff ok sharedTypes native ((Joint.table.binding _).representation shared _) _ _ _).mpr
+    ((T.value q c).trans (holds q))
+
+include ok in
+theorem equationIn_sat {base} (s : Branch.Specifies T.names T.model base bs) (b : Branch F) (hb : b ∈ bs) :
+    Isabelle.Pure.Valid native.obj.as (equationIn T p cov s b hb) :=
+  (p.equation_iff ok sharedTypes native ((Joint.table.binding _).representation shared _) b _ _).mpr
+    (((s.iff T.model).mpr (fun _ _ => rfl)).2 b hb)
+end
+
+/-- The same standard expansion satisfies all 13 imported equations
+and all 54 checked propositions, with one carrier map for its slots. -/
+theorem joint :
+    (∃ E : AtomEquiv world.types (Joint.table.layout sharedTypes) Fin.elim0 native.obj.as.object,
+      ∀ r ∈ Joint.table.instances, (Instances.ofSlots (Joint.table.binding sharedTypes) E).agrees shared r) ∧
+    (∀ b (h : b ∈ Order.nativeRows), Isabelle.Pure.Valid native.obj.as
+      (equationIn orders Joint.orders orderCovered (Order.nativeSpec orderInputs.view) b h)) ∧
+    (∀ b (h : b ∈ Options.nativeRows), Isabelle.Pure.Valid native.obj.as
+      (equationIn opts Joint.options optionCovered (Options.nativeSpec optionInputs.view) b h)) ∧
+    (∀ xs (h : xs ∈ booleans), Isabelle.Pure.Valid native.obj.as
+      (claimIn bools Joint.bools boolCovered (boolClaim h).2 h)) ∧
+    (∀ xs (h : xs ∈ ordering), Isabelle.Pure.Valid native.obj.as
+      (claimIn orders Joint.orders orderCovered (orderClaim h).2 h)) ∧
+    (∀ xs (h : xs ∈ options), Isabelle.Pure.Valid native.obj.as
+      (claimIn opts Joint.options optionCovered (optionClaim h).2 h)) := by
+  have l := Joint.order_ok orderInputs.view optionInputs.view
+  have m := Joint.option_ok orderInputs.view optionInputs.view
+  exact ⟨Joint.table.canonical_alignment sharedTypes shared,
+    equationIn_sat orders Joint.orders orderCovered l _, equationIn_sat opts Joint.options optionCovered m _,
+    fun _ h => claimIn_sat bools Joint.bools boolCovered (Joint.bool_ok _ _) (boolClaim h).2 h,
+    fun _ h => claimIn_sat orders Joint.orders orderCovered l (orderClaim h).2 h,
+    fun _ h => claimIn_sat opts Joint.options optionCovered m (optionClaim h).2 h⟩
+
 run_elab do
-  for thm in [``bool_sat, ``order_sat, ``option_sat] do
+  for thm in [``bool_sat, ``order_sat, ``option_sat, ``joint] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {thm}"

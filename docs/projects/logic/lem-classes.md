@@ -296,14 +296,50 @@ Planning uses source scopes. Installation rechecks the proposal against the
 class descriptors frozen at their declarations. A missing definition or
 a mismatch, including one caused by shadowing during planning, is an error.
 
-Abstract goals need supplied dictionaries. Rigid goals use the factories
-in the current file and reachable imports, newest registration first.
+Abstract goals need supplied dictionaries. Rigid goals use all factories
+registered by preceding jobs, newest first. The pinned
+[file driver](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L413-L437)
+filters the file's module names and carries the instance table forward.
+[Leaving a submodule](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L209-L227)
+also retains its registrations. An instance in an earlier, unimported
+file can satisfy a goal without bringing any of that file's source
+names into scope. `Inventory.visible` is an optional lexical report.
+Use `inventory` on the **preceding** component history for checking
+and for override warnings.
 The [reference](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3348-L3372)
 checks for an override and generates an instance module name from the
 class and type head. The adapter checks collisions with earlier instances
 and module names in the same scope. `Classes.Adapter.overrides` reads
 warnings from `inc.readNotes`. Each associates the new factory key with
 the previously selected ordinary profile. The factory itself is private.
+
+[The history laws](../../../Silmaril/Logic/Lem/Classes/Adapter/History/Thms.lean)
+connect the component notes to the executable resolver.
+
+- `inventory_factories` retains just the registrations, in order.
+  `Installed.load` proves that valid profiles with the indicated
+  typed symbols suffice to load the exact table. `Installed.registrations`
+  relates each class's ordered keys to its actual typed factories.
+- `resolve_history` gives identical evidence at every depth in a
+  fixed world if each class's ordered key/profile list is unchanged.
+  The premise covers classes used by recursive prerequisites.
+- With ranked defaults and enough depth, `RankedDefaults.root_iff`
+  characterizes selection by a rigid goal, a match with finitely
+  derivable prerequisites and no earlier such candidate.
+  `RankedDefaults.swap_changes` proves that exchanging two distinct
+  viable entries at the front changes the search result. The entries
+  may return equal values.
+
+The [source scheduler](../../../Silmaril/Logic/Lem/Scheduling/Priority/Defs.lean)
+moves missing dependencies ahead of the blocked file and resumes that
+file before later independent providers. Check `development.order`
+when supplying independent files with overlapping instances.
+[History.Tests](../../../Silmaril/Logic/Lem/Classes/Adapter/History/Tests.lean)
+checks both orders, nested modules, a reexport, a conditional default
+and a private method. A provider scheduled after an otherwise
+unsatisfied call cannot rescue it. Use `-no_dep_reorder` in Lem on an
+already topological sequence to compare cutoffs. Different valid
+schedules need not agree.
 
 In the [reference matcher](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999)
 two tuple heads must have the same arity. At registration the source
@@ -463,7 +499,7 @@ field, gives the evaluation of the corresponding child at those
 dictionary arguments. It requires the premises certified by the
 linker, an enabled data model and any subsequent extension.
 
-To infer definitions like `pairLess`, `propose` splits tuple formals,
+To infer definitions like `pairLess`, `propose` splits simple tuple formals,
 uses the existing unifier and class requirements, and groups the
 resulting argument types again. For a partial application such as
 `let indirect = via (<)`, the formal list is empty. The inference-only
@@ -477,6 +513,39 @@ fragment the guarantee is checking and evaluation at the proposed
 scheme. Recursive constrained declarations and constraints on symbolic
 lengths need separate policies.
 The adapter inserts dictionaries eagerly, as described below.
+
+For leading structured parameters, [`Structured.collect`](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Defs.lean)
+uses the shared pattern constraint visitor. It reserves domains in
+source order. Only distinct named binders enter the body scope,
+nearest first. Body inference starts after the last pattern variable.
+The solver generalizes the whole arrow, including wildcard positions
+and unused inputs. It declines if any hidden type argument would
+depend on a variable absent from the arrow. The separate
+[`Structured.Written`](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Keys.lean)
+judgment records tuple arities through nested patterns. The interface
+checker verifies key validity and exact lowering. A name or wildcard
+cannot supply missing grouping.
+
+For example, [Cmm.consistent_hb](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1085)
+takes one triple. Its first two components have independent types.
+Its third is a list of strings paired with relations on a third type.
+Both `Eq` and `SetType` constrain that third parameter. Parameter
+numbering follows first occurrence in the arrow, so it may differ
+from Lem's printed variable names. The cons and string patterns are
+refutable. The default policy still requires coverage.
+
+For a [solved problem](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Thms.lean),
+`Solved.instances` characterizes every specialization by unifiers
+of the combined equations. `Solved.typed` and `Solved.term_exists`
+give typed recovery in the proposed scope. `Solved.determines` shows
+that agreement on the arrow fixes every global argument and lambda
+domain in the recovered body. `infer_exact` characterizes dictionary
+translation of that body in the given ordered instance table by
+availability of its residual premises. Sorting preserves membership.
+These laws apply to the inference tree. The mixed rule still checks
+the original binding, including grouping and the active coverage
+policy. Annotated, record, vector and numeric patterns stay with
+their existing policies.
 
 [Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
 needs the constraint of `Set_extra.toList` and contains two string
@@ -804,6 +873,26 @@ and a class with the same spelling in the client's scope. Pinned Lem
 can emit an active call using the foreign printer. Standard rejects
 active calls unless the profile supplies a runtime interpretation.
 
+### Arguments of instance methods
+
+The [pinned checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2559-L2578)
+requires [variable arguments](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/pattern_syntax.ml#L66-L74)
+for inlining instance methods. For example, `let c _x = true` and
+`let c = fun _ -> true` are legal. `let c _ = true` is rejected.
+To destructure a pair, write `let c = fun (x,y) -> ...`.
+Parentheses and type annotations can wrap a variable. Names must
+be distinct and cannot denote visible constructors.
+
+`Source.methodsIn` checks the original declaration **before**
+currying its body or omitting a field at a target. It uses the
+directive reader's variable recognizer. The
+[source laws](../../../Silmaril/Logic/Lem/Classes/Source/Thms.lean)
+characterize accepted formal lists by the independent `Argument`
+rules. `InstanceUsing.arguments` recovers a distinct list of
+such variables for every function binding of a checked instance.
+The body checker still sees every annotation and every lambda
+pattern written in the expression.
+
 ### Numeric literals
 
 The [typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L910-L920)
@@ -925,6 +1014,16 @@ For a concrete method use on each side of a later conditional default,
 the pinned OCaml output can use the default at **both** sites.
 Ending the file before the default can change the earlier result.
 
+The same distinction applies across files on HOL4 and Isabelle.
+In `History.Tests`, placing `Later` after `Direct` leaves the installed
+HOL4 value true. The reference printer emits false using the final
+instance. Rechecking the earlier `Use.Reader.seen` against the final
+table also gives false. A direct call can inline the selected field,
+whereas printing a constrained call can fail to name an unimported
+dictionary after typechecking succeeds. Standard can evaluate it
+using the typed factory. These checks establish neither printability
+nor equivalence to final-table translation of the whole program.
+
 A target-selected inline binding of an existing local method or qualified
 function installs a private, separately checked body at the original
 qualified scheme. Put the class hook before the generic replacement hook.
@@ -948,7 +1047,7 @@ false to true when comparing the prefix with the full file.
 
 For an earlier value job `Job.install s d p`, call
 `Classes.Adapter.retranslate w info s d` with the later world and
-inventory visible at the desired cutoff. This checks the original syntax
+inventory at the desired cutoff. This checks the original syntax
 at its original qualified scheme, using the job's lexical namespace for
 names and the supplied inventory for dictionary and replacement choices.
 The result contains a `Retranslated` certificate and satisfies

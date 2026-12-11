@@ -57,6 +57,22 @@ def Agree (types : l.types = r.types) (x : Term l.frag Γ a) (y : Term r.frag Γ
   letI := l.types
   ∀ δ ρ, x.eval l.runtime δ ρ = y.eval (r.runtimeAt types.symm) δ ρ
 
+/-- Preserve the type arity even for a phantom parameter and record
+every local type, including hidden dictionary arguments. -/
+def telescope {F : Fragment} (s : Sentence F) : Σ n, List (Ty n) :=
+  ⟨s.params, List.ofFn s.ctx⟩
+
+def binders (a : Obligation l) := (a.body.params, a.body.locals, telescope a.body.sentence)
+
+def CommonContext {F G : Fragment} (p : Sentence F) (q : Sentence G) : Prop :=
+  ∃ (n d : Nat) (Γ : Ctx n d) (x : Term F Γ .bool) (y : Term G Γ .bool),
+    p = x.close ∧ q = y.close
+
+/-- One-sided labels are allowed. Neither side may shadow a label. -/
+def MatchBinders (xs : List (Obligation l)) (ys : List (Obligation r)) : Prop :=
+  (xs.map (·.key)).Nodup ∧ (ys.map (·.key)).Nodup ∧
+    ∀ a ∈ xs, ∀ b ∈ ys, a.key = b.key → binders a = binders b
+
 /-- Identical parameter and local contexts, with pointwise equal matrices. -/
 inductive Aligned (types : l.types = r.types) : Sentence l.frag → Sentence r.frag → Prop
   | intro {n d : Nat} {Γ : Ctx n d} {x : Term l.frag Γ .bool} {y : Term r.frag Γ .bool} :

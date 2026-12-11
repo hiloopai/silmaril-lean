@@ -4,6 +4,8 @@ public import Silmaril.Logic.Lem.CrossTarget.Tests
 meta import Silmaril.Logic.Lem.CrossTarget.Tests
 import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
 meta import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
+import Silmaril.Logic.Lem.CrossTarget.Private.Tests
+meta import Silmaril.Logic.Lem.CrossTarget.Private.Tests
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 public import Lean.Data.Json
@@ -52,4 +54,5 @@ public def main (args : List String) : IO Unit := do
     let labels ← checkLibrary library false
     unless (← checkLibrary library true) == labels do
       throw (IO.userError "the manual check changed the claim labels")
-    IO.println (Lean.toJson (Tests.cases ++ [(ss, ""), (library, "")], labels)).compress
+    let orders := Private.Tests.History.orders.map fun batch => (batch, "")
+    IO.println (Lean.toJson (Tests.cases ++ orders ++ [(ss, ""), (library, "")], labels)).compress

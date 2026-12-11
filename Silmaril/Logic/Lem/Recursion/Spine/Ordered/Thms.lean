@@ -90,7 +90,7 @@ theorem Clauses.step_eq (data : M.reduct (v.data.comp Hom.left) = Data.model)
 theorem Slot.recorded (d : Slot v s src ps u) (ns : Elaboration.Namespace) :
     (Classes.Adapter.inventory ((d.mark :: v.notes).filterMap d.map.get?) ns).context.qualified.lookup
         (s.key (Source.name src)) = some (scheme d.req u) := by
-  simp [Slot.mark, d.map.recover, Classes.Adapter.inventory, Classes.Adapter.Inventory.visible, Classes.Adapter.Inventory.add]
+  simp [Slot.mark, d.map.recover, Classes.Adapter.inventory, Classes.Adapter.Inventory.add]
 
 variable {slot : Slot w.frame s src ps u}
 

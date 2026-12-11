@@ -10,8 +10,8 @@ variable {l r : World}
 namespace Proofs
 
 private theorem preferred {D} (e : r.types = D) :
-    @Inline.Rules.Agrees _ D (Refactoring.Imports.preferred r) (r.runtimeAt e) := by
-  cases e; exact Refactoring.Imports.preferred_agrees r
+    @Inline.Rules.Agrees _ D (nullOnly r) (r.runtimeAt e) := by
+  cases e; exact null_eq r
 
 private theorem null_agrees (types : l.types = r.types) :
     letI := l.types
@@ -20,11 +20,10 @@ private theorem null_agrees (types : l.types = r.types) :
   rintro s (a|b) t ht
   · cases ht
   · simp only [nullRules] at ht
-    split_ifs at ht
-    · obtain ⟨v, eq, rfl⟩ := Option.map_eq_some_iff.mp ht
-      funext δ
-      rw [Term.value, Term.eval_map]
-      exact congrFun (preferred types.symm _ _ _ eq) δ
+    obtain ⟨v, eq, rfl⟩ := Option.map_eq_some_iff.mp ht
+    funext δ
+    rw [Term.value, Term.eval_map]
+    exact congrFun (preferred types.symm _ _ _ eq) δ
 
 theorem null_aligned (types : l.types = r.types) (ps : List (Compound.Pair l r))
     (p : Sentence l.frag) (q : Sentence r.frag)

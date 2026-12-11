@@ -1,0 +1,12 @@
+open import Caml_typedef
+let x = VN_id "x"
+let y = VN_op (ON_infix IO_star)
+let a = P_alias (P_typed (P_var x) TE_any) y
+let b = P_construct C_some [P_or (P_var y) (P_var x); P_construct_any C_none]
+let c = P_tuple [P_record [(F_name (FN_id "k"), P_var x)]; P_constant CONST_false; P_any]
+let result = aux_xs_patternl_of_patternl (P_cons a (P_cons b c))
+let names = match result with [VN_id _; VN_op _; VN_op _; VN_id _] -> true | _ -> false end
+let var = TE_var (TV_ident "a")
+let ty = TE_tuple [TE_arrow TE_any var; TE_constr [var; var] TC_list]
+let vars = match ftv_typexpr ty with [TV_ident _; TV_ident _; TV_ident _] -> true | _ -> false end
+let inspect = [names; vars]

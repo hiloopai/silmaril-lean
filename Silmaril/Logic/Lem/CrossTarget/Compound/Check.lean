@@ -82,6 +82,15 @@ def term? (pairs : List (Pair l r)) (types : l.types = r.types)
   let ⟨h⟩ ← Directives.Linker.sameSyntaxWith (l.symbolEq.sum r.symbolEq) f.erase g.erase
   return ⟨agree ps types x y passes (Term.erase_injective h)⟩
 
+/-- Check inputs of all shared named claims without evaluating or
+expanding either claim. Use on the whole import closure. -/
+def checkBinders (xs : List (Obligation l)) (ys : List (Obligation r)) :
+    Check (PLift (MatchBinders xs ys)) :=
+  if ok : (xs.map (·.key)).Nodup ∧ (ys.map (·.key)).Nodup then
+    if same : ∀ a ∈ xs, ∀ b ∈ ys, a.key = b.key → binders a = binders b then .ok ⟨ok.1, ok.2, same⟩
+    else reject default "different claim parameters or local types"
+  else reject default "ambiguous named claim"
+
 /-- Compare the complete typed matrices, including types of unused locals.
 Also propose a pair of full quantifiers from actual occurrences. -/
 def sentence? (pairs : List (Pair l r)) (types : l.types = r.types)
@@ -107,6 +116,38 @@ def named? (pairs : List (Pair (world b.hol) (world b.isa))) (key : Key)
 two environments use different indices for the same key. -/
 abbrev Registered (l r : World) (k : Key) :=
   {p : Pair l r // l.lookup k = some ⟨p.scheme, p.left⟩ ∧ r.lookup k = some ⟨p.scheme, p.right⟩}
+
+/-- Compare a final-instance retranslation with its original registration in
+the designated runtime. The ambient definitions used as equations must be
+identified by scheme and symbol, including phantom parameters. -/
+def expandedReplay? {t k} {d : Spine t ss} (r : Spine.Replay d k)
+    (passes : Nat) (keep : List Key := []) :
+    letI := d.world.types
+    Option {c : d.world.frag.Const r.out.1.lower //
+      d.world.lookup k = some ⟨_, c⟩ ∧ d.world.runtime _ c = r.out.2.value d.world.runtime} :=
+  let w := d.world
+  letI := w.types
+  match w.bodyAt k with
+  | none => none
+  | some ⟨s, c, found, b, h⟩ =>
+    if eq : s = r.out.1.lower then by
+      subst s
+      let x := expand w b passes keep
+      let y := expand w r.out.2 passes keep
+      exact (Directives.Linker.compareBodiesWith w.symbolEq x y).map fun ok =>
+        ⟨c, found, (funext h).trans ((expand_value b passes keep).symm.trans
+          ((ok.down _ w.runtime).trans (expand_value r.out.2 passes keep)))⟩
+    else none
+
+/-- Preservation after checked expansion, at every type and dictionary assignment. -/
+theorem expanded_denotes {t k} {d : Spine t ss} (r : Spine.Replay d k) {passes keep}
+    (ok : (expandedReplay? r passes keep).isSome) :
+    let c := ((expandedReplay? r passes keep).get ok).val
+    InSources d.source.inputs r.scope.path r.decl.val ∧ active t r.decl.val ∧
+      d.world.lookup k = some ⟨r.out.1.lower, c⟩ ∧ r.SourceValue (d.world.runtime _ c) := by
+  obtain ⟨src, on, law⟩ := r.sourceValue
+  have both := ((expandedReplay? r passes keep).get ok).property
+  exact ⟨src, on, both.1, by rw [both.2]; exact law⟩
 
 /-- A previously certified declaration can now be used in larger terms. -/
 def comparedPair? {k s t} {x : Body l.frag s} {y : Body r.frag t}

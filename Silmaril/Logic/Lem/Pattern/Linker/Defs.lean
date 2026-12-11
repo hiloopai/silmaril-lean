@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Guard
 public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Check
 public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Defs
 public import Silmaril.Logic.Lem.Pattern.Primitives.Symbols
@@ -177,8 +177,8 @@ def imports (i : Component (rulesWith P target D) r D) (hr : w.rules = some r) (
 def expressionHookWith (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
     (hd : w.types = D) (h : P.Evidence w.frame)
     (ns : Namespace) (ps : List String) (go : Recur w ns ps) (keys : Option (Keys.Context w ns ps))
-    (ls : List String) (Γ : Ctx ps.length ls.length) (e : Surface.Expr) (hint : Option (Ty ps.length)) :
-    Option (Check (Synth w ns ps ls Γ e.val)) :=
+    (ls : List String) (Γ : Ctx ps.length ls.length) (e : Surface.Expr) (hint : Option (Ty ps.length))
+    (maker : Option (Maker w) := none) : Option (Check (Synth w ns ps ls Γ e.val)) :=
   let required := reserved ns e.val
   let guide := hint.isNone && (e.val matches .lambda ..)
   let localFn := !required && (e.val matches .letIn ⟨.function .., _, _⟩ _ | .letIn ⟨_, _, ⟨_, .lambda ..⟩⟩ _)
@@ -188,7 +188,7 @@ def expressionHookWith (i : Component (rulesWith P target D) r D) (hr : w.rules 
     let R := P.resolver h lib ns ps
     let guided := if guide then guidedWith? R go l keys e.span e.val
       else if localFn then localFunctionWith? R go l keys e.span hint e.val else none
-    let check ← guided <|> if required then some (checkNodeWith R go l keys e.span hint e.val) else none
+    let check ← guided <|> if required then some (checkWithMaker R go l keys e.span hint maker e.val) else none
     return do
       let v ← check
       let t := s.outward v.term
@@ -199,22 +199,23 @@ def expressionHookWith (i : Component (rulesWith P target D) r D) (hr : w.rules 
   else none
 
 def expressionHook (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
-    (hd : w.types = D) (h : P.Evidence w.frame) : ExpressionHook w :=
-  fun ns ps go => expressionHookWith i hr hd h ns ps go none
+    (hd : w.types = D) (h : P.Evidence w.frame) (maker : Option (Maker w) := none) : ExpressionHook w :=
+  fun ns ps go ls Γ e hint => expressionHookWith i hr hd h ns ps go none ls Γ e hint maker
 
 def expressionHookKeys (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
     (hd : w.types = D) (h : P.Evidence w.frame)
     (ns : Namespace) (ps : List String) (go : RecurKeys w ns ps)
     (ls : List String) (Γ : Ctx ps.length ls.length) (δ : Shape.Locals Γ)
-    (e : Surface.Expr) (hint group : Option (Ty ps.length)) :
+    (e : Surface.Expr) (hint group : Option (Ty ps.length)) (maker : Option (Maker w) := none) :
     Option (Check (Synth w ns ps ls Γ e.val)) :=
   let unkeyed : Recur w ns ps := fun xs ctx t a => go xs ctx (δ.forward (ls := ls) xs ctx) t a none
   Keys.checkResult δ e group <|
     Keys.inferParameter go δ e hint group <|>
-    expressionHookWith i hr hd h ns ps unkeyed (some ⟨go, ls, Γ, δ, group⟩) ls Γ e hint
+    expressionHookWith i hr hd h ns ps unkeyed (some ⟨go, ls, Γ, δ, group⟩) ls Γ e hint maker
 
 def hooksWith (i : Component (rulesWith P target D) r D)
-    (evidence : (w : World) → w.rules = some r → w.types = D → P.Evidence w.frame) :
+    (evidence : (w : World) → w.rules = some r → w.types = D → P.Evidence w.frame)
+    (maker : (w : World) → w.rules = some r → w.types = D → Option (Maker w) := fun _ _ _ => none) :
     Hooks (some r) D where
   plan := plan
   installStep w hr hd s d p go :=
@@ -229,8 +230,9 @@ def hooksWith (i : Component (rulesWith P target D) r D)
         ⟨v.premise, rfl, lib, h, src, rhs, shape, v.semantics⟩
       return Installation.step v.extension hr cs rule
         (by simpa only [cs, List.forall_mem_singleton, DeclPremise.Lowered, Justified] using v.checked)
-  expression w hr hd := expressionHook i hr hd (evidence w hr hd)
-  expressionGroup w hr hd := expressionHookKeys i hr hd (evidence w hr hd)
+  expression w hr hd := expressionHook i hr hd (evidence w hr hd) (maker w hr hd)
+  expressionGroup w hr hd ns ps go ls Γ δ e hint group :=
+    expressionHookKeys i hr hd (evidence w hr hd) ns ps go ls Γ δ e hint group (maker w hr hd)
   propose w hr hd ns e :=
     Constraints.proposeWithSignatures (P.resolver (evidence w hr hd) (imports i hr hd) ns []) ns e
 
