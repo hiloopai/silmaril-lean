@@ -21,6 +21,18 @@ def empty (l : Hom Lists.fragment F) : Base F .repeat :=
 def extend (l : Hom Lists.fragment F) : StepTerm F .repeat :=
   .lam (.lam (.app (.app ((Lists.cons elt).map l) (.var 0)) (.app (.app (.var 2) (.var 3)) (.var 0))))
 
+def zeroList (l : Hom Lists.fragment F) : Base F .generate :=
+  .lam (.lam ((Lists.nil elt).map l))
+
+abbrev genCtx := (((one .nat).push Kind.generate.type).push builder).push .nat
+
+/-- No recursive oracle, argument or pattern binder may occur in put. -/
+def closedPut : Ren Fin.elim0 genCtx := fun i => i.elim0
+
+def nextList (put : Term F Fin.elim0 combine) : StepTerm F .generate :=
+  .lam (.lam (.app (.app (rename closedPut put) (.app (.var 1) (.var 3)))
+    (.app (.app (.var 2) (.var 1)) (.var 3))))
+
 def initial : Base F .square := .lam (.lam (.lam (.lam (.var 2))))
 
 def last : Base F .square := .lam (.lam (.lam (.lam (.app (.app (.var 3) (.var 2)) (.var 1)))))

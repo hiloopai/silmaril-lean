@@ -46,7 +46,11 @@ def adapter (miss : (b p.types).frag.Const arbitraryScheme) :
     some {kit with observations := v.observations, views? := some ⟨v, rfl⟩,
                    arbitrary? := some (extra.hom _ miss)}
   let standard := p.adapter r base
-  { standard with expression := fun w hr hd ns ps go ls Γ src hint =>
+  { standard with
+    expressionGroup := fun w hr hd ns ps go ls Γ δ src hint group =>
+      if src.val matches .doBlock .. then ext.expressionGroup w hr hd ns ps go ls Γ δ src hint group
+      else standard.expressionGroup w hr hd ns ps go ls Γ δ src hint group
+    expression := fun w hr hd ns ps go ls Γ src hint =>
       if src.val matches .doBlock .. then ext.expression w hr hd ns ps go ls Γ src hint
       else standard.expression w hr hd ns ps go ls Γ src hint }
 

@@ -67,7 +67,8 @@ private theorem ok : linkSources shared true = .ok pair :=
 private def a := pair.hol.development.claims[0]'(by decide +kernel)
 private def b := pair.isa.development.claims[0]'(by decide +kernel)
 set_option maxRecDepth 8192 in
-private theorem carriers : (world pair.hol).types = (world pair.isa).types := by lem_rfl
+private theorem carriers : (world pair.hol).types = (world pair.isa).types :=
+  ((pair.typesEq? ok).get (by decide +kernel)).down
 
 set_option maxRecDepth 8192 in
 private theorem ca : matchesData a cond := by decide +kernel
@@ -135,7 +136,8 @@ private def pair : Linked agreeSources true :=
   ⟨h, i, (Shallow.success (compare h i true) (by decide +kernel)).val.down⟩
 private theorem ok : linkSources agreeSources true = .ok pair :=
   (linkSources_iff pair).mpr ⟨agree.standard_ok _, agree.standard_ok _⟩
-private theorem carriers : (world pair.hol).types = (world pair.isa).types := by lem_rfl
+private theorem carriers : (world pair.hol).types = (world pair.isa).types :=
+  ((pair.typesEq? ok).get (by decide +kernel)).down
 
 private def x := lem_export% pair.hol.development ["Agree", "twice"] ⟨1, .arr (.param 0) (.param 0)⟩
 private def y := lem_export% pair.isa.development ["Agree", "twice"] ⟨1, .arr (.param 0) (.param 0)⟩

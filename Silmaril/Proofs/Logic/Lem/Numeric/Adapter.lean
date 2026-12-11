@@ -33,9 +33,7 @@ theorem vector_agreement {w : Elaboration.World} {ns ps ls Γ T r sp x xs hint �
       ∀ i, Group w ns ps ls Γ δ ((x :: xs).get i).val k := by
   obtain ⟨⟨k, valid, eq⟩, seen⟩ := vector_key o h
   cases seen with
-  | shared g =>
-    cases g with
-    | clear hc => exact (amb (eq ▸ (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2.symm ▸ hc)).elim
+  | clear hc => exact (amb (eq ▸ (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2.symm ▸ hc)).elim
   | vector _ hz =>
     have name : vectorHead.name ≠ "#tuple" := by decide
     exact ⟨_, (TupleShape.valid_named name _ _).mp valid 0,

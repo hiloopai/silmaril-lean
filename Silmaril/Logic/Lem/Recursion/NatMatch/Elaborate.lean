@@ -18,6 +18,7 @@ def handles (b : Source.Binding) : Bool :=
 def rows : (k : Kind) → (rs : List Row) →
     Option {p : (Fin k.offset → Row) × Row // rs = List.ofFn p.1 ++ [p.2]}
   | .repeat, [z, s] => some ⟨(fun _ => z, s), rfl⟩
+  | .generate, [z, s] => some ⟨(fun _ => z, s), rfl⟩
   | .square, [z, o, s] => some ⟨(Fin.cases z (fun _ => o), s), rfl⟩
   | _, _ => none
 
@@ -25,8 +26,9 @@ def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) : Option (Spli
   match head : b.head, tree : b.body.val with
   | .function f args, .cases (some e) rs =>
     guard (!(w.rules.any fun r => r.reserved s.visible e.val))
-    match scrut : e.val with
-    | .ident ⟨x, []⟩ =>
+    match scrut : parameter e.val with
+    | some x =>
+      guard (!(w.rules.any fun r => r.reserved s.visible (.ident ⟨x, []⟩)))
       let ⟨(base, step), eq⟩ ← rows k rs
       let (y, _) ← offset step.1
       let names := y :: args.filterMap Spine.binder
@@ -47,7 +49,7 @@ def elaborateWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.vi
   let fn := Source.name b
   match spec : s.pending.lookup fn, fresh : w.lookup (s.key fn) with
   | some ⟨[a], t⟩, none =>
-    let k := if t = Kind.repeat.type then Kind.repeat else Kind.square
+    let k := if t = Kind.repeat.type then Kind.repeat else if t = Kind.generate.type then .generate else .square
     if ok : t = k.type ∧ s.visible.values.lookup fn = some (s.key fn) then
       let some q := split w s b k | reject b.body.span "expected disjoint literal and offset arms on nat"
       let base ← Elaboration.gather fun i => do
