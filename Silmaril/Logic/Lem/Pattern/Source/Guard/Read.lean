@@ -22,9 +22,10 @@ def local? (ns : Namespace) (b : Surface.Binding Surface.Expr) (rhs : Surface.Ex
     let rows := [(v.1,rhs)]
     let ⟨l,s⟩ := locals ls Γ
     let hint := rowDomain R rows (constructorDomain? R ns ls)
-    let some ⟨a,u⟩ := ((go l v.2 none).toOption <|> (go l v.2 hint).toOption) | none
+    let some ⟨a,u⟩ := (go l v.2 none).toOption <|>
+      hint.bind (fun a => (go l v.2 (some a)).toOption) <|> Matrix.boundInput? R v.1 (s.inward t) | none
     let some A := arms? R l a rows | none
-    let some bs := A.candidates? go r | none
+    let some bs := A.candidates? go r <|> A.recovered? (s.inward t) (fun v => some v) | none
     let qs := Fin.cons (α := fun _ => Site ps) (atScope l v.2 a) (A.sites r)
     let xs : ∀ i, (qs i).Code w.frag := Fin.cases ((scope l).property.outward u) bs
     let tag : Form R ⟨ls,Γ,.letIn b rhs,r⟩ qs := .input s (.letIn ..) A
