@@ -1029,6 +1029,57 @@ lake build --wfail +Silmaril.Logic.Lem.Recursion.Targets.Native.Examples \
   +Silmaril.Logic.Lem.Recursion.Targets.Native.Powers
 ```
 
+### One equation for a polymorphic nat match
+
+Import [Native.NatMatch.Source](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Source.lean).
+Given a `Standard.Linked` development, `NatMatch.standard` takes
+membership of a singleton recursive installation in
+`development.files.jobs` and its pending one-parameter scheme.
+For any of the [three admitted shapes](#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
+it recovers the active source occurrence, the checked rows and a
+qualified symbol in the final runtime. The scheme excludes the
+monomorphic rules and those requiring a list input. `NativeAt.map`
+preserves the result through further file installations.
+`NativeAt.shallow` identifies a `Shallow.Value` with the same canonical
+key. For other policies, `NatMatch.installed` additionally needs
+`Source.Governed` for the declaration, covering direct rules and
+rules with expression premises.
+
+The [operator](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Defs.lean)
+tests the literal rows in order. At an offset row it binds the
+remainder and passes the original argument to the checked body.
+It uses the preceding signature and the library's pattern primitives.
+It binds the proposed recursive function locally. With standard data
+and pattern operations,
+[`Arms.fixed_iff`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Thms.lean)
+proves that one fixed-point equation is equivalent to **all** the
+row equations at that assignment. A validating program then supplies
+uniqueness. The independent model criteria above check the instances
+used by this operator, including the literal tests and subtraction.
+
+The [binary power example](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Examples.lean)
+recovers the operator from the original `Num.gen_pow_aux` and the
+small prelude of the named power example. For both selections,
+`Examples.Power.native` gives an Isabelle judgment and a conservative
+ground HOL4 witness for each assignment. The implementation agrees
+on **all** binary operations, including non-associative ones.
+
+* After revalidating the rows, `Examples.Power.agrees_iff` gives an
+  exact test for retaining the named function. On a carrier with at
+  least two elements the predicate must agree with evenness at every
+  exponent from two onward. On a singleton carrier the predicate is
+  unobservable. Necessity uses an operation that swaps two elements
+  of the carrier and ignores its right operand. A single fixed
+  multiplication might fail to distinguish the predicates.
+* For [different representations](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Power.lean),
+  `square_related` only needs agreement of the predicates from two
+  onward, related inputs and preservation of the relation by the two
+  operations. It makes no coverage claim for unrelated elements.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Targets.Native.NatMatch.Examples
+```
+
 ## What the Lem backends request
 
 The [Lem Manual §§6.2.4–6.2.5][manual] describes mutually recursive clauses
