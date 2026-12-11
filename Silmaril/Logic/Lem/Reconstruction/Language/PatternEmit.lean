@@ -12,15 +12,15 @@ open Core Elaboration Expression
 variable {D : TypeModel} {O : @Pattern.Observations D} {ns : Namespace}
 section
 variable {F : Fragment} {M : @Model D F} {ps : List String} {δ : TyEnv ps.length} {ops : @Ops D _ δ}
-    {sizes : List (String × Nat)} {values : List (Key × Scheme)} {l : Pattern.Locals ps.length}
+    {sizes : List (String × Nat)} {values : List (Key × Scheme)} {notes : Notes} {l : Pattern.Locals ps.length}
     {a : Ty ps.length} {rows : Pattern.Expression.Rows} {R : Pattern.Resolver M ps.length}
-    {A : Arms ns ps sizes l a rows values} {B : Pattern.Source.Arms R l a rows}
+    {A : Arms ns ps sizes l a rows values notes} {B : Pattern.Source.Arms R l a rows}
 
 theorem Arms.hits_iff (h : A.Implements ops B) (ρ : Env δ l.ctx) (x : Val δ a) :
     A.Hits ops ρ x ↔ B.Hits δ ρ x :=
   Proofs.hits h ρ x
 
-variable {q : Site ps} {n : Nat} {qs us : Fin n → Site ps} {p : Form ns ps sizes values q qs}
+variable {q : Site ps} {n : Nat} {qs us : Fin n → Site ps} {p : Form ns ps sizes values notes q qs}
 
 theorem Aligned.reindex {t : Pattern.Source.Form R q us} (h : Aligned ops p t) (eq : us = qs) :
     Aligned ops p (eq ▸ t) := by cases eq; exact h
@@ -34,7 +34,7 @@ end
 
 variable {w : World} {g : Store} {M : @Model D w.frag} {c : Demand}
     {R : Pattern.Resolver M c.params.length} {q : Site c.params} {n : Nat} {qs : Fin n → Site c.params}
-    {p : Form ns c.params c.sizes g.values q qs} {t : Pattern.Source.Form R q qs}
+    {p : Form ns c.params c.sizes g.values g.ordinary q qs} {t : Pattern.Source.Form R q qs}
     (I : Inputs D) (f : Symbols g w) (lists : Pattern.Includes M Lists.model)
     (bs : ∀ i, (qs i).Code w.frag)
 

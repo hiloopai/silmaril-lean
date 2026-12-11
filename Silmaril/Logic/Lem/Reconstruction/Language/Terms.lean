@@ -14,7 +14,7 @@ open Core Elaboration Expression
 signatures and lexical scope, never an extension rule. -/
 def forms (g : Store) (ns : Namespace) (ps : List String)
     (sizes : List (String × Nat)) (foreign : Bool) : Forms ps :=
-  Forms.sum (Patterns.Form ns ps sizes g.values)
+  Forms.sum (Patterns.Form ns ps sizes g.values g.ordinary)
     (Forms.sum (Extras.Form g ns ps sizes foreign) (Qualified.Form g ns ps sizes))
 
 def Demand.forms (c : Demand) (g : Store) (ns : Namespace) :=

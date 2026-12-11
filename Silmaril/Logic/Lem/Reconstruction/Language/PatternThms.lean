@@ -46,14 +46,14 @@ theorem Implements.scope (h : Implements ops t p) (l : Locals n) : t.scope l = p
   Proofs.scope h l
 
 variable {ns : Elaboration.Namespace} {ps outer : List String} {sizes : List (String × Nat)}
-  {values : List (Elaboration.Key × Scheme)} {a r : Ty ps.length} {l bound : Locals ps.length}
+  {values : List (Elaboration.Key × Scheme)} {notes : Notes} {a r : Ty ps.length} {l bound : Locals ps.length}
   {rows : Pattern.Expression.Rows} {R : Pattern.Resolver M ps.length}
   {δ : TyEnv ps.length} {ops : @Ops D _ δ}
-  {raw : Surface.Pattern} {b : Binds ns ps sizes raw a bound outer values} {p : Pat M a}
+  {raw : Surface.Pattern} {b : Binds ns ps sizes raw a bound outer values notes} {p : Pat M a}
 
 theorem binds_iff :
-    Nonempty (Binds ns ps sizes raw a bound outer values) ↔
-      ∃ t : Tree a, Reads ns values ps sizes outer raw t ∧ t.scope [] = bound ∧ (bound.map Prod.fst).Nodup := by
+    Nonempty (Binds ns ps sizes raw a bound outer values notes) ↔
+      ∃ t : Tree a, Reads ns values ps sizes outer raw t notes ∧ t.scope [] = bound ∧ (bound.map Prod.fst).Nodup := by
   constructor
   · rintro ⟨b⟩; exact ⟨b.tree, b.reads, (b.scope []).trans (List.append_nil _), b.linear⟩
   · rintro ⟨t, h, rfl, lin⟩; exact ⟨⟨t, h, t.scope_eq, lin⟩⟩
@@ -65,7 +65,7 @@ theorem Binds.match_iff (h : Implements ops b.tree p) (eq : bound ++ l = p.scope
     (eq ▸ b.match? ops x l ρ) = some σ ↔ p.Matches δ x l ρ σ :=
   Proofs.binds_iff h eq x ρ σ
 
-variable {A : Arms ns ps sizes l a rows values} {B : Pattern.Source.Arms R l a rows}
+variable {A : Arms ns ps sizes l a rows values notes} {B : Pattern.Source.Arms R l a rows}
   {ρ : Env δ l.ctx} {x : Val δ a}
 
 theorem Arms.select_eq {i σ} (h : A.Priority ops ρ x i σ)
@@ -83,7 +83,7 @@ theorem Arms.selects (h : A.Implements ops B) (r : Ty ps.length) :
   Proofs.selects h r
 
 variable {q : Expression.Site ps} {m : Nat} {qs us : Fin m → Expression.Site ps}
-  {f : Form ns ps sizes values q qs} {g : Pattern.Source.Form R q us}
+  {f : Form ns ps sizes values notes q qs} {g : Pattern.Source.Form R q us}
 
 theorem Aligned.children_eq (h : Aligned ops f g) : qs = us :=
   Proofs.children_eq h

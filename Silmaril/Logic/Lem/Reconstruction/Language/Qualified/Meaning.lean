@@ -21,11 +21,17 @@ def LengthSelectors (t : Surface.Target) (c : Numeric.Class.Header) (M : @Model 
     let v := M _ (.family (c.key i) (c.qualified i) h (fun _ => w) (by intro _ bad; cases bad)) δ
     (c.selector_at i w ▸ v : Val δ (.arr _ _)) dict = Classes.Dictionary.get δ dict i
 
+/-- A pattern and an explicit qualified call read the same factory.
+Its key and entire builder scheme determine the polymorphic value. -/
+def FactoryAgrees (obs : Observe D) (M : Model (fragment g)) {k p}
+    (h : (k, p) ∈ (inventory g).context.factories) : Prop :=
+  ∀ {n} (δ : TyEnv n), (obs δ).factories p.builder.lower k = M _ (.factory k p h)
+
 def Instance.Implements (a : Instance) (rows : a.Bodies g s d) (obs : Observe D)
     (M : Model (fragment out)) (ops : rows.plan.Value (D := D)) : Prop :=
   let q := a.spec.qualified
   let r := a.retained g
-  ∃ h, ∀ δ ds,
+  ∃ h, FactoryAgrees obs M h ∧ ∀ δ ds,
     rows.Holds (obs δ) (push [] (fun i => i.elim0) (names q) (q.domains Ty.param) ds) ops
       (Curried.uncurry δ (q.domains Ty.param) _ (M _ (.factory (factoryKey s d) r h) δ) ds)
 

@@ -67,13 +67,13 @@ private theorem transfer {l' : Pattern.Locals ps.length} (eq : l' = p.scope l)
   cases eq
   exact Branches.of_match L hit ih
 
-private theorem branch {src bound} {s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values}
+private theorem branch {src bound} {s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values g.ordinary}
     (r : Bound M ops s) {body : Sugar.Expr M (bound ++ l) b} {next : Env δ (bound ++ l).ctx → Val δ b}
     (ih : ∀ σ, (body.lower L).eval M δ σ = next σ) :
     Branches r.pat ρ (r.scope ▸ body) (fun x => (s.match? ops x l ρ).map next) :=
   transfer L r.scope (fun x σ => s.match_iff r.implements r.scope x ρ σ) ih
 
-private theorem branches_read {src bound} {s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values}
+private theorem branches_read {src bound} {s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values g.ordinary}
     (r : Bound M ops s) {body : Sugar.Expr M (bound ++ l) q.inner}
     {next : Env δ (bound ++ l).ctx → Val δ q.result}
     (ih : ∀ σ, (body.lower L).eval M δ σ = q.read δ (next σ)) :

@@ -28,7 +28,7 @@ structure Destructure (g : Store) (s : Scope) (ts : Surface.Targets) (b : Bindin
   original : Pattern.Linker.lhs? s.visible (.value (.plain ts b)) = some (src, annotate b.annotation b.body)
   annotation : ∀ t ∈ b.annotation, Patterns.Annotation s.visible params [] t type
   bound : Locals params.length
-  pat : Patterns.Binds s.visible params [] src type bound [] g.values
+  pat : Patterns.Binds s.visible params [] src type bound [] g.values g.ordinary
   arities : Pattern.TupleArity.Consistent (Pattern.TupleArity.ofPattern src)
   fresh : ∀ i, g.Vacant (s.key (bound.get i).1)
   fits : ∀ i, Members.Promised g s (fun j => (bound.get j).1) i (.plain (ps := params) bound.ctx)
@@ -85,7 +85,7 @@ structure Recursive (g : Store) (s : Scope) (bs : List Binding) where
   result : header.Index → Fin rows.names.length → Ty params.length
   arrow : ∀ v i, header.types v i = Ty.arrows (inputs v i) (result v i)
   patterns : ∀ v i, Patterns.Arms s.visible params (header.sizes v) (rows.outer header v)
-    (Pattern.Expression.packed (inputs v i)) (rows.arms i) g.values
+    (Pattern.Expression.packed (inputs v i)) (rows.arms i) g.values g.ordinary
   annotation : ∀ v i j t, (bs.get (rows.pos ⟨i, j⟩)).annotation = some t →
     Patterns.Annotation s.visible params (header.sizes v) t (result v i)
 

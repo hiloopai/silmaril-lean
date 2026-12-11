@@ -51,12 +51,12 @@ inductive Ranges (g : Store) (ns : Namespace) (ps : List String) (sizes : List (
       Ranges g ns ps sizes ((x.val, a) :: l) (x.val :: seen) bs q qs →
       Ranges g ns ps sizes l seen (.name x :: bs) q qs
   | list {l seen p a bound e bs q n} {qs : Fin n → Site ps} :
-      Patterns.Binds ns ps sizes p a bound (l.map Prod.fst) g.values →
+      Patterns.Binds ns ps sizes p a bound (l.map Prod.fst) g.values g.ordinary →
       (bound.map Prod.fst ++ seen).Nodup →
       Ranges g ns ps sizes (bound ++ l) (bound.map Prod.fst ++ seen) bs q qs →
       Ranges g ns ps sizes l seen (.list p e :: bs) q (Fin.cons (atScope l e (.list a)) qs)
   | set {l seen p a bound e bs q n} {qs : Fin n → Site ps} :
-      q.unordered → Patterns.Binds ns ps sizes p a bound (l.map Prod.fst) g.values →
+      q.unordered → Patterns.Binds ns ps sizes p a bound (l.map Prod.fst) g.values g.ordinary →
       (bound.map Prod.fst ++ seen).Nodup →
       Ranges g ns ps sizes (bound ++ l) (bound.map Prod.fst ++ seen) bs q qs →
       Ranges g ns ps sizes l seen (.set p e :: bs) q (Fin.cons (atScope l e (Sugar.Sets.ty a)) qs)
@@ -73,7 +73,7 @@ inductive Lines (g : Store) (ns : Namespace) (ps : List String) (sizes : List (S
     {n : Nat} → (Fin n → Site ps) → Type 1 where
   | done {l} : Lines g ns ps sizes t b result l [] (fun _ : Fin 1 => atScope l result (applyT t b))
   | bind {l p a bound e bs n} {qs : Fin n → Site ps} :
-      Patterns.Binds ns ps sizes p a bound (l.map Prod.fst) g.values →
+      Patterns.Binds ns ps sizes p a bound (l.map Prod.fst) g.values g.ordinary →
       Lines g ns ps sizes t b result (bound ++ l) bs qs →
       Lines g ns ps sizes t b result l ((p, e) :: bs) (Fin.cons (atScope l e (applyT t a)) qs)
 

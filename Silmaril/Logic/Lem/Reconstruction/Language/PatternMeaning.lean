@@ -21,6 +21,7 @@ structure Ops (δ : TyEnv n) where
   char : UInt8 → Val δ Scalar.char
   string : List UInt8 → Val δ Scalar.string
   numeral : Nat → Val δ Scalar.numeral
+  factories : @Model D Number.names := fun s _ δ => (s.body.denote δ).point
   natural : Nat → Val δ Scalar.natural
   int : Int → Val δ Scalar.int
   integer : Int → Val δ Scalar.integer
@@ -51,8 +52,15 @@ def Literal.value : {a : Ty n} → Literal a → Val δ a
   | _, .char v => ops.char v
   | _, .str bs => ops.string bs
 
+def Number.Methods.threshold {notes ns} {a : Ty n} (u : Number.Methods notes ns a)
+    (v : Nat) : Val δ a :=
+  u.convert.value ops.factories δ (ops.numeral v)
+
 def Part.rel : {a b : Ty n} → Part a b → Val δ a → Val δ b → Prop
   | _, _, .literal v, x, y => x = v.value ops ∧ x = y
+  | _, _, .number f k, x, y => x = f.threshold ops k ∧ x = y
+  | _, _, .atLeast f k, x, y => f.le.value ops.factories δ (f.threshold ops k) x = y
+  | _, _, .difference f k, x, y => f.sub.value ops.factories δ x (f.threshold ops k) = y
   | _, _, .offset k, x, y => x = Nat.add y k
   | _, _, .naturalOffset k, x, y => ∃ i, x = ops.natural (i+k) ∧ y = ops.natural i
   | _, _, .guard k v, x, y => ∃ i, x = k.value ops i ∧ y = decide ((v : Int) ≤ i)
@@ -87,9 +95,9 @@ noncomputable def Tree.match? {a : Ty n} (p : Tree a) (x : Val δ a) (l : Locals
   | t => if h : ∃ σ, t.Matches ops x l ρ σ then some h.choose else none
 
 variable {ns : Namespace} {ps outer : List String} {sizes : List (String × Nat)}
-  {values : List (Key × Scheme)} {p : Surface.Pattern} {a r : Ty ps.length} {l bound : Locals ps.length} {rows : Pattern.Expression.Rows}
+  {values : List (Key × Scheme)} {notes : Notes} {p : Surface.Pattern} {a r : Ty ps.length} {l bound : Locals ps.length} {rows : Pattern.Expression.Rows}
 
-noncomputable def Binds.match? (b : Binds ns ps sizes p a bound outer values) {δ : TyEnv ps.length}
+noncomputable def Binds.match? (b : Binds ns ps sizes p a bound outer values notes) {δ : TyEnv ps.length}
     (ops : @Ops D _ δ) (x : Val δ a) (l : Locals ps.length) (ρ : Env δ l.ctx) :
     Option (Env δ (bound ++ l).ctx) :=
   b.scope l ▸ b.tree.match? ops x l ρ
@@ -97,7 +105,7 @@ noncomputable def Binds.match? (b : Binds ns ps sizes p a bound outer values) {�
 open Pattern.Linker (scope)
 open Pattern.Source (toScope)
 
-variable {δ : TyEnv ps.length} (A : Arms ns ps sizes l a rows values)
+variable {δ : TyEnv ps.length} (A : Arms ns ps sizes l a rows values notes)
 
 def Arms.Priority (ops : @Ops D _ δ) (ρ : Env δ l.ctx) (x : Val δ a)
     (i : Fin rows.length) (σ : Env δ (A.bound i ++ l).ctx) : Prop :=
@@ -110,7 +118,7 @@ noncomputable def Arms.select (ops : @Ops D _ δ) (rhs : ∀ i, (A.sites r i).Va
     rhs h.choose (toScope (scope _).property δ h.choose_spec.choose)
   else miss
 
-noncomputable def meaning (ops : @Ops D _ δ) : Expression.Handler (Form ns ps sizes values) (Expression.Site.Value δ)
+noncomputable def meaning (ops : @Ops D _ δ) : Expression.Handler (Form ns ps sizes values notes) (Expression.Site.Value δ)
   | _, _, _, .input (r := r) s _ arms, children, ρ =>
     let env := s.env δ ρ
     let x := children 0 (toScope (scope _).property δ env)

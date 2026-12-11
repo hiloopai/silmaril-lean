@@ -10,9 +10,9 @@ open Pattern.Linker (scope)
 
 variable {D : TypeModel} {O : @Pattern.Observations D} {F : Fragment} {M : @Model D F}
     {ps : List String} {δ : TyEnv ps.length} {ops : @Ops D _ δ} {ns : Namespace}
-    {sizes : List (String × Nat)} {values : List (Key × Scheme)} {l : Pattern.Locals ps.length}
+    {sizes : List (String × Nat)} {values : List (Key × Scheme)} {notes : Notes} {l : Pattern.Locals ps.length}
     {a r : Ty ps.length} {rows : Pattern.Expression.Rows} {R : Pattern.Resolver M ps.length}
-    {A : Arms ns ps sizes l a rows values} {B : Pattern.Source.Arms R l a rows}
+    {A : Arms ns ps sizes l a rows values notes} {B : Pattern.Source.Arms R l a rows}
 
 theorem hits (h : A.Implements ops B) (ρ : Env δ l.ctx) (x : Val δ a) :
     A.Hits ops ρ x ↔ B.Hits δ ρ x := by
@@ -31,10 +31,10 @@ private def required (δ : TyEnv ps.length) : ∀ {q n} {qs : Fin n → Site ps}
   | _, _, _, .function _ _ _ A, _ => ∀ ρ x, A.Hits δ ρ x
 
 variable {q : Site ps} {n : Nat} {qs us : Fin n → Site ps}
-    {p : Form ns ps sizes values q qs} {t : Pattern.Source.Form R q us}
+    {p : Form ns ps sizes values notes q qs} {t : Pattern.Source.Form R q us}
 
 private theorem coverage (h : Aligned ops p t) : HEq (covered ops p) (required δ t) := by
-  have same {l a rows} {A : Arms ns ps sizes l a rows values} {B : Pattern.Source.Arms R l a rows}
+  have same {l a rows} {A : Arms ns ps sizes l a rows values notes} {B : Pattern.Source.Arms R l a rows}
       (h : A.Implements ops B) : A.Hits ops = B.Hits δ :=
     funext fun ρ => funext fun x => propext (hits h ρ x)
   cases h with

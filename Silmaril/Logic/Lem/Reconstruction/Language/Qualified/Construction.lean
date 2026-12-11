@@ -52,7 +52,7 @@ def Rule.Realized (r : Rule t g s d pub out plan) (obs : Observe D) (before : Mo
       after _ (.family (c.key i) (c.qualified i) h ν (by intro _ bad; cases bad)) =
         (c.code i).model Data.model _ (.mk ν (by intro _ bad; cases bad))
   | .instanceDef a rows .. =>
-    ∃ h, after _ (.factory (factoryKey s d) (a.retained g) h) = a.value rows obs ops
+    ∃ h, FactoryAgrees obs after h ∧ after _ (.factory (factoryKey s d) (a.retained g) h) = a.value rows obs ops
   | .lengthInstance a rows .. =>
     ∃ h reg, ∀ δ, after _ (.lengthFactory (factoryKey s d) a.cls a.width h reg) δ =
       rows.value (obs δ) (fun i => i.elim0) ops

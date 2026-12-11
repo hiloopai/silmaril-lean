@@ -55,12 +55,12 @@ def Query.along (xs : Term F l.ctx (.list a)) (p : Pattern.Pat M a) :
 /-- Pattern projections agree individually, and names and types
 extend the incoming telescope in the same order. -/
 structure Bound (M : Model F) (ops : @Patterns.Ops D _ δ) {src bound}
-    (s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values) where
+    (s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values g.ordinary) where
   pat : Pattern.Pat M a
   implements : Patterns.Implements ops s.tree pat
 
 theorem Bound.scope {ops : @Patterns.Ops D _ δ} {src bound}
-    {s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values} (r : Bound M ops s) :
+    {s : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values g.ordinary} (r : Bound M ops s) :
     bound ++ l = r.pat.scope l :=
   (s.scope l).symm.trans (r.implements.scope l)
 

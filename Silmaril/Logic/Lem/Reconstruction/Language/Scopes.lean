@@ -50,7 +50,7 @@ theorem Variable.nullary {x k n c ws ts} (free : x ∉ ls) (resolved : ns.constr
 
 variable {sizes : List (String × Nat)} {foreign : Bool} {r : Ty ps.length}
     {x : Surface.Name} {arg : Surface.Pattern} {args : List Surface.Pattern}
-    {values : List (Key × Scheme)}
+    {values : List (Key × Scheme)} {notes : Patterns.Notes}
     {b : Surface.Binding Surface.Expr} {body : Surface.Expr} {k : Key}
 
 /-- In the fixed language, *every* scoped reading of a visible constructor
@@ -58,7 +58,7 @@ let uses the single original pattern row and its own continuation scope. -/
 theorem Scoped.constructor_let {t : Tree g.lookup ns ps (forms g ns ps sizes foreign) ls Γ (.letIn b body) r}
     (ok : Scoped t) (head : b.head = .function x args) (ctor : ns.constructorAt [x.val] = some k) :
     ∃ (l : Pattern.Locals ps.length) (a : Ty ps.length) (s : Pattern.Linker.SameScope l ls Γ)
-      (A : Patterns.Arms ns ps sizes l a [((Patterns.localBinding ns b).1, body)] g.values) (cs : _),
+      (A : Patterns.Arms ns ps sizes l a [((Patterns.localBinding ns b).1, body)] g.values g.ordinary) (cs : _),
       t = .form (.inl (Patterns.Form.input s (.letIn b body) A)) cs :=
   Proofs.constructor_let ok head ctor
 
@@ -71,10 +71,10 @@ theorem Patterns.localBinding_constructor (head : b.head = .function x args) (ct
 outer scope, which cannot shadow the applied constructor. -/
 theorem Patterns.Reads.applied_constructor {t : Patterns.Tree a} (head : b.head = .function x (arg :: args))
     (ctor : ns.constructorAt [x.val] = some k)
-    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t) :
+    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t notes) :
     x.val ∉ ls ∧ ∃ (ts : Ctx ps.length (args.length+1)) (pats : ∀ i, Patterns.Tree (ts i)),
       Patterns.Constructor ns values ⟨x, []⟩ k (List.ofFn ts) a ∧
-      (∀ i, Patterns.Reads ns values ps sizes ls ((arg :: args).get i) (pats i)) ∧
+      (∀ i, Patterns.Reads ns values ps sizes ls ((arg :: args).get i) (pats i) notes) ∧
       t = .via (.ctor k a _) (.packed ts pats) :=
   Proofs.applied_constructor head ctor read
 
@@ -87,7 +87,7 @@ theorem Patterns.localBinding_function (head : b.head = .function x args) (no : 
 /-- Only the function name enters the continuation, even via the pattern rule. -/
 theorem Patterns.Reads.local_function {t : Patterns.Tree a} (head : b.head = .function x args)
     (no : ns.constructorAt [x.val] = none)
-    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t) :
+    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t notes) :
     t = .bind x.val :=
   Proofs.function_bind head no read
 

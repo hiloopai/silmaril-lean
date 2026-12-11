@@ -100,8 +100,8 @@ theorem implication (r : Rule t g s d pub out plan) (obs : Observe D) (before : 
     erw [hw, c.selector_correct i]
     exact cast_at δ (Numeric.Class.erase_dictionary c.type (fun _ => w)) (fun x => Classes.Dictionary.get δ x i) x
   | instanceDef a rows =>
-    obtain ⟨reg, eq⟩ := h
-    refine ⟨reg, fun δ ds => ?_⟩
+    obtain ⟨reg, same, eq⟩ := h
+    refine ⟨reg, same, fun δ ds => ?_⟩
     rw [eq]
     unfold Instance.value
     erw [Curried.uncurry_curry]

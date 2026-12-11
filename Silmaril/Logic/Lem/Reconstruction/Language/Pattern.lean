@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Reconstruction.Language.PatternMethods
 public import Silmaril.Logic.Lem.Numeric.Source.Partial
 public import Silmaril.Logic.Lem.Pattern.Source.Defs
 
@@ -53,6 +54,9 @@ def Signed.ty : Signed → Ty n
 /-- A primitive observation records the canonical key or exact position. -/
 inductive Part : Ty n → Ty n → Type
   | literal {a} (v : Literal a) : Part a a
+  | number {notes ns a} (f : Number.Methods notes ns a) (v : Nat) : Part a a
+  | atLeast {notes ns a} (f : Number.Methods notes ns a) (v : Nat) : Part a .bool
+  | difference {notes ns a} (f : Number.Methods notes ns a) (v : Nat) : Part a a
   | offset (v : Nat) : Part .nat .nat
   | naturalOffset (v : Nat) : Part Scalar.natural Scalar.natural
   | guard (k : Signed) (v : Nat) : Part k.ty .bool
@@ -95,6 +99,10 @@ def guarded (k : Signed) (v : Nat) (x : String) : Tree (k.ty : Ty n) :=
   if v = 0 then .bind x else
     .both (.via (.guard k v) (.via (.literal (.bool true)) .wild)) (.via (.subtract k v) (.bind x))
 
+def shifted {notes ns} (f : Number.Methods notes ns a) (v : Nat) (x : String) : Tree a :=
+  if v = 0 then .bind x else
+    .both (.via (.atLeast f v) (.via (.literal (.bool true)) .wild)) (.via (.difference f v) (.bind x))
+
 def packed : {k : Nat} → (ts : Ctx n (k+1)) → (∀ i, Tree (ts i)) → Tree (Pattern.Expression.packed ts)
   | 0, _, pats => pats 0
   | _+1, ts, pats => pair (pats 0) (packed (Fin.tail ts) (Fin.tail pats))
@@ -128,81 +136,101 @@ def Binder (ns : Namespace) (values : List (Key × Scheme)) (outer : List String
   x.val ∈ outer ∨ ns.constructorAt [x.val] = none ∨
     ∃ (k : Key) (a b : Ty 0) (args : List (Ty 0)), Constructor ns values ⟨x, []⟩ k (b :: args) a
 
+section
+variable (notes : Notes)
+
 /-- Read the same outer scope at each sibling. Only the continuation
 receives the accumulated bindings. -/
-inductive Reads (ns : Namespace) (values : List (Key × Scheme)) (ps : List String)
+inductive ReadsAt (ns : Namespace) (values : List (Key × Scheme)) (ps : List String)
     (sizes : List (String × Nat)) (outer : List String) :
     Surface.Pattern → {a : Ty ps.length} → Tree a → Prop
-  | wild {s a} : Reads ns values ps sizes outer ⟨s, .wild⟩ (.wild (a := a))
-  | bind {s x a} : Binder ns values outer x → Reads ns values ps sizes outer ⟨s, .app ⟨x, []⟩ []⟩ (.bind (a := a) x.val)
-  | paren {s p a} {t : Tree a} : Reads ns values ps sizes outer p t → Reads ns values ps sizes outer ⟨s, .paren p⟩ t
+  | wild {s a} : ReadsAt ns values ps sizes outer ⟨s, .wild⟩ (.wild (a := a))
+  | bind {s x a} : Binder ns values outer x → ReadsAt ns values ps sizes outer ⟨s, .app ⟨x, []⟩ []⟩ (.bind (a := a) x.val)
+  | paren {s p a} {t : Tree a} : ReadsAt ns values ps sizes outer p t → ReadsAt ns values ps sizes outer ⟨s, .paren p⟩ t
   | typed {s p ty a} {t : Tree a} : Annotation ns ps sizes ty a → Pattern.Resolver.agreesOnTuples p ty →
-      Reads ns values ps sizes outer p t → Reads ns values ps sizes outer ⟨s, .typed p ty⟩ t
-  | alias {s p x a} {t : Tree a} : Reads ns values ps sizes outer p t →
-      Reads ns values ps sizes outer ⟨s, .alias p x⟩ (.both t (.bind x.val))
-  | offset {s x v} : Reads ns values ps sizes outer ⟨s, .add x v⟩ (.via (.offset v) (.bind x.val))
+      ReadsAt ns values ps sizes outer p t → ReadsAt ns values ps sizes outer ⟨s, .typed p ty⟩ t
+  | alias {s p x a} {t : Tree a} : ReadsAt ns values ps sizes outer p t →
+      ReadsAt ns values ps sizes outer ⟨s, .alias p x⟩ (.both t (.bind x.val))
+  | number {s raw v a} (f : Number.Methods notes ns a) :
+      ReadsAt ns values ps sizes outer ⟨s, .lit (.num raw v)⟩ (.via (.number f v) .wild)
+  | shifted {s x v a} (f : Number.Methods notes ns a) :
+      ReadsAt ns values ps sizes outer ⟨s, .add x v⟩ (.shifted f v x.val)
+  | offset {s x v} : ReadsAt ns values ps sizes outer ⟨s, .add x v⟩ (.via (.offset v) (.bind x.val))
   | naturalOffset {s x v} :
-      Reads ns values ps sizes outer ⟨s, .add x v⟩ (.via (.naturalOffset v) (.bind x.val))
-  | signedOffset {s x v} (k : Signed) : Reads ns values ps sizes outer ⟨s, .add x v⟩ (.guarded k v x.val)
-  | literal {s x a} {v : Literal a} : Spells x v → Reads ns values ps sizes outer ⟨s, .lit x⟩ (.via (.literal v) .wild)
+      ReadsAt ns values ps sizes outer ⟨s, .add x v⟩ (.via (.naturalOffset v) (.bind x.val))
+  | signedOffset {s x v} (k : Signed) : ReadsAt ns values ps sizes outer ⟨s, .add x v⟩ (.guarded k v x.val)
+  | literal {s x a} {v : Literal a} : Spells x v → ReadsAt ns values ps sizes outer ⟨s, .lit x⟩ (.via (.literal v) .wild)
   | constant {s p k a} : (p.rest = [] → p.root.val ∉ outer) → Constructor ns values p k [] a →
-      Reads ns values ps sizes outer ⟨s, .app p []⟩ (.via (.constant k a) .wild)
+      ReadsAt ns values ps sizes outer ⟨s, .app p []⟩ (.via (.constant k a) .wild)
   | ctor {s p k a u us} (ts : Ctx ps.length (us.length+1)) (pats : ∀ i, Tree (ts i)) :
       (p.rest = [] → p.root.val ∉ outer) → Constructor ns values p k (List.ofFn ts) a →
-      (∀ i, Reads ns values ps sizes outer ((u :: us).get i) (pats i)) →
-      Reads ns values ps sizes outer ⟨s, .app p (u :: us)⟩ (.via (.ctor k a _) (.packed ts pats))
+      (∀ i, ReadsAt ns values ps sizes outer ((u :: us).get i) (pats i)) →
+      ReadsAt ns values ps sizes outer ⟨s, .app p (u :: us)⟩ (.via (.ctor k a _) (.packed ts pats))
   | tuple {s u us} (ts : Ctx ps.length (us.length+1)) (pats : ∀ i, Tree (ts i)) : us ≠ [] →
-      (∀ i, Reads ns values ps sizes outer ((u :: us).get i) (pats i)) →
-      Reads ns values ps sizes outer ⟨s, .tuple (u :: us)⟩ (.packed ts pats)
+      (∀ i, ReadsAt ns values ps sizes outer ((u :: us).get i) (pats i)) →
+      ReadsAt ns values ps sizes outer ⟨s, .tuple (u :: us)⟩ (.packed ts pats)
   | cons {s u v a} {h : Tree a} {t : Tree (.list a)} :
-      Reads ns values ps sizes outer u h → Reads ns values ps sizes outer v t →
-      Reads ns values ps sizes outer ⟨s, .cons u v⟩ (.cons h t)
+      ReadsAt ns values ps sizes outer u h → ReadsAt ns values ps sizes outer v t →
+      ReadsAt ns values ps sizes outer ⟨s, .cons u v⟩ (.cons h t)
   | list {s us a} (pats : Fin us.length → Tree a) :
-      (∀ i, Reads ns values ps sizes outer (us.get i) (pats i)) →
-      Reads ns values ps sizes outer ⟨s, .list us⟩ ((List.ofFn pats).foldr Tree.cons (.via (.nil a) .wild))
+      (∀ i, ReadsAt ns values ps sizes outer (us.get i) (pats i)) →
+      ReadsAt ns values ps sizes outer ⟨s, .list us⟩ ((List.ofFn pats).foldr Tree.cons (.via (.nil a) .wild))
   | record {s fs a} (ks : Fin fs.length → Key) (ts : Ctx ps.length fs.length) (pats : ∀ i, Tree (ts i)) :
       fs ≠ [] → (List.ofFn ks).Nodup → (∀ i, Selector ns (fs.get i).1 (ks i) a (ts i)) →
-      (∀ i, Reads ns values ps sizes outer (fs.get i).2 (pats i)) →
-      Reads ns values ps sizes outer ⟨s, .record fs⟩ (.fields (a := a) ks ts pats)
+      (∀ i, ReadsAt ns values ps sizes outer (fs.get i).2 (pats i)) →
+      ReadsAt ns values ps sizes outer ⟨s, .record fs⟩ (.fields (a := a) ks ts pats)
   | vector {s us a} (pats : Fin us.length → Tree a) :
-      (∀ i, Reads ns values ps sizes outer (us.get i) (pats i)) →
-      Reads ns values ps sizes outer ⟨s, .vector us⟩ (.vector pats)
+      (∀ i, ReadsAt ns values ps sizes outer (us.get i) (pats i)) →
+      ReadsAt ns values ps sizes outer ⟨s, .vector us⟩ (.vector pats)
   | segments {s us a w} (starts : Fin (us.length+1) → Nat) (ws : Fin us.length → Nat)
       (fits : ∀ i, starts i.castSucc + ws i ≤ w) (pats : ∀ i, Tree (vec a (ws i))) :
       starts 0 = 0 → (∀ i, starts i.castSucc + ws i = starts i.succ) → starts (Fin.last _) = w →
-      (∀ i, Reads ns values ps sizes outer (us.get i) (pats i)) →
-      Reads ns values ps sizes outer ⟨s, .vectorConcat us⟩
+      (∀ i, ReadsAt ns values ps sizes outer (us.get i) (pats i)) →
+      ReadsAt ns values ps sizes outer ⟨s, .vectorConcat us⟩
         ((List.ofFn fun i => Tree.via (.slice a w _ _ (fits i)) (pats i)).foldr Tree.both .wild)
+
+end
+
+/-- Use only preceding registrations. A standalone pattern has none
+unless its caller supplies a class inventory. -/
+abbrev Reads (ns : Namespace) (values : List (Key × Scheme)) (ps : List String)
+    (sizes : List (String × Nat)) (outer : List String) (p : Surface.Pattern) {a : Ty ps.length}
+    (t : Tree a) (notes : Notes := []) : Prop := ReadsAt notes ns values ps sizes outer p t
+
+namespace Reads
+export ReadsAt (wild bind paren typed «alias» number shifted offset naturalOffset signedOffset literal
+  constant ctor tuple cons list record vector segments)
+end Reads
 
 structure Binds (ns : Namespace) (ps : List String) (sizes : List (String × Nat))
     (p : Surface.Pattern) (a : Ty ps.length) (bound : Locals ps.length) (outer : List String := [])
-    (values : List (Key × Scheme) := []) where
+    (values : List (Key × Scheme) := []) (notes : Notes := []) where
   tree : Tree a
-  reads : Reads ns values ps sizes outer p tree
+  reads : Reads ns values ps sizes outer p tree notes
   scope (l) : tree.scope l = bound ++ l
   linear : (bound.map Prod.fst).Nodup
 
 variable {ns : Namespace} {ps outer : List String} {sizes : List (String × Nat)} {s : Surface.Span}
-  {values : List (Key × Scheme)}
+  {values : List (Key × Scheme)} {notes : Notes}
 
-def Binds.wild {a} : Binds ns ps sizes ⟨s, .wild⟩ a [] outer values :=
+def Binds.wild {a} : Binds ns ps sizes ⟨s, .wild⟩ a [] outer values notes :=
   ⟨.wild, .wild, fun _ => rfl, .nil⟩
 
 def Binds.name {a x} (h : Binder ns values outer x) :
-    Binds ns ps sizes ⟨s, .app ⟨x, []⟩ []⟩ a [(x.val, a)] outer values :=
+    Binds ns ps sizes ⟨s, .app ⟨x, []⟩ []⟩ a [(x.val, a)] outer values notes :=
   ⟨.bind x.val, .bind h, fun _ => rfl, by simp⟩
 
 open Pattern.Expression (Rows packed)
 open Pattern.Source (atScope)
 
 structure Arms (ns : Namespace) (ps : List String) (sizes : List (String × Nat))
-    (l : Locals ps.length) (a : Ty ps.length) (rows : Rows) (values : List (Key × Scheme) := []) where
+    (l : Locals ps.length) (a : Ty ps.length) (rows : Rows) (values : List (Key × Scheme) := []) (notes : Notes := []) where
   bound : Fin rows.length → Locals ps.length
-  pat (i) : Binds ns ps sizes (rows.get i).1 a (bound i) (l.map Prod.fst) values
+  pat (i) : Binds ns ps sizes (rows.get i).1 a (bound i) (l.map Prod.fst) values notes
   arities : Pattern.TupleArity.Consistent rows.arities
   nonempty : rows ≠ []
 
-abbrev Arms.sites {l a rows} (A : Arms ns ps sizes l a rows values) (r : Ty ps.length) (i : Fin rows.length) :=
+abbrev Arms.sites {l a rows} (A : Arms ns ps sizes l a rows values notes) (r : Ty ps.length) (i : Fin rows.length) :=
   atScope (A.bound i ++ l) (rows.get i).2 r
 
 def localBinding (ns : Namespace) (b : Surface.Binding Surface.Expr) :=
@@ -213,12 +241,12 @@ inductive Input (ns : Namespace) : Surface.ExprNode → Surface.Expr → Rows �
   | letIn (b e) : Input ns (.letIn b e) (localBinding ns b).2 [((localBinding ns b).1, e)]
 
 inductive Form (ns : Namespace) (ps : List String) (sizes : List (String × Nat))
-    (values : List (Key × Scheme) := []) : Expression.Forms ps
+    (values : List (Key × Scheme) := []) (notes : Notes := []) : Expression.Forms ps
   | input {ls Γ e src rows l a r} (s : Pattern.Linker.SameScope l ls Γ)
-      (h : Input ns e src rows) (A : Arms ns ps sizes l a rows values) :
-      Form ns ps sizes values ⟨ls, Γ, e, r⟩ (Fin.cons (atScope l src a) (A.sites r))
+      (h : Input ns e src rows) (A : Arms ns ps sizes l a rows values notes) :
+      Form ns ps sizes values notes ⟨ls, Γ, e, r⟩ (Fin.cons (atScope l src a) (A.sites r))
   | function {ls Γ e k rows l r} (s : Pattern.Linker.SameScope l ls Γ) (ts : Ctx ps.length (k+1))
-      (h : Pattern.Linker.Parameters e (k+1) rows) (A : Arms ns ps sizes l (packed ts) rows values) :
-      Form ns ps sizes values ⟨ls, Γ, e, Ty.arrows ts r⟩ (A.sites r)
+      (h : Pattern.Linker.Parameters e (k+1) rows) (A : Arms ns ps sizes l (packed ts) rows values notes) :
+      Form ns ps sizes values notes ⟨ls, Γ, e, Ty.arrows ts r⟩ (A.sites r)
 
 end Silmaril.Logic.Lem.Reconstruction.Language.Patterns

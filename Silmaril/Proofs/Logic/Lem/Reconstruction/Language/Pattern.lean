@@ -61,10 +61,10 @@ theorem match_iff (h : Implements ops t p) (x : Val δ a) (l : Locals n) (ρ : E
   exact pick_iff (fun _ _ => p.matches_unique δ x ρ) σ
 
 variable {ns : Elaboration.Namespace} {ps outer : List String} {sizes : List (String × Nat)}
-  {values : List (Elaboration.Key × Scheme)} {a r : Ty ps.length} {l bound : Locals ps.length}
+  {values : List (Elaboration.Key × Scheme)} {notes : Notes} {a r : Ty ps.length} {l bound : Locals ps.length}
   {rows : Pattern.Expression.Rows} {R : Pattern.Resolver M ps.length}
   {δ : TyEnv ps.length} {ops : @Ops D _ δ}
-  {raw : Surface.Pattern} {b : Binds ns ps sizes raw a bound outer values} {p : Pat M a}
+  {raw : Surface.Pattern} {b : Binds ns ps sizes raw a bound outer values notes} {p : Pat M a}
 
 theorem binds_iff (h : Implements ops b.tree p) (eq : bound ++ l = p.scope l)
     (x : Val δ a) (ρ : Env δ l.ctx) (σ : Env δ (p.scope l).ctx) :
@@ -74,7 +74,7 @@ theorem binds_iff (h : Implements ops b.tree p) (eq : bound ++ l = p.scope l)
   rw [Binds.match?, trans]
   exact match_iff h x l ρ σ
 
-variable {A : Arms ns ps sizes l a rows values} {B : Pattern.Source.Arms R l a rows}
+variable {A : Arms ns ps sizes l a rows values notes} {B : Pattern.Source.Arms R l a rows}
 
 theorem locals_eq (h : A.Implements ops B) (i : Fin rows.length) :
     A.bound i ++ l = (B.pat i).scope l :=
@@ -114,7 +114,7 @@ open Expression (Site)
 open Pattern.Source (atScope toScope)
 open Pattern.Expression (pack packed)
 variable {q : Site ps} {m : Nat} {qs us : Fin m → Site ps}
-  {f : Form ns ps sizes values q qs} {g : Pattern.Source.Form R q us}
+  {f : Form ns ps sizes values notes q qs} {g : Pattern.Source.Form R q us}
 
 theorem children_eq (h : Aligned ops f g) : qs = us := by
   cases h with

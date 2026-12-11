@@ -98,13 +98,13 @@ theorem nullary {x k n c ws ts} (free : x ∉ ls) (resolved : ns.constructorAt [
 
 variable {sizes : List (String × Nat)} {foreign : Bool} {r : Ty ps.length}
     {x : Surface.Name} {arg : Surface.Pattern} {args : List Surface.Pattern}
-    {values : List (Key × Scheme)}
+    {values : List (Key × Scheme)} {notes : Patterns.Notes}
     {b : Surface.Binding Surface.Expr} {body : Surface.Expr} {k : Key}
 
 theorem constructor_let {t : Tree g.lookup ns ps (forms g ns ps sizes foreign) ls Γ (.letIn b body) r}
     (ok : Scoped t) (head : b.head = .function x args) (ctor : ns.constructorAt [x.val] = some k) :
     ∃ (l : Pattern.Locals ps.length) (a : Ty ps.length) (s : Pattern.Linker.SameScope l ls Γ)
-      (A : Patterns.Arms ns ps sizes l a [((Patterns.localBinding ns b).1, body)] g.values) (cs : _),
+      (A : Patterns.Arms ns ps sizes l a [((Patterns.localBinding ns b).1, body)] g.values g.ordinary) (cs : _),
       t = .form (.inl (Patterns.Form.input s (.letIn b body) A)) cs := by
   cases t with
   | letIn =>
@@ -127,10 +127,10 @@ theorem ctor_input (head : b.head = .function x args) (ctor : ns.constructorAt [
 
 theorem applied_constructor {t : Patterns.Tree a} (head : b.head = .function x (arg :: args))
     (ctor : ns.constructorAt [x.val] = some k)
-    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t) :
+    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t notes) :
     x.val ∉ ls ∧ ∃ (ts : Ctx ps.length (args.length+1)) (pats : ∀ i, Patterns.Tree (ts i)),
       Patterns.Constructor ns values ⟨x, []⟩ k (List.ofFn ts) a ∧
-      (∀ i, Patterns.Reads ns values ps sizes ls ((arg :: args).get i) (pats i)) ∧
+      (∀ i, Patterns.Reads ns values ps sizes ls ((arg :: args).get i) (pats i) notes) ∧
       t = .via (.ctor k a _) (.packed ts pats) := by
   rw [ctor_input head ctor] at read
   cases read with
@@ -144,7 +144,7 @@ theorem named_input (head : b.head = .function x args) (no : ns.constructorAt [x
 
 theorem function_bind {t : Patterns.Tree a} (head : b.head = .function x args)
     (no : ns.constructorAt [x.val] = none)
-    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t) :
+    (read : Patterns.Reads ns values ps sizes ls (Patterns.localBinding ns b).1 t notes) :
     t = .bind x.val := by
   rw [named_input head no] at read
   cases read with

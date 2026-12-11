@@ -53,7 +53,7 @@ inductive Body (g : Store) (ns : Namespace) (ps : List String) (ws : Widths)
       (∀ ty ∈ b.annotation, Patterns.Annotation ns ps ws ty a) → Body g ns ps ws l b x.val a
   | function {x p qs bound r} (ts : Ctx ps.length (qs.length + 1)) :
       b.head = .function x (p :: qs) → ns.constructorAt [x.val] = none →
-      Patterns.Binds ns ps ws (params p qs) (packed ts) bound (l.map Prod.fst) g.values →
+      Patterns.Binds ns ps ws (params p qs) (packed ts) bound (l.map Prod.fst) g.values g.ordinary →
       (∀ ty ∈ b.annotation, Patterns.Annotation ns ps ws ty r) → Body g ns ps ws l b x.val (Ty.arrows ts r)
 
 variable {g : Store} {ns : Namespace} {ps : List String} {ws : Widths}

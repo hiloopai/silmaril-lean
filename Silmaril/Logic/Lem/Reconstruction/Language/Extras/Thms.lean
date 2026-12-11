@@ -67,7 +67,7 @@ theorem Branches.of_match {f : Val δ a → Option (Env δ (p.scope l).ctx)}
 /-- Discharge the match hypothesis on the typed source pattern, with the
 same primitive algebra that interprets the enclosing expression. -/
 theorem Branches.of_pattern {src bound} {v : @Patterns.Ops D _ δ}
-    (pat : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values)
+    (pat : Patterns.Binds ns ps sizes src a bound (l.map Prod.fst) g.values g.ordinary)
     {next : Env δ (p.scope l).ctx → Val δ b} {rest : Sugar.Expr M (p.scope l) b}
     (h : Patterns.Implements v pat.tree p) (scope : bound ++ l = p.scope l)
     (body : ∀ σ, (rest.lower L).eval M δ σ = next σ) :
