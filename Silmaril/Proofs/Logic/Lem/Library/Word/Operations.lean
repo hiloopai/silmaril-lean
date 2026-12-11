@@ -14,6 +14,39 @@ theorem arithmetic (op : Arithmetic) (x y : BitVec w) : op.run x y = op.spec x y
   case modulo => rw [← BitVec.toNat_umod, BitVec.ofNat_toNat]; simp
   all_goals rfl
 
+theorem shift_bit (op : Shift) (x : BitVec w) (k i : Nat) (hi : i < w) :
+    (op.run x k).getLsbD i = match op with
+      | .left => !decide (i < k) && x.getLsbD (i-k)
+      | .right => x.getLsbD (k+i)
+      | .arithmetic => if k+i < w then x.getLsbD (k+i) else x.msb := by
+  cases op <;> simp only [Shift.run, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight,
+    BitVec.getLsbD_sshiftRight, hi, show ¬ w ≤ i by omega, decide_true, decide_false,
+    Bool.not_false, Bool.true_and]
+
+theorem right_shifts (x : BitVec w) (k : Nat) :
+    Shift.arithmetic.run x k = Shift.right.run x k ↔ k = 0 ∨ x.msb = false := by
+  constructor
+  · intro eq
+    by_cases h : k = 0
+    · exact Or.inl h
+    right
+    cases w with
+    | zero => exact BitVec.msb_zero_length x
+    | succ n =>
+      have high := congrArg (fun v : BitVec (n+1) => v.getLsbD n) eq
+      rw [shift_bit _ _ _ n (by omega), shift_bit _ _ _ n (by omega)] at high
+      simpa only [show ¬ k + n < n+1 by omega, ↓reduceIte,
+        BitVec.getLsbD_of_ge x (k+n) (by omega)] using high
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [shift_bit _ _ _ i hi, shift_bit _ _ _ i hi]
+    by_cases bound : k+i < w
+    · simp only [bound, ↓reduceIte]
+    rcases h with hk | hx
+    · omega
+    · simp only [bound, ↓reduceIte, hx, BitVec.getLsbD_of_ge x (k+i) (by omega)]
+
 theorem tabulate_bit (w : Nat) (f : Nat → Bool) {i : Nat} (hi : i < w) :
     (tabulate w f).getLsbD i = f i := by
   rw [tabulate, BitVec.getLsbD_setWidth, BitVec.getLsbD_ofBoolListLE]

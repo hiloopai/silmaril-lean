@@ -4,8 +4,8 @@ import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Library.Word.Observations.Thms
-meta import Silmaril.Logic.Lem.Library.Word.Observations.Thms
+import Silmaril.Logic.Lem.Library.Word.Schemas.Check
+meta import Silmaril.Logic.Lem.Library.Word.Schemas.Check
 import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -34,6 +34,15 @@ private def literals (ss : Sources) : List Nat :=
       match x.kind with | .literal (.num _ n) => some n | _ => none)).eraseDups
 
 private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","update_test"]]
+
+private def equations {ss t} (d : Standard.Linked t ss) : IO Unit := do
+  let some e := Schemas.exports? d | throw (IO.userError "missing Word lemma exports")
+  for a in Schemas.laws do
+    unless (Schemas.match? d e a).isSome do
+      throw (IO.userError s!"unmatched equation {a.name}")
+  unless (ToIsabelle.Tuple.compareMatrix (world d).symbolEq
+      (Schemas.form d (Schemas.matrix e .integer)) (Schemas.form d (Schemas.matrix e .unbounded))).isNone do
+    throw (IO.userError "confused the two inverse equations on integers")
 
 private def operands {ss t} (d : Standard.Linked t ss) : IO Unit := do
   let some atom := Observations.prepare? d | throw (IO.userError "missing comparison methods")
@@ -76,6 +85,9 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       let some u := Table.withDigits? h i types base | throw (IO.userError "boolListFromNatural")
       let deps := ((hs.filter (fun q => root q.key)).flatMap fun o => uses _ o.sentence.body).eraseDups
       let ps := (Table.mk (Injection.natural.key :: u.keep) (inj.val :: u.pairs)).load types deps
+      equations h
+      equations i
+      let _ ← IO.ofExcept ((Schemas.methods ps.pairs).mapError toString)
       for n in ["bitSeqPow","bitSeqDiv","bitSeqMod","boolListFromInteger","resizeBitSeq"] do
         unless (Compound.savedPair? ps.pairs types ["Word",n]).isSome do
           throw (IO.userError s!"missing typed method {n}")

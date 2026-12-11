@@ -86,6 +86,26 @@ private def factory := "instance (Req bool) let req x = x end"
 #guard inspect (classes "" factory) [] == some (false, false, true)
 #guard inspect (classes "" "") [] == some (false, false, true)
 
+-- An excluded body needs an instance from an unimported preceding
+-- module. Both private certificates must retain the actual registration.
+private def externalInstance : Sources := [
+  ("base.lem", "class (Req 'a) val req : 'a -> bool end"),
+  ("provider.lem", "open import Base " ++ factory),
+  ("client.lem", "open import Base
+    class (Tag 'a) val tag : 'a -> bool end
+    val test : forall 'a. Tag 'a => 'a -> bool
+    let {hol;isabelle} test x = tag x
+    let {ocaml} test x = req true")]
+
+#guard Id.run do
+  let .ok h := Standard.linkSources .hol externalInstance | return false
+  let .ok i := Standard.linkSources .isabelle externalInstance | return false
+  let some (_, ⟨l, .value (.plain (.only [.ocaml]) b)⟩) := (declarations (Spine.standard h).source.inputs).getLast? | return false
+  let some (_, rhs) := bindingRhs b | return false
+  let .ok p := checkPair (.standard h) (.standard i) ["Client", "test"] l rhs | return false
+  return (p.val.1.scope.visible.modules.lookup "Provider").isNone &&
+    p.val.1.instances.map (fun (k, r) => (k.dropLast, r.cls.path)) == [(["Provider"], ["Base", "Req"])]
+
 -- Equal ordered factories across selections do not prove that an
 -- unimported instance preserves this definition's earlier translation.
 #guard match linkSources Examples.hiddenSources true with

@@ -297,7 +297,8 @@ obligation, class declaration or claim.
   41 have one job on Isabelle and HOL4 respectively. The opposite
   selections and 51 are inactive. 11 and 12 change scope only.
 - Display 43 needs an interpretation of the opaque map family in the
-  client's own namespace. Display 48 is well-formed. In the full-set
+  client's own namespace. The [explicit supply](#supplying-an-opaque-type)
+  below adds one success to the earlier table. Display 48 is well-formed. In the full-set
   interpretation [no injective constructor exists][set-obstruction].
   These are distinct limits of the measured profile.
 - Prefixing 8, 18, 19, 20 + 21, 22 or 46 + 47 with display 11 links on
@@ -320,6 +321,46 @@ nine individual positives and all six combinations. These observations
 do not prove all claims of the 18 original files or establish external
 printer agreement.
 
+#### Supplying an opaque type
+
+The [client for display 43][map-client] supplies the two-parameter
+operator `Display43.map`. Its interpretation is the pointed carrier
+of partial functions `K → Option V`, including functions with infinite
+domain. `Map.map` keeps its distinct nominal identity. This choice
+does not prove agreement with HOL4 finite maps or Isabelle's printer.
+
+[Elaboration.Opaque][opaque] combines a client printer policy with the
+existing datatype pass and `linkSourcesWith`. The caller supplies one
+qualified, unsized head, its interpretation, the expected tokens by
+target, the initial model and the list of protected heads. The client
+must list every head it wants preserved. The linker refuses reserved
+owners and colliding names even at different arities. Carrier allocation
+does not put the head in scope. An ordinary local opaque declaration
+publishes it. For a selected printer, both the local export and the
+visible name must resolve to that head. The adapter installs metadata
+without adding an executable value.
+
+Given a successful link, `Linked.meaning` and `Linked.retained` prove
+the interpretation of the new head and preservation on the supplied
+list. `Linked.printer` identifies the subject, declaration and token of
+any installed type representation in this policy. The [kernel replay][map-proof]
+proves success for the original `manual/display43.lem`, including the
+two trailing spaces. It checks the published head, carrier at every
+assignment and both jobs. The foreign job is `fmap` at line 4 on HOL4
+or `Map.map` at line 3 on Isabelle.
+
+Only `--supplements` opts into this client. Both unsupplied controls
+still stop at line 1, column 6. This leaves display 48 as the only
+blocked individual reference positive with the additional interpretations.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Tests
+python3 -B tests/lem/checkpoint.py --supplements --native --out /tmp/checkpoint.json
+```
+
+[opaque]: ../../../Silmaril/Logic/Lem/Elaboration/Opaque/Thms.lean
+[map-client]: ../../../Silmaril/Logic/Lem/Shallow/Manual/OpaqueMap/Defs.lean
+[map-proof]: ../../../Silmaril/Logic/Lem/Shallow/Manual/OpaqueMap/Thms.lean
 [unzip-lemma]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L270-L272
 [zip-def]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L958-L987
 [manual-zip]: ../../../Silmaril/Logic/Lem/Shallow/Manual/Zip/Thms.lean
