@@ -12,7 +12,7 @@ Wax is a Rust-like surface syntax for WebAssembly by Jérôme Vouillon
 This datatype transcribes the parsed AST of the reference implementation,
 `src/lib-wax/ast.mli` at tag `v0.3.0` (commit `a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047`),
 restricted to the named subset **Wax Core Fragment** listed in
-`docs/projects/wasm-wax.md` (not the full language; full Wax belongs under
+`docs/projects/wasm/wasm-wax.md` (not the full language; full Wax belongs under
 `Silmaril.Wasm.Wax.Full`). Constructor names follow
 upstream (`instr_desc`, `modulefield`); source locations, comments, branch/compilation hints,
 conditional compilation and the decompiler's `expectation` field are not represented.

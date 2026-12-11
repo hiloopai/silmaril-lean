@@ -4,7 +4,7 @@ public import Silmaril.Languages.Rust.Grammar.MacroRules.Defs
 
 /-! # Checked `macro_rules!` rule bodies over grouped tokens
 
-See [the macro rules contract](../../../../docs/projects/rust-macro-rules.md)
+See [the macro rules contract](../../../../docs/projects/compilers/rust-macro-rules.md)
 for the admitted grammar and the pinned compiler probes.
 -/
 

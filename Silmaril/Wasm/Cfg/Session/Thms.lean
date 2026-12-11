@@ -57,7 +57,7 @@ running the callees.
 
 Not claimed here: hosts and imports (pending calls, logs, productive interaction), exceptions
 (XP/EH), and a self-contained recursive CFG machine discharging the oracle; see
-`docs/projects/wasm-cfg.md`.
+`docs/projects/wasm/wasm-cfg.md`.
 -/
 
 namespace Silmaril.Wasm.Cfg.Session

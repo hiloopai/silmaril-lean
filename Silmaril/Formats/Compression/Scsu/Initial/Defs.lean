@@ -6,7 +6,7 @@ A bounded slice of the Standard Compression Scheme for Unicode, from
 Unicode Technical Standard #6, *A Standard Compression Scheme for Unicode*,
 version 3.6 (revision 4, 2005-05-06),
 <https://www.unicode.org/reports/tr6/tr6-4.html>. See
-`docs/projects/scsu.md` for the pinned document hash and the clauses used.
+`docs/projects/formats/scsu.md` for the pinned document hash and the clauses used.
 
 **Scope.** Decoding starts in the initial state (§7.1): single-byte mode, with
 dynamically positioned window 0 active and every window at its default

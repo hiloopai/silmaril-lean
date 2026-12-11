@@ -89,6 +89,16 @@ theorem ofList?_eq_some_iff (bs : List UInt8) (p : Blake3Page) :
 theorem toListLE_eq (p : Blake3Page) :
     toListLE p = p.first.toListLE ++ p.second.toListLE := rfl
 
+/-- Byte `r` of the first sector is byte `r` of the 1024-byte page. -/
+theorem getByte_first (p : Blake3Page) (r : Fin 512) :
+    p.first.getByte r = p.getByte ⟨r.val, by omega⟩ := by
+  simp [getByte]
+
+/-- Byte `r` of the second sector is byte `512 + r` of the 1024-byte page. -/
+theorem getByte_second (p : Blake3Page) (r : Fin 512) :
+    p.second.getByte r = p.getByte ⟨512 + r.val, by omega⟩ := by
+  simp [getByte, Nat.not_lt_of_ge (by omega : 512 ≤ 512 + r.val)]
+
 /-! ## Byte update -/
 
 @[simp] theorem getByte_setByte_self (p : Blake3Page) (i : Fin 1024) (b : UInt8) :

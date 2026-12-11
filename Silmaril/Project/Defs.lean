@@ -18,7 +18,7 @@ public import Silmaril.Project.Registry.Language.Defs
 # Silmaril projects
 
 The header of the `Project` region, and the module a project imports (the guide is
-`docs/projects/silmaril-projects.md`):
+`docs/projects/tools/silmaril-projects.md`):
 
 * the definitions (`Silmaril.Project.Core.Defs`: `ArtifactType`, `blob`, `Format` and its laws,
   `Equivalent`, `Holds`, `Value`), the lemmas about values and the tactic `silmaril_decide`

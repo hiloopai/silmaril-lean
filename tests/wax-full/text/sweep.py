@@ -26,7 +26,7 @@ Statuses:
 The script prints the counts and the non-`same` renderings. The pinned reference is `wax`
 v0.3.0, release asset `wax-linux-x86_64`, SHA-256
 b30db250acb3f50f38e46177120fe43de22a296fd263f8cef61681987dd7c9ed (as in
-`tests/wax-full/harness.py`). `docs/projects/wasm-wax-full-text.md` records the results
+`tests/wax-full/harness.py`). `docs/projects/wasm/wasm-wax-full-text.md` records the results
 at fixed commits.
 """
 import collections

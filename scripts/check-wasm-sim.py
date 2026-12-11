@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the files of examples/wasm-sim against what Lean quotes (docs/projects/wasm-sim.md).
+"""Check the files of examples/wasm-sim against what Lean quotes (docs/projects/systems/wasm-sim.md).
 
 * `Silmaril/Sim/X86Real/Defs.lean` quotes `x86-g.wat` and `x86-m.wat` verbatim
   (the blocks between `-- BEGIN GENERATED: x86-<v>.wat` and `-- END GENERATED`);

@@ -10,7 +10,7 @@ public import Silmaril.Logic.Institution.Hets.LogicGraph
 /-!
 # Worked examples for the institutions guide
 
-The compiled companion of `docs/projects/wasm-institutions-guide.md`. Every step of the guide is a definition,
+The compiled companion of `docs/projects/wasm/wasm-institutions-guide.md`. Every step of the guide is a definition,
 a theorem or an `example` here, written against `Silmaril.Logic.Institution` and the `ObsSemantics` builder
 (`Silmaril.Wasm.Institution.Generic`). The companion `Silmaril.Wasm.Institution.Guide.Facade` expresses these examples through
 the current `Silmaril.Inst` facade. This file keeps the direct public-core presentation.

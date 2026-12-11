@@ -20,7 +20,7 @@ strategy of the instance at its instantiation store, at numeric profile `P`.
 of the reduction graph use export signatures with behaviours (`exportSig`), the component logics
 use the IR's dynamically typed game signatures (`sigU`), and no translation between their
 sentences is defined. Component adequacy against the reference machine is proved for `Simple`
-components only (`docs/projects/component-caveats.md`).
+components only (`docs/projects/wasm/component-caveats.md`).
 
 Theorems in `Silmaril.Wasm.Institution.Core3Graph.Thms`.
 -/

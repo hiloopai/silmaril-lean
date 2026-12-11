@@ -82,8 +82,11 @@ private def claim (image : File.Image) (limits : Limits) (pages : Std.TreeSet Na
   if seen then throw (.pageReference number)
   return pages
 
-/-- Gaps in the sorted union of cells and freeblocks are fragment bytes. -/
-private def checkSpace (page : File.View) (content free fragments : Nat)
+/-- Check the freeblocks and fragment count in a usable b-tree page.
+The caller supplies the decoded content-area start, first freeblock, fragment
+count and complete cell spans. It must check the header and pointer-array
+bounds and establish that each span is a nonempty cell on this page. -/
+def checkSpace (page : File.View) (content free fragments : Nat)
     (cells : Array File.Freeblocks.Span) : Bool := Id.run do
   if fragments > 60 then return false
   let some blocks := File.Freeblocks.read? page content (page.length / 4) free

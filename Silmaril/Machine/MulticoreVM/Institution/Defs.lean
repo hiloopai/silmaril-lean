@@ -6,7 +6,7 @@ public import Mathlib.CategoryTheory.Category.Preorder
 
 /-! # Finite trace tests for multicore VMs
 
-See `docs/projects/multicore-vm-institution.md` for the observation profiles and the
+See `docs/projects/systems/multicore-vm-institution.md` for the observation profiles and the
 Goguen–Burstall satisfaction condition. -/
 
 @[expose] public section

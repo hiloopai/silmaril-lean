@@ -10,7 +10,7 @@ Silmaril.
 
 - **Out of scope here:** individual format wire layouts and standard-clause coverage live in
   [`docs/formats/languages.md`](../formats/languages.md),
-  [`docs/projects/format-languages.md`](../projects/format-languages.md), and topic guides under
+  [`docs/projects/formats/format-languages.md`](../projects/formats/format-languages.md), and topic guides under
   `docs/projects/`.
 - **Provenance:** Every type, adapter, theorem, and counterexample cited below is kernel-checked on
   merged `main` unless explicitly marked as a **Gap** or **Proposal** in Section 6.

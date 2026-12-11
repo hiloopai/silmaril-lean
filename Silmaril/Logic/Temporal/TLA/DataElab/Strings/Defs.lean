@@ -16,7 +16,7 @@ other profile, keeps its fixed lowering, where `STRING` is unsupported.
 
 `Checked.literal` admits a definition whose lowered body is one string
 literal and whose decoded characters are all in the repertoire. See
-`docs/projects/tla-strings.md`. -/
+`docs/projects/logic/tla-strings.md`. -/
 
 namespace Silmaril.Logic.Temporal.TLA.DataElab.Strings
 

@@ -37,7 +37,7 @@ induction on `FP`), and the flushing properties for finite `P_TSO` pomsets
 (`Task.lemma43_holds`, for a `ω` that flushes before joins, which every `ω` of a finite
 `P_TSO` pomset does). **Theorem 4.4** is `soundness` and `soundness_ppo`, for every
 finite `P' ∈ P_TSO(p)` (the paper ranges over `U⁻¹(P)` under its standing
-well-balancedness assumption; see `docs/projects/sparc-tso-soundness.md`).
+well-balancedness assumption; see `docs/projects/systems/sparc-tso-soundness.md`).
 `TsoConsistent.iso` transports the result along `U(P) ≅ Q` for `Q ∈ P_PO(p)`.
 
 Regression: `SoundnessExamples.flush_tsoConsistent` checks the whole chain, with no

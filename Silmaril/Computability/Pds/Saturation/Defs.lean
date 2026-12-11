@@ -19,7 +19,7 @@ Pushdown Graphs*, ICALP 2002).
 This module defines the automaton, its finite-word acceptance, the prefix-composition
 relation the saturation rule is phrased with, and an **executable** saturation round. What
 is proved about it, and what is not, is listed in
-[docs/projects/apds-saturation.md](../../../../docs/projects/apds-saturation.md); in
+[docs/projects/computability/apds-saturation.md](../../../../docs/projects/computability/apds-saturation.md); in
 particular **no complexity claim of any kind is made here**, and only one of the two
 correctness directions is proved.
 

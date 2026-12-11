@@ -22,7 +22,7 @@ Three relations between target outputs are kept apart:
    A statement made up to this view must say so explicitly.
 3. **Parity with upstream's translation** is a separate question. The reference
    compiler's round trip reorders exports, drops declarative segments, permutes locals,
-   fuses calls and refines casts (`docs/projects/wasm-wax-full-lowering.md`,
+   fuses calls and refines casts (`docs/projects/wasm/wasm-wax-full-lowering.md`,
    "Round-trip normalization"). None of these rewrites is absorbed by the erased view
    or by any relation here. Each needs its own law, guarded by the domain where it holds.
 -/

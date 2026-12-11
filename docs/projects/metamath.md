@@ -104,7 +104,7 @@ including exact frames, against the checker's reading of `set-axioms.mm`.
 The Peano encoding is Lean data rather than a checked external `peano.mm` file.
 The second-order presentation named `WKL0` uses Σ⁰₁ separation; equivalence to
 the conventional binary-tree statement remains a proof obligation. See the
-[arithmetic guide](logic-arithmetic.md) for independent proof systems and the
+[arithmetic guide](logic/logic-arithmetic.md) for independent proof systems and the
 exact scope of their Metamath bridges.
 
 The [bibliography](../../references.bib) pins Megill–Wheeler's *Metamath* book,

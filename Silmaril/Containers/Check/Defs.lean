@@ -12,7 +12,7 @@ public import Silmaril.Logic.Consequence.Defs
 
 This module states container obligations in the two shapes the library already has for checked
 judgements, so that container checks are recorded and compared like the others
-(`docs/projects/consequence-systems.md`, `docs/accept.md`).
+(`docs/projects/logic/consequence-systems.md`, `docs/accept.md`).
 
 **Consequence systems** (`Silmaril.Consequence.System Ax C := Ax → C → Prop`). Contexts are images,
 conclusions are specifications of runs:

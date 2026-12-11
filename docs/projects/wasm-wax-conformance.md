@@ -15,7 +15,7 @@ covers the evidence (conformance cases C1/C2) and does not depend on any Lean co
 
 The decompilation direction (Wasm to Wax and back) has its own lane, [Wax decompilation](wasm-wax-decompile.md), sharing these pins.
 
-The Lean formalization of a Wax fragment is a separate project ([Wax](wasm-wax.md) once it lands,
+The Lean formalization of a Wax fragment is a separate project ([Wax](wasm/wasm-wax.md) once it lands,
 with its own tests in `tests/wax/`). The full grammar and lowering are also separate. This corpus
 shares no files with either: it is the yardstick they can be measured against.
 
@@ -157,7 +157,7 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
 - **Recorded reference crashes** are judged by the case's `intended` outcome. For a crash on a valid
   module there is no reference output, so the `core`, `metadata` and `wat` checks are counted as
   `unchecked`, never as passed.
-- **The full Lean compiler** (`wax-full-lean`, `docs/projects/wasm-wax-full-lowering.md`, "The
+- **The full Lean compiler** (`wax-full-lean`, `docs/projects/wasm/wasm-wax-full-lowering.md`, "The
   full pipeline"): run `candidate --compiler .lake/build/bin/wax-full-lean --wat --wat-arg=--desugar
   --unsupported '^unsupported' --xfail tests/wax-full/xfail/wax-full-lean.txt`. At `main`
   `6d2348838dae` (2026-12-08), it declines no case. The 471 cases fall into three disjoint
@@ -502,14 +502,14 @@ is not read as covering a family.
 
 | family | corpus (`wax-full-lean`) | proved, with the hypotheses in the linked section |
 |---|---|---|
-| lexical, utf8, strings | tested | Lexical only: `Text.Escape` (`stringLit_quoteBytes`, `runAtom3_idSpelling`), `Wat.Image.imageOf_sound` ([text](wasm-wax-full-text.md)). No theorem that the parser is complete or correct for the whole language; the source round trip below covers rendered text of closed models only. |
+| lexical, utf8, strings | tested | Lexical only: `Text.Escape` (`stringLit_quoteBytes`, `runAtom3_idSpelling`), `Wat.Image.imageOf_sound` ([text](wasm/wasm-wax-full-text.md)). No theorem that the parser is complete or correct for the whole language; the source round trip below covers rendered text of closed models only. |
 | literals, operators, locals-globals | tested | Closed `Decompile/Param` models: constants, operator trees (rotations excluded, except in the `if` model and the source round trip below), declared locals, `local.set`/`tee`, constant globals ([decompile](wasm-wax-decompile.md)). Most assume the fuel bound `depth + 2 ≤ Lower.dispatchFuel` and size bounds below `2^32`. One proves canonicalization without premises: `gConstI32_bytesClosed_encoded` (`Param.PipelineBytes`, #9786). For the immutable `i32` constant-global module, any bytes that decode to it pass through decompile, render, `parseString`, `compileCore` and `encodeModule?` to exactly `canonical? bytes`. That theorem is stated for `compileCore` and `encodeModule?`, not for `Pipeline.compile`. |
 | control | tested | Value-typed `block` and one all-`i32` `if`, rotations included: `lowerIT_of_all` (#9746), and `compile_ite_of_parse_all`, `compile_iModText_all` and `compile_roundTrip_ite_all` (`Param.IteWriterAll`, #9761). The round trip proves **decode equality** only. For any input bytes that `Encodes` the model, production `Pipeline.compile` gives the writer's explicit bytes `frameBytes (itBodyBytes c a b)`, whose `decodeModule` result equals the input's. The theorem relates output to input only through `decodeModule`. It states neither byte identity with the input nor that the output is the input's canonical encoding. In this family, byte identity is proved only for bytes the encoder itself produced: the fixpoint `bMod_bytes_fixpoint`, for rotation-free `BTree` bodies without `if`. It goes through `compileCore` and `encodeModule?`, not `Pipeline.compile`. The remaining hypotheses are `iDepth + 2 ≤ Lower.dispatchFuel` and a code section below `2^32` bytes. No proof covers loops, `br`, `br_table`, `dispatch`, `match` or `return`. |
 | source text (render, lex, parse) | tested | `parseString_render_mixedFn` and `parseBytes_render_mixedFn` (`Param.FnBodyRoundTrip`, #9770). Modules with any number of functions round-trip through production `Render.render`, `lex` and `parseString`, up to locations, alongside the other round-trip fields. Each function body is any non-empty list of `BTree` statements (rotations and nested blocks included) and result-valued `if`s. This is a round trip of the renderer's own layout, not parser completeness: it says nothing about other layouts, comments, or the constructors listed in that module's `Thms.lean` header. |
 | functions | tested | Direct calls in closed `Param` models (`KTrees`, the reified-operand calls), only. |
-| conditional | tested | `Conditions.Thms` and `DashD.Thms` (`compile_full`): exploring configurations, and `-D` specialization up to the lowering ([lowering](wasm-wax-full-lowering.md#unresolved-conditionals)). No theorem composes them with a proved lowering model. |
+| conditional | tested | `Conditions.Thms` and `DashD.Thms` (`compile_full`): exploring configurations, and `-D` specialization up to the lowering ([lowering](wasm/wasm-wax-full-lowering.md#unresolved-conditionals)). No theorem composes them with a proved lowering model. |
 | hints-metadata | tested | The `name` section in the one-function writer (#9563), and empty hint lists. |
-| gc, memory-data, tables-elem, exceptions, stack-switching, simd, threads-wide, custom-descriptors | tested | None, apart from the SIMD binary-operator encoding law `vecBinOp_encodes` ([bridge](wasm-wax-full-bridge.md)). `Validate.checkModule` checks these rules algorithmically. The [gap table](wasm-wax-full-validate.md#gap-table) lists which parts have soundness theorems. |
+| gc, memory-data, tables-elem, exceptions, stack-switching, simd, threads-wide, custom-descriptors | tested | None, apart from the SIMD binary-operator encoding law `vecBinOp_encodes` ([bridge](wasm/wasm-wax-full-bridge.md)). `Validate.checkModule` checks these rules algorithmically. The [gap table](wasm/wasm-wax-full-validate.md#gap-table) lists which parts have soundness theorems. |
 
 No family has a theorem about execution.
 

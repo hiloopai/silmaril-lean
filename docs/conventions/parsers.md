@@ -14,8 +14,8 @@ scanners, prefix parsers, and full-input readers in Silmaril.
   handling, progress, ambiguity, trivia, and error policy.
 - **Out of scope here:** standard-by-standard format coverage lives in
   [`docs/formats/languages.md`](../formats/languages.md) and
-  [`docs/projects/format-languages.md`](../projects/format-languages.md); Wasm/WIT acceptor
-  interpretations live in [`docs/projects/accepted-inputs.md`](../projects/accepted-inputs.md) and
+  [`docs/projects/formats/format-languages.md`](../projects/formats/format-languages.md); Wasm/WIT acceptor
+  interpretations live in [`docs/projects/wasm/accepted-inputs.md`](../projects/wasm/accepted-inputs.md) and
   [`docs/accept.md`](../accept.md).
 - **Provenance:** Every adapter, precondition, theorem, and counterexample cited below is
   kernel-checked on merged `main` unless explicitly flagged in Section 6.
@@ -267,7 +267,7 @@ Do not silently bake disambiguation, greediness, or single-answer assumptions in
   `by grammar_lawful` ([`Silmaril/Parse/ByteParse/Thms.lean`](../../Silmaril/Parse/ByteParse/Thms.lean)).
 - **Staged text reader proved exact against a byte grammar:** follow the 5-stage decomposition
   (UTF-8 transport → lexemes → lexer `step` → token grammar `TValue` → byte grammar induction)
-  documented in [`docs/projects/format-languages.md`](../projects/format-languages.md#proving-a-reader-against-a-byte-grammar)
+  documented in [`docs/projects/formats/format-languages.md`](../projects/formats/format-languages.md#proving-a-reader-against-a-byte-grammar)
   and proved in [`Silmaril/Formats/JsonWire/Grammar/Thms.lean`](../../Silmaril/Formats/JsonWire/Grammar/Thms.lean).
 - **Relational syntax & printer-policy witness:** see
   [`Silmaril/Formats/JsonDemo/SyntaxRel/Thms.lean`](../../Silmaril/Formats/JsonDemo/SyntaxRel/Thms.lean).

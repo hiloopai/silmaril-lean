@@ -8,7 +8,7 @@ public import Silmaril.Formats.Compression.XxHash.Defs
 
 **Partial.** This topic decodes the *container* of Zstandard (RFC 8878 §3.1) and
 the blocks that need no entropy decoding; compressed blocks are rejected. It is
-the first milestone of the zstd plan in docs/projects/content-coding.md, not a
+the first milestone of the zstd plan in docs/projects/formats/content-coding.md, not a
 zstd decoder: real encoders emit compressed blocks almost always.
 
 * `xxh64 seed bytes`: XXH64 (RFC 8878 §3.1.1, used for `Content_Checksum`), the

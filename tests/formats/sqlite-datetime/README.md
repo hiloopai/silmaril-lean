@@ -23,10 +23,10 @@ typed SQL results, error phases and diagnostic messages, and ordered Unix
 seconds requested by the local-time conversions. Test-control hooks are
 available in this reference build.
 
-The [source and coverage inventory](../../../docs/projects/sqlite-datetime.md)
+The [source and coverage inventory](../../../docs/projects/databases/sqlite-datetime.md)
 maps upstream cases to Lean stages, laws and regressions. When an implementation
 adds a datetime case, link its conformance note to the applicable coverage row
-and the matching native case. The [release differential](../../../docs/projects/sqlite-datetime.md#release-differential)
+and the matching native case. The [release differential](../../../docs/projects/databases/sqlite-datetime.md#release-differential)
 runs a small fixed-input SQL probe against the official 3.46.0 amalgamation and
 the reference build.
 Extend the probe and expected transcript together when a new native observation

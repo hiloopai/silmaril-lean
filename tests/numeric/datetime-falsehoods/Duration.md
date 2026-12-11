@@ -35,7 +35,7 @@ fixture definitions are private and its checks do not apply a civil shift.
 [Archive](https://data.iana.org/time-zones/releases/tzdata2025b.tar.gz) ·
 [Source](https://github.com/eggert/tz/blob/2025b/northamerica#L188-L189) ·
 [Zone regression](../../../Silmaril/Numeric/TimeZone/Tests.lean) ·
-[Zone reproduction](../../../docs/projects/time-zone-rules.md#iana-examples)
+[Zone reproduction](../../../docs/projects/numerics/time-zone-rules.md#iana-examples)
 
 From the extracted release, glibc `zic` 2.41 and `zdump` give the cuts with:
 
@@ -75,7 +75,7 @@ nominal nanosecond grid. The 167 and 169 nominal hours are therefore also
 86,400 or 604,800 nominal seconds and the same number of SI seconds whenever
 both endpoints lie in the window. M12's word “easy” has no cost model. Its
 checked reading distinguishes fixed translation from local calendar addition.
-[Unix clock coordinates and composition](../../../docs/projects/unix-clock.md)
+[Unix clock coordinates and composition](../../../docs/projects/numerics/unix-clock.md)
 
 ## M38 and M47. Endpoint differences
 
@@ -100,7 +100,7 @@ coordinate. The repo's UnixClock regression already validates the dated
 rows and a fractional leap label. This leaf uses the same API and checks
 the ordinary endpoints used by these claims.
 [Bulletin C 52](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.52) ·
-[Unix clock support and source digests](../../../docs/projects/unix-clock.md#signed-leap-schedule-and-published-support) ·
+[Unix clock support and source digests](../../../docs/projects/numerics/unix-clock.md#signed-leap-schedule-and-published-support) ·
 [Unix clock regression](../../../Silmaril/Numeric/UnixClock/Tests.lean)
 
 For each ordinary label, compute nominal seconds as `86400 * epochDay +

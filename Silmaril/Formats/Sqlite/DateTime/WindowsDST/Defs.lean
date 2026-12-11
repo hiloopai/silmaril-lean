@@ -5,7 +5,7 @@ public import Silmaril.Numeric.TimeZone.Defs
 /-! # Eastern US offset profiles for SQLite's direct local-time branch
 
 These profiles describe offset backends on nominal Gregorian time. See
-`docs/projects/sqlite-windows-dst.md` for the Windows configuration assumptions,
+`docs/projects/databases/sqlite-windows-dst.md` for the Windows configuration assumptions,
 historical reference coverage and SQLite source pin.
 -/
 

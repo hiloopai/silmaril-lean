@@ -153,7 +153,7 @@ the logged run (`TailL`), not a step. **`proj_tailE`**, **`proj_tail_initialE`**
 pending tail call whose answer is a `CloseOk C` entry is an `MStepC` run whose last step is
 `MStepC.tail`, which makes the call through `C` and replaces the function's frame. The run ends at
 the sink the answer stands for (`tailSink`: the returned values at `exit`, the exception at
-`raise`, or `trap`). The handler case (`try_table`) is separate (`docs/projects/wasm-cfg.md`).
+`raise`, or `trap`). The handler case (`try_table`) is separate (`docs/projects/wasm/wasm-cfg.md`).
 
 **Handlers** (`cinv_stepE`, `cinv_runE`, `proj_stepK`, `proj_runLK`, `proj_initialK`,
 `proj_tail_initialK`). The same theorems **without `NoTry`**: `try_table` frames are entered,
@@ -177,7 +177,7 @@ the callee's (from `flat_runP`'s `ResOutP`). So its answer by a closure restrict
 On untyped code the two machines' stack conventions differ (`ExampleLogged`). For host-free
 behaviours of the session closure, `CloseOk (fitP closedCallXP)` is discharged in
 `Silmaril.Wasm.Cfg.MachineLClose`; logs with host events remain open
-(`docs/projects/wasm-cfg.md`).
+(`docs/projects/wasm/wasm-cfg.md`).
 -/
 
 namespace Silmaril.Wasm.Cfg.MachineL

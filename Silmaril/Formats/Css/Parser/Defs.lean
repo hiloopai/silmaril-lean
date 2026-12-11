@@ -25,7 +25,7 @@ appending the pending list `decls`, which would discard the declarations of
 every block whose last item is a declaration (`a { color: red }` would have
 none). `consumeBlockContents` appends a nonempty `decls` before returning,
 which is what §5.5.3's treatment of the first item of a block presupposes.
-See [docs/projects/css-syntax.md](../../../../docs/projects/css-syntax.md).
+See [docs/projects/formats/css-syntax.md](../../../../docs/projects/formats/css-syntax.md).
 -/
 
 @[expose] public section

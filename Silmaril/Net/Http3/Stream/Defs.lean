@@ -10,7 +10,7 @@ public import Silmaril.Net.Http3.Frame.Defs
 HTTP/3 runs over QUIC streams (§6). This module models what HTTP/3 does with the bytes of
 each stream once QUIC has delivered them in order; QUIC itself is an assumption here (the
 reliable, ordered per-stream byte service of RFC 9000 §2, see `Silmaril.Net.Quic` and
-`docs/projects/http3.md`). Each machine reads *typed frames* (`Frame`), so the byte level is
+`docs/projects/systems/http3.md`). Each machine reads *typed frames* (`Frame`), so the byte level is
 `readRawAll` + `Frame.ofRaw` (`decodeFrames`).
 
 **Stream identifiers (§6.1, RFC 9000 §2.1).** The two low bits of a QUIC stream ID say who

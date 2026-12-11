@@ -375,7 +375,7 @@ that the full Wax parser reads back. The reference is
 is `src/lib-wax/output.ml`. Its own account of round trips is
 `docs/src/correspondence/round_trip.md`.
 
-The named Wax fragment (`Silmaril.Wasm.Wax.*`, see [Wax](wasm-wax.md)) is a separate development.
+The named Wax fragment (`Silmaril.Wasm.Wax.*`, see [Wax](wasm/wasm-wax.md)) is a separate development.
 The full-language modules are split between owners:
 
 - Other lanes own `Silmaril.Wasm.Wax.Full.{Syntax,Lex,Parse,Elab,Compile,Theory}`.

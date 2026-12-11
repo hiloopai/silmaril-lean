@@ -122,7 +122,7 @@ Lean in two processes. The first compiles the four actual fixture inputs into
 `AcceptanceData.olean` and its companion artifacts. The second imports that
 module and checks the path proofs. Both processes use the checkout's
 `lean-toolchain`. Run the following from the repository root.
-[Core DASL JSON command](../../docs/projects/dasl-json.md)
+[Core DASL JSON command](../../docs/projects/formats/dasl-json.md)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Dasl.Json.Elab +Silmaril.Formats.Dasl.Json.Certificate.Elab

@@ -69,7 +69,7 @@ deps = ["Prelude", "Semantics", "Numeric", "Crypto", "Formats", "Machine"]
 [[region]]
 name = "Wasm"
 scope = "WebAssembly: core specifications, component model, text and binary formats, lowering."
-deps = ["Prelude", "Semantics", "Logic", "Numeric", "Crypto", "Formats", "SSA", "Machine", "Cli", "Games", "Parse"]
+deps = ["Prelude", "Semantics", "Logic", "Numeric", "Crypto", "Formats", "SSA", "Machine", "Calculi", "Cli", "Games", "Parse"]
 
 [[region]]
 name = "GPU"

@@ -4,7 +4,7 @@ module
 
 A subset of the [dataset data model](https://docs.xarray.dev/en/stable/user-guide/data-structures.html#dataset)
 and [DataTree alignment and inheritance](https://docs.xarray.dev/en/stable/user-guide/hierarchical-data.html#alignment-and-coordinate-inheritance).
-See `docs/projects/xarray.md` for the scope rules and their relationship to xarray.
+See `docs/projects/databases/xarray.md` for the scope rules and their relationship to xarray.
 -/
 
 @[expose] public section

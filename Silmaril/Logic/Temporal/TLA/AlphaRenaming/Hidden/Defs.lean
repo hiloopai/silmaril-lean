@@ -44,7 +44,7 @@ The definitions:
 `Thms` proves that admissible lowering denotes the reference formula, and the
 consequences for reindexing, renaming and instantiation. That the compiled
 passes agree with `Spec.toSurface` and `Fml.lower` is checked on fixtures in
-`Examples`. See `docs/projects/tla-alpha-renaming.md#hidden-binder-through-instance`.
+`Examples`. See `docs/projects/logic/tla-alpha-renaming.md#hidden-binder-through-instance`.
 -/
 
 @[expose] public section

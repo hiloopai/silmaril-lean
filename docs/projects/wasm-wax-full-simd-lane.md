@@ -1,6 +1,6 @@
 # Wax full typing and lowering: the SIMD value lane
 
-This is a lane of T6/T8 in [Wax full lowering](wasm-wax-full-lowering.md). It elaborates
+This is a lane of T6/T8 in [Wax full lowering](wasm/wasm-wax-full-lowering.md). It elaborates
 and lowers the SIMD **value** intrinsics of [Wax](https://github.com/ocsigen/wax) `v0.3.0`
 (commit `a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047`). The SIMD memory accesses
 (`m.loadv128(p)`, `m.load8_lane(p, v, lane: k)`, …) belong to the memory lane; the scalar

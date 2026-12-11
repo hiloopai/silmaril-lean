@@ -9,11 +9,10 @@ public import Mathlib.CategoryTheory.Discrete.Basic
 /-!
 # HOL Light as a logic
 
-The existing HOL Light kernel (`Silmaril.Logic.HOLLight.Derives`) and its standard model
-semantics (`Silmaril.Logic.HOLLight.Model`, `HOLLight.Entails`) packaged as a logic in the sense
-of Mossakowski–Diaconescu–Tarlecki: an institution `HOL.inst : HolSig ⥤ Room` together with an
-entailment system on the same sentences. Nothing in `Silmaril.Logic.HOLLight` is changed; every
-statement here is related to the original by name.
+The HOL Light kernel (`HOLLight.Derives`) and its standard semantics
+(`HOLLight.Model`, `HOLLight.Entails`) form a logic in the sense of
+Mossakowski–Diaconescu–Tarlecki. It pairs an institution `HOL.inst : HolSig ⥤ Room`
+with an entailment system on the same sentences.
 
 * **Signatures** `HolSig`: HOL signatures (`HOLLight.Signature`, lists of type-operator arities
   and constant schemes, addressed by position) ordered by *extension*: `Σ ≤ Σ'` when both lists
@@ -28,8 +27,8 @@ statement here is related to the original by name.
   free-variable valuation, if every hypothesis holds then so does the conclusion.
 * **Derivability** `HOL.Derivable Σ Γ (H ⊢ p)`: either `H ⊢ p ∈ Γ`, or `HOLLight.Derives Σ T H p`
   for an object theory `T` whose members are the conclusions of hypothesis-free sequents of `Γ`.
-  (HOL Light's kernel only takes closed theorems as axioms; sequents with hypotheses in `Γ` are
-  inert, which keeps the relation Tarskian.)
+  An axiom can contain free variables. A member of `Γ` with nonempty hypotheses can only be
+  used as the very same sequent in the membership case.
 
 Signatures, sequents and the syntactic lemmas are in `Metatheory.HOL.Syntax`; reducts of models
 are in `Metatheory.HOL.Semantics`.
@@ -40,6 +39,9 @@ are in `Metatheory.HOL.Semantics`.
 * `HOL.sound_iff_derives_sound`: soundness of `HOL.logic` is *equivalent* to the statement of
   `HOLLight.Derives.sound` (for models in `Type u`).
 * `HOL.logic_sound`: `HOL.logic` is sound, derived from `HOLLight.Derives.sound`.
+* `HOL.sat_iff_shallow` and `HOL.logic_sound_shallow` give the same interpretation
+  and soundness in terms of Lean values. `HOL.entails_map_iff` shows that bare
+  prefix extensions preserve and reflect semantic consequence.
 -/
 
 namespace Silmaril.Logic.Institution.Metatheory
@@ -68,6 +70,16 @@ def corridor {S T : HolSig} (h : S ≤ T) : room.{u} S ⟶ room.{u} T where
   sen := Seq.map h
   mod := Discrete.functor fun M => Discrete.mk (Model.reduct h M)
   sat M s := entails_reduct_iff h (Discrete.as M) s
+
+/-- Every source model is the exact reduct of an expansion. -/
+theorem corridor_modelExpansive {S T : HolSig} (h : S ≤ T) :
+    Corridor.ModelExpansive (corridor.{u} h) :=
+  fun M => ⟨Discrete.mk (Model.expand h M.as), congrArg Discrete.mk (Model.reduct_expand h M.as)⟩
+
+/-- A bare signature extension preserves and reflects semantic consequence on old sequents. -/
+theorem entails_map_iff {S T : HolSig} (h : S ≤ T) (Γ : Set (Seq S)) (s : Seq S) :
+    (room.{u} S).Entails Γ s ↔ (room.{u} T).Entails (Seq.map h '' Γ) (Seq.map h s) :=
+  Corridor.entails_map_iff (corridor h) (corridor_modelExpansive h) Γ s
 
 /-- HOL as an institution, `HolSig ⥤ Room`.
 
@@ -179,6 +191,24 @@ theorem sound_iff_derives_sound : logic.{u}.Sound ↔ DerivesSoundStatement.{u} 
 
 /-- HOL is a sound logic, derived from `HOLLight.Derives.sound`. -/
 theorem logic_sound : logic.{u}.Sound := sound_iff_derives_sound.mpr derivesSoundStatement
+
+/-- Exact shallow reading of the existing institution's satisfaction predicate. -/
+theorem sat_iff_shallow {S : HolSig} (M : Model.{u} S.sig) (s : Seq S) :
+    (inst.obj S).Sat (Discrete.mk M) s ↔ s.shallow M :=
+  forall₂_congr fun ρ ν => imp_congr
+    (forall₂_congr fun p hp => Checked.holds_iff M ρ ν ⟨p, s.typedHyps p hp⟩)
+    (Checked.holds_iff M ρ ν ⟨s.concl, s.typing⟩)
+
+theorem Seq.shallow_map {S T : HolSig} (h : S ≤ T) (M : Model.{u} T.sig) (s : Seq S) :
+    (s.map h).shallow M ↔ s.shallow (Model.reduct h M) :=
+  (sat_iff_shallow M _).symm.trans ((entails_reduct_iff h M s).trans (sat_iff_shallow _ s))
+
+/-- Soundness between sequent sentences, including the membership case of `Derivable`. -/
+theorem logic_sound_shallow {S : HolSig} {Γ : Set (Seq S)} {s : Seq S}
+    (d : Derivable S Γ s) (M : Model.{u} S.sig) (hΓ : ∀ r ∈ Γ, r.shallow M) :
+    s.shallow M :=
+  (sat_iff_shallow M s).mp (logic_sound S Γ s d (Discrete.mk M)
+    (fun r hr => (sat_iff_shallow M r).mpr (hΓ r hr)))
 
 end HOL
 

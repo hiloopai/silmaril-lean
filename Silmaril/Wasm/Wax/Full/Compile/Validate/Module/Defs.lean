@@ -40,7 +40,7 @@ The verdict has three exact classes (`Thms`):
 * `invalid msg`: everything is covered and some rule fails.
 * `ok`.
 
-Not checked here (gap table in `docs/projects/wasm-wax-full-validate.md`): the
+Not checked here (gap table in `docs/projects/wasm/wasm-wax-full-validate.md`): the
 `metadata.code.*` hint sections (`Target.Metadata`, which validation does not depend on)
 and the static limits on module size.
 -/

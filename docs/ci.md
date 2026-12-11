@@ -16,7 +16,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
 | SQLite strict replay | `checks`: Python and Git checks of the frozen ledger inputs on pull requests that touch them; `strict`: cold rebuild and kernel replay, nightly on main or by hand | 5 minutes; 75 minutes |
-| Life universality cold build | [Cache-free Life proof build and audit](projects/life-universality.md#checking), nightly or by hand; on manifest changes, only the retained-pin check | 150 minutes; 5 for the pin check |
+| Life universality cold build | [Cache-free Life proof build and audit](projects/computability/life-universality.md#checking), nightly or by hand; on manifest changes, only the retained-pin check | 150 minutes; 5 for the pin check |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS
@@ -35,6 +35,26 @@ changed. These changes check everything:
 - any other file that is not in the Makefile's `SCOPE_EXCLUDE` list (files that
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
+
+`cov-lake-cache scope --exclude` drops a changed file even when Lake reads it, so `make scope`
+first runs `scripts/check-scope-exclusions.py`. It fails when an exclusion (a Git
+`:(top,glob)` pathspec) covers a file Lake reads:
+- a Lake configuration or toolchain file (`lakefile.toml`, `lakefile.lean`,
+  `lake-manifest.json`, `lean-toolchain`), or a `[[require]]` path dependency;
+- a module of a `lean_lib` or `lean_exe` (Lake's `A.*` is A and its submodules, `A.+` only its
+  submodules);
+- a `needs` input, honouring an `input_dir`'s extension filter;
+- a file a module names with `include_str` or `include_bytes`, or with any other path-like string
+  literal outside comments, such as `wat3_files!` and `blake3_pages_def … from_file`, which
+  `cov-lake-cache` does not know.
+
+Paths that need not exist yet are matched by Git itself. A file an executable reads only when it
+runs looks like a build input too; do not exclude it, since a check recipe may run that
+executable (as `sqlelf-check` reads `policy.toml`). Accepted inputs are listed with their reason
+in `SCOPE_EXCLUDE_ALLOW`. The CI helpers job runs the same check on the Makefile's list
+together with the workflow's additions. The Lem, HOL4 and Isabelle drivers and fixtures in
+`tests/lem`, `tests/hol4` and `tests/isabelle` are excluded: the logic guides run them by hand
+against pinned external provers, and no check recipe reads them.
 
 ## SQLite strict replay
 

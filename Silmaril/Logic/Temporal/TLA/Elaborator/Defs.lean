@@ -8,7 +8,7 @@ public import Silmaril.Logic.Temporal.TLA.Surface.Defs
 /-! # Scalar and temporal TLA+ surface elaboration
 
 Check ordered declarations and elaborate scalar expressions and temporal formulas.
-See `docs/projects/tla-elaborator.md` for the fragment and import contract.
+See `docs/projects/logic/tla-elaborator.md` for the fragment and import contract.
 -/
 
 public section

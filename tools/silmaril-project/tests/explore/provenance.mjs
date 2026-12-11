@@ -64,16 +64,16 @@ try {
         window.explore.hash === location.hash, null, { timeout: 30000 });
       check(await p.evaluate(() => window.explore.view === "docs" && /Projects/.test(document.querySelector("#doc-content h1")?.textContent || "")),
         "clicking Project documentation opens the inline project docs index");
-      await p.locator("#doc-content a[href='#/docs/projects/topics/compilers.md']").click();
+      await p.locator("#doc-content a[href='#/docs/projects/compilers/README.md']").click();
       await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
-        window.explore.hash === location.hash && location.hash === "#/docs/projects/topics/compilers.md", null, { timeout: 30000 });
-      const ssaLink = p.locator("#doc-content a[href='#/docs/projects/ssa.md']").first();
+        window.explore.hash === location.hash && location.hash === "#/docs/projects/compilers/README.md", null, { timeout: 30000 });
+      const ssaLink = p.locator("#doc-content a[href='#/docs/projects/compilers/ssa.md']").first();
       const hasSsaLink = (await ssaLink.count()) === 1;
-      check(hasSsaLink, "the compiler topic links to #/docs/projects/ssa.md");
+      check(hasSsaLink, "the compiler topic links to #/docs/projects/compilers/ssa.md");
       if (hasSsaLink) {
         await ssaLink.click();
         await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
-          window.explore.hash === location.hash && location.hash === "#/docs/projects/ssa.md", null, { timeout: 30000 });
+          window.explore.hash === location.hash && location.hash === "#/docs/projects/compilers/ssa.md", null, { timeout: 30000 });
         check(await p.evaluate(() => /SSA calculi/.test(document.querySelector("#doc-content h1")?.textContent || "") &&
           !!document.querySelector("#doc-content #the-calculi-and-translations")),
           "the inline SSA guide renders its heading and section anchor");

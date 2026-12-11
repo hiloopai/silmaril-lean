@@ -4,7 +4,7 @@ import Silmaril.Formats.IonTimestamp.Thms
 meta import Silmaril.Formats.IonTimestamp.Text
 meta import Silmaril.Formats.IonTimestamp.Binary.Defs
 
-/-! Regression vectors for the pinned sources in `docs/projects/ion-timestamp.md`. -/
+/-! Regression vectors for the pinned sources in `docs/projects/numerics/ion-timestamp.md`. -/
 
 open Silmaril.Formats.IonTimestamp
 open Silmaril.Formats.IonTimestamp.Binary (Bytes Version)

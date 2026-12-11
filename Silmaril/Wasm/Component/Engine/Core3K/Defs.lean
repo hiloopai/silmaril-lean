@@ -17,7 +17,7 @@ accessors, the status, the internal step (`internalC (stepI o)`) and resumption.
   addresses and threads and stores `Store H R`. At `ByteArray` it is `core3 o`
   (`core3On_byteArray`, by `rfl`).
 * `core3K o := core3On o KMem`: memories are `KBytes` trees, which the kernel evaluates without
-  materialising the bytes (`docs/projects/wasm-memrep.md`).
+  materialising the bytes (`docs/projects/wasm/wasm-memrep.md`).
 * `core3ExecOn o R`, `core3ExecK o`: the executable stepper, the interpreter step itself.
 
 `Engine.Core3K.Thms` proves that `core3On o R` simulates `core3 o` through `Store.toBytes` at a

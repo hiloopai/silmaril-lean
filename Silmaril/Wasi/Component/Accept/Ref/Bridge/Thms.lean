@@ -15,7 +15,7 @@ map to REF values by `Reference.toRefVal`, the value map of the IR→REF bridge
 * `bytesOf?_toRefVal`: `bytesOf? [toRefVal v] = bytes? v`;
 * `u8Of?_toRefVal`: the byte of a `u8` component value, likewise.
 
-This is prerequisite (P2) of the tuple-acceptor bridge (`docs/projects/component-caveats.md`).
+This is prerequisite (P2) of the tuple-acceptor bridge (`docs/projects/wasm/component-caveats.md`).
 It is about values only. Relating whole acceptance (REF runs to IR plays) still needs (P3), an
 execution-based core semantics for lowered modules, and (P4), REF↔IR adequacy with imports.
 -/

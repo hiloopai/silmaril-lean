@@ -150,7 +150,7 @@ at the linear clock `⟨c, 1⟩` is exactly `2 ^ (c · n + c)` — the shape of 
 These are **arithmetic identities only**: there is no `Program` and no `HasTimeDecider` here,
 so they are not `Complexity.EXPTIME` statements. What a membership claim would still need is
 surveyed in
-[docs/projects/pds-encoded-input.md](../../../../docs/projects/pds-encoded-input.md). -/
+[docs/projects/computability/pds-encoded-input.md](../../../../docs/projects/computability/pds-encoded-input.md). -/
 
 theorem chargeClock_exponentialBudget (n : Nat) :
     Silmaril.Computability.PolynomialClock.exponentialBudget chargeClock n

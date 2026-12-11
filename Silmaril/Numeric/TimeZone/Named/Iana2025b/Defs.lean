@@ -5,7 +5,7 @@ public import Silmaril.Numeric.TimeZone.Named.Defs
 /-! # IANA 2025b New York transition excerpt
 
 The whole-second rows cover `[2025-01-01, 2026-01-01)` in nominal UTC.
-See `docs/projects/time-zone-rules.md` for the source archive hash and reproduction.
+See `docs/projects/numerics/time-zone-rules.md` for the source archive hash and reproduction.
 -/
 
 @[expose] public section

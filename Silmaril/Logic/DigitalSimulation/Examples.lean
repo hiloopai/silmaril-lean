@@ -5,7 +5,7 @@ import Silmaril.Logic.DigitalSimulation.Thms
 /-!
 Kernel-checked scalar table regressions and an example of reading a resolved bus.
 The rows are ordered as in the published tables cited in
-`docs/projects/ieee-digital-simulation.md`.
+`docs/projects/numerics/ieee-digital-simulation.md`.
 -/
 
 namespace Silmaril.Logic.DigitalSimulation

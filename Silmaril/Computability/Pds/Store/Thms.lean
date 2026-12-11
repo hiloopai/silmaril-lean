@@ -4035,7 +4035,7 @@ edge store, the finals and the initial control tag. The section below wires it t
 exit; what is still missing after that, named:
 
 1. **The raw-query validator handoff.** The regions are the prepared canonical ones, as everywhere
-   in this topic. Reading them out of a raw query is [the validator's](pds-validator.md) job and
+   in this topic. Reading them out of a raw query is [the validator's](../../../../docs/projects/computability/pds-validator.md) job and
    is not built.
 2. **Any complexity-class statement.** The coupling's own charge is linear in the layer, the
    declarations and the tag; the word run's is polynomial in those and the word, with the single
@@ -4327,7 +4327,7 @@ out as `queryFrame` says. What is not claimed:
 
 1. **Raw-query validation.** Reading the declarations, the rules, the letter scope, the input
    automaton, the word and the control tag out of a raw input, and checking that they are
-   well-formed, is [the validator's](pds-validator.md) job. This run assumes the prepared regions
+   well-formed, is [the validator's](../../../../docs/projects/computability/pds-validator.md) job. This run assumes the prepared regions
    and nothing checks them here.
 2. **Uniform bounds.** Two charges are **assumed** uniformly, as hypotheses: `RD` for one round
    (over every table the rounds reach) and `JW` for the word-and-acceptance run (over every table
@@ -4358,10 +4358,10 @@ None of 1–3 is built, and nothing claims them. -/
 
 1. **Raw-query validator integration.** The letters arrive as a canonical counted letter region
    in the prepared frame. Reading that region — and the declarations, the rules and the snapshot —
-   out of a **raw query** is [the validator's](pds-validator.md) job, and composing the two
+   out of a **raw query** is [the validator's](../../../../docs/projects/computability/pds-validator.md) job, and composing the two
    machines is the handoff spelled out in the topic page. Not built.
 2. **Acceptance.** `satQuery_machine` leaves a saturated store. Deciding a configuration against
-   it is [`Checker.valid_reach_iff`](../../../docs/projects/pds-encoded-checker.md)'s business, and
+   it is [`Checker.valid_reach_iff`](../../../../docs/projects/computability/pds-encoded-checker.md)'s business, and
    nothing here does it.
 3. **Any complexity-class statement.** The generator's own bound is exponential in the declaration
    count, because the count it writes is; the round charge `RD` is assumed uniformly. Nothing here
@@ -4383,7 +4383,7 @@ what a sufficient count buys. What is still not built, named:
    is what a valid fixed sufficient bound buys. `satIter_fixed` is the general form, conditional
    on stability it does not decide.
 3. **Acceptance.** The tabulated check on the fixed point is
-   [`Checker.valid_reach_iff`](../../../docs/projects/pds-encoded-checker.md)'s business, and
+   [`Checker.valid_reach_iff`](../../../../docs/projects/computability/pds-encoded-checker.md)'s business, and
    nothing here decides it.
 
 None of 1–3 is built, and nothing claims them. No fixed point is computed, no full reachability
@@ -4403,7 +4403,7 @@ the table that snapshot initialized. What is still not built, named:
    needs — is not built. `insertAll_nodup` keeps the table duplicate-free, which is what such a
    test would compare.
 3. **Acceptance**, as before: the tabulated check on the fixed point is
-   [`Checker.valid_reach_iff`](../../../docs/projects/pds-encoded-checker.md)'s business, and
+   [`Checker.valid_reach_iff`](../../../../docs/projects/computability/pds-encoded-checker.md)'s business, and
    nothing here decides it.
 
 None of 1–3 is built, and nothing claims them. No fixed point, no full reachability and no

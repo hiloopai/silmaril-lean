@@ -6,7 +6,7 @@ public import Silmaril.Numeric.Gregorian.Defs
 
 The Excel models take whole-day integer serials. The Azure model isolates
 the guest agent's certificate expiry date calculation.
-See `docs/projects/historical-leap-year.md` for the source pins and profiles.
+See `docs/projects/numerics/historical-leap-year.md` for the source pins and profiles.
 -/
 
 @[expose] public section

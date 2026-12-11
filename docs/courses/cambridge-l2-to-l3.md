@@ -6,7 +6,7 @@ still carry a location name directly. L3 instead takes a reference
 expression in these positions and stores arbitrary values. The L2→L3
 embedding sends a named cell to an explicit numeric `loc` expression and
 stores the corresponding L3 integer value.
-[L1/L2 operational adapters](../projects/operational-institutions.md#cambridge-l1-and-l2) ·
+[L1/L2 operational adapters](../projects/logic/operational-institutions.md#cambridge-l1-and-l2) ·
 [L2 syntax](../../Silmaril/Courses/Cambridge/L2/Syntax.lean) ·
 [L3 syntax](../../Silmaril/Courses/Cambridge/L3/Syntax.lean)
 

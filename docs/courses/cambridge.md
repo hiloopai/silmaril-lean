@@ -76,8 +76,8 @@ flowchart TD
 Shared entry points are `Silmaril.Semantics.Domain`,
 `Silmaril.Semantics.Dataflow`, `Silmaril.Semantics.Operational`,
 `Silmaril.Calculi.Imp` and `Silmaril.Calculi.PCF`. The compiler course uses the
-existing [institution](../projects/logic.md) and
-[pass](../projects/compilers.md) APIs: its DCE transformation has both an
+existing [institution](../projects/logic/logic.md) and
+[pass](../projects/compilers/compilers.md) APIs: its DCE transformation has both an
 institution comorphism and a composable verified-pass contract.
 
 The [bibliography](../../references.bib) records course editions, public URLs

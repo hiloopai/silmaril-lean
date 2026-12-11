@@ -6,7 +6,7 @@ public import Silmaril.Proofs.Wasm.SpecTec.Sim.Round9.BadRules.Assemble
 /-!
 # Round 9, RE: the seven rules of `BadFwdN`, and the forward leaf of REH (results)
 
-Namespace `Silmaril.Wasm.SpecTec.Sim.Round9.BadRules`; see `docs/projects/wasm-spec-bridge.md`.
+Namespace `Silmaril.Wasm.SpecTec.Sim.Round9.BadRules`; see `docs/projects/wasm/wasm-spec-bridge.md`.
 Definitions are in `Round9/BadRules/Defs.lean`, proofs in `Silmaril/Proofs/…/Round9/BadRules/`.
 
 * **`badFwdN_of_rules`**: `BadN.BadFwdN (utf8Env B)` from `RuleFwdNm` at the seven names

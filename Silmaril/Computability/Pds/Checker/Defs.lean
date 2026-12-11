@@ -59,7 +59,7 @@ The two are separate definitions, deliberately.
 The fuel. `Query.fuel` is `Solver.fixFuel`, which multiplies `2 ^ |states|`; that numeral's
 construction and the arithmetic on it are **not** charged here, and neither is the `Charged`
 bookkeeping itself or the structure allocation. See
-[docs/projects/pds-encoded-checker.md](../../../../docs/projects/pds-encoded-checker.md);
+[docs/projects/computability/pds-encoded-checker.md](../../../../docs/projects/computability/pds-encoded-checker.md);
 **no `Complexity.EXPTIME` membership is claimed** anywhere, with or without a machine.
 -/
 

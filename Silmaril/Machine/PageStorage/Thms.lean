@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.PageStorage.Defs
 public import Silmaril.Machine.Page.Thms
+public import Silmaril.Prelude.Sector.ChunkPage.Thms
 public import Silmaril.Prelude.Sector.Storage.Thms
 import Silmaril.Proofs.Machine.PageStorage.Page
 
@@ -61,5 +62,19 @@ instance instLawfulStoragePage : LawfulStoragePage (Page 12) where
   toListLE_ofListLE bs h := toListLE_ofListLE 12 bs h
   toListLE_zero := rfl
   toListLE_chunk := toListLE_chunk
+
+/-- Converting a compressed 4096-byte page to `ChunkPage` preserves every byte lookup. -/
+theorem getByte_convert_chunkPage (p : Page 12) (i : Fin 4096) :
+    StoragePage.getByte (StoragePage.convert ChunkPage p) i = p.readFin i := by
+  rw [StoragePage.getByte_convert]
+  rfl
+
+/-- Sector `k` of the `ChunkPage` conversion reads byte `512 k + r` of the source page. -/
+theorem getByte_convert_chunkPage_sector (p : Page 12) (k : Fin 8) (r : Fin 512) :
+    ((StoragePage.convert ChunkPage p).sector k).getByte r =
+      p.readFin ⟨512 * k.val + r.val, by omega⟩ := by
+  rw [ChunkPage.getByte_sector]
+  simpa [StoragePage.getByte] using
+    getByte_convert_chunkPage p ⟨512 * k.val + r.val, by omega⟩
 
 end Silmaril.Machine.PageStorage

@@ -6,7 +6,7 @@ public import Silmaril.Calculi.BusyBeaver.BinaryLambda.Defs
 # Binary lambda calculus examples from Tromp
 
 The terms use zero-based indices. The wire literals are transcribed or derived from
-the sources identified in `docs/projects/binary-lambda-paper-examples.md`.
+the sources identified in `docs/projects/computability/binary-lambda-paper-examples.md`.
 -/
 
 public section

@@ -8,7 +8,7 @@ public import Silmaril.Servers.State.SharedFs.Defs
 /-!
 # The file-backed `wasi:http` store over files that others change: state model (c)
 
-See `docs/projects/http-servers.md` (section "State models"). The store component of
+See `docs/projects/systems/http-servers.md` (section "State models"). The store component of
 `Silmaril.Servers.WasiFs` run over a preopened directory that other writers may change
 between handler runs (state model (c), `Silmaril.Servers.State.SharedFs`), as the
 conformance harness does to the component served by `wasmtime serve`:

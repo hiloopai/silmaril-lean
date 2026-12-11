@@ -5,30 +5,29 @@ public import Silmaril.Logic.Consequence.Soundness.Defs
 public import Silmaril.Logic.HOLLight.Check.Thms
 public import Silmaril.Logic.HOLLight.SExp.Defs
 public import Silmaril.Logic.HOLLight.Consistency
+public import Silmaril.Logic.HOLLight.Shallow.Defs
 
 /-!
 # HOL's standard interpretation in Lean, over the abstract syntax and over S-expressions
 
-**Models.** HOL Light's standard semantics (`Silmaril.Logic.HOLLight.Semantics`) interprets:
-- `bool` as `ULift Bool` and `ind` as `ULift ℕ`;
-- function types as Lean's full function spaces, `=` as Lean's equality and `@` as Hilbert choice;
-- each user constant through the model.
+**Models.** HOL Light interprets `bool` as `ULift Bool`, `ind` as `ULift Nat`
+and arrows as full function spaces. Equality is Lean equality. Selection uses
+Hilbert choice. The model supplies the meaning of each user constant scheme.
 
-A model lives in `Type u`. A *point* is a model with a type valuation and an assignment of the free
-variables. `points S` is this semantics as an interpretation (`Satisfaction`) of the propositions
-over `S`. It is the semantics of `HOL.seq`.
+Carriers live in `Type u`, models in `Type (u+1)`. A *point* is a model with a
+type valuation and an assignment of the free variables. `points S` packages
+the semantics of `HOL.seq` as a `Satisfaction` over `S`.
 
-**Denotation.** `denote M ρ ν h` is the value of a typed closed term, from its typing `h`: the unique
-value its evaluation relation gives (`Eval`, which exists and is unique). `HOLProp.meaning x p` is
-the Lean proposition a HOL proposition means at the point `x`.
+**Denotation.** `denote M ρ ν h` specializes `Checked.denote` to the empty bound
+context. Free variables are allowed. `HOLProp.ofQuote` embeds a quoted shallow
+formula into this proposition system. `HOLProp.meaning` reads it at a point.
 
 **The standard point** `standardPoint` is the standard model of the initial signature
 (`Model.standard`, universe 0), with type variables read as `ind` and an arbitrary assignment.
 
-**Over S-expressions.** `propCodec S` presents HOL propositions as the S-expressions of their terms.
-Decoding is the pipeline: read the term (`HOLLight.SExp.decodeTm`), type-check it
-(`Tm.typeOf?`) and require `bool`. Errors are exact (`Thms`): a form that is not canonical, a term
-with no type, or a term of another type.
+**S-expressions.** `propCodec S` presents HOL propositions as the S-expressions
+of their terms. Decoding reads the term with `HOLLight.SExp.decodeTm`,
+type-checks it with `Tm.typeOf?` and requires `bool`.
 -/
 
 @[expose] public section
@@ -40,17 +39,21 @@ open Silmaril.Logic.Institution.Metatheory (HolSig)
 
 universe u
 
-/-- **HOL's standard semantics as an interpretation**: points (a model in `Type u`, a type
-valuation, an assignment), and truth at a point. -/
+/-- Standard HOL satisfaction at a single model, type valuation and free assignment. -/
 def points (S : HolSig) : Satisfaction.{0, 0, u + 1} (List (HOLProp S)) (HOLProp S) where
   Model := Σ M : Model.{u} S.sig, Σ ρ : TypeValuation.{u}, FreeEnv M ρ
   satAx x Γ := ∀ q ∈ Γ, satAt x.1 x.2 q
   satC x p := satAt x.1 x.2 p
 
-/-- **The denotation of a typed closed term**: its unique value. -/
+/-- Interpret a locally closed term under the supplied free-variable assignment. -/
 noncomputable def denote {S : HolSig} (M : Model.{u} S.sig) (ρ : TypeValuation.{u}) (ν : FreeEnv M ρ)
     {t : Tm} {A : Ty} (h : HasType S.sig [] t A) : Value M ρ A :=
-  Classical.choose (h.eval_exists M ρ ν BoundEnv.empty)
+  (Checked.mk t h).denote M ρ ν BoundEnv.empty
+
+/-- Use a certified quotation as a proposition in the existing consequence systems. -/
+def HOLProp.ofQuote {S : HolSig} {p : Shallow.Term.{u} S.sig [] .bool}
+    (q : Shallow.Quote S.sig [] .bool p) : HOLProp S :=
+  ⟨q.term, q.typing⟩
 
 /-- **The Lean proposition a HOL proposition means** at a point. -/
 def HOLProp.meaning {S : HolSig} (x : (points.{u} S).Model) (p : HOLProp S) : Prop :=
@@ -62,6 +65,12 @@ noncomputable def anyEnv {sig : Signature} (M : Model.{u} sig) (ρ : TypeValuati
 
 /-- HOL's initial signature. -/
 def initialSig : HolSig := ⟨initialSignature⟩
+
+/-- A full-function model of any bare signature. Added type operators return
+the unit carrier and added constant instances are arbitrary inhabitants. -/
+noncomputable def defaultModel (S : HolSig) : Model.{u} S.sig :=
+  Silmaril.Logic.Institution.Metatheory.HOL.Model.expand
+    (show initialSig ≤ S from ⟨List.nil_prefix, List.nil_prefix⟩) Model.standard
 
 /-- **The standard point**: the standard model of the initial signature, type variables read as
 `ind`, an arbitrary assignment. -/

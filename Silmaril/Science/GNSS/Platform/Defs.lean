@@ -7,7 +7,7 @@ public import Silmaril.Numeric.Timestamp.Defs
 
 These are field-level snapshots of gpsd 3.25 libgps TPV reads, Android API 31
 LocationManager locations, and iOS 17 CLLocation values. See
-`docs/projects/gnss-platform-interfaces.md` for the decoding boundary.
+`docs/projects/numerics/gnss-platform-interfaces.md` for the decoding boundary.
 -/
 
 @[expose] public section

@@ -6,7 +6,7 @@ implementation, or an implementation of the ATProto repository format.
 
 See [named DASL languages](atproto-dasl-languages.md) for relational
 presentations, expansion, recognition and fail-closed CAS queries.
-[Counted DRISL events](projects/drisl-events.md) preserve ordered syntax and typed links.
+[Counted DRISL events](projects/formats/drisl-events.md) preserve ordered syntax and typed links.
 [Portable string diagrams](dasl-string-diagrams.md) specify a compact wiring
 object, validation profiles and lossless incidence layouts.
 

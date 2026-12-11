@@ -20,7 +20,7 @@ and type `k`, and `v` is a scalar expression of the same type `k`.
 
 A trailing `set` is never checked against a result (`classifyTrailing` is `false`), so synthesis
 is the production path. Sequences mixing expression statements and `set`, and function-level
-commutation over them, are the next step (`docs/projects/wasm-wax-fragment-inclusion.md`).
+commutation over them, are the next step (`docs/projects/wasm/wasm-wax-fragment-inclusion.md`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Fragment

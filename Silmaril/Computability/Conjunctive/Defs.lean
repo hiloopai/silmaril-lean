@@ -53,7 +53,7 @@ derive one and the same word. Conjuncts are not given separate pieces of the wor
   grammars, linear conjunctive grammars and the synchronized automata of the literature
   are not defined, and nothing here relates conjunctive grammars to the alternating
   pushdown automata of `Silmaril.Computability.Pushdown.Alternating`; see
-  [docs/projects/conjunctive-grammar.md](../../../docs/projects/conjunctive-grammar.md).
+  [docs/projects/computability/conjunctive-grammar.md](../../../docs/projects/computability/conjunctive-grammar.md).
 -/
 
 @[expose] public section

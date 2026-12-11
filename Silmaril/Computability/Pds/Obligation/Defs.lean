@@ -44,7 +44,7 @@ of `|states|`, `|A.edges|`, the maximum out-degree and `|w|`.
 
 **These are counts of a defined abstract operation, not a measured runtime.** No machine
 model charges them, nothing here is an encoding, and **no complexity-class claim follows**:
-see [docs/projects/pds-obligation-table.md](../../../../docs/projects/pds-obligation-table.md).
+see [docs/projects/computability/pds-obligation-table.md](../../../../docs/projects/computability/pds-obligation-table.md).
 -/
 
 @[expose] public section

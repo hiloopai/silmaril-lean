@@ -5,7 +5,7 @@ public import Silmaril.Formats.IonTimestamp.Binary.Primitives
 
 /-! # Ion 1.1 draft timestamp bodies
 
-The opcode table and bit diagrams are pinned in `docs/projects/ion-timestamp.md`.
+The opcode table and bit diagrams are pinned in `docs/projects/numerics/ion-timestamp.md`.
 Calendar and clock fields are local (UTC for unknown offset).
 -/
 

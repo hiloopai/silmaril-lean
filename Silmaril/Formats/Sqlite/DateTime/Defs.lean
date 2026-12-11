@@ -5,7 +5,7 @@ public import Silmaril.Semantics.SQLite.Relational.Value.Defs
 
 /-! # SQLite 3.54.1 fixed date/time core
 
-The state transitions follow `src/date.c`. See `docs/projects/sqlite-datetime-core.md`
+The state transitions follow `src/date.c`. See `docs/projects/databases/sqlite-datetime-core.md`
 for the source pin, input profile and observations.
 -/
 

@@ -25,7 +25,7 @@ says that `code` is a configuration's code *while running the sequence `is` at l
 
 The relation is stated against the Core 3.0 syntax (`Admin`, `vals`, `expression`); the step
 preservation theorems and the projection to the block CFG (`Cfg.Edge`) are the next milestones
-(`docs/projects/wasm-cfg.md`, "Plan: execution follows the CFG"). Label arities are left free
+(`docs/projects/wasm/wasm-cfg.md`, "Plan: execution follows the CFG"). Label arities are left free
 here; typing fixes them.
 -/
 

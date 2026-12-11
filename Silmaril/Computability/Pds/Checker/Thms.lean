@@ -169,7 +169,7 @@ theorem decideEncodedReach_eq_true_iff (ts : List Tok) :
 solver core, single-exponential in the token length. The fuel arithmetic itself — building
 the numeral `Solver.fixFuel`, which multiplies `2 ^ |states|` — is **not** charged, nor is
 the `Cost.Charged` bookkeeping; see
-[docs/projects/pds-encoded-checker.md](../../../../docs/projects/pds-encoded-checker.md).
+[docs/projects/computability/pds-encoded-checker.md](../../../../docs/projects/computability/pds-encoded-checker.md).
 **No `Complexity.EXPTIME` membership is claimed.** -/
 theorem encodedChargeTotal_le (cmp : Nat) (ts : List Tok) :
     encodedChargeTotal cmp ts ≤ 2 ^ (188 * ts.length + 190) * (cmp + 1) :=

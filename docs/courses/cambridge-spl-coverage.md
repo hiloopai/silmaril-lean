@@ -205,7 +205,7 @@ external Tripos revision questions remain separate.
 [notes]: https://www.cl.cam.ac.uk/teaching/2526/Semantics/notes.pdf
 [notes5ex]: https://www.cl.cam.ac.uk/teaching/2526/Semantics/notes.pdf#page=82
 [o2plex]: ../../Silmaril/Courses/Cambridge/Concurrency/Mutex/OrderedTwoPhase/Examples.lean
-[opinst]: ../projects/operational-institutions.md
+[opinst]: ../projects/logic/operational-institutions.md
 [retguide]: cambridge-return-specification.md
 [sexpb]: cambridge-sexp-bytes.md
 [stepguide]: cambridge-step-specification.md

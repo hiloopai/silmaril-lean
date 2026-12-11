@@ -11,7 +11,7 @@ public meta import Lake.Toml
 every `*.toml` below it, sorted by path) at elaboration time and adds its records. The path is
 relative to the package root. A records file is another way to write the `silmaril <kind> …`
 commands: each table runs the same kind handler as the command would, so the two spellings give
-the same records (`docs/projects/silmaril-projects.md`).
+the same records (`docs/projects/tools/silmaril-projects.md`).
 
 ```toml
 schema = "silmaril.records.v0.2"
@@ -53,7 +53,7 @@ still runs.
 
 **Rebuilds.** Lake does not see the files a module reads. A project that keeps its records
 files in a directory declares it as a Lake `[[input_dir]]` of the library whose modules load it;
-put it in that library's `needs` (`docs/projects/silmaril-projects.md`). `sil project check` reports a
+put it in that library's `needs` (`docs/projects/tools/silmaril-projects.md`). `sil project check` reports a
 stale dump (rule R11).
 -/
 

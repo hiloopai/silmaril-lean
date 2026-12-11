@@ -7,7 +7,7 @@ public import Silmaril.Machine.Execution
 # Simulators: partial states, machines, programs, soundness (header)
 
 The ISA-agnostic core of the region `Sim` (guide:
-`docs/projects/wasm-sim.md`). A *simulator* (a Wasm module, in the end) and a *reference machine* (an
+`docs/projects/systems/wasm-sim.md`). A *simulator* (a Wasm module, in the end) and a *reference machine* (an
 ISA semantics) are both `Machine`s: a hidden state, a partial **view** of named locations, and
 a labelled step relation. Soundness is a simulation of the simulator by the reference that
 loses no information on the view; properties of programs then transfer (`Thms`).

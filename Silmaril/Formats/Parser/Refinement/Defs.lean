@@ -19,7 +19,7 @@ uses `Sigma`, so its type may vary with the AST.
 
 The XML profile that instantiates these definitions is documented against XML
 1.0 Fifth Edition §2.11 and Namespaces in XML 1.0 Third Edition in
-`docs/projects/xml-svg.md`.
+`docs/projects/formats/xml-svg.md`.
 -/
 
 namespace Silmaril.Formats.Parser

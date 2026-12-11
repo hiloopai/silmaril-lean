@@ -4,7 +4,7 @@ import Silmaril.Formats.Sqlite.DateTime.Thms
 meta import Silmaril.Formats.Sqlite.DateTime.Defs
 
 /-! Fixed-input regressions against SQLite 3.54.1. The C build and observation
-profile are documented in `docs/projects/sqlite-datetime-core.md`. -/
+profile are documented in `docs/projects/databases/sqlite-datetime-core.md`. -/
 
 namespace Silmaril.Formats.Sqlite.DateTime
 

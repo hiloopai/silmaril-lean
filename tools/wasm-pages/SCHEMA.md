@@ -109,7 +109,7 @@ unchanged: it is the legacy **explicit-sink** graph (`cfg.model = "explicit-sink
   selectable as the explicit-sink consilience view.
 
 Like the legacy graph, the AE graphs are syntactic: no theorem yet says that executions follow
-them (the operational bridge in `docs/projects/wasm-cfg.md`).
+them (the operational bridge in `docs/projects/wasm/wasm-cfg.md`).
 
 ## Call graph (`calls`)
 
@@ -124,7 +124,7 @@ The pages must keep each graph's caveats until a theorem removes them:
 - **Block CFG:** syntactic and incomplete; no theorem says that executions follow it.
 - **Call graph:** syntactic; not proved to cover the calls of a run.
 
-The semantic proofs that will remove these caveats are tracked in `docs/projects/wasm-cfg.md`.
+The semantic proofs that will remove these caveats are tracked in `docs/projects/wasm/wasm-cfg.md`.
 
 ## Optional pinned reactor inventory
 

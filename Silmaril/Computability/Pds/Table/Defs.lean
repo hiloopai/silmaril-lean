@@ -53,7 +53,7 @@ the full-input policy) **every one of whose rules has a declared source state**.
 **This is one conjunct, not validation.** A rule's popped symbol, its target locations, the
 edges' sources, letters and obligation lists, the canonicality of those lists, the
 deduplication of edges and the queried root are all still unchecked, and nothing here decides
-reachability. See [docs/projects/pds-table-scan.md](../../../../docs/projects/pds-table-scan.md).
+reachability. See [docs/projects/computability/pds-table-scan.md](../../../../docs/projects/computability/pds-table-scan.md).
 -/
 
 @[expose] public section

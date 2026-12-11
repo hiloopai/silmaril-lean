@@ -69,7 +69,7 @@ at a call whose callee diverges, `TailDivK` stops at a pending tail call whose c
   are exactly the session readings of the body's productive streams.
 
 The closed answers and the diverging callees are those of the native oracle: this does not discharge H3
-(`docs/projects/wasm-cfg.md`).
+(`docs/projects/wasm/wasm-cfg.md`).
 -/
 
 namespace Silmaril.Wasm.Cfg.MachineL

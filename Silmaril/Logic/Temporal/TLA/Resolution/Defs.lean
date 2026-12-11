@@ -7,8 +7,8 @@ public import Silmaril.Logic.Temporal.TLA.Resolution.Names
 
 Resolve a Surface module and its dependency closure against an explicit registry.
 Each resolved use points to the identity of its declaration. The original trees
-remain available for later passes. See `docs/projects/tla-module-resolution.md`
-and `docs/projects/tla-module-instantiation.md`.
+remain available for later passes. See `docs/projects/logic/tla-module-resolution.md`
+and `docs/projects/logic/tla-module-instantiation.md`.
 -/
 
 namespace Silmaril.Logic.Temporal.TLA.Resolution

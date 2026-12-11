@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Defs
 
 /-! The typed Level 1 checker from the standalone Milawa dispatcher in ACL2 8.7.
-Source correspondence and the object-domain boundaries are in `docs/projects/milawa-level1.md`. -/
+Source correspondence and the object-domain boundaries are in `docs/projects/logic/milawa-level1.md`. -/
 
 @[expose] public section
 

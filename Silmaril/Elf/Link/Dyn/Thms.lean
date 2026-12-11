@@ -29,7 +29,7 @@ public import Silmaril.Raw.Elf.Link.Dyn.Cert.Frame
 # Dynamic linking against glibc: x86-64 executables, end to end
 
 A model of a dynamically linked x86-64 Linux process and proofs about real executables in it.
-The guide is `docs/projects/dyn.md`.
+The guide is `docs/projects/systems/dyn.md`.
 
 * **Loader** (`Loader`, `Image`, `Glibc`, `Elf` in `Silmaril.Elf.Link.DynElf`): `ExeLoaded`,
   a relation between the files (executable, `libc.so.6`, `ld.so`, …) and a post-load memory,

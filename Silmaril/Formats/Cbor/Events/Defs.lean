@@ -31,7 +31,7 @@ built on it. The events are at the level of heads, so the structure the bytes sh
 `Value.toEvents` gives the events of a definite-length value, and their bytes are `Value.encode`.
 
 The leaf `Events.Definite.Thms` gives an incremental structural validator and a batch
-inverse of `Value.toEvents` on definite items. See `docs/projects/cbor-events.md`.
+inverse of `Value.toEvents` on definite items. See `docs/projects/formats/cbor-events.md`.
 
 Not here: a bijection between event streams and *all* well-formed bytes. Bytes with
 non-shortest heads (`18 00`) decode to the same events as their shortest form, so events

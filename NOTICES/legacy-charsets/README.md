@@ -1,6 +1,6 @@
 The generated tables under Silmaril/Formats/Charsets/*/Mapping/ are derived from the
 following data files (exact URLs and SHA-256 digests are pinned in
-scripts/charsets/generate.py and docs/projects/charsets.md):
+scripts/charsets/generate.py and docs/projects/formats/charsets.md):
 
 * Unicode Consortium mapping tables, https://www.unicode.org/Public/MAPPINGS/
   (ISO8859/8859-N.TXT; VENDORS/MICSFT/WINDOWS/CP1252.TXT and CP932.TXT;

@@ -6,7 +6,7 @@ theorems, dependencies, scholarly sources and instructions for checking it.
 Exploratory notes, paper assets and agent traces are outside the library.
 
 One root Lake project builds the shared library and its executables. The
-[Wasm toolkit](projects/wasm.md) is the first tool family. The
+[Wasm toolkit](projects/wasm/wasm.md) is the first tool family. The
 [project index](projects/README.md) groups the guides to shipped code and planned work by topic.
 Policies below describe the intended library shape, not evidence that every
 proposed API or automated check has shipped.

@@ -7,7 +7,7 @@ grouping (`tools/lean-hdd/geometry.py`): `Leaf_<index>` modules of `--leaf-bytes
 `Tile_<level>_<index>` branch modules of up to `--fanout` children, under one root module.
 `--leaf-bytes 32768 --fanout 4 --layout hierarchical` reproduces the SQLite HDD fixture's
 modules; the defaults (131072, 16) were the fastest measured
-(`docs/projects/blake3-page-layouts.md`). The physical page, the 1024-byte BLAKE3 chunk, the
+(`docs/projects/formats/blake3-page-layouts.md`). The physical page, the 1024-byte BLAKE3 chunk, the
 certificate batch and the module grouping are independent.
 
 Proof modes (`--mode`):

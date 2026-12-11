@@ -6,7 +6,7 @@ public import Mathlib.Data.Set.Image
 /-!
 # Function-level contexts, partial modules and their semantic models
 
-The base of the *models* track of the function-level institutions (`docs/projects/logic-inst.md`).
+The base of the *models* track of the function-level institutions (`docs/projects/logic/logic-inst.md`).
 Everything is generic in a body language:
 
 * `FnSyntax`: function types and bodies `Body n` over `n` callable functions, with renaming of

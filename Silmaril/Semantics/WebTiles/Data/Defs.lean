@@ -5,7 +5,7 @@ module
 
 An abstract model of the DASL *Tiles Protocol: Data Passing* specification (Robin Berjon,
 <https://dasl.ing/tp-data.html>, last updated 2026-07-17; the source revision is pinned in
-`docs/projects/web-tiles-data.md`).
+`docs/projects/numerics/web-tiles-data.md`).
 
 **Normative content** (section "Data Loading Protocol"):
 

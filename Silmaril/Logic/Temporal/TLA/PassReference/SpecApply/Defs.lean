@@ -53,7 +53,7 @@ extends a safety input with the module's callees, and `Thms` proves that every
 
 The parser, the resolver, the level check and the compiled lowering are
 outside the theorems. See
-`docs/projects/tla-pass-reference.md#safety-specifications-with-calls` and
+`docs/projects/logic/tla-pass-reference.md#safety-specifications-with-calls` and
 `#calls-as-the-specifications-operands`.
 -/
 

@@ -8,7 +8,7 @@ public import Silmaril.Numeric.Gregorian.ISODate.Defs
 The arithmetic profile assigns whole civil day labels to AM years 1 and later.
 Months are numbered from Nisan (1), while the AM year starts at Tishri (7).
 The epoch supplies the day index of 1 Tishri AM 1. See
-`docs/projects/fixed-hebrew-calendar.md` for the rule and epoch sources.
+`docs/projects/numerics/fixed-hebrew-calendar.md` for the rule and epoch sources.
 -/
 
 @[expose] public section

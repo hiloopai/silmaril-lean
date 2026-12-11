@@ -3,7 +3,7 @@
 //! and Git blob SHA-1 (SHA-1 of `"blob " ++ decimal(len) ++ "\0" ++ bytes`).
 //!
 //! This CID is a BDASL CID, not a DASL CID: pinned DASL CID allows only SHA-256 (`0x12`), and
-//! BDASL adds BLAKE3 (`0x1e`) (`docs/projects/format-languages.md`, `Formats.Cbor.Drisl`).
+//! BDASL adds BLAKE3 (`0x1e`) (`docs/projects/formats/format-languages.md`, `Formats.Cbor.Drisl`).
 
 use sha1::Sha1;
 use sha2::{Digest, Sha256};

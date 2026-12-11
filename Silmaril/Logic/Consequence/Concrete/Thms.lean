@@ -84,6 +84,11 @@ theorem holCorridor_modelExpansive : (holCorridor.{u} S).ModelExpansive := fun M
 theorem holToAbstract_modelExpansive : (holToAbstract.{u} S).ModelExpansive :=
   fun _ M => ⟨M, rfl⟩
 
+/-- Read a concrete sequent through the existing corridor and the shallow HOL interpretation. -/
+theorem holRoom_sat_iff_shallow (M : Model.{u} S.sig) (e : HOLSequent S) :
+    (holRoom S).Sat (Discrete.mk M) e ↔ e.toSeq.shallow M :=
+  ((holCorridor S).sat (Discrete.mk M) e).symm.trans (Metatheory.HOL.sat_iff_shallow M e.toSeq)
+
 /-- Semantic consequence between concrete sequents is semantic consequence between the sequents
 they denote. -/
 theorem holRoom_seq_iff (Γ : List (HOLSequent S)) (e : HOLSequent S) :

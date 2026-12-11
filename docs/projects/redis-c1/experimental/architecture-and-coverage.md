@@ -1,7 +1,7 @@
 # Redis C1 experimental architecture, composition, and coverage guide
 
 - **Author:** Gemini Neon
-- **Scope:** Experimental end-to-end guide under `docs/projects/redis-c1/` building on the merged Neon Redis docs ([PR #5856](https://github.com/hiloopai/silmaril-lean/pull/5856), [PR #5966](https://github.com/hiloopai/silmaril-lean/pull/5966), [docs/projects/redis/README.md](../../redis/README.md)) and reconciled against `main` at commit `a5d72da9e9b3db36652f44ec875b54abded27368`.
+- **Scope:** Experimental end-to-end guide under `docs/projects/redis-c1/` building on the merged Neon Redis docs ([PR #5856](https://github.com/hiloopai/silmaril-lean/pull/5856), [PR #5966](https://github.com/hiloopai/silmaril-lean/pull/5966), [docs/projects/databases/redis/README.md](../../databases/redis/README.md)) and reconciled against `main` at commit `a5d72da9e9b3db36652f44ec875b54abded27368`.
 - **Target pin:** Redis OSS `8.12.0` GA (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`), [reference.json](../reference.json), [inventory.json](../inventory.json).
 - **Boundary:** Docs-only guide. Every section separates **checked Lean models on `main`**, **empirical Redis OSS `8.12.0` probes / differential checks**, and **open scope**. Nothing in this document claims general Redis C-implementation refinement.
 - **Current coverage snapshot:** Section 4 below is a historical snapshot from `a5d72da9e` (#6151). For the current post-#6615 / #6647 / #6792 coverage counts (**150 / 468** formal entries including standalone `#6783` `PFCOUNT`/`PFMERGE`, **125** raw argv parsers, cumulative `WireHistory.SortedAdd`/`WireExec.SortedAdd` at **111** unbatched / **113** clean `EXEC` across all 14 sequential shards, plus standalone `#6788` HLL histogram and `#6791` generated `XADD` IDs) and the recommended clocked `Data.Store` key-expiry + session next phase, see [../reconciliation.md](../reconciliation.md).
@@ -55,7 +55,7 @@ Client histories & projections
 
 ### Legacy core VM completion vs. typed admissible history theorem
 
-Both [`Trace/Thms.lean`](../../../../Silmaril/Servers/Redis/Trace/Thms.lean) (from #5861, documented in [semantics-and-vm.md](../../redis/semantics-and-vm.md)) and [`Data/AdmissibleHistory/Thms.lean`](../../../../Silmaril/Servers/Redis/Data/AdmissibleHistory/Thms.lean) (merged in #6138, [admissible-histories.md](admissible-histories.md)) decode a finite choice list `choices : List Nat` into a permutation of completed client calls, but they differ in four structural ways:
+Both [`Trace/Thms.lean`](../../../../Silmaril/Servers/Redis/Trace/Thms.lean) (from #5861, documented in [semantics-and-vm.md](../../databases/redis/semantics-and-vm.md)) and [`Data/AdmissibleHistory/Thms.lean`](../../../../Silmaril/Servers/Redis/Data/AdmissibleHistory/Thms.lean) (merged in #6138, [admissible-histories.md](admissible-histories.md)) decode a finite choice list `choices : List Nat` into a permutation of completed client calls, but they differ in four structural ways:
 
 | Dimension | Legacy core VM (`Silmaril.Servers.Redis.Trace`) | Typed admissible histories (`Silmaril.Servers.Redis.Data.AdmissibleHistory`) |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ The landed Redis C1 profiles separate distinct semantic guarantees rather than c
 | **Atomic EVAL Scripts** (`Script`, [atomic-script.md](atomic-script.md)) | Legacy `Redis.Store` | Reuses `Redis.step` and embeds as one `State.Atomic` transition (`legal_eval_iff`) | General Lua parser/VM, `EVALSHA`/Functions, `Data.Store`, `Session`/`Lifetime`/`Watch`/`Cluster` |
 | **Stable-Slot Cluster Routing** (`Cluster`, [stable-cluster.md](stable-cluster.md)) | Map of node → legacy `Redis.Store` (DB 0) | Reuses `Redis.step` at the owning primary (`dispatch_local`, `dispatch_commutes`) | Migration (`ASK`), unassigned slots, replicas, failover, `Data.Store`, `Wire`, `Transaction`/`Script` |
 | **Replication → Ack (WAIT) → Recovery (fsync)** | Legacy `Redis.Store` | Full checked projection chain: `Recovery` → `Ack` → `Replication` → primary `Redis.run` | Multi-replica quorums, failover/election, `Session`/`Lifetime`/`Transaction`/`Cluster`, `Data.Store` |
-| **ObjectStore Bridge** (`Redis.ObjectStore`, [concurrency-and-storage.md](../../redis/concurrency-and-storage.md)) | Legacy `Redis.Store` (fixed key) | Projects `Redis.concurrent` (`GET`, plain `SET`, singleton `DEL`) into `ObjectStore.strong` / `ObjectStore.replicated` | Multi-key commands, lists/hashes/sets, `Replication`/`Cluster` |
+| **ObjectStore Bridge** (`Redis.ObjectStore`, [concurrency-and-storage.md](../../databases/redis/concurrency-and-storage.md)) | Legacy `Redis.Store` (fixed key) | Projects `Redis.concurrent` (`GET`, plain `SET`, singleton `DEL`) into `ObjectStore.strong` / `ObjectStore.replicated` | Multi-key commands, lists/hashes/sets, `Replication`/`Cluster` |
 
 ---
 

@@ -6,7 +6,7 @@ import Std.Data.HashMap
 /-! # Ordinary `.tiktoken` rows
 
 This pure reader accepts a strict profile of the output of tiktoken's
-`dump_tiktoken_bpe`. See `docs/projects/tokenization/tiktoken-format.md` for the
+`dump_tiktoken_bpe`. See `docs/projects/formats/tokenization/tiktoken-format.md` for the
 profile and the differences from upstream's Python loader.
 -/
 

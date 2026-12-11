@@ -10,7 +10,7 @@ public section
 
 Kernel-checked theorems relating the merged single-location `StackedBorrows` and
 `TreeBorrows` Lean slices (proved in `Silmaril.Proofs.Semantics.Rust.BorrowRelation.Trace`;
-see `docs/projects/rust-model-relations.md` for detailed notes):
+see `docs/projects/compilers/rust-model-relations.md` for detailed notes):
 
 - `nested_agreement` proves universal agreement over all initial bytes and finite newest-tag
   `Event` traces (arbitrary nesting depth and interleaving of unprotected mutable retags and

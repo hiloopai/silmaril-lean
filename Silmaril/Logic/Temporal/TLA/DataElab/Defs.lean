@@ -8,7 +8,7 @@ public import Silmaril.Logic.Temporal.TLA.DataElab.Semantics
 
 Expand a nullary source definition using resolver identities. An expression
 actual is an expanded term, and an operator actual retains its lexical context.
-See `docs/projects/tla-data-elab.md` for the supported surface and contracts.
+See `docs/projects/logic/tla-data-elab.md` for the supported surface and contracts.
 -/
 
 namespace Silmaril.Logic.Temporal.TLA.DataElab

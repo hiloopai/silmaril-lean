@@ -57,7 +57,7 @@ that the call's meaning factors through the actual's meaning (capture-free
 instantiation), and that a state actual makes the clause's enabledness test
 the callee's body at the actual's current value. The parser, the resolver, the
 level check, the compiled lowering and any exporter are outside the theorem.
-See `docs/projects/tla-pass-reference.md#fairness-of-action-calls`.
+See `docs/projects/logic/tla-pass-reference.md#fairness-of-action-calls`.
 -/
 
 @[expose] public section

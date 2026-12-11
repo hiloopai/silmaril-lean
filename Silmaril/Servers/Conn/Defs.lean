@@ -5,7 +5,7 @@ public import Silmaril.Servers.Core.Defs
 /-!
 # Connections: per-connection readings and sequential consistency
 
-See `docs/projects/http-servers.md` (section "Server core"). The core's traces carry the
+See `docs/projects/systems/http-servers.md` (section "Server core"). The core's traces carry the
 connection of every request (`ReqId.conn`). This module adds the readings that look at one
 connection at a time:
 

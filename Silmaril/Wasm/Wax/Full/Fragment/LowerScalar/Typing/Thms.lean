@@ -21,7 +21,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.FragmentLowerScalarTyping
 
 What remains assumed is input-side: the local environments (`EnvOk`, `VarsAgree`,
 `LocalsAgree`) and depth below the fuel. Function-level setup that establishes them, literals,
-and module assembly are the next obligations (`docs/projects/wasm-wax-fragment-inclusion.md`).
+and module assembly are the next obligations (`docs/projects/wasm/wasm-wax-fragment-inclusion.md`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Fragment

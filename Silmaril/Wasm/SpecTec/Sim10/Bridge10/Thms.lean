@@ -5,7 +5,7 @@ public import Silmaril.Proofs.Wasm.SpecTec.Sim10.Bridge10
 /-!
 # 1.0 leg 3 outside round 4's invariants: what is proved
 
-Namespace `Silmaril.Wasm.SpecTec.Sim10.Utf8Strip10`; see `docs/projects/wasm-spec-bridge.md`.
+Namespace `Silmaril.Wasm.SpecTec.Sim10.Utf8Strip10`; see `docs/projects/wasm/wasm-spec-bridge.md`.
 
 * **`unstripStep10_of_out`**: the frozen `Task.unstripStep10` from the strictly smaller frozen
   `Task.unstripStep10Out` (configurations violating `Plain10`, `GSetOk` or `MemsAligned10`); the

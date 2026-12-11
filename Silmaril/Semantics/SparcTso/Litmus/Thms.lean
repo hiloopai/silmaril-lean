@@ -21,7 +21,7 @@ discussions. Results that do not depend on decomposing `⟦P⟧_Λ`:
   language is relational, so a conditional `if y = 0 then …` acts as a fence for
   its thread. The second and fourth Dekker families displayed in §3.3, in which
   `y = 0` is read before `x := 1` is flushed, are therefore not produced by the
-  printed clauses for the Dekker program (see `docs/projects/sparc-tso-executions.md`).
+  printed clauses for the Dekker program (see `docs/projects/systems/sparc-tso-executions.md`).
 * `peterson_chain`: the Peterson order contradiction, for one thread and any
   environment whose foreign writes precede its global write.
 * `read_env`, `iriw_reader`: what a first read sees after environment writes, and

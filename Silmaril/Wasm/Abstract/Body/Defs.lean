@@ -12,7 +12,7 @@ public import Silmaril.Semantics.IterOps.Defs
 **Target.** Typed abstract Wasm function bodies form a premonoidal Elgot
 category that is a model of λiter (λSSA with iteration), and a quotient of
 typed concrete bodies embeds in it. This module builds the abstract half. The
-concrete half is a staged roadmap item (`docs/projects/component-semantics.md`).
+concrete half is a staged roadmap item (`docs/projects/wasm/component-semantics.md`).
 
 **The category.** Fix a module environment: imports `E` (a signature: an
 import call's argument and its answer type), a module state `S` (memories,

@@ -7,7 +7,7 @@ public import Silmaril.Wasm.Cfg.Defs
 /-!
 # Basic blocks of Wasm instruction sequences: the canonical segmentation
 
-The first layer of the basic-block CFG relation (see `docs/projects/wasm-cfg.md`, "Roadmap").
+The first layer of the basic-block CFG relation (see `docs/projects/wasm/wasm-cfg.md`, "Roadmap").
 
 **Convention.** An instruction is a *terminator* when it can transfer control elsewhere than the
 next instruction of its sequence or opens nested sequences: the structured instructions

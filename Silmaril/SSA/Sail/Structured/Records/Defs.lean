@@ -6,7 +6,7 @@ public import Init.Data.List
 # Immutable nominal records
 
 Gray et al., Sail guide (March 15, 2017), §§4.1, 5.6 and 6.2.
-See [the profile](../../../../../docs/projects/sail/sail-records.md) for
+See [the profile](../../../../../docs/projects/systems/sail/sail-records.md) for
 the flat primitive subset and the boundary with source typing.
 -/
 

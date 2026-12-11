@@ -1,6 +1,6 @@
 # Time to prove `file => BLAKE3 digest`: 4 KiB, 1 KiB and 512-byte page layouts
 
-Driver for [the page-layout project](../../../docs/projects/blake3-page-layouts.md). It measures the
+Driver for [the page-layout project](../../../docs/projects/formats/blake3-page-layouts.md). It measures the
 end-to-end Lean time to obtain `hashFold compress32 file.toBytes = digest` for one file in each
 layout, from generated source to the checked root module.
 

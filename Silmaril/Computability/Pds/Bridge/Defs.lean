@@ -83,7 +83,7 @@ for the specification, `StableFast` for the loop — and one taking a bound that
 witness (`fastFuel` for the loop, which it provably never exhausts).
 
 **No runtime claim.** See
-[docs/projects/pds-fast-solver.md](../../../../docs/projects/pds-fast-solver.md): nothing
+[docs/projects/computability/pds-fast-solver.md](../../../../docs/projects/computability/pds-fast-solver.md): nothing
 here is an encoding or a charged machine semantics.
 -/
 

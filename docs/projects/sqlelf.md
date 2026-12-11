@@ -81,7 +81,7 @@ are unsupported.
 `ofFile_rows` and `ofFile_rows_length` give one row per parsed section. `ofBlob_rows_cabi`
 shows nonempty rows are the strict C ABI `Elf64_Shdr` table at the certified header's
 `e_shoff`, `e_shentsize` and `e_shnum`, field by field, through
-[the C ABI bridge](elf-c-bridge.md). Agreement with upstream is not proved.
+[the C ABI bridge](systems/elf-c-bridge.md). Agreement with upstream is not proved.
 [`Tests.lean`](../../Silmaril/Elf/Sqlelf/Sections/Tests.lean) checks it on a 408-byte fixture
 and its variants. The expected rows were produced by
 `pip install git+https://github.com/fzakaria/sqlelf@b6546b0dbcbc6ff4d8f07f820ee563a0dcab6fcd`
@@ -106,7 +106,7 @@ lake build --wfail +Silmaril.Elf.Sqlelf.Sections.Thms +Silmaril.Elf.Sqlelf.Secti
 ## `elf_sections` as a SQLite table
 
 [`Silmaril.Elf.Sqlelf.SectionsSql`](../../Silmaril/Elf/Sqlelf/SectionsSql/Defs.lean) feeds those
-rows into the D2 SQLite catalog model ([D2](sqlite-relational-d2.md)). It is a separate module.
+rows into the D2 SQLite catalog model ([D2](databases/sqlite-relational-d2.md)). It is a separate module.
 `Sections` and `Relations E` are unchanged and stay free of SQL values. The entry point is
 `ofBlob sem path F`. It returns `invalid`, `unsupported`, `overflow`, or a `table`: a D2
 `CheckedTable` over `schema`. `Outcome.snapshot?` gives a `Snapshot` holding exactly

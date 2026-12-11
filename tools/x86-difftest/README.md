@@ -15,7 +15,7 @@ These are tests, not proofs.
 
 ```sh
 tools/x86-difftest/run.sh insn --per 300 --seed 7
-tools/x86-difftest/run.sh strlen DIR   # DIR/ubuntu_2_39_0ubuntu8_9/libc.so.6, the pin of docs/projects/ptmalloc.md
+tools/x86-difftest/run.sh strlen DIR   # DIR/ubuntu_2_39_0ubuntu8_9/libc.so.6, the pin of docs/projects/systems/ptmalloc.md
 ```
 
 ## Results

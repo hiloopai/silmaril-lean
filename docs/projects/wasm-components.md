@@ -4,7 +4,7 @@ The second part of the Wasm tooling. It adds the WebAssembly component model to 
 `wasm-tools`, Lean versions of jco (`wasm-jco`) and WAC (`wasm-wac`), a WIT tool, the
 command-line specification API, and the program generator API. The core `wasm-tools` and the
 Binaryen tooling are described in [wasm-binaryen-tooling.md](wasm-binaryen-tooling.md) and
-[wasm-tools-trust.md](wasm-tools-trust.md).
+[wasm-tools-trust.md](wasm/wasm-tools-trust.md).
 
 ## Checked Declaration Wiring
 
@@ -102,7 +102,7 @@ validation are different. It does not coerce a native checked interface into
 the Core index. Removing the adder's result-producing body leaves the native
 interface check successful but is rejected by the Core-projected checker.
 
-The [institution guide](wasm-institutions-guide.md#scope-core-modules-and-components)
+The [institution guide](wasm/wasm-institutions-guide.md#scope-core-modules-and-components)
 describes the existing `componentToGInst` on component IR. A syntax map alone
 does not give the reduct for native reference observations or the
 satisfaction condition. The ready-instance Core `Entry` API begins after

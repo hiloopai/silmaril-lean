@@ -81,6 +81,26 @@ def rep {Sig : Signature} [SigTyping Sig] {depth : Nat}
     (value : Checked Sig Γ (.sub A predicate.tm)) : Checked Sig Γ A :=
   ⟨.rep A predicate.tm value.tm, .rep hA predicate.typing value.typing⟩
 
+/-! The checked interface uses the existing pointed interpretation. In
+particular, a subtype and its base still have the same carrier. -/
+
+variable {Sig : Signature} [SigTyping Sig] [UniqueSigTyping Sig] [FamilyModel Sig] [TermModel Sig]
+  {depth : Nat} {Γ : BoundCtx Sig depth} {A B : Ty Sig}
+
+theorem eval_iff_value (t : Checked Sig Γ A) (ν : FreeEnv Sig) (η : BoundEnv Γ) (v : DenoteTy A) :
+    Eval Γ ν η t.tm A v ↔ t.typing.value ν η = v :=
+  ⟨fun h => (h.eq_value t.typing).symm, fun h => h ▸ t.typing.value_spec ν η⟩
+
+theorem value_app (f : Checked Sig Γ (.arr A B)) (x : Checked Sig Γ A)
+    (ν : FreeEnv Sig) (η : BoundEnv Γ) :
+    (f.app x).typing.value ν η = f.typing.value ν η (x.typing.value ν η) :=
+  ((f.app x).eval_iff_value ν η _).mp (.app (f.typing.value_spec ν η) (x.typing.value_spec ν η))
+
+theorem value_lam (hA : Kinded A) (b : Checked Sig (extendBound A Γ) B)
+    (ν : FreeEnv Sig) (η : BoundEnv Γ) :
+    (lam hA b).typing.value ν η = fun x => b.typing.value ν (extendBoundEnv x η) :=
+  ((lam hA b).eval_iff_value ν η _).mp (.lam hA (fun x => b.typing.value_spec ν (extendBoundEnv x η)))
+
 end Checked
 
 namespace PropCtx
@@ -205,6 +225,23 @@ theorem EqTm.sound [UniqueSigTyping Sig] [FamilyModel Sig] [TermModel Sig]
 theorem Proves.sound [UniqueSigTyping Sig] [FamilyModel Sig] [TermModel Sig]
     (proof : Proves Γ H p) :
     Entails (Γ := Γ) H.terms p.tm := proof.proof.sound
+
+variable [UniqueSigTyping Sig] [FamilyModel Sig] [TermModel Sig]
+
+/-- A checked equality certificate identifies the two Lean values. -/
+theorem EqTm.sound_value {x y : Checked Sig Γ A} (e : EqTm Γ x y)
+    (ν : FreeEnv Sig) (η : BoundEnv Γ) : x.typing.value ν η = y.typing.value ν η :=
+  e.sound ν η (x.typing.value_spec ν η) (y.typing.value_spec ν η)
+
+/-- Read an open sorted sequent pointwise in the supplied family and term models. -/
+theorem entails_iff_value (H : PropCtx Γ) (p : BoolTm Γ) :
+    Entails (Γ := Γ) H.terms p.tm ↔
+      ∀ ν η, (∀ q ∈ H, q.typing.value ν η = true) → p.typing.value ν η = true := by
+  simp only [Entails, HypsTrue, PropCtx.terms, List.forall_mem_map, Checked.eval_iff_value]
+
+theorem Proves.sound_value (d : Proves Γ H p) (ν : FreeEnv Sig) (η : BoundEnv Γ)
+    (hH : ∀ q ∈ H, q.typing.value ν η = true) : p.typing.value ν η = true :=
+  (entails_iff_value H p).mp d.sound ν η hH
 
 end Intrinsic
 

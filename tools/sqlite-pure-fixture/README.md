@@ -99,4 +99,4 @@ acyclic result theorem covers the two byte-identical Clang
 builds. These certificates take executable entry mapping and a valid
 SysV return slot as premises. The original three controls also have the
 ELF placement and relocation checks in #5506.
-[Checker and certificate replay](../../docs/projects/sqlite-pure-translation.md) · [ELF proofs](../sqlite-leaf-check/README.md)
+[Checker and certificate replay](../../docs/projects/databases/sqlite-pure-translation.md) · [ELF proofs](../sqlite-leaf-check/README.md)

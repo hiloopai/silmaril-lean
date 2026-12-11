@@ -8,7 +8,7 @@ public import Init.Data.Rat.Basic
 
 The object and primitive profile follows stock ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`. See
-`docs/projects/acl2-standard-objects.md` for the source equations and scope.
+`docs/projects/logic/acl2-standard-objects.md` for the source equations and scope.
 -/
 
 @[expose] public section

@@ -26,7 +26,7 @@ select instructions from the operand types:
 selections agree, including on which operator/type pairs are rejected.
 
 What this layer does not cover (the next obligations, listed in
-`docs/projects/wasm-wax-fragment-inclusion.md`):
+`docs/projects/wasm/wasm-wax-fragment-inclusion.md`):
 * the dispatchers that call these tables (`Elab.value`/`stmt` vs `Elab.elabAt` and
   `Lower.lowerAt`);
 * typing agreement (which operand type each side computes);

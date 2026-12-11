@@ -4,7 +4,7 @@ import Silmaril.Formats.Base58.Thms
 
 namespace Silmaril.Base58
 
--- Both directions of selected Bitcoin Core v28.0 vectors. See docs/projects/base58.md.
+-- Both directions of selected Bitcoin Core v28.0 vectors. See docs/projects/formats/base58.md.
 private def referenceVectors : List (List UInt8 × String) :=
   [([], ""), ([0x61], "2g"), ([0x62, 0x62, 0x62], "a3gV"),
     ("simply a long string".toUTF8.data.toList, "2cFupjhnEsSn59qHXstmK2ffpLv2"),

@@ -62,7 +62,7 @@ decoder's code-metadata loop (`readHintSections`) on the writer's sections gives
 that agrees with the writer's hints offset by offset (`hintsAt`), with its priorities, and
 with no flags.
 
-See `docs/projects/wasm-wax-full-decode.md` for what the tests (`Decode.Tests`,
+See `docs/projects/wasm/wasm-wax-full-decode.md` for what the tests (`Decode.Tests`,
 `Decode.Module.Tests`, the corpora, the resolver goldens of `Wat.ModuleTests`) check beyond
 these laws.
 -/

@@ -116,7 +116,7 @@ and the [module queries](../../Silmaril/Wasm/ModuleParts/Defs.lean). The
 generation step needs no WAT or prettyprinted instruction strings. The corpus
 build-query inputs cover the same SQLite version getter and provide a public
 source seam for the native variants.
-[Silmaril quotation](../../docs/projects/wasm-quotation.md) ·
+[Silmaril quotation](../../docs/projects/wasm/wasm-quotation.md) ·
 [Native build-query input](../../corpus/sqlite/semantic-inputs/3.54.1/default/x86_64/O2/build-queries/context.c)
 
 ## Replay and leaf proof

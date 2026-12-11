@@ -70,7 +70,7 @@ infinite product runs (`Silmaril.Wasm.Game.StatefulEnv.Thms`).
 The host does not change the Wasm store: an answer is a value list, a trap or
 an exception address (`Answer`), and the store is not part of the game
 interface. A host that writes the module's memory or tables needs the store
-(or the shared part of it) in the signature; see `docs/projects/games.md`.
+(or the shared part of it) in the signature; see `docs/projects/logic/games.md`.
 -/
 
 @[expose] public section

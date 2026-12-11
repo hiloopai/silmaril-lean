@@ -7,7 +7,7 @@ public import Silmaril.Numeric.Timestamp.Defs
 /-! # Amazon Ion timestamp values
 
 The semantic fields are UTC fields. An offset records the displacement from
-UTC to the original local time. See `docs/projects/ion-timestamp.md`.
+UTC to the original local time. See `docs/projects/numerics/ion-timestamp.md`.
 -/
 
 @[expose] public section

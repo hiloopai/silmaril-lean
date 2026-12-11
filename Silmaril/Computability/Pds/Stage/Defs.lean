@@ -55,7 +55,7 @@ zero is not the `bits` of any number — so **no roundtrip between arbitrary bit
 numbers is claimed here**, and none is used: the stage is initialized from a bit list
 directly, which is what `Turing.initList` provides. Making a token string the `word` of a
 number needs a sentinel or an explicit word encoding with its own proof; that is open, and
-named in [docs/projects/pds-bit-stage.md](../../../../docs/projects/pds-bit-stage.md) along
+named in [docs/projects/computability/pds-bit-stage.md](../../../../docs/projects/computability/pds-bit-stage.md) along
 with the rest of the machine pipeline. **No complexity-class claim.**
 -/
 

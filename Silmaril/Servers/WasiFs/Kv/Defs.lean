@@ -8,7 +8,7 @@ public import Silmaril.Servers.State.Reduct.Defs
 /-!
 # The file-backed `wasi:http` store as the component-state key-value store
 
-See `docs/projects/http-servers.md` (section "State models"). The store component of
+See `docs/projects/systems/http-servers.md` (section "State models"). The store component of
 `Silmaril.Servers.WasiFs` keeps the representation of target `t` in the file
 `keyFile root t`, whose name `keyName` is built from the path-with-query of `t` alone. So
 targets that differ only in their scheme or authority share a file, and the store is the

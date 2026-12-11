@@ -7,7 +7,7 @@ public import Silmaril.Numeric.DecimalText
 /-! # Extended calendar date/time text
 
 The profile uses uppercase RFC 3339 date-time syntax with known offsets and
-exact nanosecond precision. See `docs/projects/iso8601-calendar-profile.md`.
+exact nanosecond precision. See `docs/projects/numerics/iso8601-calendar-profile.md`.
 -/
 
 @[expose] public section

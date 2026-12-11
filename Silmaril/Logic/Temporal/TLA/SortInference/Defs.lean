@@ -22,7 +22,7 @@ covers `e`'s parameters, the constraints hold exactly when `e` has a sort, and t
 `generate` stops only on expressions with no sort under any assignment.
 
 The TLA+ elaborator projects its scalar positions to this fragment (see
-`docs/projects/tla-elaborator.md`, "Parameter sorts").
+`docs/projects/logic/tla-elaborator.md`, "Parameter sorts").
 -/
 
 public section

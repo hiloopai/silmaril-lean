@@ -44,7 +44,7 @@ tables.
 **Not** charged here: compiling a machine and a word into the pushdown system and the target
 automaton (`Pds.ofMachine` and `Bridge.targetAutomatonOf`) — the charged path takes the
 system, the base automaton and the query stack as **inputs**, and `size` below measures
-them. See [docs/projects/pds-charged-cost.md](../../../../docs/projects/pds-charged-cost.md)
+them. See [docs/projects/computability/pds-charged-cost.md](../../../../docs/projects/computability/pds-charged-cost.md)
 for what a complexity-class statement would still need; **no EXPTIME membership is claimed**.
 -/
 

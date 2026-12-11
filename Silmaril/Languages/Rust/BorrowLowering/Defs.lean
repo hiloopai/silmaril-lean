@@ -8,7 +8,7 @@ public import Silmaril.Semantics.Rust.TreeBorrows.Defs
 # Rust single-cell mutable trace fragment
 
 The source boundary is a straight-line block with one mutable byte cell.
-See `docs/projects/rust-source-borrow-lowering.md` for the admitted syntax and
+See `docs/projects/compilers/rust-source-borrow-lowering.md` for the admitted syntax and
 the two model contracts.
 -/
 

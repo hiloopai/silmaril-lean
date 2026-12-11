@@ -10,7 +10,7 @@ semantics. It deliberately represents already classified manifest data and CSP s
 expressions. A byte parser, JavaScript semantics, and browser conformance model belong to
 separate topics.
 
-The source model is pinned in `docs/projects/web-tiles.md`.
+The source model is pinned in `docs/projects/numerics/web-tiles.md`.
 -/
 
 @[expose] public section

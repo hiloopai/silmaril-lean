@@ -9,7 +9,7 @@ public import Silmaril.Computability.BusyBeaver.Beeping.Catalogue.Defs
 # Cryptids in bbchallenge notation
 
 The exact source strings and coverage matrix are documented in
-`docs/projects/bbchallenge-cryptids.md`. The ordinary notation starts in A on
+`docs/projects/computability/bbchallenge-cryptids.md`. The ordinary notation starts in A on
 a bi-infinite tape of zeros at cell zero.
 -/
 

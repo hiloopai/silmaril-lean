@@ -130,4 +130,4 @@ an account of which store interactions are hidden from the context.
 Adequacy would then relate completed plays to L3 returns. A semantics
 quotienting fresh names would also need a comparison theorem with the
 concrete-address observations used here.
-[Games library](../projects/games.md)
+[Games library](../projects/logic/games.md)

@@ -11,7 +11,7 @@ public import Silmaril.Project.ConsequenceSystems.Defs
 /-!
 # Silmaril projects: consequence systems (layer 5)
 
-The kind that names **consequence systems** (`docs/projects/consequence-systems.md`): a
+The kind that names **consequence systems** (`docs/projects/logic/consequence-systems.md`): a
 `Silmaril.Consequence.System Ax C`, that is a relation `S : Ax → C → Prop` between contexts and
 conclusions, `S Γ φ` read "`Γ ⊢ φ`" (`Silmaril.Logic.Consequence.Defs`). Nothing about `Ax` is assumed: a context may be a list (a finite
 sequence `C₁, …, Cₙ`), a finite set, a multiset or a single formula, and **no structural rule

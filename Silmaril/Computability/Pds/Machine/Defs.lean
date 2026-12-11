@@ -8,7 +8,7 @@ public import Mathlib.Data.Fintype.Option
 # A checked stack machine for the encoded checker's first stage
 
 [The encoded checker](../Checker/Defs.lean) is charged in a list-cell model, and
-[its docs](../../../../docs/projects/pds-encoded-checker.md) name the missing piece: nothing
+[its docs](../../../../docs/projects/computability/pds-encoded-checker.md) name the missing piece: nothing
 relates a `Cost.Charged` charge to an actual machine. This module starts that bridge with a
 **real machine**: a `Turing.FinTM2` — the model
 [`UniformHaltingClock.Program`](../../UniformHaltingClock/Defs.lean) is built on, and the one
@@ -54,7 +54,7 @@ proved roundtrip and a length bound (`Thms.bitsToken_tokenBits`,
 `Thms.length_tokenBits`), so a `Program`-level composition is a bit-pair decoding stage
 away. That stage, the work-list operations, the fuel arithmetic, the allocation and the
 simulation overhead are **not** built here; see
-[docs/projects/pds-machine-bridge.md](../../../../docs/projects/pds-machine-bridge.md).
+[docs/projects/computability/pds-machine-bridge.md](../../../../docs/projects/computability/pds-machine-bridge.md).
 
 **No complexity-class claim.** A single verified stage with a step bound is not a decider;
 `Complexity.EXPTIME` needs the whole checker as a `Program` with a charged clock.

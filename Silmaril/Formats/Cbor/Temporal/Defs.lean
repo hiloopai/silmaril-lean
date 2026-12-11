@@ -10,7 +10,7 @@ RFC 8949 §§3.4.1–2 over `Cbor.Value`. Tag 0 delegates RFC 3339 parsing to a
 caller-supplied parser, with an RFC 4287 spelling guard. The RFC 3339 entry
 points below supply the project's uppercase parser. Tag 1 interprets
 basic integers and finite IEEE 754 values as exact signed epoch seconds.
-See `docs/projects/cbor-temporal-tags.md` for the parser contract, wire
+See `docs/projects/formats/cbor-temporal-tags.md` for the parser contract, wire
 profile and interop boundaries.
 -/
 

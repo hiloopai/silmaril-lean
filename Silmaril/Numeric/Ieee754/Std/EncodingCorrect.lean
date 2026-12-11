@@ -54,7 +54,9 @@ theorem rep_eq_floor_mul {g : Grid} {r : ℚ} (hr : g.Rep r) (hpos : 0 < r) :
     exact hk
   · exact absurd (Grid.two_zpow_log_le hpos) (not_le.mpr hlt)
 
-theorem decode_encode_fin (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r ≤ F.fmt.maxFinite) :
+/-- The fields fit in their declared widths and decode without loss. -/
+theorem encode_fin_spec (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r ≤ F.fmt.maxFinite) :
+    (F.encode (.fin s r)).exp < 2 ^ F.w ∧ (F.encode (.fin s r)).frac < 2 ^ F.t ∧
     F.decode (F.encode (.fin s r)) = .fin s r := by
   have hr0 : 0 ≤ r := Grid.rep_nonneg hr
   rcases hr0.lt_or_eq with hpos | rfl
@@ -95,6 +97,7 @@ theorem decode_encode_fin (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r
           simpa using this
         have : 2 ^ F.t ≤ n := by exact_mod_cast this
         omega
+      refine ⟨by positivity, hsub, ?_⟩
       simp only [decode, hexp0, ↓reduceIte]
       rw [hrn, hqmin]
     · -- normal
@@ -120,7 +123,7 @@ theorem decode_encode_fin (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r
       have hemax : (F.fmt.emax : ℤ) = 2 ^ (F.w - 1) - 1 := by
         have := F.two_le_pow
         simp only [fmt]; push_cast [Nat.cast_sub (by omega : 1 ≤ 2 ^ (F.w - 1))]; ring
-      have hexpNe : (q - F.fmt.qmin + 1).toNat ≠ F.expMax := by
+      have hexpLt : (q - F.fmt.qmin + 1).toNat < F.expMax := by
         have hqm := F.qmin_eq
         have h2 := F.two_pow_w
         have h3 := F.two_le_pow
@@ -129,11 +132,12 @@ theorem decode_encode_fin (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r
           push_cast [Nat.cast_sub (by omega : 1 ≤ 2 ^ (F.w - 1))]; ring
         rw [hc] at hqm
         have : ((2 ^ F.w : ℕ) : ℤ) = 2 * 2 ^ (F.w - 1) := by exact_mod_cast h2
-        intro h
-        have h' : ((q - F.fmt.qmin + 1).toNat : ℤ) = ((2 ^ F.w - 1 : ℕ) : ℤ) := by rw [h]
-        rw [Int.toNat_of_nonneg (by omega)] at h'
-        push_cast [Nat.cast_sub (Nat.one_le_two_pow)] at h'
         omega
+      refine ⟨lt_of_lt_of_le hexpLt (Nat.sub_le _ _), ?_, ?_⟩
+      · change n - 2 ^ F.t < 2 ^ F.t
+        rw [pow_succ] at hnlt
+        omega
+      have hexpNe := hexpLt.ne
       have hexpNe0 : (q - F.fmt.qmin + 1).toNat ≠ 0 := by omega
       simp only [decode, hexpNe, hexpNe0, ite_false]
       congr 1
@@ -144,6 +148,10 @@ theorem decode_encode_fin (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r
       rw [Int.toNat_of_nonneg (by omega)]
       ring
   · simp [encode, decode, show (0 : ℕ) ≠ F.expMax by have := F.expMax_ge; omega]
+
+theorem decode_encode_fin (s : Bool) {r : ℚ} (hr : F.fmt.grid.Rep r) (hmax : r ≤ F.fmt.maxFinite) :
+    F.decode (F.encode (.fin s r)) = .fin s r :=
+  (F.encode_fin_spec s hr hmax).2.2
 
 theorem decode_encode_inf (s : Bool) : F.decode (F.encode (.inf s)) = .inf s := by
   simp [encode, decode]

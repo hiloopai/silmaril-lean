@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level1.Defs
 
 /-! Typed world, rule and theory predicates from ACL2 8.7. Source contracts
-are recorded in `docs/projects/milawa-world.md`. -/
+are recorded in `docs/projects/logic/milawa-world.md`. -/
 
 @[expose] public section
 

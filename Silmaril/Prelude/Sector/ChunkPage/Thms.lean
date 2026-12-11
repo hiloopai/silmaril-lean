@@ -61,6 +61,11 @@ instance instLawfulStoragePage : LawfulStoragePage ChunkPage where
   toListLE_zero := toListLE_zero
   toListLE_chunk := toListLE_chunk
 
+/-- Byte `r` of sector `k` is byte `512 k + r` of the 4096-byte page. -/
+theorem getByte_sector (p : ChunkPage) (k : Fin 8) (r : Fin 512) :
+    (p.sector k).getByte r = p.getByte ⟨512 * k.val + r.val, by omega⟩ :=
+  Proofs.Prelude.Sector.ChunkPage.getByte_sector p k r
+
 /-- A `ChunkPage` is determined by its bytes. -/
 theorem toListLE_injective {p p' : ChunkPage} (h : p.toListLE = p'.toListLE) : p = p' := by
   have e := fun q => StoragePage.chunk_eq_of_equiv (P := ChunkPage) h q

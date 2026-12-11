@@ -98,7 +98,7 @@ jobs:
           cp _site/.silmaril-project-bin "$RUNNER_TEMP/silmaril-project"
           rm -f _site/.silmaril-project-bin
           test -f _site/_docs/projects/README.md
-          test -f _site/_docs/projects/ssa.md
+          test -f _site/_docs/projects/compilers/ssa.md
           test -f _site/explore-mermaid.js
           ls -l _site _site/_docs/projects | head -n 40
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

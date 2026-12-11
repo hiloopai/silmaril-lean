@@ -263,7 +263,7 @@ the vector-set and module interfaces. The ledger tracks optional transport and
 build choices, open plugin interfaces and host boundaries. It describes
 formalization requirements and carries no conformance or completed-proof claim.
 Silmaril's planned Redis container refinement has a separate executable and
-machine boundary. [Container plan](../containers.md#real-images-loading-redis)
+machine boundary. [Container plan](../systems/containers.md#real-images-loading-redis)
 
 ## Generate and check
 

@@ -30,7 +30,7 @@ computational assumptions (collision resistance, PRF security, AEAD security, Di
 variants, EUF-CMA, IND-CCA KEMs) as data, so that protocol modules can state which assumptions a
 composition needs (`Silmaril.Net.Tls.Registry`). They are not Lean axioms and nothing derives
 a security statement from them. Proving reductions needs a probabilistic game framework that
-this repository does not have; see docs/projects/crypto.md for the plan.
+this repository does not have; see docs/projects/formats/crypto.md for the plan.
 -/
 
 namespace Silmaril.Crypto.Catalog

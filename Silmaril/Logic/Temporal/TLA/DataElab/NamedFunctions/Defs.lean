@@ -7,7 +7,7 @@ public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Defs
 
 A semantic fragment of the named function definition in *Specifying Systems*
 §§5.5, 6.3 and 16.1.7, including the local function in WriteThroughCache.vmem.
-See docs/projects/tla-named-functions.md.
+See docs/projects/logic/tla-named-functions.md.
 -/
 
 @[expose] public section

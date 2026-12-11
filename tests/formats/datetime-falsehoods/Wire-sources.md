@@ -70,7 +70,7 @@ The outputs are `-1893456000 1910-01-01 00:09:21 +00:09:21 PMT` and
 [posix]: https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap04.html#tag_04_19
 [arrow]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs#L256-L397
 [parquet]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#L361-L476
-[calendar-text]: ../../../docs/projects/iso8601-calendar-profile.md
+[calendar-text]: ../../../docs/projects/numerics/iso8601-calendar-profile.md
 [rfc]: https://www.rfc-editor.org/rfc/rfc3339.html
 [rfc-txt]: https://www.rfc-editor.org/rfc/rfc3339.txt
 [tz]: https://data.iana.org/time-zones/releases/tzdata2025b.tar.gz
@@ -82,10 +82,10 @@ The outputs are `-1893456000 1910-01-01 00:09:21 +00:09:21 PMT` and
 [gtfs]: https://github.com/google/transit/blob/9e5344c220525ede6815d941ce0f14d64810fb7d/gtfs/spec/en/reference.md#field-types
 [ecma]: https://262.ecma-international.org/15.0/index.html#sec-date-time-string-format
 [python]: https://docs.python.org/release/3.13.0/library/datetime.html#datetime.date
-[unix-repr]: ../../../docs/projects/unix-representation.md
-[packed]: ../../../docs/projects/packed-datetime.md
+[unix-repr]: ../../../docs/projects/numerics/unix-representation.md
+[packed]: ../../../docs/projects/numerics/packed-datetime.md
 [java-pivot]: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html#set2DigitYearStart(java.util.Date)
-[ordinal]: ../../../docs/projects/iso8601-ordinal-week-date.md
+[ordinal]: ../../../docs/projects/numerics/iso8601-ordinal-week-date.md
 [writer]: ../../../Silmaril/Formats/ISO8601/UTCText/Thms.lean
 [xsd-day]: https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/#gDay
 [xsd-duration]: https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/#duration

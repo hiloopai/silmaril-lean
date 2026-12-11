@@ -4,7 +4,7 @@ The matched 1.17 MB Clang AST build improved by 32% after layout-check
 reuse. The wide 1.13 MB JSON build improved by 3%. A checked build at
 tens-of-MiB scale remains unmet. The importer proves `Source.Document` for
 the captured bytes and publishes checked DASL path equations. Producer
-correctness is a separate claim. [Source and path contract](../../../docs/projects/dasl-json.md)
+correctness is a separate claim. [Source and path contract](../../../docs/projects/formats/dasl-json.md)
 
 ## Revisions and captures
 

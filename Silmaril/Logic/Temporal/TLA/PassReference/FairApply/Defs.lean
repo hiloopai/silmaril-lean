@@ -61,7 +61,7 @@ certificate of this module with the same reference formula
 
 The parser, the resolver, the level check, the compiled lowering and any
 exporter are outside the theorems. See
-`docs/projects/tla-pass-reference.md#fairness-of-calls-with-several-arguments`.
+`docs/projects/logic/tla-pass-reference.md#fairness-of-calls-with-several-arguments`.
 -/
 
 @[expose] public section

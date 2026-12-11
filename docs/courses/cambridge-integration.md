@@ -95,8 +95,8 @@ needs a proof that its entry restriction and execution preserve the chosen
 observations, including any mapped trap or divergence behaviour. The
 static signature equations leave the body and observation relation as proof
 obligations. The existing resolved Core invocation theorem is a reference point for
-entry and outcomes on its integer/local fragment. [Typed Core calls](../projects/wasm-intrinsic-call.md) ·
-[Checked Core entry](../projects/wasm-opsem-entry.md)
+entry and outcomes on its integer/local fragment. [Typed Core calls](../projects/wasm/wasm-intrinsic-call.md) ·
+[Checked Core entry](../projects/wasm/wasm-opsem-entry.md)
 
 ## Wasm coverage for higher-order Cambridge
 
@@ -131,7 +131,7 @@ observations keep that address and the full final store. A deterministic
 allocator could support a refinement proof by choosing an allowed fresh
 address. Equality of all concrete may observations would require representing
 all choices. A quotient by renaming would require a proof that observations
-respect that quotient. [Cambridge operational institution coverage](../projects/operational-institutions.md#cambridge-l1-and-l2)
+respect that quotient. [Cambridge operational institution coverage](../projects/logic/operational-institutions.md#cambridge-l1-and-l2)
 
 The closed mutable-store L2 fragment has ground adequacy on stores covering
 its declared locations. The L3 data/reference fragment has finite may

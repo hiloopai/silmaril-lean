@@ -101,7 +101,7 @@ refinement.
 ### Comorphisms, and what is generated
 
 Relations come from the repository's **semi-comorphisms** (`Silmaril.Inst.SemiComorphism`,
-`docs/projects/logic-inst.md`). They translate signatures and sentences forwards and models
+`docs/projects/logic/logic-inst.md`). They translate signatures and sentences forwards and models
 backwards, with the satisfaction condition on a class of sentences, in the directions that hold.
 States are not models: a reading maps a state to a model at a signature. Two generated relations
 are defined:
@@ -438,7 +438,7 @@ validate the extractor. Facts are shown as "extracted", never as checked.
 
 ### Compact signed-int view
 
-The [Compact C quickstart](compact-c/README.md) covers the multi-fragment
+The [Compact C quickstart](compilers/compact-c/README.md) covers the multi-fragment
 selector, the shared checks and the scope of the layout, scalar and template
 examples. This section describes the original signed-int view.
 

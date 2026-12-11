@@ -7,9 +7,9 @@ public import Silmaril.Wasm.Wax.Full.Syntax.Defs
 
 /-! # The Wax Core Fragment as a subset of full Wax: the syntax inclusion
 
-The **Wax Core Fragment** (`Silmaril.Wasm.Wax`, `docs/projects/wasm-wax.md`) is a named
+The **Wax Core Fragment** (`Silmaril.Wasm.Wax`, `docs/projects/wasm/wasm-wax.md`) is a named
 subset of Wax 0.3.0. Its abstract syntax is a restriction of the full parsed AST
-(`Silmaril.Wasm.Wax.Full`, `docs/projects/wasm-wax-full.md`). This module relates the two
+(`Silmaril.Wasm.Wax.Full`, `docs/projects/wasm/wasm-wax-full.md`). This module relates the two
 by a pair of executable maps:
 
 * `embedModule l : Wax.Module → Full.Module Loc`, the **inclusion**. It is total and

@@ -79,7 +79,7 @@ ordinary clients use the versioned imports in the table above.
 - [V3 behaviours](../../Silmaril/Wasm/Behaviour/Semantics/V3.lean)
 - [Shared observations](../../Silmaril/Wasm/Behaviour/Basic.lean)
 
-The [compiler API guide](compilers.md) describes how additional semantic models
+The [compiler API guide](compilers/compilers.md) describes how additional semantic models
 can connect to these observations.
 
 ## Exact behaviours of a closed module, by evaluation

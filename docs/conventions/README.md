@@ -12,7 +12,7 @@ Silmaril keeps three kinds of documentation separate so each stays small and aud
 | --- | --- | --- |
 | **Conventions** (this folder) | *How should I represent or specify X in new work, what is the default, when do I pick an alternative, and what laws or traps govern the boundary?* | `docs/conventions/` |
 | **API reference & project guides** | *What definitions, theorems, build targets, and assumptions does topic Y ship?* | `Silmaril/<Region>/<Topic>/{Defs,Thms}.lean`, [`docs/projects/`](../projects/README.md), [`docs/design.md`](../design.md) |
-| **Standards & feature coverage** | *Which clauses of RFC/ISO/IEEE/ISA standard Z are formalized, decided, or staged?* | [`docs/formats/languages.md`](../formats/languages.md), [`docs/projects/format-languages.md`](../projects/format-languages.md), topic coverage matrices |
+| **Standards & feature coverage** | *Which clauses of RFC/ISO/IEEE/ISA standard Z are formalized, decided, or staged?* | [`docs/formats/languages.md`](../formats/languages.md), [`docs/projects/formats/format-languages.md`](../projects/formats/format-languages.md), topic coverage matrices |
 
 Conventions never invent hypothetical equivalences, never bless an unmerged or unsupported API as a
 default, and never duplicate full symbol tables that already live in `Defs.lean` / `Thms.lean`

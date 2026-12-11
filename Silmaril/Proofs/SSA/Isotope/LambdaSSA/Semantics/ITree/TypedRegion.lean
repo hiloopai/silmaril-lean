@@ -41,7 +41,7 @@ local notation "V" => AtomValues.carrier (κ := κ)
 local notation "J" => typeJ (m := m)
 local notation "T" => Categorical.ofMonadicTypeModel (τ := Ty κ)
 
-local instance : LetIter.Semantics.Categorical.InstructionModel J T Φ :=
+local instance regionInstructions : LetIter.Semantics.Categorical.InstructionModel J T Φ :=
   LambdaSSA.Semantics.Categorical.ofMonadicInstructionModel (τ := Ty κ) (ε := Bool) (m := m)
 
 local notation "CatArrow" Γ:arg L:arg => Functor.obj J (Categorical.ctxObj T Γ) ⟶ Functor.obj J (Categorical.labelObj T L)

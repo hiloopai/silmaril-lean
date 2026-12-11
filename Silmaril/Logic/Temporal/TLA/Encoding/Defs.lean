@@ -16,7 +16,7 @@ a reference system (`init`, `next`) over a Lean type `S`, through an encoding
 
 `Thms` derives `Agreement` from exhaustively checked `Kernel.Bounded` tables
 and, from both hypotheses together, transports reachability and state
-invariants. See `docs/projects/tla-quint-import.md`.
+invariants. See `docs/projects/logic/tla-quint-import.md`.
 
 For behaviors of `Init /\ [][Next]_e` three more facts enter, each stated
 separately because none follows from the others:

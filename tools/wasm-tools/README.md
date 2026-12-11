@@ -70,7 +70,7 @@ all, of those counts.
 ## Trust boundary
 
 The claim is a **verified core with an explicit trust boundary**. It does not say that every
-function is verified. The full statement is in [the trust statement](../../docs/projects/wasm-tools-trust.md).
+function is verified. The full statement is in [the trust statement](../../docs/projects/wasm/wasm-tools-trust.md).
 In short:
 
 - **Proved.** Each subcommand's pure core meets the theorem named in the table above. The

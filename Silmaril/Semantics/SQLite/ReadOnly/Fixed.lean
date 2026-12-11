@@ -6,7 +6,7 @@ public import Silmaril.Semantics.SQLite.Relational.Value.Thms
 /-!
 # Project read-only profile for SQLite 3.54.1
 
-See docs/projects/sqlite-readonly-guards.md for the pinned sources, units
+See docs/projects/databases/sqlite-readonly-guards.md for the pinned sources, units
 and adapter obligations. All observations below must be supplied by trusted
 code for one connection, snapshot and statement.
 -/

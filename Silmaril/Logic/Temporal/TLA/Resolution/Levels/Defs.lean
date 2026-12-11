@@ -8,7 +8,7 @@ public import Silmaril.Logic.Temporal.TLA.Resolution.Levels.Summaries
 
 Check already-resolved expressions against explicit level rules.
 The result classifies source syntax and carries call constraints. See
-`docs/projects/tla-expression-levels.md`.
+`docs/projects/logic/tla-expression-levels.md`.
 -/
 
 namespace Silmaril.Logic.Temporal.TLA.Resolution.Levels

@@ -57,7 +57,7 @@ first-order callees whose bodies are in the action fragment (so they call
 nothing and are not recursive), with state-level actuals. Higher-order calls,
 INSTANCE, the parser, the resolver, the level check, the compiled lowering and
 any exporter are outside the theorems. See
-`docs/projects/tla-pass-reference.md#one-specification-with-call-operands-and-fairness`.
+`docs/projects/logic/tla-pass-reference.md#one-specification-with-call-operands-and-fairness`.
 -/
 
 @[expose] public section

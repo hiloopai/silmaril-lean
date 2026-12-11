@@ -6,7 +6,7 @@ complete course configurations, including the expression and store. The
 caller supplies the catalogue. The language selects the existing
 operational adapter. In L2 this is call by value. In L3 distinct fresh
 locations give distinct permitted edges.
-[Operational adapters](../projects/operational-institutions.md#cambridge-l1-and-l2)
+[Operational adapters](../projects/logic/operational-institutions.md#cambridge-l1-and-l2)
 
 ## Context and satisfaction
 

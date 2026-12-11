@@ -30,7 +30,7 @@ are rejected, by testing only). No rejection is proved for well-sized multiplier
 coefficients outside the checker's bounds.
 
 The proof (`Silmaril.Proofs.Wasm.Examples.FarkasAccept.Component`) is an instance of the acceptor
-kit (`Silmaril.Wasm.Acceptor`, `docs/projects/acceptor-kit.md`): the kit's
+kit (`Silmaril.Wasm.Acceptor`, `docs/projects/wasm/acceptor-kit.md`): the kit's
 `CheckerExport.sound` applied to the kit of `farkasComp` and the Core obligation of each export.
 It combines
 

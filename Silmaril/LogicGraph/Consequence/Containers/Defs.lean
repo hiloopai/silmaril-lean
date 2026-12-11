@@ -203,7 +203,7 @@ public theorem http_serve_oci_wlp_answer :
     Wlp Ports.ociRuntime HttpServe.serveSpec HttpServe.image :=
   HttpServe.servesImage
 
-/-! ## The worked examples (`docs/projects/containers-examples.md`) -/
+/-! ## The worked examples (`docs/projects/systems/containers-examples.md`) -/
 
 silmaril instance containers.examples.crash_wlp (expect := THM)
   (title := "A program killed by SIGSEGV: no undefined behaviour (a crash is defined), partial correctness") :=

@@ -21,7 +21,7 @@ Tests establish agreement only on the cases tested. A row says what silmaril-lea
 semantics does on one command; it does not say that the Core semantics is the specification
 (see [Trust boundary](#trust-boundary)). The roadmap towards that, with the theorem status of
 each implementation-to-specification bridge and staged acceptance criteria, is
-[Confidence in the Wasm semantics](wasm-confidence.md).
+[Confidence in the Wasm semantics](wasm/wasm-confidence.md).
 
 ## The shapes
 
@@ -158,7 +158,7 @@ that the bytes are malformed. What does follow, exactly:
   silmaril-lean's validation relation `ModuleOk`. Both relations are silmaril-lean's
   transcriptions of the specification; that they agree with the specification's binary format
   and validation rules is not a theorem here (the SpecTec validation bridge is fragmentary:
-  [Confidence](wasm-confidence.md#1-bridge-matrix-implementation-to-specification)). So an
+  [Confidence](wasm/wasm-confidence.md#1-bridge-matrix-implementation-to-specification)). So an
   `assert_invalid` row is "invalid relative to silmaril-lean's transcription", not "invalid in
   the specification".
 * **Decoder completeness** is not proved: `decode?` is sound only, so `DecoderRejects b` does not
@@ -1117,7 +1117,7 @@ sandbox; the job has a 5-minute timeout. It grows linearly with the number of sc
 
 * **Core vs the specification.** Rows are about silmaril-lean's `Execution.Core.Step`. Its
   agreement with the SpecTec transcription of Wasm 3.0 is partly proved, and the whole-step
-  simulation goals are open (`docs/projects/wasm.md`).
+  simulation goals are open (`docs/projects/wasm/wasm.md`).
 * **Instantiation.** Every statement uses the specification's `Instantiate` itself: `Instance`
   in the single-module files (in the empty store), `InstNF` in the linked files (globals allocated
   as `$instantiate` allocates them, segment code and start call run by `Step`); the checkers'
@@ -1159,7 +1159,7 @@ sandbox; the job has a 5-minute timeout. It grows linearly with the number of sc
   agreement with them is not proved ([Rejections](#rejections-tool-level)).
 * **The oracle** is test-wise agreement of an independent implementation on the scripts it was
   given, not a proof (also when CI runs it); what it relies on is listed in
-  [Confidence in the Wasm semantics](wasm-confidence.md#4-external-oracle-trust-boundary).
+  [Confidence in the Wasm semantics](wasm/wasm-confidence.md#4-external-oracle-trust-boundary).
 * **The generator** (`tools/wasm-wast/gen.py`) chooses which commands to give to the kernel from
   a native interpreter run. It cannot make a wrong row pass: every row is a kernel-checked
   theorem whose statement carries the module, the earlier actions, the action and the expected

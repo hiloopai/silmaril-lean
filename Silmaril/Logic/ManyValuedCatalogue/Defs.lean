@@ -9,7 +9,7 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Order.LatticeIntervals
 
 /-! Truth-value operations for the chain examples in the many-valued logic catalogue.
-See `docs/projects/many-valued-logic-catalogue.md` for sources and signatures. -/
+See `docs/projects/logic/many-valued-logic-catalogue.md` for sources and signatures. -/
 
 @[expose] public section
 

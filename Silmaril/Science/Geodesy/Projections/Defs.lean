@@ -9,7 +9,7 @@ public import Mathlib.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 
 An input pair is `(longitude offset, latitude)` in radians. The offset is a real
 lift relative to the chosen central meridian. An output pair is `(easting,
-northing)` in the units of the radius. See `docs/projects/spherical-projections.md`
+northing)` in the units of the radius. See `docs/projects/numerics/spherical-projections.md`
 for the chart, distance conventions and source references.
 -/
 

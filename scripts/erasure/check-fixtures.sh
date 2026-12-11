@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify the theory-erasure fixtures tests/erasure/cadical-2.1.3 against their receipt
-# (docs/projects/tla-alethe.md, "Theory erasure to LRAT"): every file's SHA-256. With
+# (docs/projects/logic/tla-alethe.md, "Theory erasure to LRAT"): every file's SHA-256. With
 # CADICAL=<path to a cadical 2.1.3 executable built from the receipt's source archive>, also
 # check its version and regenerate every LRAT proof with the receipt's exact arguments, failing
 # if any differs. This script never downloads or builds the solver. Lean checks the DIMACS file

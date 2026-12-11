@@ -5,7 +5,7 @@ public import Init.Data.List.Range
 /-!
 A per-input Collatz loop, its sequential beep observations, and a fair cycle search.
 Each odd step is `3*n+1` and each even step is `n/2`. A certificate excludes
-the orbit through 1. See `docs/projects/collatz-cycle-search.md` for the scope,
+the orbit through 1. See `docs/projects/computability/collatz-cycle-search.md` for the scope,
 step conventions and future machine compilation contract.
 -/
 

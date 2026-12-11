@@ -1,4 +1,4 @@
-// Run from the pinned starlark-go checkout as documented in docs/projects/starlark-lists.md.
+// Run from the pinned starlark-go checkout as documented in docs/projects/compilers/starlark-lists.md.
 package main
 
 import (

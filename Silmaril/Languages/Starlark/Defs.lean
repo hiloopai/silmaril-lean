@@ -8,7 +8,7 @@ public import Silmaril.Languages.Starlark.IntegerBits.Defs
 # Scalar Starlark syntax and domain
 
 The source AST is parameterized by read and assignment names so lexical
-resolution can preserve its shape. See `docs/projects/starlark.md` for the
+resolution can preserve its shape. See `docs/projects/compilers/starlark.md` for the
 pinned dialect and the interpretation of these entry points.
 -/
 

@@ -17,7 +17,7 @@ of the reference implementation at tag `v0.3.0` (commit
   (branch and compilation hints), which the Wax AST embeds.
 
 It lives beside the fragment AST `Silmaril.Wasm.Wax` (namespace `Silmaril.Wasm.Wax.Full`),
-which it does not change. `docs/projects/wasm-wax-full.md` lists every upstream constructor
+which it does not change. `docs/projects/wasm/wasm-wax-full.md` lists every upstream constructor
 next to its Lean name and the parser production that builds it.
 
 Representation choices, all chosen so that nothing the parser produces is lost:
@@ -257,7 +257,7 @@ inductive MatchPattern where
 mutual
 
 /-- `'info instr_desc`. Constructor names follow upstream; see the inventory in
-`docs/projects/wasm-wax-full.md` for the surface syntax of each. -/
+`docs/projects/wasm/wasm-wax-full.md` for the surface syntax of each. -/
 inductive InstrDesc (ι : Type) where
   | block (label : Option Label) (typ : FuncType) (block : Located (List (Instr ι)))
   | loop (label : Option Label) (typ : FuncType) (block : Located (List (Instr ι)))

@@ -53,7 +53,7 @@ entry point, whose `Init` and `Next` may themselves be direct calls.
 one definition.
 
 The parser is not part of this file: callers pass a parsed module. See
-`docs/projects/tla-pass-reference.md#quint-safety-exports`.
+`docs/projects/logic/tla-pass-reference.md#quint-safety-exports`.
 -/
 
 @[expose] public section

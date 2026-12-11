@@ -9,7 +9,7 @@ import Silmaril.Languages.Rust.Grammar.Visibility.Defs
 
 /-! # Rust 2024 extern-block grammar with shared parameter and type parsers
 
-See the [extern-block contract](../../../../docs/projects/rust-extern-blocks.md)
+See the [extern-block contract](../../../../../docs/projects/compilers/rust-extern-blocks.md)
 for the supported fragment and the shared item dispatcher seam.
 -/
 

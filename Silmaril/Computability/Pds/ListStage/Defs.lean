@@ -60,7 +60,7 @@ bit level: a unary count, then that many unary numbers.
 `Thms.decListBits_tokensBits` proves the two agree through the coding.
 
 **No complexity-class claim.** See
-[docs/projects/pds-list-stage.md](../../../../docs/projects/pds-list-stage.md) for what the
+[docs/projects/computability/pds-list-stage.md](../../../../docs/projects/computability/pds-list-stage.md) for what the
 machine pipeline still needs.
 -/
 

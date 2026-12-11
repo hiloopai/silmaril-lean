@@ -261,6 +261,7 @@ def genericBinderHeads : List Name := [instName, roomName, coHomName, homName, c
   `Silmaril.Logic.Institution.CoIns, `Silmaril.Logic.Institution.Ins,
   `Silmaril.Logic.Institution.LogicGraph, `Silmaril.Logic.Institution.ClassicInstitution,
   `Silmaril.Logic.Institution.Theory, `Silmaril.Logic.Institution.Metatheory.LogicalSystem,
+  `Silmaril.Logic.Lem.Targets.Family,
   `Silmaril.Inst.GraphSpec, `Silmaril.Inst.CoEdge, `Silmaril.Inst.MorEdge, `Silmaril.Inst.Plain]
 
 /-- Whether a binder type mentions (up to reducible unfolding at its head) one of

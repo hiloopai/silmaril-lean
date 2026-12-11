@@ -1,0 +1,3 @@
+session Lem_Numbers_Check = HOL +
+  sessions "HOL-Library"
+  theories Lem_Numbers_Check

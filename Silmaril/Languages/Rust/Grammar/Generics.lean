@@ -11,7 +11,7 @@ These productions use the grouped token contract, including source order,
 spelling, punctuation spacing, and half-open UTF-8 byte ranges. Pass the actual
 source EOF byte, or the closing delimiter's start byte for a group interior.
 
-The scope and rustc 1.85.0 probes are in `docs/projects/rust-generics.md`.
+The scope and rustc 1.85.0 probes are in `docs/projects/compilers/rust-generics.md`.
 Types and trait paths use the existing grammar. The optional declaration and
 where-clause entry points commit when they see the exact introducer.
 -/

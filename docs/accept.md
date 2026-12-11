@@ -284,7 +284,7 @@ Finite automata (Mathlib, CSLib) as presentations of languages: see [automata](a
 Context-free grammars (Mathlib's `ContextFreeGrammar`) as presentations of acceptor sets, with checker bridges and a proved `(ⁿ )ⁿ` example: see [grammar presentations](accept-grammar.md).
 
 Byte languages, simple WIT types and the inputs accepted by Wasm modules and components
-instantiate this vocabulary: see [accepted inputs](projects/accepted-inputs.md).
+instantiate this vocabulary: see [accepted inputs](projects/wasm/accepted-inputs.md).
 
 ### `Silmaril.Semantics.Accept.Func.Defs` / `Thms`
 

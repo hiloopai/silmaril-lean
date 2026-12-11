@@ -12,7 +12,7 @@ must pass too. The last check is the known completeness exception: non-ASCII ide
 which the full parser accepts and the fragment lexer rejects.
 
 A wider offline run (834 files: this corpus, `tests/wax-full/cases` and the upstream `.wax`
-files at `v0.3.0`) is recorded in `docs/projects/wasm-wax-fragment-inclusion.md`.
+files at `v0.3.0`) is recorded in `docs/projects/wasm/wasm-wax-fragment-inclusion.md`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Fragment.ParseTests

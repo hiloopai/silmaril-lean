@@ -28,7 +28,7 @@ across a `StoreSim`.
 is parametric in its engine, but its configurations hold specification programs whose
 continuations receive the whole component store (`Canon.Op.get`, `Canon.Op.modify`), so a
 `StoreSim` does not by itself carry REF runs from one engine to the other: that needs a relation
-on programs, proved for every REF program (see `docs/projects/wasm-memrep.md`).
+on programs, proved for every REF program (see `docs/projects/wasm/wasm-memrep.md`).
 -/
 
 @[expose] public section

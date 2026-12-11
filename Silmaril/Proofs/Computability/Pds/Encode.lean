@@ -589,7 +589,7 @@ end Charge
 at the linear clock `⟨c, 1⟩` is exactly `2 ^ (c · n + c)` — the shape of the bounds above.
 These two theorems record that, and **nothing more**: they are arithmetic, there is no
 machine and no `Program` here, so they are not `Complexity.EXPTIME` statements. See the
-survey in [the docs](../../../../docs/projects/pds-encoded-input.md). -/
+survey in [the docs](../../../../docs/projects/computability/pds-encoded-input.md). -/
 
 section ClockShape
 

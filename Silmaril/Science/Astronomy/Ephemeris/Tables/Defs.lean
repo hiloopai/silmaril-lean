@@ -10,7 +10,7 @@ public import Mathlib.Order.Interval.Set.Defs
 These schemas cover selected columns of the 1767 British almanac, January p. 2,
 and the 1912 American ephemeris, January p. 3 (table II). Both use Greenwich
 and a noon-based astronomical day. The first uses apparent solar noon and the
-second uses mean solar noon. See `docs/projects/astronomy-source-coverage.md`
+second uses mean solar noon. See `docs/projects/numerics/astronomy-source-coverage.md`
 for the edition, scan and instruction-page pins.
 
 The day-index projection checks the literal Gregorian fields and the printed

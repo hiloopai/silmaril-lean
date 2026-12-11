@@ -12,7 +12,7 @@ public import ProjectSelfTest.Consequence.Structural
 # The `sil project` self-test: consequence systems
 
 A small, complete example of `silmaril consequence_system` and the standard shapes
-`silmaril.shapes.consequence.*` (`docs/projects/consequence-systems.md`).
+`silmaril.shapes.consequence.*` (`docs/projects/logic/consequence-systems.md`).
 
 Sentences are four atoms `p`, `q`, `r` and a chosen `ff`; a context is a finite list
 `C₁, …, Cₙ` of them. Two rules, `p ⇒ q` and `q ⇒ r`, give these systems:

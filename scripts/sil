@@ -31,7 +31,7 @@ Commands:
 
 Run `sil wasm <command> --help` or `sil project --help` for options.
 Build the Wasm tools with `make tools` (docs/projects/wasm.md) and `sil project` with
-`make project-tool` (docs/projects/silmaril-projects.md).
+`make project-tool` (docs/projects/tools/silmaril-projects.md).
 EOF
 }
 

@@ -12,6 +12,7 @@ public import Silmaril.Semantics.Domain.Function
 public import Silmaril.Semantics.Domain.Kleene
 public import Silmaril.Semantics.Domain.Omega
 public import Silmaril.Semantics.Domain.Order
+public import Silmaril.Semantics.Domain.Parameterized.Continuous.Thms
 public import Silmaril.Semantics.Domain.Product
 public import Silmaril.Semantics.Domain.ScottInduction
 public import Silmaril.Semantics.Domain.Sieber

@@ -7,7 +7,7 @@ import Silmaril.Logic.Temporal.TLA.Surface.Parser.Grammar
 /-!
 # Native TLA+ source parser
 
-See docs/projects/tla-parser.md for grammar coverage and reference validation.
+See docs/projects/logic/tla-parser.md for grammar coverage and reference validation.
 -/
 
 public section

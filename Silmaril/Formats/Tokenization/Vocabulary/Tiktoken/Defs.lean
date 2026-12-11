@@ -6,7 +6,7 @@ public import Silmaril.Formats.Tokenization.Vocabulary.Tiktoken.Cl100k.Special.D
 /-! # Tiktoken vocabulary fixtures
 
 These rows are transcribed from the named upstream encodings at tiktoken
-0.12.0. See `docs/projects/tokenization/tiktoken-vocabulary.md` for the audit.
+0.12.0. See `docs/projects/formats/tokenization/tiktoken-vocabulary.md` for the audit.
 Each parent is a checked finite slice of its encoding.
 -/
 

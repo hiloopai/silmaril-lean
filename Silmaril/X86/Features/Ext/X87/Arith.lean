@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Numeric.Ieee754.X87Extended80.Storage
 public import Silmaril.X86.Features.State
 
 /-!
@@ -179,19 +180,21 @@ def RC.overflowsToInf (rc : RC) (s : Bool) : Bool :=
 
 /-! ## The 80-bit format -/
 
+open Silmaril.Numeric.Ieee754 (X87Extended80)
+
 /-- The fields of a register image. -/
-def sign80 (x : BitVec 80) : Bool := x.getLsbD 79
-def exp80 (x : BitVec 80) : Nat := (x.extractLsb' 64 15).toNat
-def sig80 (x : BitVec 80) : Nat := (x.extractLsb' 0 64).toNat
+def sign80 (x : BitVec 80) : Bool := X87Extended80.signOfBits x
+def exp80 (x : BitVec 80) : Nat := X87Extended80.exponentOfBits x
+def sig80 (x : BitVec 80) : Nat := (X87Extended80.ofBits x).significand.toNat
 
 def mk80 (s : Bool) (e : Nat) (sig : Nat) : BitVec 80 :=
-  BitVec.ofBool s ++ BitVec.ofNat 15 e ++ BitVec.ofNat 64 sig
+  (X87Extended80.pack s e sig).toBits
 
 /-- The real indefinite: the default QNaN (SDM Vol. 1, Table 4-3). -/
-def indefinite : BitVec 80 := mk80 true 0x7FFF 0xC000000000000000
+def indefinite : BitVec 80 := X87Extended80.indefinite.toBits
 
-def zero80 (s : Bool) : BitVec 80 := mk80 s 0 0
-def inf80 (s : Bool) : BitVec 80 := mk80 s 0x7FFF 0x8000000000000000
+def zero80 (s : Bool) : BitVec 80 := (X87Extended80.zero s).toBits
+def inf80 (s : Bool) : BitVec 80 := (X87Extended80.infinity s).toBits
 
 /-- A classified register value. Finite values carry their exact magnitude
 `m · 2^e`. -/
@@ -238,14 +241,18 @@ def quiet80 (x : BitVec 80) : BitVec 80 := x ||| (1#80 <<< 62)
 
 /-- Pack a rounded magnitude `q · 2^k` with sign `s`: normal when the leading
 bit is at least `2^-16382`, denormal otherwise. -/
-def pack80 (s : Bool) (q : Nat) (k : Int) : BitVec 80 :=
-  if q = 0 then zero80 s
+def Extended80.packRounded (s : Bool) (q : Nat) (k : Int) : X87Extended80 :=
+  if q = 0 then .zero s
   else
     let b := bitlen q
     let L := lead q k
     if L ≥ -16382 then
-      mk80 s (L + 16383).toNat (if b ≤ 64 then q <<< (64 - b) else q >>> (b - 64))
-    else mk80 s 0 (q <<< (k + 16445).toNat)
+      .pack s (L + 16383).toNat (if b ≤ 64 then q <<< (64 - b) else q >>> (b - 64))
+    else .pack s 0 (q <<< (k + 16445).toNat)
+
+/-- Register-image adapter for a rounded magnitude. -/
+def pack80 (s : Bool) (q : Nat) (k : Int) : BitVec 80 :=
+  (Extended80.packRounded s q k).toBits
 
 /-! ## Results of arithmetic -/
 
@@ -262,17 +269,41 @@ structure Out where
 /-- The masked response to an invalid operation: the indefinite. -/
 def invalid : Out := ⟨indefinite, { ie := true }, false, false⟩
 
+namespace Extended80
+
+/-- Word result with the same exception, C1 and tininess observations as `Out`. -/
+structure Result where
+  value : X87Extended80
+  exc : Exc
+  c1 : Bool
+  tiny : Bool
+  deriving DecidableEq, Repr
+
+@[inline] def Result.toPacked (r : Result) : Out :=
+  ⟨r.value.toBits, r.exc, r.c1, r.tiny⟩
+
+@[inline] def Result.ofPacked (r : Out) : Result :=
+  ⟨.ofBits r.value, r.exc, r.c1, r.tiny⟩
+
 /-- Round an exact nonzero magnitude to a register value with precision `p`. -/
 def roundExt (p : Nat) (rc : RC) (s : Bool) (m : Nat) (e : Int) (sticky : Bool) (exc : Exc) :
-    Out :=
+    Result :=
   match round (Fmt.ext p) rc s m e sticky with
   | .overflow =>
-    if rc.overflowsToInf s then ⟨inf80 s, { exc with oe := true, pe := true }, true, false⟩
+    if rc.overflowsToInf s then ⟨.infinity s, { exc with oe := true, pe := true }, true, false⟩
     else
       let mq := (Fmt.ext p).maxQ
-      ⟨pack80 s mq.1 mq.2, { exc with oe := true, pe := true }, false, false⟩
+      ⟨packRounded s mq.1 mq.2, { exc with oe := true, pe := true }, false, false⟩
   | .finite r tiny =>
-    ⟨pack80 s r.q r.k, { exc with ue := tiny && r.inexact, pe := r.inexact }, r.up, tiny⟩
+    ⟨packRounded s r.q r.k, { exc with ue := tiny && r.inexact, pe := r.inexact }, r.up, tiny⟩
+
+end Extended80
+
+/-- Register-image adapter. Precision, rounding and conditions are determined
+before the two words are joined. -/
+def roundExt (p : Nat) (rc : RC) (s : Bool) (m : Nat) (e : Int) (sticky : Bool) (exc : Exc) :
+    Out :=
+  (Extended80.roundExt p rc s m e sticky exc).toPacked
 
 /-- The NaN result of a two-operand operation with at least one NaN operand
 (SDM Vol. 1, Table 4-7, x87 column): an SNaN signals invalid and is quieted; a

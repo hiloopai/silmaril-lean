@@ -13,7 +13,7 @@ sort or equate two parameters' sorts.
   the constraints before it is returned.
 
 `Thms.lean` proves `solve` sound and complete against `admissible`. Free
-parameters receive the first sort in `all`. See `docs/projects/tla-elaborator.md`.
+parameters receive the first sort in `all`. See `docs/projects/logic/tla-elaborator.md`.
 -/
 
 public section

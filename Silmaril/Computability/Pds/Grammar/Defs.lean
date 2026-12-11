@@ -52,7 +52,7 @@ and truncated strings fail inside a pair read and reject there.
 
 **No complexity-class claim.** This compiles and verifies *reading*; it does not validate a
 query, does not solve reachability, and proves nothing about any complexity class. See
-[docs/projects/pds-grammar-compiler.md](../../../../docs/projects/pds-grammar-compiler.md).
+[docs/projects/computability/pds-grammar-compiler.md](../../../../docs/projects/computability/pds-grammar-compiler.md).
 -/
 
 @[expose] public section

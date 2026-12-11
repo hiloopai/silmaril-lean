@@ -8,7 +8,7 @@ public import Silmaril.Servers.State.SharedFs.Defs
 /-!
 # The static file server as a `wasi:http` component
 
-See `docs/projects/http-servers.md` (section "State models"). The static file server of state
+See `docs/projects/systems/http-servers.md` (section "State models"). The static file server of state
 model (b) (`Silmaril.Servers.State.OwnedFs.staticAnswer (docRoot root)`) written as a component
 of the store's world (`Silmaril.Servers.WasiFs`: the proxy slice and `wasi:filesystem` 0.2), run
 over the same host `storeHost root q fs`. `tests/servers/wasi-http/static.wat` is the same

@@ -31,7 +31,7 @@ library:
 CERBERUS_TARGETS := CerberusTests cerb-lean ail-lean core-lean core-elab cfront \
 	ci_cerberus_genuine_oracle ci_cerberus_elaboration_oracle ci_cerberus_integer_cast \
 	ci_cerberus_parameter_call ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine
-# The C compiler's executables (docs/projects/ccomp.md).
+# The C compiler's executables (docs/projects/compilers/ccomp.md).
 CCOMP_TARGETS := ccomp ccomp-legacy ccomp-verified csem decompile
 CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean Silmaril SilmarilSpecTec SilmarilSpecTecMeta SilmarilWasiWit SilmarilWasmProject SilmarilLogicGraphData ProjectSelfTest wasm-pages elf-pages sqlelf-pages wasm-region-map $(WASM_TOOLS) wasm-shell-lean $(CERBERUS_TARGETS) SysVTvExample CompilesToExamples cexplorer-export $(CCOMP_TARGETS)
 MULTIPART_JSONL_TARGETS := MultipartJsonlPages MultipartJsonlConcordance \
@@ -48,6 +48,11 @@ CHECK_TARGETS += sqlite-result-text-regression +Silmaril.Formats.Sqlite.ResultIn
 CHECK_TARGETS += sqlite-result-text-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Checks
 CHECK_TARGETS += sqlite-projection-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection.Checks
 CHECK_TARGETS += +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose
+X86_ABI_TARGETS := +Silmaril.X86.ABI +Silmaril.X86.ABI.Examples +Silmaril.X86.ABI.Contract.Examples \
+	+Silmaril.X86.ABI.Bridge.Examples \
+	+Silmaril.X86.ABI.SysV.Examples.Thms +Silmaril.X86.ABI.SysV.Contract.Examples.Thms
+X86_ABI_SCOPE := Silmaril +Silmaril.X86.ABI +Silmaril.X86.ABI.% +Silmaril.Proofs.X86.ABI.%
+X86_ABI_TESTS := tests/x86/abi-indexed tests/x86/abi-linux tests/x86/abi-sysv
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.ModuleTranslation.Link.Checks \
 	+Silmaril.Proofs.Elf.Link.Translation.Checks
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteJulianDay.Thms
@@ -134,11 +139,20 @@ SQLITE_LEMON_TARGETS += +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoo
 SQLITE_LEMON_TARGETS += +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.GrammarSource.Thms
 
 # Files Lake never reads. Source gates and standalone tool checks are separate.
+# tests/lem, tests/hol4 and tests/isabelle hold the Lem, HOL4 and Isabelle fixtures and drivers
+# that the project guides (docs/projects/logic) run by hand against pinned external provers; no
+# check recipe or workflow runs them, and their .lean files are no Lake module.
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
-	'tools/sqlite-call-graph/**' 'references.bib' \
-	policy.toml regions.toml
+	'tools/sqlite-call-graph/**' 'references.bib' 'tests/lem/**' 'tests/hol4/**' 'tests/isabelle/**' \
+	regions.toml $(foreach dir,$(X86_ABI_TESTS),'$(dir)/**')
+# `cov-lake-cache scope --exclude` drops even a file Lake reads, so `make scope` first checks that
+# no exclusion covers a Lake configuration file, a module, a `needs` input or a file a module
+# names (scripts/check-scope-exclusions.py). Accepted: the wasmComponentsBlobs directory hashes
+# its README, which no module reads. policy.toml is not excluded: `sqlelf-check`'s self-test
+# reads its standard axioms, so a change to it selects every target.
+SCOPE_EXCLUDE_ALLOW := examples/wasm-components/README.md
 
 # Inputs of standalone check recipes that no Lake target reads. A change to them selects
 # every target, so the recipe that consumes them runs.
@@ -148,7 +162,14 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
-		cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS); \
+		$(PYTHON) -I scripts/check-scope-exclusions.py $(addprefix --allow ,$(SCOPE_EXCLUDE_ALLOW)) \
+			-- $(SCOPE_EXCLUDE) && \
+		targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS)) || exit; \
+		if ! git diff --quiet "$(BASE)" -- $(X86_ABI_TESTS); then \
+			case " $$targets " in *" Silmaril "*|*" +Silmaril.X86.ABI "*) ;; \
+				*) targets="$${targets:+$$targets }+Silmaril.X86.ABI" ;; esac; \
+		fi; \
+		printf '%s\n' "$$targets"; \
 	else \
 		echo $(CHECK_TARGETS); \
 	fi
@@ -443,8 +464,24 @@ datetime-interop-check:
 check-runtime: check-runtime-core
 	$(MAKE) check-runtime-rvsdg
 
+# The standalone Linux scripts and C probe are outside Lake's module graph.
+.PHONY: x86-abi-check
+x86-abi-check:
+	$(CHECK_GROUP_BUILD) $(X86_ABI_TARGETS)
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-indexed/Axioms.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-linux/Contract.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/x86/abi-linux/Regression.lean
+	@set -eu; if [ "$$(uname -sm)" = "Linux x86_64" ]; then \
+		d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
+		probe() { $(CC) -std=c11 -O0 -Wall -Wextra -Werror "$$@" tests/x86/abi-sysv/crosscheck.c -o "$$d/probe"; "$$d/probe"; }; \
+		probe; echo 'System V native probe passed'; \
+		if grep -qw avx512f /proc/cpuinfo; then probe -mavx512f; echo 'System V AVX-512F probe passed'; \
+		else echo 'Skipping AVX-512F probe on this CPU'; fi; \
+	else echo 'Skipping native System V probe outside Linux x86-64'; fi
+
 check-runtime-core:
 	$(MAKE) process-gates
+	$(if $(filter $(X86_ABI_SCOPE),$(CHECK_TARGETS)),$(MAKE) x86-abi-check)
 	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.% +Silmaril.Proofs.Servers.Redis.Trace,$(CHECK_TARGETS)),\
 		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/Demo.lean)
 	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.Typed.% +Silmaril.Proofs.Servers.Redis.Trace.Typed,$(CHECK_TARGETS)),\
@@ -865,7 +902,7 @@ multipart-jsonl-replay:
 	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check.py
 	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check-emitter.py
 
-# The ELF reader's pinned files, generated modules and explorer data (docs/projects/elf-reader.md).
+# The ELF reader's pinned files, generated modules and explorer data (docs/projects/systems/elf-reader.md).
 ELF_PINNED := $(foreach n,HelloGcc HelloClang Sha256sum ZlibChecksums ZlibLibz GlibcLibm GlibcLibc,\
 	Silmaril.Elf.Staged.Pinned.$(n).Thms Silmaril.Elf.Staged.Pinned.$(n).Functions)
 ELF_REGION_PROOFS := Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.Examples.Thms \
@@ -1028,7 +1065,7 @@ pages: project-tool
 	cp tools/wasm-acceptor-harness/report.json "$(PAGES_DIR)/acceptor-runs.json"
 	# The WAST tab reads the committed spec-suite report and oracle results.
 	$(PYTHON) -I tools/wasm-wast/gen.py site "$(PAGES_DIR)"
-	# The Containers tab reads the descriptions of the worked examples (docs/projects/containers-examples.md).
+	# The Containers tab reads the descriptions of the worked examples (docs/projects/systems/containers-examples.md).
 	lake build --wfail Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms
 	lake env lean --run examples/containers/Examples.lean --json "$(PAGES_DIR)/containers-examples.json"
 	# The ELF pages read the checked theorem modules of the pinned files (tools/elf-pages).
@@ -1088,6 +1125,7 @@ help:
 	@echo 'make demo-process  Build the public process headers and theorem slice'
 	@echo 'make demo-sha256   Build the sha256-cli and GNU sha256sum-min end-to-end proofs'
 	@echo 'make process-check Run process facts, layout, catalogue and probe gates'
+	@echo 'make x86-abi-check Run Linux and System V ABI regressions and the native x86-64 probe'
 	@echo 'make stage    Stage already-built tools without compiling'
 
 # The Cerberus oracle replays over benchmarks/cerberus-elaboration/oracle (docs/projects/cerberus.md).

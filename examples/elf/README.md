@@ -1,7 +1,7 @@
 # Pinned ELF files of the ELF reader
 
 The files the per-part ELF reader (`Silmaril.Elf.Staged.Pinned.*`,
-[docs/projects/elf-reader.md](../../docs/projects/elf-reader.md)) checks and the explorer's ELF
+[docs/projects/systems/elf-reader.md](../../docs/projects/systems/elf-reader.md)) checks and the explorer's ELF
 tab shows. The proofs trust only that the bytes are these files: every part is checked by the
 kernel on the file's `include_bytes`.
 

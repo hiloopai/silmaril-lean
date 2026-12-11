@@ -40,7 +40,7 @@ The footprint facts behind axiom V are stated as `Task.lemma42`, `Task.lemma43` 
 `Task.ptsoFlushed`. All four are proved (`Task.readInitial_holds`,
 `Task.ptsoFlushed_holds`, `Task.lemma42_holds`, `Task.lemma43_holds`), and Theorem 4.4
 (`soundness`, `soundness_ppo`) holds without hypotheses. See `Silmaril.Semantics.SparcTso.Soundness.Thms` and the tracker
-`docs/projects/sparc-tso-soundness.md`.
+`docs/projects/systems/sparc-tso-soundness.md`.
 -/
 
 @[expose] public section

@@ -6,11 +6,11 @@ import Silmaril.Proofs.Wasm.Wax.CoreFragment.Codec
 
 /-! # Wax Core Fragment: binary codec laws (fragment only, not full Wax)
 
-**Scope.** These laws are about the **Wax Core Fragment** of `docs/projects/wasm-wax.md` only:
+**Scope.** These laws are about the **Wax Core Fragment** of `docs/projects/wasm/wasm-wax.md` only:
 its entry point `Silmaril.Wasm.Wax.toWasm` (fragment AST `Silmaril.Wasm.Wax.Module`, lowering
 `Wax.lowerValid`, certified encoder `Binaryen.Exe.encodeModule?`). They say nothing about the
 full Wax 0.3.0 development under `Silmaril.Wasm.Wax.Full`, whose writer and decoder bridge are in
-`docs/projects/wasm-wax-full-bridge.md`.
+`docs/projects/wasm/wasm-wax-full-bridge.md`.
 
 **Core profile.** Every binary `toWasm` produces is of a lowered module `w` with
 `lowerValid m = .ok w`, which is valid (`Validation.ModuleValid w`) and which the binary encodes

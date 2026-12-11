@@ -5,7 +5,7 @@ public import Silmaril.Formats.InternetDate.Defs
 /-! # RFC 9110 §5.6.7 HTTP-date
 
 `imfFixdate` reads the sender format. `recipient` also reads the two obsolete
-forms with an explicit reference for RFC 850. See `docs/projects/http-mail-dates.md`.
+forms with an explicit reference for RFC 850. See `docs/projects/numerics/http-mail-dates.md`.
 -/
 
 @[expose] public section

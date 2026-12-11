@@ -1,4 +1,4 @@
-// The Systems view (docs/projects/consequence-systems.md): the registered consequence systems
+// The Systems view (docs/projects/logic/consequence-systems.md): the registered consequence systems
 // (Γ ⊢ φ, relations from contexts to conclusions), how each is built, and one page per system
 // with the standard consequence problems about it, their outcomes, what each outcome means and
 // the Lean answers (with their witnesses) that establish it.

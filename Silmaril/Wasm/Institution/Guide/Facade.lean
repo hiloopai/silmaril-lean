@@ -18,7 +18,7 @@ public import Silmaril.Wasm.Atlas.Defs
 /-!
 # Worked examples for the institutions guide, through the facade
 
-The compiled companion of the *facade* blocks of `docs/projects/wasm-institutions-guide.md`. Sections 1–5
+The compiled companion of the *facade* blocks of `docs/projects/wasm/wasm-institutions-guide.md`. Sections 1–5
 restate the examples of `Silmaril.Wasm.Institution.Guide.Examples` (written against silmaril's
 `Inst` directly) under the facade namespace `Silmaril.Inst` (`Silmaril.Logic.Inst`); sections 6–10
 add examples for the other institution families of Silmaril.

@@ -5,7 +5,7 @@ as step documents. A catalogue slot names a full course configuration,
 including the expression and store. The return institution reads the
 registered adapters' `OpSem.May` observations.
 [Step specifications and catalogues](cambridge-step-specification.md) ·
-[Operational adapters](../projects/operational-institutions.md#cambridge-l1-and-l2)
+[Operational adapters](../projects/logic/operational-institutions.md#cambridge-l1-and-l2)
 
 ## Sentences and satisfaction
 

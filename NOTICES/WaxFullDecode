@@ -1,5 +1,5 @@
 The decoder of the full Wax target (Silmaril/Wasm/Wax/Full/Compile/Binary/Decode,
-tests/wax-full/decode, docs/projects/wasm-wax-full-decode.md) follows the binary reader of
+tests/wax-full/decode, docs/projects/wasm/wasm-wax-full-decode.md) follows the binary reader of
 Wax, and its corpus fixture (Silmaril/Wasm/Wax/Full/Compile/Binary/Decode/Corpus/Data.lean)
 holds bytes that the Wax compiler writes for the Wax test suite; the module decoder
 (Decode/Sections, Decode/Module) follows that reader's module_ function. Both from

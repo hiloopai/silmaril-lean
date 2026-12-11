@@ -29,7 +29,7 @@ names are also exported as aliases into silmaril's `Inst`, `Inst.CoHom` and `Ins
 namespaces (end of this file and of `Thms`), so dot notation works on silmaril-typed values.
 Builders live in `Silmaril.Logic.Inst.Builders`, the typed logic-graph builder in
 `Silmaril.Logic.Inst.Graph`, and the transfer lemmas (`simp`) in `Silmaril.Logic.Inst.Thms`. The guide
-is `docs/projects/logic-inst.md`.
+is `docs/projects/logic/logic-inst.md`.
 
 Universes: an `Institution.{u,v,w,m₁,m₂}` has signatures in `Type u` with morphisms in
 `Type v`, sentences in `Type w` and model categories `Cat.{m₁,m₂}`. A comorphism or morphism

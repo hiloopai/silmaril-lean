@@ -3,7 +3,7 @@ module
 import Silmaril.Numeric.UnixProfiles.Thms
 import Mathlib.Tactic.NormNum
 
-/-! Exact real-coordinate fixtures. See `docs/projects/unix-profiles.md`
+/-! Exact real-coordinate fixtures. See `docs/projects/numerics/unix-profiles.md`
 for the source dates and the synthetic deletion convention. -/
 
 open Silmaril.Numeric.UnixProfiles

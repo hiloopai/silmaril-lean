@@ -3,7 +3,7 @@
 #   tools/x86-difftest/run.sh insn [--per N] [--seed S]   single instructions vs the host CPU
 #   tools/x86-difftest/run.sh strlen DIR                   __strlen_sse2 of a pinned glibc on Str9G.step
 # DIR holds ubuntu_2_39_0ubuntu8_9/libc.so.6 (Ubuntu 24.04 libc6 2.39-0ubuntu8.9 amd64, the pin of
-# docs/projects/ptmalloc.md). Run from the repository root.
+# docs/projects/systems/ptmalloc.md). Run from the repository root.
 set -e
 case "$1" in
   insn)

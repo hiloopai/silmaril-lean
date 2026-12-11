@@ -43,7 +43,7 @@ retain their meaning.
 | `b64urlpad"-_8="` | RFC 4648 §5 URL-safe Base64, padded | `U` |
 
 Each row encodes `[0xfb, 0xff]`. `mb"…"` takes any of the
-[15 supported multibase prefixes](projects/multibase.md#coverage), including
+[15 supported multibase prefixes](projects/formats/multibase.md#coverage), including
 the lowercase Base32 and Base32hex variants. The first Unicode scalar selects
 the profile. An empty base-specific payload or a supported multibase prefix alone
 encodes zero bytes. [RFC 4648 §§3–8](https://www.rfc-editor.org/rfc/rfc4648#section-3)
@@ -98,6 +98,6 @@ The frontend uses the typed construction from
 [#6893 at `1920b2fd673e9de558e9de1825fe36559e4e7ec9`](https://github.com/hiloopai/silmaril-lean/commit/1920b2fd673e9de558e9de1825fe36559e4e7ec9)
 and the pure profile API from
 [#6910 at `d5a13c6b2b600097786d7ceb247d1051c8da46ad`](https://github.com/hiloopai/silmaril-lean/commit/d5a13c6b2b600097786d7ceb247d1051c8da46ad).
-The [multibase source pins](projects/multibase.md#source-pins) record the exact
+The [multibase source pins](projects/formats/multibase.md#source-pins) record the exact
 registry revision and hashes used by that API. The
-[Bitcoin Base58 source pin](projects/base58.md) records the alphabet reference.
+[Bitcoin Base58 source pin](projects/formats/base58.md) records the alphabet reference.

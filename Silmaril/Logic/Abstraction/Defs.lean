@@ -12,7 +12,7 @@ The shared binder slots of a shape follow Obua's *Abstraction Logic* (2021), "Al
 "Syntax", and *Logic is Algebra*, §4. Templates, inference rules, logical orders, and valuation
 spaces follow *A Primer in Abstraction Logic*, §3 of
 *Abstraction Logic: A Complete Logic over Second-Order Abstract Syntax*. See
-`docs/projects/abstraction-logic.md` for the source versions and the representation contract.
+`docs/projects/logic/abstraction-logic.md` for the source versions and the representation contract.
 -/
 
 namespace Silmaril.Logic.Abstraction

@@ -8,7 +8,7 @@ public import Silmaril.Science.Astronomy.Foundation.Defs
 A caller supplies the logical words of one GROUP 1070 record as exact
 rationals, including its two Julian-date bounds. The header pins the
 positional subset of GROUP 1050. For sources, hashes and a reproducible
-external Mercury witness, see `docs/projects/de440-ascii.md`.
+external Mercury witness, see `docs/projects/numerics/de440-ascii.md`.
 
 All dates are on TDB. Channels 1–11 store kilometres in common
 ICRF3-aligned axes, with origin encoded by the series. Evaluation is

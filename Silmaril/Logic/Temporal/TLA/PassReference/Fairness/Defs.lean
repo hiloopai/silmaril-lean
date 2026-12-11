@@ -42,7 +42,7 @@ admitted: no second fairness conjunct, no fairness of an inline action, no
 `Thms` proves that a certified compiled formula is the reference formula in
 every interpretation and spells out its satisfaction. The parser, the
 resolver, the level check, the compiled lowering and any exporter are outside
-the theorem. See `docs/projects/tla-pass-reference.md#fairness-conjuncts`.
+the theorem. See `docs/projects/logic/tla-pass-reference.md#fairness-conjuncts`.
 -/
 
 @[expose] public section

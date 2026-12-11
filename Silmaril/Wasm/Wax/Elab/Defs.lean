@@ -15,7 +15,7 @@ supported fragment. The target is the repository's Core 3.0 abstract syntax
 (`Silmaril.Wasm.Module`), so the existing certified binary encoder and WAT printer apply.
 
 Choices that reproduce the reference compiler's observable output (checked against the
-`wax` 0.3.0 release binary, see `docs/projects/wasm-wax.md`):
+`wax` 0.3.0 release binary, see `docs/projects/wasm/wasm-wax.md`):
 
 * index spaces: explicit types in source order; imports first (in source order), then
   definitions; locals after the parameters, one fresh local per `let`, in source order (a

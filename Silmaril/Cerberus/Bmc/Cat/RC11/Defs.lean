@@ -3,7 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.Cat.Program.Defs
 
 /-! AST transcription of `runtime/bmc/rc11.cat` at Cerberus
-`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`. See `docs/projects/cerberus-bmc-cat.md`. -/
+`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`. See `docs/projects/compilers/cerberus-bmc-cat.md`. -/
 
 @[expose] public section
 

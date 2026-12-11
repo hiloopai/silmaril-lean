@@ -20,7 +20,7 @@ Sentences are *scoped*: a sentence of `Y` is a hole `X` placed in `Y` by `τ : X
 formula `φ` over `X`'s segments: equivalence `s ≈ s'`, refinement `s ⊑ s'` (every outcome of
 `s` is one of `s'`), distinction in some completion and in every completion, and conjunction.
 A model `M` satisfies `(τ, φ)` when `φ` holds of `M`'s reduct at `X`. The scope is part of the
-sentence for the same reason as in the module logics of `docs/projects/logic-inst.md`:
+sentence for the same reason as in the module logics of `docs/projects/logic/logic-inst.md`:
 equivalence of plugged code is *not* equivalence of the plugged segments (a context can hide a
 difference), so translating `s ≈ s'` to `plug σ s ≈ plug σ s'` would break the satisfaction
 condition in one direction. That direction is exactly the *peephole-rewrite theorem*

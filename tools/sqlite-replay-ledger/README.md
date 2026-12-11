@@ -287,8 +287,8 @@ evidence. The baseline fixture inputs, rows and digests stay tied to the
 audit revision.
 
 [baseline]: https://github.com/hiloopai/silmaril-lean/tree/44cd86269f54efd2f34fc014b0ca02d03bee5c31
-[varint]: ../../docs/projects/sqlite-varint-elf.md
-[matrix-varint]: ../../docs/projects/sqlite-varint-matrix-reuse.md
+[varint]: ../../docs/projects/databases/sqlite-varint-elf.md
+[matrix-varint]: ../../docs/projects/databases/sqlite-varint-matrix-reuse.md
 [native]: ../../corpus/sqlite/equivalence/native-compilers/manifest.json
 [ci]: ../../.github/workflows/sqlite-replay-ledger.yml
 [batch-a]: ../sqlite-pure-batch-a/README.md
@@ -304,5 +304,5 @@ audit revision.
 [first-milestone]: https://github.com/hiloopai/silmaril-lean/pull/6473
 [second-milestone]: https://github.com/hiloopai/silmaril-lean/pull/6505
 [second-hosted]: https://github.com/hiloopai/silmaril-lean/actions/runs/46514452614
-[timeout-source]: ../../docs/projects/sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
+[timeout-source]: ../../docs/projects/databases/sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
 [timeout-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46458623186/attempts/2

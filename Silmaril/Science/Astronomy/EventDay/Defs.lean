@@ -7,7 +7,7 @@ public import Silmaril.Numeric.TimeScale.Defs
 
 Calendar boundaries and event times are supplied on the same physical TAI axis.
 Each profile specifies which local day labels it supports. See
-`docs/projects/astronomical-event-day.md` for the evidence contract.
+`docs/projects/numerics/astronomical-event-day.md` for the evidence contract.
 -/
 
 @[expose] public section

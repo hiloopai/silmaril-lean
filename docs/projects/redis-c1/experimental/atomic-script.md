@@ -4,7 +4,7 @@ The slice models a decoded EVAL on a standalone Redis OSS 8.12.0 primary, on
 one already selected logical database. The available handlers are `GET`, plain
 `SET`, `DEL`, `LPUSH` and count-free `LPOP`. The only modeled handler error is
 `WRONGTYPE`. The initial state can be any store in the five-command core.
-[Core contract](../../redis.md) · [Coverage shard](atomic-script.toml) · [Pinned release and image](../reference.json)
+[Core contract](../../databases/redis.md) · [Coverage shard](atomic-script.toml) · [Pinned release and image](../reference.json)
 
 `Scope` contains the byte vectors for `KEYS` and `ARGV` after a valid EVAL key
 count. `Operand` uses a zero-based `Fin` index for each decoded one-based Lua
