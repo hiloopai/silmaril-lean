@@ -47,11 +47,14 @@ def Instance (keys : Schemes) (name : Elaboration.Key) (s : Core.Scheme)
 
 variable {ps : List String} {X Y : Forms ps}
 
-/-- Full annotations constrain the binder in the incoming namespace.
-A whole wildcard is treated as omitted by `simple`. -/
+/-- A fully written type determines the key. An instance of a
+partial type is only admitted when the carrier has unique grouping. -/
+abbrev Ascription (ns : Namespace) (ps : List String) (t : Surface.Ty) (x : Ty ps.length) : Prop :=
+  TypeOf ns ps t.val x ∨ PartialDomain.FitsIn ns ps t (TupleShape.lower x)
+
+/-- A whole wildcard is treated as omitted by `simple`. -/
 def Binder (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : Ty ps.length) : Prop :=
-  ∀ name t, simple p = some (name, some t) →
-    TypeOf ns ps t.val x ∨ PartialDomain.FitsIn ns ps t (TupleShape.lower x)
+  ∀ name t, simple p = some (name, some t) → Ascription ns ps t x
 
 abbrev Keys (q : Site ps) := Locals q.ctx × TupleShape.Key q.type
 
@@ -79,7 +82,7 @@ def Tracks (keys : Schemes) (R : Rule X)
   | .global (k := name) r .., _, k => Instance keys name r.scheme r.args k
   | .bool, _, k => k = boolean
   | .paren u, δ, k | .block u, δ, k | .binop u, δ, k | .cons u, δ, k => Tracks keys R u δ k
-  | .typed (t := t) _ u, δ, k => TypeOf ns ps t.val k.val ∧ Tracks keys R u δ k
+  | .typed (t := t) _ u, δ, k => Ascription ns ps t k.val ∧ Tracks keys R u δ k
   | .app f x, δ, k => ∃ d, Tracks keys R f δ (arrow d k) ∧ Tracks keys R x δ d
   | .lam (p := p) _ _ u, δ, k => ∃ d r, k = arrow d r ∧ Binder ns ps p d.val ∧
       Tracks keys R u (δ.push _ (some d)) r

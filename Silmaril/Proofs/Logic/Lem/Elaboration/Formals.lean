@@ -139,10 +139,27 @@ theorem slot_context {ls : List String} {ts : List (Ty n)} {a : Ty n} {i}
   have same := (List.finIdxOf?_eq_some_iff.mp hj).1
   change ts[j.val] = a at same
   have tail : ¬ i.val < ls.length := by omega
-  rw [constraintContext, dite_eq_right tail]
-  simp [offset, same]
+  rw [constraintContext, slotContext, dite_eq_right tail]
+  simp [offset, same, Pattern.encode]
 
-theorem slot_push {ts : List (Ty n)} {a : Ty n} {i : Fin d}
+theorem inner_context {ls : List String} {ts : List (Nat × Pattern n)} {pos} {i}
+    (h : ascriptionSlot (ts.map Prod.fst) (withAscriptions ls ts).length pos = some i) :
+    ∃ a, (pos, a) ∈ ts ∧ slotContext ls ts Prod.snd i = Pattern.arrow a a := by
+  obtain ⟨j, hj, result⟩ := Option.bind_eq_some_iff.mp h
+  have size : (withAscriptions ls ts).length = ls.length + ts.length := by simp [withAscriptions]
+  have fit : (ts.map Prod.fst).length ≤ (withAscriptions ls ts).length := by simp [size]
+  simp only [dite_eq_left fit, pure, Option.some.injEq] at result
+  have offset : i.val = ls.length + j.val := by rw [← result]; simp [size]
+  have bound : j.val < ts.length := by simpa using j.isLt
+  have same : (ts[j.val]).1 = pos := by
+    simpa using (List.finIdxOf?_eq_some_iff.mp hj).1
+  refine ⟨ts[j.val].2, ?_, ?_⟩
+  · rw [← same]; exact List.getElem_mem bound
+  · have tail : ¬ i.val < ls.length := by omega
+    rw [slotContext, dite_eq_right tail]
+    simp [offset]
+
+theorem slot_push {α : Type} [BEq α] {ts : List α} {a : α} {i : Fin d}
     (h : ascriptionSlot ts d a = some i) :
     ascriptionSlot ts (d+1) a = some i.succ := by
   obtain ⟨j, hj, result⟩ := Option.bind_eq_some_iff.mp h

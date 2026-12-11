@@ -24,6 +24,15 @@ theorem Typed.intrinsic {known : Key → Scheme → Prop}
 theorem Tree.typing (t : Tree get ns ps X ls Γ e a) : Typed (registered get) ns ps X ls Γ e a :=
   Proofs.typed t
 
+/-- An ordinary ascription preserves its child at exactly the same
+type. The partial case requires a name-preserving template instance. -/
+theorem Typed.ascription_iff {known} {src : Surface.Expr} {ty : Surface.Ty} :
+    Typed known ns ps (ordinary ps) ls Γ (.typed src ty) a ↔
+      Annotation.Fits ns ps ty a ∧ Typed known ns ps (ordinary ps) ls Γ src.val a := by
+  constructor
+  · intro h; cases h with | typed ann child => exact ⟨ann, child⟩ | form op _ => exact nomatch op
+  · rintro ⟨ann, child⟩; exact .typed ann child
+
 /-- Erasing the typing and resolution data has exactly this image, with
 the original locations, spelling and grouping. It need not be injective. -/
 theorem typed_iff_source (s : Surface.Expr) :

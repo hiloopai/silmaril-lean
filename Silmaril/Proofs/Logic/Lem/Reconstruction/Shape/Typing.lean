@@ -14,6 +14,9 @@ variable {F : Fragment} {get : Lookup F} {ns : Namespace} {ps ls : List String}
     {δ : Locals Γ} {k : TupleShape.Key a} {known : Key → Core.Scheme → Prop}
     {keys : Schemes} {R : Rule X}
 
+theorem fits {t} (h : Ascription ns ps t k.val) : Annotation.Fits ns ps t a :=
+  k.property.2 ▸ h.imp_left fun ht => ht.lowers
+
 theorem erase (h : Typed known keys ns ps R ls Γ δ e k) :
     Expression.Typed known ns ps X ls Γ e a := by
   induction h with
@@ -23,7 +26,7 @@ theorem erase (h : Typed known keys ns ps R ls Γ δ e k) :
   | bool => exact .bool
   | paren _ ih => exact .paren ih
   | block _ ih => exact .block ih
-  | @typed _ _ _ _ _ _ key h _ ih => exact .typed (key.property.2 ▸ h.lowers) ih
+  | @typed _ _ _ _ _ _ key h _ ih => exact .typed (fits (k := key) h) ih
   | binop _ ih => exact .binop ih
   | cons _ ih => exact .cons ih
   | app _ _ i j => exact .app i j
@@ -74,7 +77,7 @@ theorem intrinsic (symbols : ∀ k s, known k s → registered get k s)
   | paren _ ih => exact ⟨.paren ih.choose, ih.choose_spec⟩
   | block _ ih => exact ⟨.block ih.choose, ih.choose_spec⟩
   | @typed _ _ _ _ _ _ key h _ ih =>
-    exact ⟨.typed (key.property.2 ▸ h.lowers) ih.choose, h, ih.choose_spec⟩
+    exact ⟨.typed (fits (k := key) h) ih.choose, h, ih.choose_spec⟩
   | binop _ ih => exact ⟨.binop ih.choose, ih.choose_spec⟩
   | cons _ ih => exact ⟨.cons ih.choose, ih.choose_spec⟩
   | app _ _ i j => exact ⟨.app i.choose j.choose, _, i.choose_spec, j.choose_spec⟩
