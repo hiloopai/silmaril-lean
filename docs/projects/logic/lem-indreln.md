@@ -400,6 +400,9 @@ use their answers to query an earlier producer.
   `Mode.outputsWith_iff` gives the usual input, output and witness
   projections. `runWith_derivations` identifies the stable ordered
   forest **for that plan**. Arbitrary candidate lists can have duplicates.
+  `runWith_length_le_one` rules out even duplicate occurrences under
+  `SingleBranch`. For each query at most one clause may have a seed and
+  its completion must produce at most one candidate per assignment.
   Standard uses `inferPlan`, with coverage proved by `infer_complete`.
   Custom plans do not change the specification of installed functions.
 - [`unapply_inv`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Recovery.lean)
@@ -536,8 +539,10 @@ uses the general join interpreter. `addPlan` and `mulPlan` invert
 addition facts. Here the producer is `addRows`, computed by the first
 schedule. The original guard is still checked. `add_run` and `mul_run`
 prove success at fuel `b+1`. The `_trees` theorems identify all checked
-witnesses and `add_eq` and `mul_eq` characterize membership of
-the ordinary arithmetic results. These are explicit internal plans.
+witnesses. `addRows_eq` and `mulRows_eq` prove exact singleton
+lists `[a+b]` and `[a*b]`. `addTrees_eq` and `mulTrees_eq` prove
+that even the entire trees agree with the independent structural
+construction. These are explicit internal plans.
 Neither function is requested by the original source.
 
 The [differential test](../../../tests/lem/indreln.py) checks the original

@@ -67,4 +67,25 @@ theorem add_eq (a b c : Nat) : c ∈ addRows a b ↔ a + b = c := by rw [add_row
 
 theorem mul_eq (a b c : Nat) : c ∈ mulRows a b ↔ a * b = c := by rw [mul_rows, runtime_eq, mul_iff]
 
+/-- The generated list has exactly one occurrence, and its entire tree
+agrees with the independent structural construction. -/
+theorem addTrees_eq (a b : Nat) : addTrees a b = [(addition a b).2] :=
+  Proofs.singleton (runWith_length_le_one _ _ Proofs.add_single (add_run a b))
+    ((add_trees a b _).mpr ⟨_, addition_checked a b⟩)
+
+theorem addRows_eq (a b : Nat) : addRows a b = [a + b] :=
+  Proofs.singleton (Proofs.values_short (runWith_length_le_one _ _ Proofs.add_single (add_run a b)))
+    ((add_eq a b _).mpr rfl)
+
+theorem mul_single : SingleBranch (mulPlan addRows) :=
+  Proofs.mul_single (by intro a b; rw [addRows_eq]; exact le_rfl)
+
+theorem mulTrees_eq (a b : Nat) : mulTrees a b = [(multiplication a b).2] :=
+  Proofs.singleton (runWith_length_le_one _ _ mul_single (mul_run a b))
+    ((mul_trees a b _).mpr ⟨_, multiplication_checked a b⟩)
+
+theorem mulRows_eq (a b : Nat) : mulRows a b = [a * b] :=
+  Proofs.singleton (Proofs.values_short (runWith_length_le_one _ _ mul_single (mul_run a b)))
+    ((mul_eq a b _).mpr rfl)
+
 end Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Scheduled

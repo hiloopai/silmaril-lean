@@ -182,4 +182,56 @@ theorem witnesses_iff (complete : Complete M plan) (h : runWith M eqs plan fuel 
   · rintro ⟨c, hc⟩
     exact ⟨_, (check_valid M eqs w _).mp hc, fits a b c⟩
 
+private def choose (q : Query) : Option (Fin 2) :=
+  (q 1).map fun (b : Nat) => if b = 0 then 0 else 1
+
+private theorem choose_spec {q : Query} {b : Nat} (h : q 1 = some b) :
+    choose q = some (if b = 0 then 0 else 1) := by unfold choose; rw [h]; rfl
+
+theorem add_single : SingleBranch addPlan := by
+  refine ⟨fun _ q => choose q, fun k q p h hs => ?_⟩
+  obtain ⟨a, _, he⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp he
+  change Nat at a b
+  change Fin 2 at k
+  rcases k with ⟨_ | _ | k, hk⟩
+  · cases b with
+    | zero => exact ⟨choose_spec hb, fun _ => le_rfl⟩
+    | succ _ => cases hs
+  · cases b with
+    | zero => cases hs
+    | succ _ => exact ⟨choose_spec hb, fun _ => le_rfl⟩
+  · omega
+
+theorem mul_single (one : ∀ x y, (earlier x y).length ≤ 1) : SingleBranch (mulPlan earlier) := by
+  refine ⟨fun _ q => choose q, fun k q p h hs => ?_⟩
+  obtain ⟨a, _, he⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp he
+  change Nat at a b
+  change Fin 2 at k
+  rcases k with ⟨_ | _ | k, hk⟩
+  · cases b with
+    | zero => exact ⟨choose_spec hb, fun _ => le_rfl⟩
+    | succ _ => cases hs
+  · cases b with
+    | zero => cases hs
+    | succ _ =>
+      refine ⟨choose_spec hb, fun ρ => ?_⟩
+      change Fin 4 → Nat at ρ
+      change ((earlier (ρ 2) (ρ 0)).map (four (ρ 0) (ρ 1) (ρ 2))).length ≤ 1
+      rw [List.length_map]
+      exact one _ _
+  · omega
+
+theorem singleton {α : Type} {xs : List α} {x : α} (h : xs.length ≤ 1) (hit : x ∈ xs) : xs = [x] := by
+  cases xs with
+  | nil => cases hit
+  | cons y ys =>
+    cases ys with
+    | nil => rw [List.mem_singleton.mp hit]
+    | cons _ _ => simp at h
+
+theorem values_short (h : ws.length ≤ 1) : (values M ws).length ≤ 1 := by
+  exact (List.length_map ..).le.trans ((List.length_map ..).le.trans h)
+
 end Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Scheduled.Proofs

@@ -94,6 +94,12 @@ abbrev Planner (T : TypeModel) (δ : TyEnv n) (B : Block F σ) :=
 def Complete (plan : Planner T δ B) : Prop :=
   ∀ k q p, plan k q = some p → p.Covers M q
 
+/-- A sufficient condition for at most one derivation, including
+multiplicity. No claim of existence or termination is implied. -/
+def SingleBranch (plan : Planner T δ B) : Prop :=
+  ∃ pick : ∀ i, Inputs T σ δ i → Option (Slot B), ∀ k q p, plan k q = some p →
+    p.seed.isSome → pick _ q = some k ∧ ∀ ρ, (p.finish ρ).length ≤ 1
+
 def candidates (K : Mask d) (ρ : @Env n d T δ Γ) : List (Env δ Γ) :=
   if ∀ j, K j = true then [ρ]
   else combinations fun j =>

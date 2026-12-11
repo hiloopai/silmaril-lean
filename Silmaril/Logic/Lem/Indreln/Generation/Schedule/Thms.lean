@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Join
 public import Silmaril.Logic.Lem.Indreln.Generation.Search.Thms
 public import Silmaril.Logic.Lem.Indreln.Transport.Thms
 import Silmaril.Proofs.Logic.Lem.Indreln.Generation.Schedule.Ground
+import Silmaril.Proofs.Logic.Lem.Indreln.Generation.Schedule.Single
 
 /-! # Exact relational search, scope, order and termination -/
 
@@ -71,6 +72,12 @@ theorem conclusionsWith_map (f : Hom F G) (N : @Model T G) (env : N.reduct f = M
     {fuel : Nat} {q : Inputs T σ δ i} {ws} (h : runWith M eqs plan fuel i q = .ok ws) (xs : Args T σ δ i) :
     xs ∈ ws.map (conclusion M) ↔ xs ∈ (B.map f).denotes N δ i ∧ Fits q xs := by
   rw [Block.denotes_map, env, conclusionsWith_iff M eqs complete hc h]
+
+/-- If at most one clause can match each query and each completion
+produces at most one row, successful search has at most one occurrence. -/
+theorem runWith_length_le_one (single : SingleBranch plan) {fuel : Nat} {q : Inputs T σ δ i} {ws}
+    (h : runWith M eqs plan fuel i q = .ok ws) : ws.length ≤ 1 :=
+  Proofs.runWith_short M eqs single h
 
 theorem runWith_derivations {fuel : Nat} {q : Inputs T σ δ i} {ws}
     (h : runWith M eqs plan fuel i q = .ok ws) {d : Nat} (hd : fuel ≤ d) :
