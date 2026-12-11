@@ -383,9 +383,11 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   from a unique original signature and its local context.
   The [type-only signature reader](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean)
   checks the identity transition and absent implementation in
-  MachineDefTypes. Pattern permissions apply only in the issuing root and only
-  to the forms licensed by that link. An import can thus have a
-  different result from the same file read as a root.
+  MachineDefTypes. Ordinary pattern permissions apply only in the
+  issuing root. When the closure imports the exact PPC Utils path,
+  its class-managed values can also use the explicit match grant.
+  Both declaration endpoints must belong to the issuing file.
+  Other imported jobs can differ from their readings at the root.
   `--native` compiles the checker.
   The reference selections are HOL4 and Isabelle/HOL.
 

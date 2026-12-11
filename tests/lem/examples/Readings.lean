@@ -224,6 +224,17 @@ private def rootRow (f : Surface.File) (x : JobResult) : Json :=
     ("start", toJson span.start.offset), ("stop", toJson span.stop.offset),
     ("keys", toJson keys), ("operands", toJson operands), ("matched", toJson x.accepted)]
 
+-- A dictionary-abstracted value is an installation. Consult its scoped
+-- reader only at the issuing declaration. It checks the file again at
+-- each expression that uses the grant.
+private def classValues (i : Component p.rules r p.types) (hooks : Hooks (some r) p.types)
+    (grant : Pattern.Source.Completion.Permit p.patterns r) (file : String) : Bundle (some r) p.types :=
+  let B := Bundle.ofInstall (Classes.Reconstruction.Whole.Scoped.install p i file hooks grant)
+  { B with install := fun {_ _ d _} hr hd job =>
+      if (d.val matches .value (.plain ..)) && d.span.start.file == file && d.span.stop.file == file then
+        B.install hr hd job
+      else none }
+
 private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r p.types)
     (hooks : Hooks (some r) p.types) (B : Bundle (some r) p.types)
     (allow : Option (Pattern.Source.Completion.Permit p.patterns r) := none) : Json :=
@@ -233,8 +244,7 @@ private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r 
     let rows := match allow with
       | none => (B.readerWith p i 256 hooks).report b.development rfl rfl
       | some grant =>
-        let opts := Bundle.ofInstall (Classes.Reconstruction.Whole.Scoped.install p i root.filename hooks grant)
-        let localValues := opts.restrict (· matches .value (.plain ..))
+        let localValues := classValues p i hooks grant root.filename
         let R := Sugar.Source.Meaning.Signed.reader p i b.development.files.jobs root.filename
           (B.union localValues).install hooks grant none
         R.report b.development rfl rfl
@@ -395,6 +405,11 @@ def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Sur
         let relations := Bundle.ofReader (Coverage.Inputs.reader (ppcRelations q paths)) c.prepared.types
         let ordinary := Recursion.Unfold.Written.Local.bundle (ordinaryPPC q paths) c.prepared.types
         let search := Recursion.Spine.Search.Written.bundle c.prepared i parts.2.rules h
-        check c.prepared root ss i h ((common.union relations).union (ordinary.union search)) (some (ppcPermit q paths))
+        let grant := ppcPermit q paths
+        let B := (common.union relations).union (ordinary.union search)
+        let utils := "examples/ppcmem-model/machineDefUtils.lem"
+        let withImports := if root.filename != utils && paths.contains utils then
+          B.union (classValues c.prepared i h grant utils) else B
+        check c.prepared root ss i h withImports (some grant)
 
 end Silmaril.Logic.Lem.Tests.ExampleReadings
