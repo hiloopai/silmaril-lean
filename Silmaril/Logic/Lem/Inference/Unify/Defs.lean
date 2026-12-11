@@ -83,12 +83,35 @@ def loop (budget : Nat) (cs : Equations ar) : Option (Subst ar) := do
       let μ ← loop k (rewriteRest s rest)
       return s.seq μ
 
+/-- Keep the original argument functions of a rigid tree when it does
+not contain the variable. Stacking substitutions there makes kernel
+reduction expensive even for short chains of polymorphic applications. -/
+def substituteOne (x : Nat) (t u : Mono ar) : Mono ar :=
+  if x ∈ u.vars then u.subst (Subst.single x t) else u
+
+/-- Compose a single binding with the solution of the remaining constraints. -/
+def composeOne (x : Nat) (t : Mono ar) (μ : Subst ar) : Subst ar :=
+  fun y => if y = x then t.subst μ else μ y
+
+/-- Same decomposition, occurs check and budget as `loop`. Only the
+representation of the pending trees and substitution changes. -/
+def sharedLoop (budget : Nat) (cs : Equations ar) : Option (Subst ar) := do
+  let bs ← gather (fun e => decompose e.1 e.2) cs
+  match bs with
+  | [] => return Mono.var
+  | (x, t) :: rest =>
+    match budget with
+    | 0 => none
+    | k + 1 =>
+      let μ ← sharedLoop k (rest.map fun (y, u) => (Subst.single x t y, substituteOne x t u))
+      return composeOne x t μ
+
 end Unify
 
 /-- Solve simultaneously. The internal bound counts variables, independent of
 their numbering and of the size of types produced by substitution. -/
 def solve [DecidableEq H] (cs : Equations ar) : Option (Subst ar) :=
   let vars := (cs.flatMap fun e => e.1.vars ++ e.2.vars).eraseDups
-  Unify.loop vars.length cs
+  Unify.sharedLoop vars.length cs
 
 end Silmaril.Logic.Lem.Inference
