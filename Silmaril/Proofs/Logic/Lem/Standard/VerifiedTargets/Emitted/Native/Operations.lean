@@ -36,6 +36,7 @@ theorem expanded_value (c : Expanded s keep I xs left r u)
     (same : ∀ x ∈ Lem.ToHOL.refs u, realizes left A r N x) :
     c.term.value N Fin.elim0 = s.term.value A Fin.elim0 := by
   have src := congrArg (fun v => v.value A Fin.elim0) c.source
+  simp only [Term.value, Directives.Linker.eval_beta] at src
   have dst := congrArg (fun v => v.value N Fin.elim0) c.output
   have eq := eval_expansions left A r N u same (fun i => i.elim0)
   exact (Directives.Linker.eval_beta N _ _ _).symm.trans (dst.symm.trans

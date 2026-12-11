@@ -283,6 +283,27 @@ of the supplied dictionary value. `SizeOp.zeroExtend_value` and
 `sw2sw` coordinate equation at every index below the result width,
 including when the cast narrows.
 
+The [integer conversions](../../../Silmaril/Logic/Lem/Library/Word/FromNumbers/Defs.lean)
+use the original signatures and prover-specific bodies from
+[Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1335-L1359)
+and [Num](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2084-L2087).
+The two-file example narrows the imports and reuses `Mixed.options`.
+For either selection, [`FromNumbers.standard`](../../../Silmaril/Logic/Lem/Library/Word/FromNumbers/Thms.lean)
+proves the link succeeds and gives both exported functions, with their
+Size prefixes and values in both induced models. For every assignment
+of the index type and **any** Size dictionary, the integer conversion
+wraps modulo 2 raised to the assigned dimension. The natural conversion
+wraps in exactly the same way. The proof recovers HOL4's external
+`n2w` job. For Isabelle it follows the compiled call through Num's
+integer embedding and the signed conversion.
+
+`FromNumbers.joint` proves this pair of selections passes the source
+audit. `bindings`, `reduct`, `satisfaction` and `entails` extend
+the portable primitive comparison to both conversions. The
+[tests](../../../Silmaril/Logic/Lem/Library/Word/FromNumbers/Tests.lean)
+give an eight-bit index a dictionary payload of seven. On input 256
+both selections reject a candidate that saturates at 255.
+
 In `size = native_size`, `size_itself x = size` and
 `size_test_fn _ = size`, the result type `nat` alone leaves the type
 argument undetermined. `sizeExpression` uses the sole rigid parameter
@@ -369,7 +390,8 @@ With a checkout of Lem at the revision linked above, run
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
   +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms \
-  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Casts.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
+  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Casts.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests \
+  +Silmaril.Logic.Lem.Library.Word.FromNumbers.Tests
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 
@@ -436,10 +458,10 @@ the checker infers the type of `dest_init_aux`. The slice keeps the original bin
 including the recursive marker on `splitAt`.
 It omits List's target-specific inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
-list helpers. The optional length match in `resizeBitSeq` begins with
-polymorphic `Nothing`. In this Standard test only, `resizeHint`
-supplies the expected `maybe nat` type for the match on `(new_len, len)`.
-The specialized compiler below checks the same branches without this hint.
+list helpers. Standard infers `maybe nat` for the match on
+`(new_len, len)` in `resizeBitSeq`, even though its first branch
+returns polymorphic `Nothing`. The replay calls `Standard.linkFiles`
+directly. It adds no typing hints or helper declarations.
 
 ## Certified sequence definitions
 

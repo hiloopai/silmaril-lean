@@ -458,3 +458,97 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Entries
 ```
 
 [entries]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L64-L69
+
+## Inexhaustive Set patterns
+
+[Set declares two pattern heads][set-patterns]. The collection adapter
+checks the family, its eliminator, the local signatures and the
+selected inline singleton literal. It leaves the ordinary definition
+to the source linker. `Declaration.family_preserves` proves that
+registration leaves the runtime unchanged. A use must resolve to the
+original key and have the family in scope.
+
+[Standard's mathematical profile][standard-collections] supplies the
+empty, insert and case operations in the preceding world.
+[`Patterns.Kit`](../../../Silmaril/Logic/Lem/Library/Collections/Pattern/Defs.lean)
+uses these same primitives. `test_empty` characterizes the empty
+set. `test_singleton` says that a successful test with selected
+element `x` is equivalent to membership exactly at `x`, for any
+fallback element. `miss` covers every larger set, including infinite
+ones. Neither head confers coverage. Standard uses these views in
+its existing first-match checker. When earlier inference fails,
+a later arm can suggest a result type only if the Core type
+determines the tuple grouping. Every RHS is rechecked in its own
+scope, including shadowed arms.
+
+[`Client.SetPatterns`](../../../Silmaril/Logic/Lem/Library/Collections/Client/SetPatterns.lean)
+proves the first two original assertions for each prover selection.
+`observed` identifies both keys and their concrete results.
+`holds` proves the sentence of any named obligation in that
+development. The proof of nonemptiness requires no arithmetic law
+about the converted numeral. This client uses reduced imports.
+
+## HOL4 arbitrary ordered conversion
+
+[Set_extra][set-compare] uses `toOrderedListBy` in the selected
+`setCompareBy` body. HOL4 prints `ARB` at the **entire** function
+type. The ordinary HOL4 `toOrderedList` separately sorts `toList`.
+The default mathematical policy leaves the HOL4 primitive absent.
+
+For an explicit interpretation, prepare the usual mathematical HOL4
+batch and use `(Ordered.adapter p arb).hooks` with `linkFilesWith`
+or `linkSourcesWith`. The installer changes only the missing local
+specification. Standard still checks the printers and ordinary bodies.
+[`Ordered.unchanged`, `preserves` and `installed`](../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Thms.lean)
+recover the supplied operations after extension, including any
+earlier choices. `agrees_iff` compares the decoded export and a
+target function at each pointed carrier. They agree for all
+comparators and input sets exactly when the target chooses that
+same function.
+
+[`Client.Arbitrary`](../../../Silmaril/Logic/Lem/Library/Collections/Client/Arbitrary.lean)
+checks the original scheme, both printer directives and a re-export.
+The HOL4 equation quantifies over the arbitrary function.
+`loses_singleton` shows that even a finite set can lose a member.
+There is no enumeration, ordering or cross-target guarantee for
+this import. No external kernel or printer theorem is used.
+
+## Original roots and remaining claims
+
+The [collection replay](../../../tests/lem/collection_roots.py) reads
+unmodified modules and recursively reads their declared dependencies.
+It uses the [shared checking interpretation][logical-replay], proved
+equal to `Standard.mathematical`. It compares the selected claim
+keys and spans with the linked obligations, checks root primitive
+schemes and vacancies, and requires disjoint exports. It never runs
+the classical functions or treats an obligation as a proof.
+
+With the [pinned sources][collections-rev], the complete Set_helpers
+closure has six files, 1,087 HOL4 jobs and 1,085 Isabelle jobs.
+Each has 425 dependency obligations and no root claims. The
+separate `patterns` slice links all 11 original Set pattern
+assertions and tests malformed registrations, missing coverage,
+escaped binders, incompatible RHSs and tuple arguments. The
+remaining nine assertions are open.
+
+On the version based on [87718a4693][root-base], the complete Set,
+Set_extra, Map, Map_extra and Relation imports stop at
+[List.concat_emp_thm][concat-empty] for both targets. The optional
+`Set_extra_arb` replay uses the counterexample as an explicit
+parameter. It has the same dependency blocker. A failed link
+produces a diagnostic and a nonzero exit status. The larger
+[corpus check](../../../tests/lem/checkpoint.py) also checks the
+reference parser and selected declaration indices.
+
+```sh
+python3 -B tests/lem/collection_sites.py
+python3 -B tests/lem/collection_roots.py
+python3 -B tests/lem/collection_roots.py --check Set Map Relation Set_extra Map_extra Set_extra_arb
+```
+
+[set-patterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L204-L308
+[standard-collections]: ../../../Silmaril/Logic/Lem/Standard/Carriers.lean
+[set-compare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L106-L135
+[logical-replay]: ../../../tests/lem/standard/Logical.lean
+[root-base]: https://github.com/hiloopai/silmaril-lean/commit/87718a4693511c7beb55a9cc41db35b967903364
+[concat-empty]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372

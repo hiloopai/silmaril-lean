@@ -94,7 +94,7 @@ end Silmaril.Logic.Lem.Library.Collections.Replay
 """
 
 
-def check_literal(work, library, subject, parts):
+def check_literal(work, library, subject, parts, client=None):
     # Every line of each declaration is preserved, including inactive alternatives.
     batch = []
     for name, (prefix, ranges) in parts.items():
@@ -103,6 +103,8 @@ def check_literal(work, library, subject, parts):
             line for start, end in ranges for line in lines[start - 1:end] if line
         )
         batch.append(f"({json.dumps(name)}, {json.dumps(text, ensure_ascii=False)})")
+    if client is not None:
+        batch.append(f'("client.lem", {json.dumps(client)})')
     path = work / f"{subject}.lean"
     path.write_text(f"""module
 import Silmaril.Logic.Lem.Library.Collections.Client.{subject}
@@ -119,7 +121,19 @@ def replay(work, library):
         "+Silmaril.Logic.Lem.Library.Collections.Client.Primitives",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Equality",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Entries",
-        "+Silmaril.Logic.Lem.Library.Collections.Client.Extrema")
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Extrema",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.SetPatterns",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Arbitrary")
+    check_literal(work, library, "Arbitrary", {
+        "set_extra.lem": ("", [(106, 108)]),
+    }, "include import Set_extra")
+    check_literal(work, library, "SetPatterns", {
+        "bool.lem": ("", [(15, 19)]),
+        "basic_classes.lem": ("", [(86, 86), (263, 265)]),
+        "num.lem": ("", [(33, 35), (233, 233), (239, 241)]),
+        "set.lem": ("open import Bool Basic_classes Num\n",
+                    [(65, 65), (165, 165), (171, 171), (204, 204), (220, 234)]),
+    }, "open import Num\nlet two = (2 : nat)")
     check_literal(work, library, "Extrema", {
         "basic_classes.lem": ("", [(22, 25), (86, 86), (263, 265)]),
         "maybe.lem": ("", [(15, 17)]),

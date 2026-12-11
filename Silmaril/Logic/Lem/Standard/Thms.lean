@@ -162,6 +162,15 @@ theorem Linked.word (d : Linked t ss) {s l x ty e}
       e.Realized d.prepared.backend (wordProfile d.prepared.size) d.prepared.types d.development.world.frame :=
   Proofs.word d job found
 
+/-- Recover the dedicated collection rule without requiring the file
+to have been linked under the Standard policy alone. -/
+theorem Prepared.collectionSpec (a : Prepared t) {s l x ascii ty} {o : Library.Collections.Op}
+    (key : s.key x.val = o.slot.key)
+    {w v} (h : a.rules.declaration w s ⟨l, .spec x ascii ty⟩ o.publication v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x ascii ty⟩ o.publication v cs) :
+    Library.Collections.Declaration a.collections t w s ⟨l, .spec x ascii ty⟩ o.publication v :=
+  Proofs.collectionSpec a key h
+
 /-- The exact qualified collection profile and supplied function survive
 later imports. Apply `Library.Collections.Realized.shallow` to a dictionary. -/
 theorem Linked.collection (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}

@@ -12,6 +12,19 @@ open Elaboration (World Namespace)
 
 variable {w : World} {ctx : Context} {ns : Namespace}
 
+theorem uniqueUnsigned {s info node x rhs ps q k p n}
+    (h : Destination w s info node rhs (ps, q) k p (.definition k q))
+    (src : binding node = some (x, rhs)) (unsigned : info.spec s (primary s x) = none)
+    {σ τ : Fin q.plain.arity → Ty n} (eq : q.plain.body.subst σ = q.plain.body.subst τ) : σ = τ := by
+  cases h with
+  | value y _ _ _ bind _ how =>
+    have name : y = x := congrArg Prod.fst (Option.some.inj (bind.symm.trans src))
+    subst y
+    rcases how with signed | ⟨_, _, used⟩
+    · simp [unsigned] at signed
+    · exact Option.some.inj (((matchArgs_eq_some_iff used σ).mpr eq).symm.trans
+        ((matchArgs_eq_some_iff used τ).mpr rfl))
+
 private theorem inserts {B : Backend w.frag} {q : Qualified} {a : Ty q.plain.arity}
     {t : Term (source w.frag) Fin.elim0 a} {u : Term w.frag q.ctx a}
     (ht : Inserts B q t u) (hm : @Model.reduct w.types _ _ B.data w.runtime = @Data.model w.types) :

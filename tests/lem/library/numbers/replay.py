@@ -163,10 +163,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--focus", dest="mode", action="store_const", const="--focus",
                       help="check power declarations, selected printers and downstream assertions in Lean")
-    mode.add_argument("--extra", dest="mode", action="store_const", const="--extra",
-                      help="also check all Num_extra declarations, with a restricted List import")
-    mode.add_argument("--full-imports", dest="mode", action="store_const", const="--full-imports",
-                      help="check all ten files without omissions, stopping at the first failure per target")
+    mode.add_argument("--extra", "--full-imports", dest="mode", action="store_const", const="--full-imports",
+                      help="check Num_extra and all ten unchanged files with lean or agreement")
     parser.add_argument("--powers", nargs="*", choices=POWERS,
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
@@ -176,7 +174,7 @@ def main():
             parser.error("agreement accepts only the complete Num or --full-imports")
     elif args.target != "lean" and (args.powers is not None or args.mode):
         parser.error("source selection flags apply only to Lean checks")
-    if args.powers is not None and args.mode in ("--extra", "--full-imports"):
+    if args.powers is not None and args.mode == "--full-imports":
         parser.error("--extra and --full-imports require the complete Num file")
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")

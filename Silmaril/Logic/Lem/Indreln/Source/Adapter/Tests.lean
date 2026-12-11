@@ -125,9 +125,10 @@ private def failsWith (ls : Layouts) (ss : Sources) (reason : String) : Bool :=
 #guard (prepare (generatedSource.replace "bool -> bool" "nat -> nat")).toOption.any fun wrong =>
   failsWith wrong [("a.lem", generatedSource)] "unrealized"
 #guard failsWith layouts [("a.lem", generatedSource.replace "output -> list W" "output -> unique")] "mode"
-#guard failsWith layouts [("a.lem", generatedSource.replace "input -> output" "output -> output")] "mode"
+#guard (linkSourcesWith _ _ (hooks .hol layouts.types layouts.realize)
+  [("a.lem", generatedSource.replace "input -> output" "output -> output")]).isOk
 #guard failsWith layouts [("a.lem", generatedSource), ("b.lem", "import A
-  indreln [Q : bool -> bool; f : input -> list] c : forall x. A.P x x ==> Q x")] "external relation"
+  indreln [Q : bool -> bool; f : input -> list] c : forall x. true ==> Q (A.P x x)")] "external relation"
 
 private def identitySource := "indreln [R : bool -> bool -> bool; copy : input -> output]
   ident : forall x. true ==> R x x

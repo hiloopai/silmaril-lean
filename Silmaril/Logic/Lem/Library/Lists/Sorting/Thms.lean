@@ -44,11 +44,12 @@ theorem insert_source (ins : α → List α → List α) (z : ∀ e, ins e [] = 
   | nil => simp [insertBy, z]
   | cons x xs ih => rw [s, ih, insert_cons]
 
-theorem insert_eq [Std.Total (R p)] [IsTrans α (R p)] [Std.Antisymm (R p)]
+/-- The opposing insertion tests agree on pairwise-sorted input.
+At a tie the two elements coincide, so transitivity is unnecessary. -/
+theorem insert_eq [Std.Total (R p)] [Std.Antisymm (R p)]
     (e : α) (xs : List α) (h : xs.Pairwise (R p)) :
-    insertBy p e xs = List.orderedInsert (R p) e xs := by
-  exact List.Perm.eq_of_pairwise' (insert_sorted p e xs h) (h.orderedInsert e xs)
-    ((List.perm_orderedInsert _ e xs).trans (List.perm_orderedInsert _ e xs).symm)
+    insertBy p e xs = List.orderedInsert (R p) e xs :=
+  Proofs.insert_eq p e xs h
 
 theorem insertSort_perm (l : List α) : (insertSortBy p l).Perm l :=
   Proofs.insertSort_perm p l

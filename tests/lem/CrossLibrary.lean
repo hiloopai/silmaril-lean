@@ -46,6 +46,7 @@ private def checkedPowers {ss} (d : Linked ss) : List Elaboration.Key :=
 private def report {ss} (d : Linked ss)
     (ok : linkSources ss (profile := Standard.mathematical) = .ok d) : Json :=
   let types := d.typesEq? ((checking_eq ss).trans ok)
+    (by simp only [Tests.Standard.mathematical_eq]; rfl)
   let keys := ["id", "comb", "flip", "curry"].map fun n => ["Function", n]
   let chain := types.bind fun h => d.agreement? h.down keys
   let others := d.inactive.filterMap fun (path, decl) => match decl.val with

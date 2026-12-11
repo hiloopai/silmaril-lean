@@ -22,6 +22,8 @@ def hol4(out, hol, replace_once):
         start = f'val _ = new_theory "{theory}"'
         simps = "ordering_cases_def, orderingIsLess_def, orderingIsEqual_def" if name == "basic_classes" else ""
         code = (TEMPLATES / "observe.sml").read_text() + f"\nval lem_assertion = assertion [{simps}]\n"
+        if name == "basic_classes":
+            code += (TEMPLATES / "branches.sml").read_text()
         text = replace_once(text, start, start + "\n" + code)
         path.write_text(replace_once(text, "val _ = export_theory()",
                                      "val _ = TextIO.closeOut out\nval _ = export_theory()"))
@@ -35,13 +37,35 @@ def isabelle(out):
     labels = [f"{thy}.{name}" for thy in theories
               for name in re.findall(r"^lemma (\w+)\s*:", (out / f"{thy}.thy").read_text(), re.M)]
     (out / "Readback.ML").write_bytes((TEMPLATES / "Readback.ML").read_bytes())
+    (out / "Branches.thy").write_bytes((TEMPLATES / "Branches.thy").read_bytes())
     (out / "ROOT").write_text("session LemEmitted = HOL +\n  theories Claims\n")
     (out / "Claims.thy").write_text(
-        f'theory Claims imports {" ".join(theories)} begin\nML_file "Readback.ML"\n'
+        "theory Claims imports Branches begin\n"
         r'ML_val \<open>Readback.write (map (Readback.claim @{context} @{thms ordering_cases_def})'
         ' @{thms ' + " ".join(labels) + r'})\<close>' + "\nend\n")
     run("isabelle", "build", "-c", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
     return (out / "readback").read_text().splitlines()
+
+
+def kernel_values(out, target, rows):
+    """The untrusted reader contributes literal data only."""
+    fields = [row.split(" ") for row in rows]
+    path = out / "NativeFields.lean"
+    path.write_text(f"""module
+public import Silmaril.Logic.Lem.Surface.Defs
+@[expose] public section
+namespace NativeFields
+def target : Silmaril.Logic.Lem.Surface.Target := .{target}
+def booleans : List (List String) := {json.dumps(fields[:22])}
+def ordering : List (List String) := {json.dumps(fields[22:31])}
+def options : List (List String) := {json.dumps(fields[31:])}
+end NativeFields
+""")
+    lean = ["lake", "env", "lean", "-DwarningAsError=true"]
+    run(*lean, f"--root={out}", "-o", path.with_suffix(".olean"), path)
+    search = os.pathsep.join(filter(None, [str(out), os.getenv("LEAN_PATH")]))
+    run(*lean, TEMPLATES / "NativeValues.lean", env=dict(os.environ, LEAN_PATH=search))
+    print(f"{target} kernel checked 54 native values and their transfer on successful expression comparison", flush=True)
 
 
 def kernel_bool(src, out, target, rows):
@@ -100,5 +124,6 @@ def check(src, work, hol, isa, kernel, replace_once):
         result = run("lake", "env", "lean", "-DwarningAsError=true", "--run", TEMPLATES / "Structural.lean",
                      target, src, path, env=env, text=True)
         print(result.strip(), flush=True)
+        kernel_values(out, target, rows)
         if kernel:
             kernel_bool(src, out, target, rows[:22])

@@ -42,7 +42,7 @@ def compare(work, remote):
     header, rules = mul.split("\n", 1)
     (work / "together.lem").write_text(add.replace("\nadd0", "\nand " + header + "\nadd0") + "and\n" + rules)
 
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Thms",
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms",
         "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests", "+Silmaril.Logic.Lem.Standard.Thms")
     lean = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
                "--run", HERE / "Indreln.lean", work, src / "library/bool.lem",
@@ -81,7 +81,7 @@ def compare(work, remote):
     native = run(work / "runner", cwd=work)
     if len(native.splitlines()) != 102 or lean != native:
         raise ValueError("Lean and OCaml observations differ")
-    print("Matched both Boolean lists, their first choices and 200 arithmetic answers with checked Lean witnesses.")
+    print("Matched both Boolean lists, their first choices and 200 arithmetic answers with structural and scheduled witnesses.")
     print("Pinned converter rejected split arithmetic modes, the option join and the distinct witness join.")
 
 

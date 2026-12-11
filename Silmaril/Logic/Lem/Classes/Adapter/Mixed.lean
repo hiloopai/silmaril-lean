@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
 
 /-! # Qualified declarations with premises checked by the enclosing policy -/
 
@@ -55,7 +56,8 @@ inductive Destination (w : World) (s : Scope) (info : Inventory) (node : Surface
   | value (x rhs ps q) :
       binding node = some (x, rhs) → replacement s node = none →
       (info.spec s (primary s x) = some (ps, q) ∨
-        info.spec s (primary s x) = none ∧ ps = Elaboration.inferredNames q.plain.arity) →
+        info.spec s (primary s x) = none ∧ ps = Elaboration.inferredNames q.plain.arity ∧
+          ∀ i : Fin q.plain.arity, i.val ∈ parameters q.plain) →
       Destination w s info node rhs (ps, q) (s.key (primary s x))
         (definitionNames (primary s x)) (.definition (s.key (primary s x)) q)
   | replacement (k rhs req) (sym : w.frag.Const req.2.lower) :
@@ -150,19 +152,32 @@ def regroup {n} : List Nat → Ty n → Option (Ty n)
     let (x, b) ← tupleDomain k a
     return .arr x (← regroup ks b)
 
-def propose (w : World) (ctx : Context) (ns : Namespace) (fuel : Nat) (rhs : Surface.Expr) :
+/-- Read a constant only from a successful check of the literal itself
+in the preceding world. No synthetic spelling enters the namespace. -/
+def literalSymbol {w : World} {ns : Namespace} (go : CheckChildren w ns) (e : Surface.Expr) :
+    Option (Elaboration.Entry (source w.frag)) := do
+  let t ← (go [] [] Fin.elim0 (.empty _) e none none).toOption
+  let ⟨r, _⟩ ← Elaboration.Synth.monoRef t
+  return ⟨r.scheme, .plain r.sym⟩
+
+def proposeWith (w : World) (ctx : Context) (ns : Namespace)
+    (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified := do
   let (ps, body) := match rhs.val with
     | .lambda args b => (args, b)
     | _ => ([], rhs)
   let groups ← ps.mapM formalGroup
-  let expr ← Elaboration.resolveExpr (hintWorld w ctx) ns fuel []
+  let expr ← Elaboration.literalProposal (hintWorld w ctx) ns atom fuel []
     (Elaboration.curry groups.flatten body)
   let rs ← load w ctx.factories
-  let ⟨sig, t⟩ ← Inference.generalize expr.val
+  let ⟨sig, t⟩ ← Inference.generalize expr
   let needs ← (Backend.mk w.data rs.val fuel).requirements t
   let ty ← regroup (groups.map List.length) sig.body
   return ⟨⟨sig.arity, ty⟩, needs.eraseDups⟩
+
+def propose (w : World) (ctx : Context) (ns : Namespace) (fuel : Nat) (rhs : Surface.Expr) :
+    Option Qualified :=
+  proposeWith w ctx ns (fun _ => none) fuel rhs
 
 def mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
     (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedChange w s d info) :=
@@ -182,8 +197,11 @@ def mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
         match hs : info.spec s (primary s x) with
         | some (ps, q) => mixedValue go (some (s.key (primary s x))) (.value x rhs ps q hb hr (.inl hs))
         | none =>
-          match propose w info.context s.visible fuel rhs with
+          match proposeWith w info.context s.visible (literalSymbol go) fuel rhs with
           | none => reject d.span "cannot infer mixed constrained binding"
-          | some q => mixedValue go none (.value x rhs _ q hb hr (.inr ⟨hs, rfl⟩))
+          | some q =>
+            if used : ∀ i : Fin q.plain.arity, i.val ∈ parameters q.plain then
+              mixedValue go none (.value x rhs _ q hb hr (.inr ⟨hs, rfl, used⟩))
+            else reject d.span "unused type parameter in inferred class signature"
 
 end Silmaril.Logic.Lem.Classes.Adapter
