@@ -190,8 +190,10 @@ The conversion checks Bool, the keys and ordering together, then
 checks up to four Maybe propositions per declaration. Lean proves
 that the six groups concatenate to the original readback. The
 [parse and link](lem-shallow.md#larger-literal-files) alone can use
-tens of GiB. The default runs one check at a time. `--jobs N` permits
-concurrent checks and can increase peak memory substantially.
+tens of GiB. In one grouped run, the largest single expression
+check used about 90 GiB of resident memory. The default runs one
+check at a time. `--jobs N` permits concurrent checks and can
+increase peak memory substantially.
 Add `--out /tmp/checked` to keep the checked modules and fields in
 a new directory. To use the concrete theorems from a downstream
 Lean file, import `HOL4Batch` with
@@ -237,8 +239,8 @@ the entire aligned option carrier.
 check the type operator, visible qualified constants and the result
 of substituting Boolean types into their schemes. Missing declarations
 and wrong substitutions fail. `declaredGlobals` uses these constants
-at every binder depth. The logical primitives have proved
-interpretations. With standard pointed carriers, supply agreement
+at every binder depth. The translation expands the logical
+primitives into HOL4's equality fragment and proves their meanings. With standard pointed carriers, supply agreement
 at the closed constructor instances and satisfaction of the native
 equations in the kernel model. `declared_iff` then compares the
 consumer with the source. The [model witnesses][witness] exhibit
