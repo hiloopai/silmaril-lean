@@ -7,6 +7,13 @@ follows Lem's `Function.flip` through its `combin$C` target representation to
 a local HOL4 definition. It proves the argument-order law in two rooms and
 constructs a model satisfying both defining equations.
 
+For [original source files](lem-language.md#from-a-source-derivation-to-the-three-target-rooms),
+`Development.targets` at `.hol4 V` identifies the ordered claims
+of a realized history for any naming supply `V`. The independent
+source typing rules also admit files without a total HOL model.
+`Emission.equation_iff` checks an open equation in a particular
+target model using the laws of its lexical reduct.
+
 The [institutional translation](#composing-the-lem-and-hol4-institutions)
 concerns containment in a family of mathematical models. Each component
 has a finite vocabulary. Components share one interpretation across

@@ -1,5 +1,13 @@
 # From linked Lem declarations to Isabelle/HOL
 
+For an original file, start with [source typing and realization](lem-language.md#from-a-source-derivation-to-the-three-target-rooms).
+`Development.targets` at `.isabelle` keeps the ordered claims in
+the induced Isabelle/HOL room. `Emission.equation_iff` relates an
+open source operand to a linked equation on the model reduct.
+Choosing Isabelle as the destination leaves the source selection
+unchanged. See [paired selections](#compare-separately-selected-histories)
+when the two backends select different bodies.
+
 For a checked file or batch `b`, use
 [`Development.Target.compileIsabelle b`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Instances.lean).
 Inspect `.equations` for named ordinary definitions and `.goals` for

@@ -1,10 +1,19 @@
 # Lem language and proof coverage
 
-**The mathematical translations cover arbitrary checked developments.
-No theorem yet gives source typing and meaning for every legal Lem file.** The
-[graph and compilers](#which-models-and-which-proofs) start with typed
-terms in an admitted environment. A raw syntax constructor, a successful
-link and a proof about the resulting Core term answer different questions.
+**Original declarations, individual files and linked inputs now share
+a fixed [source typing judgment](lem-language.md).** Its inputs are
+names, schemes and a source selection. A derivation recovers the
+located syntax and can exist even when the declaration equations
+have no total model. Given local realization evidence,
+[history soundness](lem-language.md#from-a-source-derivation-to-the-three-target-rooms)
+relates the independent source model, Whole and the three
+[graph rooms](#which-models-and-which-proofs). Proof obligations
+stay open until proved.
+
+The [family audit](lem-language.md#inspect-a-source-family) names
+typing rules, checked expansions, external conditions and gaps for
+every surface alternative. General coverage of all legal combinations
+remains open.
 
 For a construct to count as covered here, one must be able to start with
 the original declaration in a file, justify its typing in the actual
@@ -119,8 +128,10 @@ and [nested types](#nested-type-arguments-77).
   For an override of an existing function, prove agreement with the
   previous equation. [Fresh numeric implementations](lem-directives.md#size-polymorphic-function-representations)
   require a signature in the same block without class constraints, a
-  populated size domain and a supported pure RHS. The rule for [pattern families](lem-pattern-families.md)
-  has no length or hidden dictionary parameters.
+  populated size domain and a supported pure RHS. The ordinary [pattern family](lem-pattern-families.md)
+  checker takes no length or hidden dictionary parameters. The
+  [indexed header](lem-language.md#signatures-instances-and-directives)
+  quantifies over both. Use-site priority requires a separate check.
 * **Proof-supplied recursion.** In [`flip`](lem-recursion.md#passing-the-recursive-function-as-an-argument),
   the preceding `apply` equation and the rank of `true` below `false`
   justify passing the recursive function as a value. Replacing
@@ -172,7 +183,7 @@ and [nested types](#nested-type-arguments-77).
 | Tokens → types and patterns (§§7.1, 7.3–4) | [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals through EOF after tokenization. The numbered correspondence includes patterns and expressions on scanned input. See the [parser tests](../../../Silmaril/Logic/Lem/Surface/Tests.lean) and [differential checks](lem-surface.md#verification). | Preserve source grouping and instance selection through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. [Lexical projection](#public-names-across-different-elaborations) derives ordered exports and privacy before code generation. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
-| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See [whole-source typing](#typing-every-selected-source-site). Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
+| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See [whole-source typing](#typing-every-selected-source-site). The [source judgment](lem-language.md) gives independent denotation and conditional preservation. Full manual coverage and elaboration completeness remain open. |
 
 [`parseFileNamed_selected_iff`](../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Thms.lean)
 characterizes the exact located tree by scanning, the mixed grammar's
@@ -267,6 +278,12 @@ choices and proving that the executable linker finds them remain open.
 
 ### Typing before lowering and exact syntax erasure
 
+For a closed rule set and original declaration scopes, start with
+[`Language.DeclTyped`, `FileTyped` and `Linked`](lem-language.md#files-and-links).
+The guarded expression judgment fixes the extra forms recursively.
+The same rules apply inside group clauses, templates and proof
+obligations. The following APIs also support other profiles.
+
 The [source judgments](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean)
 follow the ordinary rules of `Elaboration.Lowers` for §§7.1, 7.3 and
 7.5. `Expression.Typed known ns ps X ls Γ e a` asks whether the
@@ -330,7 +347,10 @@ profiles and the laws needed to interpret them.
 
 ### Typing every selected source site
 
-Use [`Reconstruction.Whole.Thms`][whole] with a fixed candidate, target,
+[Source soundness](lem-language.md#from-a-source-derivation-to-the-three-target-rooms)
+constructs matching Whole trees from local transitions of a chosen
+derivation. For a saved candidate, use
+[`Reconstruction.Whole.Thms`][whole] with its target,
 registry and [profile][whole-def]. `fileTyped_iff` and `batchTyped_iff`
 characterize existence of intrinsic source trees by two checks. The
 original candidate must type. Each scheduled job must also have a
@@ -1062,10 +1082,10 @@ give the same result.
 | §§6.3, 7.7 · Datatypes and records | [Indexed groups](lem-datatypes.md#changing-parameters-in-a-recursive-group), [nested variants](#nested-type-arguments-77) and [changing function fields](isabelle-hol.md#changing-assignments-under-a-function-field) have separate formation and induction rules. [Record laws](lem-datatypes.md#record-laws-for-standard-clients) cover construction, projection and updates. | Supply pointed, coherent carriers. [Linked branching groups](isabelle-hol.md#linking-branching-declarations) can differ in both arities. Their arrow domains and recursive type arguments use only external types. Native datatype admission is separate. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`compile_iff`][pat] identifies the first matching row under the observation laws. [`admitWith_iff`][finite-matrix] covers finite matrices. [`first_binds`][occurrences] identifies binder occurrences. [Offset patterns][offset], [vectors](lem-numeric.md#total-vector-patterns), [strings](lem-strings.md) and [numbers](lem-numbers.md) have specialized laws. | A hit is independent of the miss value. [Polymorphic exports](lem-patterns.md#polymorphic-pattern-exports) share the initializer's parameters. For a refutable top-level binding, a hit at the actual RHS and every permitted assignment is a distinct obligation from total coverage of a pattern. |
 | §7.5 · Collections, quantifiers and do blocks | [`Step.meaning`][sugar] and [open child interpretations](lem-sugar.md) cover sets, restricted binders, comprehensions and monadic continuations. | Retain list order and multiplicity. Use the actual module's bind and justify refutable actions on the values it observes. Finite enumeration needs coverage of the domain. Full quantification can be noncomputable. |
-| §§6.2.4–5, 7.14 · Recursive clauses | [Fresh mutual list names](lem-recursion.md#fresh-mutual-list-names) admit inferred or supplied schemes, rechecked at the original scope. [Curried list pairs](lem-curried-clauses.md) use each member's decreasing column. [Nominal recursion](lem-datatypes.md#recursive-functions-over-a-linked-datatype) and [traversals](lem-recursion.md#recursive-predicates-under-a-linked-traversal) have their own equations. | `Written.named_targets_iff` for the uniform list group uses the old data and lists. The curried list rule requires one nil and one cons clause per member, a common element type and descent. This proof does not cover arbitrary ordered clauses. The [automatic setting][termination] only requests a proof attempt. |
+| §§6.2.4–5, 7.14 · Recursive clauses | [Fresh mutual list names](lem-recursion.md#fresh-mutual-list-names) admit inferred or supplied schemes, rechecked at the original scope. [Curried list pairs](lem-curried-clauses.md) use each member's decreasing column. [Nominal recursion](lem-datatypes.md#recursive-functions-over-a-linked-datatype) and [traversals](lem-recursion.md#recursive-predicates-under-a-linked-traversal) have their own equations. | `Written.named_targets_iff` for the uniform list group uses the old data and lists. The curried list rule requires one nil and one cons clause per member, a common element type and descent. The [ordered rules](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates) need coverage and a solution at each assignment. The [automatic setting][termination] only requests a proof attempt. |
 | §§6.2.4–5, 7.8, 7.14 · Partial and higher-order recursion | [`Group.mem_denote_iff`][partial] equates least graph membership with finite-depth success. [Signed class groups](lem-mutual-classes.md) can reorder predicates. With [symbolic sizes](lem-recursion.md#symbolic-lengths-and-classes-in-a-recursive-group), `targets_source_iff` covers all admissible widths, type assignments and dictionaries. | [`recursive_expansion`][rec] needs totality. [`totalSolutions_image`][tot] describes surviving imports. The signed size rule needs one body per name, common parameters, ranges and predicate set including a length predicate, and data, vector and payload laws. Installation needs unique total solutions. |
 | §7.6 · Inductive relations | [`Block.derives_iff`][rel] covers finite rule derivations. [Open premises](lem-indreln.md#whole-premises-and-monotone-closure) and [sized headers](lem-sized-relations.md) use a least monotone model. [`Seen.first_at_successor`](lem-positive-relations.md#a-rule-that-first-fires-at-ω--1) separates the two constructions. | Supply original typed operands, realization and monotonicity of the whole operator, including head arguments, at every assignment. Sized installation needs a populated common domain. [Class-qualified predicates](lem-qualified-relations.md) fix the ordered dictionaries throughout each closure. The pin omits those arguments from the emitted heads. |
-| §7.6 · Relation search and witnesses | [`runWith_iff`][search] applies to complete search plans on success. [Mapped groups](lem-indreln.md#varying-the-inputs-of-a-mapped-group) have a unique assignment at fixed carriers and codecs. | Supply the traversal and primitive laws. Equal predicates can admit different witnesses. [Auxiliary generation](lem-indreln.md#witnesses-and-functions) restricts the group to monomorphic schemes. A timeout gives no refutation. |
+| §7.6 · Relation search and witnesses | [`runWith_iff`][search] applies to complete search plans on success. [Mapped groups](lem-indreln.md#varying-the-inputs-of-a-mapped-group) have a unique assignment at fixed carriers and codecs. | Supply the traversal and primitive laws. Equal predicates can admit different witnesses. Beyond [monomorphic generation](lem-indreln.md#witnesses-and-functions), [rigid auxiliaries](lem-indreln.md#polymorphic-auxiliaries) allow fixed-field checkers or witness-free list modes. A timeout gives no refutation. |
 | §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Targets | [Pure implementations](#where-the-source-rules-stop) can discharge a pending signature. [`Linked.replacement` and `Linked.printer`][standard] distinguish equations and foreign sites. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) can detect capture. | [Typed expansion][inline] requires agreement. A name, layout, implementation or selection change needs its own comparison. See the declaration rules below. |
 
 For the [`seen` relation](lem-positive-relations.md#a-rule-that-first-fires-at-ω--1),
@@ -1080,6 +1100,10 @@ membership test. Increasing a finite search bound cannot establish
 `seen true 0`.
 
 ### Declaration inventory
+
+Use the [Lean family classifier](../../../Silmaril/Logic/Lem/Reconstruction/Language/Audit.lean)
+for the per-alternative rule references. Its [example queries](lem-language.md#inspect-a-source-family)
+distinguish inactive claims, typed obligations and unavailable subjects.
 
 The [constructor check][decl-inventory] covers the seven raw types
 in this inventory. Compare the [pinned declarations and representation syntax][ast-decls].
@@ -1099,7 +1123,7 @@ combinations of arguments or equivalence with the pinned checker.
 | `compileMessage`, `renameModule`, `rename`, `termination`, `flag`, `asciiRep` | [Presentation settings](lem-directives.md). Unrestricted ASCII can also publish a source spelling. The [pin][pin-flag] prints a diagnostic for a flag and leaves the context unchanged. | A setting proves no termination or representation law. Field and value namespaces are distinct. |
 | `termRep` (replacement, operator, special, undefined), `typeRep` | [Templates and carrier substitutions](lem-directives.md), [field declarations](lem-field-directives.md), [foreign sites][external-meaning]. | Replacing a live symbol requires agreement with its body. A typed field RHS does not redefine the selector. An empty slot supplies no equation. See §8.2 [above](#where-the-source-rules-stop) for fresh implementations. |
 | `sorts`, special formats | [`External.Sites.audit`](lem-directives.md#special-function-formats-and-backend-sorts) checks the positions and ordered hole expressions. | Supply sort membership, carrier agreement and a capture-free interpretation of the format at each admitted instance. |
-| `patternMatch` | [`Family.checkSite` and `Family.Whole`](lem-pattern-families.md) cover selected ordinary rank-one families. The header names preceding symbols and has no expression operands. | Prove constructor separation, promised coverage, eliminator equations and the default on misses. Restrict instances if a sort law is conditional. Length formals, hidden dictionaries and priority among competing families are outside this check. |
+| `patternMatch` | [`Family.checkSite` and `Family.Whole`](lem-pattern-families.md) cover selected ordinary rank-one families. The header names preceding symbols and has no expression operands. | Prove constructor separation, promised coverage, eliminator equations and the default on misses. Restrict instances if a sort law is conditional. Use the [indexed rules](../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Thms.lean) for length formals and hidden dictionaries. Eligibility and priority at a use require their own evidence. |
 
 ## Which models and which proofs?
 

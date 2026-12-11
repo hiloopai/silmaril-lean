@@ -15,6 +15,12 @@ used by the HOL4 embedding.
 
 ## What transfers from Lem?
 
+Start with the [source judgment](logic/lem-language.md) for original
+files. The [realization theorem](logic/lem-language.md#from-a-source-derivation-to-the-three-target-rooms)
+connects the selected declarations and their ordered obligations to the
+three rooms below. Its open equation theorem also applies in individual
+models with the required primitive laws.
+
 **All three translations preserve and reflect consequence between Core
 sentences of any checked Lem development.** Interpreting the
 [original source expressions](logic/lem-isabelle.md#read-the-original-source-in-both-rooms)

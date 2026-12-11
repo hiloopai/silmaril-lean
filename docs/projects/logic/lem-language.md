@@ -1,5 +1,13 @@
 # Typing Lem source before choosing a model
 
+Use this judgment when the source file and the imported schemes are
+known but an implementation may be partial, foreign or impossible.
+[Files and links](#files-and-links) explain reconstruction and erasure.
+[Source models](#typing-without-a-total-model) assign equations and
+proof obligations to those trees. [Soundness](#from-a-source-derivation-to-the-three-target-rooms)
+relates an implementation to that meaning. The
+[family audit](#inspect-a-source-family) lists the rules and limits.
+
 ## Files and links
 
 Start with [Language.Thms](../../../Silmaril/Logic/Lem/Reconstruction/Language/Thms.lean).
@@ -9,6 +17,9 @@ namespace, transitive imports and name restrictions. `u` carries the
 schemes. `Linked` checks a permutation of the inputs, passing both
 pieces of the interface to each successor. `Parses` additionally
 checks `parseSources` on the exact filenames and strings.
+[`parses_iff`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Text.lean)
+characterizes this check by the numbered grammar on the input list
+and an intrinsic development of those same files.
 
 The [two-file example](../../../Silmaril/Logic/Lem/Reconstruction/Language/Example.lean)
 takes the client first, schedules its supplier first, types an inline
@@ -20,6 +31,10 @@ the required import interface precludes any derivation for the client.
   nested block scopes. `declTyped_iff`, `fileTyped_iff` and `linked_iff`
   give reconstruction and its converse. Erasure rebuilds the declarations,
   including inactive siblings, and preserves filenames, spans and text.
+  `DeclTyped.nest` enters and leaves a child module. `uncons`
+  exposes the first declaration and the tail at their common scope
+  and store. Joining their traces recovers the original typed choices,
+  including when the first declaration issued no job.
 * [Jobs](../../../Silmaril/Logic/Lem/Reconstruction/Language/Jobs.lean)
   types a definition at its local promise or proposed scheme and a
   claim at a Boolean matrix. Only leading unrestricted universals
@@ -38,7 +53,10 @@ the required import interface precludes any derivation for the client.
 relates initial and final valuations and returns the ordered propositions
 to prove. It imposes the declaration equations and agreement on shared
 symbols. It requires neither a translation nor the truth of an assertion.
-Some typed files have **no** such valuations.
+[Trace.models_append and Development.models_append](../../../Silmaril/Logic/Lem/Reconstruction/Language/Composition.lean)
+characterize composition by a common intermediate valuation and
+concatenation of the two lists of propositions. Some typed files
+have **no** such valuations.
 
 * [Ordered clauses](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Tests.lean)
   type `let rec f _ = if f false then false else true` and refute
@@ -57,8 +75,13 @@ Some typed files have **no** such valuations.
 [Simultaneous groups](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Thms.lean)
 use the initializer hit, first matching ordered clause, or least
 predicate of the whole rule operator. Premises and head arguments
-share the candidate predicates and rule variables. Generated witnesses
-and search modes require additional finite monomorphic evidence.
+share the candidate predicates and rule variables. [Generated auxiliaries](lem-indreln.md#polymorphic-auxiliaries)
+require a finite rule presentation and a certified program. A rigid
+polymorphic group may use witness-free list modes or checkers with
+parameter-independent stored fields and no search. The
+[import test](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/PolymorphicTests.lean)
+permits the rigid use through an alias, rejects Boolean instantiation
+and excludes a varying field from the fixed witness layout.
 Simultaneous signatures share their parameters, size domain and ordered
 dictionary prefix. [Datatype interpretation](../../../Silmaril/Logic/Lem/Reconstruction/Language/DatatypesMeaning.lean)
 requires injection, coverage, record laws and well-founded descent
@@ -73,14 +96,14 @@ takes a [demand and store](../../../Silmaril/Logic/Lem/Reconstruction/Language/C
 and a lexical namespace. A demand specifies the type parameters, local
 names and types, result type, size assignment and permission to use
 declared backend tokens. A store holds schemes at canonical keys, class
-and family registrations, and typed quotation grants. It contains no
+and numeric registrations, and typed quotation grants. It contains no
 values. A name in the store is usable only through lexical resolution.
 
 `Demand.judges_iff` reconstructs a `Demand.Term` with the same syntax
 and type. Its tree retains explicit instances and ordered, open
 subtrees. `Demand.Judges.typed` forgets the
 [variable guards](../../../Silmaril/Logic/Lem/Reconstruction/Language/Scope.lean)
-to recover the existing expression judgment. The guards distinguish
+to recover the existing expression judgment. The guards retain rigid generated references and distinguish
 a simple binder from a visible nullary constructor. Representation
 formals and ordinary patterns have different scope rules.
 
@@ -154,6 +177,8 @@ For the two-file example, import
 `Example.result` derives the value of `Dep.flag` and truth of
 `Client.seen` in **every** source model. `Example.realizes` supplies
 one checked implementation that retains the import reference.
+`Example.shallow` uses `lem_export%`, `lem_at%` and `Symbols.exported`
+to identify the shallow value with the source export.
 `Example.compiled` proves the defining equations and goals in all
 three induced interpretations. `Example.needs_equation` falsifies
 the same compiled claim in a model agreeing on every initial symbol.
@@ -179,7 +204,7 @@ the same compiled claim in a model agreeing on every initial symbol.
    checks. `Run` and `History` compose local transitions with the
    **same** interpretation of the intermediate signature.
    [Development.sound](../../../Silmaril/Logic/Lem/Reconstruction/Language/Soundness.lean)
-   gives a matching Whole reconstruction and an independent model of
+   and `FileTree.sound` give a matching Whole reconstruction and an independent model of
    the chosen source trees with exactly the propositions issued in order.
    `FileTree.unrealizable` excludes a run if the tree has no model.
 4. [Development.targets](../../../Silmaril/Logic/Lem/Reconstruction/Language/Targets.lean)
@@ -193,6 +218,23 @@ the same compiled claim in a model agreeing on every initial symbol.
    model implementing the used operations on reduct.
    `Development.compiled` turns a source proof into
    `Shallow.TargetsHold` for the actual three equation and goal lists.
+
+### Local steps
+
+[Emission.form](../../../Silmaril/Logic/Lem/Reconstruction/Language/Operations.lean)
+joins the lowered children with the chosen operation. The same file
+proves the scalar, vector and dictionary steps from the corresponding
+primitive implementations. [Patterns.strict_iff](../../../Silmaril/Logic/Lem/Reconstruction/Language/PatternEmit.lean)
+pulls strict coverage back to the source matcher. A local binding
+needs a hit at the initializer. A case or a function needs coverage
+on the whole domain for this license. A designated value on misses
+alone proves neither condition.
+
+[Record and binder implementations](../../../Silmaril/Logic/Lem/Reconstruction/Language/Extras/Implementation.lean)
+check selectors at the written and retained slots, and justify
+sugar expansions by induction through the ranges and do lines.
+Set operations use a predicate interpretation. List order,
+duplicates, misses and the module's bind are observable.
 
 ### Interleaved length families
 
@@ -215,3 +257,69 @@ See [shallow definitions and proof macros](lem-shallow.md),
 native term representations and the laws required to identify
 independently interpreted target symbols. All three destinations
 here read **one** selection of source bodies.
+
+## Inspect a source family
+
+[Audit](../../../Silmaril/Logic/Lem/Reconstruction/Language/Audit.lean)
+pattern-matches on the surface alternatives, including directives,
+representation subjects, proof kinds, expressions, patterns, type
+forms and constraints. Lean checks exhaustiveness and resolves
+the declaration names when compiling the module. An entry names
+a typing premise, an expansion with a check, a semantic law, required
+interpretation, proof obligation, preserved text or a gap.
+`Audit.site` uses the actual selection and incoming scope.
+`Audit.at_job` ties the report to the exact declaration and the
+typed rule's two stores. Look up the indicated constructor to check
+its premises for that particular occurrence.
+
+```lean
+module
+import Silmaril.Logic.Lem.Reconstruction.Language.Audit
+meta import Silmaril.Logic.Lem.Reconstruction.Language.Audit
+
+open Silmaril.Logic.Lem.Reconstruction.Language
+#eval Audit.termRep .field .undefined
+#eval Audit.claim .theorem
+#check Audit.at_job
+#check parses_iff
+#check Development.sound
+#check Sized.Mixed.Files.targets
+```
+
+### Limits on combinations
+
+* [Shape](lem-classes.md#grouping-on-original-typed-expressions),
+  priority of [constructor families](lem-pattern-families.md) and
+  [joint target selection](lem-cross-target.md) have separate checks.
+  A family header alone cannot justify a particular split or determine
+  a dictionary for an ambiguous product. Signature and nominal
+  applications need the supported type and length profiles.
+* The [ordered clause](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates)
+  and [qualified relation](lem-qualified-relations.md) rules use a
+  common parameter and range domain. The structural rules require a
+  common ordered dictionary prefix. Generated auxiliaries additionally
+  require ordinary predicates and decomposable premises.
+* A fresh size-indexed replacement needs an unqualified local
+  signature. A field template needs an ordinary selector. Conditional
+  width restrictions on a lemma need unshadowed calls with
+  determining argument ascriptions. Indexed assertions, unsupported
+  instance bodies and target-restricted transforms have no general
+  rule here. Name restrictions on emitted code remain a lowering check.
+
+These are checks of supplied derivations. There is no completeness
+claim for every combination in the manual, equivalence with the
+upstream checker, recovery of every optimized term, or guarantee
+that a selection has a total model. Native prover scripts and
+cross-selection comparisons require their own evidence.
+
+### Recheck
+
+```sh
+lake build --wfail Silmaril.Logic.Lem.Reconstruction.Language.Audit \
+  Silmaril.Logic.Lem.Reconstruction.Language.Example.Realization \
+  Silmaril.Logic.Lem.Reconstruction.Language.Groups.Inversion \
+  Silmaril.Logic.Lem.Reconstruction.Language.Groups.PolymorphicTests \
+  Silmaril.Logic.Lem.Reconstruction.Language.DatatypesTests \
+  Silmaril.Logic.Lem.Reconstruction.Language.ScopeTests \
+  Silmaril.Logic.Lem.Reconstruction.Language.Sized.Tests
+```
