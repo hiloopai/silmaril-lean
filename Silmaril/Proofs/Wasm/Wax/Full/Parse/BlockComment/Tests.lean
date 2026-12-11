@@ -38,4 +38,12 @@ public theorem unclosed : parseBytes ";/*π/**/".toUTF8 =
     0 (Nat.zero_le _)).mp (by cbv)
   simpa [source] using err
 
+/-- Quotes inside a comment do not shield the nested opener. -/
+public theorem quotedOpener : parseString "/*\"/*\"*/" =
+    .error ⟨⟨8,8⟩, "Malformed comment."⟩ := by cbv
+
+/-- The star consumed by the nested opener cannot also start a close. -/
+public theorem overlap : parseBytes "/*/*/".toUTF8 =
+    .error ⟨⟨5,5⟩, "Malformed comment."⟩ := by cbv
+
 end Silmaril.Proofs.Wasm.Wax.Full.Parse.BlockComment.Tests
