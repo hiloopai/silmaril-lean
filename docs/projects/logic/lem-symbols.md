@@ -51,6 +51,19 @@ policy also compares the symbol for [full quantification][quantifier].
 This check does not evaluate a predicate or decide equality of values
 at arbitrary types.
 
+The [scalar comparator][scalar] matches unit, bit, byte, string and
+numeral literals, character codes, external operation tags and the
+failure symbol. `Scalar.symbolEq_iff` characterizes success exactly
+at each scheme. For example, conversion to `nat` and conversion to
+`Num.natural` both return Lean natural numbers. Their tags are distinct.
+A Lem numeral carries a `Scalar.numeral` payload and a separate
+[conversion selected by the class system][numeral]. The check cannot
+infer that two conversions agree from their payloads.
+
+The [library adapter][adapter] supplies this comparator only on its
+scalar summand. The carrier restriction and the arithmetic observations
+are unchanged. The adapter's Boolean summand remains opaque.
+
 ## Which identity matters?
 
 Union tags distinguish copies of a primitive. For example, Pattern and
@@ -70,6 +83,7 @@ allowed at the source site.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Elaboration.World.Tests +Silmaril.Logic.Lem.Elaboration.World.BasisTests
+lake build --wfail +Silmaril.Logic.Lem.Library.Scalar.SymbolTests
 ```
 
 The [world tests][tests] distinguish intrinsic, supplied and opaque
@@ -78,6 +92,9 @@ pattern body after a Standard import on both selections. They also
 distinguish empty from nonempty, the two copies of the empty test and
 different instantiations of the logical quantifier.
 
+[scalar]: ../../../Silmaril/Logic/Lem/Library/Scalar/Symbols.lean
+[numeral]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Numerals.lean
+[adapter]: ../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean
 [symbols]: ../../../Silmaril/Logic/Lem/Core/Library/Symbols.lean
 [world]: ../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean
 [verifier]: ../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean
