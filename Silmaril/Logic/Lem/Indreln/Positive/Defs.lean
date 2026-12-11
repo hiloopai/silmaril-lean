@@ -18,6 +18,14 @@ structure Clause (F : Fragment) (σ : Signature n m) where
   premise : Term F (under (predicateTypes σ) locals.types) .bool
   head : Atom F σ (under (predicateTypes σ) locals.types)
 
+/-- Use the existing compiler for finite premises, leaving the full
+predicate telescope open. Rule labels remain with the original block. -/
+def ofRule (r : Rule F σ) : Clause (Compile.language F) σ :=
+  let ps := predicateTypes σ
+  let v := inner ps r.locals.types
+  ⟨r.locals, Compile.premise (outer ps r.locals.types) v r.premise,
+    ⟨r.head.rel, fun j => Compile.expr v (r.head.args j)⟩⟩
+
 variable (M : Model F) (δ : TyEnv n) (rs : List (Clause F σ))
 
 def Clause.enabled (r : Clause F σ) (X : Relations T σ δ) (ρ : Env δ r.locals.types) : Prop :=

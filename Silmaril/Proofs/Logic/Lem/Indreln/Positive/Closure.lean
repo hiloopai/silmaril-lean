@@ -25,4 +25,16 @@ theorem monotone_of
   rintro X Y le i xs ⟨r, hr, ρ, h, e⟩
   exact ⟨r, hr, ρ, on r hr ρ le h, (same r hr ρ X Y le h).symm.trans e⟩
 
+theorem eq_model (h : ∀ δ, Monotone (consequences M δ rs)) (N : Model (declarations σ))
+    (agree : ∀ δ, relations (fun i => N _ (.rel i) δ) = denotes M δ rs (h δ)) :
+    N = model M rs h := by
+  funext s c
+  cases c with
+  | rel i =>
+    funext δ
+    apply applyPred_ext
+    intro xs
+    change xs ∈ relations (fun j => N _ (.rel j) δ) i ↔ xs ∈ relations (characteristic _) i
+    rw [relations_characteristic, agree]
+
 end Silmaril.Logic.Lem.Indreln.Positive.Proofs

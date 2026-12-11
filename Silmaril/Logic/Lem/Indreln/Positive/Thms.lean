@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Indreln.Positive.Defs
 import Silmaril.Proofs.Logic.Lem.Indreln.Positive.Closure
+import Silmaril.Proofs.Logic.Lem.Indreln.Positive.Finite
 
 /-! # Least predicates and simultaneous rule induction -/
 
@@ -54,5 +55,35 @@ theorem model_rel (h : ∀ δ, Monotone (consequences M δ rs)) (i : Fin m) (xs 
     applyPred (σ i).types (model M rs h _ (.rel i) δ) xs = true ↔ xs ∈ denotes M δ rs (h δ) i := by
   change xs ∈ relations (characteristic (denotes M δ rs (h δ))) i ↔ _
   rw [relations_characteristic]
+
+/-- Leastness among the closed families at every type assignment
+uniquely determines the curried interpretation of every member. -/
+theorem model_iff (h : ∀ δ, Monotone (consequences M δ rs)) (N : Model (declarations σ)) :
+    (∀ δ, IsLeast {X | Closed M δ rs X} (relations (fun i => N _ (.rel i) δ))) ↔ N = model M rs h :=
+  ⟨fun least => Proofs.eq_model M rs h N (fun δ => (least δ).unique (isLeast M δ rs (h δ))),
+    fun eq δ => by rw [eq]; simpa only [model, relations_characteristic] using isLeast M δ rs (h δ)⟩
+
+variable (B : Block F σ)
+
+/-- Agreement on every candidate, before taking fixed points. -/
+theorem consequences_ofRule :
+    consequences (Compile.model M) δ (B.rules.map ofRule) = Indreln.consequences M δ B.ruleSet :=
+  Proofs.consequences_ofRule M δ B
+
+theorem monotone_ofRule : Monotone (consequences (Compile.model M) δ (B.rules.map ofRule)) := by
+  rw [consequences_ofRule]
+  exact (OrderHom.curry (body M δ) B.ruleSet).monotone
+
+theorem denotes_ofRule :
+    denotes (Compile.model M) δ (B.rules.map ofRule) (monotone_ofRule M δ B) = B.denotes M δ := by
+  apply congrArg OrderHom.lfp
+  exact OrderHom.ext _ _ (consequences_ofRule M δ B)
+
+theorem model_ofRule :
+    model (Compile.model M) (B.rules.map ofRule) (fun δ => monotone_ofRule M δ B) =
+      (Compile.definitions B).model (Compile.model M) := by
+  funext s c
+  cases c with | rel i => funext δ; simp only [model, Definitions.model, Compile.definitions,
+    denotes_ofRule, Compile.value_eq]
 
 end Silmaril.Logic.Lem.Indreln.Positive
