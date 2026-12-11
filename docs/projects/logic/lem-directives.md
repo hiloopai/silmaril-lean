@@ -763,6 +763,15 @@ Transform. The full-text driver executes proof-producing Lean checks.
 The [small kernel tests](../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Tests.lean)
 also reject a same-typed wrong alias, a missing import and incomplete coverage.
 
+With [the checked tuple initializer](https://github.com/hiloopai/silmaril-lean/pull/11067)
+and [the shared comparison scopes](https://github.com/hiloopai/silmaril-lean/pull/11077),
+the full run at [`b231163ebc`](https://github.com/hiloopai/silmaril-lean/commit/b231163ebcd7874ad98355cb381aa7b3c96adeed)
+linked all 28 unchanged dependencies. The HOL4 selection produced
+3,869 import jobs and Isabelle/HOL produced 3,813. Both reached the
+original error on line 213. Both accepted the 61 jobs of the repaired
+root and checked the client equations described above. The replay used
+compiled Standard modules and the same mathematical supplies.
+
 ## Consequence
 
 `corridor defs` eliminates defined symbols from sentences and extends
