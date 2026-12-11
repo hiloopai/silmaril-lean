@@ -98,8 +98,9 @@ The index list and row traversal within each table are unchanged.
 For 4–29, every object must have nonempty SQL, a matching root above 1,
 and exact agreement on type, name and owner. Names must match
 `[A-Za-z_][A-Za-z0-9_]*` and exclude the case-insensitive `sqlite_`
-prefix. An index must follow its exactly named table, with at most
-one explicit index per table. Failure of this additional check returns
+prefix. Multiple explicit indexes may follow their exactly named table.
+The [pinned schema limit](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L148622)
+is 10,000,000 objects including root 1. Failure of this profile returns
 `.unsupported "schema hash profile"`. Earlier physical, declaration
 and catalog checks can stop first. The caller still owes a faithful
 interpretation of ordinary tables and supported indexes. The separate
@@ -132,6 +133,39 @@ both predicates on complete table data. The messages at a given limit
 can change with order. `issues_phases` gives the exact concatenation of
 all count discrepancies followed by all row groups, matching the
 [pragma phases](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147074).
+
+### Explicit index order
+
+During the same fresh load, SQLite's [parser](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L185658)
+gives explicit `CREATE INDEX` and `CREATE UNIQUE INDEX` the conflict
+policies `OE_None` and `OE_Abort`, respectively. The
+[index builder](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L131346)
+prepends each index to the owner's `pIndex` list. It moves REPLACE
+indexes to the end. That step cannot reorder these two explicit forms.
+Automatic constraint indexes have [different creation and coalescing rules](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L131177)
+and remain outside the interpretation. In particular the caller must
+decline table constraints that create implicit indexes. A NULL-SQL
+catalog row cannot become an interpreted object.
+
+The pragma follows the owner's links for [counts](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147120)
+and then for [each row in full mode](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147381).
+The separate index hash can grow without changing these links. Other
+tables and their indexes can interleave in catalog rowid order, provided
+each index follows its own table. Root numbers and alphabetical order
+do not determine this traversal.
+
+- `TableOrder.order_expanded` fixes table traversal from the table
+  pairs alone on success. `supported_index` gives exact index name,
+  owner spelling, assembly root and an earlier matching table.
+- `IndexOrder.select_links` equates the executable reverse-and-filter
+  sequence with a fold that prepends each matching index as it arrives.
+  `select_reverse`, `select_perm` and `select_binding` preserve every
+  matching index/assembly pair with multiplicity. `select_mapM` carries
+  a successful per-index projection back to catalog order up to
+  permutation. `index_binding` identifies its definition and tree claim.
+- `logical_indexes` preserves both predicates under a permutation of
+  complete index data on one table. Diagnostic order, including which
+  error is visible first, can change. Physical ownership is unchanged.
 
 ## Reports and limits
 
@@ -194,13 +228,24 @@ claims must still follow schema rowid order. Clean and NOT NULL controls
 cover 3, 4, 5 and 29 tables. A collision with `sqlite_master` at five
 tables distinguishes the historical name from `sqlite_schema`. The
 four-table indexed controls cover roots moved by SQLite VACUUM and two
-count errors followed by mode-specific row errors. For the 12 admitted
-images the suite checks 162 exact observations at zero, every positive
+count errors followed by mode-specific row errors. For the 19 admitted
+images the suite checks 255 exact observations at zero, every positive
 limit through one beyond the total, and unlimited. It also compares the
 default SQL rows with budget zero. Both 30-table images stop even at
 limit 1. Their SQLite rows are checked separately. Additional stops
-cover two indexes on one table, non-ASCII names, spelling disagreement,
-shared ownership, a view and exhausted page limits.
+cover an index preceding its owner, an automatic REPLACE index,
+non-ASCII names, spelling disagreement, shared ownership, a view
+and exhausted page limits.
+
+The stock-clean control has four canonical STRICT tables, a composite
+UNIQUE and an ordinary index on the same table, and five overflow
+pages. The test whitelist uses the existing STRICT column reader for
+these rows. Two further layouts create five indexes in competing
+orders. Each inconsistent copy gives four count errors, a shared
+NOT NULL failure and seven full-only row failures. Moving one index
+catalog row while retaining every name/root pair changes the first
+reported error. These controls also distinguish UNIQUE from REPLACE
+and check that index traversal restarts on each table row.
 
 ## A leading view can suppress a root diagnostic
 
