@@ -282,7 +282,7 @@ def checkBatchCore (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Dec
   else Elaboration.reject d.span "incorrect inductive publication"
 
 /-- A successful direct check is independent of the surrounding adapters.
-Generated groups also keep their original checks and diagnostics. -/
+Groups requesting search also keep their original checks and diagnostics. -/
 def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication)
     (go? : Option (Reader w s.visible) := none) : Elaboration.Check (Batch t w s d pub) :=
   let direct := checkBatchCore t w s d pub none
@@ -293,7 +293,7 @@ def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (
     | .ok g => .ok g
     | .error e =>
       match d.val with
-      | .relations _ rs _ => if generates rs then .error e else checkBatchCore t w s d pub (some go)
+      | .relations _ rs _ => if NoModes rs then checkBatchCore t w s d pub (some go) else .error e
       | _ => .error e
 
 theorem checkBatch_preserved {g : Batch t w s d pub} (checked : checkBatch t w s d pub = .ok g)
@@ -301,7 +301,7 @@ theorem checkBatch_preserved {g : Batch t w s d pub} (checked : checkBatch t w s
   change checkBatchCore t w s d pub none = .ok g at checked
   simp only [checkBatch, checked]
 
-theorem checkBatch_generated {ts} (hd : d.val = .relations ts rs rules) (hg : generates rs)
+theorem checkBatch_modes {ts} (hd : d.val = .relations ts rs rules) (hg : ¬ NoModes rs)
     (go : Reader w s.visible) : checkBatch t w s d pub (some go) = checkBatch t w s d pub := by
   simp only [checkBatch, hd, hg, ↓reduceIte]
   cases checkBatchCore t w s d pub none <;> rfl

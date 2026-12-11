@@ -33,7 +33,7 @@ def Header (ps : List String) (r : Surface.Relation) (t : Telescope ps.length) :
 def context (ps : List String) (σ : Signature ps.length rs.length) : Context w ps σ :=
   { visible := s.visible, blocked := if generates rs then E.relations else [], names := memberNames rs
     guardBlocked := if (witnessNames rs).isEmpty then [] else E.witnessed
-    plain := !generates rs }
+    noModes := rs.all (fun r => r.functions.isEmpty) }
 
 variable {n : Nat} {σ : Signature n rs.length}
 
