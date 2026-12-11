@@ -92,18 +92,20 @@ def Origin.batch (o : Origin w s b) (table : @Model w.types (Spine.decl o.ty)) :
     abstractModel := fun [_] ty _ δ => (ty.body.denote δ).point }
 
 /-- Keep the pre-install body for clients that recheck the selected operations. -/
-def Origin.fixedBody (o : Origin w s b) (q : Checked w o.body) :
-    letI := w.types
-    Elaboration.FixedBody w (q.program.table w.runtime q.carrier) o.ty :=
-  letI := w.types
-  ⟨.fresh, o.body, (Program.solves_iff q.validates _).mpr rfl⟩
+def Origin.fixedBody (o : Origin w s b) :
+    Elaboration.FixedBody w (Spine.decl o.ty) o.ty :=
+  ⟨.fresh, o.body⟩
 
 def Origin.primitives (o : Origin w s b) (q : Checked w o.body) : Elaboration.Primitives w :=
   letI := w.types
-  { o.batch (q.program.table w.runtime q.carrier) with fixedBody? := some ⟨_,o.fixedBody q⟩ }
+  { o.batch (q.program.table w.runtime q.carrier) with
+    fixedBody? := some ⟨_,o.fixedBody⟩
+    fixedLaw := by
+      rintro _ ⟨⟩
+      exact (Program.solves_iff q.validates _).mpr rfl }
 
 theorem Origin.retained (o : Origin w s b) (q : Checked w o.body) :
-    (o.primitives q).fixedBody? = some ⟨o.ty,o.fixedBody q⟩ := rfl
+    (o.primitives q).fixedBody? = some ⟨o.ty,o.fixedBody⟩ := rfl
 
 /-- The witness is metadata on the installation. The resulting world
 and implementation are exactly the original ones. -/
