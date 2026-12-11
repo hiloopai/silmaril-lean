@@ -235,6 +235,33 @@ integer result for `failwith`. Separate clients test the two original
 minus patterns and inspect the bound tail of a list or a registered
 `cons_string`. These clients do not implement the recursive parser.
 
+### Exact string patterns
+
+In [`pats.test7`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats.lem#L43-L48)
+the input `"123"` matches the second row. Standard reads literal
+patterns on the same nominal string carrier as literal expressions.
+The pinned [lexer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L283-L289)
+requires valid UTF-8 after unescaping. The
+[typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L922-L923)
+keeps both the decoded text and the original spelling.
+
+[`StringLiteral.extend`](../../../Silmaril/Logic/Lem/Pattern/StringLiteral/Defs.lean)
+converts the input using the imported scalar `toCharList` symbol.
+The existing list pattern tests one character per decoded byte
+and checks for an empty tail. No class equality, Unicode normalization
+or coverage evidence is added. Both `"é"` and `"\xC3\xA9"` match
+the same two bytes. The first matching row still wins.
+
+[`resolve_string`, `resolves_iff` and `matches_bytes_at`](../../../Silmaril/Logic/Lem/Pattern/StringLiteral/Thms.lean)
+identify the generated pattern, require the exact nominal carrier
+and prove equality of the whole byte list with no change to local
+bindings. The hypotheses are the scalar import and the resolver's
+data and pattern primitives. The [two-file regression](../../../Silmaril/Logic/Lem/Pattern/StringLiteral/Tests.lean)
+checks empty, shorter, longer, reordered and escaped inputs, a
+constructor payload and conflicting or uncovered rows. The laws
+describe the Core tests. They make no claim about backend
+printer output.
+
 ### Inferring a type from all arms
 
 With no `val` or source type annotations, the common linker can ask
