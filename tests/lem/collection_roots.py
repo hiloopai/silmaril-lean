@@ -182,10 +182,7 @@ def main():
 
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Split.Closed",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.SetModule.Thms",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         if "kernel" in args.check:
             run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Batch")

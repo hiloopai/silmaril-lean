@@ -1515,6 +1515,41 @@ transfer any such certificate into the respective internal institution
 with the linked model fixed. HOL4 requires a family name supply.
 Neither theorem asserts agreement with a printed external implementation.
 
+### Check an entire Set module
+
+[SetModule.read?][module-read] selects the rules above, using names
+only to guide the search. For a Standard link `d`, use the
+[reduced kernel example][module-tests] for `Set`. The reader takes
+a component for the primitive basis, `Schemas.Imports` for the
+collection jobs, `CrossTarget.Scheduled.SpecPolicy` for numeric
+specifications and the final carrier table. The ordinary
+`toOrderedList` claims in `Set_extra` also need the checked
+ordering constructors and conversion. The [intact replay][root-replay]
+obtains these from the Standard Isabelle link or the supplemented
+HOL4 link. The default search uses numeral hints 0 through 24, fuel
+16 for patterns and three image steps for unbounded iteration.
+
+[SetModule.verify][module-verify] takes a development, a reader and
+an exact module path such as `["Set"]`. It rejects an empty selection.
+It walks every linked goal at that path and compares its whole
+typed sentence to the one proved by the named lookup, even if a key
+repeats. A refutation, a failed match or a missing result stops the
+check at the source span. Other modules, including nested modules,
+are outside the selection.
+
+`Verified.atSource` recovers the corresponding obligation and its
+truth in the declaration world for any selected original claim.
+`Verified.hol4` and `Verified.isabelle` give entailment for each
+occurrence with the linked interpretation fixed. `Verified.certificate`
+recovers an individual named proof. Dependencies can contain other
+obligations, so checking these two paths does not establish that
+every claim in the import closure holds.
+
+[module-read]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/SetModule/Defs.lean
+[module-verify]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/SetModule/Thms.lean
+[module-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/SetModule/Tests.lean
+[root-replay]: ../../../tests/lem/library/CollectionRoots.lean
+
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
@@ -1552,10 +1587,10 @@ reference parser and selected declaration indices.
 ```sh
 python3 -B tests/lem/collection_sites.py
 python3 -B tests/lem/collection_roots.py --jobs 2
-python3 -B tests/lem/collection_roots.py --check comprehension iteration split
+python3 -B tests/lem/collection_roots.py --check Set Set_extra_arb Set_extra_isa split comprehension iteration
 LEAN_NUM_THREADS=4 python3 -B tests/lem/collection_roots.py --check kernel
 s=Silmaril.Logic.Lem.Library.Collections.Client.Schemas
-make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Comprehension.Tests +$s.Finite.Iteration.Tests +$s.Finite.Split.Tests"
+make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Comprehension.Tests +$s.Finite.Iteration.Tests +$s.Finite.Split.Tests +$s.SetModule.Tests"
 ```
 
 Use `--check Set_extra` to run both selections without the arbitrary
