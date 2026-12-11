@@ -133,10 +133,9 @@ lists of length at most one.
 
 The compiler also generates equations comparing the ordinary
 clauses with their printed implementations. A recursive call inside
-an equation may already use the target function. Most inline
-printers in the selected files have an equation. The compiler
-does not emit one for every site. The [proof methods][methods]
-check the entire ordered inventory.
+an equation may already use the target function. The [proof methods][methods]
+check the following ordered inventory of **emitted equations**,
+including source inlines.
 
 | File | HOL4 | Isabelle |
 |---|---|---|
@@ -159,14 +158,37 @@ left and right insertion folds agree under totality, antisymmetry
 and transitivity. The three negations use natural numbers with
 successor, the empty relation and the universal relation respectively.
 
-The remaining selected function printers have direct native laws.
-Both kernels prove that the generated permutation test with structural
-equality is equivalent to native permutation. Isabelle proves that
-`lookupBy (=)` is `map_of` and `sort_by` is `insert_sort_by`.
-HOL4 proves equality of `QSORT` and the generated `INSERT_SORT`
-under totality, transitivity and antisymmetry, by permutation and
-uniqueness of sorted output. Together the emitted and direct
-equations cover 34 HOL4 and 39 Isabelle sites.
+Counts of emitted equations and selected printer sites differ. The
+[native replay][native] compares the names in the two inventories.
+HOL4 emits extra equations for the splitAt and partition inlines.
+Isabelle does the same for null, snoc and reverseAppend.
+
+| Selected function printers | HOL4 | Isabelle |
+|---|---:|---:|
+| With an emitted equation | 30 | 33 |
+| With a direct native law | 3 | 5 |
+| Primitive cons | 1 | 1 |
+| Total | 34 | 39 |
+
+The primitive cons has no source binding. Its selected tokens are
+the native list constructors. The direct laws use the generated
+functions and the target library definitions.
+
+- Both kernels prove that `listEqualBy p` agrees with list equality
+  on all inputs exactly when `p` is equality. Isabelle proves the
+  same characterization for `deleteBy p` and `remove1`. Singleton
+  lists witness necessity. The [Lean comparison][linkedEq] also
+  characterizes the equality method of the linked two-list recursion.
+- Both kernels prove that the generated permutation test with
+  structural equality is equivalent to native permutation. Isabelle
+  proves that `lookupBy (=)` is `map_of` with the arguments exchanged.
+- Isabelle proves that `sort_by` is `insert_sort_by`. Agreement
+  with the source left fold uses the order laws above. HOL4 proves
+  equality of `QSORT` and the generated `INSERT_SORT` under
+  totality, transitivity and antisymmetry, by permutation and
+  uniqueness of sorted output.
+
+[linkedEq]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Compare/Thms.lean
 
 These proofs concern the native theories. A compiler-generated
 equation which already uses a printer on both sides can reduce to
