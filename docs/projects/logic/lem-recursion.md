@@ -1726,6 +1726,23 @@ PYTHONPATH=tests/lem python3 -B -m recursion.out10
 
 ### Class-constrained binary folds
 
+[`Nominal.Binary.Written.bundle part cls`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Written/Read.lean)
+reads this job in a larger policy. The callback needs the binary and
+class components at the same type model. It checks the original
+constructor layout, preceding inventory, newly recorded class scheme
+and the exact saved body mapped along the actual extension.
+The two lexical operations are separate children in the class
+reconstruction profile. The match decomposes the input and applies
+the candidate function to the two child trees in order.
+`equation_iff` identifies that reading with both constructor equations.
+`Reading.runtime` proves existence and uniqueness at every type
+instance and dictionary. `Reading.valid` proves the saved equation for
+any primitive-input policy. Uniqueness of the source solution at a
+varying interpretation additionally needs standard data and lists
+and the imported fold at the chosen nominal realization. The methods
+can vary freely. `Classes2.written` checks an actual installation at
+both selections. The intact replay requires the same callback.
+
 The opt-in [`Nominal.Binary` adapter](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Adapter.lean)
 links the original [`classes2.lem`][bintree]. Use `Binary.adapter p`
 with a Standard plan or `Binary.extend p std base` with an existing
