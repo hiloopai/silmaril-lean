@@ -16,7 +16,7 @@ inductive Typed (known : Elaboration.Key → Core.Scheme → Prop) (keys : Schem
     (ls : List String) → (Γ : Ctx ps.length ls.length) → Locals Γ →
     Surface.ExprNode → {a : Ty ps.length} → TupleShape.Key a → Prop where
   | form {ls Γ δ e a n k} {qs : Fin n → Expression.Site ps}
-      (op : X ⟨ls, Γ, e, a⟩ qs) (ks : ∀ i, Keys (qs i)) : R op (δ,k) ks →
+      (op : X ⟨ls, Γ, e, a⟩ qs) (ks : ∀ i, Keys (qs i)) : R op (δ, k) ks →
       (∀ i, Typed known keys ns ps R (qs i).locals (qs i).ctx (ks i).1 (qs i).node (ks i).2) →
       Typed known keys ns ps R ls Γ δ e k
   | var {ls Γ δ p i k} : p.rest = [] → ls.finIdxOf? p.root.val = some i → δ.get i = some k →
@@ -38,7 +38,7 @@ inductive Typed (known : Elaboration.Key → Core.Scheme → Prop) (keys : Schem
       Typed known keys ns ps R ls Γ δ (operatorApp l op r) k →
       Typed known keys ns ps R ls Γ δ (.binop l op r) k
   | cons {ls Γ δ h t a} {k : TupleShape.Key a} :
-      Typed known keys ns ps R ls Γ δ (operatorApp h ⟨h.span,"::"⟩ t) k →
+      Typed known keys ns ps R ls Γ δ (operatorApp h ⟨h.span, "::"⟩ t) k →
       Typed known keys ns ps R ls Γ δ (.cons h t) k
   | lam {ls Γ δ p rest x e a b} {d : TupleShape.Key a} {k : TupleShape.Key b} :
       distinct (p :: rest) → DomainIn ns ps p x a → Binder ns ps p d.val →

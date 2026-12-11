@@ -21,11 +21,11 @@ abbrev Schemes := (k : Elaboration.Key) → (s : Core.Scheme) → Option (Elabor
 variable {n : Nat} {a b : Ty n}
 
 def arrow (x : TupleShape.Key a) (y : TupleShape.Key b) : TupleShape.Key (.arr a b) :=
-  ⟨.arr x.val y.val, Bool.and_eq_true_iff.mpr ⟨x.property.1,y.property.1⟩,
+  ⟨.arr x.val y.val, Bool.and_eq_true_iff.mpr ⟨x.property.1, y.property.1⟩,
     by simp only [TupleShape.lower, x.property.2, y.property.2]⟩
 
 def pair (x : TupleShape.Key a) (y : TupleShape.Key b) : TupleShape.Key (.prod a b) :=
-  ⟨.prod x.val y.val, Bool.and_eq_true_iff.mpr ⟨x.property.1,y.property.1⟩,
+  ⟨.prod x.val y.val, Bool.and_eq_true_iff.mpr ⟨x.property.1, y.property.1⟩,
     by simp only [TupleShape.lower, x.property.2, y.property.2]⟩
 
 def list (x : TupleShape.Key a) : TupleShape.Key (.list a) :=
@@ -50,7 +50,8 @@ variable {ps : List String} {X Y : Forms ps}
 /-- Full annotations constrain the binder in the incoming namespace.
 A whole wildcard is treated as omitted by `simple`. -/
 def Binder (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : Ty ps.length) : Prop :=
-  ∀ name t, simple p = some (name,some t) → TypeOf ns ps t.val x
+  ∀ name t, simple p = some (name, some t) →
+    TypeOf ns ps t.val x ∨ PartialDomain.Fits ns t (TupleShape.lower x)
 
 abbrev Keys (q : Site ps) := Locals q.ctx × TupleShape.Key q.type
 
@@ -73,7 +74,7 @@ result carrier does not waive any subexpression checks. -/
 def Tracks (keys : Schemes) (R : Rule X)
     {ls : List String} {Γ : Ctx ps.length ls.length} {e : Surface.ExprNode} {a : Ty ps.length} :
     Tree get ns ps X ls Γ e a → Locals Γ → TupleShape.Key a → Prop
-  | .form op ts, δ, k => ∃ ks, R op (δ,k) ks ∧ ∀ i, Tracks keys R (ts i) (ks i).1 (ks i).2
+  | .form op ts, δ, k => ∃ ks, R op (δ, k) ks ∧ ∀ i, Tracks keys R (ts i) (ks i).1 (ks i).2
   | .var (i := i) .., δ, k => δ.get i = some k
   | .global (k := name) r .., _, k => Instance keys name r.scheme r.args k
   | .bool, _, k => k = boolean
