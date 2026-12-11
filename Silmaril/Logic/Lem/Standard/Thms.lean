@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
@@ -198,6 +199,21 @@ theorem Linked.qualifiedNumeric (d : Linked t ss) {s l ts b p x rhs ns ty}
     (spec : s.familySpecs.lookup x.val = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
     ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame :=
   Proofs.qualifiedNumeric d job family shape spec needs
+
+/-- An installed Lem type representation with no printer obligation
+has two well-formed operands with equal pointed denotations in the final model. -/
+theorem Linked.typeReplacement (d : Linked t ss) {s l dst path xs rhs pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.typeRep dst path xs rhs)⟩ pub ∈ d.development.files.jobs)
+    (source : (rhs.val matches .backend ..) = false) (checked : pub.metadata = []) :
+    ∃ k, pub = Directives.Linker.annotateKey k ∧
+      Directives.Linker.Carriers.Site t d.development.world.types s (.directive (.typeRep dst path xs rhs)) k :=
+  Proofs.typeReplacement d job source checked
+
+open Directives.Linker.Carriers in
+/-- Use with `Expansion.eval`, `holds` or the prover equation laws. -/
+theorem Linked.substitutions_agree (d : Linked t ss) :
+    Expansion.Agrees (Expansion.table d.substitutions) d.development.world.types :=
+  Expansion.linked ⟨d.prepared.groups, d.substitutions⟩ d.development
 
 /-- A foreign term site retains a checked library subject. For list sites
 apply `Library.Lists.Records.repAt` with the extension to the final world. -/

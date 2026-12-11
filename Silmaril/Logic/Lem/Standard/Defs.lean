@@ -271,6 +271,18 @@ abbrev OrdinaryInline (s : Scope) (node : Surface.DeclNode) (pub : Publication) 
 
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
+/-- Only expose substitutions whose source site has actually linked.
+Preparing a larger batch, or choosing the same abstract carriers on a
+target with no replacement, does not authorize expanding its types. -/
+def Linked.substitutions (d : Linked t ss) :
+    List (Directives.Linker.Carriers.Binding d.prepared.types d.prepared.groups.ledger.heads) :=
+  if t == .hol then d.prepared.abstracts.filter fun b => d.development.files.jobs.any fun
+    | .install s ⟨_, .directive (.typeRep .hol id _ rhs)⟩ p =>
+      !(rhs.val matches .backend ..) && p.metadata.isEmpty &&
+        p.subjects == [b.head.modulePath ++ [b.head.name]] && s.visible.typeAt (components id) == some b.head
+    | _ => false
+  else []
+
 theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules :=
   p.numericPart.rules
 

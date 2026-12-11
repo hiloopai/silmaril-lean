@@ -40,6 +40,8 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
   | .types ds => (∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c) →
     (s.path = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile a.size) x = none) →
     Datatype.Adapter.Declaration a.groups w s d p v
+  | .directive (.typeRep _ _ _ rhs) => (rhs.val matches .backend ..) = false → p.metadata = [] →
+    ∃ k, p = Directives.Linker.annotateKey k ∧ Directives.Linker.Carriers.Site t w.types s d.val k
   | .directive (.termRep _ _ _ _ rhs) => match cs with
     | none => (p.metadata ≠ [] ∧ a.Printer w s d p) ∨
         (p.metadata = [] ∧ rhs = .undefined ∧ Unavailable.Effect t s d.val p)
@@ -137,7 +139,9 @@ private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
   cases h <;> try trivial
   case spec => exact fun ne => (ne rfl).elim
   case admin h => cases h <;> trivial
-  case typeRep eq => cases eq; trivial
+  case typeRep eq =>
+    cases eq with
+    | mk on addr ps uniq lhs rhs => exact fun _ _ => ⟨_, rfl, .mk on addr ps uniq lhs rhs fun _ => rfl⟩
   case template eq =>
     cases eq
     case infixName | replacement =>
@@ -178,6 +182,8 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
       intro _ ordinary
       rw [ordinary path] at found
       cases found
+    · obtain ⟨_, _, _, _, rfl, _⟩ := site
+      exact fun _ bad => (List.cons_ne_nil _ _ bad).elim
     · obtain ⟨_, _, _, _, _, _, rfl, _⟩ := site
       exact .inl (List.cons_ne_nil _ _)
 
@@ -198,8 +204,9 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         exact .inr orig
     | opaqueType _ name => exact (List.not_mem_nil name).elim
     | imports => trivial
-  · obtain ⟨_, site, _, _⟩ := rep
-    cases d; cases site; trivial
+  · obtain ⟨k, site, pub, _⟩ := rep
+    have orig := site
+    cases d; cases site; exact fun _ _ => ⟨k, pub, orig⟩
   · have orig := wait
     cases d; cases wait; exact fun _ => orig
   · have orig := absent.1
@@ -218,7 +225,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
     | termPrinter => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inl orig)))))⟩
-    | typePrinter | warning => trivial
+    | typePrinter => exact fun _ bad => (List.cons_ne_nil _ _ bad).elim
+    | warning => trivial
   · have orig := basic
     cases d; cases basic.2 with
     | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inl orig.2)))⟩
@@ -241,7 +249,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · exact machine word
   · have orig := coll
     cases coll with
-    | imports | mapType => trivial
+    | mapType => intro bad; cases bad
+    | imports => trivial
     | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inl orig))))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
@@ -256,7 +265,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · exact lib l
   · have rep := ls.2.1
     cases d; cases ls.2.1 with
-    | imports | stringType | patterns => trivial
+    | stringType => intro bad; cases bad
+    | imports | patterns => trivial
     | missing => exact fun ne => (ne rfl).elim
     | rep => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inl rep)⟩
   · exact recurs r
@@ -273,7 +283,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig : Indreln.Source.Adapter.Justified t w s d p v := rel
     obtain ⟨_, src, _⟩ := rel
     simpa [owner, src.original] using orig
-  · cases d; cases ord.1; trivial
+  · cases d; cases ord.1; intro bad; cases bad
   · cases dir <;> refine dirs ‹Directives.Linker.Plans ..› ?_ <;> intro _ _ _ _ bad <;> cases bad
   · exact tok.elim
   · exact comb.elim
@@ -475,6 +485,15 @@ public theorem qualifiedNumeric {ss} (d : Linked t ss) {s l ts b p x rhs ns ty}
   obtain ⟨_, _, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
   obtain ⟨_, _, h⟩ := Numeric.Adapter.Constrained.binding_of_classes (rule family) shape spec needs
   exact ⟨_, _, h.later tail⟩
+
+public theorem typeReplacement {ss} (d : Linked t ss) {s l dst path xs rhs pub}
+    (job : Job.install s ⟨l, .directive (.typeRep dst path xs rhs)⟩ pub ∈ d.development.files.jobs)
+    (source : (rhs.val matches .backend ..) = false) (checked : pub.metadata = []) :
+    ∃ k, pub = Directives.Linker.annotateKey k ∧
+      Directives.Linker.Carriers.Site t d.development.world.types s (.directive (.typeRep dst path xs rhs)) k := by
+  obtain ⟨_, _, first, tail, _, rule, _⟩ := installed d (d.development.installed job)
+  obtain ⟨k, pub, site⟩ := rule source checked
+  exact ⟨k, pub, (first.comp tail).types_eq.symm ▸ site⟩
 
 public theorem printer {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.foreignSites) :

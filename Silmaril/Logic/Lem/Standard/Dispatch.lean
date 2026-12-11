@@ -194,7 +194,17 @@ def Prepared.allowsType (p : Prepared t) (s : Scope) (ds : List Surface.TypeDef)
 typed replacements, including when a later site uses an ASCII alias. -/
 def protectSites {r D} (hooks : Hooks (some r) D) : Hooks (some r) D :=
   { hooks with plan := fun target s d =>
-      if let .directive (.termRep _ .function id ..) := d.val then
+      if let .directive (.typeRep _ id ..) := d.val then
+        if let some c := s.visible.typeAt (components id) then
+          let k := c.modulePath ++ [c.name]
+          let previous := (Directives.Linker.sources s.visible id k).any fun n =>
+            (n matches .directive (.typeRep ..)) && active target n
+          if active target d.val && (Abstract.replacement? k).isSome &&
+              (target != .hol || s.path != c.modulePath || previous) then
+            some (reject d.span "unexpected or repeated abstract type representation")
+          else hooks.plan target s d
+        else hooks.plan target s d
+      else if let .directive (.termRep _ .function id ..) := d.val then
         if let .ok k := s.visible.resolve d.span (components id) then
           let previous := k.val.dropLast ++ ["target_rep " ++ k.val.getLastD ""]
           if active target d.val &&

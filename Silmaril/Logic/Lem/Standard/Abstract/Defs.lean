@@ -82,20 +82,23 @@ def Plan.indexed (p : Plan I hs) (g : Indexed.Family) : Option (Plan I hs) := do
       coversIndexed := List.forall_mem_cons.mpr ⟨fun _ h => h, r.plan.coversIndexed⟩ } }
   else none
 
-/-- Interleave the two newest-first logs by the size of the preceding
-ledger. A new head strictly increases it. Each step checks inclusion. -/
-def Plan.allocate (p : Plan I hs) (groups : List Datatype.Adapter.Family)
-    (indexed : List Indexed.Family) : Option (Plan I hs) :=
-  let steps := groups.reverse.map Sum.inl ++ indexed.reverse.map Sum.inr
-  let count := Sum.elim (fun (f : Datatype.Adapter.Family) => f.before.heads.length)
-    (fun (f : Indexed.Family) => f.before.heads.length)
-  (steps.mergeSort (fun x y => count x ≤ count y)).foldlM (fun q => Sum.elim q.regular q.indexed) p
+/-- Interleave the two logs, oldest first, by the size of the preceding
+ledger. An indexed group introduces heads after any same-size aliases.
+Every step checks that it retains the preceding heads. -/
+def Plan.allocate (p : Plan I hs) (groups : List Datatype.Adapter.Family) :
+    List Indexed.Family → Option (Plan I hs)
+  | [] => groups.foldlM Plan.regular p
+  | g :: rest => do
+    let (earlier, later) := groups.span (fun f => f.before.heads.length ≤ g.before.heads.length)
+    let q ← earlier.foldlM Plan.regular p
+    let r ← q.indexed g
+    r.allocate later rest
 
 def allocate? (q : Datatype.Adapter.Protected I hs) : Option (Plan I hs) := do
   unless q.plan.families.any (fun g => (replacement? g.first).isSome) do none
   let p : Plan I hs := ⟨⟨.empty I {q.plan.ledger with heads := hs} q.plan.builtins,
     fun _ h => h, fun _ _ => rfl⟩, []⟩
-  let r ← p.allocate q.plan.families q.plan.indexed
+  let r ← p.allocate q.plan.families.reverse q.plan.indexed.reverse
   if sub : r.plan.ledger.heads ⊆ q.plan.ledger.heads then
     return r.extend r.plan.types q.plan.ledger.heads sub (fun _ _ => rfl)
   else none
