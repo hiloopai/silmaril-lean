@@ -826,6 +826,10 @@ selected results with generated OCaml, then reports diagnostics for
 the full file. The second checks the unchanged prefix through line 1470,
 including the intervening list functions. Both use all 17 transitive
 library imports. Neither prefix includes the following inductive relations.
+The pinned Lem type checker accepts both clients. The OCaml compiler
+rejects the longer prefix because the generated code binds `shiftt`
+repeatedly. The [relation regression](../../../tests/lem/indreln/chain.py)
+checks the same diagnostic for the complete file.
 
 ### Complete recursive operands and primitive assignments
 

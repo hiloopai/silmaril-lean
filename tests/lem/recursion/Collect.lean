@@ -48,7 +48,7 @@ private def checkInputs {r D fs P} (dev : DevelopmentWith r D fs) (own : Mutual.
         left := left.erase k
   unless left.isEmpty do reject default ("unjustified nominal inputs " ++ reprStr left)
 
-private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
+private def run (large split full : Bool) (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
   (linkFilesWith _ _ (Predicate.extend p rfl (Collect.extend p rfl (Mutual.Written.adapter p))).hooks fs).bind fun dev => do
     let base := (Mutual.Written.rules p.groups t).union p.rules rfl
@@ -71,7 +71,7 @@ private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.Fil
     if large || split then
       have owner : Mutual.Written.Owns p.groups ((Predicate.rules p.groups t).union r rfl) :=
         Mutual.Written.Owns.predicate.union (Mutual.Written.Owns.collect.union (.adapter p) rfl) rfl
-      checkInputs dev owner (if split then sites ++ equations else sites)
+      checkInputs dev owner (if split || full then sites ++ equations else sites)
       let mut seen := []
       let mut count := 0
       let mut operands := 0
@@ -126,7 +126,7 @@ public def main (args : List String) : IO Unit := do
   unless files.length == 18 do throw (IO.userError "unexpected Pervasives import closure")
   let probe ← IO.ofExcept (Surface.parseFileNamed "client.lem" (← IO.FS.readFile clientPath))
   for t in [Surface.Target.hol, .isabelle] do
-    let result := run large split t (probe :: files)
+    let result := run large split full t (probe :: files)
     if full then
       match result with
       | .ok true => IO.println s!"{repr t}: complete file and client passed."
