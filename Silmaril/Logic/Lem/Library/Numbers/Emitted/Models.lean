@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Casts
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Laws
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.Isabelle
 public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Defs
 

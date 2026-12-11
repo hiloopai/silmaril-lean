@@ -242,11 +242,12 @@ def model : @Model Native.D F
   | _, .inl (.op h), δ => atEnv h.run δ
   | _, .inr (.op e), δ => e.run δ
 
+def opRef (e : Entry) : Ref F 0 := (Ground.ref (@Op.ty Native.D) e).map Hom.right
+
 def table (isa : Bool) : ImportsTable F where
   name r := match r.sym with
     | .inl x => (Ground.op x).key isa
     | .inr x => (Ground.op x).key
-  instances := (heads isa).map headRef ++
-    (operations isa).map fun e => ((Ground.ref (@Op.ty Native.D) e).map Hom.right : Ref F 0)
+  instances := (heads isa).map headRef ++ (operations isa).map opRef
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Arithmetic

@@ -666,7 +666,7 @@ It ports the generated calls to `Lib.with_flag` to `HOLFlags.with_bflags`.
 [Assertions.sml](../../../tests/lem/library/numbers/Assertions.sml)
 replaces the auxiliary test runner and loads [Lem's support theory][lemhol].
 The tests prove `w2int w = w2i w` for every word width and identify
-both generated integer-to-word functions with `i2w`. They discharge the
+all four generated `FromInteger` and `FromInt` functions with `i2w`. They discharge the
 termination hypotheses of both signed power equations by the measure
 `Num (ABS e)`. Each saved assertion must have the expected closed
 conclusion, no hypotheses and no oracle tag other than `DISK_THM`.
@@ -931,10 +931,20 @@ Without it the checks still use this signature.
   denotation with the table entry transported through the
   bijections, including function arguments and results. This
   leaves 49 external instances. Equality follows by injectivity.
-- [`widen_iff` and `narrow_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Casts.lean)
+- [`widen_iff` and `narrow_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Laws.lean)
   reduce the two `sw2sw` laws to HOL4's output-bit condition.
   Copy the source bit at the same index when present. Above
   the source width, copy its sign bit.
+- The same header characterizes the laws for all eight ordinary
+  HOL4 functions at the two widths. `PowerLaw` raises the
+  unsigned reading to an unbounded natural exponent before
+  reduction. `AbsLaw` reduces the magnitude of the signed
+  reading. `MagnitudeLaw` converts the magnitude of the integer
+  input and restores its sign in the word. The corresponding
+  [HOL4 computations](../../../tests/lem/library/numbers/Powers.sml)
+  prove equations in terms of `w2n`, `w2i`, `n2w` and `i2w`.
+  The Lean equivalences use the specified bit and scalar
+  representations. They do not import the HOL4 proofs.
 - `Cartesian.models` proves joint consistency for **all** resolved
   reads. Distinct source shapes remain distinct at the HOL4 types.
   The reader's unique resolution therefore fixes the value at a

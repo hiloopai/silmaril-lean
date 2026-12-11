@@ -32,6 +32,22 @@ example (rows : List Certified) (m : Meaning standard)
   intro c _ r h vis
   exact (separate _ _ (c.read.imports r h).visible vis).elim
 
+-- Check that these are exactly the eight ordinary functions selected
+-- by the kernel reader, and the two substituted casts.
+private def found (x : Input) : Prop :=
+  (Arithmetic.table false).find ((Arithmetic.table false).name x.1) x.1.type = some x.1
+
+example : found power32 := by lem_rfl
+example : found power64 := by lem_rfl
+example : found abs32 := by lem_rfl
+example : found abs64 := by lem_rfl
+example : found (from32 true) := by lem_rfl
+example : found (from32 false) := by lem_rfl
+example : found (from64 true) := by lem_rfl
+example : found (from64 false) := by lem_rfl
+example : found widen := by lem_rfl
+example : found narrow := by lem_rfl
+
 -- Require the original signed cast and the ordered pair of index types.
 example : principal? ⟨"words","sw2sw"⟩ =
     some ["min","fun","2","fcp","cart","2","min","bool","0","param","0",
@@ -91,6 +107,7 @@ example {r s} (hr : r ∈ signedUses) (hs : s ∈ signedUses) (hne : r.type ≠ 
 
 run_elab do
   for n in [``resolve?, ``Code.value, ``Resolved.iff, ``Resolved.source_iff, ``models,
+      ``abs32_iff, ``abs64_iff, ``power32_iff, ``power64_iff, ``from32_iff, ``from64_iff,
       ``widen_iff, ``narrow_iff, ``shared_sources, ``joint, ``extend_iff, ``extend_joint_iff, ``Slots.slot_iff, ``Slots.iff,
       ``Slots.source_iff, ``Slots.shared_sources, ``Slots.joint] do
     for ax in ← Lean.collectAxioms n do
