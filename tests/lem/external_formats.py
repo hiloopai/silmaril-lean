@@ -2,6 +2,7 @@
 """Compare format and sort probes with pinned Lem, then audit the original library."""
 
 import argparse
+from collections import Counter
 from pathlib import Path
 import subprocess
 import tempfile
@@ -55,10 +56,38 @@ def probes(work, src, lean, env):
     print(f"{len(paths)} selection probes and three emitted fragments passed.")
 
 
-def replay(work, src, lean, env):
+def check_inventory(rows, output):
+    # The driver compares entire located declarations in each file
+    # against the parsed selection. Guard the size of the demand too.
+    seen = Counter()
+    missing = Counter()
+    for row in rows:
+        target, path, line, kind, covered = row.split("\t")
+        if kind == "type" and path == "library/machine_word.lem":
+            kind = "word"
+        if kind in ("admin", "word"):
+            if covered != "true":
+                raise SystemExit(f"no {kind} evidence at {path}:{line} for {target}")
+            seen[target, kind] += 1
+        elif covered == "false":
+            missing[target, kind] += 1
+    if seen != {("hol", "admin"): 147, ("isabelle", "admin"): 102,
+                ("hol", "word"): 314, ("isabelle", "word"): 314}:
+        raise SystemExit(f"different selected library headers {seen}")
+    if output:
+        output.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    print(f"{sum(seen.values())} selected administrative and word type directives checked.")
+    for target in ("hol", "isabelle"):
+        gaps = ", ".join(f"{n} {k}" for (t, k), n in sorted(missing.items()) if t == target)
+        print(f"{target} directives outside the combined reader: {gaps or 'none'}.")
+
+
+def replay(work, src, lean, env, inventory):
     batches, _, emitted = closures(work, src)
     names = [b[0] for b in batches if b[0] in emitted]
     rows = run(*lean, src, *names, env=env, text=True).splitlines()
+    check_inventory([row.split("\t", 1)[1] for row in rows if row.startswith("inventory\t")], inventory)
+    rows = [row for row in rows if not row.startswith("inventory\t")]
     # Installation order in the unmodified union. Bool value jobs use
     # a separate library policy. Function includes inline and ASCII jobs.
     lines = {
@@ -95,15 +124,17 @@ def replay(work, src, lean, env):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path)
+    parser.add_argument("--inventory", type=Path, help="save selected non-field directives and reader results as TSV")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, args.repository.resolve() if args.repository else URL)
         run("make", "bin/lem", cwd=src)
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.External.Tests",
-            "+Silmaril.Logic.Lem.Directives.Linker.Whole.Tests")
+            "+Silmaril.Logic.Lem.Directives.Linker.Whole.Tests",
+            "+Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests")
         env = driver_environment(work, coverage=True)
         lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
                 *compiled_standard(work), "--run", HERE / "directives/External.lean"]
         probes(work, src, lean, env)
-        replay(work, src, lean, env)
+        replay(work, src, lean, env, args.inventory)

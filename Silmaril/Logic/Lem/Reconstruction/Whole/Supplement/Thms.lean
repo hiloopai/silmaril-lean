@@ -19,32 +19,61 @@ theorem Supplement.mapped (level : String → Nat) :
     PreservesHeaders r ((Indreln.Source.Mapped.policy r.target level).union r rfl) :=
   Supplement.Proofs.mapped level
 
-theorem Supplement.numeric (back : PreservesHeaders p.rules r) {w s d pub} (hr : w.rules = some r)
+theorem Supplement.PreservesHeaders.allocations {base : Rules} (back : PreservesHeaders base r) :
+    PreservesAllocations base r :=
+  fun w s d pub v h => back w s d pub v (Supplement.Proofs.alloc_header h)
+
+theorem Supplement.unfoldr (r : Rules) :
+    PreservesAllocations r ((Library.Lists.Unfoldr.rules r.target).union r rfl) :=
+  Supplement.Proofs.unfoldr r
+
+theorem Supplement.ordered (p : Standard.Prepared .hol) (arb : Library.Collections.Ordered.Arbitrary) :
+    PreservesAllocations p.rules (Library.Collections.Ordered.policy p arb) :=
+  Supplement.Proofs.ordered p arb
+
+theorem Supplement.PreservesAllocations.numeric (back : PreservesAllocations p.rules r) {w s d pub} (hr : w.rules = some r)
     (i : CheckedInstallation w s d pub) (h : Numeric.Source.Whole.site d pub) :
     Numeric.Source.Whole.Ready t p.types i.extension s d pub :=
   Supplement.Proofs.numeric p back hr i h
 
-theorem Supplement.datatype (back : PreservesHeaders p.rules r) {w s l ds pub} (hr : w.rules = some r)
+theorem Supplement.PreservesAllocations.datatype (back : PreservesAllocations p.rules r) {w s l ds pub} (hr : w.rules = some r)
     (i : CheckedInstallation w s ⟨l, .types ds⟩ pub) (path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"]) :
     ∃ x : Installation (Datatypes.contract p.groups) i.extension s ⟨l, .types ds⟩ pub, Datatypes.law p.groups x :=
   Supplement.Proofs.datatype p back hr i path
 
+theorem Supplement.numeric (back : PreservesHeaders p.rules r) {w s d pub} (hr : w.rules = some r)
+    (i : CheckedInstallation w s d pub) (h : Numeric.Source.Whole.site d pub) :
+    Numeric.Source.Whole.Ready t p.types i.extension s d pub :=
+  Supplement.PreservesAllocations.numeric p back.allocations hr i h
+
+theorem Supplement.datatype (back : PreservesHeaders p.rules r) {w s l ds pub} (hr : w.rules = some r)
+    (i : CheckedInstallation w s ⟨l, .types ds⟩ pub) (path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"]) :
+    ∃ x : Installation (Datatypes.contract p.groups) i.extension s ⟨l, .types ds⟩ pub, Datatypes.law p.groups x :=
+  Supplement.PreservesAllocations.datatype p back.allocations hr i path
+
 namespace Bundle
 
-/-- Local type groups, all-size numeric definitions and catalogue
-specifications. Only the catalogue uses the forward inclusion. -/
-def headers (inc : Component p.rules r p.types) (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
+/-- Prepend local datatype and all-size numeric checks when every
+such header still requires the Standard rule on these frames. -/
+def withAllocations (B : Bundle (some r) p.types) (back : PreservesAllocations p.rules r) : Bundle (some r) p.types :=
   let types : InstallReaderAt (Datatypes.law p.groups) (some r) p.types := fun {_ s d _} hr _ i =>
     match d, i with
     | ⟨_, .types _⟩, i =>
       if path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"] then
-        some ⟨Supplement.datatype p back hr i path⟩
+        some ⟨back.datatype p hr i path⟩
       else none
     | _, _ => none
   let numeric : InstallReaderAt (Numeric.Source.Whole.alignment p).install (some r) p.types :=
     fun {_ _ d pub} hr _ i => if h : Numeric.Source.Whole.site d pub then
-      some ⟨Supplement.numeric p back hr i h⟩ else none
-  ((ofInstall types).union (ofInstall numeric)).union (catalogue p inc)
+      some ⟨back.numeric p hr i h⟩ else none
+  ((ofInstall types).union (ofInstall numeric)).union B
+
+def withHeaders (B : Bundle (some r) p.types) (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
+  B.withAllocations p back.allocations
+
+def headers (inc : Component p.rules r p.types) (back : PreservesHeaders p.rules r)
+    (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
+  (component p inc fuel hooks).withHeaders p back
 
 abbrev nominalRules (want : Key → Bool) := (rules p.groups t want).union p.rules rfl
 abbrev mappedRules (r : Rules) (level : String → Nat) := (Indreln.Source.Mapped.policy r.target level).union r rfl
@@ -56,36 +85,45 @@ def mappedComponent (r : Rules) (level : String → Nat) (D : Core.TypeModel) :
     Component r (mappedRules r level) D :=
   .right (a := Indreln.Source.Mapped.policy r.target level) (b := r) rfl
 
+def mappedNominalComponent (level : String → Nat) (want : Key → Bool) :=
+  (nominalComponent p want).trans (mappedComponent (nominalRules p want) level p.types)
+
 def written {want} (h : Recursion.Nominal.Mutual.Written.Owns p.groups r want) : Bundle (some r) p.types :=
   ofInstall (InstallReader.atTypes (Recursion.Nominal.Mutual.Whole.install? h) p.types)
 
 /-- One selected name requests the complete group. The absence of
 saved original RHS evidence cannot be repaired by checking its residual. -/
-def nominal (want : Key → Bool := fun _ => true) : Bundle (some (nominalRules p want)) p.types :=
+def nominal (want : Key → Bool := fun _ => true) (fuel := 256)
+    (hooks : Hooks (some (nominalRules p want)) p.types := (Recursion.Nominal.Mutual.Written.adapterFor p want).hooks) :
+    Bundle (some (nominalRules p want)) p.types :=
   let own : Indreln.Source.Adapter.OwnsRelations (nominalRules p want) :=
     Recursion.Nominal.Mutual.Written.ownsRelations.union p.ownsRelations rfl
   let relations := ofReader (Indreln.Source.Coverage.reader own) p.types
   let body := written p (.adapterFor p want)
-  let base := headers p (nominalComponent p want) (Supplement.nominal p.groups want)
+  let base := headers p (nominalComponent p want) (Supplement.nominal p.groups want) fuel hooks
   base.union (relations.union body)
 
 /-- Preserve direct and mapped alternatives at the same relation job. -/
-def mapped (level : String → Nat) : Bundle (some (mappedRules p.rules level)) p.types :=
-  let base := headers p (mappedComponent p.rules level p.types) (Supplement.mapped level)
+def mapped (level : String → Nat) (fuel := 256)
+    (hooks : Hooks (some (mappedRules p.rules level)) p.types := p.adapter _ (mappedComponent p.rules level p.types)) :
+    Bundle (some (mappedRules p.rules level)) p.types :=
+  let base := headers p (mappedComponent p.rules level p.types) (Supplement.mapped level) fuel hooks
   base.union (ofReader (Indreln.Source.Mapped.Coverage.combined p.ownsRelations level) p.types)
 
 /-- Mapped policy outside the written nominal policy, in that order. -/
-def mappedNominal (level : String → Nat) (want : Key → Bool := fun _ => true) :
+def mappedNominal (level : String → Nat) (want : Key → Bool := fun _ => true) (fuel := 256)
+    (hooks : Hooks (some (mappedRules (nominalRules p want) level)) p.types :=
+      p.adapter _ (mappedNominalComponent p level want)) :
     Bundle (some (mappedRules (nominalRules p want) level)) p.types :=
   let own : Indreln.Source.Adapter.OwnsRelations (nominalRules p want) :=
     Recursion.Nominal.Mutual.Written.ownsRelations.union p.ownsRelations rfl
   let relations := ofReader (Indreln.Source.Mapped.Coverage.combined own level) p.types
   let body := written p (r := mappedRules (nominalRules p want) level)
     ((Recursion.Nominal.Mutual.Written.Owns.mapped level).union (.adapterFor p want) rfl)
-  let inc := (nominalComponent p want).trans (mappedComponent (nominalRules p want) level p.types)
+  let inc := mappedNominalComponent p level want
   let back : PreservesHeaders p.rules (mappedRules (nominalRules p want) level) :=
     (Supplement.nominal p.groups want).trans (Supplement.mapped level)
-  (headers p inc back).union (relations.union body)
+  (headers p inc back fuel hooks).union (relations.union body)
 
 end Bundle
 end Silmaril.Logic.Lem.Reconstruction.Whole
