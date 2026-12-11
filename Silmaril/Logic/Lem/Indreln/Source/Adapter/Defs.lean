@@ -58,35 +58,38 @@ structure CheckerKey (s : Scope) (r : Surface.Relation) where
   check : r.check = some name
   wit : Surface.Name
   witness : r.witness = some wit
-  args : Telescope 0
-  header : Header (environment s) [] r args
+  ps : List String
+  args : Telescope ps.length
+  header : Header (environment s) ps r args
   pred : TupleShape.Key (Binders.predTy args.types)
-  source : Elaboration.Shape.TypeOf s.visible [] r.scheme.body.val pred.val
+  source : Elaboration.Shape.TypeOf s.visible ps r.scheme.body.val pred.val
   key : TupleShape.Key ((named s.path wit.val).arr (maybeTy (bundleTy args.types)))
   result : key.val = (named s.path wit.val).arr (maybeTy (checkerPayload (domains pred.val)))
 
 def CheckerKey.binding {s r} (k : CheckerKey s r) : String × Elaboration.Shape.Binding :=
-  (k.name.val, ⟨⟨0, _⟩, k.key⟩)
+  (k.name.val, ⟨⟨k.ps.length, _⟩, k.key⟩)
 
 def checkerKey? (s : Scope) (r : Surface.Relation) : Option (CheckerKey s r) :=
   match hc : r.check, hw : r.witness with
   | some name, some wit => do
-    let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 [] r).toOption
+    let ps ← Elaboration.parameters r.scheme.quant
+    let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 ps r).toOption
     let a := (named s.path wit.val).arr (maybeTy (bundleTy t.types))
     if TupleShape.clear a then none else do
-      let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible [] 256 r.scheme.body (Binders.predTy t.types)
+      let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible ps 256 r.scheme.body (Binders.predTy t.types)
       let b := (named s.path wit.val).arr (maybeTy (checkerPayload (domains pred.val)))
       let ⟨key, eq⟩ ← Elaboration.Shape.pack (R := (· = b)) a b rfl
-      return ⟨name, hc, wit, hw, t, h, pred, src, key, eq⟩
+      return ⟨name, hc, wit, hw, ps, t, h, pred, src, key, eq⟩
   | _, _ => none
 
 /-- The source key of a requested function. The original mode selects
 input and output positions in the original relation header. -/
 structure FunctionKey (s : Scope) (r : Surface.Relation) (j : Fin r.functions.length) where
-  args : Telescope 0
-  header : Header (environment s) [] r args
+  ps : List String
+  args : Telescope ps.length
+  header : Header (environment s) ps r args
   pred : TupleShape.Key (Binders.predTy args.types)
-  source : Elaboration.Shape.TypeOf s.visible [] r.scheme.body.val pred.val
+  source : Elaboration.Shape.TypeOf s.visible ps r.scheme.body.val pred.val
   arity : args.arity = (domains pred.val).length
   mode : Generation.Mode args.arity
   request : SpecifiesMode (r.witness.map (·.val)) (r.functions.get j).2.val mode
@@ -96,22 +99,23 @@ structure FunctionKey (s : Scope) (r : Surface.Relation) (j : Fin r.functions.le
     (named s.path (r.witness.map (·.val) |>.getD ""))
 
 def FunctionKey.binding {s r j} (k : FunctionKey s r j) : String × Elaboration.Shape.Binding :=
-  ((r.functions.get j).1.val, ⟨⟨0, _⟩, k.key⟩)
+  ((r.functions.get j).1.val, ⟨⟨k.ps.length, _⟩, k.key⟩)
 
 def functionKey? (s : Scope) (r : Surface.Relation) (j : Fin r.functions.length) :
     Option (FunctionKey s r j) := do
-  let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 [] r).toOption
+  let ps ← Elaboration.parameters r.scheme.quant
+  let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 ps r).toOption
   let wit := r.witness.map (·.val)
   let ⟨m, spec⟩ ← (readMode wit t.arity (r.functions.get j).2).toOption
   let w := named s.path (wit.getD "")
   let a := modeCarrier m t.types w
   if TupleShape.clear a then none else do
-    let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible [] 256 r.scheme.body (Binders.predTy t.types)
+    let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible ps 256 r.scheme.body (Binders.predTy t.types)
     if arity : t.arity = (domains pred.val).length then
       if hw : m.witness = true → r.witness.isSome then
         let b := modeShape m (fun i => (domains pred.val).get (i.cast arity)) w
         let ⟨key, eq⟩ ← Elaboration.Shape.pack (R := (· = b)) a b rfl
-        return ⟨t, h, pred, src, arity, m, spec, hw, key, eq⟩
+        return ⟨ps, t, h, pred, src, arity, m, spec, hw, key, eq⟩
       else none
     else none
 

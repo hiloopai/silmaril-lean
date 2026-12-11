@@ -242,6 +242,19 @@ theorem preserved (ha : Advertised b) {v : World} (ext : Elaboration.Extension (
     Interprets b (@Model.reduct w.types _ _ (Hom.right.comp ext.hom) (v.runtimeAt ext.types_eq)) := by
   exact (congrArg (Interprets b) ((p.package ha).agreement ext)).mpr p.interprets
 
+/-- A later world uses the very same result and witness encodings at
+every type assignment. Each name comes from the linked request or rule. -/
+theorem generated_at (ha : Advertised b) {v : World} (ext : Elaboration.Extension (w.install (p.package ha)) v)
+    (hg : generates rs) (x : Item b) :
+    let ty : Scheme := ⟨b.ps.length, x.type⟩
+    let c := (Hom.right.comp ext.hom) ty (.extra hg x)
+    v.lookup (s.key x.name) = some ⟨ty, c⟩ ∧
+      ∀ δ, Meaning b (p.carriers hg) w.runtime δ x (v.runtimeAt ext.types_eq ty c δ) := by
+  refine ⟨ext.lookup (p.installed_lookup ha ⟨_, .extra hg x⟩), ?_⟩
+  exact fun δ => (congrArg (fun Y : @Model w.types (fragment b) =>
+    Meaning b (p.carriers hg) w.runtime δ x (Y _ (.extra hg x) δ)) ((p.package ha).agreement ext)).mpr
+    (p.generated_value hg x δ)
+
 end Program
 
 variable {r : Rules} {t : Surface.Target} {d : Surface.Decl} {pub : Publication}
@@ -311,9 +324,11 @@ structure Batch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) 
   compatible : w.compatibleNames (lookup group.linked)
 
 def checkBatchCore (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication)
-    (go? : Option (Reader w s.visible)) :
+    (go? : Option (Reader w s.visible)) (generatedSchemes := false) :
     Elaboration.Check (Batch t w s d pub) := do
   let a ← linkDecl (environment s) w s t d (go? := go?)
+  if !generatedSchemes && generates a.members && !a.linked.ps.isEmpty then
+    Elaboration.reject d.span "polymorphic generation requires a scheme implementation"
   if he : pub = publication s a.members a.rules then
     if ha : Advertised a.linked then
       if hc : w.compatibleNames (lookup a.linked) then return ⟨a, he, ha, hc⟩
@@ -324,8 +339,9 @@ def checkBatchCore (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Dec
 /-- A successful direct check is independent of the surrounding adapters.
 Groups requesting search also keep their original checks and diagnostics. -/
 def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication)
-    (go? : Option (Reader w s.visible) := none) : Elaboration.Check (Batch t w s d pub) :=
-  let direct := checkBatchCore t w s d pub none
+    (go? : Option (Reader w s.visible) := none) (generatedSchemes := false) :
+    Elaboration.Check (Batch t w s d pub) :=
+  let direct := checkBatchCore t w s d pub none generatedSchemes
   match go? with
   | none => direct
   | some go =>
@@ -333,7 +349,8 @@ def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (
     | .ok g => .ok g
     | .error e =>
       match d.val with
-      | .relations _ rs _ => if NoModes rs then checkBatchCore t w s d pub (some go) else .error e
+      | .relations _ rs _ =>
+        if NoModes rs then checkBatchCore t w s d pub (some go) generatedSchemes else .error e
       | _ => .error e
 
 theorem checkBatch_preserved {g : Batch t w s d pub} (checked : checkBatch t w s d pub = .ok g)

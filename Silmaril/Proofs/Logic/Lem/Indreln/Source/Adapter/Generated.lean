@@ -10,6 +10,33 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter.Proofs
 open Core Generation
 open Elaboration (Scope World Key)
 
+private theorem combinations_zero {a : Nat} {α : Fin a → Type} (h : a = 0)
+    (choices : ∀ j, List (α j)) (sub : ∀ j, α j) : combinations choices = [sub] := by
+  subst a
+  exact congrArg (fun f => [f]) (funext fun j => j.elim0)
+
+section
+variable {n m : Nat} {σ : Signature n m} {F : Fragment} {B : Block F σ}
+  {T : TypeModel} {δ : TyEnv n}
+
+private theorem sole (M : Model F) (k : Slot B) (one : List.finRange B.rules.length = [k])
+    (leaf : (calls (clause B k).premise).length = 0)
+    (q : Inputs T σ δ (clause B k).head.rel) (ρ : Env δ (clause B k).locals.types)
+    (ok : Applicable M (clause B k) q ρ)
+    (only : ∀ η, Applicable M (clause B k) q η → η = ρ) (d : Nat) :
+    derivations M B (d + 1) _ q = [.node k ρ (fun j => (j.cast leaf).elim0)] := by
+  classical
+  have h : ∃! η, Applicable M (clause B k) q η := ⟨ρ, ok, only⟩
+  simp only [derivations, one, List.flatMap_singleton, ↓reduceDIte, instances, h]
+  rw [only _ h.choose_spec.1, combinations_zero leaf _ (fun j => (j.cast leaf).elim0)]
+  rfl
+
+private theorem select_list {α : Type} {c : Choice} (h : c = .list) (rows : List α) (single : Bool)
+    {v : Mode.Result α c} (ok : Mode.select single rows c = .ok v) : v = h.symm ▸ rows := by
+  cases h; exact (Except.ok.inj ok).symm
+
+end
+
 variable {E : Environment} {w : World} {s : Scope} {rs : List Surface.Relation}
   {rules : List Surface.Rule} (b : Linked E w s rs rules)
 variable {T : TypeModel} (C : Carriers b T) (M : Model w.frag)
@@ -169,6 +196,36 @@ theorem encodeRow_injective (i : Fin rs.length) (j : Functions rs i)
     have he := eq_of_heq ((eqRec_heq _ _).symm.trans ((heq_of_eq h).trans (eqRec_heq _ _)))
     have ht := bundle_injective _ _ _ he
     simp only [Mode.pack, inj ht, hv, Bool.false_eq_true, ↓reduceIte]
+
+theorem list_leaf (k : Slot b.block) (j : Functions rs (clause b.block k).head.rel)
+    (one : List.finRange b.block.rules.length = [k])
+    (leaf : (calls (clause b.block k).premise).length = 0)
+    (hl : (b.mode _ j).choice = .list) (hc : (b.mode _ j).Covered b.block)
+    (hw : AllowedMode b _ j) {f : Val δ (Item.fn (b := b) _ j).type}
+    (hf : Meaning b C M δ (.fn _ j) f)
+    (xs : Env δ (Positions.types (b.mode _ j) true)) (ρ : Env δ (clause b.block k).locals.types)
+    (ok : Applicable M (clause b.block k) ((b.mode _ j).inputs (Positions.expand (b.mode _ j) true xs)) ρ) :
+    let r := clause b.block k
+    let mode := b.mode _ j
+    let u := Witness.node k ρ (fun a => (a.cast leaf).elim0)
+    Curried.uncurry δ (Positions.types mode true) (wrapTy (payloadTy b _ j) mode.choice) f xs =
+      encodeResult C.results (payloadTy b _ j) (encodeRow b C _ j hw) mode.choice
+        (hl.symm ▸ [mode.pack (r.head.fact M δ ρ).2 u]) := by
+  let mode := b.mode _ j
+  let q := mode.inputs (Positions.expand mode true xs)
+  have hq : HasInputs mode.directions q := by
+    intro l h
+    simp only [Mode.directions, ↓reduceDIte] at h
+    simp only [q, Mode.inputs, h, ↓reduceDIte, Option.isSome_some]
+  obtain ⟨a, ha⟩ := bindings_exist (hc k) hq
+  have uniq := fun η (he : Applicable M (clause b.block k) q η) =>
+    (bindings_unique M _ ha he.2).trans (bindings_unique M _ ha ok.2).symm
+  obtain ⟨_, hf⟩ := hf
+  obtain ⟨rows, v, _, ⟨d, hd⟩, hv, eq⟩ := hf xs
+  have key := hd (d+1) (Nat.le_succ d)
+  rw [Mode.rowsAt, Mode.forest_covered _ _ hc, sole M k one leaf q ρ ok uniq] at key
+  rw [select_list hl rows _ hv, ← key] at eq
+  exact eq
 
 theorem function_spec (i : Fin rs.length) (j : Functions rs i)
     {f : Val δ (Item.fn (b := b) i j).type} (h : Meaning b C M δ (.fn i j) f)

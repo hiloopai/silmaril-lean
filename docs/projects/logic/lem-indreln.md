@@ -708,7 +708,8 @@ indexes this family by member, including across mutual calls.
 `Linked.constructor?`, `checker?` and `function?` resolve requested names
 to typed indices. The linker checks collisions and the transitive
 requirements on witness types and checkers at every dependency edge.
-Generation is restricted to monomorphic groups.
+The default installer requires monomorphic generated groups.
+See [polymorphic auxiliaries](#polymorphic-auxiliaries) for the opt-in route.
 
 Given decidable equality on argument tuples, `check` evaluates guards and
 checks each child's entire tuple. `Generation.node_iff` characterizes a
@@ -744,6 +745,66 @@ head-based search and ordered Cartesian product of child derivations.
 `Generation.Ranking` justifies sufficient fuel by descent on enabled
 ground subgoals. [`GroundPlan.ordered?`](../../../Silmaril/Logic/Lem/Indreln/Generation/Predicate/Thms.lean)
 checks variable coverage, a supplied member order and argument equality.
+
+### Polymorphic auxiliaries
+
+Import [`Source.Adapter.Polymorphic.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Polymorphic/Thms.lean).
+Compose `Polymorphic.adapter t Q realize` **before** the ordinary adapter,
+or pass its hooks to `Elaboration.linkSourcesWith`. It handles shared,
+unconstrained type parameters in conjunctive groups. The source headers,
+mode directions, tuple grouping and canonical names come from the original
+declaration. Admission depends on the requested operations.
+
+- **List modes without nominal witnesses.** Each requested mode needs
+  `Totality.Static` at the proposed heights and the group needs a certified
+  ground predicate strategy. `Polymorphic.program` also takes explicit
+  heights, strategy, argument equality and result carriers. Search retains
+  clause order and repeated answers.
+- **Witnesses and checkers without search.** `Fixed` checks that every
+  stored field type can be recovered from a closed type. `layouts` proposes
+  inhabited nullary witness heads from a preliminary link. `realize` checks
+  the linked shape against that allocation. `realizeIn` accepts an existing
+  layout realization and result carriers. [`fixedTree`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Polymorphic/Witness.lean)
+  transports the tree at every assignment, including ordered children.
+
+Use `Q : Adapter.Full D` (e.g. `⟨Compile.quantifierModel, rfl⟩`) for
+symbolic equality. File checking never needs to run it. A static search
+bound does not make an arbitrary equality test or guard executable.
+[`Program.generated_at`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
+gives the exact lookup and `Meaning` at every assignment in the designated
+runtime, even after extension. `source_relations (Polymorphic.owns t)`
+gives the file-level realization. [General monotone premises](lem-positive-relations.md)
+have no such finite-witness or search guarantee.
+
+The [pin](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L2055-L2069)
+leaves generated function parameters rigid. The adapter resolves them by
+their original spellings in the enclosing type context. This wrapper retains the required parameter.
+
+```lem
+indreln [Copy : forall 'a. 'a -> 'a -> bool; solve : input -> output -> list]
+Step : forall x. true ==> Copy x x
+val generic : forall 'a. 'a -> list 'a
+let generic x = solve x
+let a = generic true
+let b = generic [false]
+```
+
+Direct `solve true` fails. A generated constructor is accessible by its
+backend key in the model. The source checker rejects direct references to
+it. For `Empty []`, a rule with no locals gives a nullary witness. For
+`Copy x x`, storing `x` would require a varying payload in a fixed
+`tree`. The adapter rejects that layout even though the pin prints it.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Polymorphic/Tests.lean)
+prove `solve x = generic x = [x]` and `verify Start_witness = Some []`
+at arbitrary pointed types on both selections. The pin comparison adds
+`open import Maybe` for checker emission and checks the warning about
+incomplete evidence for a call under `forall`. It runs neither external prover.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Adapter.Polymorphic.Tests
+python3 -B tests/lem/indreln.py --schemes
+```
 
 ### Binding premise outputs
 
@@ -1207,7 +1268,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inpu
 
 #### Using a checker in another file
 
-For a monomorphic checker, the result inside `maybe` is unit, a single
+For a checker, the result inside `maybe` is unit, a single
 argument, or one tuple of all the arguments. Each argument keeps its
 own grouping. For example, three Boolean arguments and two arguments
 of types `bool` and `bool * bool` have the same lowered result carrier.
@@ -1243,7 +1304,7 @@ its own type. The choice determines the outer wrapper.
 
 [`Adapter.functionKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
 uses the checked original header and mode to recover ambiguous groupings
-for monomorphic functions. The shared position projection also determines
+at the declared type parameters. The shared position projection also determines
 the generated Core carrier. [`modeShape_lower` and `modeShape_item`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/Keys/Thms.lean)
 prove that lowering each field and lowering the complete grouped type
 give the same carrier, at every arity. `publication_schemeKey` covers

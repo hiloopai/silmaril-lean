@@ -48,7 +48,7 @@ def linkGroup (E : Environment) (w : World) (s : Scope) (fuel : Nat) (span : Sur
           return ⟨ps, nd, σ, fun i => (hs i).property, cs, fun k => (vs k).property, wf,
             fresh, deps, modes⟩
         else reject span "missing witness or checker for a dependency"
-      else reject span "name collision, conflicting specification or polymorphic generation"
+      else reject span "name collision or conflicting specification"
     else reject span "duplicate relation or label, or member without rules"
   else reject r.name.span "duplicate type parameter"
 
