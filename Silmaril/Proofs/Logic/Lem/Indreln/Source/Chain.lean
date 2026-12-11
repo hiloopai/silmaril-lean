@@ -10,35 +10,26 @@ open Core Generation
 variable {F : Fragment} {n m : Nat} {σ : Signature n m} {T : TypeModel}
   (B : Block F σ) (level : Fin m → Nat) (M : Model F) (δ : TyEnv n)
 
-theorem sequential (ord : Ordered B level) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true) :
-    Sequential B level M δ (B.denotes M δ) := by
+variable {δ} (C : Nat → Relations T σ δ → Prop)
+
+theorem layered {X : Relations T σ δ} (least : IsLeast {Z | ∀ k, C k Z} X)
+    (locality : ∀ k Y Z, (∀ j, level j ≤ k → Y j = Z j) → C k Y → C k Z)
+    (top : ∀ k Z, (∀ j, level j = k → Z j = Set.univ) → C k Z) : Layered level C X := by
   intro i xs
-  refine ⟨?_, fun h => h _ (fun _ _ => rfl) (fun r hr _ => B.closed_denotes M δ r hr)⟩
+  refine ⟨?_, fun h => h X (fun _ _ => rfl) (least.1 _)⟩
   intro hx Y prev step
   let Z : Relations T σ δ := fun j => if level j ≤ level i then Y j else Set.univ
-  have closed : B.Closed M δ Z := by
-    intro r hr ρ hp
-    change (r.head.fact M δ ρ).2 ∈ Z r.head.rel
-    by_cases h : level r.head.rel ≤ level i
-    · rw [show Z r.head.rel = Y r.head.rel from ite_eq_left h]
-      have useFields (X : Relations T σ δ)
-          (he : ∀ j, level j ≤ level r.head.rel → Z j = X j) : r.premise.holds M δ X ρ := by
-        obtain ⟨gu, sub⟩ := (rule_iff M δ r ρ Z).mpr ⟨hc r hr, hp⟩
-        refine ((rule_iff M δ r ρ X).mp ⟨gu, fun j => ?_⟩).2
-        change ((child r j).fact M δ ρ).2 ∈ X (child r j).rel
-        rw [← he _ (ord r hr _ (List.get_mem _ j))]
-        exact sub j
-      rcases lt_or_eq_of_le h with lt | eq
-      · rw [prev _ lt]
-        apply B.closed_denotes M δ r hr ρ
-        exact useFields _ fun j hj => (ite_eq_left (hj.trans h)).trans (prev j (lt_of_le_of_lt hj lt))
-      · exact step r hr eq ρ (useFields Y fun _ hj => ite_eq_left (hj.trans h))
-    · rw [show Z r.head.rel = Set.univ from ite_eq_right h]; exact Set.mem_univ _
-  have h := B.induction M δ closed i hx
-  simpa [Z] using h
+  have closed : ∀ k, C k Z := by
+    intro k
+    rcases lt_trichotomy k (level i) with lt | rfl | gt
+    · exact locality k X Z (fun j h => (prev j (lt_of_le_of_lt h lt)).symm.trans
+        (ite_eq_left (le_trans h lt.le)).symm) (least.1 _)
+    · exact locality _ Y Z (fun _ h => (ite_eq_left h).symm) step
+    · exact top k Z fun j eq => ite_eq_right (by rw [eq]; exact gt.not_ge)
+  simpa [Z] using least.2 closed i hx
 
-theorem unique {X Y : Relations T σ δ}
-    (x : Sequential B level M δ X) (y : Sequential B level M δ Y) : X = Y := by
+theorem layered_unique {X Y : Relations T σ δ}
+    (x : Layered level C X) (y : Layered level C Y) : X = Y := by
   have eq : ∀ k i, level i = k → X i = Y i := by
     intro k
     induction k using Nat.strong_induction_on with
@@ -50,6 +41,30 @@ theorem unique {X Y : Relations T σ δ}
       exact ⟨fun h Z prev => h Z fun j hj => (prev j hj).trans (e j hj).symm,
         fun h Z prev => h Z fun j hj => (prev j hj).trans (e j hj)⟩
   exact funext fun i => eq _ i rfl
+
+variable (δ)
+
+theorem sequential (ord : Ordered B level) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true) :
+    Sequential B level M δ (B.denotes M δ) := by
+  let C := fun k X => ∀ r ∈ B.rules, level r.head.rel = k → r.closed M δ X
+  apply layered level C
+  · exact ⟨fun _ r hr _ => B.closed_denotes M δ r hr, fun _ h => B.induction M δ fun r hr => h _ r hr rfl⟩
+  · intro k Y Z same ok r hr h ρ hp
+    change (r.head.fact M δ ρ).2 ∈ Z r.head.rel
+    rw [← same _ h.le]
+    apply ok r hr h ρ
+    obtain ⟨gu, sub⟩ := (rule_iff M δ r ρ Z).mpr ⟨hc r hr, hp⟩
+    refine ((rule_iff M δ r ρ Y).mp ⟨gu, fun j => ?_⟩).2
+    change ((child r j).fact M δ ρ).2 ∈ Y (child r j).rel
+    rw [same _ ((ord r hr _ (List.get_mem _ j)).trans h.le)]
+    exact sub j
+  · intro k Z above r _ h ρ _
+    change (r.head.fact M δ ρ).2 ∈ Z r.head.rel
+    rw [above _ h]; exact Set.mem_univ _
+
+theorem unique {X Y : Relations T σ δ}
+    (x : Sequential B level M δ X) (y : Sequential B level M δ Y) : X = Y :=
+  layered_unique level (fun k Z => ∀ r ∈ B.rules, level r.head.rel = k → r.closed M δ Z) x y
 
 private theorem unused {e x xs ban} (sp : Spine e x xs) (h : Ordinary ban e) : x ∉ ban := by
   induction sp with

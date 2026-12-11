@@ -19,6 +19,8 @@ open Core Elaboration
 inductive Ordinary (names : List String) : Surface.ExprNode → Prop where
   | ident {p} : p.root.val ∉ names → Ordinary names (.ident p)
   | field {x label} : Ordinary names x.val → Ordinary names (.field x label)
+  | cases {e arms} : Ordinary names e.val → (∀ a ∈ arms, Ordinary names a.2.val) →
+      Ordinary names (.cases (some e) arms)
   | set {xs} : (∀ x ∈ xs, Ordinary names x.val) → Ordinary names (.set xs)
   | bool {b} : Ordinary names (.lit (.bool b))
   | num {s n} : Ordinary names (.lit (.num s n))
@@ -41,6 +43,8 @@ in the record namespace. An infix operator is a value reference. -/
 inductive Refers (x : String) : Surface.ExprNode → Prop where
   | ident {p} : p.root.val = x → Refers x (.ident p)
   | field {e label} : Refers x e.val → Refers x (.field e label)
+  | scrutinee {e arms} : Refers x e.val → Refers x (.cases (some e) arms)
+  | arm {e arms a} : a ∈ arms → Refers x a.2.val → Refers x (.cases (some e) arms)
   | set {e xs} : e ∈ xs → Refers x e.val → Refers x (.set xs)
   | lambda {ps e} : Refers x e.val → Refers x (.lambda ps e)
   | quant {b y e} : Refers x e.val → Refers x (.quant b [.name y] e)
@@ -62,7 +66,7 @@ mutual
 /-- Syntax requiring the expression policies, including locally reserved identifiers.
 An imported path alone does not enable the adapted route. -/
 def hasAdapterForm (ls : List String) (reserved : Surface.ExprNode → Bool) : Surface.ExprNode → Bool
-  | .set _ | .field .. | .lit (.num ..) | .lit (.str ..) | .lambda .. | .quant .. => true
+  | .cases .. | .set _ | .field .. | .lit (.num ..) | .lit (.str ..) | .lambda .. | .quant .. => true
   | .ident p => reserved (.ident p) || p.root.val == "=" || (!p.rest.isEmpty && ls.contains p.root.val)
   | .app ⟨_, f⟩ ⟨_, x⟩ | .cons ⟨_, f⟩ ⟨_, x⟩ => hasAdapterForm ls reserved f || hasAdapterForm ls reserved x
   | .binop ⟨_, l⟩ op ⟨_, r⟩ => reserved (.ident ⟨op, []⟩) || op.val == "=" || hasAdapterForm ls reserved l || hasAdapterForm ls reserved r

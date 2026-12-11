@@ -19,6 +19,12 @@ def ordinary (ban : List String) : Nat → (e : Surface.Expr) → Check (PLift (
       if h : p.root.val ∉ ban then .ok ⟨.ident h⟩
       else reject span ("forbidden relation or generated name " ++ p.root.val)
     | .field e _ => do return ⟨.field (← go e).down⟩
+    | .cases (some e) arms => do
+      let hs ← Generation.gather fun i => go (arms.get i).2
+      return ⟨.cases (← go e).down (by
+        intro a ha
+        obtain ⟨i, rfl⟩ := List.mem_iff_get.mp ha
+        exact (hs i).down)⟩
     | .set xs => do
       let hs ← Generation.gather fun i => go (xs.get i)
       return ⟨.set (by

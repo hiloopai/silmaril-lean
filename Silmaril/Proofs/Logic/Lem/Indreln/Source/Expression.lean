@@ -16,6 +16,8 @@ theorem excludes {names z} (ref : Refers z e) (ok : Ordinary names e) : z ∉ na
   induction ref with
   | ident eq => cases ok with | ident h => exact eq ▸ h
   | field _ ih => cases ok with | field h => exact ih h
+  | scrutinee _ ih => cases ok with | cases h _ => exact ih h
+  | arm hm _ ih => cases ok with | cases _ hs => exact ih (hs _ hm)
   | set hm _ ih => cases ok with | set hs => exact ih (hs _ hm)
   | lambda _ ih => cases ok with | lambda h => exact ih h
   | quant _ ih => cases ok with | quant h => exact ih h

@@ -14,6 +14,19 @@ open Core Generation Adapter
 variable {F : Fragment} {n m : Nat} {σ : Signature n m} {T : TypeModel}
   (B : Block F σ) (level : Fin m → Nat) (M : Model F) (δ : TyEnv n)
 
+variable {δ} (C : Nat → Relations T σ δ → Prop)
+
+theorem layered {X : Relations T σ δ} (least : IsLeast {Z | ∀ k, C k Z} X)
+    (locality : ∀ k Y Z, (∀ j, level j ≤ k → Y j = Z j) → C k Y → C k Z)
+    (top : ∀ k Z, (∀ j, level j = k → Z j = Set.univ) → C k Z) : Layered level C X :=
+  Proofs.layered level C least locality top
+
+theorem layered_unique {X Y : Relations T σ δ}
+    (x : Layered level C X) (y : Layered level C Y) : X = Y :=
+  Proofs.layered_unique level C x y
+
+variable (δ)
+
 theorem sequential (ord : Ordered B level) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true) :
     Sequential B level M δ (B.denotes M δ) :=
   Proofs.sequential B level M δ ord hc
