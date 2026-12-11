@@ -501,8 +501,8 @@ The ordinary function check shares the inline cursor's lexical,
 self-reference and tuple limits.
 It does not collect previously skipped writes in the namespace. The
 [separate overlap audit](lem-cross-target.md#limits-and-checks) covers
-local spellings and known aliases. Special format arguments and other
-directive kinds need their own checks.
+local spellings and known aliases. The [format and sort audit](#special-function-formats-and-backend-sorts)
+checks the arguments of special function formats separately.
 
 [term-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/backend_linking.md#simple-target-representations
 [term-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2698-L2814
@@ -587,6 +587,81 @@ replacement for `cvalue` names `location_hol` or
 [native-sites]: ../../../Silmaril/Logic/Lem/Directives/Readback/Sites.lean
 [type-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2816-L2867
 [cmm-types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197
+
+## Special function formats and backend sorts
+
+Use [`External.adapter`](../../../Silmaril/Logic/Lem/Directives/Linker/External/Check.lean)
+before the generic directive adapter for an ordinary selected subject.
+Installation reserves the canonical slot and prepends a note. It preserves
+the original runtime and does not install an expansion. Keep specialized
+library adapters first for their own primitives. The default generic adapter
+still declines unproved formats.
+
+After linking, [`External.Sites.audit`](../../../Silmaril/Logic/Lem/Directives/Linker/External/Sites.lean)
+accepts a `CrossTarget.Spine` and returns typed readings of **all** special
+function formats and sort declarations, including excluded backends.
+`Batch.complete` preserves every original location in source order.
+`Batch.unique` excludes repeated canonical slots per target, even through
+aliases. Selected sites use the preceding scheduled world. Excluded sites
+use `Inactive.Site.atSource` and the same lexical walk as excluded replacements.
+This audit is separate from `Spine.checkStrict`. It doesn't decide conflicts
+with every other kind of excluded representation.
+
+The [compiler](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2724-L2806)
+checks the expressions in a format separately. In
+`special "SND (%e,%e)" y x`, the first hole is `y`. Holes can repeat,
+have different types, or contain expressions. The declared formals consume
+a prefix of the subject's public arrows. The residual type can be a
+function. The checker rejects missing names, ambiguous tuple grouping,
+duplicate formals, too many formals, an empty format and incorrect hole
+counts. A live ordinary symbol is required. The post-link audit also
+accepts frozen class qualifications with the exact installed scheme.
+A class dictionary is never a source formal.
+
+The [proofs](../../../Silmaril/Logic/Lem/Directives/Linker/External/Thms.lean)
+separate three questions.
+
+1. `Format.split_spec` characterizes literal `%e` splitting, including
+   adjacent holes. `Inputs.lowered` gives each operand's lowering in
+   the original formal context. `Inputs.eval_use` handles substitution
+   under caller binders.
+2. `Printer.factors?` checks a Core recipe over the holes against the
+   saved original by beta conversion and symbol comparison. A successful
+   check proves factorization for every type assignment and formal argument.
+   Failure is inconclusive.
+3. `Inputs.Interprets` requires an external operation at the target,
+   declaring module, canonical key, exact text, ordered types, result
+   and type assignment. `Printer.sound` combines this with factorization.
+   `Sites.TermSite.sound` uses a source law for the chosen dictionary
+   values. Neither a missing operation nor compilation of a text fragment
+   discharges this law. The environment must justify that the backend
+   snippet acts extensionally on hole values without capturing variables.
+
+The compiler [annotates before substituting types](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L564-L592).
+`Sorts.kind_iff` accounts for every original position using the nominal
+profile. Mixed heads without a validated order, transparent aliases,
+empty names and excess entries are rejected. Wildcards and omitted suffixes
+impose no constraint. `Sorts.sound` characterizes denotation by membership
+in the named predicates of `SortEnv` and the original carrier, given
+`Carriers.Expansion.Agrees`. An unknown named sort cannot be satisfied.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Directives/Linker/External/Tests.lean)
+prove a reordered projection, refute a wrong interpretation and test
+positive and negative mixed sort instances. The executable checks also
+link a datatype declaration. Replay both selections and compare emitted
+fragments with the pin using the commands below.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.External.Tests
+python3 tests/lem/external_formats.py /path/to/lem
+```
+
+The library replay checks the individual operand types and order at
+`Map.insert`, `Machine_word.wordFromNumeral` and `Num.**` (ASCII `numPow`),
+and both `Machine_word` sort sites. This finite check supplies no native
+operation equations or prover sort instances. Field representations,
+numeric function families and pending subjects without live symbols are
+outside this interface.
 
 ## Checking a native replacement at a use
 
