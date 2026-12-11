@@ -11,7 +11,7 @@ variable {F G : Fragment} {n : Nat} {ls : List String} {ns : Namespace}
     {e : Surface.ExprNode} {xs ys : List (Site n)} {rs : Table}
 
 theorem Sites_unique (a : Sites ns ls Γ e t xs) (b : Sites ns ls Γ e t ys) : xs = ys := by
-  induction a generalizing ys <;> cases b <;> grind
+  induction a generalizing ys <;> cases b <;> grind [variable_not_direct, matrix_not_direct]
 
 private theorem strip_map (f : Hom F G) {d} (k : Nat) (t : Linked F n d) :
     stripArgs k (t.map f) = (stripArgs k t).map (Linked.map f) := by
@@ -19,8 +19,17 @@ private theorem strip_map (f : Hom F G) {d} (k : Nat) (t : Linked F n d) :
   | zero => rfl
   | succ k ih => cases t <;> simp only [Linked.map, stripArgs, ih, Option.map_none]
 
+private theorem direct_map (f : Hom F G) {d b} (t : Linked F n d) :
+    direct ns b (t.map f) = direct ns b t := by
+  rw [direct, direct, strip_map]
+  cases stripArgs 3 t with
+  | none => rfl
+  | some u => cases u <;> rfl
+
 theorem Sites_map (f : Hom F G) (h : Sites ns ls Γ e t xs) : Sites ns ls Γ e (t.map f) xs := by
   induction h <;> try simp only [Linked.map]
+  case letDirect h inp feed _ ih =>
+    exact .letDirect (by rw [direct_map]; exact h) inp (by rw [strip_map, feed]; rfl) ih
   case row h _ _ ih ik => exact .row (by rw [strip_map, h]; rfl) ih ik
   all_goals constructor <;> assumption
 
@@ -49,10 +58,12 @@ theorem Safe_lambda {p rest body a t' x ty} (spell : simple p = some (x, ty))
     exact ⟨ok _ (.head _), _, sub, fun site mem => ok site (.tail _ mem)⟩
 
 theorem Safe_letIn {b body a t' rhs u x} (spell : bindingRhs b = some (x, rhs))
+    (var : ns.constructorAt [x.val] = none)
     (h : Safe rs ns ls Γ (.letIn b body) (.app (.lam (F := F) a t') u)) :
     Allowed rs a x.val ∧ Safe rs ns ls Γ rhs.val u ∧ Safe rs ns (x.val :: ls) (Γ.push a) body.val t' := by
   obtain ⟨_, sites, ok⟩ := h
   cases sites with
+  | letDirect mode _ _ _ => exact (variable_not_direct spell var _ mode).elim
   | letIn eq _ hr hb =>
     cases Option.some.inj (spell.symm.trans eq)
     exact ⟨ok _ (.head _), ⟨_, hr, fun site mem => ok site (.tail _ (List.mem_append_left _ mem))⟩,

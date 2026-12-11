@@ -1,8 +1,8 @@
 module
 
 import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Linked
-meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Linked
+import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Thms
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Thms
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked
@@ -54,18 +54,21 @@ private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.Fil
         Mutual.Written.Owns.predicate.union (Mutual.Written.Owns.collect.union (.adapter p) rfl) rfl
       let mut seen := []
       let mut count := 0
+      let mut operands := 0
       for (name, line) in (if split then equations else sites) do
         let some l := Mutual.site? dev ["Caml_typedef",name] | reject default ("missing traversal " ++ name)
         have _ := Mutual.Written.linked l owner
+        have _ := Mutual.Whole.linked l owner
         unless l.loc.start.line == line do reject l.loc ("wrong traversal site for " ++ name)
         unless seen.contains line do
           seen := line :: seen
+          operands := operands + (Reconstruction.Whole.operands l.node).length
           for b in l.bs do
             count := count + match b.annotation, b.body.val with
               | some _, .cases (some _) rows => rows.length
               | _, _ => 1
-      unless (seen.length, count) == (if split then (6,64) else (15,220)) do
-        reject default "unexpected number of recursive groups or written right-hand sides"
+      unless (seen.length, operands, count) == (if split then (6,64,64) else (15,45,220)) do
+        reject default "unexpected number of recursive groups, operands or written right-hand sides"
     let _ := dev.world.types
     let answer ← dev.exported ⟨⟨default, "Client"⟩, [⟨default, "inspect"⟩]⟩ (.list .bool)
     let observed : List Bool := answer.term.value dev.world.runtime Fin.elim0
@@ -116,7 +119,7 @@ public def main (args : List String) : IO Unit := do
       unless ← IO.ofExcept result do throw (IO.userError "wrong collector result")
       if large || split then
         IO.println (if split then "Checked all 64 original RHSs in 6 split groups."
-          else "Checked all 220 original RHSs in 15 signed groups.")
+          else "Checked 45 complete matches with 220 arms in 15 signed groups.")
       let total := if split then equations.length else 6 + if large then sites.length else 0
       let observations := if split || large then 8 else 14
       IO.println s!"{repr t}: recovered {total} functions through {files.length - 1} imports, passed {observations} observations."

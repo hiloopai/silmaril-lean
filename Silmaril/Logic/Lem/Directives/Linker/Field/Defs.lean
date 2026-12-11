@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Linker.Defs
+public import Silmaril.Logic.Lem.Directives.Linker.Field.Formals
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 
 /-! # Record field directives in the source linker -/
@@ -17,6 +17,9 @@ def locked (t : Surface.Target) (ns : Namespace) (p : Surface.Path) (k : Key) : 
     | .directive (.termRep dst .field ..) => t == dst
     | _ => false
 
+def inputs (g : Shape.Binding) (sig : Signature) (xs : List Surface.Name) :=
+  (g.at? sig.scheme).bind (openFormals xs (.start sig.result) (.empty _))
+
 /-- A complete selector, including the record argument, anchored in
 the allocated datatype and its source grouping. -/
 structure Subject (P : Datatype.Adapter.Prepared) (t : Surface.Target) (s : Scope)
@@ -31,6 +34,8 @@ structure Subject (P : Datatype.Adapter.Prepared) (t : Surface.Target) (s : Scop
   grouped : shape.scheme = sig.scheme
   operands : operandsOK .field (arity sig.result) xs rep
   formals : formalsOK s.visible (xs.map variablePattern)
+  args : Opened xs (.start sig.result)
+  opening : inputs shape sig xs = some args
   free : locked t s.visible p key = false
 
 /-- These forms carry no Lem body. In particular, an empty field slot
@@ -39,10 +44,12 @@ def tokenOnly : Surface.TermRep → Bool
   | .operator .. | .undefined | .replacement ⟨_, .backend _⟩ => true
   | _ => false
 
-def template (xs : List Surface.Name) (rhs : Surface.Expr) := curry (xs.map variablePattern) rhs
+inductive IsDirective : Surface.DeclNode → Prop where
+  | ascii {ts p name} : IsDirective (.directive (.asciiRep ts .field p name))
+  | term {dst p xs rep} : IsDirective (.directive (.termRep dst .field p xs rep))
 
 /-- All three jobs preserve the frame. For an expression the declaration
-step requires the common checker to lower the original curried RHS. -/
+step requires the common checker to lower the uncurried RHS beneath its written formals. -/
 inductive Step (P : Datatype.Adapter.Prepared) (t : Surface.Target) (w : Frame) (s : Scope) :
     Surface.DeclNode → Publication → Frame → List (DeclPremise w.frag) → Prop where
   | ascii {ts p name k} : active t (.directive (.asciiRep ts .field p name)) →
@@ -50,9 +57,9 @@ inductive Step (P : Datatype.Adapter.Prepared) (t : Surface.Target) (w : Frame) 
       Step P t w s (.directive (.asciiRep ts .field p name)) (annotateKey k) w []
   | external {dst p xs rep} (q : Subject P t s p xs rep) : (t == dst) → tokenOnly rep →
       Step P t w s (.directive (.termRep dst .field p xs rep)) (annotateKey q.key) w []
-  | typed {dst p xs rhs} (q : Subject P t s p xs (.replacement rhs)) (b : Body w.frag q.sig.scheme) :
-      (t == dst) → Step P t w s (.directive (.termRep dst .field p xs (.replacement rhs)))
-        (annotateKey q.key) w [premise w s q.sig (template xs rhs) b]
+  | typed {dst p xs rhs} (q : Subject P t s p xs (.replacement rhs)) (b : q.args.input.Code w.frag) :
+      (t == dst) → tokenOnly (.replacement rhs) = false → Step P t w s (.directive (.termRep dst .field p xs (.replacement rhs)))
+        (annotateKey q.key) w [q.args.input.premise s.visible rhs b]
 
 theorem Step.frame_eq {w s node pub v cs} (h : Step P t w s node pub v cs) : v = w :=
   by cases h <;> rfl

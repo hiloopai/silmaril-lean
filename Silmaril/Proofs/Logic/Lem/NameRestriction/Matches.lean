@@ -135,6 +135,51 @@ private theorem cast_compile {t : Telescope n} (h : (⟨_, l.ctx⟩ : Telescope 
 private theorem leading_cast {s t : Telescope n} (h : s = t) (x : Term F s.2 a) :
     leading (castTerm h x).erase = leading x.erase := by cases h; rfl
 
+private theorem direct_sub {b body} {t v : Linked F n ls.length}
+    (pat : (bindingRhs b).all fun h => (ns.constructorAt [h.1.val]).isSome)
+    (safe : Safe rs ns ls C (.letIn b body) t)
+    (feed : stripArgs (rowParams ns (Shape.localRow ns b).1 ls).length t = some v) :
+    (∃ xs, scrutinee? ls C (Shape.localRow ns b).2 = some xs ∧ ∀ i ∈ xs, Allowed rs i.type i.name.val) ∧
+    (leading v = [] ∨ Safe rs ns ls C (curry (rowParams ns (Shape.localRow ns b).1 ls) body).val v) := by
+  obtain ⟨_,sites,ok⟩ := safe
+  cases sites with
+  | letIn spell var _ _ => simp [spell,var] at pat
+  | letCases sub =>
+    unfold localCases at sub
+    cases sub with
+    | row _ _ tail =>
+      cases tail with
+      | endRows inp =>
+        refine ⟨⟨_,inp,fun i mem => ok i (List.mem_append_right _ mem)⟩, .inl ?_⟩
+        generalize (rowParams ns (Shape.localRow ns b).1 ls).length = k at feed
+        rcases k with _|_|_|_|k <;> simp only [stripArgs, Option.some.injEq, reduceCtorEq] at feed
+        all_goals subst v; rfl
+  | letDirect _ inp eq sub =>
+    cases Option.some.inj (eq.symm.trans feed)
+    exact ⟨⟨_,inp, fun i mem => ok i (List.mem_append_left _ mem)⟩,
+      .inr ⟨_,sub,fun i mem => ok i (List.mem_append_right _ mem)⟩⟩
+
+private theorem strip_out {t : Telescope n} (h : (⟨_, l.ctx⟩ : Telescope n) = t)
+    (p : Pat M a) (u : Term F l.ctx a) (f : Term F l.ctx (p.arrows r)) :
+    stripArgs (p.scope []).length (castTerm h (p.feed u f)).erase = some (castTerm h f).erase := by
+  cases h; exact strip_feed p u f
+
+theorem direct_binders (s : SameScope l ls C) {b body} (p : Pat M a)
+    (x : Term F l.ctx a) (rhs : Term F (p.scope l).ctx r)
+    (names : rowNames ns ls (Shape.localRow ns b).1 = (p.scope []).map Prod.fst)
+    (pat : (bindingRhs b).all fun h => (ns.constructorAt [h.1.val]).isSome)
+    (safe : Safe rs ns ls C (.letIn b body) (s.outward (p.feed x (p.close l rhs))).erase) :
+    InputNames rs ls C (Shape.localRow ns b).2.val ∧ ∀ x ∈ p.scope [], Allowed rs x.2 x.1 := by
+  have len : (rowParams ns (Shape.localRow ns b).1 ls).length = (p.scope []).length := by
+    simp [rowParams, names]
+  have eq := strip_out s.types p x (p.close l rhs)
+  rw [← len] at eq
+  obtain ⟨inp,ok | ok⟩ := direct_sub pat safe eq
+  · rw [leading_cast, domains] at ok
+    have empty : p.scope [] = [] := by simpa using (List.append_eq_nil_iff.mp ok).1
+    exact ⟨(input_iff _).mp inp, by simp [empty]⟩
+  · exact ⟨(input_iff _).mp inp, leading_binders p rhs (leading_cast s.types _) names ok⟩
+
 private theorem leading_rename {k} {Γ' : Ctx n k} (f : Indreln.Binders.Ren Γ Γ') (t : Term F Γ a) :
     leading (Indreln.Binders.rename f t).erase = leading t.erase := by
   induction t generalizing k with

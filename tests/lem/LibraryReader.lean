@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Goals
 meta import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Goals
+import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Guarded
+meta import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Guarded
 import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import tests.lem.standard.Logical
@@ -10,6 +12,33 @@ meta import tests.lem.standard.Logical
 /-! # Read each ordinary job and selected claim in the two original word libraries and their imports -/
 
 open Silmaril.Logic.Lem Elaboration Reconstruction.Expression.Read.Combined
+
+-- Probe the Whole expression callback directly, at each job's input.
+-- This traversal counts expressions only and certifies no installation.
+private def visitCode {t : Surface.Target} (p : Standard.Prepared t) {w js v}
+    (code : Code w js v) (hr : w.rules = some p.rules) (hd : w.types = p.types) : IO Nat :=
+  match code with
+  | .done _ => pure 0
+  | .install i _ tail =>
+    visitCode p tail (i.extension.rules_eq.trans hr) (i.extension.types_eq.trans hd)
+  | .defn (k := k) (ns := ns) (e := e) sig u _ _ tail => do
+    let R := (Guarded.expressions p 96).expression w hr hd ns sig.params
+    unless (R [] Fin.elim0 e.val u.term).isSome do
+      throw <| IO.userError s!"{repr t} declined lexical definition {repr k}"
+    return 1 + (← visitCode p tail hr hd)
+  | .claim (k := k) (ns := ns) (e := e) u tail => do
+    let R := (Guarded.expressions p 96).expression w hr hd ns
+    unless (Reconstruction.Whole.readClaim? R e u).isSome do
+      throw <| IO.userError s!"{repr t} declined lexical claim {repr k}"
+    return 1 + (← visitCode p tail hr hd)
+
+private def visitFiles {t : Surface.Target} (p : Standard.Prepared t) {target reg w fs out v}
+    (files : Files target reg w fs out v) (hr : w.rules = some p.rules) (hd : w.types = p.types) : IO Nat :=
+  match files with
+  | .nil .. => pure 0
+  | .cons a tail => do
+    let n ← visitCode p a.code hr hd
+    return n + (← visitFiles p tail (a.code.extension.rules_eq.trans hr) (a.code.extension.types_eq.trans hd))
 
 private def readLibrary (t : Surface.Target) (ss : Sources) : IO Unit := do
   let profile := { Tests.Standard.mathematical t with words? := some Tests.Words.release }
@@ -34,6 +63,10 @@ private def readLibrary (t : Surface.Target) (ss : Sources) : IO Unit := do
     let expected := if t == .hol then (135, 11, 903, 216, 50) else (132, 11, 904, 216, 51)
     unless actual == expected do
       throw <| IO.userError s!"{repr t} unexpected inventory {repr actual}"
+    let whole ← visitFiles d.prepared d.development.files rfl rfl
+    unless whole == signed + inferred + qs.length do
+      throw <| IO.userError s!"{repr t} unexpected number of expressions {whole}"
+    IO.println s!"{repr t} guarded reader checked {whole} lexical expressions"
     IO.println s!"{repr t} read {signed} signed and {inferred} inferred jobs, {qs.length} claims"
 
 public def main (args : List String) : IO Unit := do

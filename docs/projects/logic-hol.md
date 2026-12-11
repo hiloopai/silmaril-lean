@@ -121,14 +121,16 @@ Expansion can fail too. Lem can distinguish
 on the same carrier. A polymorphic constant taking only that carrier
 as its type argument cannot represent both results.
 
-A general native export theorem is open. One route is a comorphism
-from a representable fragment to native presentations. Allocate shared
-names in one legal signature, check carrier and primitive agreement on
-overlaps, and derive the defined values from the equations. Prove
-evaluation commutes with reduct and each admitted source model has a
-joint realization at all required instances. For consequence alone,
-[agreement on all sentences of the fragment](../../Silmaril/Logic/Institution/Faithful.lean)
-suffices in place of exact model recovery. The
+For ground ordinary histories, the [shared signature compiler](logic/lem-isabelle.md#use-one-shared-signature)
+merges repeated references before translating any job.
+Under its carrier and input conditions, **one presentation** in either
+the standard HOL room or the Isabelle/HOL room preserves and reflects
+consequence among all selected goals. The [corridor](../../Silmaril/Logic/Lem/ToIsabelle/Shared/Rooms.lean)
+recovers [agreement on the entire fragment](../../Silmaril/Logic/Institution/Faithful.lean)
+without requiring equality on unused inputs.
+
+Exporting arbitrary installations and universal schemas to one native
+signature remains open. The
 [joint model criteria](logic/lem-emitted.md#joint-models-and-signature-reducts)
 and [checked ground specializations](logic/isabelle-hol.md#opt-in-finite-ground-specialization)
 address parts of this problem. Finite observations alone do not cover

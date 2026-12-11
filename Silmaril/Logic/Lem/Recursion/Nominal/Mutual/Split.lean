@@ -187,8 +187,13 @@ def layout? (P : Prepared) (t : Target) (s : Scope) : (d : DeclNode) → Option 
         let firstPivot := (row v.root).pivot
         let pre ← (List.range firstPivot.before.length).mapM (suggest v s.visible rows idx false)
         let post ← (List.range firstPivot.after.length).mapM (suggest v s.visible rows idx true)
+        -- Use the same empty argument vector as an instantiated constructor
+        -- so that the kernel can inspect the term behind requireType.
+        -- Equation.output still checks equality with the declared self type.
+        let result := fun i => Core.Ty.arrows post.get
+          (.named (v.header.head i) Fin.elim0 (Core.nominalArgs .bool Core.Ty.param))
         [false, true].findSome? fun maps => do
-          let a : Family := ⟨v, fun i => (row i).fn.val, pre, fun i => Core.Ty.arrows post.get (v.header.self Fin.elim0 i), maps⟩
+          let a : Family := ⟨v, fun i => (row i).fn.val, pre, result, maps⟩
           let es : Equations a s bs post ← all? fun i : a.Id => all? fun c : a.G.Tag i =>
             equation? s post (idx i c) (rows (idx i c))
           if ok : (∀ i, TupleShape.clear (a.scheme i).body) ∧ (∀ i, (List.ofFn (a.member i).key?).Nodup) ∧

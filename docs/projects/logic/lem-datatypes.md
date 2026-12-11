@@ -828,6 +828,69 @@ lines 1273–1321 and 1334–1470. Both use all 17 transitive library
 imports. The result for the split fragment does not imply a complete
 link of the original file.
 
+### Complete recursive operands and primitive assignments
+
+[Mutual.Whole.Read](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Read.lean)
+connects this same adapter to [whole-file reconstruction](lem-coverage.md).
+The `Mutual.Whole` namespace provides the following entry points.
+
+- `install? owner hr i` checks selection at the actual installation.
+  Given `Written.Owns` for the active rules, `authorized` derives
+  `Ready` from the declaration evidence and `Requested`. `covered_iff`
+  identifies this with `Covered (contract P t)`. `Ready.include`
+  carries the same trees into a larger contract.
+- `reader p want` combines nominal groups with the shared datatype
+  contract, using ordinary expression rules for other definitions and
+  claims. It declines special type allocations in `Num` and
+  `Machine_word`, other installation kinds and unselected groups.
+  `Reader.covers` checks every job. `install? owner` is a shared
+  `InstallReader`. Use `Reader.union` to add it to a more expressive
+  reader. `InstallReader.atTypes` adapts it to `ReaderAt.union` while
+  preserving the other reader's expression handlers.
+- `linked` and `linkedAt` recover the declaring step and its continuation
+  from a public site. `Group.inhabited` proves there is an operand.
+  `order` gives a bijection with the positions in the original
+  declaration. `Matches.operands` identifies the exact chosen context
+  and tree at every position, including repeated source expressions.
+
+A signed function has one operand, the entire match. Its first child
+reads the scrutinee through any grouping. The remaining children are
+the original arms, with the checked constructor binders in scope.
+`Signed.Start.evaluate` uses the inverse constructor decomposition and
+preserves the interpretation of arbitrary child forms. A split function
+has one operand per equation. `Written.Boundary` tracks only the ordinary
+lambdas introduced for parameters after the constructor. `Trailing.focus`
+projects the exact written body using the shared `Binding.Focus`.
+`Trailing.result` recovers its declared nominal type and `Trailing.evaluate`
+rebinds those arguments. A different extension rule at an introduced
+lambda is rejected. Neither case uses a size or type parameter in its
+outer context. Each operand has one instance.
+
+[Group.exact](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Defs.lean)
+characterizes the unique solution of the original equations in the
+reduct of the successor runtime. `Group.after` preserves it through a
+client. [Group.consistent and Group.installed_eq](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Models.lean)
+identify the unique fresh primitive table with both the restriction
+to the public symbols and the fold implementation. For another old
+interpretation, `extension` proves a unique admitted extension in the
+sum of the old and fresh signatures. It requires admission to the old
+contract, a realized nominal group, ordinary data and list laws, the
+map law if a slot was supplied, and realization of the certified
+expression handlers at every assignment. It makes no claim for an
+arbitrary unrestricted interpretation of imports.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Example
+```
+
+[Kernel examples](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Example.lean)
+cover all three files of a mutual traversal and both original
+[`definitions_snoc` equations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1336-L1339)
+with a smaller payload type. A link with no selected members fails
+the coverage check. The two pinned executable replays above also
+check 45 complete matches and 64 split bodies across 21 groups.
+The 45 matches contain 220 arms, including mapped callbacks.
+
 ## Reproduce
 
 ```sh

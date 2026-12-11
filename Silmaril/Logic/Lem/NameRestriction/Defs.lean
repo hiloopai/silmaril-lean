@@ -48,9 +48,36 @@ def scrutinee? (ls : List String) (Γ : Ctx n ls.length) (e : Surface.Expr) : Op
   | ⟨_, .lit _⟩ => some []
   | ⟨_, .paren u⟩ | ⟨_, .block u⟩ | ⟨_, .typed u _⟩ | ⟨_, .access u _ _⟩ => scrutinee? ls Γ u
   | ⟨_, .app u v⟩ => do return (← scrutinee? ls Γ u) ++ (← scrutinee? ls Γ v)
+  | ⟨_, .ite c u v⟩ => do return (← scrutinee? ls Γ c) ++ (← scrutinee? ls Γ u) ++ (← scrutinee? ls Γ v)
+  | ⟨_, .record none fs⟩ => do return (← fs.mapM fun f => scrutinee? ls Γ f.2).flatten
+  | ⟨_, .record (some u) fs⟩ => do
+    return (← scrutinee? ls Γ u) ++ (← fs.mapM fun f => scrutinee? ls Γ f.2).flatten
   | ⟨_, .tuple xs⟩ | ⟨_, .list xs⟩ | ⟨_, .vector xs⟩ => do return (← xs.mapM (scrutinee? ls Γ)).flatten
   | _ => none
 termination_by sizeOf e
+decreasing_by
+  all_goals first
+    | decreasing_tactic
+    | have := List.sizeOf_lt_of_mem ‹f ∈ fs›; cases f; simp_all; omega
+
+/-- Source inputs with no nested term binders. Local uses, including
+the root of a projected path, respect the nearest lexical domain.
+Global paths and record labels introduce no variables. -/
+inductive InputNames (rs : Table) (ls : List String) (Γ : Ctx n ls.length) : Surface.ExprNode → Prop where
+  | ident {p} : (∀ i, ls.finIdxOf? p.root.val = some i → Allowed rs (Γ i) p.root.val) → InputNames rs ls Γ (.ident p)
+  | lit (x) : InputNames rs ls Γ (.lit x)
+  | paren {u} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.paren u)
+  | block {u} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.block u)
+  | typed {u ty} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.typed u ty)
+  | access {u lo hi} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.access u lo hi)
+  | app {u v} : InputNames rs ls Γ u.val → InputNames rs ls Γ v.val → InputNames rs ls Γ (.app u v)
+  | ite {c u v} : InputNames rs ls Γ c.val → InputNames rs ls Γ u.val → InputNames rs ls Γ v.val →
+      InputNames rs ls Γ (.ite c u v)
+  | record {base fs} : (∀ u ∈ base, InputNames rs ls Γ u.val) → (∀ f ∈ fs, InputNames rs ls Γ f.2.val) →
+      InputNames rs ls Γ (.record base fs)
+  | tuple {us} : (∀ u ∈ us, InputNames rs ls Γ u.val) → InputNames rs ls Γ (.tuple us)
+  | list {us} : (∀ u ∈ us, InputNames rs ls Γ u.val) → InputNames rs ls Γ (.list us)
+  | vector {us} : (∀ u ∈ us, InputNames rs ls Γ u.val) → InputNames rs ls Γ (.vector us)
 
 /-- Undo the selector applications in `Pattern.Pat.feed`. The remaining
 lambdas carry the domains of the pattern binders, including unused ones. -/
@@ -89,6 +116,20 @@ def parameters (rows : List (Surface.Pattern × Surface.Expr)) : Surface.ExprNod
 def localCases (ns : Namespace) (b : Surface.Binding Surface.Expr) (body : Surface.Expr) : Surface.ExprNode :=
   let (p, src) := Shape.localRow ns b
   .cases (some src) [(p, body)]
+
+/-- A guarded pattern let can apply the abstracted body directly.
+Keep ordinary lets and the emitted three-argument conditional disjoint. -/
+def direct (ns : Namespace) (b : Surface.Binding Surface.Expr) {d : Nat} (t : Linked F n d) : Bool :=
+  (bindingRhs b).all (fun x => (ns.constructorAt [x.1.val]).isSome) &&
+    !(stripArgs 3 t).any (fun head => head matches .global _)
+
+theorem matrix_not_direct {ns b d} (f : Ref F n) (test hit rest : Linked F n d) :
+    ¬direct ns b (.app (.app (.app (.global f) test) hit) rest) := by
+  simp [direct, stripArgs]
+
+theorem variable_not_direct {ns b d x rhs} (spell : bindingRhs b = some (x, rhs))
+    (var : ns.constructorAt [x.val] = none) (t : Linked F n d) : ¬direct ns b t := by
+  simp [direct, spell, var]
 
 /-- Read variable sites from a source tree *and* its explicit typed lowering.
 Lambda domains come from the actual term, even for unused binders. -/
@@ -139,6 +180,11 @@ inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Su
   | patterned {ls Γ p rest e f a t xs} :
       Sites ns ("" :: ls) (Γ.push a) (parameters [(Pattern.Expression.params p rest, e)]) t xs →
       Sites ns ls Γ (.lambda (p :: rest) e) (.app f (.lam a t)) xs
+  | letDirect {ls Γ b e t u xs ys} :
+      direct ns b t → scrutinee? ls Γ (Shape.localRow ns b).2 = some xs →
+      stripArgs (rowParams ns (Shape.localRow ns b).1 ls).length t = some u →
+      Sites ns ls Γ (curry (rowParams ns (Shape.localRow ns b).1 ls) e).val u ys →
+      Sites ns ls Γ (.letIn b e) t (xs ++ ys)
   | letCases {ls Γ b e f test hit rest xs} :
       Sites ns ls Γ (localCases ns b e) (.app (.app (.app (.global f) test) hit) rest) xs →
       Sites ns ls Γ (.letIn b e) (.app (.app (.app (.global f) test) hit) rest) xs
@@ -194,10 +240,28 @@ def FamilyOK (rs : Table) (ns : Namespace) (rhs : Surface.Expr) (f : Numeric.Fam
   ∀ ν, Numeric.Satisfies f.scheme.ranges ν → ∀ m (τ : Fin f.arity → Ty m),
     FamilySafe rs ns ((f.scheme.body.erase ν).subst τ) rhs.val
 
-/-- Only a plain single-family job can expose its installed arrow this
-way. A hidden dictionary would shift the correspondence with binders. -/
+/-- Destructuring creates monomorphic values. Read their static types
+at the canonical names in the world produced by the installation. -/
+def ExportAllowed (rs : Table) (s : Scope) (v : World) (x : String) : Prop :=
+  match v.lookup (s.key x) with
+  | none => False
+  | some e => e.1.arity = 0 ∧ Allowed rs e.1.body x
+
+instance (rs : Table) (s : Scope) (v : World) (x : String) : Decidable (ExportAllowed rs s v x) :=
+  by unfold ExportAllowed; split <;> infer_instance
+
+/-- Only an unambiguously patterned lhs and a binder-free initializer.
+No other values, families or directives may be published by this job. -/
+def PatternOK (rs : Table) (s : Scope) (d : Surface.DeclNode) (p : Publication) (v : World) : Prop :=
+  ∃ ts b, d = .value (.plain ts b) ∧ bindingRhs b = none ∧
+    scrutinee? (n := 0) [] Fin.elim0 (Shape.localRow s.visible b).2 = some [] ∧
+    p = {values := rowNames s.visible [] (Shape.localRow s.visible b).1} ∧
+    ∀ x ∈ p.values, ExportAllowed rs s v x
+
+/-- Named family jobs must have no hidden dictionary, which would
+shift the correspondence between the written binders and the arrow. -/
 def InstallOK (rs : Table) (s : Scope) (d : Surface.DeclNode) (p : Publication) (v : World) : Prop :=
-  noValues d ∨ ∃ ts b x rhs f, d = .value (.plain ts b) ∧ bindingRhs b = some (x, rhs) ∧
+  (noValues d ∨ PatternOK rs s d p v) ∨ ∃ ts b x rhs f, d = .value (.plain ts b) ∧ bindingRhs b = some (x, rhs) ∧
     p = {families := [x.val]} ∧ v.lookup (s.key x.val) = none ∧
     v.familyAt (s.key x.val) = some f ∧ Shape.familyNotes v.rules v.notes (s.key x.val) = [] ∧
     FamilyOK rs s.visible rhs f.profile
