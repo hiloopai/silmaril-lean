@@ -11,7 +11,7 @@ ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
 
 
 def migration(lib, collections=False):
-    """The native replay also includes the aliases with mathematical imports."""
+    """Use the same source blocks in the native and Standard replays."""
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
     block = lines[:92]
     facade = ("declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
@@ -167,15 +167,16 @@ def verify(lib, dest):
                     or (name == "aliases" and sorted(data["unavailable"]) != missing)):
                 raise SystemExit(f"unexpected Standard result for {name} ({t})")
 
-    # Use the certified full predicate interpretation from the Num tests
-    # without adding any logical evaluator to the executable profile.
+    # Use the mathematical profile without installing executable stand-ins
+    # for predicate quantification or the collection operations.
     client = dest / "migration.json"
-    client.write_text(json.dumps(migration(lib)))
-    src = Path("tests/lem/library/numbers/Logical.lean")
-    out = (dest / src).with_suffix(".olean")
-    out.parent.mkdir(parents=True)
+    client.write_text(json.dumps([migration(lib), migration(lib, collections=True)]))
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
-    subprocess.run([*run, "-o", out, src], check=True)
     search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
+    env = dict(os.environ, LEAN_PATH=search)
+    for src in [Path("tests/lem/library/numbers/Logical.lean"), Path("tests/lem/standard/Logical.lean")]:
+        out = (dest / src).with_suffix(".olean")
+        out.parent.mkdir(parents=True)
+        subprocess.run([*run, "-o", out, src], env=env, check=True)
     subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", lib, client],
-                   env=dict(os.environ, LEAN_PATH=search), check=True)
+                   env=env, check=True)
