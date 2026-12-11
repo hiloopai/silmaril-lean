@@ -4,8 +4,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
 
 /-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
 
@@ -139,7 +139,17 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
     certify b (literal .member ["Set", n])
   for n in ["isSubsetOf_1", "isSubsetOf_2", "isSubsetOf_3"] do
     certify b (literal .subset ["Set", n])
+  let equation := Equations.prove? b imports k
+  for n in ["empty_0", "empty_1", "empty_2", "empty_3"] do
+    certify b (equation .empty ["Set", n])
+  certify b (equation .union ["Set", "union_1"])
+  for n in ["insert_1", "insert_2", "insert_3"] do
+    certify b (equation .insert ["Set", n])
+  for n in ["fromList_1", "fromList_2", "fromList_3"] do
+    certify b (equation .fromList ["Set", n])
   if extra then
+    for n in ["choose_0", "choose_1", "choose_2"] do
+      certify b (equation .choose ["Set_extra", n])
     certify b (literal .choice ["Set_extra", "choose_3"])
     if t == .hol then
       certify b (prove? b imports .univ)
