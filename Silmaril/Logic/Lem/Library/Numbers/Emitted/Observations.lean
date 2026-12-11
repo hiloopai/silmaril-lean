@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Branches
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Square.Thms
 import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Branches
 
 /-! # Relate the operands of interpreted claims from the two numerical modules -/
@@ -12,7 +13,7 @@ open Core Standard.VerifiedTargets.Emitted
 
 theorem equal_eq (k : Kind) :
     eval (equal k) = fun (x y : k.carrier) => decide (x = y) := by
-  rcases k with ⟨_|_|_⟩ | _ <;> rfl
+  rcases k with ⟨_|_|_|_|_⟩ | _ <;> rfl
 
 variable {t ss} (d : Standard.Linked t ss) {key} (q : Shallow.NamedClaim d.development key)
 
@@ -28,15 +29,29 @@ structure Matched (u : Closed F .bool) where
   left : kind.view alternate d.prepared.types (Source.eval d source.args.lhs) = eval native.lhs
   right : kind.view alternate d.prepared.types (Source.eval d source.args.rhs) = eval native.rhs
 
+/-- The ordinary HOL4 powers reach a non-executable structural equality.
+Select by the operand type and application shape, independent of the claim
+label. Require the actual branching body for such applications. -/
+def operand? {a} (u : Closed d.development.world.frag a) : Option (Square.Result d u) :=
+  let power := match u with
+    | .app (a := .nat) (.app (a := b) _ _) _ => b == a
+    | _ => false
+  if t == .hol && power && (a == FixedTypes.int32 || a == FixedTypes.int64) then Square.observe? d u
+  else some ⟨Source.eval d u,rfl⟩
+
 def matchAt? {u} (p : Path d (Directives.Linker.beta q.claim.term) u) (k : Kind) (alt : Bool) : Option (Matched d q u) := do
   let a ← operands? k.ty p.target
   let e ← same? a.op (equal k)
   let b ← Source.equalAt? d p.source (k.source alt)
-  let l : k.carrier := k.view alt d.prepared.types (Source.eval d b.args.lhs)
-  let r : k.carrier := k.view alt d.prepared.types (Source.eval d b.args.rhs)
+  let v ← operand? d b.args.lhs
+  let w ← operand? d b.args.rhs
+  let l : k.carrier := k.view alt d.prepared.types v.val
+  let r : k.carrier := k.view alt d.prepared.types w.val
   let x : k.carrier := eval a.lhs
   let y : k.carrier := eval a.rhs
-  if h : l = x ∧ r = y then return ⟨k, alt, p, b, a, e.down, h.1, h.2⟩ else none
+  if h : l = x ∧ r = y then
+    return ⟨k, alt, p, b, a, e.down, (congrArg _ v.property).trans h.1, (congrArg _ w.property).trans h.2⟩
+  else none
 
 def match? (u : Closed F .bool) : Option (Matched d q u) :=
   let p := path d (Directives.Linker.beta q.claim.term) u 2

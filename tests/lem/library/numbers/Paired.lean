@@ -36,25 +36,30 @@ private def verify {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO U
     unless (paired? d c lookalike).isNone do throw (IO.userError "accepted another true conclusion")
     IO.println s!"{reprStr t} verified source and native {c.label}"
 
-private def batch {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO Unit := do
+private def batch {t ss} (d : Standard.Linked t ss) (rows : List Fields) (full : Bool) : IO Unit := do
   let some p := Reals.power? d | throw (IO.userError "unverified realPowInteger")
   let ops := p.pos.site.program p.checked
   if (Reals.method? d ops.mul p.div.term).isSome || (Reals.method? d ops.div p.mul.term).isSome then
     throw (IO.userError "accepted swapped power operations")
   let bs := p.inputs
   unless bs.primitives.length == 13 do throw (IO.userError "missing real primitive")
-  match Batch.check d bs rows with
+  let which := if full then Batch.numerical else Batch.selected
+  match Batch.check d bs rows which with
   | .error msg => throw (IO.userError msg)
   | .ok result =>
     let counts := [Batch.Kind.equality, .order, .real, .projected, .raw].map (result.val.count ·)
     let openReads := if t == .hol then 2 else 0
-    unless counts == [153, 40, 38, 2, openReads] do throw (IO.userError s!"unexpected counts {counts}")
-    IO.println s!"{reprStr t} paired all 233 nonword claims in order with {openReads} additional open reads"
+    let expected := if full then [271, 58, 38, 2, openReads] else [153, 40, 38, 2, openReads]
+    unless counts == expected do throw (IO.userError s!"unexpected counts {counts}")
+    let scope := if full then "369 numerical" else "233 nonword"
+    IO.println s!"{reprStr t} paired all {scope} claims in order with {openReads} additional open reads"
   let first :: second :: tail := rows | throw (IO.userError "missing numerical rows")
   for bad in [second :: first :: tail, first :: first :: tail, first :: tail] do
-    if (Batch.check d bs bad).isOk then throw (IO.userError "accepted incorrect numerical rows")
+    if (Batch.check d bs bad which).isOk then throw (IO.userError "accepted incorrect numerical rows")
   -- These substitutions preserve truth. The second even preserves the operands.
-  for (label,other) in [("nat_test1","nat_test2"),("nat_test9","nat_test10"),
+  let words := if full then [("int32_test9","int32_test10"), ("int64_test13a","int64_test13"),
+    ("int32_test2","int64_test2"), ("int64_from_int_32_5","int64_from_int_32_2")] else []
+  for (label,other) in words ++ [("nat_test1","nat_test2"),("nat_test9","nat_test10"),
       ("rational_test7","rational_test8"),("integerOfString_test_1","integerOfString_test_2")] do
     let [xs] := rows.filter (fun xs => xs[3]? == some other) | throw (IO.userError s!"missing {other}")
     let owner := if label.startsWith "integerOfString_" then "Num_extra" else "Num"
@@ -97,7 +102,8 @@ assert wrong : ((0 : nat) = 1)"
     throw (IO.userError "incorrect order or value of false claim")
 
 public def main (args : List String) : IO Unit := do
-  let [dir, target, path] := args | throw (IO.userError "expected library directory, hol or isa, readback")
+  let [dir, target, path, selection] := args | throw (IO.userError "expected directory, hol or isa, readback, full or nonword")
+  unless ["full","nonword"].contains selection do throw (IO.userError "unknown numerical selection")
   let t ← match target with
     | "hol" => pure Surface.Target.hol
     | "isa" => pure .isabelle
@@ -110,4 +116,4 @@ public def main (args : List String) : IO Unit := do
   refutable t files
   match link t files with
   | .error e => throw (IO.userError (reprStr e))
-  | .ok d => verify d rows; batch d rows
+  | .ok d => verify d rows; batch d rows (selection == "full")

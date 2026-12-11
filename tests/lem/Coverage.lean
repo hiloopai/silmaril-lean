@@ -7,12 +7,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Standard.TheSpec.Thms
 meta import Silmaril.Logic.Lem.Standard.TheSpec.Thms
-import tests.lem.library.words.Logical
-meta import tests.lem.library.words.Logical
-import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
-meta import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
-import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
-meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
+import tests.lem.standard.Supplements
+meta import tests.lem.standard.Supplements
 import Silmaril.Logic.Lem.Library.Tests
 meta import Silmaril.Logic.Lem.Library.Tests
 
@@ -167,43 +163,20 @@ private theorem mathematicalSources_eq (t : Surface.Target) (ss : Sources) :
 -- These opt-in interpretations do not discharge any printer obligation.
 -- The extern is link-only. The list equation is guarded by a finite trace.
 open Library.Lists
-private def outside : Unfoldr.Outside := fun _ _ _ _ => []
-
-@[extern "lem_test_no_unfoldr_evaluator"]
-private def unfoldSeed (prior : List Core.TypeCtor) (D : Core.TypeModel)
-    (δ : Core.TyEnv 2) (f : Recursion.Unfold.State δ → @Core.Val 2 D δ Recursion.Unfold.output)
-    (x : Recursion.Unfold.State δ) : List (Recursion.Unfold.Item δ) :=
-  Unfoldr.table outside prior D δ f x
-
-private def guarded : Unfoldr.Supply outside := ⟨unfoldSeed, rfl⟩
-
-private def extras (t : Surface.Target) (paths : List String) : List String :=
-  (if paths.contains "library/list_extra.lem" then ["unfoldr"] else []) ++
-  (if paths.contains "library/machine_word.lem" then ["widths"] else []) ++
-  (if t == .hol && paths.contains "library/set_extra.lem" then ["orderedARB"] else [])
+open Tests.Supplements (outside guarded extras options setup)
 
 private def extraLink (t : Surface.Target) (root : String) (fs : List Surface.File)
     (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let add := extras t (fs.map (·.filename))
-  let profile := if add.contains "widths" then { base with words? := some words } else base
+  let profile := options add base words
   match Standard.prepare t fs (profile := profile) with
   | .error e => failure "prepare" e
   | .ok p =>
-    let extend := fun (dst : Surface.Target) (plan : Standard.Prepared dst)
-        (r : Rules) (a : Elaboration.Adapter r plan.types) (ht : dst = r.target) =>
-      let check := fun (policy : Rules) (hooks : Hooks (some policy) plan.types) =>
-        match linkSourcesWith policy plan.types hooks ss with
-        | .error e => failure "link" e
-        | .ok b => outcome root (.ok b.development) false
-      if add.contains "unfoldr" then check _ ((Unfoldr.adapterWith u dst plan.groups).combine a ht).hooks
-      else check _ a.hooks
-    match t, p with
-    | .hol, q =>
-      if add.contains "orderedARB" then
-        extend .hol q _ (Collections.Ordered.adapter q (fun _ _ _ => [])) rfl
-      else extend .hol q _ q.adapter rfl
-    | dst, q => extend dst q _ q.adapter rfl
+    let cfg := setup add u t p
+    match linkSourcesWith cfg.rules cfg.prepared.types cfg.hooks ss with
+    | .error e => failure "link" e
+    | .ok b => outcome root (.ok b.development) false
 
 private def supplied (t : Surface.Target) (root : String) (fs : List Surface.File) :=
   extraLink t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)

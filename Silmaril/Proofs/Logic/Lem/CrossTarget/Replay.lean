@@ -57,4 +57,69 @@ public theorem Replay_denotes (r : Spine.Replay d k) (ok : Compared (d.world) k 
   rw [val]
   exact ⟨fun h => h.unique (meaning δ ds), fun e => e.symm ▸ meaning δ ds⟩
 
+open Classes Factories
+
+variable {l r : World}
+variable {ps : List (Key × Classes.Profile)} {xs : List (Classes.Entry l.frag)}
+    {ys : List (Classes.Entry r.frag)} {n : Nat} {g : Goal n}
+
+private theorem combined (hl : Classes.Adapter.Installed l ps xs) (hr : Classes.Adapter.Installed r ps ys) :
+    ∃ zs : List (Classes.Entry (fragment l r)), zs.map label = ps ∧
+      zs.map (Classes.Entry.map left) = xs ∧ zs.map (Classes.Entry.map right) = ys := by
+  induction hl generalizing ys with
+  | nil => cases hr; exact ⟨[], rfl, rfl, rfl⟩
+  | cons k a ha hl ih =>
+    rcases a with ⟨p, hp, x⟩
+    cases hr with
+    | cons _ b hb hr =>
+      rcases ih hr with ⟨zs, h, u, v⟩
+      refine ⟨⟨b.profile, b.valid, k, x, b.factory, ha, hb⟩ :: zs, ?_, ?_, ?_⟩ <;>
+        simp only [List.map_cons, h, u, v] <;> rfl
+
+private theorem selected_lift {F G : Core.Fragment} (f : Hom F G) {ts : List (Classes.Entry F)}
+    {y : Evidence G g} (h : Selected (ts.map (Classes.Entry.map f)) y) :
+    ∃ x, Selected ts x ∧ x.map f = y := by
+  induction h with
+  | need p => exact ⟨.need p, .need p, rfl⟩
+  | use r σ eq children ground order hs ih =>
+    obtain ⟨before, after, he, hv⟩ := order
+    obtain ⟨ls, rest, ht, hls, hrest⟩ := List.map_eq_append_iff.mp he
+    obtain ⟨v, rs, rfl, rfl, _⟩ := List.map_eq_cons_iff.mp hrest
+    choose cs hcs same using ih
+    refine ⟨.use v σ eq cs, .use v σ eq cs ground ⟨ls, rs, ht, ?_⟩ hcs, ?_⟩
+    · rintro t mem ⟨args, ok, sub⟩
+      apply hv (t.map f) (hls ▸ List.mem_map_of_mem mem)
+      exact ⟨args, ok, fun i => (Derivable.map_iff f).mpr (sub i)⟩
+    · simp only [Evidence.map]
+      exact congrArg (Evidence.use (v.map f) σ eq) (funext same)
+
+public theorem factoriesAligned (hl : Classes.Adapter.Installed l ps xs) (hr : Classes.Adapter.Installed r ps ys) :
+    Nonempty (Table l r ps) := by
+  obtain ⟨zs, names, rfl, rfl⟩ := combined hl hr
+  exact ⟨zs, names, hl, hr⟩
+
+public theorem factoriesSelect (table : Table l r ps)
+    (hl : Classes.Adapter.Installed l ps xs) (hr : Classes.Adapter.Installed r ps ys) :
+    (∃ x, Selected xs (g := g) x) ↔ (∃ y, Selected ys (g := g) y) := by
+  rw [hl.unique table.hol, hr.unique table.isa]
+  constructor
+  · rintro ⟨_, hx⟩
+    obtain ⟨_, h, _⟩ := selected_lift _ hx
+    exact ⟨_, h.map right⟩
+  · rintro ⟨_, hy⟩
+    obtain ⟨_, h, _⟩ := selected_lift _ hy
+    exact ⟨_, h.map left⟩
+
+public theorem factoriesSelected (table : Table l r ps)
+    (hl : Classes.Adapter.Installed l ps xs) (hr : Classes.Adapter.Installed r ps ys)
+    {x : Evidence l.frag g} {y : Evidence r.frag g} :
+    Selected xs x ∧ Selected ys y ↔ ∃ t, Selected table.entries t ∧ t.map left = x ∧ t.map right = y := by
+  rw [hl.unique table.hol, hr.unique table.isa]
+  constructor
+  · rintro ⟨px, py⟩
+    obtain ⟨t, h, same⟩ := selected_lift _ px
+    exact ⟨t, h, same, (h.map right).unique py⟩
+  · rintro ⟨t, h, rfl, rfl⟩
+    exact ⟨h.map left, h.map right⟩
+
 end Silmaril.Logic.Lem.CrossTarget.Proofs

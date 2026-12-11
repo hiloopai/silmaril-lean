@@ -83,6 +83,7 @@ private theorem law : installedFamily.schema.group.Realizes prep.types := prep.r
 attribute [local irreducible] installedFamily
 private abbrev vine : installedFamily.schema.header.Index := ⟨0, by decide +kernel⟩
 private abbrev knot : installedFamily.schema.header.Index := ⟨1, by decide +kernel⟩
+private abbrev leaf : installedFamily.schema.group.Tag vine := ⟨0, by decide +kernel⟩
 private abbrev rise : installedFamily.schema.group.Tag vine := ⟨1, by decide +kernel⟩
 private abbrev load : installedFamily.schema.group.Tag knot := ⟨0, by decide +kernel⟩
 private abbrev backTag : installedFamily.schema.group.Tag knot := ⟨1, by decide +kernel⟩
@@ -91,6 +92,13 @@ private def inst (i : installedFamily.schema.header.Index) : Datatype.Indexed.In
   (Datatype.Adapter.anchor, fun _ => ⟨Bool, false⟩)
 
 def hit := namedClaim d.development ["Client", "hit"] (by lem_rfl)
+def miss := namedClaim d.development ["Client", "miss"] (by lem_rfl)
+
+/-- Refute the actual linked assertion about the definition of `fallen`. -/
+theorem miss_false : miss.claim.run = false := by
+  refine Eq.trans ?_ (@read_miss prep.types _ _ (.regular law) vine knot rise load (inst vine) (inst knot)
+    ?_ ?_ ?_ ?_ (inst vine) backTag leaf ?_ ?_ ?_ ?_ (by decide +kernel))
+  all_goals lem_rfl
 
 theorem hit_holds : hit.Holds := by
   refine Eq.trans ?_ (@read_build prep.types _ _ (.regular law) vine knot rise load (inst vine) (inst knot) ?_ ?_ ?_ ?_ true)

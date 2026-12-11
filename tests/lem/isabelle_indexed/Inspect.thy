@@ -20,8 +20,17 @@ lemma hit: "Client.read (bud True)"
 lemma miss: "\<not> Client.read fallen"
   by (simp add: fallen_def)
 
-thm vine2.case knot3.case read_bud read_back hit miss rise_selector back_selector
-thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector
+lemma read_cases:
+  "Client.read t = (case t of Leaf _ \<Rightarrow> False | Rise p \<Rightarrow>
+    (case snd p of Load q \<Rightarrow> snd q | Back _ \<Rightarrow> False))"
+  by (cases t) (auto split: knot3.splits prod.splits)
+
+lemma higher_order:
+  "\<forall>f :: vine2 list \<Rightarrow> bool. \<forall>xs. Client.read (bud (f xs)) = f xs"
+  by (simp add: read_bud)
+
+thm vine2.case knot3.case read_bud read_back hit miss rise_selector back_selector read_cases higher_order
+thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector read_cases higher_order
 
 ML_val \<open>
   fun expected p th =
@@ -37,6 +46,11 @@ ML_val \<open>
     Vine.Leaf _ \<Rightarrow> None | Vine.Rise y \<Rightarrow> Some y) = Some p"} @{thm rise_selector}
   val _ = expected @{prop "(case Vine.Back (xs::Vine.vine2 list) of
     Vine.Load _ \<Rightarrow> None | Vine.Back ys \<Rightarrow> Some ys) = Some xs"} @{thm back_selector}
+  val _ = expected @{prop "Client.read (t::Vine.vine2) =
+    (case t of Vine.Leaf _ \<Rightarrow> False | Vine.Rise p \<Rightarrow>
+      (case snd p of Vine.Load q \<Rightarrow> snd q | Vine.Back _ \<Rightarrow> False))"} @{thm read_cases}
+  val _ = expected @{prop "\<forall>f :: Vine.vine2 list \<Rightarrow> bool.
+    \<forall>xs. Client.read (Client.bud (f xs)) = f xs"} @{thm higher_order}
   fun inspect th =
     let val n = Thm_Name.print (Thm.get_name_hint th)
     in if null (Thm_Deps.all_oracles [th]) andalso null (Thm.hyps_of th) andalso
@@ -44,7 +58,7 @@ ML_val \<open>
       then n ^ " " ^ ML_Syntax.print_term (Thm.full_prop_of th) ^ "\n"
       else error ("Unexpected dependencies in " ^ n)
     end
-  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector}
+  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector read_cases higher_order}
   val _ = File.write (Path.append (Resources.master_directory @{theory}) (Path.ext "txt" (Path.basic "terms")))
     (String.concat (map inspect facts))
 \<close>
