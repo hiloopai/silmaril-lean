@@ -49,6 +49,12 @@ publication. `Written.aligned` constructs an installation in any
 contract containing this branch. `Written.Aligned` pins the trees
 and both frames. `mutual_job` recovers it from an authorized job
 governed by this policy when several names are published.
+The executable [`Written.standardReader`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Read.lean)
+uses this inversion. It declines installations with fewer than two
+public names. Fresh symbols are compared by member index so later
+claims can use them without conflating functions of equal type. Run
+`lake build --wfail +Silmaril.Logic.Lem.Recursion.Source.Written.ReadTests`
+for complete Standard files on both selections.
 
 The plan uses every original binding index, including repeated
 occurrences. Each family has one monomorphic context. Result annotations

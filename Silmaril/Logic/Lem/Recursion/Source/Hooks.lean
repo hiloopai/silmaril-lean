@@ -34,6 +34,7 @@ def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
   let order := fun δ => measure (g.height (δ := δ))
   let dec := fun δ => g.ranked_decreases w.runtime δ q.checked
   { frag := S.fragment
+    symbolEq := S.symbolEq
     names := q.header.lookup
     fresh := q.header.fresh
     unique := q.header.unique_key

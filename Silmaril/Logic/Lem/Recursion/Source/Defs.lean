@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Source.Match.Defs
+public import Silmaril.Logic.Lem.Recursion.Source.Symbols
 
 /-! # Accepted recursive source declarations -/
 
@@ -48,7 +49,7 @@ end Accepted
 
 def Accepted.world (q : Accepted w s bs) : World :=
   letI := w.types
-  w.batch q.header.lookup (q.header.sig.model (q.eval w.runtime))
+  w.batch (symbolEq := q.header.sig.symbolEq) q.header.lookup (q.header.sig.model (q.eval w.runtime))
     (fun [_] => q.header.sig.model (q.eval w.model))
 
 /-- Frame of a table extending the predecessor runtime. The embedding

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Ranked.Check
 public import Silmaril.Logic.Lem.Recursion.Ranked.Source
+public import Silmaril.Logic.Lem.Recursion.Source.Symbols
 
 /-! # Check the original expressions before ranking and installing a tail call -/
 
@@ -71,6 +72,7 @@ def primitives : Elaboration.Primitives w :=
   letI := w.types
   let N := (o.arms.expand w.runtime r).reduct Hom.right
   { frag := o.signature.fragment, names := o.names
+    symbolEq := o.signature.symbolEq
     fresh := fun _ _ h => (o.named h).symm ▸ o.fresh
     unique := fun _ _ _ h k => (o.named h).trans (o.named k).symm
     reference := N, implementation := N, correct := rfl
