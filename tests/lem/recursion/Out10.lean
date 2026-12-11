@@ -2,6 +2,8 @@ module
 
 import Lean.Data.Json
 import Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets
+import Silmaril.Logic.Lem.Recursion.Examples.Out10.Written.Thms
+meta import Silmaril.Logic.Lem.Recursion.Examples.Out10.Written.Read
 meta import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
 import Silmaril.Logic.Lem.Recursion.Spine.Search.Site
 meta import Silmaril.Logic.Lem.Recursion.Spine.Search.Site
@@ -70,7 +72,17 @@ private def clauses {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : Che
 private def verify {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : Check Lean.Json := do
   let b := r.development
   let a := r.site
-  let _ := a.substitution
+  let _ := a.written
+  let _ := Written.hol4 a Silmaril.Logic.HOL4.FromLem.Family.generated
+  let _ := Written.isabelle a
+  let rd := Written.bundle p
+  let counts := (CrossTarget.Scheduled.sites b.files).filterMap fun z =>
+    if (rd.install (z.through.rules_eq.symm.trans b.files.extension.rules_eq)
+        (z.through.types_eq.symm.trans b.files.extension.types_eq) z.install).isSome then
+      some (z.scope.path, z.decl.span.start.line, (Reconstruction.Whole.operands z.decl.val).length)
+    else none
+  unless counts == [(["Out10"], 29, 1), (["Out10"], 38, 9)] do
+    reject a.loc "the substitution and all three reduction premises and six arguments must align"
   let _ := a.realized
   let _ := r.absent
   unless a.loc.start.line == 38 && a.recursive.loc.start.line == 29 && b.order.length == 18 &&
@@ -86,7 +98,8 @@ private def verify {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : Chec
     let bad ← parseSources [("bad.lem","open import Out10\nlet unused (x : term) : term = " ++ fn ++ " x")]
     if (linkAfter hooks b bad).isOk then reject default "accepted unavailable eval"
   return .mkObj [("files", Lean.toJson (b.order.map (·.filename))), ("jobs", Lean.toJson b.files.jobs.length),
-    ("exports", Lean.toJson a.pub.values), ("refuted", .str "Out10.eval"), ("capturesValue", .bool true)]
+    ("readings", Lean.toJson counts), ("exports", Lean.toJson a.pub.values),
+    ("refuted", .str "Out10.eval"), ("capturesValue", .bool true)]
 
 private def test (t : Surface.Target) (fs : List Surface.File) : Check Lean.Json :=
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>

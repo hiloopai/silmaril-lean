@@ -334,6 +334,7 @@ def driver_environment(work, *, coverage=False, ppc=False):
             "+Silmaril.Logic.Lem.Numeric.Source.Whole.Clients", "+Silmaril.Logic.Lem.Library.Whole.Supplied",
             "+Silmaril.Logic.Lem.Recursion.Clauses.Written.Read",
             "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read",
+            "+Silmaril.Logic.Lem.Recursion.Examples.Out10.Written.Read",
             "+Silmaril.Logic.Lem.Indreln.Source.Coverage.Inputs.Thms")
         modules.extend(["positive/Relations", "positive/Reading"])
     if ppc:
