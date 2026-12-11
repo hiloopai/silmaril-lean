@@ -785,12 +785,15 @@ Changing the pattern to `(_,(b,_))` fails. This also holds for
 `cell (bool * bool * bool)`. See the [pinned field rule][fieldRules] and [tuple rule][tupleRows].
 
 The [datatype publication](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Scope.lean)
-freezes keys for unsized selectors and ambiguous constructor schemes.
+freezes each field at the original parent’s profile.
 `constructor_origin` and `selector_origin` recover the source parent,
-label and ordered annotations from membership in the corresponding
-publication table. `Member.FieldOf` requires datatype formation in the
-declaring environment, a grouping derivation with the same type bindings
-at every referenced path, and agreement of the lowered field types.
+label and ordered annotations from the ordinary publication tables.
+`indexed_constructor_origin` and `indexed_selector_origin` do the same
+for parents with length parameters. `Member.FieldOf` pairs
+`Datatype.Source.KeyOf` for the symbolic key with `Datatype.Source.Forms`
+for its lowering. Both judgments use the declaring type environment.
+The ordinary tables specialize the empty size vector. Ordinary
+constructors with unique grouping need no saved key.
 
 The term checker and Sugar share `Namespace.fieldAt` with the pattern
 reader. A field label is distinct from a value. `Namespace.fieldBinding`
@@ -812,15 +815,64 @@ the original arguments. For example, `duo 'a = bool * 'a` applied to
 triple carries a [checked symbolic key](lem-datatypes.md#tuple-grouping-through-type-abbreviations)
 from the declaration site.
 
-A clear nominal head can hide a grouped payload. The pattern hooks
-inspect nested constructor and record patterns even at such heads.
-For length-indexed parents without a selector scheme, `Keys.payloads`
-uses the typed resolver at the actual dimensions and splits constructor
-arguments by arity. Each field or argument must have unique grouping.
-These erased types provide no binder projection witness. A single
-ambiguous argument is rejected even if its pattern happens to use the
-intended grouping. The [datatype expression checks](lem-datatypes.md#tuple-grouping-in-constructors-projections-and-updates)
-cover dotted selections, field initializers and updates.
+#### Length-indexed parents
+
+An alias can reorder length arguments and compute a new one.
+The field in this example has three components. Its first and last
+components have different nominal sizes.
+
+```lem
+type bitmark ''w = <| flag : bool |>
+type row ''r 'a ''s = bitmark ''s * 'a * bitmark (''r + 1)
+type cell ''m 'a ''n = <| item : row ''n 'a ''m |>
+val read : cell 1 (bool * bool) 2 -> bool
+let read r = match r with
+  <| item = ((x:bitmark 1),(b,_),(z:bitmark 3)) |> -> b
+end
+```
+
+The [lexical lookup](../../../Silmaril/Logic/Lem/Elaboration/Scope/Defs.lean)
+`Namespace.fieldBindingAt ns label input` uses the resolved label and
+the sizes of the nominal input. The result is a scheme whose ordinary
+parameters are still rigid. `Keys.selector` checks the entire grouped
+arrow at one substitution. `Keys.constructorScheme w ns path out`
+also compares the complete symbolic type and arities with the
+installed constructor family. `Keys.domains` checks the number of
+arguments and their original order.
+
+The [instance theorems](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
+characterize every candidate at every size assignment.
+
+- `Keys.Selects.indexed_iff` assumes a visible label, its containing
+  module, an indexed entry without an ordinary override, and a
+  selector domain consisting of the parent at its formal parameters.
+  The field is the declared codomain with the sizes evaluated and the
+  valid grouped type arguments substituted.
+- `Keys.Domains.indexed_iff` assumes the declared curried type and a
+  `ConstructorScheme` at the nominal result. The argument list is
+  exactly the specialized list from that declaration. For an indexed
+  constructor this requires an installed family with the same
+  unconstrained profile.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
+establish both sets of hypotheses through an import, module alias
+and include. They quantify over every size and type substitution.
+The executable fixture uses interleaved parameters, two different
+lengths, a simultaneous declaration and an unreachable arm. The
+optional [differential test](../../../tests/lem/patterns.sh) compares
+both Standard targets with the pinned front end on eight accepted rows,
+eight conflicting rows and an annotation with swapped sizes. The pin cannot emit portable
+backend code for this numeric profile.
+
+A clear nominal head can hide grouped fields. The pattern hooks
+descend into those fields even when the head has no type parameters.
+Without a constructor scheme the typed resolver can validate only
+uniquely grouped payloads. This fallback supplies no binder projection
+witness. A missing record selector cannot certify a projection.
+The [datatype expression checks](lem-datatypes.md#tuple-grouping-in-constructors-projections-and-updates)
+cover supplied values, updates and dotted selections. Indexed pattern
+support by itself does not establish grouping of a constructor application
+or infer unknown numeric lengths.
 
 #### Simultaneous bindings
 
