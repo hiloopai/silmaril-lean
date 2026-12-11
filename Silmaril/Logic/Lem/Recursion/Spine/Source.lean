@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Lowering
-public import Silmaril.Logic.Lem.Recursion.Source.Clause
+public import Silmaril.Logic.Lem.Recursion.Spine.Clauses
 public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Defs
 
 /-! # Source rules for a curried function matching one list parameter -/
@@ -25,15 +25,6 @@ exactly that parameter when forming the cons arm. -/
 def stepArgs (args : List Surface.Pattern) (ix : Nat) (tl : String) (headShadows : Bool := false) :
     List Surface.Pattern :=
   if reuse args ix tl || headShadows then args.eraseIdx ix else args
-
-abbrev Row := Surface.Pattern × Surface.Expr
-
-/-- Inspect the outer constructor through grouping parentheses only.
-In particular, do not discard type annotations or aliases. -/
-def rowPattern : Surface.PatternNode → Surface.PatternNode
-  | .paren ⟨_, q⟩ => rowPattern q
-  | q => q
-  termination_by structural p => p
 
 /-- A cons pattern with its original head pattern and right-hand side.
 Keeping the original row allows the rule to account for every arm in order. -/
@@ -181,7 +172,7 @@ def Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) (d : Surface.D
   match d.val with
   | .value (.recursive ts bs) =>
     ∃ (b : Source.Binding) (a : Plan v s b) (u : Elaboration.Body v.frag a.sig.scheme),
-      bs = [b] ∧ Elaboration.selected t ts = true ∧ p = {values := [Source.name b]} ∧
+      Clauses.Input bs b ∧ Elaboration.selected t ts = true ∧ p = {values := [Source.name b]} ∧
       cs = [a.nil, a.cons] ∧ Nonempty (Compiled a.arms) ∧
       a.arms.Implements v.data v.lists u ∧ after = a.output u
   | _ => False
@@ -190,8 +181,8 @@ def Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) (d : Surface.D
 preceding world, which a declaration frame by itself cannot supply. -/
 def Declares (t : Surface.Target) (w : World) (s : Scope)
     (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
-  ∃ (ts : Surface.Targets) (b : Source.Binding) (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme),
-    d.val = .value (.recursive ts [b]) ∧ Elaboration.selected t ts = true ∧
+  ∃ (ts : Surface.Targets) (bs : List Source.Binding) (b : Source.Binding) (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme),
+    d.val = .value (.recursive ts bs) ∧ Clauses.Input bs b ∧ Elaboration.selected t ts = true ∧
     p = {values := [Source.name b]} ∧ Nonempty (Compiled o.arms) ∧ o.arms.Implements w.data w.lists u ∧
     after = (o.world u).frame
 
