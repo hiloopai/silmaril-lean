@@ -431,9 +431,8 @@ The control disables the expression reader at the original declaration.
 It must stop on the first singleton at line 526, column 28. The
 [third check](../../../tests/lem/indreln/storage.py) fetches the pinned
 text into a temporary directory. The scoped command `lem_file` checks
-the entire Storage parse and every source span in the kernel. This
-optional step took about 19 minutes and 49 GiB of resident memory in
-one trial. The [clause proofs](../../../tests/lem/indreln/Storage.lean)
+the entire Storage parse and every source span in the kernel.
+The [clause proofs](../../../tests/lem/indreln/Storage.lean)
 then check all twelve names in order, six arguments per clause, the
 incoming and outgoing displays, the opposite conditional-write
 responses and the absence of recursive premises.
@@ -458,6 +457,122 @@ The executable check witnesses successful linking of the original
 **any** such development and checks the root file's parse. It does
 not reduce the link of all 34 files in the kernel. Neither check
 establishes external prover correctness or PPC state-machine safety.
+
+### The original Thread and System declarations
+
+The [Thread](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefThreadSubsystem.lem#L798-L890)
+and [System](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefSystem.lem#L42-L266)
+files contain six predicate groups. They request no witness, checker or
+search function. Calls to earlier groups are interpreted by the
+preserved earlier runtime. A premise can require a fact from its own
+group only as a saturated positive conjunct. No rule implements
+negation by failure to derive a fact.
+
+| Predicate | Clauses | Arguments | Law |
+|---|---:|---:|---|
+| `thread_trans` | 11 | 7 | Enabled clause |
+| `ssmachine_multitrans` | 2 | 5 | `trans` followed by zero or more `compose` extensions |
+| `system_trans` | 1 | 3 | Enabled clause |
+| `system_trans_label` | 1 | 4 | Enabled clause with a message set |
+| `system_multitrans` | 2 | 3 | `trans` followed by zero or more `compose` extensions |
+| `system_label_trans` | 20 | 4 | Enabled clause with an action label |
+
+[`ThreadRules.from_source`](../../../tests/lem/indreln/Thread.lean)
+and [`SystemRules.from_source`](../../../tests/lem/indreln/System.lean)
+take a checked Isabelle development containing the original file name
+and text. [`PPCRules.configured`](../../../tests/lem/indreln/Transitions.lean)
+uses the shared supplements with `List_extra` in the paths, the
+partial-pattern policy, recursive register search and the type-only
+`MachineDefTypes` signatures. `owns` proves that these policies
+cannot contribute a different relation installer. Each conclusion
+identifies the canonical symbol in the final world and gives an
+equivalence for **every** type assignment and argument tuple.
+Importing clients may follow the original file.
+
+`StorageRules.typed_from_source`, `ThreadRules.typed_from_source`
+and `SystemRules.typed_from_source` also give an
+[`Indreln.Source.Syntax.Group`](#ground-rules-from-typed-source-syntax)
+for each predicate. Its canonical symbol accepts exactly the tuples
+with a finite derivation from the typed source, for all 49 clauses
+across these three files. `Reading.ground_iff` identifies the
+source instances with the child lists and heads used in the path law.
+`PPCRules.source_paths` equates finite derivability with the named
+path for either composition group.
+The Storage theorem works with either the Storage or the System
+policy, given its Isabelle selection and relation ownership.
+
+- In `system_multitrans`, the base clause tests
+  `system_trans s program s'`. The recursive clause tests that
+  transition and consumes a derivation from `s'` to `s''` with
+  the same program. It produces the tuple starting at `s`.
+  Each extension therefore prepends a step to the represented run.
+  `PPCRules.compose_iff` ties each stage to the original rule
+  label, enabled tests, complete child tuple and instantiated head.
+  `SystemRules.accumulation` checks that Storage composes the
+  requests with requests and responses with responses. The message
+  label of `system_trans_label` instead combines requests and responses.
+- Thread's two storage read clauses send `{Rreq r}` and receive
+  `{Rresp rr}`. They use different request builders and candidate
+  tests. **Both** conclude with `T_Satisfy_read_from_storage i r rr.rr_write`.
+  System's reserve clause asks for `T_Satisfy_read_reserve i r w`.
+  The name in the Thread comment has no effect. The proofs check both
+  trees exactly as written. They make no inference about reachability
+  of all System labels. The commit clause combines three request sets
+  and takes the responses from `ssresps`. `ThreadRules.message_meaning`
+  recovers the source interpretation of each displayed argument in
+  the preceding world under this policy.
+- [`PPCRules.Acknowledge.check?`](../../../tests/lem/indreln/Acknowledge.lean)
+  compares the saved candidate with the constant-true body and the
+  actual typed premise with the application to local slots 2 and 3.
+  Success proves that every assignment to the five locals yields an
+  accepted conclusion in any interpretation of this block.
+  `nonempty` supplies one such tuple. For a final group passing the
+  comparison, `ThreadRules.ack_derives` derives the source head for
+  each assignment. The clause sends no requests,
+  receives `{Back br}` and retains the actual acknowledgement action.
+  The check rejects a false candidate and reversed operands.
+- `no_hidden_commit` and `no_hidden_compose` insert the respective
+  conclusion in an unreachable arm of its premise. Neither altered
+  block admits any positive linking, irrespective of the reader or
+  preceding world.
+
+#### Recheck the source proofs
+
+The [kernel runner](../../../tests/lem/indreln/transitions.py) accepts
+an optional local Lem checkout after the source name. It checks the
+pinned file hash, generates and kernel-checks the entire located
+parse, then checks the clauses, audits the proofs and replays the
+compiled clause module with `leanchecker`.
+
+```sh
+python3 -B tests/lem/indreln/transitions.py Thread
+python3 -B tests/lem/indreln/transitions.py System
+```
+
+The executable [acknowledgement trial](../../../tests/lem/indreln/Ack.lean)
+uses the [shared PPC setup](../../../tests/lem/examples/PPC.lean)
+and the 37 files named by the pinned compiler. It runs the original
+Isabelle link and changes only the candidate body to `false` in a
+second run. The second run must reject Thread's declaration at line 798.
+
+```sh
+python3 -B tests/lem/indreln/transitions.py Ack
+```
+
+One run of the [staged parser](../../../Silmaril/Logic/Lem/Shallow/Replay.lean)
+took 202 seconds and about 5 GiB of peak resident memory for
+the 43,290-byte Thread file. Storage took 109 seconds and System
+took 43 seconds. These figures exclude compilation of the inputs
+and checking the clause proofs.
+
+The certificates cover each entire root parse and the laws above
+for any checked development. They do not evaluate the 37-file
+import closure in the kernel. The path law describes instances of
+the linked clauses. It does not independently axiomatize the machine
+instruction semantics,
+replace the selected equality or union operations, certify an external
+printer, or show equivalence to a hardware execution. The same
+`lxor` import blocks the pinned HOL4 selection.
 
 ## Witnesses and functions
 

@@ -7,6 +7,15 @@ follows Lem's `Function.flip` through its `combin$C` target representation to
 a local HOL4 definition. It proves the argument-order law in two rooms and
 constructs a model satisfying both defining equations.
 
+The [institutional translation](#composing-the-lem-and-hol4-institutions)
+concerns containment in a family of mathematical models. Each component
+has a finite vocabulary. Components share one interpretation across
+pointed type assignments. To borrow a consequence, the relevant source
+models must have expansions satisfying the target premises together.
+The [native replays](#replaying-the-indexed-and-ground-examples) check
+particular emitted declarations and theorem statements in pinned HOL4.
+They cannot establish that coverage or certify the printer.
+
 ```sh
 lake build --wfail Silmaril.Logic.HOL4 Silmaril.Logic.HOL4.Examples
 ```
@@ -1192,6 +1201,86 @@ Lean checks the linked layout, the open equation `read (bud x) = x`,
 the positive assertion and the refutation of `read fallen`.
 The example shares the client computation proof by kernel conversion.
 
+#### Indexed matches in admissible histories
+
+Use [`Elimination`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Elimination/Thms.lean)
+when a match tests a tag before projecting its fields. Choose a
+realized layout and map its operation slots into a common model.
+`Builds` requires each packed constructor to build the specified
+finite node. `Laws` asks for two kinds of [open HOL4 equations](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Elimination/Defs.lean)
+at every member, width vector and type assignment.
+
+| Input | Required result |
+| --- | --- |
+| Test tag `c` on a node constructed with tag `a` | `a = c` |
+| Project the payload on its own tag, with at least one field | The original payload |
+
+Under `Builds`, `laws_iff` equates these obligations with correctness
+of every guarded observation. A miss returns `none`. A nullary hit
+returns the empty field tuple. `constructor_iff` checks a separate
+curried symbol at its declared scheme by recovering the supplied
+fields on every call. `child_lt` gives the strict decrease of node
+count at every recursive position of a successful match.
+
+For a target constructor algebra with a [decoder](../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Image.lean)
+that recovers every constructed node, `probe_iff` gives an equivalent
+test. Matching after folding must produce exactly the observed fields
+folded at each child's own assignment. This holds for the **image**
+of the fold. Quantification over all target values requires surjectivity
+at the instance in question. For arbitrary HOL4 sentences,
+`image_iff` also requires the full datatype interpretation, including
+updates and selector defaults. Guarded equations alone leave those
+meanings open.
+
+The [history laws](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Elimination/History.lean)
+use the [whole-link compiler](lem-link-equations.md). Ordinary
+definitions contribute equations. Datatype installations have separate
+interpretation obligations. `history_iff` reduces the test over all
+admissible target models to the permitted primitive tables, expanding
+definitions along the chosen route. At an installation,
+`installation_iff` needs only the previous model and fresh table
+for prefixes that can complete the history. `expand` gives a
+joint model from a permitted table implementing the datatype basis.
+`linked_basis` recovers the Standard basis in any solution on the
+same carriers that agrees on the primitive instances used by those
+slots.
+
+#### A polymorphic client over a closed recursive cycle
+
+[Graft](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Uniform/Defs.lean)
+checks the HOL selections of the [same two source batches](../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Links.lean).
+The original calls use root width 2 and child width 3. The replacement
+keeps the closed Boolean cycle for `Back` and puts two ordinary
+polymorphic types above it. The linked `grow` and nested `fetch`
+[commute with a bijection](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Uniform/Thms.lean)
+on **all** trees, given any equivalence of parameter carriers. This
+includes parameters with no decidable equality.
+
+In [`Uniform.History`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Uniform/History.lean),
+`rows` identifies both defining equations. `grow_at` and `fetch_at`
+apply to independent solutions of the two histories with their
+respective linked carriers. For each call,
+[`Inputs`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Elimination/Inputs.lean)
+compares only primitive occurrences in its expanded definition at
+the actual type arguments. This sufficient condition compares whole
+functions at those instances, including selector defaults. No client
+agreement is an input. `equations` proves the open HOL4 equality
+`fetch d (grow f x) = x` on both links. `equation_at` transfers
+it when the input condition holds at every assignment.
+
+The [countermodel](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Uniform/Countermodel.lean)
+replaces unary Boolean predicates on width-2 `Vine.vine` with
+constant false. Recomputing the definitions satisfies both equations
+and preserves `grow` at all assignments. Now `fetch false (grow
+false true)` returns `false`. `Countermodel.rejected` refutes the
+positive `Rise` tag equation in this interpretation. `Uniform.joint`
+exhibits a single model of the original history, constructor
+obligation, match equations and client law.
+
+```sh
+lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Uniform.Countermodel
+```
+
 #### Finite ground declarations and native replay
 
 The pinned Lem HOL printer [drops arguments of recursive type applications](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L2932-L2965).
@@ -1512,8 +1601,8 @@ The [replay](../../../tests/hol4/indexed.sh) runs the
 [shared driver](../../../tests/lem/isabelle_indexed/Check.lean) without
 requiring an Isabelle installation. It checks source mutations, open
 plans and both assertion outcomes. For the raw groups it emits only
-the declarations. A separate 90-second trial of Lem on the original
-Vine client timed out without producing a client script. The
+the declarations. Separate 90-second trials of Lem on the original
+Vine and Graft clients produced no client script. The
 [conversion of internal types](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast.ml#L2518-L2549)
 returns a wildcard for a numeric argument. The [HOL printer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1415-L1420)
 retries on the same type. The ground declarations have no width arguments.
@@ -1550,6 +1639,17 @@ It distinguishes `plant` from `swap` for every input and verifies both
 branches of `pick`, including `pick false (tip true)`. These four
 additional symbols are outside Vine's seven-name joint interpretation
 and the ten-statement comparison.
+
+For polymorphic Graft, [the native check](../../../tests/hol4/verifyGraftScript.sml)
+uses unchanged output from the regular replacement. Lem allocates
+`layers$Leaf0`, `Rise0`, `Load0` and `Back0` alongside the unsuffixed
+cycle constructors. HOL4 matches both case theorems and both
+definitions, rejects a Boolean-only specialization, and proves
+the round trip and the three clauses that uniquely determine the
+reader. These statements are checked inside HOL4. The ten ground
+statements compared across kernels exclude Graft. The generic
+indexed laws above require no finite plan, but supply no algorithm
+for synthesizing regular declarations for arbitrary indexed groups.
 
 The general checker is executable. Lean checks the concrete linker
 certificates by kernel reduction. The test also runs the saved-body

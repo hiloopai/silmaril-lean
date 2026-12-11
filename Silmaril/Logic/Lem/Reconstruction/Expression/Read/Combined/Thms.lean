@@ -6,7 +6,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Defs
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined
-open Core Elaboration
+open Core Elaboration Classes.Reconstruction
 variable {target : Surface.Target} {ss : Sources} (d : Standard.Linked target ss)
   {ps : List String} (ns : Namespace)
 
@@ -15,14 +15,24 @@ theorem includesInline (p : Standard.Prepared target) : (Directives.Linker.rules
 
 theorem licensed : Licensed d.development.world ns (code d ps ns) (ready d ps ns) :=
   let hr := d.development.files.extension.rules_eq
-  Licensed.sum (Classes.Reconstruction.licensed d.prepared.classes hr rfl)
-    (Licensed.sum (Inline.licensed (includesInline d.prepared) hr) (Mixed.licensed (Mixed.standard d) ns))
+  Licensed.sum
+    (Licensed.sum (Classes.Reconstruction.licensed d.prepared.classes hr rfl)
+      (Indexed.licensed d.prepared.classes hr rfl))
+    (Licensed.sum
+      (Licensed.sum (Inline.licensed (includesInline d.prepared) hr) (Mixed.licensed (Mixed.standard d) ns))
+      (Licensed.sum (Datatype.Source.Expression.licensed (datatypes d))
+        (Sugar.Source.Meaning.standard_licensed d.prepared (.refl _) d.development.world hr ns ps (kit d))))
 
 abbrev runtime := d.development.world.runtimeAt d.development.files.extension.types_eq
 
 noncomputable def meaning (δ : TyEnv ps.length) : Handler (forms d ps ns) (@Site.Value ps d.prepared.types δ) :=
-  Handler.sum (Classes.Reconstruction.meaning (runtime d) δ)
-    (Handler.sum (Inline.meaning (runtime d) δ) (Mixed.meaning (Mixed.standard d) ns δ))
+  let hd := d.development.files.extension.types_eq
+  Handler.sum
+    (Handler.sum (Classes.Reconstruction.meaning (runtime d) δ) (Indexed.meaning (runtime d) δ))
+    (Handler.sum
+      (Handler.sum (Inline.meaning (runtime d) δ) (Mixed.meaning (Mixed.standard d) ns δ))
+      (Handler.sum (Mixed.onTypes hd (Datatype.Source.Expression.meaning (Datatype.Source.Expression.carriers (datatypes d)) δ))
+        (Sugar.Source.Meaning.valueAt (config d ps ns) hd δ)))
 
 theorem constructors :
     letI := d.prepared.types
@@ -30,15 +40,20 @@ theorem constructors :
     (runtime d).reduct d.development.world.lists = Lists.model :=
   Mixed.constructorsAt _ d.development.files.extension.types_eq d.development.files.extension.rules_eq
 
-/-- All four profiles share the exact runtime. No law of a foreign
+/-- All profiles share the exact runtime. No law of a foreign
 replacement and no equivalence of selected dictionaries is assumed. -/
 theorem realizes (δ : TyEnv ps.length) :
     letI := d.prepared.types
     Realizes (runtime d) δ (code d ps ns) (ready d ps ns) (meaning d ns δ) :=
   letI := d.prepared.types
-  Realizes.sum (Classes.Reconstruction.realizes (runtime d) δ (constructors d).1)
-    (Realizes.sum (Inline.realizesAt d.development.files.extension.types_eq δ)
-      (Mixed.realizes (Mixed.standard d) ns δ))
+  let hd := d.development.files.extension.types_eq
+  let data := (constructors d).1
+  Realizes.sum
+    (Realizes.sum (Classes.Reconstruction.realizes (runtime d) δ data) (Indexed.realizes (runtime d) δ data))
+    (Realizes.sum
+      (Realizes.sum (Inline.realizesAt hd δ) (Mixed.realizes (Mixed.standard d) ns δ))
+      (Realizes.sum (Mixed.realizes_onTypes rfl hd (Datatype.Source.Expression.realizes_runtime (datatypes d) δ))
+        (Sugar.Source.Meaning.realizesAt (config d ps ns) hd δ)))
 
 variable {d ns} {ls : List String} {Γ : Ctx ps.length ls.length} {a : Ty ps.length} {e : Surface.ExprNode}
   {t : Term d.development.world.frag Γ a}
