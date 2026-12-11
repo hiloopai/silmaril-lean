@@ -94,6 +94,12 @@ private theorem constant (isa : Bool) :
   rw [Shallow.FamilyValue.atModel, models _ (world_eq isa) (hd isa)]
   cases isa <;> lem_rfl
 
+-- Clients can use the original trees after an arbitrary continuation.
+example {t dst T w s path xs e x} {v z : Elaboration.World}
+    (a : Definition t dst T w v.frame s path xs e x) (tail : Elaboration.Extension v z) :
+    (a.later tail).Computes a.trees w.runtime z.runtime :=
+  (a.later tail).computes
+
 -- Entailment here is in the linked reference contract.
 private theorem targets (isa : Bool) :
     let d := link isa

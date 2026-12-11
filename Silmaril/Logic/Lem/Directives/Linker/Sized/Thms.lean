@@ -27,7 +27,9 @@ theorem linked {ss l} (b : Standard.Linked t ss)
 
 namespace Definition
 
-/-- Preserve the same checked RHS and all its equations through a suffix. -/
+/-- Preserve the same checked RHS and all its equations through a suffix.
+Expose the unchanged fields so the original forest still has the required type. -/
+@[expose]
 def later {u z : World} (a : Definition t dst T w u.frame s path xs e x) (f : Extension u z) :
     Definition t dst T w z.frame s path xs e x :=
   ⟨a.sig, a.source, a.fresh, a.body, a.before, f.types_eq.trans a.after,
