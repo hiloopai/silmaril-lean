@@ -334,6 +334,48 @@ foreign dependent type, generated infinite file or external prover run.
 Equations for a finite list of sizes do not suffice for the converse
 implication on an infinite domain.
 
+### Vector operations without imported constants
+
+At a given width, the [Church encoding](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Defs.lean)
+passes the elements in source order to a curried selector. At width two
+the encoding of `[|x; y|]` is `fun f => f x y`. At width zero it is
+the identity on the element type. [The Core terms](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Primitives.lean)
+use variables, lambdas, application and Boolean literals. The primitive
+fragment is empty. A bounded slice gathers positions `lo + i` for
+`i < count`, using the same `Pattern.sliceIndex` as the positional model.
+
+[The laws](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Thms.lean)
+distinguish canonical encodings from arbitrary functions.
+`decode_encode` recovers all coordinates. The converse fails even at
+width zero, where a constant Boolean function differs from the identity.
+`eval_literal` and `eval_cons` preserve canonical form. `gather_any`
+returns canonical form even on an arbitrary functional input. Consequently,
+`getGather_eq` equates indexing after a gather with indexing at the mapped
+position on the **whole** function carrier.
+
+| Interface | What it establishes |
+| --- | --- |
+| [`Vector.Church.hol4Model_eq`, `isabelleModel_eq`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Targets.lean) | Reading the fresh HOL4 definitions or the checked Isabelle terms, encoding vector inputs and decoding vector outputs yields exactly `Vector.model T`. The terms may be interpreted under a different nominal type model `U`. |
+| [`Scheme.hol4_realized`, `isabelle_realized`, `Adapter.Match.targets_realized`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Realization.lean) | Extend a parent with these vector meanings. Given its faithful Core data inclusion, both translated families agree with positional evaluation for every admitted assignment. A checked match of a parent symbol gives agreement with pullback along both substitutions. HOL4 uses a vocabulary for each arity. |
+| [`Vector.Church.hol4_primitive`, `isabelle_primitive`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Independent.lean) | For an independent HOL4 model supply standard carriers for `U` and a ground type substitution. For the Isabelle object term supply equivalences for its ground atoms in the HOL reduct. Neither requires a vector constant equation. `hol4_getGather` and `isabelle_getGather` establish the indexing equation in the target logics. The latter uses the Isabelle/HOL axiom schemas. |
+
+[`Matrix.rowCode`](../../../Silmaril/Logic/Lem/Numeric/Shallow/MatrixCode.lean)
+builds the entire row and column operation in a single closed term for
+each admitted assignment. Its two position maps reuse the certified
+nonlinear bounds. `hol4Code_eq` and `isabelleCode_eq` identify the
+resulting functions with the actual export of the parsed file.
+`hol4At_cell` and `isabelleAt_cell` give the element at each instance
+in independent models. The [examples](../../../Silmaril/Logic/Lem/Numeric/Shallow/RealizationTests.lean)
+specialize these implementations twice and compare with compiling the
+composed diagonal call.
+
+For a general program, the compiler still uses nominal vector slots
+whose **meanings** come from the translated operations. The matrix
+implementation also eliminates those slots from the syntax. Whole-program
+replacement of arbitrary nominal types would need a representation
+invariant, including for higher-order inputs. Expanding selectors grows
+the term with the width.
+
 ## Class constraints on symbolic families
 
 ```lem
@@ -561,7 +603,7 @@ upstream acceptance or generated target code.
 | Target | Evidence and remaining obligation |
 | --- | --- |
 | OCaml | The [rewrite][trans] passes both endpoints. The [helper][ocaml] calls `Array.sub` with a start and a count. Link the missing vector helpers, convert the endpoint to a count, preserve lengths in the array representation and check integer bounds. The [word helper][ocamlword] passes `i+1` as a bit count in `word_getBit`, so single-bit behavior also needs checking. |
-| HOL4 and Isabelle/HOL | Provide a realized vector family and primitive laws. [Machine_word][word] maps extraction to HOL4's high/low order and Isabelle's low offset with width from the result type. Prove the required positive width, size interpretation, result width and bit order for each target. |
+| HOL4 and Isabelle/HOL | The [selector implementation](#vector-operations-without-imported-constants) realizes numeric vectors in the embedded target models. External library representations need their own correspondence proofs. [Machine_word][word] maps extraction to HOL4's high/low order and Isabelle's low offset with width from the result type. Prove the required positive width, size interpretation, result width and bit order for each target. |
 | Coq | The [printer][coq] emits `vector_index` and `vector_slice`. Their definitions and laws, including endpoint conversion and bounds, need independent justification. |
 
 ## Reproduction
@@ -575,6 +617,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Matrix +Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.RealizationTests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.RealizationTests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Application
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Matrix
