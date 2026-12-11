@@ -36,13 +36,13 @@ def Parsed.append (p : Parsed ss) (q : Parsed more) : Parsed (ss ++ more) :=
 
 /-- Compute the carrier table separately from the link. Equality with the
 ordinary source entry point requires preparation on precisely this batch. -/
-theorem Parsed.start_standard_ok (p : Parsed ss) {plan : Standard.Prepared t} {full reals}
-    (e : Standard.prepare t p.val full reals = .ok plan)
+theorem Parsed.start_standard_ok (p : Parsed ss) {plan : Standard.Prepared t} {full reals profile}
+    (e : Standard.prepare t p.val full reals profile = .ok plan)
     (h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome) :
-    Standard.linkSources t ss full reals = .ok (p.start plan h) := by
+    Standard.linkSources t ss full reals profile = .ok (p.start plan h) := by
   unfold Standard.linkSources; split
   · rename_i err eq; cases eq.symm.trans p.property
   · rename_i xs eq; cases Except.ok.inj (eq.symm.trans p.property)
-    simp only [Standard.linkFiles, e, bind, Except.bind, (success _ h).property]; rfl
+    simp only [Standard.linkFiles, e, bind, Except.bind, (success _ h).property]; lem_rfl
 
 end Silmaril.Logic.Lem.Shallow

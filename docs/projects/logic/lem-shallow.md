@@ -267,7 +267,9 @@ with Basic_classes, Function and Maybe via `Parsed.append`.
 `Parsed.start_standard_ok` identifies the staged link with
 `Standard.linkSources` when preparation on the **same** parsed batch
 returns the supplied plan and linking with its rules, types and hooks
-succeeds. `MaybeClaims.replay` discharges both checks.
+succeeds. Preparation and source linking use the same predicate model,
+real model and Standard profile. `MaybeClaims.replay` discharges both
+checks with full predicates and the other defaults.
 
 | Claim | Independent pointed type parameters | Residual Eq dictionary indices |
 | --- | ---: | --- |
