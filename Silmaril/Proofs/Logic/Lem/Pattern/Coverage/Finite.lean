@@ -98,6 +98,15 @@ theorem specialize_iff {g : Cube} {bits : Bits} (h : g.accepts bits) :
       obtain ⟨d,hd,hb⟩ := (restrict_iff p v bits c).mpr (eq.symm ▸ yes)
       exact ⟨d,List.mem_filterMap.mpr ⟨c,hc,hd⟩,hb⟩
 
+theorem total_branches {ι : Type} (gs : ι → Cube) (parts : ι → List Cube)
+    (all : ∀ bits, ∃ i, (gs i).accepts bits) (each : ∀ i, Total (parts i))
+    (rows : ∀ i d, d ∈ parts i → ∃ c ∈ cs, c ⊆ gs i ++ d) : Total cs := by
+  intro bits
+  obtain ⟨i, hi⟩ := all bits
+  obtain ⟨d,hd,hb⟩ := each i bits
+  obtain ⟨c,hc,sub⟩ := rows i d hd
+  exact ⟨c,hc,fun t h => (List.mem_append.mp (sub h)).elim (hi t) (hb t)⟩
+
 theorem total_cases {ι : Type} (gs : ι → Cube) (all : ∀ bits, ∃ i, (gs i).accepts bits) :
     Total cs ↔ ∀ i, Total (specialize (gs i) cs) := by
   refine ⟨fun h i => total_specialize (gs i) h, fun h bits => ?_⟩

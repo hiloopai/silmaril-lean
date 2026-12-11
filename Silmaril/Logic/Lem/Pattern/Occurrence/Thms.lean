@@ -19,6 +19,24 @@ theorem Pat.occurrences_scope (p : Pat M a) :
     p.occurrences.map (fun t => (t.name, t.type)) = p.scope [] :=
   Proofs.occurrences_scope p
 
+theorem Pat.foldr_occurrences (ps : List (Pat M a)) :
+    (ps.foldr Pat.both .wild).occurrences = (ps.map Pat.occurrences).reverse.flatten := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [Pat.occurrences, ih]
+
+/-- Element order is fixed by the original vector index. Each
+element contributes a block of slots in nearest-first order. -/
+theorem VectorFamily.elements_occurrences {w : Nat} (V : VectorFamily M n) (ps : Fin w → Pat M V.elem) :
+    (V.elements ps).occurrences =
+      (List.ofFn fun i => (ps i).occurrences.map (BindingAt.under (.field (V.index w i).get))).reverse.flatten := by
+  rw [VectorFamily.elements, Pat.foldr_occurrences, List.map_ofFn]
+  rfl
+
+theorem BindingAt.field_iff {b : Ty n} (f : Field M a b) (d : BindingAt F b) (x : Val δ a) (e : Entry (I := I) δ) :
+    (d.under (.field f.get)).Exact M δ x e ↔ d.Exact M δ (f.get.value M δ x) e := by
+  simp only [Exact, under, Occurrence.Reads, Shape.rel, exists_eq_left']
+
 theorem Pat.matches_binds (p : Pat M a) {x : Val δ a} {ρ : Env δ l.ctx} {σ : Env δ (p.scope l).ctx}
     (h : p.Matches δ x l ρ σ) : p.Binds δ x l ρ σ :=
   Proofs.binds p h

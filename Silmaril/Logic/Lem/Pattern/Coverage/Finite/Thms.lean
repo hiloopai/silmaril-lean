@@ -28,6 +28,18 @@ theorem covers_iff {fuel : Nat} (ok : cs.flatten.length ≤ fuel) :
     covers fuel cs = true ↔ Total cs :=
   ⟨fun h bits => covers_sound bits h, Proofs.complete ok⟩
 
+theorem total_under (path : Path) (h : Total cs) : Total (cs.map (under path)) := by
+  intro bits
+  obtain ⟨c,hc,hit⟩ := h (fun p => bits (path ++ p))
+  exact ⟨_, List.mem_map.mpr ⟨c,hc,rfl⟩, (under_iff ..).mpr hit⟩
+
+/-- Compose total submatrices under guards. A source row may omit
+tests, for example when one wildcard covers several constructors. -/
+theorem total_branches {ι : Type} (gs : ι → Cube) (parts : ι → List Cube)
+    (all : ∀ bits, ∃ i, (gs i).accepts bits) (each : ∀ i, Total (parts i))
+    (rows : ∀ i d, d ∈ parts i → ∃ c ∈ cs, c ⊆ gs i ++ d) : Total cs :=
+  Proofs.total_branches gs parts all each rows
+
 /-- Decomposition need not start at the first column or follow the
 checker's splitting order. No disjointness assumption is needed. -/
 theorem total_cases {ι : Type} (gs : ι → Cube) (all : ∀ bits, ∃ i, (gs i).accepts bits) :
@@ -52,6 +64,15 @@ Each submatrix retains all constraints from the other columns. -/
 theorem constructor_cases (n : Nat) (path : Path) :
     Total cs ↔ ∀ i : Fin (n+1), Total (specialize (under path (guard i)) cs) :=
   total_cases _ (tag_total n path)
+
+open Datatype.Adapter.Coverage in
+/-- Derive executable coverage from a total matrix for each constructor
+at a chosen occurrence. Tests in a branch can mention sibling columns. -/
+theorem covers_constructors {n : Nat} (path : Path) (parts : Fin (n+1) → List Cube)
+    (each : ∀ i, Total (parts i))
+    (rows : ∀ i d, d ∈ parts i → ∃ c ∈ cs, c ⊆ under path (guard i) ++ d) :
+    covers cs.flatten.length cs = true :=
+  (covers_iff (Nat.le_refl _)).mpr (total_branches _ parts (tag_total n path) each rows)
 
 end Cube
 
