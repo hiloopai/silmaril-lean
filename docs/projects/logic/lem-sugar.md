@@ -154,9 +154,10 @@ copies of an arbitrary Boolean triple. Further checks recover a
 triple from a constructor argument under a restriction and in a
 completed do block.
 
-[`Sugar.Standard.doAgreement`][docheck] proves that for any
-expression hook, a successful check of an ambiguous do result at
-a requested key entails grouping evidence for that exact key.
+[`Sugar.Standard.doAgreement`][docheck] specializes
+`Elaboration.synthGroup_expected` to do blocks. For any expression
+hook, a successful check at a requested key proves that the key is
+valid, lowers to the checked type and agrees with the original block.
 [`Shape.Grouping.do_nil` and `do_cons`][grouping] invert that
 evidence for any key whose grouping is ambiguous. The last expression
 must have the requested key. The ordinary rules can specialize an
