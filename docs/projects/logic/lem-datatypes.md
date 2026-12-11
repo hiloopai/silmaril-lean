@@ -178,19 +178,27 @@ let branch = Roll (Present (Fork (Tip leaf) (Tip leaf)))
 
 `Prepared.wrapper?` recognizes an earlier realized regular member with
 one type parameter, any number of length parameters, a finite shape,
-and [uniform fields](../../../Silmaril/Logic/Lem/Datatype/Positive/Defs.lean)
-throughout its group. Every external atom must be the parameter itself.
-Member references, structural pairs and structural lists are allowed.
-This is a sufficient positivity test. For example, an independent
-Boolean slot, a compound type stored as an external atom, or a function
-slot currently excludes that group as a wrapper. Such fields are still
-allowed where no recursive occurrence needs to pass through them.
+and [polynomial fields](../../../Silmaril/Logic/Lem/Datatype/Positive/Polynomial/Defs.lean)
+throughout its group. Besides member references, pairs and lists, an
+external slot can contain the parameter, Boolean or natural number
+labels, and arbitrarily nested products and lists of these. This
+matters even for a nonrecursive earlier group, where an entire list
+can occupy one external slot. `Uniform.polynomial` includes the older
+parameter-only test. Arrows and other named heads inside these slots
+are outside the test. They remain available in independent fields
+when no recursive occurrence needs to pass through that group.
 
+[`Polynomial.layerEquiv`](../../../Silmaril/Logic/Lem/Datatype/Positive/Polynomial/Thms.lean)
+lifts **any** family of slot equivalences to an equivalence on the
+simultaneous constructor trees. A slot must decompose into a shape and
+an argument at each of its finitely many positions. Both inverse laws
+hold even for an empty argument.
 [`Positive.Wrapper.equiv`](../../../Silmaril/Logic/Lem/Datatype/Positive/Thms.lean)
-splits an actual value into its earlier constructor tree and a function
-from positions in the tree to values of the type argument.
-`mem_positions` and `positions_nodup` justify visiting each occurrence
-once. A second run of the finite witness search suppresses parameter
+applies this construction to the actual earlier carrier, at every
+size and pointed argument, given its realization. Shapes retain
+constructor choices, list lengths and labels. `Paths.mem_enum` and
+`Paths.nodup` justify visiting each child once, even when two children
+have equal values. A second run of the finite witness search suppresses parameter
 leaves. `empty_iff` and `nonempty_iff` show that a wrapper is inhabited
 over a possibly empty argument exactly when it has a parameter-free
 shape or the argument is inhabited. `Absent` supplies such a shape.
@@ -244,6 +252,65 @@ also accepts the emitted types. Isabelle2026 rejects the emitted
 `datatype` because the record extension `branches_ext` is unregistered
 as a bounded natural functor. The checked model and the judgment
 translation do not supply that registration.
+
+### Labeled recursive positions and native admission
+
+The manual permits [type applications and arrows](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md#types)
+in [constructor arguments](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md#type-definitions).
+These grammar rules give no general positivity guarantee. Two examples
+accepted by both native packages are
+
+```text
+type marked 'a = Ended of bool | More of bool * 'a
+type path = Step of marked path
+
+type batch 'a = Kids of list (bool * 'a)
+type tree = Roll of batch tree
+```
+
+`Ended false` and `Kids []` permit finite values with no recursive
+children. Removing `list` in the second declaration makes the child
+mandatory. Both native packages then reject the empty `tree`.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Positive.Polynomial.Tests \
+  +Silmaril.Logic.Lem.Datatype.Indexed.Tests
+```
+
+The [kernel checks](../../../Silmaril/Logic/Lem/Datatype/Positive/Polynomial/Tests.lean)
+establish matching and exact whole-file erasure of all four type
+installations under each target selection. They also reject the
+mandatory-child change and a function domain containing the argument.
+The [executable tests](../../../Silmaril/Logic/Lem/Datatype/Indexed/Tests.lean)
+read both examples across import boundaries. Each yields `[true, false]`.
+The outer constructor counts are two and three respectively. The
+second example uses the same child twice.
+
+For a native check, concatenate `marked`, `path`, `trace` into
+`label.lem` and `batch`, `tree`, `visits` into `kids.lem` from the
+executable tests, separating the strings with newlines. Run
+`lem -hol -isa label.lem kids.lem` at the revisions above. In a fresh
+theory importing each generated primary theory, use the propositions
+from its auxiliary file. Negate `inner` and `second`. HOL4 proves
+these signed goals by `simp [tip_def,top_def]` and Isabelle by
+`simp add: tip_def top0_def`. The unmodified auxiliary files contain
+false assertions. These proofs concern the printed examples only.
+
+The [stock record](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/types.lem#L12)
+`t5` has one child field and one Boolean field. Adding
+`type tree = Leaf | Wrap of t5 tree` reproduces the Isabelle registration
+limit above. The [manual's set example](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/typeclasses.md#L46-L49)
+recurses through `set ('a * tree 'a)`. Both stock packages reject the
+printed type. A representation by finite sets would require separate
+justification.
+
+Both provers accept `type choice = Done | Ask of (bool -> choice)`
+and `type fan 'a = Stop | Children of ('a -> fan 'a)`. Standard
+declines both. A Boolean domain admits two ordered positions. An
+arbitrary domain need not admit a finite enumeration, so the existing
+natural-number constructor count cannot justify general traversal.
+Datatype formation and termination of recursive function bodies are
+separate obligations.
 
 ## Standard file linker
 
@@ -646,7 +713,7 @@ directly and through lists and products. Type arguments on recursive
 edges may mention parameters and previously available heads. Recursive
 occurrences inside those arguments or under arrows are unsupported.
 Only the indexed API traverses earlier nominal wrappers, subject to
-the uniformity check above. Dependent result indices and open length
+the polynomial field check above. Dependent result indices and open length
 constraints are outside this fragment. Acceptance of a parameter-changing
 group by a native prover's datatype package is a separate obligation.
 
