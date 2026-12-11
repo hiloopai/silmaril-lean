@@ -1,7 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Library.Collections.Ordered.Finite.Thms
-import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Thms
+import Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms
 import Silmaril.Logic.Lem.Shallow.Batch
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
@@ -81,6 +82,21 @@ private def factory : Key := (orderingEq? imports.val).get (by lem_rfl)
 private def checked {r D fs} (b : DevelopmentWith r D fs) : Bool :=
   (validate? b.world (by rw [b.files.extension.rules_eq]; rfl) factory).isSome
 
+-- These variants still link. The checker must inspect the EQ continuation,
+-- the GT result and the original tag order, even at unused branches.
+private def recognized (t : Surface.Target) (old new : String) : Option Bool := do
+  let ss := (fun {ss} (_ : Shallow.Parsed ss) => ss) imports
+  let (_, list) ← ss[2]?
+  let rows := [("basic_classes.lem", "type ordering = LT | EQ | GT"), ("list.lem", list)]
+  let .ok d := Standard.linkSources t (rows.map fun (k,x) => (k, x.replace old new)) | none
+  return (Standard.VerifiedTargets.Emitted.Order.inputs? d).any fun T => (Lex.check? T).isSome
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  recognized t "GT -> GT" "GT -> GT" == some true &&
+  recognized t "GT -> GT" "GT -> EQ" == some false &&
+  recognized t "cmp xs ys" "cmp xs l2" == some false &&
+  recognized t "LT | EQ | GT" "EQ | LT | GT" == some false
+
 noncomputable section
 
 private def prepared := (Shallow.success (Standard.prepare .hol files.val (profile := Standard.mathematical .hol))
@@ -115,7 +131,12 @@ private def checkHol : Checked hol.development.world factory :=
 private def checkIsa : Checked isa.development.world factory :=
   (validate? _ (by rw [isa.development.files.extension.rules_eq]; rfl) factory).get (by lem_rfl)
 
-attribute [local irreducible] hol isa checkHol checkIsa
+private def orderH := (Lex.holInputs? prepared finite hol.development).get (by lem_rfl)
+private def orderI := (Standard.VerifiedTargets.Emitted.Order.inputs? isa).get (by lem_rfl)
+private def lexH := (Lex.check? orderH).get (by lem_rfl)
+private def lexI := (Lex.check? orderI).get (by lem_rfl)
+
+attribute [local irreducible] hol isa checkHol checkIsa orderH orderI lexH lexI
 
 variable (δ : TyEnv 1)
 
@@ -143,6 +164,27 @@ private theorem isa_step {ss k} (d : Standard.Linked .isabelle ss)
   erw [← finite_eq, ← finite_eq]
   simp only [Carriers.encode, Equiv.apply_symm_apply]
   erw [finite_empty, finite_singleton]
+
+-- A tied first pair followed by strictly ordered heads exercises both
+-- recursion and constructor discrimination in the actual exported operation.
+private abbrev nums : TyEnv 1 := fun _ => ⟨Nat, 0⟩
+
+private theorem numeral_lists {w : World} {k} {T : Standard.VerifiedTargets.Emitted.Order.Inputs w}
+    (v : Lex.Checked T) (q : Checked w k) (on : w.rules.isSome) (xs ys : List Nat) :
+    q.lex.value nums (fun x y => Lex.labels T (compare (α := Nat) x y)) xs ys =
+      Lex.labels T (List.compareLex compare xs ys) := by
+  rw [v.function_eq q]; exact v.encoded on nums (compare (α := Nat)) xs ys
+
+private def lower : List Nat := [1, 2, 6]
+private def upper : List Nat := [1, 3]
+
+example : checkHol.lex.value nums (fun x y => Lex.labels orderH (compare (α := Nat) x y)) lower upper =
+    Lex.labels orderH .lt :=
+  numeral_lists lexH checkHol (by rw [hol.development.files.extension.rules_eq]; rfl) lower upper
+
+example : checkIsa.lex.value nums (fun x y => Lex.labels orderI (compare (α := Nat) x y)) upper lower =
+    Lex.labels orderI .gt :=
+  numeral_lists lexI checkIsa (by rw [isa.development.files.extension.rules_eq]; rfl) upper lower
 
 -- Evaluate the actual recursive list export. This works for every comparator,
 -- even one that ties all elements, and distinguishes the empty ARB choice.

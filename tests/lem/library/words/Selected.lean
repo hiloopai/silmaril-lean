@@ -6,6 +6,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
 meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
+import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Assertions.Thms
+meta import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Assertions.Thms
 import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -35,8 +37,33 @@ private def literals (ss : Sources) : List Nat :=
 
 private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","update_test"]]
 
-private def equations {ss t} (d : Standard.Linked t ss) : IO Unit := do
+open Schemas.Printed in
+private def readback {ss t} (d : Standard.Linked t ss) (c : Schemas.Linked.Certificate d)
+    (path : String) : IO Unit := do
+  let rows := (← IO.FS.lines path).toList.map (·.splitOn " ")
+  unless rows.length == 216 do throw (IO.userError "expected all 216 Word claims")
+  let assertions := rows.take 211
+  let some C := Schemas.Linked.ctors? d c.shapes | throw (IO.userError "missing constructors")
+  let some es := Observations.imports? d | throw (IO.userError "missing word methods")
+  let rd := Observations.get d es
+  let _ ← IO.ofExcept (Assertions.check d c C rd assertions)
+  for (a, xs) in Schemas.laws.zip (rows.drop 211) do
+    unless (decode (t == .isabelle) a xs).isSome do throw (IO.userError s!"unmatched {a.name}")
+  -- Both strict comparisons on equal operands are false. Their negations
+  -- are true, so agreement of final truth values cannot detect this edit.
+  let changes := [("bitSequence_test12", "bitSeqLess", "bitSeqGreater"),
+    ("int64_bittest1", "word64", "word32"),
+    ("bitSequence_test5", if t == .hol then "BIT2" else "num.Bit0", if t == .hol then "BIT1" else "num.Bit1")]
+  for (k, old, wrong) in changes do
+    let some row := assertions.find? (fun xs => xs[3]? == some k) | throw (IO.userError s!"missing {k}")
+    let bad := row.map (fun x => if x == old then wrong else x)
+    if bad == row || (Assertions.match? d c C (Assertions.retained t assertions) rd (Assertions.roles d c) k bad).isSome then
+      throw (IO.userError s!"undetected edit of {k}")
+  IO.println s!"{if t == .hol then "hol" else "isa"} matched all 216 stored Word propositions and rejected three changes"
+
+private def equations {ss t} (d : Standard.Linked t ss) (file : Option String) : IO Unit := do
   let some c := Schemas.Linked.verify? d | throw (IO.userError "unverified Word methods or equations")
+  if let some path := file then readback d c path
   let some ops := Schemas.Linked.Operators.check? d c
     | throw (IO.userError "unverified Word arithmetic")
   let div := ops.binary (.division .quot)
@@ -69,7 +96,7 @@ private def operands {ss t} (d : Standard.Linked t ss) : IO Unit := do
         (Observations.field? d rd q (z+1)).isNone do
       throw (IO.userError s!"unexpected operands at {k}")
 
-private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+private def replay (files : List String) {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
     (l : Standard.linkSources .hol ss (profile := preset .hol) = .ok h)
     (r : Standard.linkSources .isabelle ss (profile := preset .isabelle) = .ok i) : IO Unit := do
   let hs := h.development.obligations
@@ -100,8 +127,8 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       let some u := Table.withDigits? h i types base | throw (IO.userError "boolListFromNatural")
       let deps := ((hs.filter (fun q => root q.key)).flatMap fun o => uses _ o.sentence.body).eraseDups
       let ps := (Table.mk (Injection.natural.key :: u.keep) (inj.val :: u.pairs)).load types deps
-      equations h
-      equations i
+      equations h files[0]?
+      equations i files[1]?
       let _ ← IO.ofExcept ((Schemas.methods ps.pairs).mapError toString)
       for n in ["bitSeqPow","bitSeqDiv","bitSeqMod","boolListFromInteger","resizeBitSeq"] do
         unless (Compound.savedPair? ps.pairs types ["Word",n]).isSome do
@@ -139,12 +166,13 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
   else throw (IO.userError "unexpected witness layouts")
 
 public def main (args : List String) : IO Unit := do
-  let [dir] := args | throw (IO.userError "expected the pinned checkout")
+  let dir :: files := args | throw (IO.userError "expected the pinned checkout")
+  unless files.isEmpty || files.length == 2 do throw (IO.userError "expected both HOL4 and Isabelle readbacks")
   let names := ["bool","basic_classes","function","maybe","num","tuple","list","string","show","word","machine_word"]
   let ss ← names.mapM fun n => do
     let name := n ++ ".lem"
     return (name, ← IO.FS.readFile (System.FilePath.mk dir / "library" / name))
   match h : Standard.linkSources .hol ss (profile := preset .hol),
       i : Standard.linkSources .isabelle ss (profile := preset .isabelle) with
-  | .ok l, .ok r => replay l r h i
+  | .ok l, .ok r => replay files l r h i
   | .error e, _ | _, .error e => throw (IO.userError (toString e))

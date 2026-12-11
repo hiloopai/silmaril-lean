@@ -53,6 +53,17 @@ theorem exists_library (n : Nat) :
   obtain ⟨O, B, sep, ps, _⟩ := exists_library_fresh n
   exact ⟨O, B, sep, ps⟩
 
+/-- For separated libraries over one operator signature, the only
+obstruction is a shared nominal head with different pointed interpretations.
+The comparison includes every argument of a higher-kinded operator. -/
+theorem joint_standard_iff {ι : Type} (B : ι → Library O) (T : ι → Core.TypeModel)
+    (sep : ∀ i, (B i).Separated) :
+    (∃ H : Families O, ∀ i, @Standard _ (T i) (B i) H) ↔
+      ∀ i j x y, (B i).name x = (B j).name y →
+        HEq (Core.ToHOL.curry x.1.arity ((T i).interpret x.1 x.2))
+          (Core.ToHOL.curry y.1.arity ((T j).interpret y.1 y.2)) :=
+  Proofs.Logic.HOL4.FromLem.joint_standard_iff B T sep
+
 /-- There is no fixed type-model assumption in the borrowing theorem. -/
 theorem realize_types (sep : B.Separated) (T : Core.TypeModel) :
     ∃ H : Families O, @Standard _ T B H :=
