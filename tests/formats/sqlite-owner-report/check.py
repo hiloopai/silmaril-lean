@@ -33,7 +33,8 @@ def compare(tmp):
     version, = sql(":memory:", "SELECT sqlite_source_id() AS id", write=True)
     assert version["id"].endswith(BASE["SOURCE"])
     stats = {"completed": 0, "comparisons": 0, "stops": 0, "leaf comparisons": 0,
-             "leaf stops": 0, "target comparisons": 0, "target stops": 0, "outside reference only": 0}
+             "leaf stops": 0, "target comparisons": 0, "target stops": 0, "outside reference only": 0,
+             "tree comparisons": 0, "tree stops": 0, "tree reference only": 0}
     pins = {n: h for h, n in map(str.split, (HERE / "fixtures.sha256").read_text().splitlines())}
 
     def create(name, ddl, page_size=512):
@@ -353,6 +354,123 @@ def compare(tmp):
     assert data["quick_check"]["3"] == [counts + ["NULL value in t.b"], [3, False]]
     sql(f, 'CREATE TABLE "w"("z" INT) STRICT;', write=True)
     check(f, [rowid(5)] + hints, "Stop.schedule")
+    # One branched rowid root. The compact index and the catalog are leaves.
+    table = 'CREATE TABLE "r"("x" INTEGER NOT NULL, "z" TEXT) STRICT;'
+
+    def stock_tree(name, n, indexed):
+        f = create(name, table + (DDL["ix"] if indexed else "") +
+                   f"WITH RECURSIVE q(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM q WHERE i<{n-1})"
+                   " INSERT INTO r SELECT i,printf('%0100d',i) FROM q")
+        prior = f.read_bytes()
+        sql(f, f"INSERT INTO r VALUES({n},printf('%0100d',{n}))", write=True)
+        assert sha(f) == pins[f.name]
+        return f, prior
+
+    def permute(raw, page, order):
+        off = (page-1)*512
+        assert raw[off] == 13 and raw[off+3:off+5] == b"\x00\x04"
+        start = off + 8
+        raw[start:start+8] = b"".join(raw[start+2*i:start+2*i+2] for i in order)
+
+    def tree(f, hints, sites=(), height=2, stop=None, ordinal=None):
+        before = sha(f)
+        observed = json.loads(subprocess.check_output(
+            [LEAN, "--tree", f, "0"], text=True, input=json.dumps(hints), timeout=30))
+        assert sha(f) == before
+        if stop:
+            assert set(observed) == {"stop"} and stop in observed["stop"], (f.name, observed)
+            stats["tree stops"] += 1
+        else:
+            assert observed["sites"] == sites and observed["height"] == height and observed["root"] == 2
+        if sites:
+            assert sha(f) == pins[f.name]
+            # Stopped inputs have only a binary oracle trace. Caps count
+            # issue atoms even when several errors share the first SQL row.
+            physical = [f"Tree 2 page {p} cell {i}: Rowid {x} out of order" for p, i, x in sites]
+            for mode in BASE["MODES"]:
+                assert roots_for(f, mode) == ([2, 3, 1] if height == 2 else [2, 1])
+                tail = [] if ordinal is None else [COUNT]
+                if ordinal is not None and mode == "integrity_check":
+                    tail.append(f"row {ordinal} missing from index ix")
+                for cap in ("default", "all", *map(str, range(10))):
+                    limit = 100 if cap in ("default", "0") else 2147483647 if cap == "all" else int(cap)
+                    batch = "\n".join(["*** in database main ***", *physical[:limit]])
+                    rows = [batch] + tail[:max(0, limit - len(physical))]
+                    assert reference(f, mode, cap) == rows, (f.name, mode, cap)
+                    if stop:
+                        stats["tree reference only"] += 1
+                    else:
+                        atoms = min(limit, len(physical) + len(tail))
+                        assert observed[mode][cap] == [rows, atoms], (f.name, mode, cap)
+                        stats["tree comparisons"] += 1
+        return observed
+
+    def fixture(name, raw):
+        f = tmp / name
+        f.write_bytes(raw)
+        return f
+
+    f, prior = stock_tree("branch-clean", 40, True)
+    hints = [rowid(0, ix(f, 1))]
+    assert check(f, hints)["integrity_check"]["all"][0] == ["ok"]
+    tree(f, hints, stop="strictReadSucceeded")
+    raw = bytearray(f.read_bytes())
+    assert len(raw) == 13*512 and raw[512] == 5
+    permute(raw, 13, [0, 1, 3, 2])
+    single = [[13, 2, 40]]
+    out = tree(fixture("branch-leaf", raw), hints, single)
+    assert out["visits"][:3] == [[13, [37, 38, 40, 39]], [2, 8, 36], [12, [33, 34, 35, 36]]]
+
+    # Restore the previous 39-entry index. Forward ordinal 39 is now rowid 40.
+    raw[1024:1536] = prior[1024:1536]
+    file = fixture("branch-count", raw)
+    tree(file, hints, single, ordinal=39)
+    tree(file, [rowid(0)], stop="Stop.coverage")
+    extra = bytearray(raw)
+    permute(extra, 4, [2, 1, 0, 3])
+    tree(fixture("branch-both", extra), hints, single + [[4, 1, 2], [4, 0, 3]], ordinal=39)
+
+    # The separator must be below every right-hand key and at least
+    # every left-hand key, even when the first or last key hides a violation.
+    pos = 512 + int.from_bytes(raw[540:542], "big") + 4
+    assert raw[pos] == 36
+    for name, key, sites in (("separator", 37, single + [[2, 8, 37]]),
+                             ("upper", 35, single + [[12, 3, 36]])):
+        extra = bytearray(raw)
+        extra[pos] = key
+        tree(fixture("branch-" + name, extra), hints, sites, stop="Stop.interval", ordinal=39)
+    extra = bytearray(raw)
+    permute(extra, 13, [1, 0, 3, 2])  # [38, 37, 39, 40]
+    tree(fixture("branch-first", extra), hints, [[13, 0, 38]], ordinal=40)
+    extra[pos] = 37
+    tree(fixture("branch-hidden", extra), hints, [[13, 0, 38]], stop="Stop.interval", ordinal=40)
+
+    extra = bytearray(raw)
+    extra[512+7] = 1
+    tree(fixture("branch-fragment", extra), hints, stop="Stop.outside")
+    extra = bytearray(raw)
+    extra[520:524] = (12).to_bytes(4, "big")  # repeated child
+    tree(fixture("branch-link", extra), hints, stop="duplicatePage")
+    extra = bytearray(raw)
+    key = 12*512 + int.from_bytes(extra[12*512+8:12*512+10], "big") + 1
+    assert extra[key] == 37
+    extra[key] = 38
+    tree(fixture("branch-duplicate", extra), hints, stop="Stop.traversal")
+    extra = bytearray(raw)
+    extra[1032:1034], extra[1034:1036] = extra[1034:1036], extra[1032:1034]
+    tree(fixture("branch-index", extra), hints, stop="index shape, keys or order")
+
+    f, _ = stock_tree("deep-clean", 360, False)
+    hints = [rowid(0)]
+    assert check(f, hints)["integrity_check"]["all"][0] == ["ok"]
+    raw = bytearray(f.read_bytes())
+    assert [j+1 for j in range(1, len(raw)//512) if raw[j*512] == 5] == [2, 71, 72]
+    permute(raw, 94, [0, 1, 3, 2])
+    permute(raw, 3, [1, 0, 2, 3])
+    out = tree(fixture("deep-both", raw), hints, [[94, 2, 360], [3, 0, 2]], height=3)
+    assert len(out["visits"]) == 179
+    assert {v[0] for v in out["visits"][1::2]} == {2, 71, 72}
+
     print("Owner report controls passed", stats)
 
 
