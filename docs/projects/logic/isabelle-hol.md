@@ -897,6 +897,8 @@ support changing widths. The opt-in file policy still takes one
 * [Induction and the unique fold](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Thms.lean)
   use the assignment computed at each child. The result type may vary
   with the member and assignment. No program termination rule follows.
+  `joint` constructs one carrier table for two such groups if the
+  second protects all earlier declared and external heads.
 * [`Fixed.batch` and `Fixed.installed`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Fixed/Thms.lean)
   lift a regular declaration at identity substitutions and compare
   installations over the same base. For finite domains,

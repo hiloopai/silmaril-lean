@@ -135,6 +135,18 @@ example (hol : Bool) :
     (Elaboration.linkFilesWith _ _ (Example.plan.withPatterns (Example.target hol)).hooks changed.val).toOption.isNone := by
   cases hol <;> lem_rfl
 
+/-- In a second checked schema, a domain can itself be an instance of the first group. -/
+private def later := decls (lem_files% ["next.lem" =>
+  "type t 'a = Leaf | Fork of (Spire.tree 'a -> t (list 'a))"])
+private def env := { Example.batch.scope with
+  heads := List.ofFn Example.batch.schema.header.head ++ Example.batch.scope.heads }
+private def second := (success (elaborate ["Next"] env later) (by lem_rfl)).val
+
+private theorem together :
+    let D := (prepare second Example.plan.types).types
+    Example.batch.schema.labels.Realizes D ∧ second.schema.labels.Realizes D :=
+  joint _ .unit Example.batch.checked _ second.checked (by decide +kernel) (by decide +kernel)
+
 open Elaboration Reconstruction.Whole
 
 example {P : Prepared indexed} {t : Surface.Target} {fs}
@@ -154,7 +166,7 @@ example {P : Prepared indexed} {t : Surface.Target} {fs}
     (Development.isabelle_entails _ _ _).symm.trans law⟩
 
 run_elab do
-  for name in [``Tree.ext, ``Tree.equiv, ``schema_ext, ``check_iff, ``realizes, ``apply_field, ``inductionOn, ``fold_eq, ``fold_unique,
+  for name in [``Tree.ext, ``Tree.equiv, ``schema_ext, ``joint, ``together, ``check_iff, ``realizes, ``apply_field, ``inductionOn, ``fold_eq, ``fold_unique,
       ``Fixed.map_make, ``Fixed.map_test, ``Fixed.map_select, ``Fixed.batch, ``regular_agrees,
       ``Finite.Alignment.bijective, ``Finite.Alignment.map_make, ``Finite.Alignment.map_test,
       ``Finite.Alignment.map_select, ``compatible, ``Prepared.declaredIn, ``Prepared.realized, ``Prepared.entails_iff,
