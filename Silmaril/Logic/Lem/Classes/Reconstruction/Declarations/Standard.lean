@@ -10,7 +10,8 @@ public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms
 namespace Silmaril.Logic.Lem.Classes.Reconstruction.Declarations
 open Core Lem.Reconstruction
 open Elaboration (World Extension Component Scope Publication Rules Sources Hooks)
-open CrossTarget (Spine Scheduled.Site)
+open CrossTarget (Spine)
+open CrossTarget.Scheduled (Site)
 
 variable {t : Surface.Target} {w v : World}
 
@@ -84,8 +85,19 @@ def installReader (p : Standard.Prepared t) (fuel := 512) :
     Whole.InstallReaderAt (law p.classes) (some p.rules) p.types :=
   installReaderWith p (.refl _) fuel p.hooks
 
-def scheduled? {ss : Sources} (b : Standard.Linked t ss) (a : CrossTarget.Scheduled.Site (Spine.standard b).world)
+/-- Recover evidence for one job of a supplemented link. With a proof
+of membership in its schedule, `scheduled` observes the source values
+in a final admitted model of `Spine.ofCombined p inc hooks b`. -/
+def scheduledWith? (p : Standard.Prepared t) (inc : Component p.rules r p.types)
+    {ss : Sources} (b : Elaboration.SourceDevelopmentWith r p.types ss) (a : Site b.development.world)
+    (fuel := 512) (hooks : Hooks (some r) p.types := p.adapter r inc) :
+    Option (Evidence (p.classes.trans inc) (a.rules (d := Spine.ofCombined p inc hooks b))
+      a.install.extension a.scope a.decl a.pub) :=
+  let d := Spine.ofCombined p inc hooks b
+  standardWith? p inc (a.rules (d := d)) (a.types (d := d)) a.install.extension a.scope a.decl a.pub fuel hooks
+
+def scheduled? {ss : Sources} (b : Standard.Linked t ss) (a : Site (Spine.standard b).world)
     (fuel := 512) : Option (Evidence b.prepared.classes a.rules a.install.extension a.scope a.decl a.pub) :=
-  standard? b.prepared a.rules a.types a.install.extension a.scope a.decl a.pub fuel
+  scheduledWith? b.prepared (.refl _) b.source a fuel b.prepared.hooks
 
 end Silmaril.Logic.Lem.Classes.Reconstruction.Declarations
