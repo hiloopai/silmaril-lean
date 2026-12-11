@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Machine.SQLite.Compiler.Adapter.Thms
+import Silmaril.Machine.SQLite.Compiler.Adapter.Profile.Thms
 
 /-! Consumer checks for the concrete shell-pipeline adapter (read-only SELECT). -/
 
@@ -34,5 +35,19 @@ namespace Silmaril.Machine.SQLite.Compiler.Adapter.Checks
 
 -- Narrow parser refinement
 #check scanOnlyParser_wider_excludes
+
+-- High-level SelectWhere bridge profiles
+#check Profile.scanFilterParser
+#check Profile.shellQuerySelect1?
+#check Profile.selectWhereSuccess
+#check Profile.scanProfile
+#check Profile.scanFilterProfile
+#check Profile.scanOnly_parseGraph_refines_scanFilter
+#check Profile.scanOnly_denote_refines_scanFilter
+#check Profile.scanOnly_agreesOnCommon_scanFilter
+#check Profile.scanFilter_accepts_whereId2_of_parse
+#check Profile.scanOnly_unsupported_whereId2_of_parse
+#check Profile.whereId2_selectWhere_result
+#check Profile.scanFilter_denote_whereId2_of_parse
 
 end Silmaril.Machine.SQLite.Compiler.Adapter.Checks
