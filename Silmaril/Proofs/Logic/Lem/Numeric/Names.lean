@@ -59,8 +59,9 @@ theorem family {jobs} {code : Code w jobs v} (ok : CodeOK rs code)
   | install i _ rest ih =>
     rcases List.mem_cons.mp job with eq | mem
     · cases eq
-      rcases ok.1 with no | ⟨_, _, _, _, f, node, spell, hp, _, found, _, safe⟩
+      rcases ok.1 with (no | ⟨_, _, eq, bare, _⟩) | ⟨_, _, _, _, f, node, spell, hp, _, found, _, safe⟩
       · cases no
+      · cases eq; rw [shape] at bare; cases bare
       cases node
       cases Option.some.inj (shape.symm.trans spell)
       exact ⟨hp, _, (rest.extension.comp after).family found, safe⟩

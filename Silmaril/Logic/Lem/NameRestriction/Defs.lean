@@ -90,6 +90,20 @@ def localCases (ns : Namespace) (b : Surface.Binding Surface.Expr) (body : Surfa
   let (p, src) := Shape.localRow ns b
   .cases (some src) [(p, body)]
 
+/-- A guarded pattern let can apply the abstracted body directly.
+Keep ordinary lets and the emitted three-argument conditional disjoint. -/
+def direct (ns : Namespace) (b : Surface.Binding Surface.Expr) {d : Nat} (t : Linked F n d) : Bool :=
+  (bindingRhs b).all (fun x => (ns.constructorAt [x.1.val]).isSome) &&
+    !(stripArgs 3 t).any (fun head => head matches .global _)
+
+theorem matrix_not_direct {ns b d} (f : Ref F n) (test hit rest : Linked F n d) :
+    ¬direct ns b (.app (.app (.app (.global f) test) hit) rest) := by
+  simp [direct, stripArgs]
+
+theorem variable_not_direct {ns b d x rhs} (spell : bindingRhs b = some (x, rhs))
+    (var : ns.constructorAt [x.val] = none) (t : Linked F n d) : ¬direct ns b t := by
+  simp [direct, spell, var]
+
 /-- Read variable sites from a source tree *and* its explicit typed lowering.
 Lambda domains come from the actual term, even for unused binders. -/
 inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Surface.ExprNode →
@@ -139,6 +153,11 @@ inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Su
   | patterned {ls Γ p rest e f a t xs} :
       Sites ns ("" :: ls) (Γ.push a) (parameters [(Pattern.Expression.params p rest, e)]) t xs →
       Sites ns ls Γ (.lambda (p :: rest) e) (.app f (.lam a t)) xs
+  | letDirect {ls Γ b e t u xs ys} :
+      direct ns b t → scrutinee? ls Γ (Shape.localRow ns b).2 = some xs →
+      stripArgs (rowParams ns (Shape.localRow ns b).1 ls).length t = some u →
+      Sites ns ls Γ (curry (rowParams ns (Shape.localRow ns b).1 ls) e).val u ys →
+      Sites ns ls Γ (.letIn b e) t (xs ++ ys)
   | letCases {ls Γ b e f test hit rest xs} :
       Sites ns ls Γ (localCases ns b e) (.app (.app (.app (.global f) test) hit) rest) xs →
       Sites ns ls Γ (.letIn b e) (.app (.app (.app (.global f) test) hit) rest) xs
@@ -194,10 +213,28 @@ def FamilyOK (rs : Table) (ns : Namespace) (rhs : Surface.Expr) (f : Numeric.Fam
   ∀ ν, Numeric.Satisfies f.scheme.ranges ν → ∀ m (τ : Fin f.arity → Ty m),
     FamilySafe rs ns ((f.scheme.body.erase ν).subst τ) rhs.val
 
-/-- Only a plain single-family job can expose its installed arrow this
-way. A hidden dictionary would shift the correspondence with binders. -/
+/-- Destructuring creates monomorphic values. Read their static types
+at the canonical names in the world produced by the installation. -/
+def ExportAllowed (rs : Table) (s : Scope) (v : World) (x : String) : Prop :=
+  match v.lookup (s.key x) with
+  | none => False
+  | some e => e.1.arity = 0 ∧ Allowed rs e.1.body x
+
+instance (rs : Table) (s : Scope) (v : World) (x : String) : Decidable (ExportAllowed rs s v x) :=
+  by unfold ExportAllowed; split <;> infer_instance
+
+/-- Only an unambiguously patterned lhs and a binder-free initializer.
+No other values, families or directives may be published by this job. -/
+def PatternOK (rs : Table) (s : Scope) (d : Surface.DeclNode) (p : Publication) (v : World) : Prop :=
+  ∃ ts b, d = .value (.plain ts b) ∧ bindingRhs b = none ∧
+    scrutinee? (n := 0) [] Fin.elim0 (Shape.localRow s.visible b).2 = some [] ∧
+    p = {values := rowNames s.visible [] (Shape.localRow s.visible b).1} ∧
+    ∀ x ∈ p.values, ExportAllowed rs s v x
+
+/-- Named family jobs must have no hidden dictionary, which would
+shift the correspondence between the written binders and the arrow. -/
 def InstallOK (rs : Table) (s : Scope) (d : Surface.DeclNode) (p : Publication) (v : World) : Prop :=
-  noValues d ∨ ∃ ts b x rhs f, d = .value (.plain ts b) ∧ bindingRhs b = some (x, rhs) ∧
+  (noValues d ∨ PatternOK rs s d p v) ∨ ∃ ts b x rhs f, d = .value (.plain ts b) ∧ bindingRhs b = some (x, rhs) ∧
     p = {families := [x.val]} ∧ v.lookup (s.key x.val) = none ∧
     v.familyAt (s.key x.val) = some f ∧ Shape.familyNotes v.rules v.notes (s.key x.val) = [] ∧
     FamilyOK rs s.visible rhs f.profile

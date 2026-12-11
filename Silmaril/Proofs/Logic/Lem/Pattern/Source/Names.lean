@@ -48,6 +48,7 @@ private theorem input_rows (s : SameScope l ls Γ) {e src} (h : Input R e src ro
       rw [eq] at safe ⊢
       obtain ⟨_,sites,ok⟩ := safe
       cases sites with
+      | letDirect mode _ _ _ => exact (NameRestriction.matrix_not_direct _ _ _ _ mode).elim
       | letCases sub =>
         unfold NameRestriction.localCases at sub
         rw [localRow_eq localOK] at sub
