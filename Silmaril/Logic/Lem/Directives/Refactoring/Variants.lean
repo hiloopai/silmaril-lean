@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Refactoring.Meaning
 public import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
+public import Silmaril.Logic.Lem.Standard.Variant.Imports
 
 /-! # Matching fresh constructor identities through the allocated layout -/
 
@@ -22,7 +23,19 @@ def imports {n d : Nat} {Γ : Ctx n d} {a : Ty n} (x : Term l.frag Γ a) : List 
     return .ofReduct e.hom f.hom ((Development.runtime_reduct e).trans (Development.runtime_reduct f).symm) g.sym
 
 variable {t : Surface.Target} {ss ps : Sources} (x : Standard.Linked t ss) (y : Standard.Linked t ps)
-  (types : x.development.world.types = y.development.world.types)
+
+/-- Accept a regular group only at the actual installation of its
+ordered members. This also handles paths inside nested modules. -/
+def layout? (g : Schema) : Option (PLift (Exported x.development.world g)) := do
+  let ds ← Standard.Variant.declaration? x g.header.modulePath g.header.names
+  if same : Standard.Variant.Unique x.prepared.groups g then
+    have exported : Exported x.development.world g := by
+      obtain ⟨h, operations⟩ := ds.property.1.regular ds.property.2 same
+      exact ⟨h, operations⟩
+    return ⟨exported⟩
+  else none
+
+variable (types : x.development.world.types = y.development.world.types)
 
 def constructorsOf (g : Schema) (size : g.header.lengths = 0)
     (left : Exported x.development.world g) (right : Exported y.development.world g) :
@@ -42,12 +55,9 @@ def published : List (Pair x.development.world y.development.world) :=
   x.prepared.groups.families.flatMap fun family =>
     let g := family.schema
     if size : g.header.lengths = 0 then
-      if h : g.header.modulePath ≠ ["Machine_word"] ∧ x.source.inputs.any (Standard.Variant.declares g) ∧
-          y.source.inputs.any (Standard.Variant.declares g) ∧ Standard.Variant.Unique x.prepared.groups g ∧
-          Standard.Variant.Unique y.prepared.groups g then
-        constructorsOf x y types g size (Standard.Variant.exported x g h.2.1 h.1 h.2.2.2.1)
-          (Standard.Variant.exported y g h.2.2.1 h.1 h.2.2.2.2)
-      else []
+      match layout? x g, layout? y g with
+      | some left, some right => constructorsOf x y types g size left.down right.down
+      | _, _ => []
     else []
 
 variable {s : Scheme}
