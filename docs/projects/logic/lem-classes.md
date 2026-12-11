@@ -1561,6 +1561,50 @@ identically typed constraints or renaming the parameter fails.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Examples
 ```
 
+### Checking a whole installation
+
+[Classes.Reconstruction.Whole](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Defs.lean)
+works at the installation itself, including a local inline alternative
+with no final public spelling. The contract requires an active binding,
+the original lexical specification or a checked inferred interface,
+a new note identifying the qualification or alternative, and exactly
+one fresh Core definition followed only by notes. The intrinsic RHS
+must emit its open body exactly. This check includes the order of all
+dictionary arguments, even if their Core types coincide.
+
+The [reader](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Classes.lean)
+accepts the actual extension, scope, declaration, publication and
+proofs of the preceding policy and carriers. `read?` uses the ordinary,
+separate and grouped class rules. `Lexical.read?` also licenses
+Standard's preceding inline bodies and pattern views. `readWith?`
+takes a fixed profile and proposals for additional forms. Each
+extended lambda must expose its sole lexical body. Failure is
+inconclusive. In particular these readers do not cover instance
+declarations, recursive groups, numeric families or external values.
+
+`contractWith` and `lawWith` compose with the common whole-source
+contracts. `Body.installation` supplies the one written operand,
+recovered by stripping exactly the binding's implicit wrappers.
+`Body.matches` identifies the chosen tree. The single family member is
+open in all type parameters, formal variables and dictionaries.
+`Body.eval` interprets the operand at every lexical environment.
+`Body.admitted` relates the newly installed symbol to the entire RHS
+in the preceding reduct, assuming the data, list and form laws.
+`Lexical.denotes` discharges these laws at the designated runtime.
+`expands` proves unique extension of each admitted input model,
+preserving all its primitive assignments. This job has no primitive
+batch. These theorems impose no law on a dictionary argument.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Examples.lean)
+include a structured formal, a local let, an empty prefix, an inline
+alternative through an alias and a rejected dictionary permutation.
+The lexical profile also handles the original
+[tuple comparisons](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L312-L477).
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Examples
+```
+
 ## Build
 
 ```sh

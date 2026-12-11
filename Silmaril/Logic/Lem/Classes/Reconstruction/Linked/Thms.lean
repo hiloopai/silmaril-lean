@@ -12,6 +12,11 @@ open Core Lem.Reconstruction.Expression Indreln.Binders
 open Elaboration (World Key)
 open CrossTarget.Scheduled (Stored)
 
+theorem namedTerm_eval {F : Fragment} {T : TypeModel} (q : Qualified) (t : Term F q.ctx q.plain.body)
+    (M : @Model T F) (δ : TyEnv q.plain.arity) (xs : Env δ (q.domains Ty.param)) :
+    (namedTerm q t).eval M δ (namedValues q xs) = t.eval M δ (extend (fun i => i.elim0) xs) :=
+  Proofs.namedTerm_eval q t M δ xs
+
 variable {t : Surface.Target} {ss : Elaboration.Sources} {d : CrossTarget.Spine t ss}
     {path : Key} {sig : Elaboration.Signature} {needs : List (Requirement sig.params.length)}
     (u : Source d path sig needs)
