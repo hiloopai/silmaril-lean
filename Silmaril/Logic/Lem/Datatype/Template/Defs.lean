@@ -21,12 +21,12 @@ namespace Template
 
 variable {n l : Nat}
 
-/-- A unary type application uses a constant function. Substitution can
-then reduce under its binder without inspecting an unknown `Fin 1` index. -/
+/-- Use constant functions for zero or one type argument. The empty
+vector then erases to the same function in every parameter context. -/
 def arguments (xs : List (Template n l)) : Fin xs.length → Template n l :=
-  Core.unaryArgs xs.get
+  Core.nominalArgs .bool xs.get
 
-theorem arguments_eq (xs : List (Template n l)) : arguments xs = xs.get := Core.unaryArgs_eq _
+theorem arguments_eq (xs : List (Template n l)) : arguments xs = xs.get := Core.nominalArgs_eq _ _
 
 /-- The empty substitution erases to the constructor's size vector even
 under a binder. Nonempty substitutions retain their source order. -/
