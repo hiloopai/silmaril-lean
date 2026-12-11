@@ -31,14 +31,19 @@ structure Match (k : Key) where
 
 open Directives
 
+def nullOnly (w : World) : Inline.Rules w.frag := fun s c =>
+  if w.observe s c matches .definition ["List","null"] then Refactoring.Imports.preferred w s c else none
+
+theorem null_eq (w : World) : @Inline.Rules.Agrees _ w.types (nullOnly w) w.runtime := by
+  intro s c body h
+  unfold nullOnly at h
+  split at h <;> first | exact Refactoring.Imports.preferred_agrees w _ _ _ h | cases h
+
 /-- After renaming common symbols to the Isabelle side, expand only
 its verified List.null alternative, leaving all other operators intact. -/
 def nullRules (l r : World) : Inline.Rules (l.frag.sum r.frag)
   | _, .inl _ => none
-  | s, .inr b =>
-    if r.observe s b matches .definition ["List","null"] then
-      (Refactoring.Imports.preferred r s b).map (Term.map Hom.right)
-    else none
+  | s, .inr b => (nullOnly r s b).map (Term.map Hom.right)
 
 def nullForm (l r : World) (s : Sentence (l.frag.sum r.frag)) :=
   (Linker.beta (Inline.expand (nullRules l r).templates s.body)).close
