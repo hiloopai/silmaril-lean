@@ -24,9 +24,23 @@ can differ from the physical layout. The proof assumes successful file
 parsing, bounded assembly and full table decoding. The VM reads a materialized
 snapshot. It does not descend through physical separators during SeekRowid.
 
+## Checked UTF-8 tables
+
+[Ordered/Thms](../Ordered/Thms.lean) connects the existing WholeImage
+profile to these observations. Its separator rule permits equality with
+the row on the left. The row subsequence is strictly increasing.
+`tableEntries?_of_cells` shows that WholeImage's UTF-8 cells project to
+the same rowids and records without dropping any cell.
+`Machine.SQLite.BTree.pointProgram_snapshot` obtains one valid abstract
+tree for every key and column from a checked snapshot, a read tree on
+that image and successful table-cell decoding. It does not infer a table
+name, column metadata or catalog membership from a root number.
+
+Run `lake build --wfail +Silmaril.Machine.SQLite.BTree.Ordered.Checks`.
+
 ## Further refinement
 
-1. Relate the assembler to page-by-page evidence, including child order,
+1. Relate the assembler to [rooted page evidence](../../Rooted), including child order,
    signed separator bounds, equal leaf depth and unique overflow ownership.
    The executable assembler uses partial recursion. Its success is a premise
    here. `Integrity.Tree` already covers a narrower local-payload profile.
