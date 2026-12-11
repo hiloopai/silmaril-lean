@@ -179,7 +179,9 @@ that can authorize a recursive job. `Governed.standard p` and
 [Tests.Supplements.governed](../../../tests/lem/recursion/Written.lean)
 covers all combinations of the replay options. The callback uses the
 checked installation's original premises, including the active expression
-rules. It requires no list of function names.
+rules. It requires no list of function names. The
+[combined client](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Inputs/BundleTests.lean)
+checks every job of the mixed fold and mutual group under both setups.
 
 The input policy matters. A checked history can include saved definitions
 and primitive installations in the same world. The
@@ -225,7 +227,7 @@ concerns the input table for a given policy, supply and initial model.
 No uniqueness of the target model or native proof replay follows.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Source.Written.Inputs.Tests +Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.Tests"
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.BundleTests"
 PYTHONPATH=tests/lem python3 -B -m recursion.written
 ```
 

@@ -22,9 +22,7 @@ def replay(work, remote):
     if len(files) != 29 or len(expected) != 52:
         raise ValueError("unexpected pinned library inventory")
     paths = [p.relative_to(src).as_posix() for p in files]
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.Tests",
-        "+Silmaril.Logic.Lem.Recursion.Source.Written.Inputs.Tests",
-        "+Silmaril.Logic.Lem.Reconstruction.Whole.Standard")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.BundleTests")
     env = driver_environment(work, coverage=True)
     rows = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
                *compiled_standard(work), "--run", HERE / "recursion/Written.lean", src, *paths, env=env)
