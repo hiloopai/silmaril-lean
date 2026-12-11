@@ -264,7 +264,7 @@ makes the same batch untypable, even though the type group has no RHS.
 | --- | --- |
 | [Datatype groups][whole-dt] | The supplied reader inverts the allocation and constructor publication outside `Num` and `Machine_word`. Its laws follow constructors through every continuation in the designated runtime. |
 | Plain adapter, inline, transform, recursive group, instance | One family per written body, including every clause and method. Supply the binder scopes, dictionaries, grouping, instance domains and implementation laws. [Nominal row trees](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Source.lean) need a rule relating the full match or trailing parameters to those rows. |
-| Inductive relations | Each rule's premise followed by all head arguments. Supply the signature, scope, [positive premise trees](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tree/Thms.lean) and relation semantics. |
+| Inductive relations | The [direct](lem-indreln.md#whole-declaration-coverage) and [mapped](lem-indreln.md#typing-the-original-clauses-in-the-linked-files) contracts use each premise followed by all head arguments. They identify the chosen trees, generated keys and least predicate in the designated runtime. The combined reader requires ownership of direct relations by the base policy. |
 | Directives, signatures, classes and other installations | Replacement bodies and special-format operands need trees. Even zero-operand jobs need a header/publication contract and a law for the actual transition. An external token or unavailable value gains no implementation by being retained. |
 
 Each installation operand has a nonempty family of contexts.
@@ -728,7 +728,10 @@ combinations of arguments or equivalence with the pinned checker.
   quantification for those facts. With checked binder proposals and
   nominal recursion the full replay links all 310 original clauses on
   both selections and compares all 264 lowered value schemes plus the
-  source grouping of all 38 checkers. The [substitution client](lem-indreln.md#using-a-checker-in-another-file)
+  source grouping of all 38 checkers. For each target the
+  [combined reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Thms.lean)
+  covers 1,306 operands in the 16 issued relation jobs. Other jobs in
+  this link require separate evidence. The [substitution client](lem-indreln.md#using-a-checker-in-another-file)
   runs three witnesses with no omitted children and tests a wrong tag.
   Pinned Lem rejects a constructor reference in the client. Pinned OCaml
   compilation fails on repeated shift bindings and an unbound mapped
