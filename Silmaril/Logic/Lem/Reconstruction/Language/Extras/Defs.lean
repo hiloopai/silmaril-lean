@@ -23,7 +23,15 @@ def Conversion (g : Store) (ns : Namespace) (ls : List String) (p : Surface.Path
 
 /-- Backend symbols are closed references with an independently declared
 scheme. A quotation cannot capture a formal on the surrounding template. -/
-def tokens (g : Store) : Fragment := ⟨fun s => {text : String // (text, s) ∈ g.tokens}⟩
+inductive DeclaredToken (g : Store) (text : String) : Scheme → Prop where
+  | plain {s} : (text, s) ∈ g.tokens → DeclaredToken g text s
+  | indexed {sig : Numeric.Source.Signature} (ν : Numeric.Assignment sig.params.sizes.length) :
+      (text, sig) ∈ g.tokenFamilies → Numeric.Satisfies sig.scheme.ranges ν →
+      DeclaredToken g text ⟨sig.params.types.length, sig.scheme.body.erase ν⟩
+
+/-- At the same spelling and specialized scheme the interpretation is
+shared, including when different width assignments erase identically. -/
+def tokens (g : Store) : Fragment := ⟨fun s => {text : String // DeclaredToken g text s}⟩
 
 inductive Atoms (g : Store) (ns : Namespace) (ps : List String)
     (sizes : List (String × Nat)) (foreign : Bool) : Forms ps where

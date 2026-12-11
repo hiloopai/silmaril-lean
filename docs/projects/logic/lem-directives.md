@@ -147,6 +147,44 @@ map used by [numeric replay](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/
 and the hooks with their transports along the carrier equality.
 The kernel can thus compare vector literals at the actual call.
 
+### Indexed replacement certificates
+
+The structural [`Settings.Rule.indexed`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Defs.lean)
+covers selected function and field replacements beyond Standard's
+automatic checker. Resolve the [subject](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Indexed/Defs.lean)
+in the preceding scope. A local pending family must match both the
+lowered promise and the frozen qualified signature. An override keeps
+the live signature. A field uses the original record parameters, label
+and slot from the indexed selector table. An ordinary field takes
+precedence. The width domain must be inhabited. For every admitted
+assignment, open the written names in order and type the original RHS
+at the residual type. Hidden dictionaries are outside the RHS scope.
+
+`Store.tokenFamilies` declares indexed quotations. Each reference needs
+an admitted specialization. [`quotation_denote`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Indexed/Quotation.lean)
+uses the same token meaning at the same spelling and specialized scheme,
+even when widths erase identically. [`Indexed.sound`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Indexed/Thms.lean)
+transfers the closed Core equation to the original operand when all
+emitted steps realize the source operations in one model. For functions
+the equation holds for every hidden dictionary and type assignment.
+For fields, one allocated record head and slot must have the right
+type and projection at every width. `Projection.on_build` computes
+that component on a constructed record. These certificates leave
+Standard's search unchanged and provide no interpretation of arbitrary
+backend text or guarantee about generated files.
+
+The [source tests](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Indexed/Tests.lean)
+use a class-qualified quoted application and a quoted selector.
+Run `lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Language.Settings.Indexed.Tests`.
+For both HOL4 and Isabelle declarations, the
+[pinned input checker][term-source] accepts these forms, including a
+function-valued indexed field. It rejects duplicate names, wrong
+components and unresolved class calls in replacements. It also accepts
+`field first r = (r.other : vector bool 2)` when both fields have type
+`vector bool ''n`. The [RHS checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2698-L2714)
+does not enforce the returned length constraints there. At width zero
+the declared projection and this annotation already have different types.
+
 ### Constrained signatures and implementations in another block
 
 Stock Lem accepts the following two files. The [checker][term-source]

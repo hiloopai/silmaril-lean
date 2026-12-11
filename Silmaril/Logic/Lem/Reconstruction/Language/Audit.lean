@@ -15,7 +15,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.DatatypesThms
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Ordered
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Ascii
-public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Emit
+public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Indexed.Thms
 
 /-! # Lem source families, typing rules and realization obligations
 
@@ -267,10 +267,14 @@ def termRep : Surface.Component → Surface.TermRep → Report
       .expansion ``Settings.implementation ``Settings.Opening.lowers, .law ``Settings.template_implements_iff,
       .law ``Settings.fresh_implements, .law ``Settings.Live.stable, .law ``Settings.template_iff,
       .requires ``Settings.Rule.Means "Close the original body. A live override must agree at all hidden dictionaries.",
-      .limit ``Settings.Rule.sized "Indexed templates require a fresh unqualified local family and an unquoted body."]
+      .rule ``Settings.Rule.indexed, .rule ``Settings.Indexed.Subject.pending, .rule ``Settings.Indexed.Subject.live,
+      .law ``Settings.Indexed.quotation_denote, .law ``Settings.Indexed.sound,
+      .requires ``Settings.Indexed.FamilyAgrees "Supply the family equation at every admitted width and dictionary."]
   | .field, .replacement .. => [.rule ``Settings.Rule.field, .law ``Settings.Opening.value,
       .requires ``Settings.Selector.Agrees "The closed body must implement the existing projection.",
-      .limit ``Settings.Selector "Field templates take ordinary selectors, excluding records with length parameters."]
+      .rule ``Settings.Rule.indexed, .rule ``Settings.Indexed.Subject.field, .law ``Settings.Indexed.Selector.visible,
+      .law ``Settings.Indexed.Projection.on_build, .law ``Settings.Indexed.sound,
+      .requires ``Settings.Indexed.Subject.Agrees "One allocated slot must agree with the template at every width."]
   | .function, .special .. => [.rule ``Settings.Rule.special, .rule ``Settings.holes,
       .requires ``Settings.Factors "Supply the typed format on the ordered holes for the live subject."]
   | .field, .special .. => [.rule ``Settings.Rule.fieldSpecial,

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Headers
+public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Indexed.Defs
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Template
 public import Silmaril.Logic.Lem.Directives.Linker.Sized.Defs
 
@@ -32,9 +32,26 @@ abbrev Width (sig : Numeric.Source.Signature) :=
   {ν : Numeric.Assignment sig.params.sizes.length // Numeric.Satisfies sig.scheme.ranges ν}
 
 def sized {d} (sig : Numeric.Source.Signature) (populated : ∃ ν, Numeric.Satisfies sig.scheme.ranges ν)
-    (j : Width sig → Field.Input sig.params.types.length) : Plan d := fun _ =>
+    (j : Width sig → Field.Input sig.params.types.length) (foreign := false) : Plan d := fun _ =>
   ⟨Width sig, let ⟨ν, h⟩ := populated; ⟨⟨ν, h⟩⟩, fun ν =>
-    ⟨sig.params.types, (j ν).locals, (j ν).ctx, (j ν).result, sig.params.sizes.zip (List.ofFn ν.val), false⟩⟩
+    ⟨sig.params.types, (j ν).locals, (j ν).ctx, (j ν).result, sig.params.sizes.zip (List.ofFn ν.val), foreign⟩⟩
+
+/-- Only the written public formals are opened. Hidden dictionaries
+belong to the subject and cannot be captured by the replacement. -/
+structure Indexed.Template (ns : Namespace) (kind : Surface.Component) (xs : List Surface.Name)
+    (e : Surface.Expr) (sig : Numeric.Source.Signature) where
+  sizes : sig.params.sizes ≠ []
+  unique : sig.params.types.Nodup ∧ sig.params.sizes.Nodup
+  populated : ∃ ν, Numeric.Satisfies sig.scheme.ranges ν
+  fits : ∀ ν : Width sig, Directives.operandsOK kind (Directives.arity (sig.scheme.body.erase ν.val)) xs (.replacement e)
+  input : Width sig → Field.Input sig.params.types.length
+  opening : ∀ ν, Opening ns sig.params.types e.val (.start (sig.scheme.body.erase ν.val))
+    (Field.template xs e).val (input ν)
+
+def Indexed.Template.plan {ns kind xs e sig} (a : Indexed.Template ns kind xs e sig)
+    (l : Surface.Span) (t : Surface.Target) (id : Surface.Path) :
+    Plan ⟨l, .directive (.termRep t kind id xs (.replacement e))⟩ :=
+  sized sig a.populated a.input true
 
 def defineFamily (g : Store) (k : Key) (sig : Numeric.Source.Signature) : Store :=
   {g with numeric := .signature k ⟨sig, []⟩ :: g.numeric}
@@ -75,6 +92,9 @@ inductive Rule (t : Surface.Target) (g : Store) (s : Scope) :
         (Field.template xs e).val (j ν)) →
       Rule t g s ⟨l, .directive (.termRep t .function id xs (.replacement e))⟩
         {families := [x]} (defineFamily g (s.key x) sig) (Settings.sized sig origin.populated j)
+  | indexed {l kind id xs e sig pub out} (a : Indexed.Template s.visible kind xs e sig) :
+      Indexed.Subject t g s id xs e kind sig pub out →
+      Rule t g s ⟨l, .directive (.termRep t kind id xs (.replacement e))⟩ pub out (a.plan l t id)
   | reserve {l n ascii ty}
       (a : Classes.Source.SignatureIn s.visible ((Qualified.inventory g).constraints s.visible) ty) :
       g.Vacant (s.key n.val) → Rule t g s ⟨l, .spec n ascii ty⟩ (Forward.publication n.val ascii a)

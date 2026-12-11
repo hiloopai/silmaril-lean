@@ -17,6 +17,7 @@ structure Store where
   ordinary : List Classes.Adapter.Note := []
   numeric : List Numeric.Class.Note := []
   tokens : List (String × Scheme) := []
+  tokenFamilies : List (String × Numeric.Source.Signature) := []
 
 def Store.add (g : Store) (vs : List (Key × Scheme)) : Store :=
   {g with values := vs ++ g.values}

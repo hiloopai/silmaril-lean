@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Defs
+public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Indexed.Meaning
 
 /-! # Interpretation obligations of typed Lem directives -/
 
@@ -109,6 +109,8 @@ def Rule.Means (r : Rule t g s d pub out plan) (I : Interpretation D)
     ∃ h, ∀ (ν : Width sig),
       qafter _ (.family (s.key x) ⟨sig, []⟩ h ν.val ν.property) =
         closed (opening ν) (ops (first rfl) ν)
+  | .indexed a subject =>
+    subject.Agrees I.records qafter (fun ν => closed (a.opening ν) (ops (first rfl) ν))
   | .reserve .. => True
   | .forward (k := k) a sig needs _ _ _ opening =>
     ∃ h, (Live.qualified (k := k) (q := ⟨sig.scheme, needs⟩) h).Agrees after qafter

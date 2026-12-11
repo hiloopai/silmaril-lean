@@ -8,11 +8,13 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Terms
 namespace Silmaril.Logic.Lem.Reconstruction.Language
 open Core Elaboration
 
-theorem Qualified.noSlot {vs : List (Key × Scheme)} {ts : List (String × Scheme)} {s : Scheme}
-    (z : Qualified.Slot {values := vs, tokens := ts} s) : False := by
+theorem Qualified.noSlot {vs : List (Key × Scheme)} {ts : List (String × Scheme)}
+    {fs : List (String × Numeric.Source.Signature)} {s : Scheme}
+    (z : Qualified.Slot {values := vs, tokens := ts, tokenFamilies := fs} s) : False := by
   cases z <;> contradiction
 
-def Symbols.empty (w : World) (ts : List (String × Scheme) := []) : Symbols {tokens := ts} w where
+def Symbols.empty (w : World) (ts : List (String × Scheme) := [])
+    (fs : List (String × Numeric.Source.Signature) := []) : Symbols {tokens := ts, tokenFamilies := fs} w where
   plain _ z := nomatch z.property
   found h := nomatch h
   qualified _ z := (Qualified.noSlot z).elim

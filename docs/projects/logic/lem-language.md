@@ -378,12 +378,13 @@ meaning does not imply that any valuation satisfies it.
   destructuring and for relation groups with generated names.
   Dropping the names would change later shadowing. Aliases must
   remain compatible with local reservations.
-* The [size-indexed template](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Defs.lean)
-  needs an unquoted body and a fresh local family without class
-  constraints. [§8.2][representations] also permits overrides and
-  quotations in general. Field templates use ordinary selectors.
-  Records with length parameters fall outside this rule. A prepared
-  projection is needed only to interpret the selector.
+* For [§8.2][representations], the
+  [indexed template rule](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Defs.lean)
+  checks a pending or existing family or a declared record field.
+  Give a derivation at every admitted width, including for quoted
+  operands. [Realization](lem-directives.md#indexed-replacement-certificates)
+  requires agreement for every type assignment and hidden dictionary,
+  or agreement with one allocated projection across all widths.
 * Narrowing the width domain of a lemma or theorem needs
   [unshadowed plain calls](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized.lean)
   with determining argument ascriptions. Emitted code is separately
