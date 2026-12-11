@@ -12,16 +12,17 @@ structure Inversion where
   root : Nat
   cell : Nat
   rowid : Int64
+  page : Nat := root
   deriving DecidableEq, Repr
 
 def Inversion.message (x : Inversion) : String :=
-  s!"Tree {x.root} page {x.root} cell {x.cell}: Rowid {x.rowid.toInt} out of order"
+  s!"Tree {x.root} page {x.page} cell {x.cell}: Rowid {x.rowid.toInt} out of order"
 
 def atCell (r : Nat) (ids : Array Int64) (j : Nat) : Option Inversion := do
   let x ← ids[j]?
   let y ← ids[j + 1]?
   guard (x.toInt ≥ y.toInt)
-  return ⟨r, j, x⟩
+  return ⟨r, j, x, r⟩
 
 /-- The last rowid can equal the initial signed maximum. Each subsequent
 comparison uses the immediate right neighbor, even after an error. -/
@@ -92,16 +93,21 @@ def plainImage (e : Freelist.Evidence) : Bool :=
   WholeImage.headerOk e.image && !e.image.header.autoVacuum &&
     e.image.header.reserved == 0 && e.trunks.isEmpty && e.leaves.isEmpty
 
-/-- Check the original root and family. Exactly one layout differs from a
-strict ReadTree, and on it the only omitted obligation is rowid order. -/
-def accepts (image : File.Image) (root : Nat) (prior : OwnerReport.Site) (a : Assembly) : Bool :=
-  a.root == prior.root && a.family == prior.family && plain image a &&
+/-- Rejection evidence is reusable under a separate physical profile.
+Only the default profile can enter the root-leaf producer. -/
+abbrev Shape := File.Image → Assembly → Bool
+
+/-- Pin every original root and family. Require failed rowid order on
+the selected root and strict layout everywhere else. -/
+def accepts (image : File.Image) (root : Nat) (prior : OwnerReport.Site) (a : Assembly)
+    (shape : Shape := plain) : Bool :=
+  a.root == prior.root && a.family == prior.family && shape image a &&
     (if a.root == root then a.family == .table && !WholeImage.rowidOrder a.entries
      else WholeImage.layoutOk image a)
 
 /-- Evidence indexed by the declaration view alone. Each declared root is
 reassembled on these bytes. There is no ReadTree for the inverted leaf. -/
-structure Frame (c : Catalog) (bad : Fin c.size) (file : Bytes) (l : Limits) where
+structure Frame (c : Catalog) (bad : Fin c.size) (file : Bytes) (l : Limits) (shape : Shape := plain) where
   rejected : WholeImage.read file l = .error (.layout (c.get bad).root)
   free : Freelist.Evidence
   admitted : Freelist.admitBytes file = .ok free
@@ -113,20 +119,20 @@ structure Frame (c : Catalog) (bad : Fin c.size) (file : Bytes) (l : Limits) whe
   tree : Fin c.size → Assembly
   loaded : ∀ i, WholeImage.rootOf? (c.get i).cell = some (c.get i).root ∧
     BTree.Wire.Tree.assembleImage free.image (c.get i).root l = .ok (tree i)
-  layouts : ∀ i, accepts free.image (c.get bad).root (c.get i) (tree i) = true
+  layouts : ∀ i, accepts free.image (c.get bad).root (c.get i) (tree i) shape = true
   owned : WholeImage.checkOwnership free ((schema.assembly :: List.ofFn tree).map Assembly.treeClaim)
     ((schema.assembly :: List.ofFn tree).flatMap Assembly.overflowClaims)
     (WholeImage.edgesOf (schema.assembly :: List.ofFn tree)) = .ok ()
 
 variable {c : Catalog} {bad : Fin c.size}
 
-def Frame.trees (f : Frame c bad file l) := List.ofFn f.tree
+def Frame.trees {shape : Shape} (f : Frame c bad file l shape) := List.ofFn f.tree
 
 /-- A position cannot be rebound to a different root by the caller. -/
-structure Prepared (file : Bytes) (k : Nat) (l : Limits) where
+structure Prepared (file : Bytes) (k : Nat) (l : Limits) (shape : Shape := plain) where
   catalog : Catalog
   bound : k < catalog.size
-  evidence : Frame catalog ⟨k, bound⟩ file l
+  evidence : Frame catalog ⟨k, bound⟩ file l shape
 
 structure Loaded (image : File.Image) (l : Limits) where
   cell : Cell
@@ -146,7 +152,8 @@ def load (image : File.Image) (l : Limits) (cell : Cell) : Except Stop (Loaded i
 
 /-- Use only the target's strict layout stop, original catalog cells and
 Wire evidence. Do not invoke a declaration supplier on failed preparation. -/
-def prepare (file : Bytes) (k : Nat) (l : Limits := {}) : Except Stop (Prepared file k l) := do
+def prepareWith (shape : Shape) (file : Bytes) (k : Nat) (l : Limits) :
+    Except Stop (Prepared file k l shape) := do
   match h : WholeImage.read file l with
   | .ok _ => throw .strictReadSucceeded
   | .error (.layout root) =>
@@ -166,13 +173,13 @@ def prepare (file : Bytes) (k : Nat) (l : Limits := {}) : Except Stop (Prepared 
           let b := Fin.mk k hb
           if hr : (c.get b).root = root then
             if hc : decoded = some (List.ofFn fun i => (c.get i).cell) then
-              if hl : ∀ i, accepts free.image (c.get b).root (c.get i) (tree i) = true then
+              if hl : ∀ i, accepts free.image (c.get b).root (c.get i) (tree i) shape = true then
                 let trees := schema.assembly :: List.ofFn tree
                 match ho : WholeImage.checkOwnership free (trees.map Assembly.treeClaim)
                     (trees.flatMap Assembly.overflowClaims) (WholeImage.edgesOf trees) with
                 | .error e => throw (.physical e)
                 | .ok () =>
-                  let f : Frame c b file l :=
+                  let f : Frame c b file l shape :=
                     ⟨hr.symm ▸ h, free, hf, hg.1, schema, hg.2.1, hg.2.2, hc, tree,
                       fun i => ⟨(xs.get i).rooted, (xs.get i).read⟩, hl, ho⟩
                   return ⟨c, hb, f⟩
@@ -182,6 +189,9 @@ def prepare (file : Bytes) (k : Nat) (l : Limits := {}) : Except Stop (Prepared 
         else throw .catalog
       else throw (.outside root)
   | .error why => throw (.physical why)
+
+def prepare (file : Bytes) (k : Nat) (l : Limits := {}) : Except Stop (Prepared file k l) :=
+  prepareWith plain file k l
 
 /-- Transport only across equality of the full declaration views. -/
 def Prepared.align (i : Fin c.size) (t : Prepared file i.val l) (h : t.catalog = c) :

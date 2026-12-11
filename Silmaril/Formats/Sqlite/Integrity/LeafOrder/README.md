@@ -158,9 +158,9 @@ unlimited. For unlimited, the shell uses 2147483647, sufficient on
 these finite cases. Counts are inferred from physical lines and
 logical rows on these fixtures. The proofs concern the Lean model.
 They do not establish SQLite equivalence or arbitrary damaged-file
-continuation. Extending to interior pages would require ordered
-child visits with inherited signed bounds, coverage outcomes and
-complete per-root counts before reusing the logical producers.
+continuation. [TreeOrder](../TreeOrder/README.md) separately checks
+ordered child visits and signed intervals on one branched rowid tree.
+The two leaf entry points here still require single leaves.
 
 [pin]: https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76
 [wire]: ../../BTree/Wire/Tree/Defs.lean

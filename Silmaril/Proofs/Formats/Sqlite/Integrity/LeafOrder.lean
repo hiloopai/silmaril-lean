@@ -11,14 +11,14 @@ open OwnerReport (Catalog Selection Slot Plan Groups)
 variable {base file : Bytes} {bl l : Limits} {s : WholeImage.Snapshot base bl}
 variable {c : Catalog} {bad : Fin c.size} {a : Selection c}
 
-theorem bindings (f : Frame c bad file l) (i : Fin c.size) :
+theorem bindings {shape : Shape} (f : Frame c bad file l shape) (i : Fin c.size) :
     (f.tree i).root = (c.get i).root ∧
-    (f.tree i).family = (c.get i).family ∧ plain f.free.image (f.tree i) = true := by
+    (f.tree i).family = (c.get i).family ∧ shape f.free.image (f.tree i) = true := by
   have h := f.layouts i
   simp only [accepts, Bool.and_eq_true, beq_iff_eq] at h
   exact ⟨h.1.1.1, h.1.1.2, h.1.2⟩
 
-theorem coverage (f : Frame c bad file l) (a : Selection c) :
+theorem coverage {shape : Shape} (f : Frame c bad file l shape) (a : Selection c) :
     ((a.owners.flatMap OwnerReport.Owner.slots).map f.tree).Perm f.trees ∧
     (1 :: (a.owners.flatMap OwnerReport.Owner.slots).map (fun i => (f.tree i).root)).Nodup := by
   constructor
@@ -36,15 +36,15 @@ theorem plain_layout {image : File.Image} {t : Assembly} (h : plain image t = tr
     simp [WholeImage.layoutOk, eq, hf, BTree.Wire.Tree.PhysicalTree.pagesEvidence,
       WholeImage.height?, Tree.maxLevels, root, covered, count]
 
-theorem layout (f : Frame c bad file l) (i : Fin c.size) :
+theorem layout {shape : Shape} (f : Frame c bad file l shape) (i : Fin c.size) :
     WholeImage.layoutOk f.free.image (f.tree i) = true ↔ (f.tree i).root ≠ (f.tree bad).root := by
   have h := f.layouts i
-  change accepts _ _ _ (f.tree i) = true at h
+  change accepts _ _ _ (f.tree i) shape = true at h
   rw [(bindings f bad).1]
   simp only [accepts, Bool.and_eq_true] at h
   by_cases he : (f.tree i).root = (c.get bad).root
   · simp only [he, ↓reduceIte, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
-    simp [he, plain_layout (bindings f i).2.2 h.2.1, h.2.2]
+    simp [he, WholeImage.layoutOk, h.2.1, h.2.2]
   · simp only [beq_iff_eq, he, ↓reduceIte] at h
     simp [he, h.2]
 
@@ -93,7 +93,7 @@ theorem entries (d : Damage a bad file l) :
 
 theorem atCell_iff (r : Nat) (ids : Array Int64) (j : Nat) (i : Inversion) :
     atCell r ids j = some i ↔ ∃ x y, ids[j]? = some x ∧ ids[j + 1]? = some y ∧
-      x.toInt ≥ y.toInt ∧ i = ⟨r, j, x⟩ := by
+      x.toInt ≥ y.toInt ∧ i = ⟨r, j, x, r⟩ := by
   simp [atCell, Option.bind_eq_some_iff, guard]
   grind
 
@@ -109,7 +109,7 @@ theorem produced (d : Damage a bad file l) :
     List.Forall₂ (fun o g => groups d.evidence.tree o = .ok g) a.owners d.logical :=
   List.mapM_eq_ok_iff_forall₂.mp d.produced
 
-theorem selected (f : Frame c bad file l) {d : Schema.LeafCatalog.Binding}
+theorem selected {shape : Shape} (f : Frame c bad file l shape) {d : Schema.LeafCatalog.Binding}
     {xs : List (OwnerReport.Secondary c)} (hm : ∀ i ∈ xs, i.Matches d) :
     let pairs := xs.map (fun i => (Resolved.indexDef i.decl.binding, f.tree i.pos))
     WholeImage.IndexOrder.select d.row.name pairs = pairs := by
@@ -135,20 +135,21 @@ private theorem counts_shared {trees : Fin c.size → Assembly} {o : OwnerReport
     split at hi <;> cases hi
     rfl
 
-theorem phases (d : Damage a bad file l) (p : Profile) :
-    Report.project p d.batch.logical =
-      d.logical.flatMap Groups.counts ++ Report.project p (d.logical.flatMap Groups.rows) := by
-  have h := produced d
-  have hc : ∀ i ∈ d.logical.flatMap Groups.counts, i.shared = true := by
+theorem project_trace {trees : Fin c.size → Assembly} {os : List (OwnerReport.Owner c)}
+    {gs : List Groups} (hp : os.mapM (groups trees) = .ok gs) (p : Profile) :
+    Report.project p (OwnerReport.trace gs) =
+      gs.flatMap Groups.counts ++ Report.project p (gs.flatMap Groups.rows) := by
+  have h := List.mapM_eq_ok_iff_forall₂.mp hp
+  have hc : ∀ i ∈ gs.flatMap Groups.counts, i.shared = true := by
     intro i hi
     obtain ⟨g, hg, hi⟩ := List.mem_flatMap.mp hi
     obtain ⟨k, rfl⟩ := List.mem_iff_get.mp hg
     exact counts_shared (h.get (h.length_eq.symm ▸ k.isLt) k.isLt) i hi
-  cases p <;> simp [Damage.batch, OwnerReport.trace, Report.project, List.filter_eq_self.mpr hc]
+  cases p <;> simp [OwnerReport.trace, Report.project, List.filter_eq_self.mpr hc]
 
 /-! Target-only preparation and compatibility. -/
 
-theorem no_snapshot (f : Frame c bad file l) :
+theorem no_snapshot {shape : Shape} (f : Frame c bad file l shape) :
     ¬ Nonempty (WholeImage.Snapshot file l) := by
   rintro ⟨s⟩
   have ef := Except.ok.inj (f.admitted.symm.trans s.admitted)
@@ -292,7 +293,7 @@ theorem prepare_complete (f : Frame c bad file l) :
     simp [f.catalog, xs, List.map_ofFn, obj, Function.comp_def]
   have hrd := read_self f.schema
   rw [f.first] at hrd
-  unfold prepare
+  unfold prepare prepareWith
   split
   · have := f.rejected; grind
   next root hr =>

@@ -11,20 +11,20 @@ variable {base file : Bytes} {bl l : Limits} {s : WholeImage.Snapshot base bl}
 variable {c : Catalog} {bad : Fin c.size} {a : Selection c}
 
 /-- The target assembly has the catalog site's root and storage family. -/
-theorem bindings (f : Frame c bad file l) (i : Fin c.size) :
+theorem bindings {shape : Shape} (f : Frame c bad file l shape) (i : Fin c.size) :
     (f.tree i).root = (c.get i).root ∧
-    (f.tree i).family = (c.get i).family ∧ plain f.free.image (f.tree i) = true :=
+    (f.tree i).family = (c.get i).family ∧ shape f.free.image (f.tree i) = true :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.bindings f i
 
 /-- Combine with Frame.admitted and Frame.catalog for same-byte provenance. -/
-theorem slot_read (f : Frame c bad file l) (i : Fin c.size) :
+theorem slot_read {shape : Shape} (f : Frame c bad file l shape) (i : Fin c.size) :
     WholeImage.rootOf? (c.get i).cell = some (f.tree i).root ∧
     BTree.Wire.Tree.assembleImage f.free.image (f.tree i).root l = .ok (f.tree i) := by
   rw [(bindings f i).1]
   exact f.loaded i
 
 /-- The supplied schedule covers target trees exactly, including all indexes. -/
-theorem coverage (f : Frame c bad file l) (a : Selection c) :
+theorem coverage {shape : Shape} (f : Frame c bad file l shape) (a : Selection c) :
     ((a.owners.flatMap OwnerReport.Owner.slots).map f.tree).Perm f.trees ∧
     (1 :: (a.owners.flatMap OwnerReport.Owner.slots).map (fun i => (f.tree i).root)).Nodup :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.coverage f a
@@ -34,7 +34,7 @@ theorem plain_layout {image : File.Image} {t : Assembly} (h : plain image t = tr
     (hf : t.family = .table) : WholeImage.layoutOk image t = WholeImage.rowidOrder t.entries :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.plain_layout h hf
 
-theorem layout (f : Frame c bad file l) (i : Fin c.size) :
+theorem layout {shape : Shape} (f : Frame c bad file l shape) (i : Fin c.size) :
     WholeImage.layoutOk f.free.image (f.tree i) = true ↔ (f.tree i).root ≠ (f.tree bad).root :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.layout f i
 
@@ -56,12 +56,12 @@ theorem entries (d : Damage a bad file l) :
 
 theorem atCell_iff (r : Nat) (ids : Array Int64) (j : Nat) (i : Inversion) :
     atCell r ids j = some i ↔ ∃ x y, ids[j]? = some x ∧ ids[j + 1]? = some y ∧
-      x.toInt ≥ y.toInt ∧ i = ⟨r, j, x⟩ :=
+      x.toInt ≥ y.toInt ∧ i = ⟨r, j, x, r⟩ :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.atCell_iff r ids j i
 
 theorem sites (r : Nat) (ids : Array Int64) (i : Inversion) :
     i ∈ inversions r ids ↔ ∃ j < ids.size - 1, ∃ x y, ids[j]? = some x ∧ ids[j + 1]? = some y ∧
-      x.toInt ≥ y.toInt ∧ i = ⟨r, j, x⟩ := by
+      x.toInt ≥ y.toInt ∧ i = ⟨r, j, x, r⟩ := by
   simp [inversions, List.mem_filterMap, atCell_iff]
 
 theorem right_to_left (r : Nat) (ids : Array Int64) :
@@ -112,16 +112,22 @@ theorem rendered_length (b : Batch) (h : b.physical ≠ []) :
     b.render.length = 1 + b.logical.length := by
   simp [Batch.render, physicalRows, h, Nat.add_comm]
 
-theorem selected (f : Frame c bad file l) {d : Schema.LeafCatalog.Binding}
+theorem selected {shape : Shape} (f : Frame c bad file l shape) {d : Schema.LeafCatalog.Binding}
     {xs : List (OwnerReport.Secondary c)} (hm : ∀ i ∈ xs, i.Matches d) :
     let pairs := xs.map (fun i => (Resolved.indexDef i.decl.binding, f.tree i.pos))
     WholeImage.IndexOrder.select d.row.name pairs = pairs :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.selected f hm
 
+theorem project_trace {trees : Fin c.size → Assembly} {os : List (OwnerReport.Owner c)}
+    {gs : List Groups} (hp : os.mapM (groups trees) = .ok gs) (p : Profile) :
+    Report.project p (OwnerReport.trace gs) =
+      gs.flatMap Groups.counts ++ Report.project p (gs.flatMap Groups.rows) :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.project_trace hp p
+
 theorem phases (d : Damage a bad file l) (p : Profile) :
     Report.project p d.batch.logical =
       d.logical.flatMap Groups.counts ++ Report.project p (d.logical.flatMap Groups.rows) :=
-  Proofs.Formats.Sqlite.Integrity.LeafOrder.phases d p
+  project_trace d.produced p
 
 /-- One global budget across all three phases. Only the public limit is normalized. -/
 theorem finite_rows (d : Damage a bad file l) (p : Profile) (n : Nat) :
@@ -136,7 +142,7 @@ theorem finite_rows (d : Damage a bad file l) (p : Profile) (n : Nat) :
 /-! Target-only preparation and compatibility. -/
 
 /-- At the same limits even a manually assembled strict target Snapshot is impossible. -/
-theorem no_snapshot (f : Frame c bad file l) :
+theorem no_snapshot {shape : Shape} (f : Frame c bad file l shape) :
     ¬ Nonempty (WholeImage.Snapshot file l) :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.no_snapshot f
 

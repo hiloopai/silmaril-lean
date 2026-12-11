@@ -2,7 +2,7 @@ module
 import Batteries.Data.Except
 import Lean.Data.Json
 import Silmaril.Formats.Sqlite.Integrity.OwnerReport.Defs
-import Silmaril.Formats.Sqlite.Integrity.LeafOrder.Defs
+import Silmaril.Formats.Sqlite.Integrity.TreeOrder.Defs
 
 open Lean (Json toJson)
 open Silmaril.Formats Silmaril.Formats.Sqlite
@@ -98,12 +98,8 @@ private def probe (file : Bytes) (hints : List Hint) : IO Json := do
     out := (mode, Json.mkObj views) :: out
   return Json.mkObj out
 
-private def leafResult {c : Catalog} {roles : Selection c} {i : Fin c.size}
-    (d : Integrity.LeafOrder.Damage roles i file limits) : IO Json := do
-  let root := (d.evidence.tree i).root
-  let b := d.batch
-  let mut out := [("ids", toJson (d.ids.map Int64.toInt)), ("root", toJson root),
-    ("cells", toJson (b.physical.map (·.cell)))]
+private def batchResult (b : Integrity.LeafOrder.Batch) (fields : List (String × Json)) : IO Json := do
+  let mut out := fields
   for (mode, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
     let budgets := [("default", Budget.limited Integrity.Report.defaultLimit), ("all", .unlimited)] ++
       (List.range 10).map (fun k => (toString k, Budget.limited k))
@@ -112,6 +108,13 @@ private def leafResult {c : Catalog} {roles : Selection c} {i : Fin c.size}
       (key, toJson (v.render, v.atoms.length))
     out := (mode, Json.mkObj views) :: out
   return Json.mkObj out
+
+private def leafResult {c : Catalog} {roles : Selection c} {i : Fin c.size}
+    (d : Integrity.LeafOrder.Damage roles i file limits) : IO Json := do
+  let root := (d.evidence.tree i).root
+  let b := d.batch
+  batchResult b [("ids", toJson (d.ids.map Int64.toInt)), ("root", toJson root),
+    ("cells", toJson (b.physical.map (·.cell)))]
 
 private def leafProbe (file base : Bytes) (pos : Nat) (hints : List Hint) : IO Json := do
   let s ← IO.ofExcept ((Integrity.WholeImage.read base).mapError reprStr)
@@ -142,6 +145,31 @@ private def targetProbe (file : Bytes) (pos : Nat) (hints : List Hint) : IO Json
     unless root == (x.catalog.get ⟨pos, x.bound⟩).root do throw (IO.userError "wrong damaged root")
     leafResult x.damage
 
+private def treeProbe (file : Bytes) (pos : Nat) (hints : List Hint) : IO Json := do
+  let .error (.base (.physical (.tree 1 (.limit _)))) :=
+    Integrity.TreeOrder.inspectTarget file pos (candidates hints) {maxPages := 0}
+    | throw (IO.userError "lost physical limit")
+  match Integrity.TreeOrder.inspectTarget file pos (candidates hints) with
+  | .error e => return Json.mkObj [("stop", toJson (reprStr e))]
+  | .ok x =>
+    let .error (.layout root) := Integrity.WholeImage.read file
+      | throw (IO.userError "lost strict stop")
+    let .error (.outside _) := Integrity.LeafOrder.inspectTarget file pos (candidates hints)
+      | throw (IO.userError "broadened root-leaf entry")
+    let .error (.base (.physical (.tree _ (.limit _)))) :=
+      Integrity.TreeOrder.inspectTarget file pos (candidates hints) {maxDepth := 1}
+      | throw (IO.userError "lost depth limit")
+    let b := x.batch
+    let some (_, issues) := Integrity.TreeOrder.boundaries? root x.path.visits
+      | throw (IO.userError "separator check failed")
+    unless x.tree.root == root && b.physical == issues do throw (IO.userError "wrong walk")
+    let visits := x.path.visits.reverse.map fun
+      | .leaf r => toJson (r.page, r.ids.map Int64.toInt)
+      | .separator page cell key => toJson [Int.ofNat page, Int.ofNat cell, key.toInt]
+    batchResult b [("visits", toJson visits), ("root", toJson root),
+      ("height", toJson (Integrity.WholeImage.height? Integrity.Tree.maxLevels x.tree.tree)),
+      ("sites", toJson (issues.map fun i => [Int.ofNat i.page, Int.ofNat i.cell, i.rowid.toInt]))]
+
 public def main (args : List String) : IO Unit := do
   let hints ← IO.ofExcept ((Json.parse (← (← IO.getStdin).getLine)).bind Lean.fromJson?)
   match args with
@@ -152,4 +180,7 @@ public def main (args : List String) : IO Unit := do
   | ["--target", path, slot] =>
     let some k := slot.toNat? | throw (IO.userError "expected slot")
     IO.println (← targetProbe ⟨← IO.FS.readBinFile path⟩ k hints).compress
-  | _ => throw (IO.userError "expected fixture, --leaf fixture template slot or --target fixture slot")
+  | ["--tree", path, slot] =>
+    let some k := slot.toNat? | throw (IO.userError "expected slot")
+    IO.println (← treeProbe ⟨← IO.FS.readBinFile path⟩ k hints).compress
+  | _ => throw (IO.userError "expected fixture, --leaf fixture template slot or --target/--tree fixture slot")
