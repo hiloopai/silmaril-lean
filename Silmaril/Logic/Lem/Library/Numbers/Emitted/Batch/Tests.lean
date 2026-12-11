@@ -22,7 +22,7 @@ example : requests .hol ["Num_extra","rational_test29"] = [.claim ["Num_extra","
   !selected ["String","integerOfString_test_1"]
 
 run_elab do
-  for n in [``row?, ``check, ``ordered, ``length_eq, ``claim, ``origin, ``raw] do
+  for n in [``row?, ``check, ``ordered, ``length_eq, ``claim, ``origin, ``targets, ``raw] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on {ax}"

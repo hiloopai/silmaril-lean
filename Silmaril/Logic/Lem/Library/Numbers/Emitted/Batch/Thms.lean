@@ -33,6 +33,17 @@ theorem origin (ok : (check d b rows).isOk)
   obtain ⟨_,_,_,e,_⟩ := claim ok h on
   rw [Elaboration.Claim.run_origin] at e; exact e
 
+open HOL4.FromLem in
+/-- The represented source assertion is satisfied in both induced
+institutions for any HOL4 allocation of names. -/
+theorem targets (ok : (check d b rows).isOk)
+    {q : Elaboration.Claim d.development.world} (h : q ∈ d.development.claims) (on : selected q.key)
+    (V : Family.Supply) :
+    Family.family.holds ⟨_,d.development.world.runtime⟩ (Family.claim V q) ∧
+      (ToIsabelle.translate q.term.close).holds (ToIsabelle.expand ⟨_,d.development.world.runtime⟩) := by
+  obtain ⟨_,_,_,e,_⟩ := claim ok h on
+  exact ⟨(Adapter.hol4_run_iff q V).mpr e,(Adapter.isabelle_run_iff q).mpr e⟩
+
 /-- For the two HOL4 exceptions the separately read raw term is required.
 Use `Native.raw_eq`, `Native.criterion` and `Native.counterexample`
 to interpret this exact function without fixing the inverse of zero. -/

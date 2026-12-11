@@ -724,8 +724,10 @@ claims and checks the additional functions separately.
 - `Batch.claim` gives, for **every selected source job**, a matching
   row, the typed comparison, source truth and native truth in the
   corresponding interpretation. `Batch.origin` gives truth in the
-  assertion's original world. `Batch.raw` identifies the additional
-  HOL4 reads at the exact function type.
+  assertion's original world. `Batch.targets` gives satisfaction of
+  the linked source assertion in both induced institutions for every
+  HOL4 name supply. `Batch.raw` identifies the additional HOL4
+  reads at the exact function type.
 - The hypothesis is success of the executable batch check. The
   complete ten-file run tests success in the Lean interpreter.
   The theorems about successful checks are kernel proofs. The
