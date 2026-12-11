@@ -128,4 +128,41 @@ example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (Standard.linkFiles t sets.val).toOption.isNone := by
   rcases ok with rfl | rfl <;> constructor <;> lem_rfl
 
+-- The pair shadows the parameter only inside the guard and projection.
+-- Its first component supplies the Probe dictionary. Return the second.
+private def pairs := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let pick rows = { y | forall ((rows,y) IN rows) | good rows }"]
+
+private def inspect {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (linked : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := linked.world) linked.files.extension.rules_eq
+  let key := ["Probe", "pick"]
+  let q := (inventory notes (publicNames linked.exports)).context.qualified.lookup key
+  let a := Core.Ty.param (0 : Fin 2)
+  let b := Core.Ty.param (1 : Fin 2)
+  q.any fun v =>
+    decide (v.plain = ⟨2, .arr (Sugar.Sets.ty (.prod a b)) (Sugar.Sets.ty b)⟩) &&
+    v.needs.map (fun r => (r.cls.path, r.param.val)) == [(["Probe", "Probe"], 0)]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t pairs.val (some q)).map fun b => inspect b.1 b.2) = .ok true ∧
+    (Standard.linkFiles t pairs.val).toOption.isNone := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+
+private def badPair := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let pick rows = { x | forall ((x,x) IN rows) | good x }"]
+
+private def badPredicate := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let pick rows = { y | forall ((x,y) IN rows) | (good x, y) }"]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    (Standard.linkFiles t badPair.val (some q)).toOption.isNone ∧
+    (Standard.linkFiles t badPredicate.val (some q)).toOption.isNone := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+
 end Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests

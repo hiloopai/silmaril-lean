@@ -149,6 +149,10 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
       group [rhs, body]
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
+    | .comprehension false elem bs pred => do
+      guard nested
+      let gs ← Elaboration.Restriction.PairImage.read ns bs
+      group (gs.map (·.domain) ++ [pred, elem])
     | .quant _ bs body => do
       guard (nested && !bs.isEmpty)
       let args ← bs.mapM (Elaboration.Restriction.read ns)

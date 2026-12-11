@@ -288,8 +288,10 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     -- Keep anonymous predicate constraints outside the executable
     -- fragment, just as in a claim matrix. They require no dictionary.
     let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
+    let hint : (s : Scheme) → (source (w.frag.sum Elaboration.claimSymbols)).Const s :=
+      fun _ => .plain (.inr ([], none))
     let expr ← Elaboration.proposalTree v ns (Symbol.map lift) atom
-      (fun _ => some (.plain (.inr ([], none)))) fuel [] input
+      (fun _ => some (hint _)) fuel [] input (some ⟨hint _, hint _⟩)
     let q ← inferGroups (B.map lift) widths expr
     return {q with needs := orderedRequirements q.needs}
 
