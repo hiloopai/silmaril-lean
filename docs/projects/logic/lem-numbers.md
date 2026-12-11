@@ -57,7 +57,9 @@ imports remain obligations and introduce no semantic symbols.
   that the other component cannot install that publication at that node.
   `scalar_excludes` proves this from disjoint keys for a plain specification.
 - `Op.Realized.map` preserves the equation under any later linker extension.
-  `Op.shallow_eq` identifies a public projection by its canonical key.
+  `Op.realized_iff` relates this invariant to equality of a closed
+  public projection at its canonical key and scheme. The reverse
+  direction also applies to ordinary source definitions.
 - `Op.hol4_iff` and `Op.isabelle_iff` characterize satisfaction of an
   arbitrary closed Boolean observation of that symbol in the induced models.
   They use the realized equation and the actual lookup. These theorems do
@@ -297,6 +299,28 @@ operator for every base and natural exponent. The standard executable
 test uses both instances together. Raising two to the power 32
 distinguishes the two widths.
 
+[Powers.HOL4.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/HOL4/Thms.lean)
+links both ordinary HOL4 word powers in a single excerpt. It imports
+the original `gen_pow_aux` and `gen_pow`, the numeral instances, and
+the natural division and remainder instances. It uses the selected
+structural equality from Basic_classes. Num opens only Basic_classes
+and binds the less-than field of `Ord nat` directly. The source
+replay checks this binding against the field in the original instance.
+
+- `agrees` proves that both public HOL4 projections succeed and equal
+  the two Isabelle clients as functions. `modular` gives the values at
+  any two bases and any natural exponent. Signed division and remainder
+  at zero are arbitrary.
+- `realized` exhibits a successful development with both equations
+  at their original keys. Use `Op.Realized.map` and the observation
+  theorems above for later extensions. The two reference operations
+  used to state these equations are never installed by this link.
+
+The proof identifies the parity test in the linked recursive function
+through Leibniz equality at the natural numbers. It then specializes
+`Recursion.NatMatch.square_eq_pow` to the word monoids. The outer
+test for a negative natural exponent always fails.
+
 The [HOL4 proofs](../../../tests/lem/library/numbers/Powers.sml)
 establish the reciprocal formulas and word power laws on the generated
 definitions. The exponent remains an unbounded natural number.
@@ -345,6 +369,7 @@ These are model choices.
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
