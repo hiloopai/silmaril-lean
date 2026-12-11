@@ -113,8 +113,7 @@ def checker_client(work, source, lem, flag, target, env):
 
 def separate(driver, inputs, report, env):
     """Require 46 distinct installation lines in the independent request inventory's order."""
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Separate.Thms",
-        "+Silmaril.Logic.Lem.Shallow.Standard")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Tests")
     run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
         HERE / "indreln/Separate.lean", env=env)
     expected = list(dict.fromkeys(int(line.split()[1]) for line in report.splitlines() if line.startswith("member ")))
@@ -146,7 +145,8 @@ def replay(work, remote, count, full):
         "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests",
         "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests",
         "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Tests",
-        "+Silmaril.Logic.Lem.Indreln.Source.Separate.Standard")
+        "+Silmaril.Logic.Lem.Indreln.Source.Separate.Standard",
+        "+Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Thms")
     lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     report = run(*lean, "--run", HERE / "indreln/Requests.lean", src / root, text=True)
     env = dict(os.environ, LEMLIB=str(src / "library"))
@@ -228,6 +228,7 @@ def replay(work, remote, count, full):
         print("The combined reader accepted all 1,306 relation operands in their 16 issued jobs on each target.")
         separate(driver, [*paths, *inputs], report, env)
         print("Both selections installed all 46 original groups separately and matched the same 264 schemes.")
+        print("The Whole reader with pinned input laws matched all 1,306 operands at the 46 original sites.")
         print("JdomE accepted the two correct children and rejected each wrong second tuple component.")
         print("Matched all 38 checker groupings and ran four JTidxsub observations on each selection.")
         print("Pinned Lem emitted the witness-taking client and rejected both constructor clients on both targets.")
