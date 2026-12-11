@@ -31,7 +31,7 @@ open Silmaril.Logic.Lem.Datatype
   == some (some 42)
 ```
 
-## Lower-level group interface
+## Regular groups
 
 The [Lem manual](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#type-definitions-1)
 describes types and definitions in §§7.3 and 7.7. The implementation follows
@@ -67,6 +67,79 @@ and [mixed argument grammar](https://github.com/rems-project/lem/blob/3802cb04b5
    extends a `Pattern.Resolver` given an inclusion of the generated model and
    functions resolving constructor and field keys. The scrutinee determines
    all type and numeric arguments, including phantom parameters.
+
+## Changing parameters in a recursive group
+
+The pinned [Coq fixture](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem#L54-L64)
+contains two mutual groups. In the first, `L` takes a one-parameter
+`w` and `M` returns to `v` with three fixed arguments.
+
+```text
+type v 'a 'b 'c
+  = J of 'a
+  | K of 'b
+  | L of (w 'c)
+and w 'a =
+  | M of ('a -> 'a) * v nat nat nat
+```
+
+`J` gives a finite value of `v` and hence a payload for `M`. The
+following `x/y` group in the fixture has no finite value. The Standard
+linker admits the first group and rejects the second.
+
+Preparation tries `Source.elaborate` first. Its regular groups retain
+their tree representation, Core symbols and `Prepared.families` entries.
+Otherwise [`Indexed.elaborate`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Source.lean)
+uses the same scope, alias expansion and type formation rules.
+`Indexed.Batch.bodies` relates every label to the original field at
+its original position. A recursive label gives the destination head and
+its type and numeric arguments in the parent's parameters.
+
+The [indexed carrier](../../../Silmaril/Logic/Lem/Datatype/Indexed/Defs.lean)
+pairs a finite shape from the regular group's witness search with the
+values at its leaves. Traversing an edge computes the next assignment.
+The type environments themselves can live in a larger universe than
+the stored values. The following laws are in `Indexed.Labels`.
+
+- [`check_iff`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Thms.lean)
+  characterizes success by distinct, fresh heads and internal nonemptiness
+  of each member at any chosen pointed assignment. `seed_iff` shows why
+  the same finite shape works for every assignment.
+- `realizes` proves the constructed table implements these carriers.
+  `agrees` preserves the old heads. `Realizes.congr` transports the
+  realization when both old and allocated heads keep their meanings.
+- `Realizes.out` decomposes an instance into its tag and typed slots.
+  [`match_iff`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Operators.lean)
+  characterizes introduction by a successful tag test and the selected
+  payload. `get_update_other` preserves every other field.
+- [`Algebra.fold`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Induction.lean)
+  visits every recursive position at its own assignment. A
+  proposition-valued motive gives simultaneous induction.
+  `Realizes.fold_make` is its equation on the actual typed constructor.
+
+Use `Prepared.indexed` for these allocations. `Prepared.lookupCtor`
+and `Prepared.lookupField` search both tables. The shared
+[`Focus`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Instance/Thms.lean)
+provides introduction, projection, field extensionality and pattern
+views for both. The [Standard tests](../../../Silmaril/Logic/Lem/Datatype/Indexed/Tests.lean)
+cover imports and continuations on both targets, widths that change
+on recursive calls, list and pair nesting, record updates and aliases.
+
+[`Indexed.Example.linked`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Example.lean)
+proves that the parsed source links and its named assertion follows
+in the institution of the designated runtime. The outer instance is
+`steps (list bool)`. The inner instance is `steps bool`. In this example
+`lem_rfl` exposes the generated tests and selectors. The constructor laws
+reduce them even when a cast between carrier tables blocks conversion.
+The result holds on both prover profiles.
+
+Clients expecting a specific regular schema can check
+[`Adapter.UniqueAt P S`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Declaration/Regular.lean).
+At the same module path and ordered member names, every regular allocation
+must equal `S` and no indexed allocation may compete. Given an actual
+`Declared` occurrence and the matching member names, `Declared.regular`
+recovers realization of `S` and every constructor export. Word and the
+Isabelle variant adapter share this inversion.
 
 ## Standard file linker
 
@@ -160,12 +233,13 @@ single-field getter remain distinct even if their types coincide.
   its own theorem for that declaration. If a client has already
   recovered a declaration rule, `Declaration.after` transports its
   entire postcondition through any certified extension.
-- `Allocation` includes a fresh derivation of the whole group in the current
+- `Assigned.regular` and `Assigned.indexed` include a fresh derivation
+  of the whole group in the current
   namespace. The recursive schema must match the allocation, and every type
-  binding must match the final ledger. `Allocation.binding` proves that
+  binding must match the final ledger. `Assigned.binding` proves that
   each declaration publishes its checked expansion in both the visible
   and exported namespace. Given checked arguments of the declared
-  kinds, `Allocation.instantiates` proves the ordinary linker's typing
+  kinds, `Assigned.instantiates` proves the ordinary linker's typing
   judgment by substitution into this body. `Prepared.advance_agrees`
   and `retained` preserve the interpretations of earlier groups.
 - [`Declaration`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Declaration/Defs.lean)
@@ -173,6 +247,9 @@ single-field getter remain distinct even if their types coincide.
   on all assignments and fields. `Exposes.after` preserves lookup and
   evaluation of ordinary constructors. `ExposesFamily.after` does the
   same for numeric families, at every width and type assignment.
+  For an indexed group, the member's own length arity determines the
+  channel. `Mixed.Exports.ordinary` and `Mixed.Exports.family` give the
+  lookup and runtime equation in the final world.
   Evaluate claims with `Claim.run`. The linker's arbitrary-table
   model has no such datatype guarantee.
 - [`Step`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Defs.lean)
@@ -296,13 +373,16 @@ erasure to identify the final term.
 ## Scope
 
 Independent fields can contain any Core type, including functions and
-applications of existing operators. Inductive members of one group must
-have equal counts of type and length parameters. Order between the two
-kinds and parameter names may differ. After alias expansion, references
-within the group must preserve each slot syntactically. Recursion is
-supported directly and inside lists and products. Changes of parameters,
-dependent indices, recursion under arrows or other nominal operators and
-open length constraints are rejected or outside the input grammar.
+applications of existing operators. The regular API requires equal
+counts of type and length parameters, with recursive references
+preserving each slot after alias expansion. The indexed API also
+accepts different counts and changing arguments. Both admit recursion
+directly and through lists and products. Type arguments on recursive
+edges may mention parameters and previously available heads. Recursive
+occurrences inside those arguments, under arrows or under other nominal
+operators are unsupported. Dependent result indices and open length
+constraints are outside this fragment. Acceptance of a parameter-changing
+group by a native prover's datatype package is a separate obligation.
 
 The caller supplies name visibility, external carriers and any target
 representation laws. The [coverage map](lem-coverage.md#variable-names-on-nominal-types-77)
@@ -314,7 +394,7 @@ declarations in a file or an external HOL backend.
 ## Reproduce
 
 ```sh
-targets='+Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Adapter.Standard.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
+targets='+Silmaril.Logic.Lem.Datatype.Indexed.Example +Silmaril.Logic.Lem.Datatype.Indexed.Tests +Silmaril.Logic.Lem.Datatype.Indexed.Induction +Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Adapter.Standard.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
 lake build --wfail $targets
 make check CHECK_TARGETS="$targets"
 python3 -B tests/lem/datatypes.py
@@ -335,7 +415,8 @@ the name sections of `t5` and `t6` on accepting and rejecting names.
 The replay also accepts `[a-c]`. Adjacent classes such as `[a-c][0-9]`
 fall outside the admitted grammar and produce a diagnostic at the original type name. The last two groups
 of [the Coq fixture](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem)
-and 23 upstream negative snippets must produce the expected diagnostics.
+and 23 upstream negative snippets must produce the expected diagnostics
+through the regular API.
 These are regression checks on the type projection in supplied environments.
 
 The [PPC machine type file](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefTypes.lem#L326-L369)
@@ -352,7 +433,9 @@ of the entire traversal result, including diagnostics. Scanning all slots
 can still take quadratic time.
 
 The [standard linker replay](../../../tests/lem/DatatypeAdapter.lean) in the
-same command checks 81 groups, 11 record observations and both branches
+same command links the original `v/w` group, matches both recursive
+edges and calls the function stored in `M`. It also checks 81 regular
+groups, 11 record observations and both branches
 of the first OCaml Light function. It uses all of
 [`basic_typedefs.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem),
 lines 1–309 of OCaml Light and lines 1–11 and 15–29 of

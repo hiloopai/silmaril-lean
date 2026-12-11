@@ -37,20 +37,49 @@ def decode : {k : Nat} → (ts : Fin k → Ty n) → Val δ (type ts) → Currie
 
 end Payload
 
+/-- Types of the operations of one labelled branch, independent of the
+number of parameters of the other members of its group. -/
+inductive Method {n k : Nat} (r : Ty n) (ts : Fin k → Ty n) : Ty n → Type where
+  | ctor : Method r ts (Ty.arrows ts r)
+  | literal (nullary : k = 0) : Method r ts r
+  | make : Method r ts (.arr (Payload.type ts) r)
+  | test : Method r ts (.arr r .bool)
+  | select : Method r ts (.arr r (Payload.type ts))
+  | get (j : Fin k) : Method r ts (.arr r (ts j))
+  | set (j : Fin k) : Method r ts (.arr r (.arr (ts j) r))
+
+def Method.eval {n k : Nat} {r : Ty n} {ts : Fin k → Ty n} {D : TypeModel} (δ : TyEnv n)
+    (build : Curried.Args δ ts → Val δ r) (test : Val δ r → Bool)
+    (fields : Val δ r → Curried.Args δ ts) : {a : Ty n} → Method r ts a → Val δ a
+  | _, .ctor => Curried.curry δ _ _ build
+  | _, .literal hz => build (fun j => (j.cast hz).elim0)
+  | _, .make => fun y => build (Payload.decode δ _ y)
+  | _, .test => test
+  | _, .select => fun x => Payload.encode δ _ (fields x)
+  | _, .get j => fun x => fields x j
+  | _, .set j => fun x v => build (Function.update (fields x) j v)
+
 namespace Group
 variable {H : Header} (G : Group H) (ν : Sizes H.lengths) (i : H.Index) (c : G.Tag i)
 
 abbrev payload := Payload.type (G.args ν i c)
 abbrev ctorTy := Ty.arrows (G.args ν i c) (H.self ν i)
 
-inductive Op : Ty H.params → Type where
-  | ctor : Op (G.ctorTy ν i c)
-  | literal (nullary : (G.layout i c).arity = 0) : Op (H.self ν i)
-  | make : Op (.arr (G.payload ν i c) (H.self ν i))
-  | test : Op (.arr (H.self ν i) .bool)
-  | select : Op (.arr (H.self ν i) (G.payload ν i c))
-  | get (j : G.Slot i c) : Op (.arr (H.self ν i) (G.args ν i c j))
-  | set (j : G.Slot i c) : Op (.arr (H.self ν i) (.arr (G.args ν i c j) (H.self ν i)))
+abbrev Op := Method (H.self ν i) (G.args ν i c)
+
+namespace Op
+variable {G ν i c}
+
+@[match_pattern] abbrev ctor : G.Op ν i c (G.ctorTy ν i c) := Method.ctor
+@[match_pattern] abbrev literal (nullary : (G.layout i c).arity = 0) : G.Op ν i c (H.self ν i) := Method.literal nullary
+@[match_pattern] abbrev make : G.Op ν i c (.arr (G.payload ν i c) (H.self ν i)) := Method.make
+@[match_pattern] abbrev test : G.Op ν i c (.arr (H.self ν i) .bool) := Method.test
+@[match_pattern] abbrev select : G.Op ν i c (.arr (H.self ν i) (G.payload ν i c)) := Method.select
+@[match_pattern] abbrev get (j : G.Slot i c) : G.Op ν i c (.arr (H.self ν i) (G.args ν i c j)) := Method.get j
+@[match_pattern] abbrev set (j : G.Slot i c) :
+    G.Op ν i c (.arr (H.self ν i) (.arr (G.args ν i c j) (H.self ν i))) := Method.set j
+
+end Op
 
 inductive Sym : Scheme → Type where
   | op (ν : Sizes H.lengths) (i : H.Index) (c : G.Tag i) {a : Ty H.params}
@@ -69,14 +98,8 @@ def Op.term (o : G.Op ν i c a) (σ : Fin H.params → Ty n) : Term G.fragment �
 namespace Realizes
 variable {I : TypeModel} (h : G.Realizes I)
 
-def evalOp (δ : TyEnv H.params) : {a : Ty H.params} → G.Op ν i c a → Val δ a
-  | _, .ctor => Curried.curry δ _ _ (h.make ν δ i c)
-  | _, .literal hz => h.make ν δ i c (fun j => (j.cast hz).elim0)
-  | _, .make => fun y => h.make ν δ i c (Payload.decode δ _ y)
-  | _, .test => h.test ν δ i c
-  | _, .select => fun x => Payload.encode δ _ (h.select ν δ i c x)
-  | _, .get j => fun x => h.select ν δ i c x j
-  | _, .set j => h.update ν δ i c j
+def evalOp (δ : TyEnv H.params) {a : Ty H.params} (o : G.Op ν i c a) : Val δ a :=
+  o.eval δ (h.make ν δ i c) (h.test ν δ i c) (h.select ν δ i c)
 
 def model : Model G.fragment
   | _, .op _ _ _ o, δ => h.evalOp δ o

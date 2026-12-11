@@ -57,9 +57,19 @@ private theorem scopes (n : Nat) (p : Protected I heads) (s : Scope) (ds : List 
         | none => rfl
         | some x =>
           cases Datatype.Source.elaborate s.path (environment p.plan.ledger s.visible defs) defs with
-          | error e => rfl
+          | error _ =>
+            cases Datatype.Indexed.elaborate s.path (environment p.plan.ledger s.visible defs) defs with
+            | error e => rfl
+            | ok b =>
+              simp only [Except.bind]
+              rw [show availableTypes (hint s ks) defs = availableTypes s defs from rfl,
+                  show (indexedPublication b).valid (hint s ks) = (indexedPublication b).valid s from rfl]
+              split
+              · exact ih (p.advanceIndexed s (s.key x.name.val) defs b)
+                  (s.install (indexedPublication b) (.types defs)) ds
+              · rfl
           | ok b =>
-            simp only [Except.bind]
+            dsimp only
             rw [show availableTypes (hint s ks) defs = availableTypes s defs from rfl,
                 show (publication b).valid (hint s ks) = (publication b).valid s from rfl]
             split
