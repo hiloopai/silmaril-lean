@@ -11,10 +11,11 @@ public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 namespace Silmaril.Logic.Lem.Classes.Adapter
 open Elaboration (Frame World Rules Namespace Scope Publication Extension NoteMap Component reject)
 
-/-- Replay the typed component log in declaration order. Visibility
-restricts factory search without changing the order of the remaining entries. -/
-def inventory (notes : List Note) (ns : Namespace) : Inventory :=
-  (notes.foldr (fun n info => info.add n) ({} : Inventory)).visible ns
+/-- Replay the preceding component history. Lem restricts source module
+names per file, but carries all earlier instances into each checking job.
+The namespace argument keeps the same interface as lexical clients. -/
+def inventory (notes : List Note) (_ns : Namespace) : Inventory :=
+  notes.foldr (fun n info => info.add n) ({} : Inventory)
 
 /-- Recheck a qualified installation job with updated choices. Pass the
 inventory visible at the intended cutoff and the original job scope.

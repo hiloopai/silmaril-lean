@@ -15,7 +15,7 @@ variable {w : World} {ctx : Context} {ns : Namespace} {k : Key} {s : Scheme} {q 
 
 private theorem typeOnly_added (log : List Note) (k : Key) (q : Qualified) (ns : Namespace) :
     (inventory (.typeOnly k q :: log) ns).context.typeOnly.lookup k = some q := by
-  simp [inventory, Inventory.visible, Inventory.add]
+  simp [inventory, Inventory.add]
 
 /-- Writing a checked private profile changes no callable schemes.
 Visibility of the canonical name is still determined by the namespace. -/
