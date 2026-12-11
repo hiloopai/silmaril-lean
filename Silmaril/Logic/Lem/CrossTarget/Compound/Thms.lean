@@ -44,14 +44,50 @@ variable {ss : Sources} {manual : Bool} {b : Linked ss manual} {k : Key}
 
 /-- Both target translations of the actual named obligations have the
 same validity under their respective linked contracts. -/
+theorem Aligned.targetsOf {h : Spine .hol ss} {i : Spine .isabelle ss} {types : h.world.types = i.world.types}
+    {x : Shallow.NamedObligation h.development k} {y : Shallow.NamedObligation i.development k}
+    (ok : Aligned types x.claim.sentence y.claim.sentence) (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj (Development.adapted h.development)).Entails ∅ (HOL4.FromLem.Family.sentence V x.claim.sentence) ↔
+      (Development.isabelle.I.obj (Development.adapted i.development)).Entails ∅ (ToIsabelle.translate y.claim.sentence) :=
+  (Development.obligation_target_iff x ((Development.toHOL4 V).ρ.app _) (Development.hol4_expansive V _)).symm.trans
+    (ok.holds_iff.trans (Development.obligation_target_iff y (Development.toIsabelle.ρ.app _)
+      (Development.isabelle_expansive _)))
+
 theorem Aligned.targets {types : (world b.hol).types = (world b.isa).types}
     {x : Shallow.NamedObligation b.hol.development k} {y : Shallow.NamedObligation b.isa.development k}
     (ok : Aligned types x.claim.sentence y.claim.sentence) (V : HOL4.FromLem.Family.Supply) :
     ((Development.hol4 V).I.obj b.hol.signature).Entails ∅ (HOL4.FromLem.Family.sentence V x.claim.sentence) ↔
       (Development.isabelle.I.obj b.isa.signature).Entails ∅ (ToIsabelle.translate y.claim.sentence) :=
-  (Development.obligation_target_iff x ((Development.toHOL4 V).ρ.app _) (Development.hol4_expansive V _)).symm.trans
-    (ok.holds_iff.trans (Development.obligation_target_iff y (Development.toIsabelle.ρ.app _)
-      (Development.isabelle_expansive _)))
+  Aligned.targetsOf (h := .standard b.hol) (i := .standard b.isa) (x := x) (y := y) ok V
+
+/-- Transfer entailment from any indexed family of aligned premises,
+even when the two links use different combined policies. -/
+theorem Aligned.entailsOf {ι : Type*} {h : Spine .hol ss} {i : Spine .isabelle ss} {types : h.world.types = i.world.types}
+    {ps : ι → Sentence h.world.frag} {qs : ι → Sentence i.world.frag} {p q}
+    (premises : ∀ j, Aligned types (ps j) (qs j)) (goal : Aligned types p q) (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj (Development.adapted h.development)).Entails
+      (HOL4.FromLem.Family.sentence V '' Set.range ps) (HOL4.FromLem.Family.sentence V p) ↔
+    (Development.isabelle.I.obj (Development.adapted i.development)).Entails
+      (ToIsabelle.translate '' Set.range qs) (ToIsabelle.translate q) :=
+  Proofs.entailsOf premises goal V
+
+theorem commonContext_iff {F G : Fragment} {x : Sentence F} {y : Sentence G} :
+    CommonContext x y ↔ telescope x = telescope y :=
+  Proofs.commonContext_iff
+
+/-- Recover both named source occurrences and a common typed
+assignment space. Their Boolean results can still differ. -/
+theorem MatchBinders.atSource {h : Spine .hol ss} {i : Spine .isabelle ss}
+    (m : MatchBinders h.development.obligations i.development.obligations)
+    (ok : Spine.SelectionChecks h i manual)
+    {k kind ts n e} (src : InSources h.source.inputs k (.claim kind ts n e))
+    (hol : selected .hol (claimTargets kind ts)) (isa : selected .isabelle (claimTargets kind ts)) :
+    ∃ a : Shallow.NamedObligation h.development (k ++ [n.val]),
+    ∃ b : Shallow.NamedObligation i.development (k ++ [n.val]),
+      a.claim.source = e ∧ b.claim.source = e ∧ a.claim.kind = kind ∧ b.claim.kind = kind ∧
+      sameScope a.claim.scope b.claim.scope ∧ a.claim.body.params = b.claim.body.params ∧
+      a.claim.body.locals = b.claim.body.locals ∧ CommonContext a.claim.sentence b.claim.sentence :=
+  Proofs.binders_atSource m ok src hol isa
 
 /-- Use the existing checked dependency chain to supply a single named pair. -/
 theorem binding {u : World} (ok : AgreesOn u l r) {key s} {x : l.frag.Const s} {y : r.frag.Const s}
@@ -99,6 +135,6 @@ theorem Named.entails {ι : Type*} {keys : ι → Key} (ps : (i : ι) → Named 
     (Development.isabelle.I.obj b.isa.signature).Entails
       (ToIsabelle.translate '' Set.range (fun i => (ps i).isa.claim.sentence))
       (ToIsabelle.translate q.isa.claim.sentence) :=
-  Proofs.entails ps q V
+  Aligned.entailsOf (h := .standard b.hol) (i := .standard b.isa) (fun j => (ps j).aligned) q.aligned V
 
 end Silmaril.Logic.Lem.CrossTarget.Compound

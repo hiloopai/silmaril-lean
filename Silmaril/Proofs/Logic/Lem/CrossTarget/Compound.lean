@@ -101,6 +101,48 @@ public theorem symbols_agree {types : l.types = r.types} {s}
 variable {ss : Sources} {manual : Bool} {b : Linked ss manual}
   {types : (world b.hol).types = (world b.isa).types} {k : Key}
 
+public theorem commonContext_iff {F G : Fragment} {x : Sentence F} {y : Sentence G} :
+    CommonContext x y ↔ telescope x = telescope y := by
+  constructor
+  · rintro ⟨_, _, _, _, _, rfl, rfl⟩
+    rfl
+  · rcases x with ⟨n, d, Γ, p⟩
+    rcases y with ⟨m, c, Δ, q⟩
+    intro e
+    change (⟨n, List.ofFn Γ⟩ : Σ a, List (Ty a)) = ⟨m, List.ofFn Δ⟩ at e
+    obtain ⟨rfl, lists⟩ := Sigma.mk.inj e
+    have len : d = c := by simpa using congrArg List.length (eq_of_heq lists)
+    subst c
+    cases List.ofFn_inj.mp (eq_of_heq lists)
+    exact ⟨_, _, _, p, q, rfl, rfl⟩
+
+private theorem findObligation {t} {d : Spine t ss} {a : Obligation d.world} {k}
+    (dup : (d.development.obligations.map (·.key)).Nodup)
+    (mem : a ∈ d.development.obligations) (eq : a.key = k) :
+    d.development.obligation? k = some a := by
+  cases h : d.development.obligation? k with
+  | none => exact False.elim (List.find?_eq_none.mp h a mem (by simp [eq]))
+  | some b =>
+    have key := (Shallow.NamedObligation.mk b h).key_eq
+    cases List.inj_on_of_nodup_map dup mem (List.mem_of_find?_eq_some h) (eq.trans key.symm)
+    rfl
+
+public theorem binders_atSource {h : Spine .hol ss} {i : Spine .isabelle ss}
+    (m : MatchBinders h.development.obligations i.development.obligations)
+    (ok : Spine.SelectionChecks h i manual)
+    {k kind ts n e} (src : InSources h.source.inputs k (.claim kind ts n e))
+    (hol : selected .hol (claimTargets kind ts)) (isa : selected .isabelle (claimTargets kind ts)) :
+    ∃ a : Shallow.NamedObligation h.development (k ++ [n.val]),
+    ∃ b : Shallow.NamedObligation i.development (k ++ [n.val]),
+      a.claim.source = e ∧ b.claim.source = e ∧ a.claim.kind = kind ∧ b.claim.kind = kind ∧
+      sameScope a.claim.scope b.claim.scope ∧ a.claim.body.params = b.claim.body.params ∧
+      a.claim.body.locals = b.claim.body.locals ∧ CommonContext a.claim.sentence b.claim.sentence := by
+  obtain ⟨a, ha, b, hb, ka, kb, ea, eb, sa, sb, scope⟩ := ok.claimed src hol isa
+  have info := m.2.2 a ha b hb (ka.trans kb.symm)
+  simp only [binders, Prod.mk.injEq] at info
+  exact ⟨⟨a, findObligation m.1 ha ka⟩, ⟨b, findObligation m.2.1 hb kb⟩, ea, eb, sa, sb,
+    scope, info.1, info.2.1, commonContext_iff.mpr info.2.2⟩
+
 public theorem atSource {kind ts path n e} (src : InSources b.hol.source.inputs path (.claim kind ts n e))
     (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts))
     (l : (b.hol.development.obligations.map (·.key)).Nodup)
@@ -116,17 +158,17 @@ public theorem atSource {kind ts path n e} (src : InSources b.hol.source.inputs 
 
 variable {ι : Type*}
 
-private theorem linkedEntails {t} (d : Standard.Linked t ss)
-    (ps : ι → Sentence (world d).frag) (s : Sentence (world d).frag) :
-    (Development.plain.room d.signature).Entails (Set.range ps) s ↔
-      ((∀ i, (ps i).holds (Development.runtime (world d))) → s.holds (Development.runtime (world d))) := by
+private theorem linkedEntails {t} (d : Spine t ss)
+    (ps : ι → Sentence d.world.frag) (s : Sentence d.world.frag) :
+    (Development.plain.room (Development.adapted d.development)).Entails (Set.range ps) s ↔
+      ((∀ i, (ps i).holds (Development.runtime d.world)) → s.holds (Development.runtime d.world)) := by
   constructor
   · intro e h
     apply e (Development.adaptedModel d.development)
     rintro _ ⟨i, rfl⟩
     exact h i
   · intro e M h
-    have eq : M.val = Development.runtime (world d) :=
+    have eq : M.val = Development.runtime d.world :=
       Set.mem_singleton_iff.mp ((Set.ext_iff.mp (Development.adapted_models d.development) _).mp M.property)
     change s.holds M.val
     rw [eq]
@@ -135,18 +177,17 @@ private theorem linkedEntails {t} (d : Standard.Linked t ss)
     rw [← eq]
     exact h _ ⟨i, rfl⟩
 
-public theorem entails {keys : ι → Key} (ps : (i : ι) → Named b types (keys i))
-    (q : Named b types k) (V : HOL4.FromLem.Family.Supply) :
-    ((Development.hol4 V).I.obj b.hol.signature).Entails
-      (HOL4.FromLem.Family.sentence V '' Set.range (fun i => (ps i).hol.claim.sentence))
-      (HOL4.FromLem.Family.sentence V q.hol.claim.sentence) ↔
-    (Development.isabelle.I.obj b.isa.signature).Entails
-      (ToIsabelle.translate '' Set.range (fun i => (ps i).isa.claim.sentence))
-      (ToIsabelle.translate q.isa.claim.sentence) := by
-  have a := linkedEntails b.hol (fun i => (ps i).hol.claim.sentence) q.hol.claim.sentence
-  have c := linkedEntails b.isa (fun i => (ps i).isa.claim.sentence) q.isa.claim.sentence
-  have eq := imp_congr (forall_congr' fun i => holds_iff (ps i).aligned) (holds_iff q.aligned)
-  exact (Development.hol4_entails b.hol.signature _ _ V).symm.trans <|
-    a.trans (eq.trans (c.symm.trans (Development.isabelle_entails b.isa.signature _ _)))
+public theorem entailsOf {h : Spine .hol ss} {i : Spine .isabelle ss} {types : h.world.types = i.world.types}
+    {ps : ι → Sentence h.world.frag} {qs : ι → Sentence i.world.frag} {p q}
+    (premises : ∀ j, Aligned types (ps j) (qs j)) (goal : Aligned types p q) (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj (Development.adapted h.development)).Entails
+      (HOL4.FromLem.Family.sentence V '' Set.range ps) (HOL4.FromLem.Family.sentence V p) ↔
+    (Development.isabelle.I.obj (Development.adapted i.development)).Entails
+      (ToIsabelle.translate '' Set.range qs) (ToIsabelle.translate q) := by
+  have a := linkedEntails h ps p
+  have c := linkedEntails i qs q
+  have eq := imp_congr (forall_congr' fun j => holds_iff (premises j)) (holds_iff goal)
+  exact (Development.hol4_entails _ _ _ V).symm.trans <|
+    a.trans (eq.trans (c.symm.trans (Development.isabelle_entails _ _ _)))
 
 end Silmaril.Logic.Lem.CrossTarget.Compound.Proofs

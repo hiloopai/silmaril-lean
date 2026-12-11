@@ -24,7 +24,8 @@ def specification (s : Scope) (d : Surface.DeclNode) : Option (Check {p // Speci
 
 def requested (s : Scope) (x : String) (rhs : Surface.Expr) : Bool :=
   (s.pendingFamilies.lookup x).isSome ||
-    ((s.pending.lookup x).isNone && !(freeParams rhs).sizes.isEmpty)
+    ((s.pending.lookup x).isNone &&
+      (!(freeParams rhs).sizes.isEmpty || (forwardName s.visible rhs.val).any (·.annotation.isNone)))
 
 def plan (_ : Surface.Target) (s : Scope) (d : Surface.Decl) : Option (Check Publication) :=
   match d.val with
@@ -50,7 +51,10 @@ def Defines (T : Core.TypeModel) (w : Frame) (s : Scope) (x : String) (rhs : Sur
   ∃ (b : Body w s.visible rhs (s.familySpecs.lookup x))
     (hd : w.types = Vector.types T) (hv : v.types = Vector.types T),
     agreesWithSpec s x b.sig ∧
-    ∃ i : Realization (w.runtimeAt hd) b.sig.scheme b.checked.term (v.runtimeAt hv),
+    (letI := Vector.types T
+     ∃ old : Pattern.Includes (v.runtimeAt hv) (w.runtimeAt hd),
+      ∀ k f, w.familyAt k = some f → v.familyAt k = some (f.map old.hom)) ∧
+    ∃ i : Realization (w.runtimeAt hd) b.sig.scheme b.term (v.runtimeAt hv),
       v.familyAt (s.key x) = some i.family
 
 inductive Declaration (t : Surface.Target) (T : Core.TypeModel) (w : Frame) (s : Scope) :

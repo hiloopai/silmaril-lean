@@ -52,8 +52,9 @@ theorem atKey {D : Core.TypeModel} {k : Key} {f : Family v.frag}
 theorem later {T : Core.TypeModel} {s : Elaboration.Scope} {x : String} {rhs : Surface.Expr}
     {v u : Elaboration.World} (e : Elaboration.Extension v u) (h : Defines T w s x rhs v.frame) :
     Defines T w s x rhs u.frame := by
-  obtain ⟨nc, fresh, unused, b, hw, hv, agrees, i, found⟩ := h
-  exact ⟨nc, fresh, unused, b, hw, e.types_eq.trans hv, agrees, e.includes hv i, e.family found⟩
+  obtain ⟨nc, fresh, unused, b, hw, hv, agrees, ⟨old, kept⟩, i, found⟩ := h
+  exact ⟨nc, fresh, unused, b, hw, e.types_eq.trans hv, agrees,
+    ⟨e.includes hv old, fun k f h => e.family (kept k f h)⟩, e.includes hv i, e.family found⟩
 
 theorem eval_import (h : Defines T w s x rhs v.frame) (key : ns.Resolves (components path) (s.key x))
     (u : Imported v ns path sizes args a) :
@@ -66,8 +67,8 @@ theorem eval_import (h : Defines T w s x rhs v.frame) (key : ns.Resolves (compon
       agreesWithSpec s x b.sig ∧ ∃ ok : Satisfies b.sig.scheme.ranges ν,
         a = (b.sig.scheme.body.erase ν).subst τ ∧
         HEq (u.term.value (v.runtimeAt hv) Fin.elim0)
-          (b.checked.term.eval (w.runtimeAt hd) ν ok (fun i => (τ i).denote Fin.elim0) (fun i => i.elim0)) := by
-  obtain ⟨_, _, _, b, hw, hv, agree, i, found⟩ := h
+          (b.term.eval (w.runtimeAt hd) ν ok (fun i => (τ i).denote Fin.elim0) (fun i => i.elim0)) := by
+  obtain ⟨_, _, _, b, hw, hv, agree, _, i, found⟩ := h
   obtain ⟨hs, ht, ok, eq, value⟩ := atKey u hv key found
   exact ⟨b, hw, hv, hs, ht, agree, ok, eq, value.trans (heq_of_eq (i.eval _ _ _))⟩
 

@@ -71,6 +71,19 @@ theorem first_exists_iff (ρ : Env δ l.ctx) (x : Val δ a) (cs : List (Clause M
 variable (ρ : Env δ l.ctx) (u : Term F l.ctx a) (fallback : Term F l.ctx r)
   {cs : List (Clause M l a r)} {i : Nat} {y : Val δ r}
 
+theorem compileWith_hit (γ : Env δ Γ) (lift : {b : Ty n} → Term F l.ctx b → Term F Γ b)
+    (ok : ∀ {b : Ty n} (t : Term F l.ctx b), (lift t).eval M δ γ = t.eval M δ ρ)
+    (arg : Term F Γ a) (other : Term F Γ r) (h : First δ ρ (arg.eval M δ γ) cs i y) :
+    (compileWith D lift arg other cs).defined.eval M δ γ = true ∧
+      (compileWith D lift arg other cs).value.eval M δ γ = y :=
+  Proofs.compileWith_hit D δ γ ρ lift ok arg other h
+
+theorem compileWith_miss (γ : Env δ Γ) (lift : {b : Ty n} → Term F l.ctx b → Term F Γ b)
+    (arg : Term F Γ a) (other : Term F Γ r) (h : ¬ ∃ i y, First δ ρ (arg.eval M δ γ) cs i y) :
+    (compileWith D lift arg other cs).defined.eval M δ γ = false ∧
+      (compileWith D lift arg other cs).value.eval M δ γ = other.eval M δ γ :=
+  Proofs.compileWith_miss D δ γ ρ lift arg other h
+
 theorem compile_hit (h : First δ ρ (u.eval M δ ρ) cs i y) :
     (compile D u fallback cs).defined.eval M δ ρ = true ∧
       (compile D u fallback cs).value.eval M δ ρ = y :=

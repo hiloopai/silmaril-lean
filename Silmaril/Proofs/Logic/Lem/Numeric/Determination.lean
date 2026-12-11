@@ -75,12 +75,4 @@ theorem determined {obs : Observations m l n k} {cs : List (Constraint k)}
   obtain ⟨e, mem, rfl⟩ := List.mem_map.mp (types i)
   exact (t e mem).trans (t' e mem).symm
 
-theorem clear_erase (a : Ty n k) (u v : Assignment k) :
-    TupleShape.clear (a.erase u) = TupleShape.clear (a.erase v) := by
-  induction a with
-  | prod a b left right =>
-    cases b <;> simp only [Ty.erase, Core.Ty.specialize, TupleShape.clear] at right ⊢ <;>
-      simp only [left, right]
-  | _ => simp only [Ty.erase, Core.Ty.specialize, TupleShape.clear, *]
-
 end Silmaril.Logic.Lem.Numeric.Adapter.Proofs

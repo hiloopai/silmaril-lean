@@ -53,6 +53,14 @@ example : (named? b types pairs ["Test", "diff"] 2).isNone := by lem_rfl
 private def yes := Shallow.namedObligation b.hol.development ["Test", "diff"] (by lem_rfl)
 private def no := Shallow.namedObligation b.isa.development ["Test", "diff"] (by lem_rfl)
 
+-- The shared inputs include the free Check dictionary. Equal inputs
+-- also cover the claim below whose validity differs by selection.
+private theorem common : (checkBinders b.hol.development.obligations b.isa.development.obligations).isOk := by lem_rfl
+example : (checkBinders [yes.claim] [no.claim, no.claim]).isOk = false := by lem_rfl
+
+private def closed := lem_standard% (lem_files% ["test.lem" => "lemma diff : true"]) .isabelle
+example : (checkBinders [yes.claim] closed.development.obligations).isOk = false := by lem_rfl
+
 -- On HOL4 the guard always succeeds. On Isabelle a constant-false
 -- implementation of the free dictionary method falsifies the claim.
 private theorem positive : yes.Holds := by intro δ ρ; lem_rfl
@@ -208,6 +216,7 @@ end Supplier
 
 run_elab do
   for name in [``expandedReplay?, ``expanded_denotes, ``Supplier.same, ``Supplier.differs,
+      ``checkBinders, ``MatchBinders.atSource, ``commonContext_iff, ``Aligned.targetsOf, ``Aligned.entailsOf, ``Dictionary.common,
       ``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
       ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct,
       ``Named.atSource, ``Named.entails, ``Dictionary.refuted,

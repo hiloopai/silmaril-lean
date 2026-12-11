@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Linked
+public import Silmaril.Logic.Lem.Recursion.Nominal.Standard
 public import Silmaril.Logic.Lem.Recursion.Targets.Thms
 
 /-! # Deep equations over the completed source signature -/
@@ -14,10 +15,7 @@ variable {k : Elaboration.Key} {v : Elaboration.Frame} {a : Tree}
 def constructors {t r fs} (p : Standard.Prepared t) (std : Component p.rules r p.types)
     (b : DevelopmentWith r p.types fs) (h : a.group.Realizes b.world.types) :
     @Pattern.Includes b.world.types _ _ b.world.runtime h.model :=
-  let casesPart := p.casePart (p.syntaxPart (p.expressionPart.trans std))
-  let viewPart := (Component.left (a := p.viewRules) (b := Pattern.Linker.rulesWith p.patterns t p.types) rfl).trans casesPart
-  let V := p.views viewPart b.world b.files.extension.rules_eq b.files.extension.types_eq
-  includeThrough V.data.includes (Datatype.Adapter.inclusion h)
+  constructorsOf p std b h
 
 namespace Exports
 variable (u : Exports v k a) (m : Hom a.group.fragment v.frag)
