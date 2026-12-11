@@ -196,7 +196,9 @@ def verify_supplied(rows, whole):
             independent = sorted(k for r in positive for k in r[t][field])
             if independent != sorted(whole[t][field]):
                 raise SystemExit(f"whole-batch {field} differ from individual roots on {t}")
-    order = lambda a: a["key"]
+    def order(a):
+        return a["key"]
+
     excluded = sorted((a for r in positive for a in r["alternatives"]), key=order)
     if excluded != sorted(whole["alternatives"], key=order):
         raise SystemExit("changed excluded definitions across batches")
@@ -211,6 +213,15 @@ def verify_supplied(rows, whole):
             if a["needs"] != needs or not all(a["valLine"] <= l < a["line"] for l in a["anchors"]):
                 raise SystemExit(f"changed prerequisite or original installation for {a['key']}")
     h, i = (set(map(tuple, whole[t]["rootLabels"])) for t in ("hol", "isa"))
+    only_h = {("Set_extra", k) for k in ("in_univ_0", "in_univ_1", "in_univ_thm")}
+    if len(h & i) != 1286 or h - i != only_h or i - h != {("Machine_word", "size_test")}:
+        raise SystemExit("changed named claim selections")
+    uh, ui = (set(map(tuple, whole[t]["unavailable"])) for t in ("hol", "isa"))
+    missing = {("Num_extra", k) for k in ("integerDiv_t", "integerRem_f", "integerRem_t", "naturalOfString")}
+    if len(uh) != 33 or ("Machine_word", "ocaml_inject") not in uh or uh - ui or ui - uh != missing:
+        raise SystemExit("changed type-only exports")
+    if whole["hol"]["factories"] != 542 or whole["isa"]["factories"] != 542:
+        raise SystemExit("changed ordered factory count")
     print(f"Strict comparison passed on all {len(positive)} configured roots and their union. "
           f"Shared labels {len(h & i)}, HOL4 only {len(h - i)}, Isabelle only {len(i - h)}.")
 
@@ -345,7 +356,9 @@ if __name__ == "__main__":
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
         result = replay(work, src, args.compiled, args.jobs, args.release_widths, args.supplements)
-        report = {"lem": REV, "silmaril": revision, "dirty": dirty}
+        if run("git", "rev-parse", "HEAD", text=True).strip() != revision:
+            raise SystemExit("Silmaril changed during replay")
+        report = {"lem": REV, "silmaril": revision, "dirty": dirty or bool(run("git", "status", "--porcelain"))}
         if args.supplements:
             rows, whole = result
             report.update(roots=rows, whole=whole)

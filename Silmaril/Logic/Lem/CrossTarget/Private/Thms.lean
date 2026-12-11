@@ -37,6 +37,13 @@ theorem view_fresh {w s fuel x e} (old : w.lookup x = none) (new : (view d w s k
     ∃ f : Foreign d s x, e.1 = f.sig.scheme :=
   Proofs.fresh old new
 
+/-- The original visible tables align independently of the final ones. -/
+theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h i k l rhs) :
+    Nonempty (Factories.Table p.val.1.anchor.world p.val.2.anchor.world p.val.1.instances) := by
+  obtain ⟨xs, hx⟩ := p.val.1.typed.1
+  obtain ⟨ys, hy⟩ := p.val.2.typed.1
+  exact Factories.aligned (xs := xs) (ys := ys) hx (by rw [p.property.2.2]; exact hy)
+
 end Private
 
 namespace Spine
@@ -90,6 +97,7 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
 instance replay remains a separate, per-definition check. -/
 structure Strict (manual : Bool) : Prop extends SelectionChecks h i manual where
   instances : h.finalInventory.context.factories = i.finalInventory.context.factories
+  factories : Nonempty (Factories.Table h.world i.world h.finalInventory.context.factories)
   coverage : ∀ p ∈ declarations h.source.inputs, Accounted h i p
 
 attribute [local instance] Private.profileEq
@@ -97,8 +105,13 @@ attribute [local instance] Private.profileEq
 def checkStrict (manual := true) : Check (PLift (Strict h i manual)) :=
   let result := checkSelections h i manual fun _ => checkAll (checkAccounted h i) (declarations h.source.inputs)
   result.bind fun x =>
-    if tables : h.finalInventory.context.factories = i.finalInventory.context.factories then
-      .ok ⟨⟨x.property, tables, x.val.down⟩⟩
+    if tables : h.finalInventory.context.factories = i.finalInventory.context.factories then do
+      let some hs := Classes.Adapter.load h.world h.finalInventory.context.factories
+        | reject default "invalid HOL4 final instance table"
+      let some ⟨ys, hy⟩ := Classes.Adapter.load i.world i.finalInventory.context.factories
+        | reject default "invalid Isabelle/HOL final instance table"
+      have both := Factories.aligned (ys := ys) hs.property (by rw [tables]; exact hy)
+      return ⟨⟨x.property, tables, both, x.val.down⟩⟩
     else reject default "different ordered instance declarations in the two selections"
 
 /-- A client can recover witnesses for the very RHS at this occurrence.

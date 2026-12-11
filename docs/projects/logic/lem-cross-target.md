@@ -148,7 +148,8 @@ Import [CrossTarget.Private.Thms][private-body]. Given two independent
 spines on the same original sources, run `Spine.checkStrict h i`.
 It checks all the selection requirements, including the preceding
 specification rule by default, plus equality of the ordered final
-factory keys and profiles. `Spine.Strict.excluded` recovers the
+factory keys and profiles. Both tables must load at the declared
+schemes. `Spine.Strict.excluded` recovers the
 original RHS and evidence from one of two checks.
 
 1. The adjacent plain check above uses the world before the `val`.
@@ -186,6 +187,20 @@ Use `Spine.checkFinal` for a particular selected definition even when
 both ordered factory lists match. Excluded recursive groups, ambiguous
 result grouping and arbitrary intervening layout actions remain
 outside private coverage.
+
+`Spine.Strict.factories` gives a common [factory table][final-proof]
+for the final selections. `Private.Pair.factories` gives one for the
+two visible tables at an excluded body. Each entry carries the same
+key and two typed lookups. At either pair of tables, supply their
+`Classes.Adapter.Installed` proofs and a fixed class goal.
+`Factories.Table.derivable_iff` compares finite Horn derivability.
+`exists_selected_iff` compares existence of an ordered resolution.
+`selected_iff` characterizes both selected trees as projections of
+one tree of named factories. The proof lifts priority across
+renaming, including the failure of earlier candidates and every
+recursive prerequisite. This is a statement about `Classes.Selected`.
+It leaves search budgets, dictionary values and changes between a
+lexical table and a later final table separate.
 
 [private-body]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Thms.lean
 [private-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Check.lean
@@ -736,6 +751,80 @@ The runner quotes the UTF-8 source in a temporary Lean module, certifies
 the parse and both links, checks the observations by kernel conversion
 and audits the theorem's axioms. This step needs substantially more
 memory than the ordinary replay. It leaves the repository unchanged.
+
+### Strict comparison with the checkpoint supplements
+
+```sh
+python3 -B tests/lem/cross_library.py --supplements --compiled --jobs 4 --output /tmp/lem-supplied.json
+```
+
+The [joint driver][supplied-driver] checks each original library root
+with its complete closure and then the union of the 29 accepted files.
+The [checkpoint][checkpoint] supplies the corpus and single-target
+compiler environments. For every root the driver checks that the
+combined compiler invocation selects the same modules. It records the
+source hash and both output hashes. The union is a separate Silmaril
+link in filename order. [Transform][transform] fails on both selections
+at the unbound `find_non_pure` on line 213 and is excluded from the union.
+
+The checkpoint and joint driver share the [same supplements][supplied-setup].
+Machine_word uses the 312 release widths. List_extra uses the certified
+`unfoldr` interpretation with an empty list outside finite traces.
+For HOL4 Set_extra the chosen arbitrary ordered conversion always
+returns an empty list. Each side retains its own preparation,
+adapter order and source link equation. Equal layout lists and equal
+word configurations give equal carrier interpretations by
+`prepared_same`. No claim or private body is evaluated.
+
+All 29 pairs and their union pass `Spine.checkStrict` in manual mode.
+The union has 542 ordered factories. Root inventories exclude imported
+duplicates. Their selected labels, type-only names and excluded ordinary
+definitions must match the union.
+
+| Distinct names in the union | Shared | HOL4 only | Isabelle only |
+| --- | ---: | ---: | ---: |
+| Selected claims, including open lemmas | 1,286 | 3 | 1 |
+| Type-only names | 33 | 0 | 4 |
+
+The HOL4-only labels are [Set_extra.in_univ_0, in_univ_1 and
+in_univ_thm][univ-only]. Isabelle alone selects Machine_word.size_test.
+The additional Isabelle type-only names are Num_extra.integerDiv_t,
+integerRem_f, integerRem_t and naturalOfString. Machine_word.ocaml_inject
+remains unavailable on both sides.
+
+`alternatives` contains two adjacent Num powers and seven privately
+typed Machine_word bindings. Each private entry records the `val`
+and body lines, the two preceding installations and the ordered
+prerequisites. `Size` applies to parameter 0 for wordFromNatural and
+wordFromInteger, to parameter 1 for zeroExtend and signExtend.
+signedLess, signedLessEq and signedDivide have no explicit prerequisite.
+The reduced wordFromNatural example in [Private.Tests][private-tests]
+proves acceptance, the adjacent check's refusal and absence of the
+injection from both linked worlds by kernel conversion.
+
+`finalChecks` requires separate retranslation of Basic_classes.pairGreater,
+pairGreaterEq and Maybe.maybeEqual whenever their modules occur. Each
+success certifies preservation in its own target by `Spine.Replay.denotes`.
+Agreement of the selected labels alone establishes neither equality of
+the propositions nor their truth.
+
+Examples where the mathematical functions can differ include
+[conflicting Map.union inputs][map-client],
+[negative integerSqrt](lem-numbers.md#integer-square-roots-on-all-inputs),
+[arbitrary ordered enumeration](lem-collections.md#hol4-arbitrary-ordered-conversion)
+and [word fields outside their agreement conditions](lem-words.md#exact-conditions-for-field-agreement).
+Isabelle also selects a [wordToHex placeholder][hex].
+The [selected word comparison](lem-words.md#comparing-the-original-selected-claims)
+checks 216 Word and 48 common Machine_word labels in independent imports.
+Its two remaining field comparisons need more than equality of the
+unrestricted operations. Their refusal gives no counterexample to the
+specific assertions. See also the separate [numerical](lem-numbers.md)
+and [collection](lem-collections.md) proofs for their exact source batches.
+
+[supplied-driver]: ../../../tests/lem/CrossSupplied.lean
+[supplied-setup]: ../../../tests/lem/standard/Supplements.lean
+[univ-only]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L74-L76
+[hex]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1363-L1367
 
 ### Whole mathematical library replay
 
