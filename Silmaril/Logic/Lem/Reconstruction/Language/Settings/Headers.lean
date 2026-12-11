@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.AsciiNames
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Families
 public import Silmaril.Logic.Lem.Directives.Linker.External.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Field.Defs
@@ -62,6 +63,8 @@ inductive Header (t : Surface.Target) (g : Store) (s : Scope) : Surface.DeclNode
       renameFree t s d sym → Header t g s d (adminPub s sym op)
   | fieldAlias {ts id name k} : s.visible.fieldAt (components id) = some k →
       Directives.simpleAscii name → Header t g s (.directive (.asciiRep ts .field id name)) (annotateKey k)
+  | asciiLabel {ts kind id name} : Ascii.Label t s ts kind id name →
+      Header t g s (.directive (.asciiRep ts kind id name)) (Ascii.publication name)
   | fieldRename {ts id name k} : s.visible.fieldAt (components id) = some k →
       Header t g s (.directive (.rename ts .field id name)) (annotateKey k)
   | unavailable {d pub} : Unavailable.Effect t s d pub → pub.qualifiedUnavailable = none →

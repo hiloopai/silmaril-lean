@@ -57,7 +57,7 @@ def Live.Agrees {sig} (r : Live g k sig) (M : Model g.frag) (Q : Model (Qualifie
 def Header.Means {node} (r : Header t g s node pub) (I : Interpretation D) (M : Model g.frag)
     (Q : Model (Qualified.fragment g)) : Prop :=
   match r with
-  | .spelling .. | .flag | .admin .. | .fieldAlias .. | .fieldRename ..
+  | .spelling .. | .flag | .admin .. | .fieldAlias .. | .asciiLabel .. | .fieldRename ..
   | .unavailable .. | .qualifiedUnavailable .. | .fieldUndefined .. => True
   | .backend (names := names) .. => names ⊆ I.modules
   | .carrier _ _ _ a _ rhs _ => rhs.Agrees I a
