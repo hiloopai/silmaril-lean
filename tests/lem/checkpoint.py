@@ -135,6 +135,8 @@ def check_projection(row, ast, target):
                 kind = "value." + binding
             sites[kind].append(i)
         data["selectedSites"] = dict(sites)
+        if "whole" in data:
+            example_adapters.project_whole(row, target, ast, indices)
         if "adapted" in data:
             data["selectedNames"] = [list(n) for n in example_adapters.names(ast, indices)]
 
@@ -870,7 +872,7 @@ def summarize(rows, baseline, *, supplements=False):
     return dict(totals), blockers
 
 
-def compiled_standard(work, *, test_adapters=False):
+def compiled_standard(work, *, test_adapters=False, example_readings=False):
     """Build one temporary shared library, excluding the interpreter-only test supplies."""
     names = set()
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
@@ -879,6 +881,8 @@ def compiled_standard(work, *, test_adapters=False):
                         "Pattern.Source.Completion.Whole", "Library.Whole.Supplied",
                         "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
                         "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked"])
+    if example_readings:
+        modules.extend(example_adapters.READING_MODULES)
     for suffix in modules:
         root = "Silmaril.Logic.Lem." + suffix
         names.add(root)
@@ -896,7 +900,9 @@ def compiled_standard(work, *, test_adapters=False):
 
 
 def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False, tests=False,
-               supplements=False, native=False, adapters=False, recover=False):
+               supplements=False, native=False, adapters=False, recover=False, whole_examples=False):
+    if whole_examples and (not examples or not supplements or adapters):
+        raise SystemExit("--whole-examples requires --examples --supplements without --example-adapters")
     if recover and not adapters:
         raise SystemExit("--ppc-recovery requires --example-adapters")
     if adapters and not (examples and supplements):
@@ -915,9 +921,9 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
         baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] in groups])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
-    compiled = (compiled_standard(work, test_adapters="tests" in groups)
+    compiled = (compiled_standard(work, test_adapters="tests" in groups, example_readings=whole_examples)
                 if native else compiled_libraries())
-    env = driver_environment(work, coverage=True, ppc=adapters)
+    env = driver_environment(work, coverage=True, ppc=adapters or whole_examples)
     if "tests" in groups:
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Standard")
         run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
@@ -933,8 +939,8 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
         raise SystemExit("incomplete named-source replay")
     for row in rows:
         row.update(roots[row["path"]])
-    if adapters:
-        example_adapters.replay(work, src, rows, refs, compiled, env, recover=recover)
+    if adapters or whole_examples:
+        example_adapters.replay(work, src, rows, refs, compiled, env, recover=recover, whole=whole_examples)
     ast = ast_hashes(src, roots, records={r["path"]: r for r in rows})
     for row in rows:
         path = row["path"]
@@ -950,7 +956,8 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
     summary, blockers = summarize(rows, baseline, supplements=supplements)
     if rev != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril changed during the replay")
-    return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
+    readings = {"exampleReadings": example_adapters.whole_summary(rows)} if whole_examples else {}
+    return dict(**readings, silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
                 lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
                 librariesOnly=libraries, examplesOnly=examples, librariesAndTests=tests,
                 supplements=supplements, nativeStandard=native, exampleAdapters=adapters, ppcRecovery=recover,
@@ -972,6 +979,8 @@ if __name__ == "__main__":
                              "pattern completions alongside both regular profiles")
     parser.add_argument("--example-adapters", action="store_true",
                         help="add the Cmm, nominal and PPC policies to --examples --supplements")
+    parser.add_argument("--whole-examples", action="store_true",
+                        help="audit the intact --examples --supplements links and Whole jobs without running clients")
     parser.add_argument("--ppc-recovery", action="store_true",
                         help="also interpret six unavailable PPC operations on HOL4 under a separate policy")
     parser.add_argument("--native", action="store_true",
@@ -983,7 +992,7 @@ if __name__ == "__main__":
         ledger = checkpoint(Path(tmp), remote, args.jobs, base,
                             libraries=args.libraries, examples=args.examples, tests=args.tests,
                             supplements=args.supplements, native=args.native, adapters=args.example_adapters,
-                            recover=args.ppc_recovery)
+                            recover=args.ppc_recovery, whole_examples=args.whole_examples)
     args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     for group, counts in ledger["summary"].items():
         print(group, dict(counts))

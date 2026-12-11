@@ -1930,6 +1930,46 @@ lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Function.Tests \
   +Silmaril.Logic.Lem.Pattern.Partial.Policy +Silmaril.Logic.Lem.Pattern.Linker.Constraints.Thms
 ```
 
+### Reading completed matches across imports
+
+[`Pattern.Source.Completion.Listed.reader`](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Listed.lean)
+uses one Whole alignment for a linked history. For a policy permitting
+partial matches throughout a batch of parsed files, use
+
+```lean
+let R := Pattern.Source.Completion.Listed.reader p inc
+  (files.map Surface.File.filename) B.install hooks grant none
+R.readBuild? build rfl rfl
+```
+
+`inc` embeds the prepared Standard rules in the active policy.
+The [ordinary guarded reader](lem-positive-tests.md#reading-a-completed-body)
+runs first in the world and namespace of each job. For an optional
+match, lambda or function, `grant` must supply inclusion of that
+specific completion rule. A refutable `do` instead needs the actual
+point symbol in the policy basis, disabled above by `none`.
+Installation selectors and their laws pass through `B.install`
+unchanged. The reader compares the proposed term with the issued
+term and reads the original children, including shadowed arms.
+
+The optional tag keeps the full lexical filename.
+`Listed.Tag.issuing` identifies it from the source node.
+`Listed.Tag.permitted` proves membership in the supplied list
+and agreement at both ends of every immediate operand and pattern
+span, including later arms. Each nested optional node is checked
+separately. Like Lem locations, these filenames follow preprocessor
+line directives. The check does not authenticate the physical file.
+Unlisted files retain strict reading. `Listed.licensed` and
+`Listed.realizes` lift the existing lowering and denotation laws.
+A completed match still uses first-hit bindings and the declared
+point on a miss. Reading it supplies no exhaustiveness proof.
+
+The [three-file test](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/ListedTests.lean)
+proves that one `readBuild?` succeeds on each target, with two
+imported matches and an unlisted ordinary root. Removing an import
+from the list or changing the lexical file in a later arm makes
+the reading fail.
+
 ### Two PPC source slices
 
 [`MachineDefUtils.set_option_map`][ppcImage] uses a partial projection

@@ -2,8 +2,8 @@ module
 
 import tests.lem.standard.Report
 meta import tests.lem.standard.Report
-import tests.lem.examples.Recovery
-meta import tests.lem.examples.Recovery
+import tests.lem.examples.Readings
+meta import tests.lem.examples.Readings
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Adapter
@@ -161,12 +161,41 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
   let check := fun s => (Tests.PPC.checkExports d.development f s).isOk
   return check "val yes : bool val no : bool" && !check "val no : bool val yes : bool"
 
+-- Both jobs are read in their own scope. A false assertion still has
+-- a source tree. Its truth is never consulted by the report.
+#guard Id.run do
+  let row := Tests.ExampleReadings.audit .hol
+    [("client.lem", "open import Earlier assert test : yes"),
+     ("earlier.lem", "let yes = false")] []
+  let some [.obj s] := ((row.getObjValAs? (List Json) "root").toOption) | return false
+  let some [_] := (row.getObjValAs? (List Json) "imports").toOption | return false
+  let job := Json.obj s
+  return (job.getObjValAs? String "kind").toOption == some "claim" &&
+    (job.getObjValAs? Nat "decl").toOption == some 1 &&
+    (row.getObjValAs? Bool "allMatched").toOption == some true
+
+#guard Id.run do
+  let row := Tests.ExampleReadings.audit .isabelle [("client.lem", "let bad = missing")] []
+  return (row.getObjValAs? String "phase").toOption == some "link" &&
+    (row.getObjVal? "root").toOption.isNone
+
+-- Reading a reserved type gives no callable implementation to a later file.
+#guard Id.run do
+  let sig := ("machineDefTypes.lem", "val hole : bool")
+  let decl := Tests.ExampleReadings.audit .isabelle [sig] []
+  let use := Tests.ExampleReadings.audit .isabelle
+    [("client.lem", "open import MachineDefTypes let bad = hole"), sig] []
+  let some [job] := (decl.getObjValAs? (List Json) "root").toOption | return false
+  return (job.getObjValAs? Bool "matched").toOption == some true &&
+    (job.getObjValAs? Nat "operands").toOption == some 0 &&
+    (use.getObjValAs? String "phase").toOption == some "link"
+
 -- Each request pairs a root-first path list with the printed interfaces in that closure.
 -- Standalone callers may omit the control using OCaml Light binder proposals.
 public def main (args : List String) : IO Unit := do
   let dir :: manifest :: mode :: extra := args
     | throw (IO.userError "expected corpus directory, closure manifest and replay mode")
-  unless mode == "selected" || mode == "recover" do throw (IO.userError "unknown example policy")
+  unless ["selected", "recover", "whole"].contains mode do throw (IO.userError "unknown example policy")
   let text ← IO.FS.readFile manifest
   let paths : List (List String × List (String × String)) ← IO.ofExcept (Json.parse text >>= Lean.fromJson?)
   let fields ← match extra with
@@ -186,5 +215,8 @@ public def main (args : List String) : IO Unit := do
     let variants := if recover then targets ++ [("recovered", .hol, true)] else targets
     for (name, t, words) in variants do
       let printed := if t == .isabelle || words then spec else []
-      tasks := tasks.push (Task.spawn fun _ => (toJson (root, name, adapted t ss printed words fields)).compress)
+      tasks := tasks.push (Task.spawn fun _ =>
+        let data := if mode == "whole" then Tests.ExampleReadings.audit t ss fields
+          else adapted t ss printed words fields
+        (toJson (root, name, data)).compress)
   for task in tasks do IO.println task.get

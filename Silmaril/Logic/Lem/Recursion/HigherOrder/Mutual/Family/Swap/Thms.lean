@@ -62,6 +62,16 @@ theorem looping_solves (extra : Bool) :
   rw [agreement isa true M η hd hl]
   exact Proofs.solves η _ extra
 
+include hd hl in
+/-- Each table solves the typed looping group. Taken together they
+would require checkbit false to inspect a type parameter it lacks. -/
+theorem inconsistent_choices :
+    ∃ t : ∀ δ, Table sig δ Id,
+      (∀ δ, step (origin isa true).bodies ((defs isa).extend M) δ (t δ) = t δ) ∧
+      ¬ ∃ v, table exports.instances v = t := by
+  obtain ⟨t, solves, missing⟩ := Proofs.inconsistent_choices ((defs isa).extend M)
+  exact ⟨t, fun δ => (congrFun (agreement isa true M δ hd hl) _).trans (solves δ), missing⟩
+
 theorem distinct : @candidate D false ≠ candidate true :=
   fun h => Bool.false_ne_true (congrArg (fun v : Model exports.fragment => v _ (exports.symbol 2) Fin.elim0 false) h)
 

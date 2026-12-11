@@ -84,8 +84,12 @@ def clauses (p : Ren (predicateTypes σ) Δ) : List (Rule F σ) → Formula F Δ
   | [] => .bool true
   | r :: rs => cond (clause p r) (clauses p rs) (.bool false)
 
-/-- The closed Core term for the ith member of the block. -/
-def declaration (B : Block F σ) (i : Fin m) :
+/-- A test for closedness in any enclosing context. -/
+abbrev Test (F : Fragment) (σ : Signature n m) :=
+  ∀ {d} {Γ : Ctx n d}, Ren (predicateTypes σ) Γ → Formula F Γ
+
+/-- Membership in every family satisfying the test. -/
+def intersection (test : Test F σ) (i : Fin m) :
     Term (language F) (Fin.elim0 : Ctx n 0) (predicateTypes σ i) :=
   let ts := (σ i).types
   let ps := predicateTypes σ
@@ -93,7 +97,12 @@ def declaration (B : Block F σ) (i : Fin m) :
   let preds := inner ctx ps
   let args := (inner Fin.elim0 ts).comp (outer ctx ps)
   let conclusion := Term.apps (as := ts) (preds.var i) args.var
-  lams ts (alls ps (cond (clauses preds B.rules) conclusion (.bool true)))
+  lams ts (alls ps (cond (test preds) conclusion (.bool true)))
+
+/-- The closed Core term for the ith member of the block. -/
+def declaration (B : Block F σ) (i : Fin m) :
+    Term (language F) (Fin.elim0 : Ctx n 0) (predicateTypes σ i) :=
+  intersection (fun p => clauses p B.rules) i
 
 /-- Instantiate a generated predicate at an open call over the earlier fragment. -/
 def query (B : Block F σ) (a : Atom F σ Γ) : Formula F Γ :=

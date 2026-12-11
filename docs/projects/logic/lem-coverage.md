@@ -74,7 +74,36 @@ type interpretation (priority 3). These examples are not exhaustive.
 | 3 · Recursive field at a changed parameter (§§6.3, 7.7) | `type fan 'a = Stop \| Children of ('a -> fan (list 'a))` | The [indexed rule][label] permits changing parameters but restricts function inputs in recursive fields to [closed Boolean products](lem-datatypes.md#positive-function-results). [`Branching`](isabelle-hol.md#function-fields-with-infinite-domains) allows infinite domains but keeps the parameters fixed. The constructor and fold need a child at `list 'a` for each input of type `'a`. |
 
 For both representation examples the pin prints the assertion as `T`
-(HOL4) or `True` (Isabelle). Nearby cases have the following source proofs.
+(HOL4) or `True` (Isabelle).
+
+<details>
+<summary>Recheck of the eight original examples on both selections</summary>
+
+The [original comparison](https://github.com/hiloopai/silmaril-lean/blob/66ef8ee0b11a6f177527ffd185cd45b155dee421/docs/projects/logic/lem-coverage.md#where-the-source-rules-stop)
+used [c4628321e4](https://github.com/hiloopai/silmaril-lean/tree/c4628321e4eb0a418b6633eb15308dfbda603d43).
+The recursive type row contained two separate files. The pin accepted all
+nine. The default linker declined each. On replay at
+[9b0ea35ab1](https://github.com/hiloopai/silmaril-lean/tree/9b0ea35ab153aef06ffe0fa40328c0ed39e43b3e)
+the four files marked **Default** passed `Standard.linkSources` and
+`Whole.reportLinked` accepted every job. The other five still failed
+default linking at that revision. Both selections agreed on every row.
+Reading a claim leaves its truth to prove.
+
+| Complete `demo.lem` | Outcome and source evidence at the recheck |
+| --- | --- |
+| `val f : bool -> bool`<br>`declare hol target_rep function f x = x`<br>`declare isabelle target_rep function f x = x`<br>`assert p : f true` | Default. The selected body discharges the signature. |
+| `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | Supply the unused type argument at the assertion. The default fails to infer it. |
+| `let f x = ((x,x) : _ * _)` | Default. The two holes can be instantiated independently before checking the body. |
+| `let apply f x = f x`<br>`let rec flip b = if b then false else apply flip true` | Supply the [higher-order proof](#explicit-witnesses-and-limits-of-automation). Replacing the final `true` by `b` admits two solutions. |
+| `val f : forall 'a. list 'a -> bool`<br>`val g : forall 'a. list 'a -> bool`<br>`let rec f l = match l with [] -> true \| x :: xs -> g xs end`<br>`and g l = match l with [] -> false \| x :: xs -> f xs end` | Default. The two functions share a parameter and both calls shorten the list. |
+| `type tree = Leaf \| Fork of (bool -> tree)` | Default. The [indexed model](lem-datatypes.md#positive-function-results) covers both Boolean inputs. Removing `Leaf` leaves no finite tree. |
+| `type nest 'a = Stop \| More of 'a * nest (nest 'a)` | At this revision, supply a realizing model to the [nested type linker](#nested-type-arguments-77). |
+| `class (C ''n) val run : vector bool ''n -> bool end` | The [length-class supplement](lem-numeric.md#classes-indexed-by-a-length) reads the header. The file supplies no instance. |
+| `lemma p : forall f v. if (f : vector bool ''n -> bool) v then f v else true` | Use the [sized claim reader][size-file]. The [proof](../../../Silmaril/Logic/Lem/Shallow/Sized/Tests.lean) covers every natural length. |
+
+</details>
+
+Nearby cases have the following source proofs.
 
 * [`Linked.definesPromise`](lem-directives.md#defining-a-value-with-its-representations)
   recovers a pure implementation of an ordinary `val` in the same block.

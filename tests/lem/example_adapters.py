@@ -20,6 +20,15 @@ INSTRUCTION = PPC + "machineDefInstructionSemantics.lem"
 STORAGE = PPC + "machineDefStorageSubsystem.lem"
 SCHEMES = {INSTRUCTION: 74, STORAGE: 45, THREAD: 54, SYSTEM: 6}
 UTILS = PPC + "machineDefUtils.lem"
+READING_MODULES = ["Library.Whole.Supplied", "Library.Word.Installation.Bitwise",
+                   "Directives.Cmm.Whole.Read", "Classes.Reconstruction.Whole.Scoped",
+                   "Sugar.Source.Meaning.Signed.Thms",
+                   "Elaboration.Unavailable.Signatures.Whole",
+                   "Recursion.Nominal.Mutual.Whole.Inputs.Read",
+                   "Recursion.Nominal.Single.Read", "Recursion.Unfold.Written.Local.Nominal",
+                   "Indreln.Source.Separate.Standard", "Indreln.Source.Separate.Whole.Thms",
+                   "Standard.Cmm.Parameters.Defs",
+                   "Recursion.Spine.Search.Written.Read"]
 RECOVERED = ["land", "lor", "lxor", "lnot", "lsl", "asr"]
 HOL_REJECTION = (f'File "{VALUE}", line 117, character 56 to line 117, character 61\n'
                  "  Type error: unbound variable for targets {hol}: lxor")
@@ -52,7 +61,7 @@ def signatures(path, text):
     return f"open import {modules}\n" + "".join(specs).replace("(Basic_classes.Eq 'a) =>", "Basic_classes.Eq 'a =>")
 
 
-def witness_policies(work, src, row, refs, compiled, env):
+def witness_policies(work, src, row, refs, compiled, env, *, hints_only=False):
     """Check the original OCaml Light installations and the grouped control."""
     # The standalone chain driver also imports checkpoint. Load it only
     # during the example replay, after that module has been initialized.
@@ -74,12 +83,15 @@ def witness_policies(work, src, row, refs, compiled, env):
         if not ref.get("emitted") or sorted(ref["modules"]) != sorted(map(owner, files)):
             raise SystemExit(f"different OCaml Light imports on {t}")
         tables[t] = complete_tables(work, lines, lem, flag, lib, report, printed)
-        checker_client(work, source, lem, flag, t, lib)
+        if not hints_only:
+            checker_client(work, source, lem, flag, t, lib)
     if tables["hol"] != tables["isabelle"]:
         raise SystemExit("different OCaml Light binder proposals or generated schemes")
     symbols, hints = work / "symbols.lem", work / "hints.lem"
     for path, text in zip((symbols, hints), tables["hol"], strict=True):
         path.write_text(text, encoding="utf-8")
+    if hints_only:
+        return hints
     driver = [*lean, HERE / "indreln/Chain.lean"]
     inputs = [symbols, hints, *(src / f for f in files)]
     sites = separate(driver, inputs, report, env)
@@ -106,12 +118,15 @@ def witness_policies(work, src, row, refs, compiled, env):
     return hints
 
 
-def replay(work, src, rows, refs, compiled, env, *, recover=False):
+def replay(work, src, rows, refs, compiled, env, *, recover=False, whole=False):
     examples = {r["path"]: r for r in rows if r["group"] == "examples"}
     manifest = work / "examples.json"
     requests = []
     for path, row in examples.items():
         specs = []
+        if whole:
+            requests.append((row["closure"], specs))
+            continue
         for t in TARGETS:
             result, printed = refs[path, t]
             if result["phase"] == "checked":
@@ -129,13 +144,14 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False):
     modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
                "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Inputs.Thms",
                "Indreln.Source.Separate.Standard"]
-    run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules))
-    hints = [witness_policies(work, src, examples[LIGHT], refs, compiled, env)] if LIGHT in examples else []
-    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-        "-o", work / "tests/lem/examples/Recovery.olean", HERE / "examples/Recovery.lean", env=env)
+    run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules + READING_MODULES))
+    hints = [witness_policies(work, src, examples[LIGHT], refs, compiled, env, hints_only=whole)] if LIGHT in examples else []
+    for name in ("Recovery", "Readings"):
+        run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+            "-o", work / f"tests/lem/examples/{name}.olean", HERE / f"examples/{name}.lean", env=env)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled, "--run", HERE / "examples/Whole.lean", src, manifest,
-                 "recover" if recover else "selected", *hints, env=env)
+                 "whole" if whole else "recover" if recover else "selected", *hints, env=env)
     expected = []
     for path, row in examples.items():
         expected.extend((path, t) for t in TARGETS)
@@ -147,7 +163,7 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False):
         if t == "recovered":
             examples[path]["hol"]["recovered"] = data
         else:
-            examples[path][t]["adapted"] = data
+            examples[path][t]["whole" if whole else "adapted"] = data
 
 
 def names(ast, indices):
@@ -318,3 +334,120 @@ def check(row, t, by_path):
                      if s["file"] == file and s["unavailable"]]
             if typed != [expected]:
                 raise SystemExit(f"changed type-only interface of {file} in {label}")
+
+
+def project_whole(row, target, ast, indices):
+    """Join actual jobs to the target-selected declarations of the independently compared AST."""
+    result = row[target]["whole"]
+    if result["phase"] != "ok":
+        return
+    path = row["path"]
+    active = set(indices)
+    seen = set()
+    for j, site in enumerate(result["root"]):
+        i = site["decl"]
+        if (site["job"] != j or i not in active or (j and i <= result["root"][j - 1]["decl"])
+                or site["start"] < 0 or site["start"] >= site["stop"]
+                or site["line"] < 1 or type(site["matched"]) is not bool):
+            raise SystemExit(f"invalid root position in {path} on {target}: {site}")
+        seen.add(i)
+        (form, node), = ast[i].items()
+        keys = []
+        kinds = ["installation"]
+        count = 0
+        if form == "value":
+            sub, = node["defn"]
+            form += "." + sub
+            clauses = [x for _, _, x in names(ast, [i])]
+            count = len(clauses)
+            keys = list(dict.fromkeys(clauses))
+            if sub == "plain":
+                kinds.append("definition")
+        elif form == "relations":
+            keys = [rel["name"] for rel in node["names"]]
+            count = sum(1 + len(r["args"]) for r in node["rules"])
+        elif form == "claim":
+            kinds = ["claim"]
+            keys = [node["name"]]
+            count = 1
+        elif form == "directive":
+            (sub, body), = node["decl"].items()
+            form += "." + sub
+            if sub == "termRep":
+                if "replacement" not in body["rhs"]:
+                    raise SystemExit(f"unexpected term representation in {path}")
+                count = 1
+        elif form not in ("types", "spec"):
+            raise SystemExit(f"unexpected issued declaration in {path}: {form}")
+        if (site["kind"] not in kinds or site["operands"] != count or
+                any([owner(path), key] not in site["keys"] for key in keys)):
+            raise SystemExit(f"job differs from selected syntax in {path} on {target}: {site}")
+        site["form"] = form
+        if form.startswith("value."):
+            definition = node["defn"][sub]
+            bindings = definition["clauses"] if sub == "recursive" else [definition["binding"]]
+            site["rhs"] = [next(iter(b["body"])) for b in bindings]
+        elif form.startswith("directive."):
+            site["subject"] = body["id"]
+        elif form == "spec":
+            site["subject"] = [node["name"]]
+    # An ordinary val can update the namespace without issuing a job.
+    # Neither these promises nor module actions are successful readings.
+    result["noJob"] = [i for i in indices if i not in seen]
+    if any(not ("spec" in ast[i] or "modules" in ast[i]) for i in result["noJob"]):
+        raise SystemExit(f"missing selected declaration in {path} on {target}")
+
+
+def collect_imports(result, path, closure, unique):
+    """Record each distinct imported file report once and retain every context that used it."""
+    order = result["order"]
+    root = result["root"]
+    imports = result.pop("imports")
+    if (sorted(order) != sorted(closure) or order[-1] != path or not root
+            or result["jobs"] != len(root) + len(imports)
+            or result["allMatched"] != (all(s["matched"] for s in root) and all(x[-1] for x in imports))):
+        raise SystemExit(f"incomplete Whole history for {path}")
+    grouped = {f: [] for f in order[:-1]}
+    previous = 0
+    for fi, j, kind, start, stop, ok in imports:
+        if not previous <= fi < len(order) - 1 or type(ok) is not bool:
+            raise SystemExit(f"invalid import position in {path}")
+        previous = fi
+        jobs = grouped[order[fi]]
+        if j != len(jobs) or not 0 <= start < stop or kind not in ("definition", "claim", "installation"):
+            raise SystemExit(f"invalid import job in {order[fi]}")
+        jobs.append([kind, start, stop, ok])
+    for f, jobs in grouped.items():
+        variants = unique.setdefault(f, [])
+        variant = next((v for v in variants if v["jobs"] == jobs), None)
+        if variant is None:
+            variant = dict(jobs=jobs, roots=[])
+            variants.append(variant)
+        variant["roots"].append(path)
+
+
+def whole_summary(rows):
+    """Count only the written root. Imported scripts remain contextual and separate."""
+    result = {}
+    for t in TARGETS:
+        imports, forms = {}, {}
+        links = {"positive": {"linked": 0, "blocked": 0}, "rejected": {"linked": 0, "blocked": 0}}
+        for row in rows:
+            if row["group"] != "examples":
+                continue
+            data = row[t]
+            positive = data["upstream"]["phase"] == "checked"
+            reading = data["whole"]
+            group = links["positive" if positive else "rejected"]
+            ok = reading["phase"] == "ok"
+            group["linked" if ok else "blocked"] += 1
+            if not ok:
+                continue
+            collect_imports(reading, row["path"], row["closure"], imports)
+            if positive:
+                for job in reading["root"]:
+                    counts = forms.setdefault(job["form"], dict(jobs=0, matched=0))
+                    counts["jobs"] += 1
+                    counts["matched"] += job["matched"]
+        result[t] = dict(links=links, positiveRootForms=forms, imports=imports)
+    return result
