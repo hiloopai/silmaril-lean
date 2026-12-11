@@ -32,6 +32,28 @@ def ctx (σ : Signature ps.length ms.length) (Γ : Ctx ps.length (localNames r).
     Ctx ps.length (names ms r).length :=
   width ms r ▸ Binders.under (predicateTypes σ) Γ
 
+/-- Implicit arguments in declaration order. The last argument is
+nearest the rule's written variables. -/
+structure Inputs (n : Nat) where
+  tel : Telescope n
+  name : Fin tel.arity → String
+
+abbrev Inputs.empty {n} : Inputs n := ⟨⟨0, Fin.elim0⟩, Fin.elim0⟩
+
+def Inputs.names {n} (b : Inputs n) (ms : List Surface.Relation) (r : Surface.Rule) :=
+  (localNames r).reverse ++ ((List.ofFn b.name).reverse ++ ms.map (·.name.val))
+
+@[simp] theorem Inputs.empty_names {n} (ms : List Surface.Relation) (r : Surface.Rule) :
+    (Inputs.empty : Inputs n).names ms r = Positive.names ms r := rfl
+
+theorem Inputs.width {n} (b : Inputs n) (ms : List Surface.Relation) (r : Surface.Rule) :
+    Binders.depth (Binders.depth ms.length b.tel.arity) (localNames r).length = (b.names ms r).length := by
+  simp [depth_eq, Inputs.names]
+
+def Inputs.ctx (b : Inputs ps.length) (σ : Signature ps.length ms.length)
+    (Γ : Ctx ps.length (localNames r).length) : Ctx ps.length (b.names ms r).length :=
+  b.width ms r ▸ Binders.under (Binders.under (predicateTypes σ) b.tel.types) Γ
+
 variable {d l n : Nat} {F : Fragment} {a : Ty n} {Δ : Ctx n d} {T : TypeModel} {δ : TyEnv n}
 
 /-- Only the two presentations of the context length differ. -/
@@ -45,15 +67,15 @@ variable (w : World) (ns : Namespace) (ps : List String) (ms : List Surface.Rela
 
 /-- No partition into tests and recursive conjuncts. Every operand is
 checked in the same open scope at the same type/size assignment. -/
-structure RuleTree (r : Surface.Rule) where
+structure RuleTree (r : Surface.Rule) (b : Inputs ps.length := .empty) where
   locals : Ctx ps.length (localNames r).length
-  distinct : (names ms r).Nodup
+  distinct : (b.names ms r).Nodup
   annotations : ∀ i t, annotation r i = some t → ann t.val (locals i)
   member : Fin ms.length
   target : r.relation.val = memberNames ms member
   arity : r.args.length = (σ member).arity
-  premise : Tree w.lookup ns ps X (names ms r) (ctx σ locals) r.premise.val .bool
-  args : ∀ j, Tree w.lookup ns ps X (names ms r) (ctx σ locals)
+  premise : Tree w.lookup ns ps X (b.names ms r) (b.ctx σ locals) r.premise.val .bool
+  args : ∀ j, Tree w.lookup ns ps X (b.names ms r) (b.ctx σ locals)
     (r.args.get (j.cast arity.symm)).val ((σ member).types j)
 
 /-- Independent of the header language. In particular, a symbolic
@@ -61,26 +83,26 @@ family may use a different annotation judgment at each size. -/
 structure Group (w : World) (ns : Namespace) (ps : List String) (ms : List Surface.Relation)
     (rs : List Surface.Rule) (σ : Signature ps.length ms.length)
     (ann : Surface.TypeNode → Ty ps.length → Prop) (X : Forms ps)
-    (code : Handler X (Site.Code w.frag)) where
+    (code : Handler X (Site.Code w.frag)) (b : Inputs ps.length := .empty) where
   nonempty : ms ≠ []
   members : (ms.map (·.name.val)).Nodup
   labels : (rs.map (·.name.val)).Nodup
-  rule : (k : Fin rs.length) → RuleTree w ns ps ms σ ann X (rs.get k)
+  rule : (k : Fin rs.length) → RuleTree w ns ps ms σ ann X (rs.get k) b
   covers : ∀ i, ∃ k, (rule k).member = i
 
-variable {w ns ps ms rs σ ann X} (u : RuleTree w ns ps ms σ ann X r)
+variable {w ns ps ms rs σ ann X} {b : Inputs ps.length} (u : RuleTree w ns ps ms σ ann X r b)
 
-def RuleTree.emit : Indreln.Positive.Clause w.frag σ where
+def RuleTree.emit : Indreln.Positive.Clause w.frag σ b.tel where
   locals := ⟨_, u.locals⟩
-  premise := toCore (width ms r) (u.premise.emit code)
-  head := ⟨u.member, fun j => toCore (width ms r) ((u.args j).emit code)⟩
+  premise := toCore (b.width ms r) (u.premise.emit code)
+  head := ⟨u.member, fun j => toCore (b.width ms r) ((u.args j).emit code)⟩
 
 def RuleTree.Meets (ok : Condition X w.frag) : Prop :=
   u.premise.Meets code ok ∧ ∀ j, (u.args j).Meets code ok
 
-variable {code} (g : Group w ns ps ms rs σ ann X code)
+variable {code} (g : Group w ns ps ms rs σ ann X code b)
 
-def Group.clauses : List (Indreln.Positive.Clause w.frag σ) :=
+def Group.clauses : List (Indreln.Positive.Clause w.frag σ b.tel) :=
   List.ofFn fun k => (g.rule k).emit code
 
 def Group.Meets (ok : Condition X w.frag) : Prop := ∀ k, (g.rule k).Meets code ok
@@ -88,10 +110,10 @@ def Group.Meets (ok : Condition X w.frag) : Prop := ∀ k, (g.rule k).Meets code
 def Group.trees : Coverage.ClauseTrees w.frame ns rs
   | ⟨k, none⟩ =>
     let u := g.rule k
-    ⟨⟨ps, names ms (rs.get k), ctx σ u.locals, .bool, X⟩, u.premise⟩
+    ⟨⟨ps, b.names ms (rs.get k), b.ctx σ u.locals, .bool, X⟩, u.premise⟩
   | ⟨k, some j⟩ =>
     let u := g.rule k
     let i := j.cast u.arity
-    ⟨⟨ps, names ms (rs.get k), ctx σ u.locals, (σ u.member).types i, X⟩, u.args i⟩
+    ⟨⟨ps, b.names ms (rs.get k), b.ctx σ u.locals, (σ u.member).types i, X⟩, u.args i⟩
 
 end Silmaril.Logic.Lem.Indreln.Source.Positive

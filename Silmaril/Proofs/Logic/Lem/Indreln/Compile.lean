@@ -96,21 +96,31 @@ private theorem eval_clauses (p : Ren (predicateTypes σ) Δ) (rs : List (Rule F
   | nil => exact ⟨fun _ _ hr => (List.not_mem_nil hr).elim, fun _ => rfl⟩
   | cons r rs ih => simp only [Compile.clauses, eval_and, eval_clause, ih, List.forall_mem_cons]
 
-theorem eval_intersection (test : Compile.Test F σ) (P : Relations T σ δ → Prop)
-    (h : ∀ {l} {Ξ : Ctx n l} (p : Ren (predicateTypes σ) Ξ) (ρ : Env δ Ξ),
-      (test p).eval (Compile.model M) δ ρ = true ↔ P (relations (p.pull ρ)))
-    (i : Fin m) (xs : Args T σ δ i) :
-    applyPred (σ i).types ((Compile.intersection test i).value (Compile.model M) δ) xs = true ↔
-      ∀ X, P X → xs ∈ X i := by
-  simp only [Term.value, Compile.intersection, eval_lams]
+theorem eval_intersectionIn
+    (test : ∀ {l} {Ξ : Ctx n l}, Ren Γ Ξ → Ren (predicateTypes σ) Ξ → Compile.Formula F Ξ)
+    (P : Env δ Γ → Relations T σ δ → Prop)
+    (h : ∀ {l} {Ξ : Ctx n l} (r : Ren Γ Ξ) (p : Ren (predicateTypes σ) Ξ) (ρ : Env δ Ξ),
+      (test r p).eval (Compile.model M) δ ρ = true ↔ P (r.pull ρ) (relations (p.pull ρ)))
+    (η : Env δ Γ) (i : Fin m) (xs : Args T σ δ i) :
+    applyPred (σ i).types ((Compile.intersectionIn Γ test i).eval (Compile.model M) δ η) xs = true ↔
+      ∀ X, P η X → xs ∈ X i := by
+  simp only [Compile.intersectionIn, eval_lams]
   erw [eval_alls]
   simp only [eval_imp, h, Term.eval_apps, eval_var, pull_comp, pull_inner, pull_outer]
-  change (∀ ps : Env δ (predicateTypes σ), P (relations ps) → xs ∈ relations ps i) ↔ _
+  change (∀ ps : Env δ (predicateTypes σ), P η (relations ps) → xs ∈ relations ps i) ↔ _
   constructor
   · intro incl X
     have hx := incl (characteristic X)
     rwa [relations_characteristic] at hx
   · exact fun incl ps => incl (relations ps)
+
+theorem eval_intersection (test : Compile.Test F σ) (P : Relations T σ δ → Prop)
+    (h : ∀ {l} {Ξ : Ctx n l} (p : Ren (predicateTypes σ) Ξ) (ρ : Env δ Ξ),
+      (test p).eval (Compile.model M) δ ρ = true ↔ P (relations (p.pull ρ)))
+    (i : Fin m) (xs : Args T σ δ i) :
+    applyPred (σ i).types ((Compile.intersection test i).value (Compile.model M) δ) xs = true ↔
+      ∀ X, P X → xs ∈ X i :=
+  eval_intersectionIn M δ (Γ := Fin.elim0) (fun _ p => test p) (fun _ => P) (fun _ => h) (fun i => i.elim0) i xs
 
 theorem eval_declaration (B : Block F σ) (i : Fin m) (xs : Args T σ δ i) :
     applyPred (σ i).types ((Compile.declaration B i).value (Compile.model M) δ) xs = true ↔

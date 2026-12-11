@@ -34,37 +34,45 @@ def checkLocal? (a : Ty ps.length) : (opt : Option Surface.Ty) → Option (PLift
 
 /-- A proposal supplies types and terms, never new syntax. The reader
 checks children recursively and proves syntactic equality on emission. -/
-def readRule? (r : Surface.Rule) (v : Indreln.Positive.Clause w.frag σ) :
-    Option {u : RuleTree w ns ps ms σ ann X r // u.Meets code ok ∧ u.emit code = v} :=
+def readRuleAt? (b : Inputs ps.length) (r : Surface.Rule) (v : Indreln.Positive.Clause w.frag σ b.tel) :
+    Option {u : RuleTree w ns ps ms σ ann X r b // u.Meets code ok ∧ u.emit code = v} :=
   match v with
   | ⟨⟨n, Γ⟩, p, ⟨i, args⟩⟩ =>
     if hn : n = (localNames r).length then by
       subst n
       exact do
-        if h : (names ms r).Nodup ∧ r.relation.val = memberNames ms i ∧ r.args.length = (σ i).arity then
+        if h : (b.names ms r).Nodup ∧ r.relation.val = memberNames ms i ∧ r.args.length = (σ i).arity then
           let hs ← Read.children? fun j => (checkLocal? check (Γ j) (annotation r j)).map ULift.up
-          let prem ← read (names ms r) (ctx σ Γ) r.premise.val (inScope (width ms r) p)
-          let vs ← Read.children? fun j => read (names ms r) (ctx σ Γ)
-            (r.args.get (j.cast h.2.2.symm)).val (inScope (width ms r) (args j))
-          let u : RuleTree w ns ps ms σ ann X r :=
+          let prem ← read (b.names ms r) (b.ctx σ Γ) r.premise.val (inScope (b.width ms r) p)
+          let vs ← Read.children? fun j => read (b.names ms r) (b.ctx σ Γ)
+            (r.args.get (j.cast h.2.2.symm)).val (inScope (b.width ms r) (args j))
+          let u : RuleTree w ns ps ms σ ann X r b :=
             ⟨Γ, h.1, fun j => (hs j).down.down, i, h.2.1, h.2.2, prem.tree, fun j => (vs j).tree⟩
-          have hp := (congrArg (toCore (width ms r)) prem.emits).trans (toCore_inScope _ p)
-          have hv := fun j => (congrArg (toCore (width ms r)) (vs j).emits).trans (toCore_inScope _ (args j))
+          have hp := (congrArg (toCore (b.width ms r)) prem.emits).trans (toCore_inScope _ p)
+          have hv := fun j => (congrArg (toCore (b.width ms r)) (vs j).emits).trans (toCore_inScope _ (args j))
           return ⟨u, ⟨prem.meets, fun j => (vs j).meets⟩,
             congr (congrArg (Indreln.Positive.Clause.mk ⟨_, Γ⟩) hp)
               (congrArg (Atom.mk i) (funext hv))⟩
         else none
     else none
 
-def readGroup? (vs : Fin rs.length → Indreln.Positive.Clause w.frag σ) :
-    Option {g : Group w ns ps ms rs σ ann X code // g.Meets ok ∧ g.clauses = List.ofFn vs} := do
+def readGroupAt? (b : Inputs ps.length) (vs : Fin rs.length → Indreln.Positive.Clause w.frag σ b.tel) :
+    Option {g : Group w ns ps ms rs σ ann X code b // g.Meets ok ∧ g.clauses = List.ofFn vs} := do
   if h : ms ≠ [] ∧ (ms.map (·.name.val)).Nodup ∧ (rs.map (·.name.val)).Nodup then
-    let us ← Read.children? fun k => readRule? check read (rs.get k) (vs k)
+    let us ← Read.children? fun k => readRuleAt? check read b (rs.get k) (vs k)
     if covers : ∀ i, ∃ k, (us k).val.member = i then
       return ⟨⟨h.1, h.2.1, h.2.2, fun k => (us k).val, covers⟩, fun k => (us k).property.1,
         congrArg List.ofFn (funext fun k => (us k).property.2)⟩
     else none
   else none
+
+def readRule? (r : Surface.Rule) (v : Indreln.Positive.Clause w.frag σ) :
+    Option {u : RuleTree w ns ps ms σ ann X r // u.Meets code ok ∧ u.emit code = v} :=
+  readRuleAt? check read .empty r v
+
+def readGroup? (vs : Fin rs.length → Indreln.Positive.Clause w.frag σ) :
+    Option {g : Group w ns ps ms rs σ ann X code // g.Meets ok ∧ g.clauses = List.ofFn vs} :=
+  readGroupAt? check read .empty vs
 
 /-- A reusable monotonicity proof for proposed Core clauses. Nothing
 about the source is trusted here. -/
