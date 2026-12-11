@@ -12,7 +12,7 @@ fixture=tests/lem/isabelle_indexed
 mkdir -p "$tmp/ground/LEM"
 sed -n '54,59p' "$lem/tests/backends/coq_test.lem" > "$tmp/imported.lem"
 cp "$fixture/Inspect.thy" "$tmp/ground/LEM"
-lake build --wfail +Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+lake build --wfail +Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
 lake env lean -DwarningAsError=true --run "$fixture/Check.lean" "$tmp"
 cd "$tmp"
 
@@ -42,5 +42,5 @@ reject imported Imported 'Mutually recursive types must have the same type param
 cd ground
 "$lem/bin/lem" -isa -wl ign -outdir LEM vine.lem client.lem
 build Inspect
-echo 'a1558d57a0017ab6180f076f215abd533e41cf3a1f9f0801100356852588534b  LEM/terms.txt' | sha256sum -c -
+echo '5efebd295d47a23859370b896a66cf0151ce63ce72caae45bb906d0a93dc06ce  LEM/terms.txt' | sha256sum -c -
 isabelle build_log -v -U -T LEM.Inspect LEM

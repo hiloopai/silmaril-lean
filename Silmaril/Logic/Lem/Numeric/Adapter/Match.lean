@@ -47,6 +47,10 @@ def collect : Ty m l → Ty n k → Slots m l n k
   | _, _ => {}
 termination_by structural a _ => a
 
+/-- Keep observations in spine order, including every repeated slot. -/
+def collectAll (obs : Observations m l n k) : Slots m l n k :=
+  obs.foldl (fun acc e => acc.append (collect e.1 e.2)) {}
+
 namespace Candidate
 
 abbrev PartialSizes (l k : Nat) := Fin l → Option (NumExpr k)
@@ -162,7 +166,7 @@ def checkMatch (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m
 
 def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
     (sp : Surface.Span) : Check (Match s cs obs) := do
-  let candidates := obs.foldl (fun acc e => acc.append (collect e.1 e.2)) ({} : Slots m l n k)
+  let candidates := collectAll obs
   let some σ := Solver.solve? cs candidates.sizes <|>
       Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs <|> Candidate.rename? candidates.sizes
     | reject sp "undetermined or inconsistent numeric instance"

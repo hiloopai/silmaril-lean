@@ -11,8 +11,9 @@ import all Init.Data.List.Sort.Basic
 
 The cons chain and two nested ranges are from tests/backends/exps.lem at 3802cb04b53d
 (NOTICES/Lem/LICENSE). The local prelude selects the standard natural
-numeral conversion and comparison. The remaining files select the record
-projection and six polymorphic definitions from tests/ident_backend/basic_exprs.lem.
+numeral conversion and comparison. The other files select the record
+projection and six polymorphic definitions from tests/ident_backend/basic_exprs.lem
+and the two list universals from tests/backends/pats3.lem.
 -/
 
 @[expose] public section
@@ -216,3 +217,46 @@ def test8 := (Shallow.value? (linked t ok).development ["Exps","test8"] ⟨0, .l
   (by rcases ok with rfl | rfl <;> lem_rfl)
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Chain
+
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical.Pats3
+open scoped Shallow
+open Core
+
+/-- The two unsigned, doubly restricted universals from
+`tests/backends/pats3.lem` at the same revision. No imports are needed. -/
+def query := lem_files% ["pats3.lem" =>
+"let test54 P l = forall (y MEM l) ((a,b) MEM l). P y a b \nlet test55 P l = forall (y MEM l) ((a,_) MEM l). P y a "]
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+
+include ok in
+theorem checked : (Lem.Standard.linkFiles t query.val).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := query.standard t (checked t ok)
+
+theorem linked_ok : Lem.Standard.linkSources t _ = .ok (linked t ok) :=
+  query.standard_ok (checked t ok)
+
+def scheme (args : Ty 2) : Scheme :=
+  ⟨2, .arr (.arr Basic.pairTy args) (.arr (.list Basic.pairTy) .bool)⟩
+
+def test54 := (Shallow.value? (linked t ok).development ["Pats3","test54"]
+  (scheme (.arr (.param 0) (.arr (.param 1) .bool)))).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def test55 := (Shallow.value? (linked t ok).development ["Pats3","test55"]
+  (scheme (.arr (.param 0) .bool))).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+variable (A B : HOL.Pointed)
+
+def both : (A.carrier × B.carrier → A.carrier → B.carrier → Bool) →
+    List (A.carrier × B.carrier) → Bool :=
+  (test54 t ok).apply (fun i => if i.val == 0 then A else B)
+
+def first : (A.carrier × B.carrier → A.carrier → Bool) →
+    List (A.carrier × B.carrier) → Bool :=
+  (test55 t ok).apply (fun i => if i.val == 0 then A else B)
+
+end Silmaril.Logic.Lem.Sugar.Standard.Logical.Pats3

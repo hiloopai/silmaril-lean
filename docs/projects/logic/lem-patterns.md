@@ -806,10 +806,11 @@ its parameters, `Keys.Selects.instantiated_iff` characterizes **all**
 possible field keys. Each argument must be valid and the field must
 equal the original codomain under that substitution. The kernel example
 specializes this equivalence to every candidate for `Base.pos`.
-Transparent abbreviations work when their template has unique grouping
-before substitution. For example, `duo 'a = bool * 'a` applied to
+Transparent abbreviations preserve the grouping of the template and
+the original arguments. For example, `duo 'a = bool * 'a` applied to
 `bool * bool` gives a nested pair. An abbreviation hiding a fixed
-triple still requires separate source evidence.
+triple carries a [checked symbolic key](lem-datatypes.md#tuple-grouping-through-type-abbreviations)
+from the declaration site.
 
 A clear nominal head can hide a grouped payload. The pattern hooks
 inspect nested constructor and record patterns even at such heads.

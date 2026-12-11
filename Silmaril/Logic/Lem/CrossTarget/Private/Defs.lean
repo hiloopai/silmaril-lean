@@ -59,7 +59,7 @@ def preceding (s : Scope) (l : Surface.Span) := (prior s).any fun d => decide (d
 an adjacent OCaml printer with a nonempty qualified foreign name. -/
 def printer (x : String) : Surface.DeclNode → Bool
   | .directive (.termRep .ocaml .function ⟨n, []⟩ [] (.replacement ⟨_, .backend token⟩)) =>
-    n.val == x && (token.splitOn ".").all Directives.simpleAscii
+    n.val == x && (token.toList.splitOn '.').all (fun cs => Directives.simpleAscii (String.ofList cs))
   | _ => false
 
 variable {ss : Sources} {t : Surface.Target}

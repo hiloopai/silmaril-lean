@@ -21,7 +21,7 @@ private theorem hint_modules (s : Scope) (a : Surface.ModuleAction) (ms : List N
   cases a <;> first | rfl | simp only [Scope.useModules, eq]
 
 private theorem scopes (n : Nat) (p : Protected I heads) (s : Scope) (ds : List Surface.Decl) :
-    prepareScope u n p (hint s ks) ds = (prepareScope t n p s ds).map (update ks) := by
+    scanScope Scan.plain u n p (hint s ks) ds = (scanScope Scan.plain t n p s ds).map (update ks) := by
   induction n generalizing p s ds with
   | zero => cases ds <;> rfl
   | succ n ih =>
@@ -31,21 +31,21 @@ private theorem scopes (n : Nat) (p : Protected I heads) (s : Scope) (ds : List 
       rcases d with ⟨l, node⟩
       cases node <;> try exact ih p s ds
       case moduleDef x body =>
-        simp only [prepareScope]
+        simp only [scanScope]
         rw [show (hint s ks).enter x.val = hint (s.enter x.val) ks from rfl, ih]
-        cases prepareScope t n p (s.enter x.val) body with
+        cases scanScope Scan.plain t n p (s.enter x.val) body with
         | error e => rfl
         | ok q => exact ih q.1 (s.leave x.val q.2) ds
       case modules a paths =>
-        simp only [prepareScope, action, active]
+        simp only [scanScope, action, active]
         cases moduleGroup s.visible paths with
         | error e => rfl
         | ok q =>
-          change prepareScope u n p ((hint s ks).useModules a q.val) ds = _
+          change scanScope Scan.plain u n p ((hint s ks).useModules a q.val) ds = _
           rw [hint_modules]
           exact ih p (s.useModules a q.val) ds
       case moduleAlias x y =>
-        simp only [prepareScope, action, active]
+        simp only [scanScope, action, active]
         split
         · rfl
         · rename_i m _ _
@@ -53,7 +53,7 @@ private theorem scopes (n : Nat) (p : Protected I heads) (s : Scope) (ds : List 
           · exact ih p (s.putModule x.val m) ds
           · rfl
       case types defs =>
-        simp only [prepareScope]
+        simp only [scanScope]
         cases defs.head? with
         | none => rfl
         | some x =>
@@ -85,7 +85,7 @@ private theorem files (cs : List TypeCtor) (n : Nat) (p : Protected I heads) (re
     cases fs with
     | nil => rfl
     | cons f fs =>
-      simp only [prepareFiles]
+      simp only [prepareFiles, scanFiles]
       cases pick reg (f :: fs) with
       | none => rfl
       | some r =>
@@ -99,7 +99,7 @@ private theorem files (cs : List TypeCtor) (n : Nat) (p : Protected I heads) (re
               p.plan.types) r.file name
           have eq : start u = hint (start t) (start u).undefinedKeys := rfl
           rw [show fileScope reg _ r.file name = _ from eq, scopes t u]
-          cases prepareScope t (4 * r.file.source.utf8ByteSize + 1) p (start t) r.file.decls with
+          cases scanScope Scan.plain t (4 * r.file.source.utf8ByteSize + 1) p (start t) r.file.decls with
           | error e => rfl
           | ok q => exact ih q.1 _ _
 

@@ -36,17 +36,21 @@ theorem linkFiles_classify {plan : Prepared t} (s : Schedule [] xs order)
 theorem wordSize_perm (names : (xs.map moduleName).Nodup) (p : xs.Perm ys) :
     wordSize xs = wordSize ys := Scheduling.Proofs.wordSize_perm names p
 
-/-- Witness layouts are collected in input order. The datatype pass uses
-the same scheduler as the value linker. -/
+/-- The witness pass sees the same lexical prefixes in the same checking order. -/
+theorem layouts_eq_of_schedule (s : Schedule [] xs order) (s' : Schedule [] ys order) :
+    Layouts.prepare t xs = Layouts.prepare t ys :=
+  Scheduling.Proofs.layouts_eq s s'
+
+/-- The common schedule determines the complete preparation result. -/
 theorem prepare_eq_of_schedule (s : Schedule [] xs order) (s' : Schedule [] ys order)
-    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) :
+    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys := layouts_eq_of_schedule s s') :
     Standard.prepare t xs = Standard.prepare t ys :=
   Scheduling.Proofs.prepare_eq s s' witnesses
 
 /-- Equality includes the carrier plan, global symbols, jobs, claims and
 runtime, even for policies with overlapping instances. -/
 theorem linkFiles_eq_of_schedule (s : Schedule [] xs order) (s' : Schedule [] ys order)
-    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) :
+    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys := layouts_eq_of_schedule s s') :
     Standard.linkFiles t xs = (Standard.linkFiles t ys).map
       (fun d => ⟨d.1, Build.reindex (s.perm.trans s'.perm.symm) d.2⟩) :=
   Scheduling.Proofs.standard_eq s s' witnesses (s.perm.trans s'.perm.symm)

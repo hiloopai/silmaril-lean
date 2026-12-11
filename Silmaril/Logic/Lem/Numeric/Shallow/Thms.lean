@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Shallow.Defs
-public import Silmaril.Logic.Lem.Numeric.Adapter.Match
+public import Silmaril.Logic.Lem.Numeric.Adapter.Determination
 import Silmaril.Proofs.Logic.Lem.Numeric.Shallow.Family
 
 /-! # Compilation and staged specialization of whole families -/
@@ -17,6 +17,30 @@ theorem Family.denote_map (f : Family F) (h : Hom F G) (N : @Model T G) :
 theorem Family.denote_at (f : Family F) (M : @Model T F)
     (ν : Assignment f.lengths) (ok : Satisfies f.scheme.ranges ν) (δ : TyEnv f.arity) :
     HEq (f.denote M ν ok δ) (M _ (f.symbol ν ok) δ) := cast_heq _ _
+
+/-- Any Core instance giving the observed arguments and result is admitted
+and has the value of the inferred specialization. This identifies the
+right-hand side of the Core and target compilation equations. -/
+theorem Adapter.Match.Determines.value_at {s : Scheme m l} {cs : List (Constraint k)}
+    {obs : Adapter.Observations m l n k} {u : Adapter.Match s cs obs} (unique : u.Determines)
+    (v : s.Values T) (ν : Assignment k) (ok : Satisfies cs ν) (δ : TyEnv n)
+    (μ : Assignment l) (τ : Fin m → Core.Ty n) (h : ∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν) :
+    letI := T
+    ∃ accepted : Satisfies s.ranges μ,
+      HEq (Scheme.Values.pull v u.types u.sizes u.admitted ν ok δ) (v μ accepted (fun j => (τ j).denote δ)) := by
+  obtain ⟨rfl, rfl⟩ := unique.unique ν ok μ τ h
+  exact ⟨u.admitted ν ok, Proofs.pull_at u v ν ok δ⟩
+
+/-- Checking additional operands preserves the value at every admitted
+assignment when the original observations determine the instance. -/
+theorem Adapter.Match.Determines.refined_value {s : Scheme m l} {cs : List (Constraint k)}
+    {obs more : Adapter.Observations m l n k} {u : Adapter.Match s cs obs} (unique : u.Determines)
+    (w : Adapter.Match s cs more) (included : obs ⊆ more)
+    (v : s.Values T) (ν : Assignment k) (ok : Satisfies cs ν) (δ : TyEnv n) :
+    HEq (Scheme.Values.pull v u.types u.sizes u.admitted ν ok δ)
+      (Scheme.Values.pull v w.types w.sizes w.admitted ν ok δ) := by
+  obtain ⟨_, eq⟩ := unique.value_at v ν ok δ _ _ (fun e h => w.agrees ν ok e (included h))
+  exact eq.trans (Proofs.pull_at w v ν ok δ).symm
 
 variable {M : @Model (Vector.types T) F} {N : @Model (Vector.types T) G}
   (D : @Pattern.Includes (Vector.types T) _ _ M (@Core.Data.model (Vector.types T)))

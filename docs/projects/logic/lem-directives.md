@@ -330,6 +330,84 @@ These proofs check linking without evaluating logical equality or real
 arithmetic. Agreement with OCaml's polymorphic comparison is outside
 the result.
 
+## Inlines excluded from a link
+
+Lem [restricts inline formals][inline-manual] and [checks the body][inline-source]
+even if the requested backend will never expand it. For example, a HOL
+link can retain an ordinary `f` and skip `let inline {ocaml} f x = missing`.
+Selection and checking the name's profile alone miss the unbound variable.
+
+- [`Directives.Inactive.checkInlines`][inline-check] checks every excluded
+  inline of one `CrossTarget.Spine`. Pass `.standard linked` for a
+  Standard development. This check leaves all publications and jobs
+  unchanged. It does not perform the joint selection or instance checks.
+- [`CrossTarget.Spine.checkStrict`][strict-inline] requires private checks
+  on both spines when **neither** selected an inline. `Strict.excludedInline`
+  gives the pair for the original occurrence. Both have the same canonical
+  primary, qualified scheme, lexical resolution and ordered visible
+  factories. If one backend selects the binding, it already has a job.
+- Use `checkInline d path span targets binding` for a particular original
+  occurrence. [`Site.atSource`][inline-site] uses its membership in
+  `CrossTarget.declarations d.source.inputs` and unique location to identify
+  the entire node. Use the batch API to obtain this connection automatically.
+
+The cursor starts at file entry or after the preceding installation.
+It replays common lexical actions while consuming the original ordinary
+jobs in order, checking their kind, key, signature, RHS location and
+resolution data. It never recompiles a definition. `Site.extensions`
+places the recovered world inside the actual development. `Site.notes`
+proves these ordinary steps leave the earlier component histories unchanged.
+The next installation bounds the walk.
+
+The checker resolves local ASCII aliases, rejects duplicate formals and
+constructor patterns, and checks arity **before** dictionary arguments.
+The earlier scheme must also agree with the final declared scheme.
+The subject is hidden from ordinary runtime lookup. Previously expandable
+ordinary references can use their canonical symbols in the cache-free
+private view. `Candidate.typed` gives a mixed child lowering or a class
+translation with the preceding factories and the declared prerequisites.
+Hidden methods and type-only imports use the class adapter's private
+signature rules. These checks confer no runtime availability.
+
+[`Candidate.closed`][inline-laws] abstracts the ordered dictionaries.
+`Candidate.eval_closed` recovers the value of the checked child on
+those dictionaries. Supply an interpretation of **all** referenced
+symbols, including private imports. `Linker.insertBody_apps_iff`
+characterizes when replacing a reference and beta-contracting its
+application under arbitrary binders preserves the result. The original
+closed candidate and symbol must agree at the actual type substitution
+and values of the supplied arguments. The result can itself be a
+function. There is no assumption that two selections have the same
+implementation.
+
+The check can decline a valid inline without a preceding local scheme,
+with length parameters or ambiguous tuple grouping, with a reference to
+its own earlier implementation, or requiring a return from another
+module inside the lexical walk. It does not reinterpret foreign strings.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Inactive.Tests
+python3 -B tests/lem/inactive_inlines.py --compiled
+```
+
+The [regression][inline-tests] includes a kernel check where a caller
+variable becomes index one under the remaining binder. Changing which
+argument the alternative returns leaves the selected assertion unchanged.
+The [finite differential test][inline-replay] covers late instances,
+missing variables, mistyped bodies, quotation rejection and aliases.
+It also compares the original excluded sites in five unchanged library
+files. The HOL selection has seven and Isabelle has three, including
+`Bool.imp`, `Basic_classes.pairEqual` and `Function.id` on both.
+
+[inline-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/own_lem_files.md#inlining
+[inline-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2450-L2507
+[inline-check]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Check.lean
+[inline-site]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Site.lean
+[inline-laws]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Thms.lean
+[inline-tests]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Tests.lean
+[inline-replay]: ../../../tests/lem/inactive_inlines.py
+[strict-inline]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Thms.lean
+
 ## Source type substitutions
 
 Use [`Carriers.prepare`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Prepare.lean)

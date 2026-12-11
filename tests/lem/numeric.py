@@ -202,7 +202,14 @@ def check_indexed(src, work):
         "scale": "forall ''n. (vector bool (''n * 2)) -> vector bool (''n * 2)",
         "hidden": "forall ''a ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "noRange": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
+        "nominal": "forall ''i ''j 'a 'b. (vector 'a ''i) -> (Nodes.tag ''j 'b) -> Nodes.tag ''j 'b",
+        "joint": "forall ''i ''j 'a 'b. (vector 'a ''i) -> (vector 'b ''j) -> Nodes.tag ''j 'b",
+        "operand": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> Nodes.tag ''i 'a",
+        "noResult": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> vector 'a ''i",
+        "partial": "forall ''k ''n 'a 'b. (vector 'a ''k) -> (vector 'b ''n) -> vector 'a ''k",
     }
+    for name in ("nominal", "joint"):
+        schemes[name + "Typed"] = schemes[name]
     original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
     differences = set()
     for name, (inputs, (accepted, observations)) in cases:
@@ -219,7 +226,8 @@ def check_indexed(src, work):
                 timeout=60, capture_output=True, text=True,
             )
             if not accepted:
-                error = "numeric expression mismatch" if name in ("sum", "shift", "clash") else "type mismatch"
+                size_error = name in ("sum", "shift", "clash", "sizeConflict")
+                error = "numeric expression mismatch" if size_error else "type mismatch"
                 error = "Type error: " + error
             else:
                 error = "unimplemented feature Recursive function with nvars" if target == "-hol" else ""

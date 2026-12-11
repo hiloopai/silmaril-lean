@@ -5,7 +5,7 @@ public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Defs
 namespace Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Proofs
 open Standard.VerifiedTargets.Emitted (Fields)
 
-variable {t ss} {d : Standard.Linked t ss} {k : Elaboration.Key} {xs : Fields}
+variable {which : Elaboration.Key → Bool} {t ss} {d : Standard.Linked t ss} {k : Elaboration.Key} {xs : Fields}
 
 public theorem pair (h : Compared d (.claim k) xs) :
     (∃ q : Shallow.NamedClaim d.development k, q.Holds) ∧ NativeHolds (t == .isabelle) xs := by
@@ -33,8 +33,8 @@ public theorem member {rs rows r} (all : List.Forall₂ (Compared d) rs rows) (h
 /-- Duplicate names are rejected, so the checked lookup covers every
 selected job, even when the caller supplies the job rather than its name. -/
 private theorem unique {w : Elaboration.World} (cs : List (Elaboration.Claim w))
-    {q : Elaboration.Claim w} (h : q ∈ cs) (on : selected q.key)
-    (nodup : ((cs.map (·.key)).filter selected).Nodup) :
+    {q : Elaboration.Claim w} (h : q ∈ cs) (on : which q.key)
+    (nodup : ((cs.map (·.key)).filter which).Nodup) :
     cs.find? (fun x => x.key == q.key) = some q := by
   induction cs with
   | nil => cases h
@@ -45,21 +45,21 @@ private theorem unique {w : Elaboration.World} (cs : List (Elaboration.Claim w))
         intro e
         simp only [List.map_cons, e, List.filter_cons, on, ↓reduceIte, List.nodup_cons] at nodup
         exact nodup.1 (List.mem_filter.mpr ⟨List.mem_map.mpr ⟨q,h,rfl⟩,on⟩)
-      have tail : ((xs.map (·.key)).filter selected).Nodup := by
-        cases v : selected x.key <;> simp [v] at nodup <;> grind
+      have tail : ((xs.map (·.key)).filter which).Nodup := by
+        cases v : which x.key <;> simp [v] at nodup <;> grind
       simpa [ne] using ih h tail
 
-public theorem job {rows} (nd : (keys d).Nodup) (ok : List.Forall₂ (Compared d) (expected d) rows)
-    {q : Elaboration.Claim d.development.world} (h : q ∈ d.development.claims) (on : selected q.key) :
+public theorem job {rows} (nd : (keys d which).Nodup) (ok : List.Forall₂ (Compared d) (expected d which) rows)
+    {q : Elaboration.Claim d.development.world} (h : q ∈ d.development.claims) (on : which q.key) :
     ∃ xs ∈ rows, Compared d (.claim q.key) xs ∧ q.run = true ∧ NativeHolds (t == .isabelle) xs := by
-  have hk : q.key ∈ keys d := List.mem_filter.mpr ⟨List.mem_map.mpr ⟨q,h,rfl⟩,on⟩
+  have hk : q.key ∈ keys d which := List.mem_filter.mpr ⟨List.mem_map.mpr ⟨q,h,rfl⟩,on⟩
   obtain ⟨xs,hx,eq⟩ := member (r := .claim q.key) ok (List.mem_flatMap.mpr ⟨_,hk,List.mem_cons_self⟩)
   obtain ⟨⟨v,hv⟩,tv⟩ := pair eq
   have e := Option.some.inj (v.found.symm.trans (unique _ h on nd))
   exact ⟨xs,hx,eq,e ▸ hv,tv⟩
 
 public theorem readRaw {d : Standard.Linked .hol ss} {rows}
-    (ok : List.Forall₂ (Compared d) (expected d) rows) (c : Claim) (h : c.key ∈ keys d) :
+    (ok : List.Forall₂ (Compared d) (expected d which) rows) (c : Claim) (h : c.key ∈ keys d which) :
     ∃ xs ∈ rows, Native.readOpen c xs = some (Native.raw c) := by
   have m : Request.raw c ∈ requests .hol c.key := by cases c <;> decide +kernel
   obtain ⟨xs,hx,e⟩ := member ok (List.mem_flatMap.mpr ⟨_,h,m⟩)

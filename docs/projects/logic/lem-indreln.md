@@ -78,11 +78,26 @@ certified inline expansions and typed notes.
 ### Carriers and execution limits
 
 [`Layouts.prepare`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Witness/Prepare.lean)
-proposes a monomorphic constructor layout from the header and variable positions
-in the head and ordered subgoals. A local without a variable pattern is provisionally
-Boolean. The actual typed layout must match in full. Each nominal type
+observes the [datatype pass](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Check.lean)
+at each active witness declaration. `Layouts.groupIn` resolves the monomorphic
+header and binder annotations in the preceding lexical scope. For the head
+and same-group subgoals it propagates expected types through saturated,
+possibly nested constructors. Only a visible constructor key can select
+an allocated schema. Fields follow binder order. Repeated hints must agree.
+Other value expressions wait for the linker. A local without a hint or
+annotation is provisionally Boolean. The actual typed layout must match in full. Each nominal type
 needs a finite tree as its point, even when the guards admit no valid
 derivation. Layouts support multiple constructors and recursive children.
+
+[The OCaml Light test](../../../tests/lem/IndrelnScope.lean) prepares the
+unchanged [Caml_typedef](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1476-L1532)
+and all 17 imports reported by the pinned Lem compiler on both prover selections.
+It compares all nine `JdomEB` layouts, including the two `EB_vn` operands
+and the list inside `Typexprs_inj`. This checks preparation only.
+
+```sh
+python3 tests/lem/indreln.py --scope
+```
 
 `ls.types base` supplies the witness types, `unit` and
 [`Maybe.maybe`][result-types]. For a compiler with its own result

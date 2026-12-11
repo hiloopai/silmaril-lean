@@ -140,15 +140,38 @@ def guarded(work, remote, target):
     print(result.strip())
 
 
+def scope(work, remote):
+    src = fetch(work, remote)
+    root = "examples/ocaml_light/caml_typedef.lem"
+    run("make", "bin/lem", cwd=src)
+    names = None
+    for target in ("hol", "isabelle"):
+        checked, _ = reference(src, root, target)
+        modules = checked.get("modules", [])
+        if not checked.get("emitted") or len(set(modules)) != 18 or "Caml_typedef" not in modules:
+            raise ValueError(f"{target}: incomplete Caml_typedef environment or failed emission")
+        if names is not None and modules != names:
+            raise ValueError("different Caml_typedef imports")
+        names = modules
+    inputs = [src / root, *(src / "library" / (m.lower() + ".lem") for m in names if m != "Caml_typedef")]
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Carriers")
+    print(run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
+              "--run", HERE / "IndrelnScope.lean", *inputs, text=True).strip())
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", help="local Lem repository containing the pin")
-    parser.add_argument("--guarded", choices=("hol", "isabelle"),
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--scope", action="store_true", help="check original Caml_typedef witness layouts")
+    group.add_argument("--guarded", choices=("hol", "isabelle"),
                         help="check the 29 unchanged files with the guarded list adapter and all word widths")
     args = parser.parse_args()
     remote = str(Path(args.repository).resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as directory:
-        if args.guarded:
+        if args.scope:
+            scope(Path(directory), remote)
+        elif args.guarded:
             guarded(Path(directory), remote, args.guarded)
         else:
             compare(Path(directory), remote)
