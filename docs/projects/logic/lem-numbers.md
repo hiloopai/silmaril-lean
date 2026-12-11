@@ -749,6 +749,47 @@ substituting the other true statement fails. Association of the
 exported fields and primitive tables with the external provers is
 tested separately. These results do not certify the upstream compiler.
 
+### Comparing discrete numerical observations
+
+The same `paired` commands also compare 153 equalities and 40
+order tests in the complete imports, including both
+[`integerOfString` claims][extra]. Together with the two reconstruction
+claims this covers 195 of the 233 nonword rows on each target. The
+other 38 use mathematical reals, including `integer_test29`.
+The [table](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Arithmetic.lean)
+gives the qualified ground instances for the signed and unsigned
+unbounded arithmetic, binary numerals, conversions, byte lists,
+rational powers and the two decimal equations. It uses Standard's
+choices at zero and Isabelle's integer point for failed character
+conversion. The native decimal entries interpret the two exported
+functions. The linked source calls still evaluate the ordinary bodies.
+
+[`Arithmetic.observe?`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Discrete.lean)
+checks the precise named source job, theory, label, instance and
+decoded expression. It compares **both operand values**, preserving
+the distinct source types even where their carriers coincide.
+
+- For equality, the checker verifies the structural equality dictionary.
+  In `nat_test27` and `natural_test27` it follows the source guards
+  and the native case split twice. `Steps.values` proves both reductions
+  preserve the original values. Only the reached equality is compared.
+- For order, `Dictionary.selected` gives the equation for every pair of
+  arguments at the selected method. It uses the actual five-field
+  dictionary and the scoped installation of the comparison functions.
+  `Ordered.value` handles negation and Isabelle's reversal of the operands
+  for greater-than and greater-or-equal.
+- `Observation.observed` gives equality of the original Boolean values.
+  The deep satisfaction theorems have the same used-instance and
+  representation hypotheses as the reconstruction theorems. No
+  premise asserts the truth of either proposition. A separate three-file
+  test pairs a false equality and rejects its reversal. Changing a true
+  strict comparison to a true non-strict comparison also fails.
+
+This is agreement at the observed operands. Distinct computations with
+the same values can match. It does not compare all intermediate steps,
+prove arbitrary compiler rewrites or supply a model for unlisted native
+functions. The full links and checks run in the Lean interpreter.
+
 [afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library

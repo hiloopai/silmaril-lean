@@ -130,7 +130,7 @@ public theorem holOnly_spec {ss manual} (d : Linked ss manual) {k} (h : holOnly 
     cases Option.some.inj (found.symm.trans hit)
     exact ⟨op, rfl, key, value, h.2⟩
 
-private theorem scalar {t ss} (b : Standard.Linked t ss) (o : Scalar.External) (h : provided b o.key) :
+public theorem scalar {t ss} (b : Standard.Linked t ss) (o : Scalar.External) (h : provided b o.key) :
     (Adapter.Symbol.scalar o).Realized b.prepared.types (world b).frame := by
   obtain ⟨s, l, x, ty, key, job⟩ := site b h
   have name : (Adapter.Symbol.scalar o).name = x.val := by

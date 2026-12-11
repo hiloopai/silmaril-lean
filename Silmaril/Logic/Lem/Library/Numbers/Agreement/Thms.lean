@@ -10,6 +10,9 @@ public section
 namespace Silmaril.Logic.Lem.Library.Numbers.Agreement
 open Core Elaboration CrossTarget
 
+theorem scalar {t ss} (d : Standard.Linked t ss) (o : Scalar.External) (h : provided d o.key) :
+    (Adapter.Symbol.scalar o).Realized d.prepared.types (world d).frame := Proofs.scalar d o h
+
 theorem installed {t ss} (d : Standard.Linked t ss) {k e}
     (h : provided d k) (found : d.prepared.numbers.lookup k = some e) : e.Realized (world d).frame := by
   obtain ⟨_, hit, _, law⟩ := Proofs.installed d h (by simp [found])
