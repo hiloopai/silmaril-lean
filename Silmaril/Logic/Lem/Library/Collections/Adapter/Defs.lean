@@ -118,7 +118,7 @@ inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl �
 
 def rules (t : Surface.Target) : Rules where
   target := t
-  basis := Basis.on (model lib)
+  basis := Basis.onWith (model lib) (symbolEq lib)
   declaration := Declaration lib t
 
 variable {r : Rules} (inc : Component (rules lib t) r D) (cls : Component (Classes.Adapter.rules t) r D)
