@@ -87,6 +87,39 @@ pair came from the two Standard runs, the combined run returns that
 pair unchanged. These are equivalences for the stated policy. Lem and
 Standard can still differ in what they accept.
 
+### When both selections link but comparison fails
+
+Call `inspectCoverage h i manual` on the two original Standard results.
+In place of stopping at the first excluded ordinary body that cannot
+be rechecked, it collects every such declaration in source order.
+It still rejects conflicting names, definitions, signatures, availability
+and scopes. An `.ok r` contains the located declarations in `r.val`
+and evidence of all the other requirements in `r.property.2`.
+Use `coverageGaps h i` directly to inspect the excluded bodies even
+if another requirement fails.
+
+`coverage_gap` proves that every reported occurrence is in the
+original source and inactive on both selections. `inspection_strict`
+characterizes strict comparison by successful inspection and zero
+gaps. `linkSources_inspected` gives the same equivalence for the
+original batch, given both Standard link equations. An inspection
+with gaps supplies no joint link and no typing evidence for the
+reported bodies.
+
+For example, the [Machine_word release profile](lem-words.md) enables
+all 312 widths. Both selections link the original nine imports and
+Machine_word with 50 and 51 root assertions respectively. Only
+Isabelle selects `size_test` among the two provers. Strict comparison
+declines [`wordFromNatural`][word-alt] at line 1361. The OCaml body
+uses a type-only injection and the `Size` class. A HOL printer and an
+Isabelle inline occur between the `val` and that body. Six other
+OCaml alternatives also lack an adjacent live specification.
+The [independent word theorem][word-independent] still compares
+installed catalogue operations under its width condition.
+
+[word-alt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1354-L1369
+[word-independent]: ../../../Silmaril/Logic/Lem/Library/Word/Agreement/Thms.lean
+
 ## Guarantees on success
 
 The [proof API][thms] separates four questions.
