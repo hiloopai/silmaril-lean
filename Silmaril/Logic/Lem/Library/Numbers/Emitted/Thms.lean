@@ -22,6 +22,11 @@ theorem Source.Equality.iff {k a} {q : Shallow.NamedClaim d.development k} (x : 
     q.Holds ↔ Source.eval d x.args.lhs = Source.eval d x.args.rhs := Proofs.equality x
 
 namespace Source
+/-- The installation job and lookup are both for the primitive's own key and scheme. -/
+theorem Entries.installed (on : t = .hol ∨ t = .isabelle) (L : Entries d) (p : Primitive) :
+    eval d (use L p) = (op d p).value :=
+  Proofs.symbol on L p (fun i => i.elim0)
+
 variable (m : Methods d)
 
 theorem Methods.literal_eq (k : Nat) : eval d (m.literal k) = Int.ofNat k :=
