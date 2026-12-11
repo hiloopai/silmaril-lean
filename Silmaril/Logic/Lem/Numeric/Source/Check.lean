@@ -127,6 +127,14 @@ structure Hints (gs : Resolution F s) where
   numeral : (ls : Locals s) → Surface.Span → (raw : String) → (k : Nat) → (a : s.params.Ty) →
     Check {t // gs.numeral ls raw k a t} := fun _ sp _ _ _ => reject sp "unsupported Num.Numeral instance"
 
+/-- Imports can encode the two singleton vector arguments by list
+lookup. Use constant functions here so a capture and its scope reduce
+in the kernel. See `captureDomain_eq`. -/
+def captureDomain {n k} (a : Ty n k) : Ty n k :=
+  match a.vector? with
+  | some (b, w) => .vector b w
+  | none => a
+
 /-- Hints propagate from signatures and annotations. Synthesis alone never
 asserts that the result has the hinted type. -/
 def synthNode (hints : Hints gs)
@@ -165,6 +173,7 @@ def synthNode (hints : Hints gs)
             | some a, _ => pure a
             | none, some t => (lowerTypeIn gs.ns s.params fuel t).map Subtype.val
             | _, _ => reject p.span "missing pattern domain"
+          let a := captureDomain a
           let widths := if inferred.isSome then hints.slot else fun _ => none
           let ⟨c, hc⟩ ← readCaptureWith gs.ns s widths fuel p a
           let ⟨b, t, ht⟩ ← step (c.scope ls) (curry rest e) { result := cod }

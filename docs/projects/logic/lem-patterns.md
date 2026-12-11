@@ -1354,6 +1354,85 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Example
 lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.InstalledTests
 ```
 
+### Simultaneous pattern declarations in a whole file
+
+The [pinned typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2409-L2436)
+retains a variable map and one initializer for a destructuring definition.
+In the [whole-file reader](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Read.lean)
+one installation covers all names introduced by that declaration.
+
+For example, these two files expose three names and two names respectively.
+
+```text
+(* base.lem *)
+type box = Wrap of bool * bool
+let ((left,right) as whole) : bool * bool = (true,false)
+
+(* use.lem *)
+open import Base
+let Wrap first second = Wrap right left
+```
+
+For a Standard plan `a` and an existing `Whole.ReaderAt` named `R`,
+use `R.union (Pattern.Source.Whole.standard a R)`. For a larger policy
+use `Pattern.Source.Whole.reader a inc hooks R` as the installation
+component. Neither changes the expression callback. Only plain value
+jobs recognized by `Pattern.Linker.lhs?` are eligible. Named equations,
+constrained functions and pattern directives keep their own readers.
+
+The [header](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Defs.lean)
+records the resolved linear pattern, its type, totality, the result
+annotation and all fresh exports in scope order. The plan has one
+monomorphic operand, the written body in the preceding namespace with
+no local binders. A constructor-headed lhs introduces no lambda around
+that body. Even a wildcard with no exports must have a typed initializer.
+
+`Header.Registered` requires a canonical symbol of the right scheme
+and the actual inferred grouping at each slot. It reuses the
+[linker’s binder keys](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Declaration.lean).
+An ambiguous product needs a key derived from the initializer and
+projected through the source pattern. A pending signature must agree
+with the binder. `Header.Registered.after` preserves the evidence in
+subsequent files.
+
+Rechecking the annotated initializer supplies a candidate only. The
+expression reader must recover the written body at that exact term.
+For **every** binder, `original?` compares its projection, transported
+through the actual symbol map, with the original saved body at the
+canonical key. An inline replacement cannot supply this evidence.
+Missing bodies, unsupported comparisons, unproved totality or an
+unreadable child stop this reader.
+
+[`Header.Matches.simultaneous`](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Thms.lean)
+uses the active runtime and realization of the child's extension forms.
+The direct meaning of the tree matches in a unique environment, each
+slot comes from its typed occurrence, and every canonical export still
+equals its slot after any later extension. `Header.Matches.allowed`
+connects these occurrences to the [file's name check](lem-coverage.md#variable-names-on-nominal-types-77).
+For the shared Combined profile, use `Guarded.realizes` for the
+extension hypothesis.
+
+The [two-file test](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Tests.lean)
+proves batch coverage and rejects the other Boolean's projection.
+Both targets reject swapping an imported triple with a nested pair
+of the same Core type. The
+[mixed test](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/MixedTests.lean)
+uses the shared [Combined reader](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Guarded.lean)
+to prove batch coverage of the ordered match on both targets and
+compute its two Boolean results in Lean. An executable regression
+also reads a two-file record and vector example.
+
+Pinned Lem accepts all three examples in source mode. Its HOL4 and
+Isabelle printers reject the top-level alias and record patterns.
+OCaml agrees on the match and on the constructor example after adding
+parentheses around `Wrap first second`. The standalone vector example
+lacks the OCaml prelude operation `Vector.vector_access`. The proofs
+concern the linked runtime. Neither external prover was run.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.Tests +Silmaril.Logic.Lem.Pattern.Source.Whole.MixedTests
+```
+
 ## Explicit partial matches
 
 Standard and the standalone pattern linker require coverage for explicit matches.
