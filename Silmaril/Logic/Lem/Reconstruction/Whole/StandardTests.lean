@@ -126,10 +126,23 @@ private def negation (isa : Bool) := bools.standard (target isa) (by cases isa <
 
 theorem boolean (isa : Bool) : (readLinked? (negation isa)).isSome := by cases isa <;> lem_rfl
 
+open Library.Boolean.Installation in
+/-- For this link the Boolean policy suffices at every installation.
+The meaning conditions on the data basis and lexical inputs. -/
+theorem booleanInputs (isa : Bool) (I : Development.InstallPolicy) :
+    let d := negation isa
+    Standard.Denotation.Whole.Justified
+      (Expression.Read.Combined.Guarded.alignment d.prepared (law (target isa)))
+      (meaning (target isa)) d.development I :=
+  let d := negation isa
+  let cert := Bundle.booleans.readDevelopment? d.prepared d.development
+  (cert.get (by cases isa <;> lem_rfl)).justified (fun _ h => inputLaw I h)
+
 private def descFiles := lem_files% [
   "maybe.lem" => "type maybe 'a = Nothing | Just of 'a",
   "function_extra.lem" => "open import Maybe
     val THE : forall 'a. ('a -> bool) -> maybe 'a"]
+
 noncomputable section
 private def prepared (isa : Bool) := Shallow.success
   (Standard.linkFiles (target isa) descFiles.val (profile := Standard.mathematical (target isa)))
@@ -148,7 +161,8 @@ end
 
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
-      ``originalDescription, ``described, ``boolean, ``Certificate.justified, ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
+      ``originalDescription, ``described, ``boolean, ``booleanInputs, ``Certificate.justified,
+      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

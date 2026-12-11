@@ -264,6 +264,10 @@ has the following projections.
   does not prove it. Varying the imported operations requires new
   realization evidence in the lexical reduct.
 
+For small literal projects, the [shallow macros](lem-shallow.md#match-the-whole-source-and-reuse-a-lean-proof)
+`lem_certificate% d` and `lem_whole% d` use the same reader with
+a depth limit of 64.
+
 For a diagnostic run, `Whole.reportLinked d` continues after declines.
 Filter with `fun row => !row.accepted`. The [report][whole-report]
 contains the filename, zero-based file and job indices, the exact job
@@ -302,6 +306,9 @@ an explicit foreign assignment and a later success after a decline.
 | [Directives and templates](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean) | Check the exact addition, replacement or unchanged frame, publication and operand terms. Interpret only supported tokens. Sorts and format slots retain presentation obligations. A separate format policy needs its own component. |
 | [Field directives](../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean) | Check the selector and original operand. A quoted backend literal needs an explicit assignment to a preceding symbol at the required type. The directive does not redefine the selector. |
 | [Number and string specifications](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Thms.lean) | Check a monomorphic catalogue header and saved wrapper against a unique incoming slot. Its reference value depends on that slot's interpretation. |
+| [Pending class specifications](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Specification.lean) | Check the original constraints, publication and metadata step. This reserves a scheme without assigning a value. A completed link discharges the reservation. |
+| [Boolean definitions](../../../Silmaril/Logic/Lem/Library/Boolean/Installation/Thms.lean) | Check the original ordered truth table or the two lexical calls in xor and the exact saved definition. The export law uses the data basis. The xor source law uses the imported negation and equivalence. |
+| [Scalar wrappers and unique description][whole-spec] | Check the imported scalar operation and saved template, or the selected `Function_extra.THE` specification, allocated `Maybe` layout and absence of a definition. The default description law fixes fresh primitives with `freshReference`. The example opts into the noncomputable mathematical profile. |
 
 These checks leave gaps for other primitive tables, unavailable exports,
 unsupported operand or binder forms and backend presentations. An
@@ -320,18 +327,69 @@ left component first. The erased proof gives no unique component
 provenance when both apply. `ChainReady.union` preserves coverage of
 an already certified prefix.
 
-Changing the linker's rules changes the type of the installer.
+#### Containing policies
+
+For a link with additional rules `r`, retain the inclusion
+`inc : Component p.rules r p.types` and the hooks that built it.
+
+```lean
+let B := Whole.Bundle.component p inc fuel hooks
+let R := B.readerWith p inc fuel hooks
+R.readBuild? b rfl rfl
+```
+
+The component checks pending class headers, the monomorphic catalogue,
+Boolean definitions, qualified values, pattern projections and templates
+against the issued steps. It can decline a shadowed job. It doesn't
+automatically inherit every Standard installer. To add an installer
+at `r`, use `B.union (Whole.Bundle.ofInstall extra)`. The expression
+reader still checks each proposed operand against the issued Core term.
+
+[`B.withAllocations p back`][whole-supplement] adds datatype groups
+outside `Num` and `Machine_word` and size-indexed numeric jobs.
+`back : Supplement.PreservesAllocations p.rules r` restricts both
+kinds of declaration authorization to Standard **only** on type groups
+and numeric publications. Forward inclusion alone cannot do this.
+For guarded list unfolding use `Supplement.unfoldr p.rules`.
+For guarded unfolding over the HOL4 ordered-collection alternative use
+`(Supplement.ordered p arb).trans (Supplement.unfoldr _)`.
+The [kernel test][whole-supplement-tests] compares the two reports on
+the same link. The backward law leaves the ordered function `arb`
+unconstrained. Checking a recursive operand still requires the
+[recursive installer](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Read.lean).
+
+`PreservesHeaders` also covers all specifications and plain bindings.
+`B.withHeaders p back` uses its allocation consequence.
 [`Bundle.nominal p want`, `Bundle.mapped p level` and
-`Bundle.mappedNominal p level want`][whole-supplement] use the specified
-policy order. All three include local datatypes outside the two special
-paths, numeric jobs, catalogue specifications and positive relations.
-`PreservesHeaders` requires backward authorization on type, value-spec
-and plain binding jobs. Forward inclusion alone cannot justify Standard
-inversion. The [nominal test][whole-supplement-tests] checks a whole
-imported mutual family and declines the same recursive site when the
-adapter kept only its residual. The mapped variant keeps both the direct
-and mapped alternatives. Each additional installer must be justified at
-the actual policy.
+`Bundle.mappedNominal p level want`][whole-supplement] add direct or
+mapped relations and, where selected, original nominal recursive bodies.
+Give `readerWith` the corresponding component and hooks. A residual
+without the written recursive RHS is insufficient.
+
+For opt-in refutable patterns and do actions use
+[`Pattern.Source.Completion.Scoped.reader`](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
+with `B.install`, the root filename, grants and the required point
+symbol. This extends the expression search within that source and
+leaves the installation checks unchanged. Completing a miss in HOL
+gives no OCaml evaluation law at that input.
+
+#### Varying primitive inputs
+
+`u.justified checks` uses the [installation input laws][whole-input]
+with a supplied meaning and policy. For **every** installation matched
+by the alignment, `checks` must prove the meaning on every restored
+primitive assignment allowed by that policy. `booleanInputs` in the
+[kernel tests][whole-standard-tests] discharges this condition for
+a Boolean link under any policy. `Meaning.union` requires **each**
+authorizing component's meaning for the same plan and trees. The
+syntactic union alone cannot discharge both laws on an overlap.
+
+`Justified.target` then applies to a target model solving the entire
+history whose reduct has permitted inputs. A source clause still
+requires its local interpretation laws. `Justified.joint` gives joint
+existence under model expansiveness, a bijective source reduct and
+an admitted initial model. Uniqueness there concerns the input table.
+Finite compiler replays do not establish these hypotheses.
 
 [The two-file example][whole-ex] checks both Standard selections. One
 nested datatype installs a fresh primitive batch, two ordinary definitions
@@ -351,6 +409,8 @@ jobs without a typing derivation admit no certificate for that candidate. No gen
 translation of all adapters or proof of checker completeness follows.
 
 [whole-standard]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Standard.lean
+[whole-spec]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean
+[whole-input]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
 [whole-standard-tests]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/StandardTests.lean
 [whole-readings]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Readings.lean
 [whole-checked]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Checked.lean
