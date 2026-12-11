@@ -150,8 +150,8 @@ Read.Combined.public? d path sig
 
 The first call checks an open term. The second retrieves a public
 definition job and its saved term. After ordinary rules the reader
-tries constrained references, marked inline references and applications,
-patterns, and vectors. It obtains the class inventory from the final
+tries constrained references and grouped class applications, marked inline
+uses, patterns, vectors, records and sugar. It obtains the class inventory from the final
 world and the visibility from the original site. `Combined.proposer`
 can itself be extended by `Proposer.sum`. The default fuel is 256.
 
@@ -159,10 +159,48 @@ can itself be extended by `Proposer.sum`. The default fuel is 256.
 `Combined.lowers`, `denotes`, `hol4` and `isabelle` specialize the
 public definition laws. They use the designated model, including the
 actual factory selections, ordered pattern tests and positional vector
-operations. The [four-profile test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Tests.lean)
+operations. The [composed reader test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Tests.lean)
 places a class call under a contracted inline, inside a case, inside a
 vector. A smaller kernel example reads a constant function whose
 operand disappears in Core. That operand must still have a source tree.
+
+### Grouped methods and records under binders
+
+An ambiguous class head can require every operand. The
+[grouped call reader](lem-classes.md) checks the original tuple shapes,
+the schemes, and the chosen factories recursively. The
+[record reader](lem-datatypes.md) checks the selector path or the supplied
+fields in source order. When an overwrite leaves no projection of the
+old record in Core, `Combined.records` asks the linker for its term at
+the nominal type. The reader still checks the original operand.
+An ordinary constructor name is read at its exact global reference.
+Use the separate datatype constructor proposal for its injection law.
+
+The [sugar reader](lem-sugar.md) checks lists, sets, comprehensions,
+quantifiers and do blocks with the installed pattern views and logical
+supply. A second client in the same test uses a comprehension and
+a complete record overwrite. The new field matches a local selector
+and calls a method inside an inline and a vector. A flat triple and
+a pair containing a pair erase to the same right-nested pair, but select
+different dictionaries. Both targets return `[true]` and `[false]`,
+respectively. Swapping their saved terms or presenting the method as
+foreign text fails.
+
+### Search limits
+
+The combined profile reads ordinary expressions and the extensions above.
+Its coverage is partial. In particular,
+
+* Backend quotations have no source rule here. A resolved name with a
+  foreign printer directive denotes the installed symbol. Inspect
+  `Standard.Linked.foreignSites` separately for external obligations.
+* A size variable belongs to the numeric family judgment. The reader
+  takes closed vector positions and cannot infer a free size assignment.
+* Uncovered matches, refutable do without a completion, unresolved
+  grouping or private exports, and schemes without a comparable saved
+  body may fail. The reader does not add arbitrary values.
+* The available literal forms here are Boolean and vector bits. The
+  general scalar and numeral adapters are separate.
 
 ### Selected inline expansions
 
