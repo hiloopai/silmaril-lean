@@ -7,5 +7,6 @@ public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Operati
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Operations.Constructors
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Operations.Datatype
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Operations.Variant
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.Thms
 
 /-! # Ground instances and native operations in checked Lem output -/
