@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Transport.Thms
+import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Transport.Rooms
 import Silmaril.Logic.Lem.Shallow.Notation
 import all Init.Data.Repr
 meta import Lean.Util.CollectAxioms
@@ -64,7 +64,8 @@ end Hol
 
 run_elab do
   for n in [``Coordinates.hol_iff,``Coordinates.isabelle_iff,``Coordinates.hol_source,``Coordinates.isabelle_source,
-      ``Hol.projections_iff,``Hol.Raw.installed,``Hol.Raw.projected,``Slots.quotient_source,``Hol.extend_joint_iff] do
+      ``Hol.projections_iff,``Hol.Raw.installed,``Hol.Raw.projected,``Slots.quotient_source,``Hol.extend_joint_iff,
+      ``Hol.extend_visible_iff,``Hol.SatisfiedOn.map,``Hol.Resolved.source_map_iff,``Slots.source_map_iff] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext,``Classical.choice,``Quot.sound].contains ax do
         throwError "{n} depends on {ax}"

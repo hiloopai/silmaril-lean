@@ -21,6 +21,13 @@ val rational_eq = power lem_numTheory.rationalPowInteger_def
 val real_eq = power lem_numTheory.realPowInteger_def
 val _ = computeLib.add_funs [rational_eq, real_eq]
 
+(* Coordinate laws of the constants used to instantiate both open terms. *)
+val _ = law "rational_projections"
+  ``!r. RATD r <> 0 /\ gcd (Num (RATN r)) (RATD r) = 1 /\
+        rat_of_int (RATN r) / rat_of_int (int_of_num (RATD r)) = r``
+  (simp[ratTheory.RATD_NZERO, ratTheory.gcd_RATND,
+        ratTheory.rat_of_int_of_num, ratTheory.RATN_DIV_RATD])
+
 (* These names are free variables in the printed statements. Report the
    instantiated results separately and reject all other free variables. *)
 fun interpretation v =
