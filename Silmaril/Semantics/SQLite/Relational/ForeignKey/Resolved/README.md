@@ -40,6 +40,68 @@ passes the parent type and effective lookup collation to the scalar
 comparison. It can return a partial result. Timing, actions, diagnostic IDs,
 row identity and aggregate checks stay with the consumer.
 
+## Recovering the logical key order
+
+Import [ParentKey.Thms](ParentKey/Thms.lean) to use `Binding.bindWithKey?`
+with the same arguments as `bind?`. It calls `bind?`, then recovers a
+witness from the primary key or the existing candidate and eligibility
+checks. This second search is opt-in. Existing ordered callers and
+`ForeignKey.resolveParent` keep their original behavior.
+
+On success, [KeyBinding](ParentKey/Defs.lean) contains the original
+`pairs` and a complete logical `key` with its collations and directions.
+**`order[i]` gives the FK declaration slot for key term `i`.**
+Read the child column at `pairs[order[i]].1`. For key `(a,b,d)` and
+`REFERENCES p(b,d,a)`, the slots are `[2,0,1]`. Distinct slots can
+refer to the same child column.
+
+For well-formed resolved child and parent tables, the following results
+hold in the `Binding` namespace.
+
+* `bindWithKey_erasure` projects the result back to `bind?`, including
+  all refusals and the original declaration order.
+* `bindWithKey_sound` gives `KeyBinding.Valid`. Its `witness` field for
+  explicit targets gives candidate membership and `eligible`. Use
+  `candidate_origin` to recover the primary key or the unconditional
+  unique index evidence. The key positions are distinct. `permutation`
+  covers every slot exactly once, `reconstruct` recovers every key
+  position, and `ordered` gives the identity when the orders agree.
+* `bindWithKey_implicit` gives the full primary terms, including any
+  collation overrides, and the identity mapping. A different UNIQUE
+  cannot fill in for a missing or wrong-arity primary key.
+* `bindWithKey_scan` identifies the first matching folded name for
+  each witness term. `bindWithKey_repeated_names` refuses duplicate
+  explicit target names after folding.
+
+**Physical consumers must prove the selected key and root for the
+same table and image or refuse ambiguity.** The logical search enumerates
+primary metadata first. SQLite walks its own index list. In the pinned
+controls, with PK `(b,a)` and a created UNIQUE index on `(a,b)`,
+explicit `REFERENCES p(b,a)` reads the created index. Omission reads the
+primary index. Identical row diagnostics do not identify the root.
+
+Repeated parent terms are outside the permutation proof. A created
+UNIQUE index on `(a,a)` can shadow a valid `UNIQUE(a,b)` for an explicit
+`REFERENCES p(a,b)`. SQLite loads the first child column twice and
+accepts `(11,999)` against parent `(11,22)` in `foreign_key_check`.
+The logical resolver can still return the distinct `(a,b)` witness.
+`Table.WF` alone does not exclude this case. A physical ambiguity check
+must consider repeated-term competitors even if they fail `eligible`.
+
+From the repository root, run
+[`tools/sqlite-foreign-key/check-parent-key.sh`](../../../../../../tools/sqlite-foreign-key/check-parent-key.sh).
+It builds the [Lean examples](ParentKey/Examples.lean) and runs 38
+[SQLite controls](../../../../../../tools/sqlite-foreign-key/parent_key.py)
+with each FK build default. It requires a C compiler and Python 3.11+
+linked dynamically to SQLite on Linux. An optional output path saves the
+common JSON observations. The script verifies the source hash, source ID,
+FK and trigger support, and runtime setting. It seeds in-memory databases
+with checking off, enables it outside a transaction, and checks catalog
+metadata, diagnostics and the lookup in
+[`EXPLAIN PRAGMA foreign_key_check`](../../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L146921-L146966).
+These probes compare pinned observations with expected results. They
+establish no general bytecode, storage or enforcement correspondence.
+
 ## Scope of the index scan proof
 
 The pinned [sqlite3FkLocateIndex](../../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138049-L138116)
