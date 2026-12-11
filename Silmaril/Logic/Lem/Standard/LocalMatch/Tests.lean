@@ -11,6 +11,7 @@ private def sample := "type box = <| elems : list bool |>
 type test =
    One of (bool * ((box * bool * bool) -> bool -> bool))
  | Two of (bool * ((box * bool * bool) -> (bool * bool) -> bool))
+let used (u,b,_) = if b then u.elems else [false]
 let call f x = f x
 let runMatch p (u,v,w) a =
   let one g =
@@ -33,16 +34,21 @@ let useLast (u,v,w) (a,b) = b
 let p = One (false,useFirst)
 let q = Two (true,useLast)
 let input = (<| elems = [false;true] |>, false, true)
+let bag = <| elems = [true] |>
+let fromList = used (bag,true,[false])
+let fromBool = used (bag,false,true)
 assert first : runMatch p input true
 assert second : runMatch q input false
-assert quantified : across [p;q] (fun b -> b)"
+assert quantified : across [p;q] (fun b -> b)
+assert listSlot : exists (x MEM fromList). x
+assert boolSlot : exists (x MEM fromBool). x"
 
 private def observe (t : Surface.Target) : Elaboration.Check (List Bool) :=
   (linkSources t [("sample.lem", sample)]).bind fun b =>
     (linkAfter b [("use.lem", client)]).map fun z => z.development.claims.map Elaboration.Claim.run
 
-#guard (observe .hol).toOption == some [false, true, false]
-#guard (observe .isabelle).toOption == some [false, true, false]
+#guard (observe .hol).toOption == some [false, true, false, true, false]
+#guard (observe .isabelle).toOption == some [false, true, false, true, false]
 
 -- One wrong grouping with the same lowered carrier. Then an inconsistent
 -- argument type, an unknown field and a match lacking one constructor.

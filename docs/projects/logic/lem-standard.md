@@ -317,6 +317,19 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   and size slots and transparent body in their lexical scope.
   [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
   use the same [constructor, field and vector views][views].
+  [Local match proposals](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Defs.lean)
+  use the constructor domains of a local pattern function or quantified
+  match to infer outer parameters. Every arm contributes constraints in its
+  own scope. A restricted binder shares an element type with its domain,
+  including a projected record field. The [closed solver](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+  requires a unique assignment on all allocated slots.
+  For a written flat tuple, `Prepared.tupleProposal` can instead ask the
+  existing collection and record solver about the separate components and
+  regroup its scheme, including unused polymorphic slots. Both routes propose
+  types only. The common checker must check the original body, coverage,
+  dictionaries and source tuple boundaries before publishing a value.
+  The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
+  exercise both routes through a second file.
 - The [abstract types of Cmm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L182-L197)
   use the allocated `Tid_hol of nat` and `Loc_hol of nat` variants.
   Both `location` and `cvalue` use `location_hol`, as written.
