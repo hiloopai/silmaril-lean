@@ -8,7 +8,10 @@ src=corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c
 echo "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52  $src" | sha256sum -c -
 
 lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.Examples \
-  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples \
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Examples \
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Examples \
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Examples
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/Vectors.lean > "$tmp/vectors.json"
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/WriteVectors.lean > "$tmp/writes.json"
 lake --wfail build +Silmaril.Formats.Sqlite.Schema.ForeignKeyImage.Thms

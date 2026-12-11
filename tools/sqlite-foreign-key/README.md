@@ -219,9 +219,10 @@ parent scans. This is a correctness model without a performance guarantee.
 | `writeAll_local`, `commit_holds` | An enabled successful sequence produces a `LocalWrites` trace. With accurate initial counters and successful commit, the D2 catalog FK check passes. |
 
 `empty_tracks` discharges the initial condition for an empty store with
-zero counters. The trace theorem fixes the configuration and excludes
-interleaved controls, resets and disabled writes. Savepoint and PRAGMA
-behavior in the generated traces is tested separately. The proofs cover
+zero counters. The write-only trace theorem fixes the configuration and
+excludes interleaved controls, resets and disabled writes. The
+[nested savepoint theorem](#nested-savepoints) extends this to a mixed trace.
+The proofs cover
 this editor's results. They do not prove the correctness of SQL parsing,
 the action schedule, or correspondence to SQLite bytecode.
 
@@ -234,13 +235,166 @@ allocation. The model explicitly refuses both. No triggers, recursive
 edges, multirow statements, other constraints or conflict clauses are
 modeled by this editor.
 
+## Two overlapping composite references
+
+[IntegerWrites.Composite](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Thms.lean)
+uses two rowid tables in a fixed catalog. For example, the tested mixed
+timing cascade configuration has these declarations.
+
+```sql
+CREATE TABLE p(a INTEGER, b INTEGER, UNIQUE(a,b)) STRICT;
+CREATE TABLE c(x INTEGER, y INTEGER,
+  FOREIGN KEY(x,y) REFERENCES p(b,a) ON UPDATE CASCADE ON DELETE CASCADE,
+  FOREIGN KEY(x,y) REFERENCES p(a,b) DEFERRABLE INITIALLY DEFERRED) STRICT;
+```
+
+`(Composite.engine cfg).write connection op` uses the same
+[editor and executor](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Engine.lean)
+as the single-column profile. Both accept single-row inserts, updates and
+deletes. The composite inputs are explicit rowids and pairs of nullable
+stored integers. A `Patch` preserves one pair of endpoints. Its occurrence
+edits, including child action writes, can be observed under each covered
+relation. The plan produces one signed event per FK. `Engine.write_iff`
+and `Engine.writeAll_local` apply to both profiles.
+
+* `resolved` checks the two named orders against one UNIQUE key.
+  `scan`, `agrees` and `checked_delta` connect both deltas to scalar
+  recounts. `partial_null` exempts a child with either component NULL.
+  NULL-bearing parent keys may repeat. The legacy ordered D2 FK checker
+  is insufficient here, so `commit_clean` uses the permutation-aware
+  diagnostics.
+* Only the reversed edge may act. `cascade_order` proves the UPDATE
+  assignment order. The other edge observes every change even when it
+  names the same child columns or the same old parent. `unsupported`
+  proves refusal of **all** writes if the second FK declares an action
+  other than NO ACTION. This is a profile restriction, including when
+  enforcement is off. SQLite supports a wider set of declarations.
+* `statement_gate` characterizes acceptance after successful generation,
+  with enforcement on, an open transaction and a fresh immediate counter.
+  Absent forced deferral only the immediate deltas enter the gate.
+  `passive_gate` proves that repairing the acting FK does not excuse
+  a new violation of the other immediate FK.
+  `mixed_transfer` proves that moving a violation from a deferred FK to
+  an immediate FK requires the override even though the total is unchanged.
+  The executable example swaps child (2,1) to (1,2) with only parent
+  (1,2) present. Commit still needs repair.
+* `commit_clean` proves empty diagnostics for both FKs after enabled
+  writes and a successful commit, assuming initial tracking and fixed
+  configuration. `empty_tracks` supplies the empty initial case.
+  Interleaved savepoint operations and PRAGMA changes are outside this proof.
+
+## Two distinct named parents
+
+[IntegerWrites.Distinct](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Distinct/Defs.lean)
+uses this fixed catalog. The two timing flags vary independently.
+
+```sql
+CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT;
+CREATE TABLE q(id INTEGER PRIMARY KEY) STRICT;
+CREATE TABLE c(k INTEGER,
+  FOREIGN KEY(k) REFERENCES p(id),
+  FOREIGN KEY(k) REFERENCES q(id) DEFERRABLE INITIALLY DEFERRED) STRICT;
+```
+
+The same non-NULL child key needs a witness in **each** parent.
+An identical key in the other table cannot substitute. NULL exempts
+the child from both references. Both actions are NO ACTION by
+construction. Inputs are stored integers, nullable child keys, explicit
+rowids and normalized table names. The catalog has no other tables,
+indexes or FKs. No competing or recursive actions are covered.
+
+The shared `TableEdit` edits one checked table once. A child edit can
+be observed against several unchanged parent populations. A parent
+edit uses a scan certificate for its edge and an identity edit on the
+other edge. The earlier `Patch` editor also uses these operations.
+`perm_valid` justifies moving the selected row to the front under
+the equality callback. All profiles use `Engine.write`.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Distinct/Thms.lean) | Result |
+| --- | --- |
+| `parse_iff`, `resolved`, `schema_valid` | Lookup retrieves the actual checked rows by table name. Both resolvers pair the declared child column with the named parent alias. An unknown write target is outside the profile. |
+| `catalog_iff` | Satisfaction of the two edges is equivalent to the whole snapshot FK check. |
+| `parent_local`, `parent_total`, `checked_delta` | A generated parent insert, update or delete preserves the child and other parent. The other delta is zero. The whole count changes by exactly the named edge's delta. Each delta equals its checked scalar recount difference. |
+| `statement_gate`, `commit_catalog` | The composite and distinct profiles share `Engine.two_event_gate`. In an enabled transaction only immediate deltas enter the statement gate unless forced. From initial tracking, a successful enabled write trace and commit imply the catalog check. |
+
+The [examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Distinct/Examples.lean)
+specialize the tracked transaction gate and show that repairing one of
+two missing parents still leaves commit blocked.
+In the pin, child writes [look up the named table and its key](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138778-L138783).
+Parent writes use the [incoming FK list by table name](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138517-L138519)
+to [select scans](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138860-L138901).
+
+## Nested savepoints
+
+[Savepoint.step and run](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Defs.lean)
+interleave generated writes with SAVEPOINT, ROLLBACK TO and RELEASE
+inside an explicit BEGIN. All profiles use the same `Engine.write`.
+The catalog and deferral override stay fixed and enforcement stays on.
+Supply normalized savepoint names. These commands run between statements.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Thms.lean) | Result |
+| --- | --- |
+| `begin_tracked`, `run_tracked` | Given initial tracking, the current frame and every retained snapshot track their own rows. Writes use `Engine.write_iff` and `statement_tracks`. |
+| `nested_hit` | Both operations discard newer entries. Rollback restores the entire newest matching frame and retains its name. Release removes that entry and preserves the current frame, even with pending violations. |
+| `outsideProfile_iff`, `missing_iff` | Disabled enforcement, autocommit and a transaction opened by SAVEPOINT are profile exclusions. Inside the profile, rollback and release report a missing name exactly when it is absent. |
+| `retry_tracked` | A client retaining the input of a failed step can continue with tracking. `run` itself stops at the first error. |
+| `commit_iff`, `run_commit_valid` | With tracking, the modeled commit gate accepts exactly when all covered edges are satisfied. A successful mixed trace from BEGIN through commit leaves a valid database. |
+
+The immediate counter is zero at each tracked statement boundary.
+Rollback restores the declared and forced counters individually.
+The tracking equation relates **their sum** to the full recount.
+It does not establish a per-counter recount for arbitrary initial states.
+[Checked examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Examples.lean)
+derive the single-key catalog check and empty composite diagnostics
+after mixed traces. Another example restores both kinds of debt.
+
+In the [pinned OP_Savepoint](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100303-L100418),
+SQLite saves both deferred counters, searches newest first with
+`sqlite3StrICmp`, and reports an absent name with `SQLITE_ERROR`.
+Only release of a transaction savepoint tests the deferred FK gate.
+Active write statements, busy or storage errors, and virtual table
+callbacks are outside the model. PRAGMA changes and full rollback are
+outside the mixed trace. Neither the initial tracking assumption nor name
+normalization is checked by `step`.
+
+## Full rollback and transaction savepoints
+
+The [savepoint API](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Defs.lean)
+also provides `advance` for transactions opened by either BEGIN or
+SAVEPOINT. `step` retains its explicit-BEGIN restriction and delegates
+to `advance`. A SAVEPOINT opened in autocommit is a **transaction
+savepoint**. Even the first SAVEPOINT inside BEGIN is nested.
+
+`Live` specializes `Tracked` to a fixed transaction origin and optional
+outer name. The origin must satisfy the covered FKs with zero counters.
+Current and nested frames may still have pending violations. These
+conditions are proof assumptions. Opening a transaction does not scan
+the database. `Closed` records zero counters, no transaction, no
+deferral override, enabled enforcement and tracking of the final rows.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Thms.lean) | Result |
+| --- | --- |
+| `save_live`, `begin_live` | Establish the origin and tracking when starting clean, with enforcement on and zero counters. |
+| `outer_hit`, `nested_hit` | The newest nested match shadows the outer name. Otherwise outer RELEASE uses the commit gate. ROLLBACK TO the outer name restores the origin, clears the nested stack and keeps the transaction and override. |
+| `deferred_iff`, `outer_attempt` | An unshadowed outer release reports `.deferred` exactly when the covered edges are unsatisfied. Under the retry policy this leaves the entire input intact. Success closes with the current rows. |
+| `advance_preserves`, `attempts_preserve` | Generated writes, savepoints and retries preserve either the live transaction with the same origin and mode or a closed state. Attempts after closure are outside the profile. |
+| `full_rollback`, `closed_valid` | Full ROLLBACK from a live state closes with the original rows, even with pending debt. Every such closed state satisfies the covered edges. |
+
+In the pin, [outer RELEASE](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100345-L100371)
+checks [both deferred counters](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L90776-L90784)
+before changing autocommit or popping entries.
+[Full ROLLBACK](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100444-L100489)
+closes the savepoints and [clears both counters and the override](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L189901-L189904).
+The retry policy retains input for modeled refusals only. Busy, storage
+and I/O failures have no modeled successor or retention guarantee.
+
 ## Reproduce
 
 From the project root on Linux with the pinned Lean toolchain, a C compiler,
 sha256sum and CPython 3.11+ dynamically linked to libsqlite3.so.0, run
 
 ```sh
-lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Examples
 tools/sqlite-foreign-key/check.sh
 ```
 
@@ -256,9 +410,28 @@ observes failed and successful commits. A further 41 generated write traces
 compare 732 observations per build, including rowids, key values, failure
 classes, transaction state, deferral and the rowids reported by
 foreign_key_check. Pending counts are compared to the diagnostic recount
-on these clean traces. Additional SQLite-only
-controls cover diagnostics, transaction repair, resets, dirty data, trigger
-timing and recursive cascade rollback. The script is opt-in.
+on these clean traces. The composite suite adds 83 traces with 1,463
+observations per build. It recovers the diagnostic FK ids from
+foreign_key_list, compares both edges separately and includes savepoint
+rollback, failed commits and repair. Two nested traces add 44 observations
+per build. They set the override once on an empty transaction, exercise
+duplicate names (A/a), repeated rollback, release through a newer name,
+missing names, immediate rejection, failed commits and repair.
+Seven more traces add 115 observations per build. A nested name shadows
+the transaction savepoint. An FK-blocked outer release preserves a
+newer savepoint. The client then repairs and retries, rolls back to
+the outer name, or rolls back fully. A BEGIN trace undoes a cascade.
+Eight distinct-parent traces add 151 observations per build. They
+cross the two timing flags with forced deferral, recover FK ids by
+table name, and check the declared columns and actions. They include a
+NULL child, a transfer of debt between edges, two children sharing a
+key, parent loss and repair, local conflicts and commit retry.
+The two-edge suites partition diagnostic rows by declaration and override
+to compare all three modeled counters. SQLite's internal counters are
+unobserved. SQLite-only controls show full rollback restoring a
+pre-existing orphan and a page-limited write returning SQLITE_FULL
+and losing the transaction. Other controls cover diagnostics, resets,
+trigger timing and recursive cascade rollback. The script is opt-in.
 
 [Examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Examples.lean)
 include kernel proofs `partial_null_exempt`, `split_witness_rejected`,
@@ -276,10 +449,11 @@ The statement model accepts completed candidate writes. It omits VDBE fast
 paths, zero-counter skips, error-code selection, prepared statement lifetime,
 DDL, conflict handling and exact trigger-stack accounting.
 
-Next, extend generation to composite keys and multiple edges sharing
-a write, with per-component comparison proofs. SQLite parent scans and action matching
-require their own correspondence to child lookup, especially with mixed
-affinities.
+Next, justify observation of a single induced child rewrite against
+another parent table before admitting actions in the distinct-parent
+profile. More general catalogs need complete edge enumeration and
+comparison coherence between parent scans, action matching and child
+lookup, especially with mixed affinities.
 
 ## References
 
