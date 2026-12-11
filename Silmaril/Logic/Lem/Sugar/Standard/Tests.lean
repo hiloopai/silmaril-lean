@@ -238,4 +238,56 @@ private def ground (ty : String) : Option Bool := do
 #guard ground "list 'a" == some false
 #guard ground "missing" == some false
 
+-- The field is resolved in its own namespace. The installed resolver
+-- fixes the argument of box from the Boolean body, even with no rows.
+private def header := "type flag = bool
+  type row = <| alive : flag; spare : bool |>
+  type box 'a = <| item : 'a; keep : bool |>
+  type coords = <| bits : bool * bool * bool; flag : bool |>
+  module Later = struct type flag = list bool end"
+private def checkRows (t : Surface.Target) (src : String) : Check (List Bool) :=
+  (Lem.Standard.linkSources t [("rows.lem",header), ("lib.lem",lib)]).bind fun d =>
+    let prelude := "open import Lib Rows module R = Rows open Rows.Later "
+    (Lem.Standard.linkAfter d [("client.lem",prelude ++ src)]).map fun a => a.development.claims.map Claim.run
+
+private def users := "
+  let every xs = forall (<| R.item = b |> MEM xs). b
+  let keep xs = [x | forall (<| keep = true; item = x |> MEM xs) | true]
+  let again xs = do L <| item = x |> <- xs; in [x] end
+  let t = <| item = true; keep = false |>
+  let f = <| item = false; keep = true |>
+  assert all : every [t;t]
+  assert missed : every [f;t]
+  assert filtered : exists (x MEM keep [t;f]). x
+  assert actions : exists (x MEM again [f;t]). x
+  assert none : exists (<| R.item = b |> IN {}). b
+  assert old : forall (<| alive = b |> IN {}). b
+  let projected xs = forall (r MEM xs). r.R.item
+  assert yes : projected [t;t]
+  assert no : projected [t;f]"
+
+#guard [Surface.Target.hol,.isabelle].all fun t =>
+  (checkRows t users).toOption == some [true,false,false,true,false,true,true,false] &&
+  !(checkRows t "let k = exists (<| item = x; R.item = y |> IN {}). x").isOk &&
+  !(checkRows t "let k = forall (<| alive = x; item = b |> MEM []). b").isOk &&
+  !(checkRows t "let k = forall (<| item = _ |> IN {}). true").isOk &&
+  !(checkRows t "let k = forall (<| ghost = x |> IN {}). x").isOk &&
+  !(checkRows t "let k = forall (<| R.item = b |> MEM [<| alive = true; spare = true |>]). b").isOk &&
+  !(checkRows t "let k = forall (<| alive = x |> MEM []). x.R.item").isOk &&
+  !(checkRows t "let k = forall (<| item = b |> MEM b). b").isOk &&
+  !(checkRows t "let k = exists (<| item = x; keep = x |> MEM []). x").isOk &&
+  !(checkRows t "let k xs = forall (<| item = x |> MEM xs). if x then true else [false]").isOk &&
+  !(checkRows t "let k = forall (<| item = flat |> MEM [<| item = nested; keep = true |>]). tag flat").isOk
+
+-- Neither the nominal carrier nor an ignored result certifies the grouping
+-- of a projected triple. Other fields of the same record are usable.
+#guard [Surface.Target.hol,.isabelle].all fun t =>
+  (checkRows t "assert ok : forall (<| flag = x |> IN {}). x").toOption == some [true] &&
+  ["let k = forall (<| bits = (x,(y,z)) |> IN {}). true",
+   "let k = [true | forall (Just <| bits = (x,(y,z)) |> MEM []) | true]",
+   "let k = do L <| bits = (x,(y,z)) |> <- ([] : list coords); in [true] end"].all fun src =>
+    match checkRows t src with
+    | .ok _ => false
+    | .error e => e.message == "unknown tuple grouping of a nominal field in a binder"
+
 end Silmaril.Logic.Lem.Sugar.Standard.Tests

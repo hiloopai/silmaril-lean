@@ -58,6 +58,18 @@ theorem bindCase_miss (x : Val δ a)
 
 end Do
 
+/-- A restriction on one record field tests its original payload pattern
+against the getter at every member of the range. Unmentioned fields
+impose no conditions. The payload pattern need not be total. -/
+theorem quant_field_iff {a c : Ty n} (u : Bool) (dom : Domain M l.ctx a)
+    (f : Field M a c) (p : Pat M c) (k : Expr M (p.scope l) .bool) :
+    ((quant u dom (.both (.via f.view p) .wild) k).lower L).eval M δ ρ = true ↔
+      if u then ∀ x σ, dom.mem δ ρ x → p.Matches δ (f.get.value M δ x) l ρ σ → k.Denotes δ σ true
+      else ∃ x σ, dom.mem δ ρ x ∧ p.Matches δ (f.get.value M δ x) l ρ σ ∧ k.Denotes δ σ true := by
+  refine (lower_iff L δ (quant u dom (.both (.via f.view p) .wild) k) ρ true).trans ?_
+  simp [Denotes, Pat.Matches, Pattern.Shape.rel, Pat.scope]
+  exact ⟨fun h => h.mp rfl, fun h => iff_of_true rfl h⟩
+
 /-- The finite fold implements quantification over the characteristic set.
 The comparison domain can use a classical full quantifier. -/
 theorem quant_finite_iff {a : Ty n} (u : Bool) (ts : List (Term F l.ctx a))
