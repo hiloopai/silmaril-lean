@@ -642,16 +642,11 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **41 assertion values
-across 13 developments**, including false results, and checks **43 matching
+It compiles Lem's generated OCaml and compares **35 assertion values
+across 12 developments**, including false results, and checks **40 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 
-The [instance client](../../../tests/lem/Instances.lean) uses `const`
-from [Function][function], the class and unsigned `f` from [classes.lem][cls-src],
-and tests 8, 9 and 35 from [basic_exprs.lem][expr-src]. It checks seven
-scheme arities and six assertions on each target. An incompatible local
-use, self-application and an unbound name must fail in the client.
 The [parsed kernel examples][instance-ex] use arbitrary pointed carriers
 and an arbitrary method supplied through a dictionary.
 
@@ -676,8 +671,6 @@ stops at an active directive on all 30 HOL library closures.
 [instances]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Instances/Thms.lean
 [instance-ex]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Instances/Examples.lean
 [local-scope]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1673-L1711
-[cls-src]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes.lem
-[expr-src]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem
 [world]: ../../../Silmaril/Logic/Lem/Elaboration/World/Defs.lean
 [runtime]: ../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean
 [hooks]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Defs.lean
