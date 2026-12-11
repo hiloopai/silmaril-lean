@@ -61,7 +61,7 @@ Run `make check CHECK_TARGETS=sqlite_vacuum_lean` or use the pinned
 3.54.1 shell built by [run.sh](../../../../../tests/formats/sqlite-vacuum/run.sh).
 
 ```sh
-lake build --wfail +Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Thms
+lake build --wfail +Silmaril.Formats.Sqlite.Vacuum.CatalogOrder.Thms
 python3 -I tests/formats/sqlite-vacuum/resolved_plan.py "$shell"
 ```
 
@@ -118,3 +118,6 @@ Replacing both index leaves for t keeps quick checks clean and gives
 two full diagnostics for row 3, first ta and then tz. These controls
 assume fresh schema loading and a successful 15-bucket allocation.
 They establish no general SQLite order, layout or publication claim.
+
+The same regression exercises [opt-in catalog order](../CatalogOrder/README.md)
+on these fixtures independently of exact replay.

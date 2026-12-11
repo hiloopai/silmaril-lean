@@ -83,18 +83,28 @@ def four_tables(folder):
 def two_indexes(folder):
     """Preserve the original interleaved catalog and a separate tables-first control."""
     negative = folder / "four-negative"
-    sql(negative, """
-        pragma page_size=512;
-        CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "x" INT, "y" INTEGER) STRICT;
-        CREATE TABLE "u"("x" INT, "y" REAL) STRICT;
-        CREATE TABLE "z"("s" TEXT, "a" ANY, "b" BLOB) STRICT;
-        CREATE UNIQUE INDEX "tz" ON "t"("x", "y");
-        CREATE INDEX "ta" ON "t"("y");
-        CREATE INDEX "ub" ON "u"("x");
+    ddl = {
+        "t": 'CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "x" INT, "y" INTEGER) STRICT;',
+        "u": 'CREATE TABLE "u"("x" INT, "y" REAL) STRICT;',
+        "z": 'CREATE TABLE "z"("s" TEXT, "a" ANY, "b" BLOB) STRICT;',
+        "tz": 'CREATE UNIQUE INDEX "tz" ON "t"("x", "y");',
+        "ta": 'CREATE INDEX "ta" ON "t"("y");',
+        "ub": 'CREATE INDEX "ub" ON "u"("x");',
+    }
+    inserts = """
         insert into t values(-9223372036854775808,NULL,2),(0,NULL,2),(11,4,8),(9223372036854775807,1,2);
         insert into u(rowid,x,y) values(-81,7,0.5),(12,NULL,1.0),(89,7,-2.3);
-        insert into z values(char(65,0,66),X'00AB',zeroblob(3000));""")
-    sql(negative, 'CREATE TABLE "w"("x" INT) STRICT;')
+        insert into z values(char(65,0,66),X'00AB',zeroblob(3000));"""
+
+    def create(path, order, records=inserts, gap=False):
+        sql(path, "pragma page_size=512;" + "".join(ddl[n] for n in order) + records)
+        if gap:
+            sql(path, "create table scratch(i)")
+        sql(path, 'CREATE TABLE "w"("x" INT) STRICT;')
+        if gap:
+            sql(path, "drop table scratch")
+
+    create(negative, ddl)
     assert hashlib.sha256(negative.read_bytes()).hexdigest() == (
         "1747400ed6e8419d1e3dcfa35b6d619ad03602f1558bf72a5b041982ff5afaab")
     ordered = folder / "four-ordered"
@@ -102,7 +112,18 @@ def two_indexes(folder):
     sql(ordered, "vacuum main")
     assert hashlib.sha256(ordered.read_bytes()).hexdigest() == (
         "57deefb76b6a311aadac2b4fed165e9c5d924032af760cc61435b9e47799ccb5")
-    for src in (negative, ordered):
+    # Each permutation is correct for its own source and wrong for negative.
+    variants = {
+        "swap": ["t", "u", "z", "ta", "tz", "ub"],
+        "cross": ["t", "u", "z", "tz", "ub", "ta"],
+        "tables": ["u", "t", "z", "tz", "ta", "ub"],
+    }
+    for name, order in variants.items():
+        create(folder / name, order)
+    create(folder / "gap", ddl, gap=True)
+    create(folder / "payload", ddl, inserts.replace("00AB", "00AC"))
+    create(folder / "suffix", ddl, inserts.replace("(11,4,8)", "(12,4,8)"))
+    for src in (negative, ordered, *(folder / n for n in [*variants, "payload", "suffix"])):
         dst = folder / (src.name + "-stock")
         dst.write_bytes(src.read_bytes())
         sql(dst, """pragma auto_vacuum=incremental;
@@ -110,6 +131,21 @@ def two_indexes(folder):
               from pragma_database_list where name='main';
             vacuum main;""")
         assert (folder / (dst.name + "-start")).read_bytes() == src.read_bytes()
+
+    for name, digest in {
+        "four-negative": "9e3a81c4a3da1e4cdbade0cc168c65ae51c0a0b1056566540fcf1b6617327237",
+        "four-ordered": "d890883396a0e8b2d31ce1cb9468b4129c9f436876ef8d9250ad87d78642b2db",
+        "swap": "4c709c3c7d3c83dcee74b307c38efd7491541939bdf51c4a722040811df1c2b9",
+        "cross": "0d922cb19b21a3d561b4bbb7fb2bfcb3ada0424c39589c5d1a293be5bb591084",
+        "tables": "6f9297a2848f60e23f3685abb6697cc90e7205d418e95e143ed70644594d8345",
+    }.items():
+        assert hashlib.sha256((folder / (name + "-stock")).read_bytes()).hexdigest() == digest
+    for name in ("gap", "payload-stock", "suffix-stock"):
+        assert sql(folder / name, "pragma quick_check; pragma integrity_check") == b"ok\nok\n"
+    for key, previous, current in zip(range(4, 8), ["tz", "ta", "ub", "w"], ["w", "tz", "ta", "ub"]):
+        lookup = f"select name from sqlite_schema where rowid={key}"
+        assert sql(negative, lookup).strip().decode() == previous
+        assert sql(folder / "four-negative-stock", lookup).strip().decode() == current
 
     # Copy the two updated leaves without changing t or either index count.
     stock = folder / "four-ordered-stock"
@@ -141,15 +177,17 @@ def check_two_indexes(folder):
         "z": ("rowid,typeof(s),hex(s),typeof(a),hex(a),typeof(b),hex(b)", ()),
         "w": ("rowid,typeof(x),x", ()),
     }
-    for name in ("four-negative", "four-ordered"):
+    for name in ("four-negative", "four-ordered", "swap", "cross", "tables"):
+        original = name in ("four-negative", "four-ordered")
         src = folder / name
         old = sql(src, roots).splitlines()
-        for suffix in ("", "-native", "-stock"):
+        for suffix in (("", "-native", "-stock") if original else ("", "-stock")):
             db = folder / (name + suffix)
             assert sql(db, "pragma quick_check; pragma integrity_check") == b"ok\nok\n"
             assert sql(db, "pragma page_size; pragma freelist_count") == b"512\n0\n"
             assert int(sql(db, "pragma auto_vacuum")) == (2 if suffix else 0)
-            assert sql(db, names) == (interleaved if src == source and suffix != "-stock" else ordered)
+            if original:
+                assert sql(db, names) == (interleaved if src == source and suffix != "-stock" else ordered)
             if suffix:
                 a, b = src.read_bytes(), db.read_bytes()
                 assert a[20] == b[20] == 0 and b[92:96] == b[24:28]
@@ -163,7 +201,7 @@ def check_two_indexes(folder):
                 expected = sql(source, query.format("not indexed"))
                 for scan in ["not indexed", *(f"indexed by {i}" for i in indexes)]:
                     assert sql(db, query.format(scan)) == expected, (db.name, t, scan)
-    print("both native replays and tables-first stock replay passed, reordered stock refused")
+    print("exact replay refused reordered stock, catalog-order replay passed both stock fixtures")
 
 
 def check_four_tables(folder):

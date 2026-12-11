@@ -1,9 +1,9 @@
 module
 
 import Lean.Data.Json
-import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Defs
+import Silmaril.Formats.Sqlite.Vacuum.CatalogOrder.Defs
 meta import Lean.Data.Json
-meta import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Defs
+meta import Silmaril.Formats.Sqlite.Vacuum.CatalogOrder.Defs
 
 open Silmaril.Formats Silmaril.Formats.Sqlite
 open Vacuum.ResolvedPlan
@@ -182,6 +182,65 @@ private def twoIndexes (shell : String) (dir : System.FilePath) : IO Unit := do
           replayMode before bytes fresh .incremental
         | throw (IO.userError "expected ordered full-check issues on both indexes")
 
+open Vacuum in
+private def catalogOrder (shell : String) (dir : System.FilePath) : IO Unit := do
+  let limits : BTree.Wire.Tree.Limits := ⟨32, 4, 4096, 8⟩
+  let src := dir / "four-negative"
+  let old ← metadata shell src
+  let original ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile src⟩ old limits).mapError reprStr)
+  for name in ["four-negative", "four-ordered", "swap", "cross", "tables"] do
+    let path := dir / name
+    let before ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile path⟩ (← metadata shell path) limits).mapError reprStr)
+    let dst := dir / (name ++ "-stock")
+    let bytes : Bytes := ⟨← IO.FS.readBinFile dst⟩
+    let fresh ← metadata shell dst
+    let c ← IO.ofExcept ((CatalogOrder.replay before bytes fresh none).mapError reprStr)
+    let fromKeys := if name == "four-ordered" then CatalogOrder.dense else [1,2,3,7,4,5,6]
+    unless c.keyMap == fromKeys.zip CatalogOrder.dense &&
+        c.pairs.all (fun (a, b) => a.root != b.root) do throw (IO.userError "wrong mapping")
+    if name == "four-negative" then
+      let atKey := fun xs k => (CatalogOrder.lookup xs k).map (·.identity.name)
+      let left := CatalogOrder.slots before
+      let right := CatalogOrder.slots c.after
+      unless CatalogOrder.dense.filter (fun k => atKey left k != atKey right k) == [4,5,6,7] &&
+          atKey left 4 == some "tz" && atKey right 4 == some "w" && atKey right (-1) == none do
+        throw (IO.userError "unexpected signed catalog lookup")
+      let .error .into := CatalogOrder.replay before bytes fresh (some "dst")
+        | throw (IO.userError "accepted INTO")
+      let .error (.verification (.binding (.observation _))) := CatalogOrder.replay before bytes old none
+        | throw (IO.userError "accepted stale metadata")
+      let off := dir / "four-ordered"
+      let .error .profile := CatalogOrder.replay before ⟨← IO.FS.readBinFile off⟩ (← metadata shell off) none
+        | throw (IO.userError "accepted NONE output")
+      let gap := dir / "gap"
+      let g ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile gap⟩ (← metadata shell gap) limits).mapError reprStr)
+      let .error .profile := CatalogOrder.replay g bytes fresh none
+        | throw (IO.userError "accepted catalog gap")
+    else
+      if name != "four-ordered" then
+        -- All records and headers fit. Only the permutation is wrong for original.
+        unless decide (CatalogOrder.Headers original.db c.after.db ∧
+            ((CatalogOrder.slots original).map CatalogOrder.Slot.identity).Perm
+              ((CatalogOrder.slots c.after).map CatalogOrder.Slot.identity)) do
+          throw (IO.userError "wrong-permutation control changed contents or headers")
+      -- The tables-first control instead has the wrong counters for original.
+      let .error .transition := CatalogOrder.replay original bytes fresh none
+        | throw (IO.userError s!"accepted {name} for original")
+      let .error (.vacuum .transition) := replayMode original bytes fresh .incremental
+        | throw (IO.userError "unexpected exact replay")
+  for name in ["payload-stock", "suffix-stock", "four-negative-native"] do
+    let path := dir / name
+    let bytes : Bytes := ⟨← IO.FS.readBinFile path⟩
+    let fresh ← metadata shell path
+    let after ← IO.ofExcept ((verify bytes fresh limits).mapError reprStr)
+    unless decide (CatalogOrder.Headers original.db after.db) do throw (IO.userError "wrong headers")
+    let .error .transition := CatalogOrder.replay original bytes fresh none
+      | throw (IO.userError s!"accepted {name}")
+  let bad := dir / "four-two-damaged"
+  let .error (.verification (.vacuum (.issues _))) :=
+      CatalogOrder.replay original ⟨← IO.FS.readBinFile bad⟩ (← metadata shell bad) none
+    | throw (IO.userError "lost full-check refusal")
+
 public def main (args : List String) : IO Unit := do
   let [shell, folder] := args | throw (IO.userError "expected pinned shell and scratch directory")
   let dir := System.FilePath.mk folder
@@ -237,3 +296,4 @@ public def main (args : List String) : IO Unit := do
   pragmaPreimages shell dir
   fourTables shell dir
   twoIndexes shell dir
+  catalogOrder shell dir
