@@ -391,6 +391,8 @@ build_shell "$shell-ext" -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENA
 python3 tests/formats/sqlite-vacuum/extensions.py "$shell-ext" "$lean_exe" "$scratch"
 # Write a checked candidate only to a new scratch file. Compare with
 # plain VACUUM on another copy of the same stock SQLite fixture.
+"${LAKE:-lake}" --wfail build +Silmaril.Formats.Sqlite.Vdbe.Snapshot.Thms
+"${LAKE:-lake}" env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Snapshot.lean
 "${LAKE:-lake}" env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Plan.lean "$scratch/candidate"
 cp Silmaril/Formats/Sqlite/Integrity/Integrated/data/integrated.db "$scratch/inplace-ref"
 "$shell" -bail "$scratch/inplace-ref" "vacuum"

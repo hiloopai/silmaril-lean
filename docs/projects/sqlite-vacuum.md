@@ -193,3 +193,37 @@ Five additional comparisons resize indexed images in both directions,
 including 65536-byte pages and a 512-byte request raised to 1024
 to accommodate the reserve. These tests compare the final state and omit the
 connection's intermediate transactions when setting pragmas.
+
+## Top-level snapshot VM
+
+[Snapshot.run](../../Silmaril/Formats/Sqlite/Vdbe/Snapshot/Defs.lean)
+takes standalone, closed main-database bytes and starts from fresh VM state.
+The caller must exclude live transactions, concurrent writers and pending
+journal/WAL recovery. Only named instructions in the canonical layouts run.
+Init jumps to the final Goto, which jumps to slot 1. Optional String8 writes
+register 1. Vacuum requires P1 = 0 and P2 = 0 for plain or 1 for INTO.
+Other Vacuum operands must be empty/zero. The ordinary decoder and executor
+handle all surrounding instructions, including Halt 0. Ordinary read-only
+execution has no Vacuum instruction.
+
+Both forms require the full integrated check and only tables with an in-range
+rowid alias. The caller's trusted interpretation of the exact catalog SQL must
+faithfully describe the supported schema and refuse unmodeled features.
+Only a genuine [INTEGER PRIMARY KEY alias](https://sqlite.org/lang_createtable.html#rowids_and_the_integer_primary_key)
+qualifies. INT PRIMARY KEY, inline INTEGER PRIMARY KEY DESC, composite keys
+and WITHOUT ROWID do not qualify. There is no SQL parser or proof of this
+interpretation. The restriction avoids modeling implicit rowid renumbering.
+
+Success carries the halted state, decoded source admission and either an
+InPlace.prepare candidate or a default compactInto result tagged with the
+nonempty, NUL-free text read from the register. The filename is opaque.
+[Effect.checked and Effect.preserved](../../Silmaril/Formats/Sqlite/Vdbe/Snapshot/Thms.lean)
+give full checks on both byte strings and equal decoded observations
+(catalog identities and SQL, tree contents and selected header metadata).
+No path resolution, destination admission, publication, durability, nested
+bytecode replay or native SQLite equivalence is claimed.
+
+```sh
+lake --wfail build +Silmaril.Formats.Sqlite.Vdbe.Snapshot.Thms +Silmaril.Formats.Sqlite.Vdbe.Thms
+lake env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Snapshot.lean
+```
