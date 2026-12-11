@@ -44,7 +44,7 @@ def Prepared.classPart (p : Prepared t) :
 precede general jobs. Patterns and collections share constructor views. -/
 def Prepared.sourceRules (p : Prepared t) : Rules :=
   let tokens := (Directives.Linker.BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl
-  let sites := (Directives.Linker.OrderingTokens.rules t).union (Directives.Linker.rules t) rfl
+  let sites := (Directives.Linker.OrderingTokens.rules t).union (Directives.Linker.Field.rules p.groups t) rfl
   let directives := sites.union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
   (p.coreRules.union p.termRules rfl).union declarations rfl
@@ -232,7 +232,7 @@ def Prepared.declarationHooks (p : Prepared t) {r} (i : Component p.sourceRules 
     (relations : Adapter (Indreln.Source.Adapter.policy t) p.types)
     (agreement : SiteVerifier r p.types) : Hooks (some r) p.types :=
   let tokens := (BooleanTokens.adapter t p.types).combine (Directives.Linker.Examples.quotations t p.types) rfl
-  let h₁ : (OrderingTokens.rules t).target = (Directives.Linker.rules t).target := rfl
+  let h₁ : (OrderingTokens.rules t).target = (Field.rules p.groups t).target := rfl
   let h₂ : ((OrderingTokens.rules t).union _ h₁).target =
     ((BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl).target := rfl
   let h₃ : (Indreln.Source.Adapter.policy t).target = (((OrderingTokens.rules t).union _ h₁).union _ h₂).target := rfl
@@ -241,9 +241,16 @@ def Prepared.declarationHooks (p : Prepared t) {r} (i : Component p.sourceRules 
   let dirs := (Component.right h₃).trans dec
   let sites := (Component.left h₂).trans dirs
   let order := OrderingTokens.adapter t p.types r ((Component.left h₁).trans sites)
-  let generic := hooksAt ((Component.right h₁).trans sites) agreement
+  let combined := (Component.right h₁).trans sites
+  let generic := hooksAt ((Field.functions p.groups t).trans combined) agreement
+  let expressions := (Component.left (a := p.coreRules.union p.termRules rfl)
+    (b := (Indreln.Source.Adapter.policy t).union _ h₃) rfl).trans i
+  let views := (Component.left (a := p.viewRules) (b := Pattern.Linker.rulesWith p.patterns t p.types) rfl).trans
+    (p.casePart (p.syntaxPart expressions))
+  let data := (Component.left (a := p.groups.rules t) (b := Numeric.Adapter.rules t p.types) rfl).trans views
+  let fields := Field.hooks combined data
   (relations r ((Component.left h₃).trans dec)).orElse
-    ((order.orElse generic).orElse (tokens r ((Component.right h₂).trans dirs)))
+    ((order.orElse (fields.orElse generic)).orElse (tokens r ((Component.right h₂).trans dirs)))
 
 /-- An ordinary application result also commits at the grouped entry
 point. Otherwise a later inline handler can recursively check the

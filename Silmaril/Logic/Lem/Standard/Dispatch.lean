@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Carriers
 public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
+public import Silmaril.Logic.Lem.Directives.Linker.Field.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
@@ -244,12 +245,13 @@ def Prepared.Printer (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl)
     a.wordRules.declaration w s d p w ∨ Library.Basic.Declaration t w s d.val p w ∨
     (Library.Structural.rules t).declaration w s d p w ∨ Library.Numbers.Sites.Records a.numbers w s d.val p ∨
     Library.Collections.Declaration a.collections t w s d p w ∨
-    Library.Collections.Unavailable.Extrema t w s d.val p
+    Library.Collections.Unavailable.Extrema t w s d.val p ∨
+    ∃ cs, Directives.Linker.Field.Step a.groups t w s d.val p w cs
 
 /-- These sites retain the original text. Their backend meaning requires
 independent validation before using it in place of a compiled Core symbol. -/
 def foreignSite : Job → Bool
-  | .install _ ⟨_, .backendModules ..⟩ _ => true
+  | .install _ ⟨_, .backendModules ..⟩ _ | .install _ ⟨_, .directive (.termRep _ .field ..)⟩ _ => true
   | .install _ ⟨_, .directive (.termRep ..)⟩ p
   | .install _ ⟨_, .directive (.typeRep ..)⟩ p
   | .install _ ⟨_, .directive (.sorts ..)⟩ p => !p.metadata.isEmpty

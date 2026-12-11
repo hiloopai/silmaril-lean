@@ -46,11 +46,11 @@ TEST_JOBS = {
     "tests/ident_backend/basic_typedefs.lem": 23,
     "tests/ident_backend/identifiers.lem": 16,
 }
-POSITIVE_TESTS = TEST_JOBS.keys() | {
-    "tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem",
-    "tests/backends/exps.lem", "tests/backends/pats3.lem", "tests/backends/textests/out10.lem",
-    "tests/ident_backend/basic_exprs.lem",
-    "tests/ident_backend/do_notation.lem",
+OUT10 = "tests/backends/textests/out10.lem"
+REFUTATIONS = {
+    OUT10: "totalSelector",
+    "tests/backends/coq_backend_skips.lem": "fullArrow",
+    "tests/backends/coq_test.lem": "emptyMutual",
 }
 # Additional root-only interpretations, strict guard line and required
 # completed root job count. No point interpretation contributes to supplied-ok.
@@ -61,6 +61,7 @@ COMPLETIONS = {
     "tests/ident_backend/basic_exprs.lem": (ROWS, 28, 72),
     "tests/ident_backend/do_notation.lem": (["doPoint"], 50, 9),
 }
+POSITIVE_TESTS = TEST_JOBS.keys() | COMPLETIONS.keys() | REFUTATIONS.keys()
 CLIENTS = {BITWISE, *TEST_JOBS}
 
 
@@ -419,7 +420,7 @@ def check_test_selection(rows, omitted):
             or sum(r["ast"]["declarations"] for r in roots.values()) != 415):
         raise SystemExit("incomplete pinned test declarations")
     for t in TARGETS:
-        no_output = {"tests/backends/textests/out10.lem", "tests/ident_backend/basic_exprs.lem"}
+        no_output = {OUT10, "tests/ident_backend/basic_exprs.lem"}
         if t == "hol":
             no_output.add("tests/ident_backend/basic_type.lem")
         for path, row in roots.items():
@@ -442,8 +443,8 @@ def check_test(row, target, result):
         if result["file"] != path:
             raise SystemExit(f"import failure in {path} on {target}: {status(result)}")
         return
-    if path in ("tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem"):
-        raise SystemExit(f"unexpected link of a non-realizable free datatype in {path} on {target}")
+    if path in REFUTATIONS:
+        raise SystemExit(f"unexpected strict link of a refuted obligation in {path} on {target}")
     if not result["separated"]:
         raise SystemExit(f"runtime binding at a type-only key in {path} on {target}")
     stem = Path(path).stem
@@ -665,6 +666,48 @@ def check_success(row, t, mode, by_path):
         raise SystemExit(f"inconsistent root job count for {path} on {t}")
 
 
+def check_refutation(row, target, by_path, enabled):
+    """Count certified negative obligations separately from every form of success."""
+    path, data = row["path"], row[target]
+    expected = enabled and path in REFUTATIONS
+    if ("refutation" in data) != expected:
+        raise SystemExit(f"missing or unexpected refutation for {path} on {target}")
+    if not expected:
+        return None
+    result = data["refutation"]
+    if (result.get("phase") != "refuted" or result.get("kind") != REFUTATIONS[path]
+            or any(data[m]["phase"] == "ok" for m in ("standard", "mathematical", "supplied") if m in data)):
+        raise SystemExit(f"lost or counted an impossible request in {path} on {target}")
+    if path != OUT10:
+        line, types, ctors = ((3, ["C"], ["C1", "C2", "C3"]) if result["kind"] == "fullArrow"
+                              else (61, ["x", "y"], ["N", "O"]))
+        if result != dict(phase="refuted", kind=REFUTATIONS[path], line=line, types=types, constructors=ctors):
+            raise SystemExit(f"changed certified type group in {path} on {target}")
+        return "refuted-datatypes"
+
+    check_success(row, target, "refutation", by_path)
+    ref = data["upstream"]
+    rules = ["ax_app", "ctx_app_fun", "ctx_app_arg"]
+    witnesses = [name + "_witness" for name in rules]
+    tags = ["T_var", "T_lam", "T_app"]
+    exports = ["reduce", "reduce_check", *witnesses]
+    sites = [s for s in result["installations"] if s["file"] == path]
+    defs = [k[1:] for k in result["definitions"] if k[0] == "Out10"]
+    if (ref["emitted"] or "No translation for relation reduce, mode input -> output" not in ref["message"]
+            or "Blocking rule is ctx_app_arg" not in ref["message"]
+            or len(row["closure"]) != 18 or result["rootJobs"] != 5 or not result["separated"]
+            or result["key"] != ["Out10", "eval"] or not result["absent"] or result["rules"] != rules
+            or defs != [["is_val_of_term"]] or [s["line"] for s in sites] != [4, 6, 29, 38]
+            or any(s["scope"] != ["Out10"] or s["foreign"] or s["families"] for s in sites)
+            or [s["typeBindings"] for s in sites] != [["var"], ["term"], [], []]
+            or [s["types"] for s in sites] != [[], ["term"], [], ["reduce_witness"]]
+            or [s["constructors"] for s in sites] != [[], tags, [], witnesses]
+            or [s["values"] for s in sites] != [[], tags, ["tsubst_term"], exports]
+            or [s["metadata"] for s in sites] != [[], [], [], ["eval"]]):
+        raise SystemExit(f"incorrect Out10 partial development or eval request on {target}")
+    return "refuted-with-witnesses"
+
+
 def check_supplies(row, target, enabled):
     """Reserve the extra run for named dependencies with an explicit additional interpretation."""
     needed = []
@@ -744,6 +787,9 @@ def summarize(rows, baseline, *, supplements=False):
                 check_completion(row, t)
             if supplements:
                 check_configured(row, t)
+            refuted = check_refutation(row, t, by_path, supplements)
+            if refuted:
+                counts[refuted] += 1
             if "adapted" in data:
                 modes["adapted"] = None
                 counts["adapted-attempts"] += 1
@@ -781,7 +827,8 @@ def compiled_standard(work, *, test_adapters=False):
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
         modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
-                        "Pattern.Partial.Standard", "Sugar.Standard.Defs"])
+                        "Pattern.Partial.Standard", "Sugar.Standard.Defs",
+                        "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked"])
     for suffix in modules:
         root = "Silmaril.Logic.Lem." + suffix
         names.add(root)

@@ -321,6 +321,8 @@ def driver_environment(work, *, coverage=False, ppc=False):
             "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
             "+Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs",
             "+Silmaril.Logic.Lem.Standard.Opaque.BasicTypedefs",
+            "+Silmaril.Logic.Lem.Datatype.Source.Refutations.Defs",
+            "+Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked",
             "+Silmaril.Logic.Lem.Recursion.Clauses.Adapter",
             "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter",
             "+Silmaril.Logic.Lem.Pattern.Partial.Standard",

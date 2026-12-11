@@ -366,6 +366,26 @@ theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
       d.prepared.Printer w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub :=
   Proofs.printer d job
 
+open Elaboration Directives.Linker in
+/-- Invert a field spelling at its actual lexical scope. Publication
+adds no value alias, even when a value has the same spelling. -/
+theorem Linked.fieldAscii (d : Linked t ss) {s l ts path name pub}
+    (job : Job.install s ⟨l, .directive (.asciiRep ts .field path name)⟩ pub ∈ d.development.files.jobs) :
+    ∃ k, s.visible.fieldAt (components path) = some k ∧ Directives.simpleAscii name ∧ pub = annotateKey k :=
+  Proofs.fieldAscii d job
+
+open Elaboration Directives.Linker in
+/-- At an external field job, recover the exact allocated slot, selector
+scheme and operands. A Lem body still lowers under the original scope
+in the final linked world. This gives no equation with the projection. -/
+theorem Linked.fieldRepresentation (d : Linked t ss) {s l dst path xs rep pub}
+    (job : Job.install s ⟨l, .directive (.termRep dst .field path xs rep)⟩ pub ∈ d.development.files.jobs) :
+    ∃ q : Field.Subject d.prepared.groups t s path xs rep, pub = annotateKey q.key ∧
+      (Field.tokenOnly rep ∨ ∃ (e : Surface.Expr) (b : Body d.development.world.frag q.sig.scheme),
+        rep = .replacement e ∧ Lowers d.development.world s.visible q.sig.params [] Fin.elim0
+          (Field.template xs e).val q.sig.result b.erase) :=
+  Proofs.fieldRepresentation d job
+
 /-- Every defined term representation outside the reported foreign sites
 has a lowering of the original replacement and an equation at every assignment. -/
 theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}

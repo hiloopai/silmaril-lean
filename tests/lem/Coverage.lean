@@ -1,6 +1,10 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Datatype.Source.Refutations.Defs
+meta import Silmaril.Logic.Lem.Datatype.Source.Refutations.Defs
+import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
+meta import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
 import Silmaril.Logic.Lem.Standard.Opaque.BasicTypedefs
 meta import Silmaril.Logic.Lem.Standard.Opaque.BasicTypedefs
 import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
@@ -289,6 +293,49 @@ private theorem supplied_eq (policy : Option Completion) (t : Surface.Target) (r
   rw [Silmaril.Logic.Lem.Tests.Standard.mathematical_eq, Silmaril.Logic.Lem.Tests.Words.release_eq]
   rfl
 
+-- The relation and witnesses link, but the pure mode has no total
+-- implementation. Preserve the ordinary outcomes and count neither a
+-- strict success nor a pattern completion for this development.
+open Recursion.Examples in
+private def out10 (t : Surface.Target) (root : String) (fs : List Surface.File) : Json :=
+  match Standard.prepare t fs (profile := Tests.Standard.mathematical t) with
+  | .error e => failure "prepare" e
+  | .ok p =>
+    match Out10.linkRefuted p fs with
+    | .error e => failure "link" e
+    | .ok r =>
+      let b := r.development
+      let k := Out10.key "eval"
+      let missing := b.world.vacant k && ((publicNames b.exports).resolve default k).toOption.isNone
+      (outcome root (.ok b) false).mergeObj (.mkObj [
+        ("phase", .str "refuted"), ("kind", .str "totalSelector"), ("key", toJson k),
+        ("absent", toJson missing), ("rules", toJson (r.site.clauses.map (·.name.val)))])
+
+-- Inspect the original final declaration independently of an earlier
+-- failure. Its relevant fields use only bool and the group's own heads.
+open Datatype.Source.BackendTests in
+private def datatypeRefutation? (t : Surface.Target) (f : Surface.File) : Option Json := do
+  let owner ← moduleName f
+  let d ← f.decls.getLast?
+  guard (active t d.val)
+  let .types ds := d.val | none
+  let label ← match ds with
+    | [c] => (arrow? [owner] .initial c).map fun _ => "fullArrow"
+    | [x, y] => (mutual? [owner] .initial x y).map fun _ => "emptyMutual"
+    | _ => none
+  let ctors := ds.flatMap fun x => match x.body with
+    | .variant cs => Datatype.Source.names cs
+    | _ => []
+  return .mkObj [("phase", .str "refuted"), ("kind", .str label), ("line", toJson d.span.start.line),
+    ("types", toJson (ds.map (·.name.val))), ("constructors", toJson ctors)]
+
+private def refutation? (t : Surface.Target) (root : String) (fs : List Surface.File) : Option Json :=
+  match root with
+  | "tests/backends/textests/out10.lem" => some (out10 t root fs)
+  | "tests/backends/coq_backend_skips.lem" | "tests/backends/coq_test.lem" =>
+    fs.head?.bind (datatypeRefutation? t)
+  | _ => none
+
 private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surface.File) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let report := fun (name : String) (r : Check (Standard.Linked t ss)) (p : Standard.Profile t) =>
@@ -326,7 +373,11 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
   files := files.reverse
   if checkpoint then
     let data := checkpointLink target root files
-    return withTrials data (fun c => supplied c target root files)
+    let trials := withTrials data (fun c => supplied c target root files)
+    if retry then
+      if let some result := refutation? target root files then
+        return trials.mergeObj (.mkObj [("refutation", result)])
+    return trials
   let report := fun q rr =>
     let (stage, result) := staged target files q rr
     match result with
