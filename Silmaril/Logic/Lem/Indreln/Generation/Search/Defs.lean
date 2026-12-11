@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Generation.Defs
+public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Mathlib.Data.Fin.Tuple.Basic
 
 /-! # Mode-directed search
@@ -42,7 +43,7 @@ def gather {E : Type} : {k : Nat} → {α : Fin k → Type} →
   | _ + 1, _, f => do
     let a ← f 0
     let as ← gather fun j => f j.succ
-    return Fin.cons a as
+    return consArg a as
 
 def combinations : {k : Nat} → {α : Fin k → Type} → (∀ j, List (α j)) → List (∀ j, α j)
   | 0, _, _ => [fun j => j.elim0]
