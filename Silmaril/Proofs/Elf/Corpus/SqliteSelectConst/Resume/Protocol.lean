@@ -74,16 +74,26 @@ theorem complete (db : Database) (a : Option Int32) (b : Int32) :
     ∃ d t, Walk (Edge native) (entry a b) events d ∧
       Walk (Next db (program a b)) State.initial events t ∧
       machineInv a b .done d ∧ vdbeInv a b .done t := by
-  have path : Walk (Edge (plan a b)) .ready ((a.toList ++ [b]).map intRow ++ [.halt 0]) .done := by
-    cases a with
-    | none => exact .row (t := Phase.last) rfl (.halt rfl)
-    | some _ => exact .row (t := Phase.first) rfl (.row (t := Phase.last) rfl (.halt rfl))
+  let P := jointPhase (machineInv a b) (vdbeInv a b)
+  let K := jointWalk (Edge native) (Next db (program a b))
+    (fun d t => machineInv a b .done d ∧ vdbeInv a b .done t)
   have sim := simulation db a b
-  obtain ⟨d, nd, hd⟩ :=
-    lift_walk (inv := machineInv a b) (next := Edge native) sim.machine path (x := entry a b) rfl
-  obtain ⟨t, st, ht⟩ :=
-    lift_walk (inv := vdbeInv a b) (next := Next db (program a b)) sim.abstractStep path (x := State.initial) rfl
-  exact ⟨d, t, nd, st, hd, ht⟩
+  have suffix (l : Phase) (edge : Edge (plan a b) l (intRow b) .last) :
+      Semantics.Continuation.Triple K (P l [intRow b, .halt 0]) (P .done []) := by
+    have row : Semantics.Continuation.Triple K (P l [intRow b, .halt 0]) (P .last [.halt 0]) :=
+      joint_row sim.machine sim.abstractStep edge
+    exact row.seq (joint_halt sim.machine sim.abstractStep rfl)
+  let events := (a.toList ++ [b]).map intRow ++ [.halt 0]
+  have query : Semantics.Continuation.Triple K (P .ready events) (P .done []) := by
+    cases a with
+    | none => exact suffix .ready rfl
+    | some k =>
+      have first : Semantics.Continuation.Triple K (P .ready [intRow k, intRow b, .halt 0])
+          (P .first [intRow b, .halt 0]) := joint_row sim.machine sim.abstractStep rfl
+      exact first.seq (suffix .first rfl)
+  apply query (entry a b, State.initial, events) ⟨rfl, rfl, rfl⟩
+  rintro ⟨d, t, es⟩ ⟨hd, ht, rfl⟩
+  exact ⟨d, t, .nil d, .nil t, hd, ht⟩
 
 private theorem two_start (a b : Int32) :
     ∃ r, Edge native (twoInitial a b) (intRow a) r ∧ observeCall r = yielded true a ∧

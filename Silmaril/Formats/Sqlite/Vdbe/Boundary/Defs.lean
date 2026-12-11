@@ -54,4 +54,14 @@ structure Simulation (db : Database) (p : Program) (native : N → Option (Event
 def Related (saved : L → N → Prop) (vdbe : L → State → Prop) (n : N) (s : State) : Prop :=
   ∃ l, saved l n ∧ vdbe l s
 
+/-- Both saved states satisfy their phase invariants with exactly this suffix left. -/
+def jointPhase (left : L → N → Prop) (right : L → S → Prop)
+    (l : L) (es : List Event) (x : N × S × List Event) : Prop :=
+  left l x.1 ∧ right l x.2.1 ∧ x.2.2 = es
+
+/-- Both walks consume the same ordered suffix and meet a joint endpoint condition. -/
+def jointWalk (m : N → Event → N → Prop) (v : S → Event → S → Prop)
+    (post : N → S → Prop) (x : N × S × List Event) : Prop :=
+  ∃ d t, Walk m x.1 x.2.2 d ∧ Walk v x.2.1 x.2.2 t ∧ post d t
+
 end Silmaril.Formats.Sqlite.Vdbe.Boundary
