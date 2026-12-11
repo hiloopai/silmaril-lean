@@ -359,7 +359,7 @@ theorem trace_initial_safe {fallback : Fallback} (hfb : FallbackSafe F fallback)
 theorem fallbackSafe_none (F : Footprint) : FallbackSafe F Fallback.none :=
   fun _ _ _ _ _ h => h.elim
 
-private theorem step_ok {code : RawProgram} {c c' : Config} {events : List Event}
+theorem step_ok {code : RawProgram} {c c' : Config} {events : List Event}
     (h : step F cat code c = .ok (events, c')) : Step F cat Fallback.none code c events c' := by
   unfold step at h
   split at h

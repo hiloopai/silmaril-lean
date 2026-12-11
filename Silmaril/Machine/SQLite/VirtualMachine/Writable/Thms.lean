@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Machine.SQLite.VirtualMachine.Writable.Defs
+public import Silmaril.Semantics.Continuation.Thms
+import Silmaril.Proofs.Machine.SQLite.VirtualMachine.Writable.Transport
 import Silmaril.Proofs.Machine.SQLite.VirtualMachine.Writable.Footprint
 
 /-! Prefix safety, frame and guard-transparency theorems for the writable VDBE
@@ -154,5 +156,58 @@ theorem frame_trans {small large : TableId → Prop} {s₁ s₂ s₃ : Store}
 theorem frame_mono {small large : TableId → Prop} (hle : ∀ table, small table → large table)
     {before after : Store} (h : Frame small before after) : Frame large before after :=
   fun table hl => h table fun hs => hl (hle table hs)
+
+/-! ### Reusing a wired run on different input tables -/
+
+variable {F : Footprint} {c : Config}
+
+/-- Replacement commutes with every finite prefix, including faults. Existing cursors
+must satisfy the policy. There is no relational fallback in this interpreter. -/
+theorem run_reframe (s : Store) (cat : Catalog) (code : RawProgram) (fuel : Nat)
+    (inv : Inv F c) :
+    run F cat code fuel (c.reframe F s) = (run F cat code fuel c).reframe F s :=
+  Proofs.Machine.SQLite.VirtualMachine.Writable.run_reframe s cat code fuel inv
+
+/-- Exact outcome on any agreeing input. Outside the footprint both final stores
+take their values from that input. Inside, both match the reference outcome. -/
+theorem run_agree (cat : Catalog) (code : RawProgram) (fuel : Nat) {w s : Store}
+    (h : F.Agree w s) :
+    run F cat code fuel (Config.initial s) =
+      (run F cat code fuel (Config.initial w)).reframe F s :=
+  Proofs.Machine.SQLite.VirtualMachine.Writable.run_agree s cat code fuel h
+
+theorem run_transfer (cat : Catalog) (code : RawProgram) (fuel : Nat) {w s : Store}
+    (h : F.Agree w s) {Q : Outcome → Prop}
+    (stable : ∀ o, Q o → Q (o.reframe F s))
+    (hq : Q (run F cat code fuel (Config.initial w))) :
+    Q (run F cat code fuel (Config.initial s)) := by
+  rw [run_agree cat code fuel h]
+  exact stable _ hq
+
+open Silmaril.Semantics.Continuation
+
+/-- A prefix can feed a continuation closed backwards along this run.
+The postcondition describes the exact reframed endpoint, even on exhaustion or fault. -/
+theorem run_triple (s : Store) (cat : Catalog) (code : RawProgram) (fuel : Nat)
+    (inv : Inv F c) {K : Config → Prop}
+    (back : ∀ d, K (run F cat code fuel d).config → K d) :
+    Triple K (· = c.reframe F s) (· = (run F cat code fuel c).config.reframe F s) := by
+  rintro d rfl k
+  apply back
+  exact k _ (congrArg Outcome.config (run_reframe s cat code fuel inv))
+
+/-- Lift a reference statement contract for arbitrary event prefixes and stores.
+The postcondition feeds the next statement directly via Triple.seq. Status is
+discarded by runScript, so this rule alone does not certify success. -/
+theorem script_triple (cat : Catalog) (fuel : Nat) (G : List Event → Store → Prop)
+    (outside : Store) (code : RawProgram) (rest : List RawProgram)
+    {P Q : List Event → Store → Prop}
+    (contract : ∀ es w, P es w →
+      let o := run F cat code fuel (Config.initial w)
+      Q (es ++ o.events) o.config.committed) :
+    Triple (ScriptState.goal F cat fuel G)
+      (ScriptState.lift F outside (code :: rest) P)
+      (ScriptState.lift F outside rest Q) :=
+  Proofs.Machine.SQLite.VirtualMachine.Writable.script_triple cat fuel G outside code rest contract
 
 end Silmaril.Machine.SQLite.VirtualMachine.Writable

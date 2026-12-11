@@ -187,4 +187,88 @@ info: 'Silmaril.Machine.SQLite.VirtualMachine.Writable.run_eq_top' depends on ax
 #guard_msgs in
 #print axioms Silmaril.Machine.SQLite.VirtualMachine.Writable.run_eq_top
 
+private def changed := store.set secrets []
+
+example : changed secrets ≠ store secrets := by decide
+
+private theorem agrees : policy.Agree store changed := by
+  intro i hi
+  by_cases e : i = secrets
+  · subst i
+    exact False.elim ((by decide : policy.relevant secrets ≠ true) hi)
+  · simp [changed, Store.set, e]
+
+/-- Reuse the original insert calculation and preserve the new attached table. -/
+example :
+    let out := run policy cat (insertAudit 0) 10 (Config.initial changed)
+    out.config.committed audit = some [(1, [.integer 42])] ∧
+      out.config.committed secrets = some [] ∧ out.result = .halted := by
+  rw [run_agree cat _ _ agrees]
+  decide
+
+open Silmaril.Semantics.Continuation
+
+private def prefixRun (n : Nat) (c : Config) :=
+  (run policy cat (insertAudit 0) n c).config
+
+/-- Split after opening the cursor. The second prefix uses the live cursor invariant. -/
+private theorem insertSeq (K : Config → Prop) (back : ∀ n c, K (prefixRun n c) → K c) :
+    Triple K (· = (Config.initial store).reframe policy changed)
+      (· = (prefixRun 5 (prefixRun 2 (Config.initial store))).reframe policy changed) :=
+  (run_triple changed cat _ 2 (inv_initial policy store) (back 2)).seq
+    (run_triple changed cat _ 5 (run_safe policy cat _ 2 store).1 (back 5))
+
+/-- Reach a successful commit by continuing this same program for finite prefixes. -/
+private inductive ReachesCommit : Config → Prop where
+  | done {c} : c.halted = some 0 → c.committed audit = some [(1, [.integer 42])] →
+      c.committed secrets = some [] → ReachesCommit c
+  | more (n : Nat) (c : Config) : ReachesCommit (prefixRun n c) → ReachesCommit c
+
+example : ReachesCommit ((Config.initial store).reframe policy changed) := by
+  apply insertSeq ReachesCommit ReachesCommit.more _ rfl
+  rintro _ rfl
+  apply ReachesCommit.done <;> decide
+
+private def readAudit : RawProgram :=
+  #[op "Transaction" 0 1, op "OpenWrite" 0 3 0, op "Rewind" 0 5,
+    op "Column" 0 0 1, op "ResultRow" 1 1, op "Halt"]
+
+private def inserted := run policy cat (insertAudit 0) 10 (Config.initial store)
+private def insertEvents : List Event :=
+  [.touch (.db mainDb .write), .touch (.table audit .write), .write audit, .commit]
+private def readEvents : List Event :=
+  [.touch (.db mainDb .write), .touch (.table audit .write), .row [.integer 42], .commit]
+
+private theorem insert_reference : inserted.events = insertEvents := by decide
+
+private theorem read_reference :
+    (run policy cat readAudit 10 (Config.initial inserted.config.committed)).events =
+      readEvents := by decide
+
+private def observed (input : Store) (es : List Event) (s : Store) : Prop :=
+  es = insertEvents ++ readEvents ∧ s secrets = input secrets
+
+/-- Both commits and the readback hold for every agreeing input. Only the two
+reference runs above are evaluated. The attached table may even be absent. -/
+private theorem insert_read (input : Store) (h : policy.Agree store input) :
+    ScriptState.goal policy cat 10 (observed input) ⟨[insertAudit 0, readAudit], [], input⟩ := by
+  let P := fun (es : List Event) (w : Store) => es = [] ∧ w = store
+  let Q := fun es w => es = insertEvents ∧ w = inserted.config.committed
+  let R := fun es (_ : Store) => es = insertEvents ++ readEvents
+  have a := script_triple (F := policy) cat 10 (observed input) input (insertAudit 0)
+    [readAudit] (P := P) (Q := Q) (by
+      rintro es w ⟨rfl, rfl⟩
+      exact ⟨insert_reference, rfl⟩)
+  have b := script_triple (F := policy) cat 10 (observed input) input readAudit []
+    (P := Q) (Q := R) (by
+      rintro es w ⟨rfl, rfl⟩
+      exact congrArg (insertEvents ++ ·) read_reference)
+  apply (a.seq b) _ ⟨rfl, fun _ _ => rfl, store, ⟨rfl, rfl⟩, h⟩
+  rintro ⟨pending, es, final⟩ ⟨rfl, frame, w, events, _⟩
+  simp only [ScriptState.goal, runScript, List.append_nil]
+  exact ⟨events, frame secrets (by decide)⟩
+
+example : ScriptState.goal policy cat 10 (observed changed)
+    ⟨[insertAudit 0, readAudit], [], changed⟩ := insert_read changed agrees
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable.Checks
