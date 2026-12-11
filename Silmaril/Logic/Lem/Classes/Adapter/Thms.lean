@@ -111,6 +111,20 @@ theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSy
   Proofs.pairLetHint_iff Γ rhs body c xs
 
 open Elaboration in
+/-- A ground ascription in the inference view fixes the operand and
+result at its lowered type. It preserves exactly the operand's ordered
+dictionary inputs, even when they do not occur in the result type. -/
+theorem ascriptionInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (e : Surface.Expr) (ty : Surface.Ty)
+    (fuel : Nat) (b : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .typed e ty⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l b ∧ inputProposals l = some xs) ↔
+    ∃ a t, (lowerTypeIn ns [] (fuel+1) ty).toOption = some a ∧ b = a.val.subst Fin.elim0 ∧
+      matrixHint w ns ls fuel e = some (Inference.forget t) ∧ HasType claimSymbols Γ t b ∧
+      inputProposals t = some xs :=
+  Proofs.ascriptionInputs_iff Γ s e ty fuel b xs
+
+open Elaboration in
 /-- In the inference view an unrestricted binder adds exactly one
 monomorphic local. Its body must be Boolean, and its dictionary
 premises survive in their original order. -/

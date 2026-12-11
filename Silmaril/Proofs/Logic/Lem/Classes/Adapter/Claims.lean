@@ -304,6 +304,43 @@ theorem pairLetHint_iff (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
     · simp [inputProposals, pairLetInputs, r, clear, hu, hv]
 
 open Elaboration in
+theorem ascriptionInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (e : Surface.Expr) (ty : Surface.Ty)
+    (fuel : Nat) (b : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .typed e ty⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l b ∧ inputProposals l = some xs) ↔
+    ∃ a t, (lowerTypeIn ns [] (fuel+1) ty).toOption = some a ∧ b = a.val.subst Fin.elim0 ∧
+      matrixHint w ns ls fuel e = some (Inference.forget t) ∧ HasType claimSymbols Γ t b ∧
+      inputProposals t = some xs := by
+  constructor
+  · rintro ⟨l, hl, ht, hp⟩
+    rw [matrixHint] at hl
+    obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.mp hl
+    obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.mp h
+    have eq : Inference.forget l = .app (.global (s := ⟨0, .arr a.val a.val⟩) ([], none)) u :=
+      (Option.some.inj he).symm
+    cases l <;> simp only [Inference.forget, reduceCtorEq] at eq
+    rename_i f t
+    obtain ⟨hf, hx⟩ := Inference.Expr.app.inj eq
+    cases f <;> simp only [Inference.forget, reduceCtorEq] at hf
+    rename_i r
+    obtain ⟨sig, sym, σ⟩ := r
+    cases hf
+    have hz : σ = Fin.elim0 := funext fun i => Fin.elim0 i
+    cases hz
+    cases ht with
+    | app fn arg =>
+      obtain ⟨hd, hc⟩ := Ty.arr.inj (fn.unique (.global _))
+      exact ⟨a, t, ha, hc, hx.symm ▸ hu, (hd.trans hc.symm) ▸ arg, by simpa [inputProposals] using hp⟩
+  · rintro ⟨a, t, ha, rfl, hu, ht, hp⟩
+    let r : Ref claimSymbols n := ⟨⟨0, .arr a.val a.val⟩, ([], none), Fin.elim0⟩
+    refine ⟨.app (.global r) t, ?_, .app (.global r) ht, ?_⟩
+    · rw [matrixHint]
+      simp only [ha, hu]
+      rfl
+    · simp [inputProposals, r, hp]
+
+open Elaboration in
 theorem quantifierInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
     (Γ : Ctx n ls.length) (s : Surface.Span) (all : Bool) (x : Surface.Name)
     (bs : List (Surface.Binder Surface.Expr)) (body : Surface.Expr) (fuel : Nat) (xs : List (String × Ty n)) :
