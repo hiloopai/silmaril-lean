@@ -125,4 +125,56 @@ theorem resolve_pair_iff (p q : Surface.Pattern) (v : {t : Pat M (.prod a b) // 
     rw [hx, hy, hv]
     rfl
 
+private theorem record_ok (fs : List (Surface.Path × Surface.Pattern)) (seen : List (List String))
+    (v : Pat M a) (hv : v.Linear)
+    (ok : R.record a seen (fs.map fun f => (f.1, R.check l f.2)) = .ok v) :
+    ∃ ks, R.RecordFields l a fs ks v ∧ ks.Nodup ∧ ∀ k ∈ ks, k ∉ seen := by
+  induction fs generalizing seen v with
+  | nil => cases ok; exact ⟨[], .nil, by simp⟩
+  | cons entry fs ih =>
+    obtain ⟨id, src⟩ := entry
+    simp only [List.map_cons, Resolver.record] at ok
+    cases hf : R.member? id a <;> rw [hf] at ok
+    · cases ok
+    rename_i f
+    by_cases dup : f.key ∈ seen
+    · simp [dup, Resolver.fail, bind, Except.bind] at ok
+    simp only [dup, ↓reduceIte] at ok
+    cases hx : R.check l src f.type <;> rw [hx] at ok
+    · cases ok
+    cases hy : R.record a (f.key :: seen) (fs.map fun f => (f.1, R.check l f.2)) <;>
+      rw [hy] at ok <;> cases ok
+    rename_i x y
+    change ((y.scope (x.scope [])).map Prod.fst).Nodup at hv
+    rw [Pat.scope_eq, List.map_append, List.nodup_append] at hv
+    obtain ⟨ks, fields, unique, avoid⟩ := ih _ _ hv.1 hy
+    refine ⟨f.key :: ks, .cons hf ((resolve_iff R l src ⟨x, hv.2.1⟩).mpr hx) fields, ?_⟩
+    simp only [List.nodup_cons, List.mem_cons] at *
+    grind
+
+private theorem record_of_fields {fs ks} {v : Pat M a}
+    (fields : R.RecordFields l a fs ks v) (uniq : ks.Nodup)
+    (seen : List (List String)) (avoid : ∀ k ∈ ks, k ∉ seen) :
+    R.record a seen (fs.map fun f => (f.1, R.check l f.2)) = .ok v := by
+  induction fields generalizing seen with
+  | nil => rfl
+  | @cons id src fs ks rest f p hf hp _ ih =>
+    have no : f.key ∉ seen := avoid _ (by simp)
+    have tail := ih (List.nodup_cons.mp uniq).2 (f.key :: seen) (by
+      simp only [List.nodup_cons, List.mem_cons] at *
+      grind)
+    simp only [List.map_cons, Resolver.record, hf, no, ↓reduceIte, (resolve_iff R l src p).mp hp, tail]
+    rfl
+
+theorem resolve_record_iff (fs : List (Surface.Path × Surface.Pattern)) (v : {t : Pat M a // t.Linear}) :
+    R.resolve l ⟨s, .record fs⟩ a = .ok v ↔
+      ∃ ks, R.RecordFields l a fs ks v.val ∧ ks.Nodup := by
+  rw [resolve_iff, Resolver.check]
+  constructor
+  · intro h
+    obtain ⟨ks, fields, unique, _⟩ := record_ok R l fs [] v.val v.property h
+    exact ⟨ks, fields, unique⟩
+  · rintro ⟨ks, fields, unique⟩
+    exact record_of_fields R l fields unique [] (by simp)
+
 end Silmaril.Logic.Lem.Pattern.Proofs

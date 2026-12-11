@@ -184,6 +184,16 @@ def resolve (l : Locals n) (src : Surface.Pattern) (t : Ty n) :
   let p ← R.check l src t
   if h : p.Linear then return ⟨p, h⟩ else fail src.span "duplicate pattern binding"
 
+/-- Each written field contributes its canonical key and a typed
+projection, in source order. Children all see the original scope. -/
+inductive RecordFields (l : Locals n) (a : Ty n) :
+    List (Surface.Path × Surface.Pattern) → List (List String) → Pat M a → Prop where
+  | nil : RecordFields l a [] [] .wild
+  | cons {id src fs keys rest} {f : Member M a} {p : {v : Pat M f.type // v.Linear}} :
+      R.member? id a = some f → R.resolve l src f.type = .ok p →
+      RecordFields l a fs keys rest →
+      RecordFields l a ((id, src) :: fs) (f.key :: keys) (.both (.via f.field.view p.val) rest)
+
 abbrev Body (F : Fragment) (r : Ty n) :=
   (scope : Locals n) → Surface.Expr → Result (Term F scope.ctx r)
 
