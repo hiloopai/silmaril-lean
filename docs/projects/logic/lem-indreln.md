@@ -1095,6 +1095,18 @@ lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Coverage.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Coverage.Tests
 ```
 
+The optional [PPC replay](../../../tests/lem/indreln/Ack.lean)
+runs the same installation callback in the supplemented Isabelle System
+link. It checks the order, rule counts and operand counts for all seven
+groups. There are 84 operands in Storage, 88 in Thread and 129 in
+System. This executable replay checks the selected relation jobs in
+37 original imports. It makes no whole-development coverage claim
+for the other jobs in those imports.
+
+```sh
+python3 -B tests/lem/indreln/transitions.py Ack
+```
+
 ## Core declarations and internal HOL
 
 [`Compile.definitions`](../../../Silmaril/Logic/Lem/Indreln/Compile/Defs.lean)
