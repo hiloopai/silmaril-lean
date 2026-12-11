@@ -22,6 +22,11 @@ name = "LemTests"
 globs = ["tests.lem.Kernel"]
 
 [[lean_lib]]
+name = "Named"
+srcDir = "examples/named"
+globs = ["Other.+"]
+
+[[lean_lib]]
 name = "Rooted"
 srcDir = "examples/rooted"
 
@@ -58,6 +63,7 @@ FILES = {
     "tests/fixtures/pinned.json": "{}\n",
     "examples/rooted/Rooted/Main.lean": "module\n",
     "tools/tool/Tool.lean": "module\n",
+    "examples/named/Named/Part.lean": "module\n",
     "specs/wit/README.md": "notes\n",
     "specs/wit/io.wit": "package x;\n",
     "examples/blobs/README.md": "notes\n",
@@ -91,6 +97,9 @@ class ScopeExclusionGuard(unittest.TestCase):
         self.assertEqual(self.found("examples/rooted/**"),
                          {("examples/rooted/**", "examples/rooted/Rooted/Main.lean")})
         self.assertEqual(self.found("tools/**"), {("tools/**", "tools/tool/Tool.lean")})
+        # A library with globs keeps its default root, its own name.
+        self.assertEqual(self.found("examples/named/**"),
+                         {("examples/named/**", "examples/named/Named/Part.lean")})
 
     def test_an_included_file_under_an_exclusion_fails(self):
         self.assertEqual(self.found("tests/lem/*.lem", "tests/hol4/**"),

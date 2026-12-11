@@ -68,9 +68,9 @@ def lake_glob(pattern, module):
 
 def module_owner(lakefile, path):
     """The Lake target that can own this `.lean` file as a module, or None."""
-    targets = [(lib["name"], lib.get("srcDir", "."),
-                lib.get("roots", [] if "globs" in lib else [lib["name"]]), lib.get("globs", []))
-               for lib in lakefile.get("lean_lib", [])]
+    # Lake's defaults: `roots` is the library's name, with or without `globs`.
+    targets = [(lib["name"], lib.get("srcDir", "."), lib.get("roots", [lib["name"]]),
+                lib.get("globs", [])) for lib in lakefile.get("lean_lib", [])]
     targets += [(exe["name"], exe.get("srcDir", "."), [exe.get("root", exe["name"])], [])
                 for exe in lakefile.get("lean_exe", [])]
     for name, src, roots, globs in targets:
