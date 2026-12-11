@@ -67,9 +67,35 @@ uses small parsed files and altered transitions.
 | Word fixed-width specifications | 14 | 14 |
 
 Isabelle selects source bodies for `wordToHex` and `wordFromNatural`.
-Ordinary bodies, pending class specifications, the unavailable
-`ocaml_inject`, datatypes and backend printers require their own readers.
+Ordinary bodies, pending class specifications, type-only reservations,
+datatypes and backend printers require their own readers.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Installation.Tests`.
+
+### The OCaml-only injection
+
+The adjacent OCaml printer for
+[`Machine_word.ocaml_inject`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L30-L31)
+names `Lem.machine_word_inject`. The ordinary inactive reader accepts
+only bare foreign names. Add
+[`Library.Word.Installation.Unavailable.reader p inc`](../../../Silmaril/Logic/Lem/Library/Word/Installation/Unavailable.lean)
+using `Bundle.ofInstall` to cover this reservation on either prover.
+The callback requires the exact qualified OCaml token and checks for
+later competing declarations in the same block using the existing
+inactive policy. It leaves that policy unchanged.
+
+`Unavailable.typed` recovers the source derivation of
+`forall 'a. nat * natural -> mword 'a` and its unavailable publication
+from the word policy. The key must be vacant and the extension must be
+the identity. `preserves` gives unchanged assignments for every model.
+For a job in the build, `recorded` puts the signature in the final
+unavailable registry. With `Build.separated`, `absent` rules out both
+ordinary and indexed implementations even in earlier worlds.
+This adds one type-only specification on each target, separate from the
+55 and 53 executable specifications above. It gives no interpretation
+of the OCaml implementation.
+
+Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Installation.UnavailableTests`
+for parsed imports and rejection controls on both targets.
 
 ## PPC bitwise compatibility
 
