@@ -135,6 +135,21 @@ private theorem carried :
 private theorem exact_key (k) (h : triple.HasKey k) : k = seg :=
   h.unique (.inl rfl)
 
+-- An ambiguous alias at the end exercises lookup across every earlier
+-- assignment. Nested Fin.cases make this example exponential.
+private def wide : String :=
+  let names := (List.range 32).map fun i => "f" ++ toString i
+  let fields := String.intercalate "; " (names.map (· ++ " : bool"))
+  let values := String.intercalate "; " (names.map (· ++ " = true"))
+  "type tri = bool * bool * bool\ntype r = <| " ++ fields ++ "; last : tri |>\n" ++
+    "let x = <| " ++ values ++ "; last = (true,false,true) |>\n" ++
+    "let y = <| x with last = (false,true,false) |>\n" ++
+    "assert middle : match y.last with (_,b,_) -> b end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ((Standard.linkSources t [("wide.lem", wide)]).toOption.map
+    fun d => d.development.claims.map Claim.run) == some [true]
+
 end AliasKeys
 
 end Silmaril.Logic.Lem.Datatype.Adapter
