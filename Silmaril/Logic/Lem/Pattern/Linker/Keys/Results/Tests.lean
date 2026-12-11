@@ -389,6 +389,16 @@ public def producer := "
   val readN : nest -> bool let readN (_,(b,_)) = b
   val later : bool -> flat -> bool let later b x = if b then readF x else false"
 
+private def choose := "
+  let pick f X =
+    let go y =
+      match y with
+        One (_name,setgen) -> setgen X
+      | Two (_name,setgen) -> setgen X end in
+    go f"
+
+public def pick := "open import Start" ++ choose
+
 public def bridge := "open import Start
   module M = Start
   include M
@@ -396,9 +406,11 @@ public def bridge := "open import Start
   let nested x = readN x
   let second x = later true x
   let shadow x = if readF x then true else let x = (true,(true,true)) in readN x
-  let rebind x = let readN = M.readF in readN x"
+  let rebind x = let readN = M.readF in readN x" ++ choose
 
 public def probes : List (String × String) := [
+  ("pick (One (true,readF)) (false,true,false)", "pick (One (true,readF)) (false,(true,false))"),
+  ("pick (Two (false,readF)) (false,true,false)", "pick (Two (false,readF)) (false,(true,false))"),
   ("plain (false,true,false)", "plain (false,(true,false))"),
   ("nested (false,(true,false))", "nested (false,true,false)"),
   ("second (false,true,false)", "second (false,(true,false))"),
@@ -417,27 +429,14 @@ public def passes := [Surface.Target.hol, .isabelle].all fun t =>
 
 #guard passes
 
--- Here the external proposal supplies only the lowered monotype.
--- The checker derives and freezes the domain in the preceding world.
-public def pick := "open import Start
-  let pick f X =
-    let go y =
-      match y with
-        One (_name,setgen) -> setgen X
-      | Two (_name,setgen) -> setgen X end in
-    go f"
-
 private def fault : Core.Ty 0 := .named ⟨["Start"], "fault", 0, 0⟩ Fin.elim0 Fin.elim0
 private def sig : Core.Scheme := ⟨0, .arr fault (.arr triple .bool)⟩
 
+-- Standard supplies the lowered monotype. Inspect the independently derived export.
 private def proposed (t : Surface.Target) (lib src : String) : Check (Option (Core.Ty 0)) :=
-  (parseSources [("start.lem", lib), ("use.lem", src)]).bind fun fs =>
-  (Standard.prepare t fs).bind fun p =>
-    let hooks := {p.hooks with propose := fun w hr hd ns e =>
-      if e.span.start.file == "use.lem" then some sig else p.hooks.propose w hr hd ns e}
-    (linkFilesWith _ _ hooks fs).map fun d => do
-      let v ← d.world.inferred.lookup ["Use","pick"]
-      return (← v.at? sig).val
+  (Standard.linkSources t [("start.lem", lib), ("use.lem", src)]).map fun d => do
+    let v ← d.development.world.inferred.lookup ["Use","pick"]
+    return (← v.at? sig).val
 
 public def mixed := producer.replace "Two of (bool * (flat" "Two of (bool * (nest"
 
