@@ -19,6 +19,11 @@ variable {D : TypeModel} {t : Surface.Target} {r : Rules} {lib : Supply D}
     {inc : Component (rules lib t) r D} {cls : Component (Classes.Adapter.rules t) r D}
     {w v : World} {f : Extension w v} {s : Scope} {d : Surface.Decl} {p : Publication}
 
+theorem here_along (inc : Component (rules lib t) r D) (f : Extension w v) (hr : w.rules = some r) (hd : w.types = D) :
+    letI := D
+    (here inc (f.rules_eq.trans hr) (f.types_eq.trans hd)).hom = (here inc hr hd).hom.comp f.hom :=
+  Proofs.here_along inc f hr hd
+
 /-- Designated runtime only. The existing `Realized.map` and
 `Realized.shallow` transport and apply this equation. -/
 theorem Binding.realized (a : Binding inc cls f s d p) :
@@ -63,6 +68,13 @@ def ordered (plan : Standard.Prepared .hol) (arb : Ordered.Arbitrary)
 
 variable {inc cls} {reg : Registry} {fs : List Surface.File} {target : Surface.Target}
     (b : Build target reg w fs) {z : Site b.world}
+
+/-- Identify this input in the initial component, through the exact history. -/
+theorem Binding.input (a : Binding inc cls z.install.extension z.scope z.decl z.pub)
+    (hr : w.rules = some r) (hd : w.types = D) :
+    z.through.hom _ a.slot = b.files.extension.hom _ ((here inc hr hd).hom _ (.op a.op a.supplied)) := by
+  have h := (here_along inc z.through a.on a.types).symm.trans (here_along inc b.files.extension hr hd)
+  exact congrFun (congrFun h _) (.op a.op a.supplied)
 
 /-- The other jobs need no Whole certificates. The occurrence ties the
 incoming slot and its suffix to this very history. -/

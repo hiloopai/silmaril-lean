@@ -10,7 +10,7 @@ public import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
 namespace Silmaril.Logic.Lem.Library.Collections.Installation
 open Core Elaboration
 open Classes.Reconstruction.Declarations (Added Recorded prior)
-open Numbers.Installation (Defines defines?)
+open Numbers.Installation (defines?)
 
 variable {D : TypeModel} {t : Surface.Target} {r : Rules} {lib : Supply D}
     (inc : Component (rules lib t) r D) (cls : Component (Classes.Adapter.rules t) r D)

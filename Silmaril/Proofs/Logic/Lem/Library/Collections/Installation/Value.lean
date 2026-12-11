@@ -11,6 +11,15 @@ variable {D : TypeModel} {t : Surface.Target} {r : Rules} {lib : Supply D}
     {inc : Component (rules lib t) r D} {cls : Component (Classes.Adapter.rules t) r D}
     {w v : World} {f : Extension w v} {s : Scope} {d : Surface.Decl} {pub : Publication}
 
+public theorem here_along (inc : Component (rules lib t) r D) (f : Extension w v) (hr : w.rules = some r) (hd : w.types = D) :
+    letI := D
+    (here inc (f.rules_eq.trans hr) (f.types_eq.trans hd)).hom = (here inc hr hd).hom.comp f.hom := by
+  induction f with
+  | id | add | install | replace | note => cases hd; rfl
+  | comp a b ia ib =>
+    rw [ib (a.rules_eq.trans hr) (a.types_eq.trans hd), ia hr hd]
+    rfl
+
 private theorem value {T : TypeModel} (M : @Model T (fragment lib)) (o : Op) (h : (lib o).isSome) :
     letI := T
     (body lib o h).value M = M _ (.op o h) := by
