@@ -239,7 +239,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · exact machine word
   · have orig := coll
     cases coll with
-    | imports | mapType => trivial
+    | imports | mapType | family => trivial
     | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inl orig))))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
