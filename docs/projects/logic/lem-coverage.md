@@ -85,6 +85,10 @@ quantification accepts the fixed length `2` and still declines `''n`.
   `Flip.equation_iff` uses both exports. The preceding `apply` equation
   and rank of `true` below `false` give uniqueness. With `apply flip b`
   there are two distinct solutions. Standard declines both files.
+  [Mutual higher-order groups](lem-recursion.md#mutual-higher-order-recursion-at-shared-type-parameters)
+  admit one ordinary RHS per name with a supplied proof at every common
+  type assignment. `Pick.cyclic_iff` and `Pick.domain` separate
+  extensional uniqueness at a singleton carrier from termination.
 * **Model obstruction.** For the §9.2 tree with a field
   `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
   rules out an injective constructor for a nonempty label type and

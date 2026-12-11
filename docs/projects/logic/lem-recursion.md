@@ -111,6 +111,57 @@ The proofs establish a total Lean evaluator and extensional equations.
 They do not prove termination of an arbitrary strict evaluation of the
 original body, discharge external prover obligations or infer ranks.
 
+### Mutual higher-order recursion at shared type parameters
+
+[`HigherOrder.Mutual`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Source.lean)
+binds **all** recursive functions locally, in declaration order.
+Each has its own domain and codomain in the existing `Signature n k`.
+One ordinary RHS per name is checked against the preceding imports.
+Recursive uses keep the same type assignment, even when a member is
+passed to an earlier polymorphic function.
+
+```lem
+let apply f x = f x
+val first : forall 'a. bool -> 'a -> 'a -> 'a
+val second : forall 'a. bool -> 'a -> 'a -> 'a
+let rec first b = if b then (fun x _y -> x) else apply second b
+and second b = if b then (fun _x y -> y) else apply first true
+```
+
+[`Pick.of_equations`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Pick/Thms.lean)
+uses the checked `apply` equation to recover a saturated group on
+every candidate table. Rank `first false` at 2, `second false` at 1
+and both true inputs at 0. Only `second true` chooses the second
+argument. [`Pick.equation_iff` and `Pick.reconstructed`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Pick/File.lean)
+give uniqueness of the exported table at each assignment and match
+all three written operands to the typed development.
+
+Changing the last word to `b` creates a cycle. `Pick.domain` proves
+that the saturated group's least graph contains results exactly at
+`true`. Both projections solve the cyclic part of the total equations.
+`Pick.cyclic_iff` proves that extensional descent holds precisely on
+singleton parameter carriers. The Boolean instance therefore rules
+out installation of the polymorphic group. Pinned Lem emits deferred
+definitions for both files.
+
+The [comparison theorems](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Thms.lean)
+use agreement on arbitrary total tables. `saturated` derives it from
+`Demand` for plain clauses with standard data operations.
+`completes` preserves the least graph, `solution_eq` requires totality,
+and `solutions_group` identifies the equation contracts given agreement
+at every assignment. `Origin.targets_source_iff` requires standard data
+and list operations. The [opt-in installation](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Install.lean)
+requires descent at every assignment for both runtime and generic
+imports. The [whole-source contract](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Written.lean)
+retains each focused subtree by position. There is no polymorphic
+recursion across assignments, automatic search or new pattern rule.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Pick.Tests
+lake build --wfail "+$T"
+lake env leanchecker --fresh "$T"
+```
+
 ### Original bodies of simultaneous groups
 
 Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)
