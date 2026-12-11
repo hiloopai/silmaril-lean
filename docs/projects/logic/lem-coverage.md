@@ -404,7 +404,10 @@ give the same result.
   [Consecutive witnessed declarations](lem-indreln.md#witnesses-from-earlier-declarations)
   preserve ordered children across groups. The checker range equals
   sequential least membership under the checked backward dependency
-  condition. The focused `JdomE` comparison covers both child positions.
+  condition. The [OCaml Light comparison](lem-indreln.md#ocaml-light-domains-indices-and-stores)
+  covers both child positions, lookup, index, kind and store clauses. The
+  full inventory compares direct child fields only. The pinned OCaml
+  compiler rejects repeated shift bindings and an unbound mapped predicate.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which

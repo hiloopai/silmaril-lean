@@ -17,6 +17,8 @@ theorem excludes {names z} (ref : Refers z e) (ok : Ordinary names e) : z ∉ na
   | ident eq => cases ok with | ident h => exact eq ▸ h
   | field _ ih => cases ok with | field h => exact ih h
   | set hm _ ih => cases ok with | set hs => exact ih (hs _ hm)
+  | lambda _ ih => cases ok with | lambda h => exact ih h
+  | quant _ ih => cases ok with | quant h => exact ih h
   | fn _ ih => cases ok with | app h _ => exact ih h
   | arg _ ih => cases ok with | app _ h => exact ih h
   | binop _ ih => cases ok with | binop h => exact ih h
