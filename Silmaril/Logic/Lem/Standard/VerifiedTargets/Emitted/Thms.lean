@@ -45,7 +45,7 @@ theorem Checked.mappedValue {F : Fragment} {t : Surface.Target} {b : Build t reg
     {M : Model b.world.frag}
     (adm : Interpretation.mk T M ∈ (Development.linked b P C).contract.admitted) :
     (c.term.map f).value M Fin.elim0 = s.term.value M Fin.elim0 := by
-  have h := congrArg (fun t => t.value M Fin.elim0) c.source
+  have h := congrArg (fun t => t.value M Fin.elim0) c.compared
   unfold Subject.compareRead at h; split at h
   · exact (unfold_eval _ adm _ _ _ _).symm.trans (h.trans (unfold_eval _ adm _ _ _ _))
   · exact h.trans (unfold_eval _ adm _ _ _ _)

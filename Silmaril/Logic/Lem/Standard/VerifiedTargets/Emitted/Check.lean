@@ -34,7 +34,13 @@ structure Checked (s : Subject b A) (retain : Selection) (I : ImportsTable F)
   term : Term F Fin.elim0 A
   allowed : s.allows retain
   decoded : s.decode I xs = some term
-  source : s.compareRead retain expand (term.map forget) = unfoldTerm b.files.extension retain s.term
+  compared : s.compareRead retain expand (term.map forget) = unfoldTerm b.files.extension retain s.term
+
+/-- Direct comparison identifies the mapped readback itself. Keep this
+rewrite available without unfolding any part of the checker. -/
+theorem Checked.source {s : Subject b A} {retain I f xs} (c : Checked (F := F) s retain I f xs) :
+    c.term.map f = unfoldTerm b.files.extension retain s.term :=
+  c.compared
 
 /-- A certificate cannot substitute a different term after reading. -/
 theorem Checked.unique {s : Subject b A} {retain I f xs expand} (c : Checked (F := F) s retain I f xs expand)

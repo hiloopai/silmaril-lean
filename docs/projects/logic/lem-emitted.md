@@ -133,9 +133,10 @@ infix certificate. The Lean source theorem concerns the infix client.
    `retainSites d.foreignSites` and `b.files.extension.trackKeys`.
 5. Use the returned `Checked` certificate. `decoded` records successful
    reading, `unique` rules out a second result and `fields` reconstructs
-   the exact header, type and ordered body fields. `source` gives typed
+   the exact header, type and ordered body fields. `compared` gives typed
    structural equality after removing routes and applying the chosen
-   comparison. Supply model equations for the original readback.
+   comparison. In direct mode, `source` rewrites the mapped term
+   itself. Supply model equations for the original readback.
 
 ## Discharging dependencies in a batch
 

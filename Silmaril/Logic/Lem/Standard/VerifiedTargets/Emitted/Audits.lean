@@ -47,7 +47,7 @@ example : (instanceAt .bool).type = (instanceAt .nat).type ∧
 
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.unique, ``Checked.fields,
+  for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.source, ``Checked.unique, ``Checked.fields,
       ``Checked.hol4, ``Checked.compatible_iff, ``Checked.hol4_local_iff, ``Checked.ofImports,
       ``Checked.isabelle, ``Checked.isabelle_claim, ``linked, ``located, ``occurrence, ``addCert, ``firstCert, ``claimCert,
       ``swap_rejected, ``holAdd, ``holFirst, ``holClaim, ``Lists.compatible_iff, ``local_check,
