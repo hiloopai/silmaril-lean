@@ -312,13 +312,71 @@ specialize the key and value to different types and reject a missing
 argument. `Library.Collections.mapTy_eq` proves that the first slot
 remains the key.
 
+### Comparing option and sum orderings
+
 The [ordering client](../../../tests/lem/library/structural/ordering.lem)
-runs the original `maybeCompare` and `either_setElemCompare`.
-It exercises every tag pair and a sum whose left payload is itself
-an option of a function. One method compares functions only at false.
-It returns EQ for two functions that disagree at true. These checks
-exercise explicit comparators. The source restricts the
-`SetType.setElemCompare` method to OCaml and Coq.
+uses [boolCompare][bool-order], [maybeCompare][maybe-order] and
+[either_setElemCompare][either-order] directly. The source restricts the
+`SetType.setElemCompare` method to OCaml and Coq. The client checks
+every tag pair, a sum containing an option of a function, and comparisons
+between functions and Booleans in both directions.
+
+```sh
+python3 -B tests/lem/ordering.py --hol4 /path/to/HOL --isabelle --report ordering.json
+```
+
+Omit the two prover flags to run the pinned Lem compiler and Lean checks. The
+[driver](../../../tests/lem/ordering.py) also accepts a local Lem mirror
+as its first argument and fetches the same pinned commit. The native
+prerequisites are [below](#checks-in-the-two-native-kernels).
+
+| Check | What it establishes |
+| --- | --- |
+| [Lean kernel replay](../../../tests/lem/library/structural/Ordering.lean) | Both Standard selections link the original client with verbatim declaration slices. The three schemes have zero, two and four independent type parameters respectively. The 14 assertion names occur in the expected order. |
+| Executable profile with sliced imports | For each client, the cross-target checker accepts the three saved bodies and all 14 named obligations. All original assertions evaluate to true on each selection. Three altered assertions evaluate to false. |
+| Mathematical profile with whole imports | The replay requires agreement of the three saved bodies and all 14 client obligations in both original and altered batches. It never evaluates claims with this profile. |
+| HOL4 and Isabelle/HOL kernels | Each proves the 14 printed original propositions, 11 printed altered propositions and the negations of the other three. Each also proves the two homogeneous equality criteria below. |
+
+In the original, `compareAt` returns EQ for two functions that agree
+at false and disagree at true. Sampling at true falsifies `coarse`.
+Reversing the expected tag order falsifies `before`. Sampling the
+function at false in the Boolean-to-function comparison falsifies
+`hetero_right`. For a homogeneous option comparator, EQ recognizes
+equality exactly when the payload comparator does. For a homogeneous
+sum comparator this requires, and follows from, the same property of
+**both** payload comparators. The native proofs quantify over arbitrary
+payload methods. They make no assumption of a total order.
+
+[`Compound.savedPair?`](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Check.lean)
+compares the saved typed bodies at a canonical key. Success certifies
+both lookups and equal runtimes at the entire scheme. The comparison
+uses injectivity of typed term erasure after renaming matched symbols.
+It does not resolve aliases or replay final instance choices.
+`patternPair` supplies the literal tests from the linked pattern rules.
+The [kernel regression](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Tests.lean)
+checks missing tests, a missing key and a changed target body. It proves
+one claim and refutes another. [`Aligned.targets`](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Thms.lean)
+transfers validity between the [registered HOL4 and Isabelle/HOL development](../../../Silmaril/LogicGraph/Consequence/Lem/Development/Defs.lean)
+interpretations. Agreement alone allows both claims to be false.
+
+The Lean replay does not certify the calculated ordering values in the
+kernel. The native replay takes the assertion texts from Lem's auxiliary
+output. Isabelle uses the printed ordering datatype and three comparison
+functions in reduced import contexts. HOL4 builds the emitted library
+scripts after dropping the unused List import from Either. Both retain
+the printed client definitions and audit the resulting theorems. These
+independent checks leave correctness of the printers open.
+
+The whole imports are Basic_classes, Bool, Either, Function, List, Maybe,
+Num and Tuple. The driver checks their names against each backend's
+printed environment and uses the [mathematical profile](lem-cross-target.md)
+for the untouched files. The optional JSON report separates these
+comparisons, the executable source values and the printed assertions,
+including which propositions each native kernel negated.
+
+[bool-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L280-L285
+[maybe-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L65
+[either-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L65
 
 ### Partition
 
