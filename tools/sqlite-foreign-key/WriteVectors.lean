@@ -84,6 +84,16 @@ def actionTraces : List (List Json) := do
     .put (.insertChild 1 .null), .put (.deleteChild 90), .put op,
     .nested (.rollbackTo "point"), .nested (.release "point"), .put op, .commit]
 
+def autocommitTraces : List (List Json) :=
+  let seed : List (Command Op) := [
+    .put (.insertParent (.integer 7)), .put (.insertParent (.integer 8)),
+    .put (.insertChild 1 (.integer 7))]
+  let spare := Command.put (Op.deleteParent 8)
+  let referenced := Command.put (Op.deleteParent 7)
+  let cases := [[spare], [referenced], [.beginTx, spare, .commit],
+    [.beginTx, referenced, .commit, .put (.insertParent (.integer 7)), .commit]]
+  cases.map fun ops => trace { policy := { deferred := true } } (seed ++ ops)
+
 def repairTrace : List Json :=
   trace { policy := { deferred := true } } [
     .put (.insertChild 1 (.integer 7)), .beginTx,
@@ -217,6 +227,7 @@ def traces : List (List Json) := do
 end NamedParents
 
 #eval IO.println (Json.mkObj [
+  ("autocommit", toJson autocommitTraces),
   ("generated", toJson (actionTraces ++ [repairTrace])),
   ("composite", toJson (TwoKeys.actions ++
     [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent])),
