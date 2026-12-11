@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
 public import Silmaril.Logic.Lem.Elaboration.World.Basis
+public import Silmaril.Logic.Lem.Recursion.Iteration.Kernel
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Program
 import Silmaril.Logic.Lem.Core.Thms
 
@@ -318,6 +319,21 @@ def NatProgram.Equation {w : World} {F : Fragment} {k}
   letI := w.types
   names p.key = some ⟨_,p.sym⟩ ∧ ∀ δ, M _ p.sym δ = p.program.value w.runtime δ
 
+/-- Share the two terms of an installed bounded iteration with clients.
+The law fixes the implementation at *every* type and dictionary. -/
+structure BoundedProgram (w : World) (F : Fragment) where
+  key : Key
+  arity : Nat
+  dict : Ty arity
+  state : Ty arity
+  sym : F.Const ⟨arity, .arr dict (Recursion.Iteration.countdown state)⟩
+  kernel : Recursion.Iteration.Kernel w.frag dict state
+
+def BoundedProgram.Equation {w : World} {F : Fragment} (p : BoundedProgram w F)
+    (names : Key → Option (Entry F)) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  names p.key = some ⟨_,p.sym⟩ ∧ ∀ δ, M _ p.sym δ = p.kernel.bounded w.runtime δ
+
 /-- A batch of fresh primitives. Its implementation must equal the
 reference on *all* symbols and type assignments. The adapter rule must
 justify that reference against the source at the selected target. -/
@@ -337,6 +353,8 @@ structure Primitives (w : World) where
   /-- Retain a proved equation without changing lookup, reduction or runtime. -/
   fixedBody? : Option (Σ a, FixedBody w frag a) := none
   fixedLaw : ∀ x ∈ fixedBody?, x.2.Equation reference := by simp
+  bounded? : Option (BoundedProgram w frag) := none
+  boundedLaw : ∀ x ∈ bounded?, x.Equation names reference := by simp
   natProgram? : Option (Σ k, NatProgram w frag k) := none
   natLaw : ∀ x ∈ natProgram?, x.2.Equation names reference := by simp
 

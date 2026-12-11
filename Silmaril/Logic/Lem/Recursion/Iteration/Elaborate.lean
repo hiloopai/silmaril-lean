@@ -67,12 +67,22 @@ def elaborate (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visibl
     | some _ => reject span "expected a fresh recursive name"
   else reject span "expected an endomorphism of the state type"
 
+def Kernel.retain {n} {d a : Ty n} (key : Elaboration.Key) (p : Kernel w.frag d a) :
+    (k : Kind) → Option (Elaboration.BoundedProgram w (Spine.decl (.arr d (k.type a))))
+  | .bounded => some ⟨key, n, d, a, .fresh, p⟩
+  | .unbounded => none
+
 def Origin.primitives (o : Origin w s b) (p : Kernel w.frag o.slot.dict o.state) (q : o.kind.Supply) :
     Elaboration.Primitives w :=
   letI := w.types
   { frag := Spine.decl o.slot.type, symbolEq := Elaboration.Single.symbolEq _, names := o.names
     fresh := fun _ _ h => (o.named h).symm ▸ o.fresh
     unique := fun _ _ _ h k => (o.named h).trans (o.named k).symm
+    bounded? := Kernel.retain (s.key (Source.name b)) p o.kind
+    boundedLaw := by
+      rcases o with ⟨⟨ps, _ | _, a, slot, fresh, rows, arms⟩, checked⟩
+      · rintro _ ⟨rfl⟩; exact ⟨by simp [Plan.names]; rfl, fun _ => rfl⟩
+      · simp [Kernel.retain]
     reference := p.table w.runtime q, implementation := p.table w.runtime q, correct := rfl
     abstractModel := fun [_] => p.table w.model q }
 

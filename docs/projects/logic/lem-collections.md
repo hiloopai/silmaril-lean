@@ -652,6 +652,27 @@ proves the first three original assertions for each prover selection.
 development. The proof of nonemptiness requires no arithmetic law
 about the converted numeral. This client uses reduced imports.
 
+[Finite.Cases.decide?][case-checker] covers all eleven original
+assertions in both Set and Set_extra. `dispatch_eq` identifies the
+empty, singleton and other branches for **any** duplicate-free
+enumeration. `test_eq` and `pick_eq` apply it to a checked display
+after deduplication. On a singleton the selector is correct for
+every fallback. No list ordering or choice of comparator is needed.
+
+The reader matches each conditional, then follows only the selected
+arm. It checks the set-case symbol in the collection basis, the
+literal and offset tests in the pattern basis, the pair projections,
+and any imported size and equality operations used for the result.
+The collection basis now compares symbols by operation tag.
+`Collections.symbolEq_iff` proves that success is exactly equality
+at the given scheme. It does not inspect the supplied values.
+Missing evidence or exhaustion of the search bound leaves the
+assertion open. The [kernel examples][case-tests] check a parsed
+pattern and show how repeated elements affect singleton dispatch.
+
+[case-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Cases/Thms.lean
+[case-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Cases/Tests.lean
+
 ## HOL4 arbitrary ordered conversion
 
 [Set_extra][set-compare] uses `toOrderedListBy` in the selected
@@ -1132,8 +1153,9 @@ only member. The [kernel client][equation-tests] rejects a comparator
 that always returns true, an alias for the same element and a choice
 from the empty set.
 
-With Set_extra as root, [Enumeration][enum-claims] also proves the
-five [size assertions][size-orig] and six [conversion assertions][lists-orig].
+[Enumeration][enum-claims] also proves the five [size assertions][size-orig]
+when the root is Set or Set_extra, and the six [conversion assertions][lists-orig]
+in Set_extra.
 Pass its `sizeRule?`, `unorderedRule?` or `orderedRule?` to
 `Schemas.certify?`. The numeral reader checks both the selected
 conversion and the scalar payload against candidate natural values.
@@ -1158,6 +1180,75 @@ a repeated input twice. All five changes link but lose the certificate.
 [size-orig]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L183-L194
 [lists-orig]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L83-L119
 
+[Finite.decide?][finite-checker] returns the exact named obligation,
+a Boolean and a proof that the obligation holds if and only if the
+Boolean is true. `Signed.atOrigin` gives the same equivalence for
+the original typed sentence. `Signed.hol4` and `Signed.isabelle`
+give it for entailment in the internal institutions of the adapted
+development. This also applies to a link with an explicit HOL4
+arbitrary supply. A missing result leaves the claim open. This checks
+23 further Set assertions in both Set and Set_extra.
+
+| Checked predicates | Original Set keys |
+| --- | --- |
+| Membership and its negation | `in_2`, `in_3`, `nin_1` through `nin_4` |
+| Strict inclusion and binary set operations | `isProperSubsetOf_1` through `isProperSubsetOf_3`, `difference_1`, `intersection_1` |
+| Emptiness and singletons | `null_1`, `null_2`, `singleton_1` through `singleton_4` |
+| Restricted quantification and filtering | `any_0`, `any_1`, `all_0`, `all_1`, `filter_1`, `filter_2` |
+
+The rule uses lists of verified natural values as membership tests.
+It permits repetition. Set equality is two-way inclusion. The rule
+matches the stored singleton, negative membership, quantifier and
+filter bodies. It checks the actual scalar relation and bound inside a
+threshold predicate. `quantified_spec` and `filter_spec` describe
+the operations on arbitrary carriers. `quantified_toList` relates the
+stored `any` and `all` to list tests on the actual imported
+`toList` of a finite set. This finiteness hypothesis matters for
+HOL4's [EXISTS and EVERY over SET_TO_LIST][set-any-all].
+The checker handles a bounded selection of closed formulas and
+comparisons. It does not decide arbitrary predicates on infinite sets.
+
+[Finite.Laws.prove?][laws-checker] handles six polymorphic claims.
+`filter_emp` and `filter_insert` follow by extensionality for every
+predicate. `isSubsetOf_eq` and `isSubsetOf_def` relate inclusion to
+equality and pointwise membership. The two [size lemmas][size-laws]
+use exact size only on empty sets and singletons. None of the six
+requires a finite element type. Ground comparison and numeral terms
+are candidates. The checker lifts them back under the original
+binders and compares the complete polymorphic sentence.
+For set equality it checks the selected factory and its projections.
+The original [equality directives][equal-printers] can inline the
+structural test into `Set.setEqual`. `Choice.method?` accepts this
+form only after an expansion justified by the saved definitions.
+The [specialized Boolean dictionary][equal-bool] selects equivalence.
+`Laws.boolEquality?` follows the projections and verifies that
+method on every Boolean pair.
+
+[Finite.Choice.prove?][choice-checker] certifies the polymorphic
+`choose_sing` and `choose_in` laws. The first checks the inline
+equality and the full predicate quantifier. The second also checks
+`Set.null`, the actual Eq factory it uses, and `Set.setEqual`.
+The argument of `choose` is nonempty whenever its value matters.
+No ordering, finiteness or choice on an empty set is assumed.
+
+The [kernel examples][finite-tests] check singleton choice on both
+selections and refute strict inclusion of the empty set in itself.
+The latter refutation transfers to the internal HOL4 theory. The
+seven-file mutation replay refutes three altered statements and
+refuses to certify seven altered definitions or statements. For
+example, redirecting the selected `>` field to `natLess` makes
+`any_1` false. Changing the definition of `null` causes rejection
+of the `choose_in` template without declaring it false.
+
+[finite-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Thms.lean
+[laws-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Laws/Thms.lean
+[equal-printers]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L78
+[equal-bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L275-L278
+[size-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L196-L197
+[choice-checker]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Choice/Thms.lean
+[finite-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Tests.lean
+[set-any-all]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L86-L106
+
 All the named checkers compare the parameter count, every binder type and the
 complete body after beta contraction, including the global symbols
 and their type arguments. The [literal reader][schema-literals] only
@@ -1177,11 +1268,12 @@ Neither theorem asserts agreement with a printed external implementation.
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
-In the intact Set_extra closures the replay requires 27 of the 89
-Set claims on each selection, plus 13 of 18 HOL4 or 10 of 15
-Isabelle Set_extra claims. Other roots importing Set still check the
-22 claims in the table. The five remaining Set_extra keys are the
-two polymorphic choice laws and three unbounded iteration assertions.
+In the intact Set and Set_extra closures the replay requires 67 of
+89 Set claims on each selection. It requires 15 of 18 HOL4 or
+12 of 15 Isabelle Set_extra claims. Other roots importing Set still
+check the 22 Set claims in the first table. The 22 Set keys outside this replay cover
+splitting, big union, images, dependent and ordinary products, and
+bounded iteration. The remaining Set_extra keys are the three unbounded iteration assertions.
 The separate reduced proofs and native iteration refutations above
 have different hypotheses.
 The full-file checks run in the Lean interpreter. Success on the entire
@@ -1202,8 +1294,9 @@ right in reverse order. No equality test on numeral payloads or
 inference from the spelling of a claim is needed. The replay audits
 the transitive axioms of the linking, coverage and transfer proofs.
 
-The separate `patterns` slice links all eleven original assertions
-and tests malformed registrations, missing coverage, escaped binders,
+The separate `patterns` slice proves all eleven original assertions,
+refutes changes to a repeated member, a Boolean in a tuple and a
+numeric offset, and tests malformed registrations, missing coverage, escaped binders,
 incompatible right-hand sides and tuple arguments. The
 [corpus check](../../../tests/lem/checkpoint.py) also checks the
 reference parser and selected declaration indices.
@@ -1213,7 +1306,7 @@ python3 -B tests/lem/collection_sites.py
 python3 -B tests/lem/collection_roots.py --jobs 2
 LEAN_NUM_THREADS=4 python3 -B tests/lem/collection_roots.py --check kernel
 s=Silmaril.Logic.Lem.Library.Collections.Client.Schemas
-make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests"
+make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests +$s.Finite.Tests +$s.Finite.Cases.Tests +$s.Finite.Laws.Thms"
 ```
 
 Use `--check Set_extra` to run both selections without the arbitrary

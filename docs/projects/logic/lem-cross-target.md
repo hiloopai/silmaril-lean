@@ -954,6 +954,100 @@ original check directly.
 [set-default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269
 [set-instance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L137-L139
 
+### Inferred type and dictionary argument order
+
+A name from inference need not correspond to the same slot in two
+implementations. Lem [prepends fresh variables][fresh-vars], follows
+their substitutions in that order and [names the remaining variables][leftover].
+An unsigned definition receives [the enumerated parameter set][unsigned]
+and [constraints ordered by path and type][ptset]. The emitter
+[filters inlined classes][class-pats] before creating formal arguments
+and [specializes the same list at calls][class-args]. Reversing every
+inferred interface would give the wrong answer, for example on
+`Basic_classes.tripleLess`.
+
+At [`Map.map_setElemCompare`][mapcmp] the pin uses
+`('d,'c)` for the first map, `('b,'a)` for the second and
+`'e` for the result. The installed Lean interface numbers these
+roles from zero in order of occurrence. Pinned constraints are
+`SetType a,b,c,d` then `MapKeyType b,d`. The installed constraints
+use indices `0,1,2,3` then `0,2`. The two permutations from
+installed to external indices are therefore `[3,2,1,0,4]` and
+`[3,2,1,0,5,4]`. All six dictionary carriers on HOL4 and Isabelle
+are Boolean tails with no methods. Both printers omit the six
+parameters. OCaml retains them and reads comparisons `d,c` for
+the left map and `b,a` for the right.
+
+Use [`Order.export?`][order-export] with the final class context,
+public namespace, canonical key, external qualification and tuple key.
+It returns the original installed symbol and an `Export.body` typed
+at the external curried scheme. Already elaborated consumers keep
+their original calling convention. This check is separate from the
+strict comparison of two source selections. It never changes a
+declared `val`, instance precedence or an inline override.
+
+[`Order.infer?`][order-defs] uses rigid matching to propose a
+parameter renaming. `check` verifies both inverse laws, substitution
+through the entire type and a second bijection on class constraints.
+The test includes the class path, methods and parameter, even at
+empty dictionaries. `grouped?` also checks that the same renaming
+preserves the source tuple key. The automatic matcher can decline
+phantom parameters. An explicit candidate can use `check` and
+must still justify the tuple key for a grouped interface.
+
+[`Alignment.eval_wrapper`][order-thms] proves that for every model,
+type assignment and vector of dictionaries the external body returns
+the installed value at the permuted arguments. `eval_call` covers
+open typed applications at arbitrary substitutions. `arguments` is
+invertible even if the substitution identifies two parameter types.
+`denotes` characterizes the original global by successful selected
+evidence for precisely the external goals at the same instance table
+and local assignments. None of these results assumes that two
+dictionaries of the same type agree. The comparison concerns the
+calling convention of one symbol. The meaning of a foreign method
+on a different backend requires separate evidence.
+
+The [regression][order-run] reads the pin's three printed environments
+separately and parses each external profile **after** the original
+sources are linked. It checks every selected unsigned ordinary,
+recursive or inline value in its own import closure and in the union.
+Explicit specifications and class methods, including later inline
+replacements, already have declared interfaces. All 50 inferred keys
+agree on the two supplemented selections after alignment.
+
+| Change from installed to external order | Keys |
+| --- | --- |
+| None | 36 |
+| Type parameters only | `Either.either_setElemCompare`, `List.mapiAux`, `Maybe.maybeCompare` |
+| Type and dictionary arguments | `Map.map_setElemCompare`, `pairLess` and `pairLessEq`, and both greater comparisons on triples through sextuples |
+
+The driver checks 23 non-inline qualified prefixes per printer,
+the reversed tuple consumers and the Map instance. Three additional
+qualified Set aliases are inline. The [kernel fixture][order-test]
+also runs as emitted OCaml and distinguishes two dictionaries at the
+same carrier. The large inventory is an executable observation.
+`Transform` fails at `find_non_pure` on all three targets. Printed
+profiles do not certify the backend kernels or OCaml implementations
+of library primitives.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Order.Tests
+python3 -B tests/lem/inferred_order.py --output /tmp/order.json
+```
+
+[fresh-vars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1404-L1417
+[leftover]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1869-L1900
+[unsigned]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2483-L2501
+[ptset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L270-L281
+[class-pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/def_trans.ml#L463-L502
+[class-args]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L875-L920
+[mapcmp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L319-L324
+[order-export]: ../../../Silmaril/Logic/Lem/CrossTarget/Order/Export.lean
+[order-defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Order/Defs.lean
+[order-thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Order/Thms.lean
+[order-test]: ../../../Silmaril/Logic/Lem/CrossTarget/Order/Tests.lean
+[order-run]: ../../../tests/lem/inferred_order.py
+
 ### Preservation from the scheduled installation
 
 Use [`Scheduled.origin?`][scheduled] on a spine and canonical key.

@@ -937,28 +937,42 @@ The differential suite measures agreement on the inputs above.
 
 ## C1 status of numbered file derivations
 
-Use [Certificate.Defs][certificate] to check a proposed derivation against a
-`Surface.File`. Use [Certificate.Thms][cert-thms] for the proofs. The existing
-parser and linker do not require a witness.
+**Every successful ordinary parse has a numbered derivation of its
+exact located tree.** The theorem applies to arbitrary strings, mixed
+declarations and nested modules. There is no fragment, supplied trace
+or additional fuel hypothesis.
+
+Use [`parseCertified`][cert-thms] for a proof-carrying result.
+It calls `parseFileNamed` once. The proof is erased in compiled code.
+`parseCertified_erase` preserves the original tree on success and
+the original diagnostic on failure. To certify an existing result, apply
+`parseFileNamed_selected_iff` or `parseFileNamed_builds` directly.
 
 ```lean
 module
 import Silmaril.Logic.Lem.Surface.Parser.Certificate.Thms
-meta import Silmaril.Logic.Lem.Surface.Parser.Certificate.Defs
+meta import Silmaril.Logic.Lem.Surface.Parser.Certificate.Thms
 
 open Silmaril.Logic.Lem.Surface Parser.Certificate
 
-#guard ((decode [0,0,1,232,351,355,322,371,375,0,376]).bind
-  (parse "t.lem" "type t")).isSome
+#guard (parseCertified "mix.lem"
+  "module M = struct val f : forall 'a. 'a -> 'a let f x = x end").toOption.isSome
 
-example {w f} (h : check w f = true) : ∃ ts : Array Lexer.Token,
-    Lexer.ScanSyntax {file := f.filename} .adjacent f.source.toList (.ok ts.toList) ∧
-    Builds grammar ts ["file"] 0 [.decls f.decls] ts.size ∧
-    Generates grammar ts ["file"] 0 ts.size := by
-  obtain ⟨ts, lex, tree⟩ := check_exists_iff.mp ⟨w, h⟩
-  exact ⟨ts, lex, tree, tree.generates⟩
+example {name text f} (h : parseFileNamed name text = .ok f) :
+    ∃ ts : Array Lexer.Token, Lexer.ScanSyntax {file := name} .adjacent text.toList (.ok ts.toList) ∧
+      Builds grammar ts ["file"] 0 [.decls f.decls] ts.size ∧ Generates grammar ts ["file"] 0 ts.size :=
+  parseFileNamed_builds h
 ```
 
+For linked files, import [`Elaboration.Grammar.Thms`][cert-linked].
+`SourceDevelopment.numbered` and `SourceDevelopmentWith.numbered`
+recover the syntax evidence in **input order** from the stored parse
+equation. `parseSources_recorded_iff` also takes a checked grammar
+partition. The [linked example][cert-linked-test] obtains numbered
+syntax, shallow computation and internal HOL transfer for the same
+development, with the importing file supplied first.
+
+Clients with explicit traces can use [Certificate.Defs][certificate].
 The decoder takes postorder shifts (0) and numbered reductions (1–376).
 It builds a forest recording only shifts, production numbers and child
 boundaries. Neither the decoder nor the trace producer is a proof premise.
@@ -973,8 +987,21 @@ consumes EOF. The original tree is never printed back into tokens.
 | --- | --- | --- |
 | Text to tokens | `Lexer.tokenize_iff` gives a unique `ScanSyntax` outcome including gaps and locations. [Terminal classification][cert-tags] keeps escaped names, infix symbols and integer bases distinct. | Equivalence with ocamllex, validation of arbitrary byte input and upstream diagnostic locations. |
 | Numbered grammar to tree | `replay_exists_iff` characterizes every `Builds` forest. `Builds.generates` erases actions to leftmost context-free rewriting. `Generates.bounds` rules out consuming past the array. `check_decls_iff` excludes every unequal tree for fixed text, filename and successful witness. | The Lean actions describe the **Surface** tree. The raw OCaml AST also retains trivia, separators and additional locations. Agreement of all OCaml actions with this interpretation is open. |
-| Ordinary parser to numbered grammar | `name_builds`, `path_builds`, `length_builds`, `type_builds` translate the positive grammars at every level. `ty_certificate` needs only parser success. `module_fragment_iff` needs successful lexing and [the module filter][module-defs]. It covers unquantified specs, all type and length forms, aliases, source and backend imports and arbitrary nesting. | Automatic existence for all mixed-file parses, especially expressions, patterns, quantified schemes, type definitions, classes, relations and directives. |
-| Mixed files | `Item.moduleDef`, `file_builds` and `parse_of_items` assemble interval proofs. `parse_exists_iff` characterizes the common located tree of the two grammars on the **same** input array. `parse_unique` allows different witnesses. | The existence result for mixed files requires numbered derivations. It does not prove grammar unambiguity, equality with the LR automaton or that every derivable tree is selected. |
+| Ordinary parser to numbered grammar | `parse_certificate_iff` proves that a witness certifying the **selected** tree exists exactly when ordinary parsing succeeds with that tree. `parseFileNamed_builds` derives both `Builds` and its context-free erasure. | This proves existence in `Prop`. It does not emit a shift/reduce trace or predict the LR automaton's choice of witness. |
+| Mixed files | `parseFileNamed_selected_iff` characterizes selection independently by `ScanSyntax`, `ProgramItem` and `Builds` over the **same** token array and tree. `selected_iff` excludes every unequal candidate for any witness. | Removing the selection constraints would admit inputs rejected by the parser. Equivalence with ocamlyacc conflict resolution remains open. |
+
+The proof translates syntax on contiguous token intervals.
+`type_builds`, `scheme_builds` and `typeDef_builds` cover every type,
+quantification and type definition. For arbitrary arrays, `expr_builds`,
+`field_builds`, `pattern_builds` and `Item.ofProgram` require the
+absence of a unit literal token. `no_unit_token` discharges this
+condition for every `ScanSyntax` success. Unit uses two shifts. The
+expression proof embeds the precedence productions with justified operands
+and distinguishes a dotted identifier from an atomic expression followed by
+field selection. `program_builds` translates every declaration, including
+classes, instances, inductive relations and target directives. Module
+bodies use the same induction. `file_builds` accounts for separators
+and the final EOF shift.
 
 There is no additional replay fuel. The ordinary parser's input-derived
 bounds are accounted for by `parseFileNamed_source_iff`. The
@@ -1007,6 +1034,21 @@ original tokens. Finding the same action text does not verify what the
 OCaml code computes. File I/O, the hash check and the interpretation of
 the header by ocamlyacc remain external.
 
+`Mly.Records.parsed` derives the same guarantee from **ordinary parser
+success alone** given the partition. `Mly.Records.selected_iff`
+specializes both grammars to the source rows. Run the following without
+OCaml or any reduction trace. Omit the argument to fetch the pin online.
+
+```sh
+python3 -B tests/lem/mly.py /path/to/lem
+lake build --wfail +Silmaril.Logic.Lem.Elaboration.Grammar.Tests
+```
+
+The kernel checks complete originals [`types.lem`][cert-types] and
+[`do_notation.lem`][cert-do] directly against these rows. In each, a
+candidate changing `open import` to `import` with all source bytes,
+paths and spans unchanged fails the selection judgment.
+
 `file_rule` proves the 369-rule **upper bound** for any successfully
 reconstructed file. The two disabled literal actions always fail.
 A kernel check of the table shows that expanding a symbol outside the two
@@ -1033,11 +1075,17 @@ order, aliases, locations, literals and trailing input.
 
 These are syntax guarantees. For example, the name-section string of a
 type is preserved even when it uses an unsupported OCaml Str expression.
-An opaque type still requires an interpretation. [Elaboration
+An opaque type still requires an interpretation. The syntax proof permits
+recursive type positions beyond those justified by the datatype adapter
+and imposes no class-instance or exhaustiveness checks. [Elaboration
 coverage](lem-coverage.md) tracks these boundaries and the separate
 obligations for tuple grouping and target-dependent meanings.
 
 [certificate]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Defs.lean
+[cert-linked]: ../../../Silmaril/Logic/Lem/Elaboration/Grammar/Thms.lean
+[cert-linked-test]: ../../../Silmaril/Logic/Lem/Elaboration/Grammar/Tests.lean
+[cert-types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/types.lem
+[cert-do]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [cert-mly]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Mly/Defs.lean
 [mly-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Mly/Thms.lean
 [mly-script]: ../../../tests/lem/mly.py

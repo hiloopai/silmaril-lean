@@ -11,7 +11,7 @@ open Silmaril.Logic.Lem.Surface Lexer Parser Parser.Certificate
 
 variable {ts : Array Token} {i j : Nat}
 
-private theorem decimal_tag {raw : String} {n} (h : raw.toList.all Char.isDigit = true) :
+theorem decimal_tag {raw : String} {n} (h : raw.toList.all Char.isDigit = true) :
     tag (.literal (.num raw n)) = some "Num" := by
   unfold tag
   simp only
