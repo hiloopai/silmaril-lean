@@ -32,48 +32,57 @@ scoped elab "lem_tokens% " f:str s:str : term => do
     return Lean.mkApp2 (Lean.mkConst ``List.toArray [Lean.Level.zero])
       (Lean.mkConst ``Token) (Lean.toExpr ts.toList)
 
+-- Nearby reads share the reduction of a block of 512 and a sub-block of 16.
+private def readAt (ts : Array Lexer.Token) (i : Nat) : Option Lexer.Token :=
+  let block := ts.toList.drop (512 * (i / 512))
+  (block.drop (16 * (i % 512 / 16)))[i % 512 % 16]?
+
+private theorem read_eq (ts : Array Lexer.Token) (i : Nat) : ts[i]? = readAt ts i := by
+  simp only [readAt, List.getElem?_drop, Nat.div_add_mod, Array.getElem?_toList]
+
 open Lean Elab Tactic in
-local elab "expand_pattern_read" : tactic => do
-  let deps := patternDeps (← getEnv) ``Surface.parseFileNamed {}
+local elab "expand_pattern_read" indices:(" with_indices")? : tactic => do
+  let deps := patternDeps indices.isSome (← getEnv) ``Surface.parseFileNamed {}
   let goal ← getMainGoal
   let type ← Meta.deltaExpand (← goal.getType) (fun n => deps.getD n false)
   replaceMainGoal [← goal.replaceTargetDefEq type]
 
 private structure Mark where
   pos : Position
-  index : Nat
+  tail : List Char
 
-private def run (text : String) (p : Mark) (acc : Array Token) (n : Nat) :=
-  scan p.pos .adjacent acc n (text.toList.drop p.index)
+private def run (p : Mark) (acc : Array Token) (n : Nat) :=
+  scan p.pos .adjacent acc n p.tail
 
-private def part (text : String) (ts : List Token) (a b : Mark) (spent : Nat) :=
-  ∀ n acc, run text a acc (n + spent) = run text b (ts.foldl Array.push acc) n
+private def part (ts : List Token) (a b : Mark) (spent : Nat) :=
+  ∀ n acc, run a acc (n + spent) = run b (ts.foldl Array.push acc) n
 
-private def partCheck (text : String) (ts : List Token) (a b : Mark) (spent : Nat) :
-    {q : Prop // q ↔ part text ts a b spent} :=
+private def partCheck (ts : List Token) (a b : Mark) (spent : Nat) :
+    {q : Prop // q ↔ part ts a b spent} :=
   ⟨_, by unfold part run; expand_pattern_read; simp only [String.contains_char_eq]; rfl⟩
 
-private def last (text : String) (ts : List Token) (p : Mark) (fuel : Nat) : Prop :=
-  ∀ acc, run text p acc fuel = .ok (ts.foldl Array.push acc)
+private def last (ts : List Token) (p : Mark) (fuel : Nat) : Prop :=
+  ∀ acc, run p acc fuel = .ok (ts.foldl Array.push acc)
 
-private def lastCheck (text : String) (ts : List Token) (p : Mark) (fuel : Nat) :
-    {q : Prop // q ↔ last text ts p fuel} :=
+private def lastCheck (ts : List Token) (p : Mark) (fuel : Nat) :
+    {q : Prop // q ↔ last ts p fuel} :=
   ⟨_, by unfold last run; expand_pattern_read; simp only [String.contains_char_eq]; rfl⟩
 
-private theorem prepend {text ts us a b f g} (h : part text ts a b f) (k : last text us b g) :
-    last text (ts ++ us) a (g + f) := by
+private theorem prepend {ts us a b f g} (h : part ts a b f) (k : last us b g) :
+    last (ts ++ us) a (g + f) := by
   intro acc; rw [h, k, List.foldl_append]
 
-private theorem prependDrop {text} {ts : List Token} {a b f g i k}
-    (h : part text ((ts.drop i).take k) a b f) (l : last text (ts.drop (i + k)) b g) :
-    last text (ts.drop i) a (g + f) := by
+private theorem prependDrop {ts : List Token} {a b f g i k}
+    (h : part ((ts.drop i).take k) a b f) (l : last (ts.drop (i + k)) b g) :
+    last (ts.drop i) a (g + f) := by
   rw [← List.drop_drop] at l
   simpa only [List.take_append_drop] using prepend h l
 
 private theorem complete {file text : String} {ts : Array Token} {fuel}
-    (h : last text ts.toList ⟨{file}, 0⟩ fuel) (eq : text.utf8ByteSize = fuel) :
+    {cs : List Char} (h : last ts.toList ⟨{file}, cs⟩ fuel)
+    (chars : text.toList = cs) (eq : text.utf8ByteSize = fuel) :
     tokenize file text = .ok ts := by
-  have e := h #[]; rw [List.foldl_push_eq_append'] at e; simpa [tokenize, run, eq] using e
+  have e := h #[]; rw [List.foldl_push_eq_append'] at e; simpa [tokenize, run, eq, chars] using e
 
 open Surface.Parser
 
@@ -98,7 +107,7 @@ private def chunkCheck (ts : Array Token) (ds : List Decl) (i j : Nat) :
     {q : Prop // q ↔ chunk ts ds i j} :=
   ⟨_, by
     unfold chunk loop item
-    expand_pattern_read; simp only [startsWith_eq, endsWith_eq]; rfl⟩
+    expand_pattern_read with_indices; simp only [startsWith_eq, endsWith_eq, read_eq]; rfl⟩
 
 private theorem join {ts ds es i j k} (f : chunk ts ds i j) (g : chunk ts es j k) :
     chunk ts (ds ++ es) i k := by
@@ -108,7 +117,7 @@ private theorem join {ts ds es i j k} (f : chunk ts ds i j) (g : chunk ts es j k
 
 private def firstCheck (ts : Array Token) (d : Decl) (i : Nat) :
     {q : Prop // q ↔ item (ts.size - 1) { tokens := ts } = .ok (d, ⟨ts, i⟩)} :=
-  ⟨_, by unfold item; expand_pattern_read; simp only [startsWith_eq, endsWith_eq]; rfl⟩
+  ⟨_, by unfold item; expand_pattern_read with_indices; simp only [startsWith_eq, endsWith_eq, read_eq]; rfl⟩
 
 private theorem finishLoop {ts ds i j} (c : chunk ts ds i j)
     (enough : ds.length < ts.size - i)
@@ -180,32 +189,43 @@ private def lexCuts (file text : String) (tokens : Array Lexer.Token) :
 private def lexProof (x ts text : Ident) (file src : String) (tokens : Array Lexer.Token) :
     CommandElabM Ident := do
   let fn := quote file
-  let mut a ← `(⟨{file := $fn}, 0⟩)
+  let blocks := lexCuts file src tokens
+  let chars := src.toList.toArray
+  let mut hi := chars.size
+  let mut rest ← `([])
+  for (_, idx, _) in (#[ (0,0,0) ] ++ blocks).reverse do
+    let id := identFor x s!"chars{idx}"
+    let chunk := String.ofList (chars.extract idx hi).toList
+    elabCommand (← `(private def $id : List Char := ($(quote chunk) : String).toList ++ $rest))
+    rest ← `($id:ident)
+    hi := idx
+  let mut a ← `(⟨{file := $fn}, $rest⟩)
   let mut acc := []
   let mut i := 0
   let mut fuel := src.utf8ByteSize
-  for (j, off, used) in lexCuts file src tokens do
+  for (j, off, used) in blocks do
     let p := tokens[j - 1]!.span.stop
-    let b ← `(⟨⟨$(quote p.file), $(quote p.offset), $(quote p.line), $(quote p.column)⟩, $(quote off)⟩)
+    let tail := identFor x s!"chars{off}"
+    let b ← `(⟨⟨$(quote p.file), $(quote p.offset), $(quote p.line), $(quote p.column)⟩, $tail:ident⟩)
     let id := identFor x s!"lex{i}"
-    elabCommand (← `(private theorem $id : part $text
+    elabCommand (← `(private theorem $id : part
       ((($ts).toList.drop $(quote i)).take $(quote (j - i))) $a $b $(quote used) := by
-        apply (partCheck _ _ _ _ _).property.mp
+        apply (partCheck _ _ _ _).property.mp
         intro n acc; lem_rfl))
     acc := id :: acc
     i := j
     a := b
     fuel := fuel - used
   let tail := identFor x "tail"
-  elabCommand (← `(private theorem $tail : last $text (($ts).toList.drop $(quote i)) $a $(quote fuel) := by
-    apply (lastCheck _ _ _ _).property.mp
+  elabCommand (← `(private theorem $tail : last (($ts).toList.drop $(quote i)) $a $(quote fuel) := by
+    apply (lastCheck _ _ _).property.mp
     intro acc; lem_rfl))
   let mut prf ← `($tail:ident)
   for c in acc do prf ← `(prependDrop $c $prf)
   let lex := identFor x "lex"
   elabCommand (← `(private theorem $lex : Lexer.tokenize $fn $text = .ok $ts := by
     have h := $prf
-    exact complete (ts := $ts) h (by lem_rfl)))
+    exact complete (ts := $ts) h (by lem_rfl) (by lem_rfl)))
   return lex
 
 private def parserProof (x ts ast lex : Ident) (f src : StrLit)
