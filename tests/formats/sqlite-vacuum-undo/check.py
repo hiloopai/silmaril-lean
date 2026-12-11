@@ -241,6 +241,36 @@ def unix_trials(shell, original, replacement, undo):
     return len(cases)
 
 
+def interrupted_recovery(shell, inject, size, original, compact, undo):
+    # Force xTruncate during recovery. Invert page two so the two
+    # halves of the partial write can be distinguished byte for byte.
+    damaged = compact.ljust(len(original) + size, b"\xa5")
+    damaged = damaged[:size] + bytes(b ^ 255 for b in original[size:2 * size]) + damaged[2 * size:]
+    end = size + size // 2
+    cases = {
+        "journal-sync": damaged,
+        "truncate": damaged,
+        "partial": original[:end] + damaged[end:len(original)],
+        "db-sync": original,
+        "delete": original,
+    }
+    for fault, expected in cases.items():
+        with tempfile.TemporaryDirectory() as directory:
+            live = Path(directory) / "trial"
+            hot = live.with_name("trial-journal")
+            live.write_bytes(damaged)
+            hot.write_bytes(undo)
+            inode = live.stat().st_ino
+            subprocess.run([inject, fault], cwd=directory, check=True, timeout=20)
+            assert live.read_bytes() == expected and hot.read_bytes() == undo, fault
+            trace = sql(shell, live, "pragma integrity_check", trace=True)
+            assert "xLock(trial,EXCLUSIVE)" in trace and "xWrite(trial," in trace
+            assert "xSync(trial," in trace and "ok" in trace.splitlines()
+            assert not hot.exists() and live.stat().st_ino == inode
+            assert live.read_bytes() == original, fault
+    return len(cases)
+
+
 def exercise(shell, tmp, size, sector, target_size, unix):
     src = tmp / f"source-{size}"
     sql(shell, src, f"""
@@ -291,6 +321,8 @@ def exercise(shell, tmp, size, sector, target_size, unix):
     if unix:
         count = unix_trials(shell, original, compact, journal)
         print(f"Passed {count} Unix rollback cases at page size {size}")
+        count = interrupted_recovery(shell, tmp / "playback", size, original, compact, journal)
+        print(f"Passed {count} interrupted SQLite playback cases at page size {size}")
 
 
 def main():
@@ -302,10 +334,16 @@ def main():
         targets.append("+Silmaril.Formats.Sqlite.Vacuum.Rollback.Thms")
     subprocess.run([LAKE, "build", "--wfail", *targets], check=True)
     with tempfile.TemporaryDirectory() as directory:
-        tmp = Path(directory)
+        tmp = Path(directory).resolve()
         shell = tmp / "sqlite3"
-        subprocess.run(["cc", "-O0", "-DSQLITE_THREADSAFE=1", AMALG / "shell.c",
-                        AMALG / "sqlite3.c", "-ldl", "-lm", "-lpthread", "-o", shell], check=True)
+        cc = ["cc", "-O0", "-DSQLITE_THREADSAFE=1", "-I", AMALG]
+        obj = tmp / "sqlite3.o"
+        subprocess.run([*cc, "-c", AMALG / "sqlite3.c", "-o", obj], check=True)
+        link = [obj, "-ldl", "-lm", "-lpthread"]
+        subprocess.run([*cc, AMALG / "shell.c", *link, "-o", shell], check=True)
+        if args.unix:
+            subprocess.run([*cc, "-Wall", "-Wextra", "-Werror", DRIVER.with_name("playback.c"),
+                            *link, "-o", tmp / "playback"], check=True)
         assert sql(shell, ":memory:", "select sqlite_source_id();").strip() == SOURCE
         for geometry in [(512, 512, 1024), (4096, 512, 512), (65536, 4096, 65536)]:
             exercise(shell, tmp, *geometry, args.unix)
