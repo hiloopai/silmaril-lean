@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
-public import Silmaril.Logic.Lem.Pattern.Character.Defs
+public import Silmaril.Logic.Lem.Pattern.StringLiteral.Defs
 public import Silmaril.Logic.Lem.Pattern.UnitLiteral.Defs
 public import Silmaril.Logic.Lem.Pattern.NominalNat.Adapter
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Defs
@@ -73,7 +73,8 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
   match v.strings? with
   | some (scalar, _) =>
     let numbers := Pattern.NominalNat.extend scalar (Datatype.Adapter.Coverage.table p.groups v.data.types) qualified
-    Pattern.UnitLiteral.extend scalar (Pattern.Character.extend scalar numbers)
+    let chars := Pattern.Character.extend scalar numbers
+    Pattern.UnitLiteral.extend scalar (Pattern.StringLiteral.extend scalar chars)
   | none => qualified
 
 def Prepared.patterns : Pattern.Linker.Profile where

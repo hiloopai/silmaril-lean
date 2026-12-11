@@ -305,7 +305,9 @@ match at two types across imports and reject a bad branch, an unbound name
 and a scheme with an unused slot.
 
 An unsigned do block or quantifier with annotations takes a separate
-route. If ordinary monomorphic synthesis fails, `groundBinding?` checks
+route. So does a function annotated only in its formal patterns when
+at least one formal lacks a whole-pattern ascription, as in [the nested pair in `exps`](lem-patterns.md#partially-typed-tuples).
+If ordinary monomorphic synthesis fails, `groundBinding?` checks
 every annotation in the declaring namespace with empty type and length
 contexts. Only then can an adapter propose a scheme. Its grouping must
 be unique, every parameter must occur and the original body must check

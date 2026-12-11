@@ -25,19 +25,28 @@ private def checkCast {ss} {d : Lem.Standard.Linked .hol ss} (batch : Ordinary.B
       unless Client.run d w sym x == x.signExtend (2 ^ w.level) do
         throw (IO.userError s!"signed cast mismatch in {decl}")
 
-/-- Change the actual dictionary, preserving both Num bodies and HOL printers. -/
-private def checkOrder (files : Lem.Elaboration.Sources) (casts : String) : IO Unit := do
+/-- Both mutations keep the cast wrappers and HOL directives. Only one
+conversion uses the changed literal, whereas both use the dictionary. -/
+private def checkMutations (files : Lem.Elaboration.Sources) (casts : String) : IO Unit := do
   let inputs := files.filter fun (f, _) => ["bool.lem","basic_classes.lem","num.lem"].contains f
-  let wrong := inputs.map fun (f, text) => (f, if f == "num.lem" then
-    text.replace "let (<) = integerLess" "let (<) = integerGreater" else text)
-  let .ok d := Lem.Standard.linkSources .hol (wrong ++ [("casts.lem", casts)])
-      (profile := Lem.Tests.Standard.mathematical .hol) | throw (IO.userError "changed dictionary did not link")
-  let some u := Client.check d .w64 ["Casts", "widen"] (clientKey .w64) |
-    throw (IO.userError "the wrapper still calls the original Num name")
-  unless (Ordinary.check d .w64 u.original.symbol).isNone &&
-      Client.run d .w64 u.exported.symbol 1#32 == -1#64 do
-    throw (IO.userError "missed the changed order dictionary")
-  IO.println "Rejected a changed Ord integer field. The unchanged widening client now maps 1 to −1."
+  let run (label before after : String) (acceptNarrow : Bool) := do
+    let wrong := inputs.map fun (f, text) => (f, if f == "num.lem" then text.replace before after else text)
+    let .ok d := Lem.Standard.linkSources .hol (wrong ++ [("casts.lem", casts)])
+        (profile := Lem.Tests.Standard.mathematical .hol) | throw (IO.userError s!"{label} did not link")
+    let some u := Client.check d .w64 ["Casts", "widen"] (clientKey .w64) |
+      throw (IO.userError s!"{label} changed the widening wrapper")
+    let some n := Client.check d .w32 ["Casts", "narrow"] (clientKey .w32) |
+      throw (IO.userError s!"{label} changed the narrowing wrapper")
+    unless (Ordinary.check d .w64 u.original.symbol).isNone &&
+        Client.run d .w64 u.exported.symbol 1#32 == -1#64 do
+      throw (IO.userError s!"missed {label}")
+    let expected := if acceptNarrow then 1#32 else -1#32
+    unless (Ordinary.check d .w32 n.original.symbol).isSome == acceptNarrow &&
+        Client.run d .w32 n.exported.symbol 1#64 == expected do
+      throw (IO.userError s!"unexpected narrowing result for {label}")
+    IO.println s!"Rejected {label}. Widening maps 1 to −1. Narrowing accepted = {acceptNarrow}."
+  run "a changed Ord integer field" "let (<) = integerLess" "let (<) = integerGreater" false
+  run "a changed int64 threshold" "if (i < 0) then (~ abs_int64)" "if (i < 2) then (~ abs_int64)" true
 
 public def main (args : List String) : IO Unit := do
   let [src, lem] := args | throw (IO.userError "expected domains source directory and pinned Lem library")
@@ -81,4 +90,4 @@ public def main (args : List String) : IO Unit := do
       throw (IO.userError "accepted the negated conversion")
     IO.println "Rejected reversed widths and a negated narrowing."
     IO.println "Certified both ordinary cast bodies and checked all eight generated functions."
-    checkOrder files casts
+    checkMutations files casts

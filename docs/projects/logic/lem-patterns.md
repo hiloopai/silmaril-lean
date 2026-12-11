@@ -235,6 +235,33 @@ integer result for `failwith`. Separate clients test the two original
 minus patterns and inspect the bound tail of a list or a registered
 `cons_string`. These clients do not implement the recursive parser.
 
+### Exact string patterns
+
+In [`pats.test7`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats.lem#L43-L48)
+the input `"123"` matches the second row. Standard reads literal
+patterns on the same nominal string carrier as literal expressions.
+The pinned [lexer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L283-L289)
+requires valid UTF-8 after unescaping. The
+[typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L922-L923)
+keeps both the decoded text and the original spelling.
+
+[`StringLiteral.extend`](../../../Silmaril/Logic/Lem/Pattern/StringLiteral/Defs.lean)
+converts the input using the imported scalar `toCharList` symbol.
+The existing list pattern tests one character per decoded byte
+and checks for an empty tail. No class equality, Unicode normalization
+or coverage evidence is added. Both `"é"` and `"\xC3\xA9"` match
+the same two bytes. The first matching row still wins.
+
+[`resolve_string`, `resolves_iff` and `matches_bytes_at`](../../../Silmaril/Logic/Lem/Pattern/StringLiteral/Thms.lean)
+identify the generated pattern, require the exact nominal carrier
+and prove equality of the whole byte list with no change to local
+bindings. The hypotheses are the scalar import and the resolver's
+data and pattern primitives. The [two-file regression](../../../Silmaril/Logic/Lem/Pattern/StringLiteral/Tests.lean)
+checks empty, shorter, longer, reordered and escaped inputs, a
+constructor payload and conflicting or uncovered rows. The laws
+describe the Core tests. They make no claim about backend
+printer output.
+
 ### Inferring a type from all arms
 
 With no `val` or source type annotations, the common linker can ask
@@ -312,6 +339,34 @@ include an unsigned comparator on a triple and prove both outcomes
 for arbitrary pointed carriers. See the [constrained comparison](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
 for the separate class route. Removing a dictionary constraint or an
 arm needed for coverage makes that file fail to link.
+
+### Partially typed tuples
+
+Lem [permits typed patterns](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L422-L432)
+and [equates all match domains with the input type](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1317-L1334).
+In [`pats.test6`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats.lem#L37-L41),
+the last numeral in `((1:nat),true,1)` gets its type from the pattern
+`(x,_,(1:nat))`. The mixed collector visits each tuple component
+separately, then uses the same product as the pattern collector.
+[`product_eq_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+proves that at equal arity, for every interpretation of type variables,
+equality of the products is equivalent to componentwise equality in order.
+Grouping, the actual numeral instances and all rows are checked on the
+original syntax. No numeral defaults to the type of its neighbour.
+
+In [`exps.test64`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L16)
+and [`coq_exps_test.f`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_exps_test.lem#L14),
+`fun ((x,(y:nat)),z) -> x` has type `(('a * nat) * 'b) -> 'a`.
+When monomorphic synthesis fails and annotations occur only on formal
+patterns, the existing [ground binding check](lem-elaboration.md)
+permits a proposal with independent parameters for `x` and `z`.
+At least one formal must lack a whole-pattern ascription. Fully
+ascribed domains keep their original grouping errors.
+Each annotation must form with empty parameter contexts. The exported
+type must determine its grouping and use every proposed parameter.
+The [regression](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean)
+proves the projection for arbitrary pointed carriers and exercises
+dictionary choice, row priority and conflicting annotations on both targets.
 
 ### Nested constructor matches with overloaded arms
 
@@ -737,14 +792,35 @@ declaring environment, a grouping derivation with the same type bindings
 at every referenced path, and agreement of the lowered field types.
 
 The term checker and Sugar share `Namespace.fieldAt` with the pattern
-reader. A field label is distinct from a value. `Keys.Projects.field_iff`
-requires an original field position and a selector from the resolved
-module under the canonical label. `Keys.Selects.lowered` gives one
-substitution for both source and Core selector types. Constructor
-patterns check their fields even when the nominal input itself has
-unique grouping. A nested nominal field can carry another product.
-Length-indexed fields and abbreviations with unrecoverable grouping
-still need additional source evidence.
+reader. A field label is distinct from a value. `Namespace.fieldBinding`
+looks up its scheme in the resolved module by canonical identity.
+`Keys.selector ns label input` takes a grouped input and returns a
+grouped field with evidence of `Keys.Selects`. `Keys.Projects.field_iff`
+requires a position in the original pattern and a selector at that label.
+`Keys.Selects.lowered` gives one substitution for both the grouped
+and Core selector types.
+
+For a visible selector whose domain is the declared record applied to
+its parameters, `Keys.Selects.instantiated_iff` characterizes **all**
+possible field keys. Each argument must be valid and the field must
+equal the original codomain under that substitution. The kernel example
+specializes this equivalence to every candidate for `Base.pos`.
+Transparent abbreviations work when their template has unique grouping
+before substitution. For example, `duo 'a = bool * 'a` applied to
+`bool * bool` gives a nested pair. An abbreviation hiding a fixed
+triple still requires separate source evidence.
+
+A clear nominal head can hide a grouped payload. The pattern hooks
+inspect nested constructor and record patterns even at such heads.
+For length-indexed parents without a selector scheme, `Keys.payloads`
+uses the typed resolver at the actual dimensions and splits constructor
+arguments by arity. Each field or argument must have unique grouping.
+These erased types provide no binder projection witness. A single
+ambiguous argument is rejected even if its pattern happens to use the
+intended grouping. This check covers patterns. It does not establish
+grouping for dotted selections, field initializers or updates.
+
+#### Simultaneous bindings
 
 For simultaneous file bindings, `Destructured.grouped` records
 [`Keys.Supported`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Declaration.lean)
@@ -1077,7 +1153,7 @@ and 16 paired conflicts against the pinned type checker. The kernel
 regressions check both versions of the `Producer.p` example and
 derive `Shape.InferredOrigin` for its retained pair key.
 
-The `--members` replay checks 11 more paired programs through an
+The `--members` replay checks 12 more paired programs through an
 import, module alias and include. It covers both spellings of fields,
 nested constructors, substitution, shadowing and reexported projections.
 The original Isabelle emitter cannot print a record pattern on a file

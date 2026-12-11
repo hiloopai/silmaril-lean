@@ -349,7 +349,7 @@ on sets of Booleans terminates without yielding a least closed set.
 The predicates, subset decisions and partial iterator here are
 mathematical. The [linked iteration theorems][set-iteration] recover
 these equations from the original recursive exports in a reduced
-batch. The following replay checks the printed assertions separately.
+batch. The native replay below checks the printed assertions separately.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Core.Thms +Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Examples.Thms'
@@ -357,6 +357,50 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration
 
 [set-bounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L687
 [set-unbounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L158
+
+## Empty sets, choice and the source image
+
+[Choice](../../../Silmaril/Logic/Lem/Library/Collections/Client/Choice.lean)
+checks all four [empty-set assertions][set-empty] and the two
+[polymorphic choice lemmas][choose-claims]. The two choice statements
+have different scopes. `choose_sing` quantifies over the element
+inside the body. `choose_in` has the set as a local input.
+`proved` accounts for all six keys, lines, type parameter counts
+and context sizes in the reduced batch. `holds` takes membership
+in `Choice.keys` and proves the particular named obligation.
+
+The proof recovers structural equality from quantification over all
+Boolean predicates. The singleton display contains exactly its
+element. A nonempty set contains its chosen element. Both arguments
+work for every completion of choice on empty sets. They require no
+finiteness and make no prediction about which of several members a
+backend chooses.
+
+[Image](../../../Silmaril/Logic/Lem/Library/Collections/Client/Image.lean)
+links the ordinary [comprehension][set-image] and the recursive
+[Set_extra declaration][set-unbounded]. `image_iff` and `image_set`
+identify the polymorphic export with direct image for arbitrary
+pointed carriers, residual class inputs, functions and sets.
+`holds` proves the original `Set_extra.lfp_empty` claim. The
+comprehension contributes no member, so the first subset test
+succeeds. The proof uses the existing loop completion theorem with
+a one-test trace. It requires no global termination assumption.
+
+Both clients check their reduced imports with `Standard.mathematical`.
+Their `hol4_holds` and `isabelle_holds` transfer the selected source
+sentences to the internal target theories with the linked interpretation
+fixed. HOL4 also takes a family name supply. These proofs neither
+discharge every claim of the complete modules nor certify a native
+printer. In particular the HOL4 result in the next table concerns
+a different interpretation of the unbounded operator.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Choice +Silmaril.Logic.Lem.Library.Collections.Client.Image'
+```
+
+[set-empty]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L65-L80
+[choose-claims]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L20-L28
+[set-image]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L513-L522
 
 ## Native fixed-point assertions
 

@@ -28,9 +28,30 @@ def Context.binder (x : Surface.Name) : Bool :=
   letI := obs
   c.names.contains x.val || !(R.head? ⟨x, []⟩).any (·.arity == 0)
 
+/-- For indexed heads, the resolver knows the actual type of each
+selected field. Split a constructor payload by its declared arity
+before considering the grouping of any one argument. -/
+def payloads : Payloads ps.length := fun p a =>
+  letI := w.types
+  letI := obs
+  match p.val with
+  | .app name args => do
+    let h ← R.head? name
+    guard (h.arity == args.length)
+    let .applied m b _ _ ← h.instantiate a | none
+    guard (m + 1 == args.length)
+    let ts ← Shape.split args.length b
+    guard (ts.length == args.length)
+    return args.zip ts
+  | .record fs =>
+    fs.mapM fun (name, q) => do
+      let f ← R.member? name a
+      return (q, f.type)
+  | _ => none
+
 def Context.body (g result : Option (Ty ps.length)) (p : Surface.Pattern) : Recur w ns ps :=
   fun xs Γ rhs hint => do
-    let ks ← read w ns ps (c.binder R) (p.span.stop.offset + rhs.span.stop.offset + 1) p g
+    let ks ← readUsing false w ns ps (c.binder R) (payloads R) (p.span.stop.offset + rhs.span.stop.offset + 1) p g
     c.go xs Γ (ks.extend (ls := c.names) c.keys xs Γ) rhs hint result
 
 def Context.inputKey (src : Surface.Expr) (a : Ty ps.length) :=
