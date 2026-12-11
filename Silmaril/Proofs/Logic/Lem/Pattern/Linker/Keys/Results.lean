@@ -238,6 +238,12 @@ theorem function_rows {u : Synth w ns ps ls Γ (.cases none rows)} {a b}
     simpa [eq, TupleShape.lower, arrow] using k.property.2
   exact ⟨⟨x, hv.1, he.1⟩, ⟨y, hv.2, he.2⟩, ss, hp, hr⟩
 
+private theorem at_unique {n} {a : Ty n} {x : Shape.IndexedMember} {f g}
+    (h : x.At a f) (k : x.At a g) : f = g := by
+  obtain ⟨ν, ts, ha, rfl⟩ := h
+  obtain ⟨μ, us, hb, rfl⟩ := k
+  exact congrArg _ ((Ty.named_eq_iff ..).mp (ha.symm.trans hb)).1
+
 theorem selector_unique {p f g} (hf : ns.HasSelector p f) (hg : ns.HasSelector p g) :
     f = g := by
   obtain ⟨k, m, h, hm, hf⟩ := hf
@@ -252,13 +258,13 @@ theorem selectorAt_unique {n p f g} {a : Ty n}
   obtain ⟨j, q, e, hq, hg⟩ := hg
   cases Option.some.inj (h.symm.trans e)
   cases hm.unique hq
-  rcases hf with h | ⟨h, x, hx, ν, ts, ha, rfl⟩ <;>
-    rcases hg with h' | ⟨h', y, hy, μ, us, hb, rfl⟩
+  rcases hf with h | ⟨h, x, hx, here⟩ <;>
+    rcases hg with h' | ⟨h', y, hy, there⟩
   · exact Option.some.inj (h.symm.trans h')
   · cases h.symm.trans h'
   · cases h.symm.trans h'
   · cases Option.some.inj (hx.symm.trans hy)
-    exact congrArg _ ((Ty.named_eq_iff ..).mp (ha.symm.trans hb)).1
+    exact at_unique here there
 
 theorem instance_at {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.numArity → Nat}
     {body item : Ty c.arity} {f : TupleShape.Key body} {τ : Fin c.arity → Ty n} {b : Ty n}
@@ -295,5 +301,76 @@ theorem indexed_iff {n} {r : Surface.Path} {k : Key} {m : Namespace} {x : Shape.
   change x.key.val.erase ν = _
   rw [decl]
   rfl
+
+theorem constructor_unique {n p f g} {a : Ty n}
+    (hf : ConstructorScheme w ns p a f) (hg : ConstructorScheme w ns p a g) : f = g := by
+  cases hf with
+  | ordinary h found original =>
+    cases hg with
+    | ordinary h' e o =>
+      cases Option.some.inj (h.symm.trans h')
+      cases Option.some.inj (found.symm.trans e)
+      cases Option.some.inj (original.symm.trans o)
+      rfl
+    | indexed h' absent _ _ _ _ _ =>
+      cases Option.some.inj (h.symm.trans h')
+      cases found.symm.trans absent
+  | indexed h absent scope key _ _ here =>
+    cases hg with
+    | ordinary h' found _ =>
+      cases Option.some.inj (h.symm.trans h')
+      cases found.symm.trans absent
+    | indexed h' _ other next _ _ there =>
+      cases Option.some.inj (h.symm.trans h')
+      cases scope.unique other
+      cases Option.some.inj (key.symm.trans next)
+      exact at_unique here there
+
+/-- A curried arrow ending at a nominal head has one ordered domain
+list, even if one of the domains is itself a function. -/
+private theorem arrows_inj {n c ν} (xs ys : List (Ty n)) (τ σ : Fin c.arity → Ty n)
+    (h : xs.foldr Ty.arr (.named c ν τ) = ys.foldr Ty.arr (.named c ν σ)) :
+    xs = ys ∧ τ = σ := by
+  induction xs generalizing ys with
+  | nil =>
+    cases ys with
+    | nil => exact ⟨rfl, ((Ty.named_eq_iff ..).mp h).2⟩
+    | cons _ _ => cases h
+  | cons x xs ih =>
+    cases ys with
+    | nil => cases h
+    | cons y ys =>
+      obtain ⟨rfl, eq⟩ := Ty.arr.inj h
+      obtain ⟨rfl, rfl⟩ := ih ys eq
+      exact ⟨rfl, rfl⟩
+
+theorem domains_indexed_iff {n} {r : Surface.Path} {x : Shape.IndexedMember}
+    {items : List (Numeric.Ty x.parent.arity x.parent.numArity)}
+    (decl : x.key.val = items.foldr Numeric.Ty.arr (.named x.parent NumExpr.var Numeric.Ty.param))
+    (ν : Numeric.Assignment x.parent.numArity) (τ : Fin x.parent.arity → Ty n)
+    (known : ConstructorScheme w ns r (.named x.parent ν τ) (x.specialize ν)) (ds : List (Ty n)) :
+    Domains w ns r (.named x.parent ν τ) ds ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ ds = items.map (fun a => (a.erase ν).subst τ) := by
+  have instantiate (σ : Fin x.parent.arity → Ty n) :
+      (x.key.val.erase ν).subst σ =
+        (items.map (fun a => (a.erase ν).subst σ)).foldr Ty.arr (.named x.parent ν σ) := by
+    rw [decl]
+    clear decl
+    induction items with
+    | nil =>
+      change (Ty.named x.parent ν Ty.param).subst σ = _
+      rw [Ty.subst_named]
+      rfl
+    | cons a as ih => simp only [List.foldr_cons, List.map_cons, Numeric.Ty.erase, Ty.subst, ih]
+  constructor
+  · rintro ⟨f, hf, σ, valid, eq⟩
+    cases constructor_unique known hf
+    change (x.key.val.erase ν).subst σ = _ at eq
+    have e := (instantiate σ).symm.trans eq
+    obtain ⟨values, same⟩ := arrows_inj _ _ _ _ e
+    subst σ
+    exact ⟨valid, values.symm⟩
+  · rintro ⟨valid, rfl⟩
+    exact ⟨_, known, τ, valid, instantiate τ⟩
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs
