@@ -897,7 +897,7 @@ Only the first accepts the pattern `Just (x,y,z)`.
 [`Adapter.checkerKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
 reads the predicate header in the declaring scope and checks erasure
 against the generated carrier. It stores a key only for ambiguous carriers
-with a checked source grouping. [`publication_checkerKey` and `installed_slot`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
+with a checked source grouping. [`publication_schemeKey` and `installed_slot`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
 recover the original request and type evidence and describe both local
 and exported lookup, including precedence of prior specifications.
 The [kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/GroupingTests.lean)
@@ -913,6 +913,37 @@ pin's diagnostic and runs both clients after the original link. It checks
 all components returned by `JTidxsub_check` for `TE_any`, an empty
 `TE_tuple` and `TE_constr [] TC_int`, plus a mismatched tag.
 These cases need no omitted evidence or symbolic equality.
+
+#### Using a generated function in another file
+
+[Pinned Lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1374-L1407)
+curries the input positions in declaration order. It collects the output
+positions in the same order and appends the witness, if requested, before
+forming the result. Empty output gives unit, and a single output keeps
+its own type. The choice determines the outer wrapper.
+
+[`Adapter.functionKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
+uses the checked original header and mode to recover ambiguous groupings
+for monomorphic functions. The shared position projection also determines
+the generated Core carrier. [`modeShape_lower` and `modeShape_item`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/Keys/Thms.lean)
+prove that lowering each field and lowering the complete grouped type
+give the same carrier, at every arity. `publication_schemeKey` covers
+both sources of extra keys. `publication_checkerKey` now specializes
+it to groups that request no functions. Unsupported annotations produce
+no additional key.
+
+The [two-file tests](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/Keys/Tests.lean)
+interleave inputs and outputs. Both target selections distinguish
+`list (bool * bool * bool)` from `list (bool * (bool * bool))`.
+Exchanging the clients causes a grouping error. To compare with the
+pinned compiler, save the two strings as `a.lem` and `v.lem` and run
+`lem -isa -print_env a.lem v.lem` and `lem -hol -print_env a.lem v.lem`.
+The printed `rows` and `saved` types agree in both cases, and the pin
+rejects both exchanged patterns. In the separate witnessed example,
+Silmaril checks a three-field match that includes the witness. Both
+pinned selections report `unbound variable: A.certs` in this client.
+The type law applies to the specified mode without promising that the
+pinned compiler exports every requested name.
 
 ### Earlier blocks and constructor inverses
 
