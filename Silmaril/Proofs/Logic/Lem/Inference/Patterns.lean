@@ -24,7 +24,7 @@ theorem decode_subst (p : Pattern n) :
 
 theorem decode_encode (a : Core.Ty k) :
     decode δ ρ (encode params a) = a.subst (fun i => decode δ ρ (params i)) := by
-  induction a <;> simp [encode, decode_arrow, decode, applyHead, Core.Ty.subst, *]
+  induction a <;> simp [encode, decode_arrow, decode, applyHead, Core.Ty.subst, Core.mappedArgs_eq, *]
   case prod a b ha hb => exact hb
 
 theorem decode_rigid (a : Core.Ty n) :
@@ -32,7 +32,7 @@ theorem decode_rigid (a : Core.Ty n) :
 
 theorem encode_subst (a : Core.Ty m) (args : Fin m → Core.Ty k) :
     encode params (a.subst args) = encode (fun i => encode params (args i)) a := by
-  induction a <;> simp [encode, Core.Ty.subst, *]
+  induction a <;> simp [encode, Core.Ty.subst, Core.mappedArgs_eq, *]
 
 private theorem map_two {α β : Type} (f : α → β) (a b : α) :
     (fun i : Fin 2 => f (Fin.cases a (fun _ => b) i)) =
@@ -98,7 +98,7 @@ private theorem decode_instance (p : Pattern 0) (args : Fin m → Core.Ty k) :
   | con h ts ih =>
     cases h with
     | param i => exact Fin.elim0 i
-    | bool | nat | list | prod | arr | named => simp [decode, applyHead, Core.Ty.subst, ih]
+    | bool | nat | list | prod | arr | named => simp [decode, applyHead, Core.Ty.subst, Core.mappedArgs_eq, ih]
 
 theorem scheme_instances (p : Pattern 0) (a : Core.Ty m) :
     (∃ args, p.scheme.body.subst args = a) ↔ ∃ ρ, decode Fin.elim0 ρ p = a := by
