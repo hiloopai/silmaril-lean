@@ -1,32 +1,23 @@
 module
 
-public import Silmaril.Logic.Lem.ToIsabelle.Shared.Syntax
+public import Silmaril.Logic.Lem.ToHOL.Shared.Defs
 
 public section
-namespace Silmaril.Logic.Lem.ToIsabelle.Shared.Proofs
+namespace Silmaril.Logic.Lem.ToHOL.Shared.Proofs
 open Core Lem.ToHOL Development.Target
 open Elaboration (Build Extension World)
 open Institution.Metatheory.HOL (room)
 
-variable {F : Fragment} {l : Layout 0}
-
-private theorem empty_assignment (P : TyEnv 0 → Prop) : P Fin.elim0 ↔ ∀ δ, P δ :=
-  ⟨fun h δ => (show Fin.elim0 = δ from funext fun i => i.elim0) ▸ h, fun h => h _⟩
+variable {F : Fragment} {n : Nat} {l : Layout n}
 
 universe u
-theorem row_iff [DecidableEq (Ref F 0)] {B : Binding F l} {M : Interpretation F}
-    {N : HOLLight.Model.{u} l.sig} (R : Representation B M.terms Fin.elim0 N)
-    (x : Row F 0) (ht hr) :
-    (room l.sign).Sat (.mk N) (x.sequent B ht hr) ↔ Lem.ToHOL.family.holds M x.source := by
-  let _ := M.types
-  cases x with
-  | goal p =>
-    rw [Row.sequent, Row.source, Lem.ToHOL.sat_iff]
-    exact (R.sat_iff _ _).trans (empty_assignment (fun δ => ∀ ξ, p.eval M.terms δ ξ = true))
-  | equation p q =>
-    rw [Row.sequent, Row.source, Lem.ToHOL.equation_holds_iff]
-    exact (R.equation_iff _ _ _).trans
-      (empty_assignment (fun δ => ∀ ξ, p.eval M.terms δ ξ = q.eval M.terms δ ξ))
+theorem row_iff [DecidableEq (Ref F n)] {B : Binding F l} {M : Interpretation F} {δ : TyEnv n}
+    {N : HOLLight.Model.{u} l.sig} (R : Representation B M.terms δ N)
+    (x : Row F n) (ht hr) :
+    (room l.sign).Sat (.mk N) (x.sequent B ht hr) ↔ x.At M δ := by
+  cases x <;> rw [Row.sequent, Row.At]
+  · exact R.equation_iff _ _ _
+  · exact R.sat_iff _ _
 
 private theorem into {w z : World} (e : Extension w z) (f : Core.Hom z.frag F) :
     (Compilation.equationsInto (fun x y => (⟨_, .equation x y⟩ : Entry F)) e f).map
@@ -57,4 +48,4 @@ theorem solves_iff (M : Interpretation b.world.frag) :
     rw [← e]
     exact h _ (List.mem_map_of_mem (f := fun x => (x.1, x.2.2.source)) hr)
 
-end Silmaril.Logic.Lem.ToIsabelle.Shared.Proofs
+end Silmaril.Logic.Lem.ToHOL.Shared.Proofs
