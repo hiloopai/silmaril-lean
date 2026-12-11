@@ -111,6 +111,20 @@ theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSy
   Proofs.pairLetHint_iff Γ rhs body c xs
 
 open Elaboration in
+/-- A ground ascription in the inference view fixes the operand and
+result at its lowered type. It preserves exactly the operand's ordered
+dictionary inputs, even when they do not occur in the result type. -/
+theorem ascriptionInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (e : Surface.Expr) (ty : Surface.Ty)
+    (fuel : Nat) (b : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .typed e ty⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l b ∧ inputProposals l = some xs) ↔
+    ∃ a t, (lowerTypeIn ns [] (fuel+1) ty).toOption = some a ∧ b = a.val.subst Fin.elim0 ∧
+      matrixHint w ns ls fuel e = some (Inference.forget t) ∧ HasType claimSymbols Γ t b ∧
+      inputProposals t = some xs :=
+  Proofs.ascriptionInputs_iff Γ s e ty fuel b xs
+
+open Elaboration in
 /-- In the inference view an unrestricted binder adds exactly one
 monomorphic local. Its body must be Boolean, and its dictionary
 premises survive in their original order. -/
@@ -165,6 +179,22 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     letI := w.types
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
+
+/-- A single arm and its pattern lambda make the same qualified scheme
+proposal. Installation still checks the original body via `Mixed.value`. -/
+theorem proposeWith_function (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag)))
+    (fuel : Nat) (s : Surface.Span) (p : Surface.Pattern) (body : Surface.Expr) :
+    proposeWith w ctx ns atom fuel ⟨s, .cases none [(p, body)]⟩ =
+      proposeWith w ctx ns atom fuel ⟨s, .lambda [p] body⟩ := rfl
+
+/-- When the ordinary resolver stops at an operand, cons hints retain
+the constraints of the actual operator in this scope. -/
+theorem hintsIn_cons {ps ls : List String} (Γ : Fin ls.length → Inference.Pattern ps.length)
+    (fuel start : Nat) (s : Surface.Span) (x xs : Surface.Expr)
+    (miss : Elaboration.resolveExpr (hintWorld w ctx) ns (fuel+1) ls ⟨s, .cons x xs⟩ = none) :
+    hintsIn w ctx ns ps ls Γ (fuel+1) start ⟨s, .cons x xs⟩ =
+      hintsIn w ctx ns ps ls Γ fuel start ⟨s, Elaboration.operatorApp x ⟨x.span, "::"⟩ xs⟩ := by
+  rw [hintsIn, miss]
 
 open Inference in
 /-- A rigid application proposal is satisfiable. Every solution of the

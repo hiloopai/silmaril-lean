@@ -1,0 +1,115 @@
+module
+
+public import Silmaril.Logic.Lem.CrossTarget.Private.Check
+public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
+
+/-! # Strict coverage including privately checked alternatives -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.CrossTarget
+open Elaboration
+variable {ss : Sources} {t : Surface.Target}
+
+namespace Private
+variable {d : Spine t ss} {k l rhs}
+
+/-- The exact original node, with the continuation of its actual layout.
+Membership is supplied by strict coverage, separately on each target. -/
+theorem Body.atSource (a : Body d k l rhs) {path node}
+    (mem : (path, ⟨l, node⟩) ∈ declarations d.source.inputs) :
+    ∃ xs out js, a.scope.remaining = ⟨l, node⟩ :: xs ∧
+      Layout t a.scope (⟨l, node⟩ :: xs) out js ∧ js ⊆ d.jobs :=
+  Proofs.exactSite a mem
+
+theorem Body.preceded (a : Body d k l rhs) :
+    ⟨a.site.span, .spec a.site.name a.site.alias? a.site.spec⟩ ∈ prior a.scope :=
+  Proofs.beforeSpec a
+
+theorem Body.foreignPreceded (a : Body d k l rhs) {x} (f : Foreign d a.scope x) :
+    ⟨f.site.span, .spec f.site.name f.site.alias? f.site.spec⟩ ∈ prior a.scope ∧ f.rep ∈ prior a.scope :=
+  Proofs.beforePrinter a f
+
+theorem view_hidden (d : Spine t ss) (w : World) (s : Scope) (k : Key) (fuel : Nat) :
+    (view d w s k fuel).lookup k = none := by simp [view, World.batch, foreignNames, hide]
+
+theorem view_fresh {w s fuel x e} (old : w.lookup x = none) (new : (view d w s k fuel).lookup x = some e) :
+    ∃ f : Foreign d s x, e.1 = f.sig.scheme :=
+  Proofs.fresh old new
+
+end Private
+
+namespace Spine
+variable (h : Spine .hol ss) (i : Spine .isabelle ss)
+
+theorem inputs_eq : h.source.inputs = i.source.inputs :=
+  Except.ok.inj (h.source.parsed.symm.trans i.source.parsed)
+
+/-- Different reasons that account for an ordinary body. No inactive
+recursive group is discharged by checking its members independently. -/
+def Accounted : Key × Surface.Decl → Prop
+  | (k, ⟨l, .value (.plain ts b)⟩) =>
+    selected .hol ts ∨ selected .isabelle ts ∨
+      ∃ n rhs, bindingRhs b = some (n, rhs) ∧
+        (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
+          (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)))
+  | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
+  | _ => True
+
+def onlyOCaml : (ts : Surface.Targets) → Option (PLift (ts = .only [.ocaml]))
+  | .only [.ocaml] => some ⟨rfl⟩
+  | _ => none
+
+def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p))
+  | (k, ⟨l, .value (.plain ts b)⟩) =>
+    if a : selected .hol ts then .ok ⟨.inl a⟩
+    else if a : selected .isabelle ts then .ok ⟨.inr (.inl a)⟩
+    else match e : bindingRhs b with
+      | none => reject l "unsupported excluded binding"
+      | some (n, rhs) =>
+        let key := k ++ [n.val]
+        match checkOtherPair h i key l rhs with
+        | .ok p => .ok ⟨.inr (.inr ⟨n, rhs, e, .inl ⟨p⟩⟩)⟩
+        | .error err =>
+          match onlyOCaml ts with
+          | some ⟨other⟩ =>
+            match Private.checkPair h i key l rhs with
+            | .ok p => .ok ⟨.inr (.inr ⟨n, rhs, e, .inr ⟨other, ⟨p⟩⟩⟩)⟩
+            | .error why => .error {why with message := s!"excluded {repr key}: {why.message}"}
+          | none => .error err
+  | (_, ⟨l, .value (.recursive ts _)⟩) =>
+    if a : selected .hol ts ∨ selected .isabelle ts then .ok ⟨a⟩
+    else reject l "excluded recursive group"
+  | (_, ⟨_, .value (.inline ..)⟩) | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
+  | (_, ⟨_, .spec ..⟩) | (_, ⟨_, .types ..⟩) | (_, ⟨_, .moduleDef ..⟩) | (_, ⟨_, .moduleAlias ..⟩)
+  | (_, ⟨_, .modules ..⟩) | (_, ⟨_, .backendModules ..⟩) | (_, ⟨_, .relations ..⟩)
+  | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩)
+  | (_, ⟨_, .directive ..⟩) => .ok ⟨trivial⟩
+
+/-- Strict joint checking under independently chosen policies. Final
+instance replay remains a separate, per-definition check. -/
+structure Strict (manual : Bool) : Prop extends SelectionChecks h i manual where
+  instances : h.finalInventory.context.factories = i.finalInventory.context.factories
+  coverage : ∀ p ∈ declarations h.source.inputs, Accounted h i p
+
+attribute [local instance] Private.profileEq
+
+def checkStrict (manual := true) : Check (PLift (Strict h i manual)) :=
+  let result := checkSelections h i manual fun _ => checkAll (checkAccounted h i) (declarations h.source.inputs)
+  result.bind fun x =>
+    if tables : h.finalInventory.context.factories = i.finalInventory.context.factories then
+      .ok ⟨⟨x.property, tables, x.val.down⟩⟩
+    else reject default "different ordered instance declarations in the two selections"
+
+/-- A client can recover witnesses for the very RHS at this occurrence.
+Use `inputs_eq` to obtain the Isabelle layout as well. -/
+theorem Strict.excluded {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l ts b}
+    (ok : Strict h i manual) (src : (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations h.source.inputs)
+    (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
+    ∃ n rhs, bindingRhs b = some (n, rhs) ∧
+      (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
+        (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs))) := by
+  simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
+
+end Spine
+end Silmaril.Logic.Lem.CrossTarget

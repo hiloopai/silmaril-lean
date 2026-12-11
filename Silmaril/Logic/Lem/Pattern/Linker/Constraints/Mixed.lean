@@ -68,6 +68,11 @@ def constrainMixed : Nat → CheckAt n
         return a
       let some t := product ts | failure
       unify b t
+    | .lambda (p :: ps) body =>
+      let a ← fresh
+      let r ← fresh
+      unify b (arrow a r)
+      mixedArms R ns go l [(p, curry ps body)] a r
     | .ite c x y =>
       go l c (encode rigid .bool)
       go l x b

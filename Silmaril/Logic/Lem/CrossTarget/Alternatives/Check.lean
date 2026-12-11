@@ -12,6 +12,10 @@ attribute [local instance] Elaboration.instDecidableEqSpan
 
 variable {ss : Sources} {t : Surface.Target}
 
+theorem declarations_mem {inputs f n path bs x} (hf : f ∈ inputs) (hn : moduleName f = some n)
+    (src : BlockIn [n] f.decls path bs) (m : x ∈ bs) : (path, x) ∈ declarations inputs :=
+  Proofs.source_mem hf hn src m
+
 theorem fileSpecs_mem {t reg w fs out v} (c : Files t reg w fs out v) {a : SpecSite}
     (m : a ∈ fileSpecs c) : a.job ∈ c.jobs ∧ Nonempty (Extension w a.before) ∧ Nonempty (Extension a.before v) :=
   Proofs.file_sites c m

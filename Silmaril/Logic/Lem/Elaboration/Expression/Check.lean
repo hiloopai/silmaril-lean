@@ -248,7 +248,7 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       let cons := (Lists.cons (Γ := Γ) a).map w.lists
       return ⟨.list a, .app (.app cons x) xs.term, .list hx xs.lowers⟩
     | .cons h t => do
-      let ⟨a, u, hu⟩ ← go ⟨span, operatorApp h ⟨h.span, "::"⟩ t⟩ hint
+      let ⟨a, u, hu⟩ ← recur ls Γ δ ⟨span, operatorApp h ⟨h.span, "::"⟩ t⟩ hint group
       return ⟨a, u, .cons hu⟩
     | .lit _ => reject span "unsupported literal"
     | .tuple _ => reject span "expected at least two tuple components"
@@ -308,11 +308,17 @@ def needsCompoundKeys.any : List Surface.Expr → Bool
 
 end
 
+/-- Collection expressions that require their own key even without
+a signature. This includes the full application of a rebound (::). -/
+def checksListKey (e : Surface.ExprNode) : Bool :=
+  e matches .list (_ :: _ :: _) | .cons ..
+
 /-- With no expected group, a list of several ambiguous elements still
-needs one common key. This also applies to a root expression hook. -/
+needs one common key. For cons require the scoped operator's
+application key, even if an expression hook supplied the term. -/
 def checkListKeys (fuel : Nat) (δ : Shape.Locals Γ) (e : Surface.Expr)
     (v : Synth w ns ps ls Γ e.val) : Check (Synth w ns ps ls Γ e.val) :=
-  if (e.val matches .list (_ :: _ :: _)) && !TupleShape.clear v.1 &&
+  if checksListKey e.val && !TupleShape.clear v.1 &&
       (v.2.shape (Shape.read fuel) δ).isNone then
     reject e.span "unknown or conflicting list element grouping"
   else .ok v
@@ -353,7 +359,7 @@ def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps :
         | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
     match group with
     | none =>
-      if e.val matches .list (_ :: _ :: _) then result.bind (checkListKeys (fuel+1) δ e)
+      if checksListKey e.val then result.bind (checkListKeys (fuel+1) δ e)
       else result
     | some expected => do
       let t ← result

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
 import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Logical
+import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Naturals
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Sugar.Source.Names
 import all Init.Data.List.Sort.Basic
@@ -110,6 +111,11 @@ theorem contains_iff (m : Nat → Bool) (n : Nat) :
   Logical.Proofs.Backend.contains_iff t ok q m n
 
 end Backend
+
+/-- The later annotation determines the first numeral and all three
+tail numerals. The installed operator preserves their order. -/
+theorem Chain.test8_eq : (Chain.test8 t ok).apply Fin.elim0 = ([1,2,3,4,5] : List Nat) :=
+  Chain.Proofs.test8_eq t ok
 
 /-- Equality to the constructed record in the implicit guard forces
 the selected field to be 2. Its constructor witnesses membership. -/

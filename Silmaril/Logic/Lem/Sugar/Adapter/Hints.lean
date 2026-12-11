@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Defs
 import Silmaril.Logic.Lem.Elaboration.Code.Claims
+import Silmaril.Logic.Lem.Recursion.Spine.Import
 
 /-! # Monotype hints for collections, quantifiers and do blocks -/
 
@@ -200,6 +201,7 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       let next := here {acc with next := acc.next + 2} f (some a)
       here next x (some (.var acc.next))
     | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
+    | ⟨span, .cons h t⟩ => here acc ⟨span, Elaboration.operatorApp h ⟨h.span, "::"⟩ t⟩ hint
     | ⟨_, .letIn b body⟩ =>
       match Elaboration.bindingRhs b with
       | none => acc.skip
@@ -259,6 +261,23 @@ def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
   guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
   let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
   determined ((← Inference.solve acc.equations) 0)
+
+/-- Recover a list type from an annotation later in a cons chain.
+Both scope and installed scheme must designate List.(::). The recursive
+checker still elaborates the original operator and both operands. -/
+def consHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) : Option (Ty ps.length) := do
+  guard (src.val matches .cons ..)
+  guard (!ls.contains "::" && (Elaboration.resolveExpr w ns 256 ls src).isNone)
+  let ⟨key, _⟩ ← (ns.resolve src.span ["::"]).toOption
+  guard (key == Recursion.Spine.Cons.key)
+  let ⟨sig, _⟩ ← w.lookup key
+  guard (sig = Recursion.Spine.Cons.scheme)
+  let start := {next := 1, schemes := [(key, sig)] : Constraints ps.length}
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) start src (some (.var 0))
+  let ty ← determined ((← Inference.solve acc.equations) 0)
+  guard (TupleShape.clear ty)
+  return ty
 
 /-- For a local collection or record literal, infer a whole monotype from its uses. Slot
 zero belongs to the outer let. The initializer sees only the old scope. -/

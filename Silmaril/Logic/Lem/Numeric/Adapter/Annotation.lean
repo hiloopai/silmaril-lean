@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Resolve
+public import Silmaril.Logic.Lem.Numeric.Adapter.Domains
 
 /-! # Generalization of annotated arguments and independent vector segments -/
 
@@ -81,8 +82,9 @@ def hints (w : Frame) (ns : Namespace) (s : Source.Signature) (nums : Numerals w
       let width ← Source.widthWith ns s slot (p.span.stop.offset + 1) p
       return .vector (.param i) width }
 
-/-- Synthesize a candidate without a result hint or assumed bounds. The
-installer rechecks the original expression against the generalized scheme. -/
+/-- First synthesize forwards. If a domain is missing, propagate an
+annotated result through determined calls. Neither path assumes bounds.
+The installer rechecks the original expression against the entire arrow. -/
 def infer (w : Frame) (ns : Namespace)
     (rhs : Surface.Expr) (fuel : Nat) (nums : Numerals w ns := .absent) :
     Check {s : Source.Signature // s.params = freeParams rhs ∧ s.scheme.ranges = []} := do
@@ -90,8 +92,11 @@ def infer (w : Frame) (ns : Namespace)
   -- Synthesis uses only the parameter lists and ranges of this context.
   let env : Source.Signature := ⟨ps, [], .bool⟩
   let h := hints w ns env nums (fun _ => 0) true
-  let ⟨a, _⟩ ← Source.synthUsing h (Source.identifierIn (resolve w ns env)) fuel [] rhs {}
-  return ⟨⟨ps, [], a⟩, rfl, rfl⟩
+  match Source.synthUsing h (Source.identifierIn (resolve w ns env)) fuel [] rhs {} with
+  | .ok ⟨a, _⟩ => return ⟨⟨ps, [], a⟩, rfl, rfl⟩
+  | .error err =>
+    let some a := fromResult? w ns ps fuel rhs | .error err
+    return ⟨⟨ps, [], a⟩, rfl, rfl⟩
 
 /-- For an unsigned, fixed-width pattern, try an arbitrary element carrier.
 Only the scheme crosses the proposal boundary. The ordinary pattern

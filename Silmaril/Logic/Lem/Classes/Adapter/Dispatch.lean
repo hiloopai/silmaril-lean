@@ -106,6 +106,12 @@ def reserved (ns : Namespace) : Surface.ExprNode → Bool
   | .ident p => overloaded ns (Elaboration.components p)
   | _ => false
 
+/-- For a scheme proposal, a single function arm exposes a formal just
+like a lambda. The original arm still goes through the pattern checker. -/
+def proposalHead : Surface.Expr → Surface.Expr
+  | ⟨span, .cases none [(p, body)]⟩ => ⟨span, .lambda [p] body⟩
+  | e => e
+
 /-- Split flat tuple formals for the ordinary inference engine. The
 mixed rule checks the original patterns using the shared checker. -/
 def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
@@ -125,7 +131,11 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
     let go := implicitUseIn ns true n
     let group := fun (es : List Surface.Expr) => (es.mapM go).map (·.any id)
     match t.val with
-    | .ident _ => some (reserved ns t.val)
+    | .ident path =>
+      -- A projection such as r.f is checked using the receiver's type.
+      -- A signature-only proposal cannot consume an unresolved dotted path.
+      if !path.rest.isEmpty && (ns.resolve t.span (Elaboration.components path)).toOption.isNone then none
+      else some (reserved ns t.val)
     | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => some false
     | .paren e | .block e => implicitUseIn ns nested n e
     | .app f x => group [f, x]
@@ -149,6 +159,6 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
 /-- A bare quantifier stays with the ordinary binder checker. A nonempty
 lambda puts its body in a nested position, including a restricted quantifier. -/
 def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool :=
-  implicitUseIn ns false
+  fun fuel e => implicitUseIn ns false fuel (proposalHead e)
 
 end Silmaril.Logic.Lem.Classes.Adapter
