@@ -41,7 +41,8 @@ variable {p inc w ns ps files} {q : Site ps} {n : Nat} {qs : Fin n → Site ps}
 theorem issuing : file? q.node = some x.file := by
   cases x.extra <;> assumption
 
-theorem permitted (x : Tag p inc w ns ps files q qs) {file : String} (atFile : file? q.node = some file) : file ∈ files ∧ Located q.node file :=
+theorem permitted (x : Tag p inc w ns ps files q qs) {file : String}
+    (atFile : file? q.node = some file) : file ∈ files ∧ Located q.node file :=
   (Option.some.inj (x.issuing.symm.trans atFile)) ▸ ⟨x.member,x.located⟩
 
 end Tag

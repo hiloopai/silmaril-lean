@@ -53,6 +53,18 @@ private def missed (files : List String) (grant := true) : List String :=
 private theorem missingImport : ((R isa ["app.lem","model/middle.lem"] true).readBuild? (linked isa) rfl rfl).isNone := by
   cases isa <;> lem_rfl
 
+-- The second RHS starts in Base and ends in Middle. Both names
+-- are permitted, but no single file issued the whole match.
+private def splitRows := lem_files% ["model/base.lem" => "val choose : list bool -> bool
+  let choose xs = match xs with [] -> true | [x] -> (x
+# 1 \"model/middle.lem\"
+  ) end"]
+
+private def spliced := (splitRows.link _ _ (p isa).pointHooks (by cases isa <;> lem_rfl)).development
+
+private theorem laterEndpoint : ((R isa imports true).readBuild? (spliced isa) rfl rfl).isNone := by
+  cases isa <;> lem_rfl
+
 private def middle := (Shallow.value? (linked isa) ["Middle","middle"] ⟨0, .arr (.list .bool) .bool⟩).get
   (by cases isa <;> lem_rfl)
 private theorem value (b : Bool) : (middle isa).apply Fin.elim0 [b] = b := by
@@ -60,7 +72,8 @@ private theorem value (b : Bool) : (middle isa).apply Fin.elim0 [b] = b := by
 private theorem miss : (middle isa).apply Fin.elim0 [] = false := by cases isa <;> lem_rfl
 
 run_cmd do
-  for name in [``Listed.Tag.permitted, ``Listed.licensed, ``Listed.realizes, ``complete, ``missingImport, ``value, ``miss] do
+  for name in [``Listed.Tag.permitted, ``Listed.licensed, ``Listed.realizes, ``complete, ``missingImport,
+      ``laterEndpoint, ``value, ``miss] do
     for ax in ← Lean.collectAxioms name do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "Unexpected axiom {ax} in {name}"
