@@ -184,6 +184,24 @@ private def queryScope (w : World) (ns : Namespace) (ps : List String)
       let input := collection (b matches .list ..) a
       pattern w ns ps s.names p a (expr s e (some input))) start
 
+/-- Reserve an input slot for every action. Each action and the result
+must have the module type instantiated at their own payload. -/
+private def actionScope (w : World) (ns : Namespace) (ps : List String)
+    (expr : Search ps.length → Surface.Expr → Option (Inference.Pattern ps.length) → Search ps.length)
+    (s : Search ps.length) (m : Ty 1) (bs : List (Surface.Pattern × Surface.Expr))
+    (result : Surface.Expr) (hint : Option (Inference.Pattern ps.length)) :
+    Option (Search ps.length × Inference.Pattern ps.length) := do
+  let first := s.acc.next
+  let atType := fun a => Inference.Pattern.encode (fun _ => a) m
+  let start := {s with acc := {s.acc with next := first + bs.length}}
+  let s ← bs.zipIdx.foldlM (fun s ((p, e), i) =>
+    let a := Inference.Mono.var (first + i)
+    pattern w ns ps s.names p a (expr s e (some (atType a)))) start
+  let out := atType (.var s.acc.next)
+  let s := {s with acc := {s.acc with next := s.acc.next + 1}}
+  let s := (hint.map fun v => s.equate v out).getD s
+  return (expr s result (some out), out)
+
 /-- The enclosing type and each element constrain the same variable.
 An annotation contributes even if another hook must check its operand. -/
 private def constrain (w : World) (ns : Namespace) (ps : List String) :
@@ -257,6 +275,13 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
           | some nested => (expr nested body hint).acc
           | none => acc.skip
         | _ => acc.skip
+    | ⟨_, .doBlock path bs result⟩ =>
+      -- Only the unary type contributes constraints. The term checker
+      -- still resolves return and bind and checks their entire schemes.
+      let m := (ns.moduleAt (Elaboration.components path)).bind fun md => (monadType md.val).map Subtype.val
+      match m.bind fun t => actionScope w ns ps expr ⟨ls, Γ, acc⟩ t bs result hint with
+      | none => acc.skip
+      | some (nested, _) => nested.acc
     | ⟨_, .quant _ bs body⟩ =>
       let s : Search ps.length := ⟨ls, Γ, acc⟩
       let s := (hint.map fun v => s.equate v (rigid .bool)).getD s
@@ -303,21 +328,11 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
         let eqs := hint.toList.map fun v => (v, g.type)
         {acc with next := g.next, equations := eqs ++ g.constraints ++ acc.equations}
 
-/-- Reserve an input slot for every action. Equate the whole action
-with the instantiated module type before binding the payload. -/
-private def actionScope (w : World) (ns : Namespace) (ps : List String)
-    (s : Search ps.length) (m : Ty 1) (bs : List (Surface.Pattern × Surface.Expr))
-    (result : Surface.Expr) (ty : Option (Ty ps.length)) :
-    Option (Search ps.length × Inference.Pattern ps.length) := do
-  let first := s.acc.next
-  let atType := fun a => Inference.Pattern.encode (fun _ => a) m
-  let start := {s with acc := {s.acc with next := first + bs.length}}
-  let s ← bs.zipIdx.foldlM (fun s ((p, e), i) =>
-    let a := Inference.Mono.var (first + i)
-    let acc := constrain w ns ps 256 s.names s.types s.acc e (some (atType a))
-    pattern w ns ps s.names p a {s with acc}) start
-  let out := (ty.map rigid).getD (atType (.var s.acc.next))
-  let acc := constrain w ns ps 256 s.names s.types {s.acc with next := s.acc.next + 1} result (some out)
-  return ({s with acc}, out)
+/-- Propose just the rigid result of the constraint problem. Slot zero
+must be determined. This supplies neither a term nor a grouping key. -/
+def carrierHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (fuel : Nat) (src : Surface.Expr) : Option (Ty ps.length) := do
+  let acc := constrain w ns ps fuel ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
+  determined ((← Inference.solve acc.equations) 0)
 
 end Silmaril.Logic.Lem.Sugar.Adapter

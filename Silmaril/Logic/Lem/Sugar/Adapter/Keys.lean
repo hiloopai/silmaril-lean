@@ -62,9 +62,19 @@ private def enter (input : Source.Input ps.length) (a : Ty ps.length) (l : Patte
   let keys ← projectBinders c ks xs Γ
   return {plain with keys := keys.val}
 
+private def childAtKey (key : Option (Ty ps.length)) : Source.Recur (Source.linkedChild w ns ps) :=
+  Source.linkedRecur w ns ps fun xs Γ e a =>
+    c.go xs Γ (c.keys.forward (ls := c.names) xs Γ) e a key
+
+/-- Only result positions get the projected key. An input always sees
+the preceding locals and must supply its own grouping. -/
 def scopedChildren : Source.Scoped (Source.linkedChild w ns ps) (Pattern.Linker.Keys.Context w ns ps) where
-  recur ctx := Source.linkedRecur w ns ps fun xs Γ e a =>
-    ctx.go xs Γ (ctx.keys.forward (ls := ctx.names) xs Γ) e a none
+  recur ctx := childAtKey ctx none
+  result ctx := childAtKey ctx ctx.expected
+  display ctx ty :=
+    let _ := w.types
+    let key := Elaboration.Shape.typeKeys ns ps (ty.span.stop.offset + 1) ty
+    childAtKey ctx (key.bind fun k => R.sets.element? k.val)
   enter := enter R
 
 end Silmaril.Logic.Lem.Sugar.Adapter

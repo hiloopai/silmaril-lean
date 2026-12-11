@@ -16,8 +16,7 @@ open Inference (Head Equations)
 def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (src : Surface.Expr) : Option (Ty ps.length) := do
   guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
-  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
-  determined ((← Inference.solve acc.equations) 0)
+  carrierHint w ns ps ls Γ 256 src
 
 /-- Recover a list type from an annotation later in a cons chain.
 Both scope and installed scheme must designate List.(::). The recursive
@@ -63,6 +62,10 @@ def localHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
   let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 0, records?} e (ty.map rigid)
   determined ((← Inference.solve acc.equations) 0)
 
+private def collect (w : World) (ns : Namespace) (ps : List String) (s : Search ps.length)
+    (e : Surface.Expr) (a : Option (Inference.Pattern ps.length)) : Search ps.length :=
+  {s with acc := constrain w ns ps 256 s.names s.types s.acc e a}
+
 /-- Generalize the exported arrow only. Remaining internal holes have
 to be solved during the rigid body check. No term crosses this boundary. -/
 def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Expr) : Option Scheme := do
@@ -74,7 +77,7 @@ def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Exp
   let (s, out) ← match body with
     | .doBlock path bs result => do
       let m ← p.resolveMonad w.frame ns path
-      actionScope w ns [] s m.t bs result none
+      actionScope w ns [] (collect w ns []) s m.t bs result none
     | _ =>
       let out := Inference.Mono.var s.acc.next
       let acc := constrain w ns [] 256 s.names s.types {s.acc with next := s.acc.next + 1}
@@ -116,8 +119,7 @@ def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
     (records? : Option RecordHints := none) :
     List (Option (Ty ps.length)) := Id.run do
   let start : Search ps.length := ⟨ls, fun i => rigid (Γ i), {next := 0, records?}⟩
-  let expr := fun (s : Search ps.length) e a =>
-    {s with acc := constrain w ns ps 256 s.names s.types s.acc e a}
+  let expr := collect w ns ps
   let query := fun (bs : List Source.Binder) guard (elem : Option Surface.Expr) => do
     let s ← queryScope w ns ps expr start bs
     let s := expr s guard (some (rigid .bool))
@@ -131,7 +133,7 @@ def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
     | .comprehension false e bs g => query (Source.setBinders ns ls e bs) g (some e)
     | .comprehension true e bs g => query bs g (some e)
     | .doBlock path bs result => do
-      let (s, _) ← actionScope w ns ps start (← monad? path) bs result ty
+      let (s, _) ← actionScope w ns ps expr start (← monad? path) bs result (ty.map rigid)
       return s.solve bs.length
     | _ => none
   return result.getD []
