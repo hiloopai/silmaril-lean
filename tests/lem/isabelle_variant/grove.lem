@@ -1,0 +1,3 @@
+open import Basic_classes
+type tree 'a = Tip of 'a | Fork of (tree 'a * list (branch 'a))
+and branch 'a = Bud | Link of ordering * tree 'a

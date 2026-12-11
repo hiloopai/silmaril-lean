@@ -91,6 +91,25 @@ def propagate (rs : List (Constraint l)) (es : Solver.Equations l k)
     if h : ∀ i : Fin l, (next[i.val]).isSome then some fun i => (next[i.val]).get (h i)
     else propagate rs es fuel (fun i => next[i.val]) cs
 
+/-- A single observation such as `a + 2*b = y + x + y` need
+not determine two arbitrary natural numbers. In an open caller it can
+distinguish two renamed variables. Only propose a permutation when
+every variable has a distinct nonzero signature on the unit inputs.
+The selector checks the original polynomials and ranges afterwards. -/
+def rename? (es : Solver.Equations l k) : Option (Fin l → NumExpr k) := do
+  guard (l == k)
+  let probe := fun {n : Nat} (i : Fin n) (p : NumExpr n) =>
+    p.eval (fun j => if i == j then 1 else 0) - p.eval (fun _ => 0)
+  let caller := (List.finRange k).map fun j => (j, es.map fun e => probe j e.2)
+  let image := _root_.Vector.ofFn fun i : Fin l => Id.run do
+    let coeffs := es.map fun e => probe i e.1
+    unless coeffs.any (· != 0) do return none
+    let [(j, _)] := caller.filter (fun p => p.2 == coeffs) | return none
+    return some j
+  guard image.toList.Nodup
+  if h : ∀ i : Fin l, (image[i.val]).isSome then return fun i => .var ((image[i.val]).get (h i))
+  else none
+
 end Candidate
 
 /-- Look for an inhabitant without enumerating a size interval. Propagate
@@ -129,7 +148,7 @@ def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n
     (sp : Surface.Span) : Check (Match s cs obs) := do
   let candidates := obs.foldl (fun acc e => acc.append (collect e.1 e.2)) ({} : Slots m l n k)
   let some σ := Solver.solve? cs candidates.sizes <|>
-      Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs
+      Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs <|> Candidate.rename? candidates.sizes
     | reject sp "undetermined or inconsistent numeric instance"
   let τ ← Elaboration.gather fun i =>
     match candidates.types.lookup i with

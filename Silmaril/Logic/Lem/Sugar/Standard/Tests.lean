@@ -26,7 +26,9 @@ private def parsed := lem_files% ["lib.lem" => "
   let tag (x,y,z) = if x then z else y",
   "twice.lem" => "open import Lib
     val twice : (bool * bool * bool) -> list (bool * bool * bool)
-    let twice p = do L x <- [p;p]; in L.return x end"]
+    let twice p = do L x <- [p;p]; in L.return x end
+    val copy : (bool * bool * bool) -> L.t (bool * bool * bool)
+    let copy p = [q | forall (ys MEM [[p;p]]) ((x as q) MEM ys) | true]"]
 
 variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
 private def linked := parsed.standard t (by rcases ok with rfl | rfl <;> lem_rfl)
@@ -37,6 +39,12 @@ private def ref := (Shallow.value? (linked t ok).development ["Twice", "twice"] 
 example (x : Bool × Bool × Bool) : (ref t ok).apply Fin.elim0 x = [x,x] := by
   rcases ok with rfl | rfl <;> lem_rfl
 
+private def copy := (Shallow.value? (linked t ok).development ["Twice", "copy"] ⟨0,.arr triple (.list triple)⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+example (x : Bool × Bool × Bool) : (copy t ok).apply Fin.elim0 x = [x,x] := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
 private def lib := String.join ((parsed.val.take 1).map Surface.File.source)
 
 private def checks (t : Surface.Target) (src : String) : Check (List Bool) :=
@@ -45,6 +53,18 @@ private def checks (t : Surface.Target) (src : String) : Check (List Bool) :=
       fun d => d.development.claims.map Claim.run
 
 private def good := [
+  "let xs = ([x | forall (x MEM [flat]) | true] : list (bool * bool * bool))
+   assert yes : exists (x MEM xs). tag x",
+  "let xs = ([(if true then x else flat) | forall (Just x MEM [Nothing;Just flat]) | true]
+     : list (bool * bool * bool))
+   assert yes : exists (x MEM xs). tag x",
+  "let xs = ({x | forall ((x,_) IN {(flat,nested)}) | true} : set (bool * bool * bool))
+   assert yes : exists ((p as x) IN xs). tag x",
+  "let xs = ([flat | forall (flat MEM [nested]) | true] : list (bool * (bool * bool)))
+   assert yes : exists ((_,(_,z)) MEM xs). z",
+  "let xs = ({(b,b,b) | b} : set (bool * bool * bool)) assert yes : exists (x IN xs). tag x",
+  "let xs = (do L (p as q) <- [flat]; in [x | forall (x MEM [q]) | true] end : L.t (bool * bool * bool))
+   assert yes : exists ((v as x) MEM xs). tag x",
   "let xs = (do L x <- ([] : list (bool * bool * bool)); in [x] end : list (bool * bool * bool))
    assert empty : forall (x MEM xs). tag x",
   "assert just : exists (Just x MEM [Nothing; Just flat]). tag x",
@@ -65,6 +85,16 @@ private def good := [
    assert i : exists ((_,(_,b)) MEM xs). b"]
 
 private def bad := [
+  "let xs = ([(true,(false,true)) | forall (x MEM [flat]) | true] : list (bool * bool * bool))",
+  "let xs = ([(if true then x else nested) | forall (x MEM [flat]) | true] : list (bool * bool * bool))",
+  "let xs = [(if false then nested else x) | forall (x MEM [flat]) | true]",
+  "let xs = ([x | forall (x MEM (if true then [flat] else [nested])) | true] : list (bool * bool * bool))",
+  "let xs = ([flat | forall ((x as flat) MEM [nested]) | true] : list (bool * bool * bool))",
+  "let xs = ({x | forall ((x,_) IN {(nested,flat)}) | true} : set (bool * bool * bool))",
+  "let xs = ({flat | forall flat | true} : set (bool * bool * bool))",
+  "let xs = {nested;flat}",
+  "assert bad : exists ((x as flat) IN {nested}). tag flat",
+  "let xs = (do L (x as flat) <- [nested]; in [flat] end : list (bool * bool * bool))",
   "let xs = (do L x <- ([] : list (bool * (bool * bool))); in [x] end : list (bool * bool * bool))",
   "assert just : exists (Just x MEM [Just nested]). tag x",
   "assert a : let xs = [nested] in match xs with [] -> false | h :: _ -> tag h end",

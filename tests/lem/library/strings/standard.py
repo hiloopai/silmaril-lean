@@ -63,7 +63,7 @@ def fixtures(lib):
     extra = [lines("assert_extra"), lines("tuple", 7), lines("list_extra", (16, 30), (39, 46))]
     strings = common + extra + [lines("string", (1, 31), (50, 54), (59, 63), (73, 78), (88, 92),
                                        (102, 107), (116, 128), (133, 134), (139, 151), (160, 171))]
-    show = lines("show", (1, 25), (45, 55))
+    show = lines("show")
     compare = lines("string_extra", (1, 35), (119, 154))
     client = '''open import String String_extra Maybe Show
 let opt = show (Just true)
@@ -75,14 +75,18 @@ let zeroBytes = makeString 0 #'\\xFF'
 let restored = match "abc" with empty_string -> "" | cons_string c cs -> makeString 5 c ^ cs end
 let boundary = concat "," ["a";"";"b"]
 let high = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
+let displayNone = show ([] : list bool)
+let displayMany = show [true;false;true]
+let displayOne = show ["\\"; \\""]
+let displayTwo = show ["";""]
 assert le : stringLessEq "z" "a"
 assert lt : stringLess "a" "z"
 '''
     yield ("display", strings + [show, compare, ("probe.lem", client)],
-           ["opt", "pair", "joined", "flat", "boundary", "high", "repeated", "zeroBytes", "restored"],
+           ["opt", "pair", "joined", "flat", "boundary", "high", "repeated", "zeroBytes", "restored",
+            "displayNone", "displayMany", "displayOne", "displayTwo"],
            [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", b"a,,b", bytes([34, 255, 34, 0, 34]),
-            bytes([255] * 3), b"", b"aaaaabc"])
-    yield "show with thin imports", strings + [lines("show")], [], None
+            bytes([255] * 3), b"", b"aaaaabc", b"[]", b"[true; false; true]", b'[""; ""]', b'[""; ""]'])
 
     # Of Ord, the signed wrappers use only (<). Keep exactly this field
     # in Basic_classes and in both original signed Num instances.
