@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare competing family choices with the pinned Lem printers."""
+"""Compare family priority and indexed registrations with the pinned Lem printers."""
 
 import argparse
 import json
@@ -12,7 +12,8 @@ from check import HERE, REV, URL, fetch, run
 
 
 def replay(work, src):
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Family.Priority.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Family.Priority.Tests",
+        "+Silmaril.Logic.Lem.Directives.Family.Indexed.Tests")
     files = dict(json.loads(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                                 "--run", HERE / "directives/Priority.lean")))
     for name, text in files.items():
@@ -23,6 +24,28 @@ def replay(work, src):
                                 cwd=work, capture_output=True, text=True, check=True)
         path = name + "Script.sml" if target == "hol" else name.capitalize() + ".thy"
         return (work / path).read_text(encoding="utf-8"), result.stderr
+
+    # These are the same complete files as the kernel registrations.
+    # Successful generation supplies no proof of the constructor laws.
+    for target in ("hol", "isa"):
+        box, _ = emit("box", target)
+        qualified, _ = emit("test", target)
+        field = "(bool,(* 'n *)) vector" if target == "hol" else "(bool, ''n) vector"
+        if field not in " ".join(box.split()) or "Box" not in box:
+            raise SystemExit(f"unexpected indexed constructor on {target}")
+        if "dict_Test_Test_a" not in qualified or "test_method" not in qualified:
+            raise SystemExit(f"missing dictionary application on {target}")
+        print("box and qualified wrap", target, "accepted")
+    for name in ("mixed", "restricted"):
+        emit(name, "isa")
+        try:
+            emit(name, "hol")
+        except subprocess.CalledProcessError as error:
+            if "unimplemented feature Recursive function with nvars" not in error.stderr:
+                raise
+        else:
+            raise SystemExit(f"expected pinned HOL4 numeric function limitation in {name}")
+        print(name, "isa accepted, hol numeric function unimplemented")
 
     # Moving the second registration after the matches in one file
     # still affects the backend's choice. Keep definitions and arms.
