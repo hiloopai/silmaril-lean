@@ -127,6 +127,7 @@ def literalType? {I : TypeModel} {O : @Observations I} {M : @Model I F}
   | .bool _ => some .bool
   | .unit => (R.constant? lit Library.Scalar.unit).map fun _ => Library.Scalar.unit
   | .char .. => (R.constant? lit Library.Scalar.char).map fun _ => Library.Scalar.char
+  | .str .. => (R.constant? lit Library.Scalar.string).map fun _ => Library.Scalar.string
   | _ => none
 
 /-- A complete domain suggested by one pattern. This only guides inference.

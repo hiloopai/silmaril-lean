@@ -38,12 +38,13 @@ theorem calls (inc : (rules target T).Included r) (hr : w.rules = some r) : Call
 def defineFamily (i : Component (rules target T) r (Vector.types T))
     (hr : w.rules = some r) (hd : w.types = Vector.types T)
     (s : Scope) (d : Surface.Decl) (p : Publication) (x : String) (rhs : Surface.Expr)
-    (shape : ∀ v, Defines T w.frame s x rhs v → Declaration target T w.frame s d.val p v) :
+    (shape : ∀ v, Defines T w.frame s x rhs v → Declaration target T w.frame s d.val p v)
+    (nums : Numerals w.frame s.visible := .absent) :
     Check (Installation w s d p) :=
   let key := s.key x
   if fresh : s.visible.constructorAt [x] = none ∧ w.lookup key = none ∧ w.familyAt key = none then
     let reserved := fun path => r.reserved s.visible (.ident path)
-    match checkBody w.frame s.visible rhs (s.familySpecs.lookup x) (4 * d.span.stop.offset + 1) reserved with
+    match checkBody w.frame s.visible rhs (s.familySpecs.lookup x) (4 * d.span.stop.offset + 1) reserved nums with
     | .error err => .error err
     | .ok b =>
       if agree : agreesWithSpec s x b.sig then
@@ -60,7 +61,8 @@ def defineFamily (i : Component (rules target T) r (Vector.types T))
 
 def install (i : Component (rules target T) r (Vector.types T))
     (hr : w.rules = some r) (hd : w.types = Vector.types T) (s : Scope)
-    (d : Surface.Decl) (p : Publication) : Option (Check (Installation w s d p)) :=
+    (d : Surface.Decl) (p : Publication) (nums : Numerals w.frame s.visible := .absent) :
+    Option (Check (Installation w s d p)) :=
   match h : d.val with
   | .value (.plain ts b) =>
     match hb : bindingRhs b with
@@ -71,7 +73,7 @@ def install (i : Component (rules target T) r (Vector.types T))
           some (defineFamily i hr hd s d p x.val rhs (by
             intro v proof
             rw [h, ok.2]
-            exact .binding ok.1 hb proof))
+            exact .binding ok.1 hb proof) nums)
         else some (reject d.span "incorrect numeric target or publication")
       else none
   | _ => match specification s d.val with

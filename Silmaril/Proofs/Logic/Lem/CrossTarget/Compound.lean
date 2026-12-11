@@ -82,14 +82,16 @@ public theorem binding {u : World} (ok : AgreesOn u l r) {key s} {x : l.frag.Con
   change HEq (((Development.runtime l).reduct f.hom).terms s c) (((Development.runtime r).reduct g.hom).terms s c)
   rw [eq]
 
-public theorem compared {types : l.types = r.types} {key s} {x : Body l.frag s} {y : Body r.frag s}
-    (left : Compared l key x) (right : Compared r key y) (ok : Agree types x y) :
-    HEq (l.runtime s left.symbol) (r.runtime s right.symbol) := by
-  have atD {D : TypeModel} (e : r.types = D) : r.runtimeAt e s right.symbol = @Term.value _ D _ _ (r.runtimeAt e) y := by
-    cases e; exact right.value.2
-  have eq : l.runtime s left.symbol = r.runtimeAt types.symm s right.symbol :=
-    left.value.2.trans ((funext fun δ => ok δ _).trans (atD types.symm).symm)
-  exact (heq_of_eq eq).trans (at_heq types.symm s right.symbol)
+public theorem symbols_agree {types : l.types = r.types} {s}
+    {x : Body l.frag s} {y : Body r.frag s} {a : l.frag.Const s} {b : r.frag.Const s}
+    (left : l.runtime s a = @Term.value _ l.types _ _ l.runtime x)
+    (right : r.runtime s b = @Term.value _ r.types _ _ r.runtime y) (ok : Agree types x y) :
+    HEq (l.runtime s a) (r.runtime s b) := by
+  have atD {D : TypeModel} (e : r.types = D) : r.runtimeAt e s b = @Term.value _ D _ _ (r.runtimeAt e) y := by
+    cases e; exact right
+  have eq : l.runtime s a = r.runtimeAt types.symm s b :=
+    left.trans ((funext fun δ => ok δ _).trans (atD types.symm).symm)
+  exact (heq_of_eq eq).trans (at_heq types.symm s b)
 
 variable {ss : Sources} {manual : Bool} {b : Linked ss manual}
   {types : (world b.hol).types = (world b.isa).types} {k : Key}

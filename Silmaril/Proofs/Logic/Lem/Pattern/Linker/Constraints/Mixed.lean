@@ -5,7 +5,37 @@ public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Mixed
 public section
 namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints.Proofs
 open Core Inference
-variable {n : Nat} {st : Shape n}
+variable {n m : Nat} {st : Shape n}
+
+private theorem product_cons (x : TypeExpr n) (xs : List (TypeExpr n)) :
+    product (x :: xs) = some (TupleShape.nest tuple x xs) := by
+  induction xs generalizing x with
+  | nil => rfl
+  | cons y ys ih =>
+    have step : product (x :: y :: ys) = (product (y :: ys)).map (tuple x) := by
+      unfold product
+      rw [List.reverse_cons]
+      cases h : (y :: ys).reverse with
+      | nil => simp at h
+      | cons z zs => simp [List.foldl_append]
+    rw [step, ih]
+    rfl
+
+private theorem decode_tuple (δ : Fin n → Ty m) (ρ : Nat → Ty m) (x y : TypeExpr n) :
+    Pattern.decode δ ρ (tuple x y) = .prod (Pattern.decode δ ρ x) (Pattern.decode δ ρ y) := rfl
+
+theorem product_eq_iff (δ : Fin n → Ty m) (ρ : Nat → Ty m)
+    (xs ys : List (TypeExpr n)) (arity : xs.length = ys.length) :
+    (product xs).map (Pattern.decode δ ρ) = (product ys).map (Pattern.decode δ ρ) ↔
+      xs.map (Pattern.decode δ ρ) = ys.map (Pattern.decode δ ρ) := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp_all
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at arity
+    | cons y ys =>
+      have tail := ih ys (Nat.succ.inj arity)
+      cases xs <;> cases ys <;> simp_all [product_cons, TupleShape.nest, decode_tuple]
 
 theorem unique (u : st.Closed) {σ : Subst (@Inference.Head.arity n)}
     (h : Solves σ st.equations) (i : Nat) (hi : i < st.next) : σ i = u.subst i := by

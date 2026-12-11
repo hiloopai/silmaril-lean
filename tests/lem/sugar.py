@@ -6,9 +6,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 
 from check import URL, fetch, run
+from structural_native import HOL_REV, ISA_REV
 
 
 TESTS = range(48, 63)
@@ -122,7 +125,69 @@ let () =
     print("Generated OCaml passed the two nested set examples and six Maybe blocks.")
 
 
-def check(work, remote, with_reference=False):
+def native(work, src, definitions, projection, hol, isabelle):
+    """Check the actual target equations and expected refusals on the pinned sources."""
+    env = dict(os.environ, LEMLIB=str(src / "library"))
+    laws = Path(__file__).resolve().parent / "sugar"
+    path = work / "printed.lem"
+
+    def emit(target, lines, fails=False):
+        path.write_text("open import Pervasives_extra\n" + "\n".join(lines), encoding="utf-8")
+        r = subprocess.run([src / "lem", "-" + target, "-print_env", "-wl", "ign", path.name],
+                           cwd=work, env=env, text=True, capture_output=True)
+        if "module Printed = struct" not in r.stdout:
+            raise ValueError(f"failed to check original set definitions on {target}")
+        if fails:
+            if r.returncode != 1 or "cannot generate code for unrestricted set comprehension" not in r.stderr:
+                raise ValueError("unexpected Isabelle translation for an explicit unrestricted set")
+        elif r.returncode:
+            raise ValueError(r.stderr)
+
+    def strip_import(name, line):
+        file = work / name
+        emitted = file.read_text(encoding="utf-8")
+        if emitted.count(line + "\n") != 1:
+            raise ValueError(f"expected one import of Pervasives_extra in {name}")
+        file.write_text(emitted.replace(line + "\n", ""), encoding="utf-8")
+
+    implicit, explicit, pairs, mixed, empty, seconds = definitions.splitlines()
+    emit("hol", [implicit, explicit, pairs, mixed, empty, seconds, projection])
+    emit("isa", [explicit], fails=True)
+    emit("isa", [pairs], fails=True)
+    emit("isa", [implicit, mixed, empty, seconds, projection])
+    print("HOL4 emitted all five polymorphic sets. Isabelle refused explicit unrestricted tests 49 and 50.")
+    if hol:
+        if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
+            raise ValueError("expected the pinned HOL4 checkout")
+        strip_import("printedScript.sml", "open lem_pervasives_extraTheory;")
+        shutil.copy(laws / "productScript.sml", work)
+        run(hol / "bin/Holmake", "productTheory.uo", cwd=work)
+        print("HOL4 proved the five set laws, ordered list projection and test66 = {2}.")
+
+        # Lem qualifies return and bind with m$ but puts both definitions
+        # in the enclosing theory. Name the isolated theory m, retaining
+        # every equation, including the one-arm case for test5.
+        strip_import("do_notationScript.sml", "open lem_pervasives_extraTheory;")
+        actions = (work / "do_notationScript.sml").read_text(encoding="utf-8")
+        header = 'new_theory "do_notation"'
+        if actions.count(header) != 1:
+            raise ValueError("unexpected Do_notation theory header")
+        (work / "mScript.sml").write_text(actions.replace(header, 'new_theory "m"'), encoding="utf-8")
+        shutil.copy(laws / "casesScript.sml", work)
+        run(hol / "bin/Holmake", "casesTheory.uo", cwd=work)
+        print("HOL4 proved the first five do results and the sixth equation for all inputs in theory m.")
+    if isabelle:
+        if run("isabelle", "version", "-i", text=True).strip() != ISA_REV:
+            raise ValueError("expected Isabelle2026")
+        strip_import("Printed.thy", '  "LEM.Lem_pervasives_extra"')
+        shutil.copy(laws / "Product.thy", work)
+        (work / "ROOT").write_text("session LemSetProduct = HOL +\n  theories Printed Product\n", encoding="utf-8")
+        run("isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", work)
+        print("Isabelle proved the implicit and empty set laws, ordered list projection and test66 = {2}.")
+        print("Isabelle proved agreement for test 51 iff the set is finite or the list is empty.")
+
+
+def check(work, remote, with_reference=False, hol=None, isabelle=False):
     src = fetch(work, remote)
     collections, logical, certified = backend_examples(src)
     text = (src / "tests/ident_backend/basic_exprs.lem").read_text(encoding="utf-8")
@@ -131,6 +196,7 @@ def check(work, remote, with_reference=False):
         line, = re.findall(rf"^let test{n}\b.*$", text, flags=re.M)
         lines.append(line)
     source = json.dumps(PRELUDE + "\n".join(lines) + CLAIMS)
+    basic = "\n".join(lines[n - TESTS.start] for n in (48, 49, 50, 51, 53, 62))
     record, = re.findall(r"^type t2\b.*$", text, flags=re.M)
     test66, = re.findall(r"^let test66\b.*$", text, flags=re.M)
     projection = record + "\n" + test66
@@ -165,6 +231,9 @@ private def logical : List String := {json.dumps(logical)}
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (checkCollections t collections).toOption == some true && logical.all (needsFull t)
 
+#guard String.intercalate "\\n" ([Sugar.Standard.Logical.Basic.Example.test48, .test49, .test50,
+    .test51, .test53, .test62].flatMap fun e =>
+    (Sugar.Standard.Logical.Basic.query e).2.val.map Surface.File.source) == {json.dumps(basic)}
 #guard (Sugar.Standard.Logical.Projection.query.val.getLast?.map fun file =>
   String.intercalate "\\n" ((file.source.splitOn "\\n").drop 1)) == some {json.dumps(projection)}
 
@@ -195,19 +264,24 @@ private def client : String := {json.dumps(client)}
     output = run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
     print("38 backend definitions ran on each target. Tests 30 and 38 matched the source of the logical value theorems.")
-    print("Basic_exprs test 66 matched the source of the logical file and export certificates.")
+    print("Five polymorphic sets and test 62 matched the unsigned source of the logical value theorems.")
+    print("Basic_exprs test 66 matched the source of the exact singleton theorem.")
     print("Six original Pats3 and Warn quantifiers passed on both targets, including two cross products.")
     print("The unchanged Do_notation client, 3 constructor claims and the numeric list block passed with test imports.")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
     if with_reference:
         reference(work, src, certified, output.decode("utf-8"), fifth)
+        native(work, src, basic, projection, hol, isabelle)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", type=Path, nargs="?")
     parser.add_argument("--reference", action="store_true", help="build Lem and run its OCaml output")
+    parser.add_argument("--hol4", type=Path, metavar="HOL", help="include reference replay and HOL4 kernel proofs")
+    parser.add_argument("--isabelle", action="store_true", help="include reference replay and Isabelle2026 kernel proofs")
     args = parser.parse_args()
+    hol = args.hol4.resolve() if args.hol4 else None
     remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as directory:
-        check(Path(directory), remote, args.reference)
+        check(Path(directory), remote, args.reference or hol is not None or args.isabelle, hol, args.isabelle)

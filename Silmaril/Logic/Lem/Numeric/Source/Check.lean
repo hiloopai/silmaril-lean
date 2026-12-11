@@ -98,14 +98,22 @@ def elements {a : s.params.Ty}
     let ts ← elements check xs
     return Fin.cases t ts
 
+/-- Proposals for unsigned domains and widths, and an independently
+justified numeral reader supplied by the enclosing policy. -/
+structure Hints (gs : Resolution F s) where
+  domain : Surface.Pattern → Option s.params.Ty := fun _ => none
+  slot : Surface.Pattern → Option (Width s) := fun _ => none
+  numeral : (ls : Locals s) → Surface.Span → (raw : String) → (k : Nat) → (a : s.params.Ty) →
+    Check {t // gs.numeral ls raw k a t} := fun _ sp _ _ _ => reject sp "unsupported Num.Numeral instance"
+
 /-- Hints propagate from signatures and annotations. Synthesis alone never
 asserts that the result has the hinted type. -/
-def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
+def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path) →
     Expected s.params.Ty → Check (SynthIn gs ls (.ident p))) :
     Nat → (ls : Locals s) → (e : Surface.Expr) → Expected s.params.Ty → Check (SynthIn gs ls e.val)
   | 0, _, e, _ => reject e.span "expression depth exhausted"
   | fuel+1, ls, ⟨sp, node⟩, ex =>
-    let recur := synthWith name fuel ls
+    let recur := synthUsing hints name fuel ls
     let hint := ex.hint Ty.arr
     let go := fun e result => recur e { result }
     let check := fun (a : s.params.Ty) (e : Surface.Expr) => do
@@ -114,7 +122,10 @@ def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
     | .ident p => name ls p ex
     | .lit (.bool b) => .ok ⟨.bool, .leaf fun _ _ => .bool b, .bool⟩
     | .lit (.bit b) => .ok ⟨.bit, .bit b, .bit⟩
-    | .lit (.num ..) => reject sp "unsupported Num.Numeral instance"
+    | .lit (.num raw k) => do
+      let some a := hint | reject sp "numeric literal needs a determined type"
+      let ⟨t, h⟩ ← hints.numeral ls sp raw k a
+      return ⟨a, t, .numeral h⟩
     | .lengthVar x => do
       let ⟨w, hw⟩ ← length s.params.sizes ⟨sp, .var x⟩
       return ⟨.nat, .size w, .size hw⟩
@@ -141,22 +152,24 @@ def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
         let (dom, cod) := match hint with | some (.arr a b) => (some a, some b) | _ => (none, none)
         if (simple p).isSome then
           let ⟨(x, a), ha⟩ ← domainIn gs.ns s.params fuel p dom
-          let ⟨b, t, ht⟩ ← synthWith name fuel ((x, a) :: ls) (curry rest e) { result := cod }
+          let ⟨b, t, ht⟩ ← synthUsing hints name fuel ((x, a) :: ls) (curry rest e) { result := cod }
           return ⟨.arr a b, .lam t, .lam h ha ht⟩
         else
-          let a ← match dom, annotation p with
+          let inferred := hints.domain p
+          let a ← match dom <|> inferred, annotation p with
             | some a, _ => pure a
             | none, some t => (lowerTypeIn gs.ns s.params fuel t).map Subtype.val
             | _, _ => reject p.span "missing pattern domain"
-          let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
-          let ⟨b, t, ht⟩ ← synthWith name fuel (c.scope ls) (curry rest e) { result := cod }
+          let widths := if inferred.isSome then hints.slot else fun _ => none
+          let ⟨c, hc⟩ ← readCaptureWith gs.ns s widths fuel p a
+          let ⟨b, t, ht⟩ ← synthUsing hints name fuel (c.scope ls) (curry rest e) { result := cod }
           return ⟨.arr a b, c.lambda ls t, .patternLam h hc ht⟩
       else reject p.span "duplicate parameter"
     | .cases (some x) [(p, e)] =>
       if h : Linear gs.ns [p] then do
         let ⟨a, u, hu⟩ ← go x none
         let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
-        let ⟨b, v, hv⟩ ← synthWith name fuel (c.scope ls) e ex
+        let ⟨b, v, hv⟩ ← synthUsing hints name fuel (c.scope ls) e ex
         return ⟨b, .app (c.lambda ls v) u, .matchOne h hc hu hv⟩
       else reject p.span "duplicate pattern binding"
     | .cases none [(p, e)] => do
@@ -170,14 +183,14 @@ def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
           if lin : Linear gs.ns [p] then do
             let ⟨a, u, hu⟩ ← go (Elaboration.annotate b.annotation b.body) none
             let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
-            let ⟨t, v, hv⟩ ← synthWith name fuel (c.scope ls) body ex
+            let ⟨t, v, hv⟩ ← synthUsing hints name fuel (c.scope ls) body ex
             return ⟨t, .app (c.lambda ls v) u, .patternLet h' lin hc hu hv⟩
           else reject p.span "duplicate pattern binding"
         | _ => reject sp "unsupported local binding pattern"
       | some (x, rhs) =>
         if free : gs.ns.constructorAt [x.val] = none then do
           let ⟨a, u, hu⟩ ← go rhs none
-          let ⟨t, v, hv⟩ ← synthWith name fuel ((x.val, a) :: ls) body ex
+          let ⟨t, v, hv⟩ ← synthUsing hints name fuel ((x.val, a) :: ls) body ex
           return ⟨t, .app (.lam v) u, .letIn h free hu hv⟩
         else reject x.span "constructor pattern in numeric binding"
     | .ite x y z => do
@@ -206,6 +219,8 @@ def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
       access x first last (← go x none) hint
     | _ => reject sp "unsupported expression in numeric signature"
 
+def synthWith := synthUsing (gs := gs) {}
+
 def synthIn (resolve : Resolve gs) := synthWith (identifierIn resolve)
 
 def synth (refs : Globals F s) (fuel : Nat) (ls : Locals s) (e : Surface.Expr) (hint : Option s.params.Ty) :
@@ -213,9 +228,9 @@ def synth (refs : Globals F s) (fuel : Nat) (ls : Locals s) (e : Surface.Expr) (
   synthIn refs.resolve fuel ls e { result := hint }
 
 /-- Use after file layout, target selection and `Elaboration.bindingRhs`. -/
-def checkIn (resolve : Resolve gs) (fuel : Nat) (e : Surface.Expr) :
+def checkIn (resolve : Resolve gs) (fuel : Nat) (e : Surface.Expr) (hints : Hints gs := {}) :
     Check (CheckedIn gs [] e.val s.scheme.body) := do
-  requireType e.span s.scheme.body (← synthIn resolve fuel [] e { result := some s.scheme.body })
+  requireType e.span s.scheme.body (← synthUsing hints (identifierIn resolve) fuel [] e { result := some s.scheme.body })
 
 def check (refs : Globals F s) (fuel : Nat) (e : Surface.Expr) :
     Check (Checked refs [] e.val s.scheme.body) :=

@@ -290,4 +290,30 @@ private def users := "
     | .ok _ => false
     | .error e => e.message == "unknown tuple grouping of a nominal field in a binder"
 
+-- The type parameter of the unsigned empty set is fresh at each
+-- import site. A guard constrains the preceding domain even when
+-- the yielded pair includes a name shadowing an outer parameter.
+private def images (t : Surface.Target) (src : String) : Check (List Bool) :=
+  let lib := "let nothing = {}
+    let keep b xs = { (b,b) | forall (b MEM xs) | b }"
+  (Lem.Standard.linkSources t [("ranges.lem", lib)]).bind fun base =>
+    (Lem.Standard.linkAfter base [("client.lem", "open import Ranges " ++ src)]).map
+      fun d => d.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (images t "let bs = (nothing : set bool)
+    let ps = (nothing : set (bool * bool))
+    assert first : forall (x IN bs). x
+    assert second : exists (p IN ps). true
+    let s = { (match x with true -> true | false -> false end) | forall (x MEM [true]) | true }
+    assert delegated : exists (true IN s). true
+    assert shadow : exists ((true,true) IN keep false [true;false]). true").toOption ==
+    some [true, false, true, true] &&
+  !(images t "let bad = (nothing : list bool)").isOk &&
+  !(images t "let bad xs = {x | forall (x MEM xs) (x MEM xs) | x}").isOk &&
+  !(images t "let bad xs = {x | forall (x MEM xs) (y IN xs) | x}").isOk &&
+  !(images t "let bad xs = {x | forall (x MEM xs) | y}").isOk &&
+  !(images t "let bad xs = {if x then x else [x] | forall (x MEM xs) | x}").isOk &&
+  !(images t "let bad xs = {if x then (x,x,x) else (x,(x,x)) | forall (x MEM xs) | x}").isOk
+
 end Silmaril.Logic.Lem.Sugar.Standard.Tests

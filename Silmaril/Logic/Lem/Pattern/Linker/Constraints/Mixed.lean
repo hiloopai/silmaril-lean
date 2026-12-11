@@ -60,6 +60,14 @@ def constrainMixed : Nat → CheckAt n
       let some t := R.annotation? ty | failure
       unify b (encode rigid t)
       go l v b
+    | .tuple xs =>
+      guard (2 ≤ xs.length)
+      let ts ← xs.mapM fun x => do
+        let a ← fresh
+        go l x a
+        return a
+      let some t := product ts | failure
+      unify b t
     | .ite c x y =>
       go l c (encode rigid .bool)
       go l x b

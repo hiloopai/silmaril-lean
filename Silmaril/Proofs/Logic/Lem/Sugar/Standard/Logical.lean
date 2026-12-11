@@ -4,6 +4,8 @@ public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
 import all Silmaril.Proofs.Logic.Lem.Sugar.Standard.Naturals
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Sugar.Source.Names
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 import all Init.Data.List.Sort.Basic
 
 /-! # Source equivalences for nested unrestricted and restricted quantifiers
@@ -90,9 +92,9 @@ private theorem expand (p : Nat → Bool) (xs : List Row) :
       if active z.1 then allList (allowed (model t ok q) p) [row z.2.1 z.2.2] else true) xs := by
   rcases ok with rfl | rfl <;> lem_rfl
 
--- The generated comparison of nominal sets quantifies over Boolean observations.
-private def same {D} (M : Lem.Standard.Predicates D) (r s : Nat → Bool) :=
-  every M ⟨(Nat → Bool) → Bool, fun _ => false⟩ (fun p => if p r then p s else true)
+-- The comparison of parameters and nominal sets quantifies over Boolean observations.
+private def same {D} (M : Lem.Standard.Predicates D) {α : Type} (r s : α) :=
+  every M ⟨α → Bool, fun _ => false⟩ (fun p => if p r then p s else true)
 
 private def singleton {D} (M : Lem.Standard.Predicates D) (r : Nat → Bool) (x : Nat) (pair : (Nat → Bool) × Nat) :=
   neg (if neg (if same M r pair.1 then decide (x = pair.2) else false) then true else false)
@@ -136,7 +138,7 @@ theorem bound_spec (p : Nat → Bool) (xs : List Row) :
   rw [expand, allList_spec]
   simp [active_eq, allList_spec, allowed_spec, Prod.forall, Bool.forall_bool]
 
-private theorem same_spec {D} (M : Lem.Standard.Predicates D) (r s : Nat → Bool) : same M r s = true ↔ r = s := by
+private theorem same_spec {D} (M : Lem.Standard.Predicates D) {α : Type} (r s : α) : same M r s = true ↔ r = s := by
   rw [same, every_spec]
   constructor
   · intro h
@@ -200,4 +202,140 @@ theorem contains_iff (m : Nat → Bool) (n : Nat) :
   grind
 
 end Backend
+
+namespace Projection
+open Logical.Projection
+
+private abbrev D := (Logical.Projection.linked t ok q).prepared.types
+private def ref := ((Logical.Projection.linked t ok q).prepared.groups.lookupField rfl ["Basic_exprs", "fn1"]).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+-- Reproduce the linker's length-free anchor and empty argument
+-- vector. Neither vector has an accessible index in this declaration.
+private def focus : Datatype.Adapter.Focus (D t ok q) 0 :=
+  let g := ref t ok q
+  g.1.focus g.2.index g.2.record.tag Datatype.Adapter.anchor (fun _ => .bool)
+
+private def slot : (focus t ok q).Slot := (ref t ok q).2.slot
+
+private theorem field (j : (focus t ok q).Slot) : (focus t ok q).fields j = .nat := by
+  have len : (focus t ok q).Slot = Fin 1 := by rcases ok with rfl | rfl <;> lem_rfl
+  have : Subsingleton (focus t ok q).Slot := len.symm ▸ inferInstanceAs (Subsingleton (Fin 1))
+  rw [Subsingleton.elim j (slot t ok q)]
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private abbrev δ := (focus t ok q).params Fin.elim0
+private abbrev receiver := @Ty.denote _ (D t ok q) (δ t ok q)
+  ((focus t ok q).law.self (focus t ok q).index (focus t ok q).sizes)
+
+private def fields (k : Nat) : @Curried.Args _ (D t ok q) _ (δ t ok q) (focus t ok q).fields :=
+  let _ := D t ok q
+  fun j => cast (congrArg (Val (δ t ok q)) (field t ok q j).symm) k
+
+private def mk (k : Nat) : (receiver t ok q).carrier :=
+  let _ := D t ok q
+  let b := focus t ok q
+  let env := δ t ok q
+  let build := b.law.make b.index b.sizes env b.tag
+  let self := b.law.self b.index b.sizes
+  Curried.uncurry env b.fields self (Curried.curry env b.fields self build) (fields t ok q k)
+
+private def get (x : (receiver t ok q).carrier) : Nat :=
+  let _ := D t ok q
+  let b := focus t ok q
+  let j := slot t ok q
+  cast (congrArg (Val (δ t ok q)) (field t ok q j))
+    (b.law.select b.index b.sizes (δ t ok q) b.tag x j)
+
+private theorem get_mk (n : Nat) : get t ok q (mk t ok q n) = n := by
+  let b := focus t ok q
+  have h := (b.law.match_iff b.index b.sizes (δ t ok q) b.tag _ (fields t ok q n)).mp rfl
+  simp only [get, mk, Curried.uncurry_curry]
+  rw [h.2]
+  exact (cast_cast _ _ n).trans (cast_eq _ n)
+
+private theorem expand (n : Nat) :
+    Logical.Projection.contains t ok q n = neg (every (q (D t ok q)) (receiver t ok q) (fun r =>
+      neg ((if Rows.same (q (D t ok q)) r (mk t ok q (Logical.Projection.Proofs.num t ok q 2))
+        then singleton (get t ok q r) else fun _ => false) n))) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private theorem hit (x n : Nat) : singleton x n = true ↔ n = x := by
+  rw [eq_comm (a := n)]
+  simp [singleton, neg_true]
+
+theorem contains_iff (n : Nat) : Logical.Projection.contains t ok q n = true ↔ n = 2 := by
+  rw [expand, neg_true, every_spec, Logical.Projection.Proofs.num_spec]
+  simp [ite_apply, neg_true, Rows.same_spec, hit, get_mk]
+
+end Projection
+
+namespace Basic
+open Logical.Basic Proofs.Rows
+
+private abbrev model (e : Logical.Basic.Example) := q (Logical.Basic.linked t ok q e).prepared.types
+
+private def single (e : Bool) := neg (if neg e then true else false)
+
+private theorem all_eq (A : HOL.Pointed) (x : A.carrier) :
+    Logical.Basic.members t ok q (test48 t ok q) A x =
+      neg (every (model t ok q .test48) A (fun y => neg (single (same (model t ok q .test48) y x)))) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem explicit_eq (A : HOL.Pointed) :
+    Logical.Basic.members t ok q (test49 t ok q) A = Logical.Basic.members t ok q (test48 t ok q) A := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem empty (A : HOL.Pointed) (x : A.carrier) :
+    Logical.Basic.members t ok q (test53 t ok q) A x = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private def one {D} (M : Lem.Standard.Predicates D) (A B : HOL.Pointed)
+    (a x : A.carrier) (b y : B.carrier) :=
+  single (if same M a x then same M b y else false)
+
+private theorem expandPlane (A B : HOL.Pointed) (x : A.carrier) (y : B.carrier) :
+    plane t ok q A B (x,y) =
+      neg (every (model t ok q .test50) A (fun a => neg (neg (every (model t ok q .test50) B
+        (fun b => neg (one (model t ok q .test50) A B a x b y)))))) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private theorem expandProduct (A B : HOL.Pointed) (s : A.carrier → Bool) (bs : List B.carrier)
+    (x : A.carrier) (y : B.carrier) :
+    product t ok q A B s bs (x,y) =
+      neg (every (model t ok q .test51) A (fun a => if s a then neg (neg (allList
+        (fun b => neg (one (model t ok q .test51) A B a x b y)) bs)) else true)) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private theorem single_spec (e : Bool) : single e = true ↔ e = true := by
+  cases e <;> decide
+
+theorem full (A : HOL.Pointed) (x : A.carrier) : Logical.Basic.members t ok q (test48 t ok q) A x = true := by
+  rw [all_eq, neg_true, every_spec]
+  simp [neg_true, single_spec, same_spec]
+
+private theorem one_spec {D} (M : Lem.Standard.Predicates D) (A B : HOL.Pointed)
+    (a x : A.carrier) (b y : B.carrier) : one M A B a x b y = true ↔ a = x ∧ b = y := by
+  simp [one, single_spec, same_spec]
+
+theorem plane_full (A B : HOL.Pointed) (x : A.carrier) (y : B.carrier) :
+    plane t ok q A B (x,y) = true := by
+  rw [expandPlane, neg_true, every_spec]
+  simp [neg_true, every_spec, one_spec]
+
+theorem product_iff (A B : HOL.Pointed) (s : A.carrier → Bool) (bs : List B.carrier)
+    (x : A.carrier) (y : B.carrier) :
+    product t ok q A B s bs (x,y) = true ↔ s x = true ∧ y ∈ bs := by
+  rw [expandProduct, neg_true, every_spec]
+  simp [neg_true, allList_spec, one_spec]
+
+theorem seconds_eq (X A B : HOL.Pointed) (x : X.carrier) (xs : List (A.carrier × B.carrier)) :
+    seconds t ok q X A B x xs = xs.map Prod.snd := by
+  have folds : seconds t ok q X A B x xs = xs.foldr (fun p ys => p.2 :: ys) [] := by
+    rcases ok with rfl | rfl <;> lem_rfl
+  rw [folds]
+  clear folds
+  induction xs <;> simp_all
+
+end Basic
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Proofs

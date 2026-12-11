@@ -17,70 +17,117 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Comparison
 open Core
 variable {F G : Fragment} {n m d : Nat} {σ : Signature n m} {Γ : Ctx n d}
 
-deriving instance DecidableEq for Telescope
+instance : DecidableEq (Telescope n)
+  | ⟨d, Γ⟩, ⟨k, Δ⟩ =>
+    if h : d = k then by
+      subst k
+      exact decidable_of_iff (Γ = Δ) (by simp)
+    else isFalse fun eq => h (congrArg Telescope.arity eq)
 
 structure Profile where
   params : Nat
   members : Nat
   sig : Signature params members
-deriving DecidableEq
+
+instance : DecidableEq Profile
+  | ⟨n, m, x⟩, ⟨k, l, y⟩ =>
+    if pn : n = k then
+      if mn : m = l then by
+        subst k; subst l
+        exact decidable_of_iff (x = y) (by simp)
+      else isFalse fun eq => mn (congrArg Profile.members eq)
+    else isFalse fun eq => pn (congrArg Profile.params eq)
 
 abbrev profile (_ : Block F σ) : Profile := ⟨n, m, σ⟩
 
 def reindex {i j : Profile} (h : i = j) (b : Block F i.sig) : Block F j.sig :=
   h ▸ b
 
-variable (cmp : F.SymbolEq)
+variable (cmp : F.SymbolEq) {τ : Signature n m} {Δ : Ctx n d} (hs : σ = τ)
 
-def atom? : (x y : Atom F σ Γ) → Option (PLift (x = y))
+-- Reduce only casts of finite indices while checking terms. The two
+-- equal functions that supply their contexts need not reduce to one another.
+def atomHEq? (hg : Γ = Δ) : (x : Atom F σ Γ) → (y : Atom F τ Δ) → Option (PLift (HEq x y))
   | ⟨i, as⟩, ⟨j, bs⟩ =>
     if h : i = j then
-      let args : ∀ k, Term F Γ ((σ j).types k) := h ▸ as
-      let check k := Directives.Linker.sameSyntaxWith cmp (args k).erase (bs k).erase
+      have width : (τ j).arity = (σ i).arity := by rw [hs, h]
+      let check k := Directives.Linker.sameSyntaxWith cmp (as (Fin.cast width k)).erase (bs k).erase
       if ok : ∀ k, (check k).isSome then
-        have e : args = bs := funext fun k => Term.erase_injective ((check k).get (ok k)).down
-        some ⟨by cases h; exact congrArg (Atom.mk _) e⟩
+        some ⟨by
+          cases hs; cases hg; cases h
+          have eq : as = bs := funext fun k => Term.erase_injective ((check k).get (ok k)).down
+          rw [eq]⟩
       else none
     else none
 
-def premise? : (x y : Premise F σ Γ) → Option (PLift (x = y))
+def premiseHEq? (hg : Γ = Δ) : (x : Premise F σ Γ) → (y : Premise F τ Δ) → Option (PLift (HEq x y))
   | .test t, .test u => do
     let ⟨h⟩ ← Directives.Linker.sameSyntaxWith cmp t.erase u.erase
-    return ⟨by rw [Term.erase_injective h]⟩
-  | .call a, .call b => (atom? cmp a b).map fun h => ⟨by rw [h.down]⟩
+    return ⟨by cases hs; cases hg; rw [Term.erase_injective h]⟩
+  | .call a, .call b => (atomHEq? cmp hs hg a b).map fun h => ⟨by cases hs; cases hg; rw [eq_of_heq h.down]⟩
   | .both a b, .both c e => do
-    let ⟨l⟩ ← premise? a c
-    let ⟨r⟩ ← premise? b e
-    return ⟨by rw [l, r]⟩
+    let ⟨l⟩ ← premiseHEq? hg a c
+    let ⟨r⟩ ← premiseHEq? hg b e
+    return ⟨by cases hs; cases hg; rw [eq_of_heq l, eq_of_heq r]⟩
   | .either a b, .either c e => do
-    let ⟨l⟩ ← premise? a c
-    let ⟨r⟩ ← premise? b e
-    return ⟨by rw [l, r]⟩
+    let ⟨l⟩ ← premiseHEq? hg a c
+    let ⟨r⟩ ← premiseHEq? hg b e
+    return ⟨by cases hs; cases hg; rw [eq_of_heq l, eq_of_heq r]⟩
   | _, _ => none
 
-def rule? : (x y : Rule F σ) → Option (PLift (x = y))
-  | ⟨name, ls, p, a⟩, ⟨label, locals, q, b⟩ => do
+def ruleHEq? : (x : Rule F σ) → (y : Rule F τ) → Option (PLift (HEq x y))
+  | ⟨name, ⟨d, ls⟩, p, a⟩, ⟨label, ⟨k, locals⟩, q, b⟩ =>
     if e : name = label then
-      if h : ls = locals then
-        let ⟨hp⟩ ← premise? cmp (h ▸ p) q
-        let ⟨ha⟩ ← atom? cmp (h ▸ a) b
-        return ⟨by cases h; cases hp; cases ha; cases e; rfl⟩
+      if len : d = k then by
+        cases len
+        exact if h : ls = locals then do
+          let ⟨hp⟩ ← premiseHEq? cmp hs h p q
+          let ⟨ha⟩ ← atomHEq? cmp hs h a b
+          return ⟨by cases hs; cases h; cases hp; cases ha; cases e; rfl⟩
+        else none
       else none
     else none
 
-def rules? : (xs ys : List (Rule F σ)) → Option (PLift (xs = ys))
-  | [], [] => some ⟨rfl⟩
+def rulesHEq? : (xs : List (Rule F σ)) → (ys : List (Rule F τ)) → Option (PLift (HEq xs ys))
+  | [], [] => some ⟨by cases hs; rfl⟩
   | x :: xs, y :: ys => do
-    let ⟨h⟩ ← rule? cmp x y
-    let ⟨t⟩ ← rules? xs ys
-    return ⟨by rw [h, t]⟩
+    let ⟨h⟩ ← ruleHEq? cmp hs x y
+    let ⟨t⟩ ← rulesHEq? xs ys
+    return ⟨by cases hs; rw [eq_of_heq h, eq_of_heq t]⟩
   | _, _ => none
 
-def block? (x y : Block F σ) : Option (PLift (x = y)) := do
+def blockHEq? (x : Block F σ) (y : Block F τ) : Option (PLift (HEq x y)) := do
   if h : ∀ i, x.names i = y.names i then
-    let ⟨rs⟩ ← rules? cmp x.rules y.rules
-    return ⟨by cases x; cases y; cases funext h; cases rs; rfl⟩
+    let ⟨rs⟩ ← rulesHEq? cmp hs x.rules y.rules
+    return ⟨by cases hs; cases x; cases y; cases funext h; cases rs; rfl⟩
   else none
+
+def atom? (x y : Atom F σ Γ) : Option (PLift (x = y)) :=
+  (atomHEq? cmp rfl rfl x y).map fun h => ⟨eq_of_heq h.down⟩
+
+def premise? (x y : Premise F σ Γ) : Option (PLift (x = y)) :=
+  (premiseHEq? cmp rfl rfl x y).map fun h => ⟨eq_of_heq h.down⟩
+
+def rule? (x y : Rule F σ) : Option (PLift (x = y)) :=
+  (ruleHEq? cmp rfl x y).map fun h => ⟨eq_of_heq h.down⟩
+
+def rules? (xs ys : List (Rule F σ)) : Option (PLift (xs = ys)) :=
+  (rulesHEq? cmp rfl xs ys).map fun h => ⟨eq_of_heq h.down⟩
+
+def block? (x y : Block F σ) : Option (PLift (x = y)) :=
+  (blockHEq? cmp rfl x y).map fun h => ⟨eq_of_heq h.down⟩
+
+/-- Align the two counts. Transport by the equality of entire signatures
+only in the resulting proof, after comparing the complete rule bodies. -/
+def indexed? {i j : Profile} (e : i = j) (x : Block F i.sig) (y : Block F j.sig) :
+    Option (PLift (reindex e x = y)) := by
+  obtain ⟨n, m, s⟩ := i
+  obtain ⟨k, l, t⟩ := j
+  have pn : n = k := congrArg Profile.params e
+  have mn : m = l := congrArg Profile.members e
+  cases pn; cases mn
+  have st : s = t := eq_of_heq (Profile.mk.inj e).2.2
+  exact (blockHEq? cmp st x y).map fun z => ⟨by cases st; exact eq_of_heq z.down⟩
 
 open Elaboration (World Scope Publication)
 
@@ -102,7 +149,7 @@ def reconstruct? (t : Surface.Target) (w : World) (s : Scope) (dcl : Surface.Dec
   | .error _ => none
   | .ok b =>
     if h : profile b.group.linked.block = profile B then
-      (block? w.symbolEq (reindex h b.group.linked.block) (B.map f)).map
+      (indexed? w.symbolEq h b.group.linked.block (B.map f)).map
         fun e => ⟨b, checked, h, e.down⟩
     else none
 
@@ -112,7 +159,16 @@ def predicates {rs rules} (b : Linked (Adapter.environment s) w s rs rules) :
   | _, .rel i => .rel i
 
 def rename {i j : Profile} (h : i = j) : Hom (declarations j.sig) (declarations i.sig) :=
-  h ▸ Hom.id (declarations i.sig)
+  fun _ x => match x with
+  | .rel k =>
+    let l := Fin.cast (congrArg Profile.members h.symm) k
+    have sc : (⟨i.params, predicateTypes i.sig l⟩ : Scheme) = ⟨j.params, predicateTypes j.sig k⟩ := by
+      cases h; rfl
+    sc ▸ (Symbol.rel (σ := i.sig) l)
+
+theorem rename_eq {i j : Profile} (h : i = j) :
+    rename h = (h ▸ Hom.id (declarations i.sig)) := by
+  cases h; funext ty x; cases x; rfl
 
 variable {f : Hom F w.frag} {B : Block F σ} (c : Reconstructed t w s dcl pub f B)
 
