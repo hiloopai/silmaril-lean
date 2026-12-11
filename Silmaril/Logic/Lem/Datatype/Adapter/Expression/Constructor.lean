@@ -11,10 +11,6 @@ open Core Elaboration
 variable {P : Prepared} {w : World} (C : Runtime P w) {ns : Namespace} {ps ls : List String}
   (Γ : Ctx ps.length ls.length)
 
-private def resultType {n} : Ty n → Ty n
-  | .arr _ t => resultType t
-  | t => t
-
 private def residual {n} : Nat → Ty n → Option (Ty n)
   | 0, t => some t
   | k+1, .arr _ t => residual k t
@@ -38,12 +34,6 @@ def constructor (p : Surface.Path) (hint : Option (Ty ps.length)) :
         g.valid h.1 h.2 name (b.introduction f)) (by simp)
       return ⟨_, v⟩
     else reject p.root.span "constructor is hidden"
-
-private def spine : Surface.ExprNode → Option (Surface.Path × Nat)
-  | .ident p => some (p, 0)
-  | .app ⟨_, f⟩ _ => (spine f).map fun (p, k) => (p, k+1)
-  | .paren ⟨_, f⟩ | .block ⟨_, f⟩ => spine f
-  | _ => none
 
 /-- Pass the complete instance down the function spine. The ordinary
 application rule checks both children and also handles partial applications. -/
@@ -71,13 +61,16 @@ def groupedApplication (go : RecurKeys w ns ps) (δ : Shape.Locals Γ)
     (fn x : Surface.Expr) (hint group : Option (Ty ps.length)) :
     Option (Check (Synth w ns ps ls Γ (.app fn x))) := do
   let (p, k) ← spine fn.val
-  guard (k > 0 && !(ls.contains p.root.val) && (ctorKey ns p).isSome)
+  guard (!(ls.contains p.root.val))
+  let key ← ctorKey ns p
+  let sized := (w.lookup key).isNone
+  guard (sized || k > 0)
   let fuel := 4 * x.span.stop.offset + 1
   let e : Surface.Expr := ⟨fn.span, .app fn x⟩
   let b ← hint <|> parameterHint w ns fuel ls Γ e
-  guard (!TupleShape.clear b)
+  guard (sized || !TupleShape.clear b)
   let out ← group <|> (Shape.readNode w ns ps ls Γ δ fuel e.val b).map fun v => v.val.val
-  let (a, r) ← Shape.arrowProposal w ns ls fuel fn.val none (some out)
+  let (a, r) ← if sized then indexedArrow w ns ls fn.val out else Shape.arrowProposal w ns ls fuel fn.val none (some out)
   guard (r == out && (Shape.keyAt b out).isSome)
   return do
     let u ← requireType fn.span (.arr (TupleShape.lower a) b)
