@@ -66,6 +66,13 @@ def model : @Model types fragment
 def z {Γ : Ctx 0 d} : Term fragment Γ ty := .global ⟨_, Sym.z, Fin.elim0⟩
 def s {Γ : Ctx 0 d} : Term fragment Γ (.arr ty ty) := .global ⟨_, Sym.s, Fin.elim0⟩
 
+abbrev Carrier (T : TypeModel) := @Val 0 T Fin.elim0 ty
+
+/-- Numerals in the orbit of the two installed constructor values. -/
+def numeral {T : TypeModel} (M : @Model T fragment) : Nat → Carrier T
+  | 0 => z.value M Fin.elim0
+  | k+1 => s.value M Fin.elim0 (numeral M k)
+
 end Peano
 
 abbrev peanos (d : Nat) : Telescope 0 := ⟨d, fun _ => Peano.ty⟩

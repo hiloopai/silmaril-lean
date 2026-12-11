@@ -36,24 +36,6 @@ def consArms (ns : Elaboration.Namespace) (live : List String) (tl : String) :
       | _ => reject t.span "expected a tail variable"
     | _ => reject row.1.span "expected a cons row"
 
-/-- Separate only the empty-list row. The subsequent cons check rejects
-a second nil or a catch-all at any position. -/
-structure NilRow (rows : List Row) where
-  before : List Row
-  arm : Row
-  after : List Row
-  empty : rowPattern arm.1.val = .list []
-  order : rows = before ++ arm :: after
-
-def takeNil? : (rows : List Row) → Option (NilRow rows)
-  | [] => none
-  | r :: rs =>
-    match h : rowPattern r.1.val with
-    | .list [] => some ⟨[], r, rs, h, rfl⟩
-    | _ => do
-      let n ← takeNil? rs
-      return ⟨r :: n.before, n.arm, n.after, n.empty, congrArg (List.cons r) n.order⟩
-
 def split (w : World) (s : Scope) (b : Source.Binding) (sig : Elaboration.Signature) :
     Check (Σ a, Σ p : Focus a sig.result, Split s.visible b p.index) := do
   let span := b.body.span

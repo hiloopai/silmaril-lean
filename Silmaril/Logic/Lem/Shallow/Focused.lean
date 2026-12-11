@@ -75,9 +75,26 @@ theorem NamedObligation.via (q : NamedObligation b key) {p : Prop} (hp : p)
     (e : originHolds q.claim = p) : q.Holds :=
   ((holds_origin q.claim).trans e).mpr hp
 
+open Lean Elab Tactic in
+/-- Simplify only the native right side. Submit the reverse equality
+for kernel conversion without asking the elaborator to reduce the link. -/
+scoped elab "lem_rfl" " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  withMainContext do
+    let g ← getMainGoal
+    let some (_, _, rhs) := (← Meta.whnf (← g.getType)).eq? | throwError "expected equality"
+    let stx ← `(tactic| simp only [$eqs,*])
+    let {ctx, simprocs, ..} ← mkSimpContext stx (eraseLocal := false)
+    let (r, _) ← Meta.simp rhs ctx simprocs
+    g.assign (← Meta.mkEqSymm (← r.getProof))
+    replaceMainGoal []
+
 /-- Infer the native statement from an ordinary Lean theorem. -/
 scoped macro "lem_apply " hp:term : tactic =>
   `(tactic| exact NamedObligation.via _ $hp (by lem_rfl))
+
+/-- Use proved function equations under the theorem's binders. -/
+scoped macro "lem_apply " hp:term " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  `(tactic| exact NamedObligation.via _ $hp (by lem_rfl using [$eqs,*]))
 
 /-- Reuse a checked equation without another conversion of the link. -/
 scoped macro "lem_apply " hp:term " via " eq:term : tactic =>

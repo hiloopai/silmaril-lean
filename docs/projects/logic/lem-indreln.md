@@ -529,8 +529,7 @@ recursive result supplies `p` and the earlier addition supplies `q`.
 `runtime_eq` proves equality with the entire earlier interpretation.
 `addition_checked` and `multiplication_checked` certify the witnesses
 for all inputs. The corresponding `_complete` theorems characterize
-the unique result values in the least predicates. This example does
-not derive the typed blocks from the parsed file.
+the unique result values in the least predicates. The comparison below connects these blocks to the parsed file.
 
 The [scheduled version](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Schedule/Thms.lean)
 uses the general join interpreter. `addPlan` and `mulPlan` invert
@@ -544,6 +543,54 @@ lists `[a+b]` and `[a*b]`. `addTrees_eq` and `mulTrees_eq` prove
 that even the entire trees agree with the independent structural
 construction. These are explicit internal plans.
 Neither function is requested by the original source.
+
+#### Reconstructing the arithmetic in the final world
+
+Import [`Examples.Arithmetic.Source.Linked`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Linked.lean).
+Given `ok : Standard.linkSources t ss full rr profile = .ok b`, use
+`Examples.Arithmetic.linked? ok`. Success carries both reconstructed blocks,
+the job suffix and equality with **`b.development.world`**.
+`linked_outputs ok h` takes `h : (linked? ok).isSome` and identifies
+the four canonical keys `Z`, `S`, `add` and `mul` under `Indreln2`.
+Let `N k` be `k` applications of the installed `S` to the installed `Z`.
+For inputs `N a, N b` and **any** nominal output `z`, the corresponding
+predicate is true exactly when `z` occurs in the scheduled result list
+mapped by `N`. The lists are the singletons `[N (a+b)]` and `[N (a*b)]`.
+
+[`add_numerals` and `mul_numerals`](../../../Silmaril/Logic/Lem/Indreln/Examples/Thms.lean)
+work in every interpretation of the constructors. If two indices give the
+same element, adding or multiplying by the same index preserves that equality.
+Induction on the rules therefore gives a unique result even when numerals repeat.
+Reflecting equality of indices would require injectivity of `N`. No surjectivity,
+carrier isomorphism, or interpretation of generated OCaml is assumed.
+
+The check has three reusable parts.
+
+- [`Source.Comparison.reconstruct?`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Defs.lean)
+  reruns `checkBatch` and compares the ordered typed block with a reference
+  mapped into the preceding fragment. It checks telescopes, labels, slot
+  indices, applications and every type argument. The published names
+  identify even earlier predicate symbols by `Adapter.symbolEq_iff`.
+  [`Reconstructed.model`, `runtime` and `holds`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Thms.lean)
+  give the reduct and satisfaction laws for predicate-only installation.
+- [`Reconstructed.prepend`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Standard/Thms.lean)
+  proves the Standard compiler equation for an installation followed by
+  a checked continuation. It requires full predicates and checks that
+  competing handlers decline the job with the actual expression checker.
+- [`Standard.linkSources_executed`](../../../Silmaril/Logic/Lem/Scheduling/Execution/Standard.lean)
+  recovers each file's compiler equation, preceding world, hooks and fuel.
+  [`Chain.certify?`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Standard.lean)
+  checks the two-job suffix at the actual prefix. The second comparison
+  uses the first installation's symbol map. [`Chain.holds`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Thms.lean)
+  transports any Core sentence over the two successive extensions.
+
+This specialized checker expects `Indreln2` last, with only installation
+jobs before the pair. An opaque symbol, a different syntax or a competing
+handler can cause rejection. The differential test replaces the base result
+and separately swaps the earlier addition inputs. Both variants link yet
+fail comparison. Rejection alone gives no semantic counterexample.
+
+#### Pinned comparison
 
 The [differential test](../../../tests/lem/indreln.py) checks the original
 and two edits separately. Adding list modes to the separate blocks gives
@@ -579,7 +626,7 @@ and checks that the requested pure evaluator fails the coverage criterion.
 lake build --wfail +Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Thms +Silmaril.Logic.Lem.Indreln.Source.Tests +Silmaril.Logic.Lem.Indreln.Source.Examples.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked'
 python3 -B tests/lem/indreln.py
 ```
 

@@ -56,6 +56,11 @@ theorem installWithFull_eq {D : TypeModel} (Q : Full D) (hp : (policy t).Include
     installWithFull Q hp hr realize s d pub = logicalInstall hp hr realize s d pub :=
   Proofs.installWithFull_eq Q hp hr realize
 
+theorem Batch.withFull_eq {D : TypeModel} (Q : Full D) (hp : (policy t).Included r)
+    (hr : w.rules = some r) (g : Batch t w s d pub) (h : ¬ generates g.group.members) :
+    g.withFull Q hp hr h = g.logical hp hr h :=
+  Proofs.withFull_eq Q hp hr g h
+
 /-- The entire adapter agrees, including its contribution to combined hooks. -/
 theorem withPredicates_some (t : Surface.Target) (D : Core.TypeModel) (realize : Realizer D) (Q : Full D) :
     withPredicates t D realize (some Q) = logical t D realize := by

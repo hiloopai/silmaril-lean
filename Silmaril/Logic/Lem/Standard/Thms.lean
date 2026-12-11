@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
@@ -15,7 +16,7 @@ public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Thms
-public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Recursion.Source
@@ -189,6 +190,42 @@ theorem Linked.datatypes (d : Linked t ss) {k ds}
     Datatype.Adapter.Declared d.prepared.groups d.development.world k ds :=
   Proofs.types d src localType localWord
 
+/-- The defining namespace, ordered parameters, written ranges and symbolic
+body determine the family profile, even after shadowing or re-export. -/
+theorem Linked.numericSpec (d : Linked t ss) {k ns ty}
+    (spec : d.development.familySpec k = some (ns, ty)) (plain : Classes.Source.predicates ty = []) :
+    ∃ (sig : Numeric.Source.Signature) (f : Numeric.Family d.development.world.frag),
+      Numeric.Source.SpecifiesIn ns ty sig ∧ d.development.world.familyAt k = some f ∧ sig.profile = f.profile :=
+  Proofs.numericSpec d spec plain
+
+open Numeric.Adapter.Constrained in
+/-- For a specified class-qualified family the final profile includes
+the dictionary arrows. The signature checks each original constraint. -/
+theorem Linked.qualifiedNumericSpec (d : Linked t ss) {k ns ty}
+    (spec : d.development.familySpec k = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
+    ∃ (w : Elaboration.World) (i : Site w) (q : Signature) (f : Numeric.Family d.development.world.frag),
+      q.Specifies ns (i.lookup ns) ty ∧ d.development.world.familyAt k = some f ∧ q.lower.profile = f.profile :=
+  Proofs.qualifiedNumericSpec d spec needs
+
+open Numeric.Adapter Elaboration in
+/-- Characterize explicit imports through any public spelling in terms
+of the written source ranges. Both dictionary guards follow the resolved key. -/
+theorem Linked.specialize_source (d : Linked t ss) {k ns ty path}
+    (spec : d.development.familySpec k = some (ns, ty)) (plain : Classes.Source.predicates ty = [])
+    (key : (publicNames d.development.exports).Resolves (components path) k) :
+    let i := Constrained.site d.prepared.classes d.prepared.qualifiedPart (w := d.development.world)
+      d.development.files.extension.rules_eq
+    ∃ sig, Numeric.Source.SpecifiesIn ns ty sig ∧
+      ∀ (env : String → Nat) (tys : String → Core.Ty 0) a,
+        (∃ u, d.specialize path (sig.params.sizes.map env) (sig.params.types.map tys) a = .ok u) ↔
+          i.table.lookup k = none ∧ Constrained.marked (publicNames d.development.exports) k = false ∧
+          (∀ c ∈ (ty.quant.getD ⟨[], [], []⟩).ranges, Numeric.Source.rangeHolds env c) ∧
+          a = (sig.scheme.body.erase (fun j => env (sig.params.sizes.get j))).subst
+            (fun j => tys (sig.params.types.get j)) := by
+  obtain ⟨sig, _, formed, found, eq⟩ := d.numericSpec spec plain
+  refine ⟨sig, formed, fun env tys a => ?_⟩
+  exact (standard_specialize_at d key found).trans (by rw [← eq, instanceType_source formed])
+
 /-- All admitted instances still denote the same symbolic source body.
 A symbolic body can use either ordinary or dictionary-passing translation. -/
 theorem Linked.numeric (d : Linked t ss) {s l ts b p}
@@ -207,6 +244,21 @@ theorem Linked.qualifiedNumeric (d : Linked t ss) {s l ts b p x rhs ns ty}
     (spec : s.familySpecs.lookup x.val = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
     ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame :=
   Proofs.qualifiedNumeric d job family shape spec needs
+
+/-- An installed Lem type representation with no printer obligation
+has two well-formed operands with equal pointed denotations in the final model. -/
+theorem Linked.typeReplacement (d : Linked t ss) {s l dst path xs rhs pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.typeRep dst path xs rhs)⟩ pub ∈ d.development.files.jobs)
+    (source : (rhs.val matches .backend ..) = false) (checked : pub.metadata = []) :
+    ∃ k, pub = Directives.Linker.annotateKey k ∧
+      Directives.Linker.Carriers.Site t d.development.world.types s (.directive (.typeRep dst path xs rhs)) k :=
+  Proofs.typeReplacement d job source checked
+
+open Directives.Linker.Carriers in
+/-- Use with `Expansion.eval`, `holds` or the prover equation laws. -/
+theorem Linked.substitutions_agree (d : Linked t ss) :
+    Expansion.Agrees (Expansion.table d.substitutions) d.development.world.types :=
+  Expansion.linked ⟨d.prepared.groups, d.substitutions⟩ d.development
 
 /-- A foreign term site retains a checked library subject. For list sites
 apply `Library.Lists.Records.repAt` with the extension to the final world. -/

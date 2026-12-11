@@ -34,6 +34,18 @@ theorem same : proposition? linked.development ["Right", "empty"] = some Manual.
 
 theorem right_empty : second.Holds := by lem_apply Manual.append_empty via same
 
+/-- An independent proof using Lean's list operation. -/
+def join (δ : TyEnv 1) (xs ys : List (δ 0).carrier) := xs ++ ys
+
+theorem join_eq (δ : TyEnv 1) (xs ys : List (δ 0).carrier) :
+    join δ xs ys = Manual.append δ xs ys := (Manual.append_eq δ xs ys).symm
+
+theorem join_nil (δ : TyEnv 1) (ρ : Fin 1 → List (δ 0).carrier) :
+    Manual.cmp ⟨List (δ 0).carrier, []⟩ (join δ (ρ 0) []) (ρ 0) = true := by
+  rw [Manual.cmp_iff, join, List.append_nil]
+
+theorem via_lists : second.Holds := by lem_apply join_nil using [join_eq]
+
 -- Substituting an unqualified name or a refuted body cannot justify the transfer.
 example : proposition? linked.development ["empty"] = none := by lem_rfl
 example : proposition? linked.development ["Right", "empty"] ≠ some Manual.bad.Holds :=
