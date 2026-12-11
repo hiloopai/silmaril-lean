@@ -35,14 +35,55 @@ theorem order_valid {r : Rule F σ} {input js}
     (h : order B r input = some js) : CoversOrder r input js :=
   Proofs.order_valid h
 
+theorem layout_valid {r : Rule F σ} {input js} (h : layout B r input = some js) :
+    js.Perm (List.finRange _) ∧ ∀ j, remaining r input js j = false → r.locals.types j = .bool :=
+  Proofs.layout_valid h
+
+theorem candidates_iff {ρ η : @Env n d T δ Γ}
+    (hb : ∀ j, K j = false → Γ j = .bool) : η ∈ candidates K ρ ↔ Agrees K ρ η :=
+  Proofs.candidates_iff hb
+
+theorem infer_complete (B : Block F σ) : Complete M (inferPlan (δ := δ) B) :=
+  Proofs.infer_complete M B
+
+variable {plan : Planner T δ B}
+
+/-- Exactness requires local coverage and a successful run. Descending
+requests alone give no guarantee that the inversion was complete. -/
+theorem runWith_iff (complete : Complete M plan) {fuel : Nat} {q : Inputs T σ δ i} {ws}
+    (h : runWith M eqs plan fuel i q = .ok ws) (w : Witness T δ B i) :
+    w ∈ ws ↔ ∃ xs, Valid M w xs ∧ Fits q xs :=
+  Proofs.runWith_iff M eqs complete h w
+
+theorem conclusionsWith_iff (complete : Complete M plan) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
+    {fuel : Nat} {q : Inputs T σ δ i} {ws} (h : runWith M eqs plan fuel i q = .ok ws) (xs : Args T σ δ i) :
+    xs ∈ ws.map (conclusion M) ↔ xs ∈ B.denotes M δ i ∧ Fits q xs :=
+  Proofs.conclusionsWith_iff M eqs complete hc h xs
+
+theorem conclusionsWith_map (f : Hom F G) (N : @Model T G) (env : N.reduct f = M)
+    (complete : Complete M plan) (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
+    {fuel : Nat} {q : Inputs T σ δ i} {ws} (h : runWith M eqs plan fuel i q = .ok ws) (xs : Args T σ δ i) :
+    xs ∈ ws.map (conclusion M) ↔ xs ∈ (B.map f).denotes N δ i ∧ Fits q xs := by
+  rw [Block.denotes_map, env, conclusionsWith_iff M eqs complete hc h]
+
+theorem runWith_derivations {fuel : Nat} {q : Inputs T σ δ i} {ws}
+    (h : runWith M eqs plan fuel i q = .ok ws) {d : Nat} (hd : fuel ≤ d) :
+    derivationsWith M plan d i q = ws :=
+  Proofs.runWith_derivations M eqs h hd
+
+theorem terminatesWith (complete : Complete M plan) (R : RankingWith M eqs plan)
+    (fuel : Nat) (q : Inputs T σ δ i) (hq : R.domain i q) (hf : R.rank i q < fuel) :
+    ∃ ws, runWith M eqs plan fuel i q = .ok ws :=
+  Proofs.terminatesWith M eqs complete R fuel q hq hf
+
 theorem run_iff {fuel : Nat} {q : Inputs T σ δ i} {ws} (h : run M eqs B fuel i q = .ok ws)
     (w : Witness T δ B i) : w ∈ ws ↔ ∃ xs, Valid M w xs ∧ Fits q xs :=
-  Proofs.run_iff M eqs h w
+  runWith_iff M eqs (infer_complete M B) h w
 
 theorem conclusions_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
     {fuel : Nat} {q : Inputs T σ δ i} {ws} (h : run M eqs B fuel i q = .ok ws) (xs : Args T σ δ i) :
     xs ∈ ws.map (conclusion M) ↔ xs ∈ B.denotes M δ i ∧ Fits q xs :=
-  Proofs.conclusions_iff M eqs hc h xs
+  conclusionsWith_iff M eqs (infer_complete M B) hc h xs
 
 /-- A scheme-preserving change of earlier symbols preserves all answers
 as facts when its interpretation reduces to the original environment. -/
@@ -55,7 +96,7 @@ theorem conclusions_map (f : Hom F G) (N : @Model T G) (env : N.reduct f = M)
 theorem run_derivations {fuel : Nat} {q : Inputs T σ δ i} {ws}
     (h : run M eqs B fuel i q = .ok ws) {d : Nat} (hd : fuel ≤ d) :
     derivations M B d i q = ws :=
-  Proofs.run_derivations M eqs h hd
+  runWith_derivations M eqs h hd
 
 theorem bounded_total (t : Nat) (q : Inputs T σ δ i)
     (h : bounded B t i (present q) = true) {fuel : Nat} (hf : t ≤ fuel) :
@@ -64,7 +105,7 @@ theorem bounded_total (t : Nat) (q : Inputs T σ δ i)
 
 theorem terminates (R : Ranking M eqs B) (fuel : Nat) (q : Inputs T σ δ i)
     (hq : R.domain i q) (hf : R.rank i q < fuel) : ∃ ws, run M eqs B fuel i q = .ok ws :=
-  Proofs.terminates M eqs R fuel q hq hf
+  terminatesWith M eqs (infer_complete M B) R fuel q hq hf
 
 /-- Reuse an existing descent proof with exactly the same domain and rank. -/
 @[expose] def ofRanking (R : Generation.Ranking (δ := δ) M B) : Ranking M eqs B :=

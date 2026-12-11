@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Defs
+public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Join
 public import Silmaril.Logic.Lem.Indreln.Generation.Search.Thms
 
 public section
@@ -86,5 +86,54 @@ theorem order_valid {B : Block F σ} {r : Rule F σ} {input js}
   · cases Option.some.inj h
     exact ⟨.refl _, fold_full r _ _ ‹_›⟩
   · simpa using (Option.filter_eq_some_iff.mp h).2
+
+theorem layout_valid {B : Block F σ} {r : Rule F σ} {input js}
+    (h : layout B r input = some js) :
+    js.Perm (List.finRange _) ∧ ∀ j, remaining r input js j = false → r.locals.types j = .bool := by
+  unfold layout at h
+  split at h
+  next ks hk =>
+    cases Option.some.inj h
+    obtain ⟨hp, full⟩ := order_valid hk
+    exact ⟨hp, fun j hj => Bool.noConfusion ((full j).symm.trans hj)⟩
+  next =>
+    dsimp only at h
+    split at h
+    next hb => cases Option.some.inj h; exact ⟨.refl _, hb.2⟩
+    next => cases h
+
+private theorem bool_mem {a : Ty n} (h : a = .bool) (v : @Val n T δ a) :
+    v ∈ (h.symm ▸ [false, true] : List (@Val n T δ a)) := by
+  cases h; cases v
+  · exact .head _
+  · exact .tail _ (.head _)
+
+theorem candidates_iff {ρ η : @Env n d T δ Γ}
+    (hb : ∀ j, K j = false → Γ j = .bool) : η ∈ candidates K ρ ↔ Agrees K ρ η := by
+  unfold candidates
+  split
+  next hf =>
+    rw [List.mem_singleton]
+    exact ⟨fun e _ _ => congrFun e.symm _, fun h => funext fun j => (h j (hf j)).symm⟩
+  next =>
+    rw [mem_combinations]
+    constructor
+    · intro h j hj
+      have he := h j
+      simp only [hj, ↓reduceIte, List.mem_singleton] at he
+      exact he.symm
+    · intro h j
+      by_cases hj : K j = true
+      · simp only [hj, ↓reduceIte, List.mem_singleton]; exact (h j hj).symm
+      · have he := hb j (Bool.eq_false_iff.mpr hj)
+        rw [ite_eq_right hj, dite_eq_left he]
+        exact bool_mem he (η j)
+
+theorem infer_complete (B : Block F σ) : Complete M (inferPlan (δ := δ) B) := by
+  intro k q p hp
+  obtain ⟨js, hj, rfl⟩ := Option.map_eq_some_iff.mp hp
+  obtain ⟨perm, hb⟩ := layout_valid hj
+  refine ⟨perm, fun η _ hf => ⟨⟨_, rfl, ?_⟩, fun _ h => (candidates_iff hb).mpr h⟩⟩
+  exact learn_agrees (K := fun _ => false) M _ q (fun _ h => Bool.noConfusion h) hf
 
 end Silmaril.Logic.Lem.Indreln.Generation.Schedule.Proofs
