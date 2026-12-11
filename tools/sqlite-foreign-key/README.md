@@ -108,6 +108,49 @@ overrides and competing indexes are excluded. SQLite can accept inputs
 outside this domain. The profile gives no parser, file provenance,
 physical index selection, enforcement or bytecode correspondence.
 
+### STRICT ANY child referencing the same TEXT key
+
+[AnyToText](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/AnyToText/Defs.lean)
+keeps the parent, explicit target and comparison callbacks above.
+The child is `c(x ANY COLLATE RTRIM REFERENCES p(k)) STRICT`.
+Its stored integers remain integers. The parent's TEXT affinity
+converts an integer **for lookup**. Stored text retains its spelling.
+
+The [proof](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/AnyToText/Thms.lean)
+covers every signed 64-bit integer from −2⁶³ through 2⁶³−1.
+`integer_affinity`, `magnitude_digits` and `rendered_bytes` connect
+the existing scalar rendering to an optional minus sign and 1–19
+unpadded ASCII decimal digits. The magnitude is computed after
+conversion to unbounded `Int`. The digits recover that magnitude.
+`rendered_supported` proves byte validity without a rendering premise.
+
+* `scalar_integer_text` proves that a matching parent's **raw bytes**
+  equal the signed decimal bytes. NOCASE cannot fold a letter into
+  a digit or a minus sign. Text children still use ASCII-folded
+  equality. NULL children are exempt and NULL parents supply no witness.
+* `Store.admitted` checks both populations, allowing integers only on
+  the child side. `agrees`, `row_iff` and `any_to_text_holds_iff`
+  derive comparator agreement and catalog satisfaction from that domain.
+* `violations_eq`, `checked_count` and `diagnostics_eq` preserve
+  every failing occurrence and its rowid. Zero count and empty
+  diagnostics are each equivalent to catalog satisfaction.
+
+The same [test runner](check.sh) compares nine populations per FK
+build default, including both signed endpoints. For integer `7`
+and parent text `'7'`, the FK is satisfied even though both
+`p.k = c.x` and `c.x = p.k` are false. Parent `'007'` matches
+child text `'007'` and fails to match integer `7`. The probes check
+the stored class and decimal spelling separately from FK diagnostics.
+
+See the pinned [lookup copy](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138237-L138275),
+[TEXT affinity](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L96688-L96701),
+[integer rendering](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L37923-L37958)
+and [ordinary comparison affinity](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L113216-L113233).
+The C renderer handles the signed minimum with unsigned magnitude 2⁶³.
+The universal result is about Lean's scalar semantics. SQLite agreement
+is tested on the pinned cases. REAL, BLOB, unsupported text encodings
+and the metadata and execution exclusions above remain outside this proof.
+
 ## Enforcement
 
 [Control.lean](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Control.lean)
