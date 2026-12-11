@@ -83,9 +83,13 @@ def resultType (a : Ty ps.length) (rows : Rows) (span : Surface.Span)
     (hint : Option (Ty ps.length)) : Check (Ty ps.length) :=
   resultTypeWith R l (fun _ => go) a rows span hint
 
-def checkInputWith (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
-    (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
-    Check (ResultStep R ns l e) := do
+/-- Common input inference, shape checks and row-specific recursive callbacks.
+The caller chooses a coverage policy after this step. -/
+def withInput {β : Type} (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (rows : Rows)
+    (span : Surface.Span) (resultHint : Option (Ty ps.length))
+    (finish : (a r : Ty ps.length) → (u : Term w.frag l.ctx a) →
+      Justified w ns (child (ps := ps) l src u) → (Surface.Pattern → Recur w ns ps) → Check β) :
+    Check β := do
   for (p, _) in rows do checkRowShape p src
   let domain := rowDomain R rows (constructorDomain? R ns (l.map Prod.fst))
   let ⟨⟨a, u⟩, ok⟩ ← match recur go l src domain with
@@ -104,9 +108,15 @@ def checkInputWith (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (
       | none => .error err
   let choose := keys.elim (fun _ => go) (fun c => c.input R src a)
   let r ← resultTypeWith R l choose a rows span resultHint
-  let m ← Expression.admitWith R l a r (fun p => Expression.expect (lower (choose p)) r) rows span
-  return ⟨r, m.atInput u, _, denotes_input h u m, by
-    simpa only [List.forall_mem_cons] using And.intro ok (bodies_checkedWith choose m)⟩
+  finish a r u ok choose
+
+def checkInputWith (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
+    (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
+    Check (ResultStep R ns l e) :=
+  withInput R go l keys src rows span resultHint fun a r u ok choose => do
+    let m ← Expression.admitWith R l a r (fun p => Expression.expect (lower (choose p)) r) rows span
+    return ⟨r, m.atInput u, _, denotes_input h u m, by
+      simpa only [List.forall_mem_cons] using And.intro ok (bodies_checkedWith choose m)⟩
 
 def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
     (span : Surface.Span) (resultHint : Option (Ty ps.length)) :

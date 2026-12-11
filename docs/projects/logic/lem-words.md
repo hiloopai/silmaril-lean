@@ -51,13 +51,38 @@ Executable checks observe five true assertions and one intentionally
 false assertion. The kernel certificate leaves their truth values open.
 The fixture does not cover the complete import closure.
 
+`right_shifts_eq_iff` proves a property of both right shifts in the
+reconstructed world. On every pair of 32-bit words, the functions
+looked up as `BitwiseCompatibility.asr` and `BitwiseCompatibility.lsr`
+return the same result exactly when the unsigned count is zero or the
+input's sign bit is clear. For a positive count and a set sign bit,
+bit 31 distinguishes the results even for counts of 32 or more.
+
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.SizeTests \
   +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs \
+  +Silmaril.Logic.Lem.Library.Word.Laws \
   +Silmaril.Logic.Lem.Reconstruction.Meaning.Thms \
   +Silmaril.Logic.Lem.Shallow.Batch +Silmaril.Logic.Lem.Shallow.Replay
 lake env lean -DwarningAsError=true tests/lem/examples/Compatibility.lean
 ```
+
+The optional [reference replay](../../../tests/lem/ppc.py) needs Git,
+Make, OCaml, ocamlbuild, findlib and Zarith. Run
+`python3 -B tests/lem/ppc.py` from the root, optionally passing a local
+Lem Git repository. It reads both clients and their named observations
+from the Lean test. It checks the two originals and the selected lines
+of MachineDefUtils and MachineDefValue against the pinned bytes.
+
+With complete upstream dependencies, the Isabelle printer emits both
+clients. The HOL4 printer rejects the shift client at `lsl` and the
+[allocator client](lem-patterns.md#unit-and-destructuring-lets) at
+`lxor` in MachineDefValue. With **only** MachineDefValue reduced to
+the allocator slice, HOL4 emits the three named assertions and
+compiled OCaml agrees with both Lean selections on their outcomes.
+The last one is deliberately false. The replay checks the resulting
+exit status and all three names and values. It does not run either
+prover or compare the partial functions elsewhere in the imports.
 
 ## Carriers
 
@@ -437,26 +462,52 @@ a Standard development.
 
 ## Lean replay of the release
 
-### Unchanged Machine_word and all its imports
+### Unchanged Word and Machine_word in one Standard development
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.Mixed.Defs \
-  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
-python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms \
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Source +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Boundary.Examples
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-roots
 ```
 
 The [full-file replay](../../../tests/lem/library/words/Machine.lean)
-checks the source bundle and passes the complete parsed Machine_word
-file and all nine imports to `Standard.linkFiles`. No signature,
-directive, instance, definition or assertion is excised. It adds the
-four cast clients from `Mixed.client`. Both selections use the
-[mathematical profile](../../../tests/lem/standard/Logical.lean) with
-`words? := some Configuration.release`. The test checks all 312
-width lookups, every selected primitive job and typed export, the four
-clients, the type-only OCaml injection and the exact order of all
-50 HOL4 or 51 Isabelle Machine_word claims. This checks typing and
-availability in the combined table. It does not evaluate the
-mathematical operators or decide the claims.
+checks the source bundle and passes all eleven complete parsed files
+to `Standard.linkFiles`. It appends the four cast clients from
+`Mixed.client`. No declaration is changed, supplied or removed from
+the release files. Both selections use the
+[mathematical profile](../../../tests/lem/standard/Logical.lean)
+with `words? := some Configuration.release`. The test checks
+
+* all 312 index widths, every selected primitive job and typed
+  export of the two modules, the four cast clients and the type-only
+  OCaml injection,
+* the two datatype schemas and 24 Word exports, including the
+  signatures of all four recursive helpers. Standard infers a free
+  element type for [the padding helper](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Linked.lean).
+  The sequence operations specialize it to Boolean elements,
+* the exact names and order of all 216 Word obligations and all
+  50 HOL4 or 51 Isabelle Machine_word claims.
+
+The [second inverse lemma](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L217-L218)
+binds `s`, `bl` and an unused `i`. Its obligation has one free type
+parameter. The check inspects the three binder types and verifies
+that the matrix uses only `s` and `bl`. Enumerating only closed,
+monomorphic assertions would miss this lemma.
+
+This test checks typing, selection and availability. It never forces
+the noncomputable operators or decides the claims. The native kernels
+above check the printed claims. The proofs and executable examples
+below have their own indicated imports.
+
+### Unchanged Machine_word and all its imports
+
+To check Machine_word with its nine imports independently of Word,
+use the same build and run
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+```
 
 ### Executable examples and source comparison
 

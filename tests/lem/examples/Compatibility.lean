@@ -1,8 +1,10 @@
 module
 
+import Lean.Data.Json
 meta import Lean.Util.CollectAxioms
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs
+import Silmaril.Logic.Lem.Library.Word.Laws
 import all Init.Data.ByteArray.Lex
 import all Init.Data.Array.Lex
 import all Init.Data.Order.Factories
@@ -260,6 +262,50 @@ theorem Meaning.assertions {ss} {d : Standard.Linked .isabelle ss} (h : Meaning 
   obtain ⟨c, hc, eq⟩ := List.mem_map.mp mem
   exact ⟨c, hc, (Prod.mk.inj eq).1, (Prod.mk.inj eq).2, concrete_targets d.development hc⟩
 
+def shift (o : Shift) := Symbol.compat32 (.shift o)
+
+def readShift {ss} (d : Standard.Linked .isabelle ss) (o : Shift)
+    (hd : d.development.world.types = (Standard.wordProfile d.prepared.size).types d.prepared.types)
+    (c : d.development.world.frag.Const (shift o).scheme) : BitVec 32 → BitVec 32 → BitVec 32 :=
+  d.development.world.frame.runtimeAt hd _ c Fin.elim0
+
+/-- The two installed functions agree on exactly these argument pairs,
+including shift counts greater than the width. -/
+theorem right_shifts_eq_iff :
+    ∃ d : Standard.Linked .isabelle (sourcesOf inputs), Standard.linkSources .isabelle (sourcesOf inputs) = .ok d ∧
+    ∃ hd a r,
+      d.development.world.lookup ["BitwiseCompatibility", "asr"] = some ⟨(shift .arithmetic).scheme, a⟩ ∧
+      d.development.world.lookup ["BitwiseCompatibility", "lsr"] = some ⟨(shift .right).scheme, r⟩ ∧
+      ∀ x k : BitVec 32, readShift d .arithmetic hd a x k = readShift d .right hd r x k ↔
+        k.toNat = 0 ∨ x.msb = false := by
+  obtain ⟨d, ok, _, _, _, ops⟩ := verified
+  obtain ⟨hd, a, ha, va⟩ := ops (.shift .arithmetic)
+  obtain ⟨_, r, hr, vr⟩ := ops (.shift .right)
+  refine ⟨d, ok, hd, a, r, ha, hr, fun x k => ?_⟩
+  have arith : readShift d .arithmetic hd a x k = Shift.arithmetic.run x k.toNat :=
+    congrFun (congrFun (va Fin.elim0) x) k
+  have logical : readShift d .right hd r x k = Shift.right.run x k.toNat :=
+    congrFun (congrFun (vr Fin.elim0) x) k
+  rw [arith, logical]
+  constructor
+  · intro eq
+    by_cases h : k.toNat = 0
+    · exact Or.inl h
+    right
+    have high := congrArg (fun v : BitVec 32 => v.getLsbD 31) eq
+    rw [Shift.bit _ _ _ 31 (by decide), Shift.bit _ _ _ 31 (by decide)] at high
+    simpa only [show ¬ k.toNat + 31 < 32 by omega, ↓reduceIte,
+      BitVec.getLsbD_of_ge x (k.toNat + 31) (by omega)] using high
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [Shift.bit _ _ _ i hi, Shift.bit _ _ _ i hi]
+    by_cases inRange : k.toNat + i < 32
+    · simp only [inRange, ↓reduceIte]
+    rcases h with hk | hx
+    · omega
+    · simp only [inRange, ↓reduceIte, hx, BitVec.getLsbD_of_ge x (k.toNat + i) (by omega)]
+
 -- Observe these particular claims separately from the kernel certificate.
 #guard ((Standard.linkFiles .isabelle inputs.val).toOption.map
   (fun d => d.2.claims.map Claim.run)) == some [true, true, true, true, true, false]
@@ -329,9 +375,20 @@ theorem fresh_export : allocated .isabelle = .ok (some ⟨0, allocationType⟩) 
 
 run_elab do
   for name in [``Origin.compatibility, ``Chain.jobs_append, ``Batch.source_word, ``verified, ``Meaning.assertions,
-      ``fresh_export] do
+      ``right_shifts_eq_iff, ``fresh_export] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} uses unexpected axiom {ax}"
 
 end Silmaril.Logic.Lem.Tests.Compatibility
+
+open Silmaril.Logic.Lem Silmaril.Logic.Lem.Tests.Compatibility in
+/-- Supply the exact client texts and named observations to the optional pinned replay. -/
+public def main : IO Unit := do
+  let namesAndValues := fun t fs =>
+    (Standard.linkFiles t fs).toOption.map fun d => d.2.claims.map fun c => (c.key, c.run)
+  IO.println (Lean.Json.mkObj [
+    ("sources", Lean.toJson (sourcesOf observed ++ sourcesOf client)),
+    ("shifts", Lean.toJson (namesAndValues .isabelle inputs.val)),
+    ("allocation", Lean.toJson (namesAndValues .isabelle observed.val)),
+    ("holAllocation", Lean.toJson (namesAndValues .hol observed.val))]).compress

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Defs
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Guard
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Shape
 
 /-! # One frozen class constraint on a structurally recursive function -/
@@ -37,15 +37,12 @@ def both (c : Step F a d t (.arr a (branch b t))) :
     Fin.cases (.var 0) (Fin.cases (.app (.var 4) (.var 0)) (Fin.cases (.var 5) fun i => i.elim0))
   .lam (.lam (.lam (.lam (.app (.app (.app (subst σ c) (.var 3)) (.var 2)) (.var 1)))))
 
-def scheme (req : Classes.Requirement n) (t : Ty n) : Classes.Qualified := ⟨⟨n, t⟩, [req]⟩
-
 /-- The constraint includes the nominal class and the parameter index.
 Agreement of the dictionary carrier alone cannot authorize this slot. -/
 structure Slot (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (ps : List String) (t : Ty ps.length) where
   map : NoteMap Note v.Note
   req : Classes.Requirement ps.length
-  frozen : (inventory (v.notes.filterMap map.get?) s.visible).specs.lookup (s.key (Source.name src)) =
-    some (ps, scheme req t)
+  basis : Basis (inventory (v.notes.filterMap map.get?) s.visible) s src ps t req
   valid : (scheme req t).Valid
 
 variable {v : Elaboration.Frame} {s : Scope} {src : Source.Binding} {ps : List String}
