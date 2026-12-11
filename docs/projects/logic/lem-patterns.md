@@ -652,6 +652,73 @@ and offsets up to `unaryLimit` (64). Larger offsets and numerals still
 match. Unsupported refutable rows contribute no coverage evidence, but
 remain in their original positions in the compiled decision.
 
+[`Cube.covers_iff`](../../../Silmaril/Logic/Lem/Pattern/Coverage/Finite/Thms.lean)
+proves that the total number of tests in the matrix suffices as fuel.
+Success is equivalent to covering **every** bit assignment. For strict
+`Expression.admitWith_iff`, the source tuple arities must agree and
+every pattern and body must resolve. Then an irrefutable row or this
+finite coverage condition is necessary and sufficient. Arbitrary bit
+assignments can include ones no value can produce. A failed check alone
+therefore gives no semantic counterexample.
+
+To derive a certificate, use `Cube.constructor_cases` at any nested
+occurrence with a nonempty finite set of tags. The last constructor
+accepts the remaining tag prefix. Use `bit_cases` for nil/cons or a
+Boolean and `total_under` for a projected submatrix.
+`covers_constructors` composes proofs for the branches when each
+guarded row includes all the tests of some original row. A row with
+wildcards may thus serve several branches. Specialization retains
+constraints on siblings. There is no fixed bound on nesting or the
+number of tags. Splitting can take exponential time.
+
+Both Standard targets now include [fixed-width element routes](../../../Silmaril/Logic/Lem/Pattern/Vector/Coverage/Thms.lean).
+For example, the first row wins when both flags are true.
+
+```lem
+val pick : forall 'a. vector (bool * 'a) 2 -> 'a
+let pick v = match v with
+    [| (true,x); (_,y) |] -> x
+  | [| (_,x); (true,y) |] -> y
+  | [| (false,x); (false,y) |] -> x
+end
+```
+
+Previously the two projections had no route for refutable subpatterns.
+`Vector.indexed` uses the imported numeric projection law at every
+valid index and the vector reader of the observation table. A bounded
+reader only needs argument observations to the depth requested, even
+inside a recursive datatype. `Coverage.slotPath_append_inj` keeps the
+subtrees of distinct indices disjoint. Refutable slice patterns still
+need additional routes.
+
+[The first-row theorems](../../../Silmaril/Logic/Lem/Pattern/Occurrence/Thms.lean)
+connect the tests to the environment of the source body.
+`RowMatrix.reduction` applies to every assignment, environment and
+input of a covered source matrix. `Aligned.first_binds` also applies
+to a hit under a partial policy. Each preceding row fails. Every
+binder's name and type occupy their original slot, with the unique
+value reached by following the introduction and field relations of
+the resolved pattern. The outer environment survives, including
+shadowed names. `Pat.feed_binds` checks the generated selectors
+against these same relations, and `VectorFamily.elements_occurrences`
+gives the block of binders for each index. Any completion gives the
+same answer on a hit in the given model. The interpretation of
+foreign fields still needs its own justification.
+
+[Regression tests](../../../Silmaril/Logic/Lem/Pattern/Coverage/Finite/Tests.lean)
+prove the two-flag result for arbitrary payloads using the expression
+checker and exercise both file linkers with generated variants, lists
+and products inside vectors and around them. Missing rows fail strict
+coverage. Wrong widths, duplicate names and out-of-range indices fail
+even with point completion. A zero-width input can match a wildcard.
+The pinned [grammar](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L350-L355)
+and [type checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1142)
+distinguish positional patterns from concatenation. Its
+[pattern compiler](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1428-L1437)
+warns on the nested examples. Its generated OCaml matches the tested
+values. Checking a source matrix here does not certify either prover
+printer.
+
 For the [nominal `Num.natural` type][natural], both standard targets
 use the same unary observations and limit. Here `0 | x + 2 | x + 1`
 covers every input. On 27 the second row binds 25. Its binder retains
