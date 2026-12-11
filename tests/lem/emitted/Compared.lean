@@ -60,7 +60,7 @@ noncomputable def view (parsed : Elaboration.parseSources ss = .ok AST.inputs) :
 -- Split the conversion into smaller kernel declarations. Prove coverage
 -- by equality with the complete list of kernel readbacks.
 def part (n : Nat) := (options.drop (4 * n)).take 4
-private def indices := [0, 1, 2, 3, 4, 5]
+def indices := [0, 1, 2, 3, 4, 5]
 private theorem coverage : indices.flatMap part = options := rfl
 
 private theorem combine (h : ∀ n ∈ indices, checkPart d (part n)) : checkPart d options := by
@@ -88,21 +88,11 @@ noncomputable def test (p : Standard.Linked target ss → Bool) :=
   (result target selected).toOption.map fun b => p ⟨plan target selected, AST.inputs, parsed, b⟩
 noncomputable def testPart (n : Nat) := test parsed (fun d => checkPart d (part n))
 
-private theorem firstOk : test parsed prefixCheck = some true := by lem_rfl
-private theorem p0 : testPart parsed 0 = some true := by lem_rfl
-private theorem p1 : testPart parsed 1 = some true := by lem_rfl
-private theorem p2 : testPart parsed 2 = some true := by lem_rfl
-private theorem p3 : testPart parsed 3 = some true := by lem_rfl
-private theorem p4 : testPart parsed 4 = some true := by lem_rfl
-private theorem p5 : testPart parsed 5 = some true := by lem_rfl
-
 attribute [local irreducible] prepared Standard.Prepared.rules Standard.prepare
 
-theorem compared : view parsed = some true := by
-  refine collect (result target selected).toOption (fun b => ⟨plan target selected, AST.inputs, parsed, b⟩)
-    (firstOk parsed) ?_
-  change ∀ n ∈ indices, testPart parsed n = some true
-  simp only [indices, List.forall_mem_cons]
-  exact ⟨p0 parsed, p1 parsed, p2 parsed, p3 parsed, p4 parsed, p5 parsed, by simp⟩
+/-- One successful link and the same inputs and readers in every group. -/
+theorem compared_of (firstOk : test parsed prefixCheck = some true)
+    (parts : ∀ n ∈ indices, testPart parsed n = some true) : view parsed = some true :=
+  collect (result target selected).toOption (fun b => ⟨plan target selected, AST.inputs, parsed, b⟩) firstOk parts
 
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired

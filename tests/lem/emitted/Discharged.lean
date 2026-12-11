@@ -1,6 +1,13 @@
 module
 
 public import Compared
+import Prefix
+import Part0
+import Part1
+import Part2
+import Part3
+import Part4
+import Part5
 public import Original
 meta import Lean.Util.CollectAxioms
 
@@ -10,6 +17,12 @@ meta import Lean.Util.CollectAxioms
 namespace Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired
 open Shallow NativeFields MaybeClaims.Whole
 attribute [local irreducible] prepared Standard.Prepared.rules Standard.prepare
+
+theorem compared {ss} (parsed : Elaboration.parseSources ss = .ok AST.inputs) : view parsed = some true := by
+  refine compared_of parsed (checkedPrefix parsed) ?_
+  simp only [indices, List.forall_mem_cons]
+  exact ⟨checkedPart0 parsed, checkedPart1 parsed, checkedPart2 parsed,
+    checkedPart3 parsed, checkedPart4 parsed, checkedPart5 parsed, by simp⟩
 
 theorem inspected : inspect (linked target selected) :=
   success_view (result target selected)

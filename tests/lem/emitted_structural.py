@@ -120,22 +120,42 @@ def kernel_maybe(src, work, native, jobs):
     maybe.generate(source, src / "library")
     maybe.replay(source, jobs)
 
-    threads = max(1, jobs // len(native))
+    compare_batches(source, native, jobs)
 
-    def discharge(out):
-        search = os.pathsep.join(filter(None, [str(out), str(source), os.getenv("LEAN_PATH")]))
-        for name in ("Compared", "Discharged"):
-            print("Checking", out.name, name, flush=True)
-            path = out / (name + ".lean")
+
+def compare_batches(source, native, jobs):
+    """Use separate kernel processes to release conversion memory between groups."""
+    parts = {"Prefix": "test parsed prefixCheck",
+             **{f"Part{i}": f"testPart parsed {i}" for i in range(6)}}
+
+    def compile_module(task):
+        out, name = task
+        print("Checking", out.name, name, flush=True)
+        path = out / (name + ".lean")
+        if name in parts:
+            path.write_text(f"""module
+public import Compared
+import all Silmaril.Logic.Lem.Shallow.Standard
+import all Init.Data.String.Modify
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 20000000
+namespace Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired
+open Shallow
+public theorem checked{name} {{ss}} (parsed : Elaboration.parseSources ss = .ok AST.inputs) :
+    {parts[name]} = some true := by lem_rfl
+end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired
+""")
+        else:
             shutil.copyfile(TEMPLATES / path.name, path)
-            run("lake", "env", "lean", "-s", "524288", f"-j{threads}", "-DwarningAsError=true",
-                "-DautoImplicit=false", "-DElab.async=" + ("true" if threads > 1 else "false"),
-                f"--root={out}", "-o", path.with_suffix(".olean"), path,
-                env=dict(os.environ, LEAN_PATH=search))
-        print(out.name, "kernel checked 54 expression comparisons and all 58 source obligations", flush=True)
+        search = os.pathsep.join(filter(None, [str(out), str(source), os.getenv("LEAN_PATH")]))
+        run("lake", "env", "lean", "-s", "524288", "-DwarningAsError=true", "-DautoImplicit=false",
+            f"--root={out}", "-o", path.with_suffix(".olean"), path, env=dict(os.environ, LEAN_PATH=search))
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        list(pool.map(discharge, native))
+        for names in (["Compared"], parts, ["Discharged"]):
+            list(pool.map(compile_module, ((out, name) for name in names for out in native)))
+    for out in native:
+        print(out.name, "kernel checked 54 expression comparisons and all 58 source obligations", flush=True)
 
 
 def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1):
