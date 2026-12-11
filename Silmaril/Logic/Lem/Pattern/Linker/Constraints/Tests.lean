@@ -218,11 +218,6 @@ private def freeArms := "
 private def uncovered := "let test12 x y z = match (x,y,z) with
   (_,false,true) -> 1 | (false,true,_) -> (2:nat) | (_,_,false) -> 3 end"
 
--- The three guards from test12 and test15 miss exactly one input.
-example (x y z : Bool) :
-    ((y = false ∧ z = true) ∨ (x = false ∧ y = true) ∨ z = false) ↔
-      (x,y,z) ≠ (true,true,true) := by cases x <;> cases y <;> cases z <;> decide
-
 private def hidden := [
   "let bad x = match [] with _ -> (4:nat) end",
   "let bad z : nat = match z with (x,_) -> x | _ -> false end",

@@ -212,7 +212,7 @@ def check_jobs(row, target, mode, by_path, *, observe=True):
     """Count every job and recover the selected claims, including their kinds when recorded."""
     result = row[target][mode]
     label = f"{row['path']} on {target} with {mode}"
-    if mode in ("standard", "logical", "mathematical", "supplied") and not result["separated"]:
+    if mode in ("standard", "logical", "mathematical", "supplied", "completed") and not result["separated"]:
         raise SystemExit(f"runtime value at an unavailable key in {label}")
     expected = [(name, s["kind"], s["scope"] + s["name"]) for name in row["closure"]
                 for s in by_path[name][target]["inventory"] if s["kind"] in ("assert", "lemma", "theorem")]
@@ -319,6 +319,10 @@ def driver_environment(work, *, coverage=False):
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms",
             "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
             "+Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs",
+            "+Silmaril.Logic.Lem.Recursion.Clauses.Adapter",
+            "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter",
+            "+Silmaril.Logic.Lem.Pattern.Partial.Standard",
+            "+Silmaril.Logic.Lem.Sugar.Standard.Defs",
             "+Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered")
         modules.extend(["library/words/Logical", "standard/Supplements"])
     for name in modules:
