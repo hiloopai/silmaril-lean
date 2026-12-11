@@ -17,7 +17,7 @@ private theorem slots_at (s : Nat → Bits) (j m : Nat) (p : Path) :
   | succ j ih =>
     simp only [List.replicate_succ, List.cons_append, slots, ih, Nat.add_right_comm, Nat.add_assoc]
 
-private theorem address (c : Nat) (s : Nat → Bits) (j : Nat) (p : Path) :
+theorem address (c : Nat) (s : Nat → Bits) (j : Nat) (p : Path) :
     code c s (slotPath j ++ p) = s j p := by
   simp [code, Bits.node, slotPath, List.append_assoc, slots_at]
 

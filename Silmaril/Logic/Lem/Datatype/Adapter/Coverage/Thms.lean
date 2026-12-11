@@ -13,6 +13,15 @@ variable {D : TypeModel} {n : Nat} (T : Table D) (b : Focus D n)
   (ok : Tracks b.law b.index T) {F : Fragment} {M : @Model D F}
   (f : Pattern.Includes M b.law.model)
 
+theorem address (c : Nat) (s : Nat → Pattern.Bits) (j : Nat) (p : Pattern.Path) :
+    code c s (slotPath j ++ p) = s j p :=
+  Proofs.address c s j p
+
+theorem slots_agree {x y : Nat → Pattern.Bits} {k : Nat}
+    (h : ∀ j p, p.length ≤ k → x j p = y j p) (j : Nat) (p : Pattern.Path) (hp : p.length ≤ k) :
+    slots x j p = slots y j p :=
+  Proofs.slots_agree h j p hp
+
 theorem unfolding : (observations T).named = (step T (observations T)).named :=
   Proofs.unfolding T
 
