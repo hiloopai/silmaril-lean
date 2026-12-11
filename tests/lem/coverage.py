@@ -208,13 +208,15 @@ def replay_bool(src, work, row):
         assertions(d, [[["Lem_bool", label], value] for (_, label), value in expected])
 
 
-def check_jobs(row, target, mode, by_path):
+def check_jobs(row, target, mode, by_path, *, observe=True):
     """Count every job and match claim keys against the selected source declarations."""
     result = row[target][mode]
     label = f"{row['path']} on {target} with {mode}"
-    if mode in ("standard", "logical") and not result["separated"]:
+    if mode in ("standard", "logical", "mathematical") and not result["separated"]:
         raise SystemExit(f"runtime value at an unavailable key in {label}")
-    if mode == "logical":
+    if mode in ("logical", "mathematical") or not observe:
+        if "claims" in result:
+            raise SystemExit(f"evaluated claims in {label}")
         keys = [c["key"] for c in result["closedClaims"]]
     else:
         keys = [key for key, _ in result["claims"]]
@@ -308,13 +310,16 @@ def compiled_libraries():
 
 
 def driver_environment(work):
-    """Use the same certified logical supplies as the numerical replay."""
-    module = Path("tests/lem/library/numbers/Logical.lean")
-    output = work / module.with_suffix(".olean")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "-o", output, module)
+    """Build the shared, proof-carrying interpreter supplies outside the checkout."""
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Catalog.Thms")
     search = os.pathsep.join(filter(None, [str(work), os.getenv("LEAN_PATH")]))
-    return dict(os.environ, LEAN_PATH=search)
+    env = dict(os.environ, LEAN_PATH=search)
+    for name in ("library/numbers", "standard"):
+        module = Path("tests/lem") / name / "Logical.lean"
+        output = work / module.with_suffix(".olean")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "-o", output, module, env=env)
+    return env
 
 
 def audit(src, work, jobs, compiled=False, logical_prefix=False):

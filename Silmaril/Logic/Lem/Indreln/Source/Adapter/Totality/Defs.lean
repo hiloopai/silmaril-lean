@@ -30,8 +30,16 @@ variable {E : Environment} {w : Elaboration.World} {s : Elaboration.Scope}
   {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked E w s rs rules) (M : Model w.frag) (level : Fin rs.length → Nat)
 
+/-- The static certificate must justify the evaluator chosen by this mode. -/
+def Static (i : Fin rs.length) (j : Functions rs i) : Prop :=
+  if (b.mode i j).Covered b.block then Ordered b.block level
+  else Schedule.bounded b.block (level i + 1) i (b.mode i j).input = true
+
+instance (i : Fin rs.length) (j : Functions rs i) : Decidable (Static b level i j) := by
+  unfold Static; infer_instance
+
 def Checked (δ : TyEnv b.ps.length) (eqs : EqualArgs T b.sig δ) : Prop :=
-  ∀ i j, ((b.mode i j).choice = .pure ∨ ¬Ordered b.block level) →
+  ∀ i j, ((b.mode i j).choice = .pure ∨ ¬Static b level i j) →
     gate (b.mode i j) M eqs b.block (level i + 1) = true
 
 instance (δ : TyEnv b.ps.length) (eqs : EqualArgs T b.sig δ) :
