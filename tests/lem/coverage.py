@@ -319,6 +319,7 @@ def driver_environment(work, *, coverage=False):
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms",
             "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
             "+Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs",
+            "+Silmaril.Logic.Lem.Standard.Opaque.BasicTypedefs",
             "+Silmaril.Logic.Lem.Recursion.Clauses.Adapter",
             "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter",
             "+Silmaril.Logic.Lem.Pattern.Partial.Standard",

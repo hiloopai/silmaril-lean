@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Standard.Opaque.BasicTypedefs
+meta import Silmaril.Logic.Lem.Standard.Opaque.BasicTypedefs
 import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter
@@ -180,6 +182,7 @@ private def extras (t : Surface.Target) (paths : List String) : List String :=
   else Tests.Supplements.extras t paths ++
     match paths.head? with
     | some "tests/backends/classes2.lem" => ["binaryFold"]
+    | some "tests/ident_backend/basic_typedefs.lem" => ["Basic_typedefs.t22", "Basic_typedefs.t23", "Basic_typedefs.t24"]
     | some "tests/backends/pats3.lem" => ["recursiveClauses"]
     | _ => []
 
@@ -294,12 +297,55 @@ private def rootAdapter {a b D} (root : String) (rest : Component a b D)
     (base : Elaboration.Adapter a D) (opt : Elaboration.Adapter b D) : Elaboration.Adapter b D :=
   fun _ i => declarationsAt root (base _ (rest.trans i)) (opt _ i)
 
+-- Check the exports in a *later* client. These two jobs never count
+-- toward the intact root and no imported claim is evaluated.
+open Standard.Opaque BasicTypedefs in
+private def typedefClient {t r fs more} (p : Standard.Prepared t)
+    (ok : Protected p fs exampleTypes) (base : Hooks (some r) p.types)
+    (d : DevelopmentWith r p.types more) : Json :=
+  let text := "open import Basic_typedefs
+    val trip : t24 * t24 -> t24 * t24
+    let trip p = match C17 p with C17 q -> q end
+    val width : t32 2 -> t32 2
+    let width x = x"
+  match parseSources [("use.lem", text)] with
+  | .error e => failure "parse" e
+  | .ok files =>
+    match linkAfter base d files with
+    | .error e => failure "link" e
+    | .ok b =>
+      let pair := (Shallow.value? b ["Use", "trip"] trip).map fun v =>
+        (show Nat × Nat from readPair ok (v.apply Fin.elim0) (7, 11))
+      let atom : Core.Ty 0 := .named (head "t29") Datatype.Adapter.anchor (fun _ => .bool)
+      let ty := Numeric.Vector.vec (Numeric.Vector.vec (Numeric.Vector.vec atom 34) 32) 64
+      let shape := (Shallow.value? b ["Use", "width"] ⟨0, .arr ty ty⟩).isSome
+      Json.mkObj [("trip", toJson pair), ("width", toJson shape), ("separated", toJson b.separated)]
+
+private def typedefs (t : Surface.Target) (fs : List Surface.File) (root : String) (ss : Sources)
+    (add : List String) (u : Unfoldr.Supply outside) (profile : Standard.Profile t) : Json :=
+  let cs := Standard.Opaque.BasicTypedefs.exampleTypes
+  match Standard.Opaque.prepare t fs cs profile with
+  | .error e => failure "prepare" e
+  | .ok p =>
+    let cfg := setup add u t p.val
+    have ok : Standard.Opaque.Protected cfg.prepared fs cs :=
+      (Tests.Supplements.setup_prepared add u t p.val).symm ▸ p.property
+    let h := Standard.Opaque.hooks cfg.prepared cs ok cfg.hooks
+    match linkSourcesWith _ _ h ss with
+    | .error e => failure "link" e
+    | .ok b =>
+      let d := b.development
+      (outcome root (.ok d) false).mergeObj (.mkObj [
+        ("opaqueHeads", toJson (Standard.Opaque.published cs d.exports)),
+        ("typedefClient", typedefClient _ ok h d)])
+
 private def extraLink (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File)
     (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let add := extras t (fs.map (·.filename))
   if add.contains "Display43.map" then opaqueMapLink t root ss else
   let profile := options add base words
+  if root == "tests/ident_backend/basic_typedefs.lem" then typedefs t fs root ss add u profile else
   match Standard.prepare t fs (profile := profile) with
   | .error e => failure "prepare" e
   | .ok p =>
