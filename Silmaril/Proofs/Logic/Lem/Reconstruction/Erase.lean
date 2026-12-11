@@ -44,7 +44,7 @@ theorem equation_iff {k} {src : Surface.Expr} {b} :
   constructor
   · rintro ⟨low, ok, fresh⟩
     obtain ⟨a, ha⟩ := low.hasType.exists_term
-    refine ⟨w.extend k sig.scheme a, ⟨low, ok, fresh, ?_⟩, fun _ h => (h.next a ha).symm⟩
+    refine ⟨w.extend k sig.scheme a (Shape.exportKey w ns spec src sig), ⟨low, ok, fresh, ?_⟩, fun _ h => (h.next a ha).symm⟩
     intro c hc
     rw [Term.erase_injective (hc.trans ha.symm)]
   · rintro ⟨_, h, _⟩

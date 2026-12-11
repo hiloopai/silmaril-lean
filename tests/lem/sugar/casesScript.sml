@@ -1,4 +1,4 @@
-open HolKernel Parse boolLib bossLib mTheory
+open HolKernel Parse boolLib bossLib mTheory missedTheory
 val _ = new_theory "cases";
 
 Theorem first_five:
@@ -16,8 +16,14 @@ Proof
   simp [test6_def, bind_def]
 QED
 
+Theorem unmatched:
+ missed () = ARB
+Proof
+  simp [missed_def, return_def, bind_def]
+QED
+
 val _ =
   if List.all (fn th => null (hyp th) andalso null (free_vars (concl th)) andalso
-      List.all (fn s => s = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) [first_five, sixth]
+      List.all (fn s => s = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) [first_five, sixth, unmatched]
   then () else raise Fail "free variable, hypothesis or oracle";
 val _ = export_theory();

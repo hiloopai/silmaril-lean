@@ -50,18 +50,43 @@ def checkPromise (v : String × Ty 0)
         | none => err
       | none, _ => err
 
-/-- Validate the entire pattern even if it publishes no names. Read
-the input key in the preceding namespace before any binding is added. -/
+/-- An ambiguous exported binder must have a projection from the
+original initializer in the scope preceding *all* the new names. -/
+def FromBinder (w : World) (s : Scope) (p : Surface.Pattern) (rhs : Surface.Expr)
+    (a : Ty 0) (v : String × Ty 0) (k : TupleShape.Key v.2) : Prop :=
+  ∃ u : TupleShape.Key a, Shape.Of w s.visible [] [] Fin.elim0 (.empty _) rhs.val u ∧
+    Projects w s.visible [] p (some u.val) v.1 k.val
+
+structure BinderKey (w : World) (s : Scope) (p : Surface.Pattern) (rhs : Surface.Expr)
+    (a : Ty 0) (v : String × Ty 0) where
+  group : Option (TupleShape.Key v.2)
+  supported : Supported w s p rhs a v
+  origin : ∀ k ∈ group, FromBinder w s p rhs a v k
+  known : ¬TupleShape.clear v.2 → group.isSome
+
+def checkBinder (v : String × Ty 0)
+    (u : {k : TupleShape.Key a // Shape.Of w s.visible [] [] Fin.elim0 (.empty _) rhs.val k})
+    (ks : Hints w s.visible [] p (some u.val.val)) : Check (BinderKey w s p rhs a v) := do
+  let promise ← checkPromise v (some u) ks
+  if clear : TupleShape.clear v.2 then
+    return ⟨none, promise.down, by simp, fun h => (h clear).elim⟩
+  if (s.pending.lookup v.1).isSome && (s.promisedKey v.1).isNone then
+    reject p.span s!"unknown tuple grouping in the signature of {v.1}"
+  let some k := ks.at v.1 v.2 | reject p.span s!"unknown tuple grouping for binder {v.1}"
+  return ⟨some k.val, promise.down, by
+    simp only [Option.mem_def, Option.some.injEq, forall_eq']
+    exact ⟨u.val, u.property, k.property⟩, fun _ => rfl⟩
+
+/-- Validate the entire pattern even if it publishes no names. -/
 def checkBindings {obs : @Observations w.types} (R : @Resolver w.types obs _ w.runtime 0)
     (s : Scope) (p : Surface.Pattern) (rhs : Surface.Expr) (a : Ty 0) (l : Locals 0) :
-    Check (PLift (∀ i : Fin l.length, Supported w s p rhs a (l.get i))) := do
+    Check ((i : Fin l.length) → BinderKey w s p rhs a (l.get i)) := do
   let _ := w.types
   let _ := obs
-  let input := Shape.readNode w s.visible [] [] Fin.elim0 (.empty _) (rhs.span.stop.offset + 1) rhs.val a
-  if input.isNone then checkUnknown rhs
+  let some u := Shape.readNode w s.visible [] [] Fin.elim0 (.empty _) (4 * rhs.span.stop.offset + 1) rhs.val a
+    | reject rhs.span "unknown tuple grouping on pattern input"
   let ks ← read w s.visible [] (fun x => !(R.head? ⟨x, []⟩).any (·.arity == 0))
-    (p.span.stop.offset + rhs.span.stop.offset + 1) p (input.map fun u => u.val.val)
-  let all ← gather fun i : Fin l.length => checkPromise (l.get i) input ks
-  return ⟨fun i => (all i).down⟩
+    (p.span.stop.offset + rhs.span.stop.offset + 1) p (some u.val.val)
+  gather fun i => checkBinder (l.get i) u ks
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys

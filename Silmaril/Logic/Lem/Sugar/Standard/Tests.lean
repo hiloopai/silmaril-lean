@@ -316,4 +316,43 @@ private def images (t : Surface.Target) (src : String) : Check (List Bool) :=
   !(images t "let bad xs = {if x then x else [x] | forall (x MEM xs) | x}").isOk &&
   !(images t "let bad xs = {if x then (x,x,x) else (x,(x,x)) | forall (x MEM xs) | x}").isOk
 
+-- The printer reservation must leave the canonical conjunction's
+-- monomorphic type usable for both otherwise ambiguous empty domains.
+private def conjunction (t : Surface.Target) (src : String) : Check (List Bool) :=
+  let lib := "val (&&) [`and`] : bool -> bool -> bool
+    let (&&) x y = if x then y else false
+    declare hol target_rep function (&&) = infix right_assoc 0 `/\\`
+    declare isabelle target_rep function (&&) = infix right_assoc 0 `\\<and>`"
+  (Lem.Standard.linkSources t [("bool.lem", lib), ("exports.lem", "include import Bool")]).bind fun base =>
+    (Lem.Standard.linkAfter base [("client.lem", "open import Exports " ++ src)]).map
+      fun d => d.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (conjunction t "let test61 = forall ( x IN {} ) ( y MEM [ ] ) . x && y
+    assert empty : test61
+    assert hit : exists (x IN {true}) (y MEM [false]). x && y").toOption == some [true,false] &&
+  !(conjunction t "let bad = forall (x IN {}) (y MEM [[]]). x && y").isOk &&
+  !(conjunction t "let bad = exists (x MEM []) (x IN {}). x && x").isOk &&
+  !(conjunction t "let bad = forall (x MEM []). if x then x && x else [x]").isOk
+
+private def why (t : Surface.Target) (body : String) :=
+  match Lem.Standard.linkSources t [("query.lem", body)] with
+  | .error e => some e.message
+  | .ok _ => none
+
+-- A rigid slot permits the otherwise unused binder only under a
+-- full interpretation. Other unresolved inputs remain errors.
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let free := "missing inferred type for y"
+  let signed := "val p : forall 'a. bool let p = exists x y . x"
+  why t signed == some "full quantification is unavailable at this type" &&
+  why t "let p = exists x y . x" == some free &&
+  why t (signed.replace "x y ." "x y z .") == some free &&
+  why t ("let forget z = true " ++ signed.replace ". x" ". if x then forget {y | true} else false") ==
+    some free &&
+  why t (signed.replace ". x" ". if x then (exists y. y) else false") ==
+    some "full quantification is unavailable at this type" &&
+  why t (signed.replace "forall 'a." "forall 'a 'b.") == some free &&
+  why t (signed.replace "exists x y . x" "exists x y . if x then y else x") == none
+
 end Silmaril.Logic.Lem.Sugar.Standard.Tests

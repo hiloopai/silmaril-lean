@@ -96,7 +96,7 @@ theorem CodeOK_definition {jobs} {code : Code w jobs v} (ok : CodeOK rs code)
     rcases List.mem_cons.mp job with eq | mem
     · cases eq
       let g := rest.extension.comp tail
-      let f := (Extension.add w k sig.scheme b.term fresh.1).comp g
+      let f := (Extension.add w k sig.scheme b.term fresh.1 _).comp g
       let sym : (w.extend k sig.scheme b.term).frag.Const sig.scheme := .inr .fresh
       have key : (w.extend k sig.scheme b.term).lookup k = some ⟨sig.scheme, sym⟩ := by
         simp [World.extend, sym]

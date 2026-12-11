@@ -11,6 +11,12 @@ namespace Silmaril.Logic.Lem.Recursion.Source
 
 open Core
 
+/-- The private simultaneous table preserves every earlier val at its
+original signature, including arguments of other arities. -/
+theorem Inputs.pending {w s bs env x sig} {h : Header w env bs} (ok : Inputs w s bs h)
+    (found : s.pending.lookup x = some sig) : env.pending.lookup x = some sig :=
+  Proofs.pending ok found
+
 /-- Simultaneous target realization is exact on the fixed Core
 interpretation, including for groups certified by hand. -/
 theorem groupTargets_iff {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}

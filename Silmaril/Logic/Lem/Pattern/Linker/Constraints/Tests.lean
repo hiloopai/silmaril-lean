@@ -115,8 +115,8 @@ assert curry_1 : (curry (fun (x,y) -> x && y) true false = false)" [true]
 #guard rejects "type box 'a = Empty | Full of 'a let f x = match x with Full y -> y end"
 #guard rejects "let f x = match x with (a,b) -> a a end"
 
--- A generalized Core product does not tell the class resolver which
--- source grouping a computed result has.
+-- The inferred source key of the computed result selects the instance.
+-- Its generalized Core product is identical for the two bodies.
 private def tags := "class (Tag 'a) val tag : 'a -> bool end
   instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
   instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
@@ -125,10 +125,9 @@ private def tags := "class (Tag 'a) val tag : 'a -> bool end
   assert nested : tag (true,(true,true))"
 
 #guard both tags [true, false]
-#guard [Surface.Target.hol, .isabelle].all fun t =>
-  match run t (tags ++ " assert unknown : tag (dup true)") with
-  | .error e => e.message.contains "tuple grouping"
-  | .ok _ => false
+private def computed := tags ++ " assert computed : tag (dup true)"
+#guard both computed [true, false, true]
+#guard both (computed.replace "(x,x,x)" "(x,(x,x))") [true, false, false]
 
 -- An unconstrained type inside an input cannot be generalized away.
 #guard rejects "type box 'a = Empty | Full of 'a

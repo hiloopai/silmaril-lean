@@ -36,6 +36,13 @@ theorem Namespace.schemeKey_iff (ns : Namespace) (k : Key) (s : Core.Scheme) (x 
     ns.schemeKey k s = some x ↔ ns.schemeSlot k = some (some ⟨s, x⟩) :=
   Shape.Proofs.key_iff ns k s x
 
+/-- A recorded inferred key cannot be reinterpreted at a different
+scheme or overwritten by a client's signature. Resolution is separate. -/
+theorem Shape.sourceScheme_inferred {w : World} {k : Key} {b : Binding}
+    (h : w.inferred.lookup k = some b) (ns : Namespace) (s : Core.Scheme) (x : Scheme s) :
+    sourceScheme w ns k s = some x ↔ b = ⟨s, x⟩ := by
+  simp only [sourceScheme, h, Binding.at?_iff]
+
 theorem Namespace.overlay_slot (before incoming : Namespace) (k : Key) (b : Option Shape.Binding)
     (h : incoming.symbols.schemeKeys.lookup k = some b) :
     (before.overlay incoming).schemeSlot k = some b := by
@@ -118,7 +125,7 @@ theorem Shape.Grouping.global_iff {p : Surface.Path}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
-        Shape.originalScheme ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
+        Shape.sourceScheme w ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
   Shape.Proofs.global_key free amb
 
 /-- The same substitution explains the source grouping and the entire Core instance. -/
@@ -126,7 +133,7 @@ theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
     (h : Shape.Of w ns ps ls ctx δ (.ident p) x) :
     ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
-      Shape.originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
+      Shape.sourceScheme w ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
   Shape.Proofs.global_instance free amb h
 

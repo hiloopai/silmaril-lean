@@ -40,3 +40,16 @@ decreasing_by
     | have := List.sizeOf_lt_of_mem ‹f ∈ fields›; cases f; simp_all; omega
 
 end Silmaril.Logic.Lem.Pattern.Expression
+
+namespace Silmaril.Logic.Lem.Pattern.Linker
+
+/-- Look through transparent wrappers only. In particular, do not take a
+constraint from under an intervening binder which might shadow a parameter. -/
+def matchBody? (rhs : Surface.Expr) : Option (Surface.Expr × List (Surface.Pattern × Surface.Expr)) :=
+  match rhs with
+  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ | ⟨_, .typed e _⟩ => matchBody? e
+  | ⟨_, .cases (some src) rows⟩ => some (src, rows)
+  | _ => none
+termination_by sizeOf rhs
+
+end Silmaril.Logic.Lem.Pattern.Linker

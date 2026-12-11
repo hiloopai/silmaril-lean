@@ -20,15 +20,6 @@ def rowDomain (rows : Rows) (ctor : Surface.Path → Nat → Option (Ty ps.lengt
     Option (Ty ps.length) :=
   rows.findSome? fun row => domainWith? R ctor (fun _ => none) row.1
 
-/-- Look through transparent wrappers only. In particular, do not take a
-constraint from under an intervening binder which might shadow a parameter. -/
-def matchBody? (rhs : Surface.Expr) : Option (Surface.Expr × Rows) :=
-  match rhs with
-  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ | ⟨_, .typed e _⟩ => matchBody? e
-  | ⟨_, .cases (some src) rows⟩ => some (src, rows)
-  | _ => none
-termination_by sizeOf rhs
-
 /-- Distribute a known input type along the right spine of a tuple
 scrutinee. Preserve explicit grouping and identify parameters by name. -/
 def inputHints {n : Nat} (src : Surface.Expr) (a : Ty n) : Locals n :=
@@ -136,7 +127,7 @@ def parameterTypes (rows : Rows) (p : Surface.Pattern) (qs : List Surface.Patter
 def checkAtWith (keys : Option (Keys.Context w ns ps)) {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
     (h : Parameters e (k+1) rows) (span : Surface.Span) (result : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) := do
-  let choose := keys.elim (fun _ => go) (fun c => c.parameters R (k+1) (packed ts))
+  let choose := keys.elim (fun _ => go) (fun c => c.parameters R (k+1) (packed ts) rows)
   let r ← resultTypeWith R l choose (packed ts) rows span result
   let m ← Expression.admitWith R l (packed ts) r (fun p => Expression.expect (lower (choose p)) r) rows span
   return ⟨_, m.curried, _, denotes_parameters h m, bodies_checkedWith choose m⟩

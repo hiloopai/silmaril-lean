@@ -155,7 +155,13 @@ variable {w : World} {s : Scope} {d : Surface.Decl} {info : Inventory}
 def mixedValue (go : CheckChildren w s.visible) (name : Option Elaboration.Key) {e ps q k p note}
     (h : Destination w s info d.val e (ps, q) k p note) : Check (CheckedChange w s d info) :=
   if hv : q.Valid ∧ (w.lookup k).isNone then
-    (expectedKey s.visible name q.plain e.span).bind fun key =>
+    (expectedKey s.visible name q.plain e.span).bind fun signed =>
+    -- Use the same source evidence as the inferred interface note
+    -- while checking the fresh formals of an unsigned permutation.
+    let key := if name.isNone && !TupleShape.clear q.plain.body then
+      let src := interfaceSource e.val
+      (inferKey info.context s.visible src.1 src.2 q.plain).map Subtype.val
+      else signed
     (checkChild go info.context ps (slots q) e q.ctx q.plain.body key).bind fun ⟨(t, c), ht, hc⟩ => do
     have hf := Option.isNone_iff_eq_none.mp hv.2
     return ⟨_, .add w k _ _ hf, _, _, _, .value t h hv.1 hf ht, by simpa using hc⟩

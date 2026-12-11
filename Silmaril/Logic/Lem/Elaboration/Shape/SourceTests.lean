@@ -74,7 +74,7 @@ private def inner := "val f : bool * bool * bool -> bool * (bool * bool)
 #guard run ((watch 3).orElse blocked) "let w = watched" == "ok"
 #guard run (blocked.orElse (watch 3)) "let w = watched" == "blocked"
 #guard run (watch 3) "let inferred = (true,(false,true)) let w = let watched = inferred in watched" ==
-  "missing grouping"
+  "wrong width"
 
 private def installer : H where
   plan _ _ d := do
@@ -143,7 +143,7 @@ private def lists : H where
 
 #guard run lists "let z = begin [watched; (true,false,true)] end" == "ok"
 #guard run lists "let z = begin [watched; (true,(false,true))] end" != "ok"
-#guard run lists "let unknown = source let z = begin [unknown; watched] end" == "unknown or conflicting list element grouping"
+#guard run lists "let inferred = source let z = begin [inferred; watched] end" == "ok"
 
 private abbrev unary : Datatype.Source.Profile := ⟨[.ty], ["a"], []⟩
 private def mixed : Datatype.Source.Profile := ⟨[.ty,.length,.ty], ["a","b"], ["n"]⟩

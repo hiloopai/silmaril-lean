@@ -51,7 +51,7 @@ def templates {u v : World} {F : Fragment} (e : Extension u v) (b : Inline.Templ
     (retain : Selection) : Inline.Templates v.frag (inputs e F retain) n :=
   match e with
   | .id .. | .note .. | .replace .. => b
-  | .add _ k s t _ =>
+  | .add _ k s t .. =>
     Bool.rec (motive := fun x => Inline.Templates _ (bif x then F.sum (Elaboration.single s) else F) n)
       (fun r => Inline.expand b (Inline.definitions (Elaboration.define t) r)) (liftBatch b) (retain k)
   | .install .. => liftBatch b

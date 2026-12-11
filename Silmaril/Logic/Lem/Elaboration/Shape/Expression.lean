@@ -109,6 +109,55 @@ def domains (ns : Namespace) (ls : List String) (isList : Bool) (e : Surface.Exp
     (bs : List (Surface.Binder Surface.Expr)) :=
   if isList then bs else Sugar.Source.setBinders ns ls e bs
 
+/-- The application uses a registered source scheme that is a
+suffix of the installed scheme at the same parameter indices. The
+term checker separately selects and supplies the hidden arguments. -/
+structure QualifiedFit {n : Nat} (w : World) (ns : Namespace) (ls : List String)
+    (e : Surface.ExprNode) (ds : List (Ty n)) (b : Ty n) where
+  path : Surface.Path
+  named : NameAt e path
+  name : Key
+  free : ls.finIdxOf? path.root.val = none
+  resolves : ns.Resolves (components path) name
+  entry : Entry w.frag
+  found : w.lookup name = some entry
+  plain : Core.Scheme
+  hidden : List (Ty plain.arity)
+  registered : ((w.claimSignatures ns).lookup name).map Sigma.fst = some plain
+  installed : hidden ≠ [] ∧ entry.1 = ⟨plain.arity, hidden.foldr Ty.arr plain.body⟩
+  key : Scheme plain
+  declared : ns.schemeKey name plain = some key
+  args : Fin plain.arity → Ty n
+  fit : Specialization key args ds b none
+
+def hiddenArgs {n} (wanted : Ty n) : Ty n → List (Ty n)
+  | .arr a r => if wanted = .arr a r then [] else a :: hiddenArgs wanted r
+  | _ => []
+
+def qualifiedFit {n} (w : World) (ns : Namespace) (ls : List String)
+    (e : Surface.ExprNode) (ds : List (Ty n)) (b : Ty n) : Option (QualifiedFit w ns ls e ds b) := do
+  let ⟨p, hp⟩ ← nameAt e
+  if free : ls.finIdxOf? p.root.val = none then do
+    let ⟨k, hk⟩ ← (ns.resolve p.root.span (components p)).toOption
+    match found : w.lookup k with
+    | none => none
+    | some entry =>
+      match reg : ((w.claimSignatures ns).lookup k).map Sigma.fst with
+      | none => none
+      | some s =>
+        if arity : entry.1.arity = s.arity then do
+          let hidden := hiddenArgs s.body (arity ▸ entry.1.body)
+          if h : hidden ≠ [] ∧ entry.1 = ⟨s.arity, hidden.foldr Ty.arr s.body⟩ then
+            match declared : ns.schemeKey k s with
+            | none => none
+            | some x => do
+              let ⟨σ, _⟩ ← (arguments s ((ds.map TupleShape.lower).foldr Ty.arr b) p.root.span).toOption
+              let fit ← specialize x σ ds b none
+              return ⟨p, hp, k, free, hk, entry, found, s, hidden, reg, h, x, declared, σ, fit⟩
+          else none
+        else none
+  else none
+
 mutual
 
 /-- This records grouping at an independently checked carrier.
@@ -123,7 +172,7 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
   | globalKey {ls : List String} {Γ : Ctx ps.length ls.length} {δ : Locals Γ} {p k entry x}
       (σ : Fin entry.1.arity → Ty ps.length) :
       ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
-      w.lookup k = some entry → originalScheme ns k entry.1 = some x →
+      w.lookup k = some entry → sourceScheme w ns k entry.1 = some x →
       (∀ i, TupleShape.Valid (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
   | paren {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
   | block {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
@@ -143,6 +192,9 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
   | app {ls Γ δ f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ x.val a →
       Grouping w ns ps ls Γ δ (.app f x) b
+  | qualifiedApp {ls Γ δ} {f x d ds b} (u : QualifiedFit w ns ls f.val (d :: ds) b) :
+      Grouping w ns ps ls Γ δ x.val d →
+      Grouping w ns ps ls Γ δ (.app f x) (ds.foldr Ty.arr u.fit.result.val)
   | familyApp {ls Γ δ} {f x d ds b} (u : FamilyFit w ns ls f.val (d :: ds) b) :
       Grouping w ns ps ls Γ δ x.val d →
       Grouping w ns ps ls Γ δ (.app f x) (ds.foldr Ty.arr u.fit.result.val)
@@ -254,7 +306,7 @@ def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
     match found : w.lookup k with
     | none => none
     | some c =>
-      match hx : originalScheme ns k c.1 with
+      match hx : sourceScheme w ns k c.1 with
       | none => none
       | some x => do
         let ⟨σ, _⟩ ← (arguments c.1 a p.root.span).toOption
@@ -309,19 +361,25 @@ def spine (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length
     | .paren t => (go t.val ds).map fun x => ⟨x.val, .paren x.property⟩
     | .block t => (go t.val ds).map fun x => ⟨x.val, .block x.property⟩
     | .app f arg => do
-      let a ← headType w ns ps ls Γ fuel arg.val <|> parameterHint w ns fuel ls Γ arg
+      let a ← headType w ns ps ls Γ fuel arg.val <|> parameterHint w ns fuel ls Γ arg <|> do
+        -- An earlier higher-order operand may specialize only after a
+        -- later one. Only the carrier is proposed by erased inference.
+        let fn ← resolveExpr w.signatures ns fuel ls f
+        argumentType Γ fn.val ((ds.map TupleShape.lower).foldr Ty.arr b)
       let ⟨k, h⟩ ← child arg.val a
       if let some u := familyFit w ns ls f.val (k.val :: ds) b then
         return ⟨u.fit.result, .familyApp u h⟩
-      let ⟨out, ho⟩ ← go f.val (k.val :: ds)
-      return ⟨out, .app ho h⟩
+      if let some ⟨out, ho⟩ := go f.val (k.val :: ds) then
+        return ⟨out, .app ho h⟩
+      let u ← qualifiedFit w ns ls f.val (k.val :: ds) b
+      return ⟨u.fit.result, .qualifiedApp u h⟩
     | .ident p =>
       if free : ls.finIdxOf? p.root.val = none then do
         let ⟨name, resolved⟩ ← (ns.resolve p.root.span (components p)).toOption
         match found : w.lookup name with
         | none => none
         | some v =>
-          match hk : originalScheme ns name v.1 with
+          match hk : sourceScheme w ns name v.1 with
           | none => none
           | some f => do
             let ty := (ds.map TupleShape.lower).foldr Ty.arr b
@@ -345,6 +403,33 @@ def vectorWidth (w : World) (ns : Namespace) (ps ls : List String) (Γ : Core.Ct
 
 def keyAt {n} (a k : Ty n) : Option (TupleShape.Key a) :=
   if h : TupleShape.Valid k ∧ TupleShape.lower k = a then some ⟨k, h⟩ else none
+
+/-- Skip already applied arrows to propose an instance from later
+operands. This is only a template. Every skipped operand still owes
+a grouping derivation in the original scope. -/
+def residual (w : World) (ns : Namespace) (ls : List String) :
+    Nat → Surface.ExprNode → Option Core.Scheme
+  | 0, _ => none
+  | fuel+1, .paren e | fuel+1, .block e => residual w ns ls fuel e.val
+  | fuel+1, .app f _ => do
+    let ⟨n, .arr _ b⟩ ← residual w ns ls fuel f.val | none
+    return ⟨n, b⟩
+  | _+1, .ident p => do
+    guard (ls.finIdxOf? p.root.val).isNone
+    let ⟨k, _⟩ ← (ns.resolve p.root.span (components p)).toOption
+    let c ← w.lookup k
+    let g ← sourceScheme w ns k c.1
+    return ⟨c.1.arity, g.val⟩
+  | _, _ => none
+
+def arrowProposal {n} (w : World) (ns : Namespace) (ls : List String) (fuel : Nat)
+    (f : Surface.ExprNode) (arg result : Option (Ty n)) : Option (Ty n × Ty n) := do
+  let ⟨m, .arr a b⟩ ← residual w ns ls fuel f | none
+  let pick := fun i : Fin m => arg.bind (argumentAt i a) <|> result.bind (argumentAt i b)
+  if h : ∀ i, (pick i).isSome then
+    let τ := rigidArgs fun i => (pick i).get (h i)
+    return (a.subst τ, b.subst τ)
+  else none
 
 def itemKey {n} {c : Ty n} (a : Ty n) (x : TupleShape.Key c) : Option (TupleShape.Key a) := do
   let .list item := x.val | none
@@ -456,6 +541,17 @@ def armDomain (ns : Namespace) (ps : List String) :
         let k ← armDomain ns ps fuel b h
         keyAt a (.list k.val)) <|> armDomain ns ps fuel a t
     | _ => none
+
+/-- Only a fresh parameter can get a domain proposal from a match
+on that same spelling in its body. The rows still check at this key. -/
+def matchedDomain (ns : Namespace) (ps : List String) (fuel : Nat) (a : Ty ps.length)
+    (p : Surface.Pattern) (rhs : Surface.Expr) : Option (TupleShape.Key a) := do
+  let (x, none) ← simple p | none
+  guard (ns.constructorAt [x.val]).isNone
+  let (src, rows) ← Pattern.Linker.matchBody? rhs
+  let .ident ⟨y, []⟩ := src.val | none
+  guard (x.val == y.val)
+  rows.findSome? fun row => armDomain ns ps fuel a row.1
 
 /-- Propose the carrier of a nested scrutinee or initializer. A
 binder-free arm can offer its result type in the current scope. The
@@ -605,6 +701,14 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
         pack a _ (Grouping.tuple ks width fun i => (xs i).property)
       else none
     | .app f arg => do
+      if let some v := hint then
+        if let some (u, _) := arrowProposal w ns ls fuel f.val none (some v.val) then
+          let dom := TupleShape.lower u
+          if let some fn := recur f.val (.arr dom a) (keyAt _ (.arr u v.val)) then
+            if let some x := recur arg.val dom (keyAt dom u) then
+              if fit : fn.val.val = .arr x.val.val v.val then
+                have h : Grouping w ns ps ls Γ δ f.val fn.val.val := fn.property
+                return ⟨v, .app (fit ▸ h) x.property⟩
       let some ty := headType w ns ps ls Γ fuel f.val
         | spine w ns ps ls Γ δ go a (fuel+1) (.app f arg) []
       let x ← go f.val ty
@@ -633,7 +737,7 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let given := hint.bind fun x =>
         match x.val with | .arr u v => some (u, v) | _ => none
       let item ← given.bind (fun x => keyAt b x.1) <|> recover b <|>
-        rows.findSome? fun row => armDomain ns ps fuel b row.1
+        rows.findSome? fun (p, rhs) => armDomain ns ps fuel b p <|> matchedDomain ns ps fuel b p rhs
       let result ← readArms w ns ps ⟨ls, Γ, δ⟩ fuel item rows r (given.bind fun x => keyAt r x.2)
         fun s e => readExpected w ns ps s.names s.ctx s.keys fuel e r
       pack a (.arr item.val result.val.val) (by
@@ -687,6 +791,24 @@ def operand {f a b} (fuel : Nat) (δ : Locals Γ) (fn : Checked w ns ps ls Γ f 
   let k ← fn.shape (read fuel) δ
   let .arr u _ := k.val.val | none
   return u
+
+/-- A polymorphic parameter may itself be an ambiguous tuple. Read
+the operand first, then specialize the *original* grouped arrow. -/
+def atOperand {f x a b} (fuel : Nat) (δ : Locals Γ)
+    (_fn : Checked w ns ps ls Γ f (.arr a b)) (arg : Checked w ns ps ls Γ x a) :
+    Option {v : TupleShape.Key b // ∃ u : TupleShape.Key a,
+      Of w ns ps ls Γ δ x u ∧ Grouping w ns ps ls Γ δ f (.arr u.val v.val)} := do
+  let ⟨u, hu⟩ ← arg.shape (read fuel) δ
+  let child := readNode w ns ps ls Γ δ fuel
+  if let some ⟨v, hv⟩ := spine w ns ps ls Γ δ child b fuel f [u.val] then
+    return ⟨v, u, hu, hv⟩
+  let v ← recover b
+  let k ← keyAt (.arr a b) (.arr u.val v.val)
+  let ⟨actual, hf⟩ ← readExpected w ns ps ls Γ δ fuel f (.arr a b) (some k)
+  if eq : actual.val = .arr u.val v.val then
+    have h : Grouping w ns ps ls Γ δ f actual.val := hf
+    return ⟨v, u, hu, eq ▸ h⟩
+  else none
 
 /-- A parameter can carry grouping from its own annotation or the
 enclosing arrow. Conflicting written groupings are an error. -/

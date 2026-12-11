@@ -40,7 +40,7 @@ def follow (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contract u
     Contract v.frag :=
   match e with
   | .id _ | .note .. | .replace .. => C
-  | .add _ _ _ t _ => C.define (Elaboration.define t)
+  | .add _ _ _ t .. => C.define (Elaboration.define t)
   | .install _ p _ => C.extend Hom.left (P p)
   | .comp a b => follow P b (follow P a C)
 
@@ -62,7 +62,7 @@ def inclusion (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contrac
   | _, _, .id _ => .id _
   | _, _, .note w _ | _, _, .replace w _ _ =>
     { Embedding.id ⟨w, C⟩ with hom := Hom.id _ }
-  | _, _, .add w k s t h => step (.add w k s t h) C (definitions (Elaboration.define t)) rfl rfl
+  | _, _, .add w k s t h g => step (.add w k s t h g) C (definitions (Elaboration.define t)) rfl rfl
   | _, _, .install w p h => step (.install w p h) C (P p) rfl rfl
   | _, _, .comp a b => (inclusion P a C).comp (inclusion P b (follow P a C))
 
@@ -94,7 +94,7 @@ def Presents (S : Signature) (k : Elaboration.Key) (ns : Elaboration.Namespace)
     (spec : Option Elaboration.Signature) (rhs : Surface.Expr) : Prop :=
   ∃ (w : World) (sig : Elaboration.Signature)
     (b : Elaboration.Checked w ns sig.params [] Fin.elim0 rhs.val sig.result)
-    (tail : Extension (w.extend k sig.scheme b.term) S.world),
+    (tail : Extension (w.extend k sig.scheme b.term (Elaboration.Shape.exportKey w ns spec rhs sig)) S.world),
     w.lookup k = none ∧ Elaboration.Admitted w ns rhs.val spec sig b.term ∧
     S.world.lookup k = some ⟨sig.scheme, tail.hom _ (.inr .fresh)⟩ ∧
     Lem.ToHOL.family.map tail.hom (definition (Elaboration.define b.term) sig.scheme .fresh) ∈
