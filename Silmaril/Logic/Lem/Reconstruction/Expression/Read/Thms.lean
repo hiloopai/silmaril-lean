@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Forms
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Depth
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Constructors
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Thms
 
 /-! # Reading derivations from original syntax and an existing Core term -/
@@ -20,10 +22,10 @@ def read (ext : Step w ns code ok) : Nat → Reader w ns code ok
   | 0 => decline w ns code ok
   | k+1 => fun ls Γ e {_} t =>
     let go := read ext k
-    basic (k+1) go ls Γ e t <|> ext go ls Γ e t
+    basic (k+1) go ls Γ e t <|> constructors go ls Γ e t <|> ext go ls Γ e t
 
 def ordinary? (ls : List String) (Γ : Ctx ps.length ls.length)
-    (e : Surface.ExprNode) {a : Ty ps.length} (t : Term w.frag Γ a) (fuel := 256) :
+    (e : Surface.ExprNode) {a : Ty ps.length} (t : Term w.frag Γ a) (fuel := depth e) :
     Option {u : Tree w.lookup ns ps (ordinary ps) ls Γ e a // u.emit noForms = t} :=
   (read w ns noForms (fun _ _ => True) (fun _ => decline w ns _ _) fuel ls Γ e t).map
     fun u => ⟨u.tree, u.emits⟩
@@ -35,11 +37,13 @@ theorem Result.lowers (u : Result w ns code ok ls Γ e t) (h : Licensed w ns cod
     Lowers w ns ps ls Γ e a t.erase :=
   u.emits ▸ u.tree.lowers h u.meets
 
-theorem Result.eval [TypeModel] (u : Result w ns code ok ls Γ e t) {M : Model w.frag}
-    {δ : TyEnv ps.length} {meaning : Handler X (Site.Value δ)}
-    (data : M.reduct w.data = Data.model) (lists : M.reduct w.lists = Lists.model)
-    (h : Realizes M δ code ok meaning) :
-    t.eval M δ = u.tree.denote M δ meaning :=
-  (congrArg (fun x => x.eval M δ) u.emits.symm).trans (u.tree.eval_emit data lists h u.meets)
+theorem Result.eval (u : Result w ns code ok ls Γ e t) {D : TypeModel} :
+    letI := D
+    ∀ {M : Model w.frag} {δ : TyEnv ps.length} {meaning : Handler X (Site.Value δ)},
+      M.reduct w.data = Data.model → M.reduct w.lists = Lists.model →
+      Realizes M δ code ok meaning → t.eval M δ = u.tree.denote M δ meaning := by
+  let _ := D
+  intro M δ meaning data lists h
+  exact (congrArg (fun x => x.eval M δ) u.emits.symm).trans (u.tree.eval_emit data lists h u.meets)
 
 end Silmaril.Logic.Lem.Reconstruction.Expression.Read

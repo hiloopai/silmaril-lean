@@ -62,6 +62,26 @@ def basic (fuel : Nat) (go : Reader w ns code ok) : Reader w ns code ok
   | ls, Γ, .block e, _, t => do
       let u ← go ls Γ e.val t
       return ⟨.block u.tree, u.emits, u.meets⟩
+  | ls, Γ, .typed e ty, a, t => do
+      let .ok ⟨b, hb⟩ := lowerTypeIn ns ps fuel ty | none
+      if h : b = a then
+        let u ← go ls Γ e.val t
+        return ⟨.typed (h ▸ hb) u.tree, u.emits, u.meets⟩
+      else none
+  | ls, Γ, .binop l op r, _, t => do
+      let u ← go ls Γ (operatorApp l op r) t
+      return ⟨.binop u.tree, u.emits, u.meets⟩
+  | ls, Γ, .cons l r, _, t => do
+      let u ← go ls Γ (operatorApp l ⟨l.span, "::"⟩ r) t
+      return ⟨.cons u.tree, u.emits, u.meets⟩
+  | ls, Γ, .letIn binding e, _, .app (a := a) (.lam b) t =>
+      match h : bindingRhs binding with
+      | none => none
+      | some (x, rhs) => do
+        let v ← go ls Γ rhs.val t
+        let u ← go (x.val :: ls) (Γ.push a) e.val b
+        return ⟨.letIn h v.tree u.tree,
+          congr (congrArg Term.letIn v.emits) u.emits, v.meets, u.meets⟩
   | ls, Γ, .app f x, _, .app u v => do
       let p ← go ls Γ f.val u
       let q ← go ls Γ x.val v
