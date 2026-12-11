@@ -19,6 +19,19 @@ theorem forget_instance (σ : Fin n → Ty m) {Γ : Ctx n d} {Δ : Ctx m d} (h :
     Inference.forget (instantiate σ h t).erase = Inference.forget t.erase :=
   Proofs.Instances.forget_instance σ h t
 
+/-- Two substitutions preserve the erased tree and the Boolean result
+while changing an actual lambda domain. This applies in any new parameter scope. -/
+theorem QuantifiedProjection.erased_ambiguous (b : Term F (Fin.elim0 : Ctx n 0) .bool)
+    (bound : QuantifiedProjection.binds b.erase) :
+    ¬ Inference.Unambiguous (n := m) Fin.elim0 (Inference.forget b.erase) .bool :=
+  Proofs.Instances.erased_ambiguous b bound
+
+theorem QuantifiedProjection.erased_rejected (b : Term F (Fin.elim0 : Ctx n 0) .bool)
+    (bound : QuantifiedProjection.binds b.erase) :
+    Inference.check (n := m) Fin.elim0 (Inference.forget b.erase) .bool = none :=
+  Option.eq_none_iff_forall_ne_some.mpr fun t h =>
+    QuantifiedProjection.erased_ambiguous b bound ((Inference.check_eq_some_iff t).mp h).2
+
 variable {w : World} {ns : Namespace} {e : Surface.ExprNode} {s : Scheme} {b : Body w.frag s}
 
 /-- At any substitution the checker recovers exactly the instantiated

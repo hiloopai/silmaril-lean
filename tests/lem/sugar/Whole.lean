@@ -48,13 +48,14 @@ private def pair : Ty 2 := .prod (.param 0) (.param 1)
 private def emptySet : Scheme := ⟨1, Sugar.Sets.ty (.param 0)⟩
 private def tests (s : Scheme) (ids : List Nat) := ids.map fun i => ("test" ++ toString i, s)
 
--- Use the original nodes, offsets and module names. Basic_exprs test58
--- needs an explicit signature. The other quantified definitions are unsigned.
+-- Use the original nodes, offsets and module names, including the
+-- parameter hidden by the Boolean result of test58.
 private def basic :=
   tests ⟨1,.list (.param 0)⟩ [35] ++ tests (mono (.list .nat)) [36,37,38,39,43] ++
   tests emptySet [48,49,53] ++ tests ⟨2, Sugar.Sets.ty pair⟩ [50] ++
   tests ⟨2,.arr (Sugar.Sets.ty (.param 0)) (.arr (.list (.param 1)) (Sugar.Sets.ty pair))⟩ [51] ++
   tests (mono (Sugar.Sets.ty .nat)) [52,54,55,56,66] ++ tests (mono .bool) [57,59,60,61] ++
+  tests ⟨1, .bool⟩ [58] ++
   tests ⟨3,.arr (.param 0) (.arr (.list (.prod (.param 1) (.param 2))) (.list (.param 2)))⟩ [62]
 
 private def exps :=
@@ -75,7 +76,7 @@ private def pats :=
   tests (cross (.arr (.param 0) .bool)) [55]
 
 private def slices : List (String × List (Nat × Nat) × List (String × Scheme)) :=
-  [("Basic_exprs", [(5,5),(66,70),(78,78),(86,97),(99,103),(106,106)], basic),
+  [("Basic_exprs", [(5,5),(66,70),(78,78),(86,103),(106,106)], basic),
    ("Exps", [(6,8),(34,36),(55,98),(116,118)], exps),
    ("Pats3", [(164,164),(240,249),(252,252),(268,269)], pats),
    ("Warn", [(10,11)], tests (mono .bool) [0]),
@@ -91,8 +92,7 @@ private def setNames :=
     ["s8","s9a"].map (fun k => (k,mono (Sugar.Sets.ty (.prod .nat .nat))))
 
 private def signed : List (String × List (Nat × Nat) × String × List (String × Scheme)) :=
-  [("Basic_exprs", [(98,98)], "val test58 : forall 'a. bool", tests ⟨1, .bool⟩ [58]),
-   ("Typing_problems", [(20,22)], "val pred3 : nat * nat -> bool val pred4 : nat * nat -> bool",
+  [("Typing_problems", [(20,22)], "val pred3 : nat * nat -> bool val pred4 : nat * nat -> bool",
      [("test2", mono .bool)]),
    ("Sets", [(4,7),(17,27)], "val s2 : set nat val inc2_set : nat -> set nat", setNames),
    ("Holtest", [(51,51)], "val test13 : forall 'a. Eq 'a => 'a -> bool",

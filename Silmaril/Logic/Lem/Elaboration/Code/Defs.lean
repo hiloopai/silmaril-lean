@@ -22,12 +22,40 @@ structure Proposed (w : World) (ns : Namespace) (e : Surface.ExprNode)
   used : sig.UsesParams
   lowers : Lowers w ns sig.params [] Fin.elim0 e sig.result b.erase
 
-/-- Only unsigned jobs admit generalization. A resolved principal scheme,
-rigid annotations and a checked proposal are separate justifications. -/
+/-- Projecting one of two distinct unrestricted names forces its type
+to Bool and leaves one domain parameter absent from the result type.
+The original query must still lower under that rigid parameter. -/
+inductive QuantifiedProjection : Surface.ExprNode → Signature → Prop where
+  | pair {all loc} {x y z : Surface.Name} (distinct : x.val ≠ y.val)
+      (picked : z.val = x.val ∨ z.val = y.val) :
+      QuantifiedProjection (.quant all [.name x, .name y] ⟨loc, .ident ⟨z, []⟩⟩)
+        ⟨inferredNames 1, .bool⟩
+
+/-- Require a binder at the parameter in the lowered term as well.
+An overriding hook that specialized both names has no such evidence. -/
+def QuantifiedProjection.binds {F n} : {d : Nat} → Linked F n d → Bool
+  | _, .lam (.param _) _ => true
+  | _, .lam _ b => binds b
+  | _, .app f x => binds f || binds x
+  | _, _ => false
+
+theorem QuantifiedProjection.scheme_eq {e sig} (h : QuantifiedProjection e sig) :
+    sig.scheme = ⟨1, .bool⟩ := by cases h; rfl
+
+/-- The result alone cannot determine a use-site instantiation. -/
+theorem QuantifiedProjection.ambiguous {e sig} (h : QuantifiedProjection e sig) :
+    ∃ σ τ : Fin sig.scheme.arity → Ty 0, sig.scheme.body.subst σ = sig.scheme.body.subst τ ∧ σ ≠ τ := by
+  rw [h.scheme_eq]
+  exact ⟨fun _ => .bool, fun _ => .nat, rfl, fun eq => by cases congrFun eq 0⟩
+
+/-- Only unsigned jobs admit generalization. The hidden domain of a
+quantified projection has its own rule. Ordinary proposals still require
+every parameter to occur in the result. -/
 def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
     (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
   Agrees spec sig ∨ (spec = none ∧
-    (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b))
+    (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b ∨
+      (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b.erase)))
 
 /-- Every recorded key in the incoming world describes a bound symbol. -/
 def World.inferredBound (w : World) : Prop :=
