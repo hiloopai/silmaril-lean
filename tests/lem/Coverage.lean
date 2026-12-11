@@ -278,8 +278,7 @@ public def main (args : List String) : IO Unit := do
   let corpus ← paths.mapM fun (path : String) => do
     let text ← IO.FS.readFile (System.FilePath.mk dir / path)
     return (path, Surface.parseFileNamed path text)
-  if checkpoint then IO.println (toJson Library.Adapter.libraryOwners).compress
-  else IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText [] e.ty))).compress
+  unless checkpoint do IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText [] e.ty))).compress
   let tasks := corpus.toArray.map fun (path, r) =>
     Task.spawn fun _ => (record checkpoint corpus path r).compress
   for task in tasks do IO.println task.get

@@ -78,27 +78,6 @@ def classify(row, target):
     return "scope-only" if len(active) == participation["moduleActions"] else "active"
 
 
-def check_manual_import(row, target):
-    """The other selection must have no jobs. A theory import has no source bindings."""
-    sites = {"manual/display7.lem": ("isabelle", "$LIB_DIR/Lem"),
-             "manual/display41.lem": ("hol", "set_relationTheory")}
-    if row["path"] not in sites:
-        return
-    dst, name = sites[row["path"]]
-    data = row[target]
-    expected = [[name]] if dst == target else []
-    if [s["name"] for s in data["inventory"] if s["kind"] == "backendImport"] != expected:
-        raise SystemExit(f"unexpected theory import for {row['path']} on {target}")
-    for mode in POLICIES:
-        result = data[mode]
-        if (result["phase"] != "ok" or result["jobs"] != len(expected)
-                or len(result["installations"]) != len(expected)):
-            raise SystemExit(f"incomplete theory import for {row['path']} on {target}")
-        for site in result["installations"]:
-            if not site["foreign"] or site["metadata"] != ["backend imports"] or site["values"] or site["types"]:
-                raise SystemExit(f"unexpected theory publication in {row['path']} on {target}")
-
-
 def check_library(row, target):
     path = row["path"]
     result = row[target]["mathematical"]
@@ -177,7 +156,6 @@ def summarize(rows, baseline):
             counts["checked"] += ref["phase"] == "checked"
             counts["emitted"] += ref.get("emitted", False)
             check_library(row, t)
-            check_manual_import(row, t)
             for mode, before in POLICIES.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
@@ -216,9 +194,7 @@ def checkpoint(work, remote, jobs, baseline):
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
                  src, *roots, env=driver_environment(work))
-    owners, *rows = map(json.loads, output.splitlines())
-    if sorted(owners) != sorted(Path(p).stem.capitalize() for p in roots if roots[p]["group"] == "library"):
-        raise SystemExit("the protected module names differ from the pinned library")
+    rows = list(map(json.loads, output.splitlines()))
     if [r["path"] for r in rows] != list(roots):
         raise SystemExit("incomplete named-source replay")
     for row in rows:

@@ -269,33 +269,6 @@ The executable profile needs full predicate equality in 59 closures.
 Both profiles linked 4 / 6 wholly inactive manual displays, including
 2 / 4 rejected by the reference. They contribute no jobs.
 
-### Client theory imports
-
-After the checkpoint above, the client policy also handles the
-[Isabelle library import](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L262-L264)
-and the [HOL4 relation theory import](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L702-L705).
-Put the following declarations at file scope in a client.
-
-```lem
-open import {isabelle} `$LIB_DIR/Lem`
-open import {hol} `set_relationTheory`
-```
-
-The [kernel example][std-example] links the two original displays
-under their own filenames. Exactly one job is selected on each
-target. It is a foreign site with the original name. Both runtime
-registries remain empty at every key. The check does not locate a
-theory on disk or interpret its declarations. The checkpoint now
-requires that outcome for each display separately and compares
-`Library.Adapter.libraryOwners` with all 30 pinned module names.
-
-[`Declaration.clientImports_iff`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean)
-applies to the library component at a single top-level name outside
-that list. Its open-import rule requires target selection and the
-exact singleton for that target. The publication is metadata only
-and the frame is unchanged. `theoryImports_library` preserves the
-original scoped policy at every listed name.
-
 ## Measured baseline
 
 This run used Silmaril `92ee4f72ea9b593f036eca62f2271077b9ff371d`
