@@ -427,7 +427,8 @@ In [`Directives.Inactive.Replacement`][rep-check], use
 quotation-free term replacement. `Strict.excludedReplacement` recovers
 either the pair or the exact outstanding foreign occurrence. The pair
 agrees on canonical key, qualified scheme, lexical resolution and earlier
-ordered factories. It makes no claim of equal meanings.
+ordered factories. `Pair.factories` recovers a common `Factories.Table`
+for both replacements and inlines. It makes no claim of equal meanings.
 
 - `Body.template` witnesses the existing `Linker.TemplateAt` rule on
   the requested target. The subject must resolve at the declaration,

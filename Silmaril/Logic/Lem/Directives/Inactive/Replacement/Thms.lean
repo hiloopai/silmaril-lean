@@ -88,4 +88,8 @@ theorem Covered.excluded {ss t path l dst kind id xs rhs} {d : Spine t ss}
   simp only [Covered, input?, Coverage, off, Bool.false_eq_true, false_or] at ok
   exact ok.imp_left fun q => outstanding_iff.mpr ⟨src, off, q⟩
 
+theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h i path l dst kind id xs rhs) :
+    Nonempty (Factories.Table p.val.1.site.world p.val.2.site.world p.val.1.site.info.context.factories) :=
+  p.val.1.body.factories p.val.2.body p.property.2.2.2
+
 end Silmaril.Logic.Lem.Directives.Inactive.Replacement

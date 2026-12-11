@@ -96,7 +96,8 @@ private def replace := "declare coq target_rep function f x = "
 
 run_elab do
   for name in [``outstanding_iff, ``Covered.excluded, ``Body.eval_closed, ``Body.eval_dictionaries,
-      ``Agrees.substitute, ``Body.agreement?, ``Word.refute?, ``checkReplacements, ``Spine.Strict.excludedReplacement] do
+      ``Inactive.Pair.factories, ``Pair.factories, ``Agrees.substitute, ``Body.agreement?, ``Word.refute?,
+      ``checkReplacements, ``Spine.Strict.excludedReplacement] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"
