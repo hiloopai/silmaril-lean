@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Replay whole library roots with both selections of the mathematical Standard profile."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from check import HERE, REV, URL, fetch, run
+from coverage import compiled_libraries, driver_environment
+from cross_target import kernel_bool
+
+# Counts include dependencies. A schema is not a concrete assertion.
+EXPECTED = {
+    "assert_extra": (0, 0), "basic_classes": (31, 0), "bool": (22, 0),
+    "debug": (0, 0), "function": (31, 0), "maybe": (54, 4),
+    "maybe_extra": (54, 4), "num": (398, 0), "set_helpers": (421, 4), "tuple": (38, 3),
+}
+
+
+def closures(work, src):
+    paths = run("git", "ls-files", "library/*.lem", cwd=src, text=True).splitlines()
+    names = {Path(path).stem.capitalize(): path for path in paths}
+    if len(names) != 30:
+        raise SystemExit("unexpected Lem library")
+    batches = []
+    rejected = {}
+    emitted = {}
+    for path in paths:
+        with tempfile.TemporaryDirectory(dir=work) as out:
+            result = subprocess.run(
+                [src / "bin/lem", "-hol", "-isa", "-print_env", "-wl", "ign",
+                 "-auxiliary_level", "auto", "-outdir", out, path],
+                cwd=src, env=dict(os.environ, LEMLIB="library"), capture_output=True, text=True, timeout=120,
+            )
+            if result.returncode == 0:
+                name = Path(path).stem
+                emitted[path] = {}
+                for filename in (f"lem_{name}Script.sml", f"Lem_{name}.thy"):
+                    content = (Path(out) / filename).read_bytes()
+                    if not content:
+                        raise SystemExit(f"empty reference output {filename}")
+                    emitted[path][filename] = sha256(content).hexdigest()
+        if result.returncode:
+            if path != "library/transform.lem" or "unbound variable: find_non_pure" not in result.stderr:
+                raise SystemExit(f"unexpected pinned failure for {path}\n{result.stderr}")
+            # This file has one import. Its dependency has already emitted.
+            parent, = [b for b in batches if b[0] == "library/pervasives_extra.lem"]
+            batches.append([path, *sorted(parent)])
+            rejected[path] = result.stderr.strip()
+            continue
+        modules = re.findall(r"^module (\w+) = struct$", result.stdout, re.M)
+        files = {names[m] for m in modules}
+        if path not in files or len(files) != len(modules):
+            raise SystemExit(f"ambiguous reference closure for {path}")
+        batches.append([path, *sorted(files - {path})])
+    return batches, rejected, emitted
+
+
+def replay(work, src, compiled=False, jobs=1):
+    batches, rejected, emitted = closures(work, src)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests")
+    env = driver_environment(work)
+    lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
+    if compiled:
+        lean.extend(compiled_libraries())
+
+    def group(i):
+        part = batches[i::jobs]
+        manifest = work / f"batches-{i}.json"
+        manifest.write_text(json.dumps(part), encoding="utf-8")
+        try:
+            rows = run(*lean, "--run", HERE / "CrossLibrary.lean", src, manifest, text=True, env=env)
+        except subprocess.CalledProcessError as exc:
+            raise SystemExit(f"Lean replay failed in group {i}\n{exc.output}") from None
+        results = [json.loads(row) for row in rows.splitlines()]
+        if [r["sources"] for r in results] != part:
+            raise SystemExit("missing or reordered roots")
+        return results
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        groups = list(pool.map(group, range(min(jobs, len(batches)))))
+    results = [groups[i % jobs][i // jobs] for i in range(len(batches))]
+    for r in results:
+        root = r["sources"][0]
+        name = Path(root).stem
+        r["rootSHA256"] = sha256((src / root).read_bytes()).hexdigest()
+        if root in rejected:
+            r["referenceError"] = rejected[root]
+        else:
+            r["emittedSHA256"] = emitted[root]
+        if name in EXPECTED:
+            if "comparisonError" in r:
+                raise SystemExit(f"{name} failed joint comparison: {r['comparisonError']}")
+            for t in ["hol", "isa"]:
+                if (r[t].get("closed"), r[t].get("open")) != EXPECTED[name]:
+                    raise SystemExit(f"changed obligations in {name} on {t}: {r[t]}")
+                if name == "num" and (r[t]["rootDecls"], r[t]["rootClosed"]) != (1428, 367):
+                    raise SystemExit(f"missing original Num declarations or claims on {t}")
+            if not r["manual"]:
+                raise SystemExit(f"a tagged definition lost its preceding val in {name}")
+            if name == "num":
+                powers = [["Num", "natPow"], ["Num", "intPow"]]
+                if r["rechecked"] != powers or r["powerImplementations"] != powers:
+                    raise SystemExit("lost a power implementation or the signed recheck of its OCaml-only body")
+            chain = name in {"function", "maybe", "maybe_extra", "set_helpers"}
+            if not r["sameTypes"] or (chain and not r["functionChain"]):
+                raise SystemExit(f"lost agreement for {name}")
+    checked = sum("sameTypes" in r for r in results)
+    print(f"Lem {REV}: both backends emitted {len(emitted)}/{len(batches)} roots. Joint check passed on {checked}.")
+    return results
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
+    parser.add_argument("--output", type=Path, required=True, help="per-root counts and first diagnostics")
+    parser.add_argument("--kernel-bool", action="store_true", help="prove the entire Bool batch on this profile")
+    parser.add_argument("--compiled", action="store_true", help="load the file checker's compiled libraries for replay")
+    parser.add_argument("--jobs", type=int, default=1, help="number of simultaneous Lean interpreters")
+    args = parser.parse_args()
+    if args.jobs <= 0:
+        parser.error("--jobs must be positive")
+    remote = str(args.repository.resolve()) if args.repository else URL
+    revision = run("git", "rev-parse", "HEAD", text=True).strip()
+    dirty = bool(run("git", "status", "--porcelain"))
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        src = fetch(work, remote)
+        run("make", "bin/lem", cwd=src)
+        rows = replay(work, src, args.compiled, args.jobs)
+        report = {"lem": REV, "silmaril": revision, "dirty": dirty, "roots": rows}
+        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if args.kernel_bool:
+            kernel_bool(work, src, mathematical=True)
