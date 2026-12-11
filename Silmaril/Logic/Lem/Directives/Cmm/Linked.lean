@@ -55,10 +55,18 @@ structure HOLSite (b : Build t reg w fs) (o : Op) where
 
 theorem Site.owner {s d} (h : Site s o d) : s.path = ["Cmm"] := by cases h; assumption
 
+theorem Site.selected_iff {s d} (h : Site s o d) : active t d ↔ t = .hol := by
+  cases h
+  simp [active, directiveTargets, selected]
+  cases t <;> constructor <;> intro e <;> cases e <;> rfl
+
 theorem HOLSite.origin {b : Build t reg w fs} (h : HOLSite b o) :
     InSources fs ["Cmm"] h.decl.val ∧ active t h.decl.val := by
   have src := b.install_origin h.installed
   exact ⟨h.site.owner ▸ src.1, src.2.1⟩
+
+theorem HOLSite.target {b : Build t reg w fs} (h : HOLSite b o) : t = .hol :=
+  h.site.selected_iff.mp h.origin.2
 
 theorem HOLSite.law {b : Build t reg w fs} (h : HOLSite b o) (δ : TyEnv 1) :
     Law h.inputs.sets.realizes δ o (h.equation.apply δ) := by

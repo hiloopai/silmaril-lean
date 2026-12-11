@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Cmm.Linked
+import Mathlib.Logic.Equiv.List
 
 /-! # Comparison on common element types and independently represented sets -/
 
@@ -63,6 +64,14 @@ theorem agrees_of_identifiers {Id : Type} [Countable Id] (id : (δ 0).carrier �
     (inj : Set.InjOn id {x | s x = true}) (a : HOLSite b .countable) (i : IsabelleSite c .countable) :
     a.equation.countable a.inputs.sets.realizes δ s = i.equation.countable h δ s :=
   (countable_agrees_iff h δ s a i).mpr (Set.MapsTo.countable_of_injOn (Set.mapsTo_univ _ _) inj Set.countable_univ)
+
+/-- Cmm declares `aid = string`. Standard keeps finite byte strings
+even in a carrier table extended by user datatypes. -/
+theorem countable_aid {D : TypeModel} (hs : Library.Scalar.Realizes D) :
+    Countable (@Val 0 D Fin.elim0 Library.Scalar.string) := by
+  have : Countable UInt8 := Function.Injective.countable (f := UInt8.toNat) (fun _ _ => UInt8.toNat_inj.mp)
+  rw [← hs.eq_types]
+  exact inferInstanceAs (Countable (List UInt8))
 
 abbrev subsets : TyEnv 1 := fun _ => ⟨Set Nat, ∅⟩
 abbrev bits : TyEnv 1 := fun _ => ⟨Bool, false⟩

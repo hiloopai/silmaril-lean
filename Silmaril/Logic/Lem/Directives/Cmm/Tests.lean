@@ -26,25 +26,34 @@ private def isa := changed.standard .isabelle (by lem_rfl)
 
 example : (checkIsabelle? isa.development .countable).isNone := by lem_rfl
 
+-- Even an equal body must be excluded on HOL to witness the selector split.
+private def both := lem_files% ["cmm.lem" =>
+  "val minimal_elements : forall 'a. set 'a -> set ('a * 'a) -> set 'a
+   let {isabelle; hol} minimal_elements s r = s"]
+
+example : (checkIsabelle? (both.standard .isabelle (by lem_rfl)).development .minimal).isNone := by lem_rfl
+
 -- Rejection by the site checker precedes any demand for quantifiers.
-private def refuses (ty text : String) : Bool :=
-  let src := "val countable : " ++ ty ++ "\ndeclare hol target_rep function countable " ++ text
+private def refuses (o : Op) (ty text : String) : Bool :=
+  let src := "val " ++ o.name ++ " : " ++ ty ++ "\ndeclare hol target_rep function " ++ o.name ++ " " ++ text
   match (parseSources [("cmm.lem", src)]).bind fun fs =>
       (Standard.prepare .hol fs).bind fun plan =>
         (linkFilesWith _ _ (adapter plan).hooks fs).map fun _ => () with
   | .ok _ => false
   | .error err => err.message.contains "invalid Cmm HOL4 representation"
 
-#guard refuses "forall 'a. set 'a -> bool" "= `minimal_elements`"
-#guard refuses "forall 'a. set 'a -> bool" "s = `countable` s"
-#guard refuses "set bool -> bool" "= `countable`"
-#guard refuses "forall 'a. 'a -> bool" "= `countable`"
+#guard refuses .countable "forall 'a. set 'a -> bool" "= `minimal_elements`"
+#guard refuses .countable "forall 'a. set 'a -> bool" "s = `countable` s"
+#guard refuses .countable "set bool -> bool" "= `countable`"
+#guard refuses .countable "forall 'a. 'a -> bool" "= `countable`"
+#guard refuses .minimal "forall 'a. set 'a -> set ('a * 'a) -> set 'a" "= `countable`"
+#guard refuses .minimal "forall 'a. set ('a * 'a) -> set 'a -> set 'a" "= `minimal_elements`"
 
 -- A loop is allowed. An outside predecessor cannot remove a member.
 example : Minimal (fun x : Bool => x) (fun _ => true) true := ⟨rfl, fun _ h _ => h.symm⟩
 
 run_elab do
-  for decl in [``body_law, ``hooks, ``HOLSite.origin, ``Equation.same, ``agrees_of_identifiers,
+  for decl in [``body_law, ``hooks, ``HOLSite.target, ``Equation.same, ``agrees_of_identifiers, ``countable_aid,
       ``countable_agrees_iff, ``minimal_agrees_iff, ``Examples.changed_countability,
       ``Examples.changed_minimal, ``Examples.use_eq] do
     for ax in ← Lean.collectAxioms decl do
