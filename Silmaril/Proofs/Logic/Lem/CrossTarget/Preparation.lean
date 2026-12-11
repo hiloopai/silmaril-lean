@@ -109,14 +109,14 @@ public theorem prepareOver_eq (fs : List Surface.File) (cs : List TypeCtor) (ext
 
 open Indreln.Source.Adapter (Layouts)
 variable {target : Surface.Target} {full : Option ((D : TypeModel) → Standard.Predicates D)}
-    {profile : Standard.Profile target}
+    {rr : Option (Standard.RealModel target)} {profile : Standard.Profile target}
 
 private theorem map_inv {α β : Type _} {f : α → β} {x : Check α} {v} (h : x.map f = .ok v) :
     ∃ i, x = .ok i ∧ f i = v := by
   cases x <;> cases h; exact ⟨_, rfl, rfl⟩
 
 private theorem prepared_layouts {fs} {p : Standard.Prepared target}
-    (pre : Standard.prepare target fs full (profile := profile) = .ok p) :
+    (pre : Standard.prepare target fs full rr profile = .ok p) :
     Layouts.prepare target fs = .ok p.layouts := by
   unfold Standard.prepare at pre
   dsimp only at pre
@@ -132,29 +132,33 @@ private theorem prepared_layouts {fs} {p : Standard.Prepared target}
         cases eq; rfl
       · cases pre
 
-public theorem prepared_same {fs} {p : Standard.Prepared .hol} {q : Standard.Prepared .isabelle}
-    {a : Standard.Profile .hol} {b : Standard.Profile .isabelle}
-    (hol : Standard.prepare .hol fs full (profile := a) = .ok p)
-    (isa : Standard.prepare .isabelle fs full (profile := b) = .ok q)
-    (eq : p.layouts = q.layouts) (words : a.words? = b.words? := by rfl) :
+public theorem prepared_same {fs t u} {p : Standard.Prepared t} {q : Standard.Prepared u}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.prepare t fs f r a = .ok p)
+    (right : Standard.prepare u fs g s b = .ok q)
+    (eq : p.layouts = q.layouts) (words : a.words? = b.words?) :
     p.types = q.types ∧ HEq p.results? q.results? := by
   cases a; cases b; cases words
-  have hl := prepared_layouts hol
-  have il := prepared_layouts isa
+  have hl := prepared_layouts left
+  have il := prepared_layouts right
   rw [← eq] at il
   generalize p.layouts = ls at hl il
-  unfold Standard.prepare at hol isa
-  dsimp only at hol isa
-  rw [hl] at hol
-  rw [il] at isa
-  simp only [Except.bind] at hol isa
-  split at hol
+  unfold Standard.prepare at left right
+  dsimp only at left right
+  split at left
+  · cases left
+  split at right
+  · cases right
+  rw [hl] at left
+  rw [il] at right
+  simp only [Except.bind] at left right
+  split at left
   · rename_i ok
-    rw [dite_eq_left ok, prepareOver_eq .hol .isabelle] at isa
-    obtain ⟨x, hx, rfl⟩ := map_inv hol
-    rw [hx] at isa
-    cases isa
+    rw [dite_eq_left ok, prepareOver_eq t u] at right
+    obtain ⟨x, hx, rfl⟩ := map_inv left
+    rw [hx] at right
+    cases right
     exact ⟨rfl, .rfl⟩
-  · cases hol
+  · cases left
 
 end Silmaril.Logic.Lem.CrossTarget.Proofs

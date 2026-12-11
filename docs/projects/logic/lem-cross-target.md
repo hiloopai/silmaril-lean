@@ -298,8 +298,16 @@ The proof shows that the datatype planner returns identical results
 for fixed inputs and initial carriers on *any* two targets. It follows
 nested modules and imports and proves that differences in the hint
 for empty representations cannot affect allocation. Both the prepared
-carriers and the optional Maybe codec agree. The initial plans for
-resumed batches can depend on additional files.
+carriers and the optional Maybe codec agree.
+
+For independent runs use `prepared_same left right layouts words` on
+the two successful `Standard.prepare` equations for the same files.
+For `Standard.linkSources` equations over identical source strings,
+`linked_prepared_same` gives the same pair of conclusions and
+`linked_types_eq` gives equality at the final worlds. Even the
+predicate and real overrides can differ. These results require neither
+joint acceptance nor agreement of the installed values. Resuming an
+earlier batch can change the inputs to its initial allocation.
 
 For ordinary definitions the [agreement checker][agree-check] can
 establish the primitive agreements too. Give `d.agreement? types keys`
