@@ -5,6 +5,9 @@ follows [standalone sqlar](https://sqlite.org/sqlar/info/4824e7389653a46fb628922
 The `ar` prefix follows the [SQLite shell](https://sqlite.org/cli.html#sqlite_archive_support).
 Both use the same checked plan and the [SQLAR storage convention](https://sqlite.org/sqlar.html).
 
+For read-only listing, [the opt-in native reader](sqlar-native.md) works without
+Python or a SQLite connection and has a narrower admission profile.
+
 ## Build and try it
 
 Use the repository's pinned Lean toolchain on Linux with procfs and trusted
@@ -150,6 +153,10 @@ untrusted archives. Source trees must also remain stable during the scan.
    own timestamps, access times, ownership, ACLs and special permission bits
    are outside the observation.
 
+For an implicit directory, 0700 describes the low nine permission bits
+(`(st_mode & 0o777) == 0o700`). On Linux the directory can also inherit
+the setgid bit from its parent.
+
 Archive validation and collision checks precede creation. Later failures
 such as disk exhaustion or an unrepresentable mtime can leave newly created
 paths. Extraction has no rollback or crash-durability guarantee.
@@ -190,8 +197,6 @@ generate shell archives with and without extra tables, compare row projections
 after edits, cross-extract, and test malformed rows, paths and process outcomes.
 
 ZIP, append VFS, encryption prompts, the unsqlar executable alias, SQL/debug
-traces and SQLite option abbreviations are unsupported. A next step is a
-read-only adapter from the repository's immutable SQLite pages to the five
-typed columns, proved to preserve the projection and tested on the same
-mixed-table fixtures. It can replace snapshot reads independently of the
-transactional writer.
+traces and SQLite option abbreviations are unsupported. The
+[native listing contract](sqlar-native.md#refinement-boundaries) describes
+the remaining cursor, request translation and effect interpreter obligations.

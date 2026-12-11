@@ -141,7 +141,8 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False, whole=False):
                             specs.append((dep, signatures(dep, interface)))
         requests.append((row["closure"], specs))
     manifest.write_text(json.dumps(requests), encoding="utf-8")
-    modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
+    modules = ["Directives.Cmm.Whole.Thms", "Library.Word.Compatibility.Recovery.Thms",
+               "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
                "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Inputs.Thms",
                "Indreln.Source.Separate.Standard", "Recursion.Spine.Environment.Input"]
     run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules + READING_MODULES))

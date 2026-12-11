@@ -7,9 +7,9 @@ namespace Silmaril.Logic.Lem.Indreln.Positive.Proofs
 
 open Core
 variable {T : TypeModel} {n m : Nat} {F : Fragment} {σ : Signature n m}
-  (M : Model F) (δ : TyEnv n) (rs : List (Clause F σ))
+  {I : Telescope n} (M : Model F) (δ : TyEnv n) (ds : Env δ I.types) (rs : List (Clause F σ I))
 
-theorem prefixed_iff (X : Relations T σ δ) : consequences M δ rs X ≤ X ↔ Closed M δ rs X := by
+theorem prefixedAt_iff (X : Relations T σ δ) : consequencesAt M δ ds rs X ≤ X ↔ ClosedAt M δ ds rs X := by
   constructor
   · intro p r hr ρ on
     exact p _ ⟨r, hr, ρ, on, rfl⟩
@@ -18,12 +18,14 @@ theorem prefixed_iff (X : Relations T σ δ) : consequences M δ rs X ≤ X ↔ 
     rw [eq] at h
     exact h
 
-theorem monotone_of
-    (on : ∀ r ∈ rs, ∀ ρ, Monotone (fun X => r.enabled M δ X ρ))
-    (same : ∀ r ∈ rs, ∀ ρ X Y, X ≤ Y → r.enabled M δ X ρ → r.result M δ X ρ = r.result M δ Y ρ) :
-    Monotone (consequences M δ rs) := by
+theorem monotoneAt_of
+    (on : ∀ r ∈ rs, ∀ ρ, Monotone (fun X => r.enabledAt M δ ds X ρ))
+    (same : ∀ r ∈ rs, ∀ ρ X Y, X ≤ Y → r.enabledAt M δ ds X ρ → r.resultAt M δ ds X ρ = r.resultAt M δ ds Y ρ) :
+    Monotone (consequencesAt M δ ds rs) := by
   rintro X Y le i xs ⟨r, hr, ρ, h, e⟩
   exact ⟨r, hr, ρ, on r hr ρ le h, (same r hr ρ X Y le h).symm.trans e⟩
+
+variable (rs : List (Clause F σ))
 
 theorem eq_model (h : ∀ δ, Monotone (consequences M δ rs)) (N : Model (declarations σ))
     (agree : ∀ δ, relations (fun i => N _ (.rel i) δ) = denotes M δ rs (h δ)) :

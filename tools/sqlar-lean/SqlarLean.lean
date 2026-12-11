@@ -2,7 +2,7 @@ module
 
 import Lean.Data.Json
 import Silmaril.Cli.Spec.Sqlar.Defs
-import Silmaril.Formats.Sqlite.Sqlar.Plan
+import Silmaril.Formats.Sqlite.Sqlar.Native.Image
 
 open Silmaril.Formats.Sqlite.Sqlar
 open Lean (Json toJson fromJson?)
@@ -32,7 +32,7 @@ private def arguments (shell : Bool) (m : Silmaril.Cli.Matches) :
     if shell && !op.adds then (s.dropEndWhile (· == '/')).toString else s
   if names.isEmpty && (op == .remove || (op.adds && op != .create)) then
     throw "member operand required"
-  if (m.flag "no-compress" && !op.adds) || (m.flag "glob" && op.adds) ||
+  if (m.flag "native" && op != .list) || (m.flag "no-compress" && !op.adds) || (m.flag "glob" && op.adds) ||
       ((m.str? "directory").isSome && !op.adds && op != .extract) then
     throw "option does not apply to this operation"
   let dryrun := m.flag "dryrun"
@@ -110,12 +110,40 @@ private def execute (q : Request) (input : Input) : IO UInt32 := do
   for line in p.lines do IO.println line
   return 0
 
+private def rejectSidecars (archive : String) : IO Unit := do
+  for suffix in ["-journal", "-wal", "-shm"] do
+    let sidecar := System.FilePath.mk (archive ++ suffix)
+    try
+      discard sidecar.symlinkMetadata
+      throw (IO.userError "SQLite sidecar present")
+    catch
+      | .noFileOrDirectory .. => pure ()
+      | e => throw e
+
+/-- The caller owns a stable, clean main image. No SQL connection, subprocess
+or effect interpreter is used on this path. -/
+private def nativeList (q : Request) (archive : String) : IO UInt32 := do
+  let path := System.FilePath.mk archive
+  rejectSidecars archive
+  let info ← path.symlinkMetadata
+  unless info.type == .file && info.numLinks == 1 && info.byteSize.toNat ≤ Native.maxImage do
+    throw (IO.userError "expected a bounded regular unaliased database")
+  let bytes ← IO.FS.withFile path .read fun f => f.read (info.byteSize.toNat + 1).toUSize
+  rejectSidecars archive
+  unless bytes.size == info.byteSize.toNat do throw (IO.userError "snapshot size changed")
+  let some a := Native.read? ⟨bytes⟩
+    | throw (IO.userError "invalid or unsupported native SQLAR image")
+  let p ← IO.ofExcept (plan q a [])
+  for line in p.lines do IO.println line
+  return 0
+
 private def run (shell : Bool) (m : Silmaril.Cli.Matches) : IO UInt32 := do
   match arguments shell m with
   | .error msg =>
     IO.eprintln ("sqlar-lean: " ++ msg)
     return 2
-  | .ok (q, input) => execute q input
+  | .ok (q, input) =>
+    if m.flag "native" then nativeList q input.archive else execute q input
 
 public def main (argv : List String) : IO UInt32 := do
   try
