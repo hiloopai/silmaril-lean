@@ -27,7 +27,7 @@ private def checkWith (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : 
     | some (.list a) => some a
     | _ => ty.bind R.sets.element?
   let inputs := (Elaboration.claimBinderTypes w ns ps ls src).getD
-    (binderTypes w ns ps ls Γ src element ty (fun path => (R.monad? path).map Source.MonadInfo.t))
+    (binderTypes w ns ps ls Γ src element ty (fun path => (R.monad? path).map Source.MonadInfo.t) p.records?)
   let hints := p.hints ns ps src
   let ⟨a, e, he⟩ ← match ctx with
     | none => Source.synthWith R (Source.linkedRecur w ns ps go) hints inputs (locals ls Γ) src.span ty src.val
@@ -68,14 +68,14 @@ def expression (incl : (rules target p).Included r) (w : World) (policy : w.rule
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with
         | none => none
-        | some (x, rhs) => (localHint w ns ps ls Γ b body ty).map fun a => do
+        | some (x, rhs) => (localHint w ns ps ls Γ b body ty p.records?).map fun a => do
           let ⟨a, u, hu⟩ ← go ls Γ rhs (some a)
           let ⟨b, v, hv⟩ ← go (x.val :: ls) (Γ.push a) body ty
           return ⟨b, u.letIn v, .letIn eq hu hv⟩
       | _ => none
 
 /-- Keep checked input keys in the actual pattern scopes. A local
-collection initializer is checked before its name can shadow a slot. -/
+collection or record initializer is checked before its name can shadow a slot. -/
 def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w.rules = some r)
     (kit : Option (Kit w.frame p.views)) : Elaboration.GroupExpressionHook w :=
   fun ns ps go ls Γ δ src ty group =>
@@ -92,7 +92,7 @@ def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with
         | none => none
-        | some (x, rhs) => (localHint w ns ps ls Γ b body ty).map fun a => do
+        | some (x, rhs) => (localHint w ns ps ls Γ b body ty p.records?).map fun a => do
           let ⟨a, u⟩ ← go ls Γ δ rhs (some a) none
           let key := (u.shape (Elaboration.Shape.read (rhs.span.stop.offset + 1)) δ).map Subtype.val
           let ⟨b, v⟩ ← go (x.val :: ls) (Γ.push a) (δ.push a key) body ty group

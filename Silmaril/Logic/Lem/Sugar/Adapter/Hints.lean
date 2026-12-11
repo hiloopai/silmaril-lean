@@ -17,6 +17,18 @@ private structure Constraints (n : Nat) where
   /-- Reuse plain schemes within this world and namespace. Each use
   still gets fresh variables after resolving the local scope. -/
   schemes : List (Elaboration.Key × Scheme) := []
+  records? : Option RecordHints := none
+  usedField : Bool := false
+
+/-- Each label occurrence gets fresh parameters. Sharing the receiver
+type ties all the fields of one literal or update to the same instance. -/
+private def Constraints.field {n} (s : Constraints n) (ns : Namespace) (label : Surface.Path)
+    (owner slot : Inference.Pattern n) : Constraints n :=
+  match s.records?.bind (·.field? ns label) with
+  | none => s
+  | some sig =>
+    let eq := (Inference.Pattern.arrow owner slot, Inference.instantiate sig s.next)
+    {s with next := s.next + sig.arity, equations := eq :: s.equations, usedField := true}
 
 private abbrev rigid {n : Nat} := Inference.Pattern.encode Inference.Pattern.rigid (n := n)
 
@@ -140,7 +152,24 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
     let go := constrain w ns ps fuel
     let here := go ls Γ
     let expr := fun (s : Search ps.length) e ty => {s with acc := go s.names s.types s.acc e ty}
+    let split := match src.val with
+      | .ident ⟨_, _ :: _⟩ | .field .. => acc.records?.bind (·.project? ns ls src.val)
+      | _ => none
+    if let some node := split then here acc ⟨src.span, node⟩ hint else
     match src with
+    | ⟨_, .field e label⟩ =>
+      let owner := Inference.Mono.var acc.next
+      let slot := hint.getD (.var (acc.next + 1))
+      let s := {acc with next := acc.next + 2}
+      here (s.field ns label owner slot) e (some owner)
+    | ⟨_, .record base fields⟩ =>
+      let owner := hint.getD (.var acc.next)
+      let start := {acc with next := acc.next + 1}
+      let start := (base.map fun e => here start e (some owner)).getD start
+      fields.foldl (fun s (label, rhs) =>
+        let slot := Inference.Mono.var s.next
+        let next := {s with next := s.next + 1}
+        here (next.field ns label owner slot) rhs (some slot)) start
     | ⟨_, .typed e t⟩ =>
       match (Elaboration.lowerTypeIn ns ps 256 t).toOption with
       | none => acc
@@ -192,6 +221,13 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       match Elaboration.resolveExpr w ns 256 ls src with
       | none =>
         match src.val, hint with
+        | .lambda (p :: rest) body, some fn =>
+          let a := Inference.Mono.var acc.next
+          let b := Inference.Mono.var (acc.next + 1)
+          let s : Search ps.length := ⟨ls, Γ, acc⟩
+          match pattern w ns ps ls p a (s.equate fn (Inference.Pattern.arrow a b) 2) with
+          | none => acc
+          | some nested => (expr nested (Elaboration.curry rest body) (some b)).acc
         | .ident p, some a => overloadedHint w ns ls Γ acc p a
         | _, _ => acc
       | some u =>
@@ -206,16 +242,18 @@ def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
   let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
   determined ((← Inference.solve acc.equations) 0)
 
-/-- For a local collection, infer a whole monotype from its uses. Slot
+/-- For a local collection or record literal, infer a whole monotype from its uses. Slot
 zero belongs to the outer let. The initializer sees only the old scope. -/
 def localHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
-    (b : Surface.Binding Surface.Expr) (body : Surface.Expr) (ty : Option (Ty ps.length)) :
+    (b : Surface.Binding Surface.Expr) (body : Surface.Expr) (ty : Option (Ty ps.length))
+    (records? : Option RecordHints := none) :
     Option (Ty ps.length) := do
   let (x, rhs) ← Elaboration.bindingRhs b
-  guard (rhs.val matches .set _ | .list _ | .comprehension ..)
+  guard ((rhs.val matches .set _ | .list _ | .comprehension ..) ||
+    (records?.isSome && (rhs.val matches .record none _)))
   guard (ns.constructorAt [x.val]).isNone
   let e : Surface.Expr := ⟨body.span, .letIn b body⟩
-  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 0} e (ty.map rigid)
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 0, records?} e (ty.map rigid)
   determined ((← Inference.solve acc.equations) 0)
 
 /-- Reserve an input slot for every action. Equate the whole action
@@ -239,8 +277,9 @@ private def actionScope (w : World) (ns : Namespace) (ps : List String)
 to be solved during the rigid body check. No term crosses this boundary. -/
 def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Expr) : Option Scheme := do
   let (params, body) := Elaboration.Annotation.formals rhs.val
-  guard (body matches .doBlock .. | .quant .. | .comprehension true ..)
-  let start : Search 0 := ⟨[], Fin.elim0, {next := params.length}⟩
+  let sugar := body matches .doBlock .. | .quant .. | .comprehension true ..
+  guard (sugar || (p.records?.isSome && !params.isEmpty))
+  let start : Search 0 := ⟨[], Fin.elim0, {next := params.length, records? := p.records?}⟩
   let s ← params.zipIdx.foldlM (fun s (q, i) => pattern w ns [] s.names q (.var i) s) start
   let (s, out) ← match body with
     | .doBlock path bs result => do
@@ -251,6 +290,7 @@ def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Exp
       let acc := constrain w ns [] 256 s.names s.types {s.acc with next := s.acc.next + 1}
         ⟨rhs.span, body⟩ (some out)
       pure ({s with acc}, out)
+  guard (sugar || s.acc.usedField)
   let μ ← Inference.solve s.acc.equations
   let arrow := (List.range params.length).foldr (fun i t => Inference.Pattern.arrow (.var i) t) out
   let scheme := Inference.Pattern.scheme (arrow.subst μ)
@@ -260,9 +300,10 @@ def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Exp
 /-- Each domain or action sees the previous scope. Uses in the body,
 element or result can constrain earlier inputs, even across shadowing. -/
 def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
-    (src : Surface.Expr) (element ty : Option (Ty ps.length)) (monad? : Surface.Path → Option (Ty 1)) :
+    (src : Surface.Expr) (element ty : Option (Ty ps.length)) (monad? : Surface.Path → Option (Ty 1))
+    (records? : Option RecordHints := none) :
     List (Option (Ty ps.length)) := Id.run do
-  let start : Search ps.length := ⟨ls, fun i => rigid (Γ i), {next := 0}⟩
+  let start : Search ps.length := ⟨ls, fun i => rigid (Γ i), {next := 0, records?}⟩
   let expr := fun (s : Search ps.length) e a =>
     {s with acc := constrain w ns ps 256 s.names s.types s.acc e a}
   let query := fun (bs : List Source.Binder) guard (elem : Option Surface.Expr) => do
