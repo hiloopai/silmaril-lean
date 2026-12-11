@@ -69,13 +69,12 @@ theorem signed_hook {hook : GroupExpressionHook w} {fuel e hint}
   Proofs.signed_hook ok used required amb
 
 /-- No expression hook can bypass the signed grouping check for a
-match or a function with an ambiguous carrier. -/
+match or a function, even at a uniquely grouped carrier. -/
 theorem signed_cases {hook : GroupExpressionHook w} {fuel span input hint}
     {u : Synth w ns ps ls Γ (.cases input rows)}
-    (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨span, .cases input rows⟩ hint (some k) = .ok u)
-    (amb : ¬ TupleShape.clear u.1) :
-    ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ (.cases input rows) key :=
-  Proofs.signed_cases ok amb
+    (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨span, .cases input rows⟩ hint (some k) = .ok u) :
+    TupleShape.Valid k ∧ TupleShape.lower k = u.1 ∧ Shape.Grouping w ns ps ls Γ δ (.cases input rows) k :=
+  synthGroup_expected ok (fun _ => rfl)
 
 /-- Successful Pattern checking without a signature still yields a
 common source key for a match, pattern function or local let with

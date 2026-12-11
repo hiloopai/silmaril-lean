@@ -113,25 +113,21 @@ theorem shadow_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ i
   rw [he, Option.some.inj (hy.symm.trans known)]
   exact ⟨bare, origin⟩
 
-private theorem signed_required {hook : GroupExpressionHook w} {fuel e hint}
+theorem signed_hook {hook : GroupExpressionHook w} {fuel e hint}
     {u : Synth w ns ps ls Γ e.val}
-    (ok : synthGroup w hook ns ps fuel ls Γ δ e hint (some k) = .ok u)
-    (required : passesGrouping (hook ns ps (synthGroup w hook ns ps (fuel-1)) ls Γ δ e hint (some k)).isNone
-      e.val k = false)
-    (amb : ¬ TupleShape.clear u.1) :
+    (ok : synthGroup w hook ns ps (fuel+1) ls Γ δ e hint (some k) = .ok u)
+    (used : (hook ns ps (synthGroup w hook ns ps fuel) ls Γ δ e hint (some k)).isSome)
+    (required : passesGrouping false e.val k = false) (amb : ¬ TupleShape.clear u.1) :
     ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ e.val key := by
-  cases fuel with
-  | zero => cases ok
-  | succ fuel =>
-    simp only [Nat.add_sub_cancel] at required
-    let T := Synth w ns ps ls Γ e.val
-    have get {x : Check T} {f : T → Check T} (h : x.bind f = .ok u) : ∃ v, f v = .ok u := by
-      cases x with
-      | error _ => cases h
-      | ok v => exact ⟨v, h⟩
-    rw [synthGroup] at ok
-    obtain ⟨v, h⟩ := get ok
-    dsimp only at h
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp used
+  rw [synthGroup] at ok
+  dsimp only at ok
+  rw [hv] at ok
+  cases v with
+  | error _ => cases ok
+  | ok v =>
+    have h := ok
+    dsimp only [bind, Except.bind, Option.isNone] at h
     cases hk : Shape.keyAt v.1 k with
     | none => simp [hk, reject] at h
     | some key =>
@@ -148,22 +144,6 @@ private theorem signed_required {hook : GroupExpressionHook w} {fuel e hint}
             cases Except.ok.inj h
             exact ⟨found.val, same, found.property⟩
           · simp [hk, hc, hv, same, reject] at h
-
-theorem signed_hook {hook : GroupExpressionHook w} {fuel e hint}
-    {u : Synth w ns ps ls Γ e.val}
-    (ok : synthGroup w hook ns ps (fuel+1) ls Γ δ e hint (some k) = .ok u)
-    (used : (hook ns ps (synthGroup w hook ns ps fuel) ls Γ δ e hint (some k)).isSome)
-    (required : passesGrouping false e.val k = false) (amb : ¬ TupleShape.clear u.1) :
-    ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ e.val key := by
-  apply signed_required ok _ amb
-  simpa [← Option.not_isSome, used] using required
-
-theorem signed_cases {hook : GroupExpressionHook w} {fuel span input hint}
-    {u : Synth w ns ps ls Γ (.cases input rows)}
-    (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨span, .cases input rows⟩ hint (some k) = .ok u)
-    (amb : ¬ TupleShape.clear u.1) :
-    ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ (.cases input rows) key :=
-  signed_required ok rfl amb
 
 theorem unsigned_hook {P : Profile} {t : Surface.Target} {D : TypeModel} {r : Rules}
     (i : Component (rulesWith P t D) r D) (hr : w.rules = some r) (hd : w.types = D)
