@@ -346,7 +346,7 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 
 The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
 and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
-prove equations for the three recursive helpers and all twelve public operations
+prove equations for the three recursive helpers and all fourteen public operations
 in `Bodies.Operation`. They reduce the generated list helpers to native
 folds, last elements and prefix operations. The resize equation covers
 every optional width and raw sequence. Both provers also check signed
@@ -489,9 +489,9 @@ proof for eight List helpers. The ninth uses the successor clauses below. List i
 with an ordinary definition extension.
 
 [Operation.meaning](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
-gives equality of whole functions for these five operations, the
-three functions using sign or zero padding and the four signed
-conversions below. For any HOL4 model or Isabelle/HOL
+gives equality of whole functions for these five operations, the three
+functions using sign or zero padding, four signed conversions and two
+higher-order arithmetic bindings. For any HOL4 model or Isabelle/HOL
 table whose reduct agrees with the translated imports, `hol4_iff` and
 `isabelle_iff` characterize satisfaction of the translated defining
 equation by the new symbol having the reference meaning. They leave
@@ -576,6 +576,37 @@ and a linking of symbols to an arbitrary extension of the old runtime.
 Each equation is true exactly when the new value is the unique solution.
 These local certificates do not add general recursion rules to Standard.
 
+### Lifting integer arithmetic
+
+[`Arithmetic`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Arithmetic.lean)
+checks the [two higher-order bindings](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L255-L267).
+The site imports the reader from its checked definition extension
+and publishes the checked writer. The natural maximum comes from
+[`maxByLessEqual` and `defaultMax`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L234-L240)
+and [Num's `natMax`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L401-L411).
+The site resolves the two methods at their natural-number instances.
+`maxBy_inline` checks that the two selected source bodies lower to
+the same conditional.
+
+[`unary_eq` and `binary_eq`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/ArithmeticLaws.lean)
+identify the whole result for any integer function, including one that
+depends on argument order. Both inputs are read as signed integers.
+The unary binding requests the original width. In the binary binding
+
+* Two finite tags request the larger width. If it is positive,
+  `binary_finite` reads back the wrapped signed result.
+* If either tag is absent, `binary_unbounded` reads back the exact
+  integer result.
+* If both tags are zero, `binary_zero` gives the unbounded writer's
+  entire result.
+
+Both native kernels check these laws on the generated theory. For
+the finite case the maximum is the machine type's dimension or
+length. In `division_difference` the original `bitSeqDiv` on the
+eight-bit encodings of −11 and 4 returns −3. The native machine
+signed quotient returns −2. The generic arithmetic law alone
+does not establish which integer function an overload selects.
+
 ### From the release binding to the target equation
 
 Import [`Word.Bodies.Source`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Source.lean).
@@ -594,7 +625,7 @@ signature and binding, their typing and lowering derivations and the
 all-input meaning. `Recurrence.replayed` recovers the original recursive
 binding, its lowering derivation with the recursive name in scope, and
 the unique solution. The release test runs the comparisons on all
-fifteen Word terms and eighteen List dependencies. It also typechecks
+seventeen Word terms and eighteen List dependencies. It also typechecks
 `let bitSeqNot x = x` and verifies that this change fails replay.
 Checking the release hashes and running the comparison on those files
 are executable tests. The quoted bindings and the replay implications
@@ -617,7 +648,7 @@ table over the given imports. `Recurrence.hol4_candidate` works at a
 supplied named link if its names are injective and the type library is
 separated. It constructs a model for every candidate. The examples
 reject identity as complement and an empty writer as the digit
-recurrence. The comparison concerns satisfaction of these fifteen
+recurrence. The comparison concerns satisfaction of these seventeen
 equations under the indicated imports. It does not identify arbitrary
 Standard runs, whole target institutions, or pre-existing symbols
 by their printer names.
@@ -653,7 +684,7 @@ the [Num profile](lem-numbers.md), including the unspecified HOL4 integer
 zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
 and the machine quotient is −2. `SequenceTests` also checks the source's
 padding for an empty prefix in `setBit` and an oversized logical shift.
-These arithmetic comparisons concern the reference functions.
+The generic compiled laws above apply for any choice of integer operations.
 Correspondence for the full collection of overloaded instances remains open.
 
 ## When do sequence and machine operations agree?

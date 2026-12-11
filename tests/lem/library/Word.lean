@@ -357,7 +357,7 @@ private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit :
   pure ()
 
 open Core Library.Word.Bodies in
-/-- Compare all fifteen Word terms before evaluating the original
+/-- Compare all seventeen Word terms before evaluating the original
 functional steps and signed conversions. Reject a well-typed mutation. -/
 private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Check Unit := do
   let s := Examples.shapes
@@ -370,6 +370,16 @@ private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Che
   let listBits : Nat → Den Examples.base seq → List Bool ← op .listBits
   let left : Den Examples.base seq → Nat → Den Examples.base seq ← op .left
   let right : Den Examples.base seq → Nat → Den Examples.base seq ← op .right
+  let uop : (Int → Int) → Den Examples.base seq → Den Examples.base seq ← op .unaryOp
+  let bop : (Int → Int → Int) → Den Examples.base seq → Den Examples.base seq → Den Examples.base seq ← op .binaryOp
+  let inputs : List BitSeq := [⟨none,true,[]⟩, ⟨some 0,true,[true]⟩, ⟨some 1,false,[true,true]⟩,
+    ⟨some 3,true,[false]⟩, ⟨some 8,false,[true,false,true]⟩]
+  let u (i : Int) := 4 - i
+  let f (i j : Int) := 16 * i - j
+  for x in inputs do
+    must ((iso s).symm (uop u (iso s x)) == BitSeq.unary u x) "wrong unary width"
+    for y in inputs do
+      must ((iso s).symm (bop f (iso s x) (iso s y)) == BitSeq.binary f x y) "wrong binary width or order"
   let rpad := Recurrence.padding
   let p : Pad → Pad := (rpad.parent s t).eval (← rpad.replay s t fs).val
   let cb (n : Nat) (b : Bool) (xs : List Bool) := (n == 1) :: b :: xs
@@ -456,6 +466,6 @@ public def main (args : List String) : IO Unit := do
     IO.ofExcept ((checkLists b.target ls).mapError toString)
     IO.println s!"{repr b.target} matched the typed bodies of eighteen List dependencies"
     IO.ofExcept ((checkConversions b.target originals).mapError toString)
-    IO.println s!"{repr b.target} matched fifteen Word terms and checked ten signed conversions at six lengths"
+    IO.println s!"{repr b.target} matched seventeen Word terms and checked ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"
