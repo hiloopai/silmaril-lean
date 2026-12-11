@@ -164,6 +164,86 @@ places a class call under a contracted inline, inside a case, inside a
 vector. A smaller kernel example reads a constant function whose
 operand disappears in Core. That operand must still have a source tree.
 
+### Jobs and claims
+
+For a particular `Job.definition k ns spec rhs` in the build, use
+`Combined.job? d mem` with its membership proof. The result records
+the signature, a public definition certificate and equality with that
+very job. Without a `val` the linked symbol supplies the scheme.
+Written type variables supply the rigid parameter names. If there
+are none, the reader uses the linker's inferred names. A different
+arity, a missing export or a missing saved term stops the check.
+
+Import [`Read.Combined.Goals`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Goals.lean)
+and use `Combined.goal? d q` for an obligation in
+`d.development.obligations`. A shallow named goal supplies `q` in
+`.claim`. The underlying call is
+
+```lean
+Combined.At.reader d.prepared (Combined.origin d q) q.body.params q.scope fuel
+  q.body.locals q.body.ctx q.body.matrix q.body.checked.term
+```
+
+The term, namespace, dictionary inventory and preferred inline bodies
+all come from the claim's original world. Later installations can
+change which proposal succeeds. The clause hook retains the distinct
+type arguments of nested quantified expressions and nullary
+constructors. `ClaimBody.matrix_scope` accounts for the original
+proposition and any binders removed by closure.
+
+For a returned `u`, `Combined.Goal.eval u δ` identifies the open
+evaluation with `Combined.Goal.value u δ`. The equivalences
+`holds_iff`, `hol4_iff` and `isabelle_iff` quantify over **all**
+assignments and local values, including dictionary inputs. The latter
+two use the target models induced by this one link.
+`target_iff` works for any institution comorphism whose model reduct
+is the designated runtime. For other models use
+[`Development.Target.goal_source_iff`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Source/Thms.lean)
+with the required primitive and local form laws.
+
+Reading a claim supplies its meaning. Its truth requires a separate
+proof. The [kernel test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/GoalTests.lean)
+reads an open polymorphic theorem and a false assertion that use
+the same inline function. A Boolean case split proves the theorem,
+and the empty assignment refutes the assertion.
+
+### Whole developments
+
+Import [`Read.Combined.Guarded`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Guarded.lean)
+to use the combined expressions with the
+[`Whole.ReaderAt` traversal](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean).
+For a Standard link `d` and a checked installation reader `install`,
+write
+
+```lean
+let R := Read.Combined.Guarded.reader d.prepared install 96
+R.files? d.development.files rfl rfl
+```
+
+Each expression uses the exact term, parameters and world in the
+issued code. Each extended form retains the two equalities that
+identify the Standard policy and carrier table in that world.
+`R.covers d.development rfl rfl success` converts success to a
+matching tree for the entire batch. This requires an installation
+contract, including its law, for **every** selected installation.
+To combine several contracts start with `Guarded.expressions p`,
+which declines every installation, and use `R.union next`.
+
+Import [`Read.Combined.GuardedTargets`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/GuardedTargets.lean)
+for the semantic consequences. `Whole.goals_eq` identifies the
+projected claims in link order. For any such tree `x`,
+`Guarded.targets d.development x` identifies entailment of its
+translation in each adapted target room with universal truth of the
+original tree under `Guarded.goalMeaning x`. Both rooms pin the
+imports and installed primitives to the link's designated runtime.
+No assumption that the claim is true is needed.
+
+The [batch test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/GuardedTests.lean)
+checks coverage by kernel conversion for both selections. Removing
+the datatype reader or removing the pattern profile makes the check
+fail. A separate executable example puts a vector in a nominal
+match and observes two assertions with different truth values.
+
 ### Grouped methods and records under binders
 
 An ambiguous class head can require every operand. The
@@ -294,4 +374,42 @@ f=tests/lem/library/numbers/Logical
 mkdir -p "$dir/$(dirname "$f")"
 lake env lean -DwarningAsError=true -o "$dir/$f.olean" "$f.lean"
 LEAN_PATH="$dir:$(lake env printenv LEAN_PATH)" lean -DwarningAsError=true --run tests/lem/ExpressionReader.lean "$LEM/library"
+```
+
+### Word and Machine_word
+
+The [library reader](../../../tests/lem/LibraryReader.lean) links
+eleven unchanged files at the same pin. It checks every ordinary
+definition job and every selected claim matrix, including the
+[polymorphic Maybe conjunction](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L128-L131)
+and the [two Machine_word bit-list assertions](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1395-L1401).
+The latter two need the original world in this run.
+
+| Selection | Explicit signatures | Inferred signatures | All claims | Word claims | Machine_word claims |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HOL4 | 135 | 11 | 903 | 216 | 50 |
+| Isabelle | 132 | 11 | 904 | 216 | 51 |
+
+The driver also visits the issued code and invokes the guarded
+expression callback at each original definition and claim. This
+checks 1,049 expressions on HOL4 and 1,047 on Isabelle. It skips
+installation jobs and supplies no whole-batch certificate for these
+files. These are executable syntax checks. The driver does not
+evaluate mathematical operations or prove the claims. For truth
+and the distinction between linked and printed operations see the
+[word library guide](lem-words.md).
+
+```sh
+root=Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined
+lake build --wfail +$root.GoalTests +$root.GuardedTests +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Thms
+lake env leanchecker "$root.GoalTests"
+lake env leanchecker "$root.GuardedTests"
+dir=$(mktemp -d)
+export LEAN_PATH="$dir:$(lake env printenv LEAN_PATH)"
+for name in library/numbers library/words standard; do
+  f=tests/lem/$name/Logical
+  mkdir -p "$dir/$(dirname "$f")"
+  lean -DwarningAsError=true -o "$dir/$f.olean" "$f.lean"
+done
+lean -DwarningAsError=true --run tests/lem/LibraryReader.lean "$LEM/library"
 ```

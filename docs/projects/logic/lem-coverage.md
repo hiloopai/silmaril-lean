@@ -537,6 +537,10 @@ including ordered class operands under a let or a lambda. Its test
 recovers opposite factory choices at the same carrier and rejects a
 forged key on an unused initializer. It returns a certificate of
 source typing, lowering and denotation when successful.
+A [monomorphic receiver](lem-classes.md#propagating-a-receiver-domain-into-a-callback)
+can now supply a grouped domain to a bare lambda containing an
+overloaded call. The scoped installation reader certifies such
+inferred definitions in the original factory environment.
 Completeness of key inference, shape rules for other extension forms
 and general agreement with pinned search remain open.
 

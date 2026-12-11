@@ -57,6 +57,7 @@ def selected {w : Elaboration.World} {ns : Elaboration.Namespace} {ctx : Adapter
     {ls : List String} {Γ : Ctx 0 ls.length} {e a} :
     Tree w.lookup ns [] (Form w ctx ns []) ls Γ e a → Option (Nat × List (Ty 0))
   | .letIn _ _ body | .lam _ _ body => selected body
+  | .app _ arg | .paren arg | .block arg => selected arg
   | .form (.call c, _) _ => do
     if h : 0 < c.ref.symbol.needs.length then
       let r ← (c.ref.dicts.tree ⟨0,h⟩).root

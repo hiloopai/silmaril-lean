@@ -10,11 +10,65 @@ the syntax requires no evaluation of polymorphic values.
 * [Whole developments](../logic-hol.md#what-transfers-from-lem) compare
   entailment in HOL, HOL4 and Isabelle/HOL. The [linking tutorial](lem-link-equations.md)
   works through actual files, primitive installations and goals.
+* [One shared signature](#use-one-shared-signature) gives all-model
+  consequence for ground definitions and goals.
 * [Individual terms](#compile-and-interpret) and [proof transfer](#definitions-consequence-and-proof-transfer)
   explain the component models used by that theorem.
 * [Native operations](isabelle-hol.md) give alternatives to linked slots
   with proofs of agreement. [Artifact checks](lem-emitted.md) compare
   particular emitted terms with their source.
+
+## Use one shared signature
+
+Import [`Lem.ToIsabelle.Shared.Thms`](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Thms.lean).
+Use this API when the premises and conclusion must refer to the **same
+native constants**. The [two-file test](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Tests.lean)
+links a Boolean identity, `twice x = A.keep (A.keep x)` and a higher-order
+consumer. Ten occurrences use exactly three slots. The defining equations
+entail `apply A.keep`. One model satisfies this goal and `twice true`
+and refutes `twice false`. Compiling just the second file with `A.keep`
+as a free input loses the first entailment. A countermodel assigns
+the constant false function to `A.keep`.
+
+1. Run the [syntax checks](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Check.lean)
+   on the checked build `b`. Prove `ok : Shared.simple b` and
+   `Development.installs b.files.extension = false`. The simple check
+   requires zero type parameters on every row and referenced scheme.
+   Locals, lambda domains and slots may use Booleans, naturals and
+   full function spaces over them. Naturals use the standard HOL
+   individual carrier. No symbol value is evaluated.
+2. Set `g := Shared.ground_of_simple ok`. The [compiler](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Syntax.lean)
+   keeps the original labels and resolved references. `(Shared.layout g).valid`
+   certifies the HOL signature. `Shared.presentation g` adds only the
+   defining equations to [`Native.theory`](isabelle-hol.md#what-the-theory-presents).
+   With the [shallow syntax](lem-shallow.md) in scope, use
+   `Shared.Goal.ofNamed b (lem_goal% b ["B", "yes"])` to select a goal.
+3. For free initial inputs use `Readback.unrestricted ok`. For a fixed
+   contract, `Readback.ofDefinitions` checks that all referenced symbols
+   were defined in the build and requires the initial runtime to be admitted.
+   `adapted_iff` packages this case for the Standard linker.
+
+[`expand_admitted`](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Translation.lean)
+expands **each** admitted source interpretation once. Ground rows alone
+suffice in this direction. In reverse, the [decoder](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Slots.lean)
+copies the declared slot values into a background interpretation and
+leaves every other address unchanged. An address includes the symbol,
+scheme and complete pointed argument vector. The general [`Readback`](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Rooms.lean)
+permits ground uses of polymorphic imports if distinct references have
+distinct addresses there. Its input contract must allow changes at the
+used input addresses. Reading an individual model with opaque carriers
+requires explicit bijections. The all-model result uses no opaque types.
+
+`Readback.admitted_iff` derives admission from the native equations.
+`consistent` witnesses joint model existence, and `outcomes_iff`
+equates the possible truth assignments to the entire goal list.
+`hol_entails_iff` and `entails_iff` allow any subset of the goals as
+premises in the same signature. The latter composes with the
+[HOL-to-Pure comorphism](../../../Silmaril/Logic/Isabelle/Logics/HOL/Thms.lean).
+These are semantic results in small standard models. The model maps
+use classical equality and choice. The proof covers typed syntax with
+numbered slots. It neither generates prover derivations nor verifies
+the external printer, which renames `apply` to `apply0` in this example.
 
 ## Use the shallow API
 

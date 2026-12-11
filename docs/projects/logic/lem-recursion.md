@@ -40,6 +40,64 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
+### Original bodies of simultaneous groups
+
+Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)
+for the `GroupDeclares` branch. `Written.covered_iff` characterizes
+`Whole.Covered` for the actual extension, scope, declaration and
+publication. `Written.aligned` constructs an installation in any
+contract containing this branch. `Written.Aligned` pins the trees
+and both frames. `mutual_job` recovers it from an authorized job
+governed by this policy when several names are published.
+The executable [`Written.standardReader`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Read.lean)
+uses this inversion. It declines installations with fewer than two
+public names. Fresh symbols are compared by member index so later
+claims can use them without conflating functions of equal type. Run
+`lake build --wfail +Silmaril.Logic.Lem.Recursion.Source.Written.ReadTests`
+for complete Standard files on both selections.
+
+The plan uses every original binding index, including repeated
+occurrences. Each family has one monomorphic context. Result annotations
+are checked separately so the tree starts at the written expression.
+`Inputs` justifies the simultaneous scope, including any private
+signatures for natural patterns. The reference rule checks lexical
+resolution, absence of local shadowing, and the exact imported symbol
+or fresh slot with all type arguments. The list match rule checks its
+scrutinee and original pattern order and retains both arms as children.
+An outer match has a declaration rule. The restricted expression checker
+does not license it as an ordinary expression. `denote_enclose` also
+works with other expression profiles and their child handlers.
+
+The [equation theorems](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Thms.lean)
+require the specified data and list primitives. `jobs` and `reaches`
+account for every binding and every member input. `At.unfolding` relates
+direct tree evaluation to one demand step at an arbitrary candidate
+table. The existing `Group.mem_denote_iff` identifies least-graph
+membership with success at some finite call depth. `At.finite` gives
+the written equation there for any completion. `targets_iff` identifies
+all written equations with the internal HOL, Isabelle and HOL4 model
+conditions. Concrete HOL4 realization requires separated type operations
+and injective constant names. With totality at every instance,
+`assignment_iff` identifies the unique expansion over the given imports.
+The ranked checker constructs this expansion.
+
+Run `lake build --wfail +Silmaril.Logic.Lem.Recursion.Source.Written.Tests`.
+The [positive and negative theorems](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Tests.lean)
+include parsing and job selection. One group calls through two other
+members before descending on a list. A second demands its own answer
+as a guard and negates it. It has a typed body, an empty least graph
+and no total solution. An automatic termination request cannot admit it.
+On these two sources [the pinned compiler](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+prints `Hol_defn` and `function (sequential,domintros)`. Its auxiliary
+files use HOL4 `cheat` and attempt Isabelle `lexicographic_order`.
+Emission supplies no termination certificate. The Lean proofs do not
+rely on the auxiliary files or claim their native acceptance.
+
+This contract covers direct unary clauses and matched list members
+with the existing demand derivation. A curried fold, class-constrained
+iteration, partial pattern miss or nominal installation needs its own
+operand and model evidence.
+
 ### Bounded iteration and partial tail recursion
 
 The [iteration rule](../../../Silmaril/Logic/Lem/Recursion/Iteration/Elaborate.lean)
