@@ -100,6 +100,60 @@ for whole-library coverage. These are equations in the pure term model.
 They do not certify evaluation order in a native compiler or discharge
 foreign printer obligations.
 
+### Signed powers
+
+The original [rational](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1511)
+and [real](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1686-L1693)
+powers use a signed exponent. For a positive exponent they multiply
+the recursive result by the base. For a negative exponent they divide
+the recursive result by the base. Both recursive calls move one step
+towards zero, decreasing `Int.natAbs`.
+
+The [source rule](../../../Silmaril/Logic/Lem/Recursion/Signed/Source.lean)
+checks the entire annotated body with the pending monomorphic scheme
+bound locally. The [checker](../../../Silmaril/Logic/Lem/Recursion/Signed/Check.lean)
+verifies both conditionals, the identity of the recursive binder, the
+unchanged base and the operand order. It requires closed base operations
+and checks the two zero and two unit integer constants. It follows
+agreeing definitions and verified projections to the actual integer
+comparison, subtraction and addition. The
+[equality check](../../../Silmaril/Logic/Lem/Recursion/Ranked/Equality.lean)
+compares the instantiated comparator with Leibniz equality over a
+certified full quantifier. The checker never runs that quantifier or
+the base multiplication and division. Unsupported operator shapes and
+missing observations cannot certify descent.
+
+* [`Program.solves_iff`](../../../Silmaril/Logic/Lem/Recursion/Signed/Thms.lean)
+  identifies the unique solution when the exponent carrier is `Int`
+  and the original unfolding agrees for **every** recursive oracle.
+  `Program.map_solution` allows a different base representation through
+  any map preserving the initial value and both binary operations.
+* [`Signed.RealizedAt`](../../../Silmaril/Logic/Lem/Recursion/Signed/Equations.lean)
+  is a case of `Source.standard_targets`. The closed equation substitutes
+  the exported name into the complete checked term.
+  [`targets_iff`](../../../Silmaril/Logic/Lem/Recursion/Signed/Targets.lean)
+  characterizes satisfaction in the induced HOL and Isabelle families
+  and the HOL4 realizations with separated type operators and injective
+  names. The explicit `solutions` contract covers exactly the admitted
+  predecessors that validate a program on an integer exponent carrier.
+  Each expands uniquely. `Origin.portable` follows the name and equation
+  through later installations in models of the continued contract.
+* [`run_rational` and `run_real`](../../../Silmaril/Logic/Lem/Recursion/Signed/Powers.lean)
+  apply the [numerical power theorems](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Thms.lean)
+  when the initial value is one and the base operations have the indicated
+  meanings. A HOL4 rational inverse of zero can be arbitrary. It affects
+  negative powers of zero. Standard chooses zero.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Recursion/Signed/Examples.lean)
+recover both named functions from the original signatures and clauses.
+They fix the carrier table for kernel reduction and supply a short
+prelude of explicit method aliases. The HOL4 rational example leaves
+the inverse of zero open. Run `bash tests/lem/recursion/replay.sh` for
+Standard regressions with the full predicate model. The
+[upstream Num replay](lem-numbers.md#checking-the-mathematical-interpretation)
+checks declaration and assertion sites with mathematical supplies.
+Acceptance does not prove every assertion or validate a native printer.
+
 ### A changing accumulator and a quotient
 
 Consider the pinned [`stringFromNatHelper` and `stringFromNaturalHelper`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string_extra.lem#L40-L67).

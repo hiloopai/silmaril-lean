@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Recursion.Source.Batch
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Thms
 public import Silmaril.Logic.Lem.Recursion.Spine.Source
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
@@ -72,12 +73,7 @@ theorem named {x u} (h : o.names x = some u) : x = s.key (Source.name b) := by
   unfold names at h; split at h <;> simp_all
 
 def output (v' : @Model v.types (Spine.decl o.kind.type)) : Elaboration.Frame :=
-  let pr : World := {
-    frag := v.frag, data := v.data, lists := v.lists, lookup := v.lookup
-    types := v.types, runtime := v.runtime, bodyAt := v.bodyAt, families := v.families
-    model := fun [_] ty _ δ => (ty.body.denote δ).point }
-  { (pr.batch o.names v' (fun [_] ty _ δ => (ty.body.denote δ).point)).frame with
-    Note := v.Note, notes := v.notes }
+  Source.batch v o.names v'
 
 /-- Independent of template recognition. For every type assignment
 the original arms must compute the indicated unfolding at every oracle. -/

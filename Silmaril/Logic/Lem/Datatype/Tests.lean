@@ -75,6 +75,10 @@ private def maybeAt (ps : List String) (i : Fin ps.length) : Ty ps.length :=
   let args : List (Source.Arg p) := [.ty (.param i)]
   (Source.Arg.expand (unary.nominal ["Maybe"] "maybe") args ⟨rfl, rfl, rfl⟩).erase Fin.elim0
 
+-- Constructor and pattern schemes use this same vector without a transport.
+example (ps : List String) (i : Fin ps.length) :
+    maybeAt ps i = .named (unary.head ["Maybe"] "maybe") Adapter.anchor (fun _ => .param i) := rfl
+
 -- The result cast for `fromMaybe d = maybe d id` must reduce when
 -- specialization identifies the two formal parameters of `maybe`.
 example (i : Fin 2) (σ : Fin 2 → Fin 1) :

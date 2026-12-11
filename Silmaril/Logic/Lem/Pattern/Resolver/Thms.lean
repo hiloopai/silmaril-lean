@@ -47,11 +47,19 @@ theorem resolve_pair_iff (R : Resolver M n) (l : Locals n) (s : Surface.Span)
   Proofs.resolve_pair_iff R l s p q v
 
 /-- Resolution keeps the order and checks each body in exactly its own pattern scope. -/
+theorem armsWith_spec {body : Surface.Pattern → Body F r}
+    (h : R.armsWith l a r body rows = .ok cs) :
+    rows.length = cs.length ∧ ∀ (i : Nat) c, cs[i]? = some c →
+      ∃ src rhs, rows[i]? = some (src, rhs) ∧ R.resolve l src a = .ok ⟨c.pat, c.linear⟩ ∧
+        body src (c.pat.scope l) rhs = .ok c.body :=
+  Proofs.armsWith_spec h
+
+/-- Resolution keeps the order and checks each body in exactly its own pattern scope. -/
 theorem arms_spec (h : R.arms l a r body rows = .ok cs) :
     rows.length = cs.length ∧ ∀ (i : Nat) c, cs[i]? = some c →
       ∃ src rhs, rows[i]? = some (src, rhs) ∧ R.resolve l src a = .ok ⟨c.pat, c.linear⟩ ∧
         body (c.pat.scope l) rhs = .ok c.body :=
-  Proofs.arms_spec h
+  armsWith_spec (body := fun _ => body) h
 
 /-- A partial result identifies the original row, its bindings, and failure of every earlier row. -/
 theorem winner (h : R.arms l a r body rows = .ok cs) (δ : TyEnv n) (ρ : Env δ l.ctx)

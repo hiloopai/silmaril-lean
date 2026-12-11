@@ -43,6 +43,13 @@ example (t) : readSeq shapes t (writeSeq shapes t (option shapes .nat (some (3 :
 example (t) (i : Int) : readSeq shapes t (writeSeq shapes t (option shapes .nat (some (0 : Nat))) i) = i := by
   erw [write_zero, read_write_unbounded]
 
+example (t) : toList shapes t 3 (iso shapes ⟨some 0,true,[false]⟩) = [false,true,true] := by
+  rw [toList_eq]; rfl
+
+example (t) : (iso shapes).symm (shr shapes t (iso shapes ⟨some 4,true,[]⟩) 2) =
+    ⟨some 4,false,[true,true,true]⟩ := by
+  rw [shr_eq, Equiv.symm_apply_apply]; rfl
+
 /-- The signed list reader is accepted for every HOL4 vocabulary. -/
 example (V : HOL4.FromLem.Family.Vocabulary 0) :
     let d := Operation.readList

@@ -19,11 +19,11 @@ theorem meaning : (d.parent s t).eval (d.term s t) = d.reference s := by
     obtain ⟨x,rfl⟩ := (iso s).surjective u
     dsimp only [reference]; rw [Equiv.symm_apply_apply]
     first | exact clean_eq s t x | exact invert_eq s t x | exact readSeq_eq s t x
-  case shift =>
-    funext u n
+  case listBits =>
+    funext n u
     obtain ⟨x,rfl⟩ := (iso s).surjective u
     dsimp only [reference]; rw [Equiv.symm_apply_apply]
-    exact shift_eq s t x n
+    exact toList_eq s t x n
   case resize =>
     funext v u
     obtain ⟨x,rfl⟩ := (iso s).surjective u
@@ -37,6 +37,14 @@ theorem meaning : (d.parent s t).eval (d.term s t) = d.reference s := by
     obtain ⟨n,rfl⟩ := (option s .nat).surjective v
     dsimp only [reference]; rw [Equiv.symm_apply_apply]
     exact writeSeq_eq s t i n
+
+  all_goals
+    funext u n
+    obtain ⟨x,rfl⟩ := (iso s).surjective u
+    dsimp only [reference]; rw [Equiv.symm_apply_apply]
+  case left => exact shl_eq s t x n
+  case right => exact shr_eq s t x n
+  case shift => exact shift_eq s t x n
 
 variable (V : HOL4.FromLem.Family.Vocabulary 0)
 local notation "H" => HOL4.FromLem.Family.define V (d.term s t) d.name

@@ -30,16 +30,18 @@ theorem Declares.realizedAt {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before.frame) : GroupRealized s bs after ∨ Spine.RealizedAt before s bs after ∨
       Spine.Ordered.RealizedAt before s bs after ∨ RankedRealizedAt before s bs after ∨
-      NatMatch.RealizedAt before s bs after :=
+      NatMatch.RealizedAt before s bs after ∨ Signed.RealizedAt before s bs after :=
   d.imp (fun h => Proofs.groupRealized h std) fun h =>
     h.imp (fun h => Proofs.curriedRealized h std) fun h =>
-      h.imp (fun h => Proofs.orderedRealized h std) (fun h => h.imp ranked_realized (fun h => h.realizedAt std.1))
+      h.imp (fun h => Proofs.orderedRealized h std) fun h =>
+        h.imp ranked_realized fun h => h.imp (fun x => x.realizedAt std.1) Signed.Declares.realizedAt
 
 theorem Declares.realized {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before.frame) : Realized s bs after :=
   (d.realizedAt std).imp_right fun h => h.imp (fun h => ⟨before, h⟩) fun k =>
-    k.imp (fun h => ⟨before, h⟩) (fun k => k.imp (fun h => ⟨before, h⟩) (fun h => ⟨before, h⟩))
+    k.imp (fun h => ⟨before, h⟩) fun k =>
+      k.imp (fun h => ⟨before, h⟩) (fun j => j.imp (fun h => ⟨before, h⟩) (fun h => ⟨before, h⟩))
 
 /-- With the relational contract of the source group, every admitted
 later model recovers the same names, bounded expansion and three

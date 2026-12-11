@@ -233,6 +233,30 @@ Proof
   simp[bitSeqArithmeticShiftRight_def,clean_sequence]
 QED
 
+Theorem left_sequence:
+  bitSeqShiftLeft (BitSeq len s bs) n =
+    BitSeq len s (trimmed len s (REPLICATE n F ++ bs))
+Proof
+  simp[bitSeqShiftLeft_def,clean_sequence]
+QED
+
+Theorem logical_sequence:
+  bitSeqLogicalShiftRight (BitSeq len s bs) n =
+    if n = 0 then BitSeq len s (trimmed len s bs)
+    else case len of
+           NONE => bitSeqArithmeticShiftRight (BitSeq len s bs) n
+         | SOME k => BitSeq len F (trimmed len F (DROP n (trimmed len s bs) ++ REPLICATE k s))
+Proof
+  Cases_on `len` >> simp[bitSeqLogicalShiftRight_def,clean_sequence,shift_sequence]
+QED
+
+Theorem logical_difference:
+  integerFromBitSeq (bitSeqLogicalShiftRight (BitSeq (SOME 4) T []) 2) = 7 /\
+  word_lsr (15w : 4 word) 2 = 3w
+Proof
+  EVAL_TAC
+QED
+
 Theorem complement:
   bitSeqNot (BitSeq len s bs) = BitSeq len (~s) (MAP (\b. ~b) bs)
 Proof
@@ -282,6 +306,12 @@ Theorem bits_aux:
     TAKE n bs ++ REPLICATE (n - LENGTH bs) s
 Proof
   Induct >> Cases >> simp[Once boolListFrombitSeqAux_def]
+QED
+
+Theorem padded_list:
+  boolListFrombitSeq n (BitSeq len s bs) = TAKE n bs ++ REPLICATE (n - LENGTH bs) s
+Proof
+  simp[boolListFrombitSeq_def,bits_aux]
 QED
 
 Theorem bits_length:
@@ -354,6 +384,7 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
   signed_roundtrip, unbounded, write_zero, signed_division, narrow_field,
+  left_sequence, logical_sequence, logical_difference, padded_list, bits_aux,
   bits_length, list_roundtrip, extract_bit, casts, update_bit, coordinate, narrow_update]
 
 val _ = if List.all (fn th => null (hyp th) andalso

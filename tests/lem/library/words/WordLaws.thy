@@ -174,6 +174,24 @@ lemma shift_sequence:
     BitSeq len s (trimmed len s (drop n (trimmed len s bs)))"
   by (simp add: bitSeqArithmeticShiftRight_def clean_sequence)
 
+lemma left_sequence:
+  "bitSeqShiftLeft (BitSeq len s bs) n =
+    BitSeq len s (trimmed len s (replicate n False @ bs))"
+  by (simp add: clean_sequence)
+
+lemma logical_sequence:
+  "bitSeqLogicalShiftRight (BitSeq len s bs) n =
+    (if n = 0 then BitSeq len s (trimmed len s bs)
+     else case len of
+           None \<Rightarrow> bitSeqArithmeticShiftRight (BitSeq len s bs) n
+         | Some k \<Rightarrow> BitSeq len False (trimmed len False (drop n (trimmed len s bs) @ replicate k s)))"
+  by (cases len) (simp_all add: bitSeqLogicalShiftRight_def clean_sequence shift_sequence)
+
+lemma logical_difference:
+  "integerFromBitSeq (bitSeqLogicalShiftRight (BitSeq (Some 4) True []) 2) = 7 \<and>
+   (15 :: 4 word) >> 2 = 3"
+  by code_simp
+
 lemma complement:
   "bitSeqNot (BitSeq len s bs) = BitSeq len (\<not>s) (map Not bs)"
   by simp
@@ -209,6 +227,10 @@ declare boolListFrombitSeqAux.simps [simp del]
 lemma bits_aux:
   "boolListFrombitSeqAux n s bs = take n bs @ replicate (n - length bs) s"
   by (induction n arbitrary: bs; subst boolListFrombitSeqAux.simps) (auto split: list.splits)
+
+lemma padded_list:
+  "boolListFrombitSeq n (BitSeq len s bs) = take n bs @ replicate (n - length bs) s"
+  by (simp add: bits_aux)
 
 lemma bits_length:
   "length (boolListFrombitSeq n bs) = n"
@@ -266,6 +288,7 @@ ML \<open>
     from_list clean_sequence shift_sequence complement resize_sequence
     signed_digits read_sequence write_sequence constructor_empty signed_list
     signed_roundtrip unbounded write_zero signed_division narrow_field
+    left_sequence logical_sequence logical_difference padded_list bits_aux
     bits_length list_roundtrip extract_bit casts update_bit narrow_update}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)

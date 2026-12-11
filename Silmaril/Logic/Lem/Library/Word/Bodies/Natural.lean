@@ -60,13 +60,15 @@ def Site.batch {s : Representation.Shapes (Scalar.types base)} {t}
 def numbers :=
   (Compiled.withResizeBitSeq s t).batch (arithmeticName base t) (arithmetic base t).model (arithmeticIds base t)
 
-/-- Monomorphic structural equality on natural. Build it from the
-Num order primitives so that checking a digit needs no quantifier. -/
-@[inline] def naturalEq : Body (numbers s t).world.frag ⟨0,natural.arr (natural.arr .bool)⟩ :=
-  let v := numbers s t
+/-- Compute equality on a scalar carrier using the two Num comparisons. -/
+def Site.orderEq {s : Representation.Shapes (Scalar.types base)} {t}
+    (v : Site s t) (k : Scalar.Number) : Body v.world.frag ⟨0,k.ty.arr (k.ty.arr .bool)⟩ :=
   .lam (.lam (.app (.app (.app ((Data.cond .bool).map v.world.data)
-    (.app (.app (v.scalarTerm (.comparison .natural .lt)) (.var 1)) (.var 0)))
-    (.bool false)) (.app (.app (v.scalarTerm (.comparison .natural .le)) (.var 1)) (.var 0))))
+    (.app (.app (v.scalarTerm (.comparison k .lt)) (.var 1)) (.var 0)))
+    (.bool false)) (.app (.app (v.scalarTerm (.comparison k .le)) (.var 1)) (.var 0))))
+
+@[inline] def naturalEq : Body (numbers s t).world.frag ⟨0,natural.arr (natural.arr .bool)⟩ :=
+  (numbers s t).orderEq .natural
 
 def eqNatural : Nat → Nat → Bool := (numbers s t).eval (naturalEq s t)
 def naturalDecl := (Text.naturalNumerals.val.head (by decide +kernel)).decls.head (by decide +kernel)
