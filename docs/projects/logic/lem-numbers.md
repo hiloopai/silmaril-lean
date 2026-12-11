@@ -138,7 +138,8 @@ in both frozen namespaces.
   `holOnly_refuse` proves that joint runtime lookup fails for
   every spelling resolving to that key, including re-exports.
 
-The kernel example checks the re-exported spelling of `integerDiv_t`
+The kernel example checks all four specifications, the warning and
+the re-exported spelling of `integerDiv_t`
 after an `include import`. A request for `Num.integerDiv` succeeds.
 The [full joint replay](#checking-the-mathematical-interpretation)
 also requests the three ordinary decimal exports. Availability of
