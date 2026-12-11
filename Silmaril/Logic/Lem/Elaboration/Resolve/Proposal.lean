@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Restriction.Defs
+public import Silmaril.Logic.Lem.Sugar.Source.Names
 
 /-! # Scheme proposals from resolved expressions and checked literal symbols -/
 
@@ -78,7 +79,7 @@ def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.fr
       return .letIn (← go rhs) (← recur (x.val :: ls) body)
     | .comprehension false elem bs pred =>
       let op ← image
-      let gs ← Restriction.PairImage.read ns bs
+      let gs ← Restriction.PairImage.read ns (Sugar.Source.setBinders ns ls elem bs)
       Restriction.PairImage.tree op recur pred elem ls gs
     | .quant all (b :: bs) body =>
       let (kind, x, domain) ← Restriction.read ns b

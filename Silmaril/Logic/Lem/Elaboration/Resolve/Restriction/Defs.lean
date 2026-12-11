@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Defs
 public import Silmaril.Logic.Lem.Sugar.Sets.Head
 
-/-! # Type constraints for restricted Lem quantifiers -/
+/-! # Type constraints for Lem quantifiers and set images -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration
@@ -72,12 +72,17 @@ def callback : Scheme :=
   let c := Ty.param (2 : Fin 3)
   ⟨3, .arr (.arr a (.arr b c)) (.arr (.prod a b) c)⟩
 
+/-- An unrestricted name may have any element type. -/
+def universal : Scheme := ⟨1, Sugar.Sets.ty (.param 0)⟩
+
 /-- These symbols are constraints in the inference fragment only. -/
 structure Ops (F : Fragment) where
   bind : F.Const scheme
   finish : F.Const result
   bindOne : F.Const single
   ofList : F.Const display
+  members : F.Const display
+  univ : F.Const universal
   uncurry : F.Const callback
 
 def pairNames (ns : Namespace) (p : Surface.Pattern) : Option (String × String) := do
@@ -87,32 +92,51 @@ def pairNames (ns : Namespace) (p : Surface.Pattern) : Option (String × String)
   guard (x.val != y.val && (ns.constructorAt [x.val]).isNone && (ns.constructorAt [y.val]).isNone)
   return (x.val, y.val)
 
-inductive Generator where
-  | mk (first second : String) (domain : Surface.Expr)
-  | name (x : String) (domain : Surface.Expr)
+inductive Input where
+  | full
+  | set (xs : Surface.Expr)
+  | list (xs : Surface.Expr)
 
-def Generator.domain : Generator → Surface.Expr
-  | .mk _ _ xs | .name _ xs => xs
+inductive Generator where
+  | mk (first second : String) (domain : Input)
+  | name (x : String) (domain : Input)
+
+def Generator.domain? : Generator → Option Surface.Expr
+  | .mk _ _ r | .name _ r =>
+    match r with
+    | .set xs | .list xs => some xs
+    | .full => none
 
 def Generator.names : Generator → List String
   | .mk x y _ => [x, y]
   | .name x _ => [x]
 
-/-- Explicit set restrictions by names or pairs of names. Reject
-repeated bindings across generators. An outer local may be shadowed. -/
+/-- Read the binders after closing implicit names in the surrounding
+scope. A generator may shadow an outer local but cannot repeat a name
+introduced by another generator of the same image. -/
 def read (ns : Namespace) (bs : List (Surface.Binder Surface.Expr)) : Option (List Generator) := do
-  guard (!bs.isEmpty && ns.typeAt ["set"] == some Sugar.Sets.head)
-  let gs ← bs.mapM fun b => do
-    let .set p xs := b | none
+  guard (ns.typeAt ["set"] == some Sugar.Sets.head)
+  let restricted := fun b p input => do
     if let some (x, y) := pairNames ns p then
-      return Generator.mk x y xs
-    else
-      let (_, x, _) ← Restriction.read ns b
-      return Generator.name x.val xs
+      return Generator.mk x y input
+    let (_, x, _) ← Restriction.read ns b
+    return Generator.name x.val input
+  let gs ← bs.mapM fun b => match b with
+    | .name x => some (Generator.name x.val .full)
+    | .set p xs => restricted b p (.set xs)
+    | .list p xs => restricted b p (.list xs)
   guard (gs.flatMap Generator.names).Nodup
   return gs
 
 abbrev Child (F : Fragment) := (ls : List String) → Surface.Expr → Option (Inference.Expr F ls.length)
+
+/-- Reuse the set generator types for MEM and unrestricted names.
+The class adapter gives both input symbols plain schemes. -/
+def Input.tree {F : Fragment} (op : Ops F) (child : Child F) (ls : List String) :
+    Input → Option (Inference.Expr F ls.length)
+  | .full => some (.global op.univ)
+  | .set xs => child ls xs
+  | .list xs => (child ls xs).map (.app (.global op.members))
 
 /-- A domain sees only the outer scope and earlier generators. The
 predicate and the projection see every binding, newest first. -/
@@ -121,11 +145,11 @@ def tree {F : Fragment} (op : Ops F) (child : Child F) (pred elem : Surface.Expr
   | [] => do
     return .app (.app (.global op.finish) (← child ls pred)) (← child ls elem)
   | .name x domain :: gs => do
-    let xs ← child ls domain
+    let xs ← domain.tree op child ls
     let body ← tree op child pred elem (x :: ls) gs
     return .app (.app (.global op.bindOne) xs) (.lam body)
   | .mk x y domain :: gs => do
-    let xs ← child ls domain
+    let xs ← domain.tree op child ls
     let body ← tree op child pred elem (y :: x :: ls) gs
     return .app (.app (.global op.bind) xs) (.lam (.lam body))
 
@@ -133,6 +157,13 @@ def tree {F : Fragment} (op : Ops F) (child : Child F) (pred elem : Surface.Expr
 abbrev Reconstructs {F : Fragment} {d n} (Γ : Ctx n d)
     (r : Option (Inference.Expr F d)) (a : Ty n) : Prop :=
   ∃ l, r = some (Inference.forget l) ∧ HasType F Γ l a
+
+/-- Check the actual input at its source collection type. -/
+def Input.Admits {F : Fragment} {n} (child : Child F) (ls : List String) (Γ : Ctx n ls.length)
+    (a : Ty n) : Input → Prop
+  | .full => True
+  | .set xs => Reconstructs Γ (child ls xs) (Sugar.Sets.ty a)
+  | .list xs => Reconstructs Γ (child ls xs) (.list a)
 
 /-- Independent typing of an ordered sequence of generators. The
 predicate is Boolean, and the element determines the output type. -/
@@ -142,11 +173,11 @@ inductive Typing {F : Fragment} {n} (child : Child F) (pred elem : Surface.Expr)
       Reconstructs Γ (child ls pred) .bool → Reconstructs Γ (child ls elem) v →
       Typing child pred elem ls Γ [] (Sugar.Sets.ty v)
   | one {ls Γ x domain gs a v} :
-      Reconstructs Γ (child ls domain) (Sugar.Sets.ty a) →
+      Input.Admits child ls Γ a domain →
       Typing child pred elem (x :: ls) (Γ.push a) gs (Sugar.Sets.ty v) →
       Typing child pred elem ls Γ (.name x domain :: gs) (Sugar.Sets.ty v)
   | step {ls Γ x y domain gs a b v} :
-      Reconstructs Γ (child ls domain) (Sugar.Sets.ty (.prod a b)) →
+      Input.Admits child ls Γ (.prod a b) domain →
       Typing child pred elem (y :: x :: ls) ((Γ.push a).push b) gs (Sugar.Sets.ty v) →
       Typing child pred elem ls Γ (.mk x y domain :: gs) (Sugar.Sets.ty v)
 

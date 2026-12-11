@@ -256,16 +256,19 @@ dependency list and separate results for the following checks.
   certificate search. No claim that the kernel reduces the entire
   import closure or that native backends agree on infinite sets follows.
 * `compilerSetProfiles` lists the pinned source constraints for nine
-  polymorphic definitions. The five empty displays in `Basic_exprs`,
-  `Exps` and `Sets` carry one `Basic_classes.SetType` requirement on
-  parameter zero. The fixture checks the class identity in the scope,
-  opens exactly its dictionary prefix, and reads the empty display for
-  every dictionary argument. The comparison method is inactive on both
-  prover targets. For `Basic_exprs.test48` through `test51`, the pin
-  requires `SetType` on each parameter in source order. The current
-  logical linker infers unqualified images in those four cases.
-  Their readings establish the linked bodies' meanings at those
-  unqualified schemes.
+  polymorphic definitions. Five empty displays and two images of
+  a single name require `Basic_classes.SetType` on parameter zero.
+  `Basic_exprs.test50` and `test51` project pairs. The imported pair
+  instance requires `SetType` on parameter zero followed by parameter
+  one. The [class proposal](lem-classes.md) uses the original scope
+  for implicit names, and distinguishes unrestricted, set and list
+  generators. Neither a bare name nor a list generator itself requires
+  a dictionary. The fixture checks the installed class identities and
+  indices, opens exactly those arguments in the saved term, and reads
+  the body with the last dictionary at local index zero. Its
+  interpretation law holds for every dictionary argument. Comparing
+  only lowered types would miss a swapped pair of requirements because
+  the comparison method is inactive on both prover targets.
 * `expsSubset` repeats the 46 scheme and 15 value checks with every
   declaration of `exps` except [test 67a][justlet] and [test 81][emptyformal].
   The 87 jobs retain the earlier declarations and all their effects on

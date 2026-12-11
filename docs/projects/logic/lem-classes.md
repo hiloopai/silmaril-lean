@@ -767,22 +767,27 @@ let compose R1 R2 =
     { (w,z) | forall ((w,x) IN R1) ((y,z) IN R2) | (x = y) }
 ```
 
-This proposal applies inside an unsigned function to one or more
-explicit set restrictions by unannotated variables or pairs of them. Names
-must be distinct across generators. They may shadow outer locals.
-Each domain sees the preceding bindings only. The guard and projection
-see all the bindings, with the last component at index zero.
+The class adapter checks unsigned set images inside functions. With
+`Basic_classes.SetType` in scope it also checks an image that is the
+whole RHS. A binder may be an unrestricted name or an `IN` or `MEM`
+restriction by a name or a pair of names. Implicit images close only
+the free names in the element, using the [same lexical scope
+rule](lem-sugar.md#reading-the-original-expression) as the sugar checker.
+Written names must be distinct across generators. They may shadow outer
+locals. Each domain sees the preceding bindings only. The guard and
+projection see all the bindings, with the last component at index zero.
 
 [`Restriction.PairImage.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
-characterizes typed reconstructions of the proposal for any number of
-generators. A pair requires a domain of type `set ('a * 'b)`. A single
-name requires `set 'a`. The guard has type `bool`
-and the output is a set of the projected type. The optional symbols
-for each generator and the guarded result stay in the inference
-fragment. The common checker still checks the original syntax, source
-grouping, dictionaries and set semantics. This route does not infer
-implicit generators, mixtures of list and set restrictions or arbitrary
-patterns. `PairImage.display_iff` relates set construction to homogeneous
+characterizes typed reconstructions after closing implicit names.
+`PairImage.input_iff` lets unrestricted names range over any type.
+A restricted pair needs a set of pairs for `IN` or a list of pairs
+for `MEM`. Likewise, a restricted variable takes its collection's
+element type. The guard has type `bool` and the output is a set of
+the projected type. The anonymous symbols for the inputs and the
+guarded result stay in the inference fragment. The common checker
+still checks the original syntax, source grouping, dictionaries and set
+semantics. More complex patterns fall outside this proposal.
+`PairImage.display_iff` relates set construction to homogeneous
 list typing. `PairImage.callback_iff` recovers the two component types
 of a single pair argument in a nested function.
 

@@ -265,7 +265,7 @@ def whole(work, src):
     profiles = set_profiles(work, src)
     env = driver_environment(work, coverage=True)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Source.Meaning.Standard",
-        "+Silmaril.Logic.Lem.Classes.Reconstruction.Body",
+        "+Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Defs",
         "+Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms",
         "+Silmaril.Logic.Lem.Datatype.Source.Expression.Standard")
     helper = Path("tests/lem/sugar/Reading.lean")
