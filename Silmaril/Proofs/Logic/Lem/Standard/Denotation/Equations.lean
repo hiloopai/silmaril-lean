@@ -59,25 +59,55 @@ public theorem admitted (P : Development.InstallPolicy) (C : Development.Contrac
 
 open VerifiedTargets in
 public theorem admission (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
-    (use : ∀ k, Option (Clause d k)) (N : B.Mod (c.sig d.world.frag))
-    (laws : ∀ k r, use k = some r → r.laws (c.mod _ N)) :
+    (rows : List (Σ k, Clause d k)) (N : B.Mod (c.sig d.world.frag))
+    (laws : ∀ r ∈ rows, r.2.laws (c.mod _ N)) :
     let e := d.development.files.extension
     let M := c.mod d.world.frag N
     M ∈ (Development.linked d.development P C).contract.admitted ↔
       permitted P e C (M.reduct (includeImports e)) ∧
-      (∀ k r, use k = some r → r.holds M) ∧
-      (∀ entry ∈ E.equations e, use entry.1 = none → (B.I.obj (c.sig d.world.frag)).Sat N entry.2) := by
+      (∀ r ∈ rows, r.2.holds M) ∧
+      (∀ entry ∈ E.equations e, entry.1 ∉ rows.map Sigma.fst → (B.I.obj (c.sig d.world.frag)).Sat N entry.2) := by
   let e := d.development.files.extension
   have criterion := E.admitted_iff P e C N
   constructor
   · intro h
     obtain ⟨all, allowed⟩ := criterion.mp h
-    exact ⟨allowed, fun k r hr => admitted d P C _ h r (laws k r hr), fun r hr _ => all r hr⟩
+    exact ⟨allowed, fun r hr => admitted d P C _ h r.2 (laws r hr), fun r hr _ => all r hr⟩
   · rintro ⟨allowed, src, rest⟩
     refine criterion.mpr ⟨fun r hr => ?_, allowed⟩
-    cases pick : use r.1 with
-    | none => exact rest r hr pick
-    | some clause =>
-      exact row E e (.id _) N r hr ((clause_iff clause _ (laws _ _ pick)).mpr (src _ _ pick))
+    by_cases pick : r.1 ∈ rows.map Sigma.fst
+    · obtain ⟨s, hit, key⟩ := List.mem_map.mp pick
+      have eq := (clause_iff s.2 _ (laws s hit)).mpr (src s hit)
+      exact row E e (.id _) N r hr (key ▸ eq)
+    · exact rest r hr pick
+
+open VerifiedTargets in
+public theorem source_expansion (cover : c.ModelExpansive)
+    (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
+    (rows : List (Σ k, Clause d k))
+    (keys : (E.equations d.development.files.extension).map Prod.fst ⊆ rows.map Sigma.fst)
+    (M : (Development.Signature.mk _ C).Model) :
+    let e := d.development.files.extension
+    M.val ∈ Development.canExtend P e {N | ∀ r ∈ rows, r.2.laws N} ↔
+      ∃ X : B.Mod (c.sig d.world.frag),
+        let N : Interpretation d.world.frag := c.mod _ X
+        N.reduct e.hom = M.val ∧ permitted P e C (N.reduct (includeImports e)) ∧
+          ∀ r ∈ rows, r.2.laws N ∧ r.2.holds N := by
+  let e := d.development.files.extension
+  let Q := {N | ∀ r ∈ rows, r.2.laws N}
+  have image := Set.ext_iff.mp (Development.canExtend_image P e C Q) M.val
+  constructor
+  · intro live
+    obtain ⟨N, ⟨ok, localLaws⟩, eq⟩ := image.mpr ⟨M.property, live⟩
+    obtain ⟨X, hx⟩ := cover _ N
+    change c.mod _ X = N at hx
+    subst N
+    obtain ⟨perm, src, _⟩ := (admission E d P C rows X localLaws).mp ok
+    exact ⟨X, eq, perm, fun r hr => ⟨localLaws r hr, src r hr⟩⟩
+  · rintro ⟨X, eq, perm, both⟩
+    have localLaws : c.mod _ X ∈ Q := fun r hr => (both r hr).1
+    have ok := (admission E d P C rows X localLaws).mpr
+      ⟨perm, fun r hr => (both r hr).2, fun _ hr miss => (miss (keys (List.mem_map_of_mem hr))).elim⟩
+    exact (image.mp ⟨c.mod _ X, ⟨ok, localLaws⟩, eq⟩).2
 
 end Silmaril.Logic.Lem.Standard.Denotation.Proofs

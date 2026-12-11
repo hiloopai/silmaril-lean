@@ -4,7 +4,9 @@ public import Silmaril.Logic.Lem.Standard.Denotation.Source.Defs
 public import Silmaril.Logic.Lem.Standard.Denotation.Thms
 import Silmaril.Logic.Lem.Reconstruction.Expression.Thms
 import Silmaril.Logic.Lem.Datatype.Operators.Transport
-import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+import Silmaril.Logic.Lem.Classes.Adapter.Thms
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Admission
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Qualified
 
 namespace Silmaril.Logic.Lem.Standard.Denotation.Proofs
 open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression Indreln.Binders
@@ -86,10 +88,7 @@ private theorem at_iff {s : Scheme} {c : w.frag.Const s} {b : Body w.frag s}
   refine ⟨fun all => all _ _ _ key saved, ?_⟩
   intro eq a y v hy hv
   cases Option.some.inj (hy.symm.trans key)
-  obtain ⟨x, hx, he⟩ := saved
-  obtain ⟨z, hz, je⟩ := hv
-  cases Option.some.inj (hz.symm.trans hx)
-  cases eq_of_heq (Sigma.mk.inj (he.symm.trans je)).2
+  cases unique_term saved hv
   exact eq
 
 private theorem mapped {F G : Fragment} {s : Scheme} (u : Body F s) (f : Hom F G) (N : Interpretation G) :
@@ -114,6 +113,11 @@ public theorem clause_iff (r : Clause d k) (N : Interpretation d.world.frag) (la
     EquationsAt d.world k N ↔ r.holds N := by
   let _ := N.types
   cases r with
+  | method p =>
+    erw [at_iff p.found p.saved N]
+    have proj := p.cls.selector_eval p.field d.world.data N.terms laws
+    exact ⟨fun eq δ ds => (congrFun (congrFun eq δ) ds).trans (proj δ ds),
+      fun h => funext fun δ => funext fun ds => (h δ ds).trans (proj δ ds).symm⟩
   | @ordinary ns spec rhs _ w sig b _ _ tail X tree code μ eq =>
     have key := tail.lookup (k := k) (c := ⟨_, .inr .fresh⟩) (by simp [World.extend])
     have atSite : Stored (w.extend k sig.scheme b.term (Shape.exportKey w ns spec rhs sig)) k (s := sig.scheme) (b.term.map Hom.left) :=
@@ -127,16 +131,7 @@ public theorem clause_iff (r : Clause d k) (N : Interpretation d.world.frag) (la
   | @direct a x B u table src v hd ins saved =>
     rw [qualified_iff a v saved N]
     have data := (data_iff a.site.through N).mpr laws
-    let M := N.terms.reduct a.site.through.hom
-    have pref (δ : TyEnv a.q.plain.arity) (ds : Env δ (a.q.domains Ty.param)) (y : Val δ a.q.plain.body) :
-        Classes.Denotes M B.instances δ (a.q.arguments ds) u (fun i => i.elim0) y ↔
-          y = v.eval M δ (extend (fun i => i.elim0) ds) := by
-      let ρ : Env δ a.q.ctx := extend (fun i => i.elim0) ds
-      have empty : (outer Fin.elim0 (a.q.domains Ty.param)).pull ρ = (fun i => i.elim0) :=
-        funext fun i => i.elim0
-      have h := ins.2.eval_iff (M := M) (hd.symm ▸ data) ρ y
-      rw [empty] at h
-      exact h
+    have pref := inserted ins hd (N.reduct a.site.through.hom) data
     exact ⟨fun eq δ ds y => (pref δ ds y).trans (iff_of_eq (congrArg (y = ·) (eq δ ds).symm)),
       fun h δ ds => (pref δ ds _).mp ((h δ ds _).mpr rfl)⟩
   | @mixed a x X tree code μ saved =>

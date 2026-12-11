@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.Denotation.Source.Defs
+public import Silmaril.Logic.Lem.Standard.Denotation.Source.Read
 public import Silmaril.Logic.Lem.Standard.Denotation.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Equations.Thms
@@ -71,19 +71,68 @@ open Development.Target VerifiedTargets
 universe u v
 variable {B : Silmaril.Inst.Institution.{u, v, 0, 0, 1}} {c : Silmaril.Inst.Comorphism Core.institution B}
 
+/-- In an admitted target model, validating a proposed result of a
+mixed call is equivalent to comparing it with the original source
+tree under every open valuation. -/
+theorem mixed_equation_iff (E : EquationCompiler c) {x : Input a} {X : Forms x.params}
+    {tree : Mixed x X} {code μ saved} (P : Development.InstallPolicy) C (N : B.Mod (c.sig d.world.frag))
+    (h : c.mod _ N ∈ (Development.linked d.development P C).contract.admitted)
+    (laws : (Clause.mixed x tree code μ saved).laws (c.mod _ N))
+    {n l} {Γ : Ctx n l} (σ : Fin a.q.plain.arity → Ty n)
+    (ds : ∀ i, Term d.world.frag Γ (a.q.domains σ i)) (v : Term d.world.frag Γ (a.q.plain.body.subst σ)) :
+    let M : Interpretation d.world.frag := c.mod _ N
+    letI := M.types
+    (B.I.obj (c.sig d.world.frag)).Sat N (E.emit (a.q.apply a.final σ ds) v) ↔
+      ∀ δ ρ, tree.denote μ (M.reduct a.site.through.hom) (fun i => (σ i).denote δ)
+        (Indreln.Binders.extend (fun i => i.elim0) (arguments a.q σ δ (fun i => (ds i).eval M.terms δ ρ))) =
+        atScheme a.q.plain.body σ δ (v.eval M.terms δ ρ) := by
+  have hc := (Clause.mixed x tree code μ saved).admitted P C ⟨_, h⟩ laws
+  refine ((E.sat N _ _).trans (ToHOL.equation_holds_iff _ _ _)).trans (forall_congr' fun δ => forall_congr' fun ρ => ?_)
+  erw [← mixed_apply hc σ ds δ ρ]; exact (cast_inj _).symm
+
 /-- An exact admission criterion using original source equations at
 any chosen keys. Uncovered history rows and *all* input checks remain
 mandatory. No assumption says the model obeys the history equations. -/
 theorem admitted_iff (E : EquationCompiler c) (d : CrossTarget.Spine t ss)
     (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
-    (use : ∀ k, Option (Clause d k)) (N : B.Mod (c.sig d.world.frag))
-    (laws : ∀ k r, use k = some r → r.laws (c.mod _ N)) :
+    (rows : List (Σ k, Clause d k)) (N : B.Mod (c.sig d.world.frag))
+    (laws : ∀ r ∈ rows, r.2.laws (c.mod _ N)) :
     let e := d.development.files.extension
     let M := c.mod d.world.frag N
     M ∈ (Development.linked d.development P C).contract.admitted ↔
       permitted P e C (M.reduct (includeImports e)) ∧
-      (∀ k r, use k = some r → r.holds M) ∧
-      (∀ entry ∈ E.equations e, use entry.1 = none → (B.I.obj (c.sig d.world.frag)).Sat N entry.2) :=
-  Proofs.admission E d P C use N laws
+      (∀ r ∈ rows, r.2.holds M) ∧
+      (∀ entry ∈ E.equations e, entry.1 ∉ rows.map Sigma.fst → (B.I.obj (c.sig d.world.frag)).Sat N entry.2) :=
+  Proofs.admission E d P C rows N laws
+
+/-- With a source clause at every definition key, *no compiled
+definition equation* remains to be assumed. -/
+theorem complete_iff (E : EquationCompiler c) (d : CrossTarget.Spine t ss)
+    (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
+    (rows : List (Σ k, Clause d k))
+    (cover : (E.equations d.development.files.extension).map Prod.fst ⊆ rows.map Sigma.fst)
+    (N : B.Mod (c.sig d.world.frag)) (laws : ∀ r ∈ rows, r.2.laws (c.mod _ N)) :
+    let e := d.development.files.extension
+    let M := c.mod d.world.frag N
+    M ∈ (Development.linked d.development P C).contract.admitted ↔
+      permitted P e C (M.reduct (includeImports e)) ∧ ∀ r ∈ rows, r.2.holds M :=
+  (admitted_iff E d P C rows N laws).trans ⟨fun h => ⟨h.1, h.2.1⟩,
+    fun h => ⟨h.1, h.2, fun _ hr missing => (missing (cover (List.mem_map_of_mem hr))).elim⟩⟩
+
+/-- Fix one admitted input. A joint, locally lawful expansion exists
+exactly when one coherent target model above it passes the input checks
+and satisfies all the covering source equations with their local laws. -/
+theorem source_expansion_iff (E : EquationCompiler c) (d : CrossTarget.Spine t ss) (cover : c.ModelExpansive)
+    (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
+    (rows : List (Σ k, Clause d k))
+    (keys : (E.equations d.development.files.extension).map Prod.fst ⊆ rows.map Sigma.fst)
+    (M : (Development.Signature.mk _ C).Model) :
+    let e := d.development.files.extension
+    M.val ∈ Development.canExtend P e {N | ∀ r ∈ rows, r.2.laws N} ↔
+      ∃ X : B.Mod (c.sig d.world.frag),
+        let N : Interpretation d.world.frag := c.mod _ X
+        N.reduct e.hom = M.val ∧ permitted P e C (N.reduct (includeImports e)) ∧
+          ∀ r ∈ rows, r.2.laws N ∧ r.2.holds N :=
+  Proofs.source_expansion E d cover P C rows keys M
 
 end Silmaril.Logic.Lem.Standard.Denotation

@@ -58,9 +58,42 @@ vocabulary from the lowering, provided the emitted syntax matches. -/
 abbrev Mixed (x : Input a) (X : Forms x.params) :=
   Scoped a.site.before a.site.scope.visible x.params (Classes.Adapter.slots a.q) x.rhs.val X a.q.ctx a.q.plain.body
 
+open Classes.Adapter in
+/-- A method of the original class after target selection. Its
+canonical body must project this field, including for partial classes. -/
+structure Projection (d : CrossTarget.Spine t ss) (k : Key) where
+  site : CrossTarget.Scheduled.Site d.world
+  job : site ∈ sites d.development.files
+  published : k ∈ site.pub.values.map site.scope.key
+  original : Classes.Class
+  source : Classes.Source.ClassIn site.scope.visible site.scope.path site.decl.val original
+  cls : Classes.Class
+  selected : cls = targetClass original (activeFields t site.decl.val original)
+  field : cls.Field
+  key : methodKey cls field = k
+  sym : d.world.frag.Const (cls.signature field).lower
+  found : d.world.lookup k = some ⟨_, sym⟩
+  saved : Stored d.world k (s := (cls.signature field).lower) (cls.selector field d.world.data)
+
+open Classes.Adapter in
+/-- Syntactic check at a published canonical method key. -/
+def projection? (d : CrossTarget.Spine t ss) (k : Key) (fuel := 512) : Option (Projection d k) :=
+  (sites d.development.files).attach.findSome? fun ⟨a, job⟩ => do
+    if pub : k ∈ a.pub.values.map a.scope.key then
+      let .ok ⟨c, hc⟩ := Classes.Source.readClassIn a.scope.visible fuel a.scope.path a.decl | none
+      let dst := targetClass c (activeFields t a.decl.val c)
+      (List.finRange dst.methods.length).findSome? fun i => do
+        if key : methodKey dst i = k then
+          let some ⟨sym, found⟩ := Classes.Link.qualified? d.world k (dst.signature i) | none
+          let some saved := checkStored d.world k (s := (dst.signature i).lower) (dst.selector i d.world.data) | none
+          return ⟨a, job, pub, c, hc, dst, rfl, i, key, sym, found, saved.down⟩
+        else none
+    else none
+
 /-- A syntactic certificate. In particular no equation on the final
 model or the value of an installed function occurs here. -/
 inductive Clause (d : CrossTarget.Spine t ss) (k : Key) : Type 2 where
+  | method (p : Projection d k)
   | ordinary {ns spec rhs} (job : Job.definition k ns spec rhs ∈ d.jobs) (w : World)
       (sig : Elaboration.Signature) (b : Checked w ns sig.params [] Fin.elim0 rhs.val sig.result)
       (ok : Elaboration.Admitted w ns rhs.val spec sig b.term) (fresh : w.lookup k = none)
@@ -87,7 +120,7 @@ namespace Clause
 def laws (r : Clause d k) (N : Interpretation d.world.frag) : Prop :=
   match r with
   | .ordinary _ _ _ _ _ _ tail tree code μ _ => tree.laws code μ (N.reduct (Hom.left.comp tail.hom))
-  | .direct .. => HasData d.world N
+  | .method .. | .direct .. => HasData d.world N
   | .mixed (a := a) _ tree code μ _ => tree.laws code μ (N.reduct a.site.through.hom)
 
 /-- The caller reads the exported identity. The right side interprets
@@ -95,6 +128,9 @@ the original syntax at the preceding reduct, with no final-table search. -/
 def holds (r : Clause d k) (N : Interpretation d.world.frag) : Prop :=
   letI := N.types
   match r with
+  | .method p =>
+    ∀ (δ : TyEnv 1) (ds : Val δ (p.cls.dict (.param 0))), N.terms _ p.sym δ ds =
+      (p.cls.field_param p.field ▸ Classes.Dictionary.get δ ds p.field : Val δ (p.cls.methods.get p.field).2)
   | .ordinary _ _ sig _ _ _ tail tree _ μ _ =>
     ∀ δ, N.terms sig.scheme (tail.hom _ (.inr .fresh)) δ =
       tree.denote μ (N.reduct (Hom.left.comp tail.hom)) δ (fun i => i.elim0)
