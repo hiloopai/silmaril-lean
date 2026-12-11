@@ -4,6 +4,8 @@ import tests.lem.standard.Report
 meta import tests.lem.standard.Report
 import tests.lem.examples.Readings
 meta import tests.lem.examples.Readings
+import Silmaril.Logic.Lem.Recursion.Spine.Environment.Input
+meta import Silmaril.Logic.Lem.Recursion.Spine.Environment.Input
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Adapter
@@ -218,6 +220,21 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
   let some [job] := (row.getObjValAs? (List Json) "root").toOption | return false
   return (job.getObjValAs? Bool "matched").toOption == some true &&
     (row.getObjValAs? Bool "certificate").toOption == some false
+
+-- Reuse the small fixture with the two original OCaml Light groups.
+-- Place it at the policy's issuing path, with the root first. Inspect
+-- the checked jobs without applying either function.
+#guard [.hol, .isabelle].all fun target => Id.run do
+  let ss := Recursion.Spine.Environment.sources.reverse.map fun (name, src) =>
+    (if name == "caml_typedef.lem" then "examples/ocaml_light/" ++ name else name, src)
+  let row := Tests.ExampleReadings.audit target ss []
+  let some jobs := (row.getObjValAs? (List Json) "root").toOption | return false
+  let groups := jobs.filterMap fun j => do
+    let [["Caml_typedef", name]] ← (j.getObjValAs? (List Key) "keys").toOption | none
+    if name != "num_tv" && name != "shiftE" then none else
+      return (name, ← (j.getObjValAs? Nat "operands").toOption)
+  return groups == [("num_tv", 3), ("shiftE", 2)] &&
+    (row.getObjValAs? Bool "certificate").toOption == some true
 
 -- Each request pairs a root-first path list with the printed interfaces in that closure.
 -- Standalone callers may omit the control using OCaml Light binder proposals.

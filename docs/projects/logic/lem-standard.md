@@ -369,7 +369,19 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   OCaml Light installs witnesses in their written order, with checked
   binder proposals from the pin. Its [relation reader](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Thms.lean)
   recovers the written operands under the direct, mapped or separate
-  contract. PPC keeps guarded library operations,
+  contract. A fallback for [ordered list equations](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Read.lean)
+  uses the same hooks and component. In
+  [OCaml Light](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1322-L1332)
+  it reads three right-hand sides for `num_tv` and two for `shiftE`
+  under their original scopes. [`Reading.bodies_eq` and `meets`](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Thms.lean)
+  recover the original operand order and typing obligations. With
+  standard data and lists and a realization of the preceding
+  expression forms at each type assignment, `Reading.unique`
+  characterizes the unique solution of the checked list equations.
+  `Reading.runtime` identifies the installed symbol in the designated
+  model. A source certificate does not prove operational termination.
+
+  PPC keeps guarded library operations,
   partial patterns, [recursive search](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Read.lean)
   and type-only signatures. The search equations leave exhaustion
   unconstrained. This link selects the designated result. It never
@@ -420,6 +432,14 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   and [`readBuild_isSome`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Checked.lean).
   The ledger records the Boolean observations. It does not serialize
   the certificate or prove a given run by kernel reduction.
+
+  The pinned [regression](../../../tests/lem/example_adapters.py)
+  requires the certificate for every upstream-positive example,
+  including Isabelle Cmm despite its emission error. It checks the
+  two original OCaml Light groups, their keys and operand counts.
+  The 5 HOL4 and 12 Isabelle/HOL positive closures have 511 and 790
+  root jobs respectively. Seven HOL4 selections lack `lxor` upstream
+  and must retain the original link rejection at MachineDefValue.
 - The [example checkpoint](../../../tests/lem/checkpoint.py) accepts a
   separate, optional policy for the twelve complete pinned example roots.
   Run it from the repository root with the [compiler prerequisites](../../../tests/lem/check.py).
