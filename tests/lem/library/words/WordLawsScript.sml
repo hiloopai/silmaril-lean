@@ -616,6 +616,46 @@ Proof
   rewrite_tac[resize_cast,cast_agreement]
 QED
 
+Theorem unary_sequence:
+  bitSeqArithUnaryOp f (BitSeq l s xs) =
+    bitSeqFromInteger l (f (integerFromBitSeq (BitSeq l s xs)))
+Proof
+  simp[bitSeqArithUnaryOp_def]
+QED
+
+Theorem binary_sequence:
+  bitSeqArithBinOp f (BitSeq l s xs) (BitSeq r t ys) =
+    bitSeqFromInteger (if l = NONE \/ r = NONE then NONE else SOME (MAX (THE l) (THE r)))
+      (f (integerFromBitSeq (BitSeq l s xs)) (integerFromBitSeq (BitSeq r t ys)))
+Proof
+  Cases_on `l` >> Cases_on `r` >> simp[bitSeqArithBinOp_def]
+QED
+
+Theorem binary_signed:
+  MAX n m = dimindex (:'a) ==>
+    integerFromBitSeq (bitSeqArithBinOp f (BitSeq (SOME n) s xs) (BitSeq (SOME m) t ys)) =
+      w2i (i2w (f (integerFromBitSeq (BitSeq (SOME n) s xs))
+        (integerFromBitSeq (BitSeq (SOME m) t ys))) : 'a word)
+Proof
+  simp[binary_sequence,write_signed]
+QED
+
+Theorem binary_unbounded:
+  l = NONE \/ r = NONE \/ (l = SOME 0 /\ r = SOME 0) ==>
+    integerFromBitSeq (bitSeqArithBinOp f (BitSeq l s xs) (BitSeq r t ys)) =
+      f (integerFromBitSeq (BitSeq l s xs)) (integerFromBitSeq (BitSeq r t ys))
+Proof
+  strip_tac >> simp[binary_sequence,write_zero,unbounded]
+QED
+
+Theorem division_difference:
+  integerFromBitSeq (bitSeqDiv (bitSeqFromInteger (SOME 8) (~11))
+    (bitSeqFromInteger (SOME 8) 4)) = ~3 /\
+  w2i (word_quot (-11w : word8) 4w) = ~2
+Proof
+  EVAL_TAC
+QED
+
 val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involution,
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
@@ -623,7 +663,8 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   left_sequence, logical_sequence, logical_difference, padded_list, bits_aux,
   bits_length, list_roundtrip, extract_bit, casts, cast_agreement, resize_byte, update_bit, coordinate, narrow_update,
   resize_multiple, resize_word, resize_signed, write_signed, resize_cast, resize_unsigned_iff,
-  project_represent, represent_project, exact_iff]
+  project_represent, represent_project, exact_iff,
+  unary_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws
