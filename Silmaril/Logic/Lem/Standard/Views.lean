@@ -67,6 +67,7 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
     Datatype.Adapter.Coverage.head (n := n) v.table
       (includeThrough v.data.includes (Datatype.Adapter.inclusion (v.data.types.symm ▸ p.groups.realizes _ g.property))) id
   let qualified := { ordinary with
+    number? := (Pattern.Number.extend v.numbers? ns ordinary).number?
     vector? := Pattern.Vector.infoAt v.vectors (Datatype.Adapter.Coverage.table p.groups v.data.types)
       (v.data.types.trans p.scalars.eq_types.symm)
     head? id := match Library.Strings.Patterns.registered? ns id with
@@ -77,7 +78,6 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
       | _ => match Library.Collections.Patterns.registered? ns id with
         | some single => v.sets?.map (fun s => s.head r single)
         | none => ordinary.head? id }
-  let qualified := Pattern.Number.extend v.numbers? ns qualified
   match v.strings? with
   | some (scalar, _) =>
     let numbers := Pattern.NominalNat.extend scalar v.vectorTable qualified
