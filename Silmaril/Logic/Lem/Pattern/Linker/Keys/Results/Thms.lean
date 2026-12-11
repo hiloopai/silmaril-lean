@@ -113,4 +113,19 @@ theorem HasGrouping.function_rows {u : Synth w ns ps ls Γ (.cases none rows)} {
       Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ x.val rows ss ∧ Shape.ArmResults w ns ps rows ss y.val :=
   Proofs.function_rows h arrow amb
 
+/-- Lexical resolution at a canonical field in its containing module
+determines one declared scheme. -/
+theorem selector_unique {p f g} (hf : ns.HasSelector p f) (hg : ns.HasSelector p g) :
+    f = g :=
+  Proofs.selector_unique hf hg
+
+/-- A selector for the declared record has exactly one field type at
+every valid instance, even when the field ignores some parameters. -/
+theorem Selects.instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.numArity → Nat}
+    {body item : Ty c.arity} {f : TupleShape.Key body} {τ : Fin c.arity → Ty n} {b : Ty n}
+    (known : ns.HasSelector r ⟨⟨c.arity, body⟩, f⟩)
+    (decl : f.val = .arr (.named c sizes Ty.param) item) :
+    Selects ns r (.named c sizes τ) b ↔ (∀ i, TupleShape.Valid (τ i)) ∧ b = item.subst τ :=
+  Proofs.instantiated_iff known decl
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys

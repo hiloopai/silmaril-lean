@@ -792,14 +792,35 @@ declaring environment, a grouping derivation with the same type bindings
 at every referenced path, and agreement of the lowered field types.
 
 The term checker and Sugar share `Namespace.fieldAt` with the pattern
-reader. A field label is distinct from a value. `Keys.Projects.field_iff`
-requires an original field position and a selector from the resolved
-module under the canonical label. `Keys.Selects.lowered` gives one
-substitution for both source and Core selector types. Constructor
-patterns check their fields even when the nominal input itself has
-unique grouping. A nested nominal field can carry another product.
-Length-indexed fields and abbreviations with unrecoverable grouping
-still need additional source evidence.
+reader. A field label is distinct from a value. `Namespace.fieldBinding`
+looks up its scheme in the resolved module by canonical identity.
+`Keys.selector ns label input` takes a grouped input and returns a
+grouped field with evidence of `Keys.Selects`. `Keys.Projects.field_iff`
+requires a position in the original pattern and a selector at that label.
+`Keys.Selects.lowered` gives one substitution for both the grouped
+and Core selector types.
+
+For a visible selector whose domain is the declared record applied to
+its parameters, `Keys.Selects.instantiated_iff` characterizes **all**
+possible field keys. Each argument must be valid and the field must
+equal the original codomain under that substitution. The kernel example
+specializes this equivalence to every candidate for `Base.pos`.
+Transparent abbreviations work when their template has unique grouping
+before substitution. For example, `duo 'a = bool * 'a` applied to
+`bool * bool` gives a nested pair. An abbreviation hiding a fixed
+triple still requires separate source evidence.
+
+A clear nominal head can hide a grouped payload. The pattern hooks
+inspect nested constructor and record patterns even at such heads.
+For length-indexed parents without a selector scheme, `Keys.payloads`
+uses the typed resolver at the actual dimensions and splits constructor
+arguments by arity. Each field or argument must have unique grouping.
+These erased types provide no binder projection witness. A single
+ambiguous argument is rejected even if its pattern happens to use the
+intended grouping. This check covers patterns. It does not establish
+grouping for dotted selections, field initializers or updates.
+
+#### Simultaneous bindings
 
 For simultaneous file bindings, `Destructured.grouped` records
 [`Keys.Supported`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Declaration.lean)
@@ -1132,7 +1153,7 @@ and 16 paired conflicts against the pinned type checker. The kernel
 regressions check both versions of the `Producer.p` example and
 derive `Shape.InferredOrigin` for its retained pair key.
 
-The `--members` replay checks 11 more paired programs through an
+The `--members` replay checks 12 more paired programs through an
 import, module alias and include. It covers both spellings of fields,
 nested constructors, substitution, shadowing and reexported projections.
 The original Isabelle emitter cannot print a record pattern on a file

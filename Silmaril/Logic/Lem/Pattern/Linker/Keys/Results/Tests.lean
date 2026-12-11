@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Thms
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Imported signatures, ordered arms and different instances at the same carrier -/
@@ -392,6 +393,9 @@ public def producer := "
   module R = struct
     type pair = <| pos : bool * (bool * bool) |>
   end
+  type duo 'a = bool * 'a
+  type abbr = <| point : duo (bool * bool) |>
+  let byAlias = <| point = (false,(true,false)) |>
   let other = <| R.pos = (false,(true,false)) |>
 "
 
@@ -408,6 +412,8 @@ public def probes : List (String × String) := [
    "match part with (_,(b,_)) -> b end"),
   ("match bound with (_,b,_) -> b end",
    "match bound with (_,(b,_)) -> b end"),
+  ("match byAlias with <| point = (_,(b,_)) |> -> b end",
+   "match byAlias with <| point = (_,b,_) |> -> b end"),
   ("match fixed with <| pos = (_,b,_) |> -> b end",
    "match fixed with <| pos = (_,(b,_)) |> -> b end"),
   ("match make flat with <| M.value = (_,b,_) |> -> b end",
@@ -436,6 +442,22 @@ public def passes := [Surface.Target.hol, .isabelle].all fun t =>
   let lhs := bridge.replace "let part = match fixed with <| M.pos = p |> -> p end" "let <| M.pos = part |> = fixed"
   (Imports.compare producer lhs probes t).toOption == some true
 
+-- The length-indexed resolver supplies concrete payload types. It
+-- cannot recover erased boundaries in a single ambiguous argument.
+private def sized (t : Surface.Target) (decl pattern : String) :=
+  Standard.linkSources t [("sizes.lem", "type t ''n = " ++ decl ++
+    " val f : t 1 -> bool let f x = match x with " ++ pattern ++ " -> b end")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (sized t "<| pos : bool * bool |>" "<| pos = (b,_) |>").isOk &&
+  (sized t "Item of (bool * bool)" "Item (b,_)").isOk &&
+  (sized t "Three of bool * bool * bool" "Three b _ _").isOk &&
+  [("<| pos : bool * bool * bool |>", "<| pos = (b,(_,_)) |>"),
+   ("Item of (bool * bool * bool)", "Item (b,(_,_))")].all fun (d, p) =>
+    match sized t d p with
+    | .ok _ => false
+    | .error e => e.message == "unknown source grouping for pattern payload"
+
 private def sources := lem_files% [
   "base.lem" => "type cell = <| pos : bool * bool * bool |>",
   "use.lem" => "import Base
@@ -443,14 +465,24 @@ private def sources := lem_files% [
     let get x = match x with <| Base.pos = (_,b,_) |> -> b end"]
 private def result := lem_standard% sources .hol
 private def path : Surface.Path := ⟨⟨default, "Base"⟩, [⟨default, "pos"⟩]⟩
-private def record : Core.Ty 0 := .named ⟨["Base"], "cell", 0, 0⟩ Fin.elim0 Fin.elim0
+private def cell : Core.TypeCtor := ⟨["Base"], "cell", 0, 0⟩
+private def record : Core.Ty 0 := .named cell Fin.elim0 Core.Ty.param
 private def flat : Core.Ty 0 := TupleShape.tuple [.bool, .bool, .bool]
+private def pos : TupleShape.Key (TupleShape.lower (.arr record flat)) :=
+  ⟨.arr record flat, by decide +kernel, rfl⟩
 
-private theorem selected : Keys.Selects (publicNames result.development.exports) path record flat := by
-  have h : (Keys.selector (publicNames result.development.exports) path record).map Subtype.val = some flat := by
-    decide +kernel
+private theorem declared :
+    (publicNames result.development.exports).HasSelector path ⟨⟨0, _⟩, pos⟩ := by
+  have h : ((publicNames result.development.exports).fieldBinding path).map Subtype.val =
+      some ⟨⟨0, _⟩, pos⟩ := by decide +kernel
   obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp h
   exact eq ▸ k.property
+
+private theorem selected (b : Core.Ty 0) :
+    Keys.Selects (publicNames result.development.exports) path record b ↔ b = flat := by
+  have h := Keys.Selects.instantiated_iff (c := cell) (sizes := Fin.elim0)
+    (τ := Core.Ty.param) (item := flat) (b := b) declared rfl
+  simpa [record, cell, Core.Ty.subst_id] using h
 
 private def conflict := lem_files% ["cell.lem" => "
   type cell = <| pos : bool * bool * bool |>
