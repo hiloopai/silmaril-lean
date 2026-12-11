@@ -62,7 +62,8 @@ private theorem preimage {a : Indexed.Form H} {v : Indexed.Context heads a} (y :
         have out : A.encode (.node i c ts) (.member i q) = (K.nodeEquiv J i (f i q)).symm ⟨A.tag i c, ys⟩ :=
           congrArg (K.nodeEquiv J i (f i q)).symm (congrArg (Sigma.mk (A.tag i c)) eq)
         refine ⟨.node i c ts, out, ?_⟩
-        intro t h; cases t
+        intro t h
+        obtain ⟨⟨d, zs⟩, rfl⟩ := (Tree.nodeEquiv (L := L) (E := E) i q).symm.surjective t
         obtain ⟨rfl, e⟩ := Sigma.mk.inj ((A.node i q).injective (h.trans out.symm))
         exact congrArg (Tree.node i _) (funext fun j => hs j _ ((congrFun (eq_of_heq e) j).trans (es j))) }
   intro s x u m; exact alg.fold y m

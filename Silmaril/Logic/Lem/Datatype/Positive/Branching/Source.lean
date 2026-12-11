@@ -11,7 +11,8 @@ open Core Source
 open Elaboration (Key Check reject)
 variable {H : Header}
 
-abbrev Slot (H : Header) (C : Description := regular) := Σ s : Field H, C.code H s
+abbrev Slot (H : Header) {P} (C : Description P := by exact regular) (u : P.Owner := by exact ()) :=
+  Σ s : Field H, C.code H u s
 
 def Code.regular : (s : Field H) → Code s
   | .atom a => .atom a
@@ -23,8 +24,12 @@ theorem Code.regular_type (ν : Sizes H.lengths) (s : Field H) :
     (Code.regular s).type ν = s.type ν := by
   induction s <;> simp only [Code.regular, Code.type, Field.type, *]
 
+abbrev TypedSlot {P} (C : Description P) (H : Header) (u : P.Owner)
+    (t : Template (P.localHeader H u).params (P.localHeader H u).lengths) :=
+  {f : Slot H C u // ∀ ν, C.ty ν f.2 = t.erase ν}
+
 abbrev Classified (H : Header) (t : Template H.params H.lengths) (C : Description := regular) :=
-  {f : Slot H C // ∀ ν, C.ty ν f.2 = t.erase ν}
+  TypedSlot C H () t
 
 /-- Reuse regular classification for recursive applications. An arrow
 domain must be wholly external, including all arguments of old heads. -/
@@ -47,73 +52,89 @@ def classify (H : Header) (t : Template H.params H.lengths) : Option (Classified
     let ⟨x, hx⟩ ← Field.classify H t
     return ⟨⟨x, Code.regular x⟩, fun ν => (Code.regular_type ν x).trans (hx ν)⟩
 
-class Reader (C : Description) where
-  read (H : Header) (t : Template H.params H.lengths) : Option (Classified H t C)
+class Reader {P} (C : Description P) where
+  read (H : Header) (u : P.Owner) (t : Template (P.localHeader H u).params (P.localHeader H u).lengths) :
+    Option (TypedSlot C H u t)
 
-instance : Reader regular := ⟨classify⟩
+instance : Reader regular := ⟨fun H _ => classify H⟩
 
-variable {C : Description}
+variable {P : Profiles} {C : Description P} {u : P.Owner}
 
-structure Branches (H : Header) (C : Description := regular) where
+structure Branches (H : Header) {P : Profiles} (C : Description P := by exact regular)
+    (u : P.Owner := by exact ()) where
   body : Body H
-  slot : (c : Fin body.count) → (j : Fin (body.layout c).arity) → C.code H ((body.layout c).field j)
+  slot : (c : Fin body.count) → (j : Fin (body.layout c).arity) → C.code H u ((body.layout c).field j)
 
 def variant (xs : List (Surface.Name × List Surface.Ty))
-    (fs : (c : Fin (names xs).length) → Fin (atName xs c).length → Slot H C) : Branches H C :=
+    (fs : (c : Fin (names xs).length) → Fin (atName xs c).length → Slot H C u) : Branches H C u :=
   ⟨.variant (names xs) (fun c => ⟨_, fun j => (fs c j).1⟩), fun c j => (fs c j).2⟩
 
-def FieldOf (E : Env) {p : Profile} (h : Aligned H p) (x : Surface.Ty) (f : Slot H C) : Prop :=
+def FieldOf (E : Env) {p : Profile} (h : Aligned (P.localHeader H u) p) (x : Surface.Ty) (f : Slot H C u) : Prop :=
   ∃ t, Forms E p x.val (.ty t) ∧ ∀ ν, C.ty ν f.2 = (h.cast t).erase ν
 
-inductive BodyOf (E : Env) (p : Profile) : Surface.TypeBody → Branches H C → Prop where
-  | variant (h : Aligned H p) {xs fs} :
+inductive BodyOf (E : Env) (p : Profile) : Surface.TypeBody → Branches H C u → Prop where
+  | variant (h : Aligned (P.localHeader H u) p) {xs fs} :
       (∀ c j, FieldOf E h ((atName xs c).get j) (fs c j)) → BodyOf E p (.variant xs) (variant xs fs)
 
-def lowerField [Reader C] (E : Env) {p : Profile} (h : Aligned H p) (x : Surface.Ty) :
-    Check {f : Slot H C // FieldOf E h x f} := do
+def lowerField [Reader C] (E : Env) {p : Profile} (h : Aligned (P.localHeader H u) p) (x : Surface.Ty) :
+    Check {f : Slot H C u // FieldOf E h x f} := do
   let ⟨t, ht⟩ ← lowerType E p x
-  let some ⟨f, hf⟩ := Reader.read (C := C) H (h.cast t)
+  let some ⟨f, hf⟩ := Reader.read (C := C) H u (h.cast t)
     | reject x.span "expected a supported positive field with external function domains"
   return ⟨f, t, ht, hf⟩
 
-def body [Reader C] (E : Env) (H : Header) (d : Surface.TypeDef) :
-    Check {b : Branches H C // BodyOf E (profile d.params) d.body b} := do
+def body [Reader C] (E : Env) (H : Header) (u : P.Owner) (d : Surface.TypeDef) :
+    Check {b : Branches H C u // BodyOf E (profile d.params) d.body b} := do
   let p := profile d.params
-  let .isTrue ok := (inferInstance : Decidable (p.types.length = H.params ∧ p.lengths.length = H.lengths))
+  let .isTrue ok := (inferInstance : Decidable (p.types.length = (P.localHeader H u).params ∧ p.lengths.length = (P.localHeader H u).lengths))
     | reject d.name.span "different member profiles"
-  let h : Aligned H p := ⟨ok.1, ok.2⟩
+  let h : Aligned (P.localHeader H u) p := ⟨ok.1, ok.2⟩
   match e : d.body with
   | .variant xs =>
     let fs ← collect fun c => collect fun j => lowerField (C := C) E h ((atName xs c).get j)
     return ⟨variant xs (fun c j => (fs c j).val), e.symm ▸ BodyOf.variant h (fun c j => (fs c j).property)⟩
   | _ => reject d.name.span "expected a variant"
 
-structure Schema (C : Description := regular) where
+structure Schema {P : Profiles} (C : Description P := by exact regular) where
   header : Header
   group : Group header
   labels : Labels group C
 
 def Schema.slots (s : Schema C) : List (List (List Scheme)) :=
-  List.ofFn fun i => List.ofFn fun c => List.ofFn fun j => ⟨_, s.labels.args Adapter.anchor i c j⟩
+  List.ofFn fun i => List.ofFn fun c => List.ofFn fun j => ⟨_, s.labels.argsAt i Adapter.anchor c j⟩
 
-structure Batch (path : Key) (E : Env) (ds : List Surface.TypeDef) (C : Description := regular) where
+structure Batch (path : Key) (E : Env) (ds : List Surface.TypeDef) {P : Profiles} (C : Description P := by exact regular) where
   scope : Env
   declared : DeclaresAll path E ds scope
-  branches : (header path ds scope).Index → Branches (header path ds scope) C
+  branches : (i : (header path ds scope).Index) → Branches (header path ds scope) C (P.owner _ i)
   bodies : ∀ i, BodyOf scope (profile (original i).params) (original i).body (branches i)
   checked : (Group.mk (fun i => (branches i).body)).Checked
+  fresh : ∀ i, P.head (header path ds scope) i ∉ scope.heads
+
+theorem BodyOf.aligned {E p t} {bbs : Branches H C u} (h : BodyOf E p t bbs) :
+    Aligned (P.localHeader H u) p := by
+  cases h; assumption
+
+/-- A supplied profile cannot change the nominal head or either arity. -/
+theorem Batch.head_eq {path E ds} (b : Batch path E ds C) (i : (header path ds b.scope).Index) :
+    P.head (header path ds b.scope) i = (profile (original i).params).head path (original i).name.val := by
+  obtain ⟨l, r⟩ := (b.bodies i).aligned
+  unfold Profile.head; rw [l, r]
+  simp [Profiles.head, Profiles.site, Header.head, header, original, List.get_eq_getElem, Fin.cast]; exact List.getElem_map _
 
 def Batch.schema {path E ds} (b : Batch path E ds C) : Schema C :=
   ⟨_, ⟨fun i => (b.branches i).body⟩, ⟨fun i => (b.branches i).slot⟩⟩
 
-def elaborateWith (C : Description) [Reader C] (path : Key) (E : Env) (ds : List Surface.TypeDef) : Check (Batch path E ds C) := do
+def elaborateWith (C : Description P) [Reader C] (path : Key) (E : Env) (ds : List Surface.TypeDef) : Check (Batch path E ds C) := do
   let some first := (inductives ds).head? | reject default "expected an inductive member"
   let ⟨scope, decls⟩ ← declareAll path E ds
   let H := header path ds scope
-  let bs ← collect fun (i : H.Index) => body (C := C) scope H (original i)
+  let bs ← collect fun (i : H.Index) => body (C := C) scope H (P.owner H i) (original i)
   let G : Group H := ⟨fun i => (bs i).val.body⟩
   let some ok := G.check? | reject first.name.span "reused head or uninhabited member"
-  return ⟨scope, decls, fun i => (bs i).val, fun i => (bs i).property, ok⟩
+  if fresh : ∀ i, P.head H i ∉ scope.heads then
+    return ⟨scope, decls, fun i => (bs i).val, fun i => (bs i).property, ok, fresh⟩
+  else reject first.name.span "reused member head"
 
 def elaborate := elaborateWith regular
 

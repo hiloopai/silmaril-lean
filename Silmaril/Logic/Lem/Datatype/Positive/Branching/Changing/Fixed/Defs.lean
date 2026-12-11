@@ -55,7 +55,7 @@ def lift (K : Labels G) : Labels G indexed := ⟨fun i c j => ((K.slot i c j), i
 theorem type_identity (ν : Sizes H.lengths) {s : Field H} (a : Code s) :
     type ν a (identity s) = a.type ν := by
   induction a <;> simp_all only [identity, type, symbolic, Code.type, Numeric.Ty.erase]
-  rfl
+  all_goals rfl
 
 def branches (x : Branches H) : Branches H indexed :=
   ⟨x.body, fun c j => (x.slot c j, identity _)⟩
@@ -68,7 +68,7 @@ theorem body {ns p w} {x : Branches H} (h : BodyOf ns p w x) : BodyOf ns p w (br
 /-- The same lexical formation proofs and source declaration work
 at all assignments without rerunning either classifier. -/
 def batch {path env ds} (b : Batch path env ds) : Batch path env ds indexed :=
-  ⟨b.scope, b.declared, fun i => branches (b.branches i), fun i => body (b.bodies i), b.checked⟩
+  ⟨b.scope, b.declared, fun i => branches (b.branches i), fun i => body (b.bodies i), b.checked, b.fresh⟩
 
 variable (I J : TypeModel) (old : Agrees H.old I J) (v : At H)
 

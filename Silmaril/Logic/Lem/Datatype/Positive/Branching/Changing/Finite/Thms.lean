@@ -40,7 +40,7 @@ noncomputable def fields (c : G.Tag i) :
 theorem map_make (c : G.Tag i) (xs : @Curried.Args _ I _ q.2 (L.args q.1 i c)) :
     B.carrier h r i q (h.make q.1 q.2 i c xs) = r.make i (f i q) (B.tag i c) (B.fields h r i q c xs) := by
   let e := Equiv.cast (r.carrier i (f i q).1 (f i q).2).symm
-  refine (congrArg (fun t => e (B.encode t (.member i q))) (tree_make h q i c xs)).trans ?_
+  refine (congrArg (fun t => e (B.encode t (.member i q))) (tree_makeAt h i q c xs)).trans ?_
   exact congrArg (fun z => e ((K.nodeEquiv J i (f i q)).symm ⟨B.tag i c, z⟩))
     (funext fun _ => (Equiv.symm_apply_apply _ _).symm)
 

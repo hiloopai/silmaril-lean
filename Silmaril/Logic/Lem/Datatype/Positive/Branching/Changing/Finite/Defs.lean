@@ -49,7 +49,7 @@ def node (i : H.Index) (q : At H) :=
 def encode : {s : Field H} → {x : Code s} → {u : Context s} → Tree L E x u →
     {a : Indexed.Form H} → {v : Indexed.Context heads a} → Match f x u a v → K.Value J a v
   | _, _, _, .atom _ v, _, _, .atom e => (K.atomEquiv J _ _).symm (e v)
-  | _, _, _, .node (q := q) i c xs, _, _, .member .. => A.node i q ⟨c, fun j => encode (xs j) (A.arg i q c j)⟩
+  | .member i, .member _, q, .node _ c xs, _, _, .member .. => A.node i q ⟨c, fun j => encode (xs j) (A.arg i q c j)⟩
   | _, _, _, .pair x y, _, _, .prod l r => (K.pairEquiv J _ _).symm (encode x l, encode y r)
   | _, _, _, .many n xs, _, _, .list p => (K.manyEquiv J _).symm ⟨n, fun j => encode (xs j) p⟩
   | _, _, _, .power _ xs, _, _, .power e p => (K.powerEquiv J _ _).symm (fun j => encode (xs (e j)) p)

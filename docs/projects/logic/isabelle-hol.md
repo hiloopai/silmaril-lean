@@ -815,8 +815,8 @@ Use `Datatype.Positive.Branching` when the domain has no finite enumeration.
    Alternatively supply a table with a proof of `Labels.Realizes`.
    [`plan.withPatterns target`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Link.lean)
    rechecks the entire schema in scope and installs the original curried
-   schemes. This opt-in file adapter takes one group without numeric parameters.
-   It leaves Standard's [finite path](lem-datatypes.md) unchanged.
+   schemes or numeric families. For successive groups, see
+   [linking branching declarations](#linking-branching-declarations).
 3. [`plan.reader target`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Whole.lean)
    checks saved bodies and strict matches. `declaredIn` recovers the
    constructor meanings after subsequent jobs. For a matched goal,
@@ -878,13 +878,10 @@ assertion on `true` holds and the assertion on `false` fails.
 Use [`Branching.Changing.elaborate path env ds`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Source.lean),
 then `Changing.prepare batch base` or supply a table with a proof of
 `Labels.Realizes`. The same `plan.withPatterns` and `plan.reader` above
-apply. Members of the simultaneous group must have the same numbers
-of type and size parameters. An indexed child supplies its own
-substitutions. The expanded domain and the child's type arguments
-must be wholly external. Lists, products and further positive arrows
-can enclose the child. The mathematical model and declaration reader
-support changing widths. The opt-in file policy still takes one
-**unsized** group. Standard allocation is unchanged.
+apply. This entry point uses a common parameter count and width count.
+An indexed child supplies its own substitutions. Lists, products and
+further positive arrows can enclose it. The expanded domain and the
+child's type arguments must be wholly external to the current group.
 
 * [Small carriers](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Small.lean)
   are the image of well-founded trees under observation at every finite
@@ -927,6 +924,43 @@ lake env lean --run tests/lem/isabelle_branching/Changing.lean /tmp/spire.lem
 # Set LEMLIB to the pinned checkout's library and put its bin directory on PATH.
 (cd /tmp && lem -isa -print_env spire.lem && lem -hol -print_env spire.lem)
 ```
+
+### Linking branching declarations
+
+The [two-file test](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/HistoryTests.lean)
+imports `Demo.fan` into a mutual group. `Grow` takes a function on
+`Demo.fan 'a`. Its result is `u 'a`, while `Later` recurs at
+`t 'a (list 'b) (''n + 1)`. The two members have different numbers
+of both type and size parameters.
+
+1. Combine `Changing.arities path ds` for the original groups in
+   `U := Profiles.named …`. Run `elaborateWith (Changing.described U)`
+   on each. [`Batch.head_eq`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Source.lean)
+   checks the resulting head against the source name and both arities.
+   Each field retains its symbolic type in its parent's context.
+2. Start with `Changing.prepare first base`. Use `first.env` for local
+   names or `first.remember` for qualified names. The
+   [history laws](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/History.lean)
+   give `next_safe second (prepare_within first base)` for `extend`.
+   Repeat with `extend_within`. Every earlier member and external head
+   keeps its entire pointed interpretation. For an independently built
+   table, `rebase` requires this same agreement.
+3. Link the original files with `plan.withPatterns` in that **one**
+   table. Each declaration needs a unique schema, the same symbolic
+   layout in the current scope, and fresh, unambiguous constructor keys.
+   Allocation alone makes no names visible. `Prepared.declaredIn`
+   retains the final lookups. [`Labels.Exports.family_eval`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Publication.lean)
+   gives the curried constructor at every numeric and type assignment.
+
+The test reconstructs all bodies, including a guarded application at
+width 3. For the two assertions about an imported value packed and
+unpacked locally, `whole` proves that `yes` holds and `no` fails. Apply
+`GoalTree.targets` with `Prepared.realized` for the designated target
+rooms. Pinned Lem typechecks both files as imports under `-isa` and
+`-hol`. This checks the source signatures only. The rule is opt-in,
+separate from [Standard allocation](lem-datatypes.md). It requires
+inhabitation recipes, and the source reader can decline a use even
+when the mathematical family exists.
 
 ## Simultaneous indexed datatypes
 

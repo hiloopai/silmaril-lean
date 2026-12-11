@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Positive.Branching.Link
 public import Silmaril.Logic.Lem.Datatype.Patterns.Read
+public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Calls
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Read
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Meaning
 import Silmaril.Proofs.Logic.Lem.Datatype.Positive.Branching.Link
@@ -11,7 +12,7 @@ import Silmaril.Proofs.Logic.Lem.Datatype.Positive.Branching.Link
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Prepared
 open Elaboration Reconstruction.Whole
-variable {C : Description} [Labels.Carriers C] [Labels.View C] {P : Prepared C} {t : Surface.Target}
+variable {U : Profiles} {C : Description U} [Labels.Carriers C] [Labels.View C] {P : Prepared C} {t : Surface.Target}
 
 /-- Recover all tagged constructors at their actual qualified names
 after any later definitions or installations. -/
@@ -33,13 +34,25 @@ def reading : PatternReader (P.policy t) P.types where
   part := Component.right (a := P.rules t) (b := Pattern.Linker.rulesWith P.profile t P.types) rfl
   evidence := P.supply t (Component.left (a := P.rules t) (b := Pattern.Linker.rulesWith P.profile t P.types) rfl)
 
-def source : Reconstruction.Whole.Profile := ⟨(P.reading t).Form, P.contract⟩
+open Reconstruction.Expression
+open Numeric.Source.Meaning (Instances)
 
-def alignment : Alignment (P.source t) := ⟨(P.reading t).code, (P.reading t).ready, P.law⟩
+abbrev forms (w : World) (ns : Namespace) (ps : List String) : Forms ps :=
+  Forms.sum (Instances (Instances.present w.frame) ns ps) ((P.reading t).Form w ns ps)
+
+def ready (w : World) (ns : Namespace) (ps : List String) : Condition (P.forms t w ns ps) w.frag :=
+  Condition.sum (Instances.ready w ns) ((P.reading t).ready w ns ps)
+
+def code (w : World) (ns : Namespace) (ps : List String) : Handler (P.forms t w ns ps) (Site.Code w.frag) :=
+  Handler.sum Instances.code ((P.reading t).code w ns ps)
+
+def source : Reconstruction.Whole.Profile := ⟨P.forms t, P.contract⟩
+
+def alignment : Alignment (P.source t) := ⟨P.code t, P.ready t, P.law⟩
 
 def reader [Reader C] [DecidableEq (Schema C)] (fuel := 128) : ReaderAt (P.alignment t) (some (P.policy t)) P.types where
   expression w hr hd ns ps := Reconstruction.Expression.Read.read w ns _ _
-    ((P.reading t).propose w ns ps (P.withPatterns t).hooks hr hd fuel).step fuel
+    ((Instances.proposer w ns).sum ((P.reading t).propose w ns ps (P.withPatterns t).hooks hr hd fuel)).step fuel
   install {_ _ d _} hr _ job := match d, job with
     | ⟨_, .types _⟩, i => some ⟨by
         have h := Proofs.typeJob hr i
@@ -49,13 +62,29 @@ def reader [Reader C] [DecidableEq (Schema C)] (fuel := 128) : ReaderAt (P.align
 variable {P t} {fs} (b : DevelopmentWith (P.policy t) P.types fs) (u : GoalTree (P.alignment t) b.world)
 
 noncomputable def direct : u.Meaning u.claim.origin.types :=
-  (P.reading t).meaning u.claim.origin u.saved.ns u.saved.params
+  let w := u.claim.origin
+  letI := w.types
+  fun δ => Handler.sum (Instances.value (Instances.interpretation (w := w.frame) w.runtime) δ)
+    ((P.reading t).meaning w u.saved.ns u.saved.params δ)
 
 /-- Supplies the interpretation premise of `GoalTree.targets` at the
 actual origin of each goal, independently of whether it holds. -/
 theorem realized : u.Realized (Development.runtime u.claim.origin) (direct b u) := by
   have hr : u.claim.origin.rules.isSome := by rw [← u.claim.extension.rules_eq, b.files.extension.rules_eq]; rfl
-  exact ⟨u.claim.origin.dataLaw hr, u.claim.origin.listsLaw hr, (P.reading t).realizes _ _ _⟩
+  let w := u.claim.origin
+  let _ := w.types
+  exact ⟨w.dataLaw hr, w.listsLaw hr, fun δ => Realizes.sum
+    (Instances.realizes (w := w.frame) w.runtime δ (Instances.ready w u.saved.ns)) ((P.reading t).realizes _ _ _ δ)⟩
+
+/-- Recover an original goal in a given matched history, even when
+the concrete assertion fails. -/
+theorem goal_of_claim (x : BatchTree (P.source t) t fs (Reconstruction.eraseBuild b))
+    (ok : x.Matches (P.alignment t)) {q : Claim b.world} (mem : q ∈ b.claims) :
+    ∃ v ∈ goals b x ok, v.claim = q.obligation ∧
+      (v.Holds (Development.runtime v.claim.origin) (direct b v) ↔ q.run = true) := by
+  obtain ⟨v, hv, eq⟩ := List.mem_map.mp ((goals_eq b x ok).symm ▸ b.obligation_mem mem)
+  refine ⟨v, hv, eq, ?_⟩
+  rw [← v.origin_iff _ _ (realized b v), ← Development.obligation_origin, eq, Development.concrete_iff]
 
 /-- Use this with `Development.hol_entails`, `hol4_entails` or
 `isabelle_entails`. Each premise uses its own original scope. -/

@@ -1,5 +1,6 @@
 module
 
+import Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.HistoryTests
 import Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Thms
 import Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Fixed.Thms
 import Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Finite.Thms
@@ -138,18 +139,17 @@ example (hol : Bool) :
 /-- In a second checked schema, a domain can itself be an instance of the first group. -/
 private def later := decls (lem_files% ["next.lem" =>
   "type t 'a = Leaf | Fork of (Spire.tree 'a -> t (list 'a))"])
-private def env := { Example.batch.scope with
-  heads := List.ofFn Example.batch.schema.header.head ++ Example.batch.scope.heads }
-private def second := (success (elaborate ["Next"] env later) (by lem_rfl)).val
+private def second := (success (elaborate ["Next"] Example.batch.remember later) (by lem_rfl)).val
 
+set_option maxHeartbeats 600000 in
 private theorem together :
     let D := (prepare second Example.plan.types).types
     Example.batch.schema.labels.Realizes D ∧ second.schema.labels.Realizes D :=
-  joint _ .unit Example.batch.checked _ second.checked (by decide +kernel) (by decide +kernel)
+  joint Example.batch.schema.labels .unit Example.batch.checked second.schema.labels second.checked (by decide +kernel) (by decide +kernel)
 
 open Elaboration Reconstruction.Whole
 
-example {P : Prepared indexed} {t : Surface.Target} {fs}
+example {U : Profiles} {P : Prepared (described U)} {t : Surface.Target} {fs}
     (b : DevelopmentWith (P.policy t) P.types fs)
     (ps : Set (GoalTree (P.alignment t) b.world)) (u : GoalTree (P.alignment t) b.world) :
     let S := Development.adapted b

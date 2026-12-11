@@ -7,23 +7,26 @@ public import Silmaril.Logic.Lem.Development.Source.Thms
 public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Proofs
 open Core Elaboration
-variable {C : Description} [Labels.Carriers C] [Labels.View C] {P : Prepared C} {t : Surface.Target} {s : Scope} {d : Surface.Decl} {p : Publication}
+variable {U : Profiles} {C : Description U} [Labels.Carriers C] [Labels.View C] {P : Prepared C} {t : Surface.Target} {s : Scope} {d : Surface.Decl} {p : Publication}
 
 private theorem through {w v u : Frame} (hd : u.types = v.types)
     (f : @Pattern.Includes v.types _ _ (u.runtimeAt hd) v.runtime)
     (vals : letI := v.types; ∀ k c, v.lookup k = some c → u.lookup k = some (c.map f.hom))
+    (fams : letI := v.types; ∀ k c, v.familyAt k = some c → u.familyAt k = some (c.map f.hom))
     (ok : P.Declaration w s d p v) : P.Declaration w s d p u := by
   cases v; cases u; cases hd
   let _ := ‹TypeModel›
   obtain ⟨e, eq, ds, src, a, pub, h, exposed⟩ := ok
   refine ⟨e, eq, ds, src, a, pub, h, fun i c x hx => ?_⟩
   obtain ⟨g, found⟩ := exposed i c x hx
-  exact ⟨includeThrough f g, vals _ _ found⟩
+  refine ⟨includeThrough f g, ?_⟩
+  split at found <;> split <;> first | contradiction | exact vals _ _ found | exact fams _ _ found
 
 theorem after {w v u : World} (ok : P.Declaration w.frame s d p v.frame) (e : Extension v u) :
     P.Declaration w.frame s d p u.frame :=
   letI := v.types
-  through (v := v.frame) (u := u.frame) e.types_eq ⟨e.hom, e.runtime_reduct⟩ (fun _ _ hk => e.lookup hk) ok
+  through (v := v.frame) (u := u.frame) e.types_eq ⟨e.hom, e.runtime_reduct⟩ (fun _ _ hk => e.lookup hk)
+    (fun _ _ hk => e.family hk) ok
 
 theorem typeJob {w l ds} (hr : w.rules = some (P.policy t)) (i : CheckedInstallation w s ⟨l, .types ds⟩ p) :
     P.Declaration w.frame s ⟨l, .types ds⟩ p i.world.frame := by

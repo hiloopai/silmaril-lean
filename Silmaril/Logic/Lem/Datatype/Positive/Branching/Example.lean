@@ -99,12 +99,8 @@ theorem whole (hol : Bool) :
   let dev := (linked hol).development
   obtain ⟨x, ok⟩ := (plan.reader (target hol)).covers dev rfl rfl (covered hol)
   refine ⟨x, ok, fun b => ?_⟩
-  have mem := dev.obligation_mem (List.mem_of_find?_eq_some (claim hol b).found)
-  rw [← goals_eq dev x ok] at mem
-  obtain ⟨u, hu, eq⟩ := List.mem_map.mp mem
-  refine ⟨u, hu, eq, ?_⟩
-  rw [← u.origin_iff _ _ (Prepared.realized dev u), ← Development.obligation_origin, eq,
-    Development.concrete_iff, observed]
+  simpa only [observed] using
+    Prepared.goal_of_claim dev x ok (List.mem_of_find?_eq_some (claim hol b).found)
 
 open Development HOL4.FromLem
 

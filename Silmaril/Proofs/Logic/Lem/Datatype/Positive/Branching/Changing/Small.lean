@@ -5,9 +5,9 @@ public import Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Defs
 public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Proofs
 open Core
-variable {H : Header} {G : Group H} {L : Labels G indexed} {E : Contexts G}
+variable {H : Header} {G : Group H} {P : Profiles} {L : Labels G (described P)} {E : Contexts G P}
 
-theorem ext {s : Field H} {a : Code s} {u : Context s} (x y : Tree L E a u)
+theorem ext {s : Field H} {a : Code s} {u : ContextAt P s} (x y : Tree L E a u)
     (eq : ∀ k, x.cut k = y.cut k) : x = y := by
   induction x with
   | atom => cases y; exact congrArg (Tree.atom _) (eq 1)
@@ -35,10 +35,10 @@ theorem ext {s : Field H} {a : Code s} {u : Context s} (x y : Tree L E a u)
     | power _ ys =>
       exact congrArg (Tree.power d) (funext fun j => ih j (ys j) fun k => congrFun (eq (k+1)) j)
 
-theorem context_eq {I J : TypeModel} (same : Agrees H.old I J) (q : At H) (s : Field H) (e : Route s) :
+theorem context_eq {I J : TypeModel} (same : Agrees H.old I J) {o : P.Owner} (q : At (P.localHeader H o)) (s : Field H) (e : RouteAt P o s) :
     context I q s e = context J q s e := by
   induction s with
-  | atom d => exact d.val.denote_eq same q.1 q.2 d.property
+  | atom d => exact (external d e).val.denote_eq same q.1 q.2 (external d e).property
   | member i =>
     cases e with
     | child _ ws ts =>

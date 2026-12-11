@@ -6,18 +6,24 @@ public import Silmaril.Logic.Lem.Datatype.Positive.Branching.Link
 public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Proofs
 open Core
-variable {H : Header}
+variable {H : Header} {P : Profiles} {o : P.Owner}
 
-private theorem child {i : H.Index} {x y : Edge i} (e : x.template = y.template) : x = y := by
+private theorem atom_inj {d : H.Atom} {x y : External H P o}
+    (e : (external d x).val = (external d y).val) : x = y := by
+  cases P with
+  | common => rfl
+  | named _ => exact Subtype.ext e
+
+private theorem child {i : H.Index} {x y : EdgeAt P o i} (e : x.template = y.template) : x = y := by
   cases x; cases y
   obtain ⟨_, w, a⟩ := Numeric.Ty.named.inj e
   exact congrArg₂ (Indexed.Label.child i) (eq_of_heq w)
     (funext fun j => Subtype.ext (congrFun (eq_of_heq a) j))
 
-private theorem inj {s : Field H} (a b : Code s) (p q : Route s) (e : symbolic a p = symbolic b q) :
+private theorem inj {s : Field H} (a b : Code s) (p q : RouteAt P o s) (e : symbolic a p = symbolic b q) :
     a = b ∧ p = q := by
   induction a with
-  | atom => cases b; exact ⟨rfl, rfl⟩
+  | atom => cases b; exact ⟨rfl, atom_inj e⟩
   | member => cases b; exact ⟨rfl, child e⟩
   | prod x y l r =>
     cases b with
@@ -35,9 +41,9 @@ private theorem inj {s : Field H} (a b : Code s) (p q : Route s) (e : symbolic a
     | prod => cases e
     | power =>
       obtain ⟨a, v⟩ := ih _ _ _ (Numeric.Ty.arr.inj e).2
-      exact ⟨congrArg (Code.power d) a, Prod.ext rfl v⟩
+      exact ⟨congrArg (Code.power d) a, Prod.ext (atom_inj (Numeric.Ty.arr.inj e).1) v⟩
 
-theorem schema_eq {s t : Schema indexed} (h : s.layout = t.layout)
+theorem schema_eq {s t : Schema (described P)} (h : s.layout = t.layout)
     (e : templates s.labels = templates t.labels) : s = t := by
   obtain ⟨H, G, ⟨x⟩⟩ := s
   obtain ⟨T, F, ⟨y⟩⟩ := t
