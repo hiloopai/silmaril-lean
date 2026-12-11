@@ -57,6 +57,29 @@ example (rows : List Certified) :
   obtain ⟨m,h⟩ := models (S := signature scalar) carriers
   exact ⟨m,fun c _ => ⟨h c.read,(c.read.iff (h c.read)).mpr c.observed⟩,refuted (h wrong)⟩
 
+-- Isabelle prints the same name for narrowing and for reading a signed
+-- integer. Keep these distinct even when both inputs and results are zero.
+private def signedRows : List Fields :=
+  [["isabelle","claim","Lem_numAuxiliary","int32_from_int_64_0","bool",
+    "app","app","const","HOL","eq","arr","word32","arr","word32","bool",
+    "app","const","Word","ring_1_class.signed","arr","word64","word32",
+    "app","const","Int","ring_1_class.of_int","arr","int","word64","const","Groups","zero_class.zero","int",
+    "app","const","Int","ring_1_class.of_int","arr","int","word32","const","Groups","zero_class.zero","int"],
+   ["isabelle","claim","Lem_numAuxiliary","integer_from_int64_0","bool",
+    "app","app","const","HOL","eq","arr","int","arr","int","bool",
+    "app","const","Word","ring_1_class.signed","arr","word64","int",
+    "app","const","Int","ring_1_class.of_int","arr","int","word64","const","Groups","zero_class.zero","int",
+    "const","Groups","zero_class.zero","int"]]
+
+private def signedUses := (Slots.used signedRows).instances.filter
+  (fun r => (Arithmetic.table true).name r == ["Word","ring_1_class.signed"])
+
+example : signedUses.map (·.type) = [FixedTypes.int64.arr FixedTypes.int32, FixedTypes.int64.arr Z] := by lem_rfl
+
+example {r s} (hr : r ∈ signedUses) (hs : s ∈ signedUses) (hne : r.type ≠ s.type) :
+    (Slots.used signedRows).slot r ≠ (Slots.used signedRows).slot s :=
+  fun h => hne ((Slots.slot_iff (List.mem_filter.mp hr).1 (List.mem_filter.mp hs).1).mp h).2
+
 run_elab do
   for n in [``resolve?, ``Code.value, ``Resolved.iff, ``Resolved.source_iff, ``models,
       ``widen_iff, ``narrow_iff, ``shared_sources, ``joint, ``Slots.slot_iff, ``Slots.iff,
