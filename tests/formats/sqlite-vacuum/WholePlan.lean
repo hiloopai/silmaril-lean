@@ -37,7 +37,29 @@ private def modes (dir : System.FilePath) : IO Unit := do
       let plan ← IO.ofExcept ((prepareMode schema src mode).mapError reprStr)
       IO.FS.withFile (dir / s!"{name}-{i}") .writeNew fun out => out.write plan.bytes.data
 
+example {file : Silmaril.Formats.Bytes} {mode : Mode} {limits : BTree.Wire.Tree.Limits}
+    (c : ModeCandidate schema file mode limits) : Vacuum.InPlace.Transition c.before.db c.after.db :=
+  c.preserved
+
+private def resize (dir : System.FilePath) : IO Unit := do
+  let cases : List (String × Mode × Nat) :=
+    [("0", .full, 4096), ("1", .incremental, 65536), ("2", .off, 1024),
+     ("wide", .incremental, 512), ("reserve", .full, 512)]
+  for (name, mode, size) in cases do
+    let src : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
+    let plan ← IO.ofExcept ((prepareMode schema src mode {} (some size)).mapError reprStr)
+    IO.FS.withFile (dir / s!"{name}-resized") .writeNew fun out => out.write plan.bytes.data
+  let wide : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile (dir / "wide")⟩
+  let limits : BTree.Wire.Tree.Limits := { maxPages := 24 }
+  let .ok _ := verify schema wide limits | throw (IO.userError "expected source within limits")
+  let .error (.stopped (.tree _ (.limit .pageLimit))) := prepareMode schema wide .off limits (some 512)
+    | throw (IO.userError "lost output limit")
+  let src : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile (dir / "0")⟩
+  let .error (.rebuild (.unsupported _)) := prepareMode schema src .off {} (some 513)
+    | throw (IO.userError "accepted invalid geometry")
+
 public def main (args : List String) : IO Unit := do
+  if let [dir, "resize"] := args then return ← resize dir
   if let [dir] := args then return ← modes dir
   let [src, dest, other, stale] := args | throw (IO.userError "expected four scratch paths")
   let bytes : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile src⟩

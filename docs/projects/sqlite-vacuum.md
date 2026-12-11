@@ -178,13 +178,18 @@ the candidate with pinned SQLite in-place VACUUM and exercises a stale
 index, a changed valid payload, an unknown declaration and a resource stop.
 
 [WholePlan.prepareMode](../../Silmaril/Formats/Sqlite/Vacuum/WholePlan/Maps.lean)
-also takes a resolved NONE, FULL or INCREMENTAL destination mode at
-unchanged page size and reserve. It fills reverse references from the
+also takes a resolved NONE, FULL or INCREMENTAL destination mode.
+An optional `pageSize?` requests a new rollback page size using the
+same validation as INTO. The reserve remains unchanged. With the
+default size, `ModeCandidate.preserved` still has the original
+`InPlace.Transition` type. The writer fills reverse references from the
 canonical reader's forward edges and ordered overflow chains. Both
 full scans and the transition are still required. The output mode is
 checked separately. The ordinary APIs and CLI keep their existing gates.
 The tests compare all nine mode pairs with stock SQLite on reserved
 pages, including an empty freelist and later writes, and cover a
 one-page empty result and roots on both sides of a second map page.
-They check the resulting database state. They do not model the
+Five additional comparisons resize indexed images in both directions,
+including 65536-byte pages and a 512-byte request raised to 1024
+to accommodate the reserve. These tests compare the final state and omit the
 connection's intermediate transactions when setting pragmas.

@@ -5,6 +5,8 @@ public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Thms
 public import Silmaril.Formats.Sqlite.Vacuum.Clustered.Prepare
 public import Silmaril.Formats.Sqlite.Vacuum.Clustered.Thms
 public import Silmaril.Formats.Sqlite.Vacuum.TwoRoot.Thms
+public import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Thms
+public import Silmaril.Formats.Sqlite.Vacuum.DenseRowid.Thms
 import Silmaril.Proofs.Formats.Sqlite.Vacuum.Observation
 
 @[expose] public section

@@ -21,20 +21,23 @@ inductive Failure where
   | rebuild (reason : Error)
   deriving Repr
 
-/-- The same-size path preserves even implicit rowids. Exact SQLite
+/-- The rollback rebuild preserves even implicit rowids. Exact SQLite
 renumbering and pager-private version fields are outside this relation. -/
-def Transition (before after : Supported) : Prop :=
+def TransitionAt (before after : Supported) (pageSize : Nat) : Prop :=
   after.observation = before.observation ∧
-  after.image.header.pageSize = before.image.header.pageSize ∧
+  after.image.header.pageSize = pageSize ∧
   after.image.header.reserved = before.image.header.reserved ∧
   after.image.header.schemaCookie = (before.image.header.schemaCookie + 1) % 2^32 ∧
   after.image.header.changeCounter = (before.image.header.changeCounter + 1) % 2^32 ∧
   after.image.header.versionValidFor = after.image.header.changeCounter ∧
   after.image.header.freelistCount = 0
 
-instance (before after : Supported) : Decidable (Transition before after) := by
-  unfold Transition
+instance (before after : Supported) (pageSize : Nat) : Decidable (TransitionAt before after pageSize) := by
+  unfold TransitionAt
   infer_instance
+
+abbrev Transition (before after : Supported) : Prop :=
+  TransitionAt before after before.image.header.pageSize
 
 structure Candidate (interp : Integrity.Interpretation) (source : Bytes) where
   bytes : Bytes
