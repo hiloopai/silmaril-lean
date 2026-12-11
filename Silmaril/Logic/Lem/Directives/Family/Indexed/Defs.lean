@@ -77,23 +77,72 @@ def ref : Ref (Classes.source w.frag) m :=
 
 end Member
 
-/-- Registrations without a named case function. The visible fields
-and any class requirements belong to the header's own lexical cut. -/
+variable {paths : List Surface.Path} {a : Numeric.Ty n b}
+
+abbrev Members (i : Site w) (ns : Namespace) (paths : List Surface.Path) (a : Numeric.Ty n b) :=
+  (j : Fin paths.length) → Member i ns (paths.get j) a
+
+def layoutAt (ex : Bool) (ms : Members i ns paths a) (ν : Numeric.Assignment b) (σ : Fin n → Ty m) :
+    Layout m paths.length :=
+  ⟨(a.erase ν).subst σ, ex, fun j => (ms j).args.length, fun j => (ms j).fields ν σ⟩
+
+namespace Case
+
+/-- Reserve parameter zero for the result. Keep each length slot in place. -/
+def lift (t : Numeric.Ty n b) : Numeric.Ty (n + 1) b :=
+  t.subst (fun j => .param j.succ) .var
+
+def arrows : {d : Nat} → (Fin d → Numeric.Ty n b) → Numeric.Ty n b → Numeric.Ty n b
+  | 0, _, r => r
+  | _ + 1, ts, r => .arr (ts 0) (arrows (fun j => ts j.succ) r)
+
+def branch (u : Member i ns p a) : Numeric.Ty (n + 1) b :=
+  arrows (fun j => lift ((u.args.get j).subst u.fit.types u.fit.sizes)) (.param 0)
+
+def expected (ex : Bool) (ms : Members i ns paths a) : Numeric.Ty (n + 1) b :=
+  let r := Numeric.Ty.param 0
+  .arr (lift a) (arrows (fun j => branch (ms j)) (if ex then r else .arr r r))
+
+/-- Only the scrutinee and the fresh result may determine the instance. -/
+def indices : Numeric.Ty n b → Numeric.Ty n b
+  | .arr x t => .arr x (result t)
+  | t => t
+
+/-- The ordinary syntactic guard counts original arrows and locates type
+variables. Size values here play no part in matching or checking ranges. -/
+def shape (ex : Bool) (ms : Members i ns paths a) (s : Numeric.FamilyProfile) : Bool :=
+  caseScheme (layoutAt ex ms (fun _ => 0) .param) ⟨s.arity, s.scheme.body.erase (fun _ => 0)⟩
+
+end Case
+
+structure Eliminator (ex : Bool) (ms : Members i ns paths a) (p : Surface.Path) where
+  key : Key
+  address : Linker.Address ns .function p key
+  available : ns.unavailableAt key = none
+  origin : Origin i ns p key
+  shape : Case.shape ex ms origin.profile
+  fit : Determined origin.profile.scheme [] (Case.indices origin.profile.scheme.body) (.arr (Case.lift a) (.param 0))
+  agrees : ∀ ν, ((origin.profile.scheme.body.subst fit.types fit.sizes).erase ν) = (Case.expected ex ms).erase ν
+
+/-- The visible fields, optional eliminator and class requirements
+all belong to the header's own lexical cut. -/
 structure Registration (t : Surface.Target) (i : Site w) (ns : Namespace) (d : Surface.DeclNode) where
   targets : Surface.Targets
   exhaustive : Bool
   subject : Surface.Path
   formals : List Surface.Param
   paths : List Surface.Path
-  source : d = .directive (.patternMatch targets exhaustive subject formals paths none)
+  casePath : Option Surface.Path
+  source : d = .directive (.patternMatch targets exhaustive subject formals paths casePath)
   selected : Elaboration.selected t targets
   key : Key
   address : Linker.Address ns .ty subject key
   distinct : (Numeric.Source.partition formals).types.Nodup ∧ (Numeric.Source.partition formals).sizes.Nodup
   carrier : (Numeric.Source.partition formals).Ty
   formed : Numeric.Source.TypeIn ns (Numeric.Source.partition formals) (Inactive.TypeRep.subject subject formals) carrier
-  members : (j : Fin paths.length) → Member i ns (paths.get j) carrier
+  members : Members i ns paths carrier
   unique : (List.ofFn fun j => (members j).key).Nodup
+  caseFn : (p : Surface.Path) → casePath = some p → Eliminator exhaustive members p
 
 namespace Registration
 variable {t d} (q : Registration t i ns d)
@@ -102,8 +151,7 @@ abbrev params := Numeric.Source.partition q.formals
 
 def layout (ν : Numeric.Assignment q.params.sizes.length) (σ : Fin q.params.types.length → Ty m) :
     Layout m q.paths.length :=
-  ⟨(q.carrier.erase ν).subst σ, q.exhaustive, fun j => (q.members j).args.length,
-    fun j => (q.members j).fields ν σ⟩
+  layoutAt q.exhaustive q.members ν σ
 
 def signatures : List (Key × Nat) :=
   List.ofFn fun j => ((q.members j).key, (q.members j).args.length)

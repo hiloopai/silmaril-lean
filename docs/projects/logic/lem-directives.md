@@ -876,7 +876,7 @@ python3 -B tests/lem/family_priority.py
 
 ### Indexed and class-qualified pattern families
 
-For a selected header **without a named case function**, use
+For a selected header **with or without a named case function**, use
 [`Family.Indexed.extend`][indexed-check] with the prepared policy's
 `p.adapter`, `p.classes` and `p.qualifiedPart`. Registration leaves
 the frame unchanged. It neither installs new names nor licenses
@@ -925,7 +925,7 @@ width, including zero. For the Isabelle selection a constant method at
 Boolean type collapses two distinct inputs. That dictionary refutes
 separation. A missing instance and an extra written argument are rejected.
 
-The [replay][priority-run] sends the same four source files to both
+For unnamed families the [replay][priority-run] sends four files to both
 printers. Both print the first two. In the box field, HOL4 puts the
 length in a comment, while Isabelle prints a type argument. Isabelle
 also prints a definition with both kinds of parameter and a member
@@ -935,13 +935,41 @@ because the header includes zero. The pin's HOL4 printer reports
 `Recursive function with nvars` on both numeric definitions. Printer
 success supplies no proof that a prover accepts the output.
 
-This route ends the history at the use. It does not infer inverses,
-handle later changes of winner, or support a named indexed eliminator,
-class methods as heads, classes on lengths, or ambiguous tuple
-groupings. An open dictionary
-can change the injection. To reuse a closed pattern view in `Use.step`,
-prove its agreement for every environment. The pointwise split laws
-remain available when that stronger condition fails.
+#### Named case functions
+
+Append the function name after the member list, for example
+`pattern_match exhaustive box ''n = [Box] foldBox`. Following the
+[pin][indexed-case-pin], the checker reserves a fresh result type.
+The scrutinee and result must determine the instance. For every width
+the full signature must take the scrutinee, one callback per member
+in order, and a final result value only for `inexhaustive`.
+
+Call [`Use.named? r`][indexed-named] with the result type. It transports
+the declared symbol and selects its dictionaries from the same locals
+and factory table as the members. Failure cannot select an older family.
+`Named.Realizes` requires separation and the hit and guarded miss
+equations for these operations. Under the data interpretation law,
+[`Named.case_iff`][indexed-thms] characterizes the call at one environment.
+With `RowsAt`, `compile_eq` identifies it with the decision tree.
+`Named.step` emits the call at the original scoped rows. `agree_after`
+transports the equation to a target with the specified reduct. Both
+need the laws in every environment of this specialization.
+
+The [named test][indexed-named-tests] links two competing vector
+registrations and reads an imported match where a binder shadows the
+case name. At width two and Boolean result the HOL4 selection satisfies
+the case law exactly when the result-class method is identity. Isabelle
+selects the plain exhaustive function. The pin also accepts direct
+unpacking of `Box x` in `foldBox`. Standard's numeric body checker
+declines that pattern. Neither registration nor printing certifies a
+function body or native output.
+
+Both routes end the history at the use. They do not infer inverses or
+handle later changes of winner, class methods as heads, classes on
+lengths or ambiguous tuple groupings. For either source step a closed
+pattern view must represent the selected injection in every environment.
+Open dictionaries can change that injection. The pointwise laws remain
+available when a closed view cannot be justified.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Directives.Family.Indexed.Tests
@@ -949,6 +977,9 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Family.Indexed.Tests
 python3 -B tests/lem/family_priority.py
 ```
 
+[indexed-named]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Named/Defs.lean
+[indexed-named-tests]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Named/Tests.lean
+[indexed-case-pin]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1304-L1349
 [indexed-check]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Check.lean
 [indexed-defs]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Defs.lean
 [indexed-use]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Use.lean
@@ -963,7 +994,7 @@ python3 -B tests/lem/family_priority.py
 | `lem_transform` | [Unrestricted transformations](#checking-refactored-lem-source) have typed expansion and comparison rules. The grammar allows target options but both checkers reject them, even on an excluded target. |
 | Function and type rename, `target_sorts` | Renames affect presentation. The [sort adapter](#special-function-formats-and-backend-sorts) checks parameter slots beyond `len`. An actual sort instance or renamed backend symbol still needs interpretation. |
 | Fields | [ASCII names and ordinary selector replacements](lem-field-directives.md) have source rules. The pin accepts selected field renames and special field formats. Those forms lack corresponding linker rules. In a one-field record the special format left the projection unchanged, whereas the rename changed the printed field. |
-| Indexed or qualified families | [Indexed registrations](#indexed-and-class-qualified-pattern-families) support selected headers without a named case function. Split laws concern the actual member instances and their dictionaries. |
+| Indexed or qualified families | [Indexed registrations](#indexed-and-class-qualified-pattern-families) support both unnamed and [named splits](#named-case-functions). Equations concern the selected operations and their dictionaries. |
 | Duplicate members | The pin accepted a repeated Boolean head. The typed checker rejects duplicate identities. Two copies of the same nullary constructor would violate separation. |
 
 [priority]: ../../../Silmaril/Logic/Lem/Directives/Family/Priority/Thms.lean

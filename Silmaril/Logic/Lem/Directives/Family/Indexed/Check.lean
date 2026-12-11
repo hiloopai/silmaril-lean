@@ -42,9 +42,30 @@ def member (i : Site w) (ns : Namespace) (p : Surface.Path) (a : Numeric.Ty n b)
     return ⟨k, hk, ok, o, m⟩
   else reject p.root.span "unavailable pattern constructor"
 
+def optionalCase {paths} {a : Numeric.Ty n b} (i : Site w) (ns : Namespace) (ex : Bool)
+    (ms : Members i ns paths a) :
+    (c : Option Surface.Path) → Check ((p : Surface.Path) → c = some p → Eliminator ex ms p)
+  | none => .ok (fun _ h => nomatch h)
+  | some p => do
+    let sp := p.root.span
+    let ⟨k, hk⟩ ← Linker.address ns .function p
+    if ok : ns.unavailableAt k = none then
+      let some o := origin? i ns p k | reject sp "missing or ambiguous case function scheme"
+      if shape : Case.shape ex ms o.profile then
+        let s := o.profile.scheme
+        let some fit := Numeric.Adapter.determine? s [] (Case.indices s.body) (.arr (Case.lift a) (.param 0)) sp
+          | reject sp "scrutinee and result do not determine an admitted case instance"
+        if full : Numeric.Solver.compatible [] (s.body.subst fit.types fit.sizes) (Case.expected ex ms) then
+          let op : Eliminator ex ms p :=
+            ⟨k, hk, ok, o, shape, fit, fun ν => Numeric.Solver.compatible_sound full ν (by simp [Numeric.Satisfies])⟩
+          return fun _ h => Option.some.inj h ▸ op
+        else reject sp "case function does not match the ordered constructor fields"
+      else reject sp "invalid case function arity or result parameter"
+    else reject sp "unavailable case function"
+
 def check (t : Surface.Target) (i : Site w) (ns : Namespace) (sp : Surface.Span) :
     (d : Surface.DeclNode) → Check (Registration t i ns d)
-  | .directive (.patternMatch ts ex p xs paths none) => do
+  | .directive (.patternMatch ts ex p xs paths op) => do
     if on : selected t ts then
       let ⟨k, hk⟩ ← Linker.address ns .ty p
       let ps := Numeric.Source.partition xs
@@ -53,11 +74,12 @@ def check (t : Surface.Target) (i : Site w) (ns : Namespace) (sp : Surface.Span)
           ⟨sp, Inactive.TypeRep.subject p xs⟩
         let ms ← gather fun j => member i ns (paths.get j) a
         if unique : (List.ofFn fun j => (ms j).key).Nodup then
-          return ⟨ts, ex, p, xs, paths, rfl, on, k, hk, distinct, a, ha, ms, unique⟩
+          let ec ← optionalCase i ns ex ms op
+          return ⟨ts, ex, p, xs, paths, op, rfl, on, k, hk, distinct, a, ha, ms, unique, ec⟩
         else reject sp "repeated pattern constructor identity"
       else reject sp "duplicate family parameter"
     else reject sp "family is excluded from this target"
-  | _ => reject sp "expected a pattern family without a case function"
+  | _ => reject sp "expected a pattern_match declaration"
 
 def rules (t : Surface.Target) : Rules where
   target := t
@@ -76,11 +98,11 @@ def extend (a : Adapter r D) (cls : Component (Classes.Adapter.rules t) r D)
   let rhs := (Component.right same).trans inc
   let extra : Hooks (some policy) D := {
     plan dst _ d := match d.val with
-      | .directive (.patternMatch ts _ _ _ _ none) =>
+      | .directive (.patternMatch ts _ _ _ _ _) =>
         if dst == t && selected t ts then some (.ok {}) else none
       | _ => none
     installStep w hr _ s d pub _ :=
-      if d.val matches .directive (.patternMatch _ _ _ _ _ none) then some <| do
+      if d.val matches .directive (.patternMatch ..) then some <| do
         let i := Numeric.Adapter.Constrained.site (cls.trans lhs) (mix.trans lhs) hr
         let ⟨q⟩ ← (check t i s.visible d.span d.val).map ULift.up
         if h : pub = {} then
@@ -107,8 +129,7 @@ structure Winner where
   subject : registered.key = c.key
   members : c.requests.map Priority.Request.signature ⊆ registered.signatures
 
-/-- Never retry an older family after a typing or arity failure. For
-a named case function use the ordinary priority checker on the same history. -/
+/-- Never retry an older family after a typing or arity failure. -/
 def choose : Check (Winner c t i hist) :=
   match first : Priority.latest c t hist with
   | none => reject ty.root.span "no matching explicit registration"

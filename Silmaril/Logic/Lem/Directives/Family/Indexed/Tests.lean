@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Directives.Family.Indexed.Thms
+import Silmaril.Logic.Lem.Directives.Family.Indexed.Named.Tests
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -63,6 +64,28 @@ private theorem bothTargets :
 private theorem ranges :
     run .isabelle mixed.val = .ok [(["Mixed","wrap"], 2)] ∧ run .hol mixed.val = .ok [(["Mixed","wrap"], 2)] ∧
     (run .isabelle restricted.val).isOk = false ∧ (run .hol restricted.val).isOk = false := by
+  exact ⟨by lem_rfl, by lem_rfl, by lem_rfl, by lem_rfl⟩
+
+private def boxcase := lem_files% ["boxcase.lem" => "type box ''n = Box of vector bool ''n
+val miss : forall ''n 'r. box ''n -> (vector bool ''n -> 'r) -> 'r -> 'r
+let miss b f alt = alt
+declare {hol; isabelle} pattern_match inexhaustive box ''n = [Box] miss"]
+
+private def wrongcase := lem_files% ["wrongcase.lem" => "type box ''n = Box of vector bool ''n
+val wrong : forall ''n 'r. box ''n -> (vector bool 0 -> 'r) -> 'r -> 'r
+let wrong b f alt = alt
+declare {hol; isabelle} pattern_match inexhaustive box ''n = [Box] wrong"]
+
+private def wrongWidth (t : Surface.Target) : Bool :=
+  match run t wrongcase.val with
+  | .error d => d.message == "case function does not match the ordered constructor fields"
+  | .ok _ => false
+
+/-- A well-typed function returning the default still owes its hit equation.
+Changing the callback's width to zero fails the generic type check. -/
+private theorem namedBox :
+    run .hol boxcase.val = .ok [(["Boxcase","Box"], 1)] ∧
+    run .isabelle boxcase.val = .ok [(["Boxcase","Box"], 1)] ∧ wrongWidth .hol ∧ wrongWidth .isabelle := by
   exact ⟨by lem_rfl, by lem_rfl, by lem_rfl, by lem_rfl⟩
 
 private def path (owner name : String) : Surface.Path := ⟨⟨default, owner⟩, [⟨default, name⟩]⟩
@@ -255,12 +278,14 @@ end Qualified
 
 private def inputs {ss : Sources} (_ : Shallow.Parsed ss) := ss
 
-public def oracleInputs : List (String × String) := inputs box ++ inputs test ++ inputs mixed ++ inputs restricted
+public def oracleInputs : List (String × String) :=
+  inputs box ++ inputs test ++ inputs mixed ++ inputs restricted ++
+    inputs boxcase ++ inputs wrongcase ++ Named.Tests.oracleInputs
 
 run_elab do
   for n in [``Member.typed, ``Winner.origin, ``Winner.newest, ``Winner.requested, ``sized_after,
       ``Winner.Use.step, ``Winner.Use.covers, ``Winner.Use.eval_ctor, ``Winner.Use.first_iff,
-      ``Winner.Use.compile_iff, ``Winner.Use.target_iff, ``bothTargets, ``ranges, ``Sized.split,
+      ``Winner.Use.compile_iff, ``Winner.Use.target_iff, ``bothTargets, ``ranges, ``namedBox, ``Sized.split,
       ``Qualified.wrongArity, ``Qualified.missing, ``Qualified.collapsed] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do

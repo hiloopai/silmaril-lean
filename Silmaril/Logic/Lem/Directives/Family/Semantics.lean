@@ -38,6 +38,13 @@ theorem computes_iff (ok : l.Separates δ make) (f : Val δ (l.caseType r)) :
 variable {F : Fragment} {d : Nat} {Γ : Ctx n d}
 
 /-- The actual open call can include higher-order branches and arbitrary locals. -/
+theorem eval_openCall (M : Model F) (ρ : Env δ Γ) (op : Term F Γ (l.caseType r))
+    (x : Term F Γ l.carrier) (bs : ∀ i, Term F Γ (l.branch r i))
+    (alt : Default l.exhaustive (Term F Γ r)) :
+    (l.openCall op x bs alt).eval M δ ρ =
+      l.run δ (op.eval M δ ρ) (x.eval M δ ρ) (fun i => (bs i).eval M δ ρ) (fun h => (alt h).eval M δ ρ) :=
+  Proofs.eval_openCall l δ M ρ op x bs alt
+
 theorem eval_call (M : Model F) (ρ : Env δ Γ) (op : Pattern.Closed F (l.caseType r))
     (x : Term F Γ l.carrier) (bs : ∀ i, Term F Γ (l.branch r i))
     (alt : Default l.exhaustive (Term F Γ r)) :

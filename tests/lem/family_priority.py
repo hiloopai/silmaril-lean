@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare family priority and indexed registrations with the pinned Lem printers."""
+"""Check indexed registrations and compare family priority with pinned Lem."""
 
 import argparse
 import json
@@ -46,6 +46,26 @@ def replay(work, src):
         else:
             raise SystemExit(f"expected pinned HOL4 numeric function limitation in {name}")
         print(name, "isa accepted, hol numeric function unimplemented")
+
+    # Check named declarations without backend generation. The direct
+    # match is a reference-only input. The other four come from Lean.
+    (work / "named.lem").write_text("""type box ''n = | Box of vector bool ''n
+val foldBox : forall ''n 'r. box ''n -> (vector bool ''n -> 'r) -> 'r
+let foldBox b f = match b with Box x -> f x end
+declare {hol; isabelle} pattern_match exhaustive box ''n = [Box] foldBox
+""", encoding="utf-8")
+    (work / "arity.lem").write_text(files["boxcase.lem"].replace("inexhaustive", "exhaustive"),
+                                     encoding="utf-8")
+    expected = {"wrongcase": "type of arguments", "arity": "number of given constructors"}
+    for name in ("named", "boxcase", "choice", "choosecase", *expected):
+        result = subprocess.run([src / "bin/lem", "-lib", src / "library", "-i", name + ".lem"],
+                                cwd=work, capture_output=True, text=True, timeout=30)
+        if name in expected:
+            if result.returncode != 1 or "invalid constructor family: " + expected[name] not in result.stderr:
+                raise SystemExit(f"expected a family type error for {name}")
+        else:
+            result.check_returncode()
+        print(name, "typechecker", "rejected" if name in expected else "accepted")
 
     # Moving the second registration after the matches in one file
     # still affects the backend's choice. Keep definitions and arms.

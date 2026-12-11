@@ -77,12 +77,20 @@ private theorem eval_finish (M : Model F) (ρ : Env δ Γ) (ex : Bool)
     (finishTerm ex t alt).eval M δ ρ = finishValue δ ex (t.eval M δ ρ) (fun h => (alt h).eval M δ ρ) := by
   cases ex <;> rfl
 
+theorem eval_openCall (M : Model F) (ρ : Env δ Γ) (op : Term F Γ (l.caseType r))
+    (x : Term F Γ l.carrier) (bs : ∀ i, Term F Γ (l.branch r i))
+    (alt : Default l.exhaustive (Term F Γ r)) :
+    (l.openCall op x bs alt).eval M δ ρ =
+      l.run δ (op.eval M δ ρ) (x.eval M δ ρ) (fun i => (bs i).eval M δ ρ) (fun h => (alt h).eval M δ ρ) := by
+  erw [openCall, eval_finish, Term.eval_apps, Term.eval]
+  rfl
+
 theorem eval_call (M : Model F) (ρ : Env δ Γ) (op : Pattern.Closed F (l.caseType r))
     (x : Term F Γ l.carrier) (bs : ∀ i, Term F Γ (l.branch r i))
     (alt : Default l.exhaustive (Term F Γ r)) :
     (l.call op x bs alt).eval M δ ρ =
       l.run δ (op.value M δ) (x.eval M δ ρ) (fun i => (bs i).eval M δ ρ) (fun h => (alt h).eval M δ ρ) := by
-  erw [call, eval_finish, Term.eval_apps, Term.eval, Indreln.Binders.eval_rename]
+  erw [call, eval_openCall, Indreln.Binders.eval_rename]
   have empty : Indreln.Binders.Ren.pull (Γ := Fin.elim0) (fun i => i.elim0) ρ = (fun i => i.elim0) :=
     funext fun i => i.elim0
   erw [empty]

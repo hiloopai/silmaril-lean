@@ -44,10 +44,15 @@ def finishTerm {r : Ty m} : (ex : Bool) → Term F Γ (finish ex r) → Default 
 
 /-- Branches are in declaration order. Only an inexhaustive declaration
 passes the extra result argument, even for a function-valued result. -/
+def openCall (l : Layout m k) {r : Ty m} (op : Term F Γ (l.caseType r))
+    (x : Term F Γ l.carrier) (bs : ∀ i, Term F Γ (l.branch r i))
+    (alt : Default l.exhaustive (Term F Γ r)) : Term F Γ r :=
+  finishTerm l.exhaustive (Term.apps (.app op x) bs) alt
+
 def call (l : Layout m k) {r : Ty m} (op : Pattern.Closed F (l.caseType r))
     (x : Term F Γ l.carrier) (bs : ∀ i, Term F Γ (l.branch r i))
     (alt : Default l.exhaustive (Term F Γ r)) : Term F Γ r :=
-  finishTerm l.exhaustive (Term.apps (.app (Indreln.Binders.rename (fun i => i.elim0) op) x) bs) alt
+  l.openCall (Indreln.Binders.rename (fun i => i.elim0) op) x bs alt
 
 end Layout
 

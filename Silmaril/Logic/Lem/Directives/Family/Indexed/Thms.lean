@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Family.Indexed.Use
+public import Silmaril.Logic.Lem.Directives.Family.Indexed.Named.Defs
 public import Silmaril.Logic.Lem.Directives.Family.Priority.Thms
 
 /-! # First-match and target laws for one specialization of the winning family -/
@@ -113,6 +113,55 @@ theorem target_iff (E : Development.Target.EquationCompiler c) (X : B.Mod (c.sig
   rw [E.sat, table, Lem.ToHOL.equation_holds_iff]
   exact forall_congr' fun δ => forall_congr' fun ρ => u.compile_iff δ ρ ops x fallback (sep δ ρ) (order δ ρ) _
 
+namespace Named
+variable {u} (e : u.Named r) (data : M.reduct z.data = Data.model)
+
+include data in
+theorem eval_term : e.term.eval M δ ρ = e.meaning M δ ρ := by
+  unfold term meaning
+  erw [eval_cast, Classes.Reconstruction.Arguments.eval _ data]
+
+include data in
+/-- Only the hit and miss equations and separation at this assignment
+are needed, even for a result with its own dictionary requirements. -/
+theorem case_iff (law : e.Realizes M δ ρ) (y : Val δ r) :
+    (e.call x bs alt).eval M δ ρ = y ↔
+      (a.layout ν σ).Result δ (u.make M δ ρ) (x.eval M δ ρ)
+        (fun j => (bs j).eval M δ ρ) (fun h => (alt h).eval M δ ρ) y := by
+  erw [call, Layout.eval_openCall, eval_term _ _ _ data]
+  exact (((a.layout ν σ).computes_iff δ _ law.1 _).mp law.2 ..).symm
+
+include data in
+theorem first_iff (law : e.Realizes M δ ρ)
+    (order : (a.layout ν σ).RowsAt δ ρ (u.make M δ ρ)
+      (fun j => (bs j).eval M δ ρ) (fun h => (alt h).eval M δ ρ) cs) (y : Val δ r) :
+    (e.call x bs alt).eval M δ ρ = y ↔ ∃ j, First δ ρ (x.eval M δ ρ) cs j y :=
+  (e.case_iff δ ρ x data law y).trans (u.first_iff δ ρ law.1 order _ y)
+
+include data in
+theorem compile_eq (law : e.Realizes M δ ρ)
+    (order : (a.layout ν σ).RowsAt δ ρ (u.make M δ ρ)
+      (fun j => (bs j).eval M δ ρ) (fun h => (alt h).eval M δ ρ) cs) :
+    (Pattern.compile ops x fallback cs).value.eval M δ ρ = (e.call x bs alt).eval M δ ρ :=
+  (u.compile_iff δ ρ ops x fallback law.1 order _).mpr ((e.case_iff δ ρ x data law _).mp rfl)
+
+include data in
+/-- The decision tree and the winning case call satisfy the emitted
+equation also in a larger signature with the same model at the use. -/
+theorem agree_after {G : Fragment} (f : Hom z.frag G)
+    (E : Development.Target.EquationCompiler c) (X : B.Mod (c.sig G))
+    (table : (c.mod G X).reduct f = ⟨D, M⟩)
+    (law : ∀ δ ρ, e.Realizes M δ ρ)
+    (order : ∀ δ ρ, (a.layout ν σ).RowsAt δ ρ (u.make M δ ρ)
+      (fun j => (bs j).eval M δ ρ) (fun h => (alt h).eval M δ ρ) cs) :
+    (B.I.obj (c.sig G)).Sat X (E.emit ((Pattern.compile ops x fallback cs).value.map f)
+      ((e.call x bs alt).map f)) := by
+  rw [E.sat, Lem.ToHOL.equation_map]
+  refine (Lem.ToHOL.family.plain.sat_map f _ _).mpr (show Lem.ToHOL.family.holds ((c.mod G X).reduct f) _ from table.symm ▸ ?_)
+  exact (Lem.ToHOL.equation_holds_iff _ _ _).mpr fun δ ρ => e.compile_eq δ ρ ops x fallback data (law δ ρ) (order δ ρ)
+
+end Named
+
 end Use
 
 /-- Supply the resolver (including any certified constructor inverses)
@@ -138,5 +187,29 @@ No notation or pattern interpretation is installed by registration. -/
   let coverage := u.covers sep order
   ⟨r, (Pattern.compile R.val.data x fallback cs).value, _, .input x cs _ (.cases src rows) align coverage
     (fun δ ρ => coverage.total R.val.data δ ρ x fallback) arity, children⟩
+
+/-- Emit the named call at these located rows only, using the same
+constructor inverses and scoped children as the decision tree. -/
+@[expose] def Use.Named.step {ps : List String} {l : Locals ps.length}
+    {src : Surface.Expr} {rows : Pattern.Expression.Rows}
+    {col : Priority.Column ns (l.map Prod.fst) ty (rows.map Prod.fst)}
+    {win : Winner (z := z) col t i hist} {ν σ} {u : Use win ν σ}
+    {r : Ty ps.length} (e : u.Named r)
+    {obs : @Observations z.types}
+    (R : letI := z.types; {base : Pattern.Resolver z.runtime ps.length // u.Resolves base})
+    (x : Term z.frag l.ctx (win.layout ν σ).carrier)
+    {cs : letI := z.types; List (Clause z.runtime l (win.layout ν σ).carrier r)}
+    (align : Pattern.Linker.Aligned R.val rows cs) (arity : TupleArity.Consistent rows.arities)
+    (children : ∀ c ∈ Pattern.Linker.child l src x :: Pattern.Linker.bodies rows cs, Pattern.Linker.Justified z ns c)
+    {bs : ∀ j, Term z.frag l.ctx ((win.layout ν σ).branch r j)}
+    {alt : Layout.Default win.registered.exhaustive (Term z.frag l.ctx r)}
+    (data : letI := z.types; z.runtime.reduct z.data = Data.model)
+    (law : letI := z.types; ∀ δ ρ, e.Realizes z.runtime δ ρ)
+    (order : letI := z.types; ∀ δ ρ, (win.layout ν σ).RowsAt δ ρ (u.make z.runtime δ ρ)
+      (fun j => (bs j).eval z.runtime δ ρ) (fun h => (alt h).eval z.runtime δ ρ) cs) :
+    Pattern.Linker.ResultStep R.val ns l (.cases (some src) rows) :=
+  letI := z.types
+  ⟨r, e.call x bs alt, _, .input x cs _ (.cases src rows) align (u.covers (fun δ ρ => (law δ ρ).1) order)
+    (fun δ ρ => (e.first_iff δ ρ x data (law δ ρ) (order δ ρ) _).mp rfl) arity, children⟩
 
 end Silmaril.Logic.Lem.Directives.Family.Indexed.Winner
