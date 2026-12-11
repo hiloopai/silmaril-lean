@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Code.Formals
+import Silmaril.Logic.Lem.Classes.Resolution.Thms
 
 /-! # Exact instances of an inferred type with a rigid parameter prefix -/
 
@@ -55,6 +56,11 @@ theorem formal_instances (ps : List String) (p : Pattern ps.length) (δ : Fin ps
     rw [← (solve_principal h).2 τ solved, Mono.subst_seq, Pattern.decode_subst] at eq
     exact ⟨_, eq⟩
 
+theorem unique_args {sig : Signature} (h : sig.UsesParams) {n : Nat}
+    {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
+  Option.some.inj (((Classes.matchArgs_eq_some_iff h.2 σ).mpr eq).symm.trans
+    ((Classes.matchArgs_eq_some_iff h.2 τ).mpr rfl))
+
 section Domain
 open PartialDomain
 variable {ns : Namespace} {ps : List String} {t : Surface.Ty} (u : Template ns ps t) (start : Nat)
@@ -103,8 +109,7 @@ theorem template_instances (a : Ty ps.length) :
         simp only [ρ, index, i.isLt, dite_true]
     exact ⟨ρ, same ▸ eq⟩
 
-theorem holes_eq (ρ τ : Nat → Ty ps.length)
-    (inj : Function.Injective (fun σ : Fin u.sig.params.length → Ty ps.length => u.sig.result.subst σ)) :
+theorem holes_eq (ρ τ : Nat → Ty ps.length) :
     Pattern.decode Ty.param ρ (u.pattern start) = Pattern.decode Ty.param τ (u.pattern start) ↔
       ∀ i : Fin u.holes, ρ (start + i.val) = τ (start + i.val) := by
   simp only [decode_domain]
@@ -112,7 +117,7 @@ theorem holes_eq (ρ τ : Nat → Ty ps.length)
   · intro eq j
     let i : Fin u.sig.params.length :=
       ⟨(written t).length + j.val, by have := j.isLt; unfold Template.holes at this; omega⟩
-    have h := congrFun (inj eq) i
+    have h := congrFun (unique_args u.formed.1 eq) i
     have hole : ¬ i.val < (written t).length := by simp [i]
     simp only [slots, dite_eq_right hole] at h
     simpa [i] using h
@@ -125,6 +130,92 @@ theorem holes_eq (ρ τ : Nat → Ty ps.length)
     · exact eq ⟨i.val - (written t).length, by unfold Template.holes; omega⟩
 
 end Domain
+
+section Inner
+variable {ns : Namespace} {ps : List String}
+
+private theorem constraint_block {t : Surface.Ty} (d : DomainType ns ps t) (start : Nat) :
+    let (a, stop) := d.constraint start
+    start ≤ stop ∧ ∀ ρ τ : Nat → Ty ps.length,
+      Pattern.decode Ty.param ρ a = Pattern.decode Ty.param τ a ↔
+      ∀ i, start ≤ i → i < stop → ρ i = τ i := by
+  cases d with
+  | inl a =>
+    refine ⟨Nat.le_refl _, fun ρ τ => ⟨fun _ i h k => ?_, fun _ => ?_⟩⟩
+    · exact False.elim (Nat.not_lt.mpr h k)
+    · simp only [Pattern.decode_encode]; rfl
+  | inr u =>
+    refine ⟨Nat.le_add_right _ _, fun ρ τ => ?_⟩
+    rw [holes_eq]
+    constructor
+    · intro eq i ge lt
+      have e := eq ⟨i - start, by omega⟩
+      simpa [Nat.add_sub_cancel' ge] using e
+    · exact fun eq i => eq _ (by omega) (by have := i.isLt; omega)
+
+theorem inner_block {ts : List Surface.Ty} {start stop fuel : Nat}
+    {slots : List (Nat × Pattern ps.length)}
+    (run : innerConstraints ns ps fuel ts start = some (slots, stop)) :
+    start ≤ stop ∧ slots.map Prod.fst = ts.map (·.span.start.offset) ∧
+      ∀ ρ τ : Nat → Ty ps.length,
+        slots.map (fun s => decode Ty.param ρ s.2) = slots.map (fun s => decode Ty.param τ s.2) ↔
+        ∀ i, start ≤ i → i < stop → ρ i = τ i := by
+  induction ts generalizing start slots with
+  | nil =>
+    change some ([], start) = some (slots, stop) at run
+    cases Option.some.inj run
+    exact ⟨Nat.le_refl _, rfl, fun _ _ => ⟨fun _ _ h k => False.elim (Nat.not_lt.mpr h k), fun _ => rfl⟩⟩
+  | cons t ts ih =>
+    simp only [innerConstraints, Option.bind_eq_bind, Option.bind_eq_some_iff] at run
+    obtain ⟨d, _, ⟨ys, end_⟩, rest, out⟩ := run
+    cases Option.some.inj out
+    obtain ⟨lo, first⟩ := constraint_block d start
+    obtain ⟨hi, names, other⟩ := ih rest
+    refine ⟨Nat.le_trans lo hi, by simp only [List.map_cons, names], fun ρ τ => ?_⟩
+    simp only [List.map_cons, List.cons.injEq]
+    rw [other]
+    constructor
+    · rintro ⟨left, right⟩ i le lt
+      by_cases split : i < (d.constraint start).2
+      · exact (first ρ τ).mp left i le split
+      · exact right i (by omega) lt
+    · intro eq
+      exact ⟨(first ρ τ).mpr (fun i ge lt => eq i ge (Nat.lt_of_lt_of_le lt hi)),
+        fun i ge lt => eq i (Nat.le_trans lo ge) lt⟩
+
+private theorem inner_split {xs ys : List Surface.Ty} {start stop fuel : Nat}
+    {slots : List (Nat × Pattern ps.length)}
+    (run : innerConstraints ns ps fuel (xs ++ ys) start = some (slots, stop)) :
+    ∃ us vs mid, innerConstraints ns ps fuel xs start = some (us, mid) ∧
+        innerConstraints ns ps fuel ys mid = some (vs, stop) ∧ slots = us ++ vs := by
+  induction xs generalizing slots start with
+  | nil => exact ⟨[], slots, start, rfl, run, rfl⟩
+  | cons t ts ih =>
+    simp only [List.cons_append, innerConstraints, Option.bind_eq_bind, Option.bind_eq_some_iff] at run
+    obtain ⟨d, formed, ⟨zs, end_⟩, rest, out⟩ := run
+    cases Option.some.inj out
+    obtain ⟨left, right, mid, hl, hr, e⟩ := ih rest
+    refine ⟨(t.span.start.offset, (d.constraint start).1) :: left, right, mid, ?_, hr, ?_⟩
+    · simp only [innerConstraints, Option.bind_eq_bind, Option.bind_eq_some_iff]
+      exact ⟨d, formed, (left, mid), hl, rfl⟩
+    · exact congrArg (_ :: ·) e
+
+theorem inner_independent {xs ys : List Surface.Ty} {start stop fuel : Nat}
+    {slots : List (Nat × Pattern ps.length)}
+    (run : innerConstraints ns ps fuel (xs ++ ys) start = some (slots, stop)) :
+    ∃ us vs mid, innerConstraints ns ps fuel xs start = some (us, mid) ∧
+        innerConstraints ns ps fuel ys mid = some (vs, stop) ∧ slots = us ++ vs ∧
+        ∀ ρ τ : Nat → Ty ps.length, ∃ σ, slots.map (fun s => decode Ty.param σ s.2) =
+          us.map (fun s => decode Ty.param ρ s.2) ++ vs.map (fun s => decode Ty.param τ s.2) := by
+  obtain ⟨us, vs, mid, left, right, e⟩ := inner_split run
+  refine ⟨us, vs, mid, left, right, e, fun ρ τ => ?_⟩
+  let σ := fun i => if i < mid then ρ i else τ i
+  have l := ((inner_block left).2.2 σ ρ).mpr (fun _ _ h => ite_eq_left h)
+  have r := ((inner_block right).2.2 σ τ).mpr (fun _ h _ => ite_eq_right (Nat.not_lt.mpr h))
+  refine ⟨σ, ?_⟩
+  rw [e, List.map_append, l, r]
+
+end Inner
 
 variable {d : Nat}
 

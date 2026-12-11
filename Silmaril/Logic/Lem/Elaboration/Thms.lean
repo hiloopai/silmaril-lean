@@ -6,7 +6,6 @@ import Silmaril.Proofs.Logic.Lem.Elaboration.Formals
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Block
 import Silmaril.Proofs.Logic.Lem.Elaboration.Aliases
-import Silmaril.Logic.Lem.Classes.Resolution.Thms
 
 /-! # Source elaboration, conservative linking and internal HOL proof transfer -/
 
@@ -23,8 +22,7 @@ variable {l : Linked w.frag ps.length ls.length}
 all its parameters, even under nominal type constructors. -/
 theorem Signature.UsesParams.unique_args {sig : Signature} (h : sig.UsesParams) {n : Nat}
     {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
-  Option.some.inj (((Classes.matchArgs_eq_some_iff h.2 σ).mpr eq).symm.trans
-    ((Classes.matchArgs_eq_some_iff h.2 τ).mpr rfl))
+  Proofs.unique_args h eq
 
 /-- A whole hole on a variable admits exactly the same domains as
 that variable with no annotation. -/
@@ -64,7 +62,7 @@ theorem instances (start : Nat) (a : Ty ps.length) :
 theorem holes_eq (start : Nat) (ρ τ : Nat → Ty ps.length) :
     Inference.Pattern.decode Ty.param ρ (u.pattern start) = Inference.Pattern.decode Ty.param τ (u.pattern start) ↔
       ∀ i : Fin u.holes, ρ (start + i.val) = τ (start + i.val) :=
-  Proofs.holes_eq u start ρ τ (fun _ _ eq => u.formed.1.unique_args eq)
+  Proofs.holes_eq u start ρ τ
 
 end PartialDomain.Template
 
@@ -90,6 +88,34 @@ theorem inner_context {n} {ts : List (Nat × Inference.Pattern n)} {pos} {i}
     (h : ascriptionSlot (ts.map Prod.fst) (withAscriptions ls ts).length pos = some i) :
     ∃ a, (pos, a) ∈ ts ∧ slotContext ls ts Prod.snd i = Inference.Pattern.arrow a a :=
   Proofs.inner_context h
+
+section
+open Inference.Pattern (decode)
+
+/-- The exact range of unknowns on which the entire list of site
+instances depends. Every index in the range is observable. -/
+theorem inner_block {ts : List Surface.Ty} {start stop fuel : Nat}
+    {slots : List (Nat × Inference.Pattern ps.length)}
+    (run : innerConstraints ns ps fuel ts start = some (slots, stop)) :
+    start ≤ stop ∧ slots.map Prod.fst = ts.map (·.span.start.offset) ∧
+      ∀ ρ τ : Nat → Ty ps.length,
+        slots.map (fun s => decode Ty.param ρ s.2) = slots.map (fun s => decode Ty.param τ s.2) ↔
+        ∀ i, start ≤ i → i < stop → ρ i = τ i :=
+  Proofs.inner_block run
+
+/-- Before imposing the body constraints, the instances of any
+prefix and suffix of the annotations can be chosen independently.
+The witness uses the two supplied assignments, with no default. -/
+theorem inner_independent {xs ys : List Surface.Ty} {start stop fuel : Nat}
+    {slots : List (Nat × Inference.Pattern ps.length)}
+    (run : innerConstraints ns ps fuel (xs ++ ys) start = some (slots, stop)) :
+    ∃ us vs mid, innerConstraints ns ps fuel xs start = some (us, mid) ∧
+        innerConstraints ns ps fuel ys mid = some (vs, stop) ∧ slots = us ++ vs ∧
+        ∀ ρ τ : Nat → Ty ps.length, ∃ σ, slots.map (fun s => decode Ty.param σ s.2) =
+          us.map (fun s => decode Ty.param ρ s.2) ++ vs.map (fun s => decode Ty.param τ s.2) :=
+  Proofs.inner_independent run
+
+end
 
 theorem slot_push {α : Type} [BEq α] {d} {ts : List α} {a : α} {i : Fin d}
     (h : ascriptionSlot ts d a = some i) :
