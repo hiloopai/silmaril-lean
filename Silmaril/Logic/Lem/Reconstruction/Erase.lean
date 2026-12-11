@@ -25,6 +25,11 @@ def eraseFiles {t reg w fs out v} : Files t reg w fs out v → Chain reg w fs ou
   | .nil reg w => .nil reg w
   | .cons first tail => .cons (eraseFile first) (eraseFiles tail)
 
+/-- Inspect ordered installations, equations and assertions before intrinsic recovery. -/
+def Chain.jobs {reg w fs out v} : Chain reg w fs out v → List Job
+  | .nil .. => []
+  | .cons a tail => a.jobs ++ tail.jobs
+
 def Chain.append {reg mid out w u v xs ys}
     (head : Chain reg w xs mid u) (tail : Chain mid u ys out v) : Chain reg w (xs ++ ys) out v :=
   match head with
