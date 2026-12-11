@@ -106,6 +106,16 @@ example : ¬no.Holds := by
   lem_show ¬ ∀ (δ : Core.TyEnv 1) (_ : @Core.Env 1 0 linked.development.world.types δ Fin.elim0), false = true
   exact fun h => Bool.noConfusion (h (fun _ => ⟨Bool, false⟩) (fun i => i.elim0))
 
+-- Continue with the same carriers and policy, saving one entire file.
+def extra := lem_files% ["more.lem" => "open import Lib
+theorem again : forall x. keep true (id x)"]
+def cursor := Checkpoint.continueFrom 0 linked extra.val
+lem_cache suffix from cursor
+def combined := extra.cachedAfter linked suffix
+example : Standard.linkAfter linked _ = .ok combined := extra.cachedAfter_ok linked suffix
+def again := lem_goal% combined.development ["More", "again"]
+example : again.Holds := by lem_apply holds
+
 def rejected := lem_files% ["test.lem" => "let id x = x
 assert bad : id unknown"]
 def pending := Checkpoint.start 1 prep.val rejected.val

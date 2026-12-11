@@ -102,19 +102,23 @@ variable (r : Rules) (D : Core.TypeModel) (hooks : Hooks (some r) D) (fs : List 
 def empty : DevelopmentWith r D [] := ⟨[], .refl [], [], World.start r D, .nil _ _⟩
 def supported (r : Rules) := r.target matches .hol | .isabelle | .ocaml | .coq | .lem
 /-- Stage only validated inputs. A zero size requests one batch per file. -/
-def link : Steps (DevelopmentWith r D fs) :=
-  let direct := Steps.stop (linkFilesWith r D hooks fs)
+def after {prev} (imports : DevelopmentWith r D prev) : Steps (DevelopmentWith r D (prev ++ fs)) :=
+  let direct := Steps.stop (linkAfter hooks imports fs)
   if !r.validTypes then direct
   else if supported r then
-    match validateAgainst [] fs with
+    match validateAgainst imports.exports fs with
     | .error _ => direct
     | .ok _ =>
-      chain size r.target [] (World.start r D) hooks fs.length fs fun b =>
-        if b.separated then .ok ((empty r D).append b)
+      let forwarded := Hooks.forward (w := World.start r D) hooks imports.files.extension
+      chain size r.target imports.exports imports.world forwarded fs.length fs fun b =>
+        if b.separated then .ok (imports.append b)
         else
           let clash := b.exports.unavailable.find? fun (k, _) => !b.world.vacant k
           reject default s!"unavailable signature has a runtime implementation: {repr (clash.map Prod.fst)}"
   else direct
+
+def link : Steps (DevelopmentWith r D fs) :=
+  after size r D hooks fs (empty r D)
 
 def arg : Steps α → Type 1
   | .stop _ => α

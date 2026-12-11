@@ -103,14 +103,15 @@ theorem run_chain (n : Nat) (fs : List Surface.File) (k : Build t reg w fs → C
       cases pick reg (f :: fs) <;> simp only [run, run_file, ih, bind, pure, Except.pure, assoc, left]
 
 variable (r : Rules) (D : Core.TypeModel) (hooks : Hooks (some r) D) (fs : List Surface.File)
-theorem run_link : run (link size r D hooks fs) = linkFilesWith r D hooks fs := by
-  unfold link; dsimp only
+theorem run_after {prev} (imports : DevelopmentWith r D prev) :
+    run (after size r D hooks fs imports) = linkAfter hooks imports fs := by
+  unfold after; dsimp only
   split <;> try rfl
   split <;> try rfl
   split <;> try rfl
   erw [run_chain]
   rename_i nv yes _ _ eq
-  simp only [linkFilesWith, linkAfter, buildWith, eq, bind, pure, Except.pure, assoc, left]
+  simp only [linkAfter, buildWith, eq, bind, pure, Except.pure, assoc, left]
   erw [ite_eq_right nv, ite_eq_left yes]
   apply same; intro b; split <;> rfl
 

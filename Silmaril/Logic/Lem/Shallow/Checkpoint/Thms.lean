@@ -17,10 +17,15 @@ theorem compile_append (fuel : Nat) (w : World) (h : Hooks w.rules w.types) (xs 
     compileWith fuel w h (xs ++ ys) = (compileWith fuel w h xs).bind (resume h fuel ys) :=
   Proofs.compile_append fuel w h xs ys
 
+theorem run_after (size : Nat) (r : Rules) (D : Core.TypeModel) (hooks : Hooks (some r) D)
+    (fs : List Surface.File) {prev} (imports : DevelopmentWith r D prev) :
+    run (after size r D hooks fs imports) = linkAfter hooks imports fs :=
+  Proofs.run_after size r D hooks fs imports
+
 theorem run_link (size : Nat) (r : Rules) (D : Core.TypeModel)
     (hooks : Hooks (some r) D) (fs : List Surface.File) :
     run (link size r D hooks fs) = linkFilesWith r D hooks fs :=
-  Proofs.run_link size r D hooks fs
+  run_after size r D hooks fs (empty r D)
 
 variable {α : Type 1} {r : Check α}
 
@@ -35,6 +40,11 @@ structure Cursor (r : Check α) where
 def start (size : Nat) {t} (p : Standard.Prepared t) (fs : List Surface.File) :
     Cursor (linkFilesWith p.rules p.types p.hooks fs) :=
   ⟨link size p.rules p.types p.hooks fs, (run_link ..).symm⟩
+
+/-- Continue from the exact exported world and policy of a previous link. -/
+def continueFrom (size : Nat) {t ss} (imports : Standard.Linked t ss) (fs : List Surface.File) :
+    Cursor (linkAfter imports.prepared.hooks imports.development fs) :=
+  ⟨after size _ _ imports.prepared.hooks fs imports.development, (run_after ..).symm⟩
 
 def Cursor.commit (c : Cursor r) (a : arg c.steps) (h : request c.steps = .ok a) : Cursor r :=
   ⟨next c.steps a, c.same.trans (advance _ a h)⟩
@@ -66,5 +76,17 @@ theorem Parsed.cached_ok {full reals profile}
   have h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome := by rw [cache.property]; rfl
   rw [p.cached_eq_start plan cache h]
   exact p.start_standard_ok e h
+
+variable {prev : Sources} (imports : Standard.Linked t prev)
+  (suffix : {b // linkAfter imports.prepared.hooks imports.development p.val = .ok b})
+
+def Parsed.cachedAfter : Standard.Linked t (prev ++ ss) :=
+  let files := Parsed.append ⟨imports.source.inputs, imports.source.parsed⟩ p
+  ⟨imports.prepared, files.val, files.property, suffix.val⟩
+
+theorem Parsed.cachedAfter_ok : Standard.linkAfter imports ss = .ok (p.cachedAfter imports suffix) := by
+  unfold Standard.linkAfter; split
+  · rename_i e eq; cases eq.symm.trans p.property
+  · rename_i fs eq; cases Except.ok.inj (eq.symm.trans p.property); rw [suffix.property]; rfl
 
 end Silmaril.Logic.Lem.Shallow
