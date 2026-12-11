@@ -159,10 +159,18 @@ cases. The checker requires a live `string_case` at the expected type.
 It compiles patterns with the verified selectors and never assumes that
 an arbitrary replacement body implements case analysis.
 
-For the eight prover-unavailable names, [Transform.unavailable][absent]
-takes a successful Standard link and a type-only publication in its
-jobs. It recovers the source specification and checked type and excludes
-both ordinary and numeric-family implementations throughout the chain.
+For either prover, [Transform.Specifications.linked_ok][specs] checks
+the original `num` alias, eight specifications and both Lem-only
+printers. The slice needs no additional imports. [`published`][absent]
+identifies the complete registry of unavailable names, including
+their types and order. Only `tc` quantifies over an element type.
+`absent` excludes ordinary and numeric-family implementations of
+each of the eight canonical keys throughout that link.
+
+For a larger batch, [`Transform.unavailable`][absent] takes a
+successful Standard link under any profile and a type-only
+publication in its jobs. It recovers the declaration and checked
+type from the original scope and gives the same absence guarantee.
 
 ## Equations of parsed source definitions
 
@@ -519,6 +527,7 @@ dictionaries or implementation of the other migration aliases.
 [kit]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Defs.lean
 [firstmatch]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean
 [absent]: ../../../Silmaril/Logic/Lem/Library/Transform/Thms.lean
+[specs]: ../../../Silmaril/Logic/Lem/Library/Transform/Specifications/Defs.lean
 [display]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Display.lean
 [batch]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Defs.lean
 [equations]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Thms.lean
