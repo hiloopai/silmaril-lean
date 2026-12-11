@@ -33,7 +33,7 @@ private def earlier (o : Site) := (prior? o.key (linked isa).development.files.e
 attribute [local irreducible] earlier
 
 -- The class numeral checker transports the whole component. The
--- library installer transports just the basis. Keep these inclusions
+-- library installer uses the reducible scalar inclusion. Keep these inclusions
 -- separate so conversion can identify the actual primitives at each site.
 private def imports (o : Site) : Library.Adapter.Imports (plan isa).types (earlier isa o).1
     ((earlier isa o).2.types_eq.trans (plan isa).scalars.eq_types.symm) :=
@@ -49,8 +49,7 @@ private def imports (o : Site) : Library.Adapter.Imports (plan isa).types (earli
         part p.scalars.eq_types.symm
     includeThrough (j.includes e.rules_eq hd) own
   else
-    let basis := p.scalars.eq_types.symm ▸ part.primitives
-    includeThrough ((earlier isa o).1.includes e.rules_eq hd) (includeThrough basis own)
+    Library.Adapter.importsAt p.scalars.eq_types part e.rules_eq e.types_eq
 
 -- Retain even the empty type substitutions at the two call sites.
 private def mono? (k : Elaboration.Key) (ty : Ty 0) : Option (Fin 0 → Ty 0) := do

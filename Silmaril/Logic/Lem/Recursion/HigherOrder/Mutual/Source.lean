@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Family.Defs
 public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Thms
 public import Silmaril.Logic.Lem.Recursion.HigherOrder.Source
 
@@ -34,18 +35,20 @@ def read? (i : Fin xs.length) (src : Source.Binding) (go : Elaboration.Recur w s
     else none
 
 /-- The slot test excludes repeated canonical names. Pending
-signatures, when present, bind the parameter order and arrow. -/
-structure Origin where
+signatures, when present, bind each public parameter list and arrow.
+By default all members export the entire local parameter list. -/
+structure Origin (w : World) (s : Scope) (ps xs : List String) (S : Signature ps.length xs.length)
+    (e : Exports ps S := .shared ps S) where
   nonempty : xs ≠ []
   params : ps.Nodup
-  spec : ∀ i, Spine.Specification s (xs.get i) ⟨ps, ctx S i⟩
+  spec : ∀ i, Spine.Specification s (xs.get i) (e.sig i)
   slot : ∀ i, Source.index s xs (s.key (xs.get i)) = some i
   fresh : ∀ i, w.lookup (s.key (xs.get i)) = none ∧ w.familyAt (s.key (xs.get i)) = none
   binding : Fin xs.length → Source.Binding
   row : ∀ i, Row w s ps xs S i (binding i)
 
 namespace Origin
-variable {w s ps xs S} (o : Origin w s ps xs S)
+variable {w s ps xs S} {e : Exports ps S} (o : Origin w s ps xs S e)
 
 def bodies : Bodies w.frag S := fun i => (o.row i).tree.emit noForms
 
@@ -82,7 +85,7 @@ theorem solution_iff (h : Descent o.bodies M δ) (f : Table S δ Id) :
     o.denote M δ f = f ↔ f = h.eval :=
   o.implementation_iff M δ hd hl h.solution f
 
-theorem targets_source_iff (N : Model (w.frag.sum S.fragment))
+theorem targets_source_iff (o : Origin w s ps xs S) (N : Model (w.frag.sum S.fragment))
     (data : (N.reduct Hom.left).reduct w.data = Data.model)
     (lists : (N.reduct Hom.left).reduct w.lists = Lists.model) :
     ClosedTargets (sides o.bodies) N ↔ ∀ η, let f := S.table (N.reduct Hom.right) η

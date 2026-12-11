@@ -25,7 +25,8 @@ def Program.implementation {o : Origin w s ps xs S} (q : Program o) : Implementa
 namespace Origin
 variable (o : Origin w s ps xs S)
 
-def slots : Slots w xs.length := ⟨fun i => s.key (xs.get i), o.slot, o.fresh⟩
+def slots {e : Exports ps S} (o : Origin w s ps xs S e) : Slots w xs.length :=
+  ⟨fun i => s.key (xs.get i), o.slot, o.fresh⟩
 
 def names (_o : Origin w s ps xs S) (k : Elaboration.Key) : Option (Elaboration.Entry S.fragment) :=
   _o.slots.names S k

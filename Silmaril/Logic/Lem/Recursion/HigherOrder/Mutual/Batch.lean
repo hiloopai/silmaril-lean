@@ -27,29 +27,54 @@ structure Slots (w : World) (k : Nat) where
 namespace Slots
 variable {w : World} (s : Slots w k) (S : Signature n k)
 
-def names (x : Elaboration.Key) : Option (Elaboration.Entry S.fragment) :=
-  ((List.finRange k).find? (fun j => s.key j == x)).map fun i => ⟨S.scheme i, .fn i⟩
+section
+variable {G : Fragment} (entry : Fin k → Elaboration.Entry G)
 
-theorem key_of_names {x c} (h : s.names S x = some c) : x = s.key (S.slot c.2) := by
+def namesAt (x : Elaboration.Key) : Option (Elaboration.Entry G) :=
+  ((List.finRange k).find? (fun j => s.key j == x)).map entry
+
+variable (index : Elaboration.Entry G → Fin k) (hit : Function.LeftInverse index entry)
+
+include hit in
+theorem key_at {x c} (h : s.namesAt entry x = some c) : x = s.key (index c) := by
   obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
-  have eq := List.find?_some hi
-  exact (eq_of_beq eq).symm
+  have found := List.find?_some hi
+  simpa only [hit i] using (eq_of_beq found).symm
+
+variable (eq : G.SymbolEq) (runtime : @Model w.types G) (generic : [TypeModel] → Model G)
+
+/-- Name and freshness bookkeeping, independent of the public type arities. -/
+def batchAt : Elaboration.Primitives w :=
+  { frag := G, symbolEq := eq, names := s.namesAt entry
+    fresh := fun _ c h => (s.key_at entry index hit h).symm ▸ (s.fresh (index c)).1
+    unique := fun _ _ _ h h' => (s.key_at entry index hit h).trans (s.key_at entry index hit h').symm
+    reference := runtime, implementation := runtime, correct := rfl
+    abstractModel := generic }
+
+theorem batchAt_lookup (i : Fin k) :
+    (w.install (s.batchAt entry index hit eq runtime generic)).lookup (s.key i) =
+      some ((entry i).map Hom.right) := by
+  simp only [Elaboration.World.install, Elaboration.World.batch, batchAt, namesAt, s.slot, Option.map_some]
+
+end
+
+def names (x : Elaboration.Key) : Option (Elaboration.Entry S.fragment) :=
+  s.namesAt (fun i => ⟨S.scheme i, .fn i⟩) x
+
+theorem key_of_names {x c} (h : s.names S x = some c) : x = s.key (S.slot c.2) :=
+  s.key_at _ (fun a => S.slot a.2) (fun _ => rfl) h
 
 variable (runtime : @Model w.types S.fragment) (generic : [TypeModel] → Model S.fragment)
 
 /-- Bookkeeping at the exported schemes. A client changing parameter
 order must justify its transported models and declaration separately. -/
 def batch : Elaboration.Primitives w :=
-  { frag := S.fragment, symbolEq := S.symbolEq, names := s.names S
-    fresh := fun _ c h => (s.key_of_names S h).symm ▸ (s.fresh (S.slot c.2)).1
-    unique := fun _ _ _ h h' => (s.key_of_names S h).trans (s.key_of_names S h').symm
-    reference := runtime, implementation := runtime, correct := rfl
-    abstractModel := generic }
+  s.batchAt (G := S.fragment) (fun i => ⟨S.scheme i, .fn i⟩) (fun a => S.slot a.2) (fun _ => rfl)
+    S.symbolEq runtime generic
 
 theorem batch_lookup (i : Fin k) :
-    (w.install (s.batch S runtime generic)).lookup (s.key i) = some ⟨S.scheme i, .inr (.fn i)⟩ := by
-  simp only [Elaboration.World.install, Elaboration.World.batch, batch, names, s.slot, Option.map_some]
-  rfl
+    (w.install (s.batch S runtime generic)).lookup (s.key i) = some ⟨S.scheme i, .inr (.fn i)⟩ :=
+  s.batchAt_lookup _ _ _ _ runtime generic i
 
 variable {S} {u : Bodies w.frag S} (q : Implementation w u)
 

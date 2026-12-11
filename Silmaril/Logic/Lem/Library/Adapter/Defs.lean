@@ -176,17 +176,21 @@ def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Public
   | .directive (.termRep _ .function p ..) => return repSite (← representation? s p)
   | _ => none
 
-def symbolDefinition (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+def symbolDefinitionUsing (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (i : Imports base w hd) :
     (e : Symbol) → {u : Body w.frag e.scheme // e.Realized base (w.extend e.key e.scheme u).frame}
   | .boolean o => ⟨(Symbol.booleanBody o).map w.data, Symbol.realizeBoolean w hr hd o⟩
   | e =>
     letI := Scalar.types base
-    let i := includeThrough (w.includes hr hd) basis
     ⟨e.body.map i.hom, e.realize i⟩
+
+def symbolDefinition (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :=
+  symbolDefinitionUsing w hr hd (includeThrough (w.includes hr hd) basis)
 
 /-- Install by definition over the unnamed basis. Ordinary linker freshness
 and publication checks apply to every newly named symbol. -/
-def exportSymbol (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+def exportSymbolUsing (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (i : Imports base w hd)
     (s : Scope) (d : Surface.Decl) (p : Publication) (ht : prover t = true)
     (e : Symbol) (source : Origin t w.frame s d e) : Check (Installation w s d p) :=
   letI := Scalar.types base
@@ -194,13 +198,16 @@ def exportSymbol (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.type
     match fresh : w.lookup e.key with
     | some _ => reject d.span "duplicate library symbol"
     | none =>
-      let body := symbolDefinition basis w hr hd e
+      let body := symbolDefinitionUsing w hr hd i e
       let u := body.val
       let v := w.extend e.key e.scheme u
       have law : Declaration t base w.frame s d p v.frame :=
         pub.symm ▸ .symbol source fresh body.property
       .ok ⟨v, .add w e.key e.scheme u fresh, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, law⟩⟩
   else reject d.span "wrong library publication"
+
+def exportSymbol (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :=
+  exportSymbolUsing inc w hr hd (includeThrough (w.includes hr hd) basis)
 
 def unchanged (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl)
     (p : Publication) (ht : prover t = true) (h : Declaration t base w.frame s d p w.frame) :
@@ -209,7 +216,8 @@ def unchanged (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl)
     reject d.span "duplicate library metadata"
   else .ok ⟨w, .id _, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, h⟩⟩
 
-def install (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+def installUsing (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (i : Imports base w hd)
     (s : Scope) (d : Surface.Decl) (p : Publication) (ht : prover t = true)
     (go : Recur w s.visible []) : Check (Installation w s d p) :=
   match d with
@@ -244,7 +252,7 @@ def install (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types bas
     if d.val matches .spec .. then
       (checkSpec s.visible s.path (1 + (d.span.stop.offset - d.span.start.offset)) d).bind fun ⟨e, h⟩ =>
         if free : s.available e.name then
-          exportSymbol inc basis w hr hd s d p ht e (.external h free)
+          exportSymbolUsing inc w hr hd i s d p ht e (.external h free)
         else reject d.span "conflicting external specification"
     else
       match hb : Boolean.binding? t d.val with
@@ -256,17 +264,27 @@ def install (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types bas
           if ok : s.key x.val = o.key ∧ booleanAlias s o = o.names.2 ∧
               (s.pending.lookup x.val).map Signature.scheme = some ⟨0, o.ty⟩ then
             (equation w s.visible o rhs go).bind fun h =>
-              exportSymbol inc basis w hr hd s d p ht (.boolean o) (.boolean hb ok.1 ok.2.1 ok.2.2 h.down)
+              exportSymbolUsing inc w hr hd i s d p ht (.boolean o) (.boolean hb ok.1 ok.2.1 ok.2.2 h.down)
           else reject x.span "missing or incorrect Bool specification"
 
-def hooks : Hooks (some r) (Scalar.types base) where
-  expression := expression inc basis
+def install (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :=
+  installUsing inc w hr hd (includeThrough (w.includes hr hd) basis)
+
+/-- Use the same incoming symbol map in literal expressions and saved
+definitions. Carrier equality is needed only in its agreement proof. -/
+def hooksUsing {D} (kept : Scalar.types base = D)
+    (input : (w : World) → w.rules = some r → (hd : w.types = D) → Imports base w (hd.trans kept.symm)) :
+    Hooks (some r) D where
+  expression w hr hd := expressionUsing inc w hr (hd.trans kept.symm) (input w hr hd)
   plan target s d := (proposal target s d).map Except.ok
   install w hr hd s d p go :=
     if ht : prover t then
-      if proposal t s d == some p then some (install inc basis w hr hd s d p ht (go []))
+      if proposal t s d == some p then some (installUsing inc w hr (hd.trans kept.symm) (input w hr hd) s d p ht (go []))
       else none
     else none
+
+def hooks : Hooks (some r) (Scalar.types base) :=
+  hooksUsing inc rfl fun w hr hd => includeThrough (w.includes hr hd) basis
 
 /-- Composes by the common linker's `Adapter.combine`. -/
 def adapter (target : Surface.Target) (base : TypeModel) :

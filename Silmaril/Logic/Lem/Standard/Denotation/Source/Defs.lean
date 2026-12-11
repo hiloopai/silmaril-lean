@@ -108,11 +108,7 @@ structure Catalogue (d : CrossTarget.Spine t ss) (k : Key) where
 def libraryHereWith (p : Prepared t) {r : Rules} (inc : Component p.rules r p.types)
     {w : World} (hr : w.rules = some r) (hd : w.types = p.types) :
     Library.Adapter.Imports p.types w (hd.trans p.scalars.eq_types.symm) :=
-  let h := p.scalars.eq_types.symm
-  let lib := Library.Adapter.rules t p.types
-  let part : Component lib r p.types := p.scalarPart (p.expressionPart.trans inc)
-  let b := h ▸ part.primitives
-  includeThrough (w.includes hr (hd.trans h)) (includeThrough b (Library.Adapter.ownBasis t p.types))
+  Library.Adapter.importsAt p.scalars.eq_types (p.scalarPart (p.expressionPart.trans inc)) hr hd
 
 def libraryHere (p : Prepared t) {w : World} (hr : w.rules = some p.rules) (hd : w.types = p.types) :
     Library.Adapter.Imports p.types w (hd.trans p.scalars.eq_types.symm) :=

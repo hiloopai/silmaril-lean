@@ -1419,6 +1419,49 @@ totality on all lists.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Tests +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Original
 ```
 
+#### Inferring tuple grouping from a later operand
+
+Suppose the imported `first` has type
+`forall 'a. ('a -> bool) -> list 'a -> bool`. The grouping of the
+list element can determine the whole domain of a local function.
+
+```text
+type triple = bool * bool * bool
+type generator = bool * (triple -> bool)
+val apply_first : list generator -> triple -> bool
+let apply_first gs pick =
+  let pick g = match g with (_name, f) -> f pick end in
+  first (pick) gs
+```
+
+The initializer captures the outer triple `pick`. The argument of
+`first` is the new function `pick`. Solving for its Core type alone
+would also allow `f` to take a pair whose second component is a pair.
+
+If ordinary checking fails and the inferred function lacks a source
+key, [`Keys.Context.functionKey?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Local/Defs.lean)
+can read the later operands with the new name masked. The consumer's
+source scheme suggests a grouped arrow. The returned evidence includes
+`Shape.Of` for the initializer in the outer scope and `Keys.Supplies`
+for the body in the extended scope. The latter identifies the unqualified
+name, the exact grouped arrow at that argument and the grouping of
+every later operand. `Supplies.grouping` derives the body's grouping.
+[The linker](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+rechecks both children with the composed hooks and requires the usual
+pattern coverage. The search follows applications, parentheses and
+blocks. It stops at other binders and needs a known result key.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Local/Tests.lean)
+proves `apply_first ((tag, f) :: rest) x = f x` for any tag, callback,
+tail and triple on both targets. A consistently nested pair also
+links. Mixing the two groupings at the captured argument or at either
+of two lists sharing the same type parameter fails.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.Keys.Local.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Linker.Keys.Local.Tests
+```
+
 #### Recovering captured arguments from a decision
 
 In [Cmm.each_empty](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L315-L320)
@@ -1694,8 +1737,14 @@ see [`Strings.Source.case_eq` and `pattern_agreement`](../../../Silmaril/Logic/L
 
 The [kernel tests](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Families/Tests.lean)
 read both directives with reduced imports for both target selections.
-They also change the flag, order, eliminator, owner, publication,
-transition or Set support, and require rejection.
+For String, all seven jobs of that two-file example pass the Standard
+whole-file reader. `reportLinked_all` gives a certificate for the
+complete history, including both saved conversion bodies and the
+written `empty_string` initializer. The final symbol check also
+proves that `toCharList` and `toString` realize their byte-list
+interpretations. The Set check here concerns the registration only.
+Changing the flag, order, eliminator, owner, publication, transition
+or Set support must fail the registration check.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Tests
@@ -1878,6 +1927,46 @@ output. No printer agreement on a missing case is assumed.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Function.Tests \
   +Silmaril.Logic.Lem.Pattern.Partial.Policy +Silmaril.Logic.Lem.Pattern.Linker.Constraints.Thms
 ```
+
+### Reading completed matches across imports
+
+[`Pattern.Source.Completion.Listed.reader`](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Listed.lean)
+uses one Whole alignment for a linked history. For a policy permitting
+partial matches throughout a batch of parsed files, use
+
+```lean
+let R := Pattern.Source.Completion.Listed.reader p inc
+  (files.map Surface.File.filename) B.install hooks grant none
+R.readBuild? build rfl rfl
+```
+
+`inc` embeds the prepared Standard rules in the active policy.
+The [ordinary guarded reader](lem-positive-tests.md#reading-a-completed-body)
+runs first in the world and namespace of each job. For an optional
+match, lambda or function, `grant` must supply inclusion of that
+specific completion rule. A refutable `do` instead needs the actual
+point symbol in the policy basis, disabled above by `none`.
+Installation selectors and their laws pass through `B.install`
+unchanged. The reader compares the proposed term with the issued
+term and reads the original children, including shadowed arms.
+
+The optional tag keeps the full lexical filename.
+`Listed.Tag.issuing` identifies it from the source node.
+`Listed.Tag.permitted` proves membership in the supplied list
+and agreement at both ends of every immediate operand and pattern
+span, including later arms. Each nested optional node is checked
+separately. Like Lem locations, these filenames follow preprocessor
+line directives. The check does not authenticate the physical file.
+Unlisted files retain strict reading. `Listed.licensed` and
+`Listed.realizes` lift the existing lowering and denotation laws.
+A completed match still uses first-hit bindings and the declared
+point on a miss. Reading it supplies no exhaustiveness proof.
+
+The [three-file test](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/ListedTests.lean)
+proves that one `readBuild?` succeeds on each target, with two
+imported matches and an unlisted ordinary root. Removing an import
+from the list or changing the lexical file in a later arm makes
+the reading fail.
 
 ### Two PPC source slices
 

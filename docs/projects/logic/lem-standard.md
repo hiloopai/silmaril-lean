@@ -344,6 +344,72 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.
+- Use the same checkpoint to inspect original source jobs without
+  running any example or generated client.
+
+  ```sh
+  python3 -B tests/lem/checkpoint.py --examples --supplements --whole-examples --native --out /tmp/readings.json
+  ```
+
+  The [Whole audit](../../../tests/lem/examples/Readings.lean) uses
+  each closure's actual hooks. It extends the library bundle with
+  PPC relation readings and mutual nominal equations for OCaml Light.
+  It reads [HOL4 bitwise reservations](../../../Silmaril/Logic/Lem/Library/Word/Installation/Bitwise.lean),
+  the [orders supplied on imports](../../../Silmaril/Logic/Lem/Library/Whole/Supplied.lean)
+  and [Cmm representation requests](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Read.lean)
+  at their original installation sites. A reservation provides no
+  operation. A representation still needs the corresponding target
+  interpretation to justify an equation about generated code.
+  [Single](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
+  reads the Cmm traversal and the OCaml Light collection and predicate
+  folds. The [local selector](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Defs.lean)
+  admits the ordinary recursive reader when the additional rules cannot
+  issue the given group. It declines if their syntax may apply.
+  Cmm keeps the target-specific traversal and parameter patterns.
+  OCaml Light installs witnesses in their written order, with checked
+  binder proposals from the pin. Its [relation reader](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Thms.lean)
+  recovers the written operands under the direct, mapped or separate
+  contract. PPC keeps guarded library operations,
+  partial patterns, [recursive search](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Read.lean)
+  and type-only signatures. The search equations leave exhaustion
+  unconstrained. This link selects the designated result. It never
+  recovers operations unavailable on HOL4. The [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
+  also checks refutable parameters in Cmm and partial matches in
+  PPC. [Class-managed definitions](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
+  receive the same permissions and check the grouped arguments of
+  constrained callbacks. After an ordinary decline in a closed
+  definition, the [signed reader](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Thms.lean)
+  can recover tuple grouping in a quantifier or comprehension
+  from a unique original signature and its local context.
+  The [type-only signature reader](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean)
+  checks the identity transition and absent implementation in
+  MachineDefTypes. Ordinary pattern permissions apply only in the
+  issuing root. When the closure imports the exact PPC Utils path,
+  its class-managed values can also use the explicit match grant.
+  Both declaration endpoints must belong to the issuing file.
+  Other imported jobs can differ from their readings at the root.
+  `--native` compiles the checker.
+  The reference selections are HOL4 and Isabelle/HOL.
+
+  Each `whole.root` row identifies one issued job, its source
+  declaration, position, form, number of outer operands and reader
+  result. A group counts once. `rhs` lists the outer value forms
+  in clause order. A decline does not by itself diagnose an inner
+  expression. The checkpoint compares the complete projected syntax
+  to the pinned parser, checks the jobs against the active declarations
+  and lists selected module actions and signatures without jobs in
+  `noJob`. An incomplete link reports its diagnostic and has no rows.
+
+  `exampleReadings` separates upstream checking from successful linking.
+  Only issued jobs of checked roots count towards `positiveRootForms`.
+  Generated output is a separate upstream observation. For each target
+  and imported path, identical lists of job kinds, source offsets and
+  matches share one entry with all the roots that used it. A different
+  contextual result gets its own entry. Imported rows do not increase
+  root totals. A match means the reader justified the original job
+  under the indicated policy. A claim match covers its matrix and
+  says nothing about its truth. `allMatched` requires every job of
+  the entire closure, including imports.
 - The [example checkpoint](../../../tests/lem/checkpoint.py) accepts a
   separate, optional policy for the twelve complete pinned example roots.
   Run it from the repository root with the [compiler prerequisites](../../../tests/lem/check.py).
@@ -1007,9 +1073,16 @@ Extend the reader with `reader.union ((Reconstruction.Whole.Datatypes.reader
 p).atTypes p.types).install` to check datatype jobs as well.
 This callback supplies the designated-runtime law. Apply
 `named_datatype` or `pinned_datatype` for the candidate model.
-The scalar wrapper comparator can cross a type transport that blocks
-kernel reduction. In that case check the stored syntax directly and
-use `wrapper_covered`.
+For scalar specifications the installer, `libraryHereWith` and
+`Library.Adapter.verifySymbol?` use the same incoming operation.
+[`Basis.includeAt`](../../../Silmaril/Logic/Lem/Elaboration/World/Carriers.lean)
+records carrier equality in the refinement on the input symbol. Its
+map can reduce without evaluating a cast of the whole inclusion.
+[`Library.Adapter.importsAt_eq`](../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean)
+and [`Standard.scalarAdapter`](../../../Silmaril/Logic/Lem/Standard/Dispatch.lean)
+prove equality with the transported imports and adapter. The
+[reduced String link](lem-patterns.md#registered-string-and-set-pattern-families)
+checks both conversion wrappers and the empty literal in the kernel.
 
 The [kernel regression][whole-tests] links `Maybe` and resumes with
 `Num` and `Function_extra`. It matches the entire three-file batch.
@@ -1018,7 +1091,7 @@ Both satisfy unique description. Switching just the addition slot to
 subtraction falsifies the catalogue specification while preserving
 every compiled equation. Full pinning cannot cover both inputs.
 A second check recovers a two-dictionary body before an inline
-replacement. The executable regression combines a scalar wrapper,
+replacement. Another kernel regression combines a scalar wrapper,
 a datatype, a definition and a pattern match in an assertion.
 
 #### Larger declaration policies
@@ -1065,9 +1138,11 @@ and qualified values. For an installation-specific input check, use
 [`Classes.Reconstruction.Whole.withSignatures`][class-inputs] with
 `Development.freshReference` and
 `Classes.Reconstruction.Whole.Under.install p inc 256 hooks`.
-The [component tests][component-tests] check both sides of a duplicated
-addition table and a three-file mathematical description link with an
-admitted model on each target.
+The [component tests][component-tests] duplicate the addition table.
+On both targets the kernel checks that the wrapper reader succeeds
+exactly when it selects the installed side, even though both sides
+give the same reference value. The tests also check a three-file
+mathematical description link with an admitted model on each target.
 
 #### Num type headers
 

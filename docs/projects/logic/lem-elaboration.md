@@ -492,6 +492,12 @@ the two inputs can have different types.
   identifies their patterns and `slot_push` tracks them under a binder.
   `ascribed_iff` characterizes the typed reconstructions of the
   application. The slots exist only in the inference problem.
+  After a successful allocation, [`inner_block`][laws] preserves
+  the byte offsets in input order. Two assignments produce the same
+  list of types exactly when they agree throughout the allocated
+  interval. `inner_independent` combines any two assignments at any
+  cut in the list of annotations. This independence holds before
+  imposing equations from the body, which can equate different holes.
 - [Partial annotations](../../../Silmaril/Logic/Lem/Elaboration/Signature/Partial.lean)
   resolve written names even with a differently ordered `val`.
   Each `_` gets its own index. The outer result and each formal

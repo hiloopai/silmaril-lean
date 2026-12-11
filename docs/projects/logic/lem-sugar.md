@@ -835,6 +835,58 @@ induced target readings. The [regressions](../../../Silmaril/Logic/Lem/Sugar/Sou
 exercise both selections, all forms, mixed pattern and vector children,
 shadowing, changed projections and optional do completion.
 
+#### Captured tuple types in signed queries
+
+A triple and a pair whose second component is a pair have the same
+Core carrier. A guard can still need the difference to select a
+dictionary or to reconstruct an inlined application. For a linked
+build `b`, use the optional
+[Whole reader](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Read.lean)
+with the original jobs and the file to which the completion grant applies.
+
+```lean
+let R := Sugar.Source.Meaning.Signed.reader p inc b.files.jobs file
+  install hooks grant miss
+```
+
+The ordinary scoped reader gets the first attempt. A retry requires
+one signed job matching the closed source node, parameter names and
+result type. The signature key must agree in the job and the reader's
+namespace. [`Path`](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Defs.lean)
+traces leading simple parameters, local initializers and the domains of
+comprehensions and quantifiers. An unrestricted binder gets a new
+slot with no inferred grouping. A restricted pattern gets its keys
+from the preceding input. `Focus.keys_heq` proves preservation of
+the full ordered key environment at the operand. Unsupported paths,
+incomplete projections and mismatching names or carriers stop the retry.
+
+The indexed class reader checks each original operand, the grouped
+specialization and the entire selected factory forest. For a marked
+inline application the keys only guide re-elaboration. Both routes
+must reproduce the issued Core term and recursively read the children.
+The [interpretation theorems](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Thms.lean)
+establish lowering and equality to the independent source tree.
+`call_realizes` works in any model with the standard Data operations.
+`denotes` interprets the public definition at the linked runtime,
+where selected inline bodies agree with their symbols. No new
+installation, primitive equation or permission for partial patterns
+is introduced.
+
+On [the original Cmm file](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L330-L373)
+with all 17 imports and its parameter-only grant, the retry reads
+`statically_satisfied`, `observable_filter`, `behaviour`,
+`rf_observable_filter` and `rf_behaviour`. The ordinary pattern reader
+already reads `each_empty`. The trial covered all 156 HOL4 and 158
+Isabelle ordinary definition jobs. It did not check installation
+coverage or prove the Cmm claims. The pinned compiler type-checks
+both selections and stops Isabelle emission at an unrestricted set
+comprehension on [line 142](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L142).
+
+The [kernel fixture](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Tests.lean)
+proves opposite results for the triple and nested pair on every input
+set. Executable checks reject exchanged dictionaries, changed branches
+and an older slot with the same name and carrier under both selections.
+
 #### Interpreting the same tree in another model
 
 `valueIn cfg N δ` interprets child values, the named bind and any
@@ -878,7 +930,7 @@ result to a failed native Lem match.
 
 ```sh
 m=Silmaril.Logic.Lem.Sugar.Source.Meaning
-make check CHECK_TARGETS="+$m.Tests +$m.Example +$m.ReinterpretTests"
+make check CHECK_TARGETS="+$m.Tests +$m.Example +$m.Signed.Tests +$m.ReinterpretTests"
 ```
 
 ## Single-expression API

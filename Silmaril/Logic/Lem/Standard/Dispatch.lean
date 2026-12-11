@@ -44,15 +44,13 @@ def atCarriers {D E : TypeModel} {a : Rules} (f : Adapter a D) (h : D = E) :
       expression w hr hd := k.expression w hr (hd.trans h.symm) }
   ⟨g, by cases h; rfl⟩
 
-/-- Keep the literal symbol map reducible even when the model equality
-is extensional. The remaining hooks use the usual carrier transport. -/
+/-- The scalar symbol map reduces in both the installer and the
+expression hook even when carrier equality is extensional. -/
 def scalarAdapter {base D : TypeModel} (h : Library.Scalar.types base = D) :
     {g : Adapter (Library.Adapter.rules t base) D //
       g = cast (congrArg (Adapter (Library.Adapter.rules t base)) h) (Library.Adapter.adapter t base)} :=
-  let old := atCarriers (Library.Adapter.adapter t base) h
-  let g : Adapter (Library.Adapter.rules t base) D := fun r i =>
-    {old.val r i with expression := fun w hr hd =>
-      Library.Adapter.expressionUsing i.rules w hr (hd.trans h.symm) (Library.Adapter.importsAt h i hr hd)}
+  let g : Adapter (Library.Adapter.rules t base) D := fun _ i =>
+    Library.Adapter.hooksUsing i.rules h (fun _ hr hd => Library.Adapter.importsAt h i hr hd)
   ⟨g, by cases h; rfl⟩
 
 def Prepared.library (p : Prepared t) :
