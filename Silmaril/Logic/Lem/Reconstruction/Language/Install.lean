@@ -26,6 +26,7 @@ def Header.Implements (r : Header t g s d p u q) (I : Basis D) (A : Valuation D 
   | .types h => h.Means I.inputs B
   | .settings h => h.Means I.external A.plain B.plain A.qualified B.qualified emitted
   | .rigidModes _ m _ => trees.elim False fun xs => m.Realized xs I.inputs A B emitted
+  | .rigidCheckers _ m _ => trees.elim False fun xs => m.Realized xs I.inputs A B emitted
   | .qualified h => h.Realized (fun δ => (I.ops δ).patterns) A.qualified B.qualified emitted
   | .groups h => h.Realized (fun δ => (I.ops δ).patterns) A.plain B.plain A.qualified B.qualified emitted
 
@@ -35,6 +36,7 @@ theorem Header.sound (r : Header t g s d p u q) {I : Basis D} {A : Valuation D g
   cases r with
   | groups h => exact h.means_of_realized (A := A.plain) (X := A.qualified) impl
   | rigidModes => cases trees <;> first | exact impl | exact Groups.Relations.Rigid.Modes.sound impl
+  | rigidCheckers => cases trees <;> first | exact impl | exact Groups.Relations.Rigid.Checkers.sound impl
   | qualified h => exact h.means_of_realized _ _ _ _ impl
   | input | types | settings => exact impl
 

@@ -76,8 +76,8 @@ or proof of the emitted code in a native prover.
 
 Import `Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Imports`
 for the source and import laws and `Silmaril.Logic.Lem.Reconstruction.Language.Install`
-for realization. Use `Header.rigidModes h m on` with the usual
-`h.plan` and its scoped terms in an `Installed` node. The
+for realization. Use `Header.rigidModes` or `Header.rigidCheckers` with
+the same `h.plan` and its scoped terms in an `Installed` node. The
 [ordinary export rule][groups] and the default linker are unchanged.
 
 * [`Rigid.Modes h`][modes] is model independent. It requires a
@@ -129,6 +129,52 @@ The explicit hidden-input convention is a conditional interpretation
 of the ambiguous class mode. It gives no correctness guarantee for
 the free dictionary in the printed code.
 
+### Fixed witnesses and checkers
+
+[`Rigid.Checkers h`][checkers] requires a witness and a checker on
+every member, distinct fresh names and no search modes. The qualified
+or sized prefix governs the predicates and checkers. Each rule gives
+one **closed** constructor scheme, with fields in binder order followed
+by one child per predicate call in the original premise. `stable` checks
+the same shape at every width. `fixed` checks that replacing the type
+parameters and weakening the fields back recovers every original field.
+[`ctor_at`][operations] proves this for the entire constructor type.
+`no_parameter` and `same_fields` rule out a stored free parameter and
+a field whose type changes with the width. The imported head must be
+`Maybe.maybe`, with the ordinary `Maybe.Nothing` and `Maybe.Just`
+signatures. None of these typing conditions requires a model.
+
+[`Installed.rigidCheckers_iff`][installed] recovers the law for the
+file's own operand trees. At every assignment [`Checkers.Means`][realization]
+requires a finite presentation of the original rules and calls, the
+same shape and the existing [constructor and checker equations][meaning].
+All constructors refer to the same closed public values at every
+assignment. `MaybeHeader.Agrees` pins the result encoding to the
+preceding model of both optional constructors at every payload type.
+[`Checkers.sound`][sound] discharges these obligations from a family
+of programs. With no modes, `Program.checkers` needs a full quantifier
+and realized carriers. Checking recurses on the supplied finite tree
+and compares the required argument tuple of each child.
+
+[`Checkers.Means.complete`][sound] characterizes membership in each
+published predicate by the existence of a witness whose checker returns
+the given tuple. [`Operation`][operations] shares the rigid lookup,
+unique assignment and [import laws][imports] with list modes. Apply
+`Checkers.Means.read` to the saved checker after any modeled suffix.
+`Checkers.ctor_read` identifies the closed constructor in a retaining
+client regardless of the client's type environment.
+
+The [kernel example][checkerfile] uses the entire four-line `R start`
+file above and a preceding `Maybe` interface interpreted by Lean
+`Option`. It proves exact erasure, typing and a model on both selections.
+There is exactly one witness, so its carrier is equivalent to `Unit`.
+Reading `Alias.verify Alias.Step_witness` returns `Just start` at every
+carrier and dictionary. Two Boolean dictionaries give different results
+on that same witness. The test rejects a missing or substituted
+dictionary. It supplies the imported interface directly and does not
+replay the whole Maybe library. These source equations give no native
+correctness claim for the free dictionary printed by either backend.
+
 ## Conditional judgment at one assignment
 
 Import `Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Thms`.
@@ -173,17 +219,22 @@ automatic synthesis of programs or implicit recovery of a missing
 dictionary. Rules for [general monotone predicates](lem-positive-relations.md)
 can have infinitary premises. The generated operations here require the
 finite linker's decomposition into guards and ordered saturated calls.
-The source tests construct list programs. Witness and checker laws here
-are conditional on a suitable layout and program.
+The two whole-file rules cover separate profiles. Combining search
+with a parameterized witness or omitting some checker requests is
+outside those rules.
 
 ```sh
 m=Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid
-lake build --wfail +$m.ClassFileTests +$m.SizeFileTests
+lake build --wfail +$m.ClassFileTests +$m.SizeFileTests +$m.CheckerTests
 lake env leanchecker --fresh $m.ClassFileTests
 lake env leanchecker --fresh $m.SizeFileTests
+lake env leanchecker --fresh $m.CheckerTests
 ```
 
 [groups]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups.lean
+[checkers]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Checkers.lean
+[operations]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Operation.lean
+[checkerfile]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/CheckerTests.lean
 [modes]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Modes.lean
 [installed]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Meaning.lean
 [realization]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Realization.lean

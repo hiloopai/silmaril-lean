@@ -345,7 +345,11 @@ def relations (rs : List Surface.Relation) : Report :=
      .rule ``Header.rigidModes, .rule ``Qualified.Form.rigid, .law ``Installed.rigidModes_iff,
      .law ``Groups.Relations.Rigid.Modes.sound, .law ``Groups.Relations.Rigid.Modes.Means.read,
      .law ``Groups.Relations.Rigid.Modes.retained, .law ``Groups.Relations.Rigid.Modes.Saved.chain,
-     .limit ``Groups.Relations.Rigid.Modes "Qualified and sized groups can export witness-free list modes. Each assignment needs open rule agreement and ordered search laws."] ++ rs.flatMap auxiliaries
+     .limit ``Groups.Relations.Rigid.Modes "Qualified and sized groups can export witness-free list modes. Each assignment needs open rule agreement and ordered search laws.",
+     .rule ``Header.rigidCheckers, .law ``Installed.rigidCheckers_iff, .law ``Groups.Relations.Rigid.Checkers.ctor_at,
+     .law ``Groups.Relations.Rigid.Checkers.sound, .law ``Groups.Relations.Rigid.Checkers.Means.complete,
+     .law ``Groups.Relations.Rigid.Checkers.Means.read, .law ``Groups.Relations.Rigid.Operation.Saved.chain,
+     .limit ``Groups.Relations.Rigid.Checkers "Each member requests a fixed witness and checker without search. Every assignment must realize the constructors and checks with the imported Maybe."] ++ rs.flatMap auxiliaries
   else [.rule ``Groups.Relations.Exports.predicates]
 
 def instanceRow : Surface.ValueDef → Report

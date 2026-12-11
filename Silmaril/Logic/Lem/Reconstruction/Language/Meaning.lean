@@ -35,6 +35,7 @@ def Header.Means (h : Header t g s d p u q) (I : Basis D) (A : Valuation D g) (B
   | .types a => a.Means I.inputs B
   | .groups r => r.Means (fun δ => (I.ops δ).patterns) A.plain B.plain A.qualified B.qualified operands
   | .rigidModes _ m _ => trees.elim False fun xs => m.Means xs I.inputs A B operands
+  | .rigidCheckers _ m _ => trees.elim False fun xs => m.Means xs I.inputs A B operands
   | .qualified r => r.Means (fun δ => (I.ops δ).patterns) A.qualified B.qualified operands
   | .settings r => r.Means I.external A.plain B.plain A.qualified B.qualified operands
 
@@ -47,6 +48,13 @@ theorem Installed.rigidModes_iff {ms rs sp ts} (h : Groups.Relations g s ms rs) 
     (on : selected t ts = true) (xs : (h.plan (sp := sp) (ts := ts)).Terms g s)
     (I : Basis D) (A : Valuation D g) (B : Valuation D m.publish) :
     (Installed.mk _ (.rigidModes h m on) xs).Means I A B ↔
+      A.Retains B ∧ m.Means xs I.inputs A B (Plan.denote (fun i ν => (xs i ν).val) I.inputs A) :=
+  Iff.rfl
+
+theorem Installed.rigidCheckers_iff {ms rs sp ts} (h : Groups.Relations g s ms rs) (m : Groups.Relations.Rigid.Checkers h)
+    (on : selected t ts = true) (xs : (h.plan (sp := sp) (ts := ts)).Terms g s)
+    (I : Basis D) (A : Valuation D g) (B : Valuation D m.publish) :
+    (Installed.mk _ (.rigidCheckers h m on) xs).Means I A B ↔
       A.Retains B ∧ m.Means xs I.inputs A B (Plan.denote (fun i ν => (xs i ν).val) I.inputs A) :=
   Iff.rfl
 

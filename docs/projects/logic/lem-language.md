@@ -398,10 +398,13 @@ meaning does not imply that any valuation satisfies it.
   and [qualified relation](lem-qualified-relations.md) rules share
   a parameter and range domain and allow permutations of the same
   predicates. [Qualified and sized groups](lem-rigid-auxiliaries.md#whole-source-files)
-  can export witness-free list modes via `Header.rigidModes`.
-  Realization requires decomposable premises and program agreement at
-  every assignment. Rigid imports use the original ordered hidden
-  inputs. Qualified and sized witness or checker laws remain pointwise.
+  can export witness-free list modes via `Header.rigidModes` or
+  [fixed witnesses and checkers](lem-rigid-auxiliaries.md#fixed-witnesses-and-checkers)
+  via `Header.rigidCheckers`. Realization requires decomposable
+  premises and program agreement at every assignment. A checker
+  uses the original ordered hidden inputs and imported Maybe
+  constructors. Stored witness fields must be closed and independent
+  of all sizes.
 * [Inactive layout](../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean)
   reads plain patterns in the preceding namespace.
   [`Inactive.binders`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Inactive.lean)

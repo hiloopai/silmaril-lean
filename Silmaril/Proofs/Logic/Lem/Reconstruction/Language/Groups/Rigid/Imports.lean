@@ -81,6 +81,9 @@ private theorem header {d pub plan} (old : Registered k q g) (h : Header t g s d
   | rigidModes h m =>
     have pred := members old h.header _ h.fresh
     exact ⟨List.mem_append_right _ pred.1, many pred _ _ _ (fun p _ => apart old (m.fresh p).1)⟩
+  | rigidCheckers h m =>
+    have pred := members old h.header _ h.fresh
+    exact ⟨List.mem_append_right _ pred.1, many pred _ _ _ (fun p _ => apart old (m.fresh p).1)⟩
   | settings h =>
     cases h <;> try exact old
     case template dest => cases dest <;> exact old
@@ -118,29 +121,29 @@ private theorem same {u v : Store} {k q ν} {site : Qualified.RigidSite}
       (e ▸ a : Qualified.Slot u t).Same (e ▸ b) := by cases e; exact h
   exact move _ .family
 
-variable {D : TypeModel} {I : Basis D} {ms rs} {g₀ : Store} {h : Relations g₀ s ms rs} {m : Modes h}
-  {p : Position ms} {B : Valuation D m.publish} {A : Valuation D g} {C : Valuation D u} {ls : Statements}
+variable {D : TypeModel} {I : Basis D} {ms rs} {g₀ : Store} {h : Relations g₀ s ms rs} {store : Store}
+  {f : Operation h store} {B : Valuation D store} {A : Valuation D g} {C : Valuation D u} {ls : Statements}
 
-private theorem keeps (old : m.Saved p B A) (reg : Registered (s.key p.name) (m.profile p) u)
-    (keep : A.Retains C) : m.Saved p B C :=
-  ⟨reg.1, reg.2, fun n => (old.agrees n).trans (keep.qualified (same old.seen reg.2 (m.site n p)))⟩
+private theorem keeps (old : f.Saved B A) (reg : Registered f.key f.profile u)
+    (keep : A.Retains C) : f.Saved B C :=
+  ⟨reg.1, reg.2, fun n => (old.agrees n).trans (keep.qualified (same old.seen reg.2 (f.site n)))⟩
 
-private theorem item {j} {x : Language.Item t g j u} (old : m.Saved p B A) (ok : x.Means I A C) : m.Saved p B C := by
+private theorem item {j} {x : Language.Item t g j u} (old : f.Saved B A) (ok : x.Means I A C) : f.Saved B C := by
   cases x with
   | definition => exact keeps old ⟨old.marked, old.seen⟩ ok.1
   | claim | sized => cases ok; exact old
   | install x => exact keeps old (header ⟨old.marked, old.seen⟩ x.header) ok.1
 
-theorem trace {js} {xs : Language.Trace t g js u} (old : m.Saved p B A) (ok : xs.Models I A C ls) :
-    m.Saved p B C := by
+theorem trace {js} {xs : Language.Trace t g js u} (old : f.Saved B A) (ok : xs.Models I A C ls) :
+    f.Saved B C := by
   induction xs generalizing ls with
   | nil => cases ok.1; exact old
   | cons _ _ ih =>
     obtain ⟨_, _, step, rest, _⟩ := ok
     exact ih (item old step) rest
 
-theorem chain {a reg out fs} {xs : ChainTree a reg g fs out u} (old : m.Saved p B A) (ok : xs.Models I A C ls) :
-    m.Saved p B C := by
+theorem chain {a reg out fs} {xs : ChainTree a reg g fs out u} (old : f.Saved B A) (ok : xs.Models I A C ls) :
+    f.Saved B C := by
   induction xs generalizing ls with
   | nil => cases ok.1; exact old
   | cons _ _ ih =>

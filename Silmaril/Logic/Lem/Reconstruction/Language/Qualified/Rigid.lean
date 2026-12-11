@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Scope
 public import Silmaril.Logic.Lem.Indreln.Binders.Thms
 
-/-! # Rigid references to generated list modes -/
+/-! # Rigid references to generated list modes and checkers -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Reconstruction.Language.Qualified
