@@ -511,7 +511,7 @@ under the mathematical profile. The comparison below uses the unchanged
 pinned `bool.lem` and a `Pervasives_extra` facade containing just
 `include import Bool`. It checks the two active installation jobs,
 the nominal schemes and `Linked.relations` for both source occurrences.
-This test does not certify the whole upstream prelude.
+The kernel check below proves success with this facade.
 
 [`BuiltinNat`](../../../Silmaril/Logic/Lem/Elaboration/Signature/Defs.lean)
 requires that no visible type or frozen binding shadows the spelling.
@@ -569,7 +569,11 @@ The check has three reusable parts.
 - [`Source.Comparison.reconstruct?`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Defs.lean)
   reruns `checkBatch` and compares the ordered typed block with a reference
   mapped into the preceding fragment. It checks telescopes, labels, slot
-  indices, applications and every type argument. The published names
+  indices, applications and every type argument. `indexed?` compares
+  arguments at equal finite indices before transporting the block.
+  This avoids reducing a cast by equality of context functions.
+  `rename_eq` identifies the computed slot map with transport of the
+  identity map. The published names
   identify even earlier predicate symbols by `Adapter.symbolEq_iff`.
   [`Reconstructed.model`, `runtime` and `holds`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Thms.lean)
   give the reduct and satisfaction laws for predicate-only installation.
@@ -589,6 +593,40 @@ jobs before the pair. An opaque symbol, a different syntax or a competing
 handler can cause rejection. The differential test replaces the base result
 and separately swaps the earlier addition inputs. Both variants link yet
 fail comparison. Rejection alone gives no semantic counterexample.
+
+#### Literal source proofs
+
+[`Examples.Arithmetic.Literal.hol` and `.isabelle`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Literal.lean)
+prove that `Standard.linkSources` **succeeds** with `some Standard.fullPredicates`
+and that its final world satisfies `Outputs`. Both proofs use the exact
+arithmetic file, `include import Bool` as `Pervasives_extra` and the
+conjunction declaration and definition from `bool.lem`.
+
+The [driver](../../../tests/lem/indreln.py) checks the arithmetic literal
+against the pinned bytes, substitutes the **complete** original `bool.lem`
+and repeats both kernel proofs. `lem_file` checks the parse and `lem_rfl`
+checks acceptance and comparison by kernel conversion. Only the import
+facade remains local in this replay. This proves a result for these
+specific strings and full predicate quantification. It supplies neither
+a correctness theorem for arbitrary parses nor a proof about the emitted
+prover text.
+
+#### Combining Standard with another adapter
+
+For a prepared plan `p`, the lower-level checks take
+[`Source.Comparison.Setup.standard p`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Standard/Defs.lean).
+To put an adapter `a` first, use `cfg := Setup.combined p a h`,
+where `h` identifies its target with `p.rules.target`.
+`Setup.combined_hooks` gives exactly `(a.combine p.adapter h).hooks`.
+
+Given `ok : Elaboration.linkFilesWith cfg.rules cfg.prepared.types cfg.hooks fs = .ok d`,
+`Examples.Arithmetic.linkedFiles? cfg ok` checks the same two jobs.
+`linkedFiles_outputs` proves `Outputs d.world` on success.
+The priority check keeps the actual expression hooks and the earlier
+adapter, disabling only Standard's relation handler. A regression puts
+another relation handler first. It links the same source, but the
+comparison declines both targets. Replacing it with a handler that
+abstains restores the certificate.
 
 #### Pinned comparison
 
@@ -626,7 +664,7 @@ and checks that the requested pure evaluator fails the coverage criterion.
 lake build --wfail +Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Thms +Silmaril.Logic.Lem.Indreln.Source.Tests +Silmaril.Logic.Lem.Indreln.Source.Examples.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Literal'
 python3 -B tests/lem/indreln.py
 ```
 

@@ -128,7 +128,7 @@ decreasing_by
 Use the preceding policy's qualified scheme at the canonical key.
 Only a type crosses this boundary. The child checker still selects the
 dictionaries. A shadowing local contributes its own constraint. -/
-private def overloadedHint {n} (w : World) (ns : Namespace) (ls : List String)
+private def registeredHint {n} (w : World) (ns : Namespace) (ls : List String)
     (Γ : Fin ls.length → Inference.Pattern n) (acc : Constraints n)
     (p : Surface.Path) (a : Inference.Pattern n) : Constraints n := Id.run do
   if let some i := ls.finIdxOf? p.root.val then
@@ -138,7 +138,11 @@ private def overloadedHint {n} (w : World) (ns : Namespace) (ls : List String)
   let use := fun (sig : Scheme) (s : Constraints n) =>
     {s with next := s.next + sig.arity, equations := (a, Inference.instantiate sig s.next) :: s.equations}
   if let some sig := acc.schemes.lookup key then return use sig acc
-  let some ⟨sig, _, some _⟩ := (w.claimSignatures ns).lookup key | return acc.skip
+  let some ⟨sig, _, inputs⟩ := (w.claimSignatures ns).lookup key | return acc.skip
+  -- A printer may reserve an ordinary monomorphic symbol. Its installed
+  -- type still constrains the arguments. For other reserved schemes
+  -- require a source signature from the declaring component.
+  if inputs.isNone && sig.arity != 0 then return acc.skip
   return use sig {acc with schemes := (key, sig) :: acc.schemes}
 
 /-- Allocate one slot per binder before traversing any right-hand side.
@@ -242,7 +246,7 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
           match pattern w ns ps ls p a (s.equate fn (Inference.Pattern.arrow a b) 2) with
           | none => acc.skip
           | some nested => (expr nested (Elaboration.curry rest body) (some b)).acc
-        | .ident p, some a => overloadedHint w ns ls Γ acc p a
+        | .ident p, some a => registeredHint w ns ls Γ acc p a
         | _, _ => acc.skip
       | some u =>
         let g := Inference.generate Γ acc.next u.val
@@ -315,6 +319,24 @@ def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Exp
   guard (TupleShape.clear scheme.body)
   return scheme
 
+/-- A signed Boolean export may have a type parameter used only by an
+unrestricted domain. Match a single such slot to a single unused name.
+Never guess a carrier, or assign a slot to a name used by the matrix. -/
+private def unusedDomain (ps : List String) (bs : List Source.Binder) (body : Surface.Expr)
+    (eqs : Equations (@Head.arity ps.length))
+    (inputs : List (Option (Ty ps.length))) : List (Option (Ty ps.length)) := Id.run do
+  if one : ps.length = 1 then
+    let some names := Elaboration.universalNames bs | return inputs
+    let [(x, i)] := (names.zip inputs).zipIdx.filterMap
+      (fun ((name, a), i) => if a.isNone then some (name, i) else none) | return inputs
+    -- An implicit set closes its own syntactic candidates but can still
+    -- refer to an outer binder. A use then constrains its original slot.
+    if eqs.any (fun (a, b) => a.vars.contains i || b.vars.contains i) then return inputs
+    if (Source.candidates body).contains x || !(Elaboration.annotationParams body.val).isEmpty then
+      return inputs
+    return inputs.map (fun a => a <|> some (.param ⟨0, by omega⟩))
+  else return inputs
+
 /-- Each domain or action sees the previous scope. Uses in the body,
 element or result can constrain earlier inputs, even across shadowing. -/
 def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
@@ -328,7 +350,10 @@ def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
     let s ← queryScope w ns ps expr start bs
     let s := expr s guard (some (rigid .bool))
     let s := (elem.map fun e => expr s e (element.map rigid)).getD s
-    return s.solve bs.length
+    let inputs := s.solve bs.length
+    if elem.isNone && ls.isEmpty && !s.acc.skipped then
+      return unusedDomain ps bs guard s.acc.equations inputs
+    return inputs
   let result := match src.val with
     | .quant _ bs body => query bs body none
     | .comprehension false e bs g => query (Source.setBinders ns ls e bs) g (some e)

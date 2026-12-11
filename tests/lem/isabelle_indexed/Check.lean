@@ -1,23 +1,45 @@
 module
 
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
-meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
 
-/-! Replay the exact kernel-checked source bytes and a separate ground specialization. -/
+/-! Replay the exact kernel-checked source bytes and their checked ground specialization. -/
 
 open Silmaril.Logic.Lem Elaboration
 open ToIsabelle.Variant.Indexed (exports?)
 open ToIsabelle.Variant.Indexed.Example (src g)
-
-private def sources {ss : Sources} (_ : Shallow.Parsed ss) := ss
-
-private def ground := "type vine2 = Leaf of bool | Rise of (bool * knot3)
-and knot3 = Load of (bool * bool) | Back of list vine2
-"
+open ToIsabelle.Variant.Ground.Example (files checked)
 
 private def grove := "type tree 'a = Tip of 'a | Fork of list ('a * branch (list 'a))
 and branch 'a = Bud | Link of tree 'a
 "
+
+open Datatype.Indexed.Ground (Plan resolve)
+
+private def specialized (s : Datatype.Indexed.Schema) (sites : List (Core.Ty 0))
+    (suffix : Bool) : Check Unit := do
+  let names := (List.range sites.length).map fun i => "v" ++ toString i
+  let found ← resolve s.heads sites.get
+  let P : Plan s.heads :=
+    ⟨s.header.modulePath, names, fun k => (found (k.cast (by simp [names]))).val,
+      fun k => if suffix then toString k.val else ""⟩
+  let _ ← Datatype.Indexed.Ground.specialize P s.labels
+  return ()
+
+private def rejected (why : String) : Check Unit → IO Unit
+  | .ok _ => throw (IO.userError s!"expected rejection: {why}")
+  | .error e => do unless e.message.startsWith why do throw (IO.userError s!"expected {why}, got {e.message}")
+
+private def requests : IO Unit := do
+  let vine := fun (w : Nat) => Core.Ty.named ⟨["Vine"], "vine", 1, 1⟩ (fun _ => w) (fun _ => .bool)
+  let knot := fun (n : Nat) => Core.Ty.named ⟨["Vine"], "knot", 1, 1⟩ (fun _ => n) (fun _ => .prod .bool .bool)
+  let four := [vine 2, knot 3, vine 4, knot 5]
+  unless (specialized g.schema four true).isOk do throw (IO.userError "expected four distinct instances")
+  rejected "invalid ground constructor names" (specialized g.schema four false)
+  rejected "duplicate ground instance" (specialized g.schema (four ++ [vine 2]) true)
+  rejected "empty specialization" (specialized g.schema [] false)
+  let other := Core.Ty.named ⟨["Other"], "vine", 1, 1⟩ (fun _ => 2) (fun _ => .bool)
+  rejected "not a group instance" (specialized g.schema [other, knot 3] true)
 
 private def linked (t : Surface.Target) (ss : Sources) (k : Standard.Linked t ss → IO Unit) : IO Unit :=
   match Standard.linkSources t ss with
@@ -27,10 +49,14 @@ private def linked (t : Surface.Target) (ss : Sources) (k : Standard.Linked t ss
 public def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected a replay directory")
   let root := System.FilePath.mk dir
-  let [("vine.lem", decl), ("client.lem", use)] := sources src
+  let [("vine.lem", decl), ("client.lem", use)] := files src
     | throw (IO.userError "unexpected example files")
   let useGround := (use.replace "vine 2 bool" "vine2").replace "knot 3 (bool * bool)" "knot3"
+  let some ground := checked.render | throw (IO.userError "cannot render specialization")
+  unless [("vine.lem", ground), ("client.lem", useGround)] == files ToIsabelle.Variant.Ground.Example.src do
+    throw (IO.userError "generated files differ from the checked specialization")
   let imported ← IO.FS.readFile (root / "imported.lem")
+  requests
   for t in [Surface.Target.isabelle, .hol] do
     let check := fun (a b label : String) (want : Bool) => do
       linked t [("vine.lem", a), ("client.lem", b)] fun d => do
@@ -41,11 +67,27 @@ public def main (args : List String) : IO Unit := do
     check (decl.replace "''w + 1" "''w + 2") (use.replace "knot 3" "knot 4") "larger width" false
     check (decl.replace "bool * 'a" "'a * bool") use "swapped arguments" false
     check ground useGround "ground" false
+    linked t [("wrapped.lem", "type opt 'a = Absent | Present of 'a\ntype tree = Node of opt tree\n")] fun d => do
+      let [f] := d.prepared.groups.indexed | throw (IO.userError "expected an indexed wrapper")
+      let tree := Core.Ty.named ⟨["Wrapped"], "tree", 0, 0⟩ Fin.elim0 Fin.elim0
+      rejected "recursive nominal wrapper opt" (specialized f.schema [tree] false)
+    linked t [("vine.lem", ground), ("client.lem", useGround)] fun d => do
+      unless (ToIsabelle.Variant.Ground.exports? checked d).isSome do
+        throw (IO.userError "changed specialization schema")
+    for body in [ground.replace "Leaf of bool | Rise of (bool * knot3)" "Rise of (bool * knot3) | Leaf of bool",
+        ground.replace "(bool * knot3)" "bool * knot3", ground.replace "Back" "Return"] do
+      linked t [("vine.lem", body)] fun d => do
+        if (ToIsabelle.Variant.Ground.exports? checked d).isSome then
+          throw (IO.userError "accepted a different specialized declaration")
     for (file, body) in [("grove.lem", grove), ("imported.lem", imported)] do
       linked t [(file, body)] fun d => do
         let [f] := d.prepared.groups.indexed | throw (IO.userError s!"unexpected group in {file}")
         unless (exports? d f.schema).isSome do throw (IO.userError s!"missing exports in {file}")
-  IO.println "Both Standard selections checked four clients and two additional indexed groups."
-  for (file, body) in sources src ++ [("grove.lem", grove),
+        if file == "grove.lem" then
+          let member := fun (name : String) (a : Core.Ty 0) =>
+            Core.Ty.named ⟨["Grove"], name, 1, 0⟩ Fin.elim0 (fun _ => a)
+          rejected "missing specialization" (specialized f.schema [member "tree" .bool, member "branch" (.list .bool)] false)
+  IO.println "Both Standard selections checked Vine, its specialization, schema mutations, wrappers and two more indexed groups."
+  for (file, body) in files src ++ [("grove.lem", grove),
       ("ground/vine.lem", ground), ("ground/client.lem", useGround)] do
     IO.FS.writeFile (root / file) body

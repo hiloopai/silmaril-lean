@@ -17,7 +17,9 @@ private theorem reindex_model {i j : Profile} (h : i = j) (b : Block F i.sig) (M
       Compile.extend (reindex h b) M := by
   cases h
   funext ty c
-  cases c <;> rfl
+  cases c with
+  | inl _ => rfl
+  | inr x => cases x; rfl
 
 private theorem predicate_model {rs rules} (b : Linked (Adapter.environment s) w s rs rules)
     (M : @Model T w.frag) (Q : Adapter.Full D) (plain : ¬ generates rs) :

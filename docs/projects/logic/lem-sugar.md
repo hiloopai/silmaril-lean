@@ -98,6 +98,20 @@ term can then reduce even when a nominal type's argument functions
 are equal only pointwise. A second regression specializes a two-slot
 map type in a quantified source definition.
 
+The [test 58 certificate][unused] adds the pinned checker's
+`val test58 : forall 'a. bool` to the original existential. An
+unrestricted query in an empty local scope can assign its single
+rigid parameter to one unresolved binder absent from the matrix.
+The collector must have visited the children, no annotation in the
+matrix may name a type parameter, and the binder's slot must occur
+in none of the collected constraints. A nested implicit set can
+capture a local name even if its syntactic candidate list is empty.
+`Unused.linked_ok` proves text linking for either selection and every
+full predicate interpretation. [`Unused.holds_true`][logicalthms]
+proves the result for **every** pointed carrier, whose point witnesses
+the inner existential. Unsigned proposals require every parameter to
+occur in the export type. They cannot preserve this hidden parameter.
+
 ## File linker
 
 ```lean
@@ -338,6 +352,11 @@ Both kernels prove the implicit and empty sets, the ordered projection
 and the singleton result of test 66. HOL4 also proves the two explicit
 unrestricted comprehensions and the product law on all sets and lists.
 
+Both printers accept the isolated unsigned test 58. Isabelle inserts
+an argument of type `'a itself`. The kernel proves `test58 TYPE('a)`.
+HOL4 refuses the nullary definition with the extra RHS type variable.
+The replay checks that refusal separately.
+
 At this pin the Isabelle emitter rejects tests 49 and 50 after type
 checking. It translates test 51 to `Finite_Set.fold`. The Isabelle theorem
 `agrees_iff` proves that this result is the Cartesian product precisely
@@ -351,9 +370,13 @@ names the isolated theory `m` to resolve the local module references
 `m$return` and `m$bind`. The kernel proves the five closed values and
 the sixth equation for every function and input. The chosen input to
 the one-arm case is 1. The proof needs no value for a missing arm.
-The Isabelle printer leaves `do M` in the text. The isolated theory
-does not parse under `Main`, so this replay checks the emitted syntax
-only for that target's do blocks.
+The Isabelle printer leaves `do M` in the text. The replay first checks
+that the isolated theory fails to parse under `Main`. It then imports
+[test syntax][isado] and names the theory `M`. Each action calls the
+declared `M.bind` with a native one-arm case over the argument. The
+[Isabelle kernel check][isacases] proves the same six results. All
+equations remain unchanged. These results depend on the supplied syntax
+translation.
 
 ### Refutable do patterns
 
@@ -364,7 +387,13 @@ The Isabelle printer retains the do block. Neither supplies a monadic
 failure operation. The reference test checks both translations. It also
 imports the original module into a second file and changes the pattern
 from 1 to 2. Calling the modified block raises `Match_failure` in
-generated OCaml. Restrictions use membership of the
+generated OCaml. Both kernel checks use that same modified file.
+HOL4 proves `missed () = ARB`. With the test syntax, Isabelle proves
+`missed () = undefined`. The type in both cases is the **option of a
+triple**. Neither theorem identifies the result with `Nothing`. Isabelle
+also checks that an earlier `None` skips the partial continuation.
+
+Restrictions use membership of the
 pattern instance. In a universal the membership premise implies the
 body. In an existential it is conjoined with the body. A list
 comprehension keeps the accumulator on a pattern miss.
@@ -397,6 +426,16 @@ and checks the module's own bind and return through Standard. It checks
 rejection without a completion, then changes `1 <-` to `2 <-` and
 observes the carrier point chosen for that run. These checks do not
 assign a specific value to an unspecified external prover case.
+
+[`MaybeBlock.Sixth.scheme` and `Sixth.equation`][maybe] certify
+the original unsigned sixth definition under the same imported option
+operations with natural addition. The two inferred parameters are
+`f : nat -> maybe nat` and `x : nat`. For every `f`, `x` and completion,
+the first action is `f x`. If it gives `Just a`, the next is `f (a + 4)`.
+If that gives `Just b`, the result is `f (a + b)`. Either preceding
+failure returns `Nothing`. This proof is in the smaller typed import
+environment. The replay also exercises the source module's own
+definitions of `M.return` and `M.bind` with test imports.
 
 ## Correctness across files
 
@@ -559,3 +598,6 @@ or acceptance by every [external backend][targets].
 [holproducts]: ../../../tests/lem/sugar/productScript.sml
 [isaproducts]: ../../../tests/lem/sugar/Product.thy
 [holcases]: ../../../tests/lem/sugar/casesScript.sml
+[unused]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
+[isado]: ../../../tests/lem/sugar/DoSyntax.thy
+[isacases]: ../../../tests/lem/sugar/Cases.thy

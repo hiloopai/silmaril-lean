@@ -7,6 +7,9 @@ lemma implicit: "test48 = UNIV"
 lemma empty: "test53 = {}"
   by (simp add: test53_def)
 
+lemma witness: "test58 TYPE('a)"
+  by (auto simp: test58_def intro: exI[of _ True])
+
 lemma row:
   "List.foldr (\<lambda>y z. insert (x,y) z) ys z = ({x} \<times> set ys) \<union> z"
   by (induction ys) auto
@@ -38,7 +41,7 @@ lemma seconds: "test62 z xs = map snd xs"
 lemma projection: "test66 = {2}"
   by (auto simp: test66_def)
 
-lemmas checks = implicit empty seconds projection finite_result infinite_result agrees_iff infinite_counterexample
+lemmas checks = implicit empty witness seconds projection finite_result infinite_result agrees_iff infinite_counterexample
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles @{thms checks})
           then () else error "unexpected oracle"

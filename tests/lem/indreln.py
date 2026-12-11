@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare scheduled modes against the pinned Lem backends and generated OCaml."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -30,6 +31,35 @@ let () =
 """
 
 
+def certify(work, original, bools):
+    """Kernel-check both original byte strings with the one-line import facade."""
+    proof = work / "Predicates.lean"
+    proof.write_text(f"""module
+import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Literal
+import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Replay
+
+open Silmaril.Logic.Lem Shallow Indreln.Examples.Arithmetic.Literal
+set_option maxRecDepth 16384
+set_option Elab.async false
+
+def sources {{ss}} (_ : Parsed ss) := ss
+example : sources original = [("indreln2.lem", {json.dumps(original.decode(), ensure_ascii=False)})] := rfl
+lem_file bools "bool.lem" => {json.dumps(bools.decode(), ensure_ascii=False)}
+def batch := (original.append prelude).append bools
+theorem hol_pin : Verified batch .hol := verified batch .hol (by lem_rfl) (by lem_rfl)
+theorem isa_pin : Verified batch .isabelle := verified batch .isabelle (by lem_rfl) (by lem_rfl)
+#print axioms hol_pin
+#print axioms isa_pin
+""")
+    audit = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false", proof, text=True)
+    reports = re.findall(r"depends on axioms: \[([^\]]*)\]", audit)
+    if len(reports) != 2 or any(a.strip() not in {"Classical.choice", "Quot.sound", "propext"}
+                                for report in reports for a in report.split(",")):
+        raise ValueError("unexpected kernel dependencies in pinned source proofs")
+    print("Kernel proved both final-world results with the original arithmetic and complete Bool files.")
+
+
 def compare(work, remote):
     src = fetch(work, remote)
     env = dict(os.environ, LEMLIB=str(src / "library"))
@@ -42,8 +72,9 @@ def compare(work, remote):
     header, rules = mul.split("\n", 1)
     (work / "together.lem").write_text(add.replace("\nadd0", "\nand " + header + "\nadd0") + "and\n" + rules)
 
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked",
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Literal",
         "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests", "+Silmaril.Logic.Lem.Standard.Thms")
+    certify(work, original, (src / "library/bool.lem").read_bytes())
     lean = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
                "--run", HERE / "Indreln.lean", work, src / "library/bool.lem",
                env=driver_environment(work))

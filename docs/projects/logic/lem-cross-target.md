@@ -116,9 +116,18 @@ Isabelle inline occur between the `val` and that body. Six other
 OCaml alternatives also lack an adjacent live specification.
 The [independent word theorem][word-independent] still compares
 installed catalogue operations under its width condition.
+Pass `--release-widths` to the [joint library replay][corpus] to
+repeat this inspection with the unchanged closure. Its `releaseWidths`
+entry lists both selections' root labels and the seven gaps with
+source locations. The [driver][word-inspection] obtains carrier
+equality independently via `linked_types_eq`. It uses
+`linkSources_inspected` to identify the strict outcome with that of
+the release profile without linking either selection twice. The
+supplement leaves the default profile's diagnostics and counts intact.
 
 [word-alt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1354-L1369
 [word-independent]: ../../../Silmaril/Logic/Lem/Library/Word/Agreement/Thms.lean
+[word-inspection]: ../../../tests/lem/CrossWidths.lean
 
 ## Guarantees on success
 
@@ -665,8 +674,8 @@ memory than the ordinary replay. It leaves the repository unchanged.
 ### Whole mathematical library replay
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests
-python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Library.Tests
+python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool --release-widths
 ```
 
 The [runner][corpus] uses the same checking profile as the
@@ -699,6 +708,11 @@ and 37 open obligations of its own. The runner retains the diagnostics
 before checking its expectations. A new joint rejection on any
 individually accepted library root fails the regression. Separate
 acceptance alone is still insufficient for arbitrary source batches.
+
+At [`bf1d82aa24`](https://github.com/hiloopai/silmaril-lean/commit/bf1d82aa24a67541903e406e1db416a8ce6ec360)
+the default mathematical run also accepted Set, Map, Map_extra and
+Word. All 21 pairs passed the joint, manual and carrier checks.
+The other nine failed in both individual links.
 
 For [Num][natPow], the replay requires all 1,428 original declarations
 and 367 closed claims on each selection. Including Bool and
@@ -737,6 +751,32 @@ key and the line of each selection's retranslated job. These are
 and `maybeEqual` at line 44 of [Maybe][maybe]. The latter checks the
 original binding in the presence of the inline override at line 47.
 Other definitions have no individual final-instance certificate here.
+
+For Num, Set and Map, the `libraryAgreement` report checks the
+shared labels of the root file. It requires unique claim keys
+throughout each development, including the unchanged imports, as
+in `Compound.Named.atSource`.
+It records the admitted numerical and collection keys and leaves
+those definitions intact during up to three expansion passes. It
+also uses structural equality, nominal operations and the scalar
+payloads read by the lexer. Each claim has a pass count or `null`
+when the comparison declines.
+
+| Root | Named root obligations | Agreements required by the regression |
+| --- | ---: | ---: |
+| [Num][num-powers] | 367 | 293 |
+| [Set][set-refl] | 89 | 8 |
+| [Map][map-source] | 41 | 25 |
+
+The matched Num assertions include `nat_test5` and `int_test5`.
+Neither selection runs the OCaml power definition. The Set matches
+include the open laws `union_in`, `difference_in`, `intersection_in`
+and `isSubsetOf_def`. All four open Map lemmas match, including
+`lookup_insert` and `member_insert`. The replay leaves the comparison of the
+fixed-width power assertions open. It gives no local instance
+replay for these root claims.
+
+[num-powers]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1753-L1760
 
 These are executable runs of the proof-producing checker. The kernel
 regressions cover smaller inputs, including a changed tag and

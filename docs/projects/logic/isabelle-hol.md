@@ -755,8 +755,8 @@ and knot ''n 'b = Load of 'b | Back of list (vine 2 bool)
 ```
 
 The [indexed bridge][indexed] uses [Standard's finite shapes and typed
-payloads](lem-datatypes.md). Each recursive position inside a product or
-list is interpreted at the assignment computed by **its own** label.
+payloads](lem-datatypes.md). Each recursive position inside a product,
+list or realized positive nominal wrapper is interpreted at the assignment computed by **its own** label.
 Assignments include distinguished points and phantom arguments. External
 fields keep their Core carriers, including functions and old nominal
 types. The representation needs no countability assumption, common
@@ -848,16 +848,98 @@ Isabelle2026 rejects three unmodified Lem outputs at the declaration.
 | [Upstream v and w][indexed-upstream], with three and one parameters | `Mutually recursive types must have the same type parameters` |
 
 The latter two errors come from Isabelle's [datatype package][indexed-package].
-The width example fails before these checks. The test also runs a separate
-Lem input with the two closed instances named `vine2` and `knot3`.
-[Inspect.thy][indexed-inspect] imports the generated definitions, proves
-the two read equations, the positive claim and the negation of the false
-claim, and checks 13 full theorem terms for the same dependencies as in
-the regular replay. It omits the generated auxiliary file that asks for
-the false claim. This independent replay checks a hand-written ground
-specialization. A verified translation to such a finite set of declarations
-would also need closure under all recursive edges and a proof relating the
-new constants to the indexed ones. Some groups visit infinitely many types.
+The width example fails before those checks.
+
+#### Opt-in finite ground specialization
+
+The [target-neutral checker][ground-check] takes an indexed layout and
+an ordered plan of closed instances, new local type names and constructor
+suffixes. `resolve` checks the full nominal head of each `Core.Ty 0`
+and retains equality with the requested type. `specialize` follows every
+constructor field. A [route][ground-defs] records exact equality at each
+child after evaluating the width expressions and substituting the closed
+type arguments. Products and lists retain their structure. Even a child
+under a possibly empty list must be in the plan. No instances are inferred.
+A plan can contain several specializations of one head, distinguished by
+constructor suffixes.
+
+The checker rejects empty plans, duplicates, missing children, records,
+shadowing of type heads, and arguments referring to types outside the
+prior environment. It rejects recursive nominal wrappers, whose shape
+the regular field grammar cannot encode. Earlier nominal types can still
+occur in external payloads. The ordinary regular check supplies a finite
+inhabitant of each new type. The default linker and the indexed model
+continue to work independently of this opt-in path.
+
+The [carrier theorem][ground-laws] takes the indexed and regular
+realizations and agreement of the two type models on the earlier heads.
+Installing the result over the source model supplies regular realization
+and agreement automatically and retains the indexed realization.
+`back` folds a regular value into the original carrier at its site's
+own assignment. Simultaneous induction on indexed values gives exactly
+one preimage at each applicable site. `member` is therefore an
+equivalence, including for equality and quantification over all values
+at that site. No identification of carriers at different widths or
+different type arguments is required.
+
+`back_make`, `test` and `select` commute with construction, tag testing
+and selection on a hit. The [Standard export check][ground-exports]
+matches the full re-linked group and `published` reads a named curried
+constructor in these coordinates. `constructors` compares it with the
+original indexed symbol in the linked pattern basis. The transported table uses
+the indexed decomposition and the **regular** Core points on a miss.
+`model_eq` identifies it with the regular model. The [Isabelle reduct
+and satisfaction laws][ground-isa] apply to every Pure judgment and
+translated Core sentence over that **specialized** signature. They
+do not translate arbitrary programs or quantify over missing instances.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+
+open Silmaril.Logic.Lem ToIsabelle.Variant.Ground
+
+#check Datatype.Indexed.Ground.member
+#check Standard.Variant.Indexed.Ground.constructors
+#check linked_iff
+#check Example.generated
+#check Example.exports
+#check Example.judgments
+#check Example.equation
+```
+
+The [Vine specialization][ground-example] uses the actual group's
+labels and the argument type of `Client.read`. Lean verifies the exact
+bytes of the rendered Lem declaration against a certified parse,
+the full re-linked schema, and agreement on the earlier heads.
+It checks `read (bud x) = x` in both deep models. `read_returned`
+also checks the specialized `read` on a regular `Rise (a, Back xs)`
+for every Boolean and list. This proof constructs the argument with
+the installed datatype. The specialized named `fallen` and the negative
+claim about it are checked by execution and the native replay. The driver updates
+only the two client type spellings and compares both files with the
+parsed literals. This byte check for Vine does not certify the
+[restricted renderer][ground-render] for arbitrary layouts or supply
+a general client rewriter.
+
+The replay runs the pinned Lem printer on those files.
+[Inspect.thy][indexed-inspect] imports the unchanged generated
+`Client.thy` and `Vine.thy`. It proves two read equations, the positive
+claim, the negation of the false claim and two guarded case-selector
+laws. It checks the full propositions and dependencies of 15 facts,
+including the native case and function equations, with proofs enabled
+and no oracles. It omits the auxiliary file requesting a proof of the
+false claim. The Isabelle text and ML readbacks are independent checks.
+The Lean specialization theorem covers the regular layout and its
+interpretations. It does not certify the external Lem printer, Isabelle
+datatype package, proof scripts or term dump.
+
+[ground-defs]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Defs.lean
+[ground-check]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Check.lean
+[ground-laws]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Thms.lean
+[ground-render]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Render.lean
+[ground-exports]: ../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Ground.lean
+[ground-isa]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Thms.lean
+[ground-example]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Example.lean
 
 [indexed]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Thms.lean
 [indexed-coordinates]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Thms.lean

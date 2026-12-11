@@ -116,6 +116,11 @@ the selected field to be 2. Its constructor witnesses membership. -/
 theorem Projection.contains_iff (n : Nat) : Projection.contains t ok q n = true ↔ n = 2 :=
   Logical.Proofs.Projection.contains_iff t ok q n
 
+/-- The original existential has a witness at every pointed
+instantiation of the type assigned to the unused second binder. -/
+theorem Unused.holds_true (A : HOL.Pointed) : Unused.holds t ok q A = true :=
+  Logical.Proofs.unused_true t ok q A
+
 namespace Basic
 
 theorem full (A : HOL.Pointed) (x : A.carrier) :

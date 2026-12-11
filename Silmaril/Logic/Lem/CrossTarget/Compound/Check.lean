@@ -119,6 +119,44 @@ def comparedPair? {k s t} {x : Body l.frag s} {y : Body r.frag t}
       ⟨⟨s, left.symbol, right.symbol, compared left right e.down⟩, left.value.1, right.value.1⟩
   else none
 
+/-- Compare saved bodies at an exact canonical key. This requires both
+lookups and agreement of the entire scheme. It does not replay an
+instance installation or resolve a source alias. -/
+def savedPair? (pairs : List (Pair l r)) (types : l.types = r.types)
+    (k : Key) (passes := 0) :
+    Option {p : Pair l r // l.lookup k = some ⟨p.scheme, p.left⟩ ∧ r.lookup k = some ⟨p.scheme, p.right⟩} :=
+  match l.bodyAt k, r.bodyAt k with
+  | some ⟨s, a, ha, x, u⟩, some ⟨t, b, hb, y, v⟩ =>
+    if h : s = t then by
+      subst t
+      exact (term? pairs types x y passes).map fun ok =>
+        ⟨⟨s, a, b, symbols_agree (funext u) (funext v) ok.down⟩, ha, hb⟩
+    else none
+  | _, _ => none
+
+/-- Recover the literal tests from the pattern rules in the final frame. -/
+def literalTests {t ss} (d : Standard.Linked t ss) : Pattern.Linker.Imports (world d).frame :=
+  let p := d.prepared
+  let i := p.casePart (p.syntaxPart p.expressionPart)
+  let j := (Component.right (a := p.viewRules) (b := Pattern.Linker.rulesWith p.patterns t p.types) rfl).trans i
+  Pattern.Linker.imports j d.development.files.extension.rules_eq d.development.files.extension.types_eq
+
+/-- A pair for the same literal test, using the two pattern component laws. -/
+def patternPair {ss m} (b : Linked ss m) (types : (world b.hol).types = (world b.isa).types)
+    (z : Pattern.Primitives.Sym s) : Pair (world b.hol) (world b.isa) :=
+  letI := (world b.hol).types
+  let x := (literalTests b.hol).tests
+  let f := x.hom
+  have lEq := x.agrees
+  letI := (world b.isa).types
+  let y := (literalTests b.isa).tests
+  let g := y.hom
+  have rEq := y.agrees
+  .ofReduct f g (by
+    dsimp only [Development.runtime, Interpretation.reduct, f, g]
+    erw [lEq, rEq]
+    exact congrArg (fun D => (⟨D, @Pattern.Primitives.model D⟩ : Interpretation _)) types) z
+
 /-- Retain each selection's original job and certificate of local final
 instance fidelity alongside the agreement at the shared public key. -/
 structure Final (name : Key) where

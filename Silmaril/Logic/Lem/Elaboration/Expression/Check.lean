@@ -37,7 +37,13 @@ theorem checkAscription_eq {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.len
 
 def instanceArgs (s : Scheme) (hint : Option (Ty ps.length)) (span : Surface.Span) :
     Check (Fin s.arity → Ty ps.length) := do
-  if h : s.arity = 0 then return fun i => Fin.elim0 (Fin.cast h i)
+  if h : s.arity = 0 then
+    let empty : Fin s.arity → Ty ps.length := fun i => Fin.elim0 (Fin.cast h i)
+    -- A nullary nominal constructor must agree with inference beneath
+    -- its type argument binder. Keep the ordinary empty substitution
+    -- for structural types so existing closed references reduce directly.
+    if let .named .. := s.body then return rigidArgs empty
+    return empty
   let some a := hint | reject span "polymorphic reference requires a complete type instance"
   return (← arguments s a span).val
 

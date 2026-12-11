@@ -4,11 +4,11 @@ public import Silmaril.Logic.Lem.Sugar.Standard.Defs
 public import Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Shallow.Standard
 
-/-! # The original fifth do block with an imported option monad
+/-! # Two original do blocks with an imported option monad
 
-The module exports two typed symbols. The numeral policy accepts natural
-numbers only where the surrounding checker determines that type. The
-missing case is a third symbol with no source name.
+The imports supply option operations and natural addition. The numeral policy
+accepts natural numbers only where the surrounding checker determines that type. The
+missing case is an extra symbol with no source name.
 -/
 
 @[expose] public section
@@ -30,9 +30,10 @@ def src := lem_files% ["blocks.lem" =>
 def mismatch := lem_files% ["miss.lem" =>
 "let probe = (do M true <- M.return false; in M.return (1,1,1) end : maybe (nat * nat * nat))"]
 
+/-- Include the original parameters and any binding annotations in the expression. -/
 def expression {ss} (src : Shallow.Parsed ss) : Option Surface.Expr := do
   let [⟨_, .value (.plain _ b)⟩] := (← src.val.head?).decls | none
-  return b.body
+  return (← bindingRhs b).2
 
 def expr := (expression src).get (by lem_rfl)
 def missExpr := (expression mismatch).get (by lem_rfl)
@@ -46,11 +47,13 @@ local instance : TypeModel := carriers
 inductive Sym : Scheme → Type
   | ret : Sym (Source.returnScheme t)
   | bind : Sym (Source.bindScheme t false)
+  | plus : Sym ⟨0, .arr .nat (.arr .nat .nat)⟩
   | miss : Sym arbitraryScheme
 
 def model (choose : (A : HOL.Pointed) → A.carrier) : Model ⟨Sym⟩
   | _, .ret, _ => some
   | _, .bind, _ => Option.bind
+  | _, .plus, _ => Nat.add
   | _, .miss, δ => choose (δ 0)
 
 /-- An independently typed numeral, also used by the collection replay. -/
@@ -94,13 +97,14 @@ def code {s} (c : Sym s) : (base choose).frag.Const s := .inr (.inr ⟨c, rfl⟩
 def w : World :=
   { base choose with
     lookup := fun k => if k == ["M", "return"] then some ⟨_, code choose .ret⟩
-      else if k == ["M", "bind"] then some ⟨_, code choose .bind⟩ else none
+      else if k == ["M", "bind"] then some ⟨_, code choose .bind⟩
+      else if k == ["Num", "+"] then some ⟨_, code choose .plus⟩ else none
     inlineAt := fun _ => none, bodyAt := fun _ => none }
 
 def ns :=
   let exports := [("return", ["M", "return"]), ("bind", ["M", "bind"])]
   let md := Namespace.table ["M"] exports [] {types := [("t", head)]}
-  Namespace.table ["Blocks"] [] [("M", md)] {types := [("maybe", head)]}
+  Namespace.table ["Blocks"] [("+", ["Num", "+"])] [("M", md)] {types := [("maybe", head)]}
 
 def hook : ExpressionHook (w choose) :=
   let part := Standard.original (D := carriers) (Basis.on (model choose)) common
@@ -127,5 +131,34 @@ def probe := Shallow.success (checkTyped choose missExpr) (by lem_rfl)
 
 def value : Option (Nat × Nat × Nat) := (block choose).val.term.value (w choose).runtime Fin.elim0
 def missed : Option (Nat × Nat × Nat) := (probe choose).val.term.value (w choose).runtime Fin.elim0
+
+namespace Sixth
+
+def source := lem_files% ["blocks.lem" =>
+"let test6 f x =
+  do M
+    x <- f x ;
+    y <- f (x + (4:nat)) ;
+  in
+    f (x + y)
+  end\n"]
+
+/-- Both parameters are unsigned. Use the normal proposal and rigid recheck. -/
+def check :=
+  let e := (expression source).get (by lem_rfl)
+  checkDefinitionKeys none 40 (w choose) (hook choose).withoutKeys.withoutGroup
+    (Adapter.proposeBinding profile (w choose)) ns e none
+
+def checked := Shallow.success (check choose) (by lem_rfl)
+def fn : Ty 0 := .arr .nat (Source.applyT t .nat)
+
+theorem scheme : (checked choose).val.sig.scheme = ⟨0, .arr fn fn⟩ := by lem_rfl
+
+def run : (Nat → Option Nat) → Nat → Option Nat :=
+  let rhs : (s : Scheme) → Type 1 := fun s => (δ : TyEnv s.arity) → Val δ s.body
+  let value := (checked choose).val.body.term.value (w choose).runtime
+  cast (congrArg rhs (scheme choose)) value Fin.elim0
+
+end Sixth
 
 end Silmaril.Logic.Lem.Sugar.MaybeBlock

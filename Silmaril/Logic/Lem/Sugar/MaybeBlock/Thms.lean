@@ -31,4 +31,10 @@ theorem verified : value choose = some (1, 1, 1) := by lem_rfl
 The completion applies to the option, independently of its payload. -/
 theorem onMismatch : missed choose = choose ⟨Option (Nat × Nat × Nat), none⟩ := by lem_rfl
 
+/-- The first failure skips both remaining calls. On success the name
+`x` used in both sums denotes the payload of the first action. -/
+theorem Sixth.equation (f : Nat → Option Nat) (x : Nat) :
+    Sixth.run choose f x =
+      (f x).bind fun a => (f (a + 4)).bind fun b => f (a + b) := by lem_rfl
+
 end Silmaril.Logic.Lem.Sugar.MaybeBlock
