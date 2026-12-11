@@ -125,6 +125,22 @@ views for both. The [Standard tests](../../../Silmaril/Logic/Lem/Datatype/Indexe
 cover imports and continuations on both targets, widths that change
 on recursive calls, list and pair nesting, record updates and aliases.
 
+[`Indexed.Example.linked`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Example.lean)
+proves that the parsed source links and its named assertion follows
+in the institution of the designated runtime. The outer instance is
+`steps (list bool)`. The inner instance is `steps bool`. In this example
+`lem_rfl` exposes the generated tests and selectors. The constructor laws
+reduce them even when a cast between carrier tables blocks conversion.
+The result holds on both prover profiles.
+
+Clients expecting a specific regular schema can check
+[`Adapter.UniqueAt P S`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Declaration/Regular.lean).
+At the same module path and ordered member names, every regular allocation
+must equal `S` and no indexed allocation may compete. Given an actual
+`Declared` occurrence and the matching member names, `Declared.regular`
+recovers realization of `S` and every constructor export. Word and the
+Isabelle variant adapter share this inversion.
+
 ## Standard file linker
 
 Import [`Datatype.Adapter.Thms`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)
@@ -378,7 +394,7 @@ declarations in a file or an external HOL backend.
 ## Reproduce
 
 ```sh
-targets='+Silmaril.Logic.Lem.Datatype.Indexed.Tests +Silmaril.Logic.Lem.Datatype.Indexed.Induction +Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Adapter.Standard.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
+targets='+Silmaril.Logic.Lem.Datatype.Indexed.Example +Silmaril.Logic.Lem.Datatype.Indexed.Tests +Silmaril.Logic.Lem.Datatype.Indexed.Induction +Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Adapter.Standard.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
 lake build --wfail $targets
 make check CHECK_TARGETS="$targets"
 python3 -B tests/lem/datatypes.py
