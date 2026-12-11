@@ -130,7 +130,70 @@ theorem order_mapM {ts : List Pair} (h : order items = .ok ts)
     ∃ ws, (pairs items).mapM f = .ok ws ∧ vs.Perm ws :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.order_mapM h f hv
 
+/-- In the expanded branch, indexes affect admission but do not
+contribute slots or change the traversal of the same table pairs. -/
+theorem order_expanded {ts : List Pair} (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length)
+    (h : order items = .ok ts) :
+    supported [] items = true ∧ ts = (firstResize (pairs items)).filterMap id :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.order_expanded lo h
+
+/-- The expanded profile requires exact binding to an earlier owner. -/
+theorem supported_index {o : Object} {a : BTree.Wire.Tree.Assembly} {i : IndexDef}
+    (hi : o.definition = .index i) (left right : List (Object × BTree.Wire.Tree.Assembly))
+    (h : supported [] (left ++ (o, a) :: right) = true) :
+    o.row.name = i.name ∧ o.row.tableName = i.table ∧ o.row.rootPage = a.root ∧
+      ∃ t ∈ pairs left, t.1.name = i.table :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.supported_index hi left right h
+
+theorem supported_limit (h : supported [] items = true) : items.length + 1 ≤ 10000000 := by
+  simp only [supported, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1
+
 end TableOrder
+
+namespace IndexOrder
+
+variable (owner : String) (items : List (Object × BTree.Wire.Tree.Assembly))
+
+/-- Executable traversal equals successive per-owner prepends during
+catalog loading, regardless of interleaving with other owners. -/
+theorem select_links :
+    select owner (pairs items.reverse) = (pairs items).foldl (link owner) [] :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.IndexOrder.select_links owner items
+
+theorem select_reverse :
+    select owner (pairs items.reverse) = (select owner (pairs items)).reverse :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.IndexOrder.select_reverse owner items
+
+theorem select_perm :
+    (select owner (pairs items.reverse)).Perm (select owner (pairs items)) := by
+  rw [select_reverse]
+  exact List.reverse_perm _
+
+theorem select_binding (i : IndexDef) (a : BTree.Wire.Tree.Assembly) :
+    (i, a) ∈ select owner (pairs items.reverse) ↔
+      (∃ o, (o, a) ∈ items ∧ o.index? = some i) ∧ SameName owner i.table := by
+  simp [select, pairs, List.mem_filterMap, Prod.exists, Option.map_eq_some_iff]
+
+theorem select_mapM (f : Pair → Except Stop Report.IndexData)
+    {vs : List Report.IndexData} (hv : (select owner (pairs items.reverse)).mapM f = .ok vs) :
+    ∃ ws, (select owner (pairs items)).mapM f = .ok ws ∧ vs.Perm ws :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.IndexOrder.select_mapM owner items f hv
+
+end IndexOrder
+
+theorem index_binding {a : BTree.Wire.Tree.Assembly} {idx : IndexDef} {data : Report.IndexData}
+    (h : indexData? a idx = some data) : data.spec = idx ∧ data.claim = a.treeClaim :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.index_binding h
+
+/-- Only the index list of the indicated table varies. Both logical
+predicates are insensitive to the permutation of complete index data. -/
+theorem logical_indexes (before after : List Report.TableData) (t : Report.TableData)
+    {is : List Report.IndexData} (h : t.indexes.Perm is) (p : Profile) :
+    Logical p schema (before ++ t :: after) ↔
+      Logical p schema (before ++ {t with indexes := is} :: after) := by
+  cases p <;> simp only [Logical, Quick, Full, List.forall_mem_append, List.forall_mem_cons,
+    Corresponds, h.mem_iff]
 
 /-- Permuting complete table data preserves both predicates. Diagnostic
 order and the visible messages under a cap can change. -/
