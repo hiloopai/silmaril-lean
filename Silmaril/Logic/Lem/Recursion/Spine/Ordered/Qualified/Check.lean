@@ -63,11 +63,27 @@ def inferSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w
         match ha : domain? sig.result g.arg with
         | some a => check g a a fun _ => .inferred g a fresh.1 fresh.2 cert hg ha
         | none => none
-      | none => do
-        let ⟨g, hm⟩ ← membership? s src
-        match ha : domain? sig.result g.arg with
-        | some (.list a) => check g a (.list a) fun _ => .member g a fresh.1 fresh.2 cert hm ha
-        | _ => none
+      | none =>
+        match membership? s src with
+        | some ⟨g, hm⟩ =>
+          match ha : domain? sig.result g.arg with
+          | some (.list a) => check g a (.list a) fun _ => .member g a fresh.1 fresh.2 cert hm ha
+          | _ => none
+        | none => do
+          let ⟨(g, j), hk⟩ ← keyTest? s src
+          let q ← g.signature info.context
+          let [r] := q.needs | none
+          let some (.param i) := domain? sig.result g.arg | none
+          let some (.list (.prod _ v)) := domain? sig.result j | none
+          let req : Classes.Requirement sig.params.length := ⟨r.cls, i⟩
+          if ok : domain? sig.result g.arg = some (.param i) ∧
+              domain? sig.result j = some (.list (.prod (.param i) v)) ∧
+              g.signature info.context = some (keySignature r.cls) ∧
+              (scheme req sig.result).Valid then
+            let slot : Slot w.frame s src sig.params sig.result :=
+              ⟨m, req, .keyed g j v fresh.1 fresh.2 cert hk ok.1 ok.2.1 ok.2.2.1, ok.2.2.2⟩
+            some (⟨slot, rfl⟩ : {u : Slot w.frame s src sig.params sig.result // u.map = m})
+          else none
     return ⟨sig.params, sig.result, slot⟩
   else none
 

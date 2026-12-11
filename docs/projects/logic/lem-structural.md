@@ -403,7 +403,7 @@ functions in reduced import contexts. HOL4 builds the emitted library
 scripts after dropping the unused List import from Either. Both retain
 the printed client definitions and audit the resulting theorems.
 The polymorphic equations are proved in each prover. Lean reads back the
-ground propositions. This does not certify the printers, the ML exporters
+ground propositions and the specialized equations described below. This does not certify the printers, the ML exporters
 or the import of prover proofs into Lean.
 
 The whole imports are Basic_classes, Bool, Either, Function, List, Maybe,
@@ -412,6 +412,71 @@ printed environment and uses the [mathematical profile](lem-cross-target.md)
 for the untouched files. The optional JSON report separates these
 comparisons, the executable source values and the printed assertions,
 including which propositions each native kernel negated.
+
+#### Equations in the consumer's model
+
+The [closed rows](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Branches/Defs.lean)
+bind two comparator functions and two payloads on each side, even if the
+right side discards them. [`substitution_iff`](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Branches/Thms.lean)
+works at **any** ground substitution of the saved four-parameter symbol.
+Given agreement at the published injections and LT/GT, the equations
+hold exactly when the operation agrees with the saved method. The
+injections exhaust both sum types. Thus the equations determine the
+whole function, including its behavior on payload methods the client
+never calls. The [target theorems](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Branches/Targets.lean)
+use the denotations of visible HOL4 constants or Isabelle/HOL slots in
+the model satisfying the equations.
+
+With the native flags, each prover checks and exports 12 closed
+equations. Write `F` for `bool → bool`. The four rows occur once for
+each of the following type pairs.
+
+| First sum | Second sum |
+| --- | --- |
+| `F + bool` | `F + bool` |
+| `option F + bool` | `option F + bool` |
+| `F + bool` | `bool + F` |
+
+The [batch proof](../../../tests/lem/library/structural/OrderingBatch.lean)
+checks the ordered sides and all 14 consumer terms against one
+[table](../../../tests/lem/library/structural/OrderingModel.lean).
+A foreign theory fails to decode. Changing LT to GT is well typed
+but fails the equation comparison. `source_values` equates the list of
+consumer denotations with the list of linked source values. `signs`
+also identifies the three false positions in each altered batch.
+
+The initial table contains the injections, LT/GT, Boolean operations,
+identity, the option operations, `boolCompare` and the client helpers.
+It excludes all three Either comparator instances. With those initial
+values fixed, `determined` characterizes agreement on the entire table
+by satisfaction of the 12 installed equations. `consumers_iff` then
+gives satisfaction exactly at the true positions. Claim truth is never
+an initial condition.
+
+- [HOL4](../../../tests/lem/library/structural/OrderingHOL4.lean) uses
+  [one visible principal declaration](../../../tests/lem/library/structural/OrderingDeclarations.lean)
+  for the comparator. The check resolves each substitution in a
+  separated library with the three qualified type operators. The logical
+  translations supply negation and Boolean equality. Closed initial
+  values of the other named instances suffice under binders.
+- [Isabelle/HOL](../../../tests/lem/library/structural/OrderingIsabelle.lean)
+  uses one carrier identification and table for the entire batch.
+  Two entries share a slot exactly when both qualified name and ground
+  type agree.
+
+Each `joint` theorem provides one standard model for the 12 equations
+and all 14 propositions of that client and prover, with no remaining
+alignment hypotheses. The four witnesses are separate. They impose no
+equations at unobserved specializations and do not model all axioms of
+the stock prover theories. In particular, the source's OCaml/Coq-only
+class instance is outside the native comparison.
+
+Add `--out certificates` to the replay command to retain the checked
+input, proofs and compiled modules in a new directory. Put **one** of
+`Clienthol`, `Alteredhol`, `Clientisa` or `Alteredisa` on `LEAN_PATH`
+and import `OrderingHOL4` or `OrderingIsabelle` to reuse
+`Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.OrderingClient.Native.joint`.
+The JSON report includes both sides of every exported equation.
 
 [bool-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L280-L285
 [maybe-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L65

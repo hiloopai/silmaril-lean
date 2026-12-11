@@ -20,7 +20,7 @@ private theorem lookup (p : Primitive) : d.prepared.numbers.lookup (op d p).key 
   rcases on with rfl | rfl <;> cases p <;> lem_rfl
 
 include on in
-private theorem symbol (p : Primitive) (ρ : @Env _ _ (D d) Fin.elim0 Γ) :
+theorem symbol (p : Primitive) (ρ : @Env _ _ (D d) Fin.elim0 Γ) :
     letI := D d
     (use L p).eval (d.development.world.runtimeAt (Source.types d)) Fin.elim0 ρ = (op d p).value := by
   let _ := D d
@@ -34,7 +34,7 @@ private theorem symbol (p : Primitive) (ρ : @Env _ _ (D d) Fin.elim0 Γ) :
     unfold Op.run atEnv; exact cast_heq _ _
   exact eq_of_heq (hr.trans ((heq_of_eq (hv _)).trans (rh _)))
 
-private theorem data {w : Elaboration.World} {T} (h : w.types = T) (hw : w.rules.isSome) :
+theorem data {w : Elaboration.World} {T} (h : w.types = T) (hw : w.rules.isSome) :
     @Model.reduct T _ _ w.data (w.runtimeAt h) = @Data.model T := by
   cases h; exact w.dataLaw hw
 
@@ -52,7 +52,7 @@ private theorem transfer {w : Elaboration.World} {T} (hd : w.types = T) {a} (u v
     @Term.value _ T _ _ (w.runtimeAt hd) u Fin.elim0 = @Term.value _ T _ _ (w.runtimeAt hd) v Fin.elim0 := by
   cases hd; exact e
 
-private theorem compare {a} {u v : Closed d.development.world.frag a}
+theorem compare {a} {u v : Closed d.development.world.frag a}
     (h : (compare? (d := d) u v).isSome) : eval d u = eval d v := by
   have e := congrFun ((compare? (d := d) u v).get h |>.down _ d.development.world.runtime) Fin.elim0
   have oe := unfold_eval d.development.files.extension (Development.adaptedModel d.development).property
@@ -87,15 +87,18 @@ theorem constructor_eq : eval d s.args.op = fun n b : Int => divide t (Rat.ofInt
 theorem projection_eq : eval d (.lam s.expr.lhs) = (id : Rat → Rat) :=
   (compare s.lhsCheck).trans (reconstruct s.supported s.L)
 
-theorem seed : eval d s.bind.seed = c.input := by
-  have e : eval d s.bind.seed = eval d s.args.op (eval d s.args.lhs) (eval d s.args.rhs) :=
-    congrArg (eval d) s.args.form
-  rw [e, constructor_eq s, s.numerator, s.denominator]
-  rcases s.supported with rfl | rfl
+theorem seed_of (w : Shape d c q) (n : eval d w.args.lhs = c.n) (b : eval d w.args.rhs = (4 : Int)) :
+    eval d w.bind.seed = c.input := by
+  have e : eval d w.bind.seed = eval d w.args.op (eval d w.args.lhs) (eval d w.args.rhs) :=
+    congrArg (eval d) w.args.form
+  rw [e, compare w.fracCheck, fraction w.supported w.L, n, b]
+  rcases w.supported with rfl | rfl
   · change Rational.divide Standard.holNumbers (0 : Rat) (Rat.ofInt c.n) (Rat.ofInt 4) = _
     rw [Rational.divide_nonzero Standard.holNumbers (0 : Rat) (Rat.ofInt c.n) _ (show Rat.ofInt 4 ≠ 0 by decide)]
     exact (Rat.divInt_eq_div _ _).symm
   · exact Rational.isabelle_fraction c.n 4
+
+theorem seed : eval d s.bind.seed = c.input := seed_of s.toShape s.numerator s.denominator
 
 include s in
 theorem holds : q.Holds := by

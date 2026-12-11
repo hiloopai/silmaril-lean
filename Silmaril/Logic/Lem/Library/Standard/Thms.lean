@@ -53,6 +53,20 @@ theorem standardShallow {ss path s span x ascii ty} {e : Symbol} (d : Standard.L
       (u.apply δ) = e.meaning d.prepared.types δ :=
   Symbol.shallow_eq_at u key (d.external job owner).2 d.prepared.scalars.eq_types.symm δ
 
+/-- Search the actual jobs for the installation of a particular primitive. -/
+@[expose] def Symbol.publishes (e : Symbol) : Job → Bool
+  | .install s ⟨_, .spec ..⟩ p => decide (s.key e.name = e.key ∧ p = e.publication)
+  | _ => false
+
+theorem Symbol.standardValue {ss path} (e : Symbol) (d : Standard.Linked t ss)
+    (u : Shallow.Value d.development path e.scheme) (key : u.key = e.key)
+    (ok : d.development.files.jobs.any e.publishes) (δ : TyEnv e.scheme.arity) :
+    cast (congrArg (fun T => @Val _ T δ e.scheme.body) d.prepared.scalars.eq_types.symm)
+      (u.apply δ) = e.meaning d.prepared.types δ := by
+  obtain ⟨⟨s, ⟨l, n⟩, p⟩ | _ | _, mem, hit⟩ := List.any_eq_true.mp ok <;> try cases hit
+  cases n <;> try cases hit
+  obtain ⟨scope, rfl⟩ := of_decide_eq_true hit; exact standardShallow d mem scope u key δ
+
 /-- Resolve the exact key and scheme, then compare the saved body with
 the library definition in the final world. A match certifies the value at
 every assignment. It makes no claim about the origin of the binding. -/

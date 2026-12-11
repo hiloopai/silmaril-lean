@@ -178,10 +178,18 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]
+    | .set es => do
+      guard (ns.typeAt ["set"] == some Sugar.Sets.head)
+      let used ← group es
+      return used || hasMetadata setTypeKey ns
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
     | .comprehension false elem bs pred => do
       guard nested
+      -- Reserve a guarded payload image before either case expression
+      -- could send a qualified definition to an ordinary scheme guide.
+      if (elem.val matches .cases ..) && (pred.val matches .cases ..) && hasMetadata setTypeKey ns then
+        return true
       let gs ← Elaboration.Restriction.PairImage.read ns bs
       let used ← group (gs.map (·.domain) ++ [pred, elem])
       return used || hasMetadata setTypeKey ns

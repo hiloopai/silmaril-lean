@@ -215,4 +215,95 @@ example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     ((Standard.linkFiles t withWildcard.val (some q)).map fun b => inspectWildcard b.1 b.2) = .ok true := by
   rcases ok with rfl | rfl <;> lem_rfl
 
+-- The empty display in Coq_exps_test.aa is polymorphic. Even without
+-- an element occurrence, its result needs the imported SetType class.
+private def emptyDisplay := lem_files% [
+  "basic_classes.lem" =>
+    "class (SetType 'a) val {ocaml} compareItem : 'a -> 'a -> bool end",
+  "coq_exps_test.lem" => "open import Basic_classes let aa = { }"]
+
+private def inspectEmpty {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (b : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := b.world) b.files.extension.rules_eq
+  let key := ["Coq_exps_test", "aa"]
+  let profile := (inventory notes (publicNames b.exports)).context.qualified.lookup key
+  let ty := Sugar.Sets.ty (Core.Ty.param (0 : Fin 1))
+  profile.any fun v =>
+    decide (v.plain = ⟨1, ty⟩) && v.needs.map (fun r => (r.cls.path, r.param.val)) == [(setTypeKey, 0)] &&
+      (Shallow.value? b key ⟨1, .arr .bool ty⟩).isSome
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t emptyDisplay.val (some q)).map fun b => inspectEmpty b.1 b.2) = .ok true := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+-- A fresh name and a pair share one dependent generator sequence.
+private def mixedRows := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let nested rows = { y | forall (rows IN rows) ((x,y) IN rows) | good x }"]
+
+private def mixedSig : Core.Scheme :=
+  let a := Core.Ty.param (0 : Fin 2)
+  let b := Core.Ty.param (1 : Fin 2)
+  ⟨2, .arr (.prod (.arr a .bool) .bool)
+    (.arr (Sugar.Sets.ty (Sugar.Sets.ty (.prod a b))) (Sugar.Sets.ty b))⟩
+
+private def badRows := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let nested rows = { y | forall (x IN rows) ((x,y) IN x) | good x }"]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t mixedRows.val (some q)).map fun b =>
+        (b.2.world.lookup ["Probe", "nested"]).map Sigma.fst) = .ok (some mixedSig) ∧
+    (Standard.linkFiles t badRows.val (some q)).toOption.isNone := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+
+-- The callback shadows x only in the predicate. The argument uses
+-- the original x. Swapping the two fields changes the observation.
+private def callback (t : Surface.Target) (expr : String) :=
+  let src := "class (Probe 'a) val good : 'a -> bool end
+    instance (Probe bool) let good x = x end
+    let apply f a = f a
+    let test x = " ++ expr ++ "
+    assert yes : test true
+    assert no : test false"
+  (Standard.linkSources t [("probe.lem", src)]).toOption.map fun b => b.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  callback t "apply (fun (x,y) -> good y) (false,x)" == some [true, false] &&
+  (callback t "apply (fun (x,x) -> good x) (false,x)").isNone &&
+  (callback t "apply (fun (x,y) -> good y) (y,x)").isNone &&
+  (callback t "apply (fun (x,y) -> good y) (true,false,x)").isNone
+
+-- Both active methods have the same type. Unsigned collection aliases
+-- must *apply* the signed function in its original dictionary order.
+private def orderProbe := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val keep : 'a -> bool end
+   class (Eq 'a) val equal : 'a -> bool end
+   val signed : forall 'a. SetType 'a, Eq 'a => 'a -> bool * bool
+   let signed x = (keep x, equal x)
+   let copied = signed"]
+
+section
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+private noncomputable def tested := orderProbe.standard t (by rcases ok with rfl | rfl <;> lem_rfl)
+private def sig : Core.Scheme :=
+  let a := Core.Ty.param (0 : Fin 1)
+  let dict := (a.arr .bool).prod .bool
+  ⟨1, dict.arr (dict.arr (a.arr (.prod .bool .bool)))⟩
+
+private noncomputable def copied :=
+  (Shallow.value? (tested t ok).development ["Basic_classes", "copied"] sig).get
+    (by rcases ok with rfl | rfl <;> lem_rfl)
+private noncomputable def signedRef :=
+  (Shallow.value? (tested t ok).development ["Basic_classes", "signed"] sig).get
+    (by rcases ok with rfl | rfl <;> lem_rfl)
+
+example (δ : Core.TyEnv 1) (a b : ((δ 0).carrier → Bool) × Bool) (x : (δ 0).carrier) :
+    (copied t ok).apply δ a b x = (b.1 x, a.1 x) ∧
+    (signedRef t ok).apply δ a b x = (a.1 x, b.1 x) := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+end
+
 end Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests

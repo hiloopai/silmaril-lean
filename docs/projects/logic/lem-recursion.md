@@ -1334,6 +1334,77 @@ make check CHECK_TARGETS="+$T.Examples +$T.Tests"
 lake env leanchecker --fresh "$T.Examples"
 ```
 
+### Unsigned, interleaved function clauses
+
+The [four recursive declarations in Pats3][clauses-src] introduce five
+functions. The last group puts an independent definition between two
+clauses of a recursive function.
+
+```ocaml
+let rec test44 [] = 0
+    and test45 x = x + (2:nat)
+    and test44 (x :: xs) = test45 x + test44 xs
+```
+
+Import [`Recursion.Clauses.Adapter`][clauses-api]. For a prepared
+Standard profile `p`, `Clauses.adapter p` adds this fragment with
+strict coverage. Use `Clauses.extend p std base` to extend a larger
+adapter, with `std` the inclusion of Standard in its policy. The
+ordinary planner publishes the distinct names. The installer checks
+the complete original sequence. It adds only ordinary definitions.
+
+* A single function may have several parameters. It must elaborate
+  with its own name in scope to the weakening of a closed term.
+* A group here consists of one unary list function with exactly one
+  empty and one cons clause, and one independent function. The two
+  cons fields must be distinct variables. All six orders are supported.
+  `Rows.first_eq` proves which original binding is selected on each input.
+* Inference shares one type per name and requires a closed solution
+  of the joint constraints and unambiguous tuple grouping. The original
+  expressions must check at those types in the active scope. The
+  installer checks independence by inverting weakening, substitutes
+  the independent definition and requires `Spine.Compiled` for the
+  remaining recursion. Calls back from the peer, undetermined numeral
+  types and recursion on a reconstructed input are outside this fragment.
+
+[`Group.implements`][clauses-laws] proves uniqueness and existence for
+the simultaneous equations on the open rows under standard Core data
+and list operations. The imported functions can otherwise vary.
+`Group.portable` follows both public names through later declarations.
+It needs an admitted final interpretation with the same standard
+operations. `Group.targets_iff` compares all three equations using the
+final symbols under the standard list interpretation. As in
+`ClosedTargets`, the HOL4 model construction requires a separated
+library and an injective link. The Isabelle/HOL judgments use the
+induced frames.
+
+[The literal example][clauses-test] uses reduced Num imports.
+`Pats3.joint` proves the three target comparisons together, and
+`Pats3.fold_eq` identifies the shifted sum for every list. For larger
+imports, [`Sum.check?`][clauses-sum] compares the actual saved bodies,
+including their instantiated methods, with the arithmetic interpretation.
+Its evidence yields `Sum.Correct.targets`. The negative controls change
+the method or offset while keeping the types.
+
+The preceding `test42` has no empty-list row. Strict linking rejects
+it. The independent `p.parameterOver` policy selects a point on a miss,
+here zero. The emitted OCaml raises `Match_failure` on that input
+when the three single definitions are compiled separately. OCaml
+rejects the emitted group for binding `test44` twice. The HOL4 and
+Isabelle printers defer termination for this group. The Lean proofs
+use structural descent independently of the auxiliary scripts.
+
+```sh
+n=Silmaril.Logic.Lem.Recursion.Clauses
+make check CHECK_TARGETS="+$n.Examples +$n.Tests"
+```
+
+[clauses-src]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L226-L232
+[clauses-api]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Adapter.lean
+[clauses-laws]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Thms.lean
+[clauses-test]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Examples.lean
+[clauses-sum]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Linked.lean
+
 ## What the linker supplies
 
 [Source syntax](lem-surface.md) retains the targets and ordered bindings in

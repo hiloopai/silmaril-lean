@@ -31,7 +31,7 @@ FULL_READBACK = {
     "isa": "d51331e269c0491d25869b689ca4a7632cd80b27eabd56d523c6567b6acb763a",
     "hol": "192f564f974b2b2f795cb6eea0fd6176ce0bf78cd0a19d49402369e4d3ff0501",
 }
-HOL_SCHEMES = "6b8bfeb75f9fd78249f6ef9ca3b69ced64c87a014672e9b41d61715122a3edc0"
+HOL_SCHEMES = "e0eb527a4dfb67f5663423d294d704120b3ac43e18931804ad023643aa38315c"
 WORD_LIB = "39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b"
 
 
@@ -164,7 +164,7 @@ end
 
 def check_schemes(data):
     if sha256(data).hexdigest() != HOL_SCHEMES:
-        raise SystemExit("unexpected HOL4 declarations in the fixed-width assertions")
+        raise SystemExit("unexpected HOL4 declarations in the numerical assertions")
     return data
 
 
@@ -229,13 +229,35 @@ def joint_model(target, group, labels, count):
             f"theorem {group}_joint : {prop} := {api}.joint {group}"]
 
 
-def kernel_claims(tmp, target, data, schemes=None):
+def numerical_model(target, labels):
+    """All closed claims, and separately both free-parameter HOL4 expressions."""
+    if target == "hol":
+        args = "numerical raw_negative raw_reduced"
+        api, prop = "Joint.Hol", f"∃ m, Joint.Hol.Satisfied {args} m"
+    else:
+        args = "numerical"
+        api, prop = "Joint.Slots", "∃ N, Joint.Slots.Satisfied.{0} (numerical.map Subtype.val) N"
+    fields = "numerical.map " + ("Joint.Hol.Certified.row" if target == "hol" else "Subtype.val")
+    t = "hol" if target == "hol" else "isabelle"
+    return [f"def numerical : List {api}.Certified := [\n  " + ",\n  ".join(labels) + "]",
+            "theorem numerical_count : numerical.length = 369 := rfl",
+            f"theorem numerical_joint : {prop} := {api}.joint {args}",
+            f"theorem numerical_sources {{ss}} {{d : Standard.Linked .{t} ss}} {{b}} "
+            f"(ok : Joint.check d b ({fields})) : Joint.Verified d ({fields}) ∧ {prop} := "
+            f"{api}.complete {args} ok"]
+
+
+def kernel_claims(tmp, target, data, schemes=None, projection_lib=None):
     """Prove the interpretation of every literal native row in Lean's kernel."""
     dest = tmp / "Numbers.lean"
     full = sha256(data).hexdigest() == FULL_READBACK[target]
     script = ["module"]
+    if projection_lib:
+        import projections
+        check_bundle([projection_lib / (n + ".lem") for n in MODULES], SOURCES)
+        script.append(projections.IMPORTS)
     if full:
-        script.append("public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Models")
+        script.append("public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Thms")
     script.append("""public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Library.Numbers.Emitted.Defs
@@ -253,9 +275,9 @@ set_option maxRecDepth 16384
     if schemes:
         for j, line in enumerate(check_schemes(schemes.read_bytes()).decode().splitlines()):
             thy, name, *body = line.split()
-            script.append(f"theorem principal_{j} : Cartesian.principal? ⟨{json.dumps(thy)}, {json.dumps(name)}⟩ "
+            script.append(f"theorem principal_{j} : Joint.Hol.principal? ⟨{json.dumps(thy)}, {json.dumps(name)}⟩ "
                           f"= some {json.dumps(body)} := by lem_rfl")
-    fixed, discrete = [], []
+    fixed, discrete, numerical = [], [], []
     rows = data.decode().splitlines()
     for line in rows:
         xs = line.split()
@@ -264,6 +286,7 @@ set_option maxRecDepth 16384
         fields = "fields_" + name
         script.append(f"def {fields} : Fields := {json.dumps(xs)}")
         if label in ("rational_test28", "rational_test29"):
+            reader = "projection"
             c = ".negative" if label == "rational_test28" else ".reduced"
             if kind == "open":
                 script.append(f"theorem {name} : Native.readOpen {c} {fields} = "
@@ -275,26 +298,43 @@ set_option maxRecDepth 16384
                               f"(Native.model {isa} z) {fields} = some true := by\n"
                               f"  rw [ImportsTable.truth?, read_{name}]; exact congrArg some (Native.closed_eq {c} z {isa})")
         elif label.startswith("real_test") or label == "integer_test29":
+            reader = "real"
             script.append(f"theorem {name} : (Reals.table {isa}).truth? (Reals.model {isa}) "
                           f"{fields} = some true := Reals.readTruth_eq (by lem_rfl)")
         else:
+            reader = "discrete"
             discrete.append(label)
             script.append(f"theorem {name} : (Arithmetic.table {isa}).truth? Arithmetic.model "
                           f"{fields} = some true := by lem_rfl")
+        if full and kind == "open":
+            script.append(f"def raw_{c[1:]} : Joint.Hol.Raw {c} := ⟨{fields}, {name}, by lem_rfl⟩")
+        if full and kind == "claim":
+            proof = f"({name} 0)" if reader == "projection" else name
+            resolution = ", by lem_rfl" if target == "hol" else ""
+            api = "Hol" if target == "hol" else "Slots"
+            script.append(f"def row_{label} : Joint.{api}.Certified := "
+                          f"⟨⟨.{reader}, {fields}⟩{resolution}, Joint.Row.truth {proof}⟩")
+            numerical.append(f"row_{label}")
         if full and ("int32" in label or "int64" in label):
             fixed.append(label)
             if target == "hol":
                 script.append(f"theorem resolved_{label} : (Cartesian.resolve? Cartesian.scalar "
                               f"(Cartesian.signature Cartesian.scalar) {fields}).isSome := by lem_rfl")
     if full:
+        script.extend(numerical_model(target, numerical))
         script.extend(joint_model(target, "fixed", fixed, 136))
         if target == "isa":
             script.extend(joint_model(target, "discrete", discrete, 329))
+    if projection_lib:
+        script.append(projections.proof(projection_lib, target))
     script.append(f"end {namespace}")
     dest.write_text("\n\n".join(script) + "\n")
-    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "--root=" + str(tmp),
+    stack = ["-s", "256000"] if projection_lib else []
+    subprocess.run(["lake", "env", "lean", *stack, "-DwarningAsError=true", "--root=" + str(tmp),
                     "-o", dest.with_suffix(".olean"), dest], cwd=HERE.parents[3], check=True)
     print(f"Lean kernel checked {len(rows)} native rows for {target}.", flush=True)
+    if projection_lib:
+        print("Lean kernel checked both named source projections on the three-file slice.", flush=True)
     return dest
 
 
@@ -314,11 +354,15 @@ def main():
     parser.add_argument("--include-words", action="store_true", help="include all 136 int32 and int64 claims in --readback")
     parser.add_argument("--fields", type=Path, help="pinned native readback to check against the source")
     parser.add_argument("--certificate", type=Path, help="save the replayable Lean kernel proofs for --fields")
+    parser.add_argument("--kernel-projections", action="store_true",
+                        help="also prove rational_test28 and 29 on a pinned source slice in the full certificate")
     parser.add_argument("--schemes", type=Path,
                         help="write HOL4 principal types on full readback or check them in full paired replay")
     args = parser.parse_args()
     if args.schemes and not (args.target == "paired" or (args.target == "hol" and args.include_words)):
         parser.error("--schemes requires full HOL4 readback or paired replay")
+    if args.kernel_projections and args.target != "paired":
+        parser.error("--kernel-projections requires a full paired replay")
     if args.certificate and args.target != "paired":
         parser.error("--certificate requires paired")
     if (args.target == "paired") != (args.fields is not None):
@@ -348,7 +392,10 @@ def main():
             checked = Path(tmp) / "native.fields"
             if args.schemes and not (full and target == "hol"):
                 parser.error("--schemes applies only to the full HOL4 readback")
-            certificate = kernel_claims(Path(tmp), target, fields, args.schemes)
+            if args.kernel_projections and not full:
+                parser.error("--kernel-projections requires a full paired replay")
+            lib = args.lem.resolve() / "library" if args.kernel_projections else None
+            certificate = kernel_claims(Path(tmp), target, fields, args.schemes, lib)
             checked.write_bytes(fields)
             lean(args.lem.resolve(), Path(tmp), [target, checked, "full" if full else "nonword"], driver="Paired.lean")
             if args.certificate:

@@ -721,7 +721,8 @@ full readback and the HOL4 paired command.
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Tests \
-  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Tests
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Tests \
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Tests
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields --certificate HolNum.lean
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields --certificate IsaNum.lean
 ```
@@ -759,6 +760,110 @@ claims and checks the additional functions separately.
   The driver also verifies the source and readback bundle hashes.
   No result here equates the two native proof kernels or certifies
   the external compiler.
+
+### One model per prover for all 369 claims
+
+Import [`Emitted.Joint.Thms`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Thms.lean).
+In each full certificate, `numerical_count` and `numerical_joint`
+have no hypotheses. One Isabelle/HOL room validates all 369 closed
+readings. One HOL4 kernel model validates the 367 originally closed
+claims and the two intended instances. **That same HOL4 model
+refutes the universal closures of both original open readings.**
+The [HOL4 replay](../../../tests/lem/library/numbers/Readback.sml)
+exports both functions in addition to the closed theorems.
+
+| Full export | Rows | Qualified names | Ground instances | Constant occurrences |
+| --- | ---: | ---: | ---: | ---: |
+| Isabelle2026 | 369 | 46 | 113 | 6,225 |
+| HOL4, including both open terms | 371 | 102 | 126 | 9,715 |
+
+**From the source.** `Joint.check` matches the closed rows in order
+to every selected key in the link, checks uniqueness, and uses the
+three operand and body comparisons described below. It does not
+require the propositions to be true. `Compared.origin` gives
+equality of Boolean values at the exact named lookup in the
+declaration-time world. `Hol.shared_sources` and `Slots.shared_sources`
+give one model in which all those comparisons preserve and reflect
+satisfaction. HOL4 additionally requires successful typed resolution,
+which the full certificate proves on every literal row. A false
+comparison such as `0 = 1` can pass comparison while failing
+validation. The generated `numerical_sources` theorem needs just
+the success of `Joint.check` for these rows. It uses the independent
+kernel proofs of the native values to conclude truth of every named
+source assertion and joint native satisfaction.
+
+**From the targets.** [`Row.exact` and `Row.value_eq`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Values.lean)
+preserve the full body, name, ground type and value as each tree
+is moved into a common signature. Every used instance has a value
+before totalization. Agreement includes function values on unused
+arguments, binders and repeated occurrences across the three tables.
+In particular, the Isabelle tables all encode positive `num` by
+its predecessor. Using the previous direct natural code in the
+projection or real table alongside the discrete code would assign
+two different values to `Num.num.One`. Only native digit decoding
+adds one. Source numeral payloads are unchanged.
+
+- [HOL4](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/HOL4.lean)
+  checks visibility and the substituted principal type at each
+  constant. Intrinsic equality uses `Basic.eqT`. The existing
+  Cartesian word bijections, ordinary scalar and list carriers,
+  and full function spaces give an injective translation of
+  monotypes. `Hol.Supports` assigns the required values at
+  recognized declarations. `Hol.Raw.function_eq` identifies each
+  open term on every pair of functions. `Hol.Raw.instantiated`
+  identifies its projected value and the closed row with the
+  original named source value. `Raw.iff` expresses universal
+  closure as equality to the constant-true function. Constant
+  projections 0 and 1 falsify each closure.
+- [Isabelle](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Isabelle.lean)
+  uses one slot per qualified name and monotype and one layout
+  including the binder domains. `Slots.consistent` provides a
+  model and carrier bijections realizing the equations. The
+  representation is at the ground instances used here.
+
+**Equations and their limits.** [`Operation.law_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Equations.lean)
+characterizes six interpreted functions by equations on all inputs.
+`Hol.aligned_iff` and `Slots.ofEquations` transport these equations
+and the specified values of the other used instances through the
+carrier bijections. They give sufficient conditions on a given
+external interpretation. No assertion is a model law.
+
+- The full driver recovers the two installed signed powers, their
+  recursive bodies, initial value and both selected methods.
+  `rationalPower_eq` and `realPower_eq` use uniqueness of the
+  signed recursion. The driver rejects switched methods.
+  `realFraction_eq` and `integerRoot_eq` use the actual named
+  definitions and their installed primitive compositions.
+  `rationalFraction_eq` compares the constructor in the projection
+  claims. The decimal equation uses the selected target and its
+  failure convention. The [decimal source proofs](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Isabelle/Thms.lean)
+  cover all strings on their own links. The complete numerical
+  link compares the actual two decimal claims at their operands.
+- `common_inverse` and `hol_fraction_all` show why the joint HOL4
+  interpretation fixes the rational reciprocal of zero to zero.
+  Any other choice changes the full division function and breaks
+  agreement of the fraction printer with the ordinary body at
+  some zero denominators. Tests 28 and 29 alone do not force
+  this choice. Agreement for the 369 claims also does not
+  identify the provers' integer square roots on negative inputs
+  or their parsers on malformed decimals.
+
+**Kernel and interpreter boundary.** The complete ten-file
+association and the selected installation checks run in the
+interpreter. The conditional soundness theorems and the literal
+native certificates run in Lean's kernel. To also prove
+unconditional *named source* comparisons for tests 28 and 29, add
+`--kernel-projections` to either full paired command. This checks
+the parse and Standard link of the [specified source lines](../../../tests/lem/library/numbers/projections.py)
+from Bool, Basic_classes and Num. `Source.Shape.recover` derives
+the signed literal values from their syntax, the installed scalar
+methods and the selected dictionaries. The certificate exposes
+`Projection.accepted`, `paired28`, `paired29`, `named`, `agrees28`
+and `agrees29` against the same fields used by `numerical_joint`.
+This slice omits unrelated declarations, imports and directives.
+It does not prove that the interpreter succeeded on the complete
+link. No single kernel certificate of the entire ten-file source
+run or formal verification of either native exporter is claimed.
 
 ### Pairing the rational reconstruction claims
 
@@ -916,12 +1021,16 @@ It uses `num$num`, `integer$int` and the actual saturated
 Cartesian products with indices of sizes 32 and 64.
 `Word.equiv` numbers the coordinates from the low bit.
 Each `resolved_<label>` certifies the typing and lookups.
-The optional file contains the 35 principal types obtained from
-`prim_mk_const`, including equality. With that file the generated
+The optional file now includes all 102 principal types obtained
+from `prim_mk_const`, including all 35 used here. Each auxiliary
+theory records its own names, giving 112 entries with repeats.
+Regenerate the older 35-name file before using `--schemes`
+with the full paired replay. With that file the generated
 `principal_<index>` theorems check the original type operators
 and parameter indices against the
-[signature](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Signature.lean).
-Without it the checks still use this signature.
+[joint signature](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Types.lean),
+which uses the [Cartesian schemes](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Signature.lean).
+Without the file the Lean checks still use these signatures.
 
 - [`Resolved.source_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Cartesian/Thms.lean)
   takes a successful typed source comparison on the same fields

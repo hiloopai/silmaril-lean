@@ -97,6 +97,22 @@ def domains (ns : Namespace) (ls : List String) (isList : Bool) (e : Surface.Exp
     (bs : List (Surface.Binder Surface.Expr)) :=
   if isList then bs else Sugar.Source.setBinders ns ls e bs
 
+/-- A qualified declaration can supply a written key. In its absence
+the unspecialized plain scheme must admit exactly one key. -/
+def QualifiedKey (ns : Namespace) (k : Key) (s : Core.Scheme) (x : Scheme s) : Prop :=
+  ns.schemeKey k s = some x ∨ ns.schemeBinding k = none ∧ ∀ y : Scheme s, y = x
+
+def qualifiedKey (ns : Namespace) (k : Key) (s : Core.Scheme) :
+    Option {x // QualifiedKey ns k s x} :=
+  match h : ns.schemeKey k s with
+  | some x => some ⟨x, .inl h⟩
+  | none =>
+    if missing : ns.schemeBinding k = none then
+      if clear : TupleShape.clear s.body then
+        some ⟨TupleShape.ofClear _ clear, .inr ⟨missing, fun y => y.eq_of_clear clear⟩⟩
+      else none
+    else none
+
 /-- The application uses a registered source scheme that is a
 suffix of the installed scheme at the same parameter indices. The
 term checker separately selects and supplies the hidden arguments. -/
@@ -114,7 +130,7 @@ structure QualifiedFit {n : Nat} (w : World) (ns : Namespace) (ls : List String)
   registered : ((w.claimSignatures ns).lookup name).map Sigma.fst = some plain
   installed : hidden ≠ [] ∧ entry.1 = ⟨plain.arity, hidden.foldr Ty.arr plain.body⟩
   key : Scheme plain
-  declared : ns.schemeKey name plain = some key
+  declared : QualifiedKey ns name plain key
   args : Fin plain.arity → Ty n
   fit : Specialization key args ds b none
 
@@ -136,12 +152,10 @@ def qualifiedFit {n} (w : World) (ns : Namespace) (ls : List String)
         if arity : entry.1.arity = s.arity then do
           let hidden := hiddenArgs s.body (arity ▸ entry.1.body)
           if h : hidden ≠ [] ∧ entry.1 = ⟨s.arity, hidden.foldr Ty.arr s.body⟩ then
-            match declared : ns.schemeKey k s with
-            | none => none
-            | some x => do
-              let ⟨σ, _⟩ ← (arguments s ((ds.map TupleShape.lower).foldr Ty.arr b) p.root.span).toOption
-              let fit ← specialize x σ ds b none
-              return ⟨p, hp, k, free, hk, entry, found, s, hidden, reg, h, x, declared, σ, fit⟩
+            let ⟨x, declared⟩ ← qualifiedKey ns k s
+            let ⟨σ, _⟩ ← (arguments s ((ds.map TupleShape.lower).foldr Ty.arr b) p.root.span).toOption
+            let fit ← specialize x σ ds b none
+            return ⟨p, hp, k, free, hk, entry, found, s, hidden, reg, h, x, declared, σ, fit⟩
           else none
         else none
   else none

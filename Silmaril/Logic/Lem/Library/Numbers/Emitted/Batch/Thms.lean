@@ -12,6 +12,10 @@ open Standard.VerifiedTargets.Emitted (Fields)
 variable {t ss} {d : Standard.Linked t ss} {b : Reals.Inputs d} {rows : List Fields}
   {which : Elaboration.Key → Bool}
 
+theorem lookup_unique (nd : (keys d which).Nodup)
+    {q : Elaboration.Claim d.development.world} (hit : q ∈ d.development.claims) (on : which q.key) :
+    d.development.claim? q.key = some q := Proofs.unique _ hit on nd
+
 theorem ordered (ok : (check d b rows which).isOk) :
     (keys d which).Nodup ∧ List.Forall₂ (Compared d) (expected d which) rows := by
   cases e : check d b rows which with

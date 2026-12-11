@@ -686,19 +686,23 @@ let compose R1 R2 =
 ```
 
 This proposal applies inside an unsigned function to one or more
-explicit set restrictions by pairs of unannotated variables. Names
+explicit set restrictions by unannotated variables or pairs of them. Names
 must be distinct across generators. They may shadow outer locals.
 Each domain sees the preceding bindings only. The guard and projection
 see all the bindings, with the last component at index zero.
 
 [`Restriction.PairImage.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
 characterizes typed reconstructions of the proposal for any number of
-pairs. Each domain has type `set ('a * 'b)`. The guard has type `bool`
+generators. A pair requires a domain of type `set ('a * 'b)`. A single
+name requires `set 'a`. The guard has type `bool`
 and the output is a set of the projected type. The optional symbols
 for each generator and the guarded result stay in the inference
 fragment. The common checker still checks the original syntax, source
 grouping, dictionaries and set semantics. This route does not infer
-implicit generators, mixed binder forms or arbitrary patterns.
+implicit generators, mixtures of list and set restrictions or arbitrary
+patterns. `PairImage.display_iff` relates set construction to homogeneous
+list typing. `PairImage.callback_iff` recovers the two component types
+of a single pair argument in a nested function.
 
 A set comprehension [requires](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1439-L1449)
 `Basic_classes.SetType` on the **projected element**.
@@ -707,6 +711,22 @@ The usual instance search decomposes a pair goal using the preceding
 [pair instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L350-L352).
 A standalone mathematical fragment without this class gets the plain
 result constraint. It does not represent the full library environment.
+
+Lem collects [residual requirements](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1899)
+in a set [ordered by class path and then type](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L272-L281).
+First use in an expression can give a different order. Unsigned ordinary
+definitions with multiple requirements including `Basic_classes.SetType`
+use the same [order](../../../Silmaril/Logic/Lem/Classes/Adapter/Ordering.lean)
+as image proposals. Within a class the Lean comparator uses inferred
+parameter indices. `Admitted.perm` preserves principality and minimality.
+The adapter retranslates the body under the reordered bindings, looking
+up each full class and parameter. Signed declarations retain their
+written order. Other ordinary definitions retain first-use order.
+For example, [Cmm.strict_total_order_over](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L130-L132)
+takes Eq then SetType. Its [signed callee](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L582)
+takes SetType then Eq. The [body check](../../../Silmaril/Logic/Lem/Standard/Cmm/Defs.lean)
+accounts for both positions. See the [intact PPC trial](lem-sugar.md#ppc-utils)
+for the comparison with emitted argument lists.
 
 Flat and structured function parameters use the same image constraints.
 For example, in `let seconds (_,r) = { y | forall ((x,y) IN r) | true }`,
@@ -1245,3 +1265,41 @@ equality of the selected method as necessary and sufficient for
 ordinary difference on all inputs. The explicit equality inline with
 the full predicate interpretation supplies this law. Without the
 inline, the first method in the actual dictionary determines removals.
+
+### Comparing keys in a list of pairs
+
+The [OCaml Light lookup](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L891-L895)
+has no annotations. The pinned compiler quantifies the payload
+before the key. The common linker numbers variables by their first
+occurrence in the arrow, giving the equivalent scheme
+`forall 'k 'v. Eq 'k => 'k -> list ('k * 'v) -> maybe 'v`.
+
+For a single structured cons head, `Recursion.Spine.Infer.propose`
+can use the shared pattern constraints alongside the empty arm,
+the cons arm and one monotype for recursive calls. The resulting
+scheme must still have unambiguous grouping. `Qualified.KeyTest`
+identifies a formal, a distinct list formal and the first field of
+the original binary pair. `Basis.keyed` checks their types against
+the frozen comparison and places its one requirement on the key's
+parameter in the caller. The right-hand side keeps its written
+operand order. The rule requires a Boolean comparison polymorphic
+in one argument type. More general overloaded guards can require
+an explicit signature.
+
+For a result carrying an ambiguous tuple, the common expression
+checker needs the plain scheme before specialization.
+`Elaboration.Shape.QualifiedKey` accepts the declared key, or a
+proof that no key was declared and that every valid key for the
+unspecialized carrier is identical. A mismatched declaration blocks
+recovery. The operands still have to justify the grouping of each
+type argument, including the payload.
+
+[The linked lookup theorems](../../../Silmaril/Logic/Lem/Classes/Adapter/Assoc/Thms.lean)
+check the qualified scheme and the grouping at arbitrary type
+arguments. The two exports of the allocated Maybe family determine
+an equivalence with Option. `Assoc.value`, `first_hit` and
+`nothing_iff` use the actual selected method, even if it is
+asymmetric or accepts several distinct keys. `structural` equates
+the linked result to ordinary lookup when the explicit inline
+selects structural equality and the Lean key carrier has decidable
+equality. The kernel example imports only the relevant declarations.

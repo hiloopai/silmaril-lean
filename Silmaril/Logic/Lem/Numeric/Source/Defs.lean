@@ -145,6 +145,11 @@ def namedType (ns : Elaboration.Namespace) (ps : Params)
   match h : ns.typeBindingAt (components p) with
   | none => nominalType ns ps go p ts
   | some e => do
+    -- The signature and binder environment keep binary products.
+    -- An abbreviation cannot silently introduce an erased flat tuple.
+    unless TupleShape.clear (e.body.erase (fun _ => 0)) ||
+        e.grouping.any (fun k => decide (k.val.val = e.body)) do
+      reject p.root.span "numeric type abbreviation requires tuple grouping"
     let ⟨args, hs⟩ ← typeArguments ns ps go ts
     if ok : Datatype.Source.Arg.Fits args e.params then
       let a := Datatype.Source.Arg.expand e args ok

@@ -55,28 +55,61 @@ def scheme : Scheme :=
 def result : Scheme :=
   ⟨1, .arr .bool (.arr (.param 0) (Sugar.Sets.ty (.param 0)))⟩
 
-/-- Both symbols are constraints in the inference fragment only. -/
+/-- A single local need not have a product type. -/
+def single : Scheme :=
+  let a := Ty.param (0 : Fin 2)
+  let s := Sugar.Sets.ty (Ty.param (1 : Fin 2))
+  ⟨2, .arr (Sugar.Sets.ty a) (.arr (.arr a s) s)⟩
+
+/-- Reuse homogeneous list inference for a possibly empty set display. -/
+def display : Scheme :=
+  ⟨1, .arr (.list (.param 0)) (Sugar.Sets.ty (.param 0))⟩
+
+/-- Constraint for a callback taking a single pair argument. -/
+def callback : Scheme :=
+  let a := Ty.param (0 : Fin 3)
+  let b := Ty.param (1 : Fin 3)
+  let c := Ty.param (2 : Fin 3)
+  ⟨3, .arr (.arr a (.arr b c)) (.arr (.prod a b) c)⟩
+
+/-- These symbols are constraints in the inference fragment only. -/
 structure Ops (F : Fragment) where
   bind : F.Const scheme
   finish : F.Const result
+  bindOne : F.Const single
+  ofList : F.Const display
+  uncurry : F.Const callback
 
-structure Generator where
-  first : String
-  second : String
-  domain : Surface.Expr
+def pairNames (ns : Namespace) (p : Surface.Pattern) : Option (String × String) := do
+  let .tuple [a, b] := p.val | none
+  let (x, none) ← simple a | none
+  let (y, none) ← simple b | none
+  guard (x.val != y.val && (ns.constructorAt [x.val]).isNone && (ns.constructorAt [y.val]).isNone)
+  return (x.val, y.val)
 
-/-- Require explicit set restrictions by pairs of unannotated variables.
-Reject repeated bindings, but allow shadowing of outer parameters. -/
+inductive Generator where
+  | mk (first second : String) (domain : Surface.Expr)
+  | name (x : String) (domain : Surface.Expr)
+
+def Generator.domain : Generator → Surface.Expr
+  | .mk _ _ xs | .name _ xs => xs
+
+def Generator.names : Generator → List String
+  | .mk x y _ => [x, y]
+  | .name x _ => [x]
+
+/-- Explicit set restrictions by names or pairs of names. Reject
+repeated bindings across generators. An outer local may be shadowed. -/
 def read (ns : Namespace) (bs : List (Surface.Binder Surface.Expr)) : Option (List Generator) := do
   guard (!bs.isEmpty && ns.typeAt ["set"] == some Sugar.Sets.head)
   let gs ← bs.mapM fun b => do
     let .set p xs := b | none
-    let .tuple [a, b] := p.val | none
-    let (x, none) ← simple a | none
-    let (y, none) ← simple b | none
-    guard ((ns.constructorAt [x.val]).isNone && (ns.constructorAt [y.val]).isNone)
-    return Generator.mk x.val y.val xs
-  guard (gs.flatMap fun g => [g.first, g.second]).Nodup
+    if let some (x, y) := pairNames ns p then
+      return Generator.mk x y xs
+    else
+      let (_, x, _) ← Restriction.read ns b
+      return Generator.name x.val xs
+  guard (gs.flatMap Generator.names).Nodup
   return gs
 
 abbrev Child (F : Fragment) := (ls : List String) → Surface.Expr → Option (Inference.Expr F ls.length)
@@ -87,9 +120,13 @@ def tree {F : Fragment} (op : Ops F) (child : Child F) (pred elem : Surface.Expr
     (ls : List String) : List Generator → Option (Inference.Expr F ls.length)
   | [] => do
     return .app (.app (.global op.finish) (← child ls pred)) (← child ls elem)
-  | g :: gs => do
-    let xs ← child ls g.domain
-    let body ← tree op child pred elem (g.second :: g.first :: ls) gs
+  | .name x domain :: gs => do
+    let xs ← child ls domain
+    let body ← tree op child pred elem (x :: ls) gs
+    return .app (.app (.global op.bindOne) xs) (.lam body)
+  | .mk x y domain :: gs => do
+    let xs ← child ls domain
+    let body ← tree op child pred elem (y :: x :: ls) gs
     return .app (.app (.global op.bind) xs) (.lam (.lam body))
 
 /-- A reconstruction of the inference syntax of a child at a fixed type. -/
@@ -104,11 +141,65 @@ inductive Typing {F : Fragment} {n} (child : Child F) (pred elem : Surface.Expr)
   | done {ls Γ v} :
       Reconstructs Γ (child ls pred) .bool → Reconstructs Γ (child ls elem) v →
       Typing child pred elem ls Γ [] (Sugar.Sets.ty v)
-  | step {ls Γ g gs a b v} :
-      Reconstructs Γ (child ls g.domain) (Sugar.Sets.ty (.prod a b)) →
-      Typing child pred elem (g.second :: g.first :: ls) ((Γ.push a).push b) gs (Sugar.Sets.ty v) →
-      Typing child pred elem ls Γ (g :: gs) (Sugar.Sets.ty v)
+  | one {ls Γ x domain gs a v} :
+      Reconstructs Γ (child ls domain) (Sugar.Sets.ty a) →
+      Typing child pred elem (x :: ls) (Γ.push a) gs (Sugar.Sets.ty v) →
+      Typing child pred elem ls Γ (.name x domain :: gs) (Sugar.Sets.ty v)
+  | step {ls Γ x y domain gs a b v} :
+      Reconstructs Γ (child ls domain) (Sugar.Sets.ty (.prod a b)) →
+      Typing child pred elem (y :: x :: ls) ((Γ.push a).push b) gs (Sugar.Sets.ty v) →
+      Typing child pred elem ls Γ (.mk x y domain :: gs) (Sugar.Sets.ty v)
 
 end PairImage
+
+namespace GuardedImage
+
+def binder (ns : Namespace) (p : Surface.Pattern) : Option String := do
+  let (x, none) ← simple p | none
+  guard (ns.constructorAt [x.val]).isNone
+  return x.val
+
+def refers (x : String) (e : Surface.Expr) : Bool :=
+  match e.val with
+  | .ident p => components p == [x]
+  | _ => false
+
+def applies (f x : String) (e : Surface.Expr) : Bool :=
+  match e.val with
+  | .app g a => refers f g && refers x a
+  | _ => false
+
+/-- A guarded payload image of a unary constructor. Parameter zero
+is the projected payload, parameter one the independent input. -/
+def scheme (tagged : Ty 1) : Scheme :=
+  let out : Ty 2 := .param 0
+  let src : Ty 2 := .param 1
+  ⟨2, (src.arr (tagged.subst fun _ => out)).arr ((Sugar.Sets.ty src).arr (Sugar.Sets.ty out))⟩
+
+/-- Infer the callback codomain from the two installed constructors.
+The guard and projection must inspect the same local application. This
+only proposes a type. The pattern policy still checks both matches. -/
+def codomain? (w : World) (ns : Namespace) (ps : List Surface.Pattern) (body : Surface.Expr) :
+    Option (Ty 1) := do
+  let .comprehension false elem [b] pred := body.val | none
+  let .cases (some project) [(pat, val)] := elem.val | none
+  let .cases (some check) [(hit, ⟨_, .lit (.bool true)⟩), (miss, ⟨_, .lit (.bool false)⟩)] := pred.val | none
+  let [fn, input] := ps | none
+  let f ← binder ns fn
+  let xs ← binder ns input
+  let (.set, x, domain) ← read ns b | none
+  guard (f != xs && f != x.val && refers xs domain && applies f x.val project && applies f x.val check)
+  let .app ctor [v] := pat.val | none
+  guard (refers (← binder ns v) val)
+  let .app yes [⟨_, .wild⟩] := hit.val | none
+  let .app no [] := miss.val | none
+  let k ← ns.constructorAt (components ctor)
+  guard (ns.constructorAt (components yes) == some k)
+  let j ← ns.constructorAt (components no)
+  let ⟨1, .arr (.param _) t⟩ := (← w.lookup k).1 | none
+  guard ((← w.lookup j).1 = ⟨1, t⟩)
+  return t
+
+end GuardedImage
 end Restriction
 end Silmaril.Logic.Lem.Elaboration

@@ -230,6 +230,39 @@ An unknown initializer, a different tag, a refutable payload or an
 uncomparable symbol cannot justify this shortcut. Neither optional
 policy below adds a fallback for a local binding or a file pattern.
 
+### Successful list lets
+
+[Pats3, line 212](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L212)
+uses a refutable pattern with a known initializer.
+
+```lem
+let test33 = let [x] = [(2:nat)] in x + x
+```
+
+Standard checks the initializer and body in their respective scopes.
+[`listLength?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Guard.lean)
+compares the typed nil and cons operations and their type arguments
+with those of the installed list library. The source literal supplies
+the proposed length. The resolved pattern must have a coverage cube
+whose tests all follow from the nil and cons tags down that spine.
+This works for empty and longer literals, aliases and cons prefixes.
+Element values can depend on outer binders. Length alone cannot justify
+a literal test on an element, even one that happens to succeed.
+
+[`list_hit`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Thms.lean)
+proves the test true and the selector-based term equal to the first
+source row for every type and local assignment in the designated model.
+There is no miss branch or change to the policy for explicit matches.
+The [named example](../../../Silmaril/Logic/Lem/Pattern/Partial/Pats3.lean)
+links the original binding with reduced imports on both selections.
+It checks the installed numeral conversion and addition, proves the
+value is 4 and transfers the equation to both induced readings of the
+saved body. It does not validate native printer output.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Pats3 +Silmaril.Logic.Lem.Pattern.Partial.Tests
+```
+
 ### Byte characters in both standard targets
 
 `Standard.linkSources` and `Standard.linkAfter` accept bare character
@@ -1394,7 +1427,7 @@ selected bytes with the pin, then builds the original dependencies and
 the selected value declarations. HOL4 prints a comprehension and
 incomplete cases. Isabelle prints a finite-set fold and equations on
 concrete operands. Both print a map domain test before the projection.
-The replay inspects these forms and runs OCaml on 1,296 guarded images,
+The replay inspects these forms and runs OCaml on 256 filters, 1,296 guarded images,
 seven unary inputs, 49 ordered pairs and 100 substitutions. It
 observes `Match_failure` on uncovered machine inputs. These finite
 observations do not prove correspondence with the emitted HOL code.
@@ -1444,13 +1477,13 @@ python3 -B tests/lem/partial_ppc.py --linked
 
 The [kernel regression](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Tests.lean)
 checks the six bodies on reduced imports and rejects an empty image
-at the correct name and scheme. The optional compiled checker
-repeats all six comparisons with the 28 intact library dependencies,
-the shared [supplements](../../../tests/lem/standard/Supplements.lean),
-intact BitwiseCompatibility and MachineDefFreshIds, MachineDefUtils
-lines 1–61 and 204–211, and the selected MachineDefValue declarations
-above. The two PPC files are slices. This run neither evaluates
-mathematical supplies nor kernel-reduces the large links. Keep it
+at the correct name and scheme. The compiled checker uses
+[the qualified image and filter certificates](lem-sugar.md#ppc-utils)
+alongside the five Value comparisons. It uses the 28 intact library
+dependencies, the shared [supplements](../../../tests/lem/standard/Supplements.lean)
+and intact BitwiseCompatibility, MachineDefFreshIds and MachineDefUtils.
+MachineDefValue remains a slice. The run neither evaluates mathematical
+supplies nor kernel-reduces the large links. Keep it
 separate from the [intact example checkpoint](lem-words.md#whole-example-checkpoint).
 The pinned HOL4 compiler rejects intact MachineDefValue at `lxor`.
 

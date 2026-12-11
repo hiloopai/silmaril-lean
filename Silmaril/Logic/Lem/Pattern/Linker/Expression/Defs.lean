@@ -39,6 +39,16 @@ def InputCoverage (e : Surface.ExprNode) (u : Term F l.ctx a) (cs : List (Clause
   | .letIn .. => ∀ δ ρ, ∃ c ∈ cs, ∃ σ, c.pat.Matches δ (u.eval M δ ρ) l ρ σ
   | _ => Covers cs
 
+/-- Only the nil/cons tags down the tail. No observation of a head element. -/
+def listSpine : Nat → Cube
+  | 0 => [([], false)]
+  | k + 1 => ([], true) :: Cube.under [false, true] (listSpine k)
+
+/-- Length of the checked initializer under every type and local assignment. -/
+def HasLength (M : Model F) {n d : Nat} {Γ : Ctx n d} {b : Ty n}
+    (u : Term F Γ (.list b)) (k : Nat) : Prop :=
+  ∀ δ ρ, (show List (Val δ b) from u.eval M δ ρ).length = k
+
 inductive Parameters : Surface.ExprNode → Nat → Rows → Prop where
   | cases (rows) : Parameters (.cases none rows) 1 rows
   | lambda (p qs rhs) : Parameters (.lambda (p :: qs) rhs) (qs.length + 1)
