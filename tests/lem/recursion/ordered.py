@@ -1,6 +1,7 @@
 """Replay the signed, ordered recursive groups using pinned Lem."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -11,8 +12,15 @@ import tempfile
 from check import HERE, REV, URL, fetch, run
 
 
-def compare_rows(theory):
-    block = theory.split("function (sequential,domintros)", 1)[1].split(" where ", 1)[1]
+def compare_group(theory):
+    header, block = theory.split("function (sequential,domintros)", 1)[1].split(" where ", 1)
+    types = re.findall(r"(\w+)\s*::\s*\\<open>(.*?)\\<close>", header, re.S)
+    signatures = {name: [" ".join(t.split()) for t in ty.split(r"\<Rightarrow>")] for name, ty in types}
+    tail = ["bool", "'a", "((bool),_)vector", "bool"]
+    expected_types = {"leftalias": ["'a Has_class", "_ C_class", *tail],
+                      "tickright": ["_ C_class", "'a Has_class", *tail]}
+    if len(types) != 2 or signatures != expected_types:
+        raise ValueError(f"unexpected Isabelle signatures {types}")
     rows = re.findall(r"\\<open>(.+?)\\<close>", block, re.S)
     actual = [" ".join(row.replace("dict_Mutual_", "").split()) for row in rows]
     expected = [
@@ -46,7 +54,7 @@ def replay(folder, remote):
             raise ValueError(f"expected {error}, got {proc.stderr}")
 
     compile_files("isa", ["mutual.lem", "client.lem", "smaller.lem"])
-    rows = compare_rows((folder / "Mutual.thy").read_text())
+    rows = compare_group((folder / "Mutual.thy").read_text())
     if not all((folder / name).is_file() for name in ("Client.thy", "Smaller.thy")):
         raise ValueError("missing importing theory")
     unsupported = "unimplemented feature Recursive function with nvars"
@@ -57,7 +65,8 @@ def replay(folder, remote):
         raise ValueError("unexpected control input")
     (folder / "mutual.lem").write_bytes(fixtures["fixed"].encode())
     compile_files("isa", ["mutual.lem"], "unsatisfied type class constraint:\n    (Mutual.C 1)")
-    return dict(lem=REV, rows=rows, imports=["Client", "Smaller"], hol=unsupported, ocaml=unsupported,
+    return dict(lem=REV, sources={k: sha256(v.encode()).hexdigest() for k, v in fixtures.items()},
+                rows=rows, imports=["Client", "Smaller"], hol=unsupported, ocaml=unsupported,
                 fixed="rejected Mutual.C 1")
 
 

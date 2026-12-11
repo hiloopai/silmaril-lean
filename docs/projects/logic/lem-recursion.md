@@ -390,6 +390,69 @@ lake build --wfail "+$T"
 lake env leanchecker --fresh "$T"
 ```
 
+#### Ordered clauses with symbolic lengths or class predicates
+
+The [four-clause file](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Probe/Defs.lean)
+uses the same two signatures. The order matters even at `true`, where
+both clauses of each member match.
+
+```lem
+let rec tickleft true x _ : bool = keep x
+and tickright true _ xs = test (xs : vector bool ''n)
+and tickleft _ x xs = tickright true x xs
+and tickright _ x xs = tickleft true x xs
+```
+
+Use `Sized.Ordered` under the same `Sized.rules` policy. It shares
+the occurrence order and [decision code](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Body.lean)
+with [ordinary curried groups](lem-supplied-clauses.md).
+
+1. Reserve each original `val`, including any ASCII alias. For a type-only
+   predicate list or no predicates, `Ordered.reserve` opts into family
+   publication at that job. Use `Header.bare` for an empty prefix.
+   [`checkSigned` and `readRHS`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Read.lean)
+   check the frozen scheme and symbolic body. A sample guides inference.
+2. Supply a [matrix](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Defs.lean).
+   Split the symbolic arrow at each member's written arity. At **every**
+   admitted width tuple the pattern locals in scope must equal the
+   specialized binders followed by peers and hidden inputs. Supply
+   exhaustiveness or explicit inclusion of `Pattern.Partial.Parameter.rules`
+   for the chosen profile. Only the latter permits the carrier's point
+   on a miss. `Ordered.issued` recovers all original operand trees in
+   file order, even for shadowed rows. `Matrix.original_code` recovers
+   the exact specialized RHS. `Header.allocation` bijects width/member
+   pairs with fresh symbols, even when the erased schemes coincide.
+3. [`unfolds_iff`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Thms.lean)
+   identifies one compiled step on arbitrary peers with the first matching
+   source RHS, under the matrix's pattern, data and list laws and
+   faithful runtime vectors. `portable` characterizes the induced target
+   equations when the old reduct is the lexical runtime. Publication
+   requires the same runtime and generic uniqueness proofs as above.
+   [`single_iff`, `Program.transfer` and `ofStructural`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Transfer.lean)
+   let you reuse an equivalent open functional or a separately checked
+   demand group. The parameter, range and predicate sharing requirements
+   still apply. Standard inference is unchanged.
+
+[`Probe.results` and `priority`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Probe/File.lean)
+give the exported answers for arbitrary types, widths and dictionaries
+and distinguish the first row from the wildcard. The
+[importing client](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Ordered/Tests.lean)
+observes `[false, true, true, false]` at width two. Changing the annotation
+to `vector bool 1` fails even though the sample has width one.
+The [pinned replay](../../../tests/lem/recursion/ordered.py) checks
+Isabelle signatures, row order, dictionary arguments and rejection of the control.
+For the type-only and size-only groups in `smaller.lem`, the Lean test
+checks reservations only. HOL4 and OCaml decline the
+combined group. The replay runs no native prover and gives no termination
+or printer correctness guarantee.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Sized.Ordered.Tests
+lake build --wfail "+$T"
+lake env leanchecker --fresh "$T"
+PYTHONPATH=tests/lem python3 -B -m recursion.ordered
+```
+
 ### Original bodies of simultaneous groups
 
 Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)

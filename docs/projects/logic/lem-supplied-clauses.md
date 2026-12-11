@@ -146,9 +146,10 @@ equations. `generic_source_iff` requires a justified matrix at those
 carriers emitting the same bodies.
 
 This is an opt-in proof rule for ordinary rank-one public schemes.
-Recursive names have fixed local monotypes. Class dictionaries, numeric
-size families, inference of arbitrary groups, and completion of partial
-patterns require other rules. The supplied signatures use Core types
+Recursive names have fixed local monotypes. For class dictionaries,
+symbolic lengths or explicitly licensed partial parameter patterns, see
+[ordered clauses in the family rule](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates).
+Both rules require supplied proofs. The ordinary signatures use Core types
 and the existing pattern and expression judgments. The rule does not
 establish principal typing or equivalence to the upstream typechecker.
 Uniqueness of total equations alone gives no operational termination proof.
