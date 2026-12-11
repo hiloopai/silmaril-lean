@@ -32,7 +32,7 @@ public theorem member {rs rows r} (all : List.Forall₂ (Compared d) rs rows) (h
 
 /-- Duplicate names are rejected, so the checked lookup covers every
 selected job, even when the caller supplies the job rather than its name. -/
-private theorem unique {w : Elaboration.World} (cs : List (Elaboration.Claim w))
+public theorem unique {w : Elaboration.World} (cs : List (Elaboration.Claim w))
     {q : Elaboration.Claim w} (h : q ∈ cs) (on : which q.key)
     (nodup : ((cs.map (·.key)).filter which).Nodup) :
     cs.find? (fun x => x.key == q.key) = some q := by

@@ -73,12 +73,7 @@ abbrev digit : Nat ≃ ℕ+ := Equiv.pnatEquivNat.symm
 
 def fromDigit (n : Nat) : Nat := n + 1
 
-def nativeValue (isa : Bool) : (o : Native.Op) → @Val 0 Native.D Fin.elim0 o.ty
-  | .one => (0 : Nat)
-  | .low => fun (n : Nat) => 2*n + 1
-  | .high => fun (n : Nat) => 2*n + 2
-  | .integer => fun (n : Nat) => Int.ofNat (fromDigit n)
-  | o => Native.model isa 0 _ (.op o) Fin.elim0
+abbrev nativeValue (isa : Bool) (o : Native.Op) := Native.model isa 0 _ (.op o) Fin.elim0
 
 theorem digit_nat (n : Nat) : (digit n : Nat) = fromDigit n := rfl
 theorem digit_one : (digit (nativeValue true .one) : Nat) = 1 := rfl

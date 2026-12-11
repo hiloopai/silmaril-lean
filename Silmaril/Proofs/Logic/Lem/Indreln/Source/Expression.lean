@@ -20,6 +20,13 @@ theorem excludes {names z} (ref : Refers z e) (ok : Ordinary names e) : z ∉ na
   | fn _ ih => cases ok with | app h _ => exact ih h
   | arg _ ih => cases ok with | app _ h => exact ih h
   | binop _ ih => cases ok with | binop h => exact ih h
+  | cons _ ih => cases ok with | cons h => exact ih h
+  | listHead _ ih => cases ok with | list h _ => exact ih h
+  | listTail _ ih => cases ok with | list _ h => exact ih h
+  | pairLeft _ ih => cases ok with | pair h _ => exact ih h
+  | pairRight _ ih => cases ok with | pair _ h => exact ih h
+  | tupleHead _ ih => cases ok with | tuple h _ => exact ih h
+  | tupleTail _ ih => cases ok with | tuple _ h => exact ih h
   | paren _ ih => cases ok with | paren h => exact ih h
   | block _ ih => cases ok with | block h => exact ih h
 
@@ -30,6 +37,11 @@ theorem shared (r : Resolved w ns blocked ls e x) : Elaboration.Resolved w ns ls
   | bool => exact .bool
   | app _ _ hf hx => exact .app hf hx
   | binop _ ih => exact .binop ih
+  | cons _ ih => exact .cons ih
+  | pair _ _ ha hb => exact .pair ha hb
+  | tuple _ _ ha hb => exact .tuple ha hb
+  | nil => exact .nil
+  | list _ _ ha hb => exact .list ha hb
   | paren _ ih => exact .paren ih
   | block _ ih => exact .block ih
 

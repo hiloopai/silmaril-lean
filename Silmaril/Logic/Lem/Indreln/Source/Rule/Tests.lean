@@ -97,6 +97,11 @@ assert no : Q false"
   (run target (mutualRules.replace "(mk true).thread" "(mk true).tag")).toOption == some [false, false] &&
   (run target (mutualRules.replace "{(mk true).thread}" "{}")).toOption == some [false, false]
 
+#guard [Surface.Target.hol, .isabelle].all fun target =>
+  (run target "indreln [P : list bool -> bool] c : forall x. x = true ==> P [(mk x).thread]
+    assert yes : P [true]
+    assert no : P [false]").toOption == some [true, false]
+
 private def pred := "
 indreln [P : wr -> set bool -> set bool -> bool]
   write : forall w ws. ws = w.thread ==> P w {ws} {}"
@@ -114,13 +119,14 @@ private def rejects (target : Surface.Target) (src expected : String) : Bool :=
   bad "forall w ws" "forall w ws P" "shadowing" &&
   bad "forall w ws" "forall w ws extra" "ambiguous quantified" &&
   bad "{ws}" "{ws;w}" "inconsistent rule types" &&
-  bad "{ws}" "{P w {} {}}" "recursive occurrence" &&
-  bad "w.thread" "(P w {} {}).thread" "recursive occurrence" &&
-  bad "ws =" "P w {} {} =" "recursive occurrence" &&
-  bad "w.thread" "P w {} {}" "recursive occurrence" &&
+  bad "{ws}" "{P w {} {}}" "forbidden relation" &&
+  bad "w.thread" "(P w {} {}).thread" "forbidden relation" &&
+  bad "ws =" "P w {} {} =" "forbidden relation" &&
+  bad "w.thread" "P w {} {}" "forbidden relation" &&
   bad "ws = w.thread" "P w {}" "argument count" &&
-  bad "ws = w.thread" "P w {P w {} {}} {}" "recursive occurrence" &&
-  rejects target (mutualRules.replace "(mk true).thread" "Q true") "recursive occurrence" &&
+  bad "ws = w.thread" "P w {P w {} {}} {}" "forbidden relation" &&
+  bad "{ws}" "{(w, [P w {} {}])}" "forbidden relation" &&
+  rejects target (mutualRules.replace "(mk true).thread" "Q true") "forbidden relation" &&
   rejects target "indreln [P : bool -> bool; f : input -> list] c : forall x. x = true ==> P x"
     "reserved rule expression"
 

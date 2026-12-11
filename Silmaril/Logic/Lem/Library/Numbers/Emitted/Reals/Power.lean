@@ -13,7 +13,7 @@ namespace Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals
 open Core Recursion Standard.VerifiedTargets
 variable {t ss} (d : Standard.Linked t ss)
 
-theorem Site.solution (s : Site d.development.world) (q : s.Checked) :
+theorem Site.solution {a} (s : Site d.development.world a) (q : s.Checked) :
     source d s.term = Signed.run (source d (s.program q).initial)
       (source d (s.program q).mul) (source d (s.program q).div) :=
   Proofs.solution d s q
@@ -25,17 +25,20 @@ private theorem atTypes {w : Elaboration.World} {T a} (h : w.types = T)
   cases h; exact e
 
 /-- Expand ordinary bodies and project the actual dictionary field. -/
-def reduce (x : Closed d.development.world.frag (binary R)) :
-    {v : Closed d.development.world.frag (binary R) // source d v = source d x} :=
-  let v := unfoldTerm d.development.files.extension retain x
+def reduceAt {a : Ty 0} (keep : Selection) (x : Closed d.development.world.frag (binary a)) :
+    {v : Closed d.development.world.frag (binary a) // source d v = source d x} :=
+  let v := unfoldTerm d.development.files.extension keep x
   let r := Ranked.projections d.development.world (by rw [d.development.files.extension.rules_eq]; rfl) 8 v
-  ⟨r.val, by exact (atTypes (types d) r.property).trans (Proofs.expand_eq retain x)⟩
+  ⟨r.val, by exact (atTypes (types d) r.property).trans (Proofs.expand_eq keep x)⟩
 
-def method? (x y : Closed d.development.world.frag (binary R)) :
+def methodAt? {a : Ty 0} (keep : Selection) (x y : Closed d.development.world.frag (binary a)) :
     Option (PLift (source d x = source d y)) := do
-  let r := reduce d x
-  let e ← Directives.Linker.compareBodiesWith (s := ⟨0, binary R⟩) d.development.world.symbolEq r.val y
+  let r := reduceAt d keep x
+  let e ← Directives.Linker.compareBodiesWith (s := ⟨0, binary a⟩) d.development.world.symbolEq r.val y
   return ⟨r.property.symm.trans (congrFun (e.down _ _) Fin.elim0)⟩
+
+abbrev reduce := reduceAt (a := R) d retain
+abbrev method? := methodAt? (a := R) d retain
 
 def powerKey : Elaboration.Key := ["Num","realPowInteger"]
 

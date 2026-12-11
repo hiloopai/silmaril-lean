@@ -87,7 +87,7 @@ def prepareTerm (go? : Option (Reader w c.visible)) (blocked : List Elaboration.
   | .error err =>
     let some go := go? | .error err
     if allow : c.plain = true ∧ blocked = [] ∧ hasAdapterForm ls e.val = true then
-      let checked ← checkOrdinary (List.ofFn c.names) k e
+      let checked ← ordinary (List.ofFn c.names) k e
       let hint := Elaboration.matrixHint w c.visible ls k e
       return ⟨hint.toList.map (fun u => .hint u a), fun Γ => do
         let v ← Elaboration.requireType e.span a (← go ps ls Γ e (some a))
@@ -119,7 +119,7 @@ def prepareLeaf (go? : Option (Reader w c.visible)) (k : Nat) (e : Surface.Expr)
     if s ∈ List.ofFn c.names then
       let a ← prepareAtom c ls go? k e.span s xs
       return a.map fun _ v => ⟨.call v.val, .call hs v.property⟩
-  let t ← prepareTerm c ls go? [] k e .bool
+  let t ← prepareTerm c ls go? c.guardBlocked k e .bool
   return t.map fun _ v => ⟨.test v.val, .test v.property⟩
 
 def conjunction? (w : World) (ns : Elaboration.Namespace) : Option (PLift (Conjunction w ns)) :=

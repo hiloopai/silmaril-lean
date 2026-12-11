@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 public import Silmaril.Logic.Lem.Inference.Thms
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Defs
 
 /-! # Ordinary expressions in relation rules
 
@@ -22,8 +21,16 @@ inductive Ordinary (names : List String) : Surface.ExprNode → Prop where
   | field {x label} : Ordinary names x.val → Ordinary names (.field x label)
   | set {xs} : (∀ x ∈ xs, Ordinary names x.val) → Ordinary names (.set xs)
   | bool {b} : Ordinary names (.lit (.bool b))
+  | num {s n} : Ordinary names (.lit (.num s n))
+  | str {s x} : Ordinary names (.lit (.str s x))
   | app {f x} : Ordinary names f.val → Ordinary names x.val → Ordinary names (.app f x)
   | binop {a op b} : Ordinary names (operatorApp a op b) → Ordinary names (.binop a op b)
+  | cons {a b} : Ordinary names (operatorApp a ⟨a.span, "::"⟩ b) → Ordinary names (.cons a b)
+  | nil : Ordinary names (.list [])
+  | list {h xs} : Ordinary names h.val → Ordinary names (.list xs) → Ordinary names (.list (h :: xs))
+  | pair {l r} : Ordinary names l.val → Ordinary names r.val → Ordinary names (.tuple [l, r])
+  | tuple {l m r xs} : Ordinary names l.val → Ordinary names (.tuple (m :: r :: xs)) →
+      Ordinary names (.tuple (l :: m :: r :: xs))
   | paren {e} : Ordinary names e.val → Ordinary names (.paren e)
   | block {e} : Ordinary names e.val → Ordinary names (.block e)
 
@@ -36,53 +43,34 @@ inductive Refers (x : String) : Surface.ExprNode → Prop where
   | fn {f a} : Refers x f.val → Refers x (.app f a)
   | arg {f a} : Refers x a.val → Refers x (.app f a)
   | binop {a op b} : Refers x (operatorApp a op b) → Refers x (.binop a op b)
+  | cons {a b} : Refers x (operatorApp a ⟨a.span, "::"⟩ b) → Refers x (.cons a b)
+  | listHead {h xs} : Refers x h.val → Refers x (.list (h :: xs))
+  | listTail {h xs} : Refers x (.list xs) → Refers x (.list (h :: xs))
+  | pairLeft {l r} : Refers x l.val → Refers x (.tuple [l, r])
+  | pairRight {l r} : Refers x r.val → Refers x (.tuple [l, r])
+  | tupleHead {l m r xs} : Refers x l.val → Refers x (.tuple (l :: m :: r :: xs))
+  | tupleTail {l m r xs} : Refers x (.tuple (m :: r :: xs)) → Refers x (.tuple (l :: m :: r :: xs))
   | paren {e} : Refers x e.val → Refers x (.paren e)
   | block {e} : Refers x e.val → Refers x (.block e)
+
+mutual
 
 /-- Occurrence of a display, projection or equality, independent of resolution.
 An imported path alone does not enable the adapted route. -/
 def hasAdapterForm (ls : List String) : Surface.ExprNode → Bool
   | .set _ | .field .. => true
   | .ident p => p.root.val == "=" || (!p.rest.isEmpty && ls.contains p.root.val)
-  | .app ⟨_, f⟩ ⟨_, x⟩ => hasAdapterForm ls f || hasAdapterForm ls x
+  | .app ⟨_, f⟩ ⟨_, x⟩ | .cons ⟨_, f⟩ ⟨_, x⟩ => hasAdapterForm ls f || hasAdapterForm ls x
   | .binop ⟨_, l⟩ op ⟨_, r⟩ => op.val == "=" || hasAdapterForm ls l || hasAdapterForm ls r
   | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => hasAdapterForm ls e
+  | .list xs | .tuple xs => hasAdapterForms ls xs
   | _ => false
 
-/-- Check the original tree before allowing any adapter to rewrite it. -/
-def checkOrdinary (names : List String) :
-    Nat → (e : Surface.Expr) → Check (PLift (Ordinary names e.val))
-  | 0, e => reject e.span "rule expression depth exhausted"
-  | k+1, ⟨span, node⟩ =>
-    let go := checkOrdinary names k
-    match node with
-    | .ident p =>
-      if h : p.root.val ∉ names then .ok ⟨.ident h⟩
-      else reject span "recursive occurrence inside a guard or argument"
-    | .field e _ => do
-      let t ← go e
-      return ⟨.field t.down⟩
-    | .set xs => do
-      let ts ← Generation.gather fun i => go (xs.get i)
-      return ⟨.set (by
-        intro x hx
-        obtain ⟨i, rfl⟩ := List.mem_iff_get.mp hx
-        exact (ts i).down)⟩
-    | .lit (.bool _) => .ok ⟨.bool⟩
-    | .app f a => do
-      let t ← go f
-      let u ← go a
-      return ⟨.app t.down u.down⟩
-    | .binop l op r => do
-      let t ← go ⟨span, operatorApp l op r⟩
-      return ⟨.binop t.down⟩
-    | .paren e => do
-      let t ← go e
-      return ⟨.paren t.down⟩
-    | .block e => do
-      let t ← go e
-      return ⟨.block t.down⟩
-    | _ => reject span "unsupported rule expression"
+def hasAdapterForms (ls : List String) : List Surface.Expr → Bool
+  | [] => false
+  | ⟨_, e⟩ :: es => hasAdapterForm ls e || hasAdapterForms ls es
+
+end
 
 /-- Evidence for a resolved expression before its types have been inferred. -/
 inductive Resolved (w : World) (ns : Namespace) (blocked : List Key) (ls : List String) :
@@ -96,6 +84,16 @@ inductive Resolved (w : World) (ns : Namespace) (blocked : List Key) (ls : List 
   | app {f x u v} : Resolved w ns blocked ls f.val u → Resolved w ns blocked ls x.val v →
       Resolved w ns blocked ls (.app f x) (.app u v)
   | binop {a op b t} : Resolved w ns blocked ls (operatorApp a op b) t → Resolved w ns blocked ls (.binop a op b) t
+  | cons {h t u} : Resolved w ns blocked ls (operatorApp h ⟨h.span, "::"⟩ t) u →
+      Resolved w ns blocked ls (.cons h t) u
+  | pair {l r u v} : Resolved w ns blocked ls l.val u → Resolved w ns blocked ls r.val v →
+      Resolved w ns blocked ls (.tuple [l, r]) (.app (.app (.global (w.data _ .pair)) u) v)
+  | tuple {l m r xs u v} : Resolved w ns blocked ls l.val u →
+      Resolved w ns blocked ls (.tuple (m :: r :: xs)) v →
+      Resolved w ns blocked ls (.tuple (l :: m :: r :: xs)) (.app (.app (.global (w.data _ .pair)) u) v)
+  | nil : Resolved w ns blocked ls (.list []) (.global (w.lists _ .nil))
+  | list {h ts u v} : Resolved w ns blocked ls h.val u → Resolved w ns blocked ls (.list ts) v →
+      Resolved w ns blocked ls (.list (h :: ts)) (.app (.app (.global (w.lists _ .cons)) u) v)
   | paren {e t} : Resolved w ns blocked ls e.val t → Resolved w ns blocked ls (.paren e) t
   | block {e t} : Resolved w ns blocked ls e.val t → Resolved w ns blocked ls (.block e) t
 
@@ -133,6 +131,22 @@ def resolve : Nat → (e : Surface.Expr) → Check (Draft w ns blocked names ls 
     | .binop l op r => do
       let t ← resolve fuel ⟨span, operatorApp l op r⟩
       return ⟨t.expr, .binop t.ordinary, .binop t.resolved⟩
+    | .cons a b => do
+      let t ← resolve fuel ⟨span, operatorApp a ⟨a.span, "::"⟩ b⟩
+      return ⟨t.expr, .cons t.ordinary, .cons t.resolved⟩
+    | .list [] => .ok ⟨.global (w.lists _ .nil), .nil, .nil⟩
+    | .list (h :: xs) => do
+      let t ← resolve fuel h
+      let u ← resolve fuel ⟨span, .list xs⟩
+      return ⟨_, .list t.ordinary u.ordinary, .list t.resolved u.resolved⟩
+    | .tuple [a, b] => do
+      let t ← resolve fuel a
+      let u ← resolve fuel b
+      return ⟨_, .pair t.ordinary u.ordinary, .pair t.resolved u.resolved⟩
+    | .tuple (a :: b :: c :: xs) => do
+      let t ← resolve fuel a
+      let u ← resolve fuel ⟨span, .tuple (b :: c :: xs)⟩
+      return ⟨_, .tuple t.ordinary u.ordinary, .tuple t.resolved u.resolved⟩
     | .paren e => do
       let t ← resolve fuel e
       return ⟨t.expr, .paren t.ordinary, .paren t.resolved⟩

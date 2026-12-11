@@ -47,6 +47,13 @@ theorem types : d.development.world.types = D d :=
 abbrev eval {a : Ty 0} (u : Closed d.development.world.frag a) : @Val _ (D d) Fin.elim0 a :=
   @Term.value _ (D d) _ _ (d.development.world.runtimeAt (types d)) u Fin.elim0
 
+/-- The runtime reading is independent of the carrier equality
+used to put each result in a concrete type. -/
+theorem value_heq {A B : TypeModel} {a : Ty 0}
+    (e : w.types = A) (f : w.types = B) (u : Closed w.frag a) :
+    HEq (@Term.value _ A _ _ (w.runtimeAt e) u Fin.elim0)
+      (@Term.value _ B _ _ (w.runtimeAt f) u Fin.elim0) := by cases e; cases f; rfl
+
 abbrev Structural (w : Elaboration.World) :=
   {c : w.frag.Const Basic.Op.structural.scheme //
     Basic.Op.structural.Realized w.frame ∧ w.lookup Basic.Op.structural.key = some ⟨_, c⟩}

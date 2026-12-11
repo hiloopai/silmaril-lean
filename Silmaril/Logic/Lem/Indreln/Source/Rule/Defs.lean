@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Compile.Defs
-public import Silmaril.Logic.Lem.Indreln.Source.Expression.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Expression.Scope
 
 /-! # Source restrictions and linking judgments for inductive rules -/
 
@@ -34,7 +34,7 @@ def GuardsOnly (rs : List Surface.Relation) (rules : List Surface.Rule) : Prop :
 def checkGuardsOnly (rs : List Surface.Relation) (rules : List Surface.Rule) (fuel := 256) :
     Check (PLift (GuardsOnly rs rules)) := do
   let hs ← Generation.gather fun k =>
-    checkOrdinary (List.ofFn (memberNames rs)) fuel (rules.get k).premise
+    ordinary (List.ofFn (memberNames rs)) fuel (rules.get k).premise
   return ⟨fun k => (hs k).down⟩
 
 /-- Only unqualified applications can refer to the group being defined. -/
@@ -62,6 +62,7 @@ structure Context (w : World) (ps : List String) (σ : Signature ps.length m) wh
   visible : Namespace
   blocked : List Key
   names : Fin m → String
+  guardBlocked : List Key := []
   plain : Bool := false
 
 variable {w : World} {ps : List String} {σ : Signature ps.length m}
@@ -82,7 +83,7 @@ inductive Conjunction (w : World) (ns : Namespace) : Prop where
       (∀ a b : Bool, w.runtime _ f Fin.elim0 a b = (a && b)) → Conjunction w ns
 
 inductive PremiseLinks : Surface.ExprNode → Premise w.frag σ Γ → Prop where
-  | test {e t} : ExpressionLinks w c.visible [] (List.ofFn c.names) ps ls c.plain Γ e t →
+  | test {e t} : ExpressionLinks w c.visible c.guardBlocked (List.ofFn c.names) ps ls c.plain Γ e t →
       PremiseLinks e (.test t)
   | call {e name xs a} : Spine e name xs → AtomLinks c ls Γ name xs a → PremiseLinks e (.call a)
   | both {l op r p q} : op.val = "&&" → Conjunction w c.visible →

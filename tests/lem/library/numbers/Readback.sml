@@ -20,7 +20,7 @@ in
   TextIO.flushOut out
 end
 
-(* Inspect the principal type once per qualified constant in a fixed-width
+(* Inspect the principal type once per qualified constant in a numerical
    claim, independently of the ground type exported at each application. *)
 val principals = TextIO.openOut (current_theory () ^ ".schemes")
 val seen : (string * string) list ref = ref []
@@ -30,12 +30,14 @@ fun schemeFields a =
     (case dest_vartype a of
        "'a" => ["param","0"]
      | "'b" => ["param","1"]
-     | _ => raise Fail "unexpected word scheme parameter")
+     | _ => raise Fail "unexpected numerical scheme parameter")
   else let val {Thy,Tyop,Args} = dest_thy_type a
        in [Thy,Tyop,Int.toString (length Args)] @ List.concat (map schemeFields Args) end
 
 fun principal t =
-  if is_comb t then (principal (rator t); principal (rand t))
+  if is_var t orelse aconv t boolSyntax.T orelse aconv t boolSyntax.F then ()
+  else if is_abs t then principal (body t)
+  else if is_comb t then (principal (rator t); principal (rand t))
   else let val {Thy,Name,...} = dest_thy_const t in
     if List.exists (fn k => k = (Thy,Name)) (!seen) then ()
     else let val decl = prim_mk_const {Thy=Thy,Name=Name} in
@@ -46,6 +48,6 @@ fun principal t =
 
 fun lem_assertion name raw = (
   readAssertion name raw;
-  if String.isSubstring "int32" name orelse String.isSubstring "int64" name
-  then (principal raw; TextIO.flushOut principals)
-  else ())
+  principal raw;
+  principal (proposition (DB.fetch (current_theory ()) name));
+  TextIO.flushOut principals)
