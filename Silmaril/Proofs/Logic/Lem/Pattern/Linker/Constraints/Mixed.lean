@@ -87,4 +87,49 @@ theorem solveClosed_iff (st : Shape n) : st.solveClosed.isSome ↔ st.Determined
       rw [dite_eq_left all]
       rfl
 
+open Inference.Pattern (decode)
+
+theorem visible_iff {w ns rows} {t : Table w ns n rows} {extra : Equations n}
+    (s : Solution t extra) (a : TypeExpr n) : s.visible a ↔ t.DeterminedBy extra a := by
+  simp only [Solution.visible, List.all_eq_true, List.mem_range, List.contains_iff_mem]
+  constructor
+  · intro vis m δ σ τ l r v u eq i hi
+    rw [← s.principal.2 σ l, ← s.principal.2 τ r, Mono.subst_seq, Mono.subst_seq] at eq
+    rw [← congrFun (s.principal.2 σ l) i, ← congrFun (s.principal.2 τ r) i]
+    rw [Inference.Pattern.decode_subst _ σ, Inference.Pattern.decode_subst _ τ] at eq
+    simp only [Subst.seq, Inference.Pattern.decode_subst, Inference.Pattern.decode_eq_iff]
+    rw [Inference.Pattern.decode_eq_iff] at eq
+    exact fun j hj => eq j (vis i hi j hj)
+  · intro unique i hi j hj
+    by_contra bad
+    let v : Nat → Ty n := fun _ => .bool
+    let u : Nat → Ty n := fun x => if x = j then .nat else .bool
+    have eq : decode Ty.param v (a.subst s.subst) = decode Ty.param u (a.subst s.subst) :=
+      (Inference.Pattern.decode_eq_iff ..).mpr (by
+        intro x hx
+        have ne : x ≠ j := fun e => bad (e ▸ hx)
+        simp [u, v, ne])
+    have same := unique n Ty.param _ _ s.principal.1 s.principal.1 v u eq i hi
+    have impossible := (Inference.Pattern.decode_eq_iff ..).mp same j hj
+    simp [u, v] at impossible
+
+theorem generalize_iff {w ns rows} (t : Table w ns 0 rows) (extra : Equations 0) (a : TypeExpr 0) :
+    (t.generalize extra a).isSome ↔ (∃ μ, Inference.Solves μ (extra ++ t.equations)) ∧
+      t.DeterminedBy extra a := by
+  unfold Table.generalize
+  cases found : t.solve extra with
+  | none =>
+    simp
+    intro μ sol
+    obtain ⟨_, ok⟩ := solve_complete sol
+    unfold Table.solve at found
+    split at found
+    · rename_i no
+      rw [ok] at no
+      cases no
+    · cases found
+  | some s =>
+    have sol : ∃ μ, Inference.Solves μ (extra ++ t.equations) := ⟨s.subst, s.principal.1⟩
+    cases vis : s.visible a <;> simp [sol, ← visible_iff s a, vis]
+
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints.Proofs

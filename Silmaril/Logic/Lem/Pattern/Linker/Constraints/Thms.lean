@@ -45,6 +45,19 @@ theorem Solution.determines (a : TypeExpr n) (h : s.visible a) (σ : Nat → Ty 
     ∀ i < t.next, s.assign δ ρ i = s.assign δ σ i :=
   Proofs.determines s δ ρ a h σ eq
 
+/-- For every principal solution, visibility is equivalent to determination
+by the whole proposed type under arbitrary solutions and assignments.
+The enclosing type parameters are shared. -/
+theorem Solution.visible_iff (a : TypeExpr n) : s.visible a ↔ t.DeterminedBy extra a :=
+  Proofs.visible_iff s a
+
+/-- At file scope, the collected equations must also have a solution.
+All lexical children, coverage and overload choices are checked separately. -/
+theorem Table.generalize_iff (t : Table w ns 0 rows) (extra : Equations 0) (a : TypeExpr 0) :
+    (t.generalize extra a).isSome ↔ (∃ μ, Inference.Solves μ (extra ++ t.equations)) ∧
+      t.DeterminedBy extra a :=
+  Proofs.generalize_iff t extra a
+
 /-- Local inference accepts only a visible type with no residual variables.
 Every allocated variable then has a unique interpretation for the given rigid parameters. -/
 theorem Solution.determined_of_closed (a : TypeExpr n) (h : s.visible a)

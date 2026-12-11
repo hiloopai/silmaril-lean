@@ -136,11 +136,26 @@ def matchBody : Surface.ExprNode → Bool
   | .typed ⟨_, e⟩ _ | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => matchBody e
   | _ => false
 
-/-- Ground annotations in matches, do blocks and quantifiers can leave
-parameters free. Elsewhere require all annotations to belong to formals. -/
+/-- A local function may bind wildcard or structured arguments. A
+simple value binding does not open this generalization path. -/
+def patternedLocal : Surface.BindingHead → Bool
+  | .function _ ps => ps.any fun p => (simple p).isNone
+  | .value _ => false
+
+/-- In addition to matches, consider a local function at the head
+of a definition with no outer formals. Its initializer and continuation
+must be solved together at one type before global generalization. -/
+def patternBody (ps : List Surface.Pattern) (body : Surface.ExprNode) : Bool :=
+  match body with
+  | .letIn b _ => ps.isEmpty && patternedLocal b.head
+  | _ => matchBody body
+
+/-- Ground annotations in pattern expressions, do blocks and
+quantifiers can leave parameters free. Elsewhere require all
+annotations to belong to formals. -/
 def bindingHead (e : Surface.ExprNode) : Bool :=
   let (ps, body) := formals e
-  (body matches .doBlock .. | .quant ..) || matchBody body ||
+  (body matches .doBlock .. | .quant ..) || patternBody ps body ||
     (ps.any (fun p => !ascribed p.val) && !(Source.patterns ps).isEmpty && (Source.node body).isEmpty)
 
 /-- All written types must form in the original namespace with *both*

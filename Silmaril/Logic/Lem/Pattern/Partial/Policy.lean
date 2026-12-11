@@ -18,6 +18,13 @@ theorem pointOrigin {v : World} {ns ps ls Γ src rows b} {u : Term v.frag Γ b}
       ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase :=
   Pattern.Partial.origin (p.governsPatterns trivial) hr h
 
+theorem functionOrigin {v : World} {ns ps ls Γ rows b} {u : Term v.frag Γ b}
+    (hr : v.rules = some p.functionRules) (h : Lowers v ns ps ls Γ (.cases none rows) b u.erase) :
+    ∃ (w : World) (f : Extension w v) (z : Term w.frag Γ b) (cs : List (Premise w.frag ps)),
+      u = z.map f.hom ∧ Pattern.Partial.Function.Step p.patterns w.frame ns ps ls Γ (.cases none rows) b z cs ∧
+      ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase :=
+  Pattern.Partial.Function.origin (p.governsPatterns trivial) hr h
+
 /-- At a first non-simple parameter, recover the ordered row and every body obligation. -/
 theorem parameterOrigin {v : World} {ns ps ls Γ x xs rhs b} {u : Term v.frag Γ b}
     (hr : v.rules = some p.parameterRules) (hx : simple x = none)
