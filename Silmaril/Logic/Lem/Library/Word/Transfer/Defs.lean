@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Thms
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Division
 public import Silmaril.Logic.Lem.Library.Word.Symbols
 
 /-! # Moving between allocated Word sequences and machine words
@@ -23,9 +24,9 @@ def represent {n : Nat} (x : BitVec n) : Den base seq :=
 def recast {m : Nat} (n : Nat) (x : BitVec m) : BitVec n :=
   project s t n (Compiled.resizeBitSeq s t (option s .nat (some n)) (represent s t x))
 
-/-- The six native names involved in the comparison. -/
+/-- Machine operations compared by converting to and from signed sequences. -/
 inductive Conversion where
-  | readSigned | readUnsigned | inject | bits | castSigned | castUnsigned
+  | readSigned | readUnsigned | inject | bits | castSigned | castUnsigned | signedDivision
 
 def Conversion.symbol : Conversion → Symbol
   | .readSigned => .signed
@@ -34,6 +35,7 @@ def Conversion.symbol : Conversion → Symbol
   | .bits => .bitlist
   | .castSigned => .sized .signExtend
   | .castUnsigned => .sized .zeroExtend
+  | .signedDivision => .arithmetic .signedDivide
 
 /-- Pointwise comparison on an implementation of the actual native
 scheme. The cast dictionaries and the two widths are independent. -/
@@ -49,5 +51,10 @@ def Conversion.Compares (P : Profile) (D : TypeModel) :
   | .castUnsigned, δ, f => ∀ dict x,
       recast s t (P.width (δ (1 : Fin 2))) x = f dict x ↔
         P.width (δ (1 : Fin 2)) ≤ P.width (δ (0 : Fin 2)) ∨ x.msb = false
+  | .signedDivision, δ, f => ∀ (p : Numbers.Profile) (x y : BitVec (P.width (δ (0 : Fin 1)))),
+      let n := P.width (δ (0 : Fin 1))
+      project s p.target n (Division.quot.run s p (represent s p.target x) (represent s p.target y)) = f x y ↔
+        if y.toInt = 0 then (↑(2^n : Nat) : Int) ∣ p.quotient x.toInt 0
+        else y.toInt ∣ x.toInt ∨ (0 ≤ x.toInt ↔ 0 ≤ y.toInt)
 
 end Silmaril.Logic.Lem.Library.Word.Transfer

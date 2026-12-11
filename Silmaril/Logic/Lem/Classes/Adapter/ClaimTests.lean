@@ -129,6 +129,81 @@ private def invalid := [
   selected t && collections t && invalid.all fun src =>
     !(Standard.linkSources t [("basic_classes.lem", basics), ("list.lem", list ++ src)]).isOk
 
+-- Original relation.lem:168 and a prefix variant. The fixture deliberately
+-- changes the connective to distinguish resynthesis from built-in conjunction.
+private def composition := "
+val relEmpty : forall 'a 'b. SetType 'a, SetType 'b => rel 'a 'b
+let inline relEmpty = relFromSet {}
+val relComp : forall 'a 'b 'c. SetType 'a, SetType 'b, SetType 'c, Eq 'a, Eq 'b => rel 'a 'b -> rel 'b 'c -> rel 'a 'c
+let relComp r1 r2 = relEmpty
+let (&&) x y = if x then (if y then false else true) else false
+let neg x = if x then false else true
+lemma rel_comp_3 : (forall r. (relComp r relEmpty = relEmpty) && (relComp relEmpty r = relEmpty))
+lemma prefix : forall r. neg ((&&) (isEqual (relComp r relEmpty) relEmpty) (relComp relEmpty r = relEmpty))
+"
+
+-- Only relComp takes three type arguments here. Check both occurrences
+-- in the installed term, including the two positions shared through r.
+private def compositions {F : Core.Fragment} : {n d : Nat} → Core.Linked F n d → List (List (Option Nat))
+  | _, _, .global r =>
+    if r.scheme.arity == 3 then
+      [(List.ofFn r.args).map (fun a => match a with | .param i => some i.val | _ => none)]
+    else []
+  | _, _, .app f x => compositions f ++ compositions x
+  | _, _, .lam _ x => compositions x
+  | _, _, _ => []
+
+private def jointScope (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("relation.lem", rel ++ composition)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d =>
+    let os := d.development.obligations.drop 1
+    let set := "#dictionary:13:Basic_classes7:SetType:"
+    let eq := "#dictionary:13:Basic_classes2:Eq:"
+    os.map (·.key) == [["Relation","rel_comp_3"], ["Relation","prefix"]] &&
+      os.map sample == [some false, some true] &&
+      os.all (fun c => match c.body with
+        | .concrete _ => false
+        | .schema ls ds _ _ m =>
+          ds.params.length == 4 && decide ds.params.Nodup && c.body.usesInputs &&
+          ls == [set ++ "0", set ++ "2", set ++ "1", eq0, eq ++ "1", set ++ "3", eq ++ "3", "r"] &&
+          compositions m.term.erase == [[some 0, some 1, some 2], [some 3, some 0, some 1]]) &&
+      ["assert bad : (relEmpty = relEmpty) && (relEmpty = relEmpty)",
+       "lemma bad : forall r r. (relComp r relEmpty = relEmpty) && (relComp relEmpty r = relEmpty)",
+       "lemma bad : forall r. (relComp r relEmpty = relEmpty) && (relComp relEmpty r = true)",
+       "let drop x y = x lemma bad : (relEmpty = relEmpty) && (drop relEmpty [] = relEmpty)"].all fun bad =>
+        let f := "open import Basic_classes Relation " ++ bad
+        (Surface.parseFileNamed "bad.lem" f).isOk && !(Standard.linkSources t (src ++ [("bad.lem", f)])).isOk
+
+#guard [Surface.Target.hol, .isabelle].all jointScope
+
+-- In relation.lem:290 the result element type is absent from s.
+private def image := "
+instance (SetType bool) let setElemCompare x y = EQ end
+instance (Eq bool) let (=) x y = true end
+val relApply : forall 'a 'b. SetType 'a, SetType 'b, Eq 'a => rel 'a 'b -> set 'a -> set 'b
+let relApply r s = {}
+lemma rel_apply_empty: forall s. relApply relEmpty s = {}
+lemma repeat : forall s. relApply relEmpty {true; s; true} = {}
+"
+
+private def imageScope (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("relation.lem", rel ++ composition ++ image)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d =>
+    let os := d.development.obligations.drop 3
+    let set := "#dictionary:13:Basic_classes7:SetType:"
+    os.map (·.key) == [["Relation","rel_apply_empty"], ["Relation","repeat"]] &&
+      os.map (·.body.params.length) == [2, 1] &&
+      os.map (·.body.locals) == [[set ++ "1", set ++ "0", eq0, "s"], [set ++ "0", "s"]] &&
+      os.all (fun c => c.body.usesInputs && sample c == some true) &&
+      !(Standard.linkSources t (src ++ [("bad.lem",
+        "open import Basic_classes Relation lemma bad : forall s. relApply relEmpty {s; missing} = {}")])).isOk
+
+#guard [Surface.Target.hol, .isabelle].all imageScope
+
 -- The index has a rigid nat domain. Its two uses determine the
 -- outer binders even though the inner quantifier hides the result.
 private def indexed := "

@@ -105,7 +105,7 @@ private theorem site {t ss} (b : Standard.Linked t ss) {k} (h : provided b k) :
     exact ⟨s, l, x, ty, localKey, pub ▸ mem⟩
   · cases hit
 
-private theorem installed {t ss} (b : Standard.Linked t ss) {k} (h : provided b k)
+public theorem installed {t ss} (b : Standard.Linked t ss) {k} (h : provided b k)
     (has : (b.prepared.numbers.lookup k).isSome) :
     ∃ e, b.prepared.numbers.lookup k = some e ∧ e.key = k ∧ e.Realized (world b).frame := by
   obtain ⟨e, found⟩ := Option.isSome_iff_exists.mp has
@@ -130,7 +130,7 @@ public theorem holOnly_spec {ss manual} (d : Linked ss manual) {k} (h : holOnly 
     cases Option.some.inj (found.symm.trans hit)
     exact ⟨op, rfl, key, value, h.2⟩
 
-private theorem scalar {t ss} (b : Standard.Linked t ss) (o : Scalar.External) (h : provided b o.key) :
+public theorem scalar {t ss} (b : Standard.Linked t ss) (o : Scalar.External) (h : provided b o.key) :
     (Adapter.Symbol.scalar o).Realized b.prepared.types (world b).frame := by
   obtain ⟨s, l, x, ty, key, job⟩ := site b h
   have name : (Adapter.Symbol.scalar o).name = x.val := by

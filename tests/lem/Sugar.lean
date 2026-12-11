@@ -184,6 +184,26 @@ private def checkCollections (t : Surface.Target) (source : String) : Check Bool
     let nested : List (List Nat) → Bool ← get 71 (.arr (.list (.list .nat)) .bool)
     return nested [] && nested [[1,2],[],[4]] && !nested [[1],[5]]
 
+-- The second restriction sees every row, including rows different
+-- from the first one. A zip would make the two negative probes true.
+private def checkPatterns (t : Surface.Target) (source : String) : Check Bool :=
+  let client := "open import Patterns
+    let compare (z : bool * bool) (x : bool) (y : bool) =
+      match z with (a,b) -> if a then x else if b then y else false end
+    let first (z : bool * bool) (x : bool) =
+      match z with (a,b) -> if a then x else true end
+    assert natEmpty : test47
+    assert variantEmpty : test48
+    assert recordEmpty : test49
+    assert warnEmpty : test0
+    assert same : test54 compare [(true,false)]
+    assert cross : test54 compare [(true,false);(false,true)]
+    assert same1 : test55 first [(true,false)]
+    assert cross1 : test55 first [(true,false);(false,true)]"
+  (Standard.linkSources t (("patterns.lem",source) :: imports)).bind fun d =>
+    (Standard.linkAfter d [("consumer.lem",client)]).map fun a =>
+      a.development.claims.map Claim.run == [true,true,true,true,true,false,true,false]
+
 private def needsFull (t : Surface.Target) (source : String) : Bool :=
   match Standard.linkSources t (("exps.lem", source) :: collectionImports) with
   | .error e => e.span.start.file == "exps.lem" && e.message == "full quantification is unavailable at this type"

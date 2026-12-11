@@ -137,13 +137,13 @@ end
                     "-d", dest.parent / "Word_Lib", "-D", dest], check=True)
 
 
-def lean(src, tmp, machine):
+def lean(src, tmp, mode):
     """Install checked mathematical supplies for the link-only parts of the replay."""
     repo = HERE.parents[3]
     library = HERE.parent.relative_to(repo)
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
     supplies = [library / component / "Logical.lean" for component in ("numbers", "words")]
-    if machine:
+    if mode != "lean":
         check_bundle([src / "library" / (n + ".lem") for n in MODULES], SOURCES)
         supplies.append(library.parent / "standard" / "Logical.lean")
     search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
@@ -152,19 +152,20 @@ def lean(src, tmp, machine):
         out = tmp / supply.with_suffix(".olean")
         out.parent.mkdir(parents=True)
         subprocess.run([*run, "-o", out, supply], cwd=repo, env=env, check=True)
-    entry = library / ("words/Machine.lean" if machine else "Word.lean")
-    subprocess.run([*run, "--run", entry, src], cwd=repo, env=env, check=True)
+    entry = library / ("Word.lean" if mode == "lean" else "words/Machine.lean")
+    flags = ["--word"] if mode == "lean-roots" else []
+    subprocess.run([*run, "--run", entry, src, *flags], cwd=repo, env=env, check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
-    parser.add_argument("target", choices=[*GENERATED, "lean", "lean-machine"])
+    parser.add_argument("target", choices=[*GENERATED, "lean", "lean-machine", "lean-roots"])
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        if args.target in ("lean", "lean-machine"):
-            lean(args.lem.resolve(), Path(tmp), args.target == "lean-machine")
+        if args.target in ("lean", "lean-machine", "lean-roots"):
+            lean(args.lem.resolve(), Path(tmp), args.target)
             return
         dest = Path(tmp) / args.target
         dest.mkdir()

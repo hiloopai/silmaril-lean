@@ -2,12 +2,17 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
+import all Silmaril.Logic.Lem.Sugar.Source.Names
+import all Init.Data.List.Sort.Basic
 
-/-! # Two dependent ranges on nominal sets in the pinned Lem backend tests
+/-! # Dependent ranges and a projected record in the pinned Lem tests
 
-The two lines are from tests/backends/exps.lem at 3802cb04b53d
+The two nested ranges are from tests/backends/exps.lem at 3802cb04b53d
 (NOTICES/Lem/LICENSE). The local prelude selects the standard natural
-numeral conversion and comparison. This checks both complete bodies.
+numeral conversion and comparison. The implicit set uses the original record and test66
+from tests/ident_backend/basic_exprs.lem at the same revision.
 -/
 
 @[expose] public section
@@ -59,3 +64,38 @@ def contains (m : Nat → Bool) (n : Nat) : Bool :=
   s (cast (Sets.carrier k Fin.elim0 .nat).symm m, n)
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
+
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical.Projection
+open scoped Silmaril.Logic.Lem.Shallow
+
+def query := lem_files% [
+  "basic_classes.lem" =>
+    "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+     declare hol target_rep function unsafe_structural_equality = infix `=`
+     declare isabelle target_rep function unsafe_structural_equality = infix `=`
+     let inline {hol;isabelle} (=) = unsafe_structural_equality",
+  "num.lem" =>
+    "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+     val natFromNumeral : numeral -> nat
+     instance (Numeral nat) let fromNumeral n = natFromNumeral n end",
+  "basic_exprs.lem" => "open import Basic_classes Num
+type t2= <| fn1 : nat|>
+let test66 = { r.fn1 | r = <| fn1 = 2 |> }"]
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+  (q : (D : Core.TypeModel) → Lem.Standard.Predicates D)
+include ok in
+theorem checked : (Lem.Standard.linkFiles t query.val (some q)).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := query.standardWith t (some q) (checked t ok q)
+
+theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
+  query.standardWith_ok (checked t ok q)
+
+/-- The implicit record binder does not become an exported parameter. -/
+theorem exported :
+    ((linked t ok q).development.world.lookup ["Basic_exprs","test66"]).map (·.1) = some ⟨0, Sets.ty .nat⟩ := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+end Silmaril.Logic.Lem.Sugar.Standard.Logical.Projection

@@ -1,8 +1,10 @@
 module
 
+import Lean.Data.Json
 meta import Lean.Util.CollectAxioms
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs
+import Silmaril.Logic.Lem.Library.Word.Laws
 import all Init.Data.ByteArray.Lex
 import all Init.Data.Array.Lex
 import all Init.Data.Order.Factories
@@ -19,7 +21,9 @@ import all Silmaril.Logic.Lem.Shallow.Replay
 and [MachineDefFreshIds](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefFreshIds.lem)
 are unchanged, including the comments. See NOTICES/Lem/LICENSE.
 Num, Basic_classes and MachineDefUtils are declaration slices.
-Pervasives_extra is a local re-export. Test is a new client. The last assertion is deliberately false.
+The second batch also uses a slice of MachineDefValue.
+Pervasives_extra is a local re-export. Test and Alloc are new clients.
+The last assertion in each is deliberately false.
 -/
 
 namespace Silmaril.Logic.Lem.Tests.Compatibility
@@ -258,11 +262,49 @@ theorem Meaning.assertions {ss} {d : Standard.Linked .isabelle ss} (h : Meaning 
   obtain ⟨c, hc, eq⟩ := List.mem_map.mp mem
   exact ⟨c, hc, (Prod.mk.inj eq).1, (Prod.mk.inj eq).2, concrete_targets d.development hc⟩
 
-run_elab do
-  for name in [``Origin.compatibility, ``Chain.jobs_append, ``Batch.source_word, ``verified, ``Meaning.assertions] do
-    for ax in ← Lean.collectAxioms name do
-      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
-        throwError "{name} uses unexpected axiom {ax}"
+def shift (o : Shift) := Symbol.compat32 (.shift o)
+
+def readShift {ss} (d : Standard.Linked .isabelle ss) (o : Shift)
+    (hd : d.development.world.types = (Standard.wordProfile d.prepared.size).types d.prepared.types)
+    (c : d.development.world.frag.Const (shift o).scheme) : BitVec 32 → BitVec 32 → BitVec 32 :=
+  d.development.world.frame.runtimeAt hd _ c Fin.elim0
+
+/-- The two installed functions agree on exactly these argument pairs,
+including shift counts greater than the width. -/
+theorem right_shifts_eq_iff :
+    ∃ d : Standard.Linked .isabelle (sourcesOf inputs), Standard.linkSources .isabelle (sourcesOf inputs) = .ok d ∧
+    ∃ hd a r,
+      d.development.world.lookup ["BitwiseCompatibility", "asr"] = some ⟨(shift .arithmetic).scheme, a⟩ ∧
+      d.development.world.lookup ["BitwiseCompatibility", "lsr"] = some ⟨(shift .right).scheme, r⟩ ∧
+      ∀ x k : BitVec 32, readShift d .arithmetic hd a x k = readShift d .right hd r x k ↔
+        k.toNat = 0 ∨ x.msb = false := by
+  obtain ⟨d, ok, _, _, _, ops⟩ := verified
+  obtain ⟨hd, a, ha, va⟩ := ops (.shift .arithmetic)
+  obtain ⟨_, r, hr, vr⟩ := ops (.shift .right)
+  refine ⟨d, ok, hd, a, r, ha, hr, fun x k => ?_⟩
+  have arith : readShift d .arithmetic hd a x k = Shift.arithmetic.run x k.toNat :=
+    congrFun (congrFun (va Fin.elim0) x) k
+  have logical : readShift d .right hd r x k = Shift.right.run x k.toNat :=
+    congrFun (congrFun (vr Fin.elim0) x) k
+  rw [arith, logical]
+  constructor
+  · intro eq
+    by_cases h : k.toNat = 0
+    · exact Or.inl h
+    right
+    have high := congrArg (fun v : BitVec 32 => v.getLsbD 31) eq
+    rw [Shift.bit _ _ _ 31 (by decide), Shift.bit _ _ _ 31 (by decide)] at high
+    simpa only [show ¬ k.toNat + 31 < 32 by omega, ↓reduceIte,
+      BitVec.getLsbD_of_ge x (k.toNat + 31) (by omega)] using high
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [Shift.bit _ _ _ i hi, Shift.bit _ _ _ i hi]
+    by_cases inRange : k.toNat + i < 32
+    · simp only [inRange, ↓reduceIte]
+    rcases h with hk | hx
+    · omega
+    · simp only [inRange, ↓reduceIte, hx, BitVec.getLsbD_of_ge x (k.toNat + i) (by omega)]
 
 -- Observe these particular claims separately from the kernel certificate.
 #guard ((Standard.linkFiles .isabelle inputs.val).toOption.map
@@ -272,4 +314,81 @@ run_elab do
   (fun d => d.2.exports.unavailable.length)) == some 7
 #guard !(Standard.linkFiles .hol inputs.val).isOk
 
+-- These are lines 1, 33–39, 52–54 and 56–58 of MachineDefValue at the same pin.
+lem_file allocation "machineDefValue.lem" => "open import Pervasives_extra
+open import MachineDefUtils
+open import MachineDefFreshIds
+open import BitwiseCompatibility
+
+type cst =\x20
+  | Concrete of word
+  | Symbolic of string
+type value =
+  | Rigid of cst
+  | Flexible of flexsym
+let fresh_var () ist =
+  let (f,ist') = gen_flexsym ist in
+  (Flexible f,ist')
+"
+
+lem_file calls "alloc.lem" => "open import Pervasives_extra MachineDefFreshIds MachineDefValue
+
+let state = match gen_ioid initial_id_state with (_,t) -> t end
+let once = match fresh_var () state with (_,t) -> t end
+let again = fresh_var () once
+assert supplied : match again with (Flexible n,_) -> natLess 0 n | _ -> false end
+assert advanced : match again with (_,t) -> natLess 1 t.flexsym_state end
+assert separate : match again with (_,t) -> natLess 1 t.ioid_state end
+"
+
+def allocating := allocation.append imports
+def observed := calls.append allocating
+
+def allocationType : Core.Ty 0 :=
+  let state := Library.Scalar.atom ["MachineDefFreshIds"] "id_state"
+  let value := Library.Scalar.atom ["MachineDefValue"] "value"
+  .arr Library.Scalar.unit (.arr state (.prod value state))
+
+def allocated (t : Surface.Target) :=
+  (Standard.linkFiles t allocating.val).map fun d =>
+    (d.2.world.lookup ["MachineDefValue", "fresh_var"]).map Sigma.fst
+
+-- Compare only the monotypes. Two equal nullary argument vectors need
+-- not be definitionally equal as functions out of Fin 0.
+private def matchesType : Core.Scheme → Bool
+  | ⟨0, ty⟩ => decide (ty = allocationType)
+  | _ => false
+
+private theorem readType {r : Check (Option Core.Scheme)}
+    (h : r.toOption.join.any matchesType = true) : r = .ok (some ⟨0, allocationType⟩) := by
+  rcases r with _ | (_ | ⟨_ | n, ty⟩) <;> try contradiction
+  have eq : ty = allocationType := of_decide_eq_true h
+  rw [eq]
+
+theorem fresh_export : allocated .isabelle = .ok (some ⟨0, allocationType⟩) :=
+  readType (by lem_rfl)
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (allocated t).toOption.join.any matchesType &&
+  ((Standard.linkFiles t observed.val).toOption.map
+    (fun d => d.2.claims.map Claim.run)) == some [true, true, false]
+
+run_elab do
+  for name in [``Origin.compatibility, ``Chain.jobs_append, ``Batch.source_word, ``verified, ``Meaning.assertions,
+      ``right_shifts_eq_iff, ``fresh_export] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} uses unexpected axiom {ax}"
+
 end Silmaril.Logic.Lem.Tests.Compatibility
+
+open Silmaril.Logic.Lem Silmaril.Logic.Lem.Tests.Compatibility in
+/-- Supply the exact client texts and named observations to the optional pinned replay. -/
+public def main : IO Unit := do
+  let namesAndValues := fun t fs =>
+    (Standard.linkFiles t fs).toOption.map fun d => d.2.claims.map fun c => (c.key, c.run)
+  IO.println (Lean.Json.mkObj [
+    ("sources", Lean.toJson (sourcesOf observed ++ sourcesOf client)),
+    ("shifts", Lean.toJson (namesAndValues .isabelle inputs.val)),
+    ("allocation", Lean.toJson (namesAndValues .isabelle observed.val)),
+    ("holAllocation", Lean.toJson (namesAndValues .hol observed.val))]).compress

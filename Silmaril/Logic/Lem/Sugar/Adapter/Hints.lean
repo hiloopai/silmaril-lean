@@ -97,6 +97,11 @@ private def pattern (w : World) (ns : Namespace) (ps outer : List String) (p : S
     let (_, s) ← xs.foldlM (fun (i, s) p => do
       return (i + 1, ← pattern w ns ps outer p (.var i) s)) (first, s)
     return s
+  | ⟨_, .record fs⟩ =>
+    fs.foldlM (fun s fp =>
+      let slot := Inference.Mono.var s.acc.next
+      let next := {s.acc with next := s.acc.next + 1}
+      pattern w ns ps outer fp.2 slot {s with acc := next.field ns fp.1 a slot}) s
   | ⟨_, .app path args⟩ =>
     let bare := path.rest.isEmpty
     let key := if bare && outer.contains path.root.val then none else ns.constructorAt (Elaboration.components path)
@@ -109,6 +114,10 @@ private def pattern (w : World) (ns : Namespace) (ps outer : List String) (p : S
     return s
   | _ => none
 termination_by sizeOf p
+decreasing_by
+  all_goals first
+    | decreasing_tactic
+    | have := List.sizeOf_lt_of_mem ‹fp ∈ fs›; cases fp; simp_all; omega
 
 /-- The latest source entry can be a body instead of a specification.
 Use the preceding policy's qualified scheme at the canonical key.

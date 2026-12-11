@@ -153,7 +153,7 @@ a proved route can match but contribute no coverage evidence.
 
 Ordinary definitions retain principal inference where the linker supports
 it. A single pattern can also suggest a complete input type from explicit
-annotations, Boolean literals, supported character literals, natural offsets, products, lists and
+annotations, Boolean literals, supported unit and character literals, natural offsets, products, lists and
 fully applied constructors with visible monomorphic signatures.
 File patterns can use pending monomorphic signatures. Destructuring exports monomorphic
 symbols. This profile handles active plain bindings only. It leaves
@@ -161,6 +161,45 @@ recursive groups, overloaded expression literals and type declarations
 to other adapters. Inactive patterns with no supported lexical reservation
 are rejected. There is no default value for unproved coverage, even
 when a particular scrutinee would match.
+
+### Unit and destructuring lets
+
+Both Standard selections accept the unit literal as an exhaustive pattern.
+In the following Lem source, `pass` has type `unit -> bool -> bool`.
+
+```text
+val pair : bool -> bool * bool
+let pair b = (b, false)
+let pass () x =
+  let (x,y) = pair x in
+  let (x,y) = (y,x) in
+  if x then false else y
+```
+
+The [unit theorems](../../../Silmaril/Logic/Lem/Pattern/UnitLiteral/Thms.lean)
+require an import of the scalar model in the current frame.
+`UnitLiteral.resolves_iff` characterizes the expected type exactly as
+`Library.Scalar.unit`. `matches_at` says that every input at that type
+matches and the resulting environment equals the original one.
+The singleton proof justifies the unconditional test and coverage of the
+whole carrier. Other nominal types can also be singletons, but `()`
+cannot decompose them.
+
+For any fuel, initial constraints and scope,
+[`Constraints.constrainMixed_letIn`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+equates inference for a local binding with inference for a one-arm match.
+The initializer sees the old scope. Only the body sees the new names.
+The monomorphic pass requires a unique solution on the allocated interval.
+The checker still validates the source, pattern coverage and tuple groups.
+The [linked test](../../../Silmaril/Logic/Lem/Pattern/UnitLiteral/Tests.lean)
+proves that the exported `pass ()` is the Boolean identity and checks
+both assertion outcomes. The [PPC test](../../../tests/lem/examples/Compatibility.lean)
+uses the original [`fresh_var`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L56-L58)
+in a declaration slice. The kernel checks the Isabelle export as
+`unit -> id_state -> value * id_state`. A separate executable client
+checks the type and three observations on both selections after two
+calls. The separate HOL slice omits the unavailable `lxor` call in the
+rest of MachineDefValue. See the [replay commands](lem-words.md#ppc-bitwise-compatibility).
 
 ### Byte characters in both standard targets
 

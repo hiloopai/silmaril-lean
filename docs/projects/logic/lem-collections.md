@@ -347,9 +347,9 @@ even though the transformer discards it. A nonmonotone function
 on sets of Booleans terminates without yielding a least closed set.
 
 The predicates, subset decisions and partial iterator here are
-mathematical. These examples leave the linked numerical operations,
-source assertions and the Isabelle printer for unbounded iteration
-to be checked separately.
+mathematical. The [linked iteration theorems][set-iteration] recover
+these equations from the original recursive exports in a reduced
+batch. The following replay checks the printed assertions separately.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Core.Thms +Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Examples.Thms'
@@ -357,6 +357,57 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration
 
 [set-bounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L687
 [set-unbounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L158
+
+## Native fixed-point assertions
+
+The [native replay](../../../tests/lem/library/collections/fixed_points.py)
+reads the original auxiliary propositions for [Set][set-bounded]
+and [Set_extra][set-unbounded]. It pins the source and generated
+files, including the prover support libraries. It checks the list of
+assertions, replaces the proof methods and audits the resulting closed
+theorems for oracle dependencies. The HOL4 build adapts the flag setter
+to the pinned API.
+
+| Printed assertions | HOL4 | Isabelle2026 |
+| --- | --- | --- |
+| Eight bounded `Set.lfp_*`, including `lfp_termination` | Proved | Proved |
+| `Set_extra.lfp_empty` | Open | Proved |
+| `Set_extra.lfp_saturate_neg`, `lfp_saturate_mod` | Open | Refuted |
+
+Despite its name, `lfp_termination` only tests inclusion after five
+steps. The [Isabelle replacement][while-loop] tests whether the current
+set is strictly contained in the seed, starting at that very seed.
+Consequently neither saturation assertion holds.
+
+HOL4 generates an equation with two premises. The relation on pairs
+of transformers and sets must be well founded and must decrease on
+**every** strict growth step for **every** transformer. On an infinite
+carrier, choice gives a transformer that adds a fresh element to each
+finite input. The family of pairs of that transformer with finite sets
+is nonempty and has no minimal element. The replay proves
+`wf_forces_finite` and instantiates the *actual* equation at the head
+of each of the three printed assertions. In each case it proves there
+is no relation satisfying the two premises. This rules out that route
+to the equation even for the empty seed on natural numbers. It leaves
+the truth of all three HOL4 assertions open.
+
+These results concern the original printed terms. The separately
+proved [source iteration laws][set-iteration] use the Standard model.
+The [migration alias audit][alias-audit] covers finite HOL4 carriers
+and the comparison with Isabelle. The replay does not identify either
+external kernel with Standard.
+
+Build `bin/lem` in the pinned checkout. Use the same
+[prover versions and Word_Lib release](lem-lists.md) as the list replay.
+
+```sh
+HOLDIR=/path/to/HOL python3 -B tests/lem/library/collections/fixed_points.py /path/to/lem hol
+python3 -B tests/lem/library/collections/fixed_points.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+[while-loop]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438
+[set-iteration]: ../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Thms.lean
+[alias-audit]: https://github.com/hiloopai/silmaril-lean/pull/11063
 
 ## Transitive closure through the source linker
 

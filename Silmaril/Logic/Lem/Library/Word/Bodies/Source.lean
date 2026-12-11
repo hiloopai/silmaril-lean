@@ -46,25 +46,39 @@ def inspect {F : Fragment} {a : Ty 0} (fs : List Surface.File) (recursive : Bool
 /-- Select the canonical owner before comparing top-level bindings. -/
 def wordFiles (fs : List Surface.File) := fs.filter (fun f => moduleName f == some "Word")
 
-namespace Operation
-variable (d : Operation)
-
-def signatures (fs : List Surface.File) : List Surface.Scheme :=
+def signaturesFor (name : String) (fs : List Surface.File) : List Surface.Scheme :=
   (wordFiles fs).flatMap fun f => f.decls.filterMap fun x => match x.val with
-    | .spec n none ty => if n.val == d.name then some ty else none
+    | .spec n none ty => if n.val == name then some ty else none
     | _ => none
 
-def signature (fs : List Surface.File) :
-    Check {q // d.signatures fs = [q] ∧ SpecifiesIn (visible false) q (plain d.ty)} :=
-  match d.signatures fs with
+def signatureFor (name : String) (ty : Ty 0) (fs : List Surface.File) :
+    Check {q // signaturesFor name fs = [q] ∧ SpecifiesIn (visible false) q (plain ty)} :=
+  match signaturesFor name fs with
   | [q] => do
     let sig ← signatureIn (visible false) 64 q
     match sig with
     | ⟨⟨[], a⟩,ha⟩ =>
-      if h : a = d.ty then return ⟨q, rfl, h ▸ ha⟩
-      else reject q.body.span ("different type for " ++ d.name)
-    | _ => reject q.body.span ("polymorphic type for " ++ d.name)
-  | _ => reject default ("missing or repeated type for " ++ d.name)
+      if h : a = ty then return ⟨q, rfl, h ▸ ha⟩
+      else reject q.body.span ("different type for " ++ name)
+    | _ => reject q.body.span ("polymorphic type for " ++ name)
+  | _ => reject default ("missing or repeated type for " ++ name)
+
+/-- Recognize one monomorphic signature and the corresponding checked
+term at the agreed import site. -/
+def inspectWord {F : Fragment} {a : Ty 0} (fs : List Surface.File) (name : String)
+    (cmp : F.SymbolEq) (lower : Recursion.Source.Binding → Check (Body F ⟨0,a⟩)) (term : Body F ⟨0,a⟩) :
+    Check {u : Body F ⟨0,a⟩ // u = term ∧
+      (∃ q, signaturesFor name fs = [q] ∧ SpecifiesIn (visible false) q (plain a)) ∧
+      ∃ b, occurrences (wordFiles fs) false name = [b] ∧ lower b = .ok u} := do
+  let q ← signatureFor name a fs
+  let u ← inspect (wordFiles fs) false name cmp lower term
+  return ⟨u.val, u.property.1, ⟨q.val, q.property⟩, u.property.2⟩
+
+namespace Operation
+variable (d : Operation)
+
+abbrev signatures := signaturesFor d.name
+abbrev signature := signatureFor d.name d.ty
 
 theorem signature_checked : (d.signature d.inputs).toOption.isSome := by cases d <;> lem_rfl
 
@@ -96,10 +110,8 @@ of its type, source occurrence and exact identity. -/
 def replay (fs : List Surface.File) :
     Check {u : Body (d.parent s t).world.frag ⟨0,d.ty⟩ // u = d.term s t ∧
       (∃ q, d.signatures fs = [q] ∧ SpecifiesIn (visible false) q (plain d.ty)) ∧
-      ∃ b, occurrences (wordFiles fs) false d.name = [b] ∧ d.lower s t b = .ok u} := do
-  let q ← d.signature fs
-  let u ← inspect (wordFiles fs) false d.name (d.parent s t).world.symbolEq (d.lower s t) (d.term s t)
-  return ⟨u.val, u.property.1, ⟨q.val, q.property⟩, u.property.2⟩
+      ∃ b, occurrences (wordFiles fs) false d.name = [b] ∧ d.lower s t b = .ok u} :=
+  inspectWord fs d.name (d.parent s t).world.symbolEq (d.lower s t) (d.term s t)
 
 theorem replayed {fs} (h : (d.replay s t fs).toOption.isSome) :
     (∃ q, d.signatures fs = [q] ∧ SpecifiesIn (visible false) q (plain d.ty)) ∧
