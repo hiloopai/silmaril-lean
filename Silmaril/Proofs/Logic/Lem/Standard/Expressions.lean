@@ -60,23 +60,13 @@ public theorem sugar : Sugar.Adapter.Governed p.sugar p.rules := by
   · exact (Sugar.Adapter.Governed.patterns (t := target) p.patterns p.types f ns ps ls Γ e he a u).2 cs pat
   · exact sug
 
-public theorem pattern {v : World} {code : Core.Linked v.frag ps.length ls.length}
-    (hr : v.rules = some p.rules) (he : Pattern.Linker.needsStep e) (h : Lowers v ns ps ls Γ e a code) :
-    Pattern.Linker.Origin p.patterns v ns ps ls Γ e a code := by
-  cases h with
-  | adapter w f _ _ hw rule =>
-    rw [Option.some.inj (hw.symm.trans (f.rules_eq.symm.trans hr))] at rule
-    exact (noExpression p (.inr he) rule).elim
-  | step w f _ t cs hw rule children =>
-    rw [Option.some.inj (hw.symm.trans (f.rules_eq.symm.trans hr))] at rule
-    rcases steps p (.inr he) rule with pat | sug
-    · exact ⟨w, f, t, cs, rfl, pat, children⟩
-    · have active := sug.1
-      cases e <;> (try cases he) <;> cases active
-  | lam _ dom _ =>
-    obtain ⟨_, _, eq, _⟩ := dom
-    exact nomatch he.symm.trans eq
-  | letIn eq _ _ => exact nomatch he.symm.trans eq
-  | _ => cases he
+public theorem patterns (he : Pattern.Linker.needsStep e) :
+    Pattern.Linker.GovernedExpr p.patterns p.rules e := by
+  refine ⟨noExpression p (.inr he), ?_⟩
+  intro f ns ps ls Γ a t cs h
+  rcases steps p (.inr he) h with pat | sug
+  · exact pat
+  · have active := sug.1
+    cases e <;> (try cases he) <;> cases active
 
 end Silmaril.Logic.Lem.Standard.Proofs

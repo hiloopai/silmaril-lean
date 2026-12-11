@@ -32,9 +32,7 @@ structure Plan (v : Elaboration.Frame) (s : Scope) (b : Source.Binding) where
   kind : Kind
   state : Ty ps.length
   slot : Slot v s b ps (kind.type state)
-  spec : s.pending.lookup (Source.name b) = some ⟨ps, slot.type⟩
   fresh : v.lookup (s.key (Source.name b)) = none
-  visible : s.visible.values.lookup (Source.name b) = some (s.key (Source.name b))
   rows : Rows s b kind
   arms : Arms v.frag slot.dict state kind
 
@@ -62,7 +60,7 @@ end Plan
 def Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) (d : Surface.Decl) (p : Publication)
     (after : Elaboration.Frame) (cs : List (DeclPremise v.frag)) : Prop :=
   ∃ ts b, ∃ o : Plan v s b, d.val = .value (.recursive ts [b]) ∧ Elaboration.selected t ts = true ∧
-    p = {values := [Source.name b]} ∧ cs = o.premises ∧ o.Admitted after
+    p = Spine.Ordered.Qualified.publication s b ∧ cs = o.premises ∧ o.Admitted after
 
 def Declares (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (p : Publication)
     (after : Elaboration.Frame) : Prop :=

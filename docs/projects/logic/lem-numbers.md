@@ -749,6 +749,84 @@ substituting the other true statement fails. Association of the
 exported fields and primitive tables with the external provers is
 tested separately. These results do not certify the upstream compiler.
 
+### Comparing discrete numerical observations
+
+The same `paired` commands also compare 153 equalities and 40
+order tests in the complete imports, including both
+[`integerOfString` claims][extra]. Together with the two reconstruction
+claims this covers 195 of the 233 nonword rows on each target. The
+other 38 use mathematical reals, including `integer_test29`.
+The [table](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Arithmetic.lean)
+gives the qualified ground instances for the signed and unsigned
+unbounded arithmetic, binary numerals, conversions, byte lists,
+rational powers and the two decimal equations. It uses Standard's
+choices at zero and Isabelle's integer point for failed character
+conversion. The native decimal entries interpret the two exported
+functions. The linked source calls still evaluate the ordinary bodies.
+
+[`Arithmetic.observe?`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Discrete.lean)
+checks the precise named source job, theory, label, instance and
+decoded expression. It compares **both operand values**, preserving
+the distinct source types even where their carriers coincide.
+
+- For equality, the checker verifies the structural equality dictionary.
+  In `nat_test27` and `natural_test27` it follows the source guards
+  and the native case split twice. `Steps.values` proves both reductions
+  preserve the original values. Only the reached equality is compared.
+- For order, `Dictionary.selected` gives the equation for every pair of
+  arguments at the selected method. It uses the actual five-field
+  dictionary and the scoped installation of the comparison functions.
+  `Ordered.value` handles negation and Isabelle's reversal of the operands
+  for greater-than and greater-or-equal.
+- `Observation.observed` gives equality of the original Boolean values.
+  The deep satisfaction theorems have the same used-instance and
+  representation hypotheses as the reconstruction theorems. No
+  premise asserts the truth of either proposition. A separate three-file
+  test pairs a false equality and rejects its reversal. Changing a true
+  strict comparison to a true non-strict comparison also fails.
+
+This is agreement at the observed operands. Distinct computations with
+the same values can match. It does not compare all intermediate steps,
+prove arbitrary compiler rewrites or supply a model for unlisted native
+functions. The full links and checks run in the Lean interpreter.
+
+### Comparing mathematical real observations
+
+[Reals.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Reals/Thms.lean)
+adds 34 rows per prover. This brings paired coverage to 229 of 233.
+Run the same `paired` commands after building
+`+Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests`.
+The remaining four rows involve signed recursion, including one
+power with a natural exponent. The native interpreter handles the
+powers, but the source inspection here returns unknown for that batch.
+
+- `Binding.eq` requires the actual primitive, scheme, installation job,
+  prover and presence of a certified real supply. It identifies each
+  of the thirteen operations on the mathematical real carrier.
+- `inspect_valid` follows the typed term, including ordinary function
+  bodies and product projections. A successful observation of a real
+  is a rational with its exact embedding in ℝ, or the symbolic square
+  root of an integer. The rational calculations use the field embedding,
+  order reflection and the floor and ceiling laws. An unsupported or
+  missing operand conveys no value. No execution of Lean's ℝ operations
+  is needed.
+- `integerRoot_eq` proves the integer equation for either profile on
+  every input. On −5 the linked HOL4 choice gives 0 and Isabelle gives
+  −3. On 5 both give 2. The original `integerSqrt` source body is
+  unfolded, as are the ordinary fraction, predecessor, absolute value
+  and extremum bodies.
+- `Reals.observe?` requires the same nonconstant predicate, including
+  both operands and any negation, from the two independent readings.
+  The source check verifies the selected equality or interprets the
+  actual order method. `Observation.observed` and the two deep model
+  theorems relate the real semantics of the original native expression
+  to the linked assertion, with the same model hypotheses as above.
+
+The test rejects exchanging strict and non-strict order and replacing
+a floor claim with the true ceiling claim. No result identifies a
+general real number with a rational. The mathematical carrier is
+unchanged throughout.
+
 [afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library

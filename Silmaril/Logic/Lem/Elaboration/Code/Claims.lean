@@ -268,23 +268,31 @@ structure BooleanMatrix (w : World) (ns : Namespace) (ls : List String) (e : Sur
   resolved : Resolved (w.claimSignatures ns) ns ls e (Inference.forget matrix)
   typed : HasType claimSymbols domains.ctx matrix .bool
 
-def solveMatrix {w : World} {ns : Namespace} {ls : List String} {e : Surface.ExprNode}
-    (tag : String) (u : {u // Resolved (w.claimSignatures ns) ns ls e u}) :
-    Option (BooleanMatrix w ns ls e) := do
-  let locals : Fin ls.length → Inference.Pattern 0 := fun i => .var i.val
-  let g := Inference.generate locals ls.length u.val
+/-- Solve the shared binder and Boolean constraints. Retain a typed
+matrix with exactly the original symbol occurrences. -/
+def solveBoolean {d : Nat} (tag : String) (u : Inference.Expr claimSymbols d) :
+    Option (Σ ds : Domains d, {m : Linked claimSymbols ds.params.length d //
+      Inference.forget m = u ∧ HasType claimSymbols ds.ctx m .bool}) := do
+  let locals : Fin d → Inference.Pattern 0 := fun i => .var i.val
+  let g := Inference.generate locals d u
   let μ ← Inference.solve (g.problem (some .bool))
   let xs := (Inference.Result.mk g μ).residuals
   guard (!xs.isEmpty)
   let ps := xs.map fun i => tag ++ toString i
   let φ : Nat → Ty ps.length := (show xs.length = ps.length by simp [ps]) ▸ Inference.Pattern.quantify xs
   let ρ := fun i => Inference.Pattern.decode Fin.elim0 φ (μ i)
-  let Γ : Ctx ps.length ls.length := fun i => ρ i.val
-  let m : Linked claimSymbols ps.length ls.length := g.link ρ
-  have hm : Inference.forget m = u.val := Inference.generate_forget locals ls.length u.val ρ
+  let Γ : Ctx ps.length d := fun i => ρ i.val
+  let m : Linked claimSymbols ps.length d := g.link ρ
+  have hm : Inference.forget m = u := Inference.generate_forget locals d u ρ
   if ht : (m.check Γ .bool).isSome then
-    return ⟨⟨ps, Γ⟩, m, hm.symm ▸ u.property, check_isSome_iff.mp ht⟩
+    return ⟨⟨ps, Γ⟩, m, hm, check_isSome_iff.mp ht⟩
   else none
+
+def solveMatrix {w : World} {ns : Namespace} {ls : List String} {e : Surface.ExprNode}
+    (tag : String) (u : {u // Resolved (w.claimSignatures ns) ns ls e u}) :
+    Option (BooleanMatrix w ns ls e) := do
+  let ⟨ds, m, hm, ht⟩ ← solveBoolean tag u.val
+  return ⟨ds, m, hm.symm ▸ u.property, ht⟩
 
 /-- A carrier visible in both operands may have a free parameter even
 when the result is Boolean and no universal binder mentions it. -/
@@ -299,6 +307,14 @@ structure Comparison (w : World) (ns : Namespace) (ls : List String) (e : Surfac
   clear : TupleShape.clear carrier
   visible : Signature.UsesParams ⟨domains.params, Ty.arrows domains.ctx carrier⟩
 
+/-- Both standalone and connected comparisons require unambiguous grouping. -/
+def comparisonCarrier {n} (r : Ref claimSymbols n) :
+    Option {a : Ty n // r.sym.2.isSome ∧ r.type = a.arr (a.arr .bool) ∧ TupleShape.clear a} := do
+  let .arr a _ := r.type | none
+  if h : r.sym.2.isSome ∧ r.type = a.arr (a.arr .bool) ∧ TupleShape.clear a then
+    return ⟨a, h⟩
+  else none
+
 /-- Retain the joint substitution through the operator and both operands.
 A hidden global argument occurring in neither domain cannot generalize. -/
 def inferComparison (w : World) (ns : Namespace) (fuel : Nat) (ls : List String) (e : Surface.Expr) :
@@ -309,13 +325,118 @@ def inferComparison (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
   let c ← solveMatrix "#comparison:" u
   match form : c.matrix with
   | .app (.app (.global r) x) y =>
-    let .arr a _ := r.type | none
-    if op : r.sym.2.isSome ∧ r.type = a.arr (a.arr .bool) then
-      if ok : TupleShape.clear a ∧ Signature.UsesParams ⟨c.domains.params, Ty.arrows c.domains.ctx a⟩ then
-        return ⟨c.domains, a, c.matrix, c.resolved, c.typed, ⟨r, x, y, form, op⟩, ok.1, ok.2⟩
-      else none
+    let ⟨a, cls, ty, clear⟩ ← comparisonCarrier r
+    if ok : Signature.UsesParams ⟨c.domains.params, Ty.arrows c.domains.ctx a⟩ then
+      return ⟨c.domains, a, c.matrix, c.resolved, c.typed, ⟨r, x, y, form, cls, ty⟩, clear, ok⟩
     else none
   | _ => none
+
+/-- Each comparison has its own carrier. The internal applications take
+Boolean arguments and retain the original operator without interpreting it. -/
+inductive ComparisonTree {n d} : Linked claimSymbols n d → Ty n → Type where
+  | test {r : Ref claimSymbols n} {x y} (a : Ty n) :
+      r.sym.2.isSome → r.type = a.arr (a.arr .bool) → TupleShape.clear a →
+      ComparisonTree (.app (.app (.global r) x) y) .bool
+  | op {r : Ref claimSymbols n} {b} : r.scheme.arity = 0 → r.type = b →
+      ComparisonTree (.global r) b
+  | apply {f x b} : ComparisonTree f (.arr .bool b) → ComparisonTree x .bool →
+      ComparisonTree (.app f x) b
+
+namespace ComparisonTree
+
+variable {n d : Nat}
+
+/-- The list counts occurrences, including repeated uses of one class. -/
+def tests {m : Linked claimSymbols n d} {b : Ty n} : ComparisonTree m b → List (Key × Ty n)
+  | .test (r := r) a .. => [(r.sym.1, a)]
+  | .op .. => []
+  | .apply f x => f.tests ++ x.tests
+
+def carriers {m : Linked claimSymbols n d} {b : Ty n} (t : ComparisonTree m b) : List (Ty n) :=
+  t.tests.map Prod.snd
+
+/-- Independent operand judgments in one shared binder context. -/
+def Operands (Γ : Ctx n d) {m : Linked claimSymbols n d} {b : Ty n} : ComparisonTree m b → Prop
+  | .test (x := x) (y := y) a .. => HasType claimSymbols Γ x a ∧ HasType claimSymbols Γ y a
+  | .op .. => True
+  | .apply f x => f.Operands Γ ∧ x.Operands Γ
+
+def single? : (m : Linked claimSymbols n d) → (b : Ty n) → Option (ComparisonTree m b)
+  | .app (.app (.global r) x) y, .bool => do
+    let ⟨a, cls, ty, clear⟩ ← comparisonCarrier r
+    return .test (x := x) (y := y) a cls ty clear
+  | _, _ => none
+
+def read : (m : Linked claimSymbols n d) → (b : Ty n) → Option (ComparisonTree m b)
+  | .app f x, b => single? (.app f x) b <|> do
+    return .apply (← read f (.arr .bool b)) (← read x .bool)
+  | .global r, b =>
+    if h : r.scheme.arity = 0 ∧ r.type = b then some (.op h.1 h.2) else none
+  | _, _ => none
+
+end ComparisonTree
+
+/-- Ordinary resolution extended with constraints for nominal set
+literals in applications. These synthetic signatures have no runtime
+interpretation. The original set syntax still needs a lowering rule. -/
+inductive ComparisonSource (w : World) (ns : Namespace) (ls : List String) :
+    Surface.ExprNode → Inference.Expr claimSymbols ls.length → Prop where
+  | ordinary {e u} : Resolved (w.claimSignatures ns) ns ls e u → ComparisonSource w ns ls e u
+  | empty : ns.typeAt ["set"] = some Sugar.Sets.head → ComparisonSource w ns ls (.set []) (setHint [])
+  | insert {x xs u us} : ComparisonSource w ns ls x.val u → ComparisonSource w ns ls (.set xs) (setHint us) →
+      ComparisonSource w ns ls (.set (x :: xs)) (setHint (u :: us))
+  | app {f x u v} : ComparisonSource w ns ls f.val u → ComparisonSource w ns ls x.val v →
+      ComparisonSource w ns ls (.app f x) (.app u v)
+  | binop {l op r u} : ComparisonSource w ns ls (operatorApp l op r) u →
+      ComparisonSource w ns ls (.binop l op r) u
+  | paren {x u} : ComparisonSource w ns ls x.val u → ComparisonSource w ns ls (.paren x) u
+  | block {x u} : ComparisonSource w ns ls x.val u → ComparisonSource w ns ls (.block x) u
+
+def comparisonSet {w ns ls} (go : (x : Surface.Expr) → Option {u // ComparisonSource w ns ls x.val u}) :
+    (xs : List Surface.Expr) → Option {us // ComparisonSource w ns ls (.set xs) (setHint us)}
+  | [] => if h : ns.typeAt ["set"] = some Sugar.Sets.head then some ⟨[], .empty h⟩ else none
+  | x :: xs => do
+    let a ← go x
+    let b ← comparisonSet go xs
+    return ⟨a.val :: b.val, .insert a.property b.property⟩
+
+def resolveComparison (w : World) (ns : Namespace) (ls : List String) :
+    Nat → (e : Surface.Expr) → Option {u // ComparisonSource w ns ls e.val u}
+  | 0, _ => none
+  | k+1, ⟨span, e⟩ =>
+    let go := resolveComparison w ns ls k
+    match e with
+    | .app f x => do
+      let a ← go f
+      let b ← go x
+      return ⟨.app a.val b.val, .app a.property b.property⟩
+    | .binop l op r => (go ⟨span, operatorApp l op r⟩).map fun u => ⟨u.val, .binop u.property⟩
+    | .paren x => (go x).map fun u => ⟨u.val, .paren u.property⟩
+    | .block x => (go x).map fun u => ⟨u.val, .block u.property⟩
+    | .set xs => (comparisonSet go xs).map fun u => ⟨setHint u.val, u.property⟩
+    | e => (resolveExpr (w.claimSignatures ns) ns (k+1) ls ⟨span, e⟩).map fun u => ⟨u.val, .ordinary u.property⟩
+
+/-- Generalize only the parameters visible in the leading domains or
+in the compared carriers. Unrelated hidden instances cannot generalize. -/
+structure Comparisons (w : World) (ns : Namespace) (ls : List String) (e : Surface.ExprNode) where
+  domains : Domains ls.length
+  matrix : Linked claimSymbols domains.params.length ls.length
+  resolved : ComparisonSource w ns ls e (Inference.forget matrix)
+  typed : HasType claimSymbols domains.ctx matrix .bool
+  tree : ComparisonTree matrix .bool
+  compares : tree.carriers ≠ []
+  visible : Signature.UsesParams ⟨domains.params, Ty.arrows domains.ctx (tree.carriers.foldr Ty.arr .bool)⟩
+
+def inferComparisons (w : World) (ns : Namespace) (fuel : Nat) (ls : List String) (e : Surface.Expr) :
+    Option (Comparisons w ns ls e.val) := do
+  let u ← resolveComparison w ns ls fuel e
+  guard (hasProposals u.val)
+  let ⟨ds, m, hm, ht⟩ ← solveBoolean "#comparison:" u.val
+  let t ← ComparisonTree.read m .bool
+  if ok : t.carriers ≠ [] ∧
+      Signature.UsesParams ⟨ds.params, Ty.arrows ds.ctx (t.carriers.foldr Ty.arr .bool)⟩ then
+    return ⟨ds, m, hm.symm ▸ u.property, ht, t, ok.1, ok.2⟩
+  else none
 
 /-- A predicate consumes a qualified value, possibly under unary
 Boolean operators. The carrier is the actual instance of that value. -/
@@ -361,6 +482,10 @@ matrix. Existentials and restrictions are never erased. -/
 inductive Closes (w : World) (ns : Namespace) :
     Surface.ExprNode → (ls : List String) → Domains ls.length → Surface.ExprNode → Prop where
   | comparison {e ls body} (c : Comparison w ns ls body) {extra : List (String × Ty c.domains.params.length)} :
+      MatrixScope ns e ls body → (inputProposals c.matrix).map List.eraseDups = some extra →
+      validInputs extra ls →
+      Closes w ns e (inputNames extra ls) ⟨c.domains.params, inputCtx c.domains.ctx extra⟩ body
+  | comparisons {e ls body} (c : Comparisons w ns ls body) {extra : List (String × Ty c.domains.params.length)} :
       MatrixScope ns e ls body → (inputProposals c.matrix).map List.eraseDups = some extra →
       validInputs extra ls →
       Closes w ns e (inputNames extra ls) ⟨c.domains.params, inputCtx c.domains.ctx extra⟩ body

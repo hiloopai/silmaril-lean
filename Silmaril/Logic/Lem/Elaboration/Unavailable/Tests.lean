@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Hooks
 meta import Silmaril.Logic.Lem.Elaboration.Defs
+meta import Silmaril.Logic.Lem.Directives.Linker.Hooks
 
 /-! # Scoped type-only declarations through the ordinary source linker -/
 
@@ -110,6 +112,33 @@ private def chosen := "val f [`same`] : bool
   d.development.claims.map Claim.run) == some [true]
 #guard (run [("s.lem", chosen)]).isOk
 #guard (run [("s.lem", chosen.replace "{isabelle} f" "{isabelle} same")]).isOk
+
+-- An inactive plain binding at a second forward spelling must leave
+-- the local promise for the selected branch. Both imports use one key.
+private def split (t : Surface.Target) (v : Bool) : Bool := Id.run do
+  let h := ((adapter t TypeModel.unit).combine (Directives.Linker.adapter t _) rfl).hooks
+  let ss : Sources := [("use.lem", "import Base module K = Base.M
+      assert one : K.add true false assert two : K.keep true false"),
+    ("base.lem", "module M = struct
+      val (++) [`add`] : bool -> bool -> bool
+      declare ascii_rep function add = `keep`
+      let {isabelle} keep a b = b
+      let {hol} (++) a b = a
+    end")]
+  let .ok d := linkSourcesWith _ _ h ss | return false
+  let b := d.development
+  let k := ["Base", "M", "++"]
+  return b.claims.map Claim.run == [v, v] && (b.world.lookup k).isSome &&
+    ((publicNames b.exports).unavailableAt k).isNone &&
+    ["add", "keep"].all (fun x => b.world.vacant ["Base", "M", x])
+
+#guard split .hol true
+#guard split .isabelle false
+#guard bad "val f [`alt`] : bool let {isabelle} alt = true" "no active"
+#guard bad "val f [`alt`] : bool let {isabelle} alt = true assert p : alt
+  let {hol} f = true" "no preceding"
+#guard bad "val f [`alt`] : bool module N = struct let alt = true end
+  open N let {isabelle} alt = false let {hol} f = true" "ASCII alias"
 
 -- Local shadowing cannot alter the imported key. A local value prefix
 -- can hide a module from expressions but not from a directive.

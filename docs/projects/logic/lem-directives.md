@@ -591,7 +591,7 @@ polymorphic `const`.
 [Manual §10](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/refactoring.md)
 describes `lem -lem input.lem`. Treat `input-processed.lem` as a proposed
 source edit. Use the intended module filename for the edited bytes.
-[Three kernel examples](../../../Silmaril/Logic/Lem/Directives/Refactoring/Examples.lean)
+[Kernel examples](../../../Silmaril/Logic/Lem/Directives/Refactoring/Examples.lean)
 show why upstream type checking and semantic agreement are separate tests.
 
 Import [Refactoring.Thms](../../../Silmaril/Logic/Lem/Directives/Refactoring/Thms.lean).
@@ -624,6 +624,16 @@ Use `b.validate history` for a manual or nonlocal correspondence.
   `compareAt?` normalizes each term at its own type, then uses type
   equality in the proof. This lets the kernel compare nominal argument
   vectors that agree pointwise but reduce to different functions.
+* [Variant comparison](../../../Silmaril/Logic/Lem/Directives/Refactoring/Variants.lean)
+  recovers a typed pair for each published constructor of an unsized,
+  top-level variant declared on both sides. `Relinked.constructors` checks
+  the unique layout and both canonical lookups. The
+  [constructor equations](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Variants.lean)
+  identify the curried functions by their tag and ordered fields. Anonymous
+  pattern tests and selectors agree by restriction to the common starting
+  world. With these pairs, `Variants.symbols?` and `Relinked.represented?`
+  compare expanded terms and claim matrices in the designated runtimes.
+  Unmatched symbols stay distinct.
 * [`Compared.eval`](../../../Silmaril/Logic/Lem/Directives/Refactoring/Meaning.lean)
   gives equal values for every type assignment and local environment in
   two admitted models on common carriers with equal import reducts.
@@ -635,9 +645,10 @@ Use `b.validate history` for a manual or nonlocal correspondence.
   before universal closure. Agreement alone proves neither claim true.
 
 The certificate concerns published canonical values and named claims.
-It excludes new carrier allocations, numerical families, unavailable
-declarations and active foreign printer or import sites. It does not
-certify all namespace aliases, type exports, effects or generated prover
+The two links can publish fresh constructors on the same allocated
+carrier. The checker does not relate different carrier layouts or support
+numerical families, unavailable declarations or active foreign sites.
+It does not certify all namespace aliases, type exports, effects or generated prover
 text. Fresh primitive references can block projection. A failed comparison
 alone is inconclusive. Inactive Lem-backend strings may remain in the
 text under a prover selection. Their contents supply no equations.
@@ -661,6 +672,7 @@ kernel reduction of `String.capitalize` in renamed module paths.
 
 | Edit | What the replay checks |
 | --- | --- |
+| Variant construction and matching | The unedited output replaces `wrap x` with `Box x`. `Examples.Box.validated` covers both fresh constructors and both functions at every type assignment. Another kernel replay checks an inline edit inside a pattern match. Separate [executable regressions](../../../Silmaril/Logic/Lem/Directives/Refactoring/Tests.lean) check open and closed claims and reject a swap of same-typed tags that changes a concrete assertion from true to false. |
 | `lem_transform` | The call drops an unused argument. The [library fold](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L209) exchanges the list and accumulator using [the recursive equations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L339-L344) with explicit client and alias signatures. |
 | Partial application | `partial a = first a` passes. With the outer binder named `y`, Lem emits `fun y -> choose y y`. Both texts typecheck but two assertions change truth in opposite directions. `Examples.Capture.captured` refutes validation. A fresh binder restores agreement. |
 | Function or module rename | The function output retains a stale Lem-only rename. Upstream rejects it although both prover selections agree. The module output refers to the new name but still defines the old module. Both linkers reject it. The edited candidates pass. A HOL-only rename leaves the Lem spelling unchanged. |

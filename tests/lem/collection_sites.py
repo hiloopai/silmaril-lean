@@ -123,7 +123,36 @@ def replay(work, library):
         "+Silmaril.Logic.Lem.Library.Collections.Client.Entries",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Extrema",
         "+Silmaril.Logic.Lem.Library.Collections.Client.SetPatterns",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.MapEmpty",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.MapClaims",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.SetClaims",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Arbitrary")
+    check_literal(work, library, "MapEmpty", {
+        "bool.lem": ("", [(15, 19)]),
+        "basic_classes.lem": ("", [(22, 25), (86, 86), (263, 265)]),
+        "set.lem": ("open import Basic_classes\n", [(113, 113)]),
+        "map.lem": ("open import Bool Basic_classes Set\n",
+                    [(14, 14), (44, 46), (56, 56), (181, 181), (214, 215), (225, 225)]),
+    })
+    check_literal(work, library, "MapClaims", {
+        "bool.lem": ("", [(15, 19), (35, 39)]),
+        "basic_classes.lem": ("open import Bool\n",
+                              [(22, 25), (55, 55), (62, 63), (70, 73), (77, 78),
+                               (86, 86), (166, 166), (173, 174), (263, 265), (267, 269)]),
+        "num.lem": ("", [(33, 35), (233, 233), (239, 241)]),
+        "maybe.lem": ("", [(15, 17)]),
+        "map.lem": ("open import Bool Basic_classes Maybe Num\n",
+                    [(14, 14), (44, 50), (56, 56), (71, 71), (119, 119), (233, 233),
+                     (235, 235), (242, 243), (250, 250), (252, 252)]),
+    })
+    check_literal(work, library, "SetClaims", {
+        "bool.lem": ("", [(15, 19), (35, 39), (105, 110)]),
+        "basic_classes.lem": ("", [(86, 86), (166, 166), (173, 174), (263, 265), (267, 269)]),
+        "num.lem": ("", [(33, 35), (233, 233), (239, 241)]),
+        "set.lem": ("open import Bool Basic_classes\n",
+                    [(113, 113), (119, 120), (393, 394), (397, 398), (405, 406), (418, 418), (425, 426)]),
+        "set_extra.lem": ("open import Basic_classes Num Set\n", [(68, 76)]),
+    })
     check_literal(work, library, "Arbitrary", {
         "set_extra.lem": ("", [(106, 108)]),
     }, "include import Set_extra")
@@ -132,8 +161,8 @@ def replay(work, library):
         "basic_classes.lem": ("", [(86, 86), (263, 265)]),
         "num.lem": ("", [(33, 35), (233, 233), (239, 241)]),
         "set.lem": ("open import Bool Basic_classes Num\n",
-                    [(65, 65), (165, 165), (171, 171), (204, 204), (220, 234)]),
-    }, "open import Num\nlet two = (2 : nat)")
+                    [(65, 65), (165, 165), (171, 171), (204, 204), (220, 241)]),
+    }, "open import Num\nlet points = ((2 : nat), ((3 : nat), (4 : nat)))")
     check_literal(work, library, "Extrema", {
         "basic_classes.lem": ("", [(22, 25), (86, 86), (263, 265)]),
         "maybe.lem": ("", [(15, 17)]),

@@ -19,14 +19,14 @@ theorem rename_eq (pairs : List (Pair l r)) (types : l.types = r.types) :
 
 /-- Arbitrary result types and arbitrary assignments in the common context. -/
 theorem agree (pairs : List (Pair l r)) (types : l.types = r.types)
-    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat)
-    (h : (expand l x k).map (rename pairs) = (expand r y k).map Hom.right) :
+    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat) {keep : List Key}
+    (h : (expand l x k keep).map (rename pairs) = (expand r y k keep).map Hom.right) :
     Agree types x y :=
   Proofs.agree pairs types x y k h
 
 theorem aligned (pairs : List (Pair l r)) (types : l.types = r.types)
-    (p : Sentence l.frag) (q : Sentence r.frag) (k : Nat)
-    (h : ((expand l p.body k).map (rename pairs)).close = ((expand r q.body k).map Hom.right).close) :
+    (p : Sentence l.frag) (q : Sentence r.frag) (k : Nat) {keep : List Key}
+    (h : ((expand l p.body k keep).map (rename pairs)).close = ((expand r q.body k keep).map Hom.right).close) :
     Aligned types p q :=
   Proofs.aligned pairs types p q k h
 

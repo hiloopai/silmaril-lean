@@ -4,10 +4,10 @@ public import Silmaril.Logic.Lem.Directives.Refactoring.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Directives.Refactoring.Thms
 
-/-! # Three outputs of Lem's refactoring backend
+/-! # Four outputs of Lem's refactoring backend
 
-The function example removes a stale rename. The set and partial
-application examples use the emitted bytes unchanged.
+The function example removes a stale rename. The set, datatype and
+partial application examples use the emitted bytes unchanged.
 `tests/lem/refactoring.py` runs the command, re-checks the output
 upstream and replays both prover selections.
 -/
@@ -43,6 +43,32 @@ theorem validated : b.Validated (renames src.val) :=
   ((b.validate (renames src.val)).toOption.get (by lem_rfl)).down
 
 end Rename
+
+namespace Box
+
+def src := lem_files% ["example.lem" => "type box 'a = Empty | Box of 'a
+val wrap : forall 'a. 'a -> box 'a
+let lem_transform wrap x = Box x
+val make : forall 'a. 'a -> box 'a
+let make x = wrap x
+"]
+
+def dst := lem_files% ["example.lem" => "type box 'a = Empty | Box of 'a
+val wrap : forall 'a. 'a -> box 'a
+let inline wrap x = Box x
+val make : forall 'a. 'a -> box 'a
+let make x=  Box x
+"]
+
+def linked := Relinked.parsed src dst
+  (success (Standard.prepare .hol src.val) (by lem_rfl)) (by lem_rfl) (by lem_rfl)
+abbrev b := linked.val
+
+/-- The same allocated variant is present on both sides of the inline edit.
+The two constructor functions, wrap and make agree at every instance. -/
+theorem validated : b.Validated [] := ((b.validate []).toOption.get (by lem_rfl)).down
+
+end Box
 
 namespace SetAlias
 

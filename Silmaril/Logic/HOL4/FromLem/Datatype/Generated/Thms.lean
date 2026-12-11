@@ -8,7 +8,7 @@ public section
 
 /-! # Model expansion for fresh constructor declarations -/
 
-namespace Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Introduction
+namespace Silmaril.Logic.HOL4.FromLem.Datatype.Generated
 
 open Lem
 open Lem.Datatype (Header Group Sizes)
@@ -16,6 +16,12 @@ open Lem.Datatype (Header Group Sizes)
 variable {H : Header} {G : Group H} {ν : Sizes H.lengths} {O : TypeOps} {B : Library O}
   {S : Signature O} {thy us old p} (g : Introduction G ν B thy us old p S)
   {T : Core.TypeModel}
+
+theorem region_eq_slots (noLengths : H.lengths = 0) :
+    region H B = {q | q ∈ slots ν B} :=
+  Proofs.Logic.HOL4.FromLem.Datatype.Generated.region_eq_slots noLengths
+
+namespace Introduction
 
 include g in
 /-- An admitted constructor was either free of a fixed directive or
@@ -33,6 +39,15 @@ theorem expands (M : Model S) (std : Standard B M.families) (h : G.Realizes T) :
       Agrees g.bindings.link (h.model.reduct (includeCtors G ν)) X :=
   Proofs.Logic.HOL4.FromLem.Datatype.Generated.expands g M std h
 
+/-- Install all the recursive members simultaneously. For a length-free
+group only the finite slots in the checked inventory may change. -/
+theorem simultaneous (M : Model S) (std : @Standard O T B M.families) (sep : B.Separated) :
+    ∃ X : Model g.target, M.AgreeOff (region H B) (X.reduct g.inclusion) ∧
+      @Standard O (g.checked.install T) B X.families ∧
+      Agrees g.bindings.link
+        (@Lem.Core.Model.reduct (g.checked.install T) _ _ (includeCtors G ν) (g.checked.realizes T).model) X :=
+  Proofs.Logic.HOL4.FromLem.Datatype.Generated.simultaneous g M std sep
+
 /-- For a single length-free type, possibly polymorphic and recursive,
 install its carrier as well. Every old term avoiding the reserved operator
 retains its meaning by Model.AgreeOutside.denote. -/
@@ -44,4 +59,5 @@ theorem single (i : H.Index) (one : ∀ j, j = i) (noLengths : H.lengths = 0)
         (@Core.Model.reduct (g.checked.install T) _ _ (includeCtors G ν) (g.checked.realizes T).model) X :=
   Proofs.Logic.HOL4.FromLem.Datatype.Generated.single g i one noLengths M std sep
 
-end Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Introduction
+end Introduction
+end Silmaril.Logic.HOL4.FromLem.Datatype.Generated

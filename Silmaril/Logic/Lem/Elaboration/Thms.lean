@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Core.Institution.Thms
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Block
+import Silmaril.Proofs.Logic.Lem.Elaboration.Aliases
 import Silmaril.Logic.Lem.Classes.Resolution.Thms
 
 /-! # Source elaboration, conservative linking and internal HOL proof transfer -/
@@ -215,6 +216,38 @@ theorem Build.pendingAlias (b : Build t reg w inputs) {s d p y x}
     (∃ sig f, s.pendingFamilies.lookup x = some sig ∧
       b.world.familyAt (s.key x) = some f ∧ sig.profile = f.profile) :=
   Proofs.pending_alias b job mem
+
+/-- An ordinary forward alias cannot stand in for a type-only alias. -/
+theorem Build.pendingAlias_available (b : Build t reg w inputs) (checked : b.separated) {s d p y x sig}
+    (job : Job.install s d p ∈ b.files.jobs) (mem : (y, x) ∈ p.pendingAliases) :
+    (s.key x, sig) ∉ b.exports.unavailable := by
+  intro missing
+  have ⟨h, g⟩ := b.noImplementation checked missing (.id _)
+  simpa [h, g] using b.pendingAlias job mem
+
+/-- Both kinds of executable alias reserve the spelling and publish the
+advertised identity in both tables, even in a multi-name publication. -/
+theorem Publication.alias_names {s : Scope} {p : Publication} {d y k} (valid : p.valid s)
+    (mem : (y, k) ∈ p.aliases ∨ ∃ x, (y, x) ∈ p.pendingAliases ∧ k = s.key x) :
+    let out := s.install p d
+    y ∈ out.aliases ∧ out.visible.values.lookup y = some k ∧ out.exports.values.lookup y = some k :=
+  Proofs.alias_names valid mem
+
+/-- An imported homonym or a shadowed spelling cannot stand in for a
+local signature in the inactive plain-binding rule. -/
+theorem Scope.specAlias_iff {s : Scope} {y} : s.specAlias y ↔
+    y ∈ s.aliases ∧ ∃ x, s.visible.values.lookup y = some (s.key x) ∧
+      s.exports.values.lookup y = some (s.key x) ∧
+      ((s.pending.lookup x).isSome ∨ (s.pendingFamilies.lookup x).isSome ∨
+        (s.visible.unavailableAt (s.key x)).isSome) :=
+  Proofs.spec_alias_iff
+
+/-- An inactive definition at this alias only advances the source cursor.
+It cannot discharge a promise, shadow the key or supply an implementation. -/
+theorem Action.inactive_specAlias {s u : Scope} {ts b n rhs jobs}
+    (off : selected t ts = false) (body : bindingRhs b = some (n, rhs)) (name : s.specAlias n.val) :
+    Action t s (.value (.plain ts b)) u jobs ↔ u = s.advance s ∧ jobs = [] :=
+  Proofs.inactive_spec_alias off body name
 
 /-- Public family metadata comes from a val at its original key and
 namespace, with its advertised profile realized in the final world. -/

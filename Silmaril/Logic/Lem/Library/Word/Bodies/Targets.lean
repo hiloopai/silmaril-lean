@@ -12,6 +12,56 @@ import Silmaril.Proofs.Logic.Lem.Library.Word.Bodies.Recurrence
 /-! # Characterizing HOL4 and Isabelle/HOL definitions relative to the imported model -/
 
 @[expose] public section
+namespace Silmaril.Logic.Lem.Library.Word.Bodies.Site
+open Core Elaboration
+open HOL4.FromLem.Family (Vocabulary)
+
+variable {base} {s : Representation.Shapes (Scalar.types base)} {t}
+  (w : Site s t) {a : Ty 0} (u : Body w.world.frag ⟨0,a⟩) (stem : String)
+  (V : Vocabulary 0) (f : Den base a)
+local notation "H" => HOL4.FromLem.Family.define V u stem
+local notation "M" => HOL4.FromLem.Family.parent V u w.runtime empty
+
+/-- Install an arbitrary candidate for a monomorphic Word binding. -/
+noncomputable def groundModel : HOL4.Model (H).target :=
+  (H).name.assign (H).scheme M fun σ =>
+    cast ((congrArg (HOL4.Value (V.model (Scalar.types base) empty))
+      (HOL4.Fam.subst_ground (V.ground a) σ)).trans (V.val empty a)).symm f
+
+theorem ground_reduct : (w.groundModel u stem V f).reduct (H).inclusion = M :=
+  HOL4.FreshName.reduct_assign _ _ _ _
+
+theorem slot_agrees : HEq (((H).ref Fin.elim0).closed (w.groundModel u stem V f)) f := by
+  change HEq ((w.groundModel u stem V f).value (H).key (H).scheme (H).declared Fin.elim0) f
+  erw [groundModel, HOL4.FreshName.value_assign]
+  exact cast_heq _ f
+
+def candidate : @Model (Scalar.types base) (w.world.frag.sum (single ⟨0,a⟩)) :=
+  @Model.sum (Scalar.types base) _ _ w.runtime (constantModel f)
+
+theorem hol4_iff (X : HOL4.Model (H).target) (red : X.reduct (H).inclusion = M) :
+    ((H).equation Fin.elim0).closed X = true ↔ HEq (((H).ref Fin.elim0).closed X) (w.eval u) :=
+  Proofs.hol4_iff w u stem V X red
+
+theorem isabelle_iff (N : ToIsabelle.Table (Scalar.types base) (w.world.frag.sum (single ⟨0,a⟩)))
+    (red : N.reduct Hom.left = ToIsabelle.encodeTable w.runtime) :
+    (ToIsabelle.Declaration.equation (define u) _ .fresh).valid N ↔
+      N _ (.inr .fresh) empty = ToIsabelle.nativeEquiv (Scalar.types base) empty a (w.eval u) :=
+  Proofs.isabelle_iff w u N red
+
+theorem ground_iff : ((H).equation Fin.elim0).closed (w.groundModel u stem V f) = true ↔ f = w.eval u := by
+  rw [hol4_iff w u stem V _ (ground_reduct w u stem V f)]
+  have e := slot_agrees w u stem V f
+  exact ⟨fun h => eq_of_heq (e.symm.trans h), fun h => e.trans (heq_of_eq h)⟩
+
+theorem isabelle_candidate :
+    (ToIsabelle.Declaration.equation (define u) _ .fresh).valid (ToIsabelle.encodeTable (w.candidate f)) ↔
+      f = w.eval u := by
+  rw [isabelle_iff w u _ rfl]
+  exact (ToIsabelle.nativeEquiv (Scalar.types base) empty a).injective.eq_iff
+
+end Silmaril.Logic.Lem.Library.Word.Bodies.Site
+
 namespace Silmaril.Logic.Lem.Library.Word.Bodies.Operation
 open Core Elaboration
 
@@ -25,24 +75,23 @@ local notation "H" => HOL4.FromLem.Family.define V (d.term s t) d.name
 
 theorem hol4_iff (X : HOL4.Model (H).target)
     (red : X.reduct (H).inclusion = HOL4.FromLem.Family.parent V (d.term s t) (d.parent s t).runtime empty) :
-    ((H).equation Fin.elim0).closed X = true ↔ HEq (((H).ref Fin.elim0).closed X) (d.reference s) :=
-  Proofs.hol4_iff s t d V X red
+    ((H).equation Fin.elim0).closed X = true ↔ HEq (((H).ref Fin.elim0).closed X) (d.reference s) := by
+  rw [Site.hol4_iff (d.parent s t) _ _ V X red, meaning]
 
 theorem isabelle_iff (N : ToIsabelle.Table (Scalar.types base) ((d.parent s t).world.frag.sum (single ⟨0,d.ty⟩)))
     (red : N.reduct Hom.left = ToIsabelle.encodeTable (d.parent s t).runtime) :
     (ToIsabelle.Declaration.equation (define (d.term s t)) _ .fresh).valid N ↔
-      N _ (.inr .fresh) empty = ToIsabelle.nativeEquiv (Scalar.types base) empty d.ty (d.reference s) :=
-  Proofs.isabelle_iff s t d N red
+      N _ (.inr .fresh) empty = ToIsabelle.nativeEquiv (Scalar.types base) empty d.ty (d.reference s) := by
+  rw [Site.isabelle_iff (d.parent s t) _ N red, meaning]
 
 def isabelle := ToIsabelle.Declaration.equation (define (d.term s t)) _ .fresh
 
 def candidate (f : Den base d.ty) : @Model (Scalar.types base) ((d.parent s t).world.frag.sum (single ⟨0,d.ty⟩)) :=
-  @Model.sum (Scalar.types base) _ _ (d.parent s t).runtime (constantModel f)
+  (d.parent s t).candidate f
 
 theorem isabelle_candidate (f : Den base d.ty) :
     (d.isabelle s t).valid (ToIsabelle.encodeTable (d.candidate s t f)) ↔ f = d.reference s := by
-  rw [isabelle, isabelle_iff s t d _ rfl]
-  exact (ToIsabelle.nativeEquiv (Scalar.types base) empty d.ty).injective.eq_iff
+  rw [isabelle, candidate, Site.isabelle_candidate, meaning]
 
 open HOL4.FromLem.Family
 variable (f : Den base d.ty)
@@ -52,22 +101,16 @@ local notation "M" => HOL4.FromLem.Family.parent V (d.term s t) (Site.runtime (d
 def ground : HOL4.Sentence (H).target := (H).equation Fin.elim0
 
 noncomputable def groundModel : HOL4.Model (H).target :=
-  (H).name.assign (H).scheme M fun σ =>
-    cast ((congrArg (HOL4.Value (V.model (Scalar.types base) empty))
-      (HOL4.Fam.subst_ground (V.ground d.ty) σ)).trans (V.val empty d.ty)).symm f
+  (d.parent s t).groundModel (d.term s t) d.name V f
 
 theorem ground_reduct : (d.groundModel s t V f).reduct (H).inclusion = M :=
-  HOL4.FreshName.reduct_assign _ _ _ _
+  (d.parent s t).ground_reduct (d.term s t) d.name V f
 
-theorem slot_agrees : HEq (((H).ref Fin.elim0).closed (d.groundModel s t V f)) f := by
-  change HEq ((d.groundModel s t V f).value (H).key (H).scheme (H).declared Fin.elim0) f
-  erw [groundModel, HOL4.FreshName.value_assign]
-  exact cast_heq _ f
+theorem slot_agrees : HEq (((H).ref Fin.elim0).closed (d.groundModel s t V f)) f :=
+  (d.parent s t).slot_agrees (d.term s t) d.name V f
 
 theorem ground_iff : (d.ground s t V).closed (d.groundModel s t V f) = true ↔ f = d.reference s := by
-  rw [ground, hol4_iff s t d V _ (ground_reduct s t d V f)]
-  have e := slot_agrees s t d V f
-  exact ⟨fun h => eq_of_heq (e.symm.trans h), fun h => e.trans (heq_of_eq h)⟩
+  rw [ground, groundModel, Site.ground_iff, meaning]
 
 /-- For every proposed implementation both institutions accept the same equation. -/
 theorem targets_iff (u : Surface.Target) :

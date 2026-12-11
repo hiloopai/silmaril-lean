@@ -92,12 +92,14 @@ def bindSelf {n d : Nat} {F : Fragment} {Γ : Ctx n d} {t : Ty n}
   Directives.Inline.apply (.lam (v.map Hom.left)) (self t)
 
 /-- A pending specification is binding. An unsigned name must be fresh
-in scope, with no competing family, constructor or imported spelling.
+in its own block, with no competing family or constructor. An opened
+value at a different key can be shadowed by the recursive local.
 An inferred type cannot reconstruct ambiguous tuple grouping. Both
 cases still require derivations of the two arms at the same scheme. -/
 inductive Specification (s : Scope) (x : String) (sig : Elaboration.Signature) : Prop
   | signed : s.pending.lookup x = some sig → s.visible.values.lookup x = some (s.key x) → Specification s x sig
-  | inferred : s.pending.lookup x = none → s.available x → s.visible.values.lookup x = none →
+  | inferred : s.pending.lookup x = none → s.available x →
+      (s.exports.values.lookup x = none ∧ s.visible.values.lookup x ≠ some (s.key x)) →
       s.visible.constructorAt [x] = none → TupleShape.clear sig.result → Specification s x sig
 
 theorem Specification.pending {s : Scope} {x sig t} (h : Specification s x sig)

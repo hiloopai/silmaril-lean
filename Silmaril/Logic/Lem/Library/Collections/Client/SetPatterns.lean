@@ -6,7 +6,7 @@ import all Silmaril.Logic.Lem.Shallow.Standard
 public import Silmaril.Logic.Lem.Development.Source.Thms
 import all Silmaril.Logic.Lem.Standard.Carriers
 
-/-! # Two pinned Set pattern assertions in the Standard mathematical model
+/-! # Three pinned Set pattern assertions in the Standard mathematical model
 
 Original SetType, constructors, family and assertions from rems-project/lem
 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd with reduced imports (NOTICES/Lem/LICENSE).
@@ -51,9 +51,15 @@ assert set_patterns_1: not (
     | empty -> true
     | _ -> false
   end
+)
+assert set_patterns_2: not (
+  match {(3 : nat); 4} with
+    | empty -> true
+    | _ -> false
+  end
 )",
   "client.lem" => "open import Num
-let two = (2 : nat)"]
+let points = ((2 : nat), ((3 : nat), (4 : nat)))"]
 
 noncomputable section
 
@@ -95,21 +101,23 @@ private def deny (b : Bool) :=
 private theorem deny_false : deny t on false = true := by
   rcases on with rfl | rfl <;> lem_rfl
 
-/-- Keep the converted value abstract. Nonemptiness requires no
+/-- Keep the converted values abstract. Nonemptiness requires no
 arithmetic property of the numeral instance. -/
-private def two : Nat :=
-  ((Shallow.value? (linked t on).development ["Client", "two"] ⟨0, .nat⟩).get
-    (by rcases on with rfl | rfl <;> lem_rfl)).apply Fin.elim0
+private def points : Nat × Nat × Nat :=
+  ((Shallow.value? (linked t on).development ["Client", "points"]
+    ⟨0, .prod .nat (.prod .nat .nat)⟩).get (by rcases on with rfl | rfl <;> lem_rfl)).apply Fin.elim0
 
 private theorem view : observations t on =
     [(["Set", "set_patterns_0"], some (test [])),
-     (["Set", "set_patterns_1"], some (deny t on (test [two t on])))] := by
+     (["Set", "set_patterns_1"], some (deny t on (test [(points t on).1]))),
+     (["Set", "set_patterns_2"], some (deny t on (test [(points t on).2.1, (points t on).2.2])))] := by
   rcases on with rfl | rfl <;> lem_rfl
 
 theorem observed : observations t on =
     [(["Set", "set_patterns_0"], some true),
-     (["Set", "set_patterns_1"], some true)] := by
-  rw [view, test_cons, deny_false]
+     (["Set", "set_patterns_1"], some true),
+     (["Set", "set_patterns_2"], some true)] := by
+  rw [view, test_cons, test_cons, deny_false]
   simp [test, literal, neg, Sets.elements, Sets.cases_empty]
 
 private theorem lifted {w : World} (q : Obligation w) (ok : q.concrete?.map Claim.run = some true) :
