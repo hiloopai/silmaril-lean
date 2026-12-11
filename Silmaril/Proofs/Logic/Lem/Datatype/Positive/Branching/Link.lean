@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Positive.Branching.Link
 public import Silmaril.Logic.Lem.Elaboration.Thms
+public import Silmaril.Logic.Lem.Development.Source.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Proofs
@@ -40,5 +41,19 @@ theorem declaredIn {path inputs ds} (b : DevelopmentWith (P.policy t) P.types in
   obtain ⟨s, l, p, key, valid, w, job, e, _⟩ := b.adapted src rfl rfl
   have hr := (job.extension.comp e).rules_eq.symm.trans b.files.extension.rules_eq
   exact ⟨s, l, p, w.frame, key, valid, after (typeJob hr job) e⟩
+
+open Development
+theorem pinned {α : Type 1} {r D fs} (b : DevelopmentWith r D fs) (row : α → Sentence b.world.frag)
+    (ps : Set α) (q : α) :
+    (plain.room (adapted b)).Entails (row '' ps) (row q) ↔
+      ((∀ u ∈ ps, (row u).holds (runtime b.world)) → (row q).holds (runtime b.world)) := by
+  constructor
+  · intro h all
+    exact h (adaptedModel b) (by rintro _ ⟨x, hx, rfl⟩; exact all x hx)
+  · intro h M all
+    have e := Set.mem_singleton_iff.mp ((Set.ext_iff.mp (adapted_models b) M.val).mp M.property)
+    have same : M = adaptedModel b := Subtype.ext e
+    subst M
+    exact h fun u hu => all _ ⟨u, hu, rfl⟩
 
 end Silmaril.Logic.Lem.Datatype.Positive.Branching.Proofs
