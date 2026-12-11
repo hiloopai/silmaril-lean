@@ -5,7 +5,7 @@ public import Silmaril.Logic.Lem.Classes.Grouping.Defs
 public import Silmaril.Logic.Lem.Classes.Link.Thms
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Expression
-public import Silmaril.Logic.Lem.Sugar.Sets.Type
+public import Silmaril.Logic.Lem.Sugar.Sets.Head
 
 /-! # Lower an overload without exposing dictionary arguments in Lem syntax -/
 
