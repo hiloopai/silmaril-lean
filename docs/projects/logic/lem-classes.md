@@ -431,6 +431,36 @@ reference enters the inference tree. There is no synthetic global
 name. Unresolved numerals and unsupported binders still need other
 inference rules or explicit signatures.
 
+The unsigned [relation formatter](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L25-L36)
+tests a restricted universal inside a conditional. After ordinary
+inference declines, `Elaboration.proposalTree` can constrain a list
+or set domain and a predicate over its elements. The domain sees
+the preceding scope. Later domains and the Boolean predicate see
+the new name. Universal and existential restrictions have the same
+type constraints. The anonymous symbols for these constraints are
+confined to a separate fragment. Only the inferred scheme and
+dictionary requirements reach the original body checker.
+
+[`Restriction.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
+characterizes typed reconstructions of this input in terms of the
+two children. The inference route handles simple variables under
+compound expressions. Quantifier-headed definitions, unbounded
+binders and pattern restrictions remain with other policies.
+`Classes.Adapter.RestrictionTests` checks both polarities, shared
+binder scope and the need for full predicates over arbitrary sets.
+
+Run `python3 -B tests/lem/library/strings/verify.py "$LEM" standard`
+with the pinned checkout. The mathematical probe links the intact
+`Show_extra` using selected import declarations. In
+`stringFromRelation` the formatter takes a pair of elements of the
+same type and the input is a set of such pairs. The compiler's
+`-print_env` lists `Eq` followed by `SetType` on that element type.
+Lem [enumerates an ordered set of residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1898).
+The nested predicate fallback orders requirements by module path,
+class name and inferred parameter index. `orderedRequirements_perm`
+ensures it preserves every requirement. Declared signatures retain
+their written order. Other inference routes keep their existing order.
+
 The same binding rules cover the unrestricted
 [`let lem_transform cardinal = Set.size`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L131-L138).
 The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2508)

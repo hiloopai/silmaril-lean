@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Pattern.Character.Defs
 public import Silmaril.Logic.Lem.Pattern.NominalNat.Adapter
@@ -80,6 +81,9 @@ def Prepared.patterns : Pattern.Linker.Profile where
   extend v ns _ := v.extend ns
 
 def Prepared.sugar : Sugar.Adapter.Profile where
+  records? := some {
+    project? ns ls e := (Datatype.Adapter.project ns ls e).map Subtype.val
+    field? := p.groups.fieldScheme? }
   views f obs := {v : Views p f // v.observations = obs}
   resolver f ns ps k :=
     let r := Sugar.Adapter.defaultResolver f ns ps k

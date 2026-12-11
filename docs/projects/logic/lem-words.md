@@ -29,14 +29,27 @@ Isabelle printer. This check permits intervening inactive declarations
 and renaming of distinct shift parameters.
 
 The [kernel test](../../../tests/lem/examples/Compatibility.lean)
-retains the entire example (SHA-256
-`784b03534354d9a7da2276259cee3baab0bd3c1f724b02ceaafb825ba3f7c727`).
-It uses a Num slice, a local re-export and a new assertion client.
-It proves the successful Isabelle link of **these inputs**, exact
-reconstruction, file order, assertion keys and realization of all seven
-operations. Separate executable checks observe two true assertions and
-one intentionally false assertion, and HOL's refusal to link the client.
-These checks leave the full library closure and assertion proofs open.
+retains this entire example and
+[MachineDefFreshIds](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefFreshIds.lem).
+Their respective SHA-256 digests are
+`784b03534354d9a7da2276259cee3baab0bd3c1f724b02ceaafb825ba3f7c727` and
+`2e12d27ffb938272933594d29b3c66b00192bba353fc6ea604ece42fd615f97d`.
+Num, Basic_classes and MachineDefUtils are slices. The latter retains
+the original polymorphic `compare_num`. Pervasives_extra is a local
+re-export. A new assertion client interleaves the two allocations
+and uses the resulting identifier in a shift.
+
+The kernel proves successful Isabelle linking of **these inputs**,
+exact reconstruction, file order, all seven realizations and the
+six named assertions. For each assertion
+[`concrete_targets`](../../../Silmaril/Logic/Lem/Reconstruction/Standard.lean)
+identifies its projected sentence and equates entailment in either
+induced institution with its designated runtime result. These are
+translations of **one** linked interpretation. The separate HOL
+selection rejects the client's shift, as does the pinned compiler.
+Executable checks observe five true assertions and one intentionally
+false assertion. The kernel certificate leaves their truth values open.
+The fixture does not cover the complete import closure.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.SizeTests \

@@ -754,7 +754,7 @@ or check SML proof traces.
 ### Comparisons across different carriers
 
 The [Domains client](../../../tests/hol4/domains.lem) imports
-`Basic_classes`, `Maybe` and `Num`. Its six definitions compare options,
+`Basic_classes`, `Maybe`, `Num` and `List`. Its six definitions compare options,
 naturals, lists, functions returning optional lists, and two word types.
 The [HOL4 checker](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Defs.lean)
 requires four recorded type printers and checks each exported name,
@@ -791,7 +791,8 @@ and [injectivity of unsigned conversion](https://github.com/HOL-Theorem-Prover/H
 The [kernel test](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Tests.lean)
 checks a direct `int64` call in a small parsed import with the predicate
 supply abstract. The [optional replay](../../../tests/hol4/domains.sh)
-links five complete library files and the client. Run it from the root
+links the complete Bool, Basic_classes, Function, Tuple, Maybe, Num and
+List files and the client. Run it from the root
 with the same built checkouts as above.
 
 ```sh
@@ -805,9 +806,10 @@ coordinate and unsigned equality on words. It checks conclusions,
 hypotheses and theorem tags. The [Lean driver](../../../tests/hol4/Domains.lean)
 compares the stored qualified schemes and polarities with the rows
 identified by `fields_eq`. It rejects opposite polarities and a
-wrong width. The replay hashes seven original scripts, including the
-cast client below. It prepends one local binding for Num's two uses of
-`Lib.with_flag` and checks the original bytes again after compilation.
+wrong width. The replay hashes nine generated scripts, including the
+cast client below, and the upstream `lemScript.sml` required by List.
+It supplies the old `Lib.with_flag` API locally in Num and List and
+checks the original bytes again after compilation.
 
 These results concern comparison. The finite product interpretation
 does not implement the infinite-index case of HOL4's `finite_image`.
@@ -881,10 +883,46 @@ Standard continues the complete import with `casts.lem`. The driver
 checks all eight functions there, compares the two qualified HOL4
 constant pairs and their instantiated types, and exercises boundary
 values at the original and generated names. It rejects both reversed
-widths and an altered wrapper that negates the result. The unconditional
-source proof for the Num conversions uses the selected declarations.
-Checking and sampling the complete import does not prove the two
-Num laws there for all inputs.
+widths and an altered wrapper that negates the result.
+
+### Checking the ordinary cast in the full import
+
+[`Signed.Ordinary.batch?`](../../../Silmaril/Logic/HOL4/FromLem/Word/Signed/Ordinary/Defs.lean)
+checks the six comparisons and both casts in the same Standard history.
+It also inspects the two ordinary Num definitions that `Client.check`
+leaves named. The proof follows three dictionaries.
+
+1. Expand the ordinary conversion, its integer helper and the selected
+   instance definitions. Check the second projection of
+   [Ord integer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1209-L1215)
+   against integer less-than. The four other methods may be arbitrary
+   typed terms. The checker reconstructs the entire packed dictionary.
+2. Check the Numeral projection, its integer coercion and the literal zero,
+   and the NumNegate projection at the output width. A positive comparison
+   of scalar tokens and numeral payloads supplements Standard's symbol
+   comparison. No function or quantifier is evaluated by these checks.
+3. Require the canonical keys, schemes and actual installation jobs
+   for the signed input reading, absolute magnitude, word construction
+   and negation. `Linked.number` supplies the selected catalogue values.
+   The [proof](../../../Silmaril/Proofs/Logic/HOL4/FromLem/Word/Signed/Ordinary.lean)
+   uses `Dictionary.project_pack` and `Numbers.Conversions.cast_value`.
+
+[`Checked.definition_eq`](../../../Silmaril/Logic/HOL4/FromLem/Word/Signed/Ordinary/Thms.lean)
+gives equality with the inspected term in every admitted interpretation.
+In Standard's designated interpretation, `Checked.signed` and `Cast.signed`
+give sign extension on **all inputs** for the Num export and its client.
+`Cast.kernel_iff` still requires the HOL4 bit law. `Batch.models` supplies
+that law together with all eight functions and the product operations.
+`Domains.available` supplies the required type interpretation.
+
+The replay runs the proof-producing checker on complete files. The
+soundness theorem is kernel checked for any returned certificate.
+Acceptance of the literal seven-file batch is observed by execution.
+There is no kernel reduction of the entire input, certification of the
+emitter, or claim about unused primitives. Changing only the less-than
+field to greater-than in a temporary Num input keeps the source bodies
+and prints the same operation. The wrapper check succeeds, the ordinary
+check fails, and widening now maps 1 to −1.
 
 ## Named datatypes and imported options
 

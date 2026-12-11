@@ -53,7 +53,7 @@ run_elab do
       ``Chain.typed_iff, ``Chain.erase_recover, ``recover_files, ``Chain.typed_append_iff, ``Batch.typed_iff,
       ``Batch.erase_recover, ``recover_build, ``Batch.ordered, ``Batch.recover_append, ``Batch.link_append,
       ``Chain.cut, ``Matrix.sentence_map, ``link_code, ``link_files, ``Batch.link_recover, ``goal_sentence, ``goal_holds, ``Batch.goal_origin,
-      ``Batch.goal_targets, ``Batch.continues, ``parsed_link, ``parsed_after, ``Examples.typed_iff,
+      ``link_build, ``concrete_targets, ``Batch.goal_targets, ``Batch.continues, ``parsed_link, ``parsed_after, ``Examples.typed_iff,
       ``Batch.standard_eq, ``linkSources_meaning, ``linkAfter_meaning, ``ordinary_value, ``Batch.source_value,
       ``Batch.source_claim, ``obligation_targets, ``Meaning.Examples.schedule, ``Meaning.Examples.continues,
       ``Meaning.Examples.exact_result, ``Meaning.Examples.order, ``Meaning.Examples.equation,

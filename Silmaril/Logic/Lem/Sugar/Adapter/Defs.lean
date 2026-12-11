@@ -65,6 +65,12 @@ def defaultResolver {views : ViewLaws} (f : Frame) (ns : Namespace) (ps : List S
     head? := fun p => (ns.constructorAt (Elaboration.components p)).map fun _ =>
       ⟨0, fun _ => none⟩ }
 
+/-- Optional lexical splitting and selector types for inference. These
+callbacks cannot authorize a source expression or install a symbol. -/
+structure RecordHints where
+  project? : Namespace → List String → Surface.ExprNode → Option Surface.ExprNode
+  field? : Namespace → Surface.Path → Option Scheme
+
 /-- These choices are fixed before a development is checked. The default
 resolver rejects constructors for which it has no inverse view. -/
 structure Profile where
@@ -74,6 +80,7 @@ structure Profile where
     @Resolver f.types k.observations _ f.runtime ps.length := defaultResolver
   hints : Namespace → (ps : List String) → Surface.Expr → Source.Hints ps.length :=
     fun _ _ _ _ => none
+  records? : Option RecordHints := none
 
 /-- Select operations by their real, possibly re-exported, identities. -/
 def Profile.resolveMonad (p : Profile) (f : Frame) (ns : Namespace) (path : Surface.Path) :
