@@ -48,14 +48,21 @@ theorem QuantifiedProjection.ambiguous {e sig} (h : QuantifiedProjection e sig) 
   rw [h.scheme_eq]
   exact ⟨fun _ => .bool, fun _ => .nat, rfl, fun eq => by cases congrFun eq 0⟩
 
-/-- Only unsigned jobs admit generalization. The hidden domain of a
-quantified projection has its own rule. Ordinary proposals still require
-every parameter to occur in the result. -/
+/-- An unsigned bare name forwards the entire registered scheme. The
+identity substitution retains even parameters absent from its result. -/
+def SchemeAlias (w : World) (ns : Namespace) (e : Surface.ExprNode)
+    (s : Scheme) (b : Linked w.frag s.arity 0) : Prop :=
+  ∃ (p : Surface.Path) (k : Key) (c : w.frag.Const s), e = .ident p ∧
+    ns.Resolves (components p) k ∧ w.lookup k = some ⟨s, c⟩ ∧ b = .global ⟨s, c, Ty.param⟩
+
+/-- Only unsigned jobs admit generalization. Quantified projections and
+bare scheme aliases have separate rules. Ordinary proposals still
+require every parameter to occur in the result. -/
 def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
     (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
   Agrees spec sig ∨ (spec = none ∧
     (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b ∨
-      (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b.erase)))
+      (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b.erase) ∨ SchemeAlias w ns e sig.scheme b.erase))
 
 /-- Every recorded key in the incoming world describes a bound symbol. -/
 def World.inferredBound (w : World) : Prop :=

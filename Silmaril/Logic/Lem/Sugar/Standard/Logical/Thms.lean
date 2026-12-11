@@ -149,6 +149,37 @@ theorem Unused.targets_true (V : HOL4.FromLem.Family.Vocabulary 1) (A : HOL.Poin
   ⟨((Unused.test58 t ok q).readHOL4_eq ..).trans (Unused.holds_true t ok q A),
    ((Unused.test58 t ok q).readIsabelle_eq ..).trans (Unused.holds_true t ok q A)⟩
 
+theorem Unused.use_eq (δ : TyEnv 1) :
+    (Unused.useRef t ok q).apply δ = (Unused.test58 t ok q).apply δ := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem Unused.alias_saved : ((Unused.aliased t ok q).development.world.bodyAt (Unused.another t ok q).key).isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+section
+attribute [local irreducible] Unused.aliased
+
+/-- The exported alias passes its parameter to the preceding symbol intact. -/
+theorem Unused.alias_identity :
+    ((Unused.another t ok q).saved (Unused.alias_saved t ok q)).erase =
+      .global ⟨⟨1, .bool⟩, (Unused.useRef t ok q).symbol, Ty.param⟩ := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+end
+
+theorem Unused.alias_eq (δ : TyEnv 1) :
+    (Unused.another t ok q).apply δ = (Unused.test58 t ok q).apply δ := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem Unused.alias_true (A : HOL.Pointed) : (Unused.another t ok q).apply (fun _ => A) = true :=
+  (Unused.alias_eq t ok q _).trans (Unused.holds_true t ok q A)
+
+theorem Unused.alias_targets (V : HOL4.FromLem.Family.Vocabulary 1) (A : HOL.Pointed) :
+    (Unused.another t ok q).readHOL4 (Unused.alias_saved t ok q) V "another" (fun _ => A) = true ∧
+    (Unused.another t ok q).readIsabelle (Unused.alias_saved t ok q) (fun _ => A) = true :=
+  ⟨((Unused.another t ok q).readHOL4_eq ..).trans (Unused.alias_true t ok q A),
+   ((Unused.another t ok q).readIsabelle_eq ..).trans (Unused.alias_true t ok q A)⟩
+
 namespace Basic
 
 theorem full (A : HOL.Pointed) (x : A.carrier) :

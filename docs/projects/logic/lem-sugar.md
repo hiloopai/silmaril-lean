@@ -149,9 +149,48 @@ exhibits two distinct substitutions with the same result type.
 to the actual saved body. Substituting `bool` or `nat` changes a lambda
 domain. Both terms have the same result and the same fully erased tree.
 The ordinary inference checker rejects that tree in every parameter scope.
-Use an explicit type assignment with `Shallow.Value.apply`. Standard
-currently declines the unsigned alias. The [native checks](#native-collection-equations)
-describe the different treatments of the hidden parameter by the two provers.
+The [native checks](#native-collection-equations) describe the
+different treatments of the hidden parameter by the two provers.
+
+#### Forwarding a scheme through a bare name
+
+```lem
+import Basic_exprs
+let use = Basic_exprs.test58
+let another = use
+```
+
+When principal inference fails on a bare unsigned global, the
+[definition checker](../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean)
+can keep the resolved scheme intact. This fallback requires a hidden
+parameter and an unambiguous tuple grouping. Resolution uses the
+preceding world and respects reservations and root hooks. The
+[admission rule](../../../Silmaril/Logic/Lem/Elaboration/Code/Defs.lean)
+records the source path, canonical key, lookup at the same scheme
+and a reference with the identity substitution. The
+[reconstruction rule](../../../Silmaril/Logic/Lem/Reconstruction/Defs.lean)
+requires the same evidence.
+
+[`SchemeAlias.spec`][specializations] proves that specializing the
+alias forwards the entire argument vector to the original symbol.
+Both values agree at each assignment in **every** interpretation,
+even when the symbol depends on a hidden argument. This result
+does not require the symbol's value to be independent of its type.
+`SchemeAlias.erased_rejected` proves that implicit checking fails
+at any result attained by two distinct substitutions. A ground
+signature or an enclosing Boolean conditional cannot supply the
+missing argument. Use `Shallow.Value.apply` with an explicit
+assignment to read the polymorphic value.
+
+[`Unused.aliased_ok`][unused] checks the second file by
+`Standard.linkAfter`. The [named proofs][logicalthms] check the
+saved identity instance and both induced readings at every pointed
+carrier with full predicate quantification. The pin retains the
+same scheme on these two aliases. With mixed visible and hidden
+parameters it can renumber them. For a signed `forall 'a 'b. 'b -> 'b`,
+the pin reports the bare alias as `forall 'a 'b. 'a -> 'a`.
+Standard retains the registered slot order. The two type profiles
+correspond by exchanging the slots.
 
 ### Checking the original imports
 

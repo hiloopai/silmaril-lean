@@ -34,6 +34,24 @@ theorem QuantifiedProjection.erased_rejected (b : Term F (Fin.elim0 : Ctx n 0) .
 
 variable {w : World} {ns : Namespace} {e : Surface.ExprNode} {s : Scheme} {b : Body w.frag s}
 
+/-- Instantiation forwards every argument to the resolved symbol in
+the original order. The values agree at every assignment in any model,
+including interpretations that depend on hidden arguments. -/
+theorem SchemeAlias.spec (h : SchemeAlias w ns e s b.erase) :
+    ∃ (p : Surface.Path) (k : Key) (c : w.frag.Const s), e = .ident p ∧
+      ns.Resolves (components p) k ∧ w.lookup k = some ⟨s, c⟩ ∧
+      (∀ {m : Nat} (σ : Fin s.arity → Ty m),
+        (instantiate (Δ := Fin.elim0) σ (fun i => i.elim0) b).erase = .global ⟨s, c, σ⟩) ∧
+      ∀ (D : TypeModel) (M : @Model D w.frag) δ, b.value M δ = M s c δ :=
+  Proofs.Instances.alias_spec h
+
+/-- An explicit identity instance does not license implicit use when
+different substitutions give the same type. -/
+theorem SchemeAlias.erased_rejected (h : SchemeAlias w ns e s b.erase)
+    (σ τ : Fin s.arity → Ty m) (same : s.body.subst σ = s.body.subst τ) (diff : σ ≠ τ) :
+    Inference.check Fin.elim0 (Inference.forget b.erase) (s.body.subst τ) = none :=
+  Proofs.Instances.alias_erased_rejected h σ τ same diff
+
 /-- At any substitution the checker recovers exactly the instantiated
 body, for any resolution of the original expression. -/
 theorem Principal.check_instance (p : Principal w ns e s b) {u} (r : Resolved w ns [] e u)

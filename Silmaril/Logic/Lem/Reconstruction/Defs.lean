@@ -44,7 +44,7 @@ def SignatureOK (w : World) (ns : Namespace) (e : Surface.ExprNode) (spec : Opti
     (sig : Signature) (b : Linked w.frag sig.params.length 0) : Prop :=
   Agrees spec sig ∨ (spec = none ∧ (PrincipalType w ns e sig.scheme b ∨ Annotated e sig ∨
     (Annotation.Proposable ns e sig.scheme ∧ sig.UsesParams) ∨
-    (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b)))
+    (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b) ∨ SchemeAlias w ns e sig.scheme b))
 
 /-- Any interpretation of this linked body as a Core term must give the
 indicated world. `lowers` proves existence independently of this condition. -/
