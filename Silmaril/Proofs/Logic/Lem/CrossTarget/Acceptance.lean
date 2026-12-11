@@ -75,9 +75,10 @@ public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .is
     all_ok (fun j => all_ok (scope_ok j) (jobs i)) _ c.frozen, dite_eq_left c.publicScope]
   rfl
 
-public theorem link_ok {full?} {d : Linked ss manual}
-    (h : Standard.linkSources .hol ss full? = .ok d.hol) (i : Standard.linkSources .isabelle ss full? = .ok d.isa) :
-    linkSources ss manual full? = .ok d := by
+public theorem link_ok {full? profile} {d : Linked ss manual}
+    (h : Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol)
+    (i : Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa) :
+    linkSources ss manual full? profile = .ok d := by
   rw [CrossTarget.linkSources, h, i]
   simp only [Except.mapError, bind, Except.bind, compare_ok d.consistent]
 

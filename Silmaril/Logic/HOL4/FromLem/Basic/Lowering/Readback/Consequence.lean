@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Linked
+public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Combined
 import Silmaril.Proofs.Logic.HOL4.FromLem.Basic.Lowering.Readback
 
 public section
@@ -14,6 +14,30 @@ open Lem.Standard.VerifiedTargets.Emitted (Fields)
 
 variable {ss : Elaboration.Sources} {d : Lem.Standard.Linked .hol ss}
   {O : TypeOps} {L : Library O}
+
+/-- All four exports at all instances and all matching readbacks in one kernel interpretation. -/
+theorem Comparisons.witness (c : Comparisons d) (sep : L.Separated) :
+    ∃ K : KernelModel O, (∀ t ∈ theory L ∪ c.combinedTheory L, (kernelRoom O).Sat (.mk K) t) ∧
+      (∀ i, (c.exports L i).Realizes K) ∧
+      (∀ (p : Mapping.Plan), (∀ r ∈ p.val, ∃ i, r = (c.exports L i).route) →
+        ∀ S k (q : Shallow.NamedClaim d.development k) rs xs (r : ReadClaim p L S q rs xs),
+          r.native.closed (K.restrict S) = q.claim.run) :=
+  Proofs.Logic.HOL4.FromLem.Basic.Lowering.Readback.comparisons_witness c sep
+
+/-- The joint call holds in *every* model of the five ground sentences.
+No choice of coordinates for the product carrier is assumed. -/
+theorem Comparisons.entails_together (c : Comparisons d) :
+    (kernelRoom O).Entails (c.combinedTheory L) (c.together L).lower :=
+  fun K h => (sat_lower K.as _).mpr (Proofs.Logic.HOL4.FromLem.Basic.Lowering.Readback.together_value c K.as h)
+
+/-- The same model witnesses consistency and transfers the answer to
+the actual linked claim. Both premises on the term come from `readTogether?`. -/
+theorem Comparisons.source_together (c : Comparisons d) (sep : L.Separated)
+    {k} {q : Shallow.NamedClaim d.development k} {xs : Fields}
+    (r : ReadClaim plan L (c.signature L) q c.refs xs) (shape : r.native = c.together L) : q.Holds := by
+  obtain ⟨K, h, _, read⟩ := c.witness sep
+  have ht := c.entails_together (.mk K) (fun t adm => h t (.inr adm))
+  exact (read plan (c.routes L) _ _ q _ _ r).symm.trans ((sat_lower K _).mp (shape ▸ ht))
 
 /-- No consistency or leaf obligations remain for the supported vocabulary.
 All readbacks, even in a larger development, can use the *same* model. -/

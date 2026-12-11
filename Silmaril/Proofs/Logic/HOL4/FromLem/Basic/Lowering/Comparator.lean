@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Comparator.Defs
+public import Silmaril.Logic.HOL4.Definition.Parallel.Thms
 
 public section
 namespace Silmaril.Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator
@@ -74,41 +75,103 @@ theorem meaning :
 
 open Lowering
 
+section
+
+variable {O : TypeOps} {L : Library O} {p : Mapping.Plan} {S : Signature O}
+  {I : Type} (xs : I → Export d L) (K : KernelModel O)
+  (std : @FromLem.Standard O d.development.world.types L K.families)
+  {m : Nat} (σ : Fin m → Ty O 0)
+
+include std in
+private theorem named (x : Export d L)
+    (holds : ∀ τ, (kernelRoom O).Sat (.mk K) (x.decl.equation τ).lower)
+    {s : Core.Scheme} (r : Mapping.Visible p d.development.world L S s)
+    (route : r.route = x.route) (args : Fin s.arity → Core.Ty m) :
+    Required (K.restrict S) σ ⟨s, .named r, args⟩ := by
+  have id := (congrArg Mapping.Route.source route).trans x.checked.canonical.symm
+  have eq : s = Lowering.Comparator.scheme x.operand :=
+    (Sigma.mk.inj (Option.some.inj (r.resolved.symm.trans (id ▸ x.checked.exported.found)))).1
+  subst s
+  apply (hol4_import_iff x.checked.exported r id args (K.restrict S) σ).2
+  let τ := fun i => (ty L (args i)).subst σ
+  have body := meaning x.checked L x.name x.covers ((K.restrict x.decl.target).reduct x.decl.inclusion)
+    τ (value_ty std τ x.operand)
+  have val := (x.decl.equation_iff _ τ).1 ((sat_lower _ _).1 (holds τ))
+  simp only [KernelModel.restrict, route]
+  exact (heq_of_eq val).trans body
+
+include std in
+private theorem uses [Nonempty I] (pairs : K.restrict (Product.sig L) = Product.model std)
+    (holds : ∀ i τ, (kernelRoom O).Sat (.mk K) ((xs i).decl.equation τ).lower)
+    (routes : ∀ r ∈ p.val, ∃ i, r = (xs i).route)
+    (r : Core.Ref (fragment p d.development.world L S) m) : Required (K.restrict S) σ r := by
+  let b := d.development
+  let _ := b.world.types
+  obtain ⟨s, x, args⟩ := r
+  cases x with
+  | equality => exact (xs (Classical.arbitrary I)).checked.realized
+  | pair h =>
+    let τ : Fin 2 → Ty O 0 := fun i => (ty L (args i)).subst σ
+    have data := b.world.dataLaw (by rw [b.files.extension.rules_eq]; rfl)
+    have coords : ∀ x y, HEq ((Product.mkT L (τ 0) (τ 1)).closed (K.restrict _) x y) (x, y) := by
+      rw [pairs]
+      exact Product.model_coordinates std _ _
+    rw [Product.mkT_args L τ] at coords
+    exact ⟨data, coords⟩
+  | named r =>
+    obtain ⟨i, route⟩ := routes _ r.listed
+    exact named K std σ (xs i) (holds i) r route args
+
+theorem joint_models [Nonempty I] (distinct : Function.Injective (fun i => (xs i).name.key))
+    (sep : L.Separated) :
+    ∃ K : KernelModel O, @FromLem.Standard O d.development.world.types L K.families ∧
+      (∀ A B, (kernelRoom O).Sat (.mk K) (Product.equations L A B).lower) ∧
+      (∀ i τ, (kernelRoom O).Sat (.mk K) ((xs i).decl.equation τ).lower) ∧
+      (∀ (p : Mapping.Plan), (∀ r ∈ p.val, ∃ i, r = (xs i).route) →
+        ∀ S m (σ : Fin m → Ty O 0) (r : Core.Ref (fragment p d.development.world L S) m),
+          Required (K.restrict S) σ r) := by
+  obtain ⟨H, h⟩ := realize_types sep d.development.world.types
+  obtain ⟨K, parent, child⟩ := Definition.parallel_models (fun i => (xs i).decl) (Product.model h) distinct
+  have fam : K.families = H := congrArg Model.families parent
+  subst H
+  have holds : ∀ i τ, (kernelRoom O).Sat (.mk K) ((xs i).decl.equation τ).lower := by
+    intro i τ
+    rw [sat_lower, child i]
+    exact (xs i).decl.expand_models _ τ
+  refine ⟨K, h, ?_, holds, ?_⟩
+  · intro A B
+    rw [sat_lower, parent]
+    exact (Product.equations_iff _ _ _).mpr (Product.model_laws h A B)
+  · intro p routes S m σ r
+    exact uses xs K h σ parent holds routes r
+
+end
+
 variable (f : FreshName (Product.sig L)) (c : Checked d a key f.key neg)
   {p : Mapping.Plan} (routes : p.val = [⟨key, f.key, .generated⟩])
   {H : Families O} (std : @FromLem.Standard O d.development.world.types L H)
   {m : Nat} (σ' : Fin m → Ty O 0)
 
+private def single (_ : Unit) : Export d L := ⟨n, a, key, f, neg, covers, c⟩
+
+include routes in
+private theorem only : ∀ r ∈ p.val, ∃ i, r = (single L covers f c i).route :=
+  fun _ h => ⟨(), List.mem_singleton.mp (routes ▸ h)⟩
+
 include c routes in
 theorem required (r : Core.Ref (fragment p d.development.world L (declaration a L f neg covers).target) m) :
     Required ((declaration a L f neg covers).expand (Product.model std)) σ' r := by
-  let b := d.development
-  let _ := b.world.types
   let D := declaration a L f neg covers
-  let N := D.expand (Product.model std)
-  obtain ⟨s, x, args⟩ := r
-  cases x with
-  | equality => exact c.realized
-  | pair h =>
-    let τ : Fin 2 → Ty O 0 := fun i => (ty L (args i)).subst σ'
-    have data := b.world.dataLaw (by rw [b.files.extension.rules_eq]; rfl)
-    have coords : ∀ x y, HEq ((Product.mkT L (τ 0) (τ 1)).closed (N.reduct D.inclusion) x y) (x, y) := by
-      rw [show N.reduct D.inclusion = Product.model std from D.reduct_expand _]
-      exact Product.model_coordinates std _ _
-    rw [Product.mkT_args L τ] at coords
-    exact ⟨data, coords⟩
-  | named r =>
-    have route := List.mem_singleton.mp (routes ▸ r.listed)
-    have id : r.route.source = c.exported.key := (congrArg Mapping.Route.source route).trans c.canonical.symm
-    have eq : s = Lowering.Comparator.scheme a :=
-      (Sigma.mk.inj (Option.some.inj (r.resolved.symm.trans (id ▸ c.exported.found)))).1
-    subst s
-    apply (hol4_import_iff c.exported r id args N σ').2
-    let τ := fun i => (ty L (args i)).subst σ'
-    have body := meaning c L f covers (N.reduct D.inclusion) τ (value_ty std τ a)
-    have value := (D.equation_iff N τ).1 (D.expand_models _ τ)
-    simp only [route]
-    exact (heq_of_eq value).trans body
+  let M := Product.model std
+  let N := D.expand M
+  have parent : N.toKernel.restrict (Product.sig L) = M :=
+    (congrArg (Model.reduct D.inclusion) N.restrict_toKernel).trans (D.reduct_expand M)
+  have eq : ∀ τ, (kernelRoom O).Sat (.mk N.toKernel) (D.equation τ).lower := by
+    intro τ
+    rw [sat_lower, N.restrict_toKernel]
+    exact D.expand_models _ τ
+  have ok := uses (single L covers f c) N.toKernel std σ' parent (fun _ => eq) (only L covers f c routes) r
+  rwa [N.restrict_toKernel] at ok
 
 include c routes in
 theorem models (sep : L.Separated) :
@@ -118,21 +181,7 @@ theorem models (sep : L.Separated) :
       (∀ A B, (kernelRoom O).Sat (.mk K) (Product.equations L A B).lower) ∧
       (∀ m (σ : Fin m → Ty O 0) (r : Core.Ref (fragment p d.development.world L D.target) m),
         Required (K.restrict D.target) σ r) := by
-  intro D
-  obtain ⟨H, std⟩ := realize_types sep d.development.world.types
-  let M := Product.model std
-  let N := D.expand M
-  refine ⟨N.toKernel, std, ?_, ?_, ?_⟩
-  · intro τ
-    rw [sat_lower, Model.restrict_toKernel]
-    exact D.expand_models M τ
-  · intro A B
-    have eq : N.toKernel.restrict (Product.sig L) = M :=
-      (congrArg (Model.reduct D.inclusion) N.restrict_toKernel).trans (D.reduct_expand M)
-    rw [sat_lower, eq]
-    exact (Product.equations_iff M A B).2 (Product.model_laws std A B)
-  · intro m σ r
-    rw [Model.restrict_toKernel]
-    exact required L covers f c routes std σ r
+  obtain ⟨K, h, pairs, holds, ok⟩ := joint_models (single L covers f c) (fun _ _ _ => rfl) sep
+  exact ⟨K, h, holds (), pairs, ok p (only L covers f c routes) _⟩
 
 end Silmaril.Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator
