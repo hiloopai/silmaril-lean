@@ -150,11 +150,51 @@ example : (sentence? pairs types test.hol.claim.sentence other.claim.sentence).i
 
 end Ordering
 
+namespace Saved
+
+-- The pattern tests are required even though both source bodies use
+-- exactly the same literals. The target-specific definition must fail.
+private def files := lem_files% ["test.lem" => "
+let neg x = match x with true -> false | false -> true end
+val changed : bool -> bool
+let {hol} changed x = x
+let {isabelle} changed x = true
+assert good : neg false
+assert bad : neg true"]
+
+private def result := assemble files (by lem_rfl) (by lem_rfl) (by lem_rfl)
+private def b := result.val
+private theorem types : (world b.hol).types = (world b.isa).types :=
+  ((b.typesEq? result.property).get (by lem_rfl)).down
+attribute [local irreducible] b
+private def prim := basis b types ++ [patternPair b types (.boolEq true), patternPair b types (.boolEq false)]
+private def neg := (savedPair? prim types ["Test", "neg"]).get (by lem_rfl)
+example : (savedPair? (basis b types) types ["Test", "neg"]).isNone := by lem_rfl
+example : (savedPair? prim types ["Test", "changed"]).isNone := by lem_rfl
+example : (savedPair? prim types ["Test", "missing"]).isNone := by lem_rfl
+
+private def good := (named? b types [neg.val] ["Test", "good"]).get (by lem_rfl)
+private def bad := (named? b types [neg.val] ["Test", "bad"]).get (by lem_rfl)
+private theorem yes : good.hol.Holds := by intro δ ρ; lem_rfl
+private theorem no : ¬bad.hol.Holds :=
+  Dictionary.sample_false (w := world b.hol) (q := bad.hol.claim.sentence) (by lem_rfl)
+
+private theorem targets (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj b.hol.signature).Entails ∅ (HOL4.FromLem.Family.sentence V bad.hol.claim.sentence) ↔
+      (Development.isabelle.I.obj b.isa.signature).Entails ∅ (ToIsabelle.translate bad.isa.claim.sentence) :=
+  Aligned.targets (b := b) (x := bad.hol) (y := bad.isa) bad.aligned V
+
+private theorem refuted : ¬bad.isa.Holds := fun h => no (bad.aligned.holds_iff.mpr h)
+
+end Saved
+
 run_elab do
   for name in [``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
       ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct,
       ``Named.atSource, ``Named.entails, ``Dictionary.refuted,
-      ``move_agrees, ``nominal, ``constructors, ``variants, ``Ordering.both] do
+      ``move_agrees, ``nominal, ``constructors, ``variants, ``Ordering.both,
+      ``symbols_agree, ``savedPair?, ``patternPair, ``Saved.yes, ``Saved.no,
+      ``Saved.targets, ``Saved.refuted] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"
