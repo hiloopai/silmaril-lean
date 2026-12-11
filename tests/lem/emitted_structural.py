@@ -168,7 +168,7 @@ end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired
         list(pool.map(compile_module, ((out, checks[target]) for target, out in native.items())))
     for target in native:
         print(target, "kernel checked 54 expression comparisons, 58 source obligations and"
-              " conditional target satisfaction of all 54 readbacks", flush=True)
+              " one aligned model satisfying every imported equation and all 54 readbacks", flush=True)
 
 
 def retain(output, source, native):

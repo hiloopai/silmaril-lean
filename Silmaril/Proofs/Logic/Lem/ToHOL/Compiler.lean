@@ -40,7 +40,7 @@ variable (f : Hom F G) (t : Term F Γ a)
 theorem refs_map : refs (t.map f) = (refs t).map (Ref.map f) := by
   induction t <;> simp [refs, Term.map, *]
 
-private theorem domains_map : domains (t.map f) = domains t := by
+theorem domains_map : domains (t.map f) = domains t := by
   induction t <;> simp [domains, Term.map, *]
 
 theorem layout_map : layout (t.map f) = layout t := by

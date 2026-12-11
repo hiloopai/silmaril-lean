@@ -185,6 +185,9 @@ proposition using the successful comparisons. In the generated
 row of the corresponding batch. They use the equations decoded from
 the same prover run. They require neither an expression comparison nor
 the truth of the source assertion as an extra hypothesis.
+On each profile, **`Paired.joint`** supplies one aligned model for
+all three batches, every imported branch equation and all 54
+propositions. It has no model or source-truth hypotheses.
 
 The conversion checks Bool, the keys and ordering together, then
 checks up to four Maybe propositions per declaration. Lean proves
@@ -243,8 +246,13 @@ at every binder depth. The translation expands the logical
 primitives into HOL4's equality fragment and proves their meanings. With standard pointed carriers, supply agreement
 at the closed constructor instances and satisfaction of the native
 equations in the kernel model. `declared_iff` then compares the
-consumer with the source. The [model witnesses][witness] exhibit
-signatures and kernel models satisfying each table separately.
+consumer with the source. [`Joint.available`][witness] pins both type operators and
+checks the declarations in one signature. `Joint.hol4` supplies
+a standard kernel model for **any** such separated library, visible
+signature and pair of datatype bijections. The named external
+operations of the two batches are disjoint. Shared Boolean primitives
+are interpreted by the same derived connectives. The paired theorem
+takes both bijections from the original link.
 
 **Isabelle/HOL.** [`ImportsTable.batchDomains`][slots] collects the
 binder types for all equations and propositions of a batch.
@@ -258,6 +266,40 @@ representation of its logical primitives. `ImportsTable.isabelle_exists`
 provides a standard model with the required slot values and equations.
 The signature uses numbered, specialized HOL slots. The theorem
 does not identify it with Isabelle's complete polymorphic theory.
+
+### Sharing specialized operations
+
+[`HOL4Batch.realizable_iff`][deep] applies to any indexed family of
+batches in one separated library and signature. Each batch proves
+its primitive laws in standard models and supplies visible declarations
+for its remaining references. A single aligned standard kernel model
+exists exactly when references to the same qualified external constant
+at the same HOL4 type demand the same value. Include self-comparisons.
+For necessity, HOL4 schemes use every parameter, so visibility, name
+and type determine the full instance. For sufficiency the construction
+chooses any demand for each such instance. Unused instances get
+default values. This alone says nothing about their equations.
+
+On Isabelle, [`ImportsTable.Placement`][placements] preserves the
+qualified name, scheme, type arguments and term structure.
+`Placement.sentence_iff` and `equation_iff` require only agreement
+on the batch's imports and a representation of the common table.
+For a ground table with injective typed keys,
+[`Ground.slots_realizable_iff`][compatibility] gives the exact
+criterion for any indexed set of requests, including repeats.
+One model and one carrier identification realize the requests iff
+equal typed keys demand equal values. `slot_eq_iff` identifies
+precisely which occurrences share a slot.
+
+The [Maybe table][joint] places 20 entries in 17 slots. The three
+duplicates are Boolean conjunction, negation and equality. The
+option instance of `HOL.eq` occupies a different slot. The
+[regressions][audits] also rule out assigning both identity and
+negation to the same Boolean operation. `Paired.native` uses the
+union of the binder types for all three batches. `claimIn` and
+`equationIn` compile the checked expressions into that signature.
+The existence results concern the observed fragment. They impose
+no axioms from the rest of either prover's libraries.
 
 ### Using just the operations in one expression
 
@@ -676,3 +718,7 @@ conditions.
 [rdecl]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/Branches/HOL4.lean
 [slots]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Isabelle.lean
 [witness]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Examples.lean
+[placements]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Defs.lean
+[compatibility]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Thms.lean
+[joint]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Maybe.lean
+[audits]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Audits.lean
