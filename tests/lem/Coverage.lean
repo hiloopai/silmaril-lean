@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs
+meta import Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 import tests.lem.standard.Logical
@@ -163,12 +165,29 @@ private theorem mathematicalSources_eq (t : Surface.Target) (ss : Sources) :
 -- These opt-in interpretations do not discharge any printer obligation.
 -- The extern is link-only. The list equation is guarded by a finite trace.
 open Library.Lists
-open Tests.Supplements (outside guarded extras options setup)
+open Tests.Supplements (outside guarded options setup)
+
+private def extras (t : Surface.Target) (paths : List String) : List String :=
+  if paths == ["manual/display43.lem"] then ["Display43.map"]
+  else Tests.Supplements.extras t paths
+
+-- The client supplies a distinct qualified head. The printer text in
+-- the report comes from the linked job, never the operator's meaning.
+private def opaqueMapLink (t : Surface.Target) (root : String) (ss : Sources) : Json :=
+  match Shallow.Manual.OpaqueMap.link t ss with
+  | .error e => failure "link" e
+  | .ok d =>
+    let b := d.source.development
+    let tokens := b.files.jobs.filterMap fun
+      | .install _ ⟨_, .directive (.typeRep _ _ [] ⟨_, .backend name []⟩)⟩ _ => some name
+      | _ => none
+    (outcome root (.ok b) false).mergeObj (.mkObj [("typePrinters", toJson tokens)])
 
 private def extraLink (t : Surface.Target) (root : String) (fs : List Surface.File)
     (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let add := extras t (fs.map (·.filename))
+  if add.contains "Display43.map" then opaqueMapLink t root ss else
   let profile := options add base words
   match Standard.prepare t fs (profile := profile) with
   | .error e => failure "prepare" e

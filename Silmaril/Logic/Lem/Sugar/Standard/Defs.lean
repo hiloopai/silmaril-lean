@@ -21,10 +21,28 @@ abbrev rules := extendBasis b p.rules
 def original (r : Rules) {D : TypeModel} : Component r (extendBasis b r) D :=
   { Component.refl (D := D) r with primitives := Basis.left _ _ }
 
-/-- Handle do with the shared constructor, vector and string views.
-The standard adapter checks all other forms, including nested queries. -/
-def adapter (miss : (b p.types).frag.Const arbitraryScheme) :
-    Elaboration.Adapter (rules p b) p.types := fun r i =>
+/-- Lift a certified inclusion through the same unnamed primitives.
+This keeps both the host's notes and the supplied symbols. -/
+def extendComponent {r s D} (i : Component r s D) :
+    Component (extendBasis b r) (extendBasis b s) D where
+  rules := i.rules
+  declarationStep := i.declarationStep
+  notes := i.notes
+  primitives := ⟨fun k => Sum.map (i.primitives.hom k) id, by
+    funext k x
+    cases x with
+    | inl x => exact congrFun (congrFun i.primitives.agrees k) x
+    | inr _ => rfl⟩
+
+/-- Recognize the root syntax only. Parentheses, ascriptions and
+enclosing expressions belong to the host checker. -/
+def isDo (src : Surface.Expr) : Bool := src.val matches .doBlock ..
+
+/-- Complete do cases using the shared constructor, vector and string
+views. All other forms and installations retain the supplied hooks. -/
+def completeDo (miss : (b p.types).frag.Const arbitraryScheme) {r}
+    (i : Component (rules p b) r p.types) (host : Hooks (some r) p.types) :
+    Hooks (some r) p.types :=
   letI := p.types
   let base := (original b p.rules).trans i
   let cls : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
@@ -45,14 +63,18 @@ def adapter (miss : (b p.types).frag.Const arbitraryScheme) :
     let kit := Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
     some {kit with observations := v.observations, views? := some ⟨v, rfl⟩,
                    arbitrary? := some (extra.hom _ miss)}
-  let standard := p.adapter r base
-  { standard with
+  { host with
     expressionGroup := fun w hr hd ns ps go ls Γ δ src hint group =>
-      if src.val matches .doBlock .. then ext.expressionGroup w hr hd ns ps go ls Γ δ src hint group
-      else standard.expressionGroup w hr hd ns ps go ls Γ δ src hint group
+      if isDo src then ext.expressionGroup w hr hd ns ps go ls Γ δ src hint group
+      else host.expressionGroup w hr hd ns ps go ls Γ δ src hint group
     expression := fun w hr hd ns ps go ls Γ src hint =>
-      if src.val matches .doBlock .. then ext.expression w hr hd ns ps go ls Γ src hint
-      else standard.expression w hr hd ns ps go ls Γ src hint }
+      if isDo src then ext.expression w hr hd ns ps go ls Γ src hint
+      else host.expression w hr hd ns ps go ls Γ src hint }
+
+/-- Add do completion to the standard hooks. -/
+def adapter (miss : (b p.types).frag.Const arbitraryScheme) :
+    Elaboration.Adapter (rules p b) p.types := fun r i =>
+  completeDo p b miss i (p.adapter r ((original b p.rules).trans i))
 
 /-- One choice per result carrier, independent of the pattern and the
 enclosing locals. The caller must supply it explicitly. -/

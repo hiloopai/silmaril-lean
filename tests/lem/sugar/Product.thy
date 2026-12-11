@@ -35,13 +35,20 @@ lemma agrees_iff: "test51 X ys = X \<times> set ys \<longleftrightarrow> finite 
 lemma infinite_counterexample: "(0::nat, True) \<notin> test51 UNIV [True]"
   by (simp add: infinite_result)
 
+lemma both_iff: "test54 p xs \<longleftrightarrow> (\<forall>y \<in> set xs. \<forall>z \<in> set xs. p y (fst z) (snd z))"
+  by (simp add: test54_def split_beta)
+
+lemma first_iff: "test55 p xs \<longleftrightarrow> (\<forall>y \<in> set xs. \<forall>z \<in> set xs. p y (fst z))"
+  by (simp add: test55_def split_beta)
+
 lemma seconds: "test62 z xs = map snd xs"
   unfolding test62_def by (induction xs) (auto split: prod.splits)
 
 lemma projection: "test66 = {2}"
   by (auto simp: test66_def)
 
-lemmas checks = implicit empty witness seconds projection finite_result infinite_result agrees_iff infinite_counterexample
+lemmas checks = implicit empty witness both_iff first_iff seconds projection
+  finite_result infinite_result agrees_iff infinite_counterexample
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles @{thms checks})
           then () else error "unexpected oracle"

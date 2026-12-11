@@ -804,6 +804,26 @@ and a class with the same spelling in the client's scope. Pinned Lem
 can emit an active call using the foreign printer. Standard rejects
 active calls unless the profile supplies a runtime interpretation.
 
+### Arguments of instance methods
+
+The [pinned checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2559-L2578)
+requires [variable arguments](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/pattern_syntax.ml#L66-L74)
+for inlining instance methods. For example, `let c _x = true` and
+`let c = fun _ -> true` are legal. `let c _ = true` is rejected.
+To destructure a pair, write `let c = fun (x,y) -> ...`.
+Parentheses and type annotations can wrap a variable. Names must
+be distinct and cannot denote visible constructors.
+
+`Source.methodsIn` checks the original declaration **before**
+currying its body or omitting a field at a target. It uses the
+directive reader's variable recognizer. The
+[source laws](../../../Silmaril/Logic/Lem/Classes/Source/Thms.lean)
+characterize accepted formal lists by the independent `Argument`
+rules. `InstanceUsing.arguments` recovers a distinct list of
+such variables for every function binding of a checked instance.
+The body checker still sees every annotation and every lambda
+pattern written in the expression.
+
 ### Numeric literals
 
 The [typechecker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L910-L920)

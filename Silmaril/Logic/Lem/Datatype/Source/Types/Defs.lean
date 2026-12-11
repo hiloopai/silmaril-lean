@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Datatype.Template.Defs
 public import Silmaril.Logic.Lem.Numeric.Source.Defs
 public import Silmaril.Logic.Lem.Numeric.Thms
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 
 /-! # Type names, mixed profiles and formation after abbreviation expansion -/
 
@@ -21,8 +22,8 @@ structure Env where
   fields : List Key := []
 
 def Env.initial : Env where
-  visible := [(["nat"], ⟨⟨[], [], []⟩, .nat⟩), (["bool"], ⟨⟨[], [], []⟩, .bool⟩),
-    (["list"], ⟨⟨[.ty], ["a"], []⟩, .list (.param 0)⟩)]
+  visible := [(["nat"], ⟨⟨[], [], []⟩, .nat, none⟩), (["bool"], ⟨⟨[], [], []⟩, .bool, none⟩),
+    (["list"], ⟨⟨[.ty], ["a"], []⟩, .list (.param 0), none⟩)]
   heads := []
 
 def Env.bind (E : Env) (path : Key) (name : String) (entry : Entry) : Env :=
@@ -53,5 +54,36 @@ inductive Forms (E : Env) (p : Profile) : Surface.TypeNode → Arg p → Prop wh
       E.visible.lookup (components path) = some e →
       (∀ i, Forms E p (xs.get i).val (ts i)) → (ok : Arg.Fits (List.ofFn ts) e.params) →
       Forms E p (.app path xs) (.ty (Arg.expand e _ ok))
+
+/-- Grouping in the declaration's *preceding* environment, with open
+lengths. An application uses the key already frozen at the resolved
+entry, never the spelling of that entry's original right-hand side. -/
+inductive KeyOf (E : Env) (p : Profile) : Surface.TypeNode → p.Ty → Prop where
+  | clear {x t} : Forms E p x (.ty t) → TupleShape.clear (t.erase Adapter.anchor) → KeyOf E p x t
+  | paren {x t} : KeyOf E p x.val t → KeyOf E p (.paren x) t
+  | arrow {x y a b} : KeyOf E p x.val a → KeyOf E p y.val b → KeyOf E p (.arrow x y) (.arr a b)
+  | tuple {xs : List Surface.Ty} (ks : Fin xs.length → p.Ty) :
+      2 ≤ xs.length → (∀ i, KeyOf E p (xs.get i).val (ks i)) →
+      KeyOf E p (.tuple xs) (TupleShape.Symbolic.tuple (List.ofFn ks))
+  | app {path e k} {xs : List Surface.Ty} (args : Fin xs.length → Arg p)
+      (ok : Arg.Fits (List.ofFn args) e.params)
+      (width : e.params.types.length = (Elaboration.Shape.slots xs).length)
+      (ks : ∀ i : Fin e.params.types.length, TupleShape.Symbolic.Key
+        (Template.arguments (Arg.types (List.ofFn args)) (i.cast ok.types.symm))) :
+      E.visible.lookup (components path) = some e → e.HasKey k →
+      (∀ i, Forms E p (xs.get i).val (args i)) →
+      (∀ i, KeyOf E p ((Elaboration.Shape.slots xs).get (i.cast width)).val (ks i).val) →
+      KeyOf E p (.app path xs) (Arg.expandKey e (List.ofFn args) ok k ks).val
+
+/-- Both the stored and recoverable cases must refer to a key of
+the original expression. The entry contains no lexical references. -/
+def Frozen (E : Env) (p : Profile) (x : Surface.TypeNode) (t : p.Ty)
+    (saved : Option (TupleShape.Symbolic.Key t)) : Prop :=
+  ∃ k, (Entry.mk p t saved).HasKey k ∧ KeyOf E p x k.val
+
+theorem Frozen.original {E p x t saved k} (h : Frozen E p x t saved)
+    (use : (Entry.mk p t saved).HasKey k) : KeyOf E p x k.val := by
+  obtain ⟨f, known, source⟩ := h
+  exact known.unique use ▸ source
 
 end Silmaril.Logic.Lem.Datatype.Source

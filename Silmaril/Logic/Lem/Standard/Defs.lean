@@ -215,6 +215,15 @@ def Prepared.declarationHooks (p : Prepared t) {r} (i : Component p.sourceRules 
   (relations r ((Component.left h₃).trans dec)).orElse
     ((order.orElse generic).orElse (tokens r ((Component.right h₂).trans dirs)))
 
+/-- An ordinary application result also commits at the grouped entry
+point. Otherwise a later inline handler can recursively check the
+arguments before yielding to the earlier answer. -/
+def earlyApplications {r D} (a : Hooks r D) : Hooks r D :=
+  { a with
+    expressionGroup w hr hd ns ps go ls Γ δ e hint group :=
+      if e.val matches .app .. then a.runGroup w hr hd ns ps go ls Γ δ e hint group
+      else a.expressionGroup w hr hd ns ps go ls Γ δ e hint group }
+
 def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
     Adapter p.rules p.types :=
   let basicAdapter : Adapter p.basicRules p.types := fun _ i =>
@@ -263,7 +272,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     -- Only an ordinary unavailable default may defer. Bool and qualified
     -- bindings keep their dedicated checks ahead of the inline rules.
     let directives := reps.orElse (wait.orElse dec)
-    let source := bindings.orElse (missing.orElse directives)
+    let source := (earlyApplications bindings).orElse (missing.orElse directives)
     let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
     protectSites (imports.orElse source)
 

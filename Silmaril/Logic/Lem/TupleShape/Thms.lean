@@ -111,6 +111,16 @@ theorem valid_erase (a : Numeric.Ty n k) (ν : Numeric.Assignment k) :
     TupleShape.Valid (a.erase ν) ↔ Valid a := by
   unfold TupleShape.Valid Valid; rw [Proofs.allowed_erase]
 
+/-- Changing lengths cannot introduce or remove a tuple boundary.
+In particular an anchor suffices to test for unique grouping. -/
+theorem clear_erase (a : Numeric.Ty n k) (ν μ : Numeric.Assignment k) :
+    TupleShape.clear (a.erase ν) = TupleShape.clear (a.erase μ) :=
+  Proofs.clear_erase a ν μ
+
+def ofClear (a : Numeric.Ty n k) {ν : Numeric.Assignment k} (h : TupleShape.clear (a.erase ν)) :
+    Key a :=
+  ⟨a, ordinary (by simpa [TupleShape.Ordinary, Ordinary, Proofs.allowed_erase] using clear_ordinary h)⟩
+
 theorem lower_ofCore (a : Ty n) (τ : Fin n → Numeric.Ty m k) :
     lower (Numeric.Ty.ofCore τ a) = Numeric.Ty.ofCore (fun i => lower (τ i)) (TupleShape.lower a) :=
   Proofs.lower_ofCore a τ

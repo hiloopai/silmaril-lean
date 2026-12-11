@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
+public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
 public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 public import Silmaril.Logic.Lem.Pattern.Expression.Source
@@ -715,7 +716,8 @@ def readRecord (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.l
     match base with
     | none => some ⟨by simp⟩
     | some e => (check e k.val).map fun h => ⟨by simpa using h.down⟩)
-  let xs ← (gather (α := fun i : Fin fs.length =>
+  -- Looking up the last assignment must traverse each preceding slot at most once.
+  let xs ← (Datatype.Source.collect (A := fun i : Fin fs.length =>
       {b // Pattern.Linker.Keys.Selects ns (fs.get i).1 k.val b ∧
         Grouping w ns ps ls Γ δ (fs.get i).2.val b}) fun i => do
     let f := fs.get i

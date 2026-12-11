@@ -19,6 +19,29 @@ apply to incomplete cases, including in later files. -/
 theorem governed {t} (p : Lem.Standard.Prepared t) (b : (D : TypeModel) → Basis D) :
     Adapter.Governed p.sugar (rules p b) := governed_extendBasis b p.governsSugar
 
+section
+variable {t : Surface.Target} (p : Lem.Standard.Prepared t) (b : (D : TypeModel) → Basis D)
+  (miss : (b p.types).frag.Const arbitraryScheme) {r : Rules}
+  (i : Component (rules p b) r p.types) (host : Hooks (some r) p.types)
+
+/-- The file linker retains the host's planning, inference and keyed
+installation functions, including those from other library adapters. -/
+theorem completeDo_declarations :
+    (completeDo p b miss i host).plan = host.plan ∧
+    (completeDo p b miss i host).propose = host.propose ∧
+    (completeDo p b miss i host).runInstallKeys = host.runInstallKeys := ⟨rfl, rfl, rfl⟩
+
+/-- Every other expression uses the host's dispatch with the same
+callback, so nested do blocks can still use the completion. -/
+theorem completeDo_other {w : World} {hr hd ns ps go ls Γ δ} {src : Surface.Expr} {hint group}
+    (other : isDo src = false) :
+    (completeDo p b miss i host).runGroup w hr hd ns ps go ls Γ δ src hint group =
+      host.runGroup w hr hd ns ps go ls Γ δ src hint group := by
+  simp only [Hooks.runGroup, KeyExpressionHook.withoutGroup, Hooks.runExpression,
+    completeDo, other, Bool.false_eq_true, ↓reduceIte]
+
+end
+
 /-- For any expression hook, a checked do block has the exact requested
 source grouping and its lowering is the result type. -/
 theorem doAgreement {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
