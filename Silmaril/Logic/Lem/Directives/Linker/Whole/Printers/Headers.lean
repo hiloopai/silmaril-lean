@@ -34,16 +34,17 @@ inductive TypeForm (t : Surface.Target) (s : Scope) (id : Surface.Path) :
   | string : s.path = ["String"] → id.rest = [] → id.root.val ∈ ["char", "string"] →
       TypeForm t s id [] (.backend id.root.val []) (id.root.val, none)
         ⟨[], Scalar.atom [] id.root.val⟩ (Lists.typePublication id.root.val)
-  | maybe {x l} : s.path = Structural.Maybe.head.modulePath →
+  | maybe {x l} : s.path = Structural.Maybe.head.modulePath → s.visible.typeAt (components id) = some Structural.Maybe.head →
       TypeForm t s id [.ty x] (.backend "option" [⟨l, .var x.val⟩]) ("option", none)
         ⟨[x.val], Structural.Maybe.ty (.param 0)⟩ (Structural.Site.ty .maybe).publication
-  | either : s.path = Structural.Either.head.modulePath →
+  | either : s.path = Structural.Either.head.modulePath → s.visible.typeAt (components id) = some Structural.Either.head →
       TypeForm t s id [] (.backend "sum" []) ("sum", none)
         ⟨["a", "b"], Structural.Either.ty (.param 0) (.param 1)⟩ (Structural.Site.ty .either).publication
-  | map {text} : s.path = ["Map"] → Collections.mapToken t = some text →
+  | map {text} : s.path = ["Map"] → s.visible.typeAt (components id) = some Collections.mapHead → Collections.mapToken t = some text →
       TypeForm t s id [] (.backend text []) (text, none)
         ⟨["k", "v"], Collections.mapTy (.param 0) (.param 1)⟩ Collections.mapSite
   | ordering : (t == .hol) → s.path = OrderingTokens.head.modulePath → OrderingTokens.Declared s.visible →
+      s.visible.typeAt (components id) = some OrderingTokens.head →
       TypeForm t s id [] (.backend "ordering" []) ("ordering", none) OrderingTokens.sig (annotateKey OrderingTokens.key)
 
 structure TypeRequest (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List Surface.Param)
@@ -78,8 +79,9 @@ def form? (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List Surfac
     (rhs : Surface.TypeNode) : Option {r : Token × Signature × Publication // TypeForm t s id xs rhs r.1 r.2.1 r.2.2} :=
   match xs, rhs with
   | [.ty x], .backend text [⟨l, .var y⟩] =>
-    if h : s.path = Structural.Maybe.head.modulePath ∧ text = "option" ∧ y = x.val then
-      some ⟨(_, _, _), h.2.1.symm ▸ h.2.2.symm ▸ TypeForm.maybe (x := x) (l := l) h.1⟩
+    if h : s.path = Structural.Maybe.head.modulePath ∧ text = "option" ∧ y = x.val ∧
+        s.visible.typeAt (components id) = some Structural.Maybe.head then
+      some ⟨(_, _, _), h.2.1.symm ▸ h.2.2.1.symm ▸ TypeForm.maybe (x := x) (l := l) h.1 h.2.2.2⟩
     else none
   | [], rhs =>
     if h : s.path = ["Num"] ∧ id.rest = [] then
@@ -92,13 +94,16 @@ def form? (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List Surfac
       | .backend text [] =>
         if h : s.path = ["String"] ∧ id.rest = [] ∧ id.root.val ∈ ["char", "string"] ∧ text = id.root.val then
           some ⟨(_, _, _), h.2.2.2.symm ▸ TypeForm.string h.1 h.2.1 h.2.2.1⟩
-        else if h : s.path = Structural.Either.head.modulePath ∧ text = "sum" then
-          some ⟨(_, _, _), h.2.symm ▸ TypeForm.either h.1⟩
-        else if h : s.path = ["Map"] ∧ Collections.mapToken t = some text then
-          some ⟨(_, _, _), TypeForm.map h.1 h.2⟩
+        else if h : s.path = Structural.Either.head.modulePath ∧ text = "sum" ∧
+            s.visible.typeAt (components id) = some Structural.Either.head then
+          some ⟨(_, _, _), h.2.1.symm ▸ TypeForm.either h.1 h.2.2⟩
+        else if h : s.path = ["Map"] ∧ s.visible.typeAt (components id) = some Collections.mapHead ∧
+            Collections.mapToken t = some text then
+          some ⟨(_, _, _), TypeForm.map h.1 h.2.1 h.2.2⟩
         else if h : (t == .hol) ∧ s.path = OrderingTokens.head.modulePath ∧
-            OrderingTokens.Declared s.visible ∧ text = "ordering" then
-          some ⟨(_, _, _), h.2.2.2.symm ▸ TypeForm.ordering h.1 h.2.1 h.2.2.1⟩
+            OrderingTokens.Declared s.visible ∧ s.visible.typeAt (components id) = some OrderingTokens.head ∧
+            text = "ordering" then
+          some ⟨(_, _, _), h.2.2.2.2.symm ▸ TypeForm.ordering h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
         else none
       | _ => none
   | _, _ => none
@@ -106,7 +111,8 @@ def form? (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List Surfac
 def type? (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List Surface.Param)
     (rhs : Surface.TypeNode) (p : Publication) : Option (TypeRequest t s id xs rhs p) := do
   let ⟨(tok, sig, expected), h⟩ ← form? t s id xs rhs
-  let ⟨b, hb⟩ ← (lowerTypeIn s.visible sig.params 16 ⟨id.root.span, appliedSource id sig.params⟩).toOption
+  let src := appliedSource id sig.params
+  let ⟨b, hb⟩ ← (lowerTypeIn s.visible sig.params (sig.params.length + 3) ⟨id.root.span, src⟩).toOption
   if ok : b = sig.result ∧ expected = p then return ⟨tok, sig, ok.2 ▸ h, ok.1 ▸ hb⟩ else none
 
 end Silmaril.Logic.Lem.Directives.Linker.Whole.Printers

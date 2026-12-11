@@ -57,13 +57,6 @@ def operand? : Nat → (e : Surface.Expr) → Option (Ty ps.length) →
   | k + 1, ⟨_, .paren x⟩, hint => do
     let ⟨a, b⟩ ← operand? k x hint
     return ⟨a, b.needs, .paren b.tree⟩
-  | k + 1, ⟨_, .typed x ⟨l, .backend "itself" [⟨m, .var name⟩]⟩⟩, _ =>
-    match bound : ps.finIdxOf? name with
-    | none => none
-    | some i => do
-      let a := Word.itself (.param i)
-      let b ← expect ps ls Γ a (← operand? k x (some a))
-      return ⟨a, b.needs, .form (.itself (l := l) (m := m) bound) fun _ => b.tree⟩
   | k + 1, ⟨_, .quant u [.set ⟨l, .app ⟨x, []⟩ []⟩ range] body⟩, _ =>
     if ok : ns.constructorAt [x.val] = none ∧ x.val ∉ ls then do
       let dom ← operand? k range none

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Headers
-public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Template
+public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Size
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 
 /-! # External requests, unavailable defaults and constructor replacements -/
@@ -49,7 +49,7 @@ inductive Entry : {w v : World} → Extension w v → Surface.Decl → Publicati
   | size {w l id e pub} (a : Subject t w s id [] (.replacement e) pub) :
       a.key = Library.Word.Symbol.nativeSize.key → a.sig = Library.Word.Symbol.nativeSize.scheme →
       Library.Word.Template.read [] (.replacement e) = some (Library.Word.Symbol.nativeSize.template t) →
-      SizeParameter s.visible → Template p w s.visible ["a"] [] Fin.elim0 e.val .nat →
+      SizeParameter s.visible → (r : Size) → r.rhs = e.val →
       Entry (.id w) ⟨l, .directive (.termRep t .function id [] (.replacement e))⟩ pub
   | deferred {w l pub} (a : Fallback.Bare) (sig : Signature) (k : Key) :
       Fallback.Defers t w.frame s a.node pub w.frame → Fallback.Typed s a sig k →
@@ -76,8 +76,9 @@ def Entry.operand : Entry p s f d pub → (i : Fin (Whole.operands d.val).length
   | .imports .. | .carrier .. | .operator .. => fun i => Fin.elim0 i
   | .printer (xs := xs) (e := e) _ q _ u => onlyOperand (e := e)
       ⟨⟨q.params, locals xs, q.domains, q.result, Form p w s.visible q.params u.needs⟩, u.tree⟩
-  | .size (e := e) _ _ _ _ _ u => onlyOperand (e := e)
-      ⟨⟨["a"], [], Fin.elim0, .nat, Form p w s.visible ["a"] u.needs⟩, u.tree⟩
+  | .size (e := e) _ _ _ _ _ r same =>
+    let u := r.body p w s.visible
+    onlyOperand (e := e) ⟨⟨["a"], [], Fin.elim0, .nat, Form p w s.visible ["a"] u.needs⟩, same ▸ u.tree⟩
   | .deferred a sig k _ typed hv hf => onlyOperand (e := a.binding.body)
       ⟨⟨sig.params, [], Fin.elim0, sig.result, Deferred s w a sig k⟩, .form (.ref typed hv hf) fun i => i.elim0⟩
   | .ordering (pos := l) o c _ _ _ _ found _ => onlyOperand (e := ⟨l, .backend (OrderingTokens.token o)⟩)

@@ -63,12 +63,12 @@ def size? (l : Surface.Span) (id : Surface.Path) (e : Surface.Expr) :
     (xs : List Surface.Name) → Subject t w s id xs (.replacement e) pub →
     Option (Entry p s (.id w) ⟨l, .directive (.termRep t .function id xs (.replacement e))⟩ pub)
   | [], a =>
+    letI := Library.Adapter.sameScheme
     if ok : a.key = Library.Word.Symbol.nativeSize.key ∧ a.sig = Library.Word.Symbol.nativeSize.scheme ∧
         Library.Word.Template.read [] (.replacement e) = some (Library.Word.Symbol.nativeSize.template t) then do
       let some ⟨param⟩ := sizeParameter? s.visible | none
-      let u ← operand? read ["a"] [] Fin.elim0 c.fuel e (some .nat)
-      let v ← expect _ _ _ .nat u
-      return .size a ok.1 ok.2.1 ok.2.2 param v
+      let some ⟨shape, same⟩ := Size.read e.val | none
+      return .size a ok.1 ok.2.1 ok.2.2 param shape same
     else none
   | _ :: _, _ => none
 
@@ -90,7 +90,7 @@ def identity? (d : Surface.Decl) : Option (Entry p s (.id w) d pub) :=
     if on : t = dst then do
       let some a := subject? c hr s pub l id xs (.replacement e) | none
       if a.key == Library.Word.Symbol.nativeSize.key then
-        return on ▸ (← size? p s pub c read l id e xs a)
+        return on ▸ (← size? p s pub l id e xs a)
       let .ok ⟨q, eq⟩ := External.splitPrefix l (locals xs).length a.sig | none
       let u ← operand? read q.params (locals xs) q.domains c.fuel e (some q.result)
       let v ← expect _ _ _ q.result u
@@ -105,17 +105,30 @@ def entry? (d : Surface.Decl) (f : Extension w v) : Option (Entry p s f d pub) :
   | .replace _ k b => ordering? p s pub d k b
   | _ => none
 
+def candidate (inc : Component p.rules r p.types) (hooks : Hooks (some r) p.types) (fuel : Nat)
+    (hd : w.types = p.types) (d : Surface.Decl) (f : Extension w v) : Option (Entry p s f d pub) :=
+  let cfg : Config t r p.types :=
+    {selected := inc.rules.1.symm, classes := some (p.classes.trans inc), hooks, fuel}
+  let base := Expression.Read.Combined.Guarded.expressionsWith p inc fuel hooks
+  let ops : Reader p w s.visible := ⟨hd.symm ▸ p.sets, cfg.bodies w hr hd s.visible, base.expression w hr hd s.visible⟩
+  entry? p s pub cfg hr ops d f
+
 def reader (inc : Component p.rules r p.types) (hooks : Hooks (some r) p.types := p.adapter r inc)
     (fuel := 256) : Whole.InstallReaderAt (law p) (some r) p.types :=
   fun {w s d pub} hr hd i =>
-    let cfg : Config t r p.types :=
-      {selected := inc.rules.1.symm, classes := some (p.classes.trans inc), hooks, fuel}
-    let base := Expression.Read.Combined.Guarded.expressionsWith p inc fuel hooks
-    let ops : Reader p w s.visible := ⟨hd.symm ▸ p.sets, cfg.bodies w hr hd s.visible, base.expression w hr hd s.visible⟩
-    if here : s.remaining.head? = some d then
-      (entry? p s pub cfg hr ops d i.extension).map fun a =>
-        have ht : w.rules.map Rules.target = some t := by rw [hr, Option.map_some, cfg.selected]
-        ⟨certificate a hd ht i.justified here, a, hd, ht, i.justified, here, rfl⟩
-    else none
+    match candidate p s pub hr inc hooks fuel hd d i.extension with
+    | none => none
+    | some a =>
+      if here : s.remaining.head? = some d then
+        have ht : w.rules.map Rules.target = some t := by rw [hr, Option.map_some, ← inc.rules.1]; rfl
+        some ⟨certificate a hd ht i.justified here, a, hd, ht, i.justified, here, rfl⟩
+      else none
+
+theorem reader_iff (inc : Component p.rules r p.types) (hooks : Hooks (some r) p.types) (fuel : Nat)
+    (hd : w.types = p.types) {d} (i : CheckedInstallation w s d pub) :
+    (reader p inc hooks fuel hr hd i).isSome ↔
+      (candidate p s pub hr inc hooks fuel hd d i.extension).isSome ∧ s.remaining.head? = some d := by
+  unfold reader
+  cases candidate p s pub hr inc hooks fuel hd d i.extension <;> simp
 
 end Silmaril.Logic.Lem.Directives.Linker.Whole.Printers
