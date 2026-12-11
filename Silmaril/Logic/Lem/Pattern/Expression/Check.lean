@@ -100,10 +100,6 @@ def domains (R : Resolver M n) : (ps : List Surface.Pattern) → Option (Ty n) �
     let (ts, result) ← domains R ps rest
     return (Fin.cases a ts, result)
 
-/-- A single product pattern enforces linearity across all parameters. -/
-def params (p : Surface.Pattern) (ps : List Surface.Pattern) : Surface.Pattern :=
-  if ps.isEmpty then p else ⟨p.span, .tuple (p :: ps)⟩
-
 def resultTypeWith (R : Resolver M n) (go : Surface.Pattern → Lower F n) (l : Locals n) (a : Ty n)
     (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) : Result (Ty n) := do
   if let some r := hint then return r

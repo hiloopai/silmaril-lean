@@ -26,7 +26,8 @@ theorem eventually (h : Sites ns ls Γ e t xs) : ∃ k, ∀ fuel ≥ k, collect 
     rintro (_|k) enough
     · omega
     · rfl
-  | paren _ ih | block _ ih | typed _ ih | binop _ ih | cons _ ih | access _ ih =>
+  | paren _ ih | block _ ih | typed _ ih | binop _ ih | cons _ ih | access _ ih
+  | function _ ih | patterned _ ih | letCases _ ih =>
     obtain ⟨k, h⟩ := ih
     refine ⟨k+1, ?_⟩
     rintro (_|f) enough
@@ -67,7 +68,7 @@ theorem eventually (h : Sites ns ls Γ e t xs) : ∃ k, ∀ fuel ≥ k, collect 
     rintro (_|f) enough
     · omega
     · rw [collect, h f (by omega), g f (by omega), u f (by omega)]; rfl
-  | lam spell ok _ ih =>
+  | lam spell _ ih =>
     obtain ⟨k, h⟩ := ih
     refine ⟨k+1, ?_⟩
     rintro (_|f) enough
@@ -75,10 +76,7 @@ theorem eventually (h : Sites ns ls Γ e t xs) : ∃ k, ∀ fuel ≥ k, collect 
     · rw [collect]
       split <;> rename_i eq
       · cases Option.some.inj (spell.symm.trans eq)
-        split
-        · rw [h f (by omega)]; rfl
-        · rename_i bad
-          exact (bad ok (Subsingleton.elim _ _)).elim
+        rw [h f (by omega)]; rfl
       · simp_all
   | letIn spell ok _ _ ih jh =>
     obtain ⟨k, h⟩ := ih

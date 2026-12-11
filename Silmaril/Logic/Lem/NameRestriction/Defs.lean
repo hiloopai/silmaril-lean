@@ -62,8 +62,33 @@ def stripArgs {d : Nat} : Nat → Linked F n d → Option (Linked F n d)
 def binder (span : Surface.Span) (x : String) : Surface.Pattern :=
   ⟨span, .app ⟨⟨span, x⟩, []⟩ []⟩
 
-def rowParams (ns : Namespace) (p : Surface.Pattern) : List Surface.Pattern :=
-  (Pattern.Linker.names ns p).reverse.map (binder p.span)
+/-- The canonical declaration retains constructor arities even for a
+re-export or a family with symbolic lengths. Without evidence of a
+nullary head, do not drop a potential binder. -/
+def nullary (ns : Namespace) (k : Key) : Bool :=
+  match ns.symbols.sources.lookup k with
+  | some (.types ds) => ds.any fun d => match d.body with
+    | .variant cs => cs.any fun (x, args) => k.getLast? == some x.val && args.isEmpty
+    | _ => false
+  | _ => false
+
+def rowBinder (ns : Namespace) (ls : List String) (x : Surface.Name) : Bool :=
+  ls.contains x.val || !(ns.constructorAt [x.val]).any (nullary ns)
+
+def rowNames (ns : Namespace) (ls : List String) (p : Surface.Pattern) : List String :=
+  Pattern.Expression.namesWith (rowBinder ns ls) p
+
+def rowParams (ns : Namespace) (p : Surface.Pattern) (ls : List String := []) : List Surface.Pattern :=
+  (rowNames ns ls p).reverse.map (binder p.span)
+
+/-- A curried matrix introduces one unnamed Core parameter. Reserve its
+index while reading the shifted arms. There is no written scrutinee to inspect. -/
+def parameters (rows : List (Surface.Pattern × Surface.Expr)) : Surface.ExprNode :=
+  .cases (some ⟨default, .lit .unit⟩) rows
+
+def localCases (ns : Namespace) (b : Surface.Binding Surface.Expr) (body : Surface.Expr) : Surface.ExprNode :=
+  let (p, src) := Shape.localRow ns b
+  .cases (some src) [(p, body)]
 
 /-- Read variable sites from a source tree *and* its explicit typed lowering.
 Lambda domains come from the actual term, even for unused binders. -/
@@ -83,7 +108,6 @@ inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Su
   | cons {ls Γ l r t xs} : Sites ns ls Γ (operatorApp l ⟨l.span, "::"⟩ r) t xs →
       Sites ns ls Γ (.cons l r) t xs
   | lam {ls Γ p rest e x ty a t xs} : simple p = some (x, ty) →
-      ns.constructorAt [x.val] = none →
       Sites ns (x.val :: ls) (Γ.push a) (curry rest e).val t xs →
       Sites ns ls Γ (.lambda (p :: rest) e) (.lam a t) (⟨x, a⟩ :: xs)
   | letIn {ls Γ b x rhs e a t u xs ys} : bindingRhs b = some (x, rhs) →
@@ -109,11 +133,20 @@ inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Su
   -- The bounds are length syntax. Only the vector operand contains term sites.
   | access {ls Γ src lo hi f t xs} : Sites ns ls Γ src.val t xs →
       Sites ns ls Γ (.access src lo hi) (.app (.global f) t) xs
+  | function {ls Γ rows f a t xs} :
+      Sites ns ("" :: ls) (Γ.push a) (parameters rows) t xs →
+      Sites ns ls Γ (.cases none rows) (.app f (.lam a t)) xs
+  | patterned {ls Γ p rest e f a t xs} :
+      Sites ns ("" :: ls) (Γ.push a) (parameters [(Pattern.Expression.params p rest, e)]) t xs →
+      Sites ns ls Γ (.lambda (p :: rest) e) (.app f (.lam a t)) xs
+  | letCases {ls Γ b e f test hit rest xs} :
+      Sites ns ls Γ (localCases ns b e) (.app (.app (.app (.global f) test) hit) rest) xs →
+      Sites ns ls Γ (.letIn b e) (.app (.app (.app (.global f) test) hit) rest) xs
   | endRows {ls Γ src t xs} : scrutinee? ls Γ src = some xs →
       Sites ns ls Γ (.cases (some src) []) t xs
   | row {ls Γ src p rhs rows f test hit rest u xs ys} :
-      stripArgs (rowParams ns p).length hit = some u →
-      Sites ns ls Γ (curry (rowParams ns p) rhs).val u xs →
+      stripArgs (rowParams ns p ls).length hit = some u →
+      Sites ns ls Γ (curry (rowParams ns p ls) rhs).val u xs →
       Sites ns ls Γ (.cases (some src) rows) rest ys →
       Sites ns ls Γ (.cases (some src) ((p, rhs) :: rows))
         (.app (.app (.app (.global f) test) hit) rest) (xs ++ ys)

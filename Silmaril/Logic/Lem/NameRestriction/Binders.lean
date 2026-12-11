@@ -71,6 +71,20 @@ theorem Safe.local {p i} (h : Safe rs ns ls Γ (.ident p) (.var (F := F) i)) :
     p.rest = [] ∧ ls.finIdxOf? p.root.val = some i ∧ Allowed rs (Γ i) p.root.val :=
   Proofs.Safe_local h
 
+/-- A constant has no spelling restriction, regardless of its result type. -/
+theorem Safe.global_iff {p} {r : Ref F n} :
+    Safe rs ns ls Γ (.ident p) (.global r) ↔ ls.finIdxOf? p.root.val = none := by
+  refine ⟨?_, fun h => ⟨[], .global h, by simp⟩⟩
+  rintro ⟨_, h, _⟩
+  cases h; assumption
+
+/-- A checked ascription neither introduces a name nor hides a binder. -/
+theorem Safe.typed_iff {u : Surface.Expr} {ty} :
+    Safe rs ns ls Γ (.typed u ty) t ↔ Safe rs ns ls Γ u.val t := by
+  refine ⟨?_, fun ⟨xs,h,ok⟩ => ⟨xs, .typed h, ok⟩⟩
+  rintro ⟨xs, h, ok⟩
+  cases h; exact ⟨xs, by assumption, ok⟩
+
 /-- The declared parameter must match even if the body does not use it. -/
 theorem Safe.lambda {p rest body a t' x ty} (spell : simple p = some (x, ty))
     (h : Safe rs ns ls Γ (.lambda (p :: rest) body) (.lam (F := F) a t')) :

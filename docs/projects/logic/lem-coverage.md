@@ -482,17 +482,43 @@ the symbol's implementation at all type assignments. `CodeOK.claim`
 covers the renamed term. [`hidden_nameRules`][isolate] excludes
 unrelated files even on continuation.
 
-For a covered compiled match, [`compiled_iff`][match-names] recovers
-the check on the scrutinee and every abstracted row given equal binder
-counts. `all_rows` gives the rule at each typed pattern binder, including
-unused ones, when lexical and typed names agree in scope order. The
-scrutinee must belong to the binder-free fragment of `scrutinee?`.
-[`Resolver.occurrence_names` and `Aligned.names_iff`][occurrences]
-reduce name agreement to comparing the two lexical traversals of the
-original patterns. The resolver accounts for local shadowing and constructor
-arity. `Aligned.allowed` uses that comparison and `Safe` for the scope-
-transported term. Agreement with a separate namespace classifier still
-needs checking where a bare name might denote a constructor.
+A bare name can denote either a variable or a constructor. For
+`type box = | Box of t`, the argument of `Box Box` is a binder named
+`Box`. The [file pass][sites] uses the canonical constructor declaration
+and the incoming locals. Only an unshadowed nullary constructor can
+suppress a bare binder. `Safe.global_iff` distinguishes a constant
+from a local and `Safe.typed_iff` exposes the expression inside a type
+ascription. A pattern annotation is checked against the input type by
+the pattern resolver. Neither kind of annotation exempts variables
+from the rule.
+
+For compiled matches and local pattern bindings,
+[`compiled_iff`][match-names] recovers the checks on the scrutinee and
+all abstracted rows given equal binder counts. `input_rows` and
+`parameter_rows` recover the allowed names at their actual types,
+including when a multi-argument lambda or `function` shifts the row
+bodies past the unnamed packed input. They require equal lexical
+and typed names in scope order. Neither reachability nor the choice
+of completion matters. The scrutinee must belong to the binder-free
+fragment of `scrutinee?`.
+
+[`Pattern.Source.Form.named_of_safe`][typed-names] applies to all four
+direct forms. It requires `Safe` on the emitted term and the executable
+lexical comparison `Form.agrees`. For a mixed source reader, wrap the
+pattern proposer with [`Pattern.Source.withNames rs`][reader-names].
+It checks the actual typed scopes and retains strict coverage, without
+a namespace agreement hypothesis. `Arms.named_iff` covers every typed
+occurrence, even in unreachable arms. `Arms.named_bindings` gives the
+name, static type and unique value of each new slot on the first hit.
+[An imported example][typed-name-tests] changes only the rule to refute
+admission of the same checked function. This condition concerns new
+pattern binders. It imposes no laws on unrelated extension forms.
+
+There is a deliberate stricter case. With the restriction above, the
+pin accepts `val f : t -> bool let f (_ as y) = true`. Its check visits
+`P_var` and expression `Var`. Using `y` in the body fails. Here every
+alias introduces a checked slot even when unused. Run the pin on the
+consumer as an output root to exercise its spelling check.
 
 The [pinned pass][name-pass] traverses [typed alternatives][name-walk]
 before target filtering. [`file_inactive`][binders] locates excluded
@@ -516,7 +542,7 @@ give the same result.
 | Manual | Established result | Next obligation |
 | --- | --- | --- |
 | §§7.3, 7.8, 7.15–16, 9 · Polymorphism | [`generalize_principal`][infer] handles a successfully generalized rank-one implicit tree. [`Classes.resolve_iff`][class] uses a fixed ordered instance table and non-exhausted search. [`Numeric.Solver.sound`][size] proves entailment of a checked length constraint. [`AtUse.denotes` and `Applies.denotes`][mixed] justify dictionary insertion at checked numeric calls. | Extend [class-qualified numeric calls](lem-numeric.md#class-constraints-on-symbolic-families) to nested varying sizes and defaults with prerequisites. Prove instance preservation under the intended imports or account for overrides. Local lets have monomorphic binders. |
-| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the binder checks above to adapted patterns and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
+| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the checks to more installer-owned bodies and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. [`admitWith_iff`][finite-matrix] characterizes strict admission for finite observation matrices. [`RowMatrix.reduction` and `Aligned.first_binds`][occurrences] recover the original body and every binder at its unique input occurrence. A hit is independent of the miss value. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend the [finite tests](lem-patterns.md#automatic-coverage) to refutable vector segments and other views lacking routes. Justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
 | §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies [symbolic predicates and nominal witness checkers](lem-indreln.md#logical-predicates-and-witness-checkers) with a full quantifier and no requested search modes. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
@@ -742,6 +768,9 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 
 [occurrences]: ../../../Silmaril/Logic/Lem/Pattern/Occurrence/Thms.lean
 [finite-matrix]: ../../../Silmaril/Logic/Lem/Pattern/Coverage/Finite/Thms.lean
+[typed-names]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Thms.lean
+[reader-names]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Defs.lean
+[typed-name-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Tests.lean
 [match-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Matches.lean
 [inactive-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Inactive.lean
 [name-pass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L229-L250
