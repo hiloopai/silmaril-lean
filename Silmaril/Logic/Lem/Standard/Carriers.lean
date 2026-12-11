@@ -283,24 +283,27 @@ def finish (profile : Profile t) (full? : Option ((D : TypeModel) → Predicates
         (congrArg (fun f : unitHead.Meaning => (f Fin.elim0 Fin.elim0).carrier)
           (kept unitHead (by decide)).symm)) }
 
+/-- The scalar and word backend of a standard selection. -/
+def backend? (t : Surface.Target) : Option {b : Word.Backend // b.target = t} :=
+  match t with
+  | .hol => some ⟨.hol ⟨fun _ _ => 0⟩, rfl⟩
+  | .isabelle => some ⟨.isabelle, rfl⟩
+  | _ => none
+
+def initialEnv := Datatype.Source.Env.initial.external [] "vector" Numeric.Source.vectorProfile
+
 /-- First propose witness layouts, then allocate datatype groups in file
 order. Neither pass installs any values or accepts a declaration for the linker. -/
 def prepare (target : Surface.Target) (fs : List Surface.File)
     (full? : Option ((D : TypeModel) → Predicates D) := none)
     (reals? : Option (RealModel target) := none) (profile : Profile target := {}) : Check (Prepared target) :=
-  let backend? : Option {b : Word.Backend // b.target = target} :=
-    match target with
-    | .hol => some ⟨.hol ⟨fun _ _ => 0⟩, rfl⟩
-    | .isabelle => some ⟨.isabelle, rfl⟩
-    | _ => none
-  match backend? with
+  match backend? target with
   | none => reject default "expected a HOL or Isabelle target"
   | some backend => (Layouts.prepare target fs).bind fun ls =>
     let size := WordSelection.mk (wordSize fs) profile.words?
     let base := Standard.base size
     let hs := fixed ++ (widthHeads size ++ reservedHeads fs)
-    let initial := Datatype.Source.Env.initial.external [] "vector" Numeric.Source.vectorProfile
-    match Datatype.Adapter.prepareOver target base fs hs builtins initial with
+    match Datatype.Adapter.prepareOver target base fs hs builtins initialEnv with
     | .ok plan => (allocate ls plan).map (finish profile full? reals? backend ls size (reservedHeads fs))
     | .error e => .error e
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kernel-check pinned Maybe/Tuple claims or mathematical Tuple/Function links."""
+"""Kernel-check pinned claims, mathematical links, or Num/List source inputs."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -177,6 +177,37 @@ end {client}
 """)
 
 
+def large_inputs(work, library):
+    """Keep the exact input certificates independent of any target or plan."""
+    num = quote(library, "num", "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22")
+    lists = quote(library, "list", "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e")
+    header = """import all Silmaril.Logic.Lem.Shallow.Replay
+open Silmaril.Logic.Lem.Shallow
+@[expose] public section
+set_option maxRecDepth 1000000
+set_option Elab.async false
+set_option maxHeartbeats 16000000
+"""
+    (work / "NumAst.lean").write_text(f"""module
+public import AST
+open Silmaril.Logic.Lem Shallow
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 20000000
+@[expose] public section
+def fnum := lem_ast% "num.lem" {num}
+""")
+    (work / "Inputnum.lean").write_text(f"""module
+public import NumAst
+public import Silmaril.Logic.Lem.Shallow.Replay
+{header}lem_file cert_num "num.lem" => {num} using fnum
+""")
+    (work / "Inputlist.lean").write_text(f"""module
+public import Silmaril.Logic.Lem.Shallow.Replay
+{header}lem_file cert_list "list.lem" => {lists}
+""")
+    shutil.copyfile(HERE / "LibraryInputs.lean", work / "LibraryInputs.lean")
+
+
 def generate(work, library, cuts=None, extra=False, root="maybe"):
     ast = """module
 
@@ -204,6 +235,9 @@ public import AST
     (work / "AST.lean").write_text(ast)
     if root != "maybe":
         tuple_input(work, library, replay_header)
+        if root == "inputs":
+            large_inputs(work, library)
+            return
         if root == "shared":
             shared(work, *(cuts or (32, 4)))
             return
@@ -247,7 +281,8 @@ def replay(work, jobs):
     tuples = (work / "TupleWhole.lean").is_file()
     modules = ["Focused", "Replay", "MaybeClaims" if maybe else "Manual"]
     mathematical = (work / "MathHol.lean").is_file()
-    if staged or extra or mathematical:
+    large = (work / "LibraryInputs.lean").is_file()
+    if staged or extra or mathematical or large:
         modules.append("Checkpoint")
     subprocess.run(["lake", "build", "--wfail", *("+Silmaril.Logic.Lem.Shallow." + m for m in modules)],
                    cwd=ROOT, check=True)
@@ -268,6 +303,9 @@ def replay(work, jobs):
 
     compile_module("AST")
     checks = ["Inputbasic_classes", "Inputbool"]
+    if large:
+        compile_module("NumAst")
+        checks.extend(["Inputfunction", "Inputtuple", "Inputmaybe", "Inputlist", "Inputnum"])
     if maybe:
         compile_module("Whole")
         checks.extend(["Hol", "Isabelle", "Inputfunction", "Inputmaybe"])
@@ -282,6 +320,8 @@ def replay(work, jobs):
         if mathematical:
             for suffix in ("", "Tuple", "Function"):
                 list(pool.map(compile_module, ["MathHol" + suffix, "MathIsabelle" + suffix]))
+    if large:
+        compile_module("LibraryInputs")
     if tuples:
         compile_module("TupleOriginal")
     if maybe:
@@ -295,8 +335,9 @@ def replay(work, jobs):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--root", choices=["maybe", "tuple", "both", "shared"], default="maybe",
-                      help="shared checks Tuple and Function on each mathematical profile using one typed prefix")
+    args.add_argument("--root", choices=["maybe", "tuple", "both", "shared", "inputs"], default="maybe",
+                      help="shared links Tuple and Function with one prefix per profile. "
+                           "inputs checks exact parses and schedules only, through Num and List.")
     args.add_argument("--library", type=Path, help="read the checked files locally instead of fetching the pin")
     args.add_argument("--out", type=Path, help="preserve the generated Lean modules in a new directory")
     args.add_argument("--jobs", type=int, default=1, help="maximum simultaneous kernel checks")
@@ -305,9 +346,9 @@ def main():
     args.add_argument("--maybe-extra", action="store_true",
                       help="also prove the four claims on the six-file HOL closure with five 32-job checkpoints")
     opts = args.parse_args()
-    if opts.root == "tuple" and opts.checkpoints:
+    if opts.root in ("tuple", "inputs") and opts.checkpoints:
         args.error("--checkpoints requires a Maybe or shared replay")
-    if opts.root in ("tuple", "shared") and opts.maybe_extra:
+    if opts.root in ("tuple", "shared", "inputs") and opts.maybe_extra:
         args.error("--maybe-extra requires a Maybe replay")
     if opts.checkpoints and (opts.checkpoints[0] < 0 or opts.checkpoints[1] < 1):
         args.error("SIZE must be nonnegative and COUNT positive")

@@ -40,7 +40,8 @@ the arbitrary ordered-list function. Off the finite-trace domain
 returns the empty list, so it does not enumerate nonempty sets.
 The `classes2` trial enables the checked binary fold and `pats3` enables
 checked unsigned recursive clauses. Each adapter handles declarations
-only in its own root.
+only in its own root. The `basic_typedefs` trial supplies three
+abstract carriers, each at its original qualified name.
 
 For four tests, `completion` names additional interpretations of
 pattern misses. They apply only in the named test file. The same
@@ -74,6 +75,7 @@ claim. A type-only installation contributes one job.
 | Original test | Root jobs | What the reader checks |
 | --- | ---: | --- |
 | [basic_type][anon] | 25 | Fourteen ordinary values, three constructor families and five indexed values |
+| [basic_typedefs][typedefs] | 23 | All 31 type bindings, 17 constructors, three supplied heads and a later client |
 | [classes2][classes2] | 11 | Original declaration sites, constructors and constrained binary fold |
 | [classes3][classes3] | 4 | Selected methods, definitions, type-only installations and instance site |
 | [coq_exps_test][coq] | 28 | 24 ordinary values in order, three type declarations and the [qualified empty set](../../../Silmaril/Logic/Lem/Classes/Adapter/RestrictionTests.lean) `aa : forall 'a. SetType 'a => set 'a` |
@@ -91,9 +93,54 @@ Six are active on HOL4 and five on Isabelle. Method selectors inside the
 class are counted separately from these top-level sites. [Method checking](lem-classes.md#target-specific-methods)
 explains how all source fields are checked before projection.
 
+## Interpreting abstract types
+
+The [original mixed declaration][typedefs] contains the abstract
+`t24`, the alias `t25 'a = t24 * 'a` and `C17 of t25 t24`. The last
+declaration introduces `t22` and `t23`. Lem assigns these three
+abstract types neither constructors nor target replacements. The
+[checkpoint choices][supply] give `t22`, `t23` and `t24` the carriers
+of Booleans, integers and naturals respectively. Their Core types
+retain the three distinct qualified names. The regular profiles
+remain unchanged.
+
+[`Standard.Opaque.prepare`][prepare] reserves the client's qualified
+operators in the carrier table before allocating the usual datatype
+groups and relation witnesses. It reuses `Elaboration.Opaque.Client`
+with no selected printer. A supply alone puts no name in scope.
+Pass the resulting `Protected` certificate to `hooks` with the
+original installer. Check `published` on the linked exports, including
+unused heads. [The laws][protect] identify the empty preparation with
+Standard, characterize the allowed declaration and establish the
+supplied meaning at every argument in the linked world. The
+[rejection tests][protected-tests] include a conflicting arity, an
+undeclared name, a library head, a selected printer and a function
+that confuses `t24` with `nat`.
+
+After checking the intact root, the replay links a separate client
+with `linkAfter`. It passes `(7, 11)` to `C17`, recovers both fields
+in order and checks the public scheme of the identity on `t32 2`.
+The nested vectors have widths 64, 32 and 34 from the outside in,
+with element type `Basic_typedefs.t29`. These client jobs are
+excluded from the root count. The [kernel example][trip] takes the
+dependent part of the mixed group and the final declaration. For
+arbitrary pointed carriers it proves constructor inversion at
+**every** pair in the parsed client and both induced target
+readings. It uses the existing datatype model's selector law.
+This comparison concerns the source interpretation. For example,
+the final group is emitted as a datatype without constructor
+definitions. Both native parsers require an equals sign there.
+
+[typedefs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem
+[supply]: ../../../Silmaril/Logic/Lem/Standard/Opaque/BasicTypedefs.lean
+[prepare]: ../../../Silmaril/Logic/Lem/Standard/Opaque/Defs.lean
+[protect]: ../../../Silmaril/Logic/Lem/Standard/Opaque/Thms.lean
+[protected-tests]: ../../../Silmaril/Logic/Lem/Standard/Opaque/Tests.lean
+[trip]: ../../../Silmaril/Logic/Lem/Standard/Opaque/Examples.lean
+
 ## Partial patterns and remaining coverage
 
-On each selection eight intact tests are required to link with strict
+On each selection nine intact tests are required to link with strict
 coverage. Four others must fail at a specific refutable pattern with
 these same rules. All four must link under their separate opt-in policies.
 The reader counts those runs under
@@ -148,8 +195,7 @@ solution when some leaf has positive weight.
 
 The remaining inputs exercise other boundaries.
 
-- `basic_typedefs` mixes an opaque type with aliases and constructors.
-  `out10` uses a locally declared term type in a relation with a witness.
+- `out10` uses a locally declared term type in a relation with a witness.
 - In [`coq_backend_skips`][skips], `C2` takes a Boolean and `C3`
   takes a function on the datatype itself. [`noFullC3`][limits]
   applies the existing Cantor obstruction. If `C2` is injective,
@@ -286,7 +332,8 @@ Run the proof examples independently with
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
-  +Silmaril.Logic.Lem.Datatype.Source.BackendTests
+  +Silmaril.Logic.Lem.Datatype.Source.BackendTests \
+  +Silmaril.Logic.Lem.Standard.Opaque.Examples +Silmaril.Logic.Lem.Standard.Opaque.Tests
 ```
 
 [limits]: ../../../Silmaril/Logic/Lem/Datatype/Source/BackendTests.lean

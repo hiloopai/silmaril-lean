@@ -8,8 +8,8 @@ import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms
 meta import Lean.Util.CollectAxioms
 
 /-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
@@ -182,6 +182,30 @@ private def mapLaws {ss t} (d : Standard.Linked t ss) (linked : link t ss = .ok 
     some ⟨{s with body := Maps.expand _ t s.body}, c.result, (Maps.expanded t s).trans c.correct⟩
   unless (Maps.certify? d reuse key).isSome && (Maps.certify? d reuse ["Map", "lookup_insert_3"]).isNone do
     throw (IO.userError "did not distinguish the two lookup statements")
+  unless Maps.Lowering.printers d do throw (IO.userError "unexpected Map target directives")
+  if ready : d.prepared.collections?.isSome then
+    let some defs := Maps.Lowering.definitions? d linked ready
+      | throw (IO.userError "unrecognized ordinary Map quantifiers")
+    let pair := Maps.Lowering.pair? d ready defs
+    unless (pair key).isNone do throw (IO.userError "read lookup as a quantifier")
+    for op in ["all", "any"] do
+      for n in List.range 4 do
+        let key := ["Map", s!"{op}_{n}"]
+        let some a := pair key | throw (IO.userError s!"could not lower {key}")
+        let some old := certify key | throw (IO.userError s!"could not decide {key}")
+        let target := Maps.Lowering.Native.assertion a.test (t == .isabelle)
+        let derived := target .corrected
+        let entry := target .entrywise
+        let changed := Maps.Lowering.Native.assertion {a.test with first := !a.test.first}
+          (t == .isabelle) .corrected
+        unless old.result == a.certificate.result && a.test.result .entrywise &&
+            (Maps.Lowering.Native.read? derived derived.erase).isSome &&
+            (Maps.Lowering.Native.read? entry entry.erase).isSome &&
+            (Maps.Lowering.Native.read? derived entry.erase).isNone &&
+            (Maps.Lowering.Native.read? derived changed.erase).isNone do
+          throw (IO.userError s!"incorrect lowering at {key}")
+    IO.println "  checked both Map definitions, printers and both readings of eight assertions"
+  else throw (IO.userError "missing collection interpretation")
   for q in d.development.obligations do
     let [owner, name] := q.key | continue
     unless owner == "Map" || owner == "Map_extra" do continue

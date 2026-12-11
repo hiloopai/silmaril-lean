@@ -945,8 +945,8 @@ definition via domain membership. Both selections keep two type
 parameters, three residual dictionary inputs and one key.
 Empty membership reduces to false independently of those inputs.
 
-These graph laws compare mathematical interpretations. They leave
-printer correctness and equality with custom dictionaries open.
+The [target translation](#preserving-the-ordinary-map-quantifiers-in-hol)
+uses these laws for checked polymorphic definitions and typed assertions.
 The HOL4 finite-map correspondence requires a finite domain.
 
 ```sh
@@ -1108,6 +1108,127 @@ Both scripts accept the path to a local Lem Git repository.
 [map-codec]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lookup.lean
 [map-finite]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Finite.lean
 [map-counterexample]: ../../../Silmaril/Proofs/Logic/Lem/Library/Collections/Client/Schemas/Maps/Expressions.lean
+
+### Preserving the ordinary Map quantifiers in HOL
+
+[Maps.Lowering][lowering] provides an opt-in translation. On the
+[original eight assertions][map-quant] the choice of translation matters.
+
+| Assertions | Ordinary definitions | Entrywise replacements | Derived terms |
+| --- | --- | --- | --- |
+| `any_0`, `any_2`, `all_1`, `all_3` | true | true | true |
+| `any_1`, `any_3`, `all_0`, `all_2` | false | true | false |
+
+[Definitions][lower-defs] are obtained by `definitions? d linked ready`
+from a successful link with collection support. The checker resolves
+both polymorphic symbols, verifies the saved use of `all` by inline
+`any`, then checks the universal binders, lookup, allocated Maybe
+constructors and structural comparison in the expanded bodies.
+`Definition.law` quantifies over both type parameters, every residual
+dictionary, predicate and map. The verified method compares Maybes by
+identity. A different comparison needs its own proof.
+
+[Printer inspection][lower-printers] checks the selected map type,
+empty, update, graph and quantifier directives. In HOL4 the lexical
+operand of `FEVERY` resolves to [Tuple.uncurry][lower-uncurry]. Its
+saved body and `UNCURRY` directive are checked. There is no separate
+HOL4 `any` override. In Isabelle, [map_all and map_any][map-all-isa]
+are input abbreviations for bounded quantification over
+[map_to_set][lower-isa-graph]. Printer recognition alone grants no
+semantic equation.
+
+[Native.lower][lower-term] takes a ground instance, target
+(`false` for HOL4, `true` for Isabelle), reading and quantifier.
+It constructs a closed curried term. The `.entrywise` reading
+uses `FEVERY` and its negated dual, or `Ball` and `Bex` on the graph.
+The `.corrected` reading tests the characteristic function of the
+graph for equality with the constantly true predicate. It implements
+
+* `all` by entrywise universal quantification **and** a full graph.
+* `any` by entrywise existential quantification **or** a missing pair.
+
+This extra test is a derived mathematical translation. No upstream
+printer or Standard default has changed. [Native.operator_eq][lower-eval]
+identifies the entire corrected function with the linked operator on
+represented maps. `replacement_iff` characterizes agreement of the
+entrywise function for every predicate on a fixed map by fullness of
+its graph. [Native.hol4_lower and isa_lower][lower-targets] give the
+function denotation in target coordinates, including higher-order uses.
+The source type assignment uses the target key and value carriers.
+Isabelle can use the partial function directly. HOL4 can represent
+exactly the maps with finite domain by a unique finite table, given
+decidable key equality. The graph and quantifier proofs require no
+enumeration algorithm. `graph_image` and `fevery` relate the graph to
+[FMAP_TO_SET][lower-hol-graph] and [FEVERY_DEF][fevery] for any application
+function correct on the domain. Its off-domain values are immaterial.
+
+[Lowering.pair?][lower-reader] recovers the actual operator, both
+negations, dictionaries and the ordered writes at 16 and 36. It checks
+the complete typed sentence against the reconstructed application
+before unfolding the operators. `Paired.certificate` gives the signed
+ordinary result. `Native.read?` compares a proposed scoped operation
+tree with the entire typed lowering. Failure gives no verdict.
+The reader for these eight assertions is narrower than the reusable
+operator translation.
+
+#### Room satisfaction and its limits
+
+* `Paired.corridor` and `Paired.extension` preserve the sign in every
+  model reducing to the adapted development, whose sole admitted
+  interpretation is its runtime. This covers the ordinary internal
+  comorphisms. The signed certificates also characterize entailment.
+* [HOL4 declaration checks][lower-vocab] require `finite_map$fmap`
+  and the typed instances of `FEMPTY`, `FUPDATE`, `FEVERY`,
+  `FMAP_TO_SET`, pair construction, uncurrying, zero and successor.
+  `aligned_of_closed` needs their closed values in standard type
+  families. Boolean connectives and equality are derived internally.
+  `available` and `consistent` witness a separated signature and a
+  joint kernel model. In Isabelle the shared positional import table
+  uses characteristic predicates and partial functions.
+  `isa_canonical` and `isa_expanded` supply a representing model,
+  including after signature extension.
+* `Paired.hol4_iff` and `isa_iff` characterize satisfaction
+  agreement at the original typed sentence by equality of the two
+  computed signs, in any extension with the stated primitive
+  alignment or representing reduct. For `.corrected` this equality
+  is reflexive. For a discrepant row, `hol4_separates` and
+  `isa_separates` exclude **every** admitted source reduct.
+  `hol4_no_map` and `isa_no_map` use the model witnesses to exclude
+  a satisfaction-preserving sentence translation and reduct sending
+  this goal to its entrywise image. No expansivity or equation about
+  the truth of a claim is assumed.
+
+[The kernel replay][lower-replay] checks the directives, both operator
+laws, independent operand proposals and both signs for all eight
+original sentences with reduced imports. It checks both successful and
+rejected readbacks and audits transitive axioms. The intact regression
+also rejects an altered update and a lookup in place of a quantifier.
+The limits on intact-file evaluation above still apply. The target
+results concern internal HOL rooms with explicit primitive meanings.
+The scoped reader does not parse external prover output. Isabelle
+abbreviation names label operations in the table. No identity with an
+external kernel constant or validation of an entire imported theory
+follows from those labels. An external artifact check would also need
+a finite-map type tag in the common field decoder and evidence for the
+expanded Isabelle abbreviations.
+
+```sh
+LEAN_NUM_THREADS=3 python3 -B tests/lem/map_claims.py --group quantifiers
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms'
+```
+
+[lowering]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Thms.lean
+[lower-defs]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Source.lean
+[lower-printers]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Printers.lean
+[lower-uncurry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L62-L66
+[lower-isa-graph]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L407-L419
+[lower-hol-graph]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L183-L207
+[lower-term]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Native.lean
+[lower-eval]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Eval.lean
+[lower-reader]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Readback.lean
+[lower-vocab]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Vocabulary.lean
+[lower-targets]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Lowering/Targets.lean
+[lower-replay]: ../../../tests/lem/library/collections/MapLowering.lean
 
 ### Proofs that apply to intact imports
 

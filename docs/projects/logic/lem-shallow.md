@@ -622,7 +622,7 @@ increasing setup time. Use `--checkpoints SIZE COUNT` to choose how
 many batches to save before finishing. The default driver puts all
 requested cuts together. The reusable prefix avoids proving the
 old link again, but reduction of its exported world can still be
-expensive. The cache does not segment declaration layout.
+expensive. These measurements used unsegmented declaration layout.
 
 For the unchanged [Num source][num-pin], preparing both mathematical
 plans on the quoted AST and certifying them against the full AST took
@@ -630,9 +630,100 @@ plans on the quoted AST and certifying them against the full AST took
 Basic_classes on those plans took 105 s / 23.9 GiB for HOL and
 103 s / 23.6 GiB for Isabelle. In the earlier HOL probe, Num layout
 alone hit the memory limit at 26.4 GiB resident, before job compilation.
-The probes give neither a parse certificate for Num nor a whole Num or
-List link. The expensive declaration traversal retains pending signatures
-and original scopes across the file, including excluded alternatives.
+
+### Check and reuse declaration layout
+
+Pass `(layoutSize := 32)` to `Checkpoint.start` or `continueFrom` to
+suspend layout at intervals of 32 top-level declarations. Zero (the
+default) skips these cuts. The positional batch size still controls
+compilation. `lem_cache` handles both kinds of requests. For a large
+link, check segments in separate Lean modules and supply their
+certificates to `lem_checkpoint`. The [Isabelle client][focused-examples]
+imports a polymorphic function, cuts between a signature and its
+definition, then proves the assertion that uses it through a nested module.
+
+```lean
+def pending := Declarations.take plan.hooks.plan plan.rules.target 2 fuel s main.ast.decls
+lem_scope names from pending leaving (fuel - 2) and (main.ast.decls.drop 2)
+def checked := Declarations.rescope (first.fileScope_eq registry_ok main.ast "Main") names
+def rest := success (traceLayout plan.hooks.plan plan.rules.target (origin main.ast)
+  (fuel - 2) names.scope (main.ast.decls.drop 2)) (by lem_rfl)
+def full := Declarations.prepend checked rest
+def c := continueFrom 1 (lib.cached plan first) main.val (layoutSize := main.ast.decls.length)
+lem_checkpoint tail from c using (Declarations.lifted full)
+lem_cache result from tail
+```
+
+* `Declarations.take_ok` proves equality with `traceLayout` for **any**
+  planner, target, scope, fuel, declarations and cut size. It includes
+  errors. A nested module uses the original inner layout and counts as
+  one declaration. The terminal call checks outstanding signatures,
+  families and unavailable defaults even on an empty suffix.
+* `lem_scope` proposes a scope and checks its equality together with the
+  residual fuel and exact suffix. `names.property` certifies the whole
+  segment. Jobs and pre-declaration sites are kept in order.
+  `remaining` identifies the outstanding computation. `prepend` needs a
+  successful check of that remainder. `take_jobs` identifies any prefix
+  of the combined jobs up to the length of the checked segment.
+* `Declarations.registry` runs layout only. `Cache.registry_eq` relates
+  its result to a **successful typed import cache** on the same plan and
+  a priority `Scheduling.Schedule` for those inputs. `fileScope_eq`
+  needs equality with the checked exports. `rescope` uses that scope
+  equality to transport proof fields. This lets a layout module avoid
+  reducing the imported runtime. A registry alone proves no link.
+* Use the segment directly at a matching cut, or `lifted` for a terminal
+  layout request. `lem_checkpoint ... using` checks the entire request
+  by conversion. Compilation still uses the forwarded hooks. Name
+  restrictions, scheduling, separation and the original preparation
+  equation remain required for a `Standard.linkSources` certificate.
+
+#### Pinned Num and List inputs
+
+```sh
+(ulimit -v 32000000
+ LEAN_NUM_THREADS=3 timeout 3600 python3 -B tests/lem/shallow/maybe.py --root inputs --out /tmp/inputs)
+```
+
+Import [LibraryInputs][large-inputs] from the output directory.
+`numbers` and `lists` certify parsing the original three- and
+seven-file batches. `num_schedule` and `list_schedule` certify that
+they are already in priority order. These facts are target independent.
+The driver checks the source hashes, retains `AST.inputs` and the
+singleton `cert_*` declarations, and audits the assembled proofs.
+`cert_num.parse` checks the independently quoted `fnum`.
+
+Sample wall seconds / peak resident GiB per Lean process at base
+`9329cb9492`, with asynchronous elaboration disabled and concurrent
+local checks. The second Tuple row uses character chunks and grouped
+token reads.
+
+| Check | Seconds | GiB |
+| --- | ---: | ---: |
+| Tuple parse, previous replay | 17.4 | 3.09 |
+| Tuple parse, grouped reads | 8.7 | 1.87 |
+| Basic_classes parse | 117 | 4.48 |
+| List parse, 44,239 bytes | 488 | 5.27 |
+| Num parse, 90,751 bytes | 1,534 | 8.73 |
+| Compose both batches, check schedules and audit | 2 | 2.95 |
+
+A separate HOL4 mathematical-profile run prepared the full Num input,
+linked Bool and Basic_classes and checked layout of all 1,428 Num
+declarations. Five independently saved scopes at intervals of 192
+took 121–229 s each, up to 12.70 GiB. The final 468 declarations
+took 86 s / 16.56 GiB. Joining the segments and applying the scope
+equation took 74 s over two modules. Use `import all` for
+`Init.Data.String.Termination` and `Init.Data.String.Modify` when
+reducing these scopes.
+
+Compiling the first 16 Num jobs exceeded the address-space cap with
+four saved import batches. Saving a fifth 32-job batch reduced the
+peak for finishing the imports from 21.28 to 16.43 GiB. The 16 jobs
+then passed in 96 s / 18.79 GiB. The complete `compileWith` success
+test failed kernel conversion at 122 s / 21.08 GiB. The Isabelle
+mathematical plan passed preparation. Neither a whole Num or List
+link nor the truth of their claims follows from these checks.
+
+[large-inputs]: ../../../tests/lem/shallow/LibraryInputs.lean
 
 [num-pin]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
 [shared-driver]: ../../../tests/lem/shallow/maybe.py
@@ -880,6 +971,18 @@ let id x = x"
 ```
 
 The optional suffix `using candidate` checks a previously quoted AST.
+To share the scanner with a [numbered grammar][grammar-replay] client,
+use `lem_scan ts "file.lem" => "…"` in a public section with
+`public import` and `import all` of `Shallow.Replay`. It exports the
+located tokens and `ts.checked`. Append `scanned_by ts` to `lem_file`
+with the same filename and literal. These two equations can be used
+with `Certificate.parse_of_items`, which additionally needs a checked
+series of grammar items. In ordinary replay, named character suffixes
+are checked against the original text. The grouped array lookup identity
+holds for every index, including reads beyond the last token.
+
+[grammar-replay]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Thms.lean
+
 Compose singleton batches with `Parsed.append`. The command calls the
 shared scanner and parser to propose boundaries. Each block is a kernel
 conversion between states of their actual loops, with arbitrary residual

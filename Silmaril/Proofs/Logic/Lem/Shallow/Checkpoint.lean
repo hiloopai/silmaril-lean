@@ -72,11 +72,89 @@ theorem run_jobs (size fuel n : Nat) (w : World) (h : Hooks w.rules w.types)
     apply same; intro a; apply same; intro b
     exact congrArg (fun c => run (k c)) (mk_eq _ _ _ (paste_ok _ _ _ _))
 
-variable (size : Nat) (t : Surface.Target) (reg : Registry) (w : World) (h : Hooks w.rules w.types)
+section Declarations
+open Declarations
+variable (P : Planner) (t : Surface.Target) (o : Surface.Span)
+private theorem empty_go (n : Nat) (s : Scope) (ds : List Surface.Decl) :
+    Part.go P o (Part.id n : Part t s ds) = traceLayout P t o n s ds := by
+  unfold Part.go Part.id; cases traceLayout P t o n s ds <;> rfl
+
+private theorem trace_eq {s ds} {a b : Traced t s ds}
+    (out : a.selected.val = b.selected.val) (sites : a.sites = b.sites) : a = b := by
+  have e := Subtype.ext out
+  cases a; cases b; cases e; cases sites; rfl
+
+theorem take_ok (k n : Nat) (s : Scope) (ds : List Surface.Decl) :
+    (take P t k n s ds).bind (Part.go P o) = traceLayout P t o n s ds := by
+  induction k generalizing n s ds with
+  | zero => exact empty_go P t o n s ds
+  | succ k ih =>
+    cases n with
+    | zero => exact empty_go P t o 0 s ds
+    | succ n =>
+      cases ds with
+      | nil => exact empty_go P t o (n+1) s []
+      | cons d ds =>
+        by_cases nested : ∃ l x body, d = ⟨l, .moduleDef x body⟩
+        · obtain ⟨l,x,body,rfl⟩ := nested
+          rw [take, traceLayout]
+          cases traceLayout P t x.span n (s.enter x.val body) body <;>
+            simp only [bind, pure, Except.pure, Except.bind]
+          rename_i a
+          obtain ⟨⟨⟨m, xs⟩, hd⟩, bs, ht⟩ := a
+          dsimp only
+          split_ifs <;> try rfl
+          rw [← ih n (s.leave x.val m) ds]
+          cases take P t k n (s.leave x.val m) ds
+          · rfl
+          rename_i q
+          simp only [Except.map, Except.bind, Part.go, Part.nest]
+          cases traceLayout P t o q.val.fuel q.val.scope q.val.rest
+          · rfl
+          apply congrArg Except.ok; apply trace_eq <;> simp [Part.plug, List.append_assoc]
+        · have other : ∀ l x body, d ≠ ⟨l, .moduleDef x body⟩ := fun l x body h => nested ⟨l, x, body, h⟩
+          rw [take.eq_2 P t _ _ _ _ _ other, traceLayout.eq_4 P t o s n d ds other]
+          cases actionWith P n t s d <;> simp only [bind, pure, Except.pure, Except.bind]
+          rename_i a
+          obtain ⟨⟨m, xs⟩, hd⟩ := a
+          dsimp only
+          rw [← ih n m ds]
+          cases take P t k n m ds
+          · rfl
+          rename_i q
+          simp only [Except.map, Except.bind, Part.go, Part.cons]
+          cases traceLayout P t o q.val.fuel q.val.scope q.val.rest
+          · rfl
+          apply congrArg Except.ok; apply trace_eq <;> simp [Part.plug, List.append_assoc, record_append]
+
+theorem run_pieces (sz c n : Nat) (s : Scope) (ds : List Surface.Decl)
+    (k : Traced t s ds → Steps α) :
+    run (pieces P t o sz c n s ds k) = (traceLayout P t o n s ds).bind (fun a => run (k a)) := by
+  induction c generalizing n s ds with
+  | zero => simp only [pieces]; split <;> cases traceLayout P t o n s ds <;> rfl
+  | succ c ih =>
+    rw [← take_ok P t o sz n s ds, pieces, run]
+    cases take P t sz n s ds
+    · rfl
+    rename_i q
+    simp only [Except.bind, ih, Part.go]
+    cases traceLayout P t o q.val.fuel q.val.scope q.val.rest <;> rfl
+
+theorem pin_eq {t s ds} {r : Check (Part t s ds)} {n s' ds'} {q : Part t s ds}
+    (ok : r = .ok q) (h : boundary? r = some (n, s', ds')) :
+    {q.val with fuel := n, scope := s', rest := ds'} = q.val := by
+  rw [ok] at h
+  obtain ⟨e, e'⟩ := Prod.mk.inj (Option.some.inj h)
+  obtain ⟨e', e''⟩ := Prod.mk.inj e'
+  rw [← e, ← e', ← e'']
+
+end Declarations
+
+variable (ls size : Nat) (t : Surface.Target) (reg : Registry) (w : World) (h : Hooks w.rules w.types)
 
 theorem run_file (f : Surface.File) (ready : Ready reg f)
     (k : (Σ v, TypedFile t reg w f v) → Steps α) :
-    run (file size t reg w h f ready k) =
+    run (file size t reg w h f ready k ls) =
       (elaborateFileWith t reg w h f ready).bind (fun a => run (k a)) := by
   unfold file; dsimp only
   split <;> try rfl
@@ -92,11 +170,14 @@ theorem run_file (f : Surface.File) (ready : Ready reg f)
   · rename_i _ eq; cases eq.symm.trans fresh
   rw [← hl]; clear hl
   dsimp only
-  split <;> simp only [*, run_jobs, bind, assoc, left] <;> try rfl
+  rw [run_pieces, assoc]
+  apply same
+  rintro ⟨⟨⟨out, js⟩, l⟩, sites, tr⟩
+  simp only [run_jobs, bind, assoc]
   apply same; intro a; split <;> simp only [*] <;> rfl
 
 theorem run_chain (n : Nat) (fs : List Surface.File) (k : Build t reg w fs → Check α) :
-    run (chain size t reg w h n fs k) = (buildChain t reg w h n fs).bind k := by
+    run (chain size t reg w h n fs k ls) = (buildChain t reg w h n fs).bind k := by
   induction n generalizing reg w fs with
   | zero => cases fs <;> rfl
   | succ n ih =>
@@ -108,7 +189,7 @@ theorem run_chain (n : Nat) (fs : List Surface.File) (k : Build t reg w fs → C
 
 variable (r : Rules) (D : Core.TypeModel) (hooks : Hooks (some r) D) (fs : List Surface.File)
 theorem run_after {prev} (imports : DevelopmentWith r D prev) :
-    run (after size r D hooks fs imports) = linkAfter hooks imports fs := by
+    run (after size r D hooks fs imports ls) = linkAfter hooks imports fs := by
   unfold after; dsimp only
   split <;> try rfl
   split <;> try rfl
@@ -198,6 +279,72 @@ private theorem build_ok {a : Build t reg w xs} {n}
     · cases e
 
 variable {r : Rules} {D : Core.TypeModel} {hooks : Hooks (some r) D}
+
+private theorem regFile {ready : Ready reg f} (initial : World) (hr : w.rules = initial.rules)
+    {a : Σ v, TypedFile t reg w f v} (ok : elaborateFileWith t reg w h f ready = .ok a) :
+    Declarations.registry h.plan t initial reg (f :: xs) =
+      Declarations.registry h.plan t initial a.2.register xs := by
+  unfold elaborateFileWith at ok
+  split at ok
+  · cases ok
+  rename_i name named
+  split at ok
+  · cases ok
+  dsimp only at ok
+  have scope : fileScope reg initial f name = fileScope reg w f name := by unfold fileScope; rw [hr]
+  simp only [Declarations.registry, named, bind, Option.bind]
+  rw [scope]
+  cases e : traceLayout h.plan t (origin f) (4 * f.source.utf8ByteSize + 1)
+      (fileScope reg w f name) f.decls <;> simp only [e, Except.bind] at ok
+  · cases ok
+  rename_i l
+  obtain ⟨⟨⟨s, js⟩, hl⟩, sites, ht⟩ := l
+  dsimp only at ok
+  cases e' : compileWith (4 * f.source.utf8ByteSize + 1) w h js <;> rw [e'] at ok
+  · cases ok
+  rename_i a'
+  obtain ⟨v, code⟩ := a'
+  simp only [bind, Except.bind] at ok
+  cases e'' : NameRestriction.inspect (nameRules reg f js) (4 * f.source.utf8ByteSize + 1) h code ht <;>
+    rw [e''] at ok
+  · cases ok
+  cases ok; rfl
+
+private theorem regChain (initial : World) (hr : w.rules = initial.rules) {n}
+    {a : Build t reg w xs} (ok : buildChain t reg w h n xs = .ok a) :
+    Declarations.registry h.plan t initial reg a.order = some a.exports := by
+  induction n generalizing reg w xs with
+  | zero => cases xs <;> cases ok; rfl
+  | succ n ih =>
+    cases xs with
+    | nil => cases ok; rfl
+    | cons f fs =>
+      rw [buildChain] at ok
+      cases e : pick reg (f :: fs) <;> rw [e] at ok
+      · cases ok
+      rename_i p
+      simp only [bind, pure, Except.pure] at ok
+      cases ef : elaborateFileWith t reg w h p.file p.ready <;> rw [ef] at ok
+      · cases ok
+      rename_i step
+      obtain ⟨v, typed⟩ := step
+      simp only [Except.bind] at ok
+      cases er : buildChain t typed.register v (h.forward typed.code.extension) n p.rest <;> rw [er] at ok
+      · cases ok
+      cases ok
+      exact (regFile initial hr ef).trans (ih (typed.code.extension.rules_eq.trans hr) er)
+
+theorem exports_layout {a : DevelopmentWith r D xs} (ok : linkFilesWith r D hooks xs = .ok a) :
+    Declarations.registry hooks.plan r.target (World.start r D) [] a.order = some a.exports := by
+  unfold linkFilesWith linkAfter at ok
+  split_ifs at ok <;> try {cases ok}
+  cases e : validateAgainst [] xs <;> simp only [e, bind, Except.bind, pure, Except.pure] at ok
+  · cases ok
+  change (buildWith r.target [] (World.start r D) hooks xs.length xs).bind _ = _ at ok
+  cases e : buildWith r.target [] (World.start r D) hooks xs.length xs <;> rw [e] at ok
+  · cases ok
+  cases ok
+  exact regChain (World.start r D) rfl (build_ok e).1
 
 theorem scheduled {a : DevelopmentWith r D xs} (e : linkFilesWith r D hooks xs = .ok a) :
     Schedule [] xs a.order := by

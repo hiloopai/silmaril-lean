@@ -786,7 +786,7 @@ fields and curried functions. `canonical` proves that construction
 commutes with these maps. `cases_hit` and `cases_curried` transport
 guarded selection and exhaustive case analysis.
 
-There are two ways to justify another target with the same external fields.
+For an **exact** representation with the same external fields, there are two criteria.
 
 - For constructor branches alone, `representable_iff` requires the fold
   from finite shapes to be **bijective at every member and assignment**.
@@ -796,6 +796,27 @@ There are two ways to justify another target with the same external fields.
   the injections. `fold_injective` reflects equality down every recursive
   position. Thus `view_iff` requires only **surjectivity** of the fold.
   Exhaustive one-step decomposition alone does not rule out infinite trees.
+
+A [partial decoder][indexed-image] gives a third option. Supply target
+constructor branches `b` and a readback returning the tag and fields
+on every constructed node. It may fail on other values.
+`fold_injective_of` uses the weaker condition of disjoint, injective
+branches. `probe_fold` derives the complete guarded match on a
+represented node. A hit returns fields with the children folded
+at their own assignments. A miss returns `none`. There is no
+restriction to finitely many assignments.
+
+One successful readback need not validate the descendants.
+`imageEquiv` identifies the source with the **range of the fold**
+at each assignment. This is a mathematical validity predicate
+which need not be decidable. `image_read` verifies the restricted
+view against the supplied decoder. `forall_image` and `exists_image`
+restrict quantification to that range. By `unrestricted_iff`,
+transporting universal quantification for *every* predicate on the
+full target requires surjectivity. `image_judgment_iff` uses the
+restricted view in the same Isabelle room, with Core's defaults on
+misses. It gives no satisfaction equivalence over arbitrary extra
+target values.
 
 The [shared link check][indexed-link] verifies an installation at the
 lexical path and uniqueness of the **whole schema** at the ordered names,
@@ -1157,24 +1178,123 @@ carriers, infer recursive equations or establish an implementation at
 other type assignments. It can decline an opaque global identity or
 a logically equivalent guard outside this syntax.
 
+#### Uniform matches above a closed recursive core
+
+A finite list of types cannot cover all arguments of a polymorphic
+scheme. In [Vine][uniform-links] every `Back` edge returns to the
+same `list (vine 2 bool)`. Retain the generated `vine2` and `knot3`
+for that cycle. Two ordinary declarations in `Layers` suffice for
+all the remaining roots.
+
+```lem
+import Vine
+type knot 'b = Load of 'b | Back of list Vine.vine2
+type vine 'a = Leaf of 'a | Rise of ('a * knot (bool * 'a))
+```
+
+The original `Graft` client uses the following schemes and bodies.
+
+```lem
+open import Vine
+val grow : forall 'a. 'a -> 'a -> vine 2 'a
+let grow f x = Rise (f, Load (true, x))
+val fetch : forall 'a. 'a -> vine 2 'a -> 'a
+let fetch d t = match t with | Rise (_, (Load (_, x) : knot 3 (bool * 'a))) -> x | _ -> d end
+```
+
+`client_text` checks that changing the import to `Layers` and
+spelling `vine 2` and `knot 3` as `vine` and `knot` accounts for
+every changed client byte. Both complete batches link. The
+[scheme lookup][uniform-graft] checks the two qualified symbols and
+their types, including the different nominal tree heads.
+
+The [source proof][uniform-source] reads the actual child assignment
+from the indexed field. At width `w` the child has width `w + 1`
+and pointed parameter `bool × α`. The list edge resets both arguments
+independently of the parent. The [regular proof][uniform-layers]
+checks the two separately allocated groups. In both developments the
+constructor partition gives an [exact decomposition][uniform-layer]
+into two alternatives. The existing ground bijection maps the reset
+list element by element.
+
+The [result][uniform-eq] has two scopes.
+
+- `knotMap` and `vineMap` are bijections for **every** source width
+  and corresponding regular instance, given an equivalence of the
+  external parameter carriers. `guard_eq` and `match_eq` transport
+  the nested test and result. `realize` chooses the original
+  pointed parameter. For **every** indexed root it gives a
+  bijection to the input type of the linked regular reader.
+  `realize_fetch` verifies that reader against the source match
+  at the given width. If the representation includes an
+  explicit width as a pair, `tagged_image` restricts that carrier
+  to pairs whose first component is the source width.
+  `tagged_not_onto` exhibits the obstruction at the next width.
+- `transport` and `fetch_eq` apply to the actual linked symbols
+  at widths **2 and 3**, for every pointed type assignment. For
+  the same assignment use the identity equivalence. A different
+  assignment needs an explicit payload equivalence. The functions
+  agree even on a `Leaf` or a `Rise` containing `Back xs`, where
+  the result is `d`. The proof compares selectors only after their
+  own tags succeed. `forall_fetch` ranges over every regular input.
+  `equations` establishes the open deep equation
+  `fetch d (grow f x) = x` in both linked Isabelle/HOL models.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Uniform.Equivalence
+
+open Silmaril.Logic.Lem ToIsabelle.Variant.Indexed.Uniform
+
+#check Datatype.Indexed.Coordinates.probe_fold
+#check ToIsabelle.Variant.Indexed.image_judgment_iff
+#check guard_eq
+#check realize_fetch
+#check tagged_image
+#check equations
+
+example (δ : Core.TyEnv 1) (d : A δ) (t : src.Tree δ) :
+    dst.fetch δ d (transport δ δ (.refl _) t) = src.fetch δ d t :=
+  fetch_eq δ δ (.refl _) d t
+```
+
+This derivation uses the reset and the two unary alternatives. It
+does not find a legal declaration for arbitrary nonregular groups.
+The saved-body checker still specializes at closed types. Changing
+the reader to `forall ''w 'a` and annotating its child with
+`knot (''w + 1)` currently gives `unsupported expression in numeric
+signature` in Standard. Pinned Lem reports that
+`((1 + ''w) + (''a * -1)) = 0` is required by the definition but
+not implied by the signature. The layout theorem for arbitrary
+widths does not certify that rejected program.
+
 #### Native replay
 
 The [driver][indexed-test] checks the rendered declaration, substitutes
 the two client type spellings, copies Garden unchanged and specializes
-the Sprout signatures. It compares the bytes with the literals
-linked in Lean. The [restricted renderer][ground-render] has no
-general text correctness theorem.
+the Sprout signatures. It also emits the two Graft clients and the
+regular layers. It compares the bytes with the literals linked in Lean.
+The [restricted renderer][ground-render] has no general text correctness
+theorem.
 
 [`Inspect.thy`][indexed-inspect] imports the generated `Garden.thy`,
-`Client.thy`, `Sprout.thy` and `Vine.thy` without edits. Isabelle2026
-checks the nested case equation, both original claims with their
+`Client.thy`, `Sprout.thy`, `Graft.thy`, `Layers.thy` and `Vine.thy`
+without edits. Isabelle2026 checks the nested case equation, both original
+claims with their
 correct polarities, guarded selectors and the higher-order equation.
 It proves `read (plant b) = b`, `read (swap b) = (¬ b)` and
-`plant b ≠ swap b`. For the new client it proves `read (tip x) = False`,
+`plant b ≠ swap b`. For Sprout it proves `read (tip x) = False`,
 `pick d (tip x) = x`, `pick d (Rise p) = d` and `pick False (tip True)`.
 
+Graft uses the printer's distinct names `Leaf0`, `Rise0`, `Load0`
+and `Back0`. Isabelle proves the polymorphic cases of `fetch`,
+including both misses. At Boolean arguments it proves the two
+round trips for each of `vine2` and `knot3`, and
+`Graft.fetch False (lift_v t) = Client.read t`. Finally, the
+pairs `(2, lift_v t)` comprise exactly the width-2 slice.
+No pair tagged with 3 belongs to that image.
+
 With both proof-skipping options disabled, the replay checks the
-full propositions of 29 facts including native case and function
+full propositions of 58 facts including native case and function
 equations. It rejects oracles, hidden hypotheses, extra sort
 hypotheses, premises and unresolved pairs. It proves the statements
 in the inspection theory and leaves out the generated auxiliary files,
@@ -1184,8 +1304,15 @@ Lean checks the particular parse and link, Core syntax, interpretation
 and satisfaction. This gives no general correctness theorem for the
 source language, the external printer, the Isabelle datatype package
 or the ML readbacks. These certificates generate no Isabelle proof
-script. The native replay checks the ground output independently.
+script. The native replay checks the regular output independently.
 
+[indexed-image]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Image.lean
+[uniform-links]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Links.lean
+[uniform-layer]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Thms.lean
+[uniform-graft]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Graft.lean
+[uniform-source]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Source.lean
+[uniform-layers]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Layers.lean
+[uniform-eq]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Uniform/Equivalence.lean
 [guard-example]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Guarded.lean
 [guard-std]: ../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Guard.lean
 [guard-translate]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Guard/Translate.lean
