@@ -90,7 +90,8 @@ def proposer (fuel : Nat) (hooks : Hooks (some r) p.types := p.adapter r inc) :
   let go := synthUsing w (clauseHookKeys fuel w hook) ns ps fuel
   let cls := Classes.Reconstruction.proposer w (context p inc site ns) ns (ps := ps) fuel
   let call := Indexed.proposer w (context p inc site ns) ns (ps := ps) fuel
-  let basic := (Inline.proposer target go).sum (Mixed.proposer { Mixed.standardWith p inc site with hooks } ps ns fuel)
+  let pat := Mixed.withMaker { Mixed.standardWith p inc site with hooks } ps ns fuel (some (datatypes p inc site).maker)
+  let basic := (Inline.proposer target go).sum pat
   let sug := Sugar.Source.Meaning.standard p inc w hr hd ns ps
   let more := (records p inc site ps ns go).sum fun q u => if Sugar.Adapter.handles q.node then sug q u else none
   let lits := Literals.proposer (scalars p inc site) (context p inc site ns) ns (ps := ps) fuel

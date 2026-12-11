@@ -191,7 +191,7 @@ It checks all the selection requirements, including the preceding
 specification rule by default, plus equality of the ordered final
 factory keys and profiles. Both tables must load at the declared
 schemes. `Spine.Strict.excluded` recovers the
-original RHS and evidence from one of two checks.
+original RHS and evidence from one of three checks.
 
 1. The adjacent plain check above uses the world before the `val`.
 2. For an OCaml-only ordinary binding, the [private checker][private-check]
@@ -200,6 +200,9 @@ original RHS and evidence from one of two checks.
    siblings. `Private.Body.atSource` recovers the exact declaration
    and a continuation of its layout. `preceded` locates the installed
    `val` in the preceding part of that block. Ambiguous spans fail.
+3. If **neither** prover installs the name, the
+   [unused definition check](#unused-ocaml-only-names) works in both
+   original scopes without adding any symbols.
 
 In the second case the checker reads the ordered constraints in the
 specification's own class environment. The qualified type must agree
@@ -311,7 +314,7 @@ provers use target representations. Standard installs a primitive at
 the specification and does not need the OCaml body to implement it.
 The joint check still requires that body to be well typed.
 
-For an ordinary let selected by neither prover, the [paired check][other]
+For an ordinary let with a live adjacent specification, the [paired check][other]
 examines the actual specification jobs in both links. The name must be
 fresh, the specification must publish the primary and both final
 implementations must have its plain scheme. The check lowers the RHS,
@@ -323,9 +326,10 @@ preceding world. A call at a concrete type can depend on an
 instance even if the specification has no class constraint.
 Neither development installs the excluded alternative.
 
-For any such member of the original declarations, `Linked.rechecked`
-proves that `otherPair?` returns the two terms with their lowering
-derivations. `OtherBody.next` recovers the exact next declaration in
+For an excluded named binding, `Linked.rechecked` gives a successful
+`otherPair?` or a successful `Unused.checkPair`. Only the first is
+possible when the name has an implementation. It returns the two
+terms with their lowering derivations. `OtherBody.next` recovers the exact next declaration in
 the same lexical block from the original installation and a unique
 source span. `OtherBody.stable` proves that mapping the term to the
 final world preserves its interpretation at every type assignment.
@@ -350,6 +354,63 @@ with either foreign implementation.
 [intPow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L712-L716
 [other]: ../../../Silmaril/Logic/Lem/CrossTarget/Alternatives/Check.lean
 [powers]: ../../../Silmaril/Logic/Lem/CrossTarget/Alternatives/Thms.lean
+
+### Unused OCaml-only names
+
+```lem
+let (left,right) = (true,false)
+val spare [`hidden`] : bool -> bool
+let {ocaml} spare x = if x then left else right
+assert selected : left
+```
+
+Neither prover installs `spare`. The two names in the initializer
+already have definitions when the body is checked. Both selections
+observe `selected` as true, and joint lookup of `hidden` fails.
+An active use through either spelling would fail to link. With no
+requested target, stock Lem can typecheck that use. With either
+prover requested, it requires the corresponding implementation.
+
+[Unused.checkPair][unused] checks an ordinary `let {ocaml}` with a
+vacant canonical key in both selections. It locates the declaration
+using the [original job sequence][locate]. A preceding local plain
+type-only `val` supplies its scheme and grouping from the declaration
+scope. At a fresh name with no signature, the checker uses the same
+ordinary inference and admission rules as a selected definition.
+The two terms must have the same scheme and source grouping. Their
+lexical scopes and ordered, loadable instance tables must agree.
+No foreign symbol, model or default value is supplied.
+
+[SelectionChecks.unused][unused-api] ensures that even the signature
+inspection of a body with two absent profiles needs a successful
+`Unused.atRow?`. The witness includes the exact occurrence and canonical
+key. `Pair.atSource` recovers the written binding at both cursors from
+source membership. `Body.unavailable` rules out final ordinary and
+numeric lookup. `Body.stable` transports each term separately along
+its own link. These are typing and within-selection guarantees.
+
+Both `compare` and `Spine.checkStrict` use this check. To admit a fresh
+unsigned tagged definition, pass `manual := false`. This is the default
+for `compare` only. The [regression][unused-tests] includes the original
+`let {ocaml} x : bool = []` from the [surface guide](lem-surface.md#following-a-parsed-declaration).
+Standard skips it on both selections. Both paired checks and stock Lem
+reject it. The [runner][source-replay] also covers a later reference,
+overlapping definitions, a nested module, grouping conflicts and a
+use active on Isabelle alone.
+
+The new path handles plain schemes and terms checkable with preceding
+selected symbols. Stock with an empty effective target set can also
+accept a reference to a type-only subject or another unavailable
+definition. This path declines both. It does not infer new dictionary
+or length parameters, link OCaml, or compare runtime results across
+provers. The locator may decline a walk that has to return from a
+nested module.
+
+[unused]: ../../../Silmaril/Logic/Lem/CrossTarget/Unused/Defs.lean
+[unused-api]: ../../../Silmaril/Logic/Lem/CrossTarget/Unused/Thms.lean
+[unused-tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Unused/Tests.lean
+[locate]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Site.lean
+[source-replay]: ../../../tests/lem/paired_source.py
 
 ### Class requirements
 
@@ -792,8 +853,8 @@ These equations hold in the designated linked runtime.
 ## Limits and checks
 
 - The [inventory][inventory] covers named ordinary, recursive and inline
-  lets in files and nested modules. Destructuring top-level bindings are
-  outside this profile. The linker handles transformations, class members,
+  lets in files and nested modules. [Simultaneous pattern bindings](#simultaneous-pattern-bindings)
+  require matching scoped installations. The linker handles transformations, class members,
   relation groups and directives. The joint checker compares advertised
   canonical values and families from their jobs. It does not recheck every
   unselected declaration or every backend representation. The overlap
@@ -801,9 +862,10 @@ These equations hold in the designated linked runtime.
   aliases. It cannot follow a qualified path or an open to an imported
   constant on an inactive backend. Inspect
   `d.inactive` and each selection's `foreignSites` separately.
-- Standard joint coverage uses the adjacent paired check. It declines
-  recursive groups, intervening declarations, qualified signatures,
-  length parameters and ambiguous tuples. An unselected inline may remain
+- For excluded ordinary definitions, Standard joint coverage uses the
+  adjacent live check or the unused OCaml-only check. The live check
+  declines recursive groups, intervening declarations, qualified
+  signatures, length parameters and ambiguous tuples. An unselected inline may remain
   when the name has an installed profile, as with [`Bool.imp`][bool]. Use [`Spine.checkStrict`](lem-directives.md#inlines-excluded-from-a-link)
   for a paired lowering certificate of each inline skipped by both links.
   It also [checks excluded quotation-free function representations](lem-directives.md#function-representations-excluded-from-a-link).
