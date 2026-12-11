@@ -30,8 +30,44 @@ PINS = {
     "mapped": "fb7698c635c58c50b3b5e827c9671e9b51d76366c6441ca9d091ee98cb8c4835",
     "size": "056eae397db4d8ea2b1a2499b073760ede81920eae0cdb25a51a222dfcefe08f",
     "resize-native": "8e923927c47c452fc6086ae405f32cbdf7a2bb8830bcd7787d10556a532ba778",
+    "into-stock": "43e6e730b4d11e1f843f44cc777aa8bef9245269d1625f01205178ffdd8846f8",
+    "into-native": "4ad8af3f6708edc57ca95ab2d63f18e758edf47c63d48bc6592a525bbe890f4f",
     "edit": "a45509af2c3a179c8b06392ed86384aa3305b3b0f10bd569f801b8ebccf9f3cf",
 }
+
+
+def detached(folder, sql, raw):
+    # Observe the original file on the same connection on both sides of INTO.
+    state = "pragma page_size; pragma auto_vacuum; pragma journal_mode;"
+    target = folder / "into-stock"
+    assert not target.exists()
+    dest = str(target).replace("'", "''")
+    result = sql("source", "pragma auto_vacuum=incremental; pragma page_size=1024;" + state +
+                 "select writefile(file||'.start', readfile(file)) from pragma_database_list where name='main';"
+                 + f"vacuum main into '{dest}';" + state, True)
+    assert result.splitlines() == ["512", "0", "delete", str(len(raw)), "512", "0", "delete"]
+    assert raw == (folder / "source.start").read_bytes() == (folder / "source").read_bytes()
+    # Change only the source writer marker. A fresh commit stamps the pinned version.
+    early = raw[:99] + bytes([raw[99]-1]) + raw[100:]
+    (folder / "into-early").write_bytes(early)
+    sql("into-early", f"pragma auto_vacuum=incremental; pragma page_size=1024; vacuum into '{dest}-early';", True)
+    assert (folder / "into-early").read_bytes() == early
+    assert (folder / "into-stock-early").read_bytes() == target.read_bytes()
+    for into, inplace in [("into-stock", "size"), ("into-native", "resize-native")]:
+        a, b = [(folder / n).read_bytes() for n in (into, inplace)]
+        assert len(a) == len(b) == 15 * 1024
+        assert sql(into, state) == "1024\n2\ndelete\n"
+        assert sql(into, "select rowid,* from sqlite_schema") == sql(inplace, "select rowid,* from sqlite_schema")
+        assert a[18:21] == bytes([1, 1, 0])
+        assert [int.from_bytes(a[j:j+4], "big") for j in (24, 40, 52, 92, 96)] == [1, 4, 3, 1, 3054001]
+        assert [(j, x, y) for j, (x, y) in enumerate(zip(a, b)) if x != y] == [(27, 1, 6), (95, 1, 6)]
+    data = (folder / "into-native").read_bytes()
+    for name, offset, val in [("into-edit", 2803, 41), ("into-version", 99, data[99]-1), ("into-parent", 1033, 2)]:
+        (folder / name).write_bytes(data[:offset] + bytes([val]) + data[offset+1:])
+    checks = "pragma quick_check; pragma integrity_check"
+    for name in ("into-edit", "into-version"):
+        assert sql(name, checks) == "ok\nok\n"
+    assert sql("into-parent", checks).count("expected=(5,3) got=(5,2)") == 2
 
 
 def check(shell, folder, all_sizes=False):
@@ -52,6 +88,7 @@ def check(shell, folder, all_sizes=False):
         "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76")
     raw = (folder / "source").read_bytes()
     # Generate with Lean before any stock VACUUM output exists.
+    run_lean("Detached.lean", ["prepare"])
     run_lean("Resize.lean", ["prepare"])
     (folder / "thin").write_bytes(raw)
     sql("thin", "delete from t where a>0", True)
@@ -121,6 +158,9 @@ def check(shell, folder, all_sizes=False):
         assert sql(n, state + "pragma page_count;") == (
             "512\n0\ndelete\n33\n" if root == 2 else "1024\n2\ndelete\n15\n")
     run_lean("Resize.lean", ["replay"])
+    detached(folder, sql, raw)
+    pairs.append(("source", "into-stock", "into-native"))
+    run_lean("Detached.lean", ["replay"])
 
     # Root 3, interior record 378, physical order b,a,v. Vary only one field.
     target = (folder / "mapped").read_bytes()
@@ -192,6 +232,7 @@ def check(shell, folder, all_sizes=False):
     assert observed == sql("mapped", query)
     assert sql("edit", query) == observed.replace("|4473|", "|4472|") != observed
     assert sql("resize-edit", query) == observed.replace("|4136|", "|4137|") != observed
+    assert sql("into-edit", query) == observed.replace("|4136|", "|4137|") != observed
     slim = sql("thin", query)
     assert sql("thin-edit", query) == slim.replace("|4134|", "|4135|") != slim
     (folder / "rows").write_text(observed)
