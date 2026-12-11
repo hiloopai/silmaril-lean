@@ -84,6 +84,48 @@ The last one is deliberately false. The replay checks the resulting
 exit status and all three names and values. It does not run either
 prover or compare the partial functions elsewhere in the imports.
 
+### A shift client with every original import
+
+[The importing client](../../../tests/lem/ppc.py) uses the pinned
+compiler's full environment. These declarations are in a new
+`shiftClient.lem`. BitwiseCompatibility and its 28 library inputs
+are unchanged.
+
+```lem
+open import BitwiseCompatibility
+
+let signed (k:word) (x:word) : word = x asr k
+let unsigned k x = x lsr k
+let reversed k x = k asr x
+```
+
+Run `python3 -B tests/lem/ppc.py --imports --native` on Linux.
+Omit `--native` to use the interpreter. The [runner](../../../tests/lem/examples/ShiftImports.lean)
+uses the [shared supplements](../../../tests/lem/standard/Supplements.lean)
+and checks Isabelle's two exported functions. The arithmetic shift check
+rejects both `unsigned` and the well-typed `reversed` control. The
+Python test also checks the three printed Isabelle equations. The pinned
+compiler and Lean both reject the HOL4 selection at `asr`.
+
+[Compatibility.client?](../../../Silmaril/Logic/Lem/Library/Word/Compatibility/Thms.lean)
+takes a prepared development and evidence that competing rules defer to
+Standard on the selected compatibility shift installations. The runner proves this for the
+Isabelle setup. The checker finds the installed shift by its job and
+scoped catalogue key. It resolves the client's public name at the
+two-argument type and compares the saved body with a term that applies
+the installed operator to the second and then the first variable.
+`Client.native` identifies the exported function. `Client.targets`
+identifies its saved body in both induced models of **that same link**.
+`agree_iff` proves the two results equal exactly when the count is zero
+or the high bit of the operand is clear.
+The underlying `Shift.right_eq_iff` holds at every width and natural count.
+
+Lean checks this proof for arbitrary inputs to the verifier. Its success
+type includes the source parse, preparation, link and both named
+equations. The 30-file acceptance check is an execution. No closed
+kernel reduction of that batch, evaluation of the supplied mathematical
+operations, or native prover execution is claimed.
+
 ### Whole example checkpoint
 
 [The checkpoint](../../../tests/lem/checkpoint.py) can check just the

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Inactive.Check
+public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 import Silmaril.Proofs.Logic.Lem.Directives.Inactive
 
 /-! # Meaning of a privately checked candidate at one use -/
@@ -27,6 +28,20 @@ theorem Candidate.eval_closed {T : TypeModel} (M : Model (a.view k fuel).frag)
     Curried.uncurry δ _ _ (c.closed.value M δ) ds =
       c.term.eval M δ (Indreln.Binders.extend (fun i => i.elim0) ds) :=
   Classes.eval_abstractArgs M δ c.term _ ds
+
+/-- Align the ordered instances available at this occurrence, even
+when the final development installs additional factories. -/
+theorem Candidate.factories (c : Candidate a k req rhs fuel) {v} {d' : Spine v ss}
+    {a' : Site d' path l} {k' req' rhs' fuel'}
+    (c' : Candidate a' k' req' rhs' fuel') (eq : a.info.context.factories = a'.info.context.factories) :
+    Nonempty (Factories.Table a.world a'.world a.info.context.factories) := by
+  obtain ⟨xs, hx⟩ := c.installed
+  obtain ⟨ys, hy⟩ := c'.installed
+  exact Factories.aligned (xs := xs) (ys := ys) hx (by rw [eq]; exact hy)
+
+theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} {ts b} (p : Pair h i path l ts b) :
+    Nonempty (Factories.Table p.val.1.site.world p.val.2.site.world p.val.1.site.info.context.factories) :=
+  p.val.1.body.factories p.val.2.body p.property.2.2.2
 
 end Inactive
 

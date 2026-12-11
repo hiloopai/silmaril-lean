@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Inactive.Check
+public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Check
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
 
@@ -52,7 +52,7 @@ variable (h : Spine .hol ss) (i : Spine .isabelle ss)
 theorem inputs_eq : h.source.inputs = i.source.inputs :=
   Except.ok.inj (h.source.parsed.symm.trans i.source.parsed)
 
-/-- Different reasons that account for an ordinary or inline body. No inactive
+/-- Coverage of ordinary definitions, inlines and replacement terms. No inactive
 recursive group is discharged by checking its members independently. -/
 def Accounted : Key × Surface.Decl → Prop
   | (k, ⟨l, .value (.plain ts b)⟩) =>
@@ -63,6 +63,7 @@ def Accounted : Key × Surface.Decl → Prop
   | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
   | (k, ⟨l, .value (.inline ts b)⟩) =>
     selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.Pair h i k l ts b)
+  | (k, ⟨l, .directive j⟩) => Directives.Inactive.Replacement.Joint h i k l j
   | _ => True
 
 def onlyOCaml : (ts : Surface.Targets) → Option (PLift (ts = .only [.ocaml]))
@@ -96,8 +97,8 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
   | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
   | (_, ⟨_, .spec ..⟩) | (_, ⟨_, .types ..⟩) | (_, ⟨_, .moduleDef ..⟩) | (_, ⟨_, .moduleAlias ..⟩)
   | (_, ⟨_, .modules ..⟩) | (_, ⟨_, .backendModules ..⟩) | (_, ⟨_, .relations ..⟩)
-  | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩)
-  | (_, ⟨_, .directive ..⟩) => .ok ⟨trivial⟩
+  | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩) => .ok ⟨trivial⟩
+  | (k, ⟨l, .directive j⟩) => Directives.Inactive.Replacement.checkJoint h i k l j
 
 /-- Strict joint checking under independently chosen policies. Final
 instance replay remains a separate, per-definition check. -/
@@ -137,6 +138,20 @@ theorem Strict.excludedInline {h : Spine .hol ss} {i : Spine .isabelle ss} {manu
     (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
     Nonempty (Directives.Inactive.Pair h i k l ts b) := by
   simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
+
+open Directives.Inactive in
+/-- Every replacement skipped by both selections is an explicit
+foreign site or has two checked candidates for the same scheme. -/
+theorem Strict.excludedReplacement {h : Spine .hol ss} {i : Spine .isabelle ss}
+    {manual k l dst kind id xs rhs} (ok : Strict h i manual)
+    (src : (k, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈ declarations h.source.inputs)
+    (off : [Surface.Target.hol, .isabelle].contains dst = false) :
+    (k, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈
+        Replacement.outstanding h.source.inputs [.hol, .isabelle] ∨
+      Nonempty (Replacement.Pair h i k l dst kind id xs rhs) := by
+  have c := ok.coverage _ src
+  simp only [Accounted, Replacement.Joint, Replacement.input?, Replacement.Coverage, off, Bool.false_eq_true, false_or] at c
+  exact c.imp_left fun q => Replacement.outstanding_iff.mpr ⟨src, off, q⟩
 
 end Spine
 end Silmaril.Logic.Lem.CrossTarget
