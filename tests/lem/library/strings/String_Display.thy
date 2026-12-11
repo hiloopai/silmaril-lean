@@ -30,6 +30,11 @@ lemma byte_offset:
   "Lem_string_extra.nth (a @ c # b) (length a) = c"
   by (simp add: Lem_string_extra.nth_def)
 
+lemma replicated_byte:
+  "length (List.replicate n (c :: char)) = n"
+  "i < n \<Longrightarrow> Lem_string_extra.nth (List.replicate n c) i = c"
+  by (simp_all add: Lem_string_extra.nth_def)
+
 lemma comparisons:
   "compare_method instance_Basic_classes_Ord_string_dict x y = EQ"
   "\<not> stringLess x y" "stringLessEq x y"
@@ -156,7 +161,7 @@ lemma migration_list:
   by (simp_all add: legacy_both_def legacy_first_def legacy_rest_def legacy_folded_def)
 
 ML \<open>
-  val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset comparisons decimal_helpers decimal_dictionaries
+  val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
     quote_bytes display_list display_set display_relation migration_option migration_list}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
