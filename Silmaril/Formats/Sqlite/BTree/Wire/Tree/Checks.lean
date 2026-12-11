@@ -127,4 +127,32 @@ def strictSortedInt : List Int → Bool
 #guard overflowClaimCount? withoutRowidOverflowFile 2 == some 36
 #guard overflowPageCount? withoutRowidOverflowFile 2 == some 77
 
+/-! ## Limits apply to overflow pages as well as b-tree pages -/
+
+private def failure? (bytes : Bytes) (limits : Limits) : Option Error :=
+  match assembleBytes bytes 3 limits with
+  | .ok _ => none
+  | .error why => some why
+
+#guard failure? spilledIndexFile { maxPages := 67, maxOverflowPages := 60 } == none
+#guard failure? spilledIndexFile { maxPages := 66 } == some (.limit .pageLimit)
+#guard failure? spilledIndexFile { maxDepth := 0 } == some (.limit (.depth 3))
+
+-- Clear the first overflow link of an interior cell. A depleted budget
+-- must stop the reader before it tries to follow the invalid link.
+private def brokenLink? : Option Bytes := do
+  let page ← readDatabasePage? spilledIndexFile 3
+  let cell ← page.cells.head?
+  let payload ← cell.payload?
+  let link ← payload.overflowPointerSpan?
+  let mut bytes := spilledIndexFile.data
+  for i in [:4] do
+    bytes := bytes.set! (2 * 512 + link.start + i) 0
+  return ⟨bytes⟩
+
+#guard brokenLink?.bind (failure? · {}) == some (.structural (.overflowChain 3))
+#guard brokenLink?.bind (failure? · { maxOverflowPages := 0 }) ==
+  some (.limit (.overflowPages 3))
+#guard brokenLink?.bind (failure? · { maxPages := 1 }) == some (.limit .pageLimit)
+
 end Silmaril.Formats.Sqlite.BTree.Wire.Tree.Checks

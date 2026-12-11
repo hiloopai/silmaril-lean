@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Sqlite.BTree.Wire.Thms
+public import Silmaril.Formats.Sqlite.BTree.Wire.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Ownership.Defs
 
 /-!
@@ -28,7 +28,8 @@ namespace Silmaril.Formats.Sqlite.BTree.Wire.Tree
 
 open Silmaril.Formats Silmaril.Formats.Sqlite
 
-/-- Resource limits for one tree assembly.  Depth counts the root page. -/
+/-- Resource limits for one tree assembly.  Depth counts the root page.
+The page budget includes overflow pages. The byte budget applies per payload. -/
 structure Limits where
   maxPages : Nat := 1048576
   maxDepth : Nat := 20
@@ -151,13 +152,9 @@ def treeClaim (tree : PhysicalTree) : Integrity.Ownership.TreeClaim :=
 claim shape. -/
 theorem treeClaim_pages (tree : PhysicalTree) :
     tree.treeClaim.root :: tree.treeClaim.pages = tree.pages := by
-  cases tree with
-  | leaf page => simp [treeClaim, number, nonRootPages, pages, pagesEvidence]
-  | node page children =>
-      simp [treeClaim, number, nonRootPages, pages, pagesEvidence]
-      induction children with
-      | nil => simp
-      | cons child rest ih => simp [pages, ih]
+  cases tree <;> simp [treeClaim, number, nonRootPages, pages, pagesEvidence, List.map_flatten,
+    Function.comp_def]
+  rfl
 
 end PhysicalTree
 
@@ -220,7 +217,7 @@ structure Assembly where
 
 namespace Assembly
 
-/-- All ownership claims produced by this one tree, with an empty freelist for
+/-- All ownership claims produced by this one tree, with a supplied freelist for
 callers that want to compose several trees plus freelist evidence themselves. -/
 def claimsWithFreelist (assembly : Assembly) (freelist : Integrity.Ownership.FreelistClaim) :
     Integrity.Ownership.Claims :=
@@ -273,6 +270,11 @@ def readPayloadEvidence (image : File.Image) (limits : Limits) (pageNumber : Nat
     (page : File.View) (payload : PayloadView) (state : State) : Except Error (PayloadEvidence × State) := do
   if payload.length > limits.maxPayloadBytes then throwLimit (.payloadBytes pageNumber payload.length)
   let g := overflowGeometry image
+  -- Check both remaining budgets before following links or allocating the spilled bytes.
+  let needed := Integrity.Overflow.overflowPages g.usable payload.length payload.localLength
+  if state.overflowPages + needed > limits.maxOverflowPages then
+    throwLimit (.overflowPages pageNumber)
+  if needed > 0 && state.pages.length + needed > limits.maxPages then throwLimit .pageLimit
   let full ← match payload.readOverflow? (File.View.ofBytes image.source) g page with
     | some full => pure full
     | none => throwStructural (.overflowChain pageNumber)
@@ -360,6 +362,8 @@ end
 image.  The root page's wire kind selects the table/index family. -/
 def assembleImage (image : File.Image) (root : Nat) (limits : Limits := {}) : Except Error Assembly := do
   requireClaimable image root
+  if limits.maxDepth == 0 then throwLimit (.depth root)
+  if limits.maxPages == 0 then throwLimit .pageLimit
   let rootPage ← match readImagePage? image root with
     | some page => pure page
     | none => throwStructural (.pageLayout root)
