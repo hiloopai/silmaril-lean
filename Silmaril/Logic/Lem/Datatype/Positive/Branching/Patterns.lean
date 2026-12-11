@@ -10,7 +10,7 @@ import Silmaril.Logic.Lem.Datatype.Patterns.Specialization
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Labels.Realizes
 open Core
-variable {H : Header} {G : Group H} {L : Labels G} {D : TypeModel} {h : L.Realizes D}
+variable {H : Header} {G : Group H} {C : Description} {L : Labels G C} [Carriers C] [View C] {D : TypeModel} {h : L.Realizes D}
   {F : Fragment} {M : Model F} (f : Pattern.Includes M h.model)
   {n : Nat} (ν : Sizes H.lengths) (i : H.Index) (c : G.Tag i) (σ : Fin H.params → Ty n)
 

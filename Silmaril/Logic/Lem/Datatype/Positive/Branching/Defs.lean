@@ -26,8 +26,19 @@ def Code.type (ν : Sizes H.lengths) : {s : Field H} → Code s → Ty H.params
   | _, .list x => .list (x.type ν)
   | _, .power d x => .arr (d.val.erase ν) (x.type ν)
 
-structure Labels (G : Group H) where
-  slot (i : H.Index) (c : G.Tag i) (j : G.Slot i c) : Code (G.field i c j)
+/-- A slot keeps the finite inhabitation recipe separate from the
+argument type of the public constructor. -/
+structure Description where
+  code : (H : Header) → Field H → Type
+  ty : {H : Header} → Sizes H.lengths → {s : Field H} → code H s → Ty H.params
+
+abbrev regular : Description := ⟨@Code, @Code.type⟩
+
+structure Labels (G : Group H) (F : Description := regular) where
+  slot (i : H.Index) (c : G.Tag i) (j : G.Slot i c) : F.code H (G.field i c j)
+
+abbrev Labels.args {F} {G : Group H} (L : Labels G F) (ν : Sizes H.lengths) (i : H.Index) (c : G.Tag i) :=
+  fun j => F.ty ν (L.slot i c j)
 
 variable {G : Group H} (L : Labels G) (V : H.Atom → Type)
 
@@ -71,15 +82,21 @@ def meaning (i : H.Index) : (H.head i).Meaning :=
 
 @[instance_reducible] def install : TypeModel := bindHeads I H.head (L.meaning I ok)
 
-def Realizes : Prop :=
-  ∀ ν δ i, @Val _ I δ (H.self ν i) = Tree L (H.values I ν δ) (.member i)
+class Carriers (F : Description) where
+  member : {H : Header} → {G : Group H} → Labels G F → TypeModel → Sizes H.lengths → TyEnv H.params → H.Index → Type
+
+instance : Carriers regular where
+  member L I ν δ i := Tree L (Header.values I ν δ) (.member i)
+
+def Realizes {F} [Carriers F] (L : Labels G F) (I : TypeModel) : Prop :=
+  ∀ ν δ i, @Val _ I δ (H.self ν i) = Carriers.member L I ν δ i
 
 theorem agrees : Agrees H.old (L.install I ok) I :=
   fun c hc => bindHeads_other I H.head (L.meaning I ok) c fun i e => ok.fresh i (e ▸ hc)
 
 theorem realizes : L.Realizes (L.install I ok) := by
   intro ν δ i
-  change ((L.install I ok).interpret (H.head i) ν δ).carrier = _
+  change ((L.install I ok).interpret (H.head i) ν δ).carrier = Tree L (H.values (L.install I ok) ν δ) (.member i)
   rw [Header.values_eq (L.agrees I ok), install, bindHeads_at _ _ _ (fun {_ _} => ok.distinct _ _)]; rfl
 
 /-- Exact at each pointed assignment. The decision visits only the recipe. -/

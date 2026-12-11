@@ -13,7 +13,7 @@ namespace Silmaril.Logic.Lem.Datatype.Positive.Branching
 open Core Elaboration
 variable {H : Header} {G : Group H}
 
-def Schema.layout (s : Schema) : Adapter.Schema := ⟨s.header, s.group⟩
+def Schema.layout {C} (s : Schema C) : Adapter.Schema := ⟨s.header, s.group⟩
 
 /-- The recipe fixes the external templates and all recursive indices.
 One specialization distinguishes each power from a product. -/
@@ -26,7 +26,7 @@ instance : DecidableEq Schema := fun s t =>
     ⟨fun h => Schema.ext h.1 h.2, by rintro rfl; exact ⟨rfl, rfl⟩⟩
 
 namespace Labels
-variable (L : Labels G)
+variable {C : Description} (L : Labels G C)
 
 def ctor (i : H.Index) (c : G.Tag i) : Entry L.fragment := ⟨_, .op Adapter.anchor i c .ctor⟩
 
@@ -43,6 +43,8 @@ theorem names_key (ks : List Key) (k : Key) (z : Entry L.named) (hz : L.names ks
   simp [names] at hz
   obtain ⟨_, _, _, _, rfl⟩ := hz
   rfl
+
+variable [Carriers C] [View C]
 
 def primitives (ks : List Key) (w : World) (fresh : ∀ k ∈ ks, (w.lookup k).isNone)
     (h : L.Realizes w.types) : Primitives w where
@@ -75,29 +77,29 @@ end Labels
 
 /-- Allocation is separate from the rule used to check the actual source.
 Other components may share these carriers. -/
-structure Prepared where
+structure Prepared (C : Description := regular) [Labels.Carriers C] where
   before : Source.Env
-  schema : Schema
+  schema : Schema C
   types : TypeModel
   realizes : schema.labels.Realizes types
 
 def Batch.prepare {path E ds} (b : Batch path E ds) (D : TypeModel) : Prepared :=
   ⟨E, b.schema, b.schema.labels.install D b.checked, b.schema.labels.realizes D b.checked⟩
 
-def Batch.pub {path E ds} (b : Batch path E ds) : Publication :=
+def Batch.pub {C path E ds} (b : Batch path E ds C) : Publication :=
   Adapter.typePublication path b.scope ds (Adapter.constructorNames ds) []
 
 namespace Prepared
-variable (P : Prepared)
+variable {C : Description} [Labels.Carriers C] [Labels.View C] [Reader C] [DecidableEq (Schema C)] (P : Prepared C)
 
 abbrev Allocation (s : Scope) (ds : List Surface.TypeDef) :=
-  {b : Batch s.path (Adapter.environment P.before s.visible ds) ds //
+  {b : Batch s.path (Adapter.environment P.before s.visible ds) ds C //
     b.schema = P.schema ∧ P.schema.header.lengths = 0 ∧ Adapter.availableTypes s ds}
 
 def allocation (s : Scope) (ds : List Surface.TypeDef) : Check (P.Allocation s ds) := do
   let .isTrue avail := (inferInstance : Decidable (Adapter.availableTypes s ds = true))
     | reject default "type already declared"
-  let b ← elaborate s.path (Adapter.environment P.before s.visible ds) ds
+  let b ← elaborateWith C s.path (Adapter.environment P.before s.visible ds) ds
   if h : b.schema = P.schema ∧ P.schema.header.lengths = 0 then return ⟨b, h.1, h.2, avail⟩
   else reject default "expected the supplied unsized branching schema"
 

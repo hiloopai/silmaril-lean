@@ -6,7 +6,7 @@ public import Silmaril.Logic.Lem.Elaboration.Thms
 public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Proofs
 open Core Elaboration
-variable {P : Prepared} {t : Surface.Target} {s : Scope} {d : Surface.Decl} {p : Publication}
+variable {C : Description} [Labels.Carriers C] [Labels.View C] {P : Prepared C} {t : Surface.Target} {s : Scope} {d : Surface.Decl} {p : Publication}
 
 private theorem through {w v u : Frame} (hd : u.types = v.types)
     (f : @Pattern.Includes v.types _ _ (u.runtimeAt hd) v.runtime)

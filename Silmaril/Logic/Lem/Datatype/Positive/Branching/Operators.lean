@@ -8,7 +8,7 @@ public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Defs
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Labels
 open Core
-variable {H : Header} {G : Group H} (L : Labels G)
+variable {H : Header} {G : Group H} {C : Description} (L : Labels G C)
 
 abbrev Op (ν : Sizes H.lengths) (i : H.Index) (c : G.Tag i) :=
   Method (H.self ν i) (L.args ν i c)
@@ -32,7 +32,7 @@ instance {s} : DecidableEq (L.Sym s) := fun x y =>
   decidable_of_iff (x.code = y.code) ⟨fun h => eq_of_heq (x.code_inj y rfl h), congrArg Sym.code⟩
 
 namespace Realizes
-variable {D : TypeModel} (h : L.Realizes D)
+variable [Carriers C] [View C] {D : TypeModel} (h : L.Realizes D)
 
 def model : Model L.fragment
   | _, .op ν i c m, δ => m.eval δ (h.make ν δ i c) (h.test ν δ i c) (h.select ν δ i c)
