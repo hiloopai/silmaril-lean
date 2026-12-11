@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Unfold.Written.Policy
+public import Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Defs
 import Silmaril.Proofs.Logic.Lem.Recursion.Unfold.Written.Read
 
 /-! # Use both recursive contracts under the existing library supplements -/
@@ -16,10 +16,16 @@ theorem ordered (p : Lem.Standard.Prepared .hol) (arb : Library.Collections.Orde
     ∀ ts bs, Source.Governed (Library.Collections.Ordered.policy p arb) (.value (.recursive ts bs)) :=
   Proofs.ordered p arb
 
-theorem job (e : Extension w v) (hr : w.rules = some r) (only : Governed r)
+theorem Local.job (e : Extension w v) (hr : w.rules = some r)
+    (only : Local.Owns r w.frame s (decl span ts [b]) pub v.frame)
     (ok : Source.Written.Curried.readable w.frame v.frame s b) (auth : Authorized w v s (decl span ts [b]) pub) :
     ∃ x : Whole.Installation (contract r.target) e s (decl span ts [b]) pub, law r.target x :=
   Proofs.job e hr only ok auth
+
+theorem job (e : Extension w v) (hr : w.rules = some r) (only : Governed r)
+    (ok : Source.Written.Curried.readable w.frame v.frame s b) (auth : Authorized w v s (decl span ts [b]) pub) :
+    ∃ x : Whole.Installation (contract r.target) e s (decl span ts [b]) pub, law r.target x :=
+  Local.job e hr (.global only) ok auth
 
 theorem multiple (only : Governed r) (a b : Source.Binding) (bs : List Source.Binding) :
     Source.Governed r (.value (.recursive ts (a :: b :: bs))) :=

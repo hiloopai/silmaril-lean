@@ -31,13 +31,19 @@ open Elaboration Development Library.Lists
 open Reconstruction.Whole (InstallReader)
 open Lem.Standard.Denotation.Whole (inputLaw)
 
+/-- Check the history of this job against the same trees supplied by
+a local or a file-wide reader. -/
+def justify? {t w s d p} (i : CheckedInstallation w s d p)
+    (trees : ∃ x : Reconstruction.Whole.Installation (contract t) i.extension s d p, law t x) :
+    Option (PLift (∃ x : Reconstruction.Whole.Installation (contract t) i.extension s d p,
+      inputLaw pinned (meaning t) x)) := do
+  let ⟨std⟩ ← Source.Written.Inputs.check? i.extension s d
+  if ok : Unfoldr.selected s d.val → (i.world.bodyAt Unfoldr.key).isNone then
+    return ⟨trees.elim fun x h => ⟨x, lift x h std (fun k => Option.isNone_iff_eq_none.mp (ok k))⟩⟩
+  else none
+
 def reader {t r} (R : InstallReader (law t) r) : InstallReader (inputLaw pinned (meaning t)) r :=
-  fun {_ s d _} hr i => do
-    let ⟨trees⟩ ← R hr i
-    let ⟨std⟩ ← Source.Written.Inputs.check? i.extension s d
-    if ok : Unfoldr.selected s d.val → (i.world.bodyAt Unfoldr.key).isNone then
-      return ⟨trees.elim fun x h => ⟨x, lift x h std (fun k => Option.isNone_iff_eq_none.mp (ok k))⟩⟩
-    else none
+  fun hr i => (R hr i).bind fun h => justify? i h.down
 
 def standardReader {t} (p : Lem.Standard.Prepared t) :
     InstallReader (inputLaw pinned (meaning t)) (some ((Unfoldr.rules t).union p.rules rfl)) :=
