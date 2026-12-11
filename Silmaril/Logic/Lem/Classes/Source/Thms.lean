@@ -2,10 +2,27 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Source.Defs
 public import Silmaril.Logic.Lem.Classes.Passing.Thms
+import Silmaril.Proofs.Logic.Lem.Classes.Source.Arguments
 import Silmaril.Proofs.Logic.Lem.Classes.Source.Method
 
 public section
 namespace Silmaril.Logic.Lem.Classes.Source
+
+theorem argumentNames_iff (ns : Elaboration.Namespace) (ps : List Surface.Pattern) (xs : List String) :
+    argumentNames ns ps = some xs ↔ Arguments ns ps xs :=
+  Proofs.argumentNames_iff ns ps xs
+
+theorem validFormals_iff (ns : Elaboration.Namespace) (x : Surface.Name) (ps : List Surface.Pattern) :
+    validFormals ns (.function x ps) = true ↔ ∃ xs, Arguments ns ps xs ∧ xs.Nodup :=
+  Proofs.validFormals_iff ns x ps
+
+/-- Every instance function has distinct variable arguments in its
+original scope, including a method inactive on the selected target. -/
+theorem InstanceUsing.arguments {ns heads lookup flag quant path arg ds a}
+    (h : InstanceUsing ns heads lookup (.instanceDef flag quant path arg ds) a)
+    {x ps ann rhs} (mem : Surface.ValueDef.plain .all ⟨.function x ps, ann, rhs⟩ ∈ ds) :
+    ∃ xs, Arguments ns ps xs ∧ xs.Nodup :=
+  Proofs.instance_arguments h mem
 
 /-- An available primary or ASCII name must select exactly one field. -/
 theorem method?_eq_some_iff {ns : Elaboration.Namespace} {scope : Elaboration.Key} {d : Surface.DeclNode}

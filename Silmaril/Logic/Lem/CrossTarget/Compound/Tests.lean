@@ -188,8 +188,27 @@ private theorem refuted : ¬bad.isa.Holds := fun h => no (bad.aligned.holds_iff.
 
 end Saved
 
+namespace Supplier
+private def equal := lem_files% [
+  "base.lem" => "class (Flag 'a) val flag : 'a -> bool end",
+  "left.lem" => "open import Base instance (Flag bool) let flag x = true end",
+  "client.lem" => "import Left let answer = Base.flag true assert test : answer",
+  "right.lem" => "open import Base instance (Flag bool) let flag x = true end"]
+
+private def audit {t ss} (hr : Standard.Linked t ss) :=
+  ((Spine.standard hr).replay ["Client", "answer"]).toOption.map fun r =>
+    (r.check.isOk, (expandedReplay? r 1).isSome)
+
+private theorem same : audit (lem_standard% equal .hol) = some (false, true) := by lem_rfl
+private theorem differs : audit (lem_standard% Examples.hidden .hol) = some (false, false) := by lem_rfl
+example : audit (lem_standard% equal .isabelle) = some (false, true) := by lem_rfl
+example : audit (lem_standard% Examples.hidden .isabelle) = some (false, false) := by lem_rfl
+
+end Supplier
+
 run_elab do
-  for name in [``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
+  for name in [``expandedReplay?, ``expanded_denotes, ``Supplier.same, ``Supplier.differs,
+      ``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
       ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct,
       ``Named.atSource, ``Named.entails, ``Dictionary.refuted,
       ``move_agrees, ``nominal, ``constructors, ``variants, ``Ordering.both,

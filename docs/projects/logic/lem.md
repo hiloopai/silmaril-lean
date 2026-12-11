@@ -281,7 +281,9 @@ jq -r '.roots[] | select(.hol.supplied) |
    .hol.supplied.phase, .hol.supplied.file, .hol.supplied.line] | @tsv' /tmp/supplied.json
 ```
 
-Add `--libraries` to check just the 30 library roots. On Linux,
+Add `--libraries` to check just the 30 library roots. Add `--tests`
+to include the [16 reference-positive tests](lem-positive-tests.md)
+alongside those libraries. On Linux,
 `--native` asks Lake to compile the Standard checker and its transitive
 imports, then loads them as one temporary shared library. The driver and
 its mathematical supplies still use the interpreter. The ordinary build

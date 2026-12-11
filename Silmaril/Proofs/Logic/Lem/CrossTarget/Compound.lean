@@ -40,6 +40,11 @@ private theorem expand_eq (e : w.types = D) (k : Nat) (keep : List Key) (t : Ter
     rw [expand, ih]
     exact Directives.Inline.eval_rules _ _ _ (savedExcept_agrees keep) _ _
 
+public theorem expand_value {s : Scheme} (b : Body w.frag s) (passes : Nat) (keep : List Key) :
+    letI := w.types
+    (expand w b passes keep).value w.runtime = b.value w.runtime :=
+  funext fun δ => expand_eq rfl passes keep b δ (fun i => i.elim0)
+
 public theorem agree (pairs : List (Pair l r)) (types : l.types = r.types)
     (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat) {keep : List Key}
     (h : (expand l x k keep).map (rename pairs) = (expand r y k keep).map Hom.right) :
