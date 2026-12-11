@@ -325,9 +325,27 @@ these results needs an exhaustiveness hypothesis.
 Coverage uses the datatype adapter's
 [proved tag and payload routes](../../../Silmaril/Logic/Lem/Datatype/Adapter/Coverage/Thms.lean).
 Recursive types need only the observations along the finite pattern
-paths. The [kernel examples](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/NestedTests.lean)
-check acceptance and rejection on a recursive binary tree. They prove
-the value of a nested match on lists of arbitrary length.
+paths. The [binary-tree example](../../../Silmaril/Logic/Lem/Pattern/Linker/Examples/Tree/Defs.lean)
+starts from an unsigned definition of `choose` on `Leaf` and `Node`.
+[`Linker.Examples.Tree.linked_ok` and `tree_eq`](../../../Silmaril/Logic/Lem/Pattern/Linker/Examples/Tree/Thms.lean)
+check the literal source and its inferred `tree bool` argument on the
+standard HOL target. `exhaustive` reduces every input to a constructor.
+Applying it to each child yields these five cases for the actual export.
+
+| Input | `choose` |
+| --- | --- |
+| `Leaf a` | `a` |
+| `Node (Leaf a) (Leaf b)` | `b && a` |
+| `Node (Leaf a) (Node x y)` | `a` |
+| `Node (Node x y) (Leaf b)` | `b` |
+| `Node (Node x y) (Node z w)` | `false` |
+
+The five `choose_*` theorems hold for arbitrary Boolean labels and
+subtrees. The kernel checks the allocated layout and the export's
+conversion to the generated tests and projections. The datatype laws
+then eliminate the fallback on all five forms. The [regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/NestedTests.lean)
+check rejection when the last row is removed and prove the value of
+a nested match on lists of arbitrary length.
 
 The [constructor replay](../../../tests/lem/PatternConstructors.lean)
 uses the original `test_const1`, [`test22`][c3], the completed match

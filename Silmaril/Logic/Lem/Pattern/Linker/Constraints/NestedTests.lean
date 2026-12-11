@@ -8,12 +8,7 @@ meta import Silmaril.Logic.Lem.Standard.Defs
 namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints.NestedTests
 open scoped Shallow
 
--- Check the literal files and the missing family of inputs in the kernel.
-private def fs := lem_files% ["p.lem" => "type tree 'a = Leaf of 'a | Node of tree 'a * tree 'a
-  let choose t = match t with
-    | Leaf x -> x
-    | Node (Leaf x) y -> match y with Leaf y -> if y then x else false | Node _ _ -> x end
-    | Node (Node _ _) (Leaf x) -> x | Node (Node _ _) (Node _ _) -> false end"]
+-- The tree example proves every return case of the completed function.
 private def missing := lem_files% ["p.lem" => "type tree 'a = Leaf of 'a | Node of tree 'a * tree 'a
   let choose t = match t with
     | Leaf x -> x
@@ -24,7 +19,6 @@ private def diagnostic (xs : List Surface.File) : Option String :=
   | .ok _ => none
   | .error e => some e.message
 
-example : diagnostic fs.val = none := by lem_rfl
 example : diagnostic missing.val = some "pattern coverage unproved" := by lem_rfl
 
 -- Check the actual compiled value on lists of arbitrary length.

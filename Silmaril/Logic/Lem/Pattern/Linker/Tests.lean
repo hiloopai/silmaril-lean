@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
+import Silmaril.Logic.Lem.Pattern.Linker.Examples.Tree.Thms
 import Silmaril.Logic.Lem.Pattern.Linker.ImportTests
 import Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
 import Silmaril.Logic.Lem.Pattern.Linker.TupleTests
