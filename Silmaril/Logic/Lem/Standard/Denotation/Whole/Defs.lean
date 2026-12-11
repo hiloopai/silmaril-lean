@@ -71,13 +71,40 @@ def wrapperMeaning : Meaning wrappers :=
     let slot := (N.reduct f.hom).terms _ (b.imports _ (catalogueSlot b.op))
     N.terms _ b.sym = slot ∧ (HEq (N.terms _ b.sym) (b.op.meaning N.types) ↔ HEq slot (b.op.meaning N.types))
 
-open Classes.Reconstruction.Whole in
-open Reconstruction.Expression (Handler) in
-/-- Fix the header, ordered dictionaries and exact written subtree.
-The right sides use the independent grouped and isolated call meanings.
-The equation for the written operand holds in every local environment. -/
-def qualifiedMeaning {t : Surface.Target} {r : Rules} {D : TypeModel}
-    (inc : Component (Classes.Adapter.rules t) r D) : Meaning (contract inc) :=
+section
+open Classes.Reconstruction.Whole
+open Reconstruction.Expression (Handler Realizes)
+variable {t : Surface.Target} {r : Rules} {D : TypeModel}
+    (inc : Component (Classes.Adapter.rules t) r D) (E : Classes.Reconstruction.Whole.Profile r D)
+
+/-- The new symbol at every dictionary argument, and the exact written
+operand at every assignment of its lexical variables. -/
+def qualifiedEquations {w v : World} {f : Extension w v} {s d p}
+    {x : Header inc f s d p} (b : Classes.Reconstruction.Whole.Body E x)
+    (N : Interpretation v.frag) (c : v.frag.Const x.q.lower) (δ : TyEnv x.sig.params.length)
+    (μ : Handler (x.expr E).forms (@Reconstruction.Expression.Site.Value _ N.types δ)) : Prop :=
+  letI := N.types
+  let M := N.terms.reduct f.hom
+  (∀ xs : Env δ (x.q.domains Ty.param), Curried.uncurry δ _ x.sig.result (N.terms _ c δ) xs =
+    b.result.tree.denote M δ μ (Classes.Reconstruction.Linked.namedValues x.q xs)) ∧
+  (b.focus.body.tree.emit (x.expr E).code).eval M δ = b.focus.body.tree.denote M δ μ
+
+/-- With an extended profile the client supplies the source operations
+and their realization at the preceding model. This check only involves
+the lowering of expression forms, never the newly defined symbol. -/
+def qualifiedMeaningWith : Meaning (contractWith inc E) :=
+  fun {w v} {f} {s d p} i N =>
+    letI := N.types
+    let M := N.terms.reduct f.hom
+    lawWith inc E i ∧
+    ∀ (x : Header inc f s d p) (b : Classes.Reconstruction.Whole.Body E x),
+      i = b.installation → ∃ c, v.lookup x.key = some ⟨x.q.lower, c⟩ ∧ (
+        M.reduct w.data = Data.model → M.reduct w.lists = Lists.model →
+        ∀ δ μ, Realizes M δ (x.expr E).code (x.expr E).ready μ → qualifiedEquations inc E b N c δ μ)
+
+/-- For the separate and grouped class rules the independent operation
+meanings need only the preceding data and list laws. -/
+def qualifiedMeaning : Meaning (contract inc) :=
   fun {w v} {f} {s d p} i N =>
     letI := N.types
     let M := N.terms.reduct f.hom
@@ -85,12 +112,9 @@ def qualifiedMeaning {t : Surface.Target} {r : Rules} {D : TypeModel}
     ∀ (x : Header inc f s d p) (b : Classes.Reconstruction.Whole.Body (classes inc) x),
       i = b.installation → ∃ c, v.lookup x.key = some ⟨x.q.lower, c⟩ ∧ (
         M.reduct w.data = Data.model → M.reduct w.lists = Lists.model →
-        ∀ δ : TyEnv x.sig.params.length,
-          let μ : Handler (x.expr (classes inc)).forms (Reconstruction.Expression.Site.Value δ) :=
-            meaning inc x.on x.types s.visible M δ
-          (∀ xs : Env δ (x.q.domains Ty.param), Curried.uncurry δ _ x.sig.result (N.terms _ c δ) xs =
-            b.result.tree.denote M δ μ (Classes.Reconstruction.Linked.namedValues x.q xs)) ∧
-          (b.focus.body.tree.emit (x.expr (classes inc)).code).eval M δ = b.focus.body.tree.denote M δ μ)
+        ∀ δ, qualifiedEquations inc (classes inc) b N c δ (meaning inc x.on x.types s.visible M δ))
+
+end
 
 /-- All contracts that authorize this plan must agree with the same
 model and the same operand trees. At least one applies by construction. -/

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Thms
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Union
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Install
 import Silmaril.Proofs.Logic.Lem.Standard.Declarations
 
 /-! # Source and policy evidence for installed specifications and qualified values -/
@@ -69,9 +69,8 @@ def specificationReader (ref : ReferenceAt P Description.key) (fuel := 512) :
 The successful result identifies the actual addition and the written child. -/
 def qualifiedReader (P : Development.InstallPolicy) (fuel := 256) :
     InstallReaderAt (inputLaw P (qualifiedMeaning a.classes)) (some a.rules) a.types :=
-  fun {_ s d pub} hr hd i =>
-    (Classes.Reconstruction.Whole.read? a.classes i.extension s d pub hr hd fuel).map fun ⟨_, b⟩ =>
-      ⟨b.installation, (qualified_iff P _).mpr b.matches⟩
+  fun hr hd i => (Classes.Reconstruction.Whole.install a.classes fuel hr hd i).map fun ⟨ok⟩ =>
+    ⟨ok.elim fun x h => ⟨x, (qualified_iff P x).mpr h⟩⟩
 
 /-- The two specification contracts and qualified values for one
 prepared link. Pass this callback to a Whole expression reader. -/

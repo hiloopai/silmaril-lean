@@ -156,6 +156,14 @@ theorem wrapper_covered {ss k} {d : CrossTarget.Spine t ss} (b : Catalogue d k)
 
 theorem wrapper_valid (P : InstallPolicy) : wrapperMeaning.Valid P := fun x => Proofs.wrapper_law x
 
+/-- Lift the class alignment for any fixed expression profile. Its
+operand equations require realization of the profile in the lexical model. -/
+theorem qualifiedWith_iff {target : Surface.Target} {r : Rules} {D : TypeModel}
+    {inc : Component (Classes.Adapter.rules target) r D} {L : Classes.Reconstruction.Whole.Profile r D}
+    (P : InstallPolicy) (i : Reconstruction.Whole.Installation (Classes.Reconstruction.Whole.contractWith inc L) f s d p) :
+    inputLaw P (qualifiedMeaningWith inc L) i ↔ Classes.Reconstruction.Whole.lawWith inc L i :=
+  Proofs.qualifiedWith_iff P i
+
 /-- This qualified job adds a definition and notes. It has an expansion
 under any primitive policy. Exact source matching suffices for every
 type and dictionary assignment in every model realizing data and lists. -/

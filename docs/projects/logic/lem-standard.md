@@ -979,9 +979,8 @@ For a Standard plan `p`, pass the [value callback][whole-read] to
 the [prepared expression reader](lem-expression-reader.md#whole-developments).
 
 ```lean
-let values := Standard.Denotation.Whole.valueReader p
-  (Standard.Denotation.Whole.fresh_at _)
-let reader := Reconstruction.Expression.Read.Combined.Guarded.reader p values
+let reader := Reconstruction.Expression.Read.Combined.Guarded.reader p
+  (Standard.Denotation.Whole.valueReader p (Standard.Denotation.Whole.fresh_at _))
 ```
 
 On success, `reader.covers` gives a batch matching the input law.
@@ -1024,10 +1023,15 @@ These callbacks leave other supply laws to their subject contracts.
   and [inductive relations](lem-indreln.md#whole-declaration-coverage)
   have their own assignment theorems.
 - The qualified callback supports ordinary terms and the separate and
-  grouped class rules. Structured formals and inline expansions need
-  the class lexical profile and its additional realization laws.
-  Instance bodies need a separate certificate.
+  grouped class rules. Use `Classes.Reconstruction.Whole.Lexical.install`
+  for structured formals and inline expansions. Apply `qualifiedWith_iff`
+  to its matching law. The client supplies independent meanings for the
+  added forms and proves `Realizes` on the preceding globals. This
+  obligation excludes the new symbol. `Lexical.realizes` discharges it
+  at the designated runtime. [Instance methods][class-declarations]
+  have a separate certificate.
 
+[class-declarations]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Thms.lean
 [whole-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
 [whole-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean
 [whole-defs]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Defs.lean

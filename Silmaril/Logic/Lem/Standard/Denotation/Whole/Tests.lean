@@ -36,8 +36,8 @@ private def readArithmetic (isa : Bool) : Bool :=
   let link := arith.standard (target isa) (by cases isa <;> decide +kernel)
   let p := link.prepared
   let r := (Reconstruction.Whole.Datatypes.reader p).atTypes p.types
-  let expr := Reconstruction.Expression.Read.Combined.Guarded.reader p r.install 32
-  let full := expr.union (valueReader p (fresh_at _))
+  let reader := Reconstruction.Expression.Read.Combined.Guarded.reader p (valueReader p (fresh_at _)) 32
+  let full := reader.union r.install
   (r.files? link.development.files rfl rfl).isNone && (full.files? link.development.files rfl rfl).isSome
 
 #guard readArithmetic true && readArithmetic false
@@ -56,6 +56,14 @@ private theorem qualifiedProbe (isa : Bool) (policy : Development.InstallPolicy)
     (N : (Development.linked (link isa).development policy C).Model) :
     qualifiedMeaning (link isa).classes (checked isa).2.installation (N.val.reduct (probe isa).val.suffix.hom) :=
   site_admitted _ (probe isa).property _ ((qualified_iff policy _).mpr (Classes.Reconstruction.Whole.Examples.exact isa)) C N
+
+-- A structured formal requires the shared lexical reader. Keep the
+-- profile's realization obligations explicit when the model varies.
+private theorem pairedProbe (isa : Bool) (policy : Development.InstallPolicy) C
+    (N : (Development.linked (link isa).development policy C).Model) :
+    qualifiedMeaningWith (link isa).classes (Classes.Reconstruction.Whole.Lexical.profile (project isa).prepared)
+      (structured isa).2.installation (N.val.reduct (paired isa).val.suffix.hom) :=
+  site_admitted _ (paired isa).property _ ((qualifiedWith_iff policy _).mpr (structured isa).2.matches) C N
 
 end
 
@@ -364,7 +372,7 @@ run_elab do
       ``fresh_at, ``pinned_at, ``opaque_value, ``named_datatype, ``pinned_datatype,
       ``description_covered, ``description_valid, ``description_at, ``wrapper_covered, ``wrapper_valid,
       ``unionReader, ``specificationReader, ``readsTHE, ``qualified_iff, ``qualifiedReader,
-      ``specifications_not_qualified, ``valueReader, ``readsProbe, ``qualifiedProbe,
+      ``specifications_not_qualified, ``valueReader, ``readsProbe, ``qualifiedProbe, ``qualifiedWith_iff, ``pairedProbe,
       ``assignment, ``fresh_assignment, ``Justified.joint, ``Justified.target, ``started, ``resumed,
       ``exactSource, ``justified, ``pinFails, ``hol4Case, ``isabelleCase] do
     for ax in ← Lean.collectAxioms name do
