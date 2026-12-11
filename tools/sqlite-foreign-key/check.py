@@ -293,6 +293,42 @@ def boundaries(default):
         assert value(db, "SELECT count(*) FROM t") == 0
 
 
+def bound_writes(default, expected):
+    """Vary one policy field without changing table names or paired columns."""
+    actions = ["NO ACTION", "CASCADE"]
+    statements = ["INSERT INTO c VALUES(7)", "DELETE FROM p WHERE id=7", "UPDATE p SET id=8 WHERE id=7"]
+    predictions = {}
+    for flags, probes in zip(product(range(2), repeat=3), expected, strict=True):
+        deferred, delete, update = flags
+        timing = "DEFERRABLE INITIALLY DEFERRED" if deferred else ""
+        predictions[flags] = probes
+        for i, (sql, lean) in enumerate(zip(statements, probes, strict=True)):
+            with database(default) as db:
+                db.execute("CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT")
+                db.execute(f"CREATE TABLE c(k INTEGER REFERENCES p(id) ON DELETE {actions[delete]} "
+                           f"ON UPDATE {actions[update]} {timing}) STRICT")
+                # Same metadata for both timings. This PRAGMA supplies actions only.
+                assert db.execute("PRAGMA foreign_key_list(c)").fetchall() == [
+                    (0, 0, "p", "k", "id", actions[update], actions[delete], "NONE")]
+                assert value(db, "PRAGMA defer_foreign_keys") == 0
+                if i != 0:
+                    db.execute("INSERT INTO p VALUES(7)")
+                    db.execute("INSERT INTO c VALUES(7)")
+                db.execute("BEGIN")
+                sqlite = {
+                    "status": "ok" if accepted(db, sql) else "fk",
+                    "p": [key for key, in db.execute("SELECT id FROM p")],
+                    "c": [key for key, in db.execute("SELECT k FROM c")],
+                    "holds": not db.execute("PRAGMA foreign_key_check").fetchall(),
+                    "commit": accepted(db, "COMMIT"),
+                }
+                assert lean == sqlite, (flags, sql, lean, sqlite)
+    # Each rejected cache would predict a different result on its witness.
+    for (t, d, u), probes in predictions.items():
+        for i, wrong in enumerate([(1 - t, d, u), (t, 1 - d, u), (t, d, 1 - u)]):
+            assert probes[i] != predictions[wrong][i], (t, d, u, wrong)
+
+
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
@@ -303,6 +339,8 @@ def main():
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
             assert lean == sqlite, (key, i, lean, sqlite)
         print(f"default={default}: {len(expected)} {key} agree")
+    bound_writes(default, json.loads(Path(sys.argv[4]).read_text()))
+    print(f"default={default}: 24 bound writes agree, 24 policy mismatches distinguished")
     boundaries(default)
     print(f"default={default}: SQLite boundary controls passed")
 

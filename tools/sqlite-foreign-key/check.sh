@@ -11,9 +11,11 @@ lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/Vectors.lean > "$tmp/vectors.json"
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/WriteVectors.lean > "$tmp/writes.json"
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.BoundWrites.Thms
+lake env lean -DwarningAsError=true tools/sqlite-foreign-key/BoundVectors.lean > "$tmp/bound.json"
 for default in 0 1; do
   "${CC:-cc}" -O0 -shared -fPIC -DSQLITE_DEFAULT_FOREIGN_KEYS="$default" \
     "$src" -ldl -lpthread -lm -o "$tmp/libsqlite3.so.0"
   LD_LIBRARY_PATH="$tmp${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-    python3 -I tools/sqlite-foreign-key/check.py "$tmp/vectors.json" "$default" "$tmp/writes.json"
+    python3 -I tools/sqlite-foreign-key/check.py "$tmp/vectors.json" "$default" "$tmp/writes.json" "$tmp/bound.json"
 done
