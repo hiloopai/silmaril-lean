@@ -140,6 +140,12 @@ def classify(row, target):
     return "scope-only" if len(active) == participation["moduleActions"] else "active"
 
 
+def eq_binder(index, param):
+    """The two comparisons and Boolean tail of Basic_classes.Eq."""
+    cmp = f"('{param} -> '{param} -> bool)"
+    return [f"#dictionary:13:Basic_classes2:Eq:{index}", f"({cmp} * ({cmp} * bool))"]
+
+
 def check_displays(row, target):
     """Keep root participation, reference typechecking and target jobs distinct."""
     if row["group"] not in ("manual", "context"):
@@ -168,11 +174,14 @@ def check_displays(row, target):
             if r.get("phase") == "ok" and (r["rootJobs"] or data["selection"] == "active"):
                 raise SystemExit(f"active link of reference-rejected display {label} with {mode}")
         return
-    if blocks == (43,) and data["mathematical"]["phase"] != "ok":
-        return  # The opaque map family needs an explicit interpretation.
-    if blocks == (12,) and "supplied" not in data:
-        return  # Pervasives_extra needs the extra library interpretations.
     r = data.get("supplied", data["mathematical"])
+    if blocks == (43,) and r["phase"] != "ok":
+        if ((r["phase"], r.get("file"), r.get("line"), r.get("column")) != ("link", path, 1, 6)
+                or "opaque" not in r.get("message", "")):
+            raise SystemExit(f"expected an unsupplied opaque map family in {label}: {status(r)}")
+        return
+    if blocks == (12,) and "supplied" not in data and r["phase"] != "ok":
+        return  # Pervasives_extra needs the extra library interpretations.
     if r["phase"] != "ok" or (r["rootJobs"] > 0) != (data["selection"] == "active"):
         raise SystemExit(f"incomplete manual link in {label}: {status(r)}")
     if blocks == (11, 20, 21):
@@ -182,10 +191,12 @@ def check_displays(row, target):
     if blocks == (11, 8):
         claims = [c for c in r["openClaims"] if c["file"] == path]
         if (r["rootJobs"] != 1 or len(claims) != 1 or claims[0]["key"] != ["Display11_8", "unzip_zip"]
-                or len(claims[0]["params"]) != 2
-                or [name for name, _ in claims[0]["binders"]][2:] != ["l1", "l2"]
-                or any(not name.startswith("#dictionary:") for name, _ in claims[0]["binders"][:2])):
-            raise SystemExit(f"expected the open two-dictionary unzip_zip obligation in {label}")
+                or claims[0]["kind"] != "lemma" or claims[0]["line"] != 3
+                or len(claims[0]["params"]) != 2 or len(set(claims[0]["params"])) != 2):
+            raise SystemExit(f"expected the open two-parameter unzip_zip lemma in {label}")
+        a, b = claims[0]["params"]
+        if claims[0]["binders"] != [eq_binder(0, a), eq_binder(1, b), ["l1", "list '" + a], ["l2", "list '" + b]]:
+            raise SystemExit(f"incorrect dictionary or list inputs for unzip_zip in {label}")
 
 
 def check_manual_import(row, target):
@@ -248,9 +259,7 @@ def check_library(row, target):
         if (lemma["key"] != ["Function_extra", "THE_spec"] or lemma["kind"] != "lemma"
                 or len(lemma["params"]) != 1 or lemma["line"] != 41):
             raise SystemExit(f"missing polymorphic THE_spec on {target}")
-        a = "'" + lemma["params"][0]
-        comparator = f"({a} -> {a} -> bool)"
-        if lemma["binders"] != [["#dictionary:13:Basic_classes2:Eq:0", f"({comparator} * ({comparator} * bool))"]]:
+        if lemma["binders"] != [eq_binder(0, lemma["params"][0])]:
             raise SystemExit(f"incorrect Eq input for THE_spec on {target}")
         if result.get("theSpecValidated") is not True:
             raise SystemExit(f"no certificate for the original THE_spec on {target}")
