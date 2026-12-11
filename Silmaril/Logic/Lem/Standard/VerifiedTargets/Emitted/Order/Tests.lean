@@ -11,6 +11,10 @@ namespace Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order
 open scoped Shallow
 
 private def files := lem_files% ["basic_classes.lem" => "type ordering = LT | EQ | GT
+declare hol target_rep type ordering = `ordering`
+declare hol target_rep function LT = `LESS`
+declare hol target_rep function EQ = `EQUAL`
+declare hol target_rep function GT = `GREATER`
 assert branch : ((fun r -> (match r with GT -> false | _ -> true end)) EQ)"]
 
 private def d := files.standard .hol (by lem_rfl)
