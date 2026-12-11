@@ -43,11 +43,9 @@ abbrev optionType (a : Ty 0) : Ty 0 :=
 
 theorem orderingType_eq : orderingType = Library.Collections.ordering := by
   unfold orderingType Library.Collections.ordering
-  congr 1 <;> exact Subsingleton.elim _ _
+  congr 1; exact Subsingleton.elim _ _
 
-theorem optionType_eq (a : Ty 0) : optionType a = Library.Structural.Maybe.ty a := by
-  erw [optionType, show (Datatype.Adapter.anchor : Fin 0 → Nat) = Fin.elim0 from Subsingleton.elim _ _]
-  rfl
+theorem optionType_eq (a : Ty 0) : optionType a = Library.Structural.Maybe.ty a := rfl
 
 /-- The native readers match the qualified type operators before exporting
 these tags. Type variables and other operators are outside this profile. -/
