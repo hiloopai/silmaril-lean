@@ -92,6 +92,49 @@ The [alias example](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/L
 uses the [pinned composition operator](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L38-L39)
 from a linked excerpt and recovers its original file through an importing module.
 
+## Patterns and vectors together
+
+Import [`Read.Mixed.Thms`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Mixed/Thms.lean).
+For `d : Standard.Linked target sources` call
+
+```lean
+Read.Mixed.public? (Read.Mixed.standard d) path sig
+```
+
+For another combined policy, supply `Mixed.Inputs` with the linked
+numeric operations, pattern profile, resolver imports, rule inclusion
+and hooks. `proposer` is also usable at open sites or in a larger sum.
+Pattern arms use the full `Hooks.runGroup` chain to suggest terms. Each
+suggestion must reconstruct the exact parent and pass the joint reader
+on all its children. This includes shadowed arms. The two local
+interpretations are transported to the build's carriers by proved type
+model equalities.
+
+For a returned certificate `u`, `Mixed.lowers u` proves lowering at the
+job's namespace. `Mixed.denotes u δ` proves that the public value equals
+`Mixed.denote u δ` at every type assignment. The latter interprets
+pattern bindings by the least matching row and vectors by their direct
+positions. The pattern and vector model laws follow from the installed
+imports. `Mixed.hol4` and `Mixed.isabelle` give the same equality for
+both induced readings of **that build**. These results do not assert
+agreement between independently selected primitive models or external
+printer output.
+
+The [mixed test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Mixed/Tests.lean)
+links two complete files, supplied in reverse dependency order. One uses a
+polymorphic tuple pattern around a vector. The importing file has a match
+inside a vector. Under the two component policies, kernel conversion
+constructs both certificates for both target selections. The producer
+returns the second component for every type, and the client is the
+Boolean identity under both induced target readings. Separate executable
+checks use the full Standard policy and reject either single-profile
+reader and insufficient depth.
+
+The [pattern](lem-patterns.md) and [vector](lem-numeric.md) profiles
+determine the boundary. The reader requires a covered pattern matrix
+and closed vector positions. A linked rewrite, an unsupported symbol
+comparison or an additional form needs its own checked decomposition.
+
 ## Reproduce
 
 ```sh
@@ -99,6 +142,8 @@ lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Tests
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Tests
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.LinkedTests
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.LinkedTests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
+lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
 ```
 
 See the [kernel examples](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Tests.lean)
