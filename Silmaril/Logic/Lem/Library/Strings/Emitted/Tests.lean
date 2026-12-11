@@ -26,7 +26,20 @@ declare isabelle target_rep function (&&) = infix `\\<and>`"
 #guard [Surface.Target.hol,.isabelle].all fun t =>
   (retained t false).toOption == some true && (retained t true).toOption == some false
 
-open Standard.VerifiedTargets.Emitted (bodyFields)
+open Standard.VerifiedTargets.Emitted (bodyFields read)
+
+/-- The repeat count in Isabelle's `makeString_1`. The shared positive
+numeral carrier stores the predecessor. Both binary constructors occur. -/
+private def repeatCount : Option Nat :=
+  let header := ["isabelle", "rhs", "List", "count"]
+  let row := header ++ ["nat", "app", "const", "Num", "numeral_class.numeral", "arr", "num", "nat",
+    "app", "const", "Num", "num.Bit1", "arr", "num", "num",
+    "app", "const", "Num", "num.Bit0", "arr", "num", "num",
+    "const", "Num", "num.One", "num"]
+  (read (table true) header .nat row).map (eval (a := .nat))
+
+#guard repeatCount == some 5
+
 #guard [false,true].all fun isa =>
   let i := table isa
   let row := ["","","","","bool"] ++ bodyFields i (emptyCase isa).erase

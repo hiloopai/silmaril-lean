@@ -95,7 +95,7 @@ def operations (isa : Bool) : List Entry :=
   if isa then
     [⟨"Groups","zero_class.zero",.nat,(0 : Nat)⟩, ⟨"Groups","one_class.one",.nat,(1 : Nat)⟩,
      ⟨"Groups","zero_class.zero",Scalar.integer,(0 : Int)⟩,
-     ⟨"Num","numeral_class.numeral",Scalar.numeral.arr .nat,id⟩,
+     ⟨"Num","numeral_class.numeral",Scalar.numeral.arr .nat,Numbers.Emitted.Arithmetic.fromDigit⟩,
      ⟨"List","replicate",.arr .nat (Scalar.char.arr bytes),List.replicate⟩,
      ⟨"List","append",bytes.arr (bytes.arr bytes),List.append⟩,
      ⟨"Nat","size_class.size",bytes.arr .nat,List.length⟩,

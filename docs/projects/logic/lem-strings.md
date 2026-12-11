@@ -605,6 +605,9 @@ entire term. Three Isabelle lemmas allow an arbitrary list element
 type. The kernel instantiates `stringLength_0`, `empty_string_0`
 and `string_patterns_0` at `char` before export. Isabelle's
 `String.char.Char` receives eight bits, least significant first.
+The shared numerical reader stores a positive Isabelle `num` by its
+predecessor. Its `fromDigit` conversion recovers the natural number
+used for repetition counts, lengths and decimal inputs.
 The HOL4 reader requires every `CHR` to have a closed argument below
 256. The native ground types identify strings with lists of characters.
 The linked source keeps the two operand types distinct.
