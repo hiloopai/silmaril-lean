@@ -25,6 +25,13 @@ structure Reservation (s : Scope) (d : Surface.Decl) (pub : Publication) where
   published : pub = Elaboration.Unavailable.specPub (Symbol.compat32 op).name none sig
   effect : Elaboration.Unavailable.Effect .hol s d.val pub
 
+theorem Reservation.typed (a : Reservation s d pub) {x ty} (written : d.val = .spec x none ty) :
+    SpecifiesIn s.visible ty a.sig := by
+  have h := a.origin; rw [written] at h
+  cases h with | intro _ _ _ name _ _ _ _ =>
+    exact Elaboration.Unavailable.Inactive.Whole.typed (t := .hol) (n := x) (a := none)
+      (by rw [name, ← a.published, ← written]; exact a.effect)
+
 theorem Reservation.noOperands (a : Reservation s d pub) : operands d.val = [] := by
   have h := a.origin
   generalize d.val = node at h ⊢
