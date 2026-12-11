@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Check
+public import Silmaril.Logic.Lem.CrossTarget.Unused.Defs
 public import Silmaril.Logic.Lem.CrossTarget.Grouping
 public import Silmaril.Logic.Lem.CrossTarget.Patterns.Defs
 public import Silmaril.Logic.Lem.CrossTarget.Qualification
@@ -14,10 +14,6 @@ open Elaboration
 variable {ss : Sources} {t : Surface.Target} {manual : Bool}
 
 namespace Spine
-
-abbrev world (d : Spine t ss) := d.development.world
-abbrev exports (d : Spine t ss) := publicNames d.development.exports
-abbrev jobs (d : Spine t ss) := d.development.files.jobs
 
 def aliases (h : Spine .hol ss) (i : Spine .isabelle ss) : Aliases :=
   specAliases h.source.inputs ++ (jobs h ++ jobs i).flatMap jobAliases
@@ -36,6 +32,7 @@ structure SelectionChecks (h : Spine .hol ss) (i : Spine .isabelle ss)
   qualified : QualifiedMatch h i
   typed : ∀ s ∈ rows h i, Typed s (profile (world h) s.key) (profile (world i) s.key)
     (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)
+    (fun _ => (Unused.atRow? h i s).isSome)
   installed : ∀ j ∈ jobs h ++ jobs i, ∀ k ∈ published j,
     Compatible (profile (world h) k) (profile (world i) k)
   publicScope : sameScope (exports h) (exports i)
@@ -58,7 +55,8 @@ def checkSelections {α : Type} (h : Spine .hol ss) (i : Spine .isabelle ss)
   let qualified ← checkQualifications h i sites
   let qs := qualifications h
   let typed ← checkAll (fun s => checkTyped s (profile a s.key) (profile b s.key)
-    ((qs.lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)) sites
+    ((qs.lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)
+    (fun _ => (Unused.atRow? h i s).isSome)) sites
   let hs := jobs h
   let is := jobs i
   let owners ← checkAll (checkOwner as) (hs ++ is)
@@ -86,6 +84,34 @@ abbrev SelectionChecks (h : Standard.Linked .hol ss) (i : Standard.Linked .isabe
 
 abbrev checkSelections {α : Type} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
   Spine.checkSelections (α := α) (Spine.standard h) (Spine.standard i)
+
+def covered (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) : Key × Surface.Decl → Bool
+  | (k, ⟨l, .value (.plain ts b)⟩) =>
+    selected .hol ts || selected .isabelle ts ||
+      ((bindingRhs b).any fun (x, rhs) => (otherPair? h i (k ++ [x.val]) l rhs).isSome) ||
+      (Unused.checkPair (.standard h) (.standard i) k l ts b).isOk
+  | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts || selected .isabelle ts
+  | _ => true
+
+def checkCoverage (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+    (p : Key × Surface.Decl) : Check (PLift (covered h i p)) :=
+  if ok : covered h i p then .ok ⟨ok⟩
+  else
+    let names := (sites p.1 p.2).map Site.key
+    let msg := s!"ordinary body selected by neither HOL4 nor Isabelle/HOL: {repr names}"
+    match p.2.val with
+    | .value (.plain ts b) =>
+      match bindingRhs b with
+      | some (x, rhs) =>
+        let k := p.1 ++ [x.val]
+        let result := if (Spine.onlyOCaml ts).isSome && (world h).vacant k && (world i).vacant k then
+            (Unused.checkPair (.standard h) (.standard i) p.1 p.2.span ts b).map fun _ => ()
+          else (checkOtherPair h i k p.2.span rhs).map fun _ => ()
+        match result with
+        | .error e => .error {e with message := msg ++ ". " ++ e.message}
+        | .ok _ => reject p.2.span msg
+      | none => reject p.2.span msg
+    | _ => reject p.2.span msg
 
 /-- Full joint acceptance also accounts for every excluded ordinary body. -/
 structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
