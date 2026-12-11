@@ -163,6 +163,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let lists := Library.Lists.adapter t p.types r ((Component.left l).trans listPart)
   let allNat := p.predicates?.map fun q => Recursion.Iteration.ForallNat.ofModel q.val q.property
   let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes) allNat
+    (some ⟨_, scalar, p.scalars.eq_types.symm⟩)
   let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
   let views v w hr hd := { p.stringViews scalar v w hr hd with

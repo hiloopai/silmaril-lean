@@ -16,11 +16,11 @@ theorem groupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n
 theorem groupRealized {s t span ts bs p before after}
     (d : GroupDeclares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before) : GroupRealized s bs after := by
-  obtain ⟨w, _, _, h, g, rfl, eq, _, _, _, rows, total, ha⟩ := d
+  obtain ⟨w, _, _, ⟨env, h⟩, g, rfl, eq, _, _, inputs, rows, total, ha⟩ := d
   cases eq
   let _ := w.types
   have v := g.extend_valid w.runtime total
-  exact ⟨w, h, g, std, rows, g.extend w.runtime total, ha, rfl, groupTargets v⟩
+  exact ⟨w, env, h, g, std, inputs, rows, g.extend w.runtime total, ha, rfl, groupTargets v⟩
 
 theorem portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
     (q : Accepted w s bs) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
