@@ -28,12 +28,15 @@ structure Inventory where
 
 def Inventory.add (info : Inventory) : Note → Inventory
   | .cls c is =>
-    let keys := is.map fun i => (methodKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
-    let absent := (List.finRange c.methods.length).filter (!is.contains ·)
-    let hidden := absent.map fun i => (inactiveKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
+    let dst := targetClass c is
+    let keys := (List.finRange dst.methods.length).map fun i =>
+      (methodKey dst i, (⟨dst, i⟩ : Σ d : Class, d.Field))
+    let hidden := (otherFields c is).map fun i => (inactiveKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
     { info with classes := c :: info.classes
                 context.methods := keys ++ info.context.methods
                 context.inactive := hidden ++ info.context.inactive
+                context.selections := if properSelection c is then ⟨c, is⟩ :: info.context.selections
+                  else info.context.selections
                 context.erased := if is.isEmpty then c :: info.context.erased else info.context.erased }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
@@ -143,12 +146,15 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
   | cls (c : Class) {flag x arg ms v}
       {keys : List {slot // MethodKey s.visible arg (activeMethods target ms) slot}} :
       d.val = .classDef flag x arg ms → clearMethods s (activeMethods target ms) →
-      Source.ClassIn s.visible s.path d.val c → Projections c w (activeFields target d.val c) v →
+      Source.ClassIn s.visible s.path d.val c →
+      (let dst := targetClass c (activeFields target d.val c)
+       Projections dst w (List.finRange dst.methods.length) v) →
       Installs target w s d info (classNames s x.val (activeMethods target ms) (keys.map Subtype.val))
         v (.cls c (activeFields target d.val c))
   | instanceDef (a : Source.ParsedInstance) (body : Body w.frag a.profile.builder.lower) {old} :
       info.Instance s.visible d.val a →
-      a.profile.cls ∉ info.context.erased → freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
+      a.profile.cls ∉ info.context.erased → info.context.selection? a.profile.cls = none →
+      freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context a.profile old → Constructs w info.context s.visible a body →
       Installs target w s d info (instanceNames d.span) (w.extend (s.key (factoryName d.span)) _ body)
         (.factory (s.key (factoryName d.span)) a.profile old)
@@ -188,7 +194,8 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
   | .classDef _ _ arg ms =>
     if h : clearMethods s (activeMethods target ms) then
       (Source.readClassIn s.visible fuel s.path d).bind fun ⟨c, hc⟩ => do
-        let ⟨v, f, hf⟩ ← project d.span c w (activeFields target d.val c)
+        let dst := targetClass c (activeFields target d.val c)
+        let ⟨v, f, hf⟩ ← project d.span dst w (List.finRange dst.methods.length)
         let keys := methodKeys s.visible arg (activeMethods target ms) fuel
         return ⟨v, f, _, _, .cls c (keys := keys) hd h hc hf⟩
     else reject d.span "duplicate or invalid method name"
@@ -201,10 +208,12 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         (checkInactive w info.context s.visible s.visible.unavailable v d.span fuel).bind fun ok =>
         (overlap w info.context (emptyProfile v.profile) d.span fuel).bind fun ⟨_, ho⟩ =>
         .ok ⟨_, .add w k _ (emptyBody v.profile) hf, _, _, .inactive v hv ha h.1 hf ho ok.down⟩
-      else
+      else if hs : (info.context.selection? v.profile.cls).isNone then
         (factory w info.context s.visible v d.span fuel).bind fun ⟨t, ht⟩ =>
         (overlap w info.context v.profile d.span fuel).bind fun ⟨_, ho⟩ =>
-        .ok ⟨_, .add w k _ t hf, _, _, .instanceDef v t hv ha h.1 hf ho ht⟩
+        .ok ⟨_, .add w k _ t hf, _, _, .instanceDef v t hv ha
+          (Option.isNone_iff_eq_none.mp hs) h.1 hf ho ht⟩
+      else reject d.span "selected instance needs the composed field checker"
     else reject d.span "duplicate instance identity"
   | .spec x ascii ty =>
     (Source.signatureIn s.visible lookup fuel ty).bind fun a =>

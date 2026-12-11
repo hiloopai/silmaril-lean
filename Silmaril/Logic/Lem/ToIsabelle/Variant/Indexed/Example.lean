@@ -15,52 +15,78 @@ namespace Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
 open Shallow Core Datatype.Indexed
 set_option maxRecDepth 30000
 
-private def z {k : Nat} (e : k = 1) : Fin k := ⟨0, e ▸ Nat.zero_lt_one⟩
+@[expose] public section
 
-private def one {k} (e : k = 1) (a : Fin k → Type) (v : a (z e)) (j : Fin k) : a j := by
+/-! The same client computation applies to indexed and regular allocations. -/
+
+namespace Vine
+
+def z {k : Nat} (e : k = 1) : Fin k := ⟨0, e ▸ Nat.zero_lt_one⟩
+
+def one {k} (e : k = 1) (a : Fin k → Type) (v : a (z e)) (j : Fin k) : a j := by
   subst k; exact consArg v (fun j => j.elim0) j
 
 @[simp] private theorem at_one {k} (e : k = 1) (a : Fin k → Type) (v : a (z e)) :
     one e a v (z e) = v := by subst k; rfl
 
 section
-variable {D : TypeModel} {S : Schema} (h : S.labels.Realizes D)
-  (i j : S.header.Index) (a : S.group.Tag i) (b : S.group.Tag j)
-  (q : Instance (S.heads i)) (r : Instance (S.heads j))
-  (u : (S.group.layout i a).arity = 1) (v : (S.group.layout j b).arity = 1)
-  (e : Val q.2 (S.labels.args i q.1 a (z u)) = (Bool × Carrier D (S.heads j) r))
-  (f : Val r.2 (S.labels.args j r.1 b (z v)) = (Bool × Bool))
+open Datatype.Adapter (Interpretation)
 
-private def readback (y : Carrier D (S.heads i) q) : Bool :=
-  let child := (cast e (h.select i q a y (z u))).2
-  let guard := if h.test i q a y then (if h.test j r b child then true else false) else false
-  if guard then (cast f (h.select j r b child (z v))).2 else false
+@[simp] private theorem test_make {D H} {G : Datatype.Group H} (h : Interpretation G D)
+    (i ns δ c t xs) : h.test i ns δ t (h.make i ns δ c xs) = decide (c = t) := by
+  unfold Interpretation.test
+  rw [of_decide_eq_true ((h.match_iff i ns δ c _ xs).mp rfl).1]
 
-private def build (x : Bool) : Carrier D (S.heads i) q :=
-  let t := h.make j r b (one v _ (cast f.symm (true, x)))
-  h.make i q a (one u _ (cast e.symm (false, t)))
+@[simp] private theorem select_make {D H} {G : Datatype.Group H} (h : Interpretation G D)
+    (i ns δ c xs) : h.select i ns δ c (h.make i ns δ c xs) = xs :=
+  ((h.match_iff i ns δ c _ xs).mp rfl).2
 
-private theorem read_build (x : Bool) :
+variable {D : TypeModel} {H : Datatype.Header} {G : Datatype.Group H} (h : Datatype.Adapter.Interpretation G D)
+  (i j : H.Index) (a : G.Tag i) (b : G.Tag j)
+  (q : Instance (h.head i)) (r : Instance (h.head j))
+  (u : (G.layout i a).arity = 1) (v : (G.layout j b).arity = 1)
+  (e : Val q.2 (h.fields i q.1 a (z u)) = (Bool × Carrier D (h.head j) r))
+  (f : Val r.2 (h.fields j r.1 b (z v)) = (Bool × Bool))
+
+def readback (y : Carrier D (h.head i) q) : Bool :=
+  let child := (cast e (h.select i q.1 q.2 a y (z u))).2
+  let guard := if h.test i q.1 q.2 a y then (if h.test j r.1 r.2 b child then true else false) else false
+  if guard then (cast f (h.select j r.1 r.2 b child (z v))).2 else false
+
+def build (x : Bool) : Carrier D (h.head i) q :=
+  let t := h.make j r.1 r.2 b (one v _ (cast f.symm (true, x)))
+  h.make i q.1 q.2 a (one u _ (cast e.symm (false, t)))
+
+theorem read_build (x : Bool) :
     readback h i j a b q r u v e f (build h i j a b q r u v e f x) = x := by
   simp [readback, build]
 
-variable (root : Instance (S.heads i)) (back : S.group.Tag j) (leaf : S.group.Tag i)
-  (w : (S.group.layout j back).arity = 1) (y : (S.group.layout i leaf).arity = 1)
-  (k : Val r.2 (S.labels.args j r.1 back (z w)) = List (Carrier D (S.heads i) root))
-  (l : Val root.2 (S.labels.args i root.1 leaf (z y)) = Bool)
+def backValue (other : G.Tag j) (flag : Bool) (ys : Curried.Args r.2 (h.fields j r.1 other)) :
+    Carrier D (h.head i) q :=
+  h.make i q.1 q.2 a (one u _ (cast e.symm (flag, h.make j r.1 r.2 other ys)))
 
-private def backTree : Carrier D (S.heads i) q :=
-  let tip := h.make i root leaf (one y _ (cast l.symm true))
-  let t := h.make j r back (one w _ (cast k.symm [tip]))
-  h.make i q a (one u _ (cast e.symm (true, t)))
+theorem read_back (other : G.Tag j) (ne : other ≠ b)
+    (flag : Bool) (ys : Curried.Args r.2 (h.fields j r.1 other)) :
+    readback h i j a b q r u v e f (backValue h i j a q r u e other flag ys) = false := by
+  simp [readback, backValue, ne]
 
-private theorem read_miss (ne : back ≠ b) :
+variable (root : Instance (h.head i)) (back : G.Tag j) (leaf : G.Tag i)
+  (w : (G.layout j back).arity = 1) (y : (G.layout i leaf).arity = 1)
+  (k : Val r.2 (h.fields j r.1 back (z w)) = List (Carrier D (h.head i) root))
+  (l : Val root.2 (h.fields i root.1 leaf (z y)) = Bool)
+
+def backTree : Carrier D (h.head i) q :=
+  let tip := h.make i root.1 root.2 leaf (one y _ (cast l.symm true))
+  backValue h i j a q r u e back true (one w _ (cast k.symm [tip]))
+
+theorem read_miss (ne : back ≠ b) :
     readback h i j a b q r u v e f (backTree h i j a q r u e root back leaf w y k l) = false := by
-  simp [readback, backTree, ne]
+  exact read_back h i j a b q r u v e f back ne true _
 
 end
+end Vine
 
-@[expose] public section
+open Vine
 
 def src := lem_files% ["vine.lem" =>
 "type vine ''w 'a = Leaf of 'a | Rise of ('a * knot (''w + 1) (bool * 'a))
@@ -113,7 +139,7 @@ private def inner : Instance (g.schema.heads knot) :=
 attribute [local irreducible] inner outer
 
 theorem hit_holds : hit.Holds := by
-  refine Eq.trans ?_ (@read_build P.types g.schema law vine knot rise load outer inner ?_ ?_ ?_ ?_ true)
+  refine Eq.trans ?_ (@read_build P.types _ _ (.indexed law) vine knot rise load outer inner ?_ ?_ ?_ ?_ true)
   all_goals lem_rfl
 
 private abbrev leaf : g.schema.group.Tag vine := ⟨0, by decide +kernel⟩
@@ -127,7 +153,7 @@ private def reset : Instance (g.schema.heads vine) :=
 attribute [local irreducible] reset
 
 theorem miss_false : miss.claim.run = false := by
-  refine Eq.trans ?_ (@read_miss P.types g.schema law vine knot rise load outer inner ?_ ?_ ?_ ?_
+  refine Eq.trans ?_ (@read_miss P.types _ _ (.indexed law) vine knot rise load outer inner ?_ ?_ ?_ ?_
     reset back leaf ?_ ?_ ?_ ?_ (by decide +kernel))
   all_goals lem_rfl
 
@@ -162,7 +188,7 @@ def lhs : Term world.frag Γ .bool :=
 private theorem source_result (δ : TyEnv 0) (ρ : @Env _ _ world.types δ Γ) :
     letI := world.types
     lhs.eval world.runtime δ ρ = ρ 0 := by
-  refine Eq.trans ?_ (@read_build P.types g.schema law vine knot rise load outer inner ?_ ?_ ?_ ?_ (ρ 0))
+  refine Eq.trans ?_ (@read_build P.types _ _ (.indexed law) vine knot rise load outer inner ?_ ?_ ?_ ?_ (ρ 0))
   all_goals lem_rfl
 
 /-- An open deep equation for the actual linked read and bud symbols. -/
