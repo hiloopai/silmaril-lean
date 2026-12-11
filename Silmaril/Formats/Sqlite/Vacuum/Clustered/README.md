@@ -10,14 +10,42 @@ cannot establish connection, journal or locking state.
 The [clustered binder](../../Schema/Clustered/README.md) checks one sole
 canonical STRICT table with declared columns (a INTEGER, v INT, b INT)
 and PRIMARY KEY (b, a), WITHOUT ROWID. Identifiers can vary. Replay
-requires signed catalog key 1, roots 2 → 3, 512-byte pages and zero
-reserve. Secondary and automatic index entries
-are outside the profile.
+requires signed catalog key 1, roots 2 → 3, equal page sizes and zero
+reserve. Secondary and automatic index entries are outside the profile.
 
-The original `replay` and `prepare` require three levels on both sides.
-Use `replayWith .validated` and `prepareWith .validated` to allow
-different heights. Both entry points use the same implementation with
-an explicit rule in the certificate. All other bounds are unchanged.
+| Replay | Generation | Page size | Height |
+| --- | --- | --- | --- |
+| `replay` | `prepare` | 512 | Three levels |
+| `replayWith .validated` | `prepareWith .validated` | 512 | Independently checked |
+| `replaySized .source` | `prepareSized .source` | From source | Independently checked |
+
+The source-size option always uses the complete traversal rule.
+Neither API takes a requested output page size.
+
+## Which bounds come from the transition?
+
+[File.parseHeader?](../../File/Defs.lean) decodes the legal powers of
+two from 512 through 65536, including the two-byte value 1 for 65536.
+[Options.geometry](../Rebuild.lean) with no overrides and zero reserve
+keeps the original size. Replay.pageSize proves legality from that
+check and equality from InPlace.Transition. The writer already uses
+the target's usable size. The 512-byte restriction belongs to the
+original wrappers.
+
+[Supported.observation](../Admission.lean) retains signed catalog keys
+and omits physical root numbers. The transition requires the same key.
+Key 1 and source root 2 are explicit profile bounds. The decoder
+binds each catalog root to its own image and the writer copies the
+key when remapping the root. A sole object need not have key 1 or
+source root 2.
+
+Replay.catalogRoots relates the signed roots to the bound assemblies.
+For one rooted object, the allocator takes ordinal 2. The first map
+occupies page 2 and the lock page lies beyond page 3 for any legal
+size. Replay.allocation proves agreement of the assigned page and
+planned largest root with the output root. Replay.rootEntry derives
+the actual largest root and root entry with parent 0 from the output
+catalog, tree claims and checked map.
 
 ## Evidence on each image
 
@@ -79,7 +107,7 @@ The bound names, entire ordered Wire entry list and reconstructed
 declared rows must also match. Interior records may move to leaves
 and vice versa. Replay.rows relates every output entry to the original
 declared row at that position. Replay.lookup preserves signed tuple
-lookups. reject_records_with rules out even an independently clean change
+lookups. reject_records_sized rules out even an independently clean change
 to the record stream. These results depend on the shared readers and
 decoder. They imply no physical layout parity or general SQLite
 behavior.
@@ -107,7 +135,7 @@ every verified input. Neither API authorizes writes.
 ## Reproduce
 
 The [test](../../../../../tests/formats/sqlite-vacuum/clustered.py) pins
-SQLite 3.54.1 and the image hashes. Run from the repository root.
+SQLite 3.54.1 and the original 512-byte image hashes. Run from the repository root.
 
 ```sh
 tmp=$(mktemp -d)
@@ -119,7 +147,7 @@ python3 -I tests/formats/sqlite-vacuum/clustered.py "$tmp/sqlite3"
 
 The test runs the Lean builder before stock VACUUM. Both outputs
 pass SQLite's full check and agree on the relocated catalog and
-ordered typed SELECT. All three pairs pass validated replay.
+ordered typed SELECT. At 512 bytes all three pairs pass validated replay.
 
 | Rows | Levels | Interior records before | Lean after | SQLite after |
 | ---: | --- | ---: | ---: | ---: |
@@ -143,3 +171,14 @@ Stock and clustered full checks still pass. Replay refuses preservation.
 A decrease or duplicate at that position produces a full-only order
 issue. A NULL key stops projection. Other controls cover pointer-map
 and freelist damage, incorrect mode, size or counter, and INTO intent.
+
+At 1024 bytes the same 480 rows use 17 pages, including two free
+pages. Both outputs have 15 pages, zero free pages and 11 interior
+records, down from 12. The original 512-byte wrappers refuse this
+pair. Source-sized replay still refuses a stock resize, a damaged
+root map and a clean interior payload edit. Stock-clean sources
+with reserve 8, key 2 or root 3 also remain outside the profile.
+
+Append `--all-sizes` to the Python command to repeat the 480-row
+comparison at every legal size. The ordinary regression uses 512
+and 1024 to keep the test short.

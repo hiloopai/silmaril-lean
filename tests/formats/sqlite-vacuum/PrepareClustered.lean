@@ -8,7 +8,7 @@ open Silmaril.Formats Silmaril.Formats.Sqlite Vacuum.Clustered
 private def limits : BTree.Wire.Tree.Limits := ⟨64, 4, 1024, 4⟩
 
 public def main (args : List String) : IO Unit := do
-  let [folder] := args | throw (IO.userError "expected scratch folder")
+  let folder :: sizes := args | throw (IO.userError "expected scratch folder")
   let dir := System.FilePath.mk folder
   let source : Bytes := ⟨← IO.FS.readBinFile (dir / "source")⟩
   let c ← IO.ofExcept ((prepare source limits none).mapError reprStr)
@@ -39,4 +39,16 @@ public def main (args : List String) : IO Unit := do
     let src : Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
     let result ← IO.ofExcept ((prepareWith .validated src limits none).mapError reprStr)
     IO.FS.writeBinFile (dir / (name ++ "-native")) result.bytes.data
+  let same ← IO.ofExcept ((prepareSized .source source limits none).mapError reprStr)
+  unless same.bytes == c.bytes do throw (IO.userError "source size changed 512-byte output")
+  for name in sizes do
+    let src : Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
+    let .error (.input .profile) := prepareWith .validated src limits none
+      | throw (IO.userError "widened 512-byte builder")
+    let result ← IO.ofExcept ((prepareSized .source src limits none).mapError reprStr)
+    IO.FS.writeBinFile (dir / (name ++ "-native")) result.bytes.data
+  for name in ["altroot", "altkey", "reserve"] do
+    let src : Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
+    let .error (.input .profile) := prepareSized .source src limits none
+      | throw (IO.userError name)
   IO.println "clustered candidate, parent-link and profile controls passed"

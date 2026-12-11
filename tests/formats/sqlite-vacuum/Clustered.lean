@@ -28,7 +28,7 @@ private def checkHeights (dir : System.FilePath) (src stock native : String)
     IO.println s!"{file} rows={n}, levels {old} → {fresh}, interior records {interiors before} → {interiors c.after}"
 
 public def main (args : List String) : IO Unit := do
-  let [folder] := args | throw (IO.userError "expected scratch folder")
+  let folder :: sizes := args | throw (IO.userError "expected scratch folder")
   let dir := System.FilePath.mk folder
   let before ← IO.ofExcept ((verify (← read dir "source") limits).mapError reprStr)
   let mapped ← read dir "mapped"
@@ -76,4 +76,23 @@ public def main (args : List String) : IO Unit := do
   let .error .transition := checked edit none | throw (IO.userError "validated payload edit")
   for name in ["mode", "size"] do
     let .error .profile := checked (← read dir name) none | throw (IO.userError name)
+  for name in sizes do
+    let src ← IO.ofExcept ((verify (← read dir name) limits).mapError reprStr)
+    for suffix in ["-native", "-stock"] do
+      let file := name ++ suffix
+      let data ← read dir file
+      let .error .profile := replayWith .validated src data none
+        | throw (IO.userError "widened 512-byte replay")
+      let r ← IO.ofExcept ((replaySized .source src data none).mapError reprStr)
+      unless r.after.rows.length == 480 && toString r.after.db.image.header.pageSize == name do
+        throw (IO.userError file)
+      IO.println s!"{file} interior records {interiors src} → {interiors r.after}"
+  let larger ← IO.ofExcept ((verify (← read dir "1024") limits).mapError reprStr)
+  let .error .profile := replaySized .source before (← read dir "size") none
+    | throw (IO.userError "accepted stock resize")
+  let .error .profile := replaySized .source larger mapped none | throw (IO.userError "shrink")
+  let .error (.stopped (.physical (.pointerMap _))) :=
+      replaySized .source larger (← read dir "1024-map") none | throw (IO.userError "root map")
+  let .error .transition := replaySized .source larger (← read dir "1024-edit") none
+    | throw (IO.userError "accepted clean edit at larger size")
   IO.println "clustered in-place replay, full reports and preservation controls passed"

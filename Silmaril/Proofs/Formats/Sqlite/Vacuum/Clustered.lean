@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Clustered.Defs
+import Silmaril.Formats.Sqlite.Schema.Clustered.Thms
 
 public section
 namespace Silmaril.Proofs.Formats.Sqlite.Vacuum.Clustered
@@ -93,5 +94,53 @@ theorem complete (v : Verified file limits)
   apply (traversal _).perm_of_length_le
   simp only [slots, List.length_flatMap, List.length_map, hs]
   exact h.1.2.ge
+
+theorem legal {h : File.Header} {size : Nat}
+    (hg : Vacuum.Options.geometry {} h = .ok (size, 0)) : File.validPageSize h.pageSize = true := by
+  cases hv : File.validPageSize h.pageSize with
+  | true => rfl
+  | false => simp [Vacuum.Options.geometry, Vacuum.require, hv] at hg
+
+private theorem address (h : File.Header) (av : h.autoVacuum = true)
+    (hs : File.validPageSize h.pageSize = true) : Vacuum.pageAddress h 2 = 3 := by
+  have bound : 0 < h.pageSize ∧ h.pageSize ≤ 65536 := by
+    simp [File.validPageSize] at hs
+    omega
+  have lock : 3 < h.lockPage := by
+    have : 3 ≤ 0x40000000 / h.pageSize := (Nat.le_div_iff_mul_le bound.1).mpr (by omega)
+    unfold File.Header.lockPage
+    omega
+  simp [Vacuum.pageAddress, av, lock]
+
+theorem allocation (v : Verified file limits) (hs : File.validPageSize v.db.image.header.pageSize = true) :
+    let h := Vacuum.WholePlan.targetHeader v.db .incremental
+    h.largestRoot = 3 ∧ Vacuum.pageAddress h 2 = 3 := by
+  let h := Vacuum.WholePlan.targetHeader v.db .incremental
+  let m := { v.db.image.header with largestRoot := 1, incrementalVacuum := true }
+  have hl : h.largestRoot = 3 := by
+    change Vacuum.pageAddress m 2 = 3
+    exact address m rfl hs
+  exact ⟨hl, address h (by simp [File.Header.autoVacuum, hl]) hs⟩
+
+private theorem claim {image : File.Image} (t : Integrity.WholeImage.ReadTree image limits) :
+    t.assembly.treeClaim.root = t.assembly.root := by
+  have h := t.layout
+  simp only [Integrity.WholeImage.layoutOk, Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1.1.1.1
+
+theorem mapped_root (v : Verified file limits)
+    (ha : v.snapshot.free.image.header.autoVacuum = true) :
+    v.snapshot.free.image.header.largestRoot = v.binding.tree.assembly.root ∧
+    File.pointerEntry? v.snapshot.free.image v.binding.tree.assembly.root = some ⟨.root, 0⟩ := by
+  have hr := v.snapshot.forest.roots (v.binding.cell, v.binding.tree) (by simp [v.binding.sole])
+  obtain ⟨n, hn, hgt, he⟩ := v.snapshot.catalog_root_mapped ha v.binding.catalog.1
+    (cell := v.binding.cell) (by simp)
+  have eq : n = v.binding.tree.assembly.root := Option.some.inj (hn.symm.trans hr)
+  subst n
+  refine ⟨?_, he⟩
+  rw [← (v.snapshot.mapped ha).largest]
+  simp [Integrity.PointerMap.largestRoot, Integrity.WholeImage.Snapshot.claims,
+    Integrity.Freelist.Evidence.claimsWith, Integrity.WholeImage.Forest.trees, v.binding.sole,
+    claim, v.snapshot.forest.schemaRoot, max_eq_right hgt.le]
 
 end Silmaril.Proofs.Formats.Sqlite.Vacuum.Clustered
