@@ -5,6 +5,7 @@ public import tests.lem.standard.Report
 public import Silmaril.Logic.Lem.Library.Whole.Supplied
 public import Silmaril.Logic.Lem.Library.Word.Installation.Bitwise
 public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Read
+import Silmaril.Logic.Lem.Directives.Cmm.Whole.Thms
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Scoped
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Signed.Thms
 public import Silmaril.Logic.Lem.Pattern.Source.Completion.Listed
@@ -156,16 +157,6 @@ private theorem traversal (eq : t = r.target) :
   · exact no.elim
   · exact .inr ⟨cs, std⟩
 
-private theorem printers (q : Lem.Standard.Prepared .hol) :
-    PreservesHeaders q.rules (Lem.Standard.Cmm.printers q) := by
-  rintro _ _ ⟨_, d⟩ _ _ form ((⟨_, site, _⟩ | ⟨_, _, site, _⟩ | direct) | ⟨cs, no | no | std⟩)
-  · cases site; cases form
-  · cases site; cases form
-  · exact .inl direct
-  · exact no.elim
-  · exact no.elim
-  · exact .inr ⟨cs, std⟩
-
 private theorem collectors (eq : t = r.target) :
     PreservesHeaders r ((Predicate.rules p.groups t).union ((Collect.rules p.groups t).union r eq) rfl) := by
   rintro _ _ ⟨_, d⟩ _ _ form ((⟨⟨_, _, site, _⟩, _⟩ | ⟨⟨_, _, site, _⟩, _⟩ | direct) | ⟨cs, no | no | std⟩)
@@ -299,8 +290,10 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
   | .hol, q =>
     let i := (Lem.Standard.Cmm.standardPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
     let h := (Lem.Standard.Cmm.Parameters.hol q).hooks
-    let back := (printers q).trans (traversal q (r := Lem.Standard.Cmm.printers q) rfl)
-    let headers := headerBundle q i h (back.trans (parameters q.patterns _))
+    let back := (traversal q (r := Lem.Standard.Cmm.printers q) rfl).trans (parameters q.patterns _)
+    let headers := Library.Whole.bundleWith q i h
+      ((Directives.Cmm.Whole.printerAllocations q).trans back.allocations)
+      ((Directives.Cmm.Whole.printerDescription q).trans back.description)
     let common := (Bundle.ofInstall (Directives.Cmm.Whole.reader q i)).union headers
     let a := (Lem.Standard.Cmm.traversalPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
     let sel := (traversalSelector q).union (.global (cmmBase q)) rfl
