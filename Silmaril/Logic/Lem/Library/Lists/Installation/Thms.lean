@@ -42,6 +42,15 @@ theorem linked (mem : z ∈ sites b.files) (a : Binding z.install.extension z.sc
   obtain ⟨c, hit, eq⟩ := site_admitted z mem a.installation (valid a.installation I) C ⟨N, ok⟩
   exact ⟨z.suffix.hom _ c, z.suffix.lookup hit, eq⟩
 
+/-- In the designated runtime the initial list basis is the standard
+one, and every lexical extension preserves it. -/
+theorem designated (mem : z ∈ sites b.files) (a : Binding z.install.extension z.scope z.decl z.pub)
+    (on : w.rules.isSome) :
+    ∃ c, b.world.lookup Cons.key = some ⟨Cons.scheme, c⟩ ∧
+      @Ordered.Constructor _ b.world.types c b.world.runtime := by
+  have agree := linked b mem a pinned (fixed w) ((runtime_admitted _ _).mpr ⟨rfl, fun _ h => h.elim⟩)
+  exact agree.constructor_iff.mpr (Proofs.incoming b z on)
+
 universe u v
 
 open Development.Target Standard.VerifiedTargets in

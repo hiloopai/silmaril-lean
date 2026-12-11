@@ -37,4 +37,13 @@ theorem constructor_iff (f : Extension w v) (N : Interpretation v.frag) (ok : Ag
   cases eq_of_heq (Sigma.mk.inj (Option.some.inj (found.symm.trans hit))).2
   exact fun δ => (congrFun eq.symm δ).trans (h δ)
 
+theorem incoming {t reg fs} (b : Build t reg w fs) (z : CrossTarget.Scheduled.Site b.world)
+    (on : w.rules.isSome) :
+    @Ordered.Constructor _ b.world.types (z.before.lists _ .cons) ((runtime b.world).reduct z.through.hom).terms := by
+  let cond := fun M : Interpretation z.before.frag => @Ordered.Constructor _ M.types (z.before.lists _ .cons) M.terms
+  change cond ((runtime b.world).reduct z.through.hom)
+  rw [runtime_reduct]
+  have active : z.before.rules.isSome := by rw [← z.through.rules_eq, b.files.extension.rules_eq]; exact on
+  exact fun δ => congrFun (congrFun (congrFun (z.before.listsLaw active) Cons.scheme) .cons) δ
+
 end Silmaril.Logic.Lem.Library.Lists.Installation.Proofs

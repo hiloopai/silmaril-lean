@@ -45,6 +45,11 @@ theorem admitted (isa : Bool) (I : Development.InstallPolicy) C (N : (Developmen
     Agrees (z isa).through N.val :=
   linked _ (List.head_mem _) (original isa) I C N.property
 
+theorem resolved (isa : Bool) :
+    let w := (b isa).world
+    ∃ c, w.lookup Cons.key = some ⟨Cons.scheme, c⟩ ∧ @Ordered.Constructor _ w.types c w.runtime :=
+  designated (b isa) (List.head_mem _) (original isa) rfl
+
 private def rejects (isa : Bool) :=
   let a := z isa
   let w := World.initial
@@ -57,7 +62,7 @@ private def rejects (isa : Bool) :=
 theorem controls (isa : Bool) : rejects isa := by cases isa <;> lem_rfl
 
 run_elab do
-  for name in [``whole, ``admitted, ``controls, ``Binding.bijective, ``target_iff, ``valid, ``reader] do
+  for name in [``whole, ``observed, ``resolved, ``admitted, ``controls, ``Binding.bijective, ``target_iff, ``valid, ``reader] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"
