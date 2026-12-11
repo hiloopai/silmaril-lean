@@ -1,0 +1,127 @@
+# Supplying proofs for curried Lem clauses
+
+[HigherOrder.Mutual.Clauses][install] accepts an ordered recursive group
+when the client supplies its signature, pattern coverage and simultaneous
+solution. It has no distinguished decreasing argument. Use the
+[list adapter](lem-curried-clauses.md) for automatic descent on a list tail.
+
+## Example
+
+The [parsed probe][probe] has two members and four right-hand sides.
+
+```ocaml
+val f : bool -> bool -> bool
+val g : bool -> bool -> bool
+let rec f false b = false
+and f true b = g false b
+and g false b = b
+and g true b = f false b
+```
+
+[Probe.original][file] proves the values of the two named exports on both
+target selections. For every `a` and `b`, `f a b = a && b` and
+`g a b = !a && b`. [Probe.unfold_step][laws] checks all four open
+equations with **arbitrary** candidate peers. Two unfoldings give the same
+table from any starting table. Separately, `Probe.agreement` relates that
+step to a demand group and `Probe.bounded` proves its evaluator returns
+the specified function of `b` at depth two.
+
+The interleaved variant tests the second argument of `g` and includes
+overlapping wildcards. On `f false true` and `g true false`, selecting
+the later row would reverse the answer. Replacing the original base row
+for `g` by `g false b = f true b` leaves the patterns exhaustive.
+Two different total models solve the resulting equations.
+`Probe.no_implementation` rules out deterministic publication of this
+matrix. [A second file][tests] imports `Clauses.f` and recurses on a
+Boolean after a rigid polymorphic argument. Removing the base case or
+adding an ill-typed shadowed clause causes the strict reader to decline.
+
+## Supply a declaration
+
+1. Fix a target and pattern profile in `rules`. In the actual layout job,
+   construct a [Header][defs] for the original binding list. It checks
+   the name order, canonical slots, freshness, pending signatures, and
+   one positive arity per member. [Arguments][args] splits each arrow at
+   the written arity. Each operand and residual result has its own type.
+   [Exports][exports] checks the public parameter names and their embeddings
+   into the simultaneous rigid scope.
+2. Build one `Matrix` for the preceding model. Each member gets a stable
+   subsequence of the original positions. The pattern resolver checks
+   linearity and tuple arities on the packed formals. Result annotations
+   stay inside the binders. Every child tree sees its own pattern locals,
+   then all peers, with globals resolved in the preceding namespace.
+   Supply `arms.Exhaustive` over all assignments and inputs.
+   [`member?`][reader] can discharge coverage using the existing sufficient
+   test and read mixed expressions. `ordinary?` assembles ordinary trees
+   for the whole group. Failure of the test leaves proof by hand open.
+3. [`Matrix.solution`][equations] takes a public model, proof of the
+   first-match equations and uniqueness among public models. Alternatively
+   construct a [family solution][family] from local solutions, showing
+   that one public model realizes them. An argument rank or a finite
+   demand bound can help prove this. Instance-wise uniqueness alone
+   does not guarantee coherent exports.
+4. Supply an `Implementation` for the designated runtime and the generic
+   interpretations. `install` requires a component of the active policy,
+   the original declaration and target selection. Its declaration step
+   submits **every** annotated premise in file order. The [Whole
+   reading][whole] uses the original body subtree of each such premise.
+   [Probe.reconstructed][file] proves alignment for the complete files.
+
+## What transfers
+
+`Matrix.hit` gives the result of the least matching pattern for any
+candidate table. `Matrix.equations_iff` identifies the relational source
+equations with a fixed point of the emitted bodies. The proof uses
+[the existing ordered compiler][patterns], standard data and list operations,
+and licensed, realized local rules for any extra expression forms.
+`Matrix.targets_iff` and `portable` characterize common HOL,
+Isabelle/HOL and HOL4 interpretations even without existence or
+uniqueness. Transport requires the reduct on the old symbols to be
+the preceding model. Named HOL4 realization assumes separated type
+operations and injective symbol names.
+
+`source_iff` identifies the unique runtime assignment. `named` and
+`later` preserve the canonical lookups and target equations under later
+extensions. At other carriers `installed_generic` proves the compiled
+equations. `generic_source_iff` requires a justified matrix at those
+carriers emitting the same bodies.
+
+This is an opt-in proof rule for ordinary rank-one public schemes.
+Recursive names have fixed local monotypes. Class dictionaries, numeric
+size families, inference of arbitrary groups, and completion of partial
+patterns require other rules. The supplied signatures use Core types
+and the existing pattern and expression judgments. The rule does not
+establish principal typing or equivalence to the upstream typechecker.
+Uniqueness of total equations alone gives no operational termination proof.
+
+## Reproduce
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Tests
+PYTHONPATH=tests/lem python3 -B -m recursion.supplied
+```
+
+The [replay][replay] builds [pinned Lem][pin] in a temporary directory.
+An optional final argument identifies a local Lem repository. It uses the
+same input bytes as the Lean regressions, checks printed equations in
+order, and promotes missing-pattern warnings to errors. The exact probe
+has an unused `b` warning. Both selections print the cyclic example too.
+HOL4 emits a termination placeholder using `cheat`. Isabelle emits
+`lexicographic_order`. Neither native prover runs in this replay.
+The Lean proofs use neither script.
+
+[install]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Install.lean
+[defs]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Defs.lean
+[reader]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Read.lean
+[equations]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Thms.lean
+[whole]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Written.lean
+[args]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Arguments.lean
+[exports]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Defs.lean
+[family]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Thms.lean
+[patterns]: ../../../Silmaril/Logic/Lem/Pattern/Source/Parameters.lean
+[probe]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Probe/Defs.lean
+[laws]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Probe/Thms.lean
+[file]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Probe/File.lean
+[tests]: ../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Clauses/Tests.lean
+[replay]: ../../../tests/lem/recursion/supplied.py
+[pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
