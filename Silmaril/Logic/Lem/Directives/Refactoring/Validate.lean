@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Refactoring.Check
+public import Silmaril.Logic.Lem.Directives.Refactoring.Families.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Output.Defs
 
 /-! # Coverage of canonical value and claim observations after refactoring -/
@@ -32,14 +32,29 @@ section
 variable {t : Surface.Target} {reg : Registry} {w : World} {fs : List Surface.File}
     (b : Build t reg w fs)
 
-def values := (b.files.jobs.flatMap CrossTarget.published).eraseDups
+/-- Include every numerical key in the final table, even if an installer
+did not advertise it among the ordinary publications. -/
+def families := b.world.families.map Prod.fst
+
+def values :=
+  let ks := (b.files.jobs.flatMap CrossTarget.published).eraseDups
+  match families b with
+  | [] => ks
+  | fs => ks.filter fun k => !fs.contains k
+
 def claims := b.obligations.map (·.key)
+
+/-- Partitioning the two tables cannot hide an advertised identity. -/
+theorem observed {k : Key} (h : k ∈ b.files.jobs.flatMap CrossTarget.published) :
+    k ∈ values b ∨ k ∈ families b := by
+  by_cases e : k ∈ families b
+  · exact .inr e
+  · left; unfold values; split <;> simp_all
 
 /-- Refuse to advertise whole-batch coverage when the observation
 interface cannot express an active site. -/
 def supported : Bool :=
-  b.world.families.isEmpty && b.exports.unavailable.isEmpty &&
-    !b.files.jobs.any Standard.foreignSite
+  b.exports.unavailable.isEmpty && !b.files.jobs.any Standard.foreignSite
 
 end
 
@@ -57,7 +72,10 @@ excludes namespace metadata and printer behavior. -/
 structure Validated : Prop where
   source : supported b.before
   output : supported b.after
-  nonempty : values b.before ≠ [] ∨ claims b.before ≠ []
+  nonempty : values b.before ≠ [] ∨ claims b.before ≠ [] ∨ families b.before ≠ []
+  familyKeys : ((families b.before).map (valueName names)).Perm (families b.after)
+  uniqueFamilies : (families b.after).Nodup
+  atFamilies : ∀ p ∈ families b.before, b.FamilyMatched p (valueName names p)
   valueKeys : ((values b.before).map (valueName names)).Perm (values b.after)
   claimKeys : ((claims b.before).map (claimName names)).Perm (claims b.after)
   uniqueClaims : (claims b.after).Nodup
@@ -83,17 +101,20 @@ def matchClaim (p q : Key) (u : Option b.Common) : Check (PLift (Nonempty (b.Cla
 The coverage and semantic obligations are identical for every history. -/
 def validate (keys : List Key := []) : Check (PLift (b.Validated names)) :=
   if ok : supported b.before ∧ supported b.after then
-    if nonempty : values b.before ≠ [] ∨ claims b.before ≠ [] then
+    if nonempty : values b.before ≠ [] ∨ claims b.before ≠ [] ∨ families b.before ≠ [] then
       if vs : ((values b.before).map (valueName names)).Perm (values b.after) then
         if cs : ((claims b.before).map (claimName names)).Perm (claims b.after) ∧ (claims b.after).Nodup then do
           let u := if keys.isEmpty then none else b.shared? keys
           let v ← CrossTarget.checkAll (fun k => b.matchValue k (valueName names k) u) (values b.before)
           let c ← CrossTarget.checkAll (fun k => b.matchClaim k (claimName names k) u) (claims b.before)
-          return ⟨ok.1, ok.2, nonempty, vs, cs.1, cs.2, v.down, c.down⟩
+          if f : ((families b.before).map (valueName names)).Perm (families b.after) ∧ (families b.after).Nodup then
+            let laws ← CrossTarget.checkAll (fun k => b.matchFamily k (valueName names k)) (families b.before)
+            return ⟨ok.1, ok.2, nonempty, f.1, f.2, laws.down, vs, cs.1, cs.2, v.down, c.down⟩
+          else reject default "numerical family keys differ or repeat"
         else reject default "claim keys differ or repeat"
       else reject default "published value keys differ"
-    else reject default "no published values or claims to compare"
-  else reject default "family, unavailable declaration or foreign site"
+    else reject default "no published values, families or claims to compare"
+  else reject default "unavailable declaration or foreign site"
 
 end Relinked
 

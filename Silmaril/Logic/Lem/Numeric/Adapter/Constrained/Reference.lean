@@ -58,6 +58,7 @@ def resolution : Source.Resolution w.frag s where
     ∃ x, b.visible.Resolves (components path) x ∧ b.table.lookup x = none ∧
       Classes.Adapter.reserved b.visible (.ident path) = false
   inserted := Inserted b ps
+  numeral := Lifted w.frame b.visible
 
 variable {ls : Source.Locals s} {p : Surface.Path}
 

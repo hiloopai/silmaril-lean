@@ -185,13 +185,13 @@ A symbolic `val` retains its lexical scope, including the meanings of
 imported type names. A definition uses the value and type names in scope
 at its own site. Only the selected target supplies a body. Late, conflicting or
 unmatched specifications are errors. With no `val`, the
-adapter generalizes free parameters in explicit binder and result annotations
-and rechecks the resulting type with **no assumed ranges**. This does not
-infer missing annotations or infer additional bounds.
+adapter generalizes free parameters in binder and result annotations and
+independent lengths in bare vector concatenation parameters. It rechecks
+the original definition against the proposed type with **no assumed ranges**.
 
 A symbolic definition must supply all of the following.
 
-- A source signature derivation or annotation-based generalization.
+- A source signature derivation or checked generalization of an unsigned definition.
 - A concrete witness for the ranges, verified against every constraint.
   The search starts at zero, propagates simple bounds and equalities and
   can try affine pivots. Failure may mean the search was insufficient.
@@ -680,9 +680,10 @@ outside of the scope. A pattern can shadow a method name.
 - [`Source.Captures` and `Fills`](../../../Silmaril/Logic/Lem/Numeric/Source/Pattern/Defs.lean)
   describe the original pattern. Element offsets advance by one.
   Segments advance by their width. The final offset must equal the
-  input width on every admitted assignment. At most one segment at
-  a level can have an unknown width. The reader subtracts the known
-  prefix and suffix using `Solver.width?` and checks all bounds.
+  input width on every admitted assignment. With a given domain,
+  at most one segment at a level can have an unknown width. The
+  reader subtracts the known prefix and suffix using `Solver.width?`
+  and checks all bounds.
 - [`Source.Capture.lower_lambda`](../../../Silmaril/Logic/Lem/Numeric/Source/Pattern/Thms.lean)
   identifies the compiled function at any input with evaluation of
   its body on the positional extension of the original environment.
@@ -695,6 +696,16 @@ outside of the scope. A pattern can shadow a method name.
   passes to the ordinary linker. That linker checks the original
   pattern and body. Symbolic pattern inference can use an annotation
   on the whole input.
+- In an unsigned concatenation parameter,
+  [`Adapter.freeParams`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Annotation.lean)
+  can introduce an element parameter and independent lengths for
+  variable and wildcard segments. Fixed vector segments contribute
+  their element counts. Source offsets distinguish the fresh slots,
+  which have no spellings available to the source body.
+  `Source.totalWidth_eval` identifies the proposed width with the
+  sum of segment lengths. The hints apply to that parameter only.
+  `Source.readCaptureWith` still proves `Fills` for the original
+  pattern. A signed binding cannot invent extra length parameters.
 
 ### Pinned input coverage
 
@@ -722,14 +733,71 @@ equality client observes both outcomes. With the complete, unmodified
 family and 33 closed claims on each target. This check never runs
 the mathematical comparisons.
 
-With Pervasives_extra, the reference accepts `test28` and
-`-ident -print_env` reports the signature
+### Independent lengths and overloaded numerals
+
+[The next original binding][pats] needs no inserted specification.
+
+```lem
+open import Pervasives_extra
+let test28 [| x y |] = (1:nat)
+```
+
+Pinned Lem with `-ident -print_env` infers
 `forall ''a ''b 'a. (vector 'a (''b + ''a)) -> nat`.
-It warns that it could not compile the pattern and that both
-binders are unused. The input width alone does not determine
-these two lengths. The symbolic checker
-requires a width for at least one of them. Both `test29` and
-`test31` fail in the reference because [the active lexer][lexbits]
+The size list is **[right, left]**. Variants returning `x` and `y`
+expose the order. With a known input width and a known width for
+the returned segment, the ordinary call selector recovers both
+arguments. For `test28` the total alone leaves the split ambiguous.
+
+[The kernel-checked example](../../../Silmaril/Logic/Lem/Numeric/Shallow/Test28/Defs.lean)
+imports the inline [Num.Numeral class][numeral], the
+[nat conversion, its two target representations and the instance][natnumeral].
+It keeps the Pervasives_extra → Pervasives → Num import path.
+The [replay](../../../tests/lem/numeric.py) checks these extracts
+against the pin and runs the reference on the original file through
+line 45 with the full upstream library. The kernel proof uses
+only the needed declarations and re-exports. A second Standard
+check reads the original import and vector patterns `test26`–`test28`
+from the pin. It links them after the complete `Bool`, `Basic_classes`
+and `Num` files with the same two reduced re-exports. It checks the
+exact profile and both accepted and rejected specializations on both
+targets. The 398 closed claims in the mathematical link are retained
+without evaluation.
+
+- [`Test28.specializes`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Test28/Thms.lean)
+  characterizes explicit imports at any pair `[r, l]` and element
+  type `a`. The requested type must be `vector a (l+r) -> nat`.
+- `Test28.value` and `imported` prove the exported function returns
+  1 on every such input, including both empty segments. The proof
+  identifies the installed batch, the checked conversion and the
+  scalar declaration at its canonical key.
+- `Test28.hol4` and `isabelle` prove the corresponding equations
+  in the induced target models. The pinned HOL printer reports
+  “Recursive function with nvars”. The Isabelle printer leaves the
+  concatenation in the output. Both warn that pattern compilation
+  failed. These proofs do not certify the foreign printer output.
+
+The standard linker supplies the same scalar component to the
+ordinary and symbolic class numeral hooks. For other policies pass
+a [`Constrained.Payload`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Defs.lean)
+to `Constrained.hooks`. Without it, symbolic numerals are rejected.
+The hook checks the original token at a determined carrier in the
+preceding world. `Numerals.lift` proves that carrier agrees with
+the symbolic type on **every** admitted assignment before the
+class search. It retains the common lowering and the
+`Classes.Adapter.Converted` evidence.
+[`Lifted.denotes` and `Numeral.denotes`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
+identify the interpretation under arbitrary user binders with the
+selected dictionary's conversion of the payload. A missing instance,
+an abstract numeral target or a varying carrier is rejected.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Shallow.Test28.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Test28.Thms
+python3 -B tests/lem/numeric.py
+```
+
+Both `test29` and `test31` fail in the reference because [the active lexer][lexbits]
 makes a binary token a numeral and there is no vector numeral
 instance. The [expression fixtures 67–82][exprfixture] are inside a
 comment. In particular the weak bound in 81 admits an index equal to
@@ -767,8 +835,8 @@ still need a coverage argument.
    identifies each added symbol with the independently interpreted body.
 
 The adapter uses `Source.checkIn` with a checked, scope-dependent resolver.
-In a symbolic body, constructor patterns, record operations, recursion and
-overloaded numerals require further elaboration. Unsupported
+In a symbolic body, constructor patterns, record operations and recursion
+require further elaboration. Unsupported
 forms fail explicitly. [Rank-one inference](lem-inference.md) can check
 ordinary instances after specialization.
 
@@ -924,6 +992,8 @@ extend the behavior of the pinned checker.
 | [`ocaml-lib/vector.ml`][ocaml] | `733fd600992f369678c6215d1da9f47ce996b6725302b4c53945244d5edcf458` |
 | [`ocaml-lib/lem.ml`][ocamlword] | `57eea40283e308feaa25540f546053446621383131f9094dcd72f826a32fcbee` |
 | [`src/coq_backend.ml`][coq] | `5e36a76f67732453443de12cb0718cc995ed8431f62c9d757a736d1f58247bee` |
+| [`library/num.lem`][natnumeral] | `68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22` |
+| [`tests/ident_backend/basic_pats.lem`][pats] | `9355fd75c282ce34022052c7b31c3c8e781c73bf25904c3328dc15fbd2e33f98` |
 | [`tests/ident_backend/basic_type.lem`][fixture] | `a14179d262ccd3defc471f4bbc223a52ef3060a24eae31e28f391c14b27ed96e` |
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
@@ -941,6 +1011,8 @@ extend the behavior of the pinned checker.
 [coq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/coq_backend.ml#L992-L1005
 [fixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L35-L51
 
+[numeral]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L33-L35
+[natnumeral]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L233-L241
 [pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_pats.lem#L41-L52
 [typedefs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem#L10-L14
 [lexbits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L250-L257

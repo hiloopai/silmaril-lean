@@ -143,9 +143,43 @@ statements with bare truth fails.
    generated header and both expression comparisons. `observed`
    identifies the native value with the linked value, including for
    false claims. `holds_of_batch` transfers the native proof to a
-   named claim **if** its expression comparison succeeds. The four-file
-   comparisons run in executable code. The optional `--kernel-bool`
-   additionally proves success in the kernel on the original Bool file.
+   named claim **if** its expression comparison succeeds. The default
+   replay checks the four-file comparison in executable code.
+
+#### All 58 obligations in the kernel
+
+```sh
+python3 tests/lem/emitted.py --hol4 /path/to/HOL --isabelle --kernel-maybe
+```
+
+This optional replay reuses the [whole-source checks](lem-shallow.md)
+for the four pinned files, including the exact parse and a proof of
+`Standard.linkSources` with `some Standard.fullPredicates`. It uses
+the same ASTs, plan and linked development for the [expression
+checks][paired] and the four universally quantified schemas. The
+argument and size vectors of the nominal ordering constructors, the
+inferred scrutinee under a lambda and the HOL4 token replacements
+must all reduce compatibly. [Finite layout comparison][shape] reflects
+equality of full datatype groups, including each field of each tag.
+
+`Paired.observations` with `Paired.inspected` gives the selected
+operation tables and acceptance of each native field list. Use
+[`ClaimTable.accepts_observation`][batchproof] to recover the named
+claim and expression certificate. Ordered equality of the qualified
+keys and absence of duplicates prevent first-match lookup from
+skipping a declaration. [`Paired.discharged` and `Paired.valid`][discharged]
+cover all 58 obligations of that exact link, including the four
+polymorphic schemas proved independently in Lean. The resulting
+institution pins the linked runtime. No native equations or source
+claim truths are assumed in these theorems. Transferring that result
+to other interpretations requires the operation laws below.
+
+The conversion checks Bool, the keys and ordering together, then
+checks up to four Maybe propositions per declaration. Lean proves
+that the six groups concatenate to the original readback. The
+[parse and link](lem-shallow.md#larger-literal-files) alone can use
+tens of GiB. The default runs one check at a time. `--jobs N` permits
+concurrent checks and can increase peak memory substantially.
 
 ### Using the equations in another model
 
@@ -548,3 +582,7 @@ conditions.
 [kvalues]: ../../../tests/lem/emitted/NativeValues.lean
 [hbranches]: ../../../tests/lem/emitted/branches.sml
 [ibranches]: ../../../tests/lem/emitted/Branches.thy
+[shape]: ../../../Silmaril/Logic/Lem/Datatype/Shape/Thms.lean
+[batchproof]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Batch.lean
+[paired]: ../../../tests/lem/emitted/Compared.lean
+[discharged]: ../../../tests/lem/emitted/Discharged.lean

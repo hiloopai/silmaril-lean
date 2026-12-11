@@ -3,6 +3,9 @@ module
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Numeric.Adapter.Result
 public import Silmaril.Logic.Lem.Elaboration.Defs
+public import Silmaril.Logic.Lem.Classes.Interpretation.Defs
+import Silmaril.Logic.Lem.Classes.Adapter.Thms
+import Silmaril.Proofs.Logic.Lem.Numeric.Numeral
 import Silmaril.Proofs.Logic.Lem.Numeric.Adapter
 import Silmaril.Logic.Lem.Elaboration.Thms
 import Silmaril.Logic.Lem.Numeric.Source.Thms
@@ -167,5 +170,49 @@ theorem specialize_after {w : World} (e : Extension w b.world) {q : Surface.Path
   Proofs.specialize_after inc b e u before after
 
 end Imports
+
+section Numerals
+
+open Core (TypeModel Model Fragment TyEnv Env Term Val)
+open Classes.Adapter (numeralClass conversion)
+variable {T : TypeModel} {F : Fragment} {s : Source.Signature} {a : s.params.Ty} {b : Core.Ty s.params.types.length}
+
+/-- No user binder or size assignment can capture the closed conversion. -/
+theorem eval_liftClosed (M : @Model (Vector.types T) F) (ls : Source.Locals s)
+    (u : Term F Fin.elim0 b) (same : ∀ ν, Satisfies s.scheme.ranges ν → b = a.erase ν)
+    (ν : Assignment _) (ok : Satisfies s.scheme.ranges ν) (δ : TyEnv _)
+    (ρ : @Env _ _ (Vector.types T) δ (Source.ctx ls ν)) :
+    letI := Vector.types T
+    HEq ((liftClosed ls u same).eval M ν ok δ ρ) (u.value M δ) :=
+  Proofs.eval_liftClosed M ls u same ν ok δ ρ
+
+/-- All admitted assignments and lexical environments share one closed
+term. Decode its dictionary with `Numeral.denotes`. -/
+theorem Lifted.denotes {w : Frame} {ns ls raw k u}
+    (h : Lifted w ns (s := s) ls raw k a u) (hd : w.types = Vector.types T) :
+    letI := Vector.types T
+    ∃ (b : Core.Ty s.params.types.length) (v : Term w.frag Fin.elim0 b),
+      Numeral w ns s.params.types raw k b v ∧
+      ∀ ν (ok : Satisfies s.scheme.ranges ν), b = a.erase ν ∧
+        ∀ δ ρ, HEq (u.eval (w.runtimeAt hd) ν ok δ ρ) (v.value (w.runtimeAt hd) δ) := by
+  cases h with
+  | @mk b u same valid =>
+    exact ⟨b, u, valid, fun ν ok => ⟨same ν ok, eval_liftClosed (w.runtimeAt hd) ls u same ν ok⟩⟩
+
+/-- The class rule supplies selected evidence, interpreted with no implicit
+inputs. Different instances need not return the raw natural number. -/
+theorem Numeral.denotes {w : Elaboration.Frame} {ns ps raw k a u} (h : Numeral w ns ps raw k a u) :
+    ∃ (base : TypeModel) (hd : w.types = Library.Scalar.types base)
+      (rs : List (Classes.Entry w.frag)) (p : Classes.Evidence w.frag ⟨numeralClass, a⟩),
+      letI := Library.Scalar.types base
+      Classes.Selected rs p ∧ ∀ δ, ∃ v : Val δ (numeralClass.dict a),
+        p.interpret (w.runtimeAt hd) δ (fun _ => none) = some v ∧
+        u.value (w.runtimeAt hd) δ = (Classes.Dictionary.get δ v conversion : Nat → Val δ a) k := by
+  cases h with
+  | @mk policy base w hr m hd lib ns ps raw k a u low conv =>
+    obtain ⟨rs, _, p, hp, meaning⟩ := conv.denotes (by simp [hr])
+    exact ⟨base, hd, rs, p, hp, fun δ => meaning δ (fun i => i.elim0)⟩
+
+end Numerals
 
 end Silmaril.Logic.Lem.Numeric.Adapter

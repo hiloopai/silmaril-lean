@@ -19,13 +19,18 @@ private structure Constraints (n : Nat) where
   schemes : List (Elaboration.Key × Scheme) := []
   records? : Option RecordHints := none
   usedField : Bool := false
+  /-- Did a child fall outside the constraint collector? A hole left by
+  such a child does not warrant generalizing a collection definition. -/
+  skipped : Bool := false
+
+private def Constraints.skip {n} (s : Constraints n) := {s with skipped := true}
 
 /-- Each label occurrence gets fresh parameters. Sharing the receiver
 type ties all the fields of one literal or update to the same instance. -/
 private def Constraints.field {n} (s : Constraints n) (ns : Namespace) (label : Surface.Path)
     (owner slot : Inference.Pattern n) : Constraints n :=
   match s.records?.bind (·.field? ns label) with
-  | none => s
+  | none => s.skip
   | some sig =>
     let eq := (Inference.Pattern.arrow owner slot, Inference.instantiate sig s.next)
     {s with next := s.next + sig.arity, equations := eq :: s.equations, usedField := true}
@@ -128,12 +133,12 @@ private def overloadedHint {n} (w : World) (ns : Namespace) (ls : List String)
     (p : Surface.Path) (a : Inference.Pattern n) : Constraints n := Id.run do
   if let some i := ls.finIdxOf? p.root.val then
     if p.rest.isEmpty then return {acc with equations := (a, Γ i) :: acc.equations}
-    return acc
-  let .ok ⟨key, _⟩ := ns.resolve p.root.span (Elaboration.components p) | return acc
+    return acc.skip
+  let .ok ⟨key, _⟩ := ns.resolve p.root.span (Elaboration.components p) | return acc.skip
   let use := fun (sig : Scheme) (s : Constraints n) =>
     {s with next := s.next + sig.arity, equations := (a, Inference.instantiate sig s.next) :: s.equations}
   if let some sig := acc.schemes.lookup key then return use sig acc
-  let some ⟨sig, _, some _⟩ := (w.claimSignatures ns).lookup key | return acc
+  let some ⟨sig, _, some _⟩ := (w.claimSignatures ns).lookup key | return acc.skip
   return use sig {acc with schemes := (key, sig) :: acc.schemes}
 
 /-- Allocate one slot per binder before traversing any right-hand side.
@@ -156,7 +161,7 @@ An annotation contributes even if another hook must check its operand. -/
 private def constrain (w : World) (ns : Namespace) (ps : List String) :
     Nat → (ls : List String) → (Fin ls.length → Inference.Pattern ps.length) →
       Constraints ps.length → Surface.Expr → Option (Inference.Pattern ps.length) → Constraints ps.length
-  | 0, _, _, acc, _, _ => acc
+  | 0, _, _, acc, _, _ => acc.skip
   | fuel+1, ls, Γ, acc, src, hint =>
     let go := constrain w ns ps fuel
     let here := go ls Γ
@@ -181,7 +186,7 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
         here (next.field ns label owner slot) rhs (some slot)) start
     | ⟨_, .typed e t⟩ =>
       match (Elaboration.lowerTypeIn ns ps 256 t).toOption with
-      | none => acc
+      | none => acc.skip
       | some a =>
         let eqs := hint.toList.map fun v => (v, rigid a.val)
         here {acc with equations := eqs ++ acc.equations} e (some (rigid a.val))
@@ -193,7 +198,7 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
     | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
     | ⟨_, .letIn b body⟩ =>
       match Elaboration.bindingRhs b with
-      | none => acc
+      | none => acc.skip
       | some (x, rhs) =>
         let a := Inference.Mono.var acc.next
         let s : Search ps.length := ⟨ls, Γ, here {acc with next := acc.next + 1} rhs (some a)⟩
@@ -202,7 +207,7 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       let s : Search ps.length := ⟨ls, Γ, acc⟩
       let s := (hint.map fun v => s.equate v (rigid .bool)).getD s
       match queryScope w ns ps expr s bs with
-      | none => s.acc
+      | none => s.acc.skip
       | some nested => (expr nested body (some (rigid .bool))).acc
     | ⟨_, .comprehension isList elem bs pred⟩ =>
       let item := Inference.Mono.var acc.next
@@ -210,7 +215,7 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       let s : Search ps.length := ⟨ls, Γ, {acc with next := acc.next + 1}⟩
       let s := (hint.map fun v => s.equate v (collection isList item)).getD s
       match queryScope w ns ps expr s bs with
-      | none => s.acc
+      | none => s.acc.skip
       | some nested => (expr (expr nested pred (some (rigid .bool))) elem (some item)).acc
     | ⟨_, .ite c yes no⟩ =>
       let out := some (hint.getD (.var acc.next))
@@ -235,10 +240,10 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
           let b := Inference.Mono.var (acc.next + 1)
           let s : Search ps.length := ⟨ls, Γ, acc⟩
           match pattern w ns ps ls p a (s.equate fn (Inference.Pattern.arrow a b) 2) with
-          | none => acc
+          | none => acc.skip
           | some nested => (expr nested (Elaboration.curry rest body) (some b)).acc
         | .ident p, some a => overloadedHint w ns ls Γ acc p a
-        | _, _ => acc
+        | _, _ => acc.skip
       | some u =>
         let g := Inference.generate Γ acc.next u.val
         let eqs := hint.toList.map fun v => (v, g.type)
@@ -286,7 +291,7 @@ private def actionScope (w : World) (ns : Namespace) (ps : List String)
 to be solved during the rigid body check. No term crosses this boundary. -/
 def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Expr) : Option Scheme := do
   let (params, body) := Elaboration.Annotation.formals rhs.val
-  let sugar := body matches .doBlock .. | .quant .. | .comprehension true ..
+  let sugar := body matches .doBlock .. | .quant .. | .comprehension .. | .set []
   guard (sugar || (p.records?.isSome && !params.isEmpty))
   let start : Search 0 := ⟨[], Fin.elim0, {next := params.length, records? := p.records?}⟩
   let s ← params.zipIdx.foldlM (fun s (q, i) => pattern w ns [] s.names q (.var i) s) start
@@ -303,6 +308,10 @@ def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Exp
   let μ ← Inference.solve s.acc.equations
   let arrow := (List.range params.length).foldr (fun i t => Inference.Pattern.arrow (.var i) t) out
   let scheme := Inference.Pattern.scheme (arrow.subst μ)
+  -- A closed comprehension can often synthesize a ground type even
+  -- if an element such as a match needs another expression hook.
+  if params.isEmpty && (body matches .comprehension ..) && s.acc.skipped then
+    guard (scheme.arity == 0)
   guard (TupleShape.clear scheme.body)
   return scheme
 

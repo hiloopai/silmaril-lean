@@ -33,6 +33,10 @@ import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests
 meta import Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests
+import Silmaril.Logic.Lem.Numeric.Shallow.Test28.Defs
+meta import Silmaril.Logic.Lem.Numeric.Shallow.Test28.Defs
+import Silmaril.Logic.Lem.Numeric.Shallow.Test28.Tests
+meta import Silmaril.Logic.Lem.Numeric.Shallow.Test28.Tests
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 open Silmaril.Logic.Lem Numeric.Adapter.Constrained
@@ -41,6 +45,10 @@ open Numeric.Source.PatternTests (edges fixed types aliases)
   let some dir ← IO.getEnv "LEMLIB" | throw (IO.userError "missing LEMLIB")
   let bool ← IO.FS.readFile (dir ++ "/bool.lem")
   let full ← IO.FS.readFile (dir ++ "/basic_classes.lem")
+  let num ← IO.FS.readFile (dir ++ "/num.lem")
+  let pats := (← IO.FS.readFile (dir ++ "/../tests/ident_backend/basic_pats.lem")).splitOn "\n"
+  let vectors := String.intercalate "\n" (pats.take 1 ++ (pats.drop 40).take 5)
+  let prelude := (Numeric.Test28.sources.drop 1).take 2
   let basic := full.splitOn "\n"
   let lines := [(5,5), (22,25), (275,278)].flatMap fun (a,b) => (basic.drop (a-1)).take (b+1-a)
   let ss := [("bool.lem", bool), ("basic_classes.lem", String.intercalate "\n" lines)]
@@ -64,7 +72,19 @@ open Numeric.Source.PatternTests (edges fixed types aliases)
     unless keys.length == 33 && keys.drop 31 == [["Client", "emptyMiddle"], ["Client", "unequal"]] &&
         (linked.development.world.familyAt ["Client", "edges"]).isSome do
       throw (IO.userError "missing family or closed claims in mathematical link")
-  IO.println (Lean.toJson ((Tests.extracts, Tests.comparisons, Tests.rowEq), [fixed, types, aliases, edges])).compress
+    let modules := [("bool.lem", bool), ("basic_classes.lem", full), ("num.lem", num)] ++ prelude
+    let .ok lib := Standard.linkSources target modules (profile := Silmaril.Logic.Lem.Tests.Standard.mathematical target)
+      | throw (IO.userError "complete Num failed to link")
+    let .ok d := Standard.linkAfter lib [("basic_pats.lem", vectors)]
+      | throw (IO.userError "original test26–28 failed to link after Num")
+    let name := Numeric.Test28.name
+    let ty := Core.Ty.arr (Numeric.Vector.vec .bool 3) .nat
+    unless d.development.claims.length == 398 &&
+        (Shallow.family? d.development (Elaboration.components name) Numeric.Test28.profile).isSome &&
+        (d.specialize name [1, 2] [.bool] ty).isOk && !(d.specialize name [3] [.bool] ty).isOk do
+      throw (IO.userError "unexpected test28 profile or specialization with complete Num")
+  let splits := (Numeric.Test28.sources, Numeric.Test28.projections)
+  IO.println (Lean.toJson ((Tests.extracts, Tests.comparisons, Tests.rowEq), [fixed, types, aliases, edges], splits)).compress
 """
 
 PROBE = """
@@ -103,26 +123,75 @@ def check_patterns(src, work, translate, fixtures):
     for source, error in [
         (fixed, None), (types, None), (aliases, None),
         (edges.split("assert")[0], None), (edges, "assertion contains free type variables"),
-        ("open import Pervasives_extra\n" + pats[44], None),
         (pats[45], "Num.Numeral vector"), ("\n".join(pats[47:52]), "Num.Numeral vector"),
     ]:
         (work / "demo.lem").write_text(source, encoding="utf-8")
         result = translate("-ident")
         if result.returncode != int(error is not None) or (error and error not in result.stderr):
             raise SystemExit(f"unexpected pattern fixture result\n{result.stderr}")
-    print("14 original bindings, 8 Lem pattern/type decisions, full Basic_classes with edges: "
+    print("14 original bindings, 7 Lem pattern/type decisions, full Basic_classes with edges: "
           "33 closed claims linked per target (mathematical claims not evaluated)")
+
+
+def check_test28(src, work, fixtures):
+    files, probes = fixtures
+    files = dict(files)
+    pats = (src / "tests/ident_backend/basic_pats.lem").read_text().splitlines()
+    num = (src / "library/num.lem").read_text().splitlines()
+    prelude = (src / "library/pervasives.lem").read_text().splitlines()[2].split()
+    extra = (src / "library/pervasives_extra.lem").read_text().splitlines()[2].rstrip()
+    original = pats[0] + "\n" + pats[44]
+    nums = [33, 34, 35, 233, 234, 236, 239, 240, 241]
+    if ("Num" not in prelude[2:] or files != {
+            "num.lem": "\n".join(num[i-1].rstrip() for i in nums),
+            "pervasives.lem": " ".join(prelude[:2] + ["Num"]),
+            "pervasives_extra.lem": extra, "basic_pats.lem": original}):
+        raise SystemExit("test28, numeral declarations or re-exports differ from pinned sources")
+
+    def check(text, flags, status, diagnostic):
+        (work / "basic_pats.lem").write_text(text, encoding="utf-8")
+        result = subprocess.run([src / "bin/lem", *flags, "basic_pats.lem"], cwd=work,
+                                env=dict(os.environ, LEMLIB=str(src / "library")), timeout=60,
+                                capture_output=True, text=True)
+        if result.returncode != status or diagnostic not in result.stderr:
+            raise SystemExit(f"unexpected test28 result {flags}\n{result.stderr}")
+        return " ".join(result.stdout.split())
+
+    # Use the actual library and all preceding declarations for the reference.
+    warning = "could not compile the following list of patterns: '[| x y |]'"
+    prefix = check("\n".join(pats[:45]), ["-ident", "-print_env"], 0, warning)
+    domain = "forall ''a ''b 'a. (vector 'a (''b + ''a)) -> "
+    if f"val test28 : {domain}nat " not in prefix:
+        raise SystemExit("pinned independent lengths changed for test28")
+    env = check(original + "\n" + probes, ["-ident", "-print_env"], 0, warning)
+    for name, scheme in [
+            ("left", domain + "vector 'a ''b"),
+            ("right", domain + "vector 'a ''a"),
+            ("middle", "forall ''a ''b ''c 'a. (vector 'a (''c + (''b + ''a))) -> vector 'a ''b")]:
+        if f"val {name} : {scheme} " not in env:
+            raise SystemExit(f"pinned independent lengths changed for {name}")
+    check(original + "\nlet n : nat = test28 [|true;false|]", ["-ident"], 1,
+          "unconstrained polymorphic let expression")
+    check("\n".join(pats), ["-ident"], 1, "Num.Numeral vector")
+    check(original, ["-hol"], 1, "unimplemented feature Recursive function with nvars")
+    check(original, ["-isa"], 0, warning)
+    if "[| x y |]" not in (work / "Basic_pats.thy").read_text():
+        raise SystemExit("pinned Isabelle output no longer leaves the pattern in place")
+    print("test26–28 linked after full Num on both targets with 398 closed claims (unevaluated). "
+          "test28 and three projections agree with pinned schemes. Ambiguous call rejected. "
+          "Pinned HOL errors and Isabelle leaves the pattern uncompiled.")
 
 
 def check_classes(src, work, translate):
     module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
     run("lake", "build", "--wfail", module + ".Tests", module + ".Integration",
-        "+Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests")
-    (extracts, (cases, row_eq)), fixtures = json.loads(
+        "+Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests", "+Silmaril.Logic.Lem.Numeric.Shallow.Test28.Tests")
+    (extracts, (cases, row_eq)), (fixtures, splits) = json.loads(
         run("lake", "env", "lean", "--stdin", input=CLASSES.encode(),
             env=dict(driver_environment(work), LEMLIB=str(src / "library")))
     )
     check_patterns(src, work, translate, fixtures)
+    check_test28(src, work, splits)
     bools = (src / "library/bool.lem").read_text().splitlines()
     basic = (src / "library/basic_classes.lem").read_text().splitlines()
     pinned = [bools[14:19] + bools[104:110], basic[21:25], basic[274:278]]
