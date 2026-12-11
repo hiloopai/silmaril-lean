@@ -1,0 +1,17 @@
+name = "ghidra-varint-backends"
+defaultTargets = ["Backends"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "Backends"
+srcDir = "../../.."
+roots = ["Silmaril.Machine.Ghidra.Backends"]
+globs = [
+  "Silmaril.Machine.Ghidra.Backends.+", "Silmaril.Proofs.Machine.Ghidra.Backends.+",
+  "Silmaril.Machine.Ghidra.Varint.+", "Silmaril.Proofs.Machine.Ghidra.Varint.+",
+  "Silmaril.SSA.Sail.Defs", "Silmaril.SSA.Isotope.Types.Defs",
+  "Silmaril.SSA.Isotope.LambdaSSA.Defs", "Silmaril.SSA.Isotope.LambdaSSA.Typing.Defs",
+  "Silmaril.Prelude.DeBruijn", "Silmaril.Prelude.DeBruijnTyped",
+]

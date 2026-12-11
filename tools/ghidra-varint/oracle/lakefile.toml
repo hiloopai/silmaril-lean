@@ -1,0 +1,11 @@
+name = "ghidra-oracle"
+defaultTargets = ["Oracle"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "Oracle"
+srcDir = "../../.."
+roots = ["Silmaril.Machine.Ghidra.Oracle", "Silmaril.Machine.Ghidra.Varint", "Silmaril.Proofs.Machine.Ghidra.Varint"]
+globs = ["Silmaril.Machine.Ghidra.Oracle.+", "Silmaril.Machine.Ghidra.Varint.+", "Silmaril.Proofs.Machine.Ghidra.Varint.+"]

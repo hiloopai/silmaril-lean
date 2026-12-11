@@ -1,0 +1,19 @@
+name = "vex-ghidra-length-oracle"
+defaultTargets = ["LengthOracleOverlay", "Checks"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "SilmarilDeps"
+srcDir = "../../../.."
+roots = ["Silmaril.Machine.Ghidra.Oracle", "Silmaril.Machine.Ghidra.Varint", "Silmaril.Proofs.Machine.Ghidra.Varint"]
+globs = ["Silmaril.Machine.Ghidra.Oracle.+", "Silmaril.Machine.Ghidra.Varint.+", "Silmaril.Proofs.Machine.Ghidra.Varint.+"]
+
+[[lean_lib]]
+name = "LengthOracleOverlay"
+roots = ["LengthOracleOverlay"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["Checks"]

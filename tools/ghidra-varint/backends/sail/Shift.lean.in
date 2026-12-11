@@ -1,0 +1,16 @@
+open Silmaril.Machine.Ghidra.Varint
+
+/-- A loop shift by eight changes RDI on this reachable remainder. -/
+theorem shift_mismatch :
+    match (Instr.mk 19 4 ops0).step { rdi := 128 },
+          Lift.Functions.step 19 ⟨128, 0, 0, 0, 0, 0, 0⟩ with
+    | .ok (.next 23 r), .Next (23, s) => r.rdi = 1 ∧ s.r_rdi.toNat = 0
+    | _, _ => False := by
+  exact ⟨rfl, rfl⟩
+
+run_cmd do
+  let used ← Lean.collectAxioms ``shift_mismatch
+  for ax in used do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "shift_mismatch depends on {ax}"
+  Lean.logInfo m!"shift_mismatch depends on {used}"

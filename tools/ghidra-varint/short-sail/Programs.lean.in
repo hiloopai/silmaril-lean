@@ -1,0 +1,110 @@
+import Calls
+
+namespace ShortSail
+
+open Silmaril.Machine.Ghidra.Varint
+open Monotonicity
+open CodecOracle (Input Backing Scoped)
+open Short (Call)
+
+/-- Quantify over all concrete outputs, not just those already known to
+encode a caller state. The image is independently read from codec.hex. -/
+theorem concrete_iff (hs : Backing s) (hc : Input c s) (n : UInt64) (m : Lift.memory) :
+    (∃ f, eval c (encode s) f = .ok (n, m)) ↔
+      ∃ t, CodecOracle.invokeOn CodecOracle.image c s = some (n, t) ∧ m = encode t := by
+  obtain ⟨a, u, source, _, _, done⟩ := retirement hs hc
+  constructor
+  · rintro ⟨f, ran⟩
+    have same := stable c (encode s) f (limit c) (by simp [ran])
+    rw [(done _ (by omega)).2, ran] at same
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj same)
+    exact ⟨u, source, rfl⟩
+  · rintro ⟨t, ran, rfl⟩
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (source.symm.trans ran))
+    exact ⟨limit c, (done _ (by omega)).2⟩
+
+theorem bound_to_image (hs : Backing s) (hc : Input c s)
+    (ran : eval c (encode s) f = .ok (n, m)) :
+    CodecOracle.hexBytes CodecOracle.hexText.toList = some CodecOracle.image ∧
+      ∃ pc path lane, CodecOracle.select c s = some (pc, path, lane) ∧
+        CodecOracle.checks CodecOracle.image pc path.rows := by
+  obtain ⟨_, source, _⟩ := (concrete_iff hs hc n m).mp ⟨f, ran⟩
+  exact CodecOracle.bound_to_rows source
+
+/-- Normalize terminating calls by the inverse graph of the injective encoding.
+On the admitted domain, completed_unique rules out every missing case.
+The exact returned Lift.memory is passed to the next call. -/
+def machine : Machine Call := fun c s l r =>
+  l = CodecOracle.layout ∧ ∃ f n t, eval c (encode s) f = .ok (n, encode t) ∧ r = .ok (n, t)
+
+theorem call_spec (hs : Backing s) (hc : Input c s) (r : Reply) :
+    machine c s CodecOracle.layout r ↔ r = Short.callSpec c s CodecOracle.layout := by
+  have mem : covered s := ⟨hs.1, hs.2.1⟩
+  constructor
+  · rintro ⟨_, f, n, t, ran, rfl⟩
+    obtain ⟨a, u, eq, result⟩ := completed_unique mem hc (f := f) (by simp [ran])
+    obtain ⟨rfl, same⟩ := Prod.mk.inj (Except.ok.inj (ran.symm.trans result))
+    rw [encode_inj same, eq]
+  · intro eq
+    obtain ⟨n, t, spec, ran⟩ := executes mem hc
+    exact ⟨rfl, limit c, n, t, ran _ (by omega), eq.trans spec⟩
+
+theorem call_iff (hs : Backing s) (hc : Input c s) (r : Reply) :
+    machine c s CodecOracle.layout r ↔ CodecOracle.oracle c s CodecOracle.layout r := by
+  rw [call_spec hs hc, CodecOracle.call_iff hs hc, pcode_exact c s _ (CodecOracle.admitted
+    (p := .call c) ⟨hs, hc⟩)]
+
+private theorem spec_iff (h : Scoped p s) (y : Outcome) :
+    runs machine p s CodecOracle.layout y ↔ spec p s CodecOracle.layout y := by
+  induction p generalizing s y with
+  | skip => rfl
+  | call c =>
+    simp only [spec, runs, requests, call_spec h.1 h.2]
+  | choice p q ip iq =>
+    exact or_congr (ip h.1 y) (iq h.2 y)
+  | seq p q ip iq =>
+    constructor
+    · rintro ⟨x, first, rest⟩
+      have a := (ip h.1 x).mp first
+      refine ⟨x, a, ?_⟩
+      cases x with
+      | error => exact rest
+      | ok ret =>
+        obtain ⟨ns, t⟩ := ret
+        obtain ⟨z, second, eq⟩ := rest
+        exact ⟨z, (iq (h.2 ns t a) z).mp second, eq⟩
+    · rintro ⟨x, first, rest⟩
+      refine ⟨x, (ip h.1 x).mpr first, ?_⟩
+      cases x with
+      | error => exact rest
+      | ok ret =>
+        obtain ⟨ns, t⟩ := ret
+        obtain ⟨z, second, eq⟩ := rest
+        exact ⟨z, (iq (h.2 ns t first) z).mpr second, eq⟩
+
+theorem pcode_iff (h : Scoped p s) (y : Outcome) :
+    runs machine p s CodecOracle.layout y ↔ translated p s CodecOracle.layout y :=
+  (spec_iff h y).trans (translated_iff (CodecOracle.admitted h) y).symm
+
+theorem oracle_iff (h : Scoped p s) (y : Outcome) :
+    runs machine p s CodecOracle.layout y ↔ runs CodecOracle.oracle p s CodecOracle.layout y :=
+  (pcode_iff h y).trans (CodecOracle.runs_iff h y).symm
+
+theorem completed (h : Scoped p s) : ∃ ns t, runs machine p s CodecOracle.layout (.ok (ns, t)) := by
+  obtain ⟨ns, t, ran⟩ := CodecOracle.completed h
+  exact ⟨ns, t, (oracle_iff h _).mpr ran⟩
+
+theorem frame (h : Scoped p s) (ran : runs machine p s CodecOracle.layout (.ok (ns, t))) :
+    Framed CodecOracle.layout s t :=
+  CodecOracle.frame h ((oracle_iff h _).mp ran)
+
+theorem roundtrip (x : UInt64) (hx : x.toNat < 16384) (s : Codec.State) (hs : Backing s) :
+    ∃ u, (∀ y, runs machine (CodecOracle.pair x) s CodecOracle.layout y ↔
+      y = .ok ([measured x, measured x], u)) ∧
+      u.events.back? = some ⟨.store, .result, 32, 8, x.toNat⟩ ∧
+      ∀ i, i < 8 → Short.byteAt? u (32 + i) = some (x.toNat / 256 ^ i).toUInt8 := by
+  obtain ⟨u, unique, slot, bytes⟩ := CodecOracle.roundtrip x hx s hs
+  have h : Scoped (CodecOracle.pair x) s := CodecOracle.put_first hx trivial hs
+  exact ⟨u, fun y => (oracle_iff h y).trans (unique y), slot, bytes⟩
+
+end ShortSail

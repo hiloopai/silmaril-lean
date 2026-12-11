@@ -1,0 +1,36 @@
+
+-- Follows the pinned dispatcher proof inside the generated legacy Lean project.
+namespace Silmaril.Machine.Ghidra.Varint.Monotonicity.SailLength
+
+def length (seed : Lift.regs) (x : UInt64) (fuel : Nat) : Except Fault (Nat × UInt64) :=
+  (_root_.SailLength.run fuel 0 { seed with r_rdi := x.toBitVec }).map
+    fun r => (r.r_rdi.toNat, r.r_rax.toNat.toUInt64)
+
+theorem projection (seed : Lift.regs) (x : UInt64) (fuel : Nat) (enough : budget ≤ fuel) :
+    length seed x fuel = .ok (0, measured x) := by
+  obtain ⟨r, ran, zero, count⟩ :=
+    _root_.SailLength.sail_finished { seed with r_rdi := x.toBitVec } fuel enough
+  simp only [length, ran, Except.map, zero, count]
+  rfl
+
+def machine (seed : Lift.regs) : Machine Invocation
+  | .length x, s, _, h => ∃ d n, length seed x budget = .ok (d, n) ∧ h = .ok (n, s)
+  | .codec e x, s, l, h => pcode (.codec e x) s l h
+
+theorem certified (seed : Lift.regs) : Exact (machine seed) := by
+  intro c s l hc h
+  cases c with
+  | length x => simp [machine, lower, projection, Short.callSpec, and_assoc]
+  | put x => exact pcode_exact (.put x) s l hc h
+  | get => exact pcode_exact .get s l hc h
+
+theorem order (seed : Lift.regs) {d : Domain} {p q : Program Short.Call}
+    (hp : AdmittedOn d p) (hq : AdmittedOn d q) :
+    RefinesOn d (runs (machine seed) (compile p)) (runs (machine seed) (compile q)) ↔
+      RefinesOn d (translated p) (translated q) :=
+  (certified seed).refinement_iff hp hq
+
+#print axioms projection
+#print axioms order
+
+end Silmaril.Machine.Ghidra.Varint.Monotonicity.SailLength
