@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.HOL4.FromLem.Shared.Defs
+public import Silmaril.Logic.HOL4.FromLem.Shared.Syntax
+import Std.Data.String.ToNat
 
 public section
 namespace Silmaril.Logic.HOL4.FromLem.Shared.Proofs
@@ -68,5 +69,29 @@ theorem realize (L : Scope b B S) (inj : Function.Injective (fun k => (L k).key)
   let N : Model S := ⟨H, fun q a ha => (existsValue q a ha).choose⟩
   exact ⟨N, rfl, fun k => reads N (L k) _ std
     (eq_of_heq ((existsValue _ _ (L k).declared).choose_spec k rfl))⟩
+
+private theorem namesFree (thy : String) (used : List QName) {k} (stems : Fin k → String)
+    (fresh : ∀ i, QName.mk thy (stems i) ∉ used) (distinct : Function.Injective stems) (i : Fin k) :
+    Names.keys thy used k stems i = ⟨thy, stems i⟩ := by
+  induction k generalizing used with
+  | zero => exact i.elim0
+  | succ k ih =>
+    have h : Names.fresh thy used (stems 0) = ⟨thy, stems 0⟩ := by simp [Names.fresh, fresh]
+    cases i using Fin.cases with
+    | zero => exact h
+    | succ j =>
+      change Names.keys thy (_ :: used) k (stems ∘ Fin.succ) j = _
+      rw [h]
+      refine ih _ _ ?_ (distinct.comp (Fin.succ_injective _)) j
+      intro n mem
+      rcases List.mem_cons.mp mem with e | old
+      · exact n.succ_ne_zero (distinct (congrArg QName.name e))
+      · exact fresh _ old
+
+theorem names_key (b : Elaboration.Build t reg w fs) [DecidableEq (Seen b)] (i : Fin (slots b).length) :
+    (names b).key i = ⟨"LemGenerated", "lem_decl" ++ toString i.val⟩ := by
+  apply namesFree
+  · intro j; simp [Names.reserved]
+  · exact fun _ _ e => Fin.ext (Nat.repr_injective ((String.append_right_inj "lem_decl").mp e))
 
 end Silmaril.Logic.HOL4.FromLem.Shared.Proofs

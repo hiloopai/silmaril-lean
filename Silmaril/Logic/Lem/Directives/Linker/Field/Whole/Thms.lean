@@ -51,19 +51,50 @@ theorem Origin.validates (c : Origin P t A w s d p) (frame : v.frame = w.frame) 
       ∀ child ∈ c.premises, DeclPremise.Lowered (w := w) child :=
   Proofs.validates c frame
 
-/-- Match the exact, uncurried expression at the supplied transition.
-The family has one parametric typing, independent of the type assignment. -/
+variable {r q : Rules}
+
+/-- Inclusion of a trusted component alone does not justify a union.
+Both alternatives must respect the field check at this publication. -/
+theorem OwnsAt.union_iff {u z : Frame} (eq : r.target = q.target) :
+    OwnsAt P (r.union q eq) u s d p z ↔ OwnsAt P r u s d p z ∧ OwnsAt P q u s d p z :=
+  Proofs.union_iff eq
+
+theorem Owns.union (l : Owns P r) (h : Owns P q) (eq : r.target = q.target) : Owns P (r.union q eq) :=
+  fun u s d p z form => (OwnsAt.union_iff eq).mpr ⟨l u s d p z form, h u s d p z form⟩
+
+theorem Owns.standard (a : Standard.Prepared t) : Owns a.groups a.rules :=
+  fun _ _ _ _ _ form => a.fieldPolicy form
+
+/-- For each checked step, the matching trees recover its exact
+premises, including the open Lem term. Elaboration need not be unique. -/
+theorem matches_step {cs} (rule : Step P t w.frame s d.val p v.frame cs)
+    (good : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c) (sup : Supplied P t A w s d.val p) :
+    ∃ c : Origin P t A w s d p, c.premises = cs ∧ ∃ xs : c.plan.Trees w s, c.Matches xs :=
+  Proofs.matches_step rule good sup
+
+/-- Match the exact, uncurried expression using only the rule inversion
+at this transition. No premise is checked in a different world or scope. -/
+theorem readyAt (f : Extension w v) (hr : w.rules = some r) (pol : OwnsAt P r w.frame s d p v.frame)
+    (auth : Authorized w v s d p) (sup : Supplied P r.target A w s d.val p) :
+    ∃ x : Reconstruction.Whole.Installation (contract P r.target A) f s d p, law _ _ _ x :=
+  Proofs.readyAt f hr pol auth sup
+
+theorem covered_iff_suppliedAt (f : Extension w v) (hr : w.rules = some r)
+    (pol : OwnsAt P r w.frame s d p v.frame) (auth : Authorized w v s d p) :
+    Covered (contract P r.target A) f s d p ↔ Supplied P r.target A w s d.val p := by
+  constructor
+  · rintro ⟨_, ⟨_, _, c, _⟩, _⟩; exact Proofs.supplied c
+  · intro h; obtain ⟨x, _⟩ := readyAt f hr pol auth h; exact (covered_iff f).mpr ⟨x⟩
+
 theorem ready (a : Standard.Prepared t) (f : Extension w v) (hr : w.rules = some a.rules)
     (form : IsDirective d.val) (auth : Authorized w v s d p) (sup : Supplied a.groups t A w s d.val p) :
     ∃ x : Reconstruction.Whole.Installation (contract a.groups t A) f s d p, law _ _ _ x :=
-  Proofs.ready a f hr form auth sup
+  readyAt f hr (Owns.standard a _ _ _ _ _ form) auth sup
 
 theorem covered_iff_supplied (a : Standard.Prepared t) (f : Extension w v) (hr : w.rules = some a.rules)
     (form : IsDirective d.val) (auth : Authorized w v s d p) :
-    Covered (contract a.groups t A) f s d p ↔ Supplied a.groups t A w s d.val p := by
-  constructor
-  · rintro ⟨_, ⟨_, _, c, _⟩, _⟩; exact Proofs.supplied c
-  · intro h; obtain ⟨x, _⟩ := ready a f hr form auth h; exact (covered_iff f).mpr ⟨x⟩
+    Covered (contract a.groups t A) f s d p ↔ Supplied a.groups t A w s d.val p :=
+  covered_iff_suppliedAt f hr (Owns.standard a _ _ _ _ _ form) auth
 
 theorem frame_eq {f : Extension w v} (h : Covered (contract P t A) f s d p) : v.frame = w.frame :=
   let ⟨_, ok, _⟩ := h
