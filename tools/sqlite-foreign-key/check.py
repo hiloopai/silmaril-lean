@@ -1,6 +1,6 @@
 """Compare Lean vectors with a freshly compiled, dynamically loaded amalgamation."""
 from contextlib import closing
-from itertools import product
+from itertools import permutations, product
 import json
 from pathlib import Path
 import sqlite3
@@ -621,6 +621,123 @@ def images(default):
     print(f"default={default}: 52 snapshots and 153 write/commit probes agree, 5 refusals")
 
 
+def distinct_image_state(db):
+    return {
+        "p": [v for v, in db.execute("SELECT id FROM p ORDER BY id")],
+        "q": [v for v, in db.execute("SELECT id FROM q ORDER BY id")],
+        "c": [list(row) for row in db.execute("SELECT rowid,k FROM c ORDER BY rowid")],
+        "bad": sorted(map(list, db.execute("PRAGMA foreign_key_check"))),
+    }
+
+
+def distinct_image_cases(default):
+    parents = {n: f"CREATE TABLE {n}(id INTEGER PRIMARY KEY) STRICT" for n in "pq"}
+    ops = ["INSERT INTO c(rowid,k) VALUES(77,9)", "INSERT INTO c(rowid,k) VALUES(77,8)",
+           "INSERT INTO c(rowid,k) VALUES(77,99)", "DELETE FROM p WHERE id=7",
+           "DELETE FROM q WHERE id=7", "INSERT INTO c(rowid,k) VALUES(77,7)"]
+    orders = list(permutations("cpq"))
+    timings = list(product((False, True), repeat=2))
+    # Hold roots fixed across clean swaps. Dirty controls cover the last two orders.
+    cases = [(o, p, q, False, orders[i])
+             for o in ("pq", "qp") for i, (p, q) in enumerate(timings)]
+    cases += [(o, False, True, True, creation)
+              for o, creation in zip(("pq", "qp"), orders[4:], strict=True)]
+    for order, p, q, dirty, creation in cases:
+        deferred = {"p": p, "q": q}
+        clauses = [f"FOREIGN KEY(k) REFERENCES {n}(id) {timing(deferred[n])}" for n in order]
+        ddl = dict(parents, c="CREATE TABLE c(k INTEGER, " + ", ".join(clauses) + ") STRICT")
+        with database(default) as db:
+            db.execute("PRAGMA page_size=512")
+            for n in creation:
+                db.execute(ddl[n])
+            db.execute("INSERT INTO p VALUES(7),(8)")
+            db.execute("INSERT INTO q VALUES(7),(9)")
+            db.execute("INSERT INTO c(rowid,k) VALUES(-1,NULL),(1,7),(2,7)")
+            if dirty:
+                db.execute("PRAGMA foreign_keys=OFF")
+                db.execute("INSERT INTO c VALUES(8),(9),(99)")
+                db.execute("PRAGMA foreign_keys=ON")
+            image = db.serialize()
+
+        # Reload the serialized schema. PRAGMA supplies ids but omits timing.
+        with database(default) as db:
+            db.deserialize(image)
+            assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            listed = db.execute("PRAGMA foreign_key_list(c)").fetchall()
+            assert listed == [(j, 0, n, "k", "id", "NO ACTION", "NO ACTION", "NONE")
+                              for j, n in enumerate(reversed(order))]
+            ids = {r[2]: r[0] for r in listed}
+            rows = db.execute("SELECT name,sql,rootpage FROM main.sqlite_schema "
+                              "ORDER BY name COLLATE BINARY").fetchall()
+            expected = {
+                "sources": [[n, sql] for n, sql, _ in rows], "roots": [r for _, _, r in rows],
+                "declarations": [[n, deferred[n]] for n in order], "ids": [ids[n] for n in "pq"],
+                "state": distinct_image_state(db), "probes": [],
+            }
+            assert len(expected["state"]["bad"]) == (4 if dirty else 0)
+        if not dirty:
+            for j, sql in enumerate(ops):
+                with database(default) as db:
+                    db.deserialize(image)
+                    assert value(db, "PRAGMA foreign_keys") == 1
+                    assert value(db, "PRAGMA defer_foreign_keys") == 0
+                    db.execute("BEGIN")
+                    ok = accepted(db, sql)
+                    assert ok == [p, q, p and q, p, q, True][j]
+                    state = distinct_image_state(db)
+                    commit = accepted(db, "COMMIT")
+                    assert db.in_transaction == (not commit)
+                    if ok:
+                        expected["probes"].append({"state": state, "commit": commit})
+                    else:
+                        expected["probes"].append("fk refusal")
+                        # SQLite-only continuation. The model returned no successor.
+                        # Missing both parents, mixed timing, deferred clause last:
+                        # unchanged rows and no diagnostics, yet COMMIT fails.
+                        assert state == expected["state"]
+                        blocked = j == 2 and p != q and deferred[order[-1]]
+                        assert commit == (not blocked), (order, deferred, sql)
+                        if blocked:
+                            db.execute("ROLLBACK")
+                            db.execute("BEGIN")
+                            db.execute("COMMIT")
+        yield image, expected
+
+    # Valid SQLite declarations. Never discard duplicates, extra objects or actions.
+    bare = "CREATE TABLE c(k INTEGER, FOREIGN KEY(k) REFERENCES p(id) , FOREIGN KEY(k) REFERENCES q(id) ) STRICT"
+    for child, extra in [(bare.replace("q(id)", "p(id)"), []),
+                         (bare.replace("q(id)", "q(id) ON DELETE CASCADE"), []),
+                         (bare.replace(", FOREIGN KEY(k) REFERENCES q(id) ", ""), []),
+                         (bare, ["CREATE TABLE r(id)"])]:
+        with database(default) as db:
+            db.execute("PRAGMA page_size=512")
+            for sql in [*parents.values(), child, *extra]:
+                db.execute(sql)
+            assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+            yield db.serialize(), "profile refusal"
+
+
+def distinct_images(default):
+    cases = list(distinct_image_cases(default))
+    driver = Path(__file__).with_name("DistinctImageVectors.lean")
+    observations = subprocess.check_output(
+        ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run", driver],
+        input="".join(json.dumps(list(image)) + "\n" for image, _ in cases), text=True)
+    for i, ((_, expected), line) in enumerate(zip(cases, observations.splitlines(), strict=True)):
+        actual = json.loads(line)
+        if isinstance(actual, dict):
+            # Compare diagnostic tuples as bags, retaining the actual id.
+            actual["state"]["bad"].sort()
+            for probe in actual["probes"]:
+                if isinstance(probe, dict):
+                    for rows in probe["state"].values():
+                        rows.sort()
+        assert actual == expected, (i, actual, expected)
+    print(f"default={default}: 10 distinct-parent images, 26 successors with commit checks, 22 FK refusals, 4 profile refusals")
+    print(f"default={default}: SQLite alone blocked commit after 2 rejected double misses")
+
+
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
@@ -638,6 +755,7 @@ def main():
     bound_writes(default, json.loads(Path(sys.argv[4]).read_text()))
     print(f"default={default}: 24 bound writes agree, 24 policy mismatches distinguished")
     images(default)
+    distinct_images(default)
     boundaries(default)
     print(f"default={default}: SQLite boundary controls passed")
 
