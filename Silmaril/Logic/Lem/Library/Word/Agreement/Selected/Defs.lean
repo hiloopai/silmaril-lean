@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Compound.Library.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
+public import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Defs
 import Silmaril.Proofs.Logic.Lem.Library.Word.Agreement.Selected.Values
 
 /-! # Comparing the selected word operations in two independent links -/
@@ -48,11 +49,18 @@ structure Match (k : Key) where
   right : Shallow.NamedObligation isa.development k
   aligned : Compound.Aligned types left.claim.sentence right.claim.sentence
 
-def claim? (ps : List (Compound.Pair (world hol) (world isa))) (k : Key)
-    (passes := 0) (keep : List Key := []) : Option (Match hol isa types k) :=
-  match h : hol.development.obligation? k, i : isa.development.obligation? k with
-  | some x, some y => (Compound.sentence? ps types x.sentence y.sentence passes keep).map fun p =>
-    ⟨⟨x, h⟩, ⟨y, i⟩, p.down⟩
-  | _, _ => none
+open Directives
+
+/-- After renaming common symbols to the Isabelle side, expand only
+its verified List.null alternative, leaving all other operators intact. -/
+def nullRules (l r : World) : Inline.Rules (l.frag.sum r.frag)
+  | _, .inl _ => none
+  | s, .inr b =>
+    if r.observe s b matches .definition ["List","null"] then
+      (Refactoring.Imports.preferred r s b).map (Term.map Hom.right)
+    else none
+
+def nullForm (l r : World) (s : Sentence (l.frag.sum r.frag)) :=
+  (Linker.beta (Inline.expand (nullRules l r).templates s.body)).close
 
 end Silmaril.Logic.Lem.Library.Word.Agreement.Selected
