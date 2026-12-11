@@ -15,8 +15,10 @@ used by the HOL4 embedding.
 
 ## What transfers from Lem?
 
-**All three translations preserve and reflect semantic consequence for any
-checked Lem development.** The target models are coherent families. One
+**All three translations preserve and reflect consequence between Core
+sentences of any checked Lem development.** Interpreting the
+[original source expressions](logic/lem-isabelle.md#read-the-original-source-in-both-rooms)
+requires additional laws. The target models are coherent families. One
 interpretation supplies the symbol values and nominal carriers for every
 component. Each sentence retains its own binding of slots to symbols and
 type arguments. Satisfaction ranges over every assignment of small pointed
@@ -129,6 +131,16 @@ assignment**, shared by every row. `Schema.room_entails_iff` preserves and
 reflects consequence in the admitted HOL room. `post_entails_iff` transports
 it along a model-expansive comorphism, as in
 [Isabelle/HOL](logic/lem-isabelle.md#polymorphic-histories-and-installations).
+
+For **the original typed expressions**, use
+[`ToHOL.Shared.Whole`](../../Silmaril/Logic/Lem/ToHOL/Shared/Whole.lean).
+`denote` decodes a represented open term after type substitution.
+`shallow_iff` compares the shared sequent with the goal tree selected
+by a whole-source certificate. Both require the source operations to
+be realized at the original declaration. The
+[two-file example](logic/lem-isabelle.md#read-the-original-source-in-both-rooms)
+discharges these laws and the installation policy, and compares
+consequence in both admitted rooms.
 
 Entailment in the unrestricted native room also suffices once all additional
 assumptions are justified in those models. The converse needs more.

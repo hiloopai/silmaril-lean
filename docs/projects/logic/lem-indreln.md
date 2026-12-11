@@ -873,8 +873,8 @@ when the base policy owns direct relations and `hasNested` succeeds.
   `nested_matches` forces a mapped reading for every aligned choice
   at a detected site. Elsewhere the contract retains both possibilities.
 
-On each selection the full replay checks the installation callback at
-every relation job. The first batch has 724 operands. The two later
+On each selection the grouped replay checks the [pinned input law](#varying-the-inputs-of-a-mapped-group)
+at every relation job. The first batch has 724 operands. The two later
 detected sites, `JM_matchP` and `JM_match`, have 36 and 48. Across
 all 16 jobs the combined reader accounts for 1,306 premises and head
 arguments. This run checks only relation installations. Other declarations
@@ -882,9 +882,64 @@ and ordinary expressions need their own [source contracts](lem-coverage.md#typin
 
 The [small kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Tests.lean)
 uses reduced library fixtures. On both targets it certifies a batch
-containing a four-operand witness group with repeated rows and a claim
-in an importing file. This checks the claim's typing without evaluating
-the mathematical predicate or asserting the claim's truth.
+containing a four-operand witness group with repeated rows. The
+importing file saves a predicate application and asserts the result.
+`Justified.joint` gives one model of the installation law and the
+saved equation over the chosen imports, for Isabelle and for HOL4
+with any supplied vocabulary. The test checks the claim's typing.
+It does not assert its truth.
+
+#### Varying the inputs of a mapped group
+
+Import [`Indreln.Source.Mapped.Whole.Inputs.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Inputs/Thms.lean).
+In `Indreln.Source.Mapped.Coverage.Inputs`, fix the nominal carriers,
+the declaration-time resolutions and the witness and result codecs.
+[`Operations`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Inputs/Defs.lean)
+requires the standard data and list primitives, the certified values
+of the scoped `List.map` and `List.all`, and preservation of a
+resolved Boolean conjunction. Earlier predicates can vary.
+
+- `least` and `facts_eq` identify closure on the typed clauses with
+  the least family computed from direct calls and ordered row demands.
+  `node_iff` separates the guard, direct subwitnesses, required rows
+  and conclusion. Re-evaluate the list and every projection in the
+  preceding model. An earlier guard cannot supply a missing row.
+- `checker_iff` characterizes a particular encoded witness by a
+  finite certificate that erases to it. `complete` identifies the
+  range with least membership. `expansion` gives a unique model over
+  a given admitted input in the sum with the group's fragment.
+  The implementation uses full mathematical quantification. No
+  executable search mode or decision of non-membership follows.
+- `frozen_iff` tests whether the designated table still works.
+  In addition to `Operations`, require equal least families and
+  equal certificate results for **each witness of a requested
+  checker**. Agreement on guard values, head and direct argument
+  tuples, and ordered row demands suffices (`same_of_evaluation`).
+  `fresh_iff` applies the criterion to canonical symbols with no
+  saved bodies under `Development.freshReference`.
+
+`issued` and `opaque_keys` discharge the batch and absence checks
+for a successful `Mapped.install`. The declaration policy alone
+promises the runtime values and keys. `Inputs.reader` checks the
+actual batch and the nested-call detector. `pinned_iff` and
+`site_admitted` justify one reading in every admitted final model
+under `Development.pinned`. `Inputs.combined` keeps the input law
+of the side supplying the trees, including the [direct law](#primitive-inputs-for-a-direct-relation-group).
+At a detected nested site, `nested_union` proves the stronger law
+for **every** authorizing component by excluding direct authorization.
+
+The [separation test](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Inputs/Tests.lean)
+varies `A.input` from constant true to identity. The seed still
+derives exactly `R true`. One witness loses the guard
+`A.input false` despite both rows being derivable. Another keeps
+the guard `A.input true` but requires the underivable `R false`.
+The frozen batch satisfies `freshReference` and violates the new
+specification.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Tests
+```
 
 #### Using a checker in another file
 

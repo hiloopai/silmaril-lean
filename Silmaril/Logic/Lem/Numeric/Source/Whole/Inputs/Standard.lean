@@ -28,6 +28,14 @@ theorem Matches.input {i : Installation (contract t T) f s d p} (h : Matches t T
     inputLaw Development.pinned (meaning t T) i :=
   (input_iff i).mpr h.admitted
 
+/-- Necessity uses the admitted runtime model, so an impossible
+primitive assignment cannot make this universal test pass. -/
+theorem pinned_iff (i : Installation (contract t T) f s d p) :
+    inputLaw Development.pinned (meaning t T) i ↔ Matches t T i := by
+  refine ⟨fun law => (runtime_iff i).mp ?_, Matches.input⟩
+  have ok := (Development.runtime_admitted f (Development.fixed w)).mpr ⟨rfl, fun _ h => h.elim⟩
+  exact (input_iff i).mp law _ _ ok
+
 /-- The install callback for Standard's input-law reader. It reuses
 the source certificate without interpreting or enumerating operands. -/
 def pinnedReader (a : Standard.Prepared t) :

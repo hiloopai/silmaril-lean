@@ -142,8 +142,10 @@ checks use the full Standard policy and reject either single-profile
 reader and insufficient depth.
 
 The [pattern](lem-patterns.md) and [vector](lem-numeric.md) profiles
-determine the boundary. The reader requires a covered pattern matrix
-and closed vector positions. A linked rewrite, an unsupported symbol
+determine the boundary. Matches and parameters require a covered matrix.
+A [local let](lem-patterns.md#reading-successful-local-lets) can instead
+prove a hit on a literal list or, with a maker, a unary introduction.
+Vector positions must be closed. A linked rewrite, an unsupported symbol
 comparison or an additional form needs its own checked decomposition.
 
 ## Standard links

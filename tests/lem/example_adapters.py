@@ -121,7 +121,7 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False):
         requests.append((row["closure"], specs))
     manifest.write_text(json.dumps(requests), encoding="utf-8")
     modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
-               "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Thms"]
+               "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Inputs.Thms"]
     run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules))
     hints = [witness_interval(work, src, examples[LIGHT], refs, compiled, env)] if LIGHT in examples else []
     run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
