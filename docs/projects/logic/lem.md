@@ -680,10 +680,13 @@ the corresponding `CrossTarget.Scheduled.SpecPolicy`. Collection
 specifications cannot shadow THE. Its input law uses
 `Development.freshReference` to fix the fresh operation and carriers.
 
-Given the original build `b`, use
-`(Library.Whole.reader c back desc).report b rfl rfl` to inspect every
-job, including those after a decline. The shared `report_all` theorem
-connects acceptance of all rows to the matching tree. The component
+Both readers use the Basic and Boolean checks in the shared component.
+Given the original build `b`, set `R := Library.Whole.Supplied.reader c a`
+or, for an explicit component, `R := Library.Whole.reader c back desc`.
+`R.report b rfl rfl` inspects every job, including those after a decline.
+Given a proof `h` that all rows passed, use
+`R.certificate b rfl rfl ((R.report_all b rfl rfl).symm.trans h)`
+to recover a tree and its matching law. The component
 and its supplements can decline even when the program links. Reading
 a claim recovers its original typed matrix independently of its truth.
 The [kernel regression][lib-mixed] includes a false assertion and
