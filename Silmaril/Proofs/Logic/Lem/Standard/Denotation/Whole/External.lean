@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Defs
+public import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
+import Silmaril.Proofs.Logic.Lem.Standard.Keys
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Policies
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Sites
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Admission
@@ -12,6 +14,34 @@ open Reconstruction.Whole (Covered)
 
 variable {w v z : World} {f : Extension w v} {s : Scope} {d : Surface.Decl} {p : Publication}
   {g : Datatype.Adapter.Prepared} {P : Development.InstallPolicy}
+
+public theorem unfoldr (r : Rules) :
+    PreservesDescription r ((Library.Lists.Unfoldr.rules r.target).union r rfl) := by
+  intro w s l x ty v path
+  dsimp only
+  rintro ((h | direct) | ⟨cs, no | std⟩)
+  · cases h.2.1
+  · exact .inl direct
+  · exact no.elim
+  · exact .inr ⟨cs, std⟩
+
+public theorem collections {D : TypeModel} (lib : Library.Collections.Supply D) (r : Rules) :
+    PreservesDescription r ((Library.Collections.rules lib r.target).union r rfl) := by
+  intro w s l x ty v path
+  dsimp only
+  rintro ((coll | direct) | ⟨cs, no | std⟩)
+  · change Library.Collections.Declaration lib r.target w s _ _ v at coll
+    generalize Description.publication = pub at coll
+    cases coll with
+    | op _ _ _ o _ _ h _ _ =>
+      cases h with
+      | spec _ _ key _ _ _ _ =>
+        have bad := (Standard.Proofs.areaAt key).trans (Standard.Proofs.collectionArea o)
+        rw [path] at bad
+        cases bad
+  · exact .inl direct
+  · exact no.elim
+  · exact .inr ⟨cs, std⟩
 
 public theorem description_law (ref : ReferenceAt P Description.key)
     (x : Reconstruction.Whole.Installation (description g) f s d p) : inputLaw P (descriptionMeaning g) x := by
@@ -32,6 +62,56 @@ public theorem wrapper_law (x : Reconstruction.Whole.Installation wrappers f s d
   have h := template P f C b.old b.found b.op.body b.imports b.syntaxEq hn _ rfl
   erw [Denotation.Proofs.body_slot] at h
   exact ⟨h, by rw [h]; rfl⟩
+
+private theorem erase_slot (e : Library.Adapter.Symbol) :
+    ∃ args, e.body.erase = .global ⟨_, catalogueSlot e, args⟩ := by
+  cases e with
+  | failwith => exact ⟨Ty.param, rfl⟩
+  | boolean o => cases o <;> exact ⟨Fin.elim0, rfl⟩
+  | scalar e =>
+    refine ⟨Fin.elim0, ?_⟩
+    change (e.term.map Hom.left).erase = _
+    erw [Term.erase_map, Library.Scalar.External.term, Ref.erase_term]
+    rfl
+
+public theorem slot_iff (x : Wrapper f s d p) (other : Hom Library.Adapter.fragment w.frag) :
+    Stored v x.op.key (s := x.op.scheme) (x.op.body.map (other.comp f.hom)) ↔
+      x.imports _ (catalogueSlot x.op) = other _ (catalogueSlot x.op) := by
+  obtain ⟨args, body⟩ := erase_slot x.op
+  constructor
+  · intro saved
+    have h := congrArg Term.erase (Denotation.Proofs.unique_term x.syntaxEq saved)
+    rw [Term.erase_map, Term.erase_map, body] at h
+    exact f.injective _ (eq_of_heq (Ref.mk.inj (Linked.global.inj h)).2.1)
+  · intro h
+    have eq : x.op.body.map (x.imports.comp f.hom) = x.op.body.map (other.comp f.hom) := by
+      apply Term.erase_injective
+      rw [Term.erase_map, Term.erase_map, body]
+      simp only [Linked.map, Ref.map, Hom.comp, h]
+    exact eq ▸ x.syntaxEq
+
+variable {t reg fs} {b : Build t reg w fs}
+
+public theorem wrapper_linked {target : Surface.Target} (p : Prepared target) {r}
+    (inc : Component p.rules r p.types) (hr : w.rules = some r) (hd : w.types = p.types)
+    (a : Site b.world) (job : a ∈ sites b.files)
+    (x : Wrapper a.install.extension a.scope a.decl a.pub)
+    (chosen : letI := Library.Scalar.types p.types
+      x.imports = (libraryHereWith p inc (a.through.rules_eq.symm.trans (b.files.extension.rules_eq.trans hr))
+        (a.through.types_eq.symm.trans (b.files.extension.types_eq.trans hd))).hom)
+    C (N : (Development.linked b P C).Model) :
+    letI := Library.Scalar.types p.types
+    let c := a.suffix.hom _ x.sym
+    let slot := (libraryHereWith p inc hr hd).hom _ (catalogueSlot x.op)
+    b.world.lookup x.op.key = some ⟨x.op.scheme, c⟩ ∧
+      N.val.terms _ c = (N.val.reduct b.files.extension.hom).terms _ slot := by
+  obtain ⟨pre, cut⟩ := site_cut b job
+  have law := (site_iff wrapperMeaning cut C x.installation).mpr
+    (fun I h _ => wrapper_law x.installation I h.2) N.val N.property
+  let _ := Library.Scalar.types p.types
+  have eq := (law x).1
+  rw [chosen, libraryHereWith_along p inc hr hd pre] at eq
+  exact ⟨a.suffix.lookup x.found, by rw [cut.hom]; exact eq⟩
 
 private theorem local_key (a : Site z) {k : Key} (pub : k ∈ a.pub.values.map a.scope.key)
     {sc : Scheme} {c : z.frag.Const sc} (found : z.lookup k = some ⟨sc, c⟩) :
@@ -103,12 +183,8 @@ public theorem wrapper_covered {t ss k} {d : CrossTarget.Spine t ss} (b : Catalo
     rw [cut.hom] at h
     erw [← Term.map_comp]
     exact h
-  have out : (Reconstruction.Whole.operands b.site.decl.val).length = 0 := by
-    have h := b.spec
-    generalize b.site.decl.val = src at h ⊢
-    cases h; rfl
   have wrap : Wrapper b.site.install.extension b.site.scope b.site.decl b.site.pub :=
     ⟨b.op, b.spec, pub, b.key.symm ▸ free, slots, y, b.key.symm ▸ hy, b.key.symm ▸ saved⟩
-  exact ⟨fun i => (Fin.cast out i).elim0, ⟨wrap⟩, fun i => (Fin.cast out i).elim0⟩
+  exact (Reconstruction.Whole.covered_iff _).mpr ⟨wrap.installation⟩
 
 end Silmaril.Logic.Lem.Standard.Denotation.Whole.Proofs
