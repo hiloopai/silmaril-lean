@@ -796,6 +796,69 @@ of finite iterates from the empty family.
   identify one unfolding and finite derivability in `Semantics.SOS`. The
   correspondence is proved by induction on premises.
 
+### Ground rules from typed source syntax
+
+Import [`Indreln.Source.Syntax.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Thms.lean).
+The [source clauses](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Defs.lean)
+are indexed by the original located rules. A clause carries the ordered
+types of the written locals and checks their names and annotations.
+Each test and argument retains its [typed expression tree](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean).
+A recursive call names a member, supplies its full argument list
+and appears as a whole conjunct. Parentheses, blocks and the
+resolution of `&&` survive. `links_iff` proves that the emit image
+of this syntax is exactly `RuleLinks`. `read` chooses one such
+reading for a linked group. The equivalences hold for every exact
+reading. They require neither unique typing nor a complete parser
+or inference algorithm.
+
+`ground` evaluates the source trees. Each assignment passing the
+ordinary Boolean tests contributes one rule with the instantiated
+child facts, in order, and the instantiated head. Duplicate children
+are retained. Different instances yielding the same ground rule
+give one element of this set.
+
+| Theorem | What agrees |
+|---|---|
+| `Reading.ground_iff` | Membership and the exact list and head in `Linked.Produces` |
+| `Reading.ground_eq` | The source set and `Block.ground` |
+| `Reading.derives_iff` | Finite source derivability and membership in the simultaneous least family |
+| `Reading.witness_iff` | Source derivability and existence of a valid finite witness |
+| `Reading.query_iff` | Truth of the expanded query in induced sorted HOL and derivability of the evaluated source atom |
+
+For an arbitrary earlier model, `Laws` requires the designated data
+and list primitives and the expression handler's `Realizes` law for
+the given type assignment. A split conjunction has logical conjunction
+semantics. Resolution of an imported `Bool.&&` as conjunction is
+checked at the declaration-time runtime. Other globals keep their
+values in the chosen model. The default extension handler uses the
+licensed operation in its original frame with the checked children.
+An independent interpretation of an extension requires its own
+`Realizes` proof. In particular the rule theorem does not give a new
+specification for an opaque foreign operation.
+
+For a checked development use `Syntax.source_relations` with
+`OwnsRelations`, an input occurrence and its selection. The resulting
+`Group` retains the policy active before installation and the equality
+of the adapter's frame with that earlier frame. `Group.laws` discharges
+the primitive and default handler obligations. `Group.canonical`
+identifies the final key, and `Group.accepts_iff` proves that its
+predicate accepts a tuple exactly when the source instances derive it.
+This includes later importing files, arbitrary type assignments and
+function-valued operands. It requires no search strategy or decidable
+equality. This API covers the `RuleLinks` grammar. Traversals that
+apply a new relation in a callback need separate positivity and
+grounding rules.
+
+The [regression](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tests.lean)
+proves `Q true` using two occurrences of `P true` and excludes
+`Q false` despite its self-loop. It kernel-checks both Standard links
+of the original declarations and an importing client. The executable
+checks the client's two claim results on each target.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Syntax.Tests'
+```
+
 ## Core declarations and internal HOL
 
 [`Compile.definitions`](../../../Silmaril/Logic/Lem/Indreln/Compile/Defs.lean)

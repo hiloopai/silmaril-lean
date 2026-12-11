@@ -85,6 +85,15 @@ private theorem represents_map {u v : World} (ext : Elaboration.Extension u v)
   · exact (congrArg (@Model.reduct w.types _ _ (Hom.left.comp f)) hr).trans he
   · exact (congrArg (fun M => Interprets b (@Model.reduct w.types _ _ (Hom.right.comp f) M)) hr).mpr hi
 
+theorem represents_of_justified {t span ts pub v u}
+    (h : Justified t w.frame s ⟨span, .relations ts rs rules⟩ pub v.frame)
+    (ext : Elaboration.Extension v u) :
+    ∃ (prev : World) (l : Linked (environment s) prev s rs rules),
+      w.frame = prev.frame ∧ Advertised l ∧ Represents l u.frame := by
+  obtain ⟨prev, ⟨_, _, _, he, _, l⟩, Y, hp, _, ha, hi, hf⟩ := h
+  cases he
+  exact ⟨prev, l, hp, ha, represents_map l ext (hf.symm ▸ represents_frame l ha Y hi)⟩
+
 theorem owns_union {l r : Rules} (hl : OwnsRelations l) (hr : OwnsRelations r)
     (eq : l.target = r.target) : OwnsRelations (l.union r eq) := by
   intro u s span ts rs rules p v d h

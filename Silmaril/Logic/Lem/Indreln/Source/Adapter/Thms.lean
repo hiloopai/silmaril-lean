@@ -49,6 +49,15 @@ theorem symbolEq_iff (ha : Advertised b) (ty : Scheme) (x y : (fragment b).Const
     (symbolEq b ha ty x y).isSome ↔ x = y :=
   Fragment.SymbolEq.ofDecidable_iff _ ty x y
 
+/-- The previous frame fixes the interpretation of guards and operands,
+including the data and list primitives used before installation. -/
+theorem represents_of_justified {t span ts pub v u}
+    (h : Justified t w.frame s ⟨span, .relations ts rs rules⟩ pub v.frame)
+    (ext : Elaboration.Extension v u) :
+    ∃ (prev : World) (l : Linked (environment s) prev s rs rules),
+      w.frame = prev.frame ∧ Advertised l ∧ Represents l u.frame :=
+  Proofs.represents_of_justified h ext
+
 theorem policy_owns (t : Surface.Target) : OwnsRelations (policy t) :=
   fun _ _ _ _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
 
