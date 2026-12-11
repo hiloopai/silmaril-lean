@@ -11,6 +11,7 @@ import tempfile
 from check import HERE, URL, fetch, run
 from checkpoint import compiled_standard
 from coverage import driver_environment, reference
+from example_adapters import section, signatures
 
 
 PPC = "examples/ppcmem-model"
@@ -33,13 +34,8 @@ def producer(work, src):
     imports = [files[n] for n in names if n != MODULE]
     if len(imports) != 33 or len(set(names)) != 34 or sum(n.startswith("library/") for n in imports) != 28:
         raise ValueError("unexpected Isabelle Storage closure")
-    section, = re.findall(rf"^module {MODULE} = struct\n(.*?)^end$", text, re.M | re.S)
-    vals = re.findall(r"^  val (\w+) : (.*?)(?=^  val |\Z)", section, re.M | re.S)
-    if len(vals) != 45 or len(dict(vals)) != 45 or vals[-1][0] != "ssmachine_trans":
-        raise ValueError("unexpected Storage exports")
     types = work / "printed.lem"
-    types.write_text("open import Pervasives_extra MachineDefTypes MachineDefValue\n" + "".join(
-        f"val {name} : {' '.join(ty.split())}\n" for name, ty in vals), encoding="utf-8")
+    types.write_text(signatures(ROOT, section(text, MODULE)), encoding="utf-8")
     print("Isabelle emitted the original module with 45 exported signatures.", flush=True)
     return imports, types
 
@@ -62,9 +58,8 @@ def check(work, remote, mode):
     run("make", "bin/lem", cwd=src)
     imports, types = producer(work, src)
     root = inputs(src, mode == "ordinary")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Partial.Standard",
-        "+Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms", "+Silmaril.Logic.Lem.Shallow.Targets")
-    env = driver_environment(work, coverage=True)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Targets")
+    env = driver_environment(work, ppc=True)
     result = subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                              *compiled_standard(work), "--run", HERE / "examples/Storage.lean",
                              mode, types, src, root, *imports], cwd=HERE.parents[1], env=env)

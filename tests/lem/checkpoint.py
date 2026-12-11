@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import tempfile
 
+import example_adapters
 from check import HERE, REV, URL, checkout, run
 from coverage import (
     MANUAL_SHA, OPEN_LEMMAS, TARGETS, check_jobs, check_structural, compiled_libraries,
@@ -121,6 +122,8 @@ def check_projection(row, ast, target):
                 kind = "value." + binding
             sites[kind].append(i)
         data["selectedSites"] = dict(sites)
+        if "adapted" in data:
+            data["selectedNames"] = [list(n) for n in example_adapters.names(ast, indices)]
 
     def obligations(decls, scope):
         for d in decls:
@@ -370,9 +373,9 @@ def check_bindings(path, result, bindings, mode):
             raise SystemExit(f"missing or conflated declaration and printer for {path} {name} ({mode})")
 
 
-def check_extra_sites(row, target, by_path):
+def check_extra_sites(row, target, by_path, mode="supplied"):
     data = row[target]
-    result = data["supplied"]
+    result = data[mode]
     sites = result["installations"]
     if "unfoldr" in data["supplies"]:
         # The checked implementation is at the recursive body following the val.
@@ -382,7 +385,7 @@ def check_extra_sites(row, target, by_path):
             raise SystemExit(f"missing guarded unfoldr in {row['path']} on {target}")
     if "orderedARB" in data["supplies"]:
         check_bindings("library/set_extra.lem", result, {"toOrderedListBy": {"val": 106, "representation": 108}},
-                       "supplied")
+                       mode)
     if "widths" in data["supplies"]:
         path = "library/machine_word.lem"
         widths = [(s["line"], s["name"][0]) for s in by_path[path][target]["inventory"]
@@ -541,8 +544,8 @@ def check_success(row, t, mode, by_path):
             check_bindings(dep, result, by_path[dep][t]["scalarBindings"], mode)
     if BITWISE in row["closure"]:
         check_bitwise(result, t, by_path[BITWISE][t]["inventory"])
-    if mode == "supplied":
-        check_extra_sites(row, t, by_path)
+    if mode in ("supplied", "adapted") and row[t].get("supplies"):
+        check_extra_sites(row, t, by_path, mode)
     if "library/list.lem" in row["closure"]:
         check_list_claims(result, f"{path} on {t} with {mode}")
     # Verify the span-based count independently via the qualified definition
@@ -619,6 +622,10 @@ def summarize(rows, baseline, *, supplements=False):
                 counts["supplied-lost-vs-mathematical"] += control and not extra
             if supplements:
                 check_configured(row, t)
+            if "adapted" in data:
+                modes["adapted"] = None
+                counts["adapted-attempts"] += 1
+                example_adapters.check(row, t, by_path)
             for mode, before in modes.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
@@ -663,7 +670,9 @@ def compiled_standard(work):
 
 
 def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False, tests=False,
-               supplements=False, native=False):
+               supplements=False, native=False, adapters=False):
+    if adapters and not (examples and supplements):
+        raise SystemExit("--example-adapters requires --examples --supplements")
     rev = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     if baseline and (baseline["schema"] != 3 or baseline["lem"] != REV or baseline["manual"] != MANUAL_SHA):
@@ -679,19 +688,24 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
     compiled = compiled_standard(work) if native else compiled_libraries()
+    env = driver_environment(work, coverage=True, ppc=adapters)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled, "--run", HERE / "Coverage.lean",
                  "--supplements" if supplements else "--checkpoint", src, *roots,
-                 env=driver_environment(work, coverage=True))
+                 env=env)
     (owners, catalog), *rows = map(json.loads, output.splitlines())
     if sorted(owners) != sorted(Path(p).stem.capitalize() for p in roots if roots[p]["group"] == "library"):
         raise SystemExit("the protected module names differ from the pinned library")
     if [r["path"] for r in rows] != list(roots):
         raise SystemExit("incomplete named-source replay")
+    for row in rows:
+        row.update(roots[row["path"]])
+    if adapters:
+        example_adapters.replay(work, src, rows, refs, compiled, env)
     ast = ast_hashes(src, roots, records={r["path"]: r for r in rows})
     for row in rows:
         path = row["path"]
-        row.update(roots[path], sha256=sha256((src / path).read_bytes()).hexdigest(), ast=ast[path])
+        row.update(sha256=sha256((src / path).read_bytes()).hexdigest(), ast=ast[path])
         for t in TARGETS:
             row[t]["upstream"], printed = refs[path, t]
             if path in ("library/num.lem", "library/string.lem"):
@@ -706,7 +720,7 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
     return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
                 lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
                 librariesOnly=libraries, examplesOnly=examples, librariesAndTests=tests,
-                supplements=supplements, nativeStandard=native,
+                supplements=supplements, nativeStandard=native, exampleAdapters=adapters,
                 summary=summary, blockers=blockers, omittedTests=omitted, roots=rows)
 
 
@@ -722,6 +736,8 @@ if __name__ == "__main__":
     scope.add_argument("--tests", action="store_true", help="check the 16 positive tests and the 30 library roots")
     parser.add_argument("--supplements", action="store_true",
                         help="also try guarded unfoldr, declared word widths and an explicit HOL4 ARB where needed")
+    parser.add_argument("--example-adapters", action="store_true",
+                        help="add the Cmm, nominal and PPC policies to --examples --supplements")
     parser.add_argument("--native", action="store_true",
                         help="build and load the entire Standard checker as a shared library (Linux)")
     args = parser.parse_args()
@@ -730,7 +746,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         ledger = checkpoint(Path(tmp), remote, args.jobs, base,
                             libraries=args.libraries, examples=args.examples, tests=args.tests,
-                            supplements=args.supplements, native=args.native)
+                            supplements=args.supplements, native=args.native, adapters=args.example_adapters)
     args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     for group, counts in ledger["summary"].items():
         print(group, dict(counts))
