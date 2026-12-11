@@ -147,6 +147,16 @@ val _ = checkGoal (
         (!b xs. r (vine$Rise (b, vine$Back xs)) = F) /\ r <> client$read``,
   qexists_tac `\t. F` >> simp [FUN_EQ_THM] >>
   qexists_tac `vine$Rise (F, vine$Load (F,T))` >> simp [read_def])
+
+(* Close over the free observer and retain the negative sign in the export. *)
+val different = prove (
+  ``~(!f:vine$vine2 -> bool. f (client$bud T) = f client$fallen)``,
+  disch_then (mp_tac o Q.SPEC `client$read`) >> simp [bud_def,fallen_def,read_def])
+
+val _ = matches ``~(!f:vine$vine2 -> bool. f (client$bud T) = f client$fallen)`` different
+val _ = record (
+  ``((\f:vine$vine2 -> bool. f (client$bud T) = f client$fallen) = (\f. T)) = F``,
+  simp [FUN_EQ_THM, different])
 val _ = TextIO.closeOut equations
 
 val _ = checkGoal (

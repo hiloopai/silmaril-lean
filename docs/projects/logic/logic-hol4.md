@@ -1304,8 +1304,9 @@ use `checked_iff` with the following evidence.
 `equations_iff` derives agreement on the declared and requested
 instances and proves the converse. `Row.rebound` turns a matched
 original body and a checked specialized row into paired global calls
-usable under binders. `Row.rebound_value` identifies the qualified
-constant's value in the new coordinates. The
+usable under binders. Given agreement on the dependencies,
+`Row.rebound_iff` equates satisfaction of the defining equation
+with the original instance's value at the qualified name. The
 [polymorphic iteration example](../../../tests/hol4/Rebind.lean)
 specializes `twice` to Boolean functions and links `four` through two
 uses of `bits`. The initial table is empty. Reversing the rows fails.
@@ -1388,6 +1389,73 @@ Transport the resulting equality along the certificate's carrier
 equivalence. `Named.cases_consistent` supplies a witness for
 a separated library with the two fresh type names.
 
+#### Generating and checking a specialized client
+
+Use the [Core translator](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Translate.lean)
+to build the specialized operand from the original linked syntax.
+Variables, Booleans, lambdas, applications and registered references
+are supported. A shape specifies a carrier equivalence for each site
+and extends it through products, lists and functions. A binding for
+a reference needs a proof about the whole instantiated value.
+An unknown reference or binder type can stop translation.
+
+The [HOL4 adapter](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Client/Saved.lean)
+connects this syntax to an independent sorted model.
+
+1. For monomorphic definitions, run
+   [`checkSaved?`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Saved.lean)
+   at the same qualified key in the two worlds. It requires both
+   saved bodies, the expected types and exact generated syntax.
+   A certificate can then supply a binding for later translations.
+   `Client.map_published` identifies the target slot by lookup.
+   `Client.saved_iff` equates its implementation contract with
+   having the original symbol's value in the specialized carrier.
+2. For a translated open operand, `Client.operand?` checks the
+   shape and resolved target syntax. `Client.of_translation` requires
+   that erasing the original typed operand and mapping the erased
+   HOL4 slots into the destination world recover the two checked trees.
+3. Discharge the used instances with the dependency checker.
+   `Client.value` gives the value at corresponding inputs.
+   `Client.elaborates_iff` transports the universally closed equality
+   of two operands, using any checked mixture of definitions and
+   determining clauses.
+
+The [Vine example](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Saved.lean)
+uses the HOL selection on both sides. Its four constructor bindings
+identify sized adapter introductions on the original side and published
+ground symbols on the specialized side. The other bindings are two
+pairs, `CONS` and `NIL`. `Saved.generated` identifies the output
+of translating the actual saved bodies of `bud` and `fallen`.
+With standard carriers and those eight instance contracts,
+`Saved.values_iff` shows that the two sorted defining equations
+are necessary and sufficient for the **original** values of both
+qualified symbols. `Saved.slice` checks that the reader clauses drop
+out of the dependency schedule for these names.
+
+The [observer example](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Saved/Observer.lean)
+then generates both operands of
+
+```text
+∀ f : vine2 → bool, f (bud true) = f fallen
+```
+
+`Observer.matched` rejects both crossed proposals despite their
+matching types. The observer is a free function input.
+`Observer.witness` transports the original indexed reader and obtains
+`true` on the left and `false` on the right.
+`Observer.signed` proves the closed comparison equal to false
+in the independent model. No equation for the target reader is
+needed. `Saved.of_cases` and `Named.cases_consistent` supply a model
+that also satisfies the exhaustive reader clauses.
+
+The observer comparison is a constructed test over the two linked
+declarations. The original client's assertions are `hit` and `miss`.
+The eight bindings above omit pattern tests and selectors, so
+`checkSaved?` declines the guarded `read` body with this table
+(`Saved.missing_reader`). The separate clause proof establishes the
+specialized reader's behavior. Successful syntax checks require neither
+enumeration of a carrier nor evaluation of an arbitrary function.
+
 #### Replaying the indexed and ground examples
 
 ```sh
@@ -1416,20 +1484,24 @@ linked declarations and the entries in the joint signature.
 The check theory also proves the three proposed function or value
 equations, the closed higher-order law and the three reader clauses
 from the emitted definitions. HOL4 proves that the clauses uniquely
-determine the reader.
+determine the reader. It refutes the observer comparison by
+instantiating the function with `client$read` and exports the
+closed equality to false.
 [The comparison](../../../tests/hol4/Equations.lean) checks the complete
-conclusions of those seven theorems, including qualified names, ground types and binder
-indices, against the serialized Lean terms. It rejects unsupported
-fields. HOL4 proves that flipping the outer flag in `bud` preserves
-the observed Boolean but changes the constructed value. Lean rejects
-that body, a missing constructor import and a missing client equation.
+conclusions of those eight theorems, including the negative sign,
+qualified names, ground types and binder indices, against the
+serialized Lean terms. It rejects unsupported fields. HOL4 proves
+that flipping the outer flag in `bud` preserves the observed Boolean
+but changes the constructed value. Lean rejects that body, a missing
+constructor import and a missing client equation.
 
 The general checker is executable. Lean checks the concrete linker
-certificates by kernel reduction. The native comparison runs on
-first-order syntax. The body comparison in `Named.joint_iff` needs
-selector contracts even on missed tags. The guarded native equations
-do not identify arbitrary defaults. `Named.cases_iff` eliminates
-these helpers altogether.
+certificates by kernel reduction. The test also runs the saved-body
+translator and the matched and crossed observer checks before
+comparing first-order native syntax. The body comparison in
+`Named.joint_iff` needs selector contracts even on missed tags.
+The guarded native equations do not identify arbitrary defaults.
+`Named.cases_iff` eliminates these helpers altogether.
 Each kernel checks its own proofs. The replay neither imports
 proofs nor certifies the printer or automatic rewriting of source files.
 
