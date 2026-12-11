@@ -187,7 +187,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∨
     a.sourceRules.declaration w s d p v at h
   rw [a.external_iff, Prepared.numberRules, numbersAt_rules] at h
-  rcases h with ((arith | (wait | absent | missing) | ((sites | basic | structural | desc) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with ((arith | (rep | wait | absent | missing) | ((sites | basic | structural | desc) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -198,6 +198,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         exact .inr orig
     | opaqueType _ name => exact (List.not_mem_nil name).elim
     | imports => trivial
+  · obtain ⟨_, site, _, _⟩ := rep
+    cases d; cases site; trivial
   · have orig := wait
     cases d; cases wait; exact fun _ => orig
   · have orig := absent.1

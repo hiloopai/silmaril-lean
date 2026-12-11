@@ -178,6 +178,18 @@ def allowedType (size : WordSelection) (owner : Key) (x : Surface.TypeDef) : Boo
   | some c => (x.body matches .opaque) && x.nameSection.isNone &&
     (Datatype.Source.profile x.params).head owner x.name.val == c
 
+/-- A certified Cmm carrier is reserved for a single opaque declaration.
+On HOL it must be followed by one selected substitution. The carrier
+adapter checks its typed operands in that site's actual namespace. -/
+def Prepared.allowsType (p : Prepared t) (s : Scope) (ds : List Surface.TypeDef) (x : Surface.TypeDef) : Bool :=
+  match Abstract.replacement? (s.key x.name.val) with
+  | none => allowedType p.size s.path x
+  | some (rhs, _) =>
+    ds.length == 1 && (x.body matches .opaque) && x.params.isEmpty && x.nameSection.isNone &&
+      s.visible.typeAt [rhs] == some (Abstract.head rhs) &&
+      p.abstracts.any (fun b => b.head == Abstract.head x.name.val) &&
+      (Directives.Linker.Carriers.candidates t x.name.val s.remaining.tail).length == (if t == .hol then 1 else 0)
+
 /-- Check the canonical subject across different printer policies and
 typed replacements, including when a later site uses an ASCII alias. -/
 def protectSites {r D} (hooks : Hooks (some r) D) : Hooks (some r) D :=
@@ -197,7 +209,7 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
     let hooks := p.library.val r i
     { hooks with plan := fun target s d => do
         if let .types ds := d.val then
-          if let some x := ds.find? (fun x => !allowedType p.size s.path x) then
+          if let some x := ds.find? (fun x => !p.allowsType s ds x) then
             return reject x.name.span "unknown opaque type or invalid library type declaration"
         let proposal ← hooks.plan target s d
         if let .directive (.termRep _ .function id xs rhs) := d.val then
@@ -271,8 +283,11 @@ def Prepared.libraryRules (p : Prepared t) :=
 def unavailableRules (t : Surface.Target) :=
   (Directives.Linker.Fallback.rules t).union ((Unavailable.rules t).union (Library.Collections.Unavailable.extendedRules t) rfl) rfl
 
+def siteRules (t : Surface.Target) :=
+  (Directives.Linker.Carriers.rules t).union (unavailableRules t) rfl
+
 def Prepared.catalogues (p : Prepared t) :=
-  (unavailableRules t).union p.libraryRules rfl
+  (siteRules t).union p.libraryRules rfl
 
 /-- External catalogues own neither plain bindings nor expression nodes.
 This presentation keeps those judgments stable as catalogues grow. -/
