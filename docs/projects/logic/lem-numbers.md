@@ -52,6 +52,10 @@ keys without evaluating an operation.
   applies at every selected occurrence. `Complete.realized` gives the final
   runtime equation for every member of the transported table. Use `atSite?`
   for batches importing only part of the catalogue.
+- Attach the installation reader to a Whole reader at the prepared carriers
+  with `R.union (Installation.reader plan inclusion)`. Its law covers every
+  restored input for the actual declaration. `Complete.matches` gives a
+  matching installation for each selected site.
 - `restored` proves the local equation for every input table.
   `linked` carries it through the actual suffix in every admitted model.
   For any equation compiler and target model satisfying the compiled

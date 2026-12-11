@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Defs
 public import Silmaril.Logic.Lem.Standard.Denotation.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Equations.Thms
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Thms
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Union
 import Silmaril.Proofs.Logic.Lem.Library.Numbers.Installation.Value
 
 /-! # Which inputs determine an installed number or string operation? -/
@@ -29,6 +29,17 @@ theorem restored (a : Binding C f s d p) (I : Interpretation (Imports f)) :
     a.Agrees (restore f I) :=
   Proofs.agrees a _ _ (restore_free f I).1
 
+open Standard.VerifiedTargets in
+/-- Authorization ensures a binding exists. All witnesses give the same
+equation on every restored input. -/
+@[expose] def law (C : Catalogue D) : Reconstruction.Whole.Contract.Law (contract C) :=
+  fun {_ _ f s d p} _ => ∀ a : Binding C f s d p, ∀ I : Interpretation (Imports f), a.Agrees (restore f I)
+
+/-- Compose using `ReaderAt.union`. The expression reader is unchanged. -/
+@[expose] def reader {t r} (plan : Standard.Prepared t) (i : Component plan.rules r plan.types) :
+    Reconstruction.Whole.InstallReaderAt (law (table plan)) (some r) plan.types :=
+  fun hr hd x => (atInstallation? plan i hr hd x).map fun a => ⟨a.installation, restored⟩
+
 variable {t : Surface.Target} {reg : Registry} {fs : List Surface.File}
   (b : Build t reg w fs) {z : Site b.world}
 
@@ -52,6 +63,12 @@ theorem Complete.covered (all : Complete C (sites b.files)) (occurs : z ∈ site
     (selected : (candidate C z.scope z.decl.val).isSome) :
     Reconstruction.Whole.Covered (contract C) z.install.extension z.scope z.decl z.pub :=
   (Reconstruction.Whole.covered_iff _).mpr ((all.checks z occurs selected).map Binding.installation)
+
+/-- The law and authorization hold together for the same installation. -/
+theorem Complete.matches (all : Complete C (sites b.files)) (occurs : z ∈ sites b.files)
+    (selected : (candidate C z.scope z.decl.val).isSome) :
+    ∃ x : Reconstruction.Whole.Installation (contract C) z.install.extension z.scope z.decl z.pub, law C x :=
+  (all.checks z occurs selected).elim fun a => ⟨a.installation, restored⟩
 
 theorem Complete.realized (all : Complete C (sites b.files)) (e : Op D) (m : e ∈ C.operations) :
     e.Realized b.world.frame := by

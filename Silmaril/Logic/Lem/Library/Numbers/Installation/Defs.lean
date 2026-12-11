@@ -56,15 +56,18 @@ def check? (C : Catalogue D) (f : Extension w v) (hd : w.types = D)
 /-- Use the same transported table and component as the Standard adapter. -/
 def table {t} (plan : Standard.Prepared t) := Standard.numbersAt plan.rationals.eq_types plan.numbers
 
+def atInstallation? {t r s d p} (plan : Standard.Prepared t) (i : Component plan.rules r plan.types)
+    (hr : w.rules = some r) (hd : w.types = plan.types) (x : CheckedInstallation w s d p) :
+    Option (Binding (table plan) x.extension s d p) :=
+  let part := (Component.left (a := plan.numberRules) (b := plan.externalRules) rfl).trans plan.externalPart
+  let base := includeThrough (part.trans i).primitives (Basis.onSelf (table plan).model)
+  check? (table plan) x.extension hd (includeThrough (w.includes hr hd) base) s p d
+
 def atSite? {t r fs} (plan : Standard.Prepared t) (i : Component plan.rules r plan.types)
     (b : DevelopmentWith r plan.types fs) (a : Site b.world) :
     Option (Binding (table plan) a.install.extension a.scope a.decl a.pub) :=
-  let part := (Component.left (a := plan.numberRules) (b := plan.externalRules) rfl).trans plan.externalPart
-  let hr := a.through.rules_eq.symm.trans b.files.extension.rules_eq
-  let hd := a.through.types_eq.symm.trans b.files.extension.types_eq
-  let base := includeThrough (part.trans i).primitives (Basis.onSelf (table plan).model)
-  check? (table plan) a.install.extension hd (includeThrough (a.before.includes hr hd) base)
-    a.scope a.pub a.decl
+  atInstallation? plan i (a.through.rules_eq.symm.trans b.files.extension.rules_eq)
+    (a.through.types_eq.symm.trans b.files.extension.types_eq) a.install
 
 open Reconstruction.Whole
 

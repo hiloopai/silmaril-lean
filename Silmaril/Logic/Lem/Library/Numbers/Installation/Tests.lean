@@ -45,4 +45,19 @@ private def probe (t : Surface.Target) : Bool :=
 set_option maxRecDepth 60000 in
 example : probe .hol && probe .isabelle := by lem_rfl
 
+open Reconstruction Reconstruction.Whole
+set_option maxRecDepth 60000
+
+private def project (isa : Bool) :=
+  files.standard (if isa then .isabelle else .hol) (by cases isa <;> decide +kernel)
+
+-- Both the original val and the client's operand must match in this batch.
+example (isa : Bool) :
+    let d := project isa
+    let A := Alignment.ordinary.union (law (table d.prepared))
+    ∃ x : BatchTree _ d.prepared.rules.target d.source.inputs (eraseBuild d.development), x.Matches A :=
+  let p := (project isa).prepared
+  let R := (Reader.ordinary (some p.rules)).atTypes p.types
+  (R.union (reader p (Component.refl p.rules))).covers _ rfl rfl (by cases isa <;> lem_rfl)
+
 end Silmaril.Logic.Lem.Library.Numbers.Installation.Tests
