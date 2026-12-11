@@ -41,7 +41,7 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 | Tokens → types and patterns (§§7.1, 7.3–4) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals up to EOF after successful tokenization. Type and pattern completeness before the specified delimiters needs at most the interval width as nesting fuel. | The numbered correspondence covers names, paths, lengths and types. Extend it to arbitrary patterns. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. [Lexical projection](#public-names-across-different-elaborations) derives ordered exports and privacy before code generation. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
-| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See file reconstruction below. Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
+| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See [whole-source typing](#typing-every-selected-source-site). Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
 
 [Standard.linkSources][stddefs] retains the parse equation, inputs and
 typed file chain. `Standard.linkFiles` starts with supplied ASTs. Scheduling uses
@@ -203,6 +203,75 @@ active source nodes. See [production coverage](lem-surface.md#language-coverage)
   declaration obligations. A surface type or per-selection value does
   not establish a common implementation across incompatible targets.
   Retaining an inactive declaration does not assign it a value.
+
+### Typing every selected source site
+
+Use [`Reconstruction.Whole.Thms`][whole] with a fixed candidate, target,
+registry and [profile][whole-def]. `fileTyped_iff` and `batchTyped_iff`
+characterize existence of intrinsic source trees by two checks. The
+original candidate must type. Each scheduled job must also have a
+declarative source derivation in its preceding world. The latter check
+does not ask whether inference succeeds or whether a target model exists.
+
+* `FileTree.erase_eq` rebuilds the original located declaration blocks
+  with the file name and text. `ChainTree.get` projects a file by index
+  in dependency order, including its imports and both worlds.
+  `BatchTree.input_permutation` accounts for the input order.
+* `ChainTree.jobs_eq` and `operands_eq` give list equalities with the
+  actual jobs and the [independent traversal of the selected AST][whole-syntax].
+  They preserve multiplicity and order. `FileTree.position` ties a job
+  index to its exact declaration, checked rule and matching tree.
+  Ordinary definitions use `bindingRhs`, including the original parameters
+  and annotations. A schema uses `Closes` on the written claim and
+  types the displayed matrix in its own context.
+* [`Alignment`][whole-match] additionally checks the emitted term,
+  every form condition and the installation law on the chosen trees.
+  `build_ready_iff` says exactly when a checked build admits these
+  witnesses. [`Reader.covers`][whole-read] is a sufficient executable
+  test. It calls existing term readers and an installation callback.
+  Declining leaves existence open. `BatchTree.matches_append` composes
+  certificates over the same profile and exact intermediate exports and world.
+* [`goals_eq`][whole-meaning] projects precisely the linker's ordered
+  obligations. `GoalTree.holds_iff` identifies satisfaction with the
+  chosen source denotation at **all** type and local assignments if the
+  lexical reduct interprets data, lists and the admitted forms correctly.
+  `GoalTree.targets` specializes to the two induced rooms with pinned
+  imports. [Admission by equations](lem-standard.md) and validation of
+  varying primitive interpretations remain separate.
+
+[The two-file example][whole-ex] checks both Standard selections. One
+nested datatype installs a fresh primitive batch, two ordinary definitions
+are used, and the two claims have respectively zero and one type and
+local parameters. The declaration tree retains an inactive OCaml binding.
+The [tests][whole-tests] prove that omitting the installation contract
+makes the same batch untypable, even though the type group has no RHS.
+
+| Installation | Evidence required in addition to the linker's authorization |
+| --- | --- |
+| [Datatype groups][whole-dt] | The supplied reader inverts the allocation and constructor publication outside `Num` and `Machine_word`. Its laws follow constructors through every continuation in the designated runtime. |
+| Plain adapter, inline, transform, recursive group, instance | One family per written body, including every clause and method. Supply the binder scopes, dictionaries, grouping, instance domains and implementation laws. [Nominal row trees](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Source.lean) need a rule relating the full match or trailing parameters to those rows. |
+| Inductive relations | Each rule's premise followed by all head arguments. Supply the signature, scope, [positive premise trees](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tree/Thms.lean) and relation semantics. |
+| Directives, signatures, classes and other installations | Replacement bodies and special-format operands need trees. Even zero-operand jobs need a header/publication contract and a law for the actual transition. An external token or unavailable value gains no implementation by being retained. |
+
+Each installation operand has a nonempty family of contexts.
+`Family.sized` covers all assignments satisfying the supplied predicate.
+The contract must justify that predicate and the contexts from the
+declaration. A supplied form must account for its own children and
+meaning. Arbitrary profiles need not do so. Inactive **declarations**
+have no job. A selected instance still includes all its written method
+bodies, even if some require type-only evidence. Absent layout derivations and
+jobs without a typing derivation admit no certificate for that candidate. No general
+translation of all adapters or proof of checker completeness follows.
+
+[whole]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Thms.lean
+[whole-def]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Defs.lean
+[whole-syntax]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Syntax.lean
+[whole-match]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Matching.lean
+[whole-read]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean
+[whole-meaning]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Meaning.lean
+[whole-dt]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Datatypes.lean
+[whole-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Examples.lean
+[whole-tests]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Tests.lean
 
 ### Scheduling and reordering files
 
