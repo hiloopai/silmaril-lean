@@ -1267,7 +1267,9 @@ images. For example, `(x,y)` belongs to `sigma s f` exactly when
 `x` belongs to `s` and `y` belongs to `f x`. `flattened_spec`
 checks the call to `map` at a set-valued type and the call to
 `bigunion` at the result element type. The two membership lemmas
-also require the installed membership operation. `cross_by_sigma`
+also require the installed membership operation. The product rules
+retain the arguments to the [pair-specific dictionary][pair-source].
+`cross_by_sigma`
 checks the constant function and the selected set equality factory.
 None requires an ordering law or a choice of enumeration.
 
@@ -1283,6 +1285,7 @@ leaves the claim unrecognized.
 
 [comp-laws]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Comprehension/Thms.lean
 [comp-check]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Comprehension/Closed/Thms.lean
+[pair-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L350-L352
 [comp-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Finite/Comprehension/Tests.lean
 [big-site]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L444-L459
 [image-sites]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L513-L544
@@ -1311,7 +1314,8 @@ In the intact Set and Set_extra closures the replay requires 80 of
 89 Set claims on each selection. It requires 15 of 18 HOL4 or
 12 of 15 Isabelle Set_extra claims. Other roots importing Set still
 check the 22 Set claims in the first table. The nine Set keys outside this replay are
-`split_simple` and the eight bounded iteration assertions. The remaining Set_extra keys are the three unbounded iteration assertions.
+`split_simple` and the eight bounded iteration assertions.
+The remaining Set_extra keys are the three unbounded iteration assertions.
 The separate reduced proofs and native iteration refutations above
 have different hypotheses.
 The full-file checks run in the Lean interpreter. Success on the entire

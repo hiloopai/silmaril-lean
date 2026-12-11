@@ -94,8 +94,9 @@ def rule? (i : Site) (x : Sentence b.world.frag) : Option (Valid b.world) := do
       return ⟨_, big_valid p.carriers m (Laws.member_import b imports ok) u z⟩
     else none
   | .sigma =>
-    let ⟨2, _, _, v⟩ := x | none
-    let z ← dictionary? sigmaCtx (ToHOL.refs v)
+    let ⟨2, 6, _, v⟩ := x | none
+    let .app (.app _ (.app (.app (.app _ arg) _) _)) _ := v.erase | none
+    let z ← arg.check sigmaCtx .bool
     let Q ← full? b.world ["Set","sigma"]
     let s ← match? ["Set","sigma"] (sigma L k Q)
     let m ← symbol? b.world .member
@@ -103,8 +104,9 @@ def rule? (i : Site) (x : Sentence b.world.frag) : Option (Valid b.world) := do
       return ⟨_, sigma_valid p.carriers m (Laws.member_import b imports ok) s z⟩
     else none
   | .cross =>
-    let ⟨2, _, _, v⟩ := x | none
-    let z ← dictionary? crossCtx (ToHOL.refs v)
+    let ⟨2, 4, _, v⟩ := x | none
+    let .app (.app (.app _ (.app _ arg)) _) _ := v.erase | none
+    let z ← arg.check crossCtx .bool
     let Q ← full? b.world ["Set","cross"]
     let s ← match? ["Set","sigma"] (sigma L k Q)
     let c ← match? ["Set","cross"] (cross L k Q)
