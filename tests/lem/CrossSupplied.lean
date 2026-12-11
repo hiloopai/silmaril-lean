@@ -1,0 +1,125 @@
+module
+
+import Silmaril.Logic.Lem.CrossTarget.Thms
+meta import Silmaril.Logic.Lem.CrossTarget.Thms
+import Silmaril.Logic.Lem.CrossTarget.Private.Thms
+meta import Silmaril.Logic.Lem.CrossTarget.Private.Thms
+import tests.lem.standard.Supplements
+meta import tests.lem.standard.Supplements
+import Lean.Data.Json
+
+/-! Strict joint replay of the checkpoint's link-only interpretations. -/
+
+open Silmaril.Logic.Lem CrossTarget Elaboration
+open Lean (Json toJson)
+open Tests.Supplements (extras setup guarded setup_prepared words_eq)
+
+private def config (ss : Sources) (t : Surface.Target) (p : Standard.Prepared t) :=
+  setup (extras t (ss.map Prod.fst)) guarded t p
+
+private structure Run (ss : Sources) (fs : List Surface.File) (t : Surface.Target) where
+  plan : Standard.Prepared t
+  ready : Standard.prepare t fs (profile := Tests.Supplements.profile t (ss.map Prod.fst)) = .ok plan
+  source : SourceDevelopmentWith (config ss t plan).rules (config ss t plan).prepared.types ss
+  linked : linkSourcesWith (config ss t plan).rules (config ss t plan).prepared.types
+    (config ss t plan).hooks ss = .ok source
+
+private def Run.spine {ss fs t} (r : Run ss fs t) : Spine t ss :=
+  let c := config ss t r.plan
+  .ofCombined c.prepared c.incl c.hooks r.source
+
+private theorem Run.types {ss fs t} (r : Run ss fs t) :
+    r.spine.world.types = r.plan.types :=
+  r.source.development.files.extension.types_eq.trans
+    (congrArg Standard.Prepared.types (setup_prepared _ _ _ _))
+
+private def link (ss : Sources) (fs : List Surface.File) (t : Surface.Target) : Check (Run ss fs t) :=
+  match ready : Standard.prepare t fs (profile := Tests.Supplements.profile t (ss.map Prod.fst)) with
+  | .error e => .error e
+  | .ok p =>
+    let c := config ss t p
+    match ran : linkSourcesWith c.rules c.prepared.types c.hooks ss with
+    | .error e => .error e
+    | .ok d => .ok ⟨p, ready, d, ran⟩
+
+private def sameTypes {ss fs} (a : Run ss fs .hol) (b : Run ss fs .isabelle) :
+    Option (PLift (a.spine.world.types = b.spine.world.types)) :=
+  if empty : a.plan.layouts.isEmpty ∧ b.plan.layouts.isEmpty then
+    have layouts := (List.isEmpty_iff.mp empty.1).trans (List.isEmpty_iff.mp empty.2).symm
+    have eq := prepared_same a.ready b.ready layouts (words_eq (ss.map Prod.fst))
+    some ⟨a.types.trans (eq.1.trans b.types.symm)⟩
+  else none
+
+private def summary {ss fs t} (keep : Key → Bool) (result : Check (Run ss fs t)) : Json :=
+  match result with
+  | .error e => .mkObj [("error", toJson (toString e))]
+  | .ok r =>
+    let d := r.spine
+    let labels : List Key := (d.development.obligations.map (·.key)).filter keep
+    let unavailable := (d.development.exports.unavailable.map Prod.fst).eraseDups.filter keep
+    let expected : List Key := (declarations fs).filterMap fun (path, decl) => do
+      let .claim kind ts n _ := decl.val | none
+      guard (selected t (claimTargets kind ts) && keep (path ++ [n.val]))
+      return path ++ [n.val]
+    let covered := decide (labels.Nodup ∧ expected.Nodup) &&
+      labels.length == expected.length && expected.all labels.contains
+    .mkObj [("coversLabels", toJson covered), ("supplies", toJson (extras t (ss.map Prod.fst))), ("jobs", toJson d.jobs.length),
+      ("rootLabels", toJson labels), ("unavailable", toJson unavailable),
+      ("factories", toJson d.finalInventory.context.factories.length)]
+
+private def alternatives {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) (keep : Key → Bool) : List Json :=
+  (declarations h.source.inputs).filterMap fun (path, decl) => do
+    let .value (.plain ts b) := decl.val | none
+    guard (keep path && !selected .hol ts && !selected .isabelle ts)
+    let (n, rhs) ← bindingRhs b
+    let k := path ++ [n.val]
+    let site := Json.mkObj [("key", toJson k), ("line", toJson decl.span.start.line)]
+    if (h.otherPair? i k decl.span rhs).isSome then
+      return site.mergeObj (.mkObj [("check", toJson "adjacent")])
+    match Private.checkPair h i k decl.span rhs with
+    | .error e => some (site.mergeObj (.mkObj [("error", toJson (toString e))]))
+    | .ok a =>
+      let left := a.val.1
+      let right := a.val.2
+      return site.mergeObj (.mkObj [("check", toJson "private"), ("valLine", toJson left.site.span.start.line),
+        ("anchors", toJson [left.anchor.decl.span.start.line, right.anchor.decl.span.start.line]),
+        ("needs", toJson (left.spec.qualified.needs.map fun n => (n.cls.path, n.param.val)))])
+
+-- One separate final-instance check on each side for every requested
+-- definition. Keep the distinction between a declined replay and a
+-- counterexample to preservation.
+private def finalChecks {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) : List Json :=
+  let keys := [["Basic_classes", "pairGreater"], ["Basic_classes", "pairGreaterEq"], ["Maybe", "maybeEqual"]]
+  let owners := h.source.inputs.filterMap moduleName
+  (keys.filter (fun k => k.head?.any owners.contains)).map fun k =>
+    match h.checkFinal i k with
+    | .ok _ => Json.mkObj [("key", toJson k), ("checked", toJson true)]
+    | .error e => Json.mkObj [("key", toJson k), ("error", toJson (toString e))]
+
+private def inspect (ss : Sources) (whole : Bool) : Json := Id.run do
+  let base := Json.mkObj [("sources", toJson (ss.map Prod.fst))]
+  let .ok fs := parseSources ss | return base
+  let some name := fs.head?.bind moduleName | return base
+  let keep := fun (k : Key) => whole || k.head? == some name
+  let left := link ss fs .hol
+  let right := link ss fs .isabelle
+  let row := base.mergeObj (.mkObj [("hol", summary keep left), ("isa", summary keep right)])
+  let .ok a := left | return row
+  let .ok b := right | return row
+  let h := a.spine
+  let i := b.spine
+  match h.checkStrict i true with
+  | .error e => return row.mergeObj (.mkObj [("comparisonError", toJson (toString e))])
+  | .ok _ =>
+    return row.mergeObj (.mkObj [("strict", toJson true), ("sameTypes", toJson (sameTypes a b).isSome),
+      ("alternatives", toJson (alternatives h i keep)), ("finalChecks", toJson (finalChecks h i))])
+
+public def main (args : List String) : IO Unit := do
+  let whole := args.head? == some "--whole"
+  let [dir, manifest] := (if whole then args.drop 1 else args) | throw (IO.userError "expected repository and closure manifest")
+  let input ← IO.FS.readFile manifest
+  let batches : List (List String) ← IO.ofExcept ((Json.parse input).bind Lean.fromJson?)
+  for files in batches do
+    let ss ← files.mapM fun (path : String) => do return (path, ← IO.FS.readFile (System.FilePath.mk dir / path))
+    IO.println (inspect ss whole).compress
+    (← IO.getStdout).flush

@@ -19,6 +19,16 @@ theorem predicate_eq {isa v p} (h : predicate? isa v = some p) :
     v.value (model isa) Fin.elim0 = p.run :=
   inspect_valid (native_valid isa) v p h
 
+/-- Inspect a literal native read without attempting to compute with real numbers. -/
+def readTruth? (isa : Bool) (xs : Fields) : Option Bool :=
+  (read (table isa) (xs.take 4) .bool xs).bind fun v => (predicate? isa v).map Predicate.run
+
+theorem readTruth_eq {isa xs b} (e : readTruth? isa xs = some b) :
+    (table isa).truth? (model isa) xs = some b := by
+  obtain ⟨v,hv,h⟩ := Option.bind_eq_some_iff.mp e
+  obtain ⟨p,hp,eq⟩ := Option.map_eq_some_iff.mp h
+  rw [ImportsTable.truth?,hv]; exact congrArg some ((predicate_eq hp).trans eq)
+
 variable {t ss} (d : Standard.Linked t ss) (bs : Inputs d) (k : Elaboration.Key) (xs : Fields)
 
 /-- The two analyses must return the same comparison, operands and negation. -/

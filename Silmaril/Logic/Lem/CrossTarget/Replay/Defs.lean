@@ -111,4 +111,31 @@ def Linked.checkFinal (d : Linked ss manual) (name : Key) (fuel := 512) :
       CheckedReplay d.hol x.key × CheckedReplay d.isa x.key) :=
   Spine.checkFinal (Spine.standard d.hol) (Spine.standard d.isa) name fuel
 
+namespace Factories
+open Core
+
+variable {l r : World}
+
+/-- Factory symbols with the same registered name and scheme in both worlds. -/
+structure Common (l r : World) (s : Core.Scheme) where
+  key : Key
+  left : l.frag.Const s
+  right : r.frag.Const s
+  hol : l.lookup key = some ⟨s, left⟩
+  isa : r.lookup key = some ⟨s, right⟩
+
+def fragment (l r : World) : Fragment := ⟨Common l r⟩
+def left : Hom (fragment l r) l.frag := fun _ c => c.left
+def right : Hom (fragment l r) r.frag := fun _ c => c.right
+def label (e : Classes.Entry (fragment l r)) := (e.factory.key, e.profile)
+
+/-- A single ordered list that loads to the two actual typed instance tables. -/
+structure Table (l r : World) (ps : List (Key × Classes.Profile)) where
+  entries : List (Classes.Entry (fragment l r))
+  labels : entries.map label = ps
+  hol : Classes.Adapter.Installed l ps (entries.map (Classes.Entry.map left))
+  isa : Classes.Adapter.Installed r ps (entries.map (Classes.Entry.map right))
+
+end Factories
+
 end Silmaril.Logic.Lem.CrossTarget

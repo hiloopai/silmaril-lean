@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.CrossTarget.Private.Check
+public import Silmaril.Logic.Lem.Directives.Inactive.Check
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
 
@@ -37,6 +37,13 @@ theorem view_fresh {w s fuel x e} (old : w.lookup x = none) (new : (view d w s k
     ∃ f : Foreign d s x, e.1 = f.sig.scheme :=
   Proofs.fresh old new
 
+/-- The original visible tables align independently of the final ones. -/
+theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h i k l rhs) :
+    Nonempty (Factories.Table p.val.1.anchor.world p.val.2.anchor.world p.val.1.instances) := by
+  obtain ⟨xs, hx⟩ := p.val.1.typed.1
+  obtain ⟨ys, hy⟩ := p.val.2.typed.1
+  exact Factories.aligned (xs := xs) (ys := ys) hx (by rw [p.property.2.2]; exact hy)
+
 end Private
 
 namespace Spine
@@ -45,7 +52,7 @@ variable (h : Spine .hol ss) (i : Spine .isabelle ss)
 theorem inputs_eq : h.source.inputs = i.source.inputs :=
   Except.ok.inj (h.source.parsed.symm.trans i.source.parsed)
 
-/-- Different reasons that account for an ordinary body. No inactive
+/-- Different reasons that account for an ordinary or inline body. No inactive
 recursive group is discharged by checking its members independently. -/
 def Accounted : Key × Surface.Decl → Prop
   | (k, ⟨l, .value (.plain ts b)⟩) =>
@@ -54,6 +61,8 @@ def Accounted : Key × Surface.Decl → Prop
         (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
           (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)))
   | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
+  | (k, ⟨l, .value (.inline ts b)⟩) =>
+    selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.Pair h i k l ts b)
   | _ => True
 
 def onlyOCaml : (ts : Surface.Targets) → Option (PLift (ts = .only [.ocaml]))
@@ -80,7 +89,11 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
   | (_, ⟨l, .value (.recursive ts _)⟩) =>
     if a : selected .hol ts ∨ selected .isabelle ts then .ok ⟨a⟩
     else reject l "excluded recursive group"
-  | (_, ⟨_, .value (.inline ..)⟩) | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
+  | (k, ⟨l, .value (.inline ts b)⟩) =>
+    if a : selected .hol ts then .ok ⟨.inl a⟩
+    else if a : selected .isabelle ts then .ok ⟨.inr (.inl a)⟩
+    else (Directives.Inactive.checkPair h i k l ts b).map fun p => ⟨.inr (.inr ⟨p⟩)⟩
+  | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
   | (_, ⟨_, .spec ..⟩) | (_, ⟨_, .types ..⟩) | (_, ⟨_, .moduleDef ..⟩) | (_, ⟨_, .moduleAlias ..⟩)
   | (_, ⟨_, .modules ..⟩) | (_, ⟨_, .backendModules ..⟩) | (_, ⟨_, .relations ..⟩)
   | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩)
@@ -90,6 +103,7 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
 instance replay remains a separate, per-definition check. -/
 structure Strict (manual : Bool) : Prop extends SelectionChecks h i manual where
   instances : h.finalInventory.context.factories = i.finalInventory.context.factories
+  factories : Nonempty (Factories.Table h.world i.world h.finalInventory.context.factories)
   coverage : ∀ p ∈ declarations h.source.inputs, Accounted h i p
 
 attribute [local instance] Private.profileEq
@@ -97,8 +111,13 @@ attribute [local instance] Private.profileEq
 def checkStrict (manual := true) : Check (PLift (Strict h i manual)) :=
   let result := checkSelections h i manual fun _ => checkAll (checkAccounted h i) (declarations h.source.inputs)
   result.bind fun x =>
-    if tables : h.finalInventory.context.factories = i.finalInventory.context.factories then
-      .ok ⟨⟨x.property, tables, x.val.down⟩⟩
+    if tables : h.finalInventory.context.factories = i.finalInventory.context.factories then do
+      let some hs := Classes.Adapter.load h.world h.finalInventory.context.factories
+        | reject default "invalid HOL4 final instance table"
+      let some ⟨ys, hy⟩ := Classes.Adapter.load i.world i.finalInventory.context.factories
+        | reject default "invalid Isabelle/HOL final instance table"
+      have both := Factories.aligned (ys := ys) hs.property (by rw [tables]; exact hy)
+      return ⟨⟨x.property, tables, both, x.val.down⟩⟩
     else reject default "different ordered instance declarations in the two selections"
 
 /-- A client can recover witnesses for the very RHS at this occurrence.
@@ -109,6 +128,14 @@ theorem Strict.excluded {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l
     ∃ n rhs, bindingRhs b = some (n, rhs) ∧
       (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
         (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs))) := by
+  simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
+
+/-- An inline skipped by both links has the same subject and qualified
+scheme, with its original RHS checked separately on each spine. -/
+theorem Strict.excludedInline {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l ts b}
+    (ok : Strict h i manual) (src : (k, ⟨l, .value (.inline ts b)⟩) ∈ declarations h.source.inputs)
+    (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
+    Nonempty (Directives.Inactive.Pair h i k l ts b) := by
   simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
 
 end Spine

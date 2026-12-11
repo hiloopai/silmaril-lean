@@ -227,8 +227,9 @@ This handles a parameter absent from the type, such as the index in a polymorphi
 
 ### Inferring domains from sized results
 
-An unsigned function can omit named parameter types when the result
-annotation determines them. For example, these are two complete files.
+An unsigned function can omit named parameter types when its result
+and available operand types determine them. In these two files the
+result alone suffices.
 
 ```lem
 (* nodes.lem *)
@@ -254,10 +255,11 @@ lists, the outer at elements.
   rechecks the entire source against the proposed arrow, with empty
   inferred ranges and an admission witness. Explicit specifications
   still determine their own domains and ranges.
-- [`Adapter.determine?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
+- [`Adapter.determineBy?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
   requires an independent pivot for every length and an observation
-  of every type slot. `Determined.unique` identifies **any** Core
-  substitution giving the observed result at an admitted assignment.
+  of every type slot. `Match.Determines.unique` identifies **any** Core
+  substitution giving all the observations at an admitted assignment.
+  `determine?` and `Determined.unique` cover a single observed result.
   [The proof](../../../Silmaril/Proofs/Logic/Lem/Numeric/Determination.lean)
   inverts the specialized nominal heads and nested arguments before
   invoking `solve?_unique`. The usual `Match` also proves agreement and
@@ -279,9 +281,47 @@ lists, the outer at elements.
   target models. The only source target restriction is HOL4 or
   Isabelle. The HOL4 theorem takes a vocabulary and name stem.
 
+#### Combining operand and result types
+
+```lem
+(* nodes.lem *)
+type tag ''w 'a = Tag of vector 'a ''w
+let keep (x : vector 'a ''k) (y : vector 'b ''n) = x
+```
+
+```lem
+(* client.lem *)
+open import Nodes
+let mk (y : vector 'a ''i) x : tag ''j 'b = Tag (keep x y)
+```
+
+`Tag` supplies the result type of `keep`, which fixes its first
+carrier and width. The second operand supplies an independent pair.
+The inferred type of `x` is `vector 'b ''j`. `domainsWith` observes
+ascribed operands and unqualified names with annotated parameter types.
+It leaves other operands unobserved. It uses the same `observe` and
+`collectAll` as ordinary call resolution, including the residual arrow
+of a partial application. A result annotation can be omitted if
+the operand observations suffice. This search introduces no fresh
+parameters or constraints.
+
+[`Match.Determines.value_at`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Thms.lean)
+identifies the native specialization for **any** Core substitution
+giving the observed types. It proves the callee ranges at that
+substitution. `refined_value` proves agreement with a checked match
+that retains the observations and adds others. Both theorems apply to
+the specialization in `Match.compile` and `Match.targets_realized`.
+
+In [a nominal client](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Operands.lean)
+the missing domain is itself `tag ''j 'b`. The independent operand
+still has type `vector 'a ''i`. `Numeric.Indexed.Operands.shape`
+checks the order of both sets of slots. `world_eq` and `value_eq`
+prove agreement with the explicitly annotated client in both Standard
+targets for all pairs of sizes and pointed carriers.
+
 [The differential tests](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Tests.lean)
-use the [original declarations of E and F][sizeddecls] and fresh
-two-file clients, with both `linkSources` and `linkAfter`. They also
+cover 29 two-file clients, including the [original declarations of E
+and F][sizeddecls], with both `linkSources` and `linkAfter`. They also
 exercise a second size present only in a nominal result, forwarding
 through imported functions, and a positive affine pivot.
 
