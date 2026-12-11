@@ -96,8 +96,20 @@ exactly away from the minimum signed value.
   negations. Narrowing 2147483649 to 32 bits changes its sign and
   gives neither exception.
 
-The Lean proofs here use the operation formulas. The mathematical
-source replay below tests the imported definitions at boundaries.
+The [source proof](../../../Silmaril/Logic/Lem/Library/Numbers/Conversions/Source/Thms.lean)
+links all six ordinary casts from `int`, `integer` and the other
+word width. It keeps the original numeric instances and selected
+printers and binds the less-than field of `Ord integer` directly.
+`Source.equations` identifies each public export with `ofInt`
+or `signExtend` at its original scheme and canonical key.
+`Source.realized` proves all six equations in the same linked world.
+`Source.roundTrip_iff` gives the precise signed range for recovery
+when the two casts come from independently selected profiles.
+None of the results constrains HOL4's two zero-divisor functions.
+
+The absolute value proofs above use the operation formulas. The
+mathematical source replay below checks the actual ordering dictionaries
+and tests the casts and absolute values at boundaries.
 The native suites prove the signed-cast equation for all word
 widths (`sw2sw` and `scast`), the absolute value formulas for
 both generated functions, and the example at −2147483648.
@@ -385,7 +397,7 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Log
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
-lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Thms
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
