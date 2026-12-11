@@ -97,8 +97,9 @@ structure Hooks (policy : Option Rules) (types : TypeModel) where
   /-- Binding forms may pass extended locals and a grouped result to children. -/
   expressionGroup : (w : World) → w.rules = policy → w.types = types → GroupExpressionHook w :=
     fun _ _ _ _ _ _ _ _ _ _ _ _ => none
-  /-- Suggest a scheme for an unsigned, unresolved body without annotations.
-  The first proposal commits to checking the original body at that scheme. -/
+  /-- Suggest a scheme for an unsigned, unresolved body. With ground
+  annotations on a do block or quantifier, monomorphic synthesis comes first.
+  A proposal commits to checking the entire original body at that scheme. -/
   propose : (w : World) → w.rules = policy → w.types = types →
     Namespace → Surface.Expr → Option Scheme := fun _ _ _ _ _ => none
 

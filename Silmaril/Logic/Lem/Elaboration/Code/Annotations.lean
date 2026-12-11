@@ -25,7 +25,7 @@ def types : List Surface.Ty → List String
 
 end
 
-/- Keep closed annotations as well as open ones. Both block proposals. -/
+/- Keep every annotation for checking in the declaration scope. -/
 namespace Source
 
 mutual
@@ -111,6 +111,29 @@ def optionalExpr e := types (Source.optionalExpr e)
 def fields fs := types (Source.fields fs)
 def arms rows := types (Source.arms rows)
 def binders bs := types (Source.binders bs)
+
+/-- Recover the formal parameters and body of a definition. Stop at
+ascriptions so their original types and grouping take precedence. -/
+def formals : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => formals e
+  | .lambda ps ⟨_, e⟩ =>
+    let (qs, body) := formals e
+    (ps ++ qs, body)
+  | e => ([], e)
+
+/-- Only these two binding forms can request a proposal after ground
+monomorphic synthesis fails. -/
+def bindingHead (e : Surface.ExprNode) : Bool :=
+  (formals e).2 matches .doBlock .. | .quant ..
+
+/-- All written types must form in the original namespace with *both*
+parameter contexts empty. In particular, `TypeArgs.size` requires
+`LengthOf []`, even under an alias that erases its length. -/
+def GroundBinding (ns : Namespace) (e : Surface.ExprNode) : Prop :=
+  bindingHead e ∧ ∀ i : Fin (Source.node e).length, ∃ a, TypeIn ns [] ((Source.node e).get i).val a
+
+def Proposable (ns : Namespace) (e : Surface.ExprNode) (s : Core.Scheme) : Prop :=
+  Source.node e = [] ∨ (GroundBinding ns e ∧ TupleShape.clear s.body)
 
 end Annotation
 

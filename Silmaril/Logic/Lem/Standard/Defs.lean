@@ -121,11 +121,29 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
       · rfl⟩ }
   (j.trans (Component.right (a := p.numberRules) (b := p.externalRules) rfl)).trans p.externalPart
 
+/-- Only the mathematical collection profile justifies the three Set
+operations used by the registered pattern heads. -/
+theorem Prepared.setPatternLaws (p : Prepared t) {m} (on : p.collections? = some m) :
+    Library.Collections.Patterns.Laws p.carriers p.collections := by
+  unfold Prepared.collections
+  simp only [on, Option.bind_some, (m.supply p.types p.carriers p.results?).property]
+  exact ⟨rfl, rfl, rfl⟩
+
+def Prepared.setPatterns (p : Prepared t) {r} (inc : Component (Library.Collections.rules p.collections t) r p.types)
+    (w : World) (hr : w.rules = some r) (hd : w.types = p.types) :
+    Option (Library.Collections.Patterns.Support w.frame p.carriers p.collections) :=
+  if on : p.collections?.isSome then
+    let i := includeThrough (inc.includes hr hd) (Basis.onSelf (Library.Collections.model p.collections))
+    some ⟨p.setPatternLaws (Option.some_get on).symm, ⟨hd, i⟩, w.listsIncludes hr rfl⟩
+  else none
+
 /-- Numerals and qualified recursion read the class log through the
 same inclusion as the class installer. -/
 def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
     (qualified : Hooks (some r) p.types)
-    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none)
+    (sets : Option (Component (Library.Collections.rules p.collections t) r p.types) := none) :
+    Hooks (some r) p.types :=
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let h : p.coreRules.target = p.termRules.target := rfl
   let l : (Library.Lists.rules t).target = (Recursion.Source.policy t).target := rfl
@@ -139,7 +157,9 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes) allNat
   let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
-  let casesPart := p.viewHooks a (p.syntaxPart i) (p.stringViews scalar) full
+  let views v w hr hd := { p.stringViews scalar v w hr hd with
+    sets? := sets.bind (fun c => p.setPatterns c w hr hd) }
+  let casesPart := p.viewHooks a (p.syntaxPart i) views full
   let classes := Classes.Adapter.adapter t p.types
   let bindings := qualified.orElse (casesPart.orElse (classes r cls))
   numbers.orElse (core.orElse bindings)
@@ -215,13 +235,14 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let keys := (Component.left h).trans lib
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let size := Library.Word.sizeHooksAt p.machine words inventory
-    let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
+    let collections := (Component.right h).trans lib
+    let coll := Library.Collections.hooks p.collections collections inventory (some ⟨p.maps⟩)
     let basicPart : Component p.basicRules p.printerRules p.types :=
       (Component.left (a := p.basicRules) (b := structuralRules t (some p.groups)) rfl).trans
         (by unfold Prepared.printerRules; apply Component.right)
     let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
-    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified full
+    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified full (some collections)
     let dec := p.declarationHooks (p.sourcePart.trans i) relations (p.verifyAt i full)
     -- Dedicated profiles check their own keys before a selected empty
     -- directive can mark an ordinary specification as unavailable.

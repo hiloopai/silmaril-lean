@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Symbols
-public import Silmaril.Logic.Lem.Library.Collections.Adapter.Sites
+public import Silmaril.Logic.Lem.Library.Collections.Pattern.Sites
 public import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! # Collection declarations in the common Lem linker -/
@@ -35,6 +35,8 @@ def mapSite : Publication := {metadata := ["target_rep type map"]}
 def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Publication :=
   match d.val with
   | .spec x .. => (external? t (s.key x.val)).map Op.publication
+  | .directive (.patternMatch ..) =>
+    if Patterns.family s.path d.val then some Patterns.publication else none
   | .directive (.typeRep dst id _ _) =>
     if t == dst && s.path == ["Map"] && components id == ["map"] then some mapSite else none
   | .directive (.termRep dst .function id _ _) => do
@@ -91,6 +93,10 @@ variable {D : TypeModel} {t : Surface.Target} (lib : Supply D)
 inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl → Publication → Frame → Prop where
   | imports {s span ts names w} : selected t ts = true → imports t s.path = some names →
       Declaration t w s ⟨span, .backendModules .openImport ts names⟩ Library.Adapter.importSite w
+  | family {s span ts ex id ps cs elim w} :
+      Patterns.family s.path (.directive (.patternMatch ts ex id ps cs elim)) = true →
+      Patterns.checked t w s = true → Lists.free s Patterns.publication = true →
+      Declaration t w s ⟨span, .directive (.patternMatch ts ex id ps cs elim)⟩ Patterns.publication w
   | mapType {s span dst id loc token w} :
       (t == dst) = true → s.path = ["Map"] → components id = ["map"] →
       s.exports.symbols.types.lookup "map" = some mapHead →
@@ -121,6 +127,14 @@ def install (carrier : Option (PLift (Maps D))) (w : World) (hr : w.rules = some
     (s : Scope) (d : Surface.Decl) (p : Publication) :
     Check { i : Installation w s d p // Declaration lib t w.frame s d p i.world.frame } :=
   match d with
+  | ⟨span, .directive (.patternMatch ts ex id ps cs elim)⟩ =>
+    if ok : Patterns.family s.path (.directive (.patternMatch ts ex id ps cs elim)) = true ∧
+        Patterns.checked t w.frame s = true ∧ Lists.free s Patterns.publication = true ∧
+        p = Patterns.publication then
+      have law : Declaration lib t w.frame s ⟨span, .directive (.patternMatch ts ex id ps cs elim)⟩ p w.frame :=
+        ok.2.2.2.symm ▸ .family ok.1 ok.2.1 ok.2.2.1
+      .ok ⟨⟨w, .id w, r, hr, inc.rules.2.2.1 _ _ _ _ _ law⟩, law⟩
+    else reject span "invalid Set pattern family or missing preceding constructors"
   | ⟨span, .backendModules .openImport ts names⟩ =>
     if ok : selected t ts = true ∧ imports t s.path = some names ∧ p = Library.Adapter.importSite then
       if (s.exports.symbols.sources.lookup (s.key "backend imports")).isSome then

@@ -87,6 +87,26 @@ def order (B : Block F σ) (r : Rule F σ) (input : Mask (σ r.head.rel).arity) 
   if ∀ k, initial r input k = true then some (List.finRange _)
   else (propose (possible B m) r input).filter fun js => decide (CoversOrder r input js)
 
+/-- A missing local may be enumerated only if its *entire* carrier is
+available. Bound the number of missing Booleans, not the known inputs. -/
+def Residual (Γ : Ctx n d) (K : Mask d) : Prop :=
+  (List.finRange d).countP (fun j => !K j) ≤ 8 ∧ ∀ j, K j = false → Γ j = .bool
+
+instance (Γ : Ctx n d) (K : Mask d) : Decidable (Residual Γ K) := by
+  unfold Residual; infer_instance
+
+def remaining (r : Rule F σ) (p : Mask (σ r.head.rel).arity) (js : List (Child r)) :=
+  js.foldl (next r) (initial r p)
+
+/-- Preserve any binding order found by the scheduler. With residual
+Boolean slots, try source order and check every child request as usual. -/
+def layout (B : Block F σ) (r : Rule F σ) (p : Mask (σ r.head.rel).arity) : Option (List (Child r)) :=
+  match order B r p with
+  | some js => some js
+  | none =>
+    let js := List.finRange _
+    if Residual r.locals.types (remaining r p js) then some js else none
+
 def follows (offers : Offers σ) (r : Rule F σ) : Mask r.locals.arity → List (Child r) → Bool
   | _, [] => true
   | K, j :: js => offers (child r j).rel (available (child r j) K) && follows offers r (next r K j) js
@@ -98,7 +118,7 @@ def bounded (B : Block F σ) : Nat → Offers σ
   | t+1, i, input => B.rules.all fun r =>
     if h : r.head.rel = i then
       let p := h.symm ▸ input
-      conjunctive r.premise && (order B r p).any (follows (bounded B t) r (initial r p))
+      conjunctive r.premise && (layout B r p).any (follows (bounded B t) r (initial r p))
     else true
 
 end Silmaril.Logic.Lem.Indreln.Generation.Schedule

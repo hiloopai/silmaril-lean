@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Recursion.Source
 public import Silmaril.Logic.Lem.Development.Recursive.Source
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Targets
 public import Silmaril.Logic.Lem.Recursion.Iteration.Targets
-public import Silmaril.Logic.Lem.Recursion.Signed.Targets
+public import Silmaril.Logic.Lem.Recursion.Ranked.Accumulator.Targets
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Thms
 public import Silmaril.Logic.Lem.Recursion.Targets.Thms
 public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
@@ -53,6 +53,7 @@ List folds retain their portable Core body. -/
 def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
   GroupRealized s bs after ∨ Spine.Realized s bs after ∨ (∃ w, Spine.Ordered.RealizedAt w s bs after) ∨
     (∃ w, RankedRealizedAt w s bs after) ∨ (∃ w, NatMatch.RealizedAt w s bs after) ∨
-    (∃ w, Signed.RealizedAt w s bs after) ∨ ∃ w, Iteration.RealizedAt w s bs after
+    (∃ w, Signed.RealizedAt w s bs after) ∨ (∃ w, Ranked.Accumulator.RealizedAt w s bs after) ∨
+    ∃ w, Iteration.RealizedAt w s bs after
 
 end Silmaril.Logic.Lem.Recursion.Source

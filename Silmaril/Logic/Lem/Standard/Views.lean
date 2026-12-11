@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.Carriers
+public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Pattern.Character.Defs
@@ -8,6 +8,8 @@ public import Silmaril.Logic.Lem.Pattern.NominalNat.Adapter
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Defs
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Sites
 public import Silmaril.Logic.Lem.Sugar.Adapter.Standard
+public import Silmaril.Logic.Lem.Library.Collections.Pattern.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Pattern.Sites
 
 /-! # The same pattern views in cases, bindings and collection generators -/
 
@@ -24,6 +26,7 @@ structure Views (f : Frame) where
   vectors : Pattern.Linker.ImportAt f (Numeric.Vector.model p.types)
   strings? : Option (Pattern.Linker.ImportAt f (Library.Scalar.model p.types) ×
     @Pattern.Includes f.types _ _ f.runtime (@Core.Lists.model f.types)) := none
+  sets? : Option (Library.Collections.Patterns.Support f p.carriers p.collections) := none
 
 def Views.nominalTable {p : Prepared t} {f : Frame} (v : Views p f) :=
   Pattern.NominalNat.table (Datatype.Adapter.Coverage.table p.groups v.data.types)
@@ -62,7 +65,9 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
       | some ["String", "cons_string"] => stringHead true
       | some ["Transform", "None"] => maybeHead "Nothing"
       | some ["Transform", "Some"] => maybeHead "Just"
-      | _ => ordinary.head? id }
+      | _ => match Library.Collections.Patterns.registered? ns id with
+        | some single => v.sets?.map (fun s => s.head r single)
+        | none => ordinary.head? id }
   match v.strings? with
   | some (scalar, _) =>
     let numbers := Pattern.NominalNat.extend scalar (Datatype.Adapter.Coverage.table p.groups v.data.types) qualified
@@ -91,7 +96,7 @@ def Prepared.views {r : Rules} (i : Component p.viewRules r p.types)
   let v := (Component.right eq).trans i
   let h := hd.trans p.vectors.symm
   let op := Numeric.Adapter.operations (cast (congrArg (Component (Numeric.Adapter.rules t p.types) r) p.vectors.symm) v) hr h
-  ⟨p.groups.views ((Component.left eq).trans i) w hr hd, ⟨h, op.vec⟩, none⟩
+  ⟨p.groups.views ((Component.left eq).trans i) w hr hd, ⟨h, op.vec⟩, none, none⟩
 
 def Prepared.stringViews {r : Rules} (lib : Component (Library.Adapter.rules t p.types) r p.types)
     (i : Component p.viewRules r p.types) (w : World) (hr : w.rules = some r) (hd : w.types = p.types) :

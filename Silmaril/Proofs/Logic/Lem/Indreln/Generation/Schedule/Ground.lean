@@ -38,10 +38,11 @@ private theorem walk_full {P : ∀ j, Inputs T σ δ j → Prop}
     (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel)
     (js : List (Child (clause B k))) (K : Mask (clause B k).locals.arity)
     (ρ : Env δ (clause B k).locals.types) (sub : Children T δ B (clause B k))
+    (finish : Env δ (clause B k).locals.types → List (Env δ (clause B k).locals.types))
     (h : ∀ i, K i = true)
     (hd : ∀ η, guards M δ η (clause B k).premise = true → Fits q ((clause B k).head.fact M δ η).2 →
       ∀ j, P (child (clause B k) j).rel (ground ((child (clause B k) j).fact M δ η).2)) :
-    (walk M eqs k q js K ρ sub).requests M P := by
+    (walk M eqs k q js K ρ sub finish).requests M P := by
   induction js generalizing K ρ sub with
   | nil => rw [walk]; dsimp only; split <;> trivial
   | cons j js ih =>
@@ -64,7 +65,9 @@ theorem decreases (R : Generation.Ranking (δ := δ) M B) (i : Fin m) (q : Input
   obtain ⟨hc, _, hb⟩ := R.bound _ (B.rules.get_mem k) q hq
   have full : ∀ j, initial (clause B k) (present q) j = true :=
     fun j => decide_eq_true (bindings_cover hb j)
-  refine ⟨hc, List.finRange _, ite_eq_left full, walk_full M eqs k q _ _ _ _ full ?_⟩
+  have chosen : order B (clause B k) (present q) = some (List.finRange _) := ite_eq_left full
+  refine ⟨hc, automatic _ q (List.finRange _), by simp only [inferPlan, layout, chosen, Option.map_some], ?_⟩
+  apply walk_full M eqs k q _ _ _ _ _ full
   exact fun η ht hf => R.descends _ (B.rules.get_mem k) q η hq ht hf
 
 end Silmaril.Logic.Lem.Indreln.Generation.Schedule.Proofs

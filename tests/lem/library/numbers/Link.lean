@@ -159,7 +159,7 @@ private def extraSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
   let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
   unless extra.decls.length == 31 && actual == labels t "Num_extra" extra && claims.length == 2 do
     reject default s!"unexpected Num_extra assertion set ({claims.length})"
-  let names := ["naturalOfString", "integerDiv_t", "integerRem_t", "integerRem_f"]
+  let names := Tests.Numbers.extraPrimitives
   for x in names do
     let key := ["Num_extra", x]
     let some ty := Sites.unavailable .isabelle key | reject default s!"no expected scheme for {key}"
@@ -177,7 +177,8 @@ private def extraSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
       if s.path == ["Num_extra"] then some (span.start.line, pub == {}) else none
     | .install s ⟨span, .spec x ..⟩ pub =>
       if s.path == ["Num_extra"] && t == .isabelle && names.contains x.val then
-        some (span.start.line, pub == Sites.missingSite x.val) else none
+        let expected := (Sites.unavailable t (s.key x.val)).map (Sites.missingSite x.val)
+        some (span.start.line, some pub == expected) else none
     | _ => none
   let lines := if t == .hol then [20, 45, 68, 73, 78] else [16, 45, 50, 66, 71, 76]
   unless jobs == lines.map (fun i => (i, true)) do
@@ -250,18 +251,14 @@ public def main (args : List String) : IO Unit := do
   let mut rest := []
   let mut extra := none
   if keep.contains "--extra" || keep.contains "--full-imports" then
+    unless !keep.contains "--focus" && recursions.all (fun (name, _) => keep.contains name) do
+      throw (IO.userError "Num_extra needs the complete Num file")
     before := [← read "function.lem", ← read "maybe.lem"]
-    let ls ← read "list.lem"
-    -- Keep the complete List prefix through the concat examples, and
-    -- replicate with its printers for String.makeString. All imports
-    -- and the other nine files are passed to the linker unchanged.
-    let lists := if keep.contains "--full-imports" then ls else
-      {ls with decls := ls.decls.filter fun d =>
-        let i := d.span.start.line
-        i < 372 || (593 ≤ i && i ≤ 602)}
+    let lists ← read "list.lem"
+    unless lists.decls.length == 434 do throw (IO.userError "unexpected List declaration count")
     rest := [← read "tuple.lem", lists, ← read "string.lem", ← read "assert_extra.lem"]
     extra := some (← read "num_extra.lem")
-    IO.println s!"Replay with {lists.decls.length}/{ls.decls.length} List declarations"
+    IO.println s!"Replay of ten complete files with {lists.decls.length} List declarations"
   let mut failed := false
   for t in [Surface.Target.hol, .isabelle] do
     match checkNum t keep bool cls num before rest extra with

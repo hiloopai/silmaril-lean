@@ -53,6 +53,20 @@ theorem answers_terminate (R : Ranking (δ := δ) M B) (hq : R.domain i (mode.in
   rw [answers, hw]
   exact ⟨_, rfl⟩
 
+theorem mem_outputs {ws : List (Witness T δ B i)}
+    (exactSearch : ∀ w, w ∈ ws ↔ ∃ xs, check M eqs w = some xs ∧ Fits (mode.inputs ys) xs)
+    (a : mode.Payload T δ B) :
+    a ∈ mode.outputs M eqs ws ↔ ∃ xs w, mode.project true xs = ys ∧
+      check M eqs w = some xs ∧ mode.pack xs w = a := by
+  simp only [outputs, List.mem_filterMap, Option.map_eq_some_iff]
+  constructor
+  · rintro ⟨w, hw, xs, hx, rfl⟩
+    obtain ⟨zs, hz, hf⟩ := (exactSearch w).mp hw
+    cases Option.some.inj (hz.symm.trans hx)
+    exact ⟨_, w, (fits_iff mode _ _).mp hf, hx, rfl⟩
+  · rintro ⟨xs, w, hfit, hw, rfl⟩
+    exact ⟨w, (exactSearch w).mpr ⟨xs, hw, (fits_iff mode _ _).mpr hfit⟩, xs, hw, rfl⟩
+
 theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payload T δ B) :
     a ∈ rows ↔ ∃ xs w, mode.project true xs = ys ∧ check M eqs w = some xs ∧ mode.pack xs w = a := by
   unfold answers at h
@@ -61,14 +75,7 @@ theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payl
   | ok ws =>
       rw [he] at h
       cases Except.ok.inj h
-      simp only [outputs, List.mem_filterMap, Option.map_eq_some_iff]
-      constructor
-      · rintro ⟨w, hw, xs, hx, rfl⟩
-        obtain ⟨zs, hz, hf⟩ := (search_iff mode M eqs he w).mp hw
-        cases Option.some.inj (hz.symm.trans hx)
-        exact ⟨_, w, (fits_iff mode _ _).mp hf, hx, rfl⟩
-      · rintro ⟨xs, w, hfit, hw, rfl⟩
-        exact ⟨w, (search_iff mode M eqs he w).mpr ⟨xs, hw, (fits_iff mode _ _).mpr hfit⟩, xs, hw, rfl⟩
+      exact mem_outputs mode M eqs (search_iff mode M eqs he) a
 
 theorem answers_rowsAt (h : mode.answers M eqs B fuel ys = .ok rows) {d : Nat} (hd : fuel ≤ d) :
     mode.rowsAt M B d ys = rows := by

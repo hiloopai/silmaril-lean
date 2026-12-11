@@ -32,7 +32,7 @@ private theorem classify {span ts p t after}
     (pending : s.pending.lookup (Source.name b) = some ⟨[x], k.type⟩)
     (decl : Source.Declares t w s ⟨span, .value (.recursive ts [b])⟩ p after) :
     ∃ (o : Origin w s b), o.kind = k ∧ o.Admitted after := by
-  rcases decl with hg | hc | ho | hr | hn | hs | hi
+  rcases decl with hg | hc | ho | hr | hn | hs
   · obtain ⟨_, _, _, h, _, _, eq, _⟩ := hg
     cases eq
     obtain ⟨i, hi⟩ := List.get_of_mem (h.covers b (.head _))
@@ -44,19 +44,17 @@ private theorem classify {span ts p t after}
     exact (noList k (o.specification.pending pending) o.pos).elim
   · obtain ⟨_, ⟨_, _, o, _, eq, _⟩, _⟩ := ho
     cases eq
-    exact (noList k (Option.some.inj (o.spec.symm.trans pending)) o.code.arms.pos).elim
+    exact (noList k (o.specification.pending pending) o.code.arms.pos).elim
   · obtain ⟨_, _, o, eq, _⟩ := hr
     cases eq
     cases o.spec.symm.trans pending
   · obtain ⟨_, _, o, eq, _, _, ok⟩ := hn
     cases eq
     exact ⟨o, kind_eq (Option.some.inj (o.spec.symm.trans pending)), ok⟩
-  · obtain ⟨_, _, o, eq, _⟩ := hs
-    cases eq
-    cases o.spec.symm.trans pending
-  · obtain ⟨_, ⟨_, _, o, eq, _⟩, _⟩ := hi
-    cases eq
-    exact (noIteration k o.kind (Option.some.inj (o.spec.symm.trans pending))).elim
+  · rcases hs with ⟨_, _, o, eq, _⟩ | ⟨_, _, o, eq, _⟩ | ⟨_, ⟨_, _, o, eq, _⟩, _⟩ <;> cases eq
+    · cases o.specification.pending pending
+    · cases o.specification.pending pending
+    · exact (noIteration k o.kind (Option.some.inj (o.spec.symm.trans pending))).elim
 
 theorem follow {v z : World} (tail : Extension v z)
     (h : NativeAt w s b k v.frame) : NativeAt w s b k z.frame := by

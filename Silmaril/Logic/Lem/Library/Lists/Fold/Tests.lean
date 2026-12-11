@@ -2,7 +2,10 @@ module
 
 public import Silmaril.Logic.Lem.Library.Lists.Fold.Thms
 import Silmaril.Logic.Lem.Recursion.Spine.Tests
-meta import Silmaril.Logic.Lem.Library.Lists.Fold.Defs
+import Silmaril.Logic.Lem.Library.Lists.Fold.Check
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Library.Lists.Fold.Check
 meta import Silmaril.Logic.Lem.Recursion.Spine.Tests
 
 /-! # Check the actual steps produced by the recursive source policy -/
@@ -39,5 +42,18 @@ public def inspectFold (t : Surface.Target) (lib x : String) (d : Fold) : Option
 -- Still well-typed and structurally decreasing, but discards the head.
 #guard inspectFold .hol (Recursion.Spine.Tests.library.replace "f x (foldr f b xs)" "foldr f b xs")
   "foldr" .right == some false
+
+-- Check the saved bodies in the actual final world, including a definition
+-- of the same scheme that links successfully but discards every element.
+private def saved (t : Surface.Target) (alter : Bool) : Option (Bool × Bool) := do
+  let f ← Fold.Literal.source.val.head?
+  let src := if alter then f.source.replace "f x (foldr f b xs)" "foldr f b xs" else f.source
+  let .ok b := Standard.linkSources t [(f.filename, src)] | none
+  let w := b.development.world
+  have on : w.rules.isSome := by rw [b.development.files.extension.rules_eq]; rfl
+  return ((Fold.check? w on .left).isSome, (Fold.check? w on .right).isSome)
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  saved t false == some (true, true) && saved t true == some (true, false)
 
 end Silmaril.Logic.Lem.Library.Lists.Fold.Tests

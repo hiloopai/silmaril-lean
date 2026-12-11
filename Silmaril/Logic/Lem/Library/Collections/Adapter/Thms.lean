@@ -16,6 +16,15 @@ variable {D : TypeModel} {t : Surface.Target} {lib : Supply D}
 theorem key_injective {o q : Op} (h : o.slot.key = q.slot.key) : o = q :=
   Proofs.key_injective h
 
+/-- Registration retains the original directive without defining a new
+value or changing any earlier operation. -/
+theorem Declaration.family_preserves {w v : Frame} {s span ts ex id ps cs elim p}
+    (law : Declaration lib t w s ⟨span, .directive (.patternMatch ts ex id ps cs elim)⟩ p v) :
+    v = w ∧ p = Patterns.publication ∧ ex = false ∧ Patterns.checked t w s = true := by
+  cases law with
+  | family h ok _ => cases ex <;> simp_all [Patterns.family]
+  | op _ _ _ _ _ _ src => cases src
+
 /-- The selected spelling is an obligation on the checked opaque
 carrier. HOL4 finite-map representation still requires finite domain. -/
 theorem Declaration.mapType_preserves {w v : Frame} {s span dst id args rhs p}

@@ -28,6 +28,13 @@ theorem Annotated.unique_args {sig : Signature} (h : Annotated e sig) {n : Nat}
     {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
   h.2.unique_args eq
 
+/-- An annotated proposal has a uniquely grouped scheme. Every written
+type forms before introducing the scheme's parameters. -/
+theorem Proposed.ground_binding {sig : Signature} {b : Body w.frag sig.scheme}
+    (h : Proposed w ns e sig b) (written : Annotation.Source.node e ≠ []) :
+    Annotation.GroundBinding ns e ∧ TupleShape.clear sig.result :=
+  h.annotations.resolve_left written
+
 theorem Proposed.unique_args {sig : Signature} {b : Body w.frag sig.scheme}
     (h : Proposed w ns e sig b) {n : Nat} {σ τ : Fin sig.params.length → Ty n}
     (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=

@@ -239,7 +239,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · exact machine word
   · have orig := coll
     cases coll with
-    | imports | mapType => trivial
+    | imports | mapType | family => trivial
     | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inl orig))))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
@@ -436,6 +436,17 @@ public theorem descriptionValue {ss path} (d : Linked t ss) {s l x ty}
   exact ⟨old, hd ▸ h, fun δ => congrFun (descriptionTransport hd h _ law) δ⟩
 
 end
+
+public theorem collectionSpec (a : Prepared t) {s l x ascii ty} {o : Library.Collections.Op}
+    (key : s.key x.val = o.slot.key)
+    {w v} (h : a.rules.declaration w s ⟨l, .spec x ascii ty⟩ o.publication v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x ascii ty⟩ o.publication v cs) :
+    Library.Collections.Declaration a.collections t w s ⟨l, .spec x ascii ty⟩ o.publication v := by
+  have here := (areaAt key).trans (collectionArea o)
+  obtain ⟨_, rule⟩ := dispatch a h
+  have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [here]; decide) x)
+  rw [specRule, here] at spec
+  exact spec
 
 public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
     (job : Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)

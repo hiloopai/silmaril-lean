@@ -15,9 +15,8 @@ open Elaboration (Scope World DeclPremise Publication Check reject)
 structure Plan (v : Elaboration.Frame) (s : Scope) (b : Source.Binding) where
   base : Ty 0
   index : Ty 0
-  spec : s.pending.lookup (Source.name b) = some ⟨[], type base index⟩
+  specification : Spine.Specification s (Source.name b) ⟨[], type base index⟩
   fresh : v.lookup (s.key (Source.name b)) = none
-  visible : s.visible.values.lookup (Source.name b) = some (s.key (Source.name b))
   rhs : Surface.Expr
   original : ∃ x, Elaboration.bindingRhs b = some (x, rhs) ∧ x.val = Source.name b
   body : Body v.frag base index
@@ -60,26 +59,41 @@ def Declares (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (p 
     d.val = .value (.recursive ts [b]) ∧ Elaboration.selected t ts = true ∧
     p = {values := [Source.name b]} ∧ o.Admitted after
 
+/-- Check the same indexed function shape for signed and quotient
+recursion. A proposed signature has no authority to lower the RHS. -/
+def checkBody (w : World) (s : Scope) (go : Elaboration.Recur w s.visible []) (b : Source.Binding)
+    (a i : Ty 0) (spec : Spine.Specification s (Source.name b) ⟨[], type a i⟩) :
+    Check (Origin w s b) := do
+  let fn := Source.name b
+  match fresh : w.lookup (s.key fn), src : Elaboration.bindingRhs b with
+  | none, some (x, rhs) =>
+    if ok : x.val = fn then
+      let t := type a i
+      let u ← Elaboration.requireType (ps := []) rhs.span t (← go [fn] (one t) rhs (some t))
+      return ⟨⟨a, i, spec, fresh, rhs, ⟨x, src, ok⟩, u.term⟩, u.lowers⟩
+    else reject b.body.span "conflicting recursive name"
+  | _, _ => reject b.body.span "expected a fresh recursive binding"
+
 def elaborateWith (w : World) (s : Scope) (go : Elaboration.Recur w s.visible []) (b : Source.Binding) :
     Check (Origin w s b) := do
   let fn := Source.name b
-  match spec : s.pending.lookup fn, fresh : w.lookup (s.key fn), src : Elaboration.bindingRhs b with
-  | some ⟨[], .arr a (.arr i c)⟩, none, some (x, rhs) =>
-    if ok : c = a ∧ x.val = fn ∧ s.visible.values.lookup fn = some (s.key fn) then
-      let t := type a i
-      let u ← Elaboration.requireType (ps := []) rhs.span t (← go [fn] (one t) rhs (some t))
-      return ⟨⟨a, i, by rw [ok.1] at spec; exact spec, fresh, ok.2.2, rhs, ⟨x, src, ok.2.1⟩, u.term⟩, u.lowers⟩
-    else reject b.body.span "invalid signed recursion signature or name"
-  | _, _, _ => reject b.body.span "expected a fresh monomorphic signed recursion"
+  match spec : s.pending.lookup fn with
+  | some ⟨[], .arr a (.arr i c)⟩ =>
+    if ok : c = a ∧ s.visible.values.lookup fn = some (s.key fn) then
+      checkBody w s go b a i (.signed (by rw [ok.1] at spec; exact spec) ok.2)
+    else reject b.body.span "invalid indexed recursion signature or name"
+  | _ => reject b.body.span "expected a monomorphic indexed function"
 
-def Origin.primitives (o : Origin w s b) (q : Checked w o.body) : Elaboration.Primitives w :=
-  letI := w.types
-  let table := q.program.table w.runtime q.carrier
+def Origin.batch (o : Origin w s b) (table : @Model w.types (Spine.decl o.ty)) : Elaboration.Primitives w :=
   { frag := Spine.decl o.ty, symbolEq := Elaboration.Single.symbolEq _, names := o.names
     fresh := fun _ _ h => (o.named h).symm ▸ o.fresh
     unique := fun _ _ _ h k => (o.named h).trans (o.named k).symm
     reference := table, implementation := table, correct := rfl
     abstractModel := fun [_] ty _ δ => (ty.body.denote δ).point }
+
+def Origin.primitives (o : Origin w s b) (q : Checked w o.body) : Elaboration.Primitives w :=
+  letI := w.types
+  o.batch (q.program.table w.runtime q.carrier)
 
 def install {t rules ts} (w : World) (hr : w.rules = some rules) (s : Scope) (d : Surface.Decl)
     (p : Publication) (go : Elaboration.Recur w s.visible []) (b : Source.Binding)
