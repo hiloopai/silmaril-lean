@@ -684,4 +684,11 @@ def ScriptState.goal (F : Footprint) (cat : Catalog) (fuel : Nat)
   let rest := runScript F cat fuel x.pending x.store
   G (x.events ++ rest.1) rest.2
 
+/-- Lift a reference predicate to every agreeing store, keeping the script's
+own initial data outside the footprint throughout composition. -/
+def ScriptState.lift (F : Footprint) (outside : Store) (pending : List RawProgram)
+    (P : List Event → Store → Prop) (x : ScriptState) : Prop :=
+  x.pending = pending ∧ (∀ i, F.relevant i = false → x.store i = outside i) ∧
+    ∃ w, P x.events w ∧ F.Agree w x.store
+
 end Silmaril.Machine.SQLite.VirtualMachine.Writable

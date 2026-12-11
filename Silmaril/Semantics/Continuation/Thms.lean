@@ -1,16 +1,9 @@
 module
 
-/-! State-independent continuation rules. Keep the original namespace for compatibility. -/
+public import Silmaril.Semantics.Continuation.Defs
 
-@[expose] public section
+public section
 namespace Silmaril.X86.Stencils.HexLoop
-
-/-! ## Continuation triples -/
-
-/-- `Triple K P Q`: from every state satisfying `P`, the goal `K` holds provided it holds at
-every state satisfying `Q`. -/
-def Triple {σ : Type _} (K : σ → Prop) (P Q : σ → Prop) : Prop :=
-  ∀ s, P s → (∀ t, Q t → K t) → K s
 
 variable {σ : Type _} {K : σ → Prop}
 
@@ -28,10 +21,15 @@ theorem Triple.mono {P P' Q Q' : σ → Prop} (h : Triple K P Q) (hp : ∀ s, P'
 "`R` reaches `G`", when `R` is transitive. -/
 theorem Triple.ofRuns {R : σ → σ → Prop} (trans : ∀ a b c, R a b → R b c → R a c)
     {G : σ → Prop} {P Q : σ → Prop} (h : ∀ s, P s → ∃ t, R s t ∧ Q t) :
-    Triple (fun s => ∃ u, R s u ∧ G u) P Q := by
-  intro s hp k
+    Triple (fun s => ∃ u, R s u ∧ G u) P Q := fun s hp k => by
   obtain ⟨t, hst, hq⟩ := h s hp
   obtain ⟨u, htu, hg⟩ := k t hq
   exact ⟨u, trans _ _ _ hst htu, hg⟩
 
 end Silmaril.X86.Stencils.HexLoop
+
+namespace Silmaril.Semantics.Continuation
+namespace Triple
+export Silmaril.X86.Stencils.HexLoop.Triple (refl seq mono ofRuns)
+end Triple
+end Silmaril.Semantics.Continuation

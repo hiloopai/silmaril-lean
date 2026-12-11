@@ -184,7 +184,7 @@ theorem run_transfer (cat : Catalog) (code : RawProgram) (fuel : Nat) {w s : Sto
   rw [run_agree cat code fuel h]
   exact stable _ hq
 
-open Silmaril.X86.Stencils.HexLoop
+open Silmaril.Semantics.Continuation
 
 /-- A prefix can feed a continuation closed backwards along this run.
 The postcondition describes the exact reframed endpoint, even on exhaustion or fault. -/
@@ -196,15 +196,18 @@ theorem run_triple (s : Store) (cat : Catalog) (code : RawProgram) (fuel : Nat)
   apply back
   exact k _ (congrArg Outcome.config (run_reframe s cat code fuel inv))
 
-/-- Consume one statement using its reference outcome. The same outside store
-threads through successive triples. This proves the script observation goal,
-without asserting that any individual statement succeeded. -/
+/-- Lift a reference statement contract for arbitrary event prefixes and stores.
+The postcondition feeds the next statement directly via Triple.seq. Status is
+discarded by runScript, so this rule alone does not certify success. -/
 theorem script_triple (cat : Catalog) (fuel : Nat) (G : List Event → Store → Prop)
-    (outside w : Store) (es : List Event) (code : RawProgram) (rest : List RawProgram)
-    {o : Outcome} (h : run F cat code fuel (Config.initial w) = o) :
+    (outside : Store) (code : RawProgram) (rest : List RawProgram)
+    {P Q : List Event → Store → Prop}
+    (contract : ∀ es w, P es w →
+      let o := run F cat code fuel (Config.initial w)
+      Q (es ++ o.events) o.config.committed) :
     Triple (ScriptState.goal F cat fuel G)
-      (· = ⟨code :: rest, es, F.replace outside w⟩)
-      (· = ⟨rest, es ++ o.events, F.replace outside o.config.committed⟩) :=
-  Proofs.Machine.SQLite.VirtualMachine.Writable.script_triple cat fuel G outside w es code rest h
+      (ScriptState.lift F outside (code :: rest) P)
+      (ScriptState.lift F outside rest Q) :=
+  Proofs.Machine.SQLite.VirtualMachine.Writable.script_triple cat fuel G outside code rest contract
 
 end Silmaril.Machine.SQLite.VirtualMachine.Writable

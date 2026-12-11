@@ -206,7 +206,7 @@ example :
   rw [run_agree cat _ _ agrees]
   decide
 
-open Silmaril.X86.Stencils.HexLoop
+open Silmaril.Semantics.Continuation
 
 private def prefixRun (n : Nat) (c : Config) :=
   (run policy cat (insertAudit 0) n c).config
@@ -233,23 +233,42 @@ private def readAudit : RawProgram :=
   #[op "Transaction" 0 1, op "OpenWrite" 0 3 0, op "Rewind" 0 5,
     op "Column" 0 0 1, op "ResultRow" 1 1, op "Halt"]
 
-private def observed (es : List Event) (s : Store) : Prop :=
-  es = [.touch (.db mainDb .write), .touch (.table audit .write), .write audit, .commit,
-        .touch (.db mainDb .write), .touch (.table audit .write), .row [.integer 42], .commit] ∧
-    s secrets = some []
+private def inserted := run policy cat (insertAudit 0) 10 (Config.initial store)
+private def insertEvents : List Event :=
+  [.touch (.db mainDb .write), .touch (.table audit .write), .write audit, .commit]
+private def readEvents : List Event :=
+  [.touch (.db mainDb .write), .touch (.table audit .write), .row [.integer 42], .commit]
 
-/-- A fresh cursor reads the preceding statement's committed insert. Both
-commits are witnessed explicitly in the event stream. -/
-example : ScriptState.goal policy cat 10 observed
-    ⟨[insertAudit 0, readAudit], [], policy.replace changed store⟩ := by
-  let first := run policy cat (insertAudit 0) 10 (Config.initial store)
-  have a := script_triple (F := policy) cat 10 observed changed store [] (insertAudit 0)
-    [readAudit] rfl
-  have b := script_triple (F := policy) cat 10 observed changed first.config.committed
-    first.events readAudit [] rfl
-  apply (a.seq b) _ rfl
-  rintro _ rfl
-  simp only [ScriptState.goal, runScript, List.append_nil, observed]
-  decide
+private theorem insert_reference : inserted.events = insertEvents := by decide
+
+private theorem read_reference :
+    (run policy cat readAudit 10 (Config.initial inserted.config.committed)).events =
+      readEvents := by decide
+
+private def observed (input : Store) (es : List Event) (s : Store) : Prop :=
+  es = insertEvents ++ readEvents ∧ s secrets = input secrets
+
+/-- Both commits and the readback hold for every agreeing input. Only the two
+reference runs above are evaluated. The attached table may even be absent. -/
+private theorem insert_read (input : Store) (h : policy.Agree store input) :
+    ScriptState.goal policy cat 10 (observed input) ⟨[insertAudit 0, readAudit], [], input⟩ := by
+  let P := fun (es : List Event) (w : Store) => es = [] ∧ w = store
+  let Q := fun es w => es = insertEvents ∧ w = inserted.config.committed
+  let R := fun es (_ : Store) => es = insertEvents ++ readEvents
+  have a := script_triple (F := policy) cat 10 (observed input) input (insertAudit 0)
+    [readAudit] (P := P) (Q := Q) (by
+      rintro es w ⟨rfl, rfl⟩
+      exact ⟨insert_reference, rfl⟩)
+  have b := script_triple (F := policy) cat 10 (observed input) input readAudit []
+    (P := Q) (Q := R) (by
+      rintro es w ⟨rfl, rfl⟩
+      exact congrArg (insertEvents ++ ·) read_reference)
+  apply (a.seq b) _ ⟨rfl, fun _ _ => rfl, store, ⟨rfl, rfl⟩, h⟩
+  rintro ⟨pending, es, final⟩ ⟨rfl, frame, w, events, _⟩
+  simp only [ScriptState.goal, runScript, List.append_nil]
+  exact ⟨events, frame secrets (by decide)⟩
+
+example : ScriptState.goal policy cat 10 (observed changed)
+    ⟨[insertAudit 0, readAudit], [], changed⟩ := insert_read changed agrees
 
 end Silmaril.Machine.SQLite.VirtualMachine.Writable.Checks

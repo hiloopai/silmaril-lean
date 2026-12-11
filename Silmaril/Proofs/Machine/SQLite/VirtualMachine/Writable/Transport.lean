@@ -111,19 +111,31 @@ theorem run_agree (cat : Catalog) (code : RawProgram) (fuel : Nat) {w : Store}
   simpa only [Config.reframe, Config.initial, he] using
     run_reframe s cat code fuel (inv_initial F w)
 
-open Silmaril.X86.Stencils.HexLoop
+open Silmaril.Semantics.Continuation
 
+/-- Lift a reference statement contract for arbitrary event prefixes and stores.
+The postcondition feeds the next statement directly via Triple.seq. Status is
+discarded by runScript, so this rule alone does not certify success. -/
 theorem script_triple (cat : Catalog) (fuel : Nat) (G : List Event → Store → Prop)
-    (outside w : Store) (es : List Event) (code : RawProgram) (rest : List RawProgram)
-    {o : Outcome} (h : run F cat code fuel (Config.initial w) = o) :
+    (outside : Store) (code : RawProgram) (rest : List RawProgram)
+    {P Q : List Event → Store → Prop}
+    (contract : ∀ es w, P es w →
+      let o := run F cat code fuel (Config.initial w)
+      Q (es ++ o.events) o.config.committed) :
     Triple (ScriptState.goal F cat fuel G)
-      (· = ⟨code :: rest, es, F.replace outside w⟩)
-      (· = ⟨rest, es ++ o.events, F.replace outside o.config.committed⟩) := by
-  rintro _ rfl k
-  have hr := (run_reframe outside cat code fuel (inv_initial F w)).trans
-    (congrArg (fun x => x.reframe F outside) h)
-  change run F cat code fuel (Config.initial (F.replace outside w)) = _ at hr
+      (ScriptState.lift F outside (code :: rest) P)
+      (ScriptState.lift F outside rest Q) := by
+  rintro ⟨pending, es, actual⟩ ⟨rfl, frame, w, hp, agree⟩ k
+  let o := run F cat code fuel (Config.initial w)
+  let next := F.replace actual o.config.committed
+  have hnext : ScriptState.lift F outside rest Q ⟨rest, es ++ o.events, next⟩ := by
+    refine ⟨rfl, ?_, o.config.committed, contract es w hp, ?_⟩
+    · intro i hi
+      simpa [next, Footprint.replace, hi] using frame i hi
+    · intro i hi
+      simp [next, Footprint.replace, hi]
+  have hr := run_agree actual cat code fuel agree
   simpa only [ScriptState.goal, runScript, hr, Outcome.reframe, Config.reframe,
-    List.append_assoc] using k _ rfl
+    List.append_assoc, next, o] using k _ hnext
 
 end Silmaril.Proofs.Machine.SQLite.VirtualMachine.Writable
