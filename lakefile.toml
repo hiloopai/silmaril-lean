@@ -927,6 +927,11 @@ srcDir = "tests/formats/sqlite-tranche"
 root = "Compatibility"
 
 [[lean_exe]]
+name = "sqlite-resolved-regression"
+srcDir = "tests/formats/sqlite-resolved"
+root = "SqliteResolved"
+
+[[lean_exe]]
 name = "sqlite-whole-image-regression"
 srcDir = "tests/formats/sqlite-whole-image"
 root = "SqliteWholeImage"
