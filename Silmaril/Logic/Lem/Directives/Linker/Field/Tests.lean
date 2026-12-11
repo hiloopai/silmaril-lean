@@ -123,6 +123,14 @@ private def ok (s : String) := (Standard.linkSources .hol [("pairs.lem", s)]).is
 #guard observe .hol [("pairs.lem", aliases ++ field ++ "= ;; assert value : flag")] == some [false]
 #guard ok ("type cell 'a = <| call : 'a -> bool; test : 'a -> bool |> " ++
   "declare hol target_rep field call r x = r.test x")
+-- The same Core product carrier has two different source groupings.
+private def grouped := "type row = <| call : (bool * (bool * bool)) -> bool;
+  flat : (bool * bool * bool) -> bool; alt : (bool * (bool * bool)) -> bool |>
+  declare hol target_rep field call "
+
+#guard ok (grouped ++ "r x = r.alt x")
+#guard !(ok (grouped ++ "r x = r.flat x"))
+#guard !(ok (grouped ++ "r = r.flat"))
 #guard !(ok ("type cell 'a = <| it : 'a |> declare hol target_rep field it r = true"))
 
 #guard ["r = r", "r x = true", "r = r.alias", "r = r.flag",
@@ -134,7 +142,7 @@ private def ok (s : String) := (Standard.linkSources .hol [("pairs.lem", s)]).is
 
 /-- Reuse the exact Lean test inputs with the pinned Lem executable. -/
 public def oracleInputs : List (List (String × String)) :=
-  [sources, [("base.lem", base), ("bridge.lem", bridge), ("client.lem", client)]]
+  [sources, [("base.lem", base), ("bridge.lem", bridge), ("client.lem", client)], [("grouped.lem", grouped ++ "r x = r.alt x")]]
 
 run_elab do
   for name in [``checked, ``obligations, ``Slots.distinct, ``Slots.flag, ``Slots.other,

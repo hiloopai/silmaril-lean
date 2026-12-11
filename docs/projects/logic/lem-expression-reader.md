@@ -207,6 +207,43 @@ reads an open polymorphic theorem and a false assertion that use
 the same inline function. A Boolean case split proves the theorem,
 and the empty assignment refutes the assertion.
 
+### Whole developments
+
+Import [`Read.Combined.Guarded`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Guarded.lean)
+to use the combined expressions with the
+[`Whole.ReaderAt` traversal](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean).
+For a Standard link `d` and a checked installation reader `install`,
+write
+
+```lean
+let R := Read.Combined.Guarded.reader d.prepared install 96
+R.files? d.development.files rfl rfl
+```
+
+Each expression uses the exact term, parameters and world in the
+issued code. Each extended form retains the two equalities that
+identify the Standard policy and carrier table in that world.
+`R.covers d.development rfl rfl success` converts success to a
+matching tree for the entire batch. This requires an installation
+contract, including its law, for **every** selected installation.
+To combine several contracts start with `Guarded.expressions p`,
+which declines every installation, and use `R.union next`.
+
+Import [`Read.Combined.GuardedTargets`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/GuardedTargets.lean)
+for the semantic consequences. `Whole.goals_eq` identifies the
+projected claims in link order. For any such tree `x`,
+`Guarded.targets d.development x` identifies entailment of its
+translation in each adapted target room with universal truth of the
+original tree under `Guarded.goalMeaning x`. Both rooms pin the
+imports and installed primitives to the link's designated runtime.
+No assumption that the claim is true is needed.
+
+The [batch test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/GuardedTests.lean)
+checks coverage by kernel conversion for both selections. Removing
+the datatype reader or removing the pattern profile makes the check
+fail. A separate executable example puts a vector in a nominal
+match and observes two assertions with different truth values.
+
 ### Grouped methods and records under binders
 
 An ambiguous class head can require every operand. The
@@ -353,15 +390,20 @@ The latter two need the original world in this run.
 | HOL4 | 135 | 11 | 903 | 216 | 50 |
 | Isabelle | 132 | 11 | 904 | 216 | 51 |
 
-These are executable syntax checks. The driver does not evaluate
-mathematical operations, prove the claims or certify installation
-jobs. For truth and the distinction between linked and printed
-operations see the [word library guide](lem-words.md).
+The driver also visits the issued code and invokes the guarded
+expression callback at each original definition and claim. This
+checks 1,049 expressions on HOL4 and 1,047 on Isabelle. It skips
+installation jobs and supplies no whole-batch certificate for these
+files. These are executable syntax checks. The driver does not
+evaluate mathematical operations or prove the claims. For truth
+and the distinction between linked and printed operations see the
+[word library guide](lem-words.md).
 
 ```sh
-root=Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GoalTests
-lake build --wfail +$root +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Thms
-lake env leanchecker "$root"
+root=Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined
+lake build --wfail +$root.GoalTests +$root.GuardedTests +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Thms
+lake env leanchecker "$root.GoalTests"
+lake env leanchecker "$root.GuardedTests"
 dir=$(mktemp -d)
 export LEAN_PATH="$dir:$(lake env printenv LEAN_PATH)"
 for name in library/numbers library/words standard; do

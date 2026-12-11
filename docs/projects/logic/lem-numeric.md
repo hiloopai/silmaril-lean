@@ -155,6 +155,74 @@ lake build --wfail Silmaril.Logic.Lem.Numeric.Source.Meaning.Tests \
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
 ```
 
+## Whole files and primitive assignments
+
+[Numeric.Source.Whole.read?](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Read.lean)
+is the installation callback for [whole-source reconstruction](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean).
+Given a Standard plan, equality of the active rules and the checked
+installation, it recognizes a pending family specification or a plain
+binding publishing a family. It returns proof of a matching installation
+at the **actual extension**. `read_iff` characterizes refusal. The
+callback inspects the declaration and publication without enumerating
+sizes or running inference again. The intrinsic trees exist in the proof.
+They are not a serialized output of the callback.
+
+Use `reader plan` for files with these installations and ordinary saved
+expressions. In a combined reader, use `Ready.includeIn` to retain the
+same trees under a larger `Contract.union`. Other declarations, including
+class and datatype allocations, need their own contract. For a policy
+supplementing Standard, [`of_standard`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Thms.lean)
+takes a local Standard rule at the two actual frames. `of_rule` takes
+either numeric declaration rule directly.
+
+* A [specification](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Defs.lean)
+  retains the exact pending signature, ASCII alias and class note transition.
+  Its law identifies admission with the conjunction of all written ranges.
+  No expression is written here. A promise alone need not be satisfiable.
+* `contract_domain` identifies the definition's full index type with
+  the admissible assignments of the pending scheme and proves it inhabited.
+  `impossible` excludes every covering plan for an inconsistent promise.
+  A witness proves existence only. The trees quantify over the entire domain.
+* [`open_body`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Opening.lean)
+  works on the symbolic derivation before erasure. This handles numeric
+  annotations and successive vector captures, which need not expose the
+  whole body in one ordinary lambda step. `Header.close` gives the original
+  function from the tree for precisely the expression after the equal sign.
+  For a contracted forward, `Prefix.recloses` abstracts just the written
+  header arguments. Inner lambdas and any unapplied suffix remain in the
+  value of the operand.
+* [`Clause.equation`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Models.lean)
+  recovers one binding and its equation at the chosen operand trees.
+  `Binding.computes_iff` identifies the necessary and sufficient restriction
+  of a candidate output model to the published family symbols.
+  `Binding.reference` proves agreement in the checked runtime.
+  `Binding.unique` proves existence and uniqueness of the fresh table
+  under `Development.primitives (g.supplies ys)` for **any** incoming
+  symbol assignment on the prepared carriers. Closed numeral dictionaries
+  remain available, and `dictionaryEquiv` abstracts all required dictionaries.
+  This result concerns the single family fragment. An independent policy
+  admitting other tables does not automatically enforce this equation.
+* `Models` evaluates the chosen installation in a candidate interpretation
+  and its reduct along the issued homomorphism. `Matches.pinned` applies
+  after any suffix with fixed initial imports and the pinned policy.
+  It uses the existing singleton model theorem for that history.
+
+The [tests](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Tests.lean)
+prove batch coverage for both selections across a module alias and an
+ASCII name, and for a qualified client over actual class imports.
+An executable regression also checks a variable-width pattern capture.
+[Pinned Lem][lem] accepts all three with `-ident` and `-isa`, with a
+pattern compilation warning on the capture. Its HOL printer reports
+an unimplemented numeric-variable case. Its identity checker accepts
+the contradictory promise `''n = 0, ''n >= 1`. The tests prove that
+the parsed conjunction is unsatisfiable and that Standard refuses
+the definition on both selections.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Source.Whole.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Whole.Tests
+```
+
 ## Symbolic types and length solving
 
 [Numeric.Ty n k](../../../Silmaril/Logic/Lem/Numeric/Defs.lean) puts

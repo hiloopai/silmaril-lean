@@ -39,6 +39,7 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
     | none => p.values ≠ [] → (∀ x ∈ p.values, s.key x ≠ Recursion.Spine.Cons.key) →
       specRule a w s d p v
     | some (_, _, sig) =>
+      (Numeric.Adapter.Declaration t a.types w s d.val p v ∨ Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∧
       if Classes.Source.predicates ty = [] then Numeric.Source.SpecifiesIn s.visible ty sig
       else ∃ (before : World) (i : Numeric.Adapter.Constrained.Site before) (q : Numeric.Adapter.Constrained.Signature),
         q.Specifies s.visible (i.lookup s.visible) ty ∧ q.lower = sig
@@ -279,7 +280,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig := qualified
     cases d; cases qualified with
     | spec before i mixed formed =>
-      simp only [owner, Numeric.Adapter.Constrained.names]
+      refine ⟨.inr orig, ?_⟩
       split
       · simp_all [Numeric.Adapter.Constrained.mixed]
       · exact ⟨before, i, _, formed, rfl⟩
@@ -302,7 +303,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
       | @family _ _ ty _ formed =>
         have plain : Classes.Source.predicates ty = [] := by
           cases ty with | mk q _ => cases q <;> exact formed.1
-        simpa only [owner, ite_eq_left plain] using formed
+        refine ⟨.inl orig, ?_⟩
+        simpa only [ite_eq_left plain] using formed
     | binding => exact fun _ => .inl orig
   · exact pat.elim
   · exact sug.elim
@@ -523,6 +525,26 @@ public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.C
   obtain ⟨cs, f, src, supplied, realized⟩ := Library.Collections.named spec key
   exact ⟨cs, f, src, supplied, realized.map tail⟩
 
+public theorem familySpec (a : Prepared t) {w s l x ascii ty p v}
+    (h : a.rules.declaration w s ⟨l, .spec x ascii ty⟩ p v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x ascii ty⟩ p v cs)
+    (site : p.pendingFamily.isSome) :
+    Numeric.Adapter.Declaration t a.types w s (.spec x ascii ty) p v ∨
+      Numeric.Adapter.Constrained.Declaration t a.types w s (.spec x ascii ty) p v := by
+  obtain ⟨_, rule⟩ := dispatch a h
+  obtain ⟨_, someSig⟩ := Option.isSome_iff_exists.mp site
+  simp only [owner, someSig] at rule
+  exact rule.1
+
+public theorem familyBinding (a : Prepared t) {w s l ts b p v}
+    (h : a.rules.declaration w s ⟨l, .value (.plain ts b)⟩ p v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .value (.plain ts b)⟩ p v cs)
+    (site : p.families ≠ []) :
+    Numeric.Adapter.Declaration t a.types w s (.value (.plain ts b)) p v ∨
+      Numeric.Adapter.Constrained.Declaration t a.types w s (.value (.plain ts b)) p v := by
+  obtain ⟨_, rule⟩ := dispatch a h
+  exact rule site
+
 public theorem numericSpec {ss} (d : Linked t ss) {k ns ty}
     (spec : d.development.familySpec k = some (ns, ty)) (plain : Classes.Source.predicates ty = []) :
     ∃ (sig : Numeric.Source.Signature) (f : Numeric.Family d.development.world.frag),
@@ -530,7 +552,7 @@ public theorem numericSpec {ss} (d : Linked t ss) {k ns ty}
   obtain ⟨_, _, _, _, _, _, _, _, job, rfl, _, pending, found, eq⟩ := d.development.familySpec_origin spec
   obtain ⟨_, _, _, _, _, rule, _⟩ := installed d (d.development.installed job)
   simp only [owner, pending, ite_eq_left plain] at rule
-  exact ⟨_, _, rule, found, eq⟩
+  exact ⟨_, _, rule.2, found, eq⟩
 
 open Numeric.Adapter.Constrained in
 public theorem qualifiedNumericSpec {ss} (d : Linked t ss) {k ns ty}
@@ -540,7 +562,7 @@ public theorem qualifiedNumericSpec {ss} (d : Linked t ss) {k ns ty}
   obtain ⟨_, _, _, _, _, _, _, _, job, rfl, _, pending, found, eq⟩ := d.development.familySpec_origin spec
   obtain ⟨_, _, _, _, _, rule, _⟩ := installed d (d.development.installed job)
   simp only [owner, pending, ite_eq_right needs] at rule
-  obtain ⟨w, i, q, formed, rfl⟩ := rule
+  obtain ⟨w, i, q, formed, rfl⟩ := rule.2
   exact ⟨w, i, q, _, formed, found, eq⟩
 
 public theorem numeric {ss} (d : Linked t ss) {s l ts b p}
@@ -597,6 +619,22 @@ public theorem printer {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
   | some _ => simp [foreignSite, rule.1] at foreign
 
 open Directives.Linker in
+public theorem fieldPolicy (a : Prepared t) {w v : Frame} {s : Scope} {d : Surface.Decl} {pub}
+    (form : Field.IsDirective d.val) :
+    ¬ a.rules.declaration w s d pub v ∧
+    ∀ cs, a.rules.declarationStep w s d pub v cs → Field.Step a.groups t w s d.val pub v cs := by
+  have extract (cs) (law : owner a w s d pub v cs) :
+      ∃ xs, cs = some xs ∧ Field.Step a.groups t w s d.val pub v xs := by
+    cases d; cases form <;> exact law
+  constructor
+  · intro h
+    obtain ⟨_, bad, _⟩ := extract _ (direct a h)
+    cases bad
+  · intro cs h
+    obtain ⟨_, eq, law⟩ := extract _ (step a h)
+    exact Option.some.inj eq.symm ▸ law
+
+open Directives.Linker in
 public theorem fieldAscii {ss} (d : Linked t ss) {s l ts path name pub}
     (job : Job.install s ⟨l, .directive (.asciiRep ts .field path name)⟩ pub ∈ d.development.files.jobs) :
     ∃ k, s.visible.fieldAt (components path) = some k ∧ Directives.simpleAscii name ∧ pub = annotateKey k := by
@@ -617,11 +655,11 @@ public theorem fieldRepresentation {ss} (d : Linked t ss) {s l dst path xs rep p
   rw [site.frame_eq] at site
   cases site with
   | external q _ ext => exact ⟨q, rfl, .inl ext⟩
-  | typed q b _ =>
-    change Body w.frag q.sig.scheme at b
-    refine ⟨q, rfl, .inr ⟨_, b.map (first.comp tail).hom, rfl, ?_⟩⟩
+  | typed q b _ _ =>
+    let closed : Body w.frag q.sig.scheme := q.args.formals.close b
+    refine ⟨q, rfl, .inr ⟨_, closed.map (first.comp tail).hom, rfl, ?_⟩⟩
     rw [Core.Term.erase_map]
-    exact Lowers.map (first.comp tail) (good _ (.head _))
+    exact Lowers.map (first.comp tail) (q.args.formals.lowers b (good _ (.head _)))
 
 public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)

@@ -42,7 +42,7 @@ def PrincipalType (w : World) (ns : Namespace) (e : Surface.ExprNode)
 /-- A proposed scheme must also lower, as required by `Equation.lowers`. -/
 def SignatureOK (w : World) (ns : Namespace) (e : Surface.ExprNode) (spec : Option Signature)
     (sig : Signature) (b : Linked w.frag sig.params.length 0) : Prop :=
-  Agrees spec sig ∨ (spec = none ∧ (PrincipalType w ns e sig.scheme b ∨ Annotated e sig ∨
+  Agrees spec sig ∨ (spec = none ∧ (PrincipalType w ns e sig.scheme b ∨ (Annotated e sig ∨ InferredFormals w ns e sig) ∨
     (Annotation.Proposable ns e sig.scheme ∧ sig.UsesParams) ∨
     (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b) ∨ SchemeAlias w ns e sig.scheme b))
 

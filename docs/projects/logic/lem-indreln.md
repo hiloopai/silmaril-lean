@@ -1039,6 +1039,74 @@ checks the client's two claim results on each target.
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Syntax.Tests'
 ```
 
+### Whole-declaration coverage
+
+Import [`Indreln.Source.Coverage.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Coverage/Thms.lean)
+for the direct relation policy's [whole-source](lem-coverage.md) contract.
+Use `Coverage.ready f enabled owns source authorized` on an installation
+step in a typed script. The inputs are the step's actual extension and
+authorization, the active policy, its `Adapter.OwnsRelations` proof and
+the original declaration's relation form. `source_ready` recovers such
+a step for a selected source occurrence in a checked import closure.
+`aligned_iff` and `covered_iff` also work with a site-specific
+`Adapter.Justified` proof when the policy admits multiple grammars.
+
+- `locate_bijective` and `locate_expr` identify the ordered operands
+  with pairs of a clause index and an optional column. The premise
+  comes first, followed by the head arguments. Identical operands
+  occupy distinct positions.
+- `contract` retains the active headers, publication, requests, previous
+  frame and one exact reading of the linked clauses. `law` requires the
+  installation's **chosen trees** to be those of that reading.
+  `Evidence.operand` removes the frame and source-index casts.
+  `populated` gives a positive operand count. `single` gives one open
+  context per position with the rule's original locals and rigid
+  parameters. There is no restriction to particular type assignments.
+- `Evidence.earlier` and `reduct` identify the action of the actual
+  extension on previous symbols and the simultaneous assignment to all
+  old and new primitives after any continuation. `canonical` includes
+  generated constructors, checkers and search functions. The designation
+  of these carriers and the adapter's interpretation laws are essential.
+- `Evidence.unfolds` tests the complete premise in the installed
+  assignment and evaluates the corresponding head. `accepts_iff`
+  singles out the least solution by finite derivations from those same
+  source clauses. `immediate` also describes one step in an arbitrary
+  candidate, which need not satisfy the rules.
+
+`Coverage.install?` handles relation jobs. `Coverage.reader owns`
+pairs it with the ordinary reader for definitions and claims. The
+reader declines other installation kinds. A client with additional
+adapters can compose the contracts and reuse the installation callback.
+The separate mapped-list grammar needs its own clause interpretation.
+These results do not certify new interpretations of foreign functions
+or external target printers.
+
+The [regression](../../../Silmaril/Logic/Lem/Indreln/Source/Coverage/Tests.lean)
+kernel-checks all jobs on HOL4 and Isabelle for the pinned
+[`tc` declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_defs.lem#L18-L24)
+with `Standard.fullPredicates`, and for a generated predicate,
+witness, checker and two-output list function with an importing client.
+The eight higher-order operand positions include both occurrences of
+`x` in the first head. Swapping the two Boolean outputs reverses the
+client's first two answers and leaves the disabled input rejected.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Coverage.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Coverage.Tests
+```
+
+The optional [PPC replay](../../../tests/lem/indreln/Ack.lean)
+runs the same installation callback in the supplemented Isabelle System
+link. It checks the order, rule counts and operand counts for all seven
+groups. There are 84 operands in Storage, 88 in Thread and 129 in
+System. This executable replay checks the selected relation jobs in
+37 original imports. It makes no whole-development coverage claim
+for the other jobs in those imports.
+
+```sh
+python3 -B tests/lem/indreln/transitions.py Ack
+```
+
 ## Core declarations and internal HOL
 
 [`Compile.definitions`](../../../Silmaril/Logic/Lem/Indreln/Compile/Defs.lean)

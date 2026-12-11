@@ -1,0 +1,123 @@
+module
+
+import Silmaril.Logic.Lem.Numeric.Source.Whole.Opening
+import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
+import Silmaril.Logic.Lem.Numeric.Source.Whole.Models
+meta import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
+meta import Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
+meta import Lean.Util.CollectAxioms
+
+/-! # Original numeric jobs and all-size equations on both Standard selections -/
+
+namespace Silmaril.Logic.Lem.Numeric.Source.Whole.Tests
+open scoped Shallow
+open Reconstruction.Whole (BatchTree)
+open Elaboration (buildWith Hooks World)
+variable {t : Surface.Target} (ht : t = .hol ∨ t = .isabelle)
+
+private def files := lem_files% [
+  "use.lem" => "import Lib
+module Q = Lib.N
+let copied xs = fun ys -> Q.head xs ys",
+  "lib.lem" => "module N = struct
+val first [`head`] : forall 'a ''n. ''n >= 1 => vector 'a ''n -> bool -> 'a
+let first xs flag = xs.[0]
+end"]
+
+private def checked := files.standard t (by rcases ht with rfl | rfl <;> lem_rfl)
+
+private theorem accepts :
+    let a := checked ht
+    ∃ x : BatchTree (profile a.prepared) a.prepared.rules.target a.source.inputs
+      (Reconstruction.eraseBuild a.development), x.Matches (alignment a.prepared) :=
+  (reader (checked ht).prepared).covers _ rfl (by rcases ht with rfl | rfl <;> lem_rfl)
+
+private def classes := lem_files% ["pred.lem" => "
+class (C 'a) val keep : 'a -> bool end
+instance (C bool) let keep x = x end"]
+
+private def client := lem_files% ["client.lem" => "open import Pred
+val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a ''n -> bool
+let ok v = keep v.[0]"]
+
+private def base := classes.standard t (by rcases ht with rfl | rfl <;> lem_rfl)
+
+private def next (fs : List Surface.File) :=
+  let a := base ht
+  buildWith a.prepared.rules.target a.development.exports a.development.world
+    (Hooks.forward (w := World.start a.prepared.rules a.prepared.types) a.prepared.hooks a.development.files.extension)
+    fs.length fs
+
+private def mixed := (Shallow.success (next ht client.val) (by rcases ht with rfl | rfl <;> lem_rfl)).val
+
+private theorem qualified :
+    ∃ x : BatchTree (profile (base ht).prepared) (base ht).prepared.rules.target client.val
+      (Reconstruction.eraseBuild (mixed ht)), x.Matches (alignment (base ht).prepared) :=
+  (reader (base ht).prepared).covers _ (base ht).development.files.extension.rules_eq
+    (by rcases ht with rfl | rfl <;> lem_rfl)
+
+private def jobs (js : List Elaboration.Job) :=
+  js.filterMap fun
+    | .install _ d p => some (site d p, p.families, (Reconstruction.Whole.operands d.val).length)
+    | _ => none
+
+example : jobs (checked ht).development.files.jobs =
+    [(true, [], 0), (true, ["first"], 1), (true, ["copied"], 1)] := by
+  rcases ht with rfl | rfl <;> lem_rfl
+
+example : jobs (mixed ht).files.jobs = [(true, [], 0), (true, ["ok"], 1)] := by
+  rcases ht with rfl | rfl <;> lem_rfl
+
+/-- The numeric reader must decline the preceding class installations. -/
+example : ((reader (base ht).prepared).files? (base ht).development.files rfl).isNone := by
+  rcases ht with rfl | rfl <;> lem_rfl
+
+private def pattern := lem_files% ["client.lem" => "open import Pred
+val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a (''n + 2) -> bool
+let ok [| [|x|] (mid : vector 'a ''n) [|_|] |] = if keep x then keep mid.[0] else false"]
+
+/-- Exercise the checked capture path with nonconstant widths. -/
+private def captures : Bool :=
+  match next ht pattern.val with
+  | .error _ => false
+  | .ok a => ((reader (base ht).prepared).files? a.files (base ht).development.files.extension.rules_eq).isSome
+
+#guard captures (t := .hol) (.inl rfl)
+#guard captures (t := .isabelle) (.inr rfl)
+
+private def bad := lem_files% ["bad.lem" => "
+val bad : forall ''n. ''n = 0, ''n >= 1 => vector bool ''n -> bool
+let bad v = v.[0]"]
+
+private def badScheme? : Option Surface.Scheme := do
+  let d ← (← bad.val.head?).decls.head?
+  match d.val with | .spec _ _ ty => some ty | _ => none
+
+private def badScheme := badScheme?.get (by lem_rfl)
+private def badRanges := (badScheme.quant.getD ⟨[], [], []⟩).ranges
+
+/-- The actual written conjunction has no solution, independently of
+the sufficient witness search used during linking. -/
+private theorem inconsistent {sig} (exactRanges : WrittenDomain badScheme sig) : ¬ Populated sig := by
+  rintro ⟨ν, ok⟩
+  have get (i : Fin badRanges.length) := (exactRanges ν).mp ok _ (badRanges.get_mem i)
+  have zero : Meaning.named sig.params.sizes ν "n" = 0 := get (0 : Fin 2)
+  have pos : Meaning.named sig.params.sizes ν "n" ≥ 1 := get (1 : Fin 2)
+  omega
+
+include ht in
+private theorem rejected : (Standard.linkFiles t bad.val).toOption.isNone := by
+  rcases ht with rfl | rfl <;> lem_rfl
+
+run_cmd do
+  for n in [``Standard.Prepared.familyBinding, ``Standard.Prepared.familySpec, ``open_body, ``Prefix.recloses,
+      ``Meaning.Number.closedAt, ``of_rule, ``linked, ``read_iff, ``Ready.includeIn, ``contract_domain,
+      ``impossible, ``Adapter.Constrained.Signature.dictionaryEquiv_apply, ``Clause.equation,
+      ``Binding.computes_iff, ``Binding.reference, ``Binding.unique, ``Matches.pinned,
+      ``accepts, ``qualified, ``inconsistent, ``rejected] do
+    for ax in ← Lean.collectAxioms n do
+      unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
+        throwError "unexpected axiom {ax} in {n}"
+
+end Silmaril.Logic.Lem.Numeric.Source.Whole.Tests

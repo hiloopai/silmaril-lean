@@ -111,6 +111,82 @@ transfer to another realization of the runtime,
 `EquationCompiler.runtime_goals_at` requires all compiled equations and
 agreement on the entire primitive input table, including carriers.
 
+## Match the whole source and reuse a Lean proof
+
+The [packet tutorial](../../../Silmaril/Logic/Lem/Shallow/WholeExamples.lean)
+checks two complete named files. One declares a polymorphic datatype and
+a function that matches a pair. The other imports it, introduces a module
+alias and states a theorem. Run
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.WholeExamples`.
+Use `import all Silmaril.Logic.Lem.Shallow.Whole` and `open scoped Shallow`
+inside the Lem namespace. These are the main steps after `lem_files%`.
+
+```lean
+def linked := lem_standard% files .hol
+theorem exactLink : Standard.linkSources .hol _ = .ok linked := files.standard_ok _
+attribute [local irreducible] linked
+noncomputable def checked := lem_whole% linked
+def route := lem_public% linked ["Client", "W", "route"]
+def q := lem_goal% linked.development ["Client", "delivered"]
+def matrix := lem_matrix% linked q
+```
+
+`lem_native% route.value δ` instantiates the function at a type assignment
+and the expected Lean type. Both type conversions require kernel equality.
+Keeping the link locally irreducible avoids expensive elaborator unfolding.
+The tutorial proves the function equation once, then rewrites it in the
+handwritten theorem `delivery`. The same proof works on both selections.
+
+```lean
+theorem proved : q.Holds := by lem_apply_curried delivery
+theorem source : checked.SourceHolds q := (checked.source_iff q).mpr proved
+theorem targets : Shallow.TargetsHold linked.development := by lem_targets [proved]
+```
+
+The [client](../../../Silmaril/Logic/Lem/Shallow/Whole.lean) offers three
+ways to inspect this proof.
+
+* `checked.tree` and `checked.agrees` give a whole typed batch matching the
+  issued jobs. `checked.ready` supplies the positional premises for
+  installation proofs. The batch uses classical choice from proved
+  existence. `checked.goal q` selects its first matching claim.
+  `checked.lookup` proves agreement with the link's lookup, including
+  absence. `checked.targets_iff` quantifies over **all** goal trees, even
+  when keys repeat. It uses the three designated interpretations above.
+* `matrix` is a computable [Combined reading](lem-expression-reader.md)
+  of the original claim in its preceding world. `checked.matrix_iff q matrix`
+  equates its universally quantified truth with that of the selected batch
+  tree. The two derivations need not be identical.
+* `route` retains the public spelling, canonical key and located job.
+  `checked.public_site route` places it in the batch schedule.
+  `Read.Combined.denotes`, `.hol4` and `.isabelle` relate the exact
+  saved function to source evaluation at every type assignment.
+
+`lem_public% linked path` delegates signature recovery to
+`Read.Combined.job?`. Supply `lem_public% linked path sig` to check an
+explicit signature. For a class-installed value, `lem_qualified% linked path`
+recovers the original header and ordered requirements. Use
+`lem_public% linked path sig with needs` to specify them instead.
+These last two forms use the [lexical class reader](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Read.lean).
+Its `.denotes` also quantifies over dictionary arguments.
+
+The default whole reader combines guarded expressions with the scoped
+datatype installation law. A class value can be read individually even
+when that law declines the class jobs. Supply a composed
+`Whole.InstallReaderAt` with `lem_whole% linked with installs`, or an
+entire `Whole.ReaderAt` with `lem_whole% linked using reader`.
+`goal_iff` takes a realization proof for a custom expression alignment.
+The guarded profile supplies this proof for the designated runtime.
+Varying interpretations still require the corresponding installation and
+form laws. A successful read establishes no claim's truth.
+
+The convenience readers use depth 64. Inspect their optional results
+directly to distinguish missing jobs and unsupported forms from failures
+of kernel reduction. A polymorphic vector projection in the packet
+function succeeded in executable reading but did not reduce in the
+Standard kernel check. The tutorial tests the pair pattern, a missing
+contract, an invented spelling and a forged constant at the claim site.
+
 ## Standard imports
 
 [Shallow.Standard][standard-client] uses the [standard linker][standard].

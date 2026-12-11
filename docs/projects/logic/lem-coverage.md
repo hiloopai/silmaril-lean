@@ -583,7 +583,8 @@ suppress a bare binder. `Safe.global_iff` distinguishes a constant
 from a local and `Safe.typed_iff` exposes the expression inside a type
 ascription. A pattern annotation is checked against the input type by
 the pattern resolver. Neither kind of annotation exempts variables
-from the rule.
+from the rule. `Safe.letIn` for an ordinary local definition requires
+that the head does not resolve to a constructor.
 
 For compiled matches and local pattern bindings,
 [`compiled_iff`][match-names] recovers the checks on the scrutinee and
@@ -592,8 +593,36 @@ all abstracted rows given equal binder counts. `input_rows` and
 including when a multi-argument lambda or `function` shifts the row
 bodies past the unnamed packed input. They require equal lexical
 and typed names in scope order. Neither reachability nor the choice
-of completion matters. The scrutinee must belong to the binder-free
-fragment of `scrutinee?`.
+of completion matters.
+
+A guarded let such as `let [xyz] = [X] in true` can apply the selectors
+directly. A separate [hit proof](lem-patterns.md) justifies this lowering.
+`direct_binders` recovers the input check and the names at their actual
+types from `Safe` on this code, given lexical agreement and a patterned
+head. It also handles `let B xyz = B X in true` for a visible constructor
+`B`. [`input_iff`][binders] characterizes the scrutinee check by
+`InputNames`. The source rules visit each record field and update base,
+each aggregate element and both branches of a conditional even if the
+pattern discards them. An initializer containing a nested let, lambda
+or match is outside these rules.
+
+For a file-level declaration such as `let ((xyz : t), flag) = (X, true)`,
+[`CodeOK.pattern`][published-names] uses the original installation job
+and retains the check through any later extension. Given that job and
+the governing policy, `PatternOK.installed` recovers the typed pattern,
+the justified initializer, totality, and one simultaneous match for all
+published symbols at each type assignment. The name of every typed
+occurrence is allowed. The proof reads the monomorphic types from the
+canonical exports, so no agreement of lexical traversals is required.
+The [kernel example][typed-name-tests] checks the imported rule, the
+publication and a client's Boolean result.
+
+This file rule requires `bindingRhs b = none`. Write `let (Box xyz) = Box X`
+when a restriction is visible. The pin accepts the spelling without
+parentheses, which the file pass reserves for named jobs. On the
+file-level record example in the [tests][name-tests], the pin accepts
+the source under `-lem` but both target printers report an unsupported
+record pattern. Neither printer error establishes a target equation.
 
 [`Pattern.Source.Form.named_of_safe`][typed-names] applies to all four
 direct forms. It requires `Safe` on the emitted term and the executable
@@ -621,8 +650,9 @@ preceding lexical scope and the **completed file world**. It installs
 no excluded symbol or obligation. It does not unify the independently
 inferred runtime schemes of different target selections.
 [Tests][name-tests] exercise both orders and imports. With a nontrivial
-rule in scope, unaligned lowerings, installer-owned values and inactive
-recursive, inline or relation declarations fail explicitly. General
+rule in scope, unaligned lowerings, installer-owned values outside
+these pattern and [numeric family][numeric-names] rules, and inactive
+destructuring, recursive, inline or relation declarations fail explicitly. General
 OCaml Str syntax and agreement of inferred types remain open.
 
 ## Obligations by construct
@@ -867,6 +897,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [typed-names]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Thms.lean
 [reader-names]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Defs.lean
 [typed-name-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Tests.lean
+[published-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Declarations.lean
+[numeric-names]: ../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Thms.lean
 [match-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Matches.lean
 [inactive-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Inactive.lean
 [name-pass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L229-L250

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Elaboration.Code.Formals
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
 
@@ -61,7 +62,7 @@ require every parameter to occur in the result. -/
 def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
     (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
   Agrees spec sig ∨ (spec = none ∧
-    (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b ∨
+    (Principal w ns e sig.scheme b ∨ (Annotated e sig ∨ InferredFormals w ns e sig) ∨ Proposed w ns e sig b ∨
       (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b.erase) ∨ SchemeAlias w ns e sig.scheme b.erase))
 
 /-- Every recorded key in the incoming world describes a bound symbol. -/

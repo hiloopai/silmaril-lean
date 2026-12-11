@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Thms
 import Silmaril.Proofs.Logic.Lem.NameRestriction.CharacterClasses
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Rules
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Validation
+import Silmaril.Proofs.Logic.Lem.NameRestriction.Input
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Sites
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Inventory
 
@@ -39,6 +40,13 @@ section
 variable {F G : Fragment} {n : Nat} {ls : List String} {ns : Namespace}
     {Γ : Ctx n ls.length} {t : Linked F n ls.length}
     {e : Surface.ExprNode} {xs ys : List (Site n)} {rs : Table}
+
+/-- Even when a pattern ignores the input, each local use in the source
+has its ambient domain. No branch or field can hide an unchecked binder. -/
+theorem input_iff (e : Surface.Expr) :
+    (∃ xs, scrutinee? ls Γ e = some xs ∧ ∀ i ∈ xs, Allowed rs i.type i.name.val) ↔
+      InputNames rs ls Γ e.val :=
+  Proofs.input_iff e
 
 /-- The sites belong to the checked body independently of the traversal budget. -/
 theorem Sites.unique (a : Sites ns ls Γ e t xs) (b : Sites ns ls Γ e t ys) : xs = ys :=
@@ -93,9 +101,10 @@ theorem Safe.lambda {p rest body a t' x ty} (spell : simple p = some (x, ty))
 
 /-- Check the new binding, its right-hand side and the scope in which it is visible. -/
 theorem Safe.letIn {b body a t' rhs u x} (spell : bindingRhs b = some (x, rhs))
+    (var : ns.constructorAt [x.val] = none)
     (h : Safe rs ns ls Γ (.letIn b body) (.app (.lam (F := F) a t') u)) :
     Allowed rs a x.val ∧ Safe rs ns ls Γ rhs.val u ∧ Safe rs ns (x.val :: ls) (Γ.push a) body.val t' :=
-  Proofs.Safe_letIn spell h
+  Proofs.Safe_letIn spell var h
 
 /-- Includes the inferred domains of universally closed claims. -/
 theorem CodeOK.obligation {w jobs v} {code : Code w jobs v} (h : CodeOK rs code)

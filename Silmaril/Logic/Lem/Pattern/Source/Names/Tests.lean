@@ -1,5 +1,6 @@
 module
 
+import Silmaril.Logic.Lem.NameRestriction.Declarations
 import Silmaril.Logic.Lem.Pattern.Source.Names.Thms
 import Silmaril.Logic.Lem.Pattern.Source.Standard
 import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Linked
@@ -46,6 +47,33 @@ private def read? {t ss} (a : Standard.Linked t ss) (rules : NameRestriction.Tab
 example : rs = [(["Base","t"], .begins ['x'])] := by lem_rfl
 example : read? d rs = some true := by lem_rfl
 example : read? d [(["Base","t"], .begins ['z'])] = none := by lem_rfl
+
+-- Inspect the simultaneous publication after a subsequent import.
+namespace Published
+open NameRestriction
+private def src := lem_files% [
+  "base.lem" => "type t [name = \"x\"] = | X",
+  "use.lem" => "open import Base type u = t let ((xyz : u),flag) = (X,true)",
+  "client.lem" => "open import Use let result = flag"]
+private def run := lem_standard% src .hol
+private def use? := run.development.files.jobs.findSome? fun
+  | .install s ⟨_,.value (.plain ts b)⟩ pub => some (s,ts,b,pub)
+  | _ => none
+private def job := use?.get (by lem_rfl)
+private def flag := lem_export% run.development ["Client","result"] ⟨0,.bool⟩
+
+example : flag.apply Fin.elim0 = true := by lem_rfl
+example : job.2.2.2.values = ["flag","xyz"] := by lem_rfl
+example : PatternOK [(["Base","t"], .begins ['x'])] job.1
+    (.value (.plain job.2.1 job.2.2.1)) job.2.2.2 run.development.world := by
+  refine ⟨_,_,rfl,?_,?_,?_,?_⟩
+  · lem_rfl
+  · lem_rfl
+  · lem_rfl
+  · decide +kernel
+example : ¬ExportAllowed [(["Base","t"], .begins ['z'])] job.1 run.development.world "xyz" :=
+  by decide +kernel
+end Published
 
 run_elab do
   for name in [``Arms.named_iff, ``Arms.named_bindings, ``Form.named_of_safe,

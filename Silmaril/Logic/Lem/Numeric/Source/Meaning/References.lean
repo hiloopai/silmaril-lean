@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Symbolic
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Reference
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Dictionaries
+import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Closed
 
 /-! # Dictionary and family meanings in a specialized Lem scope -/
 
@@ -38,12 +39,21 @@ structure Number (w : Frame) (ns : Namespace) {n : Nat} (a : Core.Ty n) where
   closed : letI := Library.Scalar.types base
     ∀ δ, (evidence.interpret (w.runtimeAt scalar) δ (fun _ => none)).isSome
 
-def Number.value {n} {a : Core.Ty n} (p : Number w ns a) (hd : w.types = T) (δ : TyEnv n) (k : Nat) :
-    @Val n T δ a :=
+theorem Number.closedAt {n} {a : Core.Ty n} (p : Number w ns a)
+    (M : @Model (Library.Scalar.types p.base) w.frag) (δ : TyEnv n) :
+    (p.evidence.interpret M δ (fun _ => none)).isSome :=
+  Proofs.closed p.evidence _ M δ (p.closed δ)
+
+def Number.valueAt {n} {a : Core.Ty n} (p : Number w ns a) (hd : w.types = T)
+    (M : @Model w.types w.frag) (δ : TyEnv n) (k : Nat) : @Val n T δ a :=
   letI := Library.Scalar.types p.base
-  let d := (p.evidence.interpret (w.runtimeAt p.scalar) δ (fun _ => none)).get (p.closed δ)
+  let d := (p.evidence.interpret (p.scalar ▸ M) δ (fun _ => none)).get (p.closedAt _ δ)
   let out := (Classes.Dictionary.get δ d conversion : Nat → Val δ a) k
   Eq.ndrec (motive := fun U => @Val n U δ a) out (p.scalar.symm.trans hd)
+
+def Number.value {n} {a : Core.Ty n} (p : Number w ns a) (hd : w.types = T) (δ : TyEnv n) (k : Nat) :
+    @Val n T δ a :=
+  p.valueAt hd w.runtime δ k
 
 /-- A visible, unshadowed use with total dictionary resolution. The
 class judgment specifies the selected factories and the invoked field
@@ -84,18 +94,29 @@ inductive Atoms (w : Frame) (ns : Namespace) (s : Signature) (ν : Assignment s.
   | numeral {ls raw k a} : Number w ns (a.erase ν) → Atoms w ns s ν (place ν ls (.lit (.num raw k)) a) Fin.elim0
   | forward {e} : Adapter.Forward w ns e s → Atoms w ns s ν (place ν [] e s.scheme.body) Fin.elim0
 
-def Atoms.value (hd : w.types = T) (ok : Satisfies s.scheme.ranges ν) : Meanings T (Atoms w ns s ν)
-  | δ, _, _, _, .numeral (k := k) p, _, _ => p.value hd δ k
-  | δ, _, _, _, .forward f, _, _ => w.runtimeAt hd _ (f.family.symbol ν ok) δ
+def Atoms.valueAt (hd : w.types = T) (M : @Model w.types w.frag)
+    (ok : Satisfies s.scheme.ranges ν) : Meanings T (Atoms w ns s ν)
+  | δ, _, _, _, .numeral (k := k) p, _, _ => p.valueAt hd M δ k
+  | δ, _, _, _, .forward f, _, _ => (hd ▸ M : @Model T w.frag) _ (f.family.symbol ν ok) δ
+
+def Atoms.value (hd : w.types = T) (ok : Satisfies s.scheme.ranges ν) : Meanings T (Atoms w ns s ν) :=
+  Atoms.valueAt hd w.runtime ok
 
 def references (w : Frame) (ns : Namespace) (s : Signature) (ν : Assignment s.params.sizes.length)
     (X : Forms s.params.types) : Forms s.params.types :=
   Forms.sum (Instances (Instances.present w) ns s.params.types) (Forms.sum (Atoms w ns s ν) X)
 
-noncomputable def values (hd : w.types = T) (ok : Satisfies s.scheme.ranges ν) {X : Forms s.params.types}
+/-- Interpret lexical and family references, including numeral dictionaries,
+at the supplied incoming assignment. Carriers and source selection are fixed. -/
+noncomputable def valuesAt (hd : w.types = T) (M : @Model w.types w.frag)
+    (ok : Satisfies s.scheme.ranges ν) {X : Forms s.params.types}
     (μ : Meanings T X) : Meanings T (references w ns s ν X) :=
   letI := T
-  fun δ => Handler.sum (Instances.value (Instances.interpretation (w.runtimeAt hd)) δ)
-    (Handler.sum (Atoms.value hd ok δ) (μ δ))
+  fun δ => Handler.sum (Instances.value (Instances.interpretation (hd ▸ M)) δ)
+    (Handler.sum (Atoms.valueAt hd M ok δ) (μ δ))
+
+noncomputable def values (hd : w.types = T) (ok : Satisfies s.scheme.ranges ν) {X : Forms s.params.types}
+    (μ : Meanings T X) : Meanings T (references w ns s ν X) :=
+  valuesAt hd w.runtime ok μ
 
 end Silmaril.Logic.Lem.Numeric.Source.Meaning
