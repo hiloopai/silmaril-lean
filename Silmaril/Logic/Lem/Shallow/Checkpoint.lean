@@ -33,6 +33,26 @@ private meta def saveBatch (out src : Ident) : CommandElabM Bool := do
 
 public section
 
+/-- Retain the file names, positions, declarations of types and witnesses,
+and module scopes for a *proposal* to the Standard allocator. -/
+@[expose] def Checkpoint.allocationInputs (fs : List Surface.File) : List Surface.File :=
+  fs.map fun f => { f with decls := f.decls.filter (fun d =>
+    d.val matches .types .. | .relations .. | .modules .. | .moduleAlias .. | .moduleDef ..) }
+
+/-- Reduce the proposal once, outside the compiler. No correctness claim
+is made for the filter. In particular it need not preserve arbitrary policies. -/
+scoped elab "lem_allocation% " fs:term:max : term => do
+  let e ← Term.elabTermAndSynthesize (← `(Checkpoint.allocationInputs $fs)) none
+  return ShareCommon.shareCommon' (← Meta.withTransparency .all (Meta.reduce e))
+
+/-- Certify a compact plan on the full input. A different root
+must prove its own preparation equation before reusing this plan. -/
+scoped macro "lem_plan " name:ident " for " target:term:max " from " fs:term:max " with " profile:term:max : command => do
+  let checked := mkIdent (name.getId.str "checked")
+  `(noncomputable def $name := (success
+      (Standard.prepare $target (lem_allocation% $fs) (profile := $profile)) (by lem_rfl)).val
+    theorem $checked : Standard.prepare $target $fs (profile := $profile) = .ok $name := by lem_rfl)
+
 /-- Check one compiler batch and retain a named continuation. -/
 scoped elab "lem_checkpoint " out:ident " from " src:ident : command => do
   unless ← saveBatch out src do throwError "no successful pending Lem compiler batch"
