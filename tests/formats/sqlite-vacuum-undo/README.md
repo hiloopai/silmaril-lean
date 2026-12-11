@@ -64,6 +64,20 @@ existing SQLite reader, a reserved writer, stale source bytes, an existing
 journal and successful commit. Injected sync errors are negative replies
 around real calls. Unexpected OS errors fail the test.
 
+The separate [playback trial](playback.c) registers a scratch VFS over
+the pinned Unix implementation in a child process. Each trial starts
+with a complete active journal and a synthetic oversized database.
+It requires one injected error and the matching SQLite extended result
+code. Journal sync and truncate failures precede any database change.
+An interrupted page-two write leaves a truncated file with one and a
+half pages restored. Database sync and journal deletion failures leave
+the restored bytes visible. In all five cases the entire journal must
+survive unchanged. A second process with the unmodified VFS must lock,
+replay, sync and remove undo, pass full integrity and restore the
+exact preimage on the same inode. The page sizes are 512, 4096 and
+65536 bytes. This is a finite retry test with intact undo. It covers
+neither torn or missing journal records nor repeated device failures.
+
 A durable implementation would additionally require all of the following.
 
 * A validated, immutable candidate and matching full undo for exactly the
@@ -80,8 +94,7 @@ A durable implementation would additionally require all of the following.
   with the journal layout. Data writes must preserve the recoverable
   database inode and journal.
 * Successful exclusive pager recovery before reuse if undo remains hot.
-  The tests rely on SQLite for playback and do not model an interrupted
-  playback.
+  Playback and retry rely on SQLite.
 
 No theorem proves filesystem effects, journal replay, crash atomicity
 or SQLite pager equivalence. The OS and its caches stay alive during the
