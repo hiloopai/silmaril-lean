@@ -171,8 +171,11 @@ def main():
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
-    if args.target != "lean" and (args.powers is not None or args.mode):
-        parser.error("source selection flags apply only to the Lean replay")
+    if args.target == "agreement":
+        if args.powers is not None or args.mode not in (None, "--full-imports"):
+            parser.error("agreement accepts only the complete Num or --full-imports")
+    elif args.target != "lean" and (args.powers is not None or args.mode):
+        parser.error("source selection flags apply only to Lean checks")
     if args.powers is not None and args.mode in ("--extra", "--full-imports"):
         parser.error("--extra and --full-imports require the complete Num file")
     if args.target == "isa" and not args.word_lib:
@@ -183,7 +186,7 @@ def main():
             lean(args.lem.resolve(), Path(tmp), powers + ([args.mode] if args.mode else []))
             return
         if args.target == "agreement":
-            lean(args.lem.resolve(), Path(tmp), [], driver="Agreement.lean")
+            lean(args.lem.resolve(), Path(tmp), [args.mode] if args.mode else [], driver="Agreement.lean")
             return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)
