@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.History
 public import Silmaril.Logic.Lem.Directives.Linker.Agreement
 public import Silmaril.Logic.Lem.Recursion.Reify.Defs
+public import Silmaril.Logic.Lem.CrossTarget.Compound.Defs
 
 /-! # Comparing a Lem program and a re-linked refactoring over common imports -/
 
@@ -57,6 +58,8 @@ inductive Corresponds (e : Extension w u) (f : Extension w v) :
     Sentence u.frag → Sentence v.frag → Prop where
   | matrix {n d : Nat} {Γ : Ctx n d} {x : Term u.frag Γ .bool} {y : Term v.frag Γ .bool} :
       Compared e f x y → Corresponds e f x.close y.close
+  | represented {p q} : CrossTarget.Compound.Aligned (e.types_eq.trans f.types_eq.symm) p q →
+      Corresponds e f p q
   | closed {c : Claim u} {c' : Claim v} : c.run = c'.run →
       Corresponds e f c.obligation.sentence c'.obligation.sentence
 

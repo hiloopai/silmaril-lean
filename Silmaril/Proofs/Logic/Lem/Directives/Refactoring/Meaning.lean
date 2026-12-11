@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Refactoring.Defs
 public import Silmaril.Logic.Lem.Development.Source.Thms
+import Silmaril.Logic.Lem.CrossTarget.Compound.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Directives.Refactoring.Proofs
@@ -61,6 +62,7 @@ theorem holds {p : Sentence u.frag} {q : Sentence v.frag} (h : Corresponds e f p
     p.holds (runtime u) ↔ q.holds (runtime v) := by
   cases h with
   | closed eq => rw [concrete_iff, concrete_iff, eq]
+  | represented h => exact h.holds_iff
   | matrix cmp =>
     rw [← at_types e.types_eq, ← at_types f.types_eq]
     exact forall_congr' fun δ => forall_congr' fun ρ => iff_of_eq (congrArg (· = true) (run cmp δ ρ))
