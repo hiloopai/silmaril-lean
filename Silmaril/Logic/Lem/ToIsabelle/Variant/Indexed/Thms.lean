@@ -22,14 +22,14 @@ variable {H : Header} {G : Group H} {heads : H.Index → TypeCtor} {L : Labels G
   {D : TypeModel} {R : Results heads}
 
 /-- Derive the table from the target's constructor decomposition. -/
-def table (v : View L D R) (e : Maps D R) : Table D L.fragment :=
+def table (v : View L D R) (e : Maps L D R) : Table D L.fragment :=
   encodeTable (Coordinates.model v e)
 
 def target (h : L.Realizes D) : Target L.fragment :=
   ⟨D, table (out L D) (carrier h)⟩
 
 /-- Exact criterion in the shared carrier and off-tag convention. -/
-theorem table_eq_iff (h : L.Realizes D) (v : View L D R) (e : Maps D R) :
+theorem table_eq_iff (h : L.Realizes D) (v : View L D R) (e : Maps L D R) :
     table v e = encodeTable h.model ↔ Preserves h (ctor v) e := by
   rw [← model_eq_iff]; exact ⟨fun eq => by simpa only [table, decodeTable_encodeTable] using congrArg decodeTable eq,
     congrArg encodeTable⟩
@@ -58,7 +58,7 @@ theorem judgment_iff (q : Judgment L.fragment) :
 
 /-- An independently given view uses the same judgment translation
 once its injections commute at all instances. -/
-theorem view_judgment_iff (v : View L d.development.world.types R) (e : Maps d.development.world.types R)
+theorem view_judgment_iff (v : View L d.development.world.types R) (e : Maps L d.development.world.types R)
     (ok : Preserves h (ctor v) e) (q : Judgment L.fragment) :
     (q.map (link d h)).holds (expand (Development.runtime d.development.world)) ↔
       q.holds ⟨_, table v e⟩ := by

@@ -349,7 +349,7 @@ on sets of Booleans terminates without yielding a least closed set.
 The predicates, subset decisions and partial iterator here are
 mathematical. The [linked iteration theorems][set-iteration] recover
 these equations from the original recursive exports in a reduced
-batch. The following replay checks the printed assertions separately.
+batch. The native replay below checks the printed assertions separately.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Core.Thms +Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Examples.Thms'
@@ -357,6 +357,50 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration
 
 [set-bounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L687
 [set-unbounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L158
+
+## Empty sets, choice and the source image
+
+[Choice](../../../Silmaril/Logic/Lem/Library/Collections/Client/Choice.lean)
+checks all four [empty-set assertions][set-empty] and the two
+[polymorphic choice lemmas][choose-claims]. The two choice statements
+have different scopes. `choose_sing` quantifies over the element
+inside the body. `choose_in` has the set as a local input.
+`proved` accounts for all six keys, lines, type parameter counts
+and context sizes in the reduced batch. `holds` takes membership
+in `Choice.keys` and proves the particular named obligation.
+
+The proof recovers structural equality from quantification over all
+Boolean predicates. The singleton display contains exactly its
+element. A nonempty set contains its chosen element. Both arguments
+work for every completion of choice on empty sets. They require no
+finiteness and make no prediction about which of several members a
+backend chooses.
+
+[Image](../../../Silmaril/Logic/Lem/Library/Collections/Client/Image.lean)
+links the ordinary [comprehension][set-image] and the recursive
+[Set_extra declaration][set-unbounded]. `image_iff` and `image_set`
+identify the polymorphic export with direct image for arbitrary
+pointed carriers, residual class inputs, functions and sets.
+`holds` proves the original `Set_extra.lfp_empty` claim. The
+comprehension contributes no member, so the first subset test
+succeeds. The proof uses the existing loop completion theorem with
+a one-test trace. It requires no global termination assumption.
+
+Both clients check their reduced imports with `Standard.mathematical`.
+Their `hol4_holds` and `isabelle_holds` transfer the selected source
+sentences to the internal target theories with the linked interpretation
+fixed. HOL4 also takes a family name supply. These proofs neither
+discharge every claim of the complete modules nor certify a native
+printer. In particular the HOL4 result in the next table concerns
+a different interpretation of the unbounded operator.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Choice +Silmaril.Logic.Lem.Library.Collections.Client.Image'
+```
+
+[set-empty]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L65-L80
+[choose-claims]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L20-L28
+[set-image]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L513-L522
 
 ## Native fixed-point assertions
 
@@ -602,8 +646,8 @@ determines the tuple grouping. Every RHS is rechecked in its own
 scope, including shadowed arms.
 
 [`Client.SetPatterns`](../../../Silmaril/Logic/Lem/Library/Collections/Client/SetPatterns.lean)
-proves the first two original assertions for each prover selection.
-`observed` identifies both keys and their concrete results.
+proves the first three original assertions for each prover selection.
+`observed` identifies the keys and their concrete results.
 `holds` proves the sentence of any named obligation in that
 development. The proof of nonemptiness requires no arithmetic law
 about the converted numeral. This client uses reduced imports.
@@ -633,6 +677,117 @@ The HOL4 equation quantifies over the arbitrary function.
 There is no enumeration, ordering or cross-target guarantee for
 this import. No external kernel or printer theorem is used.
 
+## Inclusion and membership of the universal set
+
+[Client.SetClaims](../../../Silmaril/Logic/Lem/Library/Collections/Client/SetClaims.lean)
+parses the selected subset and membership declarations with their
+printers, the warning on universal sets and six original claims.
+It uses the shared mathematical Standard profile on both targets.
+The declaration replay checks the literal against the pin. The
+imports are reduced.
+
+* [Set.isSubsetOf_refl and isProperSubsetOf_irrefl][set-inclusion]
+  hold for both selections. Each has one type parameter, a hidden
+  SetType argument and an arbitrary set. The native statements use
+  inclusion and strict inclusion of the decoded sets. The proof
+  checks the original Boolean negation at false.
+* [Set.isProperSubsetOf_def][set-inclusion] holds for both.
+  The checked context includes two sets of the same element
+  type. The proof uses the original conjunction, equivalence
+  and negation to express strict inclusion as inclusion in one
+  direction and failure of inclusion in the other.
+* [Set_extra.in_univ_0, in_univ_1 and in_univ_thm][univ-claims]
+  hold for HOL4. The first two sentences have no binders. The last
+  ranges over a pointed type, a SetType input and an element.
+  Membership reduces to true even without an equation for the
+  numeral conversion. Isabelle selects none of these three sites.
+
+`linked_ok` relates this development to `Standard.linkSources`.
+`proved` checks every selected key, line in the slice, binder count
+and proposition in its declaration frame. `lookup_eq` gives the
+exact final-frame lookup, including absence. `goal` and `holds`
+give a named proof for each selected key. `hol4_holds` and
+`isabelle_holds` transport those sentences to the corresponding
+internal institutions with the linked interpretation fixed. The
+HOL4 statement quantifies over the family name supply.
+No finite carrier, decidable equality or external prover equation
+is required. Reusing a result in a new development requires
+checking its statement there.
+
+[set-inclusion]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L393-L426
+[univ-claims]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L68-L76
+
+## Quantification in the Map source and its printers
+
+The ordinary [Map.all][map-quant] body requires **both** the predicate
+and a successful lookup at every key and value. The [HOL4][fevery]
+and [Isabelle][map-all-isa] printers quantify over entries.
+The source defines `any` as negated `all` on the negated predicate.
+The Isabelle printer uses an existential over entries.
+
+[Map.Quantification.Thms](../../../Silmaril/Logic/Lem/Library/Collections/Map/Quantification/Thms.lean)
+compares the two readings on a partial function with value equality
+interpreted as identity.
+
+* `allPairs_iff` requires the entrywise property and the full
+  Cartesian product as graph. `anyPair_iff` allows any missing
+  pair as an alternative to a satisfying entry.
+* `all_agrees_iff` and `any_agrees_iff` independently characterize
+  agreement for **every** predicate by fullness of the graph.
+  With inhabited key and value types, `graph_univ_iff` reduces
+  fullness to a total map and a subsingleton value type.
+* For a nonempty key type and two distinct possible values,
+  unrestricted `all` is always false and unrestricted `any`
+  always true. This holds even for total maps.
+
+[The finite examples](../../../Silmaril/Logic/Lem/Library/Collections/Map/Quantification/Tests.lean)
+use the original updates at 16 and 36. `graph_two` justifies the
+two-entry interpretation for any distinct keys. `entries_test`
+proves all eight mathematical assertions with the entrywise
+operators. `pairs_test` gives the truth values in source order.
+The failing assertions under unrestricted quantification are
+`any_1`, `any_3`, `all_0` and `all_2`.
+
+[Client.MapClaims](../../../Silmaril/Logic/Lem/Library/Collections/Client/MapClaims.lean)
+checks the ordinary definition, both printer directives and the
+original `all_0` and `all_2` assertions with reduced imports. The mathematical
+Standard link succeeds for each target. `refuted` proves the
+closed Boolean result false. `not_holds` refutes the exact named
+obligation. `hol4_refuted` and `isabelle_refuted` show that the
+corresponding internal theory does not entail that translated
+sentence from the empty set of premises. These theories fix
+the linked interpretation. This result says nothing against
+the entrywise foreign operators.
+
+The [proof](../../../Silmaril/Proofs/Logic/Lem/Library/Collections/Client/MapClaims.lean)
+uses key zero and the Boolean argument `bad`. False refutes
+`all_0` and true refutes `all_2`. It checks the original Boolean
+conjunction for every possible second operand. A local tactic
+extracts the universal predicates and constructs the counterexample
+proof. The kernel checks conversion to the entire claim. No lookup,
+dictionary or numeral equation is assumed. The other six original
+quantification assertions are outside this proof.
+
+[Client.MapEmpty](../../../Silmaril/Logic/Lem/Library/Collections/Client/MapEmpty.lean)
+discharges the original [member_empty][map-empty] from its ordinary
+definition via domain membership. Both selections keep two type
+parameters, three residual dictionary inputs and one key.
+Empty membership reduces to false independently of those inputs.
+
+These graph laws compare mathematical interpretations. They leave
+printer correctness and equality with custom dictionaries open.
+The HOL4 finite-map correspondence requires a finite domain.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.SetClaims +Silmaril.Logic.Lem.Library.Collections.Map.Quantification.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.MapClaims +Silmaril.Logic.Lem.Library.Collections.Client.MapEmpty'
+```
+
+[map-empty]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L214-L225
+[map-quant]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L232-L253
+[fevery]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/finite_maps/finite_mapScript.sml#L1310-L1334
+[map-all-isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/Lem.thy#L66-L72
+
 ## Original roots and remaining claims
 
 The [collection replay](../../../tests/lem/collection_roots.py) reads
@@ -649,7 +804,7 @@ Each has 425 dependency obligations and no root claims. The
 separate `patterns` slice links all 11 original Set pattern
 assertions and tests malformed registrations, missing coverage,
 escaped binders, incompatible RHSs and tuple arguments. The
-remaining nine assertions are open.
+remaining eight assertions are open.
 
 On the version based on [87718a4693][root-base], the complete Set,
 Set_extra, Map, Map_extra and Relation imports stop at

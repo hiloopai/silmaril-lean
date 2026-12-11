@@ -745,7 +745,8 @@ and numerals may contribute no constraints. The proposal is only a
 type hint. Both complete arms must check under the active policy at
 that single scheme, then pass the usual descent proof.
 `Specification.pending` rules out overriding a pending type. Inference
-requires a fresh, unambiguous name and unambiguous tuple grouping.
+requires a fresh local key and unambiguous tuple grouping. The recursive
+local can shadow an ordinary opened value from another module.
 It is incomplete and gives no principality guarantee.
 
 For a single cons row with simple head and tail binders, both rows
@@ -887,8 +888,49 @@ dictionary to the oracle, including under inner binders. The spine
 checker then verifies descent on the bound tail. It rejects a surviving
 use of the oracle in the nil row or at the original list. This rule
 covers one function and one constraint, with a single list split or
-the two-column matrix above. It does not infer class constraints or
-certify polymorphic recursion.
+the two-column matrix above. Polymorphic recursion remains outside
+the checker.
+
+For an unsigned singleton, [`Qualified.Basis`](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Guard.lean)
+also admits a constraint witnessed by a homogeneous binary guard.
+One operand is a function parameter. The other is a cons head or
+a local bound in a successor arm. The operator must be unshadowed,
+visible as an overload, and have exactly the required signature in
+the preceding class inventory. Every quantified parameter must occur
+in the operand type. The local name has no pending ordinary or
+qualified signature. Planning reserves the qualified spelling, and
+installation publishes the checked requirement for subsequent uses.
+A signed slot always keeps its frozen requirement.
+
+`Spine.Infer.annotated` reads a fully annotated telescope using shared
+rigid parameters. Otherwise `Qualified.inferSlot` uses the rank-one
+solver with the plain signatures of visible operations. Only the
+proposed type crosses into the active checker. The original arms still
+require typing and descent in the predecessor world. The guard alone
+supplies no termination evidence. A changing state in a countdown
+requires the disjoint zero and successor split and the certified tail
+call of `Iteration`.
+
+[The PPC example](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem)
+has four active recursive declarations. [`Examples.Machine.linked_ok`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Defs.lean)
+checks their literal source together with reduced imports on both
+mathematical selections. [`found` and `named`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Exports.lean)
+recover their canonical keys, lowered types and constraints.
+
+| Source | Constraint | Decrease |
+| --- | --- | --- |
+| `opt_map` | none, two rigid type parameters | second argument, nested Maybe match |
+| `fix` | `SetType α` | first argument, natural predecessor |
+| `pos_in'` | `Eq α` | first argument, list tail with increasing index |
+| `take` | none | second argument, list tail after a nonrecursive guard |
+
+The [controls](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Tests.lean)
+vary the dictionary in a downstream module and reject invalid calls,
+a conflicting signature and a gapped split. The commented unbounded
+definitions in the example introduce no jobs. The pinned HOL4
+auxiliary printer uses `cheat` for all four termination proofs.
+Isabelle prints `lexicographic_order` requests. The Lean certificates
+use neither printer result.
 
 [`Clauses.selected`][qdefs] interprets the checked rows directly at a
 candidate function and dictionary. [`Clauses.step_eq`][orderedthms]

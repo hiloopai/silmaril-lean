@@ -58,9 +58,10 @@ def elaborateWith (w : World) (s : Scope) (go : Elaboration.Recur w s.visible []
     let .cons item _ := grouped u.val | reject span "cannot infer the recursive accumulator"
     let item ← go [x.val] (one i.val) item none
     let a := Ty.list item.1
-    if ok : s.available fn ∧ s.visible.values.lookup fn = none ∧ s.visible.constructorAt [fn] = none ∧
-        TupleShape.clear (Signed.type a i.val) then
-      Signed.checkBody w s go b a i.val (.inferred spec ok.1 ok.2.1 ok.2.2.1 ok.2.2.2)
+    if ok : s.available fn ∧ (s.exports.values.lookup fn = none ∧ s.visible.values.lookup fn = none) ∧
+        s.visible.constructorAt [fn] = none ∧ TupleShape.clear (Signed.type a i.val) then
+      have noSelf : s.visible.values.lookup fn ≠ some (s.key fn) := fun h => by cases ok.2.1.2.symm.trans h
+      Signed.checkBody w s go b a i.val (.inferred spec ok.1 ⟨ok.2.1.1, noSelf⟩ ok.2.2.1 ok.2.2.2)
     else reject span "ambiguous indexed function name or tuple shape"
 
 def install {t rules ts} (w : World) (hr : w.rules = some rules) (s : Scope) (d : Surface.Decl)

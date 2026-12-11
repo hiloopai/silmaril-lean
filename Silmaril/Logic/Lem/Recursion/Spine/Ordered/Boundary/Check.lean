@@ -77,7 +77,7 @@ def lower (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps
     let some q := check w.symbolEq w.lists l k.inner | reject d.nc.span "expected left nil and right-tail descent"
     let some ⟨step, none, h⟩ := project l (context w.frag a t) k.original.cons
       | reject src.body.span "expected left-tail descent in both nonempty left rows"
-    let plan : Ordered.Plan w.frame s src := ⟨sig, spec, fresh, a, .boundary k q⟩
+    let plan : Ordered.Plan w.frame s src := ⟨sig, fresh, a, .boundary k q, .plain spec⟩
     return ⟨plan, by
       simp [plan, Template.premises, k, Rows.premises]
       rintro _ (rfl | rfl | rfl | rfl) <;> first | exact nn.lowers | exact cn.lowers | exact nc.lowers | exact cc.lowers,

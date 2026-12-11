@@ -67,11 +67,74 @@ private def chain : Bool := Id.run do
 
 #guard chain
 
+-- Pattern tests and constructors come from different parts of the
+-- world. Refute changing even one constructor at an identical scheme.
+private def variant (edit : String) : String :=
+  "type side 'a = Left of 'a | Right of 'a
+   val make : forall 'a. 'a -> side 'a
+   let make x = " ++ edit ++ " x
+   val left : forall 'a. side 'a -> bool
+   let left s = match s with Left _ -> true | Right _ -> false end
+   assert concrete : left (make true)
+   lemma all : forall x. left (make x)"
+
+private def variantChecks (t : Surface.Target) : Bool := Id.run do
+  let ss := [("m.lem", variant "Left")]
+  let .ok a := link t ss ss | return false
+  let .ok b := link t ss [("m.lem", variant "Right")] | return false
+  let k := ["M", "concrete"]
+  let some x := b.before.claim? k | return false
+  let some y := b.after.claim? k | return false
+  return a.constructors.length == 2 && (a.validate []).isOk &&
+    x.run && !y.run && !(b.validate []).isOk && (b.claim? k k).isNone
+
+#guard variantChecks .hol
+#guard variantChecks .isabelle
+#guard !(test "type t = First | Second" "type t = Second | First").isOk
+
+private def sized := "type box ''n 'a = Pack of vector 'a ''n"
+
+private def wrap := sized ++ "
+  val wrap : forall 'a. vector 'a 2 -> box 2 'a
+  let lem_transform wrap xs = Pack xs
+  val emit : forall 'a. vector 'a 2 -> box 2 'a
+  let emit xs = wrap xs"
+
+-- Width-specific programs can use the shared intrinsic constructors.
+-- Even a batch containing only a sized constructor exports observations.
+private def packetChecks (t : Surface.Target) : Bool := Id.run do
+  let edited := (wrap.replace "lem_transform" "inline").replace "= wrap xs" "= Pack xs"
+  let .ok b := link t [("m.lem", wrap)] [("m.lem", edited)] | return false
+  let nested (body : String) := "module Inner = struct " ++ body ++ " end"
+  return (test (nested wrap) (nested edited) t).isOk && families b.before == [["M", "Pack"]] &&
+    values b.before == [["M", "wrap"], ["M", "emit"]] &&
+    (b.validate []).isOk && (test sized sized t).isOk &&
+    !(test wrap (edited.replace "2" "3") t).isOk && !(b.matchFamily ["M", "Pack"] ["M", "wrap"]).isOk
+
+-- Both regular members have the same parameter profile.
+private def mutualPacket := "module Inner = struct
+  type packet ''n = Done | Send of payload ''n
+  and payload ''n = Data of vector bool ''n
+  end"
+
+#guard (test mutualPacket mutualPacket).isOk
+#guard packetChecks .hol
+#guard packetChecks .isabelle
+#guard refuses (sized ++ " let keep = true") "let keep = true" "numerical family keys"
+
+-- A sized source definition needs its own proof at all sizes. Even
+-- identical names and profiles do not count as that proof.
+private def size := "val len : forall ''n. ''n >= 1 => nat let len = ''n"
+#guard refuses size size "cannot certify numerical family"
+
 run_elab do
   for decl in [``Compared.eval, ``Compared.run, ``Corresponds.holds, ``Relinked.parsed,
       ``check, ``Relinked.Validated.apply, ``Relinked.Validated.entails, ``Relinked.Validated.concrete,
       ``Relinked.Validated.scheme, ``Examples.Rename.validated, ``Examples.Capture.captured,
-      ``Examples.SetAlias.validated, ``Examples.SetAlias.incompatible] do
+      ``Examples.SetAlias.validated, ``Examples.SetAlias.incompatible,
+      ``Variants.published, ``Variants.symbols?, ``Relinked.represented?, ``Examples.Box.validated,
+      ``Families.constructors, ``Families.Agrees.specialize, ``Families.Agrees.profile, ``Relinked.Validated.published,
+      ``Examples.Packet.pack, ``Examples.Packet.incompatible] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{decl} depends on {ax}"

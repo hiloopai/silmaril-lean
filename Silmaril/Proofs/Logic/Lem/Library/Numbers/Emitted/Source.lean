@@ -45,12 +45,17 @@ theorem matched_eq {t ss} {d : Standard.Linked t ss} (e : Source.Structural d.de
   exact (eq_rule a e (by rw [d.development.files.extension.rules_eq]; rfl) _ _).trans
     (transport a (Source.types d) _ _)
 
+theorem equalAt {t ss} {d : Standard.Linked t ss} {v a} (s : EqualAt d v a) :
+    @Term.value _ d.development.world.types _ _ d.development.world.runtime v Fin.elim0 = true ↔
+      eval d s.args.lhs = eval d s.args.rhs := by
+  have h := congrArg (fun u => @Term.value _ d.development.world.types _ _ d.development.world.runtime u Fin.elim0) s.args.form
+  exact (iff_of_eq (congrArg (· = true) h)).trans (matched_eq a s.equality _ s.matched _ _)
+
 theorem equality {t ss k} {d : Standard.Linked t ss} {q : Shallow.NamedClaim d.development k}
     {a} (s : Equality d q a) : q.Holds ↔ eval d s.args.lhs = eval d s.args.rhs := by
   let w := d.development.world
   let _ := w.types
   have lhs := (Directives.Linker.eval_beta w.runtime Fin.elim0 (fun i => i.elim0) q.claim.term).symm
-  rw [s.args.form] at lhs
-  exact (iff_of_eq (congrArg (· = true) lhs)).trans (matched_eq a s.equality _ s.matched _ _)
+  exact (iff_of_eq (congrArg (· = true) lhs)).trans (equalAt s)
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Proofs

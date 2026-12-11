@@ -12,12 +12,23 @@ open Elaboration Shallow Lem.Development
 variable {t : Surface.Target} {ss ps : Sources} {b : Relinked t ss ps}
   {names : Linker.Output.History} {p : Key}
 
+/-- Every published key has a canonical typed comparison. -/
+theorem Validated.published (h : b.Validated names) (hp : p ∈ b.before.files.jobs.flatMap CrossTarget.published) :
+    b.Matched p (valueName names p) ∨ b.FamilyMatched p (valueName names p) :=
+  (observed b.before hp).imp (h.meanings p) (h.atFamilies p)
+
 /-- A different scheme at a published value refutes validation. -/
 theorem Validated.scheme (h : b.Validated names) (hp : p ∈ values b.before) :
     (b.before.world.lookup p).map Sigma.fst = (b.after.world.lookup (valueName names p)).map Sigma.fst := by
   obtain ⟨a, c, l, r⟩ := h.meanings p hp
   simpa only [l, r] using (congrArg (Option.map Sigma.fst) c.left.found).trans
     (congrArg (Option.map Sigma.fst) c.right.found).symm
+
+/-- Every installed numerical family is included in the correspondence.
+Its full profile and interpretation at every assignment are preserved. -/
+theorem Validated.family (h : b.Validated names) (hp : p ∈ families b.before) :
+    Families.Agrees b.before.world b.after.world p (valueName names p) :=
+  (h.atFamilies p hp).meaning
 
 /-- Compare arbitrary projections of corresponding published values.
 The conclusion is extensional in all type and term arguments. -/

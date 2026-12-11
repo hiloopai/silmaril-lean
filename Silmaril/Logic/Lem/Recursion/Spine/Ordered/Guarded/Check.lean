@@ -28,7 +28,7 @@ def lower (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps
     let some ⟨a, ha⟩ := Ranked.narrow sh yes.term | reject z.span "recursive use before list match"
     let k := Rows.mk c z e eq o.toPlan p t a
     let some q := compile k.arms | reject src.body.span "cannot prove descent in guarded list match"
-    let plan : Ordered.Plan w.frame s src := ⟨o.sig, o.specification, o.fresh, o.elt, .guarded k⟩
+    let plan : Ordered.Plan w.frame s src := ⟨o.sig, o.fresh, o.elt, .guarded k, .plain o.specification⟩
     return ⟨plan, by
       simp [plan, Template.premises, k, Rows.premises]
       rintro _ (rfl | rfl | rfl | rfl) <;>
