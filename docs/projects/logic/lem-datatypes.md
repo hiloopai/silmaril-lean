@@ -233,6 +233,18 @@ both constructors. `inHOL4` takes a HOL4 symbol supply and `inIsabelle`
 uses the Isabelle translation. They prove entailment in the target
 institutions restricted to the linked development's model contract.
 
+Native datatype packages have separate admission rules. For example,
+the [record test](../../../Silmaril/Logic/Lem/Datatype/Indexed/Tests.lean)
+uses `type branches 'a = <| west : 'a; east : 'a |>` and
+`type tree = Leaf of bool | Node of branches tree`. Both Standard
+profiles evaluate the nested record update. With
+[Lem at the test revision](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd),
+[HOL4](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f)
+also accepts the emitted types. Isabelle2026 rejects the emitted
+`datatype` because the record extension `branches_ext` is unregistered
+as a bounded natural functor. The checked model and the judgment
+translation do not supply that registration.
+
 ## Standard file linker
 
 Import [`Datatype.Adapter.Thms`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)

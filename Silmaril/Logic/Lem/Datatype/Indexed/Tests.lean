@@ -169,6 +169,27 @@ private def nested (t : Surface.Target) (wrapper defs use : String) (flags : Lis
   "open import Schema type t = Done | Next of foreign t" "unsupported recursive"
 #guard rejected opt "open import Schema type t = Done | Next of opt (t -> bool)" "unsupported recursive"
 
+-- Both Standard models interpret the record. Native Isabelle admission
+-- additionally needs a BNF registration for the generated record extension.
+private def pairRecord := "type branches 'a = <| west : 'a; east : 'a |>"
+private def treeRecord := "type tree = Leaf of bool | Node of branches tree"
+private def updateTree := "
+val original : branches tree
+let original = <| east = Leaf true; west = Leaf false |>
+let changed = <| original with east = Node original |>
+let x (n : nat) = Node changed
+assert westStayed : match changed.west with | Leaf b -> b | _ -> true end
+assert eastChanged : match Node changed with
+  | Node <| east = Node <| east = Leaf b |> |> -> b
+  | _ -> false end
+assert originalEast : match original.east with | Leaf b -> b | _ -> false end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  nested t pairRecord treeRecord updateTree [false, true, true] 5
+#guard rejected pairRecord "open import Schema type tree = Node of branches tree" "finite constructor"
+#guard rejected "type branches 'a = <| west : 'a; east : bool |>"
+  ("open import Schema " ++ treeRecord) "unsupported recursive"
+
 private def sized := "type sized ''w 'a = Box of 'a
 type steps ''n = Leaf of bool | Next of sized (''n + 1) (steps (''n + 2))"
 
