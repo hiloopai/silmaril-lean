@@ -1,7 +1,7 @@
 Theory StringDisplay
 Ancestors
   lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
-  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client
+  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client collections_client finite_map
 
 Theorem byte_codes:
   (!c. CHR (ORD c) = c) /\
@@ -156,6 +156,51 @@ Proof
   rw [stringFromRelation_def, SUBSET_DEF, RES_FORALL_THM, IN_DEF] >> metis_tac []
 QED
 
+Theorem display_instances:
+  (!b. instance_Show_Show_bool_dict.show_method b = if b then "true" else "false") /\
+  (!d. (instance_Show_Show_Maybe_maybe_dict d).show_method NONE = "Nothing") /\
+  (!d x. (instance_Show_Show_Maybe_maybe_dict d).show_method (SOME x) =
+    "Just (" ++ d.show_method x ++ ")") /\
+  (!d e x y. (instance_Show_Show_tup2_dict d e).show_method (x,y) =
+    "(" ++ d.show_method x ++ ", " ++ e.show_method y ++ ")") /\
+  (!d xs. (instance_Show_Show_list_dict d).show_method xs = stringFromList d.show_method xs) /\
+  (!d s. (instance_Show_Show_set_dict d).show_method s = stringFromSet d.show_method s)
+Proof
+  simp [instance_Show_Show_bool_dict_def, instance_Show_Show_Maybe_maybe_dict_def, stringFromMaybe_def,
+        instance_Show_Show_tup2_dict_def, stringFromPair_def, instance_Show_Show_list_dict_def,
+        instance_Show_Show_set_dict_def, APPEND_ASSOC]
+QED
+
+Definition triangle_def:
+  triangle = {0:num;1;2} CROSS {0:num;1;2}
+End
+
+Theorem pruned_triangle:
+  withoutTransitiveEdges triangle = {}
+Proof
+  ‘transitive_closure triangle = triangle’ by
+    (irule set_relationTheory.transitive_tc >> simp [triangle_def, set_relationTheory.transitive_def]) >>
+  ‘range triangle = {0;1;2}’ by
+    (simp [lemTheory.range_eval, EXTENSION, triangle_def, pairTheory.EXISTS_PROD] >> metis_tac []) >>
+  simp [withoutTransitiveEdges_def, EXTENSION, pairTheory.FORALL_PROD, RES_FORALL_THM] >>
+  qx_genl_tac [‘x’, ‘y’] >> Cases_on ‘(x,y) IN triangle’ >> simp [] >>
+  fs [triangle_def] >> rfs [] >>
+  FIRST (map (fn v => qexists_tac v >> simp [] >> NO_TAC) [‘0’, ‘1’, ‘2’])
+QED
+
+Theorem display_triangle:
+  FINITE triangle /\ transitive triangle /\
+  (!f. stringFromRelation f triangle = "trancl of {}") /\
+  transitive_closure (withoutTransitiveEdges triangle) <> triangle
+Proof
+  ‘transitive triangle’ by simp [triangle_def, set_relationTheory.transitive_def] >>
+  ‘triangle <> {}’ by (simp [EXTENSION, triangle_def] >> qexists_tac ‘(0,0)’ >> simp []) >>
+  ‘transitive_closure ({}:(num # num) set) = {}’ by
+    (irule set_relationTheory.transitive_tc >> simp [set_relationTheory.transitive_def]) >>
+  simp [display_relation, pruned_triangle, stringFromSet_def, stringFromListAux_def] >>
+  simp [triangle_def]
+QED
+
 Theorem migration_option:
   legacy_absent = NONE /\
   (!x. legacy_present x = SOME x) /\
@@ -175,6 +220,43 @@ Proof
   simp [legacy_both_def, legacy_first_def, legacy_rest_def, legacy_folded_def]
 QED
 
+Theorem migration_collections:
+  (!xs n. legacy_at xs n = EL n xs) /\
+  (!s d. legacy_choose s d = CHOICE s) /\
+  (!s d. s <> {} ==> legacy_choose s d IN s) /\
+  (!s. FINITE s ==> set (legacy_elements s) = s /\ ALL_DISTINCT (legacy_elements s) /\
+    LENGTH (legacy_elements s) = legacy_size s)
+Proof
+  simp [legacy_at_def, legacy_choose_def, legacy_elements_def, legacy_size_def, SET_TO_LIST_INV, SET_TO_LIST_CARD, CHOICE_DEF]
+QED
+
+Theorem migration_map:
+  (!p m. legacy_all p m <=> (!k v. FLOOKUP m k = SOME v ==> p k v)) /\
+  (!x y p m. legacy_exist x y p m <=> (?k v. FLOOKUP m k = SOME v /\ p k v))
+Proof
+  simp [legacy_all_def, legacy_exist_def, FEVERY_DEF, FLOOKUP_DEF,
+        pairTheory.UNCURRY_DEF] >> metis_tac []
+QED
+
+(* Map.all conjoins the lookup with the predicate. Compare the
+   printed tests with that unrestricted conjunction and its dual. *)
+Theorem migration_map_agreement:
+  (!p m. (legacy_all p m <=> (!k v. p k v /\ FLOOKUP m k = SOME v)) <=>
+     (!k v. FLOOKUP m k = SOME v) \/ ~legacy_all p m) /\
+  (!x y p m. (legacy_exist x y p m <=> ~(!k v. ~p k v /\ FLOOKUP m k = SOME v)) <=>
+     (!k v. FLOOKUP m k = SOME v) \/ legacy_exist x y p m)
+Proof
+  rewrite_tac [migration_map] >> metis_tac []
+QED
+
+Theorem migration_empty_map:
+  !x y p. legacy_all p FEMPTY /\ ~legacy_exist x y p FEMPTY /\
+    ~(!k v. p k v /\ FLOOKUP FEMPTY k = SOME v) /\
+    ~(!k v. ~p k v /\ FLOOKUP FEMPTY k = SOME v)
+Proof
+  simp [migration_map]
+QED
+
 val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
@@ -182,4 +264,6 @@ val _ = List.app (fn th =>
   [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, display_set, display_relation, migration_option, migration_list]
+   quote_bytes, display_list, display_set, display_relation, display_instances,
+    pruned_triangle, display_triangle, migration_option, migration_list,
+   migration_collections, migration_map, migration_map_agreement, migration_empty_map]

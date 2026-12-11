@@ -28,7 +28,7 @@ private def specRule {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.D
   | .word => a.wordRules.declaration w s d p v
   | .collections => Library.Collections.Declaration a.collections t w s d p v
   | .basic => (Library.Basic.rules t).declaration w s d p v
-  | .description => (Library.Structural.Description.rules t).declaration w s d p v
+  | .description => (Library.Structural.Description.rulesFor t (some a.groups)).declaration w s d p v
 
 /-- Only dedicated declaration nodes have an exclusive owner.
 Immediately interpreted specifications are catalog symbols or List.(::). -/
@@ -395,14 +395,22 @@ public theorem word {ss} (d : Linked t ss) {s l x ty e}
       exact ⟨origin, Library.Word.Symbol.Realized.map tail realized⟩
 
 open Library.Structural.Description in
-public theorem description {ss} (d : Linked t ss) {s l x ty}
+public theorem descriptionAt {ss} (d : Linked t ss) {s l x ty}
     (job : Job.install s ⟨l, .spec x none ty⟩ publication ∈ d.development.files.jobs)
     (scope : s.path = ["Function_extra"]) :
-    Specifies s (.spec x none ty) ∧ Realized d.development.world.frame := by
+    Specifies s (.spec x none ty) ∧ AtPlan d.prepared.groups d.development.world.frame := by
   obtain ⟨_, _, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
   have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [scope]; decide) x)
   rw [specRule, scope] at spec
   exact ⟨spec.2.1, spec.2.2.2.2.after tail⟩
+
+open Library.Structural.Description in
+public theorem description {ss} (d : Linked t ss) {s l x ty}
+    (job : Job.install s ⟨l, .spec x none ty⟩ publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) :
+    Specifies s (.spec x none ty) ∧ Realized d.development.world.frame := by
+  obtain ⟨src, old, _, law⟩ := descriptionAt d job scope
+  exact ⟨src, old, law⟩
 
 section
 open Library.Structural

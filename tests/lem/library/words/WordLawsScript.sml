@@ -113,6 +113,29 @@ Proof
   metis_tac[w2w_i2w,i2w_w2i,arithmeticTheory.LESS_EQ_CASES]
 QED
 
+Theorem cast_agreement:
+  (sw2sw (x:'a word) : 'b word) = w2w x <=>
+    dimindex (:'b) <= dimindex (:'a) \/ ~word_msb x
+Proof
+  Cases_on `dimindex (:'b) <= dimindex (:'a)`
+  >- (simp[] >> once_rewrite_tac [fcpTheory.CART_EQ] >> rw[sw2sw,w2w]) >>
+  `dimindex (:'a) < dimindex (:'b)` by decide_tac >>
+  simp[] >> eq_tac
+  >- (disch_then (mp_tac o AP_TERM “\w:'b word. w ' (dimindex (:'a))”) >>
+      simp[sw2sw, w2w]) >>
+  strip_tac >> once_rewrite_tac [fcpTheory.CART_EQ] >>
+  rw[sw2sw, w2w]
+QED
+
+Theorem resize_byte:
+  (i2w (integerFromBitSeq (resizeBitSeq (SOME 8)
+    (bitSeqFromInteger (SOME 4) (w2i (15w : 4 word))))) : word8) = 255w /\
+  (sw2sw (15w : 4 word) : word8) = 255w /\
+  (w2w (15w : 4 word) : word8) = 15w
+Proof
+  EVAL_TAC
+QED
+
 Theorem narrow_field:
   (word_extract 1 0 (255w : word8) : word8) = 3w
 Proof
@@ -385,7 +408,7 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
   signed_roundtrip, unbounded, write_zero, signed_division, narrow_field,
   left_sequence, logical_sequence, logical_difference, padded_list, bits_aux,
-  bits_length, list_roundtrip, extract_bit, casts, update_bit, coordinate, narrow_update]
+  bits_length, list_roundtrip, extract_bit, casts, cast_agreement, resize_byte, update_bit, coordinate, narrow_update]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws

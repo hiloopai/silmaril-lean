@@ -50,6 +50,65 @@ examples. Signed widening gives 65410 (−126) and unsigned widening
 gives 130. Both narrowing operations give 2. This development uses
 the mathematical profile and a smaller policy than Standard.
 
+### Selecting widths in Standard
+
+Set `Standard.Profile.words?` to `some c` before calling
+`Standard.linkSources` or `Standard.linkFiles`. The default is
+`none`. Standard then requires a single declared width for machine
+operations. For a supplied positive interpretation `P`, use
+`let c ← P.select [7,8,16]` in the check monad. An invalid request
+returns an error before any attempt to link.
+`Configuration.release` selects all 312 widths using `dimindex`.
+
+* [`Profile.select_iff`](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Thms.lean)
+  checks that the list is nonempty, distinct, in the release and
+  admitted by `P`. `Configuration.lookup_iff` and `heads_nodup`
+  identify the exact protected names and rule out collisions.
+* [`Configuration.declared_iff`](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Standard.lean)
+  gives the exact language of the default width detector.
+  `automatic` recovers the first-width policy. `singleton_fixed`
+  equates the explicitly selected singleton with the corresponding
+  fixed interpretation.
+* `Configuration.carrier` proves that if the named sources link
+  successfully with `some c`, every `n` in `c.sizes` gives the
+  carrier `BitVec n` in the same final type table. Reserving a head
+  does not make its spelling available. Ordinary type, printer and
+  dictionary checks still apply. A cast uses the destination type's
+  dimension independently of a dictionary's numeric payload.
+
+The [joint carrier theorem](lem-cross-target.md) takes equality of the
+two optional configurations as well as the witness layouts. Equality
+of the admitted names alone does not suffice. The
+[regression](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Tests.lean)
+jointly links `ty8` and `mword` on both targets. With cardinality
+on one side and constant length eight on the other, the interpretations
+of `mword bool` have four and 256 values respectively.
+
+[`Mixed.standard`](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Standard/Thms.lean)
+proves that Standard links the three-width sources on both selections.
+It resolves all four client functions and recovers the exact signed
+and unsigned primitive functions for **every** type assignment from
+the two accepted jobs. This theorem needs no input job or lookup
+hypotheses. The client-body equality above uses `Clients.link`.
+Standard chooses its own HOL4 field index.
+
+The pinned replay also checks all 312 type declarations, instances
+and active representations **together**, with the primitive catalogue,
+the four original cast claims, twelve comparison claims and four client
+functions. It retains Bool and Basic_classes and narrows the Num and
+Machine_word imports. This is a link check. The
+[interpreter supply](../../../tests/lem/library/words/Logical.lean)
+is proved equal to the mathematical release model and has no foreign
+evaluator for finite cardinalities. The one-width clients below run
+on the executable profile. The native prover checks are independent.
+
+The [OCaml injection](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L30)
+has no implementation on either prover. `Word.ocaml_spec` recovers the
+target, owner, signature and type-only publication. The registry uses
+`Build.unavailableSpec` and `Build.noImplementation` to retain that
+signature and exclude a callable value or family in a successful link.
+The source use in `wordFromNatural` selects OCaml only.
+
 ## Numerical and bit equations
 
 * `Arithmetic.correct` gives unbounded arithmetic followed by conversion
@@ -273,7 +332,8 @@ With a checkout of Lem at the revision linked above, run
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
-  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms \
+  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 
@@ -336,7 +396,7 @@ in a temporary directory for the three-way comparison's polymorphic
 structural equality. The tests call the Boolean order methods. There
 is no evaluator for universal quantification. For the
 [List dependencies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem),
-it supplies a type for `dest_init_aux` and keeps the original bindings,
+the checker infers the type of `dest_init_aux`. The slice keeps the original bindings,
 including the recursive marker on `splitAt`.
 It omits List's target-specific inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
@@ -557,6 +617,53 @@ carrier in the same table. It requires the two datatype schemas, the
 word profile's carrier facts and a successful index lookup.
 `BitSeq.machine n x` reads the signed integer modulo the machine
 word size. `machine_bitlist` relates the two bit-list orders after cleaning.
+
+### Which machine conversions implement the compiled sequence operations?
+
+Import [Word.Transfer.Thms](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Thms.lean).
+The [definitions](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Defs.lean)
+call the checked reader, writer and resize binding. The sequence allocation
+and the machine type table can be different.
+
+* `project_represent` recovers every machine word of positive width.
+  In the other direction `represent_project` returns exactly the raw
+  result of `resizeBitSeq (Just n)` for every input and positive `n`.
+  The proof uses the length, signed value and normalization of the entire
+  result. `exact_iff` says that this round trip preserves the input
+  exactly when it is already clean and already has that length.
+* `project_canonical` and `represent_canonical` identify the two
+  compiled functions with the forward and inverse maps of `machineEquiv`.
+  `no_zero_equivalence` rules out **any** bijection to `BitVec 0` at
+  length zero. Cleaning preserves two distinct signs there.
+* `recast_signed` identifies conversion through a resized sequence
+  with machine sign extension at any two positive widths. By
+  `recast_unsigned_iff`, zero extension gives the same result exactly
+  when the result is no wider than the input or the sign bit is clear.
+  In a widening, the bit just above the input distinguishes the casts.
+
+`Conversion.standard` recovers a symbol from a Standard specification
+job and scoped lookup. It proves the following comparisons for every
+type assignment in both induced target models, after transporting the
+Isabelle value back. `Conversion.targets` works directly on the catalogue
+models at any positive width profile, including HOL4's `dimindex`.
+
+| Machine_word symbol | Compiled Word computation | Agreement |
+|---|---|---|
+| `proverWordFromInteger` | Write the integer at the machine width, then project | Always |
+| `signedIntegerFromWord` | Read the represented word | Always |
+| `unsignedIntegerFromWord` | Read the represented word | Exactly when the sign bit is clear |
+| `bitlistFromWord` | Read at the machine width, then reverse | Always |
+| `signExtend` | Represent, resize, then project | Always |
+| `zeroExtend` | Represent, resize, then project | Exactly under the cast criterion above |
+
+The [tests](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Tests.lean)
+use two distinct dimensions in one mathematical profile.
+The native prover replays independently prove the same cast criterion
+for all types. Widening the four-bit word 15 to a byte through the
+generated sequence functions gives 255. Zero extension gives 15.
+Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Transfer.Tests`.
+
+### Bitwise operations
 
 The [bitwise comparison](../../../Silmaril/Logic/Lem/Library/Word/SequenceLogic.lean)
 concerns the reference operations. Complement, conjunction, disjunction

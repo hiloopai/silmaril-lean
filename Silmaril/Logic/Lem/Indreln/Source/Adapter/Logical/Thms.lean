@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Supply
 import Silmaril.Proofs.Logic.Lem.Indreln.Source.Adapter.Logical
 
 /-! # Source checks for a noncomputable predicate interpretation -/
@@ -48,5 +48,12 @@ def checkPlainJob {D : TypeModel} (hp : (policy t).Included r) (ext : Elaboratio
   | .ok g =>
     if h : generates g.group.members then Elaboration.reject d.span "expected a predicate-only declaration"
     else .ok ⟨fun realize fuel => Proofs.plain_job hp realize ext g h checked fuel⟩
+
+/-- At every publication, including generated requests and failures, the
+executable-first route has the same result as logical installation. -/
+theorem installWithFull_eq {D : TypeModel} (Q : Full D) (hp : (policy t).Included r)
+    (hr : w.rules = some r) (realize : Realizer w.types) :
+    installWithFull Q hp hr realize s d pub = logicalInstall hp hr realize s d pub :=
+  Proofs.installWithFull_eq Q hp hr realize
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter

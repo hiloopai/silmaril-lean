@@ -162,11 +162,11 @@ echo "Three simultaneous bindings agree through the standard file linker."
 # Replay selected declarations with the complete Bool file. Check the same
 # assertions against the complete OCaml library and its own instances.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests +Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
-for client in PatternTuples PatternComparisons PatternOffsets PatternKeys; do
+for client in PatternTuples PatternComparisons PatternOffsets PatternKeys PatternConstructors; do
   mkdir "$work/$client"
   lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "$lem/library"
   emit=(--client)
-  if [[ $client == PatternOffsets ]]; then emit+=("$lem/library"); fi
+  if [[ $client == PatternOffsets || $client == PatternConstructors ]]; then emit+=("$lem/library"); fi
   lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "${emit[@]}" \
     >"$work/$client/use.lem"
   (
@@ -182,6 +182,26 @@ for client in PatternTuples PatternComparisons PatternOffsets PatternKeys; do
     echo "All $(wc -l <expected) $client probes agree with the pinned OCaml implementation."
   )
 done
+
+# The original test_const2 is partial. Lem warns, and execution on
+# precisely the omitted constructor raises Match_failure.
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternConstructors.lean \
+  --partial "$lem/library" >"$work/part.lem"
+(
+  cd "$work"
+  LEMLIB="$lem/library" "$lem/bin/lem" -hol -isa -ocaml part.lem >diagnostic 2>&1
+  grep -Fq "missing patterns 'Part.CC3 Part.CC1'" diagnostic
+  cat >miss.ml <<'ML'
+let () =
+  match Part.test_const2 (Part.CC3 Part.CC1) with
+  | exception Match_failure _ -> print_endline "The original nested case misses CC3 CC1."
+  | _ -> failwith "the original partial match returned a value"
+ML
+  lib="$lem/ocaml-lib/_build_zarith"
+  ocamlfind ocamlopt -package zarith -linkpkg -I "$lib" -I "$lib/num_impl_zarith" \
+    "$lib/extract.cmxa" part.ml miss.ml -o miss
+  ./miss
+)
 
 # Check that each negative example parsed and failed during type checking.
 for client in PatternTuples PatternKeys; do

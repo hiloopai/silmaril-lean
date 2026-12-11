@@ -1,0 +1,117 @@
+module
+
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
+public import Silmaril.Logic.Lem.Elaboration.Code.Claims
+
+/-! # Monomorphic constraints across nested matches and overloaded arms -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints
+open Core Elaboration
+open Inference.Pattern (arrow encode rigid)
+variable {n : Nat} {w : World} {obs : @Observations w.types}
+
+/-- A signature can constrain neighbouring arms without justifying any
+dictionary application. Require even hidden instantiations to be closed. -/
+structure Shape.Closed (st : Shape n) where
+  subst : Inference.Subst (@Inference.Head.arity n)
+  principal : Inference.Principal subst st.equations
+  closed : ∀ i < st.next, (subst i).vars = []
+
+/-- Existence and uniqueness on exactly the allocated interval.
+Assignments to unrelated metavariables remain unrestricted. -/
+def Shape.Determined (st : Shape n) : Prop :=
+  (∃ μ, Inference.Solves μ st.equations) ∧ ∀ μ σ, Inference.Solves μ st.equations →
+    Inference.Solves σ st.equations → ∀ i < st.next, μ i = σ i
+
+def Shape.solveClosed (st : Shape n) : Option st.Closed :=
+  match h : Inference.solve st.equations with
+  | none => none
+  | some μ =>
+    if ok : ∀ i ∈ List.range st.next, (μ i).vars = [] then
+      some ⟨μ, Inference.solve_principal h, fun i hi => ok i (List.mem_range.mpr hi)⟩
+    else none
+
+variable (R : @Resolver w.types obs _ w.runtime n) (ns : Namespace)
+
+abbrev CheckAt (n : Nat) := Bindings n → Surface.Expr → TypeExpr n → Collect n Unit
+
+/-- Allocate one scope per row. Even after a wildcard, visit every
+pattern and collect the constraints of its original body. -/
+def mixedArms (go : CheckAt n) (outer : Bindings n) (rows : Expression.Rows)
+    (a b : TypeExpr n) : Collect n Unit := do
+  guard (!rows.isEmpty)
+  for (p, e) in rows do
+    let bs ← visitWith R ns true (outer.map Prod.fst) p a
+    guard (bs.map Prod.fst).Nodup
+    go (bs ++ outer) e b
+
+/-- Ordinary subtrees use the common source-signature resolver. An
+overloaded numeral supplies no equation about its carrier. Never guess
+a default instance, or carry a term from the signature world into Core. -/
+def constrainMixed : Nat → CheckAt n
+  | 0, _, _, _ => failure
+  | fuel+1, l, e, b => do
+    let go := constrainMixed fuel
+    match e.val with
+    | .paren v | .block v => go l v b
+    | .typed v ty =>
+      let _ := w.types
+      let some t := R.annotation? ty | failure
+      unify b (encode rigid t)
+      go l v b
+    | .ite c x y =>
+      go l c (encode rigid .bool)
+      go l x b
+      go l y b
+    | .cases (some src) rows =>
+      let a ← fresh
+      go l src a
+      mixedArms R ns go l rows a b
+    | .cases none rows =>
+      let a ← fresh
+      let r ← fresh
+      unify b (arrow a r)
+      mixedArms R ns go l rows a r
+    | _ =>
+      let some u := matrixHint w ns (l.map Prod.fst) (fuel + 1) e | failure
+      let st ← get
+      let g := Inference.generate (context l) st.next u
+      set (Shape.mk g.next ((g.type, b) :: g.constraints ++ st.equations))
+
+/-- Infer both sides of a local match or function. Rigid enclosing
+types and every available hint constrain the same two variables. -/
+def mixedHints (l : Locals n) (rows : Expression.Rows) (src : Option Surface.Expr)
+    (a b : Option (Ty n)) : Option (Ty n × Ty n) := do
+  let outer := l.map fun (x, t) => (x, encode rigid t)
+  let go := fun bs e => constrainMixed R ns (4 * e.span.stop.offset + 1) bs e
+  let problem : Collect n Unit := do
+    if let some ty := a then unify input (encode rigid ty)
+    if let some ty := b then unify result (encode rigid ty)
+    if let some e := src then go outer e input
+    mixedArms R ns go outer rows input result
+  let (_, st) ← problem {next := 2}
+  let sol ← st.solveClosed
+  return (← known (sol.subst 0), ← known (sol.subst 1))
+
+/-- When ordinary generalization declines a match, solve for its
+leading parameters and result without quantifying any residual. -/
+def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
+    Option (Ty n) := do
+  guard (cases? body).isSome
+  let outer := l.map fun (x, a) => (x, encode rigid a)
+  let ((ts, bs), st) ← arguments (params.map (visitWith R ns true (l.map Prod.fst))) {next := 1}
+  guard (bs.map Prod.fst).Nodup
+  let (_, st) ← constrainMixed R ns (4 * body.span.stop.offset + 1) (bs ++ outer) body (.var 0) st
+  let sol ← st.solveClosed
+  known ((ts.foldr arrow (.var 0)).subst sol.subst)
+
+def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namespace)
+    (e : Surface.Expr) : Option Scheme :=
+  propose R ns e <|> do
+    let (ps, body) := match e.val with
+      | .lambda ps body => (ps, body)
+      | _ => ([], e)
+    return ⟨0, ← mixedType R ns [] ps body⟩
+
+end Silmaril.Logic.Lem.Pattern.Linker.Constraints

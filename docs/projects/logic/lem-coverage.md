@@ -188,6 +188,59 @@ through two further definitions. Switching the target changes the answer.
 This result leaves independent carrier preparation, adapter installations
 and changing dictionaries open.
 
+### Which names a module exposes
+
+[The module theorems][scope-thms] apply to any planner and target.
+`Action.modules_iff` and `ModuleGroup.action_checked` resolve a whole
+group in the **original** scope before applying any changes. In the
+[reference checker][scope-check], each [union][scope-union] prefers the
+incoming binding. `Namespace.overlay_values` and `overlay_modules`
+therefore search from right to left and fall back to the previous
+table. `overlay_types` covers shadowing between nominal heads and
+type abbreviations.
+
+| Source action | Opens names locally | Re-exports names | Records a resolved import |
+|---|---|---|---|
+| `import` | No | No | Yes |
+| `open` | Yes | No | No |
+| `open import` | Yes | No | Yes |
+| `include` | Yes | Yes | No |
+| `include import` | Yes | Yes | Yes |
+
+`Scope.useModules_effects` gives all five cases. An alias publishes the
+same module table and canonical identity. A [nested block][scope-ctxt]
+inherits visibility, starts with empty exports and returns only its
+exports under the child name. Claim labels remain file-wide.
+`Layout.local_modules` identifies the duplicate-check list in reverse
+declaration order. Without an include in that block, only its immediate
+aliases and module definitions add exported module names. A later
+include can shadow an earlier binding. `Scope.leave_resolves_iff`
+requires that no value blocks the module prefix.
+
+The [driver][scope-driver] distinguishes the [written imports][scope-ast]
+used to select files from the [resolved paths][scope-resolved] passed
+to clients. `fileScope_lookup` and `mem_accessible_iff` identify the
+visible roots and transitive requirements. For example, `import A.N`
+schedules `A` but needs a way to see `A`, such as a separate `import A`.
+An alias named `A` can redirect the import. `TypedFile.requests_length`
+counts exactly the top-level source requests, including duplicates.
+Imports inside children add no requests to the parent.
+
+`Files.keep_resolution` and `Build.append_value` apply to the **public
+registry** across fresh file extensions. Given a successful continuation
+and an old value, [`Development.standard_value`][scope-continue]
+guarantees a new lookup at the same path and scheme with the same key
+and denotation. The next file's private scope still depends on its imports.
+
+[The replay][scope-replay] compares assertion values, rejections,
+dependency order and the [last-component diagnostic][scope-lookup].
+The alias target and child layout are checked before duplicate names.
+The five-file `-ident` example uses different types for competing
+bindings. Some grouped opens with shadowing typecheck upstream but
+yield unbound names in its generated OCaml. The proofs concern source
+lookup. External code generation, exact diagnostic wording and the
+order of errors across distinct checking passes remain outside them.
+
 ### Where uniqueness holds
 
 [Resolution.Thms][resolution] proves complete module and value lookup for
@@ -317,7 +370,7 @@ give the same result.
 | §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the binder checks above to adapted patterns and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. `Covers` suffices to discard fallback. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend exhaustiveness and justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
-| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.run_iff`][search] characterizes witnesses after binding same-block outputs. `bounded_total` checks a height for every valuation at a mask. `Linked.relations` requires an active source occurrence. | Extend [scheduling](lem-indreln.md#binding-premise-outputs) to constructor and equality patterns and external calls. The [Peano mode](lem-indreln.md#peano-mode-and-pinned-comparison) starts at typed blocks. Timeout gives no refutation. |
+| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.run_iff`][search] characterizes witnesses after binding same-block outputs. `bounded_total` checks a height for every valuation at a mask. `Linked.relations` requires an active source occurrence. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies symbolic predicate-only linking with a full quantifier, including the unchanged Peano file with a reduced prelude. | Extend [scheduling](lem-indreln.md#binding-premise-outputs) to constructor and equality patterns and external calls. The [Peano mode](lem-indreln.md#peano-mode-and-pinned-comparison) starts at typed blocks. Timeout gives no refutation. |
 | §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Library and targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish internal equations from foreign sites. [Typed expansion][inline] requires agreement of replacements. [Library contracts](lem.md#library-contracts) identify designated implementations. | Connect emitted names, types, imports and replacements to actual target interpretations. Prove library laws where needed, including equality, ordering, partial operations and machine widths. Validate refactoring output by re-linking and comparing meanings. |
 
 ## Which models and which proofs?
@@ -406,6 +459,16 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [program]: ../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean
 [parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
 [parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
+[scope-thms]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean
+[scope-continue]: ../../../Silmaril/Logic/Lem/Development/Continuation/Standard.lean
+[scope-replay]: ../../../tests/lem/link.py
+[scope-check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3100-L3149
+[scope-union]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/finite_map.ml#L103-L104
+[scope-ctxt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L209-L226
+[scope-driver]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L421-L445
+[scope-ast]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml#L207-L213
+[scope-resolved]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L343-L354
+[scope-lookup]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L233-L240
 [imports]: ../../../Silmaril/Logic/Lem/Surface/Thms.lean
 [files]: ../../../Silmaril/Logic/Lem/Elaboration/File/Defs.lean
 [layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean
