@@ -7,7 +7,9 @@ public import Silmaril.Logic.Lem.Pattern.Source.Whole.Read
 public import Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Read
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Word.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Installation.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
@@ -130,6 +132,20 @@ def librarySites {r} (inc : Component p.rules r p.types) : Bundle (some r) p.typ
   let headers := ofInstall (Directives.Linker.Whole.LibrarySites.reader _ t inc.rules.1.symm p.machine)
   (patterns.union headers).restrict (· matches .directive ..)
 
+/-- The protected Num and word headers have their own transition and
+carrier checks. Word definitions also check the imported slot and Size note. -/
+def protectedHeaders {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
+  let num := ofInstall (Standard.Denotation.Whole.NumTypes.reader p (r := r))
+  let word := ofInstall (Library.Word.Installation.reader p inc)
+  (num.union word).restrict (· matches .types .. | .spec ..)
+
+/-- Structural equality uses the incoming basis. A type-only comparison
+creates no callable symbol. -/
+def comparisons {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
+  let eq := ofInstall (Library.Basic.Installation.reader p inc Development.freshReference)
+  let pair := ofInstall (Library.Basic.Installation.Pair.reader (r := r) (D := p.types))
+  (eq.union pair).restrict (· matches .spec ..)
+
 /-- Headers with a pending class implementation, a type-only inactive
 sibling, or a saved definition have separate contracts. -/
 def signatures {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
@@ -137,7 +153,7 @@ def signatures {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types
   let headers := (pending p (p.classes.trans inc)).union inactive
   let definitions := (ofInstall Library.Lists.Installation.reader).union (catalogue p inc)
   let collections := Library.Collections.Installation.standard p inc
-  ((headers.union definitions).union collections).restrict (· matches .spec ..)
+  ((headers.union definitions).union (collections.union (comparisons p inc))).restrict (· matches .spec ..)
 
 open Recursion.Source.Written.Curried in
 def recursion : Prepared p :=
@@ -154,7 +170,7 @@ def component {r} (inc : Component p.rules r p.types) (fuel := 256)
   let wrappers := ofInstall (Standard.Denotation.Whole.wrapperReaderWith p inc Development.freshReference)
   let specs := (signatures p inc).union (wrappers.restrict (· matches .spec ..))
   let values := (booleans.union (qualifiedWith p inc fuel hooks)).union pattern
-  let decls := specs.union (classesWith p inc (hooks := hooks))
+  let decls := (specs.union (protectedHeaders p inc)).union (classesWith p inc (hooks := hooks))
   (decls.union values).union ((librarySites p inc).union templates)
 
 def standard (fuel := 256) : Prepared p :=
@@ -162,7 +178,7 @@ def standard (fuel := 256) : Prepared p :=
   let relations := ofReader (Indreln.Source.Coverage.reader p.ownsRelations) p.types
   let numeric := ofReader (Numeric.Source.Whole.reader p) p.types
   let specs := (signatures p (.refl _)).union (specifications p (Standard.Denotation.Whole.fresh_at _))
-  let declarations := (types.union relations).union (numeric.union specs)
+  let declarations := (types.union relations).union (numeric.union (specs.union (protectedHeaders p (.refl _))))
   let values := ((recursion p).union booleans).union ((qualifiedValues p fuel).union (patterns p fuel))
   let other := (classes p).union (fields p Directives.Linker.Field.Whole.unassigned)
   let templates := directives (directiveConfig p (.refl _) p.hooks) (Guarded.expressions p fuel)
