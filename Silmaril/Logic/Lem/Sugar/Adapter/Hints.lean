@@ -214,12 +214,19 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
         | none => current.skip
         | some nested => (expr nested rhs (some b)).acc) start
     | ⟨_, .letIn b body⟩ =>
+      let a := Inference.Mono.var acc.next
+      let init := fun rhs => Search.mk ls Γ (here {acc with next := acc.next + 1} rhs (some a))
       match Elaboration.bindingRhs b with
-      | none => acc.skip
-      | some (x, rhs) =>
-        let a := Inference.Mono.var acc.next
-        let s : Search ps.length := ⟨ls, Γ, here {acc with next := acc.next + 1} rhs (some a)⟩
-        (expr (s.bind x a) body hint).acc
+      | some (x, rhs) => (expr ((init rhs).bind x a) body hint).acc
+      | none =>
+        -- The initializer sees the enclosing names. A destructuring
+        -- pattern shares its type and binds names only in the body.
+        match b.head with
+        | .value pat =>
+          match pattern w ns ps ls pat a (init (Elaboration.annotate b.annotation b.body)) with
+          | some nested => (expr nested body hint).acc
+          | none => acc.skip
+        | _ => acc.skip
     | ⟨_, .quant _ bs body⟩ =>
       let s : Search ps.length := ⟨ls, Γ, acc⟩
       let s := (hint.map fun v => s.equate v (rigid .bool)).getD s
