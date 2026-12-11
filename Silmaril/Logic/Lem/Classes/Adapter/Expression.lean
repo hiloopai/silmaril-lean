@@ -169,6 +169,15 @@ def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
           let b := hintsIn w ctx ns ps (x.val :: ls) (Fin.cases a Γ) depth (start+1)
             (Elaboration.curry rest body)
           ⟨b.next, Inference.Pattern.arrow a b.type, b.equations, b.hasOverload⟩
+      | .tuple (x :: y :: xs) =>
+        -- Only the right-associated carrier is used in the solve.
+        -- Grouping is checked on the original operand before installation.
+        let pair := fun (e : Surface.Expr) (r : Hints ps.length) =>
+          let l := go r.next e
+          let ty := .con .prod (Fin.cases l.type fun _ => r.type)
+          Hints.mk l.next ty (l.equations ++ r.equations) (l.hasOverload || r.hasOverload)
+        let es := x :: y :: xs
+        es.dropLast.foldr pair (go start (es.getLast (by simp [es])))
       | _ => unknown
 
 def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
