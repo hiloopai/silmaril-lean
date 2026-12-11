@@ -33,6 +33,34 @@ private def metadata (shell : String) (path : System.FilePath) : IO Metadata := 
   let catalog :: summary :: terms := rows | throw (IO.userError "missing index metadata")
   return [⟨catalog, summary, terms⟩]
 
+private def resize (shell : String) (dir : System.FilePath) (name : String)
+    (mode : Vacuum.WholePlan.Mode) (size : Nat) : IO Unit := do
+  let src := dir / name
+  let old ← metadata shell src
+  let before ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile src⟩ old).mapError reprStr)
+  let out ← IO.ofExcept ((proposeMode before mode (some size)).mapError reprStr)
+  let dst := dir / (name ++ "-resized")
+  IO.FS.withFile dst .writeNew fun f => f.write out.data
+  let fresh ← metadata shell dst
+  let _ ← IO.ofExcept ((replayMode before out fresh mode (some size)).mapError reprStr)
+  let .error (.binding (.observation "tv")) := replayMode before out old mode (some size)
+    | throw (IO.userError "accepted old metadata after relocation")
+  if name == "wide" then
+    let .error (.vacuum .transition) := replayMode before out fresh mode (some 8192)
+      | throw (IO.userError "accepted wrong page size")
+    let .error (.vacuum .transition) :=
+      replayMode before out fresh (Vacuum.WholePlan.modeOf before.db.image.header) (some size)
+      | throw (IO.userError "accepted wrong mode")
+    let .error (.vacuum .transition) := replay before out fresh
+      | throw (IO.userError "default replay accepted resize")
+    let .error (.rebuild (.unsupported _)) := proposeMode before mode (some 513)
+      | throw (IO.userError "proposed invalid geometry")
+    let .error (.vacuum (.rebuild (.unsupported _))) := replayMode before out fresh mode (some 513)
+      | throw (IO.userError "replayed invalid geometry")
+  let ref := dir / (name ++ "-target")
+  let _ ← IO.ofExcept ((replayMode before ⟨← IO.FS.readBinFile ref⟩ (← metadata shell ref)
+    mode (some size)).mapError reprStr)
+
 public def main (args : List String) : IO Unit := do
   let [shell, folder] := args | throw (IO.userError "expected pinned shell and scratch directory")
   let dir := System.FilePath.mk folder
@@ -82,3 +110,6 @@ public def main (args : List String) : IO Unit := do
   IO.FS.withFile (dir / "plain-out") .writeNew fun f => f.write out.data
   let .error (.vacuum .transition) := replay plain ⟨← IO.FS.readBinFile (dir / "plain-stock")⟩ []
     | throw (IO.userError "expected implicit rowid renumbering to fail preservation")
+  resize shell dir "stock" .off 65536
+  resize shell dir "wide" .incremental 512
+  resize shell dir "reserve" .full 512

@@ -3,7 +3,7 @@ module
 public import Silmaril.Formats.Sqlite.Integrity.Resolved.Defs
 public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Maps
 
-/-! Pure same-geometry replay with independently resolved catalogs.
+/-! Pure rollback replay with independently resolved catalogs.
 Observations are supplied witnesses. This module cannot authenticate their
 origin or publish bytes. -/
 @[expose] public section
@@ -52,24 +52,40 @@ def Verified.declarations (v : Verified source input limits) : List (String × D
 
 /-- Produce provisional bytes so the caller can acquire independent
 index metadata on the output. This step produces no candidate. -/
-def propose (before : Verified source input limits) : Except WholePlan.Failure Bytes :=
-  WholePlan.draftMode before.db (WholePlan.modeOf before.db.image.header) limits none
+def proposeMode (before : Verified source input limits) (target : WholePlan.Mode)
+    (pageSize? : Option Nat := none) : Except WholePlan.Failure Bytes :=
+  WholePlan.draftMode before.db target limits pageSize?
 
-structure Candidate (before : Verified source input limits) (output : Bytes) (obs : Metadata) where
+def propose (before : Verified source input limits) : Except WholePlan.Failure Bytes :=
+  proposeMode before (WholePlan.modeOf before.db.image.header)
+
+structure Candidate (before : Verified source input limits) (output : Bytes) (obs : Metadata)
+    (target : WholePlan.Mode := WholePlan.modeOf before.db.image.header)
+    (pageSize? : Option Nat := none) where
   after : Verified output obs limits
-  preserved : InPlace.Transition before.db after.db
-  mode : WholePlan.modeOf after.db.image.header = WholePlan.modeOf before.db.image.header
+  preserved : InPlace.TransitionAt before.db after.db (WholePlan.requestedSize before.db.image.header pageSize?)
+  mode : WholePlan.modeOf after.db.image.header = target
   declarations : after.declarations = before.declarations
 
-/-- Replay arbitrary proposed bytes. Rebind each current root on the
-output, then compare raw observations, headers and resolved meanings. -/
-def replay (before : Verified source input limits) (output : Bytes) (obs : Metadata) :
-    Except Failure (Candidate before output obs) := do
+/-- Check a resolved request at fixed reserve. Rebind each current root
+on the output, then compare raw observations, headers and resolved meanings.
+This function cannot infer pending pragmas from a connection. -/
+def replayMode (before : Verified source input limits) (output : Bytes) (obs : Metadata)
+    (target : WholePlan.Mode) (pageSize? : Option Nat := none) :
+    Except Failure (Candidate before output obs target pageSize?) := do
+  let header := before.db.image.header
+  let options : Options := { pageSize? }
+  let _ ← (options.geometry header).mapError (fun why => Failure.vacuum (.rebuild why))
   let after ← verify output obs limits
-  if h : InPlace.Transition before.db after.db ∧
-      WholePlan.modeOf after.db.image.header = WholePlan.modeOf before.db.image.header ∧
+  if h : InPlace.TransitionAt before.db after.db (WholePlan.requestedSize header pageSize?) ∧
+      WholePlan.modeOf after.db.image.header = target ∧
       after.declarations = before.declarations then
     return ⟨after, h.1, h.2.1, h.2.2⟩
   else throw (.vacuum .transition)
+
+/-- The default replay still requires unchanged mode and page size. -/
+def replay (before : Verified source input limits) (output : Bytes) (obs : Metadata) :
+    Except Failure (Candidate before output obs) :=
+  replayMode before output obs (WholePlan.modeOf before.db.image.header)
 
 end Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan
