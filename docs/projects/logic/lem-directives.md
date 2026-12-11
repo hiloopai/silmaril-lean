@@ -663,6 +663,77 @@ operation equations or prover sort instances. Field representations,
 numeric function families and pending subjects without live symbols are
 outside this interface.
 
+## Original directive operands in a whole development
+
+Import [`Directives.Linker.Whole.Thms`](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean).
+The [contract](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Defs.lean)
+fixes the preceding policy target, scope, original node, publication and
+actual extension. Each expression occurrence has a nonempty singleton
+family over its rigid type parameters. Evaluation quantifies over **all**
+pointed assignments to those parameters. An empty expression list still
+requires a header derivation.
+
+| Installation | Required evidence |
+| --- | --- |
+| Administrative effect, signed ASCII spelling, carrier substitution or unavailable slot | The existing declaration rule and the identity extension with its exact publication |
+| Sorts or special function format | A selected, scoped proposal and the canonical reservation, either local metadata or a fresh component note |
+| Special operands | A live public scheme, the frozen class prefix when qualified, and a checked term for every written hole in order |
+| Preferred replacement or simple source template | The original target, name, binders and destination, the issued body and its entire scheme, and a tree for the original RHS |
+| Preferred infix operator | The exact resolved replacement and a supplied combinator or Boolean token meaning |
+
+Use [`Whole.builtin`](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Read.lean)
+with `Config` holding the selected policy, composed hooks and relevant
+components or carrier equations. Its `install` callback composes via
+`Reconstruction.Whole.ReaderAt.union`. `reader` accepts another expression
+alignment and reader. `certify?` checks that every chosen tree emits its
+specified term and satisfies the alignment. `law` ties those very trees
+to the installation. `ReaderAt.covers` applies only after checking **all**
+selected jobs, including ordinary definitions, claims and other installers.
+
+- `bijective` gives unique expansion of every admitted incoming model.
+  These transitions introduce no fresh primitives. An added inline symbol
+  is a definition. A preferred expansion cannot change a primitive's value.
+- `eval_after` uses one final model, retracted along the actual extension.
+  Its reduct must realize the data, list and expression form laws.
+  `runtime` discharges them for the built-in reader across any continuation.
+  `goal_realized` supplies the premise of `Whole.GoalTree.targets`.
+- `template_value` applies precisely the declared formal prefix. It
+  retains the residual type and leaves applications inside the written
+  RHS intact, including the negation in [Bool](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem#L21-L23).
+  `replacement_value` identifies the result with the saved symbol in
+  the designated runtime. Other models need that symbol equation.
+- `special_use` supplies the original tree meanings in order to the
+  operation at the exact target, scope, key, text and instance. Missing
+  operations stay missing. The preceding section gives the separate
+  backend, subject and sort premises. A reservation retains the original
+  syntax but need not store operand terms. The reader reconstructs and
+  checks those terms at the cut. It claims no uniqueness of hole typing.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Tests.lean)
+cover both selections, reordered holes, preferred bodies, polymorphic
+quotation, an imported inline with a datatype, and same-typed mutations.
+The [pinned replay](../../../tests/lem/external_formats.py) checks the
+ordered installation lines of Function, the non-value jobs of Bool and
+all selected formats and sorts in the configured union. Excluded formats
+and sorts have no installation. `External.Sites.audit` checks them at
+the original cuts.
+
+This is partial proof search. Simple bindings require unannotated
+variable formals. The prefix must have unambiguous tuple grouping.
+Dictionary-taking ordinary replacements, sized templates, field and
+pattern families, specialized library bodies such as Bool.xor, and
+uninterpreted foreign syntax require other evidence. A successful
+site check does not certify the rest of the union or generated native
+files. In particular the quotation reader knows the four combinators
+and the Boolean truth conditions, without assigning arbitrary snippets
+the meanings of the functions they replace.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Whole.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.Tests
+python3 -B tests/lem/external_formats.py /path/to/lem
+```
+
 ## Checking a native replacement at a use
 
 [`Readback.sites`][native-sites] inventories original foreign type and

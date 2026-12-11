@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Directives.Linker.External.Sites
 meta import Silmaril.Logic.Lem.Directives.Linker.External.Sites
+import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
+meta import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
 import tests.lem.standard.Supplements
 meta import tests.lem.standard.Supplements
 
@@ -17,6 +19,17 @@ private def inspect (ss : Sources) (fs : List Surface.File) (t : Surface.Target)
   let .ok linked := linkSourcesWith c.rules c.prepared.types c.hooks ss
     | throw (IO.userError "failed to link the library")
   let b := Spine.ofCombined c.prepared c.incl c.hooks linked
+  let cfg : Directives.Linker.Whole.Config t b.policy b.types :=
+    { selected := b.target_eq, classes := some b.classes, hooks := b.hooks }
+  let reader := Directives.Linker.Whole.builtin cfg
+  for a in Scheduled.sites b.development.files do
+    let requested := (Sites.destination a.decl.val).isSome || a.scope.path == ["Function"] ||
+      (a.scope.path == ["Bool"] && !(a.decl.val matches .value ..))
+    if requested then
+      let src := a.decl.span.start
+      unless (reader.install a.rules a.types a.install).isSome do
+        throw (IO.userError s!"missing Whole evidence at {src.file}:{src.line} for {targetName t}")
+      IO.println s!"whole\t{targetName t}\t{src.file}\t{src.line}"
   match Sites.audit b with
   | .error e => throw (IO.userError (toString e))
   | .ok batch =>
