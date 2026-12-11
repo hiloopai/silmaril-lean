@@ -656,11 +656,34 @@ have their own `clients` field and do not contribute to the root counts.
   the matching rules and scalar carrier equality. The body itself
   reduces without a carrier cast. Use the [joint Bool
   replay](lem-cross-target.md#limits-and-checks) with `--kernel-bool`
-  to prove both links and all 22 observations per selection on
-  the original file.
+  to certify both links, all six original installations and the 22
+  observations per selection on the original file.
   [Boolean.load][bool] additionally checks the ordered adjacent spec/body
   pairs of the standalone Bool file. Its [source and resolution
   theorems][bool-laws] apply to that separate checker.
+- [Boolean.Installation.reader][bool-reader] accepts a selected plain or
+  inline function in its actual scope. Compose it with
+  `Reconstruction.Whole.ReaderAt.union`. It checks the pending scheme,
+  ASCII alias, distinct Boolean parameters, publication and exact single
+  definition over `w.data`. The [operand][bool-operand] retains the
+  original match scrutinee and resolved literal rows, or the application
+  of lexical negation to infix equivalence in `xor`. Other source shapes
+  can link without passing this reader. The directive reader handles the
+  separate pending alias jobs.
+  [`Table.first_iff`][bool-install] excludes fallback results.
+  `Binding.restored` gives the saved function at standard data operations
+  and the written result under the operand's own dependencies.
+  `inputLaw` supplies the corresponding `Standard.Denotation.Whole`
+  law on the same trees for any installation policy.
+  `checked t (sites b.files) = Boolean.ops` suffices for `complete`.
+  With all six sites, `joint` discharges both dependencies of `xor` in
+  every admitted interpretation with `HasData`. `designated` supplies
+  that law at runtime. `target` needs the compiled defining equations
+  and `HasData` in the target reduct. `Justified.value` equates each
+  chosen operand with the final export at every input. These results
+  impose no law on assertions, printer text or the unnamed Bool basis.
+  Run `lake build --wfail +Silmaril.Logic.Lem.Library.Boolean.Installation.Tests`
+  for kernel checks including a mixed history with a false claim.
 - [Adapter.installed][adapter-laws] takes a development with the standalone
   library rules and a named installation in its file jobs. It gives the
   origin and exact interpretation of the key in the final runtime.
@@ -778,6 +801,9 @@ additional evidence.
 [audit]: ../../../tests/lem/coverage.py
 [driver]: ../../../tests/lem/Coverage.lean
 [bool]: ../../../Silmaril/Logic/Lem/Library/Boolean/Defs.lean
+[bool-reader]: ../../../Silmaril/Logic/Lem/Library/Boolean/Installation/Defs.lean
+[bool-operand]: ../../../Silmaril/Logic/Lem/Library/Boolean/Installation/Operand.lean
+[bool-install]: ../../../Silmaril/Logic/Lem/Library/Boolean/Installation/Thms.lean
 [bool-laws]: ../../../Silmaril/Logic/Lem/Library/Boolean/Thms.lean
 [scalar-laws]: ../../../Silmaril/Logic/Lem/Library/Scalar/Thms.lean
 [targets]: ../../../Silmaril/Logic/Lem/Library/Thms.lean

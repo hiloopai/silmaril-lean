@@ -823,10 +823,13 @@ python3 -B tests/lem/recursion/collect.py --equations
 Both commands check clients importing the complete pinned file in Lem.
 The first checks the unchanged prefix through line 1251, compares
 selected results with generated OCaml, then reports diagnostics for
-the full file. The second checks the original type definitions and
-lines 1273–1321 and 1334–1470. Both use all 17 transitive library
-imports. The result for the split fragment does not imply a complete
-link of the original file.
+the full file. The second checks the unchanged prefix through line 1470,
+including the intervening list functions. Both use all 17 transitive
+library imports. Neither prefix includes the following inductive relations.
+The pinned Lem type checker accepts both clients. The OCaml compiler
+rejects the longer prefix because the generated code binds `shiftt`
+repeatedly. The [relation regression](../../../tests/lem/indreln/chain.py)
+checks the same diagnostic for the complete file.
 
 ### Complete recursive operands and primitive assignments
 
@@ -890,6 +893,58 @@ with a smaller payload type. A link with no selected members fails
 the coverage check. The two pinned executable replays above also
 check 45 complete matches and 64 split bodies across 21 groups.
 The 45 matches contain 220 arms, including mapped callbacks.
+
+### Nominal functions under primitive-input policies
+
+Import [Mutual.Whole.Inputs.Read](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Read.lean)
+to use [Standard's input laws](lem-standard.md#when-every-installation-has-a-source-contract).
+`Inputs.meaning` requires a group with exactly the chosen plan and trees.
+For every such group, `Solves` specifies the unique solution of the
+original equations. Both old globals and fresh public functions are
+read from one interpretation along the actual installation maps.
+
+* `pinned_iff` identifies the input law with `Matches` when the
+  history contains a primitive batch. `pinned? owner` checks for
+  that batch and reuses `install?`. Use it at a single site with
+  `Standard.Denotation.Whole.site_admitted` even when other jobs
+  have no certificates. `pinnedReader` joins the datatype and
+  recursive contracts on the same operands. It retains the ordinary
+  expression reader and declines installations without a batch.
+* [`Inputs.combined p want`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Combined.lean)
+  uses `Guarded.readerWith` with the actual nominal hooks. It keeps
+  the same installation law. The
+  [split example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Mixed.lean)
+  checks the whole `definitions_snoc` project, including a nested
+  match in the client. The ordinary expression reader declines it.
+* `solves_iff` characterizes the required table on the prepared
+  carriers. The preceding model must interpret data and lists, the
+  selected map, the strict pattern views and the inline equations.
+  `Written.Capture.meaningAt` reads class and inline symbols in this
+  preceding model. These sufficient laws cover the full local profiles.
+* `reference_iff` applies when the policy fixes every fresh function
+  and none has a saved definition. Under the preceding laws the original
+  equations hold exactly when recomputing the fold gives the published
+  functions. Fixing only fresh references can leave a dependency free.
+
+[The three-file example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Example.lean)
+uses a fixed starting runtime and pinned installations. The kernel checks
+every job. Standard's joint theorem gives a unique permitted input table
+and a model of the compiled equations satisfying both source contracts
+in each target institution. The HOL4 theorem takes a family supply.
+No uniqueness of target models or correctness of printed code is asserted.
+[The dependency test](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Whole/Inputs/Tests.lean)
+changes only an earlier Boolean. The same recursive table cannot satisfy
+both readings of the original `Tip` arm. This is a local variation that
+would violate the earlier definition in the complete file.
+
+The pinned `--equations` replay visits every installation and checks the
+nominal callback against the 56 expected keys and physical source lines.
+It rejects any missing, repeated or unexpected key in the module.
+It does not certify unrelated installation kinds or the entire import chain.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Example +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Tests +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Mixed
+```
 
 ## Reproduce
 

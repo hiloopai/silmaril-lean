@@ -26,7 +26,7 @@ private theorem rows {ps pre : List String} {a : Ty ps.length} {d : Dispatch w p
   exact ⟨m, hm, (r.equation_iff q _ std.1 std.2 m hm T).mpr (h.valid std checked)⟩
 
 include std ok in
-private theorem step {cs}
+theorem step {cs}
     (st : Step t w.frame s (decl span ts [b]) pub v.frame cs)
     (checked : ∀ c ∈ cs, c.Lowered (w := w)) :
     ∃ y : Whole.Installation (all t) f s (decl span ts [b]) pub, Matches t y := by

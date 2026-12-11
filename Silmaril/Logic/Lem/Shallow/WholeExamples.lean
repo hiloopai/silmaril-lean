@@ -21,7 +21,11 @@ def linked := lem_standard% files .hol
 theorem exactLink : Standard.linkSources .hol _ = .ok linked := files.standard_ok _
 
 attribute [local irreducible] linked
-noncomputable def checked := lem_whole% linked
+def certificate := lem_certificate% linked
+noncomputable def checked := Matched.ofCertificate linked certificate
+example : Whole.readLinked? linked 64 = some certificate := by
+  simp only [certificate, Option.some_get]
+example : checked.tree = certificate.tree := rfl
 def q := lem_goal% linked.development ["Client", "delivered"]
 def matrix := lem_matrix% linked q
 def route := lem_public% linked ["Client", "W", "route"]
@@ -80,10 +84,13 @@ theorem forged :
       q.claim.body.locals q.claim.body.ctx q.claim.body.matrix (.bool true)).isSome = false := by lem_rfl
 
 -- An installed class value uses the lexical reader and its ordered dictionary arguments.
-def gates := lem_standard% (lem_files% ["gate.lem" =>
+def methods := lem_files% ["gate.lem" =>
   "class (Test 'a) val accepts : 'a -> bool end
-   val valid : forall 'a. Test 'a => 'a -> bool
-   let valid x = accepts x"]) .isabelle
+   let valid x = accepts x
+   instance (Test bool) let accepts b = b end
+   lemma ok : forall p x. if p x then valid (p x) else true"]
+def gates := lem_standard% methods .isabelle
+example : Standard.linkSources .isabelle _ = .ok gates := methods.standard_ok _
 
 attribute [local irreducible] gates
 def valid := lem_qualified% gates ["Gate", "valid"]
@@ -95,9 +102,22 @@ theorem accepts (δ : TyEnv 1) (p : (δ 0).carrier → Bool) (x : (δ 0).carrier
 
 example : ((Whole.Datatypes.reader gates.prepared).files? gates.development.files rfl).isSome = false := by lem_rfl
 
+-- The default covers the class, the inferred value and the later instance.
+noncomputable def whole := lem_whole% gates
+def ok := lem_goal% gates.development ["Gate", "ok"]
+abbrev truth : TyEnv 1 := fun _ => ⟨Bool, false⟩
+theorem identity (δ : TyEnv 1) (p : (δ 0).carrier → Bool) (x : (δ 0).carrier) :
+    (if p x then test truth (id, false) (p x) else true) = true := by
+  rw [accepts]
+  cases p x <;> rfl
+
+theorem holds : ok.Holds := by lem_apply_curried identity
+theorem original : whole.SourceHolds ok := (whole.source_iff ok).mpr holds
+theorem classTargets : TargetsHold gates.development := by lem_targets [holds]
+
 run_cmd do
   for n in [``exactLink, ``checked, ``Matched.lookup, ``Matched.targets_iff, ``Matched.source_iff, ``intrinsic, ``targets, ``reused,
-      ``forged, ``accepts] do
+      ``forged, ``accepts, ``original, ``classTargets] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"
