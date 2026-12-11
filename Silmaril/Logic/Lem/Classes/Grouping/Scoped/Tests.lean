@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Grouping.Scoped.Thms
+public import Silmaril.Logic.Lem.Classes.Grouping.Scoped.Standard
 public import Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Shallow.Standard
 
@@ -34,16 +34,10 @@ def project (isa : Bool) := input.standard (if isa then .isabelle else .hol) (by
 
 abbrev build (isa : Bool) := (project isa).development
 abbrev world (isa : Bool) := (build isa).world
-def context (isa : Bool) (ns : Elaboration.Namespace) :=
-  let notes := (project isa).prepared.classes.readNotes (w := world isa) (build isa).files.extension.rules_eq
-  (Adapter.inventory notes ns).context
+abbrev context (isa : Bool) := Read.Combined.context (project isa)
 
 def lookup? (isa : Bool) (name : String) (a : Ty 0 := .bool) :=
-  Shape.definition? (build isa) ["Client", name] ⟨[], a⟩
-    (forms := fun ns => Form (world isa) (context isa ns) ns [])
-    (fun _ => code) (fun _ => ready) (fun _ => rule)
-    (fun ns => Shape.hint (world isa) ns []) (fun ns => proposer _ (context isa ns) ns)
-    (fun _ => plan) 24
+  public? (project isa) ["Client", name] ⟨[], a⟩ 24
 
 def carrier : Ty 0 := .prod .bool (.prod .bool .bool)
 def expr (isa flat : Bool) :=
@@ -55,18 +49,8 @@ def function (isa : Bool) :=
 theorem answers (isa flat : Bool) : (expr isa flat).saved.value.apply Fin.elim0 = flat := by
   cases isa <;> cases flat <;> lem_rfl
 
-theorem lowers (isa flat : Bool) :
-    let u := (expr isa flat).saved
-    Elaboration.Lowers (world isa) u.ns [] [] Fin.elim0 u.rhs.val .bool (u.value.saved u.available).erase :=
-  (expr isa flat).saved.result.lowers (licensed (project isa).prepared.classes (build isa).files.extension.rules_eq rfl)
-
-theorem typing (isa flat : Bool) :
-    let u := expr isa flat
-    let ns := u.saved.ns
-    Shape.Typed (registered (world isa).lookup) (Elaboration.Shape.sourceScheme (world isa) ns)
-      ns [] (rule (w := world isa) (ctx := context isa ns) (ns := ns))
-      [] Fin.elim0 (.empty _) u.saved.rhs.val u.key :=
-  (expr isa flat).tracks.typing
+theorem source_answers (isa flat : Bool) : (expr isa flat).denote Fin.elim0 = flat :=
+  ((expr isa flat).denotes Fin.elim0).symm.trans (answers isa flat)
 
 /-- Inspect the actual outer call after any number of local bindings. -/
 def selected {w : Elaboration.World} {ns : Elaboration.Namespace} {ctx : Adapter.Context}

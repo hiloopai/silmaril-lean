@@ -448,6 +448,12 @@ shape typing implies the reader's grouping judgment. A rigid operand
 determines at most one restored choice. A tuple factory must match the
 written arity. Equal **typed terms** can still require different keys,
 and ungrouped source typing admits conflicting conditionals.
+The [scoped definition reader](lem-classes.md#reading-a-saved-definition-with-scoped-keys)
+checks the tree of the actual translation against these constraints,
+including ordered class operands under a let or a lambda. Its test
+recovers opposite factory choices at the same carrier and rejects a
+forged key on an unused initializer. It returns a certificate of
+source typing, lowering and denotation when successful.
 Completeness of key inference, shape rules for other extension forms
 and general agreement with pinned search remain open.
 

@@ -6,7 +6,7 @@ public section
 namespace Silmaril.Logic.Lem.Classes.Grouping.Scoped.Proofs
 open Core Lem.Reconstruction Lem.Reconstruction.Expression
 open Classes.Reconstruction
-open Elaboration (World Namespace Component Extension)
+open Elaboration (World Namespace Component)
 open Elaboration.Shape (Locals)
 variable {w : World} {ctx : Adapter.Context} {ns : Namespace} {ps ls : List String}
     {Γ : Ctx ps.length ls.length} {a b : Ty ps.length} {xs : List Surface.Expr}
@@ -46,15 +46,10 @@ theorem licensed {t policy D} (i : Component (Adapter.rules t) policy D)
   obtain ⟨tag, locals⟩ := tag
   cases tag with
   | call c =>
-    let term := c.operands.apply (c.ref.dicts.code w.data) ts
-    change Elaboration.Lowers w ns ps _ _ _ _ term.erase
-    rw [← Term.map_id term]
-    refine .step w (Extension.id w) policy _ _ on
-      (i.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w on i.notes (c.application ts (δ := locals) ok))) ?_
+    refine (Elaboration.Checked.adaptStep _ _ on
+      (i.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w on i.notes (c.application ts (δ := locals) ok))) ?_).lowers
     intro p hp
     obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hp
-    change Elaboration.Lowers w ns ps _ _ _ _ ((ts j).map (Hom.id _)).erase
-    rw [Term.map_id]
     exact below j
 
 theorem realizes {T : TypeModel} (M : @Model T w.frag) (θ : TyEnv ps.length)
