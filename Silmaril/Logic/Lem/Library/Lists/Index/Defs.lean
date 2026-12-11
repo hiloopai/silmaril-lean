@@ -138,7 +138,8 @@ def prior := (family isa).schema.header.old
 theorem header_eq : (family isa).schema.header = Maybe.header (prior isa) := by cases isa <;> lem_rfl
 
 def checked : Source.Checked (groups isa) (Maybe.header (prior isa)) (Maybe.group (prior isa)) :=
-  ⟨family isa, by cases isa <;> lem_rfl, header_eq isa, Source.shape_injective (by cases isa <;> lem_rfl)⟩
+  ⟨family isa, by cases isa <;> lem_rfl, by cases isa <;> lem_rfl, header_eq isa,
+    Source.shape_injective (by cases isa <;> lem_rfl)⟩
 
 /-- Align the empty size vector of the allocated option with the one
 produced by erasing the source specification. -/

@@ -102,4 +102,83 @@ theorem uniqueLeaves {rs : List (Entry F)} {q : Qualified} {σ : Fin q.plain.ari
   obtain ⟨fs, hf, rfl⟩ := hy
   rw [show es = fs from funext fun i => (he i).2.unique (hf i).2]
 
+open Elaboration (pairLetType pairLetHint pairLetInputs inputProposals Inspects)
+variable {d : Nat}
+
+theorem pairLetHint_iff (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
+    (body : Inference.Expr claimSymbols (d + 2)) (c : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, Inference.forget l = pairLetHint rhs body ∧
+      HasType claimSymbols Γ l c ∧ inputProposals l = some xs) ↔
+    (∃ a b x t us vs, TupleShape.clear (.prod a b) ∧
+      Inference.forget x = rhs ∧ HasType claimSymbols Γ x (.prod a b) ∧
+      Inference.forget t = body ∧ HasType claimSymbols ((Γ.push a).push b) t c ∧
+      inputProposals x = some us ∧ inputProposals t = some vs ∧ xs = us ++ vs) := by
+  constructor
+  · rintro ⟨l, hf, ht, hp⟩
+    cases l <;> simp only [Inference.forget, pairLetHint, reduceCtorEq] at hf
+    rename_i f z
+    obtain ⟨hp1, hz⟩ := Inference.Expr.app.inj hf
+    clear hf
+    cases f <;> simp only [Inference.forget, reduceCtorEq] at hp1
+    rename_i p x
+    obtain ⟨hf, hx⟩ := Inference.Expr.app.inj hp1
+    clear hp1
+    cases p <;> simp only [Inference.forget, reduceCtorEq] at hf
+    rename_i r
+    cases z <;> simp only [Inference.forget, reduceCtorEq] at hz
+    rename_i a t
+    have he := Inference.Expr.lam.inj hz
+    cases t <;> simp only [Inference.forget, reduceCtorEq] at he
+    rename_i b t
+    obtain ⟨s, sym, σ⟩ := r
+    cases hf
+    cases ht with
+    | app first body =>
+      cases first with
+      | app op val =>
+        have shape := op.unique (.global _)
+        obtain ⟨v, h⟩ := Ty.arr.inj shape
+        obtain ⟨f, ret⟩ := Ty.arr.inj h
+        rw [v] at val
+        rw [f] at body
+        cases body with
+        | lam body =>
+          cases body with
+          | lam body =>
+            obtain ⟨us, hu, vs, hv, eq⟩ :
+                ∃ us, inputProposals x = some us ∧ ∃ vs, inputProposals t = some vs ∧
+                  TupleShape.clear (.prod (σ 0) (σ 1)) ∧ xs = us ++ vs := by
+              cases hu : inputProposals x <;> cases hv : inputProposals t <;>
+                by_cases ok : TupleShape.clear (.prod (σ 0) (σ 1)) <;>
+                simp [inputProposals, pairLetInputs, hu, hv, ok] at hp
+              exact ⟨_, rfl, _, rfl, ok, hp.symm⟩
+            exact ⟨_, _, x, t, us, vs, eq.1, hx, val, Inference.Expr.lam.inj he,
+              ret.symm ▸ body, hu, hv, eq.2⟩
+  · rintro ⟨a, b, x, t, us, vs, clear, hx, tx, ht, tt, hu, hv, rfl⟩
+    let r : Ref claimSymbols n :=
+      ⟨pairLetType, ([], some @pairLetInputs), fun i => if i.val = 0 then a else if i.val = 1 then b else c⟩
+    refine ⟨.app (.app (.global r) x) (.lam a (.lam b t)), ?_, .app (.app (.global r) tx) (.lam (.lam tt)), ?_⟩
+    · simp only [Inference.forget, pairLetHint, hx, ht, r]
+    · simp [inputProposals, pairLetInputs, r, clear, hu, hv]
+
+theorem inspected_argument (Γ : Ctx n d) {m k a} (h : @Inspects n d m k a)
+    (ht : HasType claimSymbols Γ m .bool) :
+    ∃ (ops : List (Ref claimSymbols n)) (f : Linked claimSymbols n d) (r : Ref claimSymbols n),
+      m = ops.foldr (fun op t => .app (.global op) t) (.app f (.global r)) ∧
+      (∀ op ∈ ops, op.type = .arr .bool .bool) ∧ HasType claimSymbols Γ f (.arr a .bool) ∧
+      r.sym.1 = k ∧ k ≠ [] ∧ r.sym.2.isSome ∧ r.type = a := by
+  induction h with
+  | arg f r hn hp =>
+    cases ht with
+    | app hf hr =>
+      have ha := hr.unique (.global r)
+      rw [ha] at hf
+      exact ⟨[], f, r, rfl, by simp, hf, rfl, hn, hp, rfl⟩
+  | outer op ho _ ih =>
+    cases ht with
+    | app hf hx =>
+      have hb := (Ty.arr.inj ((hf.unique (.global op)).trans ho)).1
+      obtain ⟨ops, f, r, he, hs, hr⟩ := ih (hb ▸ hx)
+      exact ⟨op :: ops, f, r, by rw [List.foldr_cons, he], by simpa using And.intro ho hs, hr⟩
+
 end Silmaril.Logic.Lem.Classes.Adapter.Proofs

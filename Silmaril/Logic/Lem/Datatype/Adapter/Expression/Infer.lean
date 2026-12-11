@@ -14,21 +14,21 @@ variable {P : Prepared} {w : World} (C : Runtime P w) {ns : Namespace} {ps ls : 
 Assembly checks every field at the resulting instance. -/
 private def inferRecord (p : Surface.Path) (fs : Fields) :
     Check (Record P w.types ps.length) := do
-  let some ⟨g, id⟩ := fieldKey ns p >>= P.field?
+  let some ⟨g, id⟩ := fieldKey ns p >>= P.lookupField C.types
     | reject p.root.span s!"unknown record field {repr (components p)}"
-  let H := g.val.schema.header
-  if H.lengths != 0 then reject p.root.span "sized record requires an expected type"
-  let slots := g.val.schema.group.args anchor id.index id.record.tag
-  let candidates := if H.params == 0 then [] else fs.filterMap fun (path, rhs) => do
+  let root := g.law.head id.index
+  if root.numArity != 0 then reject p.root.span "sized record requires an expected type"
+  let slots := g.law.fields id.index anchor id.record.tag
+  let candidates := if root.arity == 0 then [] else fs.filterMap fun (path, rhs) => do
     let k ← fieldKey ns path
-    let j ← (List.finRange _).find? fun j => H.modulePath ++ [id.record.label j] == k
+    let j ← (List.finRange _).find? fun j => g.header.modulePath ++ [id.record.label j] == k
     let v ← (go ls Γ rhs none).toOption
     return (slots j, v.1)
   let σ ← gather fun i =>
     match candidates.findSome? (fun (a, t) => argumentAt i a t) with
     | some t => .ok t
     | none => reject p.root.span "record parameter requires a type annotation"
-  let some R := C.record g id.index anchor σ | reject p.root.span "expected a record"
+  let some R := record (w := w) g id.index anchor σ | reject p.root.span "expected a record"
   return R
 
 def recordExpr (span : Surface.Span) (base : Option Surface.Expr) (fs : Fields)

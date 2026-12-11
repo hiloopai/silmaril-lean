@@ -138,7 +138,7 @@ def prior := family.schema.header.old
 theorem header_eq : family.schema.header = Maybe.header prior := by lem_rfl
 
 def checked : Source.Checked linked.prepared.groups (Maybe.header prior) (Maybe.group prior) :=
-  ⟨family, by lem_rfl, header_eq, Source.shape_injective (by lem_rfl)⟩
+  ⟨family, by lem_rfl, by lem_rfl, header_eq, Source.shape_injective (by lem_rfl)⟩
 
 section
 variable {P : Datatype.Adapter.Prepared} {old : List TypeCtor}

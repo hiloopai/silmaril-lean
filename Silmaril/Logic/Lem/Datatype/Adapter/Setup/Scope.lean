@@ -52,11 +52,17 @@ def environment (ledger : Source.Env) (ns : Namespace) (ds : List Surface.TypeDe
 
 /-- Cover every declaration, including opaque and transparent types.
 A checked continuation cannot change a previously allocated alias. -/
-def Matches (ledger : Source.Env) {path E ds} (b : Source.Batch path E ds) : Prop :=
+def BindingsMatch (ledger scope : Source.Env) (path : Key) (ds : List Surface.TypeDef) : Prop :=
   ∀ d ∈ ds,
     let key := path ++ [d.name.val]
     let expected := ledger.visible.lookup key
-    expected.isSome ∧ b.scope.visible.lookup key = expected
+    expected.isSome ∧ scope.visible.lookup key = expected
+
+instance (ledger scope : Source.Env) (path : Key) (ds : List Surface.TypeDef) :
+    Decidable (BindingsMatch ledger scope path ds) := by unfold BindingsMatch; infer_instance
+
+def Matches (ledger : Source.Env) {path E ds} (b : Source.Batch path E ds) : Prop :=
+  BindingsMatch ledger b.scope path ds
 
 def availableTypes (s : Scope) (ds : List Surface.TypeDef) : Bool :=
   ds.all (fun d => !(s.builtins ++ ["nat", "bool", "list"] ++ s.typeNames).contains d.name.val)
@@ -70,17 +76,32 @@ def Prepared.mixedBuiltins (P : Prepared) : List (String × Source.Entry) :=
   let heads := P.builtins.filter (fun c => c.numArity != 0)
   publishKeys (heads.map (·.name)) fun x => P.ledger.visible.lookup [x]
 
-def publication {path E ds} (b : Source.Batch path E ds) : Publication where
+def typePublication (path : Key) (scope : Source.Env) (ds : List Surface.TypeDef)
+    (values families : List String) : Publication where
   types := ds.filterMap fun d => if d.body matches .abbrev _ then none else
     some ((Source.profile d.params).head path d.name.val)
-  typeBindings := publishKeys (ds.map (·.name.val)) fun x => b.scope.visible.lookup (path ++ [x])
-  values := if (schema b).header.lengths = 0 then constructorNames ds else []
-  families := if (schema b).header.lengths = 0 then [] else constructorNames ds
+  typeBindings := publishKeys (ds.map (·.name.val)) fun x => scope.visible.lookup (path ++ [x])
+  values
+  families
   constructors := constructorNames ds
   metadata := fieldNames ds
 
+def publication {path E ds} (b : Source.Batch path E ds) : Publication :=
+  typePublication path b.scope ds
+    (if (schema b).header.lengths = 0 then constructorNames ds else [])
+    (if (schema b).header.lengths = 0 then [] else constructorNames ds)
+
+/-- Partition constructor exports at the individual parent's length arity. -/
+def indexedPublication {path E ds} (b : Indexed.Batch path E ds) : Publication :=
+  let (ordinary, sized) := ds.partition fun d => (Source.profile d.params).lengths.isEmpty
+  typePublication path b.scope ds (constructorNames ordinary) (constructorNames sized)
+
 def remember {path E ds} (b : Source.Batch path E ds) (old : Source.Env) : Source.Env :=
   let added := (publication b).typeBindings.map fun (x, e) => (path ++ [x], e)
+  { b.env with visible := added ++ old.visible }
+
+def rememberIndexed {path E ds} (b : Indexed.Batch path E ds) (old : Source.Env) : Source.Env :=
+  let added := (indexedPublication b).typeBindings.map fun (x, e) => (path ++ [x], e)
   { b.env with visible := added ++ old.visible }
 
 end Silmaril.Logic.Lem.Datatype.Adapter
