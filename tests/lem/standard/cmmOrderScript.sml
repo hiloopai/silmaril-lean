@@ -4,6 +4,16 @@ Ancestors
 
 (* The unused source binding is suppressed. Compare its RHS using the
    actual exported constants, keeping the native argument order explicit. *)
+
+val _ = if #Thy (dest_thy_const “strict_linear_order”) = "set_relation" then ()
+        else raise Fail "unexpected order constant"
+
+Theorem predecessors:
+  !r s. set_relation$finite_prefixes r s <=> !y. y IN s ==> FINITE {x | (x,y) IN r}
+Proof
+  simp [finite_prefixes_def]
+QED
+
 Theorem source_linear:
   !s r. cmm$relation_over s r /\ lem_relation$lem_is_total_order_on r s <=>
     set_relation$linear_order r s
@@ -47,4 +57,4 @@ fun closed th =
      List.all (fn s => s = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
   then () else raise Fail "open theorem or oracle"
 
-val _ = List.app closed [source_linear, strict_part, both_iff_empty, two_counterexamples]
+val _ = List.app closed [predecessors, source_linear, strict_part, both_iff_empty, two_counterexamples]

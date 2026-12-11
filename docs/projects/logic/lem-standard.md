@@ -368,6 +368,60 @@ the [structural adapter](lem-structural.md) supplies the proved equivalence
 with `Option`. Generated modes and map lookup return actual source
 constructors. A different schema cannot provide this result interpretation.
 
+## Cmm order and HOL4 printers
+
+The [Cmm order definition and directive](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L126-L144)
+disagree with the [HOL4 constant](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/pred_set/src/set_relationScript.sml#L750-L781).
+The original source takes the set first and tests a **reflexive** linear order.
+HOL4 takes the relation first and tests an **irreflexive** strict linear order.
+At Boolean elements the first argument already fails native type checking.
+
+Use the [opt-in adapter](../../../Silmaril/Logic/Lem/Standard/Cmm/Adapter.lean)
+with a mathematical plan for the full import closure. Pass
+`(Standard.Cmm.adapter p).hooks` to `Elaboration.linkFilesWith`,
+`linkSourcesWith` or `linkAfter` for HOL4. It includes the
+[set operations](lem-directives.md#cmm-set-operations) and
+[nominal traversal](lem-recursion.md). Use `(Standard.Cmm.isabelle p).hooks`
+for the traversal with Isabelle's selected definitions.
+The two added HOL4 sites leave the frame and preferred expansions unchanged.
+The order directive requires the original token, canonical subject and typed
+equations for both Cmm functions and the preceding
+[Relation exports](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem).
+The predecessor directive checks the comprehension with its original edge direction.
+
+After linking, [`Standard.Cmm.verify? p dev`](../../../Silmaril/Logic/Lem/Standard/Cmm/Thms.lean)
+recovers both public keys, installed foreign sites and saved-body equations.
+It derives the membership, union, subset and finiteness laws from the actual jobs.
+For a larger policy, `verifyWith?` needs the Standard component and a proof
+of `Schemas.Imports`. Bounded comparison can fail to recognize equivalent bodies.
+
+* `Certified.laws` applies to every pointed element type, dictionary, set and
+  relation in the designated interpretation. It certifies `relOver`,
+  `isTotalOrderOn` and the source conjunction separately.
+* `OrderPrinter.blocks` rules out the raw head. Even after swapping the
+  arguments, both predicates hold together exactly when the set and relation
+  are empty. They can also agree by both being false. On a singleton, the loop
+  satisfies only the source and the empty relation satisfies only the strict
+  predicate. Removing the diagonal of a source order gives a strict order.
+* `Prefixes.law` quantifies over predecessors throughout the carrier.
+  Only the right endpoint must belong to the set.
+
+The [replay](../../../tests/lem/cmm_order.py) checks both prefixes with all
+imports, continues with a Boolean caller, rejects changes to imported and
+local bodies and reports the complete unmodified closures separately.
+With a built pinned HOL4 checkout it also replays the emitted theory, checks
+[closed native laws](../../../tests/lem/standard/cmmOrderScript.sml) and
+requires the generated caller to fail at the first argument. The original
+theory never calls the order printer. The existing native replay adapts
+only the ML flag API for `apply_tree`. Pinned Lem's Isabelle emitter rejects
+the unrestricted comprehension at line 142. See the
+[shared audit](lem.md) for whole-file coverage.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Logic.Lem.Standard.Cmm.Tests
+python3 -B tests/lem/cmm_order.py --hol4 "$HOLDIR"
+```
+
 ## What the proofs establish
 
 See the [public statements][thms] for the precise hypotheses.

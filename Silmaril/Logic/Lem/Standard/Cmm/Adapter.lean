@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Cmm.Prefixes
+public import Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Adapter
 
 /-! # Opt-in linking of the original HOL4 Cmm relational printers
 
@@ -89,12 +90,27 @@ def extend (base : Adapter r p.types) : Adapter (rules.union r std.rules.1) p.ty
     let right := (Component.right (a := rules) std.rules.1).trans inc
     (hooks p (std.trans right) left.rules).orElse (base _ right)
 
-def policy := rules.union (Directives.Cmm.rules.union p.rules rfl) rfl
+open Recursion.Nominal
+
+def printers := rules.union (Directives.Cmm.rules.union p.rules rfl) rfl
+
+def printerPart : Component p.rules (printers p) p.types :=
+  (Component.right (a := Directives.Cmm.rules) (b := p.rules) rfl).trans
+    (Component.right (a := rules) (b := Directives.Cmm.rules.union p.rules rfl) rfl)
+
+def policy := (Traversal.rules p.groups .hol).union (printers p) rfl
 
 def standardPart : Component p.rules (policy p) p.types :=
-  (Component.right (a := Directives.Cmm.rules) (b := p.rules) rfl).trans (Component.right (a := rules) (b := Directives.Cmm.rules.union p.rules rfl) rfl)
+  (printerPart p).trans (Component.right (a := Traversal.rules p.groups .hol) (b := printers p) rfl)
+
+def traversalPart : Component (Traversal.rules p.groups .hol) (policy p) p.types :=
+  Component.left (a := Traversal.rules p.groups .hol) (b := printers p) rfl
+
+/-- Add only the nominal traversal on Isabelle. The source selects no HOL printers there. -/
+def isabelle (p : Prepared .isabelle) := Traversal.adapter p
 
 def adapter : Adapter (policy p) p.types :=
-  extend p (Component.right (a := Directives.Cmm.rules) (b := p.rules) rfl) (Directives.Cmm.adapter p)
+  Traversal.extend p (printerPart p)
+    (extend p (Component.right (a := Directives.Cmm.rules) (b := p.rules) rfl) (Directives.Cmm.adapter p))
 
 end Silmaril.Logic.Lem.Standard.Cmm
