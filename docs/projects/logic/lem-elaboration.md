@@ -215,6 +215,66 @@ lake env lean -DwarningAsError=true --run tests/lem/Unavailable.lean "$LEM/libra
 [emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L498
 [overridden]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L276-L278
 
+### An adjacent definition for another target
+
+The [Standard policy](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Inactive.lean)
+extends the empty-directive adapter. For example, both HOL4 and Isabelle
+keep the type and both spellings of this function. Neither backend can
+call it.
+
+```lem
+val f [`identity`] : bool -> bool
+let {coq} f x = x
+```
+
+The next sibling of an ordinary `val` must be a plain `let` at its
+primary name, selected for at least one other target and excluded from
+this one. A later selected binding or local function representation at
+either spelling takes precedence. The scan also defers on a new local
+ASCII spelling that could introduce another implementation. Nested
+modules have separate scopes. Empty directives retain their confirmation
+check. Only a candidate with an adjacent inactive body needs a scan
+of the remaining siblings.
+
+The pinned checker [starts a val with no targets][val-targets],
+[adds targets for definitions][body-targets] and [rejects uses on
+unimplemented targets][use-targets]. It checks the inactive body and
+allows an unused bare `val`. Standard checks the signature and the
+inactive binding's name and selection. It makes no typing claim about
+the inactive RHS. An ordinary unused `val` without a source justification
+remains an error.
+
+[`Linked.inactiveSpec`](../../../Silmaril/Logic/Lem/Standard/Thms.lean)
+takes a job publishing `Unavailable.specPub x ascii sig` without awaiting
+an empty directive. It excludes top-level library modules and
+`BitwiseCompatibility`, which have dedicated omission rules. Given
+separation and an extension from any earlier world into the final one, it
+recovers the typed signature, original file, lexical block and exact
+suffix beginning with the `val` and its inactive sibling. Both runtime
+lookups fail in that earlier world. Successful source links and
+continuations imply separation. `Body.plain_inactive` rules out a
+selected plain binding of either spelling anywhere in that suffix.
+
+The [two-file kernel fixture](../../../tests/lem/examples/Inactive.lean)
+uses the [Cmm tree and measure declarations][cmm-tree] with a Boolean
+execution type and an importing client. It checks dependency order, the
+alias, the nominal signature and both missing runtime entries for both
+selections. The optional replay checks the exact source slice and compares
+the rejection of selected uses through both names. Lem needs its original
+Pervasives for the inactive body. This fixture does not link all of Cmm.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Standard.Thms +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Shallow.Batch +Silmaril.Logic.Lem.Shallow.Replay
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/lem/examples/Inactive.lean
+# With a built checkout of the pin above
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/examples/Inactive.lean "$LEM"
+```
+
+[val-targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2301-L2317
+[body-targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2008-L2016
+[use-targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1213-L1225
+[cmm-tree]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L282-L292
+
 ## Lowering coverage
 
 This table covers [source AST families][syntax] in the generic checker.
