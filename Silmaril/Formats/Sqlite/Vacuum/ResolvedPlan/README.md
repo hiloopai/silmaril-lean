@@ -17,10 +17,22 @@ and sidecars. No CLI or live writer accepts this evidence.
    raw table and index entries, catalog rowids, SQL and selected header
    fields. It checks geometry, counter, cookie and an empty freelist.
 
+For an explicit target use `proposeMode before target pageSize?` and
+`replayMode before output observations target pageSize?`. The caller
+supplies a resolved NONE, FULL or INCREMENTAL mode. Omitting the size
+retains the original page size. Both calls validate the request at
+unchanged reserve. The existing [geometry rule](../Rebuild.lean) raises
+a 512-byte request to 1024 if reserve exceeds 32 bytes. The candidate
+records the requested mode and size in its type. Its transition checks
+the effective size, including that adjustment. Neither call interprets
+pending pragmas or accounts for separate transactions that change them.
+
 [Theorems](Thms.lean) recover the canonical full verdict and predicate
 on each side, equality of interpretation for every SQL string and
 refusal when the supplied index catalog records do not match the
 current multiset. Each plan retains its own catalog and coverage proofs.
+`Verified.parsed` links the compared header to the bytes.
+`reject_target` proves refusal of a different parsed mode or effective size.
 The comparison allows relocated physical roots. It can reject stock
 VACUUM results that renumber rowids or change record representations.
 
@@ -31,6 +43,8 @@ SQL. Provenance is unverified. In particular, a witness identical on
 both files cannot establish when or where it was acquired. The consumer
 inherits the shared readers' limits and assumptions. It provides no
 general SQL, byte-layout, totality, locking or durability guarantee.
+The full predicate here is `WholeImage.Full`. The integrity bridge
+does not establish `Integrated.FullSpec` or preservation.
 
 ## Reproduction
 
@@ -49,3 +63,12 @@ test supplies no metadata. Stock VACUUM renumbers its implicit rowids
 while preserving the typed multiset. Replay refuses that transition.
 Negative cases distinguish binding, reader limits, full index diagnostics
 and a change of data that passes both integrity checks.
+Three target cases replay native and stock outputs independently.
+They cover relocation between mapped and ordinary files, the 65536-byte
+size sentinel, a 512-byte output and the reserve adjustment. Negative
+controls cover stale roots, wrong mode, wrong size and an invalid
+513-byte request. Default replay still refuses a resized output.
+One case has two explicit indexes including a composite UNIQUE key.
+The read-only test query obtains all index observations in a single
+statement per file. Reversing their order passes. Mixing in one old
+root after relocation fails.

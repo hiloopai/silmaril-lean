@@ -24,12 +24,14 @@ ddl = f"""
       case i when -3 then zeroblob(1536) when 0 then X'ABCD' end from r;
     drop table scratch;
 """
-observation = """
-    pragma page_size; pragma auto_vacuum;
+no_gap = ddl.replace("create table scratch(x);", "").replace("drop table scratch;", "")
+records = """
     select type,name,tbl_name,sql from sqlite_schema order by name;
     select id,typeof(v),v,typeof(w),w,typeof(note),hex(note) from t not indexed order by id;
     select v,id from t indexed by tv order by v,id;
 """
+roots = "select rootpage from sqlite_schema where name='tv'"
+observation = "pragma page_size; pragma auto_vacuum;" + records
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     for name, mode, setup in [
@@ -40,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ("stale-index", "NONE", ddl.replace('ON "t"("v",', 'ON "t"("w",')),
         # No catalog rowid gap. Stock VACUUM can renumber catalog rows,
         # which is outside the stronger preservation relation used here.
-        ("stock", "INCREMENTAL", ddl.replace("create table scratch(x);", "").replace("drop table scratch;", "")),
+        ("stock", "INCREMENTAL", no_gap),
     ]:
         sql(folder / name, f"pragma page_size=512; pragma auto_vacuum={mode};" + setup)
     stale = folder / "stale-index"
@@ -59,6 +61,17 @@ with tempfile.TemporaryDirectory() as tmp:
                   insert into u(rowid,x) values(-9,7),(0,7),(2,NULL),(17,char(65,0,66)),(28,X'410042')""")
     plain_stock.write_bytes(plain.read_bytes())
     sql(plain_stock, "vacuum")
+    small = no_gap.replace("values(-55)", "values(-8)").replace("i<54", "i<7")
+    for name, reserve in (("wide", 16), ("reserve", 64)):
+        sql(folder / name, "pragma page_size=4096;", f".filectrl reserve_bytes {reserve}",
+            "pragma auto_vacuum=NONE;" + small)
+        assert (folder / name).read_bytes()[20] == reserve
+    sql(folder / "wide", 'CREATE UNIQUE INDEX "tw" ON "t"("w", "id")')
+    targets = [("stock", 0, 65536, 65536), ("wide", 2, 512, 512), ("reserve", 1, 512, 1024)]
+    for name, mode, size, _ in targets:
+        ref = folder / (name + "-target")
+        ref.write_bytes((folder / name).read_bytes())
+        sql(ref, f"pragma page_size={size}; pragma auto_vacuum={mode}; vacuum")
     inputs = {p: p.read_bytes() for p in folder.iterdir()}
     subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
                     "--run", Path(__file__).with_name("ResolvedPlan.lean"), shell, tmp], check=True)
@@ -80,8 +93,24 @@ with tempfile.TemporaryDirectory() as tmp:
         assert sql(src, observation) == sql(out, observation) == sql(ref, observation)
         assert sql(out, "pragma schema_version") == sql(ref, "pragma schema_version")
         assert sql(out, "pragma freelist_count") == b"0\n"
-        roots = "select rootpage from sqlite_schema where name='tv'"
         assert sql(src, roots) != sql(out, roots)
         if name == "mapped":
             assert sql(out, "pragma auto_vacuum") == b"2\n" and int(sql(out, "pragma page_count")) > 105
     print("independently resolved ordinary and mapped rollback candidates passed")
+    for name, mode, _, actual in targets:
+        src = folder / name
+        ref, out = folder / (name + "-target"), folder / (name + "-resized")
+        for path in (src, out, ref):
+            assert sql(path, "pragma integrity_check") == b"ok\n"
+        for path in (out, ref):
+            assert sql(path, "pragma freelist_count") == b"0\n"
+            assert int(sql(path, "pragma page_size")) == actual
+            assert int(sql(path, "pragma auto_vacuum")) == mode
+            assert path.read_bytes()[20] == inputs[src][20]
+            assert sql(path, roots) != sql(src, roots)
+        reads = records
+        if name == "wide":
+            reads += "select w,id from t indexed by tw order by w,id;"
+        assert sql(src, reads) == sql(out, reads) == sql(ref, reads)
+        assert sql(out, "pragma schema_version") == sql(ref, "pragma schema_version")
+    print("three independently bound native and stock size/mode transitions passed")
