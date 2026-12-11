@@ -298,6 +298,34 @@ lake build --wfail "+$T"
 lake env leanchecker --fresh "$T"
 ```
 
+#### Qualified permutations and the common family interface
+
+[`Family.Instances G S`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Defs.lean)
+takes one closed typed term per local arrow. The public fragment `G`
+can contain schemes of different arities. Given unique solutions
+`all` at the local assignments, [`tables_iff`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Thms.lean)
+characterizes the public models realizing them. Use
+`Family.ofTables a all v inj agree` when the wrappers distinguish
+public models and `v` realizes those tables. The converse
+`Family.Solution.toInstance` uses surjectivity onto **entire families**
+of local tables. `Swap.inconsistent_choices` shows the limitation.
+Choosing different looping solutions at `Unit` and `Bool` can make
+the monomorphic `checkbit false` disagree with itself.
+
+For [signed class groups](lem-mutual-classes.md), import
+[`Mutual.Family.Qualified`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Qualified.lean).
+`Qualified.Orders.instances` uses the checked wrappers for both
+permutations. `tableEquiv` proves bijectivity. `familySolution`
+and `pointwise` convert the supplied proofs in either direction,
+preserving the installed model. `family_targets_iff` identifies
+the two target conditions. Under standard data,
+`Qualified.Origin.family_iff` identifies the lexical source relation
+for arbitrary candidates. A caller with different requirements must
+still justify dictionary selection at the original goals and prove
+that the resulting tables come from one public model.
+The [regression](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Tests.lean)
+uses the original Routes installation and the Swap projection.
+
 ### Original bodies of simultaneous groups
 
 Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)

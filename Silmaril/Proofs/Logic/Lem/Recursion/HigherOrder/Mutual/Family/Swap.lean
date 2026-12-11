@@ -36,6 +36,22 @@ theorem solves (extra : Bool) :
   funext ⟨i,b⟩
   rcases slots i with rfl | rfl | rfl <;> cases b <;> cases extra <;> lem_rfl
 
+theorem inconsistent_choices :
+    ∃ t : ∀ δ, Table sig δ Id, (∀ δ, (group true F).Solves M (t δ)) ∧
+      ¬ ∃ v, table exports.instances v = t := by
+  classical
+  let extra (δ : TyEnv 2) := if Subsingleton (δ 0).carrier then false else true
+  let t (δ : TyEnv 2) := table (D := D) exports.instances (candidate (extra δ)) δ
+  refine ⟨t, fun δ => solves δ M (extra δ), ?_⟩
+  intro hit
+  let u : TyEnv 2 := fun _ => ⟨Unit, ()⟩
+  let b : TyEnv 2 := fun _ => ⟨Bool, false⟩
+  have eq := (realizes_iff exports t).mp hit 2 u b (funext fun (j : Fin 0) => j.elim0)
+  have stop : extra u = extra b := congrFun (eq_of_heq eq) false
+  have yes : Subsingleton (u 0).carrier := inferInstanceAs (Subsingleton Unit)
+  have no : ¬ Subsingleton (b 0).carrier := fun h => Bool.false_ne_true (h.elim false true)
+  simp only [extra, ite_eq_left yes, ite_eq_right no, Bool.false_eq_true] at stop
+
 theorem missing (depth : Nat) : (group true F).eval M δ depth ⟨2,false⟩ = none := by
   induction depth with
   | zero => rfl

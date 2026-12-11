@@ -22,6 +22,21 @@ theorem targets_iff (a : Instances G S) (u : Bodies F S) (N : Model (F.sum G)) :
   exact ⟨fun h δ => funext fun x => (cell _ _).mp (h x.1 δ) x.2,
     fun h i δ => (cell i δ).mpr fun x => congrFun (h δ) ⟨i,x⟩⟩
 
+theorem pointwise {a : Instances G S} {u : Bodies F S} {M : Model F}
+    (q : Solution a u M) (onto : Function.Surjective (table (D := D) a))
+    (δ : TyEnv n) (f : Table S δ Id) : step u M δ f = f ↔ f = table a q.model δ := by
+  classical
+  have solved := (q.solves_iff _).mpr rfl
+  refine ⟨fun h => ?_, fun e => e.symm ▸ solved δ⟩
+  obtain ⟨v, hv⟩ := onto (Function.update (table a q.model) δ f)
+  have here : table a v δ = f := by rw [hv, Function.update_self]
+  have ok : solutions a u ⟨D, M⟩ v := by
+    intro η
+    by_cases same : η = δ
+    · subst η; rw [here]; exact h
+    · rw [hv, Function.update_of_ne same]; exact solved η
+  exact here.symm.trans (congrArg (fun v => table a v δ) ((q.solves_iff _).mp ok))
+
 variable {ps : List String} {R : Signature ps.length k} (e : Exports ps R)
 
 private noncomputable def fill (i : Fin k) (η : TyEnv (e.sig i).params.length) : TyEnv ps.length :=
