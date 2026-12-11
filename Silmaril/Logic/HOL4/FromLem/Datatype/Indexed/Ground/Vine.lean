@@ -1,0 +1,142 @@
+module
+
+public import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Thms
+public import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Vine
+public import Silmaril.Logic.HOL4.FromLem.Names.Pin
+public import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+import all Silmaril.Logic.Lem.Shallow.Standard
+
+@[expose] public section
+
+/-! # Vine before and after finite specialization
+
+Re-link the shared ground client for HOL and qualify its generated
+constructors. Keep the original indexed installation as the source
+of the specialization map. -/
+
+namespace Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine
+
+open Lem
+open scoped Lem.Shallow
+open Lem.ToIsabelle.Variant.Indexed.Example (g)
+open Indexed.Vine (original before client? Reads exports)
+open Lem.ToIsabelle.Variant.Ground.Example (plan checked)
+open Lem.Standard.Variant.Indexed.Ground (schema)
+open Lem.Datatype.Adapter (anchor)
+set_option maxRecDepth 30000
+
+def specialized := ToIsabelle.Variant.Ground.Example.src.standard .hol (by lem_rfl)
+
+theorem linked : Lem.Standard.linkSources .hol _ = .ok specialized :=
+  Shallow.Parsed.standard_ok _ _
+
+attribute [local irreducible] original specialized checked g
+attribute [local irreducible] ToIsabelle.Variant.Ground.Example.d ToIsabelle.Variant.Indexed.Example.d
+
+theorem same :
+    Lem.Datatype.Agrees g.schema.header.old specialized.development.world.types original.development.world.types := by
+  lem_show (Lem.Datatype.Agrees g.schema.header.old ToIsabelle.Variant.Ground.Example.world.types
+    ToIsabelle.Variant.Indexed.Example.world.types)
+  exact ToIsabelle.Variant.Ground.Example.same
+
+def after := (client? specialized).get (by lem_rfl)
+
+attribute [local irreducible] before after
+
+theorem requested : before.arg = (plan.point (0 : Fin 2)).type := by
+  rw [ToIsabelle.Variant.Ground.Example.exact_request]
+  lem_rfl
+
+theorem specialized_equation (V : Family.Vocabulary 0) :
+    Family.family.holds (Development.runtime specialized.development.world) (Basic.comparison V after.call (.var 0)) := by
+  apply (Basic.comparison_iff ..).mpr
+  lem_show Reads ToIsabelle.Variant.Ground.Example.world ToIsabelle.Variant.Ground.Example.lhs
+  exact (ToIsabelle.comparison_iff ..).mp ToIsabelle.Variant.Ground.Example.equation
+
+def hit := Shallow.namedClaim specialized.development ["Client", "hit"] (by lem_rfl)
+
+theorem hit_holds : hit.Holds := by
+  lem_show ToIsabelle.Variant.Ground.Example.hit.Holds
+  exact ToIsabelle.Variant.Ground.Example.hit_holds
+
+theorem hit_valid (V : Family.Supply) :
+    Family.family.holds (Development.runtime specialized.development.world) (Family.claim V hit.claim) :=
+  (Family.claim_run_iff ..).mpr hit_holds
+
+abbrev Input := @Core.Val _ specialized.development.world.types Fin.elim0 after.arg
+
+/-- The shared regular allocation of `Rise (b, Back xs)`. -/
+noncomputable def returned (b : Bool) (xs : List Input) : Input :=
+  cast (by lem_rfl) (ToIsabelle.Variant.Ground.Example.returned b (cast (by lem_rfl) xs))
+
+private theorem negative (b : Bool) (xs : List Input) :
+    specialized.development.world.runtime _ after.read.symbol Fin.elim0 (returned b xs) = false := by
+  refine Eq.trans ?_ (ToIsabelle.Variant.Ground.Example.read_returned b (cast (by lem_rfl) xs))
+  lem_rfl
+
+/-- A fresh room definition of the linked read function. -/
+noncomputable def reader (V : Family.Vocabulary 0) : Input → Bool :=
+  letI := specialized.development.world.types
+  Family.read V (Indreln.Binders.global after.read.symbol) "read" specialized.development.world.runtime Fin.elim0
+
+theorem rejects (V : Family.Vocabulary 0) (b : Bool) (xs : List Input) :
+    reader V (returned b xs) = false := by
+  let _ := specialized.development.world.types
+  rw [reader, Family.read_eq]
+  exact (congrFun (eq_of_heq ((Core.Ref.mk _ after.read.symbol Core.Ty.param).eval_term
+    _ _ Fin.elim0 _)) _).trans (negative b xs)
+
+def v : QName := ⟨"vine", "vine2"⟩
+def k : QName := ⟨"vine", "knot3"⟩
+
+variable {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k = none)
+
+def vp : B.Pin :=
+  ⟨⟨⟨["Vine"], "vine2", 0, 0⟩, anchor⟩, v, by decide, by decide, by decide, by decide, hv⟩
+
+def pins : (vp B hv).library.Pin :=
+  ⟨⟨⟨["Vine"], "knot3", 0, 0⟩, anchor⟩, k, by decide, by decide, by decide, by decide, hk⟩
+
+def routes : Mapping.Plan :=
+  ⟨["Leaf", "Rise", "Load", "Back"].map fun x => ⟨["Vine", x], ⟨"vine", x⟩, .generated⟩, by decide⟩
+
+def published := (Generated.published? specialized (schema checked) (pins B hv hk).library
+  "vine" [] routes (.empty _)).get (by lem_rfl)
+
+attribute [local irreducible] published
+
+theorem judgments (a : Family.family.Assertion checked.fields.group.fragment) :
+    letI := specialized.development.world.types
+    let q := published B hv hk
+    Family.family.holds (Development.runtime specialized.development.world) (Family.family.map q.operations.hom a) ↔
+      Family.family.holds ⟨_, Lem.Datatype.Indexed.Ground.model same exports.layout q.exported.layout⟩ a :=
+  judgment_iff original exports checked (published B hv hk) same a
+
+/-- These four qualified constructors have a simultaneous realization
+with the linked carriers, satisfying the hypotheses of `kernel_iff`. -/
+theorem interpretable :
+    ∃ (O : TypeOps) (B : Library O) (hv : O v = none) (hk : O k = none),
+      let q := published B hv hk
+      ∃ N : Model q.intro.target, @Standard _ specialized.development.world.types (pins B hv hk).library N.families ∧
+        ∀ σ, Implements q.intro.bindings q.exported.layout N σ := by
+  obtain ⟨O, B, sep, _, room⟩ := exists_library_fresh 0
+  let hv := room v (by decide); let hk := room k (by decide)
+  exact ⟨O, B, hv, hk, realized checked (published B hv hk) ((pins B hv hk).separated ((vp B hv).separated sep))⟩
+
+/-- All sentences of the four-constructor signature use a single
+model. The right side interprets them through the original indexed
+decomposition on the selected sites. -/
+theorem kernel :
+    ∃ (O : TypeOps) (B : Library O) (hv : O v = none) (hk : O k = none),
+      letI := specialized.development.world.types
+      let q := published B hv hk
+      ∃ N : Model q.intro.target,
+        ∀ (a : Core.Sentence (constructors checked.fields.group anchor)) (τ : Fin a.params → Ty (pins B hv hk).ops 0),
+          (kernelRoom (pins B hv hk).ops).Sat (.mk N.toKernel) (assertion q.intro.bindings.link a τ).lower ↔
+            ∀ ρ, a.body.eval ((Lem.Datatype.Indexed.Ground.model same exports.layout q.exported.layout).reduct
+              (includeCtors checked.fields.group anchor)) (params N.families τ) ρ = true := by
+  obtain ⟨O, B, hv, hk, N, std, all⟩ := interpretable
+  exact ⟨O, B, hv, hk, N, fun a τ =>
+    kernel_iff original exports checked _ _ same N std Fin.elim0 (all _) a τ⟩
+
+end Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine

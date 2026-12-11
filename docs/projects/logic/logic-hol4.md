@@ -1187,6 +1187,77 @@ Lean checks the linked layout, the open equation `read (bud x) = x`,
 the positive assertion and the refutation of `read fallen`.
 The example shares the client computation proof by kernel conversion.
 
+#### Finite ground declarations and native replay
+
+The pinned Lem HOL printer [drops arguments of recursive type applications](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L2932-L2965).
+Acceptance of that output does not establish that it describes the
+indexed group. The [raw scheme checks](../../../tests/hol4/verifyRawScript.sml)
+inspect the constants in the two accepted theories.
+
+| Input | Pinned HOL4 result |
+| --- | --- |
+| Original Vine | Both members use the same two type parameters and no width. The Boolean cycle fits at `(bool, bool # bool)`. At `(num, bool # num)`, `Back` cannot take the required list of Boolean vines. |
+| Indexed Grove | `Fork` uses `'a branch` where the source requests `('a list) branch`. Even the requested instance at `bool` fails type matching. |
+| [Upstream mutual example](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem#L54-L59) | The theory fails with `UnequalLengths`. |
+
+For a **finite** alternative, feed the [shared ground checker](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Check.lean)
+an explicit set of closed instances. Every constructor edge must
+stay inside the set, including edges under lists and products.
+Recursive nominal wrappers are outside this checker. Re-link the
+regular declaration and pass its [exact schema](../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Ground.lean)
+to `Generated.published?`. This checks the theory, qualified routes,
+fresh names, declaration and imports as for any other regular group.
+
+The [HOL4 ground theorems](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Thms.lean)
+connect the named constants to the original family.
+
+- `installed` constructs an interpretation while retaining the indexed
+  realization. For an independently supplied target, the source and
+  ground layouts must be realized and the earlier nominal carriers
+  must agree. Its typed constructors must implement the ground layout.
+  A compatible parent can be extended by `Published.expands`.
+- `constructor` commutes with the [specialization bijection](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Thms.lean).
+  `transport_iff` identifies that bijection as the unique simultaneous
+  solution of the rebuilding equations. `cases` applies to every
+  original value at a selected site, given the case clauses.
+- `kernel_iff` preserves and reflects sentences of the constructor
+  signature in the sorted kernel at any ground substitution.
+  `judgment_iff` compares the anonymous operations in the family,
+  with the regular field default on a missed selector.
+
+[Vine](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine.lean)
+uses the [same requests, checked declaration bytes and client](../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Example.lean)
+as the [Isabelle experiment](isabelle-hol.md#opt-in-finite-ground-specialization).
+The first request is the linked input type of `Client.read`. The
+other is `knot 3 (bool * bool)`. The original and specialized HOL
+links agree on earlier heads. Lean constructs a single model of the
+qualified `vine$Leaf`, `vine$Rise`, `vine$Load` and `vine$Back`
+satisfying `kernel_iff` for all constructor sentences. It proves the
+open client equation, the positive assertion and the negative branch
+on any list in the regular allocation.
+
+```sh
+LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/indexed.sh
+```
+
+The [replay](../../../tests/hol4/indexed.sh) runs the
+[shared driver](../../../tests/lem/isabelle_indexed/Check.lean) without
+requiring an Isabelle installation. It checks source mutations, open
+plans and both assertion outcomes. For the raw groups it emits only
+the declarations. A separate 90-second trial of Lem on the original
+Vine client timed out without producing a client script.
+
+For the ground pair, the replay hashes and builds both unmodified
+scripts. [HOL4](../../../tests/hol4/verifyVineScript.sml) checks exact
+case, simultaneous induction, recursion and client equations. It
+proves uniqueness from the same four recursion clauses, expands the
+recursor at `fallen` and proves both `read (bud T)` and
+`~read fallen`. [Lean](../../../tests/hol4/Vine.lean) checks the seven
+live qualified schemes against a table proved equal to the linked
+declarations. Each kernel checks its own proofs. The Lean check of
+the *named ground* negative assertion is executable. There is no
+general client rewriting theorem, proof import or printer certificate.
+
 #### Recursion through a full set
 
 [Manual display 48](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/typeclasses.md#L46-L51)
@@ -1196,7 +1267,8 @@ The [native proof](../../../tests/hol4/verifyFullSetScript.sml)
 rules out even an injective constructor from the full predicate space
 on label–tree pairs into trees. Under injectivity the diagonal predicate
 at `(ARB, node d)` would hold exactly when it fails. HOL types are
-inhabited. Restricting the field to finite subsets changes the problem.
+inhabited. The [source obstruction](../../../Silmaril/Logic/Lem/Datatype/Source/FullSet/Thms.lean)
+uses the same nonempty label hypothesis. Restricting the field to finite subsets changes the problem.
 
 ```sh
 lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Vine
