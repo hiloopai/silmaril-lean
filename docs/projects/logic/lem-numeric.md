@@ -755,8 +755,14 @@ imports the inline [Num.Numeral class][numeral], the
 It keeps the Pervasives_extra → Pervasives → Num import path.
 The [replay](../../../tests/lem/numeric.py) checks these extracts
 against the pin and runs the reference on the original file through
-line 45 with the full upstream library. The Lean example links only
-the needed declarations and re-exports.
+line 45 with the full upstream library. The kernel proof uses
+only the needed declarations and re-exports. A second Standard
+check reads the original import and vector patterns `test26`–`test28`
+from the pin. It links them after the complete `Bool`, `Basic_classes`
+and `Num` files with the same two reduced re-exports. It checks the
+exact profile and both accepted and rejected specializations on both
+targets. The 398 closed claims in the mathematical link are retained
+without evaluation.
 
 - [`Test28.specializes`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Test28/Thms.lean)
   characterizes explicit imports at any pair `[r, l]` and element

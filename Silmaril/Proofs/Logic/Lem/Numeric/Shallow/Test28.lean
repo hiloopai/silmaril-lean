@@ -58,7 +58,7 @@ private theorem hs : (w ht).types = Library.Scalar.types (prep ht).types :=
 private def lib : Library.Adapter.Imports _ (w ht) (hs ht) :=
   let p := prep ht
   let i : Elaboration.Component (Library.Adapter.rules t p.types) p.rules (Library.Scalar.types p.types) :=
-    p.scalars.eq_types.symm ▸ (p.scalarPart.trans p.expressionPart)
+    p.scalars.eq_types.symm ▸ p.scalarPart p.expressionPart
   Elaboration.includeThrough (i.includes (ext ht).rules_eq (hs ht)) (Library.Adapter.ownBasis t p.types)
 
 private def payload : Core.Term (w ht).frag Fin.elim0 (Library.Scalar.numeral : Core.Ty 1) :=
@@ -91,6 +91,7 @@ private theorem via (δ : Core.TyEnv 1) :
     (u ht).value ((w ht).runtimeAt (ext ht).types_eq) δ =
       (fromNat ht).apply (env ht δ) ((payload ht).value ((w ht).runtimeAt (ext ht).types_eq) δ) := by
   rcases ht with rfl | rfl <;> lem_rfl
+
 private def publishes : Elaboration.Job → Bool
   | .install s ⟨_, .spec ..⟩ p => decide (s.key symbol.name = symbol.key ∧ p = symbol.publication)
   | _ => false

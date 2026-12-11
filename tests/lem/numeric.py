@@ -45,6 +45,10 @@ open Numeric.Source.PatternTests (edges fixed types aliases)
   let some dir ← IO.getEnv "LEMLIB" | throw (IO.userError "missing LEMLIB")
   let bool ← IO.FS.readFile (dir ++ "/bool.lem")
   let full ← IO.FS.readFile (dir ++ "/basic_classes.lem")
+  let num ← IO.FS.readFile (dir ++ "/num.lem")
+  let pats := (← IO.FS.readFile (dir ++ "/../tests/ident_backend/basic_pats.lem")).splitOn "\n"
+  let vectors := String.intercalate "\n" (pats.take 1 ++ (pats.drop 40).take 5)
+  let prelude := (Numeric.Test28.sources.drop 1).take 2
   let basic := full.splitOn "\n"
   let lines := [(5,5), (22,25), (275,278)].flatMap fun (a,b) => (basic.drop (a-1)).take (b+1-a)
   let ss := [("bool.lem", bool), ("basic_classes.lem", String.intercalate "\n" lines)]
@@ -68,6 +72,17 @@ open Numeric.Source.PatternTests (edges fixed types aliases)
     unless keys.length == 33 && keys.drop 31 == [["Client", "emptyMiddle"], ["Client", "unequal"]] &&
         (linked.development.world.familyAt ["Client", "edges"]).isSome do
       throw (IO.userError "missing family or closed claims in mathematical link")
+    let modules := [("bool.lem", bool), ("basic_classes.lem", full), ("num.lem", num)] ++ prelude
+    let .ok lib := Standard.linkSources target modules (profile := Silmaril.Logic.Lem.Tests.Standard.mathematical target)
+      | throw (IO.userError "complete Num failed to link")
+    let .ok d := Standard.linkAfter lib [("basic_pats.lem", vectors)]
+      | throw (IO.userError "original test26–28 failed to link after Num")
+    let name := Numeric.Test28.name
+    let ty := Core.Ty.arr (Numeric.Vector.vec .bool 3) .nat
+    unless d.development.claims.length == 398 &&
+        (Shallow.family? d.development (Elaboration.components name) Numeric.Test28.profile).isSome &&
+        (d.specialize name [1, 2] [.bool] ty).isOk && !(d.specialize name [3] [.bool] ty).isOk do
+      throw (IO.userError "unexpected test28 profile or specialization with complete Num")
   let splits := (Numeric.Test28.sources, Numeric.Test28.projections)
   IO.println (Lean.toJson ((Tests.extracts, Tests.comparisons, Tests.rowEq), [fixed, types, aliases, edges], splits)).compress
 """
@@ -144,10 +159,13 @@ def check_test28(src, work, fixtures):
 
     # Use the actual library and all preceding declarations for the reference.
     warning = "could not compile the following list of patterns: '[| x y |]'"
-    env = check("\n".join(pats[:45]) + "\n" + probes, ["-ident", "-print_env"], 0, warning)
+    prefix = check("\n".join(pats[:45]), ["-ident", "-print_env"], 0, warning)
     domain = "forall ''a ''b 'a. (vector 'a (''b + ''a)) -> "
+    if f"val test28 : {domain}nat " not in prefix:
+        raise SystemExit("pinned independent lengths changed for test28")
+    env = check(original + "\n" + probes, ["-ident", "-print_env"], 0, warning)
     for name, scheme in [
-            ("test28", domain + "nat"), ("left", domain + "vector 'a ''b"),
+            ("left", domain + "vector 'a ''b"),
             ("right", domain + "vector 'a ''a"),
             ("middle", "forall ''a ''b ''c 'a. (vector 'a (''c + (''b + ''a))) -> vector 'a ''b")]:
         if f"val {name} : {scheme} " not in env:
@@ -159,7 +177,8 @@ def check_test28(src, work, fixtures):
     check(original, ["-isa"], 0, warning)
     if "[| x y |]" not in (work / "Basic_pats.thy").read_text():
         raise SystemExit("pinned Isabelle output no longer leaves the pattern in place")
-    print("test28 and three segment projections agree with pinned schemes; ambiguous call rejected. "
+    print("test26–28 linked after full Num on both targets with 398 closed claims (unevaluated). "
+          "test28 and three projections agree with pinned schemes. Ambiguous call rejected. "
           "Pinned HOL errors and Isabelle leaves the pattern uncompiled.")
 
 
