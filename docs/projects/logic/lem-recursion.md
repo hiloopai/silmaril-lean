@@ -98,6 +98,63 @@ with the existing demand derivation. A curried fold, class-constrained
 iteration, partial pattern miss or nominal installation needs its own
 operand and model evidence.
 
+### Curried functions at the original installation
+
+Use [`Written.Curried.standardReader`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Curried/Read.lean)
+as a `Reconstruction.Whole.InstallReader`. Its contract is `Curried.all t` and
+its alignment law is `Curried.Matches t`. Combine it with an expression
+reader via `Whole.Reader.union`, or specialize it with
+`Whole.InstallReader.atTypes`. The component accepts only recursive jobs.
+It relies on `Source.Governed` at that declaration. Inclusion alone would
+allow an unrelated installer to give the same name another meaning.
+
+For a single function, `job` checks distinct simple formals and enough
+arrows in the installed scheme. The proof recovers the rule from the
+installation's justification. The rule identifies each implicit dictionary,
+the precise typed RHS or arm premises, and the whole output frame.
+`Rule.named` locates the designated assignment at the canonical key in
+that frame. A separate inversion covers several clauses without a saved
+definition, including groups publishing just one name. The reader declines
+a joined multi-clause fold with a saved body, complex formal patterns and
+nonstandard supplemental policies. There is no general termination test.
+
+The [row tree](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Curried/Rows.lean)
+has the original body as root. Formal slots are in application order, with
+a dictionary first when present. Children represent the exact premises
+in **declaration-rule order**, including generated currying and annotations.
+The template retains the original pattern order and witnesses for shared
+fallbacks. A branch selects its row and supplies the local recursive
+function, dictionary and pattern arguments. The rank-based conditional has
+four direct children, including the arguments to the guarded call.
+These are declaration rules. They do not add an ordinary expression
+lowering rule for a fresh global in the preceding world.
+
+`Parts.unfold_eq` requires standard data and lists and a realization of
+the chosen child profile. It compares both semantics at **any** candidate
+function. `Parts` accepts mixed profiles with licensed lowering and exact
+terms. Recovery from the erased installation uses the shared `Installed`
+profile. Its default interpretation of an adapter boundary evaluates the
+issued term. Independent child interpretations require their own realization
+proofs. The dispatchers themselves use only child values.
+
+The [target equivalences](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Curried/Targets.lean)
+use the original equations, including unreduced constructor applications.
+Standard imports and the template's constructor law give uniqueness for a
+compiled list fold. Numeric programs require their original validation or
+rank hypotheses. The [ranked assignment theorem](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Curried/RankedThms.lean)
+requires totality over the old model. For unbounded iteration,
+`unbounded_iff` requires the certified kernel. It characterizes every
+assignment by completion of the least graph and equality across each
+recursive edge outside the domain. The mathematical supply selects one
+such completion. No termination directive or printer is trusted.
+
+Run `make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Source.Written.Curried.Tests"`.
+The kernel checks complete source coverage for the polymorphic
+[foldl](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem)
+with a later claim on both targets and the recursive job of a divergent
+two-cycle. `Curried.observations` reports only recursive jobs of a larger
+development. It makes no assertion about other declarations or claims.
+
 ### Bounded iteration and partial tail recursion
 
 The [iteration rule](../../../Silmaril/Logic/Lem/Recursion/Iteration/Elaborate.lean)
