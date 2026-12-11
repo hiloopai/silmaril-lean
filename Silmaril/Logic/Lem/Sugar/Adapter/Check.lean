@@ -1,8 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
+public import Silmaril.Logic.Lem.Sugar.Adapter.Hints
 import all Silmaril.Logic.Lem.Sugar.Adapter.Keys
-import Silmaril.Logic.Lem.Sugar.Adapter.Hints
 import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
 /-! # Dispatch through the common recursive file checker -/
@@ -102,6 +102,7 @@ def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w
 def hooks {I : TypeModel} (incl : (rules target p).Included r)
     (provider : (w : World) → w.rules = some r → w.types = I → Option (Kit w.frame p.views)) :
     Hooks (some r) I where
+  propose w _ _ := proposeBinding p w
   expression w hr hi := expression incl w hr (provider w hr hi)
   expressionGroup w hr hi := expressionGroup incl w hr (provider w hr hi)
 

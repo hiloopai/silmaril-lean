@@ -15,15 +15,20 @@ structure Definition (w : World) (ns : Namespace) (e : Surface.Expr) (spec : Opt
 
 /-- Only the type crosses the proposal boundary. The normal expression
 checker constructs the term and lowering evidence in the preceding world. -/
-def checkProposalKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
-    (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) (scheme : Core.Scheme) :
+def checkEligible (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (scheme : Core.Scheme) (allowed : Annotation.Proposable ns e.val scheme) :
     Check {d : Definition w ns e none // d.sig.scheme = scheme ∧ Proposed w ns e.val d.sig d.body.term} := do
   let ⟨sig, exactType⟩ := asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])
   if used : sig.UsesParams then
     let b ← checkBodyGroup fuel w hook ns sig e
-    let ok : Proposed w ns e.val sig b.term := ⟨bare, used, b.lowers⟩
+    let ok : Proposed w ns e.val sig b.term := ⟨exactType.symm ▸ allowed, used, b.lowers⟩
     return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩, exactType, ok⟩
   else reject e.span "proposed scheme has duplicate or unused type parameters"
+
+def checkProposalKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) (scheme : Core.Scheme) :
+    Check {d : Definition w ns e none // d.sig.scheme = scheme ∧ Proposed w ns e.val d.sig d.body.term} :=
+  checkEligible fuel w hook ns e scheme (.inl bare)
 
 def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
   checkProposalKeys fuel w hook.withoutKeys.withoutGroup
@@ -42,6 +47,15 @@ def registeredDefinition (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
   return do
     let ⟨d, eq, valid⟩ ← checkProposalKeys fuel w hook ns e bare g.sig.scheme
     return ⟨d, valid, eq.symm ▸ Exists.intro g.body.term g.principal⟩
+
+/-- Recheck annotations before introducing any synthetic parameter.
+A missing ordinary variable alone says nothing about length variables. -/
+def groundBinding? (ns : Namespace) (fuel : Nat) (e : Surface.ExprNode) : Option (PLift (Annotation.GroundBinding ns e)) :=
+  if h : Annotation.bindingHead e then do
+    let ts := Annotation.Source.node e
+    let ks ← (gather fun i : Fin ts.length => lowerTypeIn ns [] fuel (ts.get i)).toOption
+    return ⟨h, fun i => ⟨(ks i).val, (ks i).property⟩⟩
+  else none
 
 def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
@@ -73,7 +87,15 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
         return (← checked).val
     let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
-      return mono (← synthUsing w hook ns [] fuel [] Fin.elim0 e none)
+      match synthUsing w hook ns [] fuel [] Fin.elim0 e none with
+      | .ok t => return mono t
+      | .error err =>
+        if annotations.isEmpty then throw err
+        let some h := groundBinding? ns fuel e.val | throw err
+        let some scheme := propose ns e | throw err
+        if unique : TupleShape.clear scheme.body then
+          return (← checkEligible fuel w hook ns e scheme (.inr ⟨h.down, unique⟩)).val
+        else reject e.span "unknown tuple grouping in binding proposal"
     let ⟨a, body⟩ ← synthUsing w hook ns ps fuel [] Fin.elim0 e none
     let sig : Signature := ⟨ps, a⟩
     if ok : sig.UsesParams then

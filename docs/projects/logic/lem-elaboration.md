@@ -271,9 +271,9 @@ generalize additional unknowns or establish principality for mixed forms.
 An expression adapter can supply [`Hooks.propose w hr hd ns rhs`][hooks]
 for forms such as the unsigned constructor matches in
 [`maybeCompare`][maybe-compare] and [`either_setElemCompare`][either-compare].
-The linker calls it only when resolution declines an unsigned definition
-with no type annotations anywhere in its body. The hook sees the preceding
-world and frozen namespace. `none` lets the next hook try.
+For an unsigned definition without annotations, the linker tries proposals
+when resolution declines. The hook sees the preceding world and frozen
+namespace. `none` lets the next hook try.
 
 The first `some scheme` commits to [`checkProposal`][body-check]. It
 allocates distinct rigid names, checks that every slot occurs in the
@@ -286,7 +286,19 @@ or completeness. The [adapter tests][adapters] instantiate a Boolean
 match at two types across imports and reject a bad branch, an unbound name
 and a scheme with an unused slot.
 
-If all proposals decline, [`registeredDefinition`][body-check] tries
+An unsigned do block or quantifier with annotations takes a separate
+route. If ordinary monomorphic synthesis fails, `groundBinding?` checks
+every annotation in the declaring namespace with empty type and length
+contexts. Only then can an adapter propose a scheme. Its grouping must
+be unique, every parameter must occur and the original body must check
+at that scheme. `Proposed.annotations` records the two alternatives.
+For a nonempty annotation list, [`Proposed.ground_binding`][laws]
+recovers the form of the body, the independent type formation of every
+annotation and the grouping condition. The [sugar adapter](lem-sugar.md)
+uses this route for unsigned monadic functions and nested restrictions.
+Whole-body ascriptions and open annotations retain their usual rules.
+
+If all proposals for an annotation-free body decline, [`registeredDefinition`][body-check] tries
 the registered schemes of reserved occurrences, including imported
 inline definitions. `Resolved.of_signatures` preserves lexical binding
 and every canonical symbol. A polymorphic solution supplies only the
