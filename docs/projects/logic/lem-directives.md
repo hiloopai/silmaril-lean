@@ -627,9 +627,11 @@ Use `b.validate history` for a manual or nonlocal correspondence.
   equality in the proof. This lets the kernel compare nominal argument
   vectors that agree pointwise but reduce to different functions.
 * [Variant comparison](../../../Silmaril/Logic/Lem/Directives/Refactoring/Variants.lean)
-  recovers a typed pair for each published constructor of an unsized,
-  top-level variant declared on both sides. `Relinked.constructors` checks
-  the unique layout and both canonical lookups. The
+  recovers a typed pair for each published constructor of an unsized
+  regular variant declared on both sides. `Variants.layout?` uses
+  [the installed type group](../../../Silmaril/Logic/Lem/Standard/Variant/Imports.lean)
+  with its full module path and ordered members. `Relinked.constructors`
+  checks the unique layout and both canonical lookups. The
   [constructor equations](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Variants.lean)
   identify the curried functions by their tag and ordered fields. Anonymous
   pattern tests and selectors agree by restriction to the common starting
@@ -658,8 +660,10 @@ Use `b.validate history` for a manual or nonlocal correspondence.
 The certificate concerns published canonical values, all installed
 numerical families and named claims. The two links can publish fresh
 constructors on the same allocated carrier. Automatic family comparison
-is limited to regular singleton variants at the top level. A user-defined
-numerical function still needs its own proof. The checker declines
+is limited to regular groups, including nested declarations and
+simultaneous members with a common parameter profile. Groups with
+different member profiles and numerical function definitions still
+need separate proofs. The checker declines
 different layouts, unavailable declarations and active foreign sites.
 It does not certify all namespace aliases, type exports, effects or generated prover
 text. Fresh primitive references can block projection. A failed comparison

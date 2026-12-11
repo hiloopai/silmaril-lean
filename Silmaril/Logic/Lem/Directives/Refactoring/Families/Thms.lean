@@ -64,13 +64,14 @@ structure FamilyMatched (p q : Key) : Prop where
 def sizedConstructor? (k : Key) (g : Schema) :
     Option (PLift (Families.Agrees b.before.world b.after.world k k)) := do
   if size : g.header.lengths ≠ 0 then
-    let ok ← Variants.layouts? b.original ⟨b.original.prepared, b.processed⟩ g
+    let left ← Variants.layout? b.original g
+    let right ← Variants.layout? ⟨b.original.prepared, b.processed⟩ g
     let types := b.before.files.extension.types_eq.trans b.after.files.extension.types_eq.symm
     (List.finRange g.header.names.length).findSome? fun i =>
       (List.finRange (g.group.body i).count).findSome? fun c => do
         let name ← ((g.group.body i).constructorName c).attach
         if site : g.header.modulePath ++ [name.val] = k ∧ CrossTarget.ambiguous (g.group.ctorScheme i c).body = false
-        then return ⟨site.1 ▸ Families.constructors types ok.down.1 ok.down.2 size name.property site.2⟩
+        then return ⟨site.1 ▸ Families.constructors types left.down right.down size name.property site.2⟩
         else none
   else none
 

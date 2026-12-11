@@ -105,10 +105,19 @@ private def wrap := sized ++ "
 private def packetChecks (t : Surface.Target) : Bool := Id.run do
   let edited := (wrap.replace "lem_transform" "inline").replace "= wrap xs" "= Pack xs"
   let .ok b := link t [("m.lem", wrap)] [("m.lem", edited)] | return false
-  return families b.before == [["M", "Pack"]] && values b.before == [["M", "wrap"], ["M", "emit"]] &&
+  let nested (body : String) := "module Inner = struct " ++ body ++ " end"
+  return (test (nested wrap) (nested edited) t).isOk && families b.before == [["M", "Pack"]] &&
+    values b.before == [["M", "wrap"], ["M", "emit"]] &&
     (b.validate []).isOk && (test sized sized t).isOk &&
     !(test wrap (edited.replace "2" "3") t).isOk && !(b.matchFamily ["M", "Pack"] ["M", "wrap"]).isOk
 
+-- Both regular members have the same parameter profile.
+private def mutualPacket := "module Inner = struct
+  type packet ''n = Done | Send of payload ''n
+  and payload ''n = Data of vector bool ''n
+  end"
+
+#guard (test mutualPacket mutualPacket).isOk
 #guard packetChecks .hol
 #guard packetChecks .isabelle
 #guard refuses (sized ++ " let keep = true") "let keep = true" "numerical family keys"
