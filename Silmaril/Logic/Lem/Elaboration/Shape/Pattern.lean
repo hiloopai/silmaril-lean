@@ -104,6 +104,22 @@ def domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n) (count 
           return ⟨ts, ok.1, k, entry, f, hk, he, hf, τ.val, ok.2⟩
         else none
 
+/-- Resolve a record label in the field namespace. One grouped
+substitution must explain the entire selector, including its nominal
+domain. The typed pattern resolver checks the field and its carrier. -/
+def Selects (ns : Namespace) (p : Surface.Path) (a b : Ty n) : Prop :=
+  ∃ f, ns.HasSelector p f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
+    (∀ i, TupleShape.Valid (τ i)) ∧ f.key.val.subst τ = .arr a b
+
+def selector (ns : Namespace) (p : Surface.Path) (a : Ty n) : Option {b // Selects ns p a b} := do
+  let ⟨f, hf⟩ ← ns.fieldBinding p
+  let .arr dom cod := f.key.val | none
+  let τ ← (arguments ⟨_, dom⟩ a p.root.span).toOption
+  let b := cod.subst τ.val
+  if ok : (∀ i, TupleShape.Valid (τ.val i)) ∧ f.key.val.subst τ.val = .arr a b then
+    return ⟨b, f, hf, τ.val, ok⟩
+  else none
+
 def element : Option (Ty n) → Option (Ty n)
   | some (.list a) => some a
   | _ => none
@@ -135,6 +151,9 @@ inductive Projects (w : World) (ns : Namespace) (ps : List String) :
       ts.length = (q :: qs).length → Domains w ns path a ts →
       Projects w ns ps ((q :: qs).get i) ts[i.val]? x k →
       Projects w ns ps ⟨s, .app path (q :: qs)⟩ (some a) x k
+  | field {s fs a b x k} (i : Fin fs.length) : Selects ns (fs.get i).1 a b →
+      Projects w ns ps (fs.get i).2 (some b) x k →
+      Projects w ns ps ⟨s, .record fs⟩ (some a) x k
   | alias {s p x k} : Projects w ns ps ⟨s, .alias p x⟩ (some k) x.val k
   | inner {s p x g y k} : Projects w ns ps p g y k → Projects w ns ps ⟨s, .alias p x⟩ g y k
   | paren {s p g y k} : Projects w ns ps p g y k → Projects w ns ps ⟨s, .paren p⟩ g y k
@@ -165,24 +184,57 @@ def Hints.lift {q h} (ks : Hints w ns ps p g)
     (up : ∀ {x k}, Projects w ns ps p g x k → Projects w ns ps q h x k) : Hints w ns ps q h :=
   fun x => (ks x).map fun k => ⟨k.val, up k.property⟩
 
+/-- A typed resolver can inspect a payload even if no grouping
+scheme exists, for example at a particular length. -/
+abbrev Payloads (n : Nat) := Surface.Pattern → Ty n → Option (List (Surface.Pattern × Ty n))
+
 /-- Extract grouping before lowering erases it. Each returned key has a
-source path. Unknown grouping supplies no key for a whole value. -/
-def readWith (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Name → Bool) :
+source path. Erased payloads can validate children only when their
+grouping is unique. They cannot supply a projection witness. -/
+def readUsing (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List String)
+    (isBinder : Surface.Name → Bool) (payloads : Payloads ps.length) :
     Nat → (p : Surface.Pattern) → (g : Option (Ty ps.length)) → Check (Hints w ns ps p g)
   | 0, p, _ => reject p.span "pattern key depth exhausted"
   | fuel+1, ⟨s, node⟩, g =>
-    let go := readWith inspectClear w ns ps isBinder fuel
+    let go := readUsing inspectClear w ns ps isBinder payloads fuel
+    let checkPayloads := fun (a : Ty ps.length) => do
+      let some children := payloads ⟨s, node⟩ (TupleShape.lower a)
+        | reject s "missing payload types for pattern grouping"
+      for (pat, ty) in children do
+        let some k := Shape.recover ty | reject pat.span "unknown source grouping for pattern payload"
+        let _ ← go pat (some k.val)
+      return ()
     match node, g with
     | .app ⟨x, []⟩ [], some k =>
       return fun y => if h : x.val = y ∧ isBinder x then some ⟨k, h.1 ▸ .name⟩ else none
     | .app path (q :: qs), some k => do
-      if !inspectClear && TupleShape.clear (TupleShape.lower k) then return fun _ => none
       let some ts := domains w ns path k (q :: qs).length
-        | if TupleShape.clear (TupleShape.lower k) then return fun _ => none
+        | if TupleShape.clear (TupleShape.lower k) &&
+              ((ns.constructorAt (components path)).bind w.lookup).all (TupleShape.clear ·.1.body)
+            then do
+              checkPayloads k
+              return fun _ => none
           else reject s "unknown source grouping for constructor arguments"
+      -- A clear nominal head can hide a grouped field. Skip only
+      -- clear, immediate binders after specialization. Nested rows
+      -- must reach their own constructor or record declaration.
+      if !inspectClear && ts.val.all TupleShape.clear &&
+          (q :: qs).all (fun t => t.val matches .wild | .app _ []) then
+        return fun _ => none
       let ks ← gather fun i : Fin (q :: qs).length => go ((q :: qs).get i) ts.val[i.val]?
       return fun x => (List.finRange (q :: qs).length).findSome? fun i =>
         (ks i).lift (.argument i ts.property.1 ts.property.2) x
+    | .record fs, some a => do
+      if let .named c _ _ := a then
+        if c.numArity != 0 then
+          checkPayloads a
+          return fun _ => none
+      let ks ← gather (α := fun _ : Fin fs.length => Hints w ns ps ⟨s, .record fs⟩ (some a)) fun i => do
+        let f := fs.get i
+        let some b := selector ns f.1 a | reject f.1.root.span "unknown source grouping for record field"
+        let sub ← go f.2 (some b.val)
+        return sub.lift (.field i b.property)
+      return fun x => (List.finRange fs.length).findSome? fun i => ks i x
     | .alias p x, some k => do
       let sub ← go p (some k)
       return fun y => if h : x.val = y then some ⟨k, h ▸ .alias⟩ else sub.lift .inner y
@@ -224,6 +276,11 @@ def readWith (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List Strin
       let t ← go q g
       return fun x => t.lift .tail x <|> h.lift .head x
     | _, _ => return fun _ => none
+
+/-- Standalone grouping cannot inspect an erased payload. -/
+def readWith (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List String)
+    (isBinder : Surface.Name → Bool) :=
+  readUsing inspectClear w ns ps isBinder (fun _ _ => none)
 
 /-- The term checker has the carrier of every local. The standalone
 arm reader also projects clear fields to type shadowing binders. -/

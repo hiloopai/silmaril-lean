@@ -39,17 +39,18 @@ private theorem primitive {l r : Backend} {D E : TypeModel} {P Q : Profile}
   cases l <;> cases r <;> cases hl <;> cases hr
   exact (e.agree_iff _ _ _ _ _).mpr bound
 
-theorem value {D : TypeModel} (hu : (world d.hol).types = D) (hv : (world d.isa).types = D)
-    (size : d.hol.prepared.size = d.isa.prepared.size)
-    (s) (x : (fragment d).Const s) (δ : TyEnv s.arity) :
-    (world d.hol).runtimeAt hu s x.hol δ = (world d.isa).runtimeAt hv s x.isa δ := by
+theorem value (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle ss)
+    {D : TypeModel} (hu : (world hol).types = D) (hv : (world isa).types = D)
+    (size : hol.prepared.size = isa.prepared.size)
+    (s) (x : Binding (world hol) (world isa) (keysOf hol isa) s) (δ : TyEnv s.arity) :
+    (world hol).runtimeAt hu s x.hol δ = (world isa).runtimeAt hv s x.isa δ := by
   rcases x with ⟨_, ⟨e, ⟨h,i,bound⟩,rfl⟩, _, _, l, r⟩
   obtain ⟨a,c,lh,cv⟩ := realized h
   obtain ⟨b,z,ri,zv⟩ := realized i
   cases Option.some.inj (l.symm.trans lh)
   cases Option.some.inj (r.symm.trans ri)
-  have k := primitive (D := d.hol.prepared.types) (E := d.isa.prepared.types)
-    d.hol.prepared.selected d.isa.prepared.selected (congrArg Standard.wordProfile size) δ (bound δ)
+  have k := primitive (D := hol.prepared.types) (E := isa.prepared.types)
+    hol.prepared.selected isa.prepared.selected (congrArg Standard.wordProfile size) δ (bound δ)
   rw [← cv, ← zv] at k
   exact eq_of_heq ((across hu a _ _).trans (k.trans (across b hv _ _)))
 

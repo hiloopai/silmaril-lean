@@ -40,6 +40,26 @@ theorem Projects.argument_iff {s path q qs a x k} :
   · intro h; cases h with | argument i len ok sub => exact ⟨_, len, ok, i, sub⟩
   · rintro ⟨_, len, ok, i, sub⟩; exact .argument i len ok sub
 
+/-- The same substitution gives both the grouped and the runtime
+selector types, including repeated parameters. -/
+theorem Selects.lowered {n r} {a b : Ty n} (h : Selects ns r a b) :
+    ∃ f, ns.HasSelector r f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
+      (∀ i, TupleShape.Valid (τ i)) ∧ f.key.val.subst τ = .arr a b ∧
+      f.scheme.body.subst (fun i => TupleShape.lower (τ i)) = .arr (TupleShape.lower a) (TupleShape.lower b) := by
+  obtain ⟨f, hf, τ, hτ, ht⟩ := h
+  refine ⟨f, hf, τ, hτ, ht, ?_⟩
+  simpa only [TupleShape.lower_subst, f.key.property.2, TupleShape.lower] using congrArg TupleShape.lower ht
+
+/-- Only the named selector applied to this record type can supply
+the key to the pattern at that original field position. -/
+theorem Projects.field_iff {s fs a x k} :
+    Projects w ns ps ⟨s, .record fs⟩ (some a) x k ↔
+      ∃ i : Fin fs.length, ∃ b, Selects ns (fs.get i).1 a b ∧
+        Projects w ns ps (fs.get i).2 (some b) x k := by
+  constructor
+  · intro h; cases h with | field i ok sub => exact ⟨i, _, ok, sub⟩
+  · rintro ⟨i, _, ok, sub⟩; exact .field i ok sub
+
 /-- Invert a projection from a whole tuple. Its component is determined
 by the original grouping, including when an entire subtuple is bound. -/
 theorem Projects.tuple_iff {s qs x k} :

@@ -2,6 +2,7 @@
 """Check complete pinned roots and a separate pattern slice using Standard.mathematical."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
@@ -34,9 +35,13 @@ def patterns(work, src):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", nargs="?", help="local upstream Git repository")
-    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "patterns"), nargs="+",
-                        default=["Set_helpers", "patterns"])
+    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns"), nargs="+",
+                        default=["Relation", "Set_extra_isa", "Set_extra_arb", "Map_extra",
+                                 "Map", "Set", "Set_helpers", "patterns"])
+    parser.add_argument("--jobs", type=int, default=1, help="number of concurrent root links")
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, str(Path(args.repo).resolve()) if args.repo else URL)
@@ -47,19 +52,30 @@ def main():
             subprocess.run(args, cwd=ROOT, env=env, check=True)
 
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         for name in ("tests/lem/library/numbers/Logical", "tests/lem/standard/Logical"):
             output = work / f"{name}.olean"
             output.parent.mkdir(parents=True, exist_ok=True)
             run(*LEAN, "-o", output, f"{name}.lean")
-        failures = []
+
+        tasks = []
         for name in dict.fromkeys(args.check):
             directory = patterns(work, src) if name == "patterns" else src / "library"
+            targets = {"Set_extra_arb": ["hol"], "Set_extra_isa": ["isabelle"]}
+            for target in targets.get(name, ["hol", "isabelle"]):
+                tasks.append((directory, name, target))
+
+        def check(task):
+            directory, name, target = task
             try:
-                run(*LEAN, "--run", HERE / "library/CollectionRoots.lean", directory, name)
+                run(*LEAN, "--run", HERE / "library/CollectionRoots.lean", directory, name, target)
             except subprocess.CalledProcessError:
-                failures.append(name)
+                return f"{name} ({target})"
+            return None
+
+        with ThreadPoolExecutor(args.jobs) as pool:
+            failures = list(filter(None, pool.map(check, tasks)))
         if failures:
             raise SystemExit("Failed collection checks: " + ", ".join(failures))
 

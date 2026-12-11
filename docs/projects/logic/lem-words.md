@@ -500,6 +500,82 @@ the noncomputable operators or decides the claims. The native kernels
 above check the printed claims. The proofs and executable examples
 below have their own indicated imports.
 
+### Comparing the original selected claims
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-selected
+```
+
+The [comparison](../../../tests/lem/library/words/Selected.lean)
+checks the same eleven-file byte digest. It calls `Standard.linkSources`
+twice with the mathematical profile and the release widths. No clients
+or replacement declarations are appended. It requires distinct obligation
+keys in both developments and exact agreement with the ordered claims
+selected in each parsed source. It prints one row per key.
+
+| Selections | Claims | Result |
+|---|---:|---|
+| Word, both | 211 assertions and 4 quantified lemmas | Equal typed matrices after checked symbol renaming and beta reduction |
+| Word, both | `bitSeqFromBoolList_nothing` | Equal matrices after also expanding Isabelle's certified `List.null` alternative |
+| Machine_word, both | 48 assertions including `size_itself_test` | Equal typed matrices after renaming and beta reduction |
+| Machine_word, both | `extract_concat_test`, `update_test` | Unrestricted symbol comparison declines both |
+| Machine_word, Isabelle only | `size_test` | No HOL4 obligation |
+
+[Selected.check](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Selected/Thms.lean)
+returns evidence of a `Match` for every requested key on success.
+`Match.source` uses the parsed occurrence, selection on both targets,
+and uniqueness of keys to recover the exact source expression and kind.
+`aligned` proves pointwise equality for every assignment of the type
+parameters and locals, including the unused parameter of the second
+inverse lemma. `holds_iff` and `targets` transfer universal truth and
+empty-premise entailment under the two linked contracts for any HOL4
+vocabulary supply. Agreement alone leaves open whether either side
+holds. The source replay runs the proof-producing checker with Lean's
+compiled code. It does not place a kernel reduction of the eleven
+literal files in the library. The printed claims have the independent
+prover checks above.
+
+The [basis](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Selected/Basis.lean)
+uses a common interpretation of types and word lengths, matched
+real-profile availability, exact catalogue installations, literals,
+constructors and pattern operations. Equal witness layouts and equal
+word configurations give the required carrier equalities. A name or
+numeral can suggest a comparison. Each inserted pair needs a proof
+about the symbols in the two final worlds. `Table.load` uses
+`Compound.savedPair?` on reachable bodies, including class dictionaries.
+`Compound.term?` with the resulting pairs also works on open terms.
+An absent pair, insufficient search depth or incompatible scheme can
+prevent a match. This check is independent of the joint audit of
+unselected bodies.
+
+Three operations require additional arguments.
+
+* `repeatAt?` recovers the checked polymorphic repetition program from
+  the recursive installation and its pending signature. It implements
+  `List.replicate` at every element type.
+* `Table.withDigits?` recovers the original typed
+  [digit recurrence](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L194-L207),
+  checks the decreasing quotient and both arms, and compares the
+  functionals with the recursive argument still free. Uniqueness
+  identifies their installed solutions.
+* `Injection.pair?` proves that the HOL4 natural conversion equals
+  integer widening followed by integer-to-word conversion for every
+  size dictionary. It checks this expansion against the actual
+  [Isabelle body](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1348-L1362).
+
+`bitSequence_test5` uses `Num.integerPow` at base 7 and exponent 2.
+The comparison excludes the distinct `Num.int32Pow` and `Num.int64Pow`
+implementations. Tests 6, 6a, 7, 7a, 8 and 8a all use divisor 4.
+Agreement of the *entire* sequence division and remainder methods
+uses Standard's HOL4 choices of zero quotient and unchanged dividend
+at divisor zero. [Arbitrary choices](#which-divisions-agree) need
+the stated conditions. The two
+[field assertions](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1491-L1500)
+use fitting widths. An unrestricted method comparison must also
+cover nonfitting widths, where the targets can disagree. No common
+method is assumed for an arbitrary HOL4 out-of-range coordinate or
+for Isabelle's placeholder `wordToHex`.
+
 ### Unchanged Machine_word and all its imports
 
 To check Machine_word with its nine imports independently of Word,

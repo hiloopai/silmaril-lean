@@ -791,39 +791,97 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.MapClai
 ## Original roots and remaining claims
 
 The [collection replay](../../../tests/lem/collection_roots.py) reads
-unmodified modules and recursively reads their declared dependencies.
-It uses the [shared checking interpretation][logical-replay], proved
-equal to `Standard.mathematical`. It compares the selected claim
-keys and spans with the linked obligations, checks root primitive
-schemes and vacancies, and requires disjoint exports. It never runs
-the classical functions or treats an obligation as a proof.
+each unmodified [pinned module][collections-rev] and its recursive
+imports. The [shared checking profile][logical-replay] is proved equal
+to `Standard.mathematical`. The replay compares selected claim kinds,
+keys and spans with linked obligations, checks the collection schemes
+and vacancies throughout the imports, and requires separated exports.
+It never evaluates the classical collection operators.
 
-With the [pinned sources][collections-rev], the complete Set_helpers
-closure has six files, 1,087 HOL4 jobs and 1,085 Isabelle jobs.
-Each has 425 dependency obligations and no root claims. The
-separate `patterns` slice links all 11 original Set pattern
-assertions and tests malformed registrations, missing coverage,
-escaped binders, incompatible RHSs and tuple arguments. The
-remaining eight assertions are open.
+| Root | Files | HOL4 root claims | Isabelle root claims | Total obligations, HOL4 / Isabelle |
+| --- | ---: | ---: | ---: | ---: |
+| Set_helpers | 6 | 0 | 0 | 425 / 425 |
+| Set | 9 | 89 | 89 | 698 / 698 |
+| Map | 10 | 41 | 41 | 739 / 739 |
+| Map_extra | 12 | 2 | 2 | 741 / 741 |
+| Relation | 10 | 137 | 137 | 835 / 835 |
+| Set_extra | 11 | 18 with explicit ARB | 15 | 743 / 740 |
 
-On the version based on [87718a4693][root-base], the complete Set,
-Set_extra, Map, Map_extra and Relation imports stop at
-[List.concat_emp_thm][concat-empty] for both targets. The optional
-`Set_extra_arb` replay uses the counterexample as an explicit
-parameter. It has the same dependency blocker. A failed link
-produces a diagnostic and a nonzero exit status. The larger
+The default HOL4 link of Set_extra diagnoses the missing
+`Set_extra.toOrderedListBy` interpretation at line 106. The
+`Set_extra_arb` replay makes the empty-list counterexample above
+an explicit parameter. `Set_extra_isa` uses the unmodified profile.
+The other five roots use that profile on both selections.
+The table counts obligations, including unproved and false claims.
+
+### Proofs that apply to intact imports
+
+The [claim checkers][schemas] take a linked development and evidence
+that collection imports survive linking. `Client.Schemas.standard`
+and `ordered` provide that evidence for the two policies. The latter
+works for every choice of the arbitrary function. The replay requires
+the following certificates wherever the indicated module is tested.
+
+| Module | Both selections | HOL4 only |
+| --- | --- | --- |
+| Set | `isSubsetOf_refl`, `isProperSubsetOf_irrefl`, `isProperSubsetOf_def`, `union_in`, `intersection_in`, `difference_in`, `in_1`, `in_4`, `isSubsetOf_1` through `isSubsetOf_3` | |
+| Set_extra | `choose_3` | `in_univ_thm`, `in_univ_0`, `in_univ_1` |
+
+`Schemas.prove?` recognizes the polymorphic laws. It interprets each
+installed operation at its declared scheme and the Boolean connectives
+through the world's Data inclusion. The proofs use characteristic
+predicates on arbitrary pointed carriers. They require neither
+finiteness nor a comparison algorithm.
+
+`Schemas.Literals.prove?` checks closed statements. Pass the nominal
+set codec from `Literals.codec`, a rule kind and the qualified key.
+Positive membership and inclusion of natural number displays follow
+from syntactic occurrences of the elements. They allow permutations
+and repetition. Choice requires a nonempty display and membership in
+that same display. Its proof works for every interpretation of choice
+on the empty set. Universal membership allows any closed element type.
+None of these rules evaluates a numeral or assumes distinct values.
+
+Both checkers compare the parameter count, every binder type and the
+complete body after beta contraction, including the global symbols
+and their type arguments. The [literal reader][schema-literals] only
+suggests inputs. Its result alone confers no proof. Missing symbols
+and unsupported syntax cause rejection. In particular, ordinary
+Boolean calls can remain unexpanded in slices without the Boolean
+printer directives.
+
+A successful `Certificate` contains the exact named obligation and
+a proof of its universal closure. `hol4_holds` and `isabelle_holds`
+transfer any such certificate into the respective internal institution
+with the linked model fixed. HOL4 requires a family name supply.
+Neither theorem asserts agreement with a printed external implementation.
+
+The replay checks that replacing a body with false or exchanging
+union and intersection breaks the match. The [kernel tests][schema-tests]
+use the reduced SetClaims batch and an additional source client.
+The full-file checks run in the Lean interpreter. Success on the entire
+pinned closure has not been reduced in the kernel. An absent
+certificate leaves the truth of the obligation open.
+
+The separate `patterns` slice links all eleven original assertions
+and tests malformed registrations, missing coverage, escaped binders,
+incompatible right-hand sides and tuple arguments. The
 [corpus check](../../../tests/lem/checkpoint.py) also checks the
 reference parser and selected declaration indices.
 
 ```sh
 python3 -B tests/lem/collection_sites.py
-python3 -B tests/lem/collection_roots.py
-python3 -B tests/lem/collection_roots.py --check Set Map Relation Set_extra Map_extra Set_extra_arb
+python3 -B tests/lem/collection_roots.py --jobs 2
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Tests'
 ```
 
+Use `--check Set_extra` to run both selections without the arbitrary
+parameter. That command exits unsuccessfully with the HOL4 diagnostic.
+
+[schemas]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Thms.lean
+[schema-literals]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Literals.lean
+[schema-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Tests.lean
 [set-patterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L204-L308
 [standard-collections]: ../../../Silmaril/Logic/Lem/Standard/Carriers.lean
 [set-compare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L106-L135
 [logical-replay]: ../../../tests/lem/standard/Logical.lean
-[root-base]: https://github.com/hiloopai/silmaril-lean/commit/87718a4693511c7beb55a9cc41db35b967903364
-[concat-empty]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372

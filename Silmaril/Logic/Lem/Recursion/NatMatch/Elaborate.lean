@@ -70,13 +70,30 @@ def elaborateWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.vi
 
 variable {w : World} {s : Scope} {b : Source.Binding}
 
-def Origin.primitives (o : Origin w s b) (q : Program w.frag o.kind) : Elaboration.Primitives w :=
+def Origin.batch (o : Origin w s b) (q : Program w.frag o.kind) : Elaboration.Primitives w :=
   letI := w.types
   { frag := Spine.decl o.kind.type, symbolEq := Elaboration.Single.symbolEq _, names := o.names
     fresh := fun _ _ h => (o.named h).symm ▸ o.fresh
     unique := fun _ _ _ h k => (o.named h).trans (o.named k).symm
     reference := q.table w.runtime, implementation := q.table w.runtime, correct := rfl
     abstractModel := fun [_] => q.table w.model }
+
+def Origin.natProgram (o : Origin w s b) (q : Program w.frag o.kind) :
+    Elaboration.NatProgram w (Spine.decl o.kind.type) o.kind :=
+  ⟨s.key (Source.name b), .fresh, q⟩
+
+def Origin.primitives (o : Origin w s b) (q : Program w.frag o.kind) : Elaboration.Primitives w :=
+  { o.batch q with
+    natProgram? := some ⟨_, o.natProgram q⟩
+    natLaw := by
+      rintro _ ⟨⟩
+      exact ⟨ite_eq_left rfl, fun _ => rfl⟩ }
+
+theorem Origin.retained (o : Origin w s b) (q : Program w.frag o.kind) :
+    (o.primitives q).natProgram? = some ⟨_,o.natProgram q⟩ := rfl
+
+theorem Origin.install_eq (o : Origin w s b) (q : Program w.frag o.kind) :
+    w.install (o.primitives q) = w.install (o.batch q) := rfl
 
 def install {t rules ts} (w : World) (hr : w.rules = some rules) (s : Scope) (d : Surface.Decl)
     (p : Elaboration.Publication) (go : ∀ ps, Elaboration.Recur w s.visible ps) (b : Source.Binding)

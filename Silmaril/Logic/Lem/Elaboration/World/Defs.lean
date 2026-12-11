@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
 public import Silmaril.Logic.Lem.Elaboration.World.Basis
+public import Silmaril.Logic.Lem.Recursion.NatMatch.Program
 import Silmaril.Logic.Lem.Core.Thms
 
 /-! # Typed linking by conservative, nonrecursive definition extensions -/
@@ -306,6 +307,17 @@ def FixedBody.Equation {w : World} {F : Fragment} {a : Ty 0}
   let f := M _ b.sym Fin.elim0
   f = (Term.lam b.body).value w.runtime Fin.elim0 f
 
+/-- A polymorphic natural-number program with inputs in the preceding world. -/
+structure NatProgram (w : World) (F : Fragment) (k : Recursion.NatMatch.Kind) where
+  key : Key
+  sym : F.Const ⟨1,k.type⟩
+  program : Recursion.NatMatch.Program w.frag k
+
+def NatProgram.Equation {w : World} {F : Fragment} {k}
+    (p : NatProgram w F k) (names : Key → Option (Entry F)) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  names p.key = some ⟨_,p.sym⟩ ∧ ∀ δ, M _ p.sym δ = p.program.value w.runtime δ
+
 /-- A batch of fresh primitives. Its implementation must equal the
 reference on *all* symbols and type assignments. The adapter rule must
 justify that reference against the source at the selected target. -/
@@ -325,6 +337,8 @@ structure Primitives (w : World) where
   /-- Retain a proved equation without changing lookup, reduction or runtime. -/
   fixedBody? : Option (Σ a, FixedBody w frag a) := none
   fixedLaw : ∀ x ∈ fixedBody?, x.2.Equation reference := by simp
+  natProgram? : Option (Σ k, NatProgram w frag k) := none
+  natLaw : ∀ x ∈ natProgram?, x.2.Equation names reference := by simp
 
 def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) (M : @Model w.types F)
     (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :

@@ -85,6 +85,66 @@ There is no global coherence or assumption that a table extension preserves
 previous choices. Numeric parameters, symbolic length constraints and
 target-specific class transformations are outside this fragment.
 
+### A sufficient search depth
+
+The [bound](../../../Silmaril/Logic/Lem/Classes/Resolution/Bound/Defs.lean)
+and its [laws](../../../Silmaril/Logic/Lem/Classes/Resolution/Bound/Thms.lean)
+apply to the existing resolver. `resolve_of_class_order` shows that two
+tables with the same ordered entries for each class produce identical
+results at every budget. This includes repeated entries, nested factory
+identities, misses and exhaustion. It models the ordering of the pinned
+compiler's [per-class lists](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1014-L1091)
+on resolved, normalized goals.
+
+Assign each class a rank in `Fin N`. The decidable `RankedDefaults rs rank`
+requires each prerequisite of each **default** to have lower rank than
+the default's class. Ordinary instances may raise the rank. Every
+quantified parameter occurs in their rigid heads, so an ordinary step
+consumes at least one constructor along a path in the wanted type.
+For a parameter goal, `Search.bound rank g` is zero. For a rigid goal
+of height `H` and rank `r`, it is `(H - 1) * N + r + 1`.
+Height counts rigid constructors along the longest path, including
+nominal type arguments. The bound measures recursive depth. It does
+not bound the number of candidates tried.
+
+- At or above this bound, `RankedDefaults.decides` rules out exhaustion.
+  `derivable_iff` characterizes a hit by finite Horn derivability.
+  `resolve_iff` and `synth_iff` characterize the ordered evidence and
+  its construction with the given parameter dictionaries. `registers`
+  identifies the override warning at the new head. It needs the
+  ranking only for the preceding table.
+- Given a `Grouping.Table`, `Table.ranked` transfers the ranking and
+  `Table.choose_isSome` decides derivability **on the indexed table**.
+  Compute the bound on the shape key. `Grouping.Choice.complete`
+  recovers the exact restored evidence at the erased type.
+- In the pinned libraries, assign rank one to
+  [`Basic_classes.OrdMaxMin`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L246-L250)
+  and [`Map.MapKeyType`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50),
+  and zero to the others. Their default prerequisites are `Ord` and
+  `SetType`, respectively. The `Eq` and `SetType` defaults have no
+  prerequisites. A client adding defaults must check its own table.
+
+The rank condition is sufficient. A cycle elsewhere in the table
+need not affect a particular lookup. For an actual blocking case,
+`resolve_self_prerequisite` proves exhaustion at **every** depth if the
+first entry matches a rigid goal and its first prerequisite repeats
+that goal. The [kernel tests](../../../Silmaril/Logic/Lem/Classes/Resolution/Bound/Tests.lean)
+include such a table with an older ordinary derivation. Pinned Lem
+accepts the following declarations on HOL4 and Isabelle.
+
+```lem
+class (C 'a) val test : 'a -> bool end
+instance (C bool) let test x = x end
+default_instance forall 'a. C 'a => (C 'a) let test x = false end
+```
+
+Adding `let later = test true` overflows the reference compiler's
+stack on both targets with OCaml 5.3 and `OCAMLRUNPARAM=l=128k`.
+The bounded resolver never falls through to the older instance.
+These results leave Standard's configured budgets and [time of
+dictionary insertion](#when-to-insert-dictionaries) unchanged.
+They do not assert equivalence with all phases of the reference compiler.
+
 ## From declarations to executable definitions
 
 The [linker](lem-elaboration.md) can supply a class lookup and resolve
@@ -918,5 +978,5 @@ replacement, is outside this guarantee.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Resolution.Bound.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

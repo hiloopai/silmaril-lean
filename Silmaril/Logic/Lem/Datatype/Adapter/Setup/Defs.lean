@@ -179,23 +179,13 @@ def indexedInclusion {D : TypeModel} {H : Header} {G : Group H} {heads : H.Index
     Pattern.Includes (basis D).reference h.model :=
   ⟨fun _ c => .inr ⟨⟨⟨H, G, heads, L⟩, h⟩, c⟩, rfl⟩
 
-def fieldNames (ds : List Surface.TypeDef) : List String :=
-  ds.flatMap fun d => match d.body with | .record xs => Source.names xs | _ => []
+abbrev fieldNames := Namespace.fieldNames
 
 def constructorNames (ds : List Surface.TypeDef) : List String :=
   ds.flatMap fun d => match d.body with | .variant xs => Source.names xs | _ => []
 
-/-- Fields have a separate namespace in Lem. A field prefix takes
-precedence over a module prefix when splitting projections. -/
-def localField (ns : Namespace) (x : String) : Option Key :=
-  ns.symbols.sources.findSome? fun (k, node) => match node with
-    | .types ds => if k.getLast? == some x && (fieldNames ds).contains x then some k else none
-    | _ => none
-
-def fieldAt (ns : Namespace) : Key → Option Key
-  | [] => none
-  | [x] => localField ns x
-  | x :: y :: xs => (ns.modules.lookup x).bind fun m => fieldAt m (y :: xs)
+abbrev localField := Namespace.localField
+abbrev fieldAt := Namespace.fieldAt
 
 def ctorKey (ns : Namespace) (p : Surface.Path) := ns.constructorAt (components p)
 def fieldKey (ns : Namespace) (p : Surface.Path) := fieldAt ns (components p)

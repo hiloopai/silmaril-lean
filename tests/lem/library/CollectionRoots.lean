@@ -4,10 +4,10 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
-import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
-meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms
 
-/-! Check original collection roots and the selected claims without forcing classical operators. -/
+/-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
 
 open Silmaril.Logic.Lem Elaboration Library.Collections
 
@@ -71,15 +71,29 @@ end"
   if (link t (ss ++ [("grouping.lem", mixed)])).isOk then
     throw (IO.userError "match merged different source tuple groupings")
 
+private def claimTag : Surface.ClaimKind → String
+  | .lemma => "lemma"
+  | .theorem => "theorem"
+  | .assertion => "assertion"
+
+private def inventory (t : Surface.Target) : String → Option Nat
+  | "Set_helpers" => some 0
+  | "Set" => some 89
+  | "Set_extra" => some (if t == .hol then 18 else 15)
+  | "Map" => some 41
+  | "Map_extra" => some 2
+  | "Relation" => some 137
+  | _ => none
+
 private def inspect {t reg w fs} (b : Build t reg w fs) (root : String) (slice : Bool) : IO Unit := do
   let some f := fs.find? (fun f => moduleName f == some root)
     | throw (IO.userError s!"missing {root}")
   let expected := f.decls.filterMap fun (decl : Surface.Decl) => match decl.val with
-    | .claim k ts n e => if selected t (claimTargets k ts) then some ([root, n.val], e.span) else none
+    | .claim k ts n e => if selected t (claimTargets k ts) then some ([root, n.val], claimTag k, e.span) else none
     | _ => none
   let actual := b.obligations.filterMap fun (q : Obligation b.world) =>
-    if q.source.span.start.file == f.filename then some (q.key, q.source.span) else none
-  unless actual == expected && b.separated do throw (IO.userError "changed claim sites or overlapping exports")
+    if q.source.span.start.file == f.filename then some (q.key, claimTag q.kind, q.source.span) else none
+  unless actual == expected do throw (IO.userError s!"changed {root} claim sites")
   let ops := if slice then [Op.empty, .size, .cases] else
     catalog.filter fun o => o.external t && o.slot.owner == root
   for o in ops do
@@ -87,13 +101,58 @@ private def inspect {t reg w fs} (b : Build t reg w fs) (root : String) (slice :
   if slice then
     let names := (List.range 11).map fun i => ["Set", s!"set_patterns_{i}"]
     unless actual.map Prod.fst == names do throw (IO.userError "missing pinned Set assertion")
-  IO.println s!"{fs.length} files, {b.files.jobs.length} jobs, {ops.length} root slots, {actual.length} root claims, {b.obligations.length} total obligations"
+  else if let some count := inventory t root then
+    unless actual.length == count do throw (IO.userError s!"expected {count} pinned {root} claims")
+  IO.println s!"  {root}: {ops.length} slots, {actual.length} claims"
+
+private def checked {t reg w fs} (b : Build t reg w fs) (root : String) (slice : Bool) : IO Unit := do
+  unless b.separated do throw (IO.userError "overlapping exports")
+  IO.println s!"{fs.length} files, {b.files.jobs.length} jobs, {b.obligations.length} total obligations"
+  inspect b root slice
+  unless slice do
+    for owner in ["Set_helpers", "Set", "Map"] do
+      if owner != root && fs.any (fun f => moduleName f == some owner) then
+        inspect b owner false
+
+open Client.Schemas in
+private def certify {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    {key : Key} (result : Option (Certificate b key)) : IO Unit := do
+  let some proved := result | throw (IO.userError s!"no certificate for {key}")
+  let formula := proved.val.claim.sentence
+  let falseBody := {formula with body := .bool false}
+  unless (matches? b.world falseBody formula).isNone do
+    throw (IO.userError s!"accepted false at {key}")
+  IO.println s!"  certified {key}"
+
+open Client.Schemas in
+private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (extra : Bool) : IO Unit := do
+  for s in [Site.refl, .irrefl, .strict, .pointwise .union, .pointwise .inter, .pointwise .diff] do
+    certify b (prove? b imports s)
+  let some u := b.obligation? (Site.pointwise .union).key | throw (IO.userError "missing union")
+  let some i := b.obligation? (Site.pointwise .inter).key | throw (IO.userError "missing intersection")
+  unless (matches? b.world u.sentence i.sentence).isNone do
+    throw (IO.userError "confused union and intersection")
+  let k := Literals.codec p b part
+  let literal := Literals.prove? b imports k
+  for n in ["in_1", "in_4"] do
+    certify b (literal .member ["Set", n])
+  for n in ["isSubsetOf_1", "isSubsetOf_2", "isSubsetOf_3"] do
+    certify b (literal .subset ["Set", n])
+  if extra then
+    certify b (literal .choice ["Set_extra", "choose_3"])
+    if t == .hol then
+      certify b (prove? b imports .univ)
+      for n in ["in_univ_0", "in_univ_1"] do
+        certify b (literal .universal ["Set_extra", n])
 
 private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : Bool) : IO Unit := do
   let result := link t ss
   let .ok d := result | requireOK (result.map fun _ => ())
   if slice then mutations ss t
-  inspect d.development root slice
+  checked d.development root slice
+  if !slice && root != "Set_helpers" then
+    setLaws d.development (Component.refl _) (Client.Schemas.standard d) (root == "Set_extra")
 
 /-- Use the empty-list counterexample for this replay only. The link
 does not evaluate the supplied function. -/
@@ -101,26 +160,31 @@ private def checkARB (ss : Sources) (root : String) : IO Unit := do
   let fs ← requireOK (parseSources ss)
   let prep := Standard.prepare .hol fs (profile := Tests.Standard.mathematical .hol)
   let .ok p := prep | requireOK (prep.map fun _ => ())
-  let result := linkFilesWith _ _ (Ordered.adapter p (fun _ _ _ => [])).hooks fs
+  let arb : Ordered.Arbitrary := fun _ _ _ => []
+  let result := linkFilesWith _ _ (Ordered.adapter p arb).hooks fs
   let .ok b := result | requireOK (result.map fun _ => ())
   unless b.files.jobs.any (Client.installs .ordered) do throw (IO.userError "missing ARB import")
-  inspect b root false
+  checked b root false
+  let part : Component p.rules (Ordered.policy p arb) p.types :=
+    Component.right (a := rules (Ordered.supply p arb) .hol) (b := p.rules) rfl
+  setLaws b part (Client.Schemas.ordered p arb b) true
 
 public def main (args : List String) : IO Unit := do
-  let [dir, name] := args | throw (IO.userError "expected the pinned library directory and root")
+  let [dir, name, backend] := args
+    | throw (IO.userError "expected the pinned library directory, root and target")
+  let t : Surface.Target ← match backend with
+    | "hol" => pure .hol
+    | "isabelle" => pure .isabelle
+    | _ => throw (IO.userError "unknown target")
   let slice := name == "patterns"
   let parameterized := name == "Set_extra_arb"
-  let root := if slice then "Set" else if parameterized then "Set_extra" else name
+  let root := if slice then "Set" else if parameterized || name == "Set_extra_isa" then "Set_extra" else name
+  if (parameterized && t != .hol) || (name == "Set_extra_isa" && t != .isabelle) then
+    throw (IO.userError "incompatible root and target")
   let ss ← sourcesFor dir [] [root]
   if parameterized then
     IO.print "Set_extra HOL4 with explicit ARB "
     checkARB ss root
-    return
-  let mut failed := false
-  for t in [Surface.Target.hol, .isabelle] do
-    IO.print s!"{name} {if t == .hol then "HOL4" else "Isabelle"} "
-    try check ss t root slice
-    catch e =>
-      IO.println (toString e)
-      failed := true
-  if failed then throw (IO.userError s!"{name} failed")
+  else
+    IO.print s!"{if slice then "patterns" else root} {if t == .hol then "HOL4" else "Isabelle"} "
+    check ss t root slice
