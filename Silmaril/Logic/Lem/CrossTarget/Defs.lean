@@ -23,15 +23,14 @@ def aliases (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) : A
 def rows (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
   (inventory h.source.inputs).map (Site.atPrimary (aliases h i))
 
-/-- Both developments retain the exact parse, dependency order, source
-obligations, checked code, declaration policies and designated runtimes. -/
-structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+/-- Scope, identity and signature checks for two selections. Ordinary
+alternatives excluded by both selections require a separate recheck. -/
+structure SelectionChecks (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
     (manual : Bool) : Prop where
   availability : Availability h.development i.development
   names : Unambiguous (aliases h i)
   owners : ∀ j ∈ jobs h ++ jobs i, owns (aliases h i) j
   source : Audit manual [] (rows h i)
-  coverage : ∀ p ∈ declarations h.source.inputs, covered h i p
   qualified : QualifiedMatch h i
   typed : ∀ s ∈ rows h i, Typed s (profile (world h) s.key) (profile (world i) s.key)
     (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)
@@ -41,6 +40,11 @@ structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabell
   frozen : ∀ a ∈ jobs h, ∀ b ∈ jobs i,
     position a = position b → sameScope (scopeOf a) (scopeOf b)
 
+/-- Full joint acceptance also accounts for every excluded ordinary body. -/
+structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
+    Prop extends SelectionChecks h i manual where
+  coverage : ∀ p ∈ declarations h.source.inputs, covered h i p
+
 structure Linked (ss : Sources) (manual : Bool := false) where
   hol : Standard.Linked .hol ss
   isa : Standard.Linked .isabelle ss
@@ -48,16 +52,17 @@ structure Linked (ss : Sources) (manual : Bool := false) where
 
 def Linked.owner (d : Linked ss manual) := primary (aliases d.hol d.isa)
 
-/-- Can also check independently resumed Standard developments. -/
-def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool := false) :
-    Check (PLift (Consistent h i manual)) := do
+/-- Keep the strict diagnostic order. Inspection can instead collect
+the coverage gaps and continue checking signatures and frozen scopes. -/
+def checkSelections {α : Type} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+    (manual : Bool) (coverage : Unit → Check α) : Check {_a : α // SelectionChecks h i manual} := do
   let av ← checkAvailability h.development i.development
   let as := aliases h i
   let names : PLift (Unambiguous as) ←
     if e : Unambiguous as then .ok ⟨e⟩ else reject default "conflicting source aliases"
   let sites := (inventory h.source.inputs).map (Site.atPrimary as)
   let src ← audit manual [] sites
-  let cov ← checkAll (checkCoverage h i) (declarations h.source.inputs)
+  let cov ← coverage ()
   let a := world h
   let b := world i
   let qualified ← checkQualifications h i sites
@@ -71,8 +76,26 @@ def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (ma
     checkAll (fun k => checkCompatible k (location j) (profile a k) (profile b k)) (published j)) (hs ++ is)
   let scopes ← checkAll (fun j => checkAll (checkScope j) is) hs
   if pub : sameScope (exports h) (exports i) then
-    return ⟨⟨av.down, names.down, owners.down, src.down, cov.down, qualified.down, typed.down, installed.down, pub, scopes.down⟩⟩
+    return ⟨cov, ⟨av.down, names.down, owners.down, src.down, qualified.down, typed.down, installed.down, pub, scopes.down⟩⟩
   else reject default "HOL4 and Isabelle/HOL export different source namespaces"
+
+/-- Can also check independently resumed Standard developments. -/
+def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool := false) :
+    Check (PLift (Consistent h i manual)) :=
+  let run := checkSelections h i manual fun _ => checkAll (checkCoverage h i) (declarations h.source.inputs)
+  run.map fun x => ⟨⟨x.property, x.val.down⟩⟩
+
+/-- Original ordinary declarations not accounted for by either
+selection or by a paired recheck. Keep their source order and locations. -/
+def coverageGaps (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  (declarations h.source.inputs).filter fun p => !covered h i p
+
+/-- A successful inspection supplies the exact residual obligations.
+It does not build a joint link. Non-coverage errors still fail. -/
+def inspectCoverage (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool := false) :
+    Check {xs // xs = coverageGaps h i ∧ SelectionChecks h i manual} :=
+  let run := checkSelections h i manual (fun _ => .ok (⟨_, rfl⟩ : {xs // xs = coverageGaps h i}))
+  run.map fun x => ⟨x.val.val, x.val.property, x.property⟩
 
 /-- Select each Standard profile at the corresponding target. The optional
 predicate override applies to both links. Defaults keep the executable models. -/

@@ -34,6 +34,33 @@ theorem compare_iff (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle
     (compare h i manual).isOk ↔ Consistent h i manual :=
   Proofs.check_iff Proofs.compare_ok
 
+/-- Inspect every condition except coverage of excluded ordinary bodies. -/
+theorem inspectCoverage_iff (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
+    (inspectCoverage h i manual).isOk ↔ SelectionChecks h i manual :=
+  Proofs.inspectCoverage_iff h i manual
+
+/-- No active declarations may be listed as missing coverage. -/
+theorem coverage_gap (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) {path l node}
+    (mem : (path, ⟨l, node⟩) ∈ coverageGaps h i) :
+    InSources h.source.inputs path node ∧ active .hol node = false ∧ active .isabelle node = false :=
+  ⟨Proofs.sources.mpr ⟨l, (List.mem_filter.mp mem).1⟩, Proofs.coverage_gap h i mem⟩
+
+/-- An inspection with gaps cannot discharge the joint policy. -/
+theorem inspection_strict (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
+    (compare h i manual).isOk ↔ (inspectCoverage h i manual).isOk ∧ coverageGaps h i = [] :=
+  Proofs.inspection_strict h i manual
+
+/-- Once both Standard links of the original batch have succeeded,
+inspection and an empty residual list decide full joint acceptance. -/
+theorem linkSources_inspected {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
+    {full? profile} (manual : Bool)
+    (lh : Standard.linkSources .hol ss full? (profile := profile .hol) = .ok h)
+    (li : Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok i) :
+    (linkSources ss manual full? profile).isOk ↔ (inspectCoverage h i manual).isOk ∧ coverageGaps h i = [] := by
+  rw [← inspection_strict, linkSources, lh, li]
+  simp only [Except.mapError, bind, Except.bind]
+  cases compare h i manual <;> rfl
+
 /-- Manual mode adds exactly the preceding-val condition. -/
 theorem compare_manual (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :
     (compare h i true).isOk ↔ (compare h i false).isOk ∧ Preceded [] (rows h i) := by
