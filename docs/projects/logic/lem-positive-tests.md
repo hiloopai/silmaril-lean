@@ -189,3 +189,25 @@ type language of signatures or expression ascriptions.
 [anon-check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1013-L1040
 [acyclic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L147-L149
 [anon-test]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/PartialTests.lean
+
+## Free parameters in annotated matches
+
+In [`pats3`][annotated], the result ascription fixes the numeral
+carrier while some inputs remain unconstrained. Local inference
+still needs a unique solution on the allocated interval. At file
+scope the checker can quantify a residual only when it occurs in the
+full exported type. [`Table.generalize_instances`][patterns] identifies
+the instances of a successful proposal with exactly the interpretations
+of unifiers of its finite equations. `Solution.determines` explains
+the visibility check. An annotated proposal also requires ground type
+formation and unambiguous grouping. The checker lowers each original
+arm, including those after a catch-all, and separately checks coverage.
+
+The [arm regressions][arm-tests] prove the original `test7` projection
+on HOL4 with reduced numeral imports for any pointed second carrier.
+They check `test4`, `test6`, `test7` and `test8` on both selections.
+The three Boolean guards of `test12` and `test15` miss exactly
+`(true,true,true)`. Inferring the argument types does not fill that gap.
+
+[annotated]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L22-L105
+[arm-tests]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean

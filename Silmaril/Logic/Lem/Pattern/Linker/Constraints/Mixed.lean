@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
-/-! # Monomorphic constraints across local bindings, matches and overloaded arms -/
+/-! # Joint constraints across local bindings, matches and overloaded arms -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints
@@ -116,23 +116,29 @@ def mixedHints (l : Locals n) (rows : Expression.Rows) (src : Option Surface.Exp
 lets alone unless their continuation needs pattern inference. -/
 def patternedBody (e : Surface.Expr) : Bool :=
   match e with
-  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => patternedBody e
+  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ | ⟨_, .typed e _⟩ => patternedBody e
   | ⟨_, .cases ..⟩ => true
   | ⟨_, .letIn b body⟩ => needsPattern ns (Expression.localBinding R b).1 || patternedBody body
   | _ => false
 termination_by sizeOf e
 
-/-- When ordinary generalization declines a pattern expression, solve for its
-leading parameters and result without quantifying any residual. -/
-def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
-    Option (Ty n) := do
+/-- Preserve both the fresh-variable interval and the entire arrow,
+including unused parameters. -/
+def mixedProblem (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
+    Option (TypeExpr n × Shape n) := do
   guard (patternedBody R ns body)
   let outer := l.map fun (x, a) => (x, encode rigid a)
   let ((ts, bs), st) ← arguments (params.map (visitWith R ns true (l.map Prod.fst))) {next := 1}
   guard (bs.map Prod.fst).Nodup
   let (_, st) ← constrainMixed R ns (4 * body.span.stop.offset + 1) (bs ++ outer) body (.var 0) st
+  return (ts.foldr arrow (.var 0), st)
+
+/-- Local bindings must determine every variable without quantifying any. -/
+def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
+    Option (Ty n) := do
+  let (a, st) ← mixedProblem R ns l params body
   let sol ← st.solveClosed
-  known ((ts.foldr arrow (.var 0)).subst sol.subst)
+  known (a.subst sol.subst)
 
 def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namespace)
     (e : Surface.Expr) : Option Scheme :=
@@ -140,6 +146,11 @@ def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namesp
     let (ps, body) := match e.val with
       | .lambda ps body => (ps, body)
       | _ => ([], e)
-    return ⟨0, ← mixedType R ns [] ps body⟩
+    let (a, st) ← mixedProblem R ns [] ps body
+    -- Mixed arms contribute equations only. There are no resolved
+    -- subtrees to install. Generalize with the same visibility check
+    -- as ordinary arms and check the source again at this scheme.
+    let table : Table w ns 0 [] := ⟨[], rfl, st.next⟩
+    table.generalize st.equations a
 
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints

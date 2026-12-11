@@ -129,12 +129,18 @@ def ascribed : Surface.PatternNode → Bool
   | .paren ⟨_, p⟩ | .alias ⟨_, p⟩ _ => ascribed p
   | _ => false
 
-/-- Ground annotations on formal patterns can leave other leaves
-polymorphic. Outside do and quantifier bodies, allow that fallback
-only when every written annotation belongs to a formal. -/
+/-- A result annotation on a function sits inside its lambdas. The match
+still supplies the constraints, including the written result type. -/
+def matchBody : Surface.ExprNode → Bool
+  | .cases .. => true
+  | .typed ⟨_, e⟩ _ | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => matchBody e
+  | _ => false
+
+/-- Ground annotations in matches, do blocks and quantifiers can leave
+parameters free. Elsewhere require all annotations to belong to formals. -/
 def bindingHead (e : Surface.ExprNode) : Bool :=
   let (ps, body) := formals e
-  (body matches .doBlock .. | .quant ..) ||
+  (body matches .doBlock .. | .quant ..) || matchBody body ||
     (ps.any (fun p => !ascribed p.val) && !(Source.patterns ps).isEmpty && (Source.node body).isEmpty)
 
 /-- All written types must form in the original namespace with *both*

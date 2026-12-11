@@ -191,4 +191,47 @@ private def invalid := [
   (Surface.parseFileNamed "test.lem" src).isOk &&
     [Surface.Target.hol, .isabelle].all (fun t => !(numbered t src).isOk)
 
+-- Lem 3802cb04, tests/backends/pats3.lem:22–57. A constant arm
+-- leaves its input free. The first projection fixes only one slot.
+private def seventh := lem_files% ["num.lem" => "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+  val natFromNumeral : numeral -> nat
+  instance (Numeral nat) let fromNumeral n = natFromNumeral n end", "pats3.lem" => "open import Num
+  let test7 z : nat = match z with (x,_) -> x | (_,y) -> 2 | _ -> 3 end"]
+private def example7 := lem_standard% seventh .hol
+private def ref7 := lem_export% example7.development ["Pats3","test7"]
+  ⟨1, .arr (.prod .nat (.param 0)) .nat⟩
+
+example (A : HOL.Pointed) (x : Nat) (y : A.carrier) : (lem_at% ref7 [A]) (x,y) = x := by lem_rfl
+
+private def freeArms := "
+  let test4 x = match x with y -> (4:nat) end
+  let test6 z : nat = match z with (x,_) -> 1 | (_,y) -> 2 | _ -> 3 end
+  let test7 z : nat = match z with (x,_) -> x | (_,y) -> 2 | _ -> 3 end
+  let test8 a = match ((2:nat), a) with (x,_) -> x | (_,y) -> 2 | _ -> 3 end
+  assert a : match test4 [false] with 4 -> true | _ -> false end
+  assert b : match test6 (true,[true]) with 1 -> true | _ -> false end
+  assert c : match test7 ((9:nat),true) with 2 -> true | _ -> false end
+  assert d : match test8 false with 2 -> true | _ -> false end"
+
+private def uncovered := "let test12 x y z = match (x,y,z) with
+  (_,false,true) -> 1 | (false,true,_) -> (2:nat) | (_,_,false) -> 3 end"
+
+-- The three guards from test12 and test15 miss exactly one input.
+example (x y z : Bool) :
+    ((y = false ∧ z = true) ∨ (x = false ∧ y = true) ∨ z = false) ↔
+      (x,y,z) ≠ (true,true,true) := by cases x <;> cases y <;> cases z <;> decide
+
+private def hidden := [
+  "let bad x = match [] with _ -> (4:nat) end",
+  "let bad z : nat = match z with (x,_) -> x | _ -> false end",
+  "let bad z : nat = match z with (x,_) -> x | (_,x) -> missing end",
+  "let bad z : nat = match z with (x,x) -> 1 end",
+  "let bad z : nat = match z with (_,_,_) -> 1 | (_,(_,_)) -> 2 end",
+  "let bad z = match z with _ -> 2 end"]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (numbered t freeArms).toOption == some [true,true,false,true] &&
+    ((numbered t uncovered).mapError Surface.Diagnostic.message matches .error "pattern coverage unproved") &&
+    hidden.all fun src => (Surface.parseFileNamed "test.lem" src).isOk && !(numbered t src).isOk
+
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints.Tests
