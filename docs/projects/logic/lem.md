@@ -686,9 +686,14 @@ or, for an explicit component, `R := Library.Whole.reader c back desc`.
 `R.report b rfl rfl` inspects every job, including those after a decline.
 Given a proof `h` that all rows passed, use
 `R.certificate b rfl rfl ((R.report_all b rfl rfl).symm.trans h)`
-to recover a tree and its matching law. The component
-and its supplements can decline even when the program links. Reading
-a claim recovers its original typed matrix independently of its truth.
+to recover a tree and its matching law. A component or supplement
+can decline even when the program links. For [varying primitive
+inputs](lem-coverage.md#varying-primitive-inputs), `Certificate.justified`
+requires a law for each matched installation under the chosen policy.
+A union of meanings must hold for every applicable authorization on
+the same operand trees. Reading a claim recovers its original typed
+matrix independently of its truth.
+
 The [kernel regression][lib-mixed] includes a false assertion and
 checks the two plain Function definitions at pending ASCII aliases
 with the existing [directive template laws][lib-templates].
