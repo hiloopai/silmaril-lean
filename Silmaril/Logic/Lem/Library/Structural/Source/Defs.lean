@@ -51,6 +51,7 @@ theorem reheader {H' : Header} (e : H = H') :
 structure Checked (P : Datatype.Adapter.Prepared) (H : Datatype.Header) (G : Datatype.Group H) where
   f : Datatype.Adapter.Family
   one : P.families = [f]
+  regular : P.indexed = []
   hd : f.schema.header = H
   eq : (hd ▸ f.schema.group : Datatype.Group H) = G
 
@@ -71,7 +72,10 @@ theorem original (h : G.Realizes D) : (p.hd ▸ p.f.schema.group : Datatype.Grou
 /-- The same typed symbols can be used on every model realizing the
 allocated family. The plan at its own carriers is definitionally unchanged. -/
 def plan (h : G.Realizes D) : Datatype.Adapter.Prepared :=
-  { P with types := D, realizes := fun f m => by rw [p.one, List.mem_singleton] at m; subst f; exact p.valid.mpr h }
+  { P with
+    types := D
+    realizes := fun f m => by rw [p.one, List.mem_singleton] at m; subst f; exact p.valid.mpr h
+    realizesIndexed := by simp [p.regular] }
 
 theorem plan_law : p.plan p.law = P := rfl
 

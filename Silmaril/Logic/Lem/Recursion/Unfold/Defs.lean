@@ -114,7 +114,7 @@ abbrev Variant (P : Datatype.Adapter.Prepared) (old : List TypeCtor) :=
   Library.Structural.Source.Checked P (Maybe.header old) (Maybe.group old)
 
 def variant (isa : Bool) : Variant (imports isa).1.groups (prior isa) :=
-  ⟨family isa, by cases isa <;> lem_rfl, header_eq isa,
+  ⟨family isa, by cases isa <;> lem_rfl, by cases isa <;> lem_rfl, header_eq isa,
     Library.Structural.Source.shape_injective (by cases isa <;> lem_rfl)⟩
 
 def params (D : TypeModel) (δ : TyEnv 2) : TyEnv 1 := fun i => @Ty.denote _ D δ (args i)

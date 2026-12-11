@@ -17,6 +17,8 @@ run_elab do
       ``Linked.retained, ``Linked.sharedQualifications, ``finalFactories, ``Compared.value, ``Replay.denotes,
       ``Examples.hiddenInstance, ``Examples.retainedInstance,
       ``Linked.covered, ``Linked.aligned, ``groupedPair?, ``Linked.grouped, ``Linked.definitions,
+      ``Linked.rechecked, ``otherPair?, ``fileSpecs_mem, ``OtherBody.next, ``OtherBody.stable,
+      ``OtherBody.number, ``OtherBody.natPow, ``OtherBody.intPow, ``OtherBody.power?,
       ``installed_iff, ``resolves_iff, ``symbols_eq,
       ``Linked.publicKey, ``Linked.claimed, ``require_iff, ``declared_iff, ``Availability.swap,
       ``Availability.undefined, ``Availability.qualified, ``Linked.refuse, ``value_iff, ``family_iff,

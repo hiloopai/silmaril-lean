@@ -154,6 +154,33 @@ private def rejects (inputs : Sources) (why : String) : Bool :=
   | .error e => (Elaboration.parseSources inputs).isOk && e.message.contains why
   | .ok _ => false
 
+-- Different members may put cons before nil in either clause spelling.
+-- The first pattern binds `input` at the element type in place of the
+-- matched list. Guard and recursive call use different binders.
+private def reversedRows := "val first : list bool -> bool
+val second : list bool -> bool
+let rec first input = match input with
+  | input :: xs -> if input then second xs else false
+  | [] -> true end
+and second (x :: xs) = first xs
+and second [] = false
+assert a : first [true; false; true; false]
+assert b : first [true; true; false; true]
+assert c : first []
+assert d : second []"
+
+private def checksBoth (text : String) : Bool :=
+  [Surface.Target.hol, .isabelle].all fun t =>
+    ((Lem.Standard.linkSources t [("mutual.lem", text)]).map fun d =>
+      d.development.claims.map (·.run)).toOption == some [true, false, true, false]
+
+#guard checksBoth reversedRows
+#guard checksBoth (reversedRows.replace "input :: xs -> if input then second xs"
+  "x :: input -> if x then second input")
+
+#guard rejects [("mutual.lem", reversedRows.replace "second xs else" "second [input] else")] "decrease"
+#guard rejects [("mutual.lem", reversedRows.replace "second [] =" "second (y :: ys) =")] "base clause"
+
 -- A dictionary, coverage proof or termination request cannot replace a decrease.
 #guard rejects (batch (lists.replace "count_map f tl" "count_map f l") either client) "decrease"
 #guard rejects (batch lists (either.replace "partitionEither xs" "partitionEither l") client) "decrease"

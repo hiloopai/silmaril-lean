@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
+import all Silmaril.Logic.Lem.Sugar.Adapter.Keys
 import Silmaril.Logic.Lem.Sugar.Adapter.Hints
 import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
@@ -13,9 +14,10 @@ open Elaboration (World Namespace Rules Hooks)
 
 variable {target : Surface.Target} {p : Profile} {r : Rules}
 
-def check (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (ps : List String)
+private def checkWith (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (ps : List String)
     (go : Elaboration.Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
-    (src : Surface.Expr) (h : handles src.val = true) (ty : Option (Ty ps.length)) :
+    (src : Surface.Expr) (h : handles src.val = true) (ty : Option (Ty ps.length))
+    (ctx : Option (Linker.Keys.Context w ns ps)) :
     Result (Checked p w ns ps ls Γ src.val) := do
   let _ := w.types
   let _ := k.observations
@@ -26,12 +28,20 @@ def check (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (
     | _ => ty.bind R.sets.element?
   let inputs := (Elaboration.claimBinderTypes w ns ps ls src).getD
     (binderTypes w ns ps ls Γ src element ty (fun path => (R.monad? path).map Source.MonadInfo.t))
-  let ⟨a, e, he⟩ ← Source.synthWith R (Source.linkedRecur w ns ps go)
-    (p.hints ns ps src) inputs (locals ls Γ) src.span ty src.val
+  let hints := p.hints ns ps src
+  let ⟨a, e, he⟩ ← match ctx with
+    | none => Source.synthWith R (Source.linkedRecur w ns ps go) hints inputs (locals ls Γ) src.span ty src.val
+    | some c => Source.synthScoped R (scopedChildren R) c hints inputs (locals ls Γ) src.span ty src.val
   let u := e.lower R.library
   return ⟨a, restore u, by
     obtain ⟨cs, hc, hs⟩ := premises he
     exact ⟨cs, ⟨h, k, e, hs, cast_heq _ _⟩, hc⟩⟩
+
+def check (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (ps : List String)
+    (go : Elaboration.Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) (h : handles src.val = true) (ty : Option (Ty ps.length)) :
+    Result (Checked p w ns ps ls Γ src.val) :=
+  checkWith p w k ns ps go ls Γ src h ty none
 
 def Checked.link {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
     {src : Surface.ExprNode} (res : Checked p w ns ps ls Γ src)
@@ -64,9 +74,31 @@ def expression (incl : (rules target p).Included r) (w : World) (policy : w.rule
           return ⟨b, u.letIn v, .letIn eq hu hv⟩
       | _ => none
 
+/-- Keep checked input keys in the actual pattern scopes. A local
+collection initializer is checked before its name can shadow a slot. -/
+def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w.rules = some r)
+    (kit : Option (Kit w.frame p.views)) : Elaboration.GroupExpressionHook w :=
+  fun ns ps go ls Γ δ src ty group =>
+    if h : handles src.val && (src.val matches .quant .. | .comprehension .. | .doBlock ..) then some do
+      let some k := kit | Elaboration.reject src.span "missing certified expression primitives"
+      let v ← checkWith p w k ns ps go.plain ls Γ src (Bool.and_eq_true_iff.mp h).1 ty
+        (some ⟨go, ls, Γ, δ, group⟩)
+      return v.link incl policy
+    else match src with
+      | ⟨_, .letIn b body⟩ =>
+        match eq : Elaboration.bindingRhs b with
+        | none => none
+        | some (x, rhs) => (localHint w ns ps ls Γ b body ty).map fun a => do
+          let ⟨a, u⟩ ← go ls Γ δ rhs (some a) none
+          let key := (u.shape (Elaboration.Shape.read (rhs.span.stop.offset + 1)) δ).map Subtype.val
+          let ⟨b, v⟩ ← go (x.val :: ls) (Γ.push a) (δ.push a key) body ty group
+          return ⟨b, u.term.letIn v.term, .letIn eq u.lowers v.lowers⟩
+      | _ => none
+
 def hooks {I : TypeModel} (incl : (rules target p).Included r)
     (provider : (w : World) → w.rules = some r → w.types = I → Option (Kit w.frame p.views)) :
     Hooks (some r) I where
   expression w hr hi := expression incl w hr (provider w hr hi)
+  expressionGroup w hr hi := expressionGroup incl w hr (provider w hr hi)
 
 end Silmaril.Logic.Lem.Sugar.Adapter
