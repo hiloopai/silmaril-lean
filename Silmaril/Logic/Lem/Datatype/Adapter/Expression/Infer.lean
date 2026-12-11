@@ -12,7 +12,7 @@ variable {P : Prepared} {w : World} (C : Runtime P w) {ns : Namespace} {ps ls : 
 
 /-- Recover candidate parameters from independently synthesizable fields.
 Assembly checks every field at the resulting instance. -/
-private def inferRecord (p : Surface.Path) (fs : Fields) :
+private def inferRecord (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ) (p : Surface.Path) (fs : Fields) :
     Check (Record P w.types ps.length) := do
   let some ⟨g, id⟩ := fieldKey ns p >>= P.lookupField C.types
     | reject p.root.span s!"unknown record field {repr (components p)}"
@@ -22,7 +22,7 @@ private def inferRecord (p : Surface.Path) (fs : Fields) :
   let candidates := if root.arity == 0 then [] else fs.filterMap fun (path, rhs) => do
     let k ← fieldKey ns path
     let j ← (List.finRange _).find? fun j => g.header.modulePath ++ [id.record.label j] == k
-    let v ← (go ls Γ rhs none).toOption
+    let v ← (recur ls Γ δ rhs none none).toOption
     return (slots j, v.1)
   let σ ← gather fun i =>
     match candidates.findSome? (fun (a, t) => argumentAt i a t) with
@@ -31,21 +31,26 @@ private def inferRecord (p : Surface.Path) (fs : Fields) :
   let some R := record (w := w) g id.index anchor σ | reject p.root.span "expected a record"
   return R
 
-def recordExpr (span : Surface.Span) (base : Option Surface.Expr) (fs : Fields)
-    (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.record base fs)) := do
+def recordExprKeys (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ) (span : Surface.Span) (base : Option Surface.Expr) (fs : Fields)
+    (hint group : Option (Ty ps.length)) :
+    Check (Synth w ns ps ls Γ (.record base fs)) := do
   let some (p, _) := fs.head? | reject span "empty record"
   match hb : base with
   | none =>
     let R ← match hint with
       | some ty => (C.recordAt (ns := ns) p ty).map (·.val)
-      | none => inferRecord C go Γ p fs
-    let v ← C.assemble (Γ := Γ) go R fs none span (by simp [Lowered])
+      | none => inferRecord C Γ recur δ p fs
+    let v ← C.assembleKeys R recur δ fs none span (by simp [Lowered]) group
     return hb.symm ▸ (⟨_, v⟩ : Synth w ns ps ls Γ (.record none fs))
   | some e =>
-    let ⟨ty, v⟩ ← go ls Γ e hint
+    let ⟨ty, v⟩ ← recur ls Γ δ e hint group
     let ⟨R, eq⟩ ← C.recordAt (ns := ns) p ty
     let u : Checked w ns ps ls Γ e.val R.branch.self := eq.symm ▸ v
-    let result ← C.assemble go R fs (some (e, u.term)) span (lowerOne e u)
+    let result ← C.assembleKeys R recur δ fs (some (e, u.term)) span (lowerOne e u) group
     return hb.symm ▸ (⟨_, result⟩ : Synth w ns ps ls Γ (.record (some e) fs))
+
+def recordExpr (span : Surface.Span) (base : Option Surface.Expr) (fs : Fields)
+    (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.record base fs)) :=
+  C.recordExprKeys Γ (ungrouped go) (.empty _) span base fs hint none
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Runtime

@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Library.Basic.Thms
 import Silmaril.Logic.Lem.Library.Standard.Thms
+meta import Silmaril.Logic.Lem.Library.Standard.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 namespace Silmaril.Logic.Lem.Library.Adapter.Tests
@@ -51,6 +52,39 @@ example (isa : Bool) : (theories isa).foreignSites.map importNames =
 example (isa : Bool) (k : Key) : (theories isa).development.world.lookup k = none ∧
     (theories isa).development.world.familyAt k = none := by
   cases isa <;> constructor <;> lem_rfl
+
+-- The original Bool.not equation, lines 15–19. No installation or
+-- governance premise is needed to recover the re-exported function.
+private def negFiles := lem_files% ["bool.lem" =>
+  "val not : bool -> bool\nlet not b = match b with\n  | true -> false\n  | false -> true\nend",
+  "use.lem" => "include import Bool"]
+private def neg (isa : Bool) := negFiles.standard (target isa) (by cases isa <;> lem_rfl)
+private abbrev negOp := Symbol.boolean .neg
+private def checkedNeg (isa : Bool) := verifySymbol? (neg isa).prepared (.refl _) (neg isa).development negOp
+private def negRef (isa : Bool) :=
+  (Shallow.value? (neg isa).development ["Use", "not"] negOp.scheme).get (by cases isa <;> lem_rfl)
+
+example (isa : Bool) : (negRef isa).apply Fin.elim0 = Bool.not := by
+  have key : (negRef isa).key = negOp.key := by cases isa <;> lem_rfl
+  have h := ((checkedNeg isa).get (by cases isa <;> lem_rfl)).down
+  exact negOp.shallow_eq_at (negRef isa) key h (neg isa).prepared.scalars.eq_types.symm Fin.elim0
+
+example : symbols.length = 44 := by decide
+
+example (isa : Bool) : (verifyCatalogue? (neg isa).prepared (.refl _) (neg isa).development).isSome = false := by
+  cases isa <;> lem_rfl
+
+-- All batches must link. Matching the name and even the entire scheme
+-- is insufficient if the saved body is different.
+private def lessChecked (t : Surface.Target) (source : String) : Option Bool :=
+  (Standard.linkSources t [("num.lem", source), ("use.lem", "include import Num")]).toOption.map fun b =>
+    (verifySymbol? b.prepared (.refl _) b.development op).isSome
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  lessChecked t "val natLess : nat -> nat -> bool" == some true &&
+  lessChecked t "let natLess (x : nat) (y : nat) = false" == some false &&
+  lessChecked t "let natLess = true" == some false &&
+  lessChecked t "let other = true" == some false
 
 end Silmaril.Logic.Lem.Library.Adapter.Tests
 

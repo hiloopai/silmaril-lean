@@ -53,4 +53,34 @@ theorem standardShallow {ss path s span x ascii ty} {e : Symbol} (d : Standard.L
       (u.apply δ) = e.meaning d.prepared.types δ :=
   Symbol.shallow_eq_at u key (d.external job owner).2 d.prepared.scalars.eq_types.symm δ
 
+/-- Resolve the exact key and scheme, then compare the saved body with
+the library definition in the final world. A match certifies the value at
+every assignment. It makes no claim about the origin of the binding. -/
+@[expose] def Symbol.verify? {w : World} {base : TypeModel} {r : Rules} (e : Symbol)
+    (i : BasisIn base r) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+    Option (PLift (e.Realized base w.frame)) := do
+  let x ← Lists.Inline.Check.resolve w e.key e.scheme.body
+  let u := symbolDefinition i w hr hd e
+  let ⟨eq⟩ ← x.check w.symbolEq u.val
+  return ⟨by exact Proofs.realized_of_saved u.val x.sym u.property x.found eq⟩
+
+/-- The component supplies the scalar basis even when new rules can
+intercept declarations. No inversion of those rules is required. -/
+@[expose] def verifySymbol? {r : Rules} {inputs} (i : Component plan.rules r plan.types)
+    (b : DevelopmentWith r plan.types inputs) (e : Symbol) :
+    Option (PLift (e.Realized plan.types b.world.frame)) :=
+  let lib := plan.scalarPart (plan.expressionPart.trans i)
+  let basis := plan.scalars.eq_types.symm ▸ lib.primitives
+  e.verify? (includeThrough basis (ownBasis t plan.types)) b.files.extension.rules_eq
+    (b.files.extension.types_eq.trans plan.scalars.eq_types.symm)
+
+/-- Demand every Boolean, failure and scalar primitive. A missing key,
+scheme or recognizable body rejects the whole catalogue. -/
+@[expose] def verifyCatalogue? {r : Rules} {inputs} (i : Component plan.rules r plan.types)
+    (b : DevelopmentWith r plan.types inputs) :
+    Option (PLift (∀ e ∈ symbols, e.Realized plan.types b.world.frame)) :=
+  if h : symbols.all (fun e => (verifySymbol? plan i b e).isSome) then
+    some ⟨fun e he => ((verifySymbol? plan i b e).get (List.all_eq_true.mp h e he)).down⟩
+  else none
+
 end Silmaril.Logic.Lem.Library.Adapter

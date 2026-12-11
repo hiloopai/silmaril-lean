@@ -328,14 +328,18 @@ python3 -B tests/lem/ordering.py --hol4 /path/to/HOL --isabelle --report orderin
 Omit the two prover flags to run the pinned Lem compiler and Lean checks. The
 [driver](../../../tests/lem/ordering.py) also accepts a local Lem mirror
 as its first argument and fetches the same pinned commit. The native
-prerequisites are [below](#checks-in-the-two-native-kernels).
+prerequisites are [below](#checks-in-the-two-native-kernels). Each client and
+target has a separate Lean replay. The default runs them sequentially.
+Use `--jobs 2` or `--jobs 4` if memory permits several kernel checks at once.
 
 | Check | What it establishes |
 | --- | --- |
 | [Lean kernel replay](../../../tests/lem/library/structural/Ordering.lean) | Both Standard selections link the original client with verbatim declaration slices. The three schemes have zero, two and four independent type parameters respectively. The 14 assertion names occur in the expected order. |
+| [Sliced source values](../../../tests/lem/library/structural/OrderingCertificate.lean) | For both clients on both selections, Lean proves the exact source link, the ordered label list and all 14 values in the designated runtime. |
+| [Typed readbacks](../../../tests/lem/library/structural/OrderingNative.lean) | With both prover flags, all 56 elaborated propositions decode to the corresponding linked terms. For a negative result the reader removes the outer negation from the proved theorem before comparing the proposition. |
 | Executable profile with sliced imports | For each client, the cross-target checker accepts the three saved bodies and all 14 named obligations. All original assertions evaluate to true on each selection. Three altered assertions evaluate to false. |
 | Mathematical profile with whole imports | The replay requires agreement of the three saved bodies and all 14 client obligations in both original and altered batches. It never evaluates claims with this profile. |
-| HOL4 and Isabelle/HOL kernels | Each proves the 14 printed original propositions, 11 printed altered propositions and the negations of the other three. Each also proves the two homogeneous equality criteria below. |
+| HOL4 and Isabelle/HOL kernels | Each proves the 14 printed original propositions, 11 printed altered propositions and the negations of the other three. Each also proves all four heterogeneous equations for its printed Either operation and the two homogeneous equality criteria below. |
 
 In the original, `compareAt` returns EQ for two functions that agree
 at false and disagree at true. Sampling at true falsifies `coarse`.
@@ -359,13 +363,48 @@ one claim and refutes another. [`Aligned.targets`](../../../Silmaril/Logic/Lem/C
 transfers validity between the [registered HOL4 and Isabelle/HOL development](../../../Silmaril/LogicGraph/Consequence/Lem/Development/Defs.lean)
 interpretations. Agreement alone allows both claims to be false.
 
-The Lean replay does not certify the calculated ordering values in the
-kernel. The native replay takes the assertion texts from Lem's auxiliary
-output. Isabelle uses the printed ordering datatype and three comparison
+[`Sums.saved?`](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Defs.lean)
+requires the final world's saved body at the canonical key, the four-parameter
+scheme and agreement after beta contraction. The [constructor laws](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Thms.lean)
+use the published injections and ordering constructors for any assignment
+of four pointed carriers. Given `f : A → B → ordering` and
+`g : C → D → ordering`, the arguments have types `A + C` and `B + D`.
+
+| First argument | Second argument | Result |
+| --- | --- | --- |
+| `Left a` | `Left b` | `f a b` |
+| `Right c` | `Right d` | `g c d` |
+| `Left a` | `Right d` | `LT` |
+| `Right c` | `Left b` | `GT` |
+
+The injections together are bijective, so these equations determine the
+whole operation. `instance_iff` characterizes agreement in another model
+on the same carriers at each substitution. The
+[option equations](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/OptionCompare/Thms.lean)
+also allow different payload types. The [client proof](../../../tests/lem/library/structural/OrderingValues.lean)
+reduces the seven scalar results and applies the constructor and tag-test
+laws. The original yields 14 true values per selection. The altered
+client yields 11 true and three false per selection.
+
+The [readback table](../../../tests/lem/library/structural/OrderingReadback.lean)
+supplies explicit qualified names and ground instances from each claim.
+The native readers accept only HOL4's `sum$sum` and Isabelle's
+`Sum_Type.sum` with two arguments. Lean checks the header, types, ordered
+applications and symbol identities, including phantom arguments.
+In the designated runtime the result follows immediately. For another
+interpretation, `observed` requires agreement on the instances used by
+the term. For the sum comparator, its four equations suffice when the
+injections and LT/GT are aligned. No law about an independent model
+follows merely from a successful native proof.
+
+The native replay takes the assertion texts from Lem's auxiliary output.
+Isabelle uses the printed ordering datatype and three comparison
 functions in reduced import contexts. HOL4 builds the emitted library
 scripts after dropping the unused List import from Either. Both retain
-the printed client definitions and audit the resulting theorems. These
-independent checks leave correctness of the printers open.
+the printed client definitions and audit the resulting theorems.
+The polymorphic equations are proved in each prover. Lean reads back the
+ground propositions. This does not certify the printers, the ML exporters
+or the import of prover proofs into Lean.
 
 The whole imports are Basic_classes, Bool, Either, Function, List, Maybe,
 Num and Tuple. The driver checks their names against each backend's

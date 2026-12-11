@@ -19,7 +19,16 @@ theorem lowerOne {a : Ty ps.length} (e : Surface.Expr) (v : Checked w ns ps ls �
 
 variable (C : Runtime P w) (go : Recur w ns ps) (R : Record P w.types ps.length)
 
-private def input (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
+/-- Older callers cannot pass source keys into nested bindings. Fail
+closed if an ambiguous field would need that capability. -/
+def ungrouped (go : Recur w ns ps) : RecurKeys w ns ps :=
+  fun ls Γ _ e hint group =>
+    if group.any (fun k => !TupleShape.clear k) then reject e.span "record field requires grouped checking"
+    else go ls Γ e hint
+
+private def input (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ)
+    (fs : Fields) (groups : Option (Fin fs.length → Ty ps.length))
+    (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
     (j : R.branch.Slot) : Check {x : Input R ns fs base j // Lowered w ns ps x.children} := do
   if h : ∀ k : Fin fs.length, fieldKey ns (fs.get k).1 ≠ some (R.key j) then
     match eq : base with
@@ -30,24 +39,70 @@ private def input (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) 
   if ok : fieldKey ns (fs.get k).1 = some (R.key j) then
     let e := (fs.get k).2
     let a := R.branch.arg j
-    let v ← requireType e.span a (← go ls Γ e (some a))
+    let clear := TupleShape.clear a
+    let group := if clear then none else groups.map (· k)
+    if !clear && group.isNone then
+      reject span "unknown or conflicting source grouping for record fields"
+    let v ← requireType e.span a (← recur ls Γ δ e (some a) group)
     return ⟨.supplied k ok v.term, lowerOne e v⟩
   else reject span "record field name mismatch"
 
-def assemble (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
-    (lower : Lowered w ns ps (base.toList.map premise)) :
-    Check (Checked w ns ps ls Γ (.record (base.map Prod.fst) fs) R.branch.self) := do
+/-- A fixed field may contain a triple even when the record has no
+parameters. Check supplied slots in their original lexical context. -/
+def GroupedFields (δ : Shape.Locals Γ) {fs : Fields} {base : Option (Child w.frag Γ R.branch.self)}
+    (xs : Inputs R ns fs base) : Prop :=
+  (∀ j, (xs.slots j).position.isSome → TupleShape.clear (R.branch.arg j)) ∨
+  ∃ k : TupleShape.Key R.branch.self, ∃ ks,
+    Shape.Supplied w ns ps ls Γ δ (base.map Prod.fst) fs k.val ks ∧
+    ∀ j i, (xs.slots j).position = some i → TupleShape.lower (ks i) = R.branch.arg j
+
+abbrev FieldGroups (δ : Shape.Locals Γ) (base : Option Surface.Expr) (fs : Fields) :=
+  {v : TupleShape.Key R.branch.self × (Fin fs.length → Ty ps.length) //
+    Shape.Supplied w ns ps ls Γ δ base fs v.1.val v.2}
+
+def checkFields (δ : Shape.Locals Γ) {fs : Fields} {base : Option (Child w.frag Γ R.branch.self)}
+    (xs : Inputs R ns fs base) (span : Surface.Span)
+    (groups : Option (FieldGroups (ns := ns) R δ (base.map Prod.fst) fs)) :
+    Check (PLift (GroupedFields R δ xs)) := do
+  if h : ∀ j, (xs.slots j).position.isSome → TupleShape.clear (R.branch.arg j) then return ⟨.inl h⟩
+  let some v := groups | reject span "unknown or conflicting source grouping for record fields"
+  if ok : ∀ j i, (xs.slots j).position = some i → TupleShape.lower (v.val.2 i) = R.branch.arg j then
+    return ⟨.inr ⟨v.val.1, v.val.2, v.property, ok⟩⟩
+  else reject span "record selector grouping disagrees with the field type"
+
+/-- The returned assignments account for every source occurrence, with
+grouping evidence and recursive lowerings in the same context. -/
+def checkInputs (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ) (fs : Fields)
+    (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
+    (lower : Lowered w ns ps (base.toList.map premise)) (group : Option (Ty ps.length)) :
+    Check {xs : Inputs R ns fs base // Lowered w ns ps xs.children ∧ GroupedFields R δ xs} := do
   if ne : fs ≠ [] then
-    let slots ← Source.collect (input go R fs base span)
+    let groups := if (List.finRange _).all (fun j => TupleShape.clear (R.branch.arg j)) then none
+      else Shape.readRecord w ns ps ls Γ δ (base.map Prod.fst) fs R.branch.self
+        (group.bind (Shape.keyAt R.branch.self)) (Shape.readExpected w ns ps ls Γ δ (span.stop.offset + 1))
+    let slots ← Source.collect (input R recur δ fs (groups.map (·.val.2)) base span)
     if ok : ((List.finRange _).filterMap fun j => (slots j).val.position).Perm (List.finRange fs.length) then
       let xs : Inputs R ns fs base := ⟨fun j => (slots j).val, ok, ne⟩
-      let f := C.use R.branch
+      let grouped ← checkFields R δ xs span groups
       let children : Lowered w ns ps xs.children := by
         simp only [Lowered, Inputs.children, List.forall_mem_append, List.forall_mem_flatMap]
         exact ⟨lower, fun j _ => (slots j).property⟩
-      return C.checked (xs.emit f) xs.children (Step.record (w := w.frame) (ps := ps) (ls := ls) R xs _ (xs.observe f)) children
+      return ⟨xs, children, grouped.down⟩
     else reject span "duplicate, unknown or foreign record field"
   else reject span "empty record field list"
+
+def assembleKeys (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ) (fs : Fields)
+    (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
+    (lower : Lowered w ns ps (base.toList.map premise)) (group : Option (Ty ps.length)) :
+    Check (Checked w ns ps ls Γ (.record (base.map Prod.fst) fs) R.branch.self) := do
+  let ⟨xs, h⟩ ← checkInputs R recur δ fs base span lower group
+  let f := C.use R.branch
+  return C.checked (xs.emit f) xs.children (Step.record (w := w.frame) (ps := ps) (ls := ls) R xs _ (xs.observe f)) h.1
+
+def assemble (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
+    (lower : Lowered w ns ps (base.toList.map premise)) :
+    Check (Checked w ns ps ls Γ (.record (base.map Prod.fst) fs) R.branch.self) :=
+  C.assembleKeys R (ungrouped go) (.empty _) fs base span lower none
 
 def recordAt (p : Surface.Path) (ty : Ty ps.length) :
     Check {R : Record P w.types ps.length // R.branch.self = ty} := do

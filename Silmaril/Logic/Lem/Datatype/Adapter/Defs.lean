@@ -29,11 +29,21 @@ def Runtime.expression {P : Prepared} {w : World} (C : Runtime P w) : Expression
       | .app fn x => C.application Γ go fn x hint
       | _ => none
 
+/-- Keep both the expected record key and the scope of each supplied
+field. Multi-argument constructors can constrain each earlier slot. -/
+def Runtime.expressionGroup {P : Prepared} {w : World} (C : Runtime P w) : GroupExpressionHook w
+  | _, _, go, _, Γ, δ, ⟨span, .record base fs⟩, hint, group =>
+    some (C.recordExprKeys Γ go δ span base fs hint group)
+  | _, _, go, _, Γ, δ, ⟨_, .app f x⟩, hint, group =>
+    Runtime.groupedApplication Γ go δ f x hint group
+  | _, _, _, _, _, _, _, _, _ => none
+
 /-- Use with Adapter.combine or supply an inclusion from the shared policy. -/
 def Prepared.adapter (P : Prepared) (t : Surface.Target) : Elaboration.Adapter (P.rules t) P.types :=
   fun r i => {
     plan := P.plan
     install w hr hd s d p _ := P.install r i.rules.2.2.1 w hr hd s d p
+    expressionGroup _ hr hd := Runtime.expressionGroup ⟨t, r, hr, hd, hd.symm ▸ i⟩
     expression _ hr hd := Runtime.expression ⟨t, r, hr, hd, hd.symm ▸ i⟩ }
 
 /-- Convenience entry point for this component alone. Combined clients prepare

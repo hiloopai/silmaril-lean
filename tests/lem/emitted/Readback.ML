@@ -15,6 +15,7 @@ structure Readback = struct
     | typ (Type ("Option.option", [a])) = "option" :: typ a
     | typ (Type ("Lem_basic_classes.ordering", [])) = ["ordering"]
     | typ (Type ("List.list", [a])) = "list" :: typ a
+    | typ (Type ("Sum_Type.sum", [a,b])) = "sum" :: typ a @ typ b
     | typ (Type ("Product_Type.prod", [a,b])) = "prod" :: typ a @ typ b
     | typ (Type ("fun", [a,b])) = "arr" :: typ a @ typ b
     | typ _ = error "unsupported type"

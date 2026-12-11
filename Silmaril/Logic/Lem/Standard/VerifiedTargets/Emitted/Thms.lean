@@ -20,13 +20,21 @@ variable {w : World} {reg fs} {a : Ty 0} {retain : Selection} {xs : Fields} {exp
   {P : Development.InstallPolicy} {C : Development.Contract w.frag}
   {T : TypeModel}
 
+/-- The typed reader consumes the complete input and resolves every
+reference, including those underneath abstractions. -/
+theorem read_exact {F : Fragment} {I : ImportsTable F} {header : Fields} {v : Term F Fin.elim0 a}
+    (ok : read I header a xs = some v) :
+    xs.take 4 = header ∧ xs = header ++ typeFields a ++ bodyFields I v.erase ∧
+      ∀ r ∈ Lem.ToHOL.refs v, I.find (I.name r) r.type = some r :=
+  Proofs.read_exact ok
+
 /-- Every field, in order, is recovered from the selected output
 header and the decoded, typechecked term. -/
 theorem Subject.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
     (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :
     s.header = some (xs.take 4) ∧ xs = xs.take 4 ++ typeFields a ++ bodyFields I v.erase := by
   obtain ⟨head, h, ok⟩ := Option.bind_eq_some_iff.mp e
-  obtain ⟨same, full, _⟩ := Proofs.read_exact ok
+  obtain ⟨same, full, _⟩ := read_exact ok
   rw [same]; exact ⟨h, full⟩
 
 /-- Every occurrence resolves to exactly one instance at its qualified
@@ -35,7 +43,7 @@ theorem Subject.resolved {F : Fragment} {t : Surface.Target} {b : Build t reg w 
     (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :
     ∀ r ∈ Lem.ToHOL.refs v, I.find (I.name r) r.type = some r := by
   obtain ⟨_, _, ok⟩ := Option.bind_eq_some_iff.mp e
-  exact (Proofs.read_exact ok).2.2
+  exact (read_exact ok).2.2
 
 theorem Subject.uses {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
     (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :

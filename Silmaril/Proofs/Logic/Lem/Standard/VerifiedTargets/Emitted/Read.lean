@@ -15,23 +15,25 @@ private theorem type_exact (ok : readType n xs = some (A, ys)) : xs = typeFields
     unfold readType at ok
     split at ok <;> try {cases ok; rfl}
     · cases Nat.succ.inj ‹n + 1 = _›
+      obtain ⟨⟨a, mid⟩, h, more⟩ := Option.bind_eq_some_iff.mp ok
+      obtain ⟨⟨b, rest⟩, g, eq⟩ := Option.bind_eq_some_iff.mp more
+      cases eq; rw [ih h, ih g]
+      change "sum" :: (_ ++ (_ ++ _)) = ("sum" :: typeFields a ++ typeFields b) ++ ys
+      simp
+    · cases Nat.succ.inj ‹n + 1 = _›
       obtain ⟨⟨a, rest⟩, h, eq⟩ := Option.bind_eq_some_iff.mp ok
       cases eq; rw [ih h]; rfl
     · cases Nat.succ.inj ‹n + 1 = _›
       obtain ⟨⟨a, rest⟩, h, eq⟩ := Option.bind_eq_some_iff.mp ok
       cases eq; rw [ih h]; rfl
-    · rename_i op zs _ _ _ _ _ _ _ _ _ _ _ _ eqN
-      cases Nat.succ.inj eqN
+    · cases Nat.succ.inj ‹n + 1 = _›
       obtain ⟨_, test, more⟩ := Option.bind_eq_some_iff.mp ok
       obtain ⟨⟨a, mid⟩, h, more⟩ := Option.bind_eq_some_iff.mp more
       obtain ⟨⟨b, rest⟩, g, eq⟩ := Option.bind_eq_some_iff.mp more
       cases eq
-      have either : op = "arr" ∨ op = "prod" := by
-        by_cases h : op = "arr"
-        · exact .inl h
-        · exact .inr (by simpa [guard, h] using test)
       rw [ih h, ih g]
-      rcases either with rfl | rfl <;> simp [typeFields]
+      simp [guard] at test
+      rcases or_iff_not_imp_left.mpr test with rfl | rfl <;> simp [typeFields]
     · cases ok
 
 private def resolved (I : ImportsTable F) : {d : Nat} → Core.Linked F 0 d → Prop

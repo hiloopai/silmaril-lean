@@ -126,4 +126,24 @@ theorem checkedStandardNumeral {z : World} (hr : z.rules = some plan.rules) {raw
     cases Option.some.inj (hr'.symm.trans (f.rules_eq.symm.trans hr))
     exact ⟨v, f, b, Term.erase_injective he, numeralRule plan (.inr ⟨cs, proof⟩)⟩
 
+-- Compare a saved symbol with the fresh one that would denote the
+-- certified reference body on the same carriers.
+private theorem extends_same {w : World} {D : TypeModel} (hd : w.types = D) (k : Key)
+    {s : Scheme} {u : Body w.frag s} {x : w.frag.Const s}
+    (eq : @Term.value _ w.types _ _ w.runtime u = w.runtime s x) :
+    (w.extend k s u).runtimeAt hd s (.inr .fresh) = w.runtimeAt hd s x := by
+  cases hd; exact eq
+
+theorem realized_of_saved {w : World} {base : TypeModel} {e : Symbol}
+    (u : Body w.frag e.scheme) (x : w.frag.Const e.scheme)
+    (law : e.Realized base (w.extend e.key e.scheme u).frame)
+    (found : w.lookup e.key = some ⟨e.scheme, x⟩)
+    (eq : @Term.value _ w.types _ _ w.runtime u = w.runtime e.scheme x) :
+    e.Realized base w.frame := by
+  obtain ⟨hd, c, hc, value⟩ := law
+  have fresh : c = Sum.inr Single.fresh :=
+    eq_of_heq (Sigma.mk.inj (Option.some.inj (hc.symm.trans (ite_eq_left rfl)))).2
+  subst c
+  exact ⟨hd, x, found, fun δ => (congrFun (extends_same (w := w) hd e.key eq).symm δ).trans (value δ)⟩
+
 end Silmaril.Logic.Lem.Library.Adapter.Proofs

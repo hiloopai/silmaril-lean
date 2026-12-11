@@ -38,6 +38,13 @@ allows the kernel to reduce nominal type checks under binders. -/
 abbrev orderingType : Ty 0 :=
   .named ⟨["Basic_classes"], "ordering", 0, 0⟩ Datatype.Adapter.anchor (fun _ => .bool)
 
+abbrev sumType (a b : Ty 0) : Ty 0 :=
+  .named Library.Structural.Either.head Datatype.Adapter.anchor (args₂ a b)
+
+theorem sumType_eq (a b : Ty 0) : sumType a b = Library.Structural.Either.ty a b := by
+  unfold sumType Library.Structural.Either.ty
+  congr 1
+
 abbrev optionType (a : Ty 0) : Ty 0 :=
   .named Library.Structural.Maybe.head Datatype.Adapter.anchor (fun _ => a)
 
@@ -60,6 +67,10 @@ def readType : Nat → Fields → Option (Ty 0 × Fields)
   | _ + 1, "char" :: xs => some (Library.Scalar.char, xs)
   | _ + 1, "num" :: xs => some (Library.Scalar.numeral, xs)
   | _ + 1, "ordering" :: xs => some (orderingType, xs)
+  | n + 1, "sum" :: xs => do
+      let (A, xs) ← readType n xs
+      let (B, xs) ← readType n xs
+      return (sumType A B, xs)
   | n + 1, "option" :: xs => do
       let (A, xs) ← readType n xs
       return (optionType A, xs)
@@ -119,6 +130,7 @@ def typeFields : Ty 0 → Fields
   | .named ⟨[], "char", 0, 0⟩ .. => ["char"]
   | .named ⟨[], "numeral", 0, 0⟩ .. => ["num"]
   | .named ⟨["Basic_classes"], "ordering", 0, 0⟩ .. => ["ordering"]
+  | .named ⟨["Either"], "either", 2, 0⟩ _ args => "sum" :: typeFields (args 0) ++ typeFields (args 1)
   | .named ⟨["Maybe"], "maybe", 1, 0⟩ _ args => "option" :: typeFields (args 0)
   | .param _ | .named .. => ["unsupported"]
 

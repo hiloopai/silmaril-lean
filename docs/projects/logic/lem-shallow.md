@@ -551,7 +551,9 @@ or inapplicable hints fall back to general inference.
 
 The driver audits transitive axioms.
 The [ground Maybe replay][ground-maybe] covers assertions separately.
-Counting the 54 concrete claims here does not establish their truth.
+The [full native comparison](lem-emitted.md#all-58-obligations-in-the-kernel)
+reuses these checked parses and proves all 54 concrete claims of this
+same link, together with the four schemas.
 
 #### Replaying with a memory budget
 
