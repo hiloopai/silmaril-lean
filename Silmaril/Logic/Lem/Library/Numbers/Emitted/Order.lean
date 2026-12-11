@@ -86,15 +86,15 @@ def Dictionary.op (L : Dictionary d k alt) (r : Comparison) :
 
 /-- Keep named primitives so anonymous interpretations with function values
 need no equality test. Expand instance packs and the inline comparator. -/
-def retain (name : Elaboration.Key) : Bool :=
+def retain (t : Surface.Target) (name : Elaboration.Key) : Bool :=
   let n := name.getLastD ""
   !(n.startsWith "#instance" || n.endsWith "Compare" ||
-    (name.head? == some "Num" && ["int32Greater","int32GreaterEqual","int64Greater","int64GreaterEqual"].contains n))
+    (t == .isabelle && name.head? == some "Num" && ["int32Greater","int32GreaterEqual","int64Greater","int64GreaterEqual"].contains n))
 
 def matches? {a} (x y : Closed d.development.world.frag a) :=
   Directives.Linker.compareBodiesWith (s := ⟨0, a⟩) d.development.world.symbolEq
-    (unfoldTerm d.development.files.extension retain x)
-    (unfoldTerm d.development.files.extension retain y)
+    (unfoldTerm d.development.files.extension (retain t) x)
+    (unfoldTerm d.development.files.extension (retain t) y)
 
 def sourceNeg (neg : Bool) (u : Closed d.development.world.frag .bool) : Closed d.development.world.frag .bool :=
   if neg then .app (.app (.app ((Data.cond .bool).map d.development.world.data) u) (.bool false)) (.bool true) else u

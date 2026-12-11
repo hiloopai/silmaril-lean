@@ -121,7 +121,7 @@ public theorem matches_eval {a} {u v : Closed d.development.world.frag a}
   let _ := w.types
   have hh := congrFun (((matches? (d := d) u v).get ok).down w.types w.runtime) Fin.elim0
   have oe (x : Closed w.frag a) := unfold_eval d.development.files.extension
-    (Development.adaptedModel d.development).property retain x Fin.elim0 (fun i => i.elim0)
+    (Development.adaptedModel d.development).property (retain t) x Fin.elim0 (fun i => i.elim0)
   have raw := ((oe u).symm.trans hh).trans (oe v)
   exact eq_of_heq ((changeTypes (Source.types d) rfl u).trans ((heq_of_eq raw).trans (changeTypes rfl (Source.types d) v)))
 
