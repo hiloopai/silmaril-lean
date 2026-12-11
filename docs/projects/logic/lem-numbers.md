@@ -678,6 +678,25 @@ quantified printed statements are false. These tests of the generated
 prover statements are independent of Lean linking. They do not verify
 the compiler or equate its printer choices with the ordinary source bodies.
 
+### Reading numerical propositions
+
+Add `--readback hol.fields` or `--readback isa.fields` to the
+native checks above to save the 231 Num and two Num_extra
+propositions whose labels contain neither `int32` nor `int64`.
+The [shared readers](lem-emitted.md) check the qualified type heads
+and preserve constant names, ground types, applications and bound
+indices. The script checks the ordered headers and SHA-256 of each
+export. An integer has the tag `int`, a rational `rat`, a real
+`real` and a byte `char`. The Isabelle positive digit constructors
+use `num`. The tags select Core types for reading. They supply no
+equations for constants and introduce no Lem source names.
+
+There are 233 `claim` rows from each prover. The two instantiated
+HOL4 rows also have an `open` row each, of function type. The reader
+checks the exact two free names and types, then abstracts
+`Numerator` first and `Denominator` second over the original term.
+The resulting function has no theorem asserting its universal truth.
+
 [afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
