@@ -13,6 +13,7 @@ public import Silmaril.Logic.Lem.Library.Basic.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Installation.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
+public import Silmaril.Logic.Lem.Standard.Denotation.Whole.NumExtra.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Under
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Specification
@@ -161,7 +162,8 @@ def comparisons {r} (inc : Component p.rules r p.types) : Bundle (some r) p.type
 sibling, or a saved definition have separate contracts. -/
 def signatures {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
   let inactive := ofInstall (Unavailable.Inactive.Whole.install (r := r) (D := p.types))
-  let headers := (pending p (p.classes.trans inc)).union inactive
+  let missing := ofInstall (Standard.Denotation.Whole.NumExtra.reader (r := r) (D := p.types))
+  let headers := (pending p (p.classes.trans inc)).union (inactive.union missing)
   let definitions := (ofInstall Library.Lists.Installation.reader).union (catalogue p inc)
   let collections := Library.Collections.Installation.standard p inc
   ((headers.union definitions).union (collections.union (comparisons p inc))).restrict (· matches .spec ..)

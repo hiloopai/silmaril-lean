@@ -14,7 +14,7 @@ open scoped Shallow
 set_option maxRecDepth 65536
 
 -- Selected signatures and printers from rems-project/lem 3802cb04,
--- library/basic_classes.lem and library/machine_word.lem. See NOTICES/Lem/LICENSE.
+-- library/{basic_classes,machine_word,num_extra}.lem. See NOTICES/Lem/LICENSE.
 private def files := lem_files% [
   "basic_classes.lem" => "
     val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
@@ -22,13 +22,15 @@ private def files := lem_files% [
   "num.lem" => "type tag = | Local
     type natural
     type int32",
+  "num_extra.lem" => "open import Num
+    val naturalOfString : string -> natural",
   "machine_word.lem" => "type ty8
     type mword 'a
     val msb : forall 'a. mword 'a -> bool
     val native_size : forall 'a. nat
     declare hol      target_rep function native_size = `dimindex` (`the_value` : `itself` 'a)
     declare isabelle target_rep function native_size = `len_of` (`TYPE(_)` : `itself` 'a)",
-  "use.lem" => "open import Num Basic_classes Machine_word
+  "use.lem" => "open import Num Num_extra Basic_classes Machine_word
     val test : forall 'a. list 'a -> bool
     let rec test xs = match xs with [] -> true | x :: ys -> test ys end
     assert seen : test [true]"]
@@ -66,10 +68,13 @@ theorem mixed (isa : Bool) : ((readerAt (p isa)).readBuild? (b isa) rfl rfl).isS
 theorem noPair (isa : Bool) : ((b isa).world.lookup Library.Basic.Op.pairBy.key).isNone := by
   cases isa <;> lem_rfl
 
+theorem converter (isa : Bool) : ((b isa).world.lookup ["Num_extra", "naturalOfString"]).isNone = isa := by
+  cases isa <;> lem_rfl
+
 end
 
 run_elab do
-  for name in [``original, ``covered, ``mixed, ``noPair] do
+  for name in [``original, ``covered, ``mixed, ``noPair, ``converter] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

@@ -411,6 +411,7 @@ an explicit foreign assignment and a later success after a decline.
 | [Field directives](../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean) | Check the selector and original operand. A quoted backend literal needs an explicit assignment to a preceding symbol at the required type. The directive does not redefine the selector. |
 | [Collection specifications](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Thms.lean) | Check the supplied operation, ordered class profile, exact wrapper and note. For an eligible missing operation the reader checks the unavailable publication and absence of an implementation. |
 | [Number and string specifications](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Thms.lean) | Check a monomorphic catalogue header and saved wrapper against a unique incoming slot. Its reference value depends on that slot's interpretation. |
+| [Num_extra signatures](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumExtra/Thms.lean) | On Isabelle, `naturalOfString`, `integerDiv_t`, `integerRem_t` and `integerRem_f` are type-only. The check requires vacancy, no later competing definition or printer and an identity transition. HOL4 uses the catalogue slots. |
 | [Basic comparisons](../../../Silmaril/Logic/Lem/Library/Basic/Installation/Thms.lean) | With the compiled equations and standard data, structural equality is correct iff the incoming quantifier agrees on the equality probes, including at function types. `pairEqualBy` has only a signature on both selections. |
 | [Pending class specifications](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Specification.lean) | Check the original constraints, publication and metadata step. This reserves a scheme without assigning a value. A completed link discharges the reservation. |
 | [Inactive siblings](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Inactive/Whole.lean) | Type the selected header, check the publication and the unselected sibling, and require a vacant key and an identity extension. In a separated build the unavailable name has no value or numeric family. |
@@ -515,10 +516,11 @@ bodies were skipped. [LibraryTests](../../../Silmaril/Logic/Lem/Reconstruction/W
 checks protected headers and the original size printer alongside a
 recursive import client. For kernel reduction of the printer cursor
 check, use `import all Silmaril.Logic.Lem.Surface.Parser.Certificate.Equality`.
-For
-separate collector, predicate or traversal policies,
+For separate collector, predicate or traversal policies,
 [`Recursion.Nominal.Single.bundle`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
 takes the matching reader with the inclusion of **its** fold primitive.
+The [binary tree reader](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Written/Read.lean)
+also requires the class component used to select the methods.
 
 For opt-in refutable patterns and do actions use
 [`Pattern.Source.Completion.Scoped.reader`](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
