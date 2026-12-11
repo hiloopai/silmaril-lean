@@ -70,6 +70,10 @@ private theorem field_reflect
   | child => exact ih y eq
   | prod _ _ u v => exact Prod.ext (u r.1 _ _ ih.1 (congrArg Prod.fst eq)) (v r.2 _ _ ih.2 (congrArg Prod.snd eq))
   | list a t => exact list_reflect (Label.mapChildren q f a r) x y (fun z hz w => t r z w (ih z hz)) eq
+  | power d _ t =>
+    funext v
+    obtain ⟨j, rfl⟩ := (d.equiv D q.1 q.2).surjective v
+    exact t r _ _ (ih _) (congrFun eq j)
   | wrap w _ ws a t =>
     apply (Label.unpack q w ws a r.1).injective
     exact layer_reflect (Label.mapChildren q f a r.2) _ _ (fun j z => t r.2 _ z (ih j)) eq

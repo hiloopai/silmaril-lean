@@ -169,23 +169,32 @@ theorem source_value (b : Development t inputs) {ts binding} (h : InSources inpu
     | value _ hb _ _ =>
       exact ⟨_, _, _, _, hb, definitions b.files (sub (List.mem_cons_self ..))⟩
 
-theorem source_claim (b : Build t reg w inputs) {kind ts n e} (h : InSources inputs k (.claim kind ts n e))
+private theorem claim_at {kind ts n e} (h : At mode t k (.claim kind ts n e) jobs)
     (ht : selected t (claimTargets kind ts) = true) :
-    ∃ c ∈ b.obligations, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e := by
-  obtain ⟨s, _, _, _, _, rfl, hm, block, sub⟩ := source_at b h
+    ∃ ns, Job.claim (k ++ [n.val]) ns kind e ∈ jobs := by
+  obtain ⟨s, _, _, _, _, rfl, _, block, sub⟩ := h
   cases block with
   | step hd _ =>
     cases hd with
     | install _ _ bad => cases bad
     | inactive g | inactiveClaim g => cases ht.symm.trans g
-    | claim =>
-      let job := Job.claim (s.key n.val) s.visible kind e
-      have mem : job ∈ b.files.obligations.map Obligation.job := by
-        rw [obligations]
-        exact List.mem_filter.mpr ⟨sub (List.mem_cons_self ..), rfl⟩
-      obtain ⟨c, hc, eq⟩ := List.mem_map.mp mem
-      obtain ⟨name, _, label, body⟩ := Job.claim.inj eq
-      exact ⟨c, hc, name, label, body⟩
+    | claim => exact ⟨s.visible, sub (List.mem_cons_self ..)⟩
+
+theorem layout_claim {s ds u kind ts n e} (block : Layout t s ds u jobs)
+    (h : Occurs (.claim kind ts n e) s.path ds k) (ht : selected t (claimTargets kind ts) = true) :
+    ∃ ns, Job.claim (k ++ [n.val]) ns kind e ∈ jobs :=
+  claim_at (locate block rfl h) ht
+
+theorem source_claim (b : Build t reg w inputs) {kind ts n e} (h : InSources inputs k (.claim kind ts n e))
+    (ht : selected t (claimTargets kind ts) = true) :
+    ∃ c ∈ b.obligations, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e := by
+  obtain ⟨ns, mem⟩ := claim_at (source_at b h) ht
+  have incl : Job.claim (k ++ [n.val]) ns kind e ∈ b.files.obligations.map Obligation.job := by
+    rw [obligations]
+    exact List.mem_filter.mpr ⟨mem, rfl⟩
+  obtain ⟨c, hc, eq⟩ := List.mem_map.mp incl
+  obtain ⟨name, _, label, body⟩ := Job.claim.inj eq
+  exact ⟨c, hc, name, label, body⟩
 
 private theorem layout_install_origin {s ds u sc decl p} (block : Layout t s ds u jobs)
     (mem : Job.install sc decl p ∈ jobs) :
@@ -279,7 +288,7 @@ theorem familySpec_origin (b : Build t reg w inputs) {ns ty} (found : b.familySp
 
 variable {ns : Namespace} {kind : Surface.ClaimKind} {e : Surface.Expr}
 
-private theorem layout_origin {s ds u} (block : Layout t s ds u jobs)
+theorem layout_origin {s ds u} (block : Layout t s ds u jobs)
     (mem : Job.claim k ns kind e ∈ jobs) :
     ∃ path ts n, Occurs (.claim kind ts n e) s.path ds path ∧
       k = path ++ [n.val] ∧ selected t (claimTargets kind ts) = true := by

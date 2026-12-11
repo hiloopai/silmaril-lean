@@ -17,6 +17,7 @@ private def lift : L.Motive D
     let p := L.pairEquiv D q.1 q.2 x
     lift a q.1 p.1 ∧ lift b q.2 p.2
   | .list a, q, x => ∀ j, lift a q ((L.manyEquiv D (a := a) q x).2 j)
+  | .power d a, q, x => ∀ j, lift a q ((L.powerEquiv D d (a := a) q x) j)
   | .wrap w a, q, x => ∀ j, lift a q ((L.wrapEquiv D w (a := a) q x).2 j)
 
 private theorem all_field {p : TypeCtor} (q : Instance p) {s : Field H} (a : Label heads p s) (ready : a.Ready D)
@@ -31,6 +32,9 @@ private theorem all_field {p : TypeCtor} (q : Instance p) {s : Field H} (a : Lab
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hy
     obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hv
     exact ih ready _ (ok j)
+  | power d a ih =>
+    intro v
+    exact ih ready _ (ok ((d.equiv D q.1 q.2).symm v))
   | wrap w safe ws a ih =>
     let e := Label.unpack q w ws a ready.1
     let ys := L.wrapEquiv D w _ x
@@ -46,6 +50,7 @@ theorem inductionOn
     atom _ _ _ := trivial
     pair _ _ l r := ⟨l, r⟩
     many _ _ _ ih := ih
+    power _ _ _ _ ih := ih
     wrapped _ _ _ _ _ ih := ih
     node k r c vs ih := by
       let xs := fun j => h.fieldEquiv r (L.slot k c j) (h.ready k c j) (vs j)
@@ -79,6 +84,13 @@ private theorem fold_field {p : TypeCtor} (q : Instance p) {s : Field H} (a : La
         List.map (Label.mapChildren q (h.fold b) a ready) (List.map (h.fieldEquiv q a ready) (List.ofFn ys))
       rw [List.map_ofFn, List.map_ofFn]
       exact congrArg List.ofFn (funext fun j => ih ready (ys j))
+  | power d a ih =>
+    obtain ⟨t, v⟩ := x
+    cases t with
+    | power _ xs =>
+      funext j
+      exact (ih ready ⟨xs j, v j⟩).trans (congrArg (Label.mapChildren q (h.fold b) a ready)
+        (h.apply_field d a q ready ⟨.power d xs, v⟩ j).symm)
   | wrap w safe ws a ih =>
     obtain ⟨t, v⟩ := x
     cases t with
@@ -112,6 +124,7 @@ private theorem congr_map
   | child => exact same
   | prod _ _ l r => exact congrArg₂ Prod.mk (l ready.1 _ same.1) (r ready.2 _ same.2)
   | list _ ih => exact List.map_congr_left (fun v hv => ih ready v (same v hv))
+  | power d _ ih => exact funext fun j => ih ready _ (same (d.equiv D q.1 q.2 j))
   | wrap _ _ _ _ ih => exact congrArg (Sigma.mk _) (funext fun j => ih ready.2 _ (same j))
 
 theorem fold_unique
@@ -147,6 +160,13 @@ private theorem all_lt {p : TypeCtor} (q : Instance p) {s : Field H}
     intro y hy
     apply ih ready
     exact lt_of_le_of_lt (le_sum (List.mem_map_of_mem (List.mem_map_of_mem hy))) lt
+  | power d a ih =>
+    intro v
+    obtain ⟨j, rfl⟩ := (d.equiv D q.1 q.2).surjective v
+    apply ih ready
+    let f := fun k => Results.total a.form (a.context D q)
+      (Label.mapChildren q h.nodeCount a ready (x (d.equiv D q.1 q.2 k)))
+    exact lt_of_le_of_lt (le_sum (List.mem_map_of_mem (f := f) (d.mem_enum j))) lt
   | wrap w _ ws a ih =>
     intro j
     apply ih ready.2

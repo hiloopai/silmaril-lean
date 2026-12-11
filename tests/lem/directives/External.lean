@@ -6,8 +6,8 @@ import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
 meta import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
 import Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Read
 meta import Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Read
-import Silmaril.Logic.Lem.Surface.Parser.Certificate.Equality
-meta import Silmaril.Logic.Lem.Surface.Parser.Certificate.Equality
+import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Read
+meta import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Read
 import tests.lem.standard.Supplements
 meta import tests.lem.standard.Supplements
 
@@ -18,6 +18,7 @@ open Silmaril.Logic.Lem Elaboration CrossTarget Directives.Linker.External
 -- Compare against the parsed files, independently of the installation list.
 -- The linker orders modules by imports. Preserve the order within each file.
 private def category : Surface.DeclNode → Option String
+  | .backendModules .. => some "imports"
   | .directive (.termRep _ .function _ _ (.replacement e)) =>
     some (if e.val matches .backend _ then "quotation" else "replacement")
   | .directive (.termRep _ .function _ _ (.operator ..)) => some "operator"
@@ -44,7 +45,9 @@ private def inspect (ss : Sources) (fs : List Surface.File) (t : Surface.Target)
   let reader := Directives.Linker.Whole.builtin cfg
   let carriers : Reconstruction.Whole.InstallReaderAt _ (some b.policy) b.types :=
     Directives.Linker.Whole.LibrarySites.reader _ t b.target_eq c.prepared.machine
-  let combined := reader.union carriers
+  let printers : Reconstruction.Whole.InstallReaderAt _ (some b.policy) b.types :=
+    Directives.Linker.Whole.Printers.reader c.prepared c.incl c.hooks
+  let combined := (reader.union carriers).union printers
   let cuts := Scheduled.sites b.development.files
   let original := (declarations fs).filter fun x => active t x.2.val && (category x.2.val).isSome
   let issued := (cuts.filter fun a => (category a.decl.val).isSome).map fun a => (a.scope.path, a.decl)
@@ -53,11 +56,15 @@ private def inspect (ss : Sources) (fs : List Surface.File) (t : Surface.Target)
     unless decide (original.filter here = issued.filter here) do
       throw (IO.userError s!"different selected directive list in {path} for {targetName t}")
   for a in cuts do
-    if let some kind := category a.decl.val then
+    let identity : {w v : World} → Extension w v → Bool := fun f => match f with
+      | .id _ => true
+      | _ => false
+    let deferred := (a.decl.val matches .value (.inline ..)) && identity a.install.extension
+    if let some kind := if deferred then some "deferred" else category a.decl.val then
       let src := a.decl.span.start
       let word := kind == "type" && a.scope.path == ["Machine_word"]
       let covered := (combined.install a.rules a.types a.install).isSome
-      if (word || kind == "admin") && !covered then
+      if !covered then
         throw (IO.userError s!"missing {kind} header at {src.file}:{src.line} for {targetName t}")
       if word && !(carriers a.rules a.types a.install).isSome then
         throw (IO.userError s!"missing word interpretation at {src.file}:{src.line} for {targetName t}")
