@@ -7,6 +7,8 @@ known but an implementation may be partial, foreign or impossible.
 proof obligations to those trees. [Soundness](#from-a-source-derivation-to-the-three-target-rooms)
 relates an implementation to that meaning. The
 [family audit](#inspect-a-source-family) lists the rules and limits.
+For runtime evidence on the pinned examples, see the
+[Standard checkpoint](lem-standard.md#whole-example-checkpoint).
 
 ## Files and links
 
@@ -39,8 +41,11 @@ the required import interface precludes any derivation for the client.
   types a definition at its local promise or proposed scheme and a
   claim at a Boolean matrix. Only leading unrestricted universals
   and justified dictionary inputs can move to the matrix telescope.
-  [Sized claims](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Thms.lean)
-  quantify over all assignments permitted by their observed calls.
+  [Sized lemmas and theorems](#interleaved-length-families) quantify
+  over a nonempty domain of size assignments. Justify it with
+  [observed plain calls](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Thms.lean)
+  or [a proof that it includes every assignment where the matrix typechecks](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized.lean).
+  Both routes check the matrix at every admitted assignment.
 * [Header](../../../Silmaril/Logic/Lem/Reconstruction/Language/Declarations.lean)
   lists the installation rules. `FileTree.position` retrieves the
   actual declaration and the typed job's stores by index.

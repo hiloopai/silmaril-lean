@@ -344,12 +344,28 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.
-- Use the same checkpoint to inspect original source jobs without
-  running any example or generated client.
+- <a name="whole-example-checkpoint"></a>The [Whole example checkpoint](../../../tests/lem/checkpoint.py)
+  inspects the original jobs in each example and its imports without
+  executing the examples or generated clients. Run it from the repository root.
 
   ```sh
   python3 -B tests/lem/checkpoint.py --examples --supplements --whole-examples --native --out /tmp/readings.json
   ```
+
+  On 2026-12-11, an independent run from a clean Silmaril checkout at
+  `231c6ed6016b6a616abe464c18e1b9b104b36a2f` reported `certificate = true`
+  for every example accepted by [Lem at `3802cb04`](../../../tests/lem/check.py).
+  The reader matched 5/5 HOL4 examples (511 root jobs and 16,800 active
+  imported job occurrences) and 12/12 Isabelle/HOL examples (790 root
+  jobs and 44,327 active imported job occurrences). Counting imported
+  jobs in each example closure and target gives **62,428 matched job
+  occurrences** in total.
+
+  All eight controls passed. Seven HOL4 closures retained the
+  `MachineDefValue` rejection for unavailable `lxor`. Lem typechecked
+  `cmm.lem` for Isabelle/HOL but failed to emit its theory. These
+  runtime observations establish neither a kernel proof of the run
+  nor correctness of generated prover scripts.
 
   The [Whole audit](../../../tests/lem/examples/Readings.lean) uses
   each closure's actual hooks. It extends the library bundle with
@@ -437,9 +453,7 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   requires the certificate for every upstream-positive example,
   including Isabelle Cmm despite its emission error. It checks the
   two original OCaml Light groups, their keys and operand counts.
-  The 5 HOL4 and 12 Isabelle/HOL positive closures have 511 and 790
-  root jobs respectively. Seven HOL4 selections lack `lxor` upstream
-  and must retain the original link rejection at MachineDefValue.
+  It also requires the original HOL4 link rejection at `MachineDefValue`.
 - The [example checkpoint](../../../tests/lem/checkpoint.py) accepts a
   separate, optional policy for the twelve complete pinned example roots.
   Run it from the repository root with the [compiler prerequisites](../../../tests/lem/check.py).
