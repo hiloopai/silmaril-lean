@@ -14,19 +14,13 @@ meta import Silmaril.Logic.Lem.Standard.Defs
 open Silmaril.Logic
 open HOL4.FromLem.Shared
 
-private def keys {O n} {S : HOL4.Signature O} {Γ : List (HOL4.Ty O n)} {a} :
-    HOL4.Term S Γ a → List HOL4.QName
-  | .var _ | .bool _ => []
-  | .const c _ => [c.key]
-  | .app f x | .eq f x => keys f ++ keys x
-  | .lam _ t | .choice t => keys t
-
 private def check {t reg w fs} (b : Lem.Elaboration.Build t reg w fs) : Bool :=
   if ok : recognized b then
     letI := equality ok
-    let L := allocate b HOL4.FromLem.Family.Generated.library
+    let L := (prepare b HOL4.FromLem.Family.Generated.library).val
     let out := compile L
-    let actual := (out.equations.map Prod.snd ++ out.goals.map Prod.snd).flatMap (fun row => keys row.2)
+    let actual := (out.equations.map Prod.snd ++ out.goals.map Prod.snd).flatMap
+      (fun row => (occurrences row.2).map (·.key))
     (slots b).length == 9 && actual.length == 23 &&
       actual == (used b).attach.map (fun k => (L k).key) &&
       out.equations.map (fun x => x.2.1) == [1, 1] &&

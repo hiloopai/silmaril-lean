@@ -93,6 +93,17 @@ Six are active on HOL4 and five on Isabelle. Method selectors inside the
 class are counted separately from these top-level sites. [Method checking](lem-classes.md#target-specific-methods)
 explains how all source fields are checked before projection.
 
+The [inactive signature reader][inactive-spec] verifies a type-only
+publication against the source signature and the other target's
+adjacent body or printer. It checks vacancy in both runtime tables
+and accepts only the identity extension. `Header.absent` uses
+`Build.noImplementation` for any prefix of a separated build containing
+that job. There is no operand tree for the absent body and no assertion
+about its value. An awaited empty directive or a class-qualified
+signature needs a different contract.
+
+[inactive-spec]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Inactive/Whole.lean
+
 ## Interpreting abstract types
 
 The [original mixed declaration][typedefs] contains the abstract

@@ -38,6 +38,25 @@ theorem goals_eq : (compile L).goals =
 
 variable {n d : Nat} {Γ : Core.Ctx n d} {a : Core.Ty n}
 
+/-- The traversal retains every scheme and actual argument in source order. -/
+theorem emit_occurrences {Δ} (x : Core.Term b.world.frag Γ a) (h : OnUses (covered b) x) (v : Slots B Γ Δ) :
+    occurrences (emit L x h v) = (ToHOL.refs x).pmap (resolved L) ((Mapping.onUses_iff _ _).mp h) :=
+  Proofs.emit_occurrences L x h v
+
+theorem occurrences_subst {Δ : List (Ty O n)} {A m} (x : Term S Δ A) (σ : Fin n → Ty O m) :
+    occurrences (x.subst σ) = (occurrences x).map (Instance.subst σ) :=
+  Proofs.occurrences_subst x σ
+
+/-- Universal closure and additional witness arguments introduce no
+new declared constants. Repeated and anonymous uses are retained. -/
+theorem schema_occurrences (i : ToHOL.Shared.Site b) :
+    occurrences (schema L i).2 = i.val.2.refs.pmap (resolved L) (covers i) :=
+  Proofs.template_occurrences L i.val.2 (covers i)
+
+theorem sentence_occurrences (i : ToHOL.Shared.Site b) (σ : Fin i.val.1 → Ty O 0) :
+    occurrences (sentence L i σ) = (i.val.2.refs.pmap (resolved L) (covers i)).map (Instance.subst σ) :=
+  (occurrences_subst (schema L i).2 σ).trans (congrArg _ (schema_occurrences L i))
+
 /-- A constructed model can also interpret new clients using these
 declarations, without adding the clients to the equation list. -/
 theorem Represents.uses (all : Represents L M N) (σ : Fin n → Ty O 0)

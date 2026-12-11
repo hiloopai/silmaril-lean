@@ -12,11 +12,24 @@ import tempfile
 from check import HERE, REV, URL, fetch, run
 
 
+def check_calls(folder, stem, labels, hol, isa, ocaml):
+    for filename, pattern, expected in [
+        (f"{stem}AuxiliaryScript.sml", r'lem_assertion "(\w+)" ``([^`]+)``', hol),
+        (f"{stem.capitalize()}Auxiliary.thy", r'lemma (\w+) :\s*"([^"]+)"', isa),
+        (f"{stem}Auxiliary.ml", r'run_test "(\w+)" [^\n]+ \(\n([^\n]+)\n\)', ocaml),
+    ]:
+        text = (folder / filename).read_text(encoding="utf-8")
+        calls = [(label, " ".join(expr.split())) for label, expr in re.findall(pattern, text)]
+        if calls != list(zip(labels, expected)):
+            raise SystemExit(f"wrong function or field calls in {filename}: {calls}")
+
+
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Linker.Field.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests",
-        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed")
-    pairs, imported, grouped, quoted, mixed = json.loads(run(
+        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed",
+        "+Silmaril.Logic.Lem.Directives.Linker.Field.Whole.SupplementTests")
+    pairs, imported, grouped, quoted, mixed, nominal = json.loads(run(
         "lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
         "--run", HERE / "directives/Fields.lean"))
 
@@ -45,7 +58,7 @@ def replay(work, src):
             if not re.search(equation.format(fn=fn, slot=slot), text):
                 raise SystemExit(f"unexpected {fn} in {path}")
 
-    # Run only our own standalone two-field example, which has no foreign imports.
+    # The two examples we execute contain only our own definitions.
     (folder / "observe.ml").write_text('#use "pairs.ml";;\n'
                                        'Printf.printf "%b %b" (readField v) (candidate v);;\n')
     if run("ocaml", "observe.ml", cwd=folder) != b"true false":
@@ -62,18 +75,20 @@ def replay(work, src):
             raise SystemExit(f"wrong construction or update in {path}")
 
     folder = emit("mixed", mixed)
-    for filename, pattern, ordinary, projected in [
-        ("useAuxiliaryScript.sml", r'lem_assertion "(\w+)" ``([^`]+)``',
-         "I T", r"(<| echo := (\ x . F) |>).echo T"),
-        ("UseAuxiliary.thy", r'lemma (\w+) :\s*"([^"]+)"',
-         "id True", r"(echo ((| echo = ((\<lambda> x . False)) |))) True"),
-        ("useAuxiliary.ml", r'run_test "(\w+)" [^\n]+ \(\n([^\n]+)\n\)',
-         "echo true", "({ echo = (fun x -> false) }).echo true"),
-    ]:
-        text = (folder / filename).read_text(encoding="utf-8")
-        calls = [(label, " ".join(expr.split())) for label, expr in re.findall(pattern, text)]
-        if calls != [("ordinary", ordinary), ("projected", projected)]:
-            raise SystemExit(f"wrong function or field calls in {filename}: {calls}")
+    check_calls(folder, "use", ("ordinary", "projected"),
+                ("I T", r"(<| echo := (\ x . F) |>).echo T"),
+                ("id True", r"(echo ((| echo = ((\<lambda> x . False)) |))) True"),
+                ("echo true", "({ echo = (fun x -> false) }).echo true"))
+
+    folder = emit("nominal", nominal)
+    check_calls(folder, "client", ("slot", "candidate"),
+                ("v.flag", "descend v.root"), ("(flag v)", "descend(root v)"),
+                ("v.flag", "descend v.root"))
+    (folder / "observe.ml").write_text('#mod_use "forest.ml";;\n#mod_use "client.ml";;\n'
+                                       'open Forest;;\n'
+                                       'Printf.printf "%b %b" Client.v.flag (descend Client.v.root);;\n')
+    if run("ocaml", "observe.ml", cwd=folder) != b"true false":
+        raise SystemExit("the OCaml projection and recursive candidate did not separate")
 
     emit("quoted", quoted)
     emit("grouped", grouped)
@@ -90,7 +105,8 @@ def replay(work, src):
         ("absent", "field flag", "field missing", "unbound name: missing"),
     ]:
         emit(label, [(filename, original.replace(old, new))], error)
-    print(f"Lem {REV}. Three printers, OCaml values, imported fields, mixed calls and seven diagnostics agree.")
+    print(f"Lem {REV}. Three printers, OCaml values, imported fields, mixed calls, "
+          "a recursive candidate and seven diagnostics agree.")
 
 
 if __name__ == "__main__":

@@ -46,6 +46,7 @@ done
 sha256sum --quiet -c scripts.sha256
 cd "$repo"
 lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Tests \
+  Silmaril.Logic.HOL4.FromLem.Shared.Ports Silmaril.Logic.HOL4.FromLem.Family.Generated.Thms \
   Silmaril.Logic.HOL4.FromLem.Word.Signed.Linked Silmaril.Logic.HOL4.FromLem.Word.Signed.Ordinary.Thms
 logical=tests/lem/library/numbers
 mkdir -p "$dir/$logical"
