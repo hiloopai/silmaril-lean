@@ -33,7 +33,7 @@ def GroupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
 and the designated interpretation. HOL4 needs a separated type library
 and distinct names for the constants of the enlarged fragment. -/
 def GroupRealized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
-  ∃ (w : World) (env : Scope) (h : Header w env bs) (g : Group w.frag h.sig),
+  ∃ (w : World) (env : Scope) (ps : List String) (h : Header w env bs ps) (g : Group w.frag h.sig),
     Standard w.frame ∧ Inputs w s bs h ∧
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types

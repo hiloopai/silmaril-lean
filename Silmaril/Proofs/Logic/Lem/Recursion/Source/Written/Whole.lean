@@ -20,7 +20,7 @@ private theorem same_frame {u : World} (prior : u.frame = w.frame) (p : Whole.Pl
 
 theorem installed (src : GroupDeclares t w.frame s d pub v.frame) :
     Nonempty (Whole.Installation (GroupContract t) f s d pub) := by
-  obtain ⟨u, ts, bs, ⟨env, h⟩, g, prior, shape, active, rfl, inputs, rows, total, next⟩ := src
+  obtain ⟨u, ts, bs, ⟨ps, env, h⟩, g, prior, shape, active, rfl, inputs, rows, total, next⟩ := src
   obtain ⟨span, _⟩ := d
   cases shape
   let js : Jobs h g := fun i => Classical.choice (jobs rows (List.get_mem bs i))
@@ -29,7 +29,7 @@ theorem installed (src : GroupDeclares t w.frame s d pub v.frame) :
 theorem aligned {C : Whole.Contract} (inc : ∀ q, GroupContract t f s d pub q → C f s d pub q)
     (std : Standard w.frame) (src : GroupDeclares t w.frame s d pub v.frame) :
     ∃ x : Whole.Installation C f s d pub, Aligned t x := by
-  obtain ⟨u, ts, bs, ⟨env, h⟩, g, prior, shape, active, rfl, inputs, rows, total, next⟩ := src
+  obtain ⟨u, ts, bs, ⟨ps, env, h⟩, g, prior, shape, active, rfl, inputs, rows, total, next⟩ := src
   obtain ⟨span, _⟩ := d
   cases shape
   let js : Jobs h g := fun i => Classical.choice (jobs rows (List.get_mem bs i))

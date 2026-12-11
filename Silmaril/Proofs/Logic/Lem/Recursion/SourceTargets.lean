@@ -8,7 +8,7 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
 
 open Core
 
-theorem pending {w s bs env x sig} {h : Header w env bs} (ok : Inputs w s bs h)
+theorem pending {w s bs env x sig ps} {h : Header w env bs ps} (ok : Inputs w s bs h)
     (found : s.pending.lookup x = some sig) : env.pending.lookup x = some sig := by
   cases ok with
   | lists => exact found
@@ -32,14 +32,14 @@ theorem groupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n
 theorem groupRealized {s t span ts bs p before after}
     (d : GroupDeclares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before) : GroupRealized s bs after := by
-  obtain ⟨w, _, _, ⟨env, h⟩, g, rfl, eq, _, _, inputs, rows, total, ha⟩ := d
+  obtain ⟨w, _, _, ⟨ps, env, h⟩, g, rfl, eq, _, _, inputs, rows, total, ha⟩ := d
   cases eq
   let _ := w.types
   have v := g.extend_valid w.runtime total
-  exact ⟨w, env, h, g, std, inputs, rows, g.extend w.runtime total, ha, rfl, groupTargets v⟩
+  exact ⟨w, env, ps, h, g, std, inputs, rows, g.extend w.runtime total, ha, rfl, groupTargets v⟩
 
 theorem portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
-    (q : Accepted w s bs) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
+    {ps} (q : Accepted w s bs ps) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
     (tail : Elaboration.Extension q.world v)
     (A : (Development.Signature.mk v (Development.follow P tail
       (C.extend Hom.left (Development.primitives (Development.solutions q.group))))).Model) :

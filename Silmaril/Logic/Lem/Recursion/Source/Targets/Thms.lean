@@ -13,7 +13,7 @@ open Core
 
 /-- The private simultaneous table preserves every earlier val at its
 original signature, including arguments of other arities. -/
-theorem Inputs.pending {w s bs env x sig} {h : Header w env bs} (ok : Inputs w s bs h)
+theorem Inputs.pending {w s bs env x sig ps} {h : Header w env bs ps} (ok : Inputs w s bs h)
     (found : s.pending.lookup x = some sig) : env.pending.lookup x = some sig :=
   Proofs.pending ok found
 
@@ -57,7 +57,7 @@ later model recovers the same names, bounded expansion and three
 targets. `Accepted.defines` supplies the original equations for this
 expansion under the stated scalar and list interpretations. -/
 theorem Accepted.portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
-    (q : Accepted w s bs) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
+    {ps} (q : Accepted w s bs ps) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
     (tail : Elaboration.Extension q.world v)
     (A : (Development.Signature.mk v (Development.follow P tail
       (C.extend Hom.left (Development.primitives (Development.solutions q.group))))).Model) :
@@ -69,13 +69,13 @@ theorem Accepted.portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs 
 
 /-- The rank certificate works in *every* old model. Adjoining
 the generated equations preserves and reflects old-fragment consequence. -/
-theorem Accepted.entails_iff {w s bs} (q : Accepted w s bs)
+theorem Accepted.entails_iff {w s bs params} (q : Accepted w s bs params)
     (ps : Set (Sentence w.frag)) (p : Sentence w.frag) :
     (Core.plain.room w.frag).Entails ps p ↔
       (ToHOL.family.plain.room (target w.frag q.header.sig)).Entails
         (ToHOL.Recursive.equations q.group ∪ ToHOL.Recursive.old q.header.sig '' ps)
         (ToHOL.Recursive.old q.header.sig p) :=
   ToHOL.Recursive.entails_iff _ _ _ fun M _ =>
-    @Accepted.total _ _ _ M.types q M.terms
+    @Accepted.total _ _ _ _ M.types q M.terms
 
 end Silmaril.Logic.Lem.Recursion.Source
