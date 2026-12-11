@@ -120,6 +120,30 @@ input. Running the interpreter on the pinned sources checks acceptance.
 The general agreement theorem also applies to independent source
 batches with equal prepared carriers.
 
+### Operations available only in HOL4
+
+The [Num_extra specifications][extra] for `naturalOfString`,
+`integerDiv_t`, `integerRem_t` and `integerRem_f` have no Isabelle
+body or representation. The [shared registry](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean)
+retains each source name and its checked type on that selection.
+In particular, the warning on `naturalOfString` sees the same name
+in both frozen namespaces.
+
+- `Agreement.holOnly` checks the HOL4 specification job and table
+  entry against a matching type-only key in the Isabelle registry.
+  `holOnly_spec` recovers the live HOL4 equation. `Op.Realized.map`
+  preserves it under extensions.
+- `holOnly_absent` excludes both a value and a numeric family in
+  every world extending into the checked Isabelle world.
+  `holOnly_refuse` proves that joint runtime lookup fails for
+  every spelling resolving to that key, including re-exports.
+
+The kernel example checks the re-exported spelling of `integerDiv_t`
+after an `include import`. A request for `Num.integerDiv` succeeds.
+The [full joint replay](#checking-the-mathematical-interpretation)
+also requests the three ordinary decimal exports. Availability of
+both signed parsers does not imply agreement on malformed inputs.
+
 ## Changing word width
 
 The ordinary [Num conversions][conversions] take a signed reading at
@@ -459,10 +483,10 @@ These are model choices.
   To retain the two unused nominal float heads, explicitly select
   `C.withFloatHeads`. This leaves their meanings to the supplied
   type model and records the unresolved `XXX` or `???` text.
-- Isabelle's four unmapped Num_extra specifications can be recorded
-  at their verified schemes without publishing a value.
-  `Records.absent` gives absence from the runtime at the site.
-  A consumer that needs one of those functions will fail to link.
+- `Records.signature` recovers the source type judgment and
+  `Elaboration.Unavailable.specPub` for each unmapped Isabelle
+  specification. `Records.absent` gives absence from the runtime
+  at the site. A use of the function will fail to link.
 - `Sites.preserves` proves frame identity for every accepted site.
   `Sites.excludes` discharges the disjointness premise for all named
   installations.
@@ -549,6 +573,11 @@ Use `--full-imports` to pass all ten files unchanged. This separate
 mode stops at the first rejected declaration of each target. The
 `--extra` result does not establish support for the remaining List
 declarations. Neither mode replaces a failed job.
+
+Use `agreement --full-imports` to check all ten files jointly.
+It runs both Standard links and the joint source and namespace
+checks. Success carries the 106 shared bindings and a positive
+`Agreement.holOnly` check for each of the four one-sided keys.
 
 Use `--focus` for just the numerical prelude and ten downstream power
 assertions. Each numerical replay checks the polymorphic schemes of

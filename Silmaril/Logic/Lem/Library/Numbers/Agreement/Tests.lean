@@ -46,7 +46,15 @@ private theorem one : holOnly linked ["Num_extra", "integerDiv_t"] = true := by 
 example : (world linked.isa).lookup ["Num_extra", "integerDiv_t"] = none :=
   (holOnly_absent linked one (.id _)).1
 
-example : (linked.require ["Client", "integerDiv_t"]).isOk = false := by lem_rfl
+private def address := Shallow.success ((exports linked.hol).resolve default ["Client", "integerDiv_t"]) (by lem_rfl)
+private theorem address_key : address.val.val = ["Num_extra", "integerDiv_t"] := by lem_rfl
+
+example : (linked.require ["Client", "integerDiv_t"]).isOk = false :=
+  holOnly_refuse linked one (address_key ▸ address.val.property) default
+
+example : ((exports linked.isa).resolve default ["Client", "integerDiv_t"]).toOption.map Subtype.val =
+    some ["Num_extra", "integerDiv_t"] := by lem_rfl
+
 example : (linked.require ["Num", "integerDiv"]).isOk = true := by lem_rfl
 example : holOnly linked ["Num", "integerDiv"] = false := by lem_rfl
 example : holOnly linked ["Num_extra", "integerRem_t"] = false := by lem_rfl
