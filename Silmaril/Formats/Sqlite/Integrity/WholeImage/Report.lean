@@ -1,5 +1,5 @@
 module
-public import Silmaril.Formats.Sqlite.Integrity.WholeImage.Defs
+public import Silmaril.Formats.Sqlite.Integrity.WholeImage.TableOrder
 public import Silmaril.Formats.Sqlite.Integrity.Report.Run
 
 /-! Whole-image logical checks for interpreted ordinary rowid tables and
@@ -38,9 +38,7 @@ def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
   unless decide (objs.map fun obj => nameKey obj.row.name).Nodup &&
       objs.all (fun obj => decide (obj.Agrees ∧ obj.Coherent objs)) &&
       (indexesOf objs).all (fun idx => (indexTable? objs idx.1).isSome) do throw .catalog
-  -- Both lists are in pragma traversal order on a fresh small schema.
-  if (tablesOf objs).length ≥ 4 then throw (.unsupported "schema hash order")
-  let tables := items.reverse.filterMap fun (obj, a) => obj.table?.map (·, a)
+  let tables ← TableOrder.order items
   let indexes := items.reverse.filterMap fun (obj, a) => obj.index?.map (·, a)
   tables.mapM fun (table, a) => do
     let some cells := tableCells? a | throw (.unsupported "records")

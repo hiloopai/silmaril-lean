@@ -89,4 +89,59 @@ theorem full_implies_quick (b q : Report.Budget)
   obtain ⟨c, hc, full⟩ := (pass_iff schema file limits .full b).mp h
   exact (pass_iff schema file limits .quick q).mpr ⟨c, hc, full.1⟩
 
+namespace TableOrder
+
+variable {items : List (Object × BTree.Wire.Tree.Assembly)}
+
+/-- Exactly the old reverse-then-filter path, with no new restrictions. -/
+theorem order_small (h : (tablesOf (items.map Prod.fst)).length ≤ 3) :
+    order items = .ok (pairs items.reverse) := by
+  simp only [order, ite_eq_left h]
+
+theorem order_large (h : 30 ≤ (tablesOf (items.map Prod.fst)).length) :
+    order items = .error (.unsupported "schema hash order") := by
+  have hn : ¬ (tablesOf (items.map Prod.fst)).length ≤ 3 := by omega
+  simp only [order, ite_eq_right hn, ite_eq_left h]
+
+/-- This branch declines the entire catalog when the profile check fails. -/
+theorem order_first (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length)
+    (hi : (tablesOf (items.map Prod.fst)).length < 30) :
+    order items = if supported [] items then .ok ((firstResize (pairs items)).filterMap id)
+      else .error (.unsupported "schema hash profile") := by
+  have hn : ¬ (tablesOf (items.map Prod.fst)).length ≤ 3 := by omega
+  simp only [order, ite_eq_right hn, ite_eq_right (Nat.not_le.mpr hi)]
+
+/-- Multiplicities and the association with the complete assembly are preserved. -/
+theorem order_perm {ts : List Pair} (h : order items = .ok ts) : ts.Perm (pairs items) :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.order_perm h
+
+/-- Every table still names the assembly of the same interpreted catalog object. -/
+theorem order_binding {ts : List Pair} (h : order items = .ok ts)
+    (t : TableDef) (a : BTree.Wire.Tree.Assembly) :
+    (t, a) ∈ ts ↔ ∃ obj, (obj, a) ∈ items ∧ obj.table? = some t := by
+  rw [(order_perm h).mem_iff]
+  simp [pairs, List.mem_filterMap, Prod.exists, Option.map_eq_some_iff]
+
+/-- Fix the index list and per-table projection. A successful traversal
+materializes the same complete table data as catalog order, up to permutation. -/
+theorem order_mapM {ts : List Pair} (h : order items = .ok ts)
+    (f : Pair → Except Stop Report.TableData) {vs : List Report.TableData}
+    (hv : ts.mapM f = .ok vs) :
+    ∃ ws, (pairs items).mapM f = .ok ws ∧ vs.Perm ws :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.order_mapM h f hv
+
+end TableOrder
+
+/-- Permuting complete table data preserves both predicates. Diagnostic
+order and the visible messages under a cap can change. -/
+theorem logical_perm {xs ys : List Report.TableData} (h : xs.Perm ys) (p : Profile) :
+    Logical p schema xs ↔ Logical p schema ys := by
+  cases p <;> simp only [Logical, Full, Quick, h.mem_iff]
+
+theorem issues_phases {ts : List Report.TableData} {trace : List Report.Issue}
+    (h : issues schema ts = .ok trace) :
+    ∃ groups, ts.mapM (Report.rowIssues schema) = .ok groups ∧
+      trace = ts.flatMap Report.countIssues ++ groups.flatten :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.issues_phases h
+
 end Silmaril.Formats.Sqlite.Integrity.WholeImage

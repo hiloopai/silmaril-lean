@@ -111,4 +111,89 @@ theorem pass_iff (schema : Report.Schema) (file : Bytes) (limits : BTree.Wire.Tr
   unfold run
   cases scan schema file limits <;> simp [Except.map, view_pass]
 
+open BTree.Wire.Tree (Assembly)
+open WholeImage.TableOrder
+
+private theorem insert_perm (xs : List (Option Pair)) (x : Option Pair) :
+    (TableOrder.insert xs x).Perm (x :: xs) := by
+  unfold TableOrder.insert
+  dsimp only
+  exact List.perm_middle.trans (by rw [List.take_append_drop])
+
+private theorem fold_perm (xs acc : List (Option Pair)) :
+    (xs.foldl TableOrder.insert acc).Perm (acc ++ xs) := by
+  induction xs generalizing acc with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.foldl_cons]
+    exact (ih _).trans (((insert_perm acc x).append_right xs).trans List.perm_middle.symm)
+
+private theorem resize_perm (ts : List Pair) :
+    ((firstResize ts).filterMap id).Perm ts := by
+  have h := (fold_perm ((ts.take 3).reverse.map some ++ [none] ++ (ts.drop 3).map some) []).filterMap id
+  change ((firstResize ts).filterMap id).Perm _ at h
+  simp only [List.nil_append, List.filterMap_append, List.filterMap_map, Function.comp_def,
+    List.filterMap_some, List.filterMap_cons, List.filterMap_nil, id_eq, List.append_nil] at h
+  have rev := (List.reverse_perm (ts.take 3)).append_right (ts.drop 3)
+  rw [List.take_append_drop] at rev
+  exact h.trans rev
+
+theorem order_perm {items : List (Object × Assembly)} {ts : List Pair}
+    (h : order items = .ok ts) : ts.Perm (pairs items) := by
+  unfold order at h
+  dsimp only at h
+  split at h
+  · cases Except.ok.inj h
+    unfold pairs
+    rw [List.filterMap_reverse]
+    exact List.reverse_perm _
+  split at h
+  · contradiction
+  split at h
+  · cases Except.ok.inj h
+    exact resize_perm _
+  · contradiction
+
+theorem issues_phases {ts : List Report.TableData} {trace : List Report.Issue}
+    (h : issues schema ts = .ok trace) :
+    ∃ groups, ts.mapM (Report.rowIssues schema) = .ok groups ∧
+      trace = ts.flatMap Report.countIssues ++ groups.flatten := by
+  unfold issues at h
+  cases hg : ts.mapM (Report.rowIssues schema) with
+  | error e => rw [hg] at h; contradiction
+  | ok gs =>
+    rw [hg] at h
+    exact ⟨gs, rfl, (Except.ok.inj h).symm⟩
+
+private theorem mapM_perm {α β : Type} (f : α → Except Stop β) {xs ys : List α}
+    (hp : xs.Perm ys) {vs : List β} (h : xs.mapM f = .ok vs) :
+    ∃ ws, ys.mapM f = .ok ws ∧ vs.Perm ws := by
+  induction hp generalizing vs with
+  | nil => exact ⟨vs, h, .refl _⟩
+  | @cons x xs ys hp ih =>
+    rw [List.mapM_cons] at h
+    cases hx : f x <;> cases ht : xs.mapM f <;>
+      simp [pure, Except.pure, bind, Except.bind, hx, ht] at h
+    next y tail =>
+      obtain ⟨ws, hw, perm⟩ := ih ht
+      subst vs
+      exact ⟨y :: ws, by rw [List.mapM_cons, hx, hw]; rfl, perm.cons y⟩
+  | swap x y xs =>
+    simp only [List.mapM_cons] at h
+    cases hx : f x <;> cases hy : f y <;> cases ht : xs.mapM f <;>
+      simp [pure, Except.pure, bind, Except.bind, hx, hy, ht] at h
+    next a b tail =>
+      subst vs
+      exact ⟨a :: b :: tail, by rw [List.mapM_cons, List.mapM_cons, hx, hy, ht]; rfl, .swap ..⟩
+  | trans _ _ ih ih' =>
+    obtain ⟨us, hu, p⟩ := ih h
+    obtain ⟨ws, hw, q⟩ := ih' hu
+    exact ⟨ws, hw, p.trans q⟩
+
+theorem order_mapM {items : List (Object × Assembly)} {ts : List Pair}
+    (h : order items = .ok ts) (f : Pair → Except Stop Report.TableData)
+    {vs : List Report.TableData} (hv : ts.mapM f = .ok vs) :
+    ∃ ws, (pairs items).mapM f = .ok ws ∧ vs.Perm ws :=
+  mapM_perm f (order_perm h) hv
+
 end Silmaril.Proofs.Formats.Sqlite.Integrity.WholeImage
