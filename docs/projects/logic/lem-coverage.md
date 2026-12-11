@@ -73,7 +73,7 @@ The [current reader](#declaration-contracts) lists the supported cases.
 | 1 · Polymorphic pattern exports (§§7.4, 7.14) | `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | [`Pattern.Source.Whole.Header`][pattern-header] fixes `Ty 0`. Generalize the one typed initializer and relate each exported scheme and instance to its projection. Monomorphic destructuring and a plain polymorphic `let f x = x` work. The pin rejects the analogous polymorphic **local** let. |
 | 1 · Expression ascriptions (§§7.3, 7.5) | `let f x = ((x,x) : _ * _)` | [`Typed.typed`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean) requires a complete `TypeIn` derivation. Reuse the [independent holes in formal types](lem-elaboration.md#joint-inference-with-written-types) and retain the original ascription when checking the child. |
 | 2 · Polymorphic mutual recursion (§7.14) | `val f : forall 'a. list 'a -> bool`<br>`val g : forall 'a. list 'a -> bool`<br>`let rec f l = match l with [] -> true \| x :: xs -> g xs end`<br>`and g l = match l with [] -> false \| x :: xs -> f xs end` | [`Source.Member`][rec-member] fixes monomorphic arrows. Type both written bodies in one simultaneous parameter scope. Calls preserve the type argument and shorten the list. Both selections match the whole group with `list bool` signatures. |
-| 2 · Recursive type positions (§§6.3, 7.7) | `type fan 'a = Stop \| Children of ('a -> fan 'a)`<br>Separately, `type nest 'a = Stop \| More of 'a * nest (nest 'a)` | The [finite input rule](lem-datatypes.md#positive-function-results) covers Boolean products. An arbitrary domain can be infinite. Neither [`Field`][fields] nor [`Indexed.Label`][label] supplies positions for this case. The second file needs a recursive head **inside** a recursive argument, where `child` requires earlier heads. Establish formation, a pointed carrier and constructor/observer laws. |
+| 2 · Recursive type positions (§§6.3, 7.7) | `type fan 'a = Stop \| Children of ('a -> fan 'a)`<br>Separately, `type nest 'a = Stop \| More of 'a * nest (nest 'a)` | The [finite input rule](lem-datatypes.md#positive-function-results) covers Boolean products. An arbitrary domain can be infinite. Neither [`Field`][fields] nor [`Indexed.Label`][label] supplies positions for this case. The [scoped unary rule](lem-datatypes.md#scoped-standard-allocation) covers the second file separately. Mutual nesting inside recursive arguments remains open. |
 | 3 · Classes indexed by length (§§7.8, 7.15–17) | `class (C ''n) val run : vector bool ''n -> bool end` | [`ClassIn` and `Constraints`][class-in] take a type parameter. Supply a method scheme and dictionary indexed by size. The [pin][pin-class] allows the class parameter as the method's only free parameter. This test establishes header acceptance only. |
 | 3 · Claims indexed by length (§7.11) | `lemma p : forall f v. if (f : vector bool ''n -> bool) v then f v else true` | [`Domains`, `Closes` and `ClaimBody`][claim-closure] close over types and locals. They lack a family of contexts and matrices varying with the natural number. Preserve the one written claim and quantify over the permitted sizes, as for [numeric definitions](lem-numeric.md#whole-files-and-primitive-assignments). |
 
@@ -867,10 +867,10 @@ and general agreement with pinned search remain open.
 For `nest (nest 'a)`, the [independent unary formation check and model](lem-datatypes.md#iterated-applications-of-the-same-unary-type)
 retain the full application depth of each constructor field. They
 supply induction, a unique fold and a pointed type interpretation at
-every assignment. Standard publication and whole-file coverage of
-this declaration remain open. With the pinned compiler, Isabelle2026
-rejects the generated declaration and HOL4 installs a different
-constructor type.
+every assignment. Standard publishes the constructors and checks
+the complete annotated client with two matches in the linked models.
+With the pinned compiler, Isabelle2026 rejects the generated
+declaration and HOL4 installs a different constructor type.
 
 ### Variable names on nominal types (§7.7)
 

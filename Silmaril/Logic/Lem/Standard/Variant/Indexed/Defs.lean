@@ -18,7 +18,8 @@ including the edge labels, and exclude regular namesakes. -/
 abbrev Unique (P : Adapter.Prepared) (g : Datatype.Indexed.Schema) : Prop :=
   (∀ f ∈ P.indexed, f.schema.header.modulePath = g.header.modulePath →
     f.schema.header.names = g.header.names → f.schema = g) ∧
-  ∀ f ∈ P.families, f.schema.header.modulePath = g.header.modulePath → f.schema.header.names ≠ g.header.names
+  (∀ f ∈ P.families, f.schema.header.modulePath = g.header.modulePath → f.schema.header.names ≠ g.header.names) ∧
+  Adapter.NoNestedAt P g.header.modulePath g.header.names
 
 variable {t ss} (d : Standard.Linked t ss) {H : Header} {G : Group H} {heads : H.Index → TypeCtor}
   {L : Datatype.Indexed.Labels G heads} (h : L.Realizes d.development.world.types)

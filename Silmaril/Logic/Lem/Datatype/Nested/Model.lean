@@ -21,7 +21,12 @@ variable (S : Family)
 
 def head : TypeCtor := ⟨S.path, S.name, 1, 0⟩
 
-def apply (t : Ty 1) : Ty 1 := .named S.head (fun _ => 0) (fun _ => t)
+def apply (t : Ty 1) : Ty 1 := .named S.head Fin.elim0 (fun _ => t)
+
+/-- The empty size vector agrees with the nominal source binding
+definitionally, and with the constant-zero vector extensionally. -/
+theorem apply_eq (t : Ty 1) : S.apply t = .named S.head (fun _ => 0) (fun _ => t) :=
+  congrArg (fun ν => Ty.named S.head ν (fun _ => t)) (funext fun i => i.elim0)
 
 def iterate : Nat → Ty 1 → Ty 1
   | 0, t => t
@@ -56,7 +61,7 @@ namespace Realizes
 
 include h in
 theorem applied (t : Ty 1) : @Val 1 D δ (S.apply t) = Layer S.layout (@Val 1 D δ t) :=
-  congrArg (fun v : S.head.Meaning => (v (fun _ => 0) (fun _ => @Ty.denote 1 D δ t)).carrier) h
+  congrArg (fun v : S.head.Meaning => (v Fin.elim0 (fun _ => @Ty.denote 1 D δ t)).carrier) h
 
 /-- Interpret each composition at its own carrier, without inverting
 an equality between applications of a type operator. -/

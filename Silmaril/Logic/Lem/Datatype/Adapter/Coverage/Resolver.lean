@@ -66,7 +66,7 @@ def coveredWith (T : Coverage.Table v.types) (ns : Namespace) {n : Nat}
   { R with
     head? p := match ctorKey ns p >>= P.lookupCtor V.types with
       | some ⟨g, id⟩ => some (Coverage.headFor T (ops g) id)
-      | none => R.head? p
+      | none => V.iterated? ns p <|> R.head? p
     member? p t := match fieldKey ns p >>= P.lookupField V.types with
       | some ⟨g, id⟩ => Coverage.fieldFor T (ops g) id t
       | none => R.member? p t }

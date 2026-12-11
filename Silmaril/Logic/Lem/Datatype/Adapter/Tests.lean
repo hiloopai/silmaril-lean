@@ -174,7 +174,7 @@ private def mixedFamily : Bool := Id.run do
   let dev := file.development
   let ns := publicNames dev.exports
   let e := dev.files.extension
-  let inc := dev.world.includes e.rules_eq e.types_eq
+  let inc := includeThrough (dev.world.includes e.rules_eq e.types_eq) (ordinaryOps P.nested _)
   let name := {root := ⟨default, "Test"⟩, rest := [⟨default, "Push"⟩] : Surface.Path}
   let some f := P.family? ns inc name | return false
   let node : Ty 1 := .named ⟨["Test"], "node", 1, 1⟩ (fun _ => 5) Ty.param

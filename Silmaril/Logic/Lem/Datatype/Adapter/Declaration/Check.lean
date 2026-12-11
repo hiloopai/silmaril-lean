@@ -69,7 +69,13 @@ def Prepared.assigned (P : Prepared) (s : Scope) (ds : List Surface.TypeDef) :
   let some first := ds.head? | reject default "empty type declaration"
   let key := s.key first.name.val
   match P.indexed.attach.find? (fun f => f.val.first == key) with
-  | none => (P.allocation s ds).map Assigned.regular
+  | none =>
+    match P.nested.attach.find? (fun f => f.val.first == key) with
+    | none => (P.allocation s ds).map Assigned.regular
+    | some ⟨g, mem⟩ =>
+      match eq : ds with
+      | [d] => (P.iteration s d g mem).map fun a => .nested (eq.symm ▸ a)
+      | _ => reject first.name.span "expected a singleton nested datatype"
   | some ⟨g, hg⟩ =>
     unless availableTypes s ds do reject first.name.span "type name already declared"
     let ⟨b, _⟩ ← Indexed.elaborateUsing g.prior s.path (environment g.before s.visible ds) ds
@@ -116,6 +122,13 @@ def Prepared.install (P : Prepared) (r : Rules)
           return ⟨_, e, r, hr, admitDecl _ _ _ _ _ ⟨hd, rfl, ds, shape, .indexed b, hp, h,
             fun i c x hx => Mixed.exports w ks fs fresh free h i c x hx (all i c)⟩⟩
         else reject d.span "duplicate or inconsistent constructor identity"
+      | .nested b, hp =>
+        let h : b.original.family.Realizes w.types := hd.symm ▸ b.realizes
+        if unused : ∀ c, (w.lookup (b.original.key c)).isNone then
+          let e := Extension.install w (Nested.Link.primitives b.original w h unused) (by simp [hr])
+          return ⟨_, e, r, hr, admitDecl _ _ _ _ _ ⟨hd, rfl, ds, shape, .nested b, hp,
+            Nested.Link.exposes w h unused b.formed.property.2.2⟩⟩
+        else reject d.span "duplicate nested constructor"
     else reject d.span "incorrect datatype publication"
   | _ => none
 

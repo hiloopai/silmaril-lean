@@ -45,7 +45,7 @@ theorem reheader {H' : Header} (e : H = H') :
 structure Checked (P : Datatype.Adapter.Prepared) (H : Datatype.Header) (G : Datatype.Group H) where
   f : Datatype.Adapter.Family
   one : P.families = [f]
-  regular : P.indexed = []
+  regular : (P.indexed, P.nested) = ([], [])
   hd : f.schema.header = H
   eq : (hd ▸ f.schema.group : Datatype.Group H) = G
 
@@ -69,7 +69,8 @@ def plan (h : G.Realizes D) : Datatype.Adapter.Prepared :=
   { P with
     types := D
     realizes := fun f m => by rw [p.one, List.mem_singleton] at m; subst f; exact p.valid.mpr h
-    realizesIndexed := by simp [p.regular] }
+    realizesNested := by simp [(Prod.mk.inj p.regular).2]
+    realizesIndexed := by simp [(Prod.mk.inj p.regular).1] }
 
 theorem plan_law : p.plan p.law = P := rfl
 

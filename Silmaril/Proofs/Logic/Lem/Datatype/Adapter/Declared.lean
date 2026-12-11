@@ -68,8 +68,10 @@ theorem regular {P : Prepared} {v : World} {ds} {S : Schema}
       ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x := by
   obtain ⟨s, path, a, _, meaning⟩ := src
   cases a with
+  | nested a =>
+    exact (same.2.2 _ a.allocated (a.path.trans path) (a.members.trans names)).elim
   | indexed a =>
-    exact (same.2 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
+    exact (same.2.1 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
   | regular a =>
     obtain ⟨h, hc⟩ := meaning
     have eq : schema a.batch = S := a.same.trans (same.1 _ a.allocated
@@ -122,6 +124,7 @@ theorem after {w : Frame} {v finish : World} {s d pub} (e : Extension v finish)
     exact ⟨types ▸ h, fun i c x hx =>
       transport (w := v.frame) (v := finish.frame) e.types_eq f
         (fun _ _ hk => e.lookup hk) (fun _ _ hk => e.family hk) (meanings i c x hx)⟩
+  | nested a => exact Nested.Link.Exposes.after semantics e
   | indexed a =>
     obtain ⟨h, meanings⟩ := semantics
     have types : v.frame.types = finish.frame.types := e.types_eq.symm

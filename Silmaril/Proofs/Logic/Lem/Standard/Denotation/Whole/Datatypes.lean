@@ -39,6 +39,12 @@ public theorem named_datatype (certificate : Reconstruction.Whole.Datatypes.law 
     refine ⟨ht, eq, ds, decl, a, pub, ?_⟩
     cases a with
     | indexed _ => cases keys
+    | nested a =>
+      obtain ⟨h, law⟩ := ha
+      refine ⟨h, fun c => ?_⟩
+      obtain ⟨u, found, val⟩ := law c
+      have value := (opaque_value (fresh_at _) f C (keys c).1 found (keys c).2 ⟨_, m⟩ hn).2
+      exact ⟨u, found, fun δ => (congrFun (eq_of_heq value) δ).trans (val δ)⟩
     | regular a =>
       obtain ⟨h, law⟩ := ha
       refine ⟨h, fun i c x name => ?_⟩
