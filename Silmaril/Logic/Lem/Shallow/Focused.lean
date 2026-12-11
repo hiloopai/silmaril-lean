@@ -25,7 +25,7 @@ theorem holds_origin (q : Obligation w) :
 Only closed indices into the inferred context are reduced. -/
 def allArgs : {n : Nat} → (A : Fin n → Type) → (((i : Fin n) → A i) → Prop) → Prop
   | 0, _, p => p (fun i => i.elim0)
-  | _+1, A, p => ∀ x : A 0, allArgs (fun i => A i.succ) (fun tail => p (consArg x tail))
+  | _ + 1, A, p => ∀ x : A 0, allArgs (fun i => A i.succ) (fun tail => p (consArg x tail))
 
 theorem allArgs_iff {n} (A : Fin n → Type) (p : ((i : Fin n) → A i) → Prop) :
     allArgs A p ↔ ∀ xs, p xs := by
@@ -129,6 +129,10 @@ scoped macro "lem_apply " hp:term : tactic =>
 /-- Accept a theorem with individual Lean arguments in place of an environment. -/
 scoped macro "lem_apply_curried " hp:term : tactic =>
   `(tactic| exact NamedObligation.viaCurried _ $hp (by lem_rfl))
+
+/-- Rewrite the native theorem under its individual binders. -/
+scoped macro "lem_apply_curried " hp:term " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  `(tactic| exact NamedObligation.viaCurried _ $hp (by lem_rfl using [$eqs,*]))
 
 /-- Use proved function equations under the theorem's binders. -/
 scoped macro "lem_apply " hp:term " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
