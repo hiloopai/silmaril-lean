@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Dispatch
+public import Silmaril.Logic.Lem.Standard.LocalMatch.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
@@ -138,7 +139,12 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
   let casesPart := p.casePart i
   let collections := (Component.right eq₂).trans i
   let owner := (Component.left eq₁).trans casesPart
-  let patterns := Pattern.Linker.hooksWith ((Component.right eq₁).trans casesPart) (views owner)
+  let inc := (Component.right eq₁).trans casesPart
+  let prior := Pattern.Linker.hooksWith inc (views owner)
+  let patterns := { prior with
+    propose := fun w hr hd ns e =>
+      prior.propose w hr hd ns e <|>
+        LocalMatch.propose (p.patterns.resolver (views owner w hr hd) (Pattern.Linker.imports inc hr hd) ns []) ns p.groups e }
   ((a r owner).orElse patterns).orElse (Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
     let v := views owner w hr hd
     let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
