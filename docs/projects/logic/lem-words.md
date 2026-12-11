@@ -8,7 +8,8 @@ from an external prover.
 
 ## Original word headers in Whole reconstruction
 
-Import [`Library.Word.Installation.Thms`](../../../Silmaril/Logic/Lem/Library/Word/Installation/Thms.lean).
+Import [`Library.Word.Installation.Thms`](../../../Silmaril/Logic/Lem/Library/Word/Installation/Thms.lean)
+and [`Reconstruction.Whole.Standard`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Standard.lean).
 For a prepared Standard policy `p`, its component inclusion `inc` in
 the active policy and that policy's `hooks`, extend the installation
 bundle while retaining the expression reader.
