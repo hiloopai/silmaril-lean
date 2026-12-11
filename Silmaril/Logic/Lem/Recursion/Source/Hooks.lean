@@ -302,6 +302,15 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
             else Elaboration.reject d.span "unexpected recursive class metadata"
           else Elaboration.reject d.span "inactive or mismatched recursive publication"
       | .value (.recursive ts bs) => do
+        -- Simple unary clauses stay with the least-graph group checker.
+        -- A spine supplies currying or an ordered match on the head.
+        let extended := bs.any fun b => match b.head with
+          | .function _ (_ :: _ :: _) => true
+          | .function _ [a] => match Spine.rowPattern a.val with
+            | .cons h _ => Lem.Pattern.Linker.needsPattern s.visible h
+            | _ => false
+          | _ => false
+        if !extended then none else
         let some ⟨b, form⟩ := Spine.Clauses.join? d.span bs | none
         if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} ∧
             Spine.Ordered.Qualified.hasSpec s b = false then
