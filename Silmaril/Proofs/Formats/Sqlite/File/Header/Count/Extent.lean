@@ -20,6 +20,21 @@ private theorem byte_lt {V : Type u} [View.Ops V] (v : V) (i n : Nat)
   have := UInt8.toNat_lt x
   omega
 
+theorem read?_fixed {V : Type u} [View.Ops V] (v : V) (h : Header)
+    (parsed : Header.read? v = some h) :
+    (∀ i < 16, View.byte? v i = headerMagic[i]?) ∧
+      View.readBE? v 21 3 = some (64 * 65536 + 32 * 256 + 32) := by
+  simp only [Header.read?, Option.bind_eq_bind, Option.bind_eq_some_iff,
+    reject, Option.pure_def, Option.some.injEq] at parsed
+  obtain ⟨_, magic, _, _, _, _, _, _, _, _, _, a, ha, x, hx, y, hy, ok, _⟩ := parsed
+  simp at magic ok
+  refine ⟨magic, ?_⟩
+  simp [View.readBE?, List.range_succ] at ha hx hy ⊢
+  simp only [Option.bind_eq_some_iff, Option.some.injEq] at hx hy
+  obtain ⟨_, ex, vx⟩ := hx
+  obtain ⟨_, ey, vy⟩ := hy
+  simp [ha, ex, ey, vx, vy, ok.1.1, ok.1.2, ok.2]
+
 theorem read?_geometry {V : Type u} [View.Ops V] (v : V) (h : Header)
     (e : Header.read? v = some h) : h.ValidGeometry := by
   simp only [Header.read?, Option.bind_eq_bind, Option.bind_eq_some_iff,

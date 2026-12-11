@@ -39,6 +39,12 @@ theorem parse?_counts_iff (b : Bytes) (image : Image) :
         image.header.Counts b.length image.pageCount image.physicalPageCount :=
   Silmaril.Proofs.Formats.Sqlite.File.Header.Count.parse?_iff b image
 
+theorem Header.read?_fixed {V : Type u} [View.Ops V] (v : V) (h : Header)
+    (parsed : Header.read? v = some h) :
+    (∀ i < 16, View.byte? v i = headerMagic[i]?) ∧
+      View.readBE? v 21 3 = some (64 * 65536 + 32 * 256 + 32) :=
+  Silmaril.Proofs.Formats.Sqlite.File.Header.Count.read?_fixed v h parsed
+
 theorem Header.read?_fields {V : Type u} [View.Ops V] (v : V) (h : Header)
     (e : Header.read? v = some h) :
     (View.readBE? v 16 2).map (fun n => if n = 1 then 65536 else n) = some h.pageSize ∧
