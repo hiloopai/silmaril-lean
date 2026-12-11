@@ -14,7 +14,7 @@ variable {m l n k : Nat}
 the values of its nominal length slots. -/
 theorem clear_erase (a : Ty n k) (u v : Assignment k) :
     TupleShape.clear (a.erase u) = TupleShape.clear (a.erase v) :=
-  Proofs.clear_erase a u v
+  TupleShape.Symbolic.clear_erase a u v
 
 /-- The observations uniquely determine both substitutions on the
 caller's entire admitted domain. The instantiated type also determines

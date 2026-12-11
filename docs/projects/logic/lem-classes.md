@@ -499,7 +499,7 @@ field, gives the evaluation of the corresponding child at those
 dictionary arguments. It requires the premises certified by the
 linker, an enabled data model and any subsequent extension.
 
-To infer definitions like `pairLess`, `propose` splits tuple formals,
+To infer definitions like `pairLess`, `propose` splits simple tuple formals,
 uses the existing unifier and class requirements, and groups the
 resulting argument types again. For a partial application such as
 `let indirect = via (<)`, the formal list is empty. The inference-only
@@ -513,6 +513,39 @@ fragment the guarantee is checking and evaluation at the proposed
 scheme. Recursive constrained declarations and constraints on symbolic
 lengths need separate policies.
 The adapter inserts dictionaries eagerly, as described below.
+
+For leading structured parameters, [`Structured.collect`](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Defs.lean)
+uses the shared pattern constraint visitor. It reserves domains in
+source order. Only distinct named binders enter the body scope,
+nearest first. Body inference starts after the last pattern variable.
+The solver generalizes the whole arrow, including wildcard positions
+and unused inputs. It declines if any hidden type argument would
+depend on a variable absent from the arrow. The separate
+[`Structured.Written`](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Keys.lean)
+judgment records tuple arities through nested patterns. The interface
+checker verifies key validity and exact lowering. A name or wildcard
+cannot supply missing grouping.
+
+For example, [Cmm.consistent_hb](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1085)
+takes one triple. Its first two components have independent types.
+Its third is a list of strings paired with relations on a third type.
+Both `Eq` and `SetType` constrain that third parameter. Parameter
+numbering follows first occurrence in the arrow, so it may differ
+from Lem's printed variable names. The cons and string patterns are
+refutable. The default policy still requires coverage.
+
+For a [solved problem](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Thms.lean),
+`Solved.instances` characterizes every specialization by unifiers
+of the combined equations. `Solved.typed` and `Solved.term_exists`
+give typed recovery in the proposed scope. `Solved.determines` shows
+that agreement on the arrow fixes every global argument and lambda
+domain in the recovered body. `infer_exact` characterizes dictionary
+translation of that body in the given ordered instance table by
+availability of its residual premises. Sorting preserves membership.
+These laws apply to the inference tree. The mixed rule still checks
+the original binding, including grouping and the active coverage
+policy. Annotated, record, vector and numeric patterns stay with
+their existing policies.
 
 [Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
 needs the constraint of `Set_extra.toList` and contains two string

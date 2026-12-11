@@ -85,4 +85,38 @@ def externalNames [DecidableEq α] (I : ImportsTable (fragment A)) (primitive : 
 end Ground
 end
 
+/-- A separately checked batch. Primitives have fixed translations and
+every other occurrence is a visible constant at its recorded type. -/
+structure HOL4Batch (D : TypeModel) (B : HOL4.FromLem.Library O) (S : HOL4.Signature O) where
+  frag : Fragment
+  imports : ImportsTable frag
+  model : @Model D frag
+  globals : Globals B frag S 0
+  primitives : List (Ref frag 0)
+  named : ∀ r ∈ imports.instances, r ∉ primitives →
+    ∃ x : imports.Declared B S r, ∀ Δ, globals Δ r = x.term Δ
+  builtin : ∀ N : HOL4.Model S, @HOL4.FromLem.Standard _ D B N.families →
+    ∀ r ∈ primitives, Globals.AgreesAt globals model N Fin.elim0 r
+
+namespace HOL4Batch
+variable (b c : HOL4Batch D B S)
+
+def external : Set (Ref b.frag 0) := {r | r ∈ b.imports.instances ∧ r ∉ b.primitives}
+def key (r : Ref b.frag 0) := (b.imports.name r, ty B r.type)
+
+/-- Compare values only on the intersection of the specialized declarations. -/
+def Compatible : Prop := ∀ x ∈ b.external, ∀ y ∈ c.external, b.key x = c.key y →
+  HEq (x.eval b.model Fin.elim0) (y.eval c.model Fin.elim0)
+
+def Aligned (K : HOL4.KernelModel O) :=
+  ∀ r ∈ b.imports.instances, Globals.AgreesAt b.globals b.model (K.restrict S) Fin.elim0 r
+
+theorem Compatible.symm {b c : HOL4Batch D B S} (h : b.Compatible c) : c.Compatible b :=
+  fun _ hx _ hy e => (h _ hy _ hx e.symm).symm
+
+theorem compatible_self (inj : Set.InjOn b.key b.external) : b.Compatible b :=
+  fun _ hx _ hy e => congr_arg_heq (fun r => r.eval b.model Fin.elim0) (inj hx hy e)
+
+end HOL4Batch
+
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted

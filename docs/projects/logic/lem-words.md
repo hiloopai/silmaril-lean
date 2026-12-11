@@ -663,7 +663,8 @@ on each of the two independent developments. The counts are 261 under
 HOL4 and 262 under Isabelle. A schema in place of a closed assertion,
 a false result or missing Word setup fails the check. The runner compares
 the counts, order and keys with both parsed selections. Each output
-row distinguishes a true assertion from a compared quantified lemma.
+row identifies the comparison used and reports truth. The five
+quantified lemmas are marked `lemma true`.
 
 * On success, `atSource` proves that every selected assertion at an
   original Word or Machine_word source occurrence has a true matrix
@@ -704,12 +705,11 @@ interval 1 through 8 and the 8-bit replacement 41. These facts
 use the bounds above and leave the nonfitting counterexamples intact.
 
 This gives all 266 shared claims a comparison. The closed truth
-checker excludes the five quantified lemmas. The [compiled sequence
-proofs](#certified-sequence-definitions) establish their laws with
-the specified imports. The native runs prove their original printed
-propositions. The compiled eleven-file check is evidence of success
-of a Lean function whose soundness the kernel checks. It does not
-add a literal eleven-file kernel proof or import native proof objects.
+checker and the quantified check below together cover every selected
+claim. The native runs independently prove the printed propositions.
+The kernel checks the soundness of the Lean functions. Running them
+on the eleven pinned files supplies executable evidence of success.
+The kernel does not reduce that whole link or import native proof objects.
 
 #### The five quantified equations
 
@@ -748,7 +748,7 @@ export schemes. `readback_eq` identifies their two function tables
 when transported to the same carrier interpretation and constructor
 coordinates. It is an equality of functions on all inputs.
 
-There is a separate positive result. `compiled_eq` identifies the
+`compiled_eq` identifies the
 six [compiled sequence bodies](#certified-sequence-definitions) in
 their certified import contexts with the independent `BitSeq`
 algorithms, using native list and option operations. `compiled_law`
@@ -756,12 +756,50 @@ proves all five equations there. `untrimmed_fails` refutes the
 alternative which retains redundant sign bits. The replay also rejects
 confusing the signed-list inverse with the unbounded-sequence inverse.
 
-The twelve functions read from the **two complete links** agree with
-one another. Their equality to the functions from the **smaller
-certified import contexts** remains unproved. The criteria describe
-exactly what remains to show for unconditional full-link truth of the
-five lemmas. Each native kernel independently proves the original
-printed propositions as described above.
+#### Proving the equations on each complete link
+
+Import [`Word.Schemas.Linked.Thms`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/Thms.lean).
+The [checker](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/Check.lean)
+takes one Standard development. `verify?` recovers both declared
+datatypes, the named exports, the five quantified matrices and the
+body checks in that same world. It returns a `Certificate` only on
+success. No implementation equation is a parameter of the checker.
+
+* `methods_eq` identifies all twelve functions with `compiled` on
+  success of `methods?`. `Certificate.agree` compares two independent
+  HOL4 and Isabelle links in raw constructor coordinates. These
+  sequence operations need no shared type allocation or width profile.
+  The comparison of machine methods still needs compatible profiles.
+* `Certificate.sizes` retains typed lookups for `cleanBitSeq` and
+  `resizeBitSeq`. `Sizes.clean` and `Sizes.resize` give their equations
+  on every raw prefix, sign and length. `Sizes.zero` shows that a
+  request for zero leaves the cleaned input with its original tag.
+  Both runs reject a typed resize function that ignores the new width.
+* `Certificate.holds` proves each named lemma. `Certificate.atSource`
+  identifies its exact body given a selected source occurrence, a
+  matching law name and unique obligation keys. `Certificate.hol4`
+  and `Certificate.isabelle` give empty-premise entailment in the
+  linked institutions. The HOL4 result allows any vocabulary supply.
+* `complete` checks key uniqueness and rejects any unclassified claim
+  in either module. Given its success, a `Certificate` and successful
+  `Observations.verify`, `Certificate.allClaims` proves truth of every
+  linked Word and Machine_word obligation. `Certificate.allSources`
+  returns the true obligation with the original key, kind and body
+  for **every selected parsed occurrence** in either module.
+
+The [term comparison](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/Reduction.lean)
+uses the existing verified unfolding, beta reduction and symbol
+comparison. Additional reductions of projections and conditionals
+preserve evaluation under every binder. Retained dependencies have
+their own proofs. The [list inductions](../../../Silmaril/Proofs/Logic/Lem/Library/Word/Schemas/Linked/Lists.lean)
+include the switch to tail recursion at depth 5000 in `List.map`.
+The digit proof checks the installed functional against division and
+remainder by **two** and uses uniqueness for all natural arguments
+and accumulators. It makes no choice at divisor zero.
+The [resize proof](../../../Silmaril/Proofs/Logic/Lem/Library/Word/Schemas/Linked/Resize.lean)
+uses the published constructors, both optional tags and the final
+element of a truncated prefix in the shortening branch. No observation
+of a finite sample stands in for an equation of functions.
 
 ### Unchanged Machine_word and all its imports
 

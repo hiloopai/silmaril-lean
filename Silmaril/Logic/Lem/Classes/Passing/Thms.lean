@@ -84,6 +84,10 @@ theorem Backend.requirements_exact (t : Term (source F) Γ a) {ps : List (Requir
     (B.translate r b t).isSome ↔ ∀ p ∈ ps, (b p).isSome :=
   Proofs.requirements_exact t h r b
 
+/-- Successful collection has settled every search in this body. -/
+theorem Backend.requirements_decided (t : Term (source F) Γ a) {ps : List (Requirement n)}
+    (h : B.requirements t = some ps) : B.Decided t := Proofs.decided t h
+
 theorem Backend.close_exact (q : Qualified) (t : Body (source F) q.plain) {ps}
     (h : B.requirements t = some ps) : (B.close q t).isSome ↔ q.Valid ∧ ps ⊆ q.needs :=
   Proofs.close_exact q t h

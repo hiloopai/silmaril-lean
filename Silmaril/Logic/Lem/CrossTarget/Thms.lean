@@ -272,13 +272,24 @@ theorem Linked.publicKey (d : Linked ss manual) {xs k j} (h : (exports d.hol).Re
     (i : (exports d.isa).Resolves xs j) : k = j :=
   ((resolves_iff d.consistent.publicScope xs k).mp h).unique i
 
+/-- Include developments built with independent combined policies.
+At any shared occurrence both original jobs see the same name resolution. -/
+theorem Spine.SelectionChecks.claimed {hol : Spine .hol ss} {isa : Spine .isabelle ss}
+    (ok : Spine.SelectionChecks hol isa manual) {k kind ts n e}
+    (src : InSources hol.source.inputs k (.claim kind ts n e))
+    (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts)) :
+    ∃ a ∈ hol.development.obligations, ∃ b ∈ isa.development.obligations,
+      a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
+      a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope :=
+  Proofs.claimed ok src h i
+
 theorem Linked.claimed (d : Linked ss manual) {k kind ts n e}
     (src : InSources d.hol.source.inputs k (.claim kind ts n e))
     (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts)) :
     ∃ a ∈ d.hol.development.obligations, ∃ b ∈ d.isa.development.obligations,
       a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
       a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope :=
-  Proofs.claimed d src h i
+  Spine.SelectionChecks.claimed d.consistent.toSelectionChecks src h i
 
 /-- The ordinary class log contributes exactly the nonempty prefixes. -/
 theorem classQualification_iff {t} (d : Standard.Linked t ss) {k q} :

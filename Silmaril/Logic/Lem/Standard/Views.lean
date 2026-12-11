@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Standard.LocalMatch.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Guard
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Pattern.StringLiteral.Defs
@@ -153,7 +154,9 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
   let collections := (Component.right eq₂).trans i
   let owner := (Component.left eq₁).trans casesPart
   let inc := (Component.right eq₁).trans casesPart
+  let data := (Component.left (a := p.groups.rules t) (b := Numeric.Adapter.rules t p.types) rfl).trans owner
   let patterns := Pattern.Linker.hooksWith inc (views owner)
+    (fun w hr hd => some (Datatype.Adapter.Runtime.maker (w := w) (P := p.groups) ⟨t, r, hr, hd, hd.symm ▸ data⟩))
   let guided := { patterns with
     propose := fun w hr hd ns e =>
       patterns.propose w hr hd ns e <|> (do

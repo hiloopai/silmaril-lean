@@ -82,7 +82,8 @@ def Script.Typed {w jobs v} : Script w jobs v → Prop
 
 def Script.Names {w jobs v} (rs : NameRestriction.Table) : Script w jobs v → Prop
   | .done _ => True
-  | .install (d := d) _ tail => NameRestriction.noValues d.val ∧ tail.Names rs
+  | .install (u := u) (s := s) (d := d) (p := p) _ tail =>
+    NameRestriction.InstallOK rs s d.val p u ∧ tail.Names rs
   | .defn (ns := ns) (e := e) _ b tail => NameRestriction.Safe rs ns [] Fin.elim0 e.val b ∧ tail.Names rs
   | .claim (ns := ns) (e := e) b tail => b.Names rs ns e.val ∧ tail.Names rs
 

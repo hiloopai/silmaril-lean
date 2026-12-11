@@ -82,6 +82,15 @@ def term? (pairs : List (Pair l r)) (types : l.types = r.types)
   let ⟨h⟩ ← Directives.Linker.sameSyntaxWith (l.symbolEq.sum r.symbolEq) f.erase g.erase
   return ⟨agree ps types x y passes (Term.erase_injective h)⟩
 
+/-- Check inputs of all shared named claims without evaluating or
+expanding either claim. Use on the whole import closure. -/
+def checkBinders (xs : List (Obligation l)) (ys : List (Obligation r)) :
+    Check (PLift (MatchBinders xs ys)) :=
+  if ok : (xs.map (·.key)).Nodup ∧ (ys.map (·.key)).Nodup then
+    if same : ∀ a ∈ xs, ∀ b ∈ ys, a.key = b.key → binders a = binders b then .ok ⟨ok.1, ok.2, same⟩
+    else reject default "different claim parameters or local types"
+  else reject default "ambiguous named claim"
+
 /-- Compare the complete typed matrices, including types of unused locals.
 Also propose a pair of full quantifiers from actual occurrences. -/
 def sentence? (pairs : List (Pair l r)) (types : l.types = r.types)
