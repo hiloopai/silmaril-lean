@@ -42,6 +42,34 @@ theorem insert_sorted [Std.Total (R p)] [IsTrans α (R p)] (e : α) (xs : List �
       · exact hex
       · exact trans_of (R p) hex (hx y hy)
 
+private theorem insert_first [Std.Antisymm (R p)] (e : α) (xs : List α)
+    (h : ∀ y ∈ xs, R p e y) : insertBy p e xs = e :: xs := by
+  induction xs with
+  | nil => simp [insertBy]
+  | cons x xs ih =>
+    rw [insert_cons]
+    split
+    next hxe =>
+      have eq : x = e := antisymm_of (R p) hxe (h x (by simp))
+      rw [ih (fun y hy => h y (List.mem_cons_of_mem x hy)), eq]
+    next => rfl
+
+theorem insert_eq [Std.Total (R p)] [Std.Antisymm (R p)] (e : α) (xs : List α)
+    (h : xs.Pairwise (R p)) : insertBy p e xs = List.orderedInsert (R p) e xs := by
+  induction xs with
+  | nil => simp [insertBy]
+  | cons x xs ih =>
+    obtain ⟨hx, ht⟩ := List.pairwise_cons.mp h
+    rw [insert_cons, List.orderedInsert_cons]
+    by_cases hxe : R p x e
+    · rw [ite_eq_left hxe]
+      by_cases hex : R p e x
+      · have eq : x = e := antisymm_of (R p) hxe hex
+        subst x
+        rw [ite_eq_left hex, insert_first p e xs hx]
+      · rw [ite_eq_right hex, ih ht]
+    · rw [ite_eq_right hxe, ite_eq_left ((total_of (R p) e x).resolve_right hxe)]
+
 theorem insertSort_perm (l : List α) : (insertSortBy p l).Perm l := by
   suffices h : ∀ a, (l.foldl (fun acc e => insertBy p e acc) a).Perm (a ++ l) from h []
   induction l with
