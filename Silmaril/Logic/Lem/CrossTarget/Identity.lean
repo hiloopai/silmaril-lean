@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.CrossTarget.Scope
 public import Silmaril.Logic.Lem.CrossTarget.Signature
+public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Defs
 
 /-! # Primary names, ASCII spellings and definition jobs -/
 
@@ -43,13 +44,18 @@ let is handled by an adapter, check the key in the actual publication.
 When it uses a secondary spelling check the frozen scope too. -/
 def owns (as : Aliases) : Job → Bool
   | .definition k .. => decide (primary as k = k)
-  | .install s ⟨_, .value (.plain _ b)⟩ p =>
-    match bindingRhs b with
-    | none => false
-    | some (x, _) =>
-      let k := primary as (s.key x.val)
-      decide (k ∈ (p.values ++ p.families).map s.key) &&
-        decide (k = s.key x.val ∨ s.visible.values.lookup x.val = some k)
+  | .install s ⟨_, .value (.plain ts b)⟩ p =>
+    match Pattern.Linker.lhs? s.visible (.value (.plain ts b)) with
+    | some (pat, _) =>
+      decide (p = {values := Pattern.Linker.names s.visible pat} ∧
+        ∀ x ∈ p.values, primary as (s.key x) = s.key x)
+    | none =>
+      match bindingRhs b with
+      | none => false
+      | some (x, _) =>
+        let k := primary as (s.key x.val)
+        decide (k ∈ (p.values ++ p.families).map s.key) &&
+          decide (k = s.key x.val ∨ s.visible.values.lookup x.val = some k)
   | _ => true
 
 def checkOwner (as : Aliases) (j : Job) : Check (PLift (owns as j)) :=
