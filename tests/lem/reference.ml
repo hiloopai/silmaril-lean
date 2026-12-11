@@ -256,16 +256,60 @@ and decl = function
     let default = match flag with Inst_default _ -> true | Inst_decl _ -> false in
     node "instanceDef" ["isDefault", bool default; "quant", quant q; "cls", path id; "arg", ty t; "defs", separated value vs]
 
-let parse file =
+(* Focused token comparison. Use the actual lexbuf positions, even when
+   a subsidiary rule changes lex_start_p (the closing string quote). *)
+let pos p =
+  let open Lexing in
+  obj ["file", str p.pos_fname; "offset", `Int p.pos_cnum; "line", `Int p.pos_lnum;
+       "column", `Int (p.pos_cnum - p.pos_bol + 1)]
+
+let gap = function
+  | Some [] -> "adjacent"
+  | Some [Ws s] when Ulib.Text.to_string s = " " -> "space"
+  | Some _ -> "other"
+  | None -> failwith "missing lexical skips"
+
+let scan buf =
+  let open Parser in
+  let lit l = one "literal" "value" (literal (Lit_l (l, Unknown))) in
+  let id tag s = one tag "text" (str (Ulib.Text.to_string s)) in
+  let rec next () =
+    let t = Lexer.token [] buf in
+    let skips, k = match t with
+      | Eof g -> g, str "eof"
+      | X (g, s) -> g, id "name" s
+      | Tyvar (g, s) -> g, id "tyvar" s
+      | Nvar (g, s) -> g, id "nvar" s
+      | BacktickString (g, s) -> g, one "backend" "text" (str s)
+      | Num (g, (n, s)) | HexNum (g, (n, s)) | OctNum (g, (n, s)) | BinNum (g, (n, s)) ->
+        g, one "literal" "value" (node "num" ["spelling", str s; "value", num n])
+      | String (g, s) -> g, lit (L_string (g, s))
+      | Char (g, s) -> g, lit (L_char (g, s))
+      | HashZero g -> g, lit (L_zero g)
+      | HashOne g -> g, lit (L_one g)
+      | _ -> failwith "unexpected token in lexical probes"
+    in
+    let range = obj ["start", pos (Lexing.lexeme_start_p buf); "stop", pos (Lexing.lexeme_end_p buf)] in
+    let row = obj ["kind", k; "span", range; "gap", str (gap skips)] in
+    match t with Eof _ -> [row] | _ -> row :: next ()
+  in
+  `List (next ())
+
+let parse lexical file =
   let ic = open_in_bin file in
-  let result = try Some (Parser.file (Lexer.token []) (Lexing.from_channel ic)) with
+  let buf = Lexing.from_channel ic in
+  let result = try
+    if lexical then Some (`Scanned (scan buf))
+    else Some (`Parsed (fst (Parser.file (Lexer.token []) buf)))
+  with
     | Parsing.Parse_error | Parse_error_locn _ | Lexer.LexError _
     | Reporting_basic.Fatal_error _ | Scanf.Scan_failure _ | Z.Overflow -> None
     | Failure msg when msg = "int_of_string" -> None in
   close_in ic;
-  match result with None -> `Null | Some (ds, _) -> defs ds
+  match result with None -> `Null | Some (`Scanned ts) -> ts | Some (`Parsed ds) -> defs ds
 
 let () =
-  for i = 1 to Array.length Sys.argv - 1 do
-    print_endline (Yojson.Safe.to_string (parse Sys.argv.(i)))
+  let lexical = Array.length Sys.argv > 1 && Sys.argv.(1) = "--lex" in
+  for i = (if lexical then 2 else 1) to Array.length Sys.argv - 1 do
+    print_endline (Yojson.Safe.to_string (parse lexical Sys.argv.(i)))
   done

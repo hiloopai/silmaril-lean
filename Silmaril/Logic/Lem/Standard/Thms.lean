@@ -10,6 +10,7 @@ public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
@@ -75,6 +76,37 @@ theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.
     (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
       e.Realized d.prepared.types d.development.world.frame :=
   Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+open Library.Structural.Description in
+/-- The checked THE specification denotes unique description in the
+allocated Maybe variant at every assignment in the final world. -/
+theorem Linked.description (d : Linked t ss) {s l x ty}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) :
+    Specifies s (.spec x none ty) ∧ Realized d.development.world.frame :=
+  Proofs.description d job scope
+
+/-- The prepared codec and off-domain choices determine the entire
+mathematical catalogue. Use this with `Linked.collection`. -/
+theorem Prepared.collections_eq (p : Prepared t) {m} (given : p.collections? = some m) :
+    p.collections = p.carriers.mathematical t p.results? (partialChoices t (m.off p.types)) := by
+  unfold Prepared.collections
+  simp only [given, Option.bind_some, (m.supply p.types p.carriers p.results?).property]
+  exact p.carriers.supplement_mathematical _ _ _
+
+theorem Prepared.collections_none (p : Prepared t) (absent : p.collections? = none) :
+    p.collections = p.carriers.executable t p.results? := by
+  simp [Prepared.collections, absent]
+
+theorem Prepared.collections_preserves (p : Prepared t) {o f}
+    (found : p.carriers.executable t p.results? o = some f) : p.collections o = some f :=
+  Library.Collections.Supply.supplement_preserves _ _ found
+
+/-- Supplying a completion cannot authorize an uninterpreted operation. -/
+theorem Prepared.collections_foreign (p : Prepared t) {m o} (given : p.collections? = some m)
+    (foreign : o.needs t = .foreign) : p.collections o = none := by
+  rw [p.collections_eq given, p.carriers.foreign_eq _ _ _ foreign]
+  simp [partialChoices, foreign]
 
 /-- Structural equality in the final world characterizes Lean equality
 at every pointed carrier, including function spaces. -/
@@ -196,13 +228,36 @@ def Linked.signature (d : Linked t ss) := Development.adapted d.development
 /-- One embedding preserves all old named claims and has bijective model reduct. -/
 theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
+  (Proofs.after ok).2.1
+
+/-- Recover the selected interpretations on the final carrier table. -/
+theorem prepare_profile {fs full rr profile p} (ok : prepare t fs full rr profile = .ok p) :
+    p.collections? = profile.collections? ∧ p.description? = profile.description? ∧
+    p.reals? = (rr <|> profile.reals?) ∧
+    p.predicates? = (full <|> profile.predicates?).map (fun q => q p.types) :=
+  Proofs.prepare_profile ok
+
+theorem linkFiles_prepared {fs p b q rr profile} (ok : linkFiles t fs q rr profile = .ok ⟨p, b⟩) :
+    prepare t fs q rr profile = .ok p :=
+  (Proofs.filesResult ok).1
+
+theorem linkSources_prepared {q rr profile} {d : Linked t ss} (ok : linkSources t ss q rr profile = .ok d) :
+    prepare t d.source.inputs q rr profile = .ok d.prepared :=
+  (Proofs.sourcesResult ok).1
+
+theorem Prepared.start_prepared {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :
+    d.prepared = p :=
+  (Proofs.startResult ok).1
+
+theorem linkAfter_prepared {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : next.prepared = d.prepared :=
   (Proofs.after ok).1
 
 /-- Replay a certified parse without reducing the lexer again. This keeps
 the predicate interpretation abstract and pins the complete named result. -/
-theorem linkSources_of_files {fs full batch rr} (parsed : Elaboration.parseSources ss = .ok fs)
-    (ok : linkFiles t fs full rr = .ok batch) :
-    linkSources t ss full rr = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
+theorem linkSources_of_files {fs full batch rr profile} (parsed : Elaboration.parseSources ss = .ok fs)
+    (ok : linkFiles t fs full rr profile = .ok batch) :
+    linkSources t ss full rr profile = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
   unfold linkSources; split
   · rename_i _ h; cases h.symm.trans parsed
   · rename_i _ h; cases Except.ok.inj (h.symm.trans parsed); rw [ok]; cases batch; rfl
@@ -210,20 +265,20 @@ theorem linkSources_of_files {fs full batch rr} (parsed : Elaboration.parseSourc
 /-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
 selected empty representation. Neither runtime table binds its canonical
 key, in the final world or in any preceding world. -/
-theorem linkSources_separated {q rr} {d : Linked t ss} (ok : linkSources t ss q rr = .ok d) :
+theorem linkSources_separated {q rr profile} {d : Linked t ss} (ok : linkSources t ss q rr profile = .ok d) :
     d.development.separated :=
-  Proofs.sourcesSeparated ok
+  (Proofs.sourcesResult ok).2
 
-theorem linkFiles_separated {fs p b q rr} (ok : linkFiles t fs q rr = .ok ⟨p, b⟩) : b.separated :=
-  Proofs.filesSeparated ok
+theorem linkFiles_separated {fs p b q rr profile} (ok : linkFiles t fs q rr profile = .ok ⟨p, b⟩) : b.separated :=
+  (Proofs.filesResult ok).2
 
 theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :
     d.development.separated :=
-  Proofs.startSeparated ok
+  (Proofs.startResult ok).2
 
 theorem linkAfter_separated {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     (ok : linkAfter d more = .ok next) : next.development.separated :=
-  (Proofs.after ok).2
+  (Proofs.after ok).2.2
 
 /-- Both rooms use the same source declaration and admit exactly the
 reducts of the pinned linked contract. A false observation refutes validity. -/
