@@ -285,6 +285,42 @@ characterizes agreement by the three [sum_partition clauses][sum-part].
 `after` transports the result through checked extensions. See the
 [recursion guide](lem-recursion.md) for the closed target interpretations.
 
+## Lean kernel replay of the complete Maybe file
+
+```sh
+python3 tests/lem/structural.py --kernel-maybe
+```
+
+The optional replay reads the **entire** [Maybe file][whole-maybe],
+including the ordering and set instances and the printer declarations.
+It selects original dependency declarations from Bool, Basic_classes
+and Function. These include the Boolean operations, the Eq class,
+default and target inlines, the Boolean and ordering instances, the
+ordering type, the Ord and SetType classes and identity. The
+[driver](../../../tests/lem/structural.py) lists the ranges. It builds
+a temporary parse certificate shared by the two selections.
+
+The [kernel test](../../../tests/lem/library/structural/MaybeAssertions.lean)
+proves `original`. For either HOL or Isabelle there is a successful
+`Standard.linkSources` with full predicates. Its 23 closed observations
+have exactly the qualified names read from the pin, in order, and
+all return true. Each of the four named polymorphic propositions is
+present and true. The proof checks the entire Maybe schema in a
+table that also contains the ordering type. It uses the actual
+Boolean method and the logical option comparator. Option cases
+separate Nothing from Just and distinguish Just false from Just true.
+The result includes the annotated fourth bind with its unused argument.
+
+The four propositions use the
+[shared Maybe equations](../../../Silmaril/Logic/Lem/Shallow/MaybeClaims.lean)
+at the newly allocated carriers. No external agreement or instance
+coherence hypothesis is required. The test audits the transitive
+axioms of the combined theorem. It does not prove the claims of the
+complete dependency files, emission correctness or a denotational
+law for the ordering instances.
+
+[whole-maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem
+
 ## Checks in the two native kernels
 
 The optional [native replay](../../../tests/lem/structural_native.py)
