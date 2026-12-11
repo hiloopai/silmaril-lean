@@ -34,8 +34,10 @@ theorem eval_apply (o : Operands ps a xs b) (u : Term F Γ a) (us : ∀ i, Term 
   | cons x t k ih => exact ih (.app u (us 0)) (fun i => us i.succ)
 
 theorem rule {f x : Surface.Expr} (c : Call w ctx ns ps ls Γ f x b)
-    (us : ∀ i, Term w.frag Γ (c.operands.domain i)) (ok : ready (.call c) us) :
-    Adapter.KeyedApplication w ctx ns ps ls Γ (Adapter.Inputs w ctx ns ps ls Γ) (.empty Γ) (.app f x)
+    (us : ∀ i, Term w.frag Γ (c.operands.domain i))
+    {R : Elaboration.Shape.Judgment Γ} {δ : Elaboration.Shape.Locals Γ}
+    (ok : Adapter.Domains R δ (c.ref.scheme.body.subst c.ref.args) c.args c.domains b) :
+    Adapter.KeyedApplication w ctx ns ps ls Γ R δ (.app f x)
       c.inst.result (c.operands.apply (c.ref.dicts.code w.data) us) (c.operands.premises us) := by
   exact .intro c.ref.symbol c.ref.args c.scheme c.inst c.ref.dicts.term c.origin c.ref.free
     c.ref.resolved c.ref.exposed c.declared c.ref.installed ok
@@ -57,7 +59,7 @@ theorem licensed_map {t policy D} (i : Component (Adapter.rules t) policy D)
       (c.operands.apply ((c.ref.dicts.code w.data).map f.hom) (fun j => (us j).map f.hom)).erase
     erw [← map_apply c.operands (c.ref.dicts.code w.data) us f.hom]
     refine .step w f policy _ _ on
-      (i.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w on i.notes (rule c us valid))) ?_
+      (i.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w on i.notes (rule (δ := .empty _) c us valid))) ?_
     intro p hp
     obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hp
     exact below j
