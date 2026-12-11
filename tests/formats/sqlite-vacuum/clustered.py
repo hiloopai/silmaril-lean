@@ -28,6 +28,8 @@ PINS = {
     "native": "04758e7558d54642d9c4572a62ae39c7aaaecf3b6f0c026d1c1e06803f6242e6",
     "source": "5a1874ea88536ec9f9078d57a2d7d4a41a4daae8469ec29ba47c5811dc9b5b29",
     "mapped": "fb7698c635c58c50b3b5e827c9671e9b51d76366c6441ca9d091ee98cb8c4835",
+    "size": "056eae397db4d8ea2b1a2499b073760ede81920eae0cdb25a51a222dfcefe08f",
+    "resize-native": "8e923927c47c452fc6086ae405f32cbdf7a2bb8830bcd7787d10556a532ba778",
     "edit": "a45509af2c3a179c8b06392ed86384aa3305b3b0f10bd569f801b8ebccf9f3cf",
 }
 
@@ -50,6 +52,7 @@ def check(shell, folder, all_sizes=False):
         "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76")
     raw = (folder / "source").read_bytes()
     # Generate with Lean before any stock VACUUM output exists.
+    run_lean("Resize.lean", ["prepare"])
     (folder / "thin").write_bytes(raw)
     sql("thin", "delete from t where a>0", True)
     sql("one", init + DDL + "insert into t values(0,5,1)", True)
@@ -80,14 +83,44 @@ def check(shell, folder, all_sizes=False):
     requests = [(src, stock, "pragma auto_vacuum=incremental;") for src, stock, _ in pairs]
     requests += [("source", "mode", "pragma auto_vacuum=full;"),
                  ("source", "size", "pragma auto_vacuum=incremental; pragma page_size=1024;")]
+    requests += [("source", f"resize-{n}", f"pragma auto_vacuum=incremental; pragma page_size={n};")
+                 for n in [1000, 2048]]
+    state = "pragma page_size; pragma auto_vacuum; pragma journal_mode;"
     for src, name, pragma in requests:
         preimage = (folder / src).read_bytes()
         (folder / name).write_bytes(preimage)
-        sql(name, pragma + """select writefile(file||'.start', readfile(file))
-            from pragma_database_list where name='main'; vacuum main;""", True)
+        actual = sql(name, pragma + state + """select writefile(file||'.start', readfile(file))
+            from pragma_database_list where name='main'; vacuum main;""" + state, True)
+        if name in ["mapped", "size", "resize-1000", "resize-2048"]:
+            size = {"size": 1024, "resize-2048": 2048}.get(name, 512)
+            assert actual.splitlines() == ["512", "0", "delete", str(len(preimage)), str(size), "2", "delete"]
         assert (folder / (name + ".start")).read_bytes() == preimage
     assert sql("mode", "pragma auto_vacuum") == "1\n"
     assert sql("size", "pragma page_size") == "1024\n"
+
+    # Invalid SQL size is ignored in this stock run. Pure resize requires a legal request.
+    assert (folder / "resize-1000").read_bytes() == (folder / "mapped").read_bytes()
+    pairs.append(("source", "size", "resize-native"))
+    resized = (folder / "resize-native").read_bytes()
+    assert resized[1024:1034].hex() == "01000000000500000003"  # Root 3 and child 4
+    assert resized[2048] == 2 and resized[2802:2804].hex() == "1028"
+    for name, offset, value in [("resize-parent", 1033, 2), ("resize-edit", 2803, 41)]:
+        (folder / name).write_bytes(resized[:offset] + bytes([value]) + resized[offset+1:])
+    # A mapped image with incremental flag zero is FULL.
+    (folder / "resize-full").write_bytes(resized[:64] + bytes(4) + resized[68:])
+    assert sql("resize-full", "pragma auto_vacuum") == "1\n"
+    (folder / "resize-tail").write_bytes(resized + bytes(512))
+    wrong = bytearray(resized)
+    wrong[24:28] = wrong[92:96] = raw[24:28]
+    (folder / "resize-counter").write_bytes(wrong)
+    for n in ["source", "size", "resize-native"]:
+        data = (folder / n).read_bytes()
+        assert data[18:21] == bytes([1, 1, 0])
+        root = 2 if n == "source" else 3
+        assert sql(n, roots) == f"1|{root}\n"
+        assert sql(n, state + "pragma page_count;") == (
+            "512\n0\ndelete\n33\n" if root == 2 else "1024\n2\ndelete\n15\n")
+    run_lean("Resize.lean", ["replay"])
 
     # Root 3, interior record 378, physical order b,a,v. Vary only one field.
     target = (folder / "mapped").read_bytes()
@@ -146,6 +179,9 @@ def check(shell, folder, all_sizes=False):
     checks = "pragma quick_check; pragma integrity_check"
     for name in ("edit", "thin-edit", "1024-edit", "counter", "mode", "size", "kept", "altkey-edit", "owner", "reserve"):
         assert sql(name, checks) == "ok\nok\n"
+    for name in ("resize-2048", "resize-edit", "resize-counter", "resize-tail", "resize-full"):
+        assert sql(name, checks) == "ok\nok\n"
+    assert sql("resize-parent", checks).count("expected=(5,3) got=(5,2)") == 2
     for name in ("order", "duplicate"):
         assert sql(name, checks) == "ok\nrow not in PRIMARY KEY order for t\n"
     assert sql("null", checks) == "NULL value in t.a\n" * 2
@@ -155,6 +191,7 @@ def check(shell, folder, all_sizes=False):
     observed = sql("source", query)
     assert observed == sql("mapped", query)
     assert sql("edit", query) == observed.replace("|4473|", "|4472|") != observed
+    assert sql("resize-edit", query) == observed.replace("|4136|", "|4137|") != observed
     slim = sql("thin", query)
     assert sql("thin-edit", query) == slim.replace("|4134|", "|4135|") != slim
     (folder / "rows").write_text(observed)
