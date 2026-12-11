@@ -39,8 +39,10 @@ private theorem classify {span ts p t after}
     have bad := (h.member i).spec
     rw [hi, inputs.pending pending] at bad
     cases bad
-  · obtain ⟨_, _, o, _, eq, _⟩ := hc
+  · obtain ⟨_, _, a, o, _, eq, form, _⟩ := hc
     cases eq
+    have same : b = a := (List.cons.inj form).1
+    subst a
     exact (noList k (o.specification.pending pending) o.pos).elim
   · obtain ⟨_, ⟨_, _, o, _, eq, _⟩, _⟩ := ho
     cases eq

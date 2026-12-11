@@ -132,12 +132,14 @@ def annotated (s : Elaboration.Scope) (b : Source.Binding) : Option Elaboration.
   guard sig.UsesParams
   return sig
 
-/-- One monomorphic instance for the recursive name. Constructor tags,
+/-- A closed nil row and one monomorphic instance for the recursive name. Constructor tags,
 ascriptions and visible plain method types constrain all original rows.
 A numeral by itself gives no carrier. Require every slot to be solved. -/
 def closed? (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) : Option Core.Scheme := do
   let .function fn params := b.head | none
   let .cases (some ⟨_, .ident ⟨x, []⟩⟩) rows := b.body.val | none
+  let z ← takeNil? rows
+  let _ ← Clauses.closedBase? z.arm.2.val
   let fuel := 4 * (b.body.span.stop.offset - b.body.span.start.offset + 1)
   let read := Classes.Adapter.Structured.signatures w s.visible fuel
   let visit := Lem.Pattern.Linker.Constraints.visitUsing w s.visible read false

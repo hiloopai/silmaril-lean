@@ -686,12 +686,13 @@ blocks or type ascriptions. The existing split checks coverage,
 shadowing and descent. The declaration and target theorems retain
 the relation to the original clauses.
 
-If the earlier signature proposals fail, `Spine.Infer.closed?`
-uses constructor patterns, annotations and the visible types of
-operators across the rows. Every call shares one monotype, and
-the solver must determine even hidden instantiations. A bare
-numeral imposes no choice of carrier. All original expressions
-and dictionaries are checked at the resulting type.
+When the nil body has this closed form and the earlier proposals
+fail, `Spine.Infer.closed?` uses constructor patterns, annotations
+and the visible types of operators across all rows. Every call
+shares one monotype, and the solver must determine even hidden
+instantiations. A bare numeral imposes no choice of carrier. All
+original expressions and dictionaries are checked at the resulting
+type.
 
 [The OCaml Light environment example](../../../Silmaril/Logic/Lem/Recursion/Spine/Environment/Thms.lean)
 links the original [`num_tv` and `shiftE`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1322-L1332)
