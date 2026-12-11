@@ -14,7 +14,8 @@ Import [`Indreln.Source.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Thms.l
 to link a parsed declaration and use its checked witnesses and functions.
 Import [`Indreln.Source.Adapter.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
 to install these symbols in the standard Lem file compiler.
-For recursive calls under a list traversal, use the separate
+For a child from an earlier declaration, see [separate installations](#separate-installations).
+For recursive calls under a list traversal, see the
 [mapped premise policy](#mapped-premises-in-ocaml-light).
 
 ## Compiling files
@@ -687,6 +688,89 @@ extends the domain of a tail with the name of its first binding.
 then the earlier `JdomEB` witness. A checker must reject a valid proof of
 the wrong binding or the wrong tail.
 
+#### Separate installations
+
+Import [`Indreln.Source.Separate.Standard`](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Standard.lean)
+for the opt-in installer and [`Indreln.Source.Separate.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Thms.lean)
+for the contract. Given parsed files, a module path, a profile supplying
+full predicates and the standard result carriers, and a proposal
+`fields : Surface.Rule → Option Surface.Ty`, the [small client](../../../tests/lem/indreln/Separate.lean)
+uses the following composition with `Silmaril.Logic.Lem` and
+`Indreln.Source` open.
+
+```lean
+module
+
+import Silmaril.Logic.Lem.Standard.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
+
+open Silmaril.Logic.Lem Indreln.Source
+
+def separateClaims (t : Surface.Target) (fs : List Surface.File)
+    (path : Elaboration.Key) (fields : Surface.Rule → Option Surface.Ty)
+    (profile : Standard.Profile t) : Elaboration.Check Nat :=
+  (Separate.prepare t fs path fields profile).bind fun p =>
+  let a := Separate.extend p.codec p.supply.predicates fields p.standard.adapter
+  (Elaboration.linkFilesWith _ _ a.hooks fs).map fun d => d.claims.length
+```
+
+The proposal is an arrow chain from the rule's local types to `bool`.
+The datatype pass allocates a shared indexed tree shape. It installs
+no relations. The linker consumes **the original files**, visiting every
+rule group in its own scope. It checks the headers, all original
+operands, annotations, and the exact layout of every constructor.
+All slots for a current head must come from the current declaration.
+Only that declaration's predicate, checker and constructor names are
+published. Ordinary declarations may occur between groups and use the
+generated symbols immediately.
+
+This route supports monomorphic groups with a witness and checker for
+every member, no search functions, and the [mapped positive grammar](#mapped-premises-in-ocaml-light).
+Earlier witnessed premises use unqualified names at the same module
+path. The predicate, nominal type and checker must all still resolve
+there and carry the original request. Both value schemes must match.
+`covered_excludes` justifies using the syntactic name ban on adapted
+operands. If it fails to cover a path, the original key restrictions
+remain. Forward calls, shadowed dependencies and unsupported uses
+of witnessed predicates fail closed. Other sites use the supplied
+base policy. The OCaml Light replay uses nominal recursion and the
+existing mapped policy for the 15 predicate-only groups.
+
+- `Group.make_eq` preserves all the ordered fields. `Group.run_node` and
+  `Site.read_input` check the supplied earlier witness with its installed
+  checker. Every component of every returned tuple must agree, as in
+  [the pinned converter](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1591-L1779).
+  Mapped facts have no constructor fields and must hold in the least family.
+- `Group.least` uses the original typed clauses and resolved list laws.
+  `Site.fixed` identifies the imported part with the earlier predicates.
+  `Group.checker_range` equates successful witness existence with least
+  membership, assuming range certificates for the inputs used at the site.
+- `Group.next` constructs those certificates in order. Start with no
+  known members. At an advertised installation in an enabled world,
+  prove the used indices belong to the preceding certified list.
+  The conclusion includes all its old and new members after any
+  `Elaboration.Extension`. `Represents.constructor`, `Represents.binding`
+  and `Pair.unchanged` track the actual canonical symbols and values
+  through later definitions, scope changes and linked files. All sites
+  use one codec at the designated type model.
+
+On both selections the full replay compares the 46 issue positions
+and all ordered predicate and clause names against the original file.
+The [domain client](../../../tests/lem/indreln/domain_client.lem) accepts
+the correct children and independently changes the second result
+component of each child to test rejection. It uses proved discriminators
+for two nullary constructors. `Family.Codec.with_eqs` proves the
+specialized tuple equality leaves the codec unchanged. The small
+regression checks the link by kernel conversion and executes its result
+checks separately. It also tries forged layouts, shadowed names and
+intervening bindings. The full example is an executable regression.
+It has no kernel-checked whole-development certificate. The full
+predicate operator and equality on arbitrary carriers need not be
+executable. Stock Lem rejects both constructor clients for HOL4 and
+Isabelle. No equality with emitted prover programs is assumed.
+
+#### Consecutive interval control
+
 Use [`Indreln.Source.Chain.check f start count`](../../../Silmaril/Logic/Lem/Indreln/Source/Chain/Defs.lean)
 on a parsed file. Indices count top-level declarations from zero. On
 success, pass `c.file` in place of `f` to `Standard.prepare` and the
@@ -816,7 +900,7 @@ the same variable or tuple pattern. Other uses of current members inside
 arguments, match arms, negations or quantifiers are rejected. The mapped
 policy handles monomorphic groups without search requests.
 
-The driver batches the first 31 declarations (173 clauses) with
+For the interval control the driver batches the first 31 declarations (173 clauses) with
 `Chain.check`. It checks backward dependencies including mapped calls.
 The following 15 declarations (137 clauses) are installed individually.
 This matters for [right-hand alternatives](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L3035-L3042)

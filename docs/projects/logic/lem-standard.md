@@ -404,6 +404,16 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   followed by a child from the **earlier** `JdomEB` declaration.
   Treating that second call as a Boolean guard would lose a field.
 
+  `witnessSeparate` uses the [opt-in separate installer](lem-indreln.md#separate-installations)
+  on the untouched root and 17 imports. It checks all 46 issued
+  declarations in order, all 310 clauses, the 264 symbol schemes and
+  38 checker groupings. The domain client accepts the correct
+  `JdomE_cons` witness and rejects a wrong second tuple component
+  from either child. It also runs the substitution client below.
+  The producer rejects the domain client's `JdomE_cons_witness`
+  expression. This additional policy leaves the `adapted-ok` counts
+  and both first-rejection controls unchanged.
+
   `witnessInterval` runs the [existing interval checker](lem-indreln.md#mapped-premises-in-ocaml-light)
   on the same root and 17 imports. It contributes **no** `adapted-ok`
   count. `Chain.check` joins the 31 witnessed groups and retains their
