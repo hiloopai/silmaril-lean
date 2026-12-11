@@ -683,6 +683,25 @@ result can fail the comparison. Transitive dependencies and instance
 bodies keep their linked meanings. The check leaves the two original
 developments intact and gives no end-to-end claim about emission.
 
+For a changed factory, try [`Compound.expandedReplay? r passes keep`][expanded]
+on the individual retranslation. Only saved definitions with checked
+symbol identities and runtime equations can unfold. The keys in
+`keep` remain opaque. The returned symbol has the original lookup
+and the same value as the retranslation at its entire scheme.
+`expanded_denotes` derives the same source denotation guarantee as
+`Replay.denotes` from success of this separate check.
+`Spine.Replay.sourceValue` identifies the admitted source of the
+retranslation itself even when neither comparison succeeds.
+
+The [supplier tests][changed-supplier] vary just the result of the
+unimported Right instance. Both changes of supplier fail the original
+syntax check. One expansion confirms preservation when both return
+true. It refuses the first row of the table on both targets.
+These equations hold in the designated linked runtime.
+
+[expanded]: ../../../Silmaril/Logic/Lem/CrossTarget/Compound/Check.lean
+[changed-supplier]: ../../../Silmaril/Logic/Lem/CrossTarget/Compound/Tests.lean
+
 ## Limits and checks
 
 - The [inventory][inventory] covers named ordinary, recursive and inline
@@ -802,11 +821,45 @@ The reduced wordFromNatural example in [Private.Tests][private-tests]
 proves acceptance, the adjacent check's refusal and absence of the
 injection from both linked worlds by kernel conversion.
 
+`excludedInlines` records 35 inline occurrences with 32 distinct
+spellings excluded on both sides. Relation.transitiveClosure,
+Set.fromList and Set.sigma each have two such alternatives.
+The checker also covers Machine_word.wordFromNumeral at line 1659.
+This is separate from the seven ordinary Machine_word bodies.
+[`Spine.Strict.excludedInline`](lem-directives.md#inlines-excluded-from-a-link)
+provides private typing in both selections. The driver compares the
+locations and spellings in the union with those in the root files.
+
 `finalChecks` requires separate retranslation of Basic_classes.pairGreater,
 pairGreaterEq and Maybe.maybeEqual whenever their modules occur. Each
 success certifies preservation in its own target by `Spine.Replay.denotes`.
 Agreement of the selected labels alone establishes neither equality of
 the propositions nor their truth.
+
+`classReplays` goes through the class adapter's original `.definition`
+notes. It records each side's successful method or first diagnostic
+by canonical key. Of 184 distinct keys, both sides confirm 37, HOL4
+alone confirms three and Isabelle alone confirms two. The remaining
+142 have no confirmation in this check. The notes include primitive
+specifications with no ordinary body, and some bodies use syntax
+owned by another adapter. This inventory excludes claims, factory
+bodies and ordinary jobs without a class definition note.
+
+The only change of successful method between the individual roots
+and their union is [`Set.bigunionMap`][bigunionmap]. In Set's own
+closure, both bodies refer to the [default SetType instance][set-default].
+In the union, retranslation selects [Set_extra's instance for
+sets][set-instance] instead. Both targets omit the only method,
+`setElemCompare`. The driver records the two actual lists of named
+references. It requires the syntax check to decline in the union and
+the expanded check to succeed while keeping Set.map and Set.bigunion
+opaque. This certifies preservation **within** each target despite
+the change of instance. The other 36 two-sided successes use the
+original check directly.
+
+[bigunionmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L535-L544
+[set-default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269
+[set-instance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L137-L139
 
 Examples where the mathematical functions can differ include
 [conflicting Map.union inputs][map-client],
@@ -815,10 +868,12 @@ Examples where the mathematical functions can differ include
 and [word fields outside their agreement conditions](lem-words.md#exact-conditions-for-field-agreement).
 Isabelle also selects a [wordToHex placeholder][hex].
 The [selected word comparison](lem-words.md#comparing-the-original-selected-claims)
-checks 216 Word and 48 common Machine_word labels in independent imports.
-Its two remaining field comparisons need more than equality of the
-unrestricted operations. Their refusal gives no counterexample to the
-specific assertions. See also the separate [numerical](lem-numbers.md)
+accounts for all 216 Word and 50 shared Machine_word labels in independent
+imports. The comparison of unrestricted methods declines
+`extract_concat_test` and `update_test`. A [check of the original
+closed terms](lem-words.md#truth-of-the-closed-assertions) proves that
+the two operands agree in each selection, at 1234 and 1106 respectively.
+See also the separate [numerical](lem-numbers.md)
 and [collection](lem-collections.md) proofs for their exact source batches.
 
 [supplied-driver]: ../../../tests/lem/CrossSupplied.lean
