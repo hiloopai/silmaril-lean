@@ -70,8 +70,9 @@ successful test history, including the partial Out10 history in
 `refutation`. A rejected datatype group has no such history. Source
 selection, named supplies, optional `completion` and `phase` retain
 their meanings. The checkpoint requires complete readings for all
-13 successful links, including their imports. A decline in the
-partial Out10 development is reported separately.
+13 successful links, including their imports. It also requires a
+certificate on the separate, restricted Out10 history. Neither
+rejected datatype group receives a certificate.
 
 * `typed.certificate` records whether [`ReaderAt.readBuild?`][build-read]
   returns a `Whole.Certificate` for this exact build. The certificate
@@ -112,7 +113,8 @@ parameter grant is available to that reader. Both extra readers
 are restricted to the issuing file by `inFile_outside`. The
 [Out10 reader](lem-recursion.md#substitution-and-reduction-in-out10)
 covers the substitution and all the original reduction operands.
-The checkpoint requires all five root jobs and all 17 imports of this partial history.
+The checkpoint uses `Out10.Written.withOrdinary` to check all five
+root jobs and all 17 imports of this partial history.
 It keeps the total selector refutation separate from successful links.
 
 The [kernel regression][boundary] withholds the reader for an
