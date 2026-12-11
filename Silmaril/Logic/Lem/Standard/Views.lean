@@ -159,13 +159,20 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
       patterns.propose w hr hd ns e <|> (do
         guard (LocalMatch.candidate (Annotation.formals e.val).2)
         let R := p.patterns.resolver (views owner w hr hd) (Pattern.Linker.imports inc hr hd) ns []
-        LocalMatch.propose R ns p.groups e) <|> p.tupleProposal w ns e }
-  ((a r owner).orElse guided).orElse (Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
+        LocalMatch.propose R ns p.groups e) }
+  let sugar := Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
     let v := views owner w hr hd
     let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
     let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
       (full.map (fullThrough (w.includes hr hd)))
-    some {k with observations := v.observations, views? := some ⟨v, rfl⟩})
+    some {k with observations := v.observations, views? := some ⟨v, rfl⟩}
+  let proposed := { sugar with
+    propose := fun w hr hd ns e => do
+      let s ← p.tupleProposal w ns e <|> sugar.propose w hr hd ns e
+      if s.arity == 0 then return s
+      let R := p.patterns.resolver (views owner w hr hd) (Pattern.Linker.imports inc hr hd) ns []
+      return (LocalMatch.refineLiterals R ns e s).getD s }
+  ((a r owner).orElse guided).orElse proposed
 
 def Prepared.withViews (a : Adapter p.viewRules p.types) : Adapter p.syntaxRules p.types :=
   fun _ i => p.viewHooks a i p.views

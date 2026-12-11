@@ -406,7 +406,16 @@ After linking, [`Standard.Cmm.verify? p dev`](../../../Silmaril/Logic/Lem/Standa
 recovers both public keys, installed foreign sites and saved-body equations.
 It derives the membership, union, subset and finiteness laws from the actual jobs.
 For a larger policy, `verifyWith?` needs the Standard component and a proof
-of `Schemas.Imports`. Bounded comparison can fail to recognize equivalent bodies.
+of `Schemas.Imports`. If the two declaration relations are unchanged,
+`importsOfDeclarations` derives that proof from the installed jobs.
+Bounded comparison can fail to recognize equivalent bodies.
+
+Only the exact canonical keys and schemes of `countable` and
+`minimal_elements` offer their ordinary types to the signature reader.
+This lets a projection in `fringe_set` constrain the polymorphic result.
+For record and collection proposals, the pattern solver also constrains
+literal labels in tuple formals and returned lists. The checker still
+requires coverage of refutable formals under this policy.
 
 * `Certified.laws` applies to every pointed element type, dictionary, set and
   relation in the designated interpretation. It certifies `relOver`,

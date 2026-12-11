@@ -25,6 +25,16 @@ private def accepts (o : Printer) (s : Scope) (text : String) : Bool :=
 #guard !accepts .order (scope .order) (order.replace "hol" "isabelle")
 #guard accepts .prefixes (scope .prefixes) "declare hol target_rep function finite_prefixes = `finite_prefixes`"
 
+-- The two checked set primitives have no implicit inputs. In
+-- particular this hint does not strip the dictionaries of the order.
+open Directives.Cmm (Op) in
+example (ns : Namespace) (w : Frame) :
+    (rules.claimScheme [] w ns Op.minimal.key Op.minimal.scheme).isSome := by
+  simp [rules]
+
+example (ns : Namespace) (w : Frame) :
+    (rules.claimScheme [] w ns key orderScheme).isNone := by rfl
+
 variable {p : Prepared .hol} {fs : List Surface.File} {dev : DevelopmentWith (policy p) p.types fs}
     (checked : Verified p dev)
 
