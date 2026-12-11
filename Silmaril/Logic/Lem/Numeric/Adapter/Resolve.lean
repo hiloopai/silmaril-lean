@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Match
+public import Silmaril.Logic.Lem.Numeric.Adapter.Numeral
 
 /-! # Canonical references inside a size-polymorphic body -/
 
@@ -27,7 +28,7 @@ inductive Reference (w : Frame)
 
 def resolution (w : Frame)
     (ns : Namespace) (s : Source.Signature) : Source.Resolution w.frag s :=
-  { ns, valid := Reference w ns }
+  { ns, valid := Reference w ns, numeral := Lifted w ns }
 
 /-- A reserved ordinary symbol may have a different source scheme.
 Sized constructors, in contrast, are published in the family table. -/
