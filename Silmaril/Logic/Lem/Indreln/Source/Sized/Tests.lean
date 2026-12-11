@@ -238,9 +238,51 @@ private def fixed := lem_files% ["fixed.lem" => "import Accept
 assert linked : Accept.accept [|true|]
 "]
 
-include ht in
-private theorem direct : (probe ((sources e).2.append fixed).val t).isSome := by
+private def fixedFiles := (sources e).2.append fixed
+private def fixedPrep := (Standard.prepare t (fixedFiles e).val).toOption.get
+  (by rcases ht with rfl | rfl <;> cases e <;> lem_rfl)
+
+private noncomputable def fixedLink :=
+  let p := fixedPrep e t ht
+  (fixedFiles e).link (rules p (ordinary p.types)) p.types (over p (ordinary p.types) Unary.supply)
+    (by rcases ht with rfl | rfl <;> cases e <;> lem_rfl)
+
+private noncomputable def verdict := Shallow.namedClaim (fixedLink e t ht).development
+  ["Fixed", "linked"] (by rcases ht with rfl | rfl <;> cases e <;> lem_rfl)
+
+-- The width-one function is constant. Recover it without reducing
+-- the representation casts in the vector literal argument.
+section
+open Core
+private def constantHead {F : Fragment} (T : TypeModel) (M : @Model T F)
+    (a : Ty 0) (u : Term F Fin.elim0 a) (r : Bool) : Prop :=
+  letI := T
+  match u with
+  | .app f _ => ∀ x, HEq (f.value M Fin.elim0 x) r
+  | _ => False
+
+private theorem constantHead_sound {F : Fragment} (T : TypeModel) (M : @Model T F)
+    (a : Ty 0) (u : Term F (d := 0) Fin.elim0 a) (r : Bool) :
+    constantHead T M a u r → HEq (@Term.value _ _ _ _ M u Fin.elim0) r := by
+  cases u <;> first | exact False.elim | exact fun h => h _
+
+private def CheckedConst {w} (c : Elaboration.Claim w) (r : Bool) :=
+  constantHead w.types w.runtime .bool c.term r
+
+private theorem same :
+    CheckedConst (verdict e t ht).claim e =
+      (∀ x : Input e t ht 1, HEq (observed e t ht (width e t ht 1) (env e t ht) x) e) := by
   rcases ht with rfl | rfl <;> cases e <;> lem_rfl
+
+private theorem checked_sound {w} (c : Elaboration.Claim w) (r : Bool) (h : CheckedConst c r) : c.run = r :=
+  eq_of_heq (constantHead_sound w.types w.runtime .bool c.term r h)
+
+private theorem direct : (verdict e t ht).claim.run = e := by
+  apply checked_sound
+  rw [same, exactValue]
+  exact fun _ => HEq.rfl
+
+end
 
 include ht in
 private theorem bounded_ok : (probe bounded.val t).map shape = some (1, 1, false, true) := by

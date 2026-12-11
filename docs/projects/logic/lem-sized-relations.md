@@ -167,11 +167,17 @@ the two client trials.
 |---|---|---|
 | `accept.lem`, true and false variants | Accept, same numeric signature | Opposite results at all lengths |
 | `accept.lem client.lem law.lem` | Accept both premises | All target goals hold iff the premise is true |
-| `accept.lem fixed.lem` | Reject the assertion with “assertion contains free type variables” | `direct` checks link success only |
+| `accept.lem fixed.lem` | Reject the assertion with “assertion contains free type variables” | `direct` proves the checked assertion returns the premise |
 | `bound.lem` | Accept, print ordinary and numeric parameters | Zero excluded, one admitted |
 | `empty.lem` | Accept despite contradictory ranges | No family can be installed |
 | `wrong.lem` | Reject unbound `not_v` | Supplier declines |
 | `leading.lem` | Accept | First-bit equation at every positive length |
+
+The separate `fixed.lem` contains `assert linked : Accept.accept [|true|]`.
+Lean identifies the head of the checked application at length one.
+Because it is constant there, its result follows for any argument.
+This proof concerns the linked Core claim. Whole coverage in these
+tests is for the defining file and its re-export.
 
 For the original `accept.lem` (UTF-8, trailing LF, SHA-256
 `e747bbb5198ae151b621b05af130d415a6864eefb5e9f3b447812cc87921acd7`),
