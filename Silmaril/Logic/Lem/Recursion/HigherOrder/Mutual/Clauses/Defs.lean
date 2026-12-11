@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Family.Thms
 public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Arguments
 public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Batch
-public import Silmaril.Logic.Lem.Pattern.Source.Parameters
+public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Order
 
 /-! # Curried recursive clauses in one simultaneous lexical scope -/
 
@@ -20,24 +20,6 @@ def inputs : Ctx n (a.count i + 1) := Fin.cons (S.dom i) (a.rest i)
 
 theorem arrow : Ty.arrows (inputs a i) (a.result i) = ctx S i :=
   congrArg (Ty.arr (S.dom i)) (a.split i).symm
-
-/-- A group is indexed by distinct names, but its rows by occurrences. -/
-def positions (bs : List Binding) (x : String) : List (Fin bs.length) :=
-  (List.finRange bs.length).filter fun j => Source.name (bs.get j) == x
-
-theorem positions_ordered (bs : List Binding) (x : String) : (positions bs x).Pairwise (· < ·) :=
-  List.Pairwise.filter _ (List.pairwise_lt_finRange _)
-
-structure Head (b : Binding) where
-  name : Surface.Name
-  first : Surface.Pattern
-  rest : List Surface.Pattern
-  original : b.head = .function name (first :: rest)
-
-def head? (b : Binding) : Option (Head b) :=
-  match eq : b.head with
-  | .function x (p :: qs) => some ⟨x, p, qs, eq⟩
-  | _ => none
 
 structure Header (w : World) (s : Scope) (bs : List Binding) (ps xs : List String)
     (S : Signature ps.length xs.length) (e : Exports ps S) where
@@ -58,27 +40,17 @@ namespace Header
 
 def slots : Slots w xs.length := ⟨fun i => s.key (xs.get i), h.slot, h.fresh⟩
 
-def row (j : Fin bs.length) : Surface.Pattern × Surface.Expr :=
-  (Pattern.Expression.params (h.head j).first (h.head j).rest,
-    Elaboration.annotate (bs.get j).annotation (bs.get j).body)
-
-def rows (i : Fin xs.length) : Pattern.Expression.Rows :=
-  (positions bs (xs.get i)).map h.row
-
-def owner (j : Fin bs.length) : Fin xs.length :=
-  ⟨xs.idxOf (Source.name (bs.get j)), List.idxOf_lt_length_iff.mpr
-    (h.names ▸ List.mem_eraseDups.mpr (List.mem_map_of_mem (List.get_mem bs j)))⟩
+def order : Order bs xs := ⟨h.names, h.head⟩
+abbrev row := h.order.row
+abbrev rows := h.order.rows
+abbrev owner := h.order.owner
+abbrev offset := h.order.offset
 
 theorem owner_name (j : Fin bs.length) : xs.get (h.owner j) = Source.name (bs.get j) :=
-  List.getElem_idxOf _
+  h.order.owner_name j
 
-def offset (j : Fin bs.length) : Fin (h.rows (h.owner j)).length :=
-  let js := positions bs (xs.get (h.owner j))
-  have mem : j ∈ js := List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr (h.owner_name j).symm⟩
-  (⟨js.idxOf j, List.idxOf_lt_length_iff.mpr mem⟩ : Fin js.length).cast (List.length_map ..).symm
-
-theorem original (j : Fin bs.length) : (h.rows (h.owner j)).get (h.offset j) = h.row j := by
-  simp only [rows, offset, List.get_eq_getElem, List.getElem_map, Fin.val_cast, List.getElem_idxOf]
+theorem original (j : Fin bs.length) : (h.rows (h.owner j)).get (h.offset j) = h.row j :=
+  h.order.original j
 
 end Header
 

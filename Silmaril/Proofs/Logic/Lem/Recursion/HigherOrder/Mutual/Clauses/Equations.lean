@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Defs
+public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Body
 
 public section
 namespace Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Proofs
@@ -11,8 +11,8 @@ variable {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Source.Bindi
   {D : TypeModel} {O : @Pattern.Observations D} {M : Model w.frag} {R : Pattern.Resolver M ps.length}
   {X : Forms ps} (m : Matrix h R X) (δ : TyEnv ps.length) (f : Table S δ Id) (i : Fin xs.length)
 
-private theorem eval_arrow {a b : Ty ps.length} (eq : a = b) (u : Term w.frag (ctx S) a) :
-    eq.symm ▸ ((eq ▸ u : Term _ _ b).eval M δ (env f)) = u.eval M δ (env f) := by cases eq; rfl
+private theorem applies : Matrix.applyAt (D := D) (h := h) i δ = ⇑(Body.observe (arrow h.args i) δ) :=
+  (Body.observe_eq (arrow h.args i) δ).symm
 
 theorem value (ys : Env δ (inputs h.args i)) :
     Matrix.applyAt (h := h) i δ (env (step m.bodies M δ f) i) ys =
@@ -20,16 +20,12 @@ theorem value (ys : Env δ (inputs h.args i)) :
         (pack δ (inputs h.args i) ys) ((h.args.result i).denote δ).point := by
   have children : (fun j => (m.emitted i j).eval M δ) = m.rhs i δ :=
     funext fun j => (m.tree i j).eval_emit m.data m.lists (m.realizes δ) (m.meets i j)
-  change Curried.uncurry _ _ _ ((arrow h.args i).symm ▸ (m.bodies i).eval M δ (env f)) ys = _
-  rw [Matrix.bodies, eval_arrow, ← (peers xs S).property.eval_inward, Matrix.compiled,
-    Pattern.Linker.SameScope.in_out, Matrix.decision, Pattern.Source.functionCode_select, children]
+  rw [← children, applies]
+  exact Body.value (peers xs S).property.types (arrow h.args i)
+    ⟨w.lists, m.lists⟩ (m.arms i) (m.emitted i) δ (env f) ys
 
-private theorem injective : Function.Injective (Matrix.applyAt (D := D) (h := h) i δ) := by
-  intro v u eq
-  have p := congrArg (Curried.curry δ (inputs h.args i) (h.args.result i)) eq
-  unfold Matrix.applyAt at p
-  rw [Datatype.curry_uncurry, Datatype.curry_uncurry] at p
-  exact eq_of_heq ((eqRec_heq _ _).symm.trans ((heq_of_eq p).trans (eqRec_heq _ _)))
+private theorem injective : Function.Injective (Matrix.applyAt (D := D) (h := h) i δ) :=
+  by rw [applies]; exact (Body.observe (arrow h.args i) δ).injective
 
 theorem unfolds_iff (out : Table S δ Id) : m.Unfolds δ f out ↔ step m.bodies M δ f = out := by
   have each (i : Fin xs.length) (ys : Env δ (inputs h.args i)) :=

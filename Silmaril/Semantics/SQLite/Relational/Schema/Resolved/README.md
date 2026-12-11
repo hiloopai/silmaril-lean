@@ -39,6 +39,10 @@ they matter. Four questions have different answers.
    determinism, an empty read set, BINARY comparison, or corruption from
    missing extension support.
 
+The [generated-column profile](../Generated/README.md) derives the scalar
+reads from `SelectWhere.Expr` and proves their exactness. Other languages
+need their own read coverage evidence.
+
 ## Coverage against SQLite 3.54.1
 
 Reference build [3540100](../../../../../../corpus/sqlite/releases.toml),

@@ -101,15 +101,16 @@ Other refused SQLite options/profiles:
 ## Current expansion and coverage matrix
 
 The frozen first public slice is rollback-mode freelist compaction for leaf-only
-ordinary-table schemas. The stacked widening adds ordinary multi-page rowid
-table input and compact one-interior-root output, still `INTO` only:
+ordinary-table schemas. The stacked widenings add ordinary multi-page rowid
+table input, compact one-interior-root output, and rowid-table overflow-chain
+rewriting, still `INTO` only:
 
 | Area | Current support | Refusal / next expansion |
 | --- | --- | --- |
 | Source file mode | Main database file, rollback header (`readVersion = writeVersion = 1`), no sidecars | WAL, hot journals, attached/temp schemas, URI/VFS |
 | Freelist | Parses trunks/leaves with existing `File.freelist?`; rowid-table claims + freelist pages must account for every page exactly once via the shared ownership classifier; free pages are omitted from output | malformed count/range/cycles/duplicates/overlap/unaccounted pages fail closed |
 | Schema | Ordinary `table` rows only; `sqlite_schema` is scanned as a rowid table and schema rows are re-encoded with planned root pages | indexes, views, triggers, virtual/system tables |
-| Table storage | Ordinary rowid table b-trees scanned by the shared rowid cursor; compact output is one leaf or one table-interior root over local-payload leaves | overflow chains, output requiring deeper-than-one interior levels |
+| Table storage | Ordinary rowid table b-trees scanned by the shared rowid cursor; raw record payloads are preserved; compact output is one leaf or one table-interior root over leaves with overflow chains encoded by `Integrity.Overflow` split rules | output requiring deeper-than-one interior levels |
 | Row model | Decoded records and storage classes preserved at the supported observation boundary; explicit rowids preserved | WITHOUT ROWID, arbitrary implicit-rowid semantics beyond observed rowids |
 | Page options | Existing header page size is reused; freelist/page counts compacted | page-size transitions, auto-vacuum pointer-map modes |
 | Publication | `INTO` new file or explicit empty-existing file; no silent overwrite | in-place publication saved separately, not in first deliverable |
@@ -127,8 +128,8 @@ A source database is admitted only when all of the following hold:
 - rollback-mode freelist trunks and leaves are accepted only when the parsed
   freelist ownership/accounting is valid and, together with admitted rowid-table
   page claims, accounts for every page exactly once;
-- page size is whatever the parsed file header admits, but every admitted rowid
-  payload is local; overflow chains are still refused;
+- page size is whatever the parsed file header admits; rowid payloads may be
+  local or spilled to overflow chains read by the shared cursor;
 - `sqlite_schema` contains only ordinary table rows, or is the empty catalog of
   a previously populated rollback database whose now-free pages are accounted for
   by the freelist; no indexes, views, triggers, virtual tables, system tables,
@@ -161,8 +162,8 @@ The implementation refuses rather than silently falling back for:
 - crash-durable replacement, locking and concurrent-writer publication;
 - malformed freelists or files where rowid-table claims plus freelist pages do
   not account for every page exactly once;
-- overflow chains, output rowid tables requiring deeper-than-one interior levels,
-  indexes and index key order;
+- output rowid tables requiring deeper-than-one interior levels, indexes and
+  index key order;
 - WAL snapshots, hot-journal recovery, open transactions, attached schemas, temp
   objects or VFS/URI behavior;
 - PRAGMA-driven page-size or auto-vacuum transitions;
@@ -179,10 +180,10 @@ These are planned widenings, not claims made by the current executable:
 - **WITHOUT ROWID:** model primary-index tables as index b-trees with table
   payload semantics; add a writer for those b-trees before admitting them at
   runtime.
-- **Overflow:** reuse the landed overflow-chain reader and ownership chain
-  claims, then add an overflow writer that chooses local/overflow split points
-  compatible with SQLite page geometry. Until then, any spilled payload is a
-  runtime refusal, not a rebuild-correctness claim.
+- **Overflow:** current rowid-table overflow support uses the landed rowid
+  cursor/overflow reader and a reusable overflow writer for table-leaf payloads.
+  Remaining overflow work is to share chain-claim APIs with the read-only
+  whole-tree/ownership stack and to add index/WITHOUT ROWID overflow writers.
 - **Page sizes and encodings:** the current writer reuses the source page size
   and admits UTF-8 only. Wider support needs UTF-16 record/schema comparison and
   explicit page-size transition policy for `VACUUM`.
@@ -228,6 +229,11 @@ logical boundary and checks:
   `INTO` and pinned SQLite `VACUUM INTO` must agree on rows/schema,
   `page_count`, and `freelist_count`, and the Lean output must reduce page count
   and clear the freelist;
+- an overflow-chain rowid fixture with a root remap and real freelist: BLOB rows
+  cover one exact overflow-content page, partial final overflow pages and
+  multiple overflow pages; Lean `INTO` and pinned SQLite `VACUUM INTO` agree on
+  `integrity_check`, schema/root mapping, page/freelist counts and typed BLOB
+  queries;
 - a previously populated empty catalog (`CREATE TABLE` then `DROP TABLE`) is
   supported and compacted, distinct from refused zero-byte and newly initialized
   schemaless sources;

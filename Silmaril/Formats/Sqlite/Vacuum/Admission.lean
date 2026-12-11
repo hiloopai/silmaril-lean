@@ -32,6 +32,8 @@ structure SchemaRow where
 
 structure TableCell where
   rowid : Int64
+  sourcePage : Nat
+  overflowPages : List Nat
   payload : Bytes
   values : List Value
   deriving DecidableEq

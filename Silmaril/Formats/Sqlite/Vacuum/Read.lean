@@ -40,7 +40,7 @@ def rowidErrorMessage : BTree.Rowid.Error → String
   | .overflow rowid => s!"row {rowid} uses an unsupported overflow chain"
   | .record rowid => s!"row {rowid} has an unsupported record payload"
   | .pageLimit => "rowid table scan exceeded the admitted page limit"
-  | .payloadLimit => "overflow payloads are not admitted in this VACUUM slice"
+  | .payloadLimit => "rowid table payload exceeds the admitted scan limit"
   | .headerLimit => "record header exceeds the admitted limit"
 
 def mapRowid {α : Type} : Except BTree.Rowid.Error α → Except Error α
@@ -58,18 +58,26 @@ partial def scanRows (fuel : Nat) (cursor : BTree.Rowid.Cursor) : Except Error (
           let values ← fromOption (.unsupported s!"row {row.rowid} has values outside UTF-8 record decoding")
             (row.record.values? .utf8)
           let (rest, done) ← scanRows fuel next
-          pure ({ rowid := row.rowid, payload := row.payload, values := values.toList } :: rest, done)
+          let cell : TableCell := {
+            rowid := row.rowid
+            sourcePage := row.cellPage
+            overflowPages := row.overflowPages
+            payload := row.payload
+            values := values.toList }
+          pure (cell :: rest, done)
 
 def readRowidTable (image : File.Image) (root : Nat) : Except Error Table := do
   let limits : BTree.Rowid.Limits := {
     maxPages := image.pageCount
     maxDepth := 20
-    maxPayloadBytes := image.header.usableSize - 35
-    maxHeaderBytes := image.header.usableSize }
+    maxPayloadBytes := image.pageCount * image.header.usableSize
+    maxHeaderBytes := image.pageCount * image.header.usableSize }
   let cursor ← mapRowid (BTree.Rowid.openCursor image root limits)
   let (cells, done) ← scanRows (image.pageCount * image.header.usableSize + 1) cursor
   require (sortedInt64Strict (cells.map TableCell.rowid)) (.unsupported s!"table rooted at {root} rowids are not strictly sorted")
-  pure ⟨root, done.claimedPages, cells⟩
+  let overflowPages := cells.flatMap TableCell.overflowPages
+  let treePages := done.claimedPages.filter fun page => !overflowPages.contains page
+  pure ⟨root, treePages, cells⟩
 
 def schemaRow? (cell : TableCell) : Option SchemaRow :=
   match cell.values with
@@ -98,10 +106,15 @@ def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
 def treeClaim (table : Table) : Integrity.Ownership.TreeClaim :=
   { root := table.sourceRoot, pages := table.sourcePages.erase table.sourceRoot }
 
+def chainClaims (table : Table) : List Integrity.Ownership.ChainClaim :=
+  table.cells.filterMap fun cell =>
+    if cell.overflowPages.isEmpty then none else some ⟨cell.sourcePage, cell.overflowPages⟩
+
 def requireOwned (image : File.Image) (freelist : File.Freelist) (schema tableTrees : List Table) : Except Error Unit := do
+  let allTrees := schema ++ tableTrees
   let claims : Integrity.Ownership.Claims := {
-    trees := (schema.map treeClaim) ++ (tableTrees.map treeClaim)
-    chains := []
+    trees := allTrees.map treeClaim
+    chains := allTrees.flatMap chainClaims
     freelist := Integrity.Ownership.FreelistClaim.ofFile freelist }
   match Integrity.Ownership.classify (Integrity.Ownership.Frame.ofImage image) claims with
   | .owned => pure ()

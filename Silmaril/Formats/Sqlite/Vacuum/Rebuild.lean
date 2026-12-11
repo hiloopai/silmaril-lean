@@ -9,7 +9,8 @@ public import Silmaril.Formats.Sqlite.Record.Write.Defs
 Given an admitted source interpretation, this module constructs compact bytes:
 it drops admitted freelist pages, remaps table roots, and re-encodes rowid-table
 b-trees. The writer supports one leaf or one table-interior root over multiple
-leaf pages; deeper output trees and overflow output remain explicit gaps.
+leaf pages, with overflow chains encoded by the shared SQLite split rules;
+deeper output trees remain an explicit gap.
 -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Vacuum
@@ -21,7 +22,7 @@ structure PlannedTable where
   plan : BTree.Rowid.Write.Plan
 
 def writerError : BTree.Rowid.Write.Error → Error
-  | .overflowPayload => .unsupported "overflow payload output is not admitted in this VACUUM slice"
+  | .overflowPayload => .unsupported "rowid cell payload could not be laid out in this VACUUM slice"
   | .pageFull page => .pageFull page
   | .emptyInterior => .unsupported "empty interior rowid table output is not admitted"
   | .tooManyLeaves => .unsupported "rowid table output needs a deeper interior tree than this slice writes"

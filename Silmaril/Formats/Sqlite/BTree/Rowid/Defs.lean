@@ -56,6 +56,7 @@ private structure Subtree where
   hi : Int
 
 private structure Cell where
+  page : Nat
   key : Int64
   head : File.View
   size : Nat
@@ -150,7 +151,7 @@ private def visit (c : Cursor) (tree : Subtree) : Except Error Cursor := do
         let some link := page.be? endPos 4 | throw bad
         if link == 0 then throw bad
         pure link
-      cells := ⟨key, head, size, first⟩ :: cells
+      cells := ⟨n, key, head, size, first⟩ :: cells
       spans := spans.push ⟨start, endPos + if first == 0 then 0 else 4⟩
     else
       let some cell := Integrity.Interior.readCell? page page.length .table start | throw bad
@@ -187,25 +188,27 @@ def openCursor (image : File.Image) (root : Nat) (limits : Limits := {}) : Excep
 
 /-- Copy only spilled records. Each nonterminal page supplies exactly U-4
 bytes, and the final page must end the chain even when it is full. -/
-private def payload (c : Cursor) (cell : Cell) : Except Error (File.View × Cursor) := do
+private def payload (c : Cursor) (cell : Cell) : Except Error (File.View × Cursor × List Nat) := do
   if cell.size > c.limits.maxPayloadBytes then throw .payloadLimit
-  if cell.first == 0 then return (cell.head, c)
+  if cell.first == 0 then return (cell.head, c, [])
   let usable := c.image.header.usableSize
   let count := Integrity.Overflow.overflowPages usable cell.size cell.head.length
   if count > c.image.pageCount - c.pages.size then throw (.overflow cell.key)
   if count > c.limits.maxPages - c.pages.size then throw .pageLimit
   let mut pages := c.pages
+  let mut chainPages := []
   let mut link := cell.first
   let mut bytes := cell.head.materialize.data
   for _ in [:count] do
     pages ← claim c.image c.limits pages link
+    chainPages := link :: chainPages
     let some page := c.image.usablePage? link | throw (.pageReference link)
     let some next := page.be? 0 4 | throw (.overflow cell.key)
     let take := min (usable - 4) (cell.size - bytes.size)
     bytes := page.source.data.copySlice (page.start + 4) bytes bytes.size take false
     link := next
   if link != 0 || bytes.size != cell.size then throw (.overflow cell.key)
-  return (File.View.ofBytes ⟨bytes⟩, { c with pages })
+  return (File.View.ofBytes ⟨bytes⟩, { c with pages }, chainPages.reverse)
 
 /-- A rowid-table row as read by the cursor: the signed rowid, the exact record
 payload bytes copied from the cell/overflow traversal, and the parsed record
@@ -214,6 +217,8 @@ rebuilders such as VACUUM: callers must not reconstruct `payload` by
 re-encoding decoded values. -/
 structure RawRecord where
   rowid : Int64
+  cellPage : Nat
+  overflowPages : List Nat
   payload : Bytes
   record : Record.Parsed
 
@@ -224,12 +229,12 @@ of scan returns `none`. -/
 def Cursor.nextRawWithCursor (cursor : Cursor) : Except Error (Option RawRecord × Cursor) := do
   let c ← if cursor.cells.isEmpty then descend cursor else pure cursor
   let cell :: rest := c.cells | return (none, c)
-  let (view, c) ← payload { c with cells := rest } cell
+  let (view, c, overflowPages) ← payload { c with cells := rest } cell
   let some (size, first) := Varint.readNat? view 0 | throw (.record cell.key)
   if size <= first || size > view.length then throw (.record cell.key)
   if size > c.limits.maxHeaderBytes then throw .headerLimit
   let some record := Record.parse? view | throw (.record cell.key)
-  return (some ⟨cell.key, view.materialize, record⟩, c)
+  return (some ⟨cell.key, cell.page, overflowPages, view.materialize, record⟩, c)
 
 /-- Return the next signed rowid and raw on-disk slots, retaining the cursor even
 at end-of-scan so callers can inspect the complete claimed page set. No alias

@@ -60,6 +60,20 @@ SELECT type,name,tbl_name,rootpage,sql FROM sqlite_schema ORDER BY rowid;
 SQL
 }
 
+observe_overflow() {
+  local db=$1
+  "$shell" -batch -readonly "$db" <<'SQL'
+.mode quote
+PRAGMA integrity_check;
+PRAGMA page_size;
+PRAGMA page_count;
+PRAGMA auto_vacuum;
+PRAGMA freelist_count;
+SELECT type,name,tbl_name,rootpage,sql FROM sqlite_schema ORDER BY rowid;
+SELECT id, typeof(blob), hex(blob) FROM t ORDER BY id;
+SQL
+}
+
 observe_schema_without_roots() {
   local db=$1
   "$shell" -batch -readonly "$db" <<'SQL'
@@ -241,6 +255,35 @@ freelist_lean_pages=$("$shell" -batch -readonly "$freelist_lean" 'PRAGMA page_co
 freelist_lean_free=$("$shell" -batch -readonly "$freelist_lean" 'PRAGMA freelist_count;')
 [[ "$freelist_lean_pages" -lt "$freelist_source_pages" ]] || { echo "Lean freelist fixture was not compacted" >&2; exit 1; }
 [[ "$freelist_lean_free" == "0" ]] || { echo "Lean output retained freelist pages" >&2; exit 1; }
+
+overflow_src="$scratch/overflow-source.db"
+overflow_lean="$scratch/overflow-lean.db"
+overflow_native="$scratch/overflow-native.db"
+"$shell" "$overflow_src" >/dev/null <<'SQL'
+PRAGMA page_size=512;
+PRAGMA journal_mode=DELETE;
+CREATE TABLE dropped(id INTEGER PRIMARY KEY, blob BLOB);
+INSERT INTO dropped VALUES (1, zeroblob(700));
+CREATE TABLE t(id INTEGER PRIMARY KEY, blob BLOB);
+INSERT INTO t VALUES (1, zeroblob(543));  -- one exact overflow-content page after the local prefix
+INSERT INTO t VALUES (2, zeroblob(982));  -- two overflow pages with a partial final page
+INSERT INTO t VALUES (3, zeroblob(1496)); -- multiple overflow pages
+DROP TABLE dropped;
+SQL
+overflow_source_root=$("$shell" -batch -readonly "$overflow_src" "SELECT rootpage FROM sqlite_schema WHERE name = 't';")
+overflow_source_pages=$("$shell" -batch -readonly "$overflow_src" 'PRAGMA page_count;')
+overflow_source_free=$("$shell" -batch -readonly "$overflow_src" 'PRAGMA freelist_count;')
+[[ "$overflow_source_root" -gt 2 ]] || { echo "overflow fixture did not force root remap" >&2; exit 1; }
+[[ "$overflow_source_free" -gt 0 ]] || { echo "overflow fixture did not expose freelist pages" >&2; exit 1; }
+"$lean_exe" into "$overflow_src" "$overflow_lean" >/dev/null
+"$shell" "$overflow_src" "VACUUM INTO '$overflow_native';"
+observe_overflow "$overflow_lean" > "$scratch/overflow-lean.obs"
+observe_overflow "$overflow_native" > "$scratch/overflow-native.obs"
+diff -u "$scratch/overflow-native.obs" "$scratch/overflow-lean.obs"
+overflow_lean_pages=$("$shell" -batch -readonly "$overflow_lean" 'PRAGMA page_count;')
+overflow_lean_free=$("$shell" -batch -readonly "$overflow_lean" 'PRAGMA freelist_count;')
+[[ "$overflow_lean_pages" -lt "$overflow_source_pages" ]] || { echo "Lean overflow fixture was not compacted" >&2; exit 1; }
+[[ "$overflow_lean_free" == "0" ]] || { echo "Lean overflow output retained freelist pages" >&2; exit 1; }
 
 empty_catalog_src="$scratch/empty-catalog-source.db"
 empty_catalog_lean="$scratch/empty-catalog-lean.db"

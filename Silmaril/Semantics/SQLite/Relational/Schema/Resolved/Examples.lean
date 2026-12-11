@@ -1,22 +1,14 @@
 module
 
-import Silmaril.Semantics.SQLite.Relational.Schema.Resolved.Thms
-import Silmaril.Semantics.SQLite.Relational.SelectWhere.Thms
+import Silmaril.Semantics.SQLite.Relational.Schema.Generated.Thms
 
 /-! Structural witnesses and counterexamples, using the existing SELECT-WHERE
 expression language. Trigger steps in this fixture stand for SELECT expr. -/
 
 namespace Silmaril.SQLite.Relational.Resolved
 
-private def reads {α : Type} : SelectWhere.Expr α → List α
-  | .lit _ => []
-  | .col i => [i]
-  | .not x | .typeof1 x | .length1 x => reads x
-  | .eq x y | .and x y | .or x y | .ifnull2 x y => reads x ++ reads y
-
 private abbrev sql : Language :=
-  { expr := SelectWhere.Expr, inputs := reads, query := String × SelectWhere.SelectN,
-    arity := fun q => q.2.projection.length, step := SelectWhere.Expr }
+  Generated.language (fun q : String × SelectWhere.SelectN => q.2.projection.length) SelectWhere.Expr
 
 -- Declaration order id, size, label. Dependency order id, label, size.
 private abbrev item : Table sql where

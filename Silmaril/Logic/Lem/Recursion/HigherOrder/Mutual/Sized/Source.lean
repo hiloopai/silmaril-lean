@@ -11,7 +11,7 @@ open Elaboration (World Scope Check Publication)
 open Numeric.Class (Note)
 open Numeric.Class.Qualified (resolution)
 
-variable {k : Nat} (h : Header k) (w : World) (notes : List Note) (s : Scope)
+variable {k : Nat} {qualified : Bool} (h : Header k qualified) (w : World) (notes : List Note) (s : Scope)
 
 def Header.publication : Publication := {families := List.ofFn h.name}
 
@@ -45,7 +45,21 @@ def readRow (atSite : Option (Numeric.Adapter.Constrained.Site w)) (v : h.Index)
       return ⟨x, rhs, eq, ok.1, ok.2.1, ok.2.2 ▸ orig, u⟩
     else Elaboration.reject rhs.span "recursive member does not match the frozen mixed signature"
 
-structure Origin where
+/-- Input to the common closing and solution theorems. Only the specific
+source judgments in `Declaration` authorize an installation. -/
+structure Format where
+  Input : Type
+  Checked : Input → Type
+  emit : {bs : Input} → Checked bs → Core.Hom Numeric.Vector.fragment w.frag →
+    (v : h.Index) → (i : Fin k) →
+      Core.Term w.frag (Numeric.Source.ctx (h.initial i) v.val) ((h.plain i).scheme.body.erase v.val)
+
+abbrev single : Format h w where
+  Input := Fin k → Source.Binding
+  Checked bs := ∀ i, Row h w notes s i (bs i)
+  emit rs V v i := (rs i).checked.term.lower w.data V v.val v.property
+
+structure Origin (form : Format h w := single h w notes s) where
   nonempty : 0 < k
   populated : Nonempty h.Index
   valid : h.publication.valid s
@@ -53,8 +67,8 @@ structure Origin where
   slot : ∀ i, (List.finRange k).find? (fun j => s.key (h.name j) == s.key (h.name i)) = some i
   fresh : ∀ i, w.lookup (s.key (h.name i)) = none ∧ w.familyAt (s.key (h.name i)) = none
   route : ∀ i j, h.Route i j
-  binding : Fin k → Surface.Binding Surface.Expr
-  row : ∀ i, Row h w notes s i (binding i)
+  binding : form.Input
+  row : form.Checked binding
 
 namespace Header
 open Core Indreln.Binders
@@ -90,9 +104,9 @@ def locals : Env δ (Numeric.Source.ctx (h.initial i) v.val) :=
 
 end Header
 
-variable {h w notes s} (o : Origin h w notes s)
+variable {h w notes s} {a : Format h w} (o : Origin h w notes s a)
 
 def Origin.bodies (V : Core.Hom Numeric.Vector.fragment w.frag) (v : h.Index) : Bodies w.frag (h.sig v) :=
-  fun i => h.close i v (o.route i) ((o.row i).checked.term.lower w.data V v.val v.property)
+  fun i => h.close i v (o.route i) (a.emit o.row V v i)
 
 end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Sized

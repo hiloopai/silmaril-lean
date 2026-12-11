@@ -10,7 +10,7 @@ import Silmaril.Proofs.Logic.Lem.Recursion.HigherOrder.Mutual.Sized.Close
 namespace Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Sized
 open Core
 
-variable {D : TypeModel} {k : Nat} (h : Header k)
+variable {D : TypeModel} {k : Nat} {qualified : Bool} (h : Header k qualified)
 
 namespace Header
 
@@ -27,8 +27,20 @@ theorem table_eq (Y : @Model D h.fragment) (v : h.Index) :
   simp only [Family.table, instances, Term.value, Term.eval_map, Signature.eval_function]
   rfl
 
-theorem published (Y : @Model D h.fragment) (v : h.Index) (δ : TyEnv h.params.types.length) (i : Fin k) :
+/-- Even equal erased schemes use separate symbols for distinct
+assignments or members. These symbols exhaust the extension. -/
+def allocation : h.Index × Fin k ≃ (Σ σ, h.fragment.Const σ) where
+  toFun p := ⟨_, (h.family p.2).symbol p.1.val p.1.property⟩
+  invFun z := (z.2.1, (h.sig z.2.1).slot z.2.2)
+  left_inv p := by cases qualified <;> rfl
+  right_inv z := by obtain ⟨_,v,c⟩ := z; cases c; cases qualified <;> rfl
+
+theorem published (h : Header k) (Y : @Model D h.fragment) (v : h.Index) (δ : TyEnv h.params.types.length) (i : Fin k) :
     Y _ ((h.family i).symbol v.val v.property) δ = env (h.tables Y v δ) i := rfl
+
+theorem published_at (Y : @Model D h.fragment) (v : h.Index) (δ : TyEnv h.params.types.length) (i : Fin k) :
+    Y _ ((h.family i).symbol v.val v.property) δ = (h.lowered i v) ▸ env (h.tables Y v δ) i := by
+  cases qualified <;> rfl
 
 theorem symbolEq_iff {σ} (x y : h.fragment.Const σ) : (h.symbolEq σ x y).isSome ↔ x = y := by
   constructor
@@ -42,13 +54,13 @@ theorem ext (v : h.Index) {δ : TyEnv h.params.types.length} {f g : @Table D _ _
 end Header
 
 namespace Origin
-variable {h w notes s} (o : Origin h w notes s) (V : Hom Numeric.Vector.fragment w.frag)
+variable {h w notes s} {a : Format h w} (o : Origin h w notes s a) (V : Hom Numeric.Vector.fragment w.frag)
 
 theorem observe_step (M : @Model D w.frag) (v : h.Index) (δ : TyEnv h.params.types.length)
     (f : Table (h.sig v) δ Id) (i : Fin k) (ds : Env δ (h.domains i v)) :
     h.observe i v (step (o.bodies V v) M δ f) ds =
-      ((o.row i).checked.term.lower w.data V v.val v.property).eval M δ (h.locals i v (o.route i) f ds) :=
-  Proofs.close h i v (o.route i) M δ f ds ((o.row i).checked.term.lower w.data V v.val v.property)
+      (a.emit o.row V v i).eval M δ (h.locals i v (o.route i) f ds) :=
+  Proofs.close h i v (o.route i) M δ f ds (a.emit o.row V v i)
 
 def solutions : Development.PrimitiveRelation w.frag h.fragment :=
   fun old Y => ∀ v, Family.solutions (h.instances v) (o.bodies V v) old Y
