@@ -23,8 +23,66 @@ HASHES = {
     "maybe": "c77455792cf7a2f999809105126e886b3b79847ece2e6b9b7c069f11ec0e3340",
 }
 
+EXTRA = {
+    "assert_extra": "8754afc0467bbafd3130e58a32ec41613f9cd5353791cc58bcacbbfd5e79e428",
+    "maybe_extra": "ab87526dc5274072fb6ac98dd6eb1e2ba14e0a9fb64548c10b5abc0d1cac2cd5",
+}
 
-def generate(work, library):
+
+def quote(library, name, digest):
+    data = (library / (name + ".lem")).read_bytes()
+    if sha256(data).hexdigest() != digest:
+        raise SystemExit(f"{name}.lem differs from rems-project/lem {REV}")
+    return 'r###"' + data.decode("utf-8") + '"###'
+
+
+def checkpoints(work, name, side, size, count):
+    title = name.capitalize()
+    ns = "Cached" + title
+    selection = f".{name} (Or.{side} rfl)"
+    attrs = "attribute [local irreducible] plan Standard.Prepared.rules\n"
+    header = f"""module
+public import Whole
+public import Silmaril.Logic.Lem.Shallow.Checkpoint
+import all Silmaril.Logic.Lem.Shallow.Checkpoint
+open Silmaril.Logic.Lem Shallow MaybeClaims.Whole
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 60000000
+{attrs}set_option Elab.async false
+public section
+namespace {ns}
+noncomputable def start := Checkpoint.start {size} (plan .{name} (.{side} rfl)) AST.inputs
+"""
+    prev = "start"
+    prefix = f"Prefix{title}"
+    for i in range(1, count + 1):
+        header += f"lem_checkpoint cut{i} from {prev}\n"
+        prev = f"cut{i}"
+    (work / f"{prefix}.lean").write_text(header + f"end {ns}\n")
+    # Certify the suffix and obtain its observation in a single kernel reduction.
+    (work / f"{ns}.lean").write_text(f"""module
+public import {prefix}
+import all {prefix}
+import all Silmaril.Logic.Lem.Shallow.Checkpoint
+open Silmaril.Logic.Lem Shallow MaybeClaims.Whole
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 20000000
+{attrs}public section
+namespace {ns}
+theorem verified : evidence {selection} :=
+  evidence_of {selection} (by
+    have eq : result {selection} = Checkpoint.run {prev}.steps := {prev}.same
+    rw [eq]
+    lem_rfl)
+noncomputable def checked := {prev}.finish (by
+  rw [← {prev}.same]
+  exact accepted_of_view (result {selection}) inspect verified)
+end {ns}
+""")
+    return f"public import {ns}", attrs, f"{ns}.verified"
+
+
+def generate(work, library, cuts=None, extra=False):
     ast = """module
 
 public import Silmaril.Logic.Lem.Shallow.Notation
@@ -33,45 +91,66 @@ open Silmaril.Logic.Lem Shallow
 namespace AST
 set_option maxRecDepth 65536
 """
-    for name, digest in HASHES.items():
-        data = (library / (name + ".lem")).read_bytes()
-        if sha256(data).hexdigest() != digest:
-            raise SystemExit(f"{name}.lem differs from rems-project/lem {REV}")
-        literal = 'r###"' + data.decode("utf-8") + '"###'
-        ast += f'def f{name} := lem_ast% "{name}.lem" {literal}\n'
-        (work / f"Input{name}.lean").write_text(f"""module
-public import AST
-import all Silmaril.Logic.Lem.Shallow.Replay
+    replay_header = """import all Silmaril.Logic.Lem.Shallow.Replay
 open Silmaril.Logic.Lem.Shallow
 @[expose] public section
 set_option maxRecDepth 100000
 set_option Elab.async false
 set_option maxHeartbeats 2000000
-lem_file cert_{name} "{name}.lem" => {literal} using AST.f{name}
+"""
+    for name, digest in HASHES.items():
+        literal = quote(library, name, digest)
+        ast += f'def f{name} := lem_ast% "{name}.lem" {literal}\n'
+        (work / f"Input{name}.lean").write_text(f"""module
+public import AST
+{replay_header}lem_file cert_{name} "{name}.lem" => {literal} using AST.f{name}
 """)
     ast += "def inputs := [fbool, fbasic_classes, ffunction, fmaybe]\nend AST\n"
     (work / "AST.lean").write_text(ast)
     for name in ("Whole", "Original"):
         shutil.copyfile(HERE / f"{name}.lean", work / f"{name}.lean")
     for name, side in (("hol", "inl"), ("isabelle", "inr")):
-        (work / f"{name.capitalize()}.lean").write_text(f"""module
-public import Whole
+        title = name.capitalize()
+        imports = "public import Whole"
+        proof = f"evidence_of .{name} (Or.{side} rfl) (by lem_rfl)"
+        attributes = ""
+        if cuts is not None:
+            imports, attributes, proof = checkpoints(work, name, side, *cuts)
+        (work / f"{title}.lean").write_text(f"""module
+{imports}
 import all Silmaril.Logic.Lem.Shallow.Standard
 set_option maxRecDepth 1000000
 set_option maxHeartbeats 20000000
 open Silmaril.Logic.Lem Shallow MaybeClaims.Whole
-public theorem {name} : evidence .{name} (Or.{side} rfl) :=
-  evidence_of .{name} (Or.{side} rfl) (by lem_rfl)
+{attributes}public theorem {name} : evidence .{name} (Or.{side} rfl) :=
+  {proof}
 """)
+    if cuts is not None:
+        shutil.copyfile(HERE / "CacheClient.lean", work / "CacheClient.lean")
+
+    if extra:
+        sources = "module\npublic import Silmaril.Logic.Lem.Shallow.Replay\n" + replay_header
+        for name, digest in EXTRA.items():
+            literal = quote(library, name, digest)
+            sources += f'lem_file file_{name} "{name}.lem" => {literal}\n'
+        (work / "Extra.lean").write_text(sources)
+        shutil.copyfile(HERE / "ExtraClient.lean", work / "ExtraClient.lean")
 
 
 def replay(work, jobs):
-    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Focused",
-                    "+Silmaril.Logic.Lem.Shallow.Replay", "+Silmaril.Logic.Lem.Shallow.MaybeClaims"],
+    staged = (work / "CacheClient.lean").is_file()
+    extra = (work / "ExtraClient.lean").is_file()
+    modules = ["Focused", "Replay", "MaybeClaims"]
+    if staged or extra:
+        modules.append("Checkpoint")
+    subprocess.run(["lake", "build", "--wfail", *("+Silmaril.Logic.Lem.Shallow." + m for m in modules)],
                    cwd=ROOT, check=True)
     env = dict(os.environ, LEAN_PATH=str(work))
 
     def compile_module(name):
+        if staged and name in {"Hol", "Isabelle"}:
+            compile_module("Prefix" + name)
+            compile_module("Cached" + name)
         print("Checking", name, flush=True)
         start = time.monotonic()
         p = subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
@@ -86,18 +165,29 @@ def replay(work, jobs):
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         list(pool.map(compile_module, ["Inputbasic_classes", "Hol", "Isabelle", "Inputbool", "Inputfunction", "Inputmaybe"]))
     compile_module("Original")
+    if staged:
+        compile_module("CacheClient")
+    if extra:
+        compile_module("Extra")
+        compile_module("ExtraClient")
 
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--library", type=Path, help="read the four checked files locally instead of fetching the pin")
+    args.add_argument("--library", type=Path, help="read the checked files locally instead of fetching the pin")
     args.add_argument("--out", type=Path, help="preserve the generated Lean modules in a new directory")
     args.add_argument("--jobs", type=int, default=1, help="maximum simultaneous kernel checks")
+    args.add_argument("--checkpoints", nargs=2, type=int, metavar=("SIZE", "COUNT"),
+                      help="save COUNT batches of up to SIZE jobs per file (0 for whole files)")
+    args.add_argument("--maybe-extra", action="store_true",
+                      help="also prove the four claims on the six-file HOL closure with five 32-job checkpoints")
     opts = args.parse_args()
+    if opts.checkpoints and (opts.checkpoints[0] < 0 or opts.checkpoints[1] < 1):
+        args.error("SIZE must be nonnegative and COUNT positive")
     with tempfile.TemporaryDirectory() as tmp:
         work = opts.out.resolve() if opts.out else Path(tmp) / "proof"
         work.mkdir()
-        generate(work, opts.library or fetch(Path(tmp), URL) / "library")
+        generate(work, opts.library or fetch(Path(tmp), URL) / "library", opts.checkpoints, opts.maybe_extra)
         replay(work, opts.jobs)
 
 

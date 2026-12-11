@@ -367,11 +367,19 @@ checks the remaining suffix directly. Use `import all` on the module
 containing the cache for downstream conversion. Ordinary imports suffice
 to use its public theorems.
 
+To add imports, start a new cursor with
+`Checkpoint.continueFrom size linked more.val`. After checking the
+suffix, use `more.cachedAfter linked suffix` and
+`more.cachedAfter_ok linked suffix`. This certifies
+`Standard.linkAfter` on the existing carriers. If later files need new
+carriers, prepare the entire batch before starting the prefix.
+
 * [`Checkpoint.compile_append`][checkpoint-thms] composes two calls to
   `compileWith` with unchanged fuel, forwarding the given hooks along
   the first code extension. `run_link` equates the entire staged
   result with `linkFilesWith`, including failures, for any inputs,
-  policy, hooks and size.
+  policy, hooks and size. `run_after` proves the corresponding equation
+  for arbitrary existing imports.
 * Each cursor has an equation `.same` with the original computation.
   Weak head reduction proposes the next typed payload. Lean checks the
   payload as a safe definition and checks the equation with the pending
@@ -381,7 +389,9 @@ to use its public theorems.
 * `Parsed.cached_ok` also needs an exact parse certificate and the
   equation for preparation on the **same ordered files**, target,
   predicate interpretation, real model and profile. It gives equality
-  with `Standard.linkSources`. Claim truth still needs a proof.
+  with `Standard.linkSources`. `Parsed.cached_eq_start` connects the
+  cached result to an existing `Parsed.start` under the same plan.
+  Claim truth still needs a proof.
 
 [checkpoint]: ../../../Silmaril/Logic/Lem/Shallow/Checkpoint.lean
 [checkpoint-thms]: ../../../Silmaril/Logic/Lem/Shallow/Checkpoint/Thms.lean
@@ -452,13 +462,66 @@ binary pairs. It asks the existing backend for prerequisites. The
 original body must pass the ordinary mixed definition checks. Failed
 or inapplicable hints fall back to general inference.
 
-In one sample, each link check took about four minutes with 31 GiB
-peak resident memory. Checking the parse of Basic_classes took
-about eighteen minutes. Budget extra memory for Lake and other
-processes. Keep the compiled modules when reusing the results. The driver audits transitive axioms.
+The driver audits transitive axioms.
 The [ground Maybe replay][ground-maybe] covers assertions separately.
 Counting the 54 concrete claims here does not establish their truth.
 
+#### Replaying with a memory budget
+
+```sh
+python3 -B tests/lem/shallow/maybe.py --checkpoints 32 5 --out /tmp/maybe-cached
+```
+
+The two numbers specify the jobs per batch and the number of batches
+to save. `PrefixHol` and `PrefixIsabelle` each save five cuts.
+`CachedHol` and `CachedIsabelle` check the remaining jobs and the
+observation together. They derive the success proof for `checked`
+from that observation. A new kernel reduction of `checked.val`
+still evaluates the suffix. Reusing an established theorem only
+requires an ordinary import.
+
+The [Function client][cache-client] imports `CachedHol` with
+`import all`, identifies its library with `Whole.linked`, checks the
+qualified name and three-parameter scheme of [Function.comb][comb]
+with `lem_export%`, and proves its composition equation. Both replay
+modes expose the same `AST.inputs`, `cert_bool`, `cert_basic_classes`,
+`cert_function`, `cert_maybe` and `Original` proofs.
+
+Sample wall seconds and peak resident GiB per Lean process on
+[the benchmark revision][checkpoint-rev], with other checks running.
+The direct and reuse columns check the same observation. First use
+also incurs the prefix cost. Input parsing is separate and common to
+both modes. Basic_classes took 1,011 seconds and 12.5 GiB.
+
+| Kernel observation | Direct (s / GiB) | Build prefix (s / GiB) | Reuse (s / GiB) |
+| --- | ---: | ---: | ---: |
+| Four Maybe lemmas, HOL | 245 / 32.0 | 622 / 15.4 | 220 / 24.7 |
+| Four Maybe lemmas, Isabelle | 236 / 31.4 | 1,313 / 16.1 | 258 / 23.3 |
+| Function.comb, HOL | 417 / 31.4 | same HOL prefix | 299 / 24.1 |
+
+After building the client, use its equation without importing the
+implementation. This check took under two seconds in the same run.
+
+```lean
+module
+import CacheClient
+open Silmaril.Logic.Lem CacheClient
+
+example (δ : Core.TyEnv 3) (f : (δ 1).carrier → (δ 2).carrier)
+    (g : (δ 0).carrier → (δ 1).carrier) (x : (δ 0).carrier) :
+    comb.apply δ f g x = (f ∘ g) x := by
+  rw [composition]
+  rfl
+```
+
+The saved prefix modules occupy about 12 and 13 MiB respectively,
+including private declarations. Rechecking the proposed typed code
+can be more expensive than running its compiler. In a separate HOL
+run, the sixth cut alone exceeded 40 minutes. Start with a bounded
+prefix and measure before increasing the number of cuts.
+
+[cache-client]: ../../../tests/lem/shallow/CacheClient.lean
+[checkpoint-rev]: https://github.com/hiloopai/silmaril-lean/commit/a22f71c8f6e2fbb64e08d8caeeda35959fa6b917
 [tuple-method]: ../../../Silmaril/Logic/Lem/Classes/Adapter/TupleMethod.lean
 [whole-driver]: ../../../tests/lem/shallow/maybe.py
 [whole-plan]: ../../../tests/lem/shallow/Whole.lean
@@ -568,9 +631,10 @@ default heartbeat and recursion limits.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Shallow.FocusedExamples +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.TupleClaims +Silmaril.Logic.Lem.Shallow.StandardClaims +Silmaril.Logic.Lem.Shallow.LengthClaims +Silmaril.Logic.Lem.Shallow.MaybeClaims
-for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims StandardClaims LengthClaims Batch MaybeClaims.Source MaybeClaims; do
-  lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
+for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims StandardClaims LengthClaims Batch Checkpoint.Defs Checkpoint.Thms Checkpoint FocusedExamples MaybeClaims.Source MaybeClaims; do
+  SILMARIL_REPLAY_MODULE="Silmaril.Logic.Lem.Shallow.$part" lake env lean tools/compiler-explorer/Replay.lean || exit 1
 done
+SILMARIL_REPLAY_MODULE=Silmaril.Proofs.Logic.Lem.Shallow.Checkpoint lake env lean tools/compiler-explorer/Replay.lean
 ```
 
 [defs]: ../../../Silmaril/Logic/Lem/Shallow/Defs.lean
