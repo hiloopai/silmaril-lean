@@ -794,6 +794,18 @@ transfers laws between that original reading and the same canonical
 export. It does not require later factories to resolve a fresh use
 identically. `Source.mem` and `Source.image_eq` specialize this transfer.
 
+[Source.denotation and Verified.denotation](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Denotation.lean)
+apply [Standard.Denotation.qualified](../../../Silmaril/Logic/Lem/Standard/Denotation/Thms.lean)
+to these jobs. One source reading agrees with the actual export in
+**every admitted model with standard data**. In the designated runtime,
+the closure's source judgment holds of a function precisely when it
+returns the specified bounded predecessor set for every relation and
+seed. The dictionary environment supplies Eq at slot zero and SetType
+at slot one. Injectivity of the set representation gives the converse.
+The concrete set law depends on the installed collection and predicate
+interpretations. Standard data alone gives agreement with the symbol,
+without fixing those interpretations in other models.
+
 For the ninth site, `Fix.realized` recovers the certified recursive
 arms and their source and target equations. Its premise is that the
 policy governs this recursive declaration. Standard supplies
@@ -837,8 +849,7 @@ their environment. `Consumer.bool_mem` needs no cardinality premise.
 
 The kernel checks reduced imports, a two-edge path and rejection of a
 reversed stopping test, seed capture, swapped SetType arguments, exchanged
-filter branches, a
-dictionary-free image and a client with a missing instance. The replay
+filter branches, a dictionary-free image and a client with a missing instance. The replay
 compares the two aliases and three unsigned Utils declarations of the
 [closure fixture](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Tests.lean)
 with the pin. The intact link runs the typed checker without running

@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Source
+import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Denotation
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
@@ -163,7 +163,7 @@ example :
 
 -- The original declaration recovers the strict two-step predecessor for any Eq dictionary,
 -- including a pair of methods that reject every input.
-example (e : @Val _ (checked t on).linked.prepared.types nums (cmpTy elt)) (d : Bool) :
+private theorem viaSource (e : @Val _ (checked t on).linked.prepared.types nums (cmpTy elt)) (d : Bool) :
     let c := checked t on
     let h := c.linked.prepared.carriers
     (1 : Nat) ∈ h.elts nums elt (c.declared.eval nums e d (h.encode nums (elt.prod elt) R) (3 : Nat)) := by
@@ -174,5 +174,16 @@ example (e : @Val _ (checked t on).linked.prepared.types nums (cmpTy elt)) (d : 
   dsimp only
   erw [c.declared.eval_eq c.cert.code.ref c.cert.code.canonical]
   exact (law finite_R).mpr two_steps
+
+example :
+    let c := checked t on
+    letI := c.linked.prepared.types
+    let h := c.linked.prepared.carriers
+    ∃ src : c.declared.RHS, ∀ ds, ∃ v, c.declared.denotes src nums ds v ∧
+      (1 : Nat) ∈ h.elts nums elt (v (h.encode nums (elt.prod elt) R) (3 : Nat)) := by
+  let c := checked t on
+  obtain ⟨src, _, law⟩ := c.declared.denotation c.cert.code.ref c.cert.code.canonical
+  erw [← c.declared.eval_eq c.cert.code.ref c.cert.code.canonical] at law
+  exact ⟨src, fun ds => ⟨_, (law nums ds _).mpr rfl, viaSource t on (ds (0 : Fin 2)) (ds (1 : Fin 2))⟩⟩
 
 end Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Tests

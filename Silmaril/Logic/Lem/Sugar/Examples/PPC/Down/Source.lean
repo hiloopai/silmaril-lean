@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Recursive
+public import Silmaril.Logic.Lem.Standard.Denotation.Defs
 
 /-! # Transfer from the original PPC declaration sites and their instance tables -/
 
@@ -25,6 +26,18 @@ def source (d : Spine t ss) (k : Key) (q : Classes.Qualified) : Check (Source d 
   | some a =>
     if eq : a.q = q then a.check.map fun o => ⟨a, eq, o⟩
     else reject a.site.decl.span s!"unexpected qualification of {repr k}"
+
+abbrev Source.RHS (s : Source d k q) := Standard.Denotation.RHS s.original.source s.original.body.mixed
+
+abbrev Judgment (D : TypeModel) (q : Classes.Qualified) : Type 1 :=
+  (δ : TyEnv q.plain.arity) → @Env _ _ D δ (q.domains Ty.param) → @Val _ D δ q.plain.body → Prop
+
+/-- The Standard source judgment at the lexical reduct. The cast
+only changes the spelling of the checked class profile. -/
+def Source.denotes (s : Source d k q) (r : s.RHS) : Judgment d.types q :=
+  letI := d.types
+  let M := d.world.runtimeAt d.development.files.extension.types_eq
+  cast (congrArg (Judgment d.types) s.profile) (r.denotes (M.reduct s.origin.site.through.hom))
 
 /-- Evaluate the original source reading in its own runtime. Reindex
 only the types and profile to those used by the public caller. -/
