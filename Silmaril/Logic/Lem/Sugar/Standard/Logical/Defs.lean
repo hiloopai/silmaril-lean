@@ -105,4 +105,27 @@ def graph (p : Nat → Bool) (xs : List Row) (m : Nat → Bool) (n : Nat) : Bool
   s (cast (Sets.carrier k Fin.elim0 .nat).symm m, n)
 
 end Rows
+
+namespace Unused
+
+/-- The pinned checker assigns this signature to the unsigned RHS. Supply
+it explicitly because the Boolean result cannot recover the parameter. -/
+def src := lem_files% ["basic_exprs.lem" => "val test58 : forall 'a. bool
+let test58 = exists x y . x\x20"]
+
+include ok in
+theorem checked : (Lem.Standard.linkFiles t src.val (some q)).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := src.standardWith t (some q) (checked t ok q)
+theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
+  src.standardWith_ok (checked t ok q)
+
+def test58 := (Shallow.value? (linked t ok q).development ["Basic_exprs", "test58"] ⟨1, .bool⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+def holds (A : HOL.Pointed) : Bool := (test58 t ok q).apply (fun _ => A)
+
+end Unused
+
 end Silmaril.Logic.Lem.Sugar.Standard.Logical
