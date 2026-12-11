@@ -1203,6 +1203,46 @@ and [collection](lem-collections.md) proofs for their exact source batches.
 [univ-only]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L74-L76
 [hex]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1363-L1367
 
+### Comparing installed iterations
+
+The iteration installer records a single optional typed kernel in
+`Elaboration.Primitives.iteration?`. No second copy of the two
+terms is saved in the world. `bounded?`, `boundedLaw`, and
+[`Iteration.Installed` and `retained?`][retained-iterations]
+retain their bounded interfaces. `retainedFor?` takes the kind,
+canonical key, dictionary and state types. It checks the arity and
+types, then transports the symbol, terms and law along the actual
+extension. It never resolves a later name or elaborates an arm again.
+
+For a bounded call `Kernel.Implements` specifies the value after
+at most the supplied number of steps. For an unbounded call it
+requires every terminating trace to give the returned value. Where
+no such trace exists the designated runtime returns the state
+carrier's point. [`Scheduled.implements_iff`][iteration-pairs]
+shows that this description determines precisely the existing
+`Kernel.solution` for any valid supply. It leaves the computational
+policy and the original certified arm obligations unchanged. The
+domain and off-domain requirements go beyond the bare recursive
+equation, which can have multiple solutions.
+
+`Scheduled.iteration?` retrieves two installations and uses
+`Compound.term?` on both open terms. With equal carrier
+interpretations, `iteration_eq` yields agreement of the registered
+symbols on **all** type assignments, dictionaries, transformations
+and seeds. This uses the linked completion on both sides. It makes
+no termination assertion and does not identify arbitrary solutions
+of the equations or native printers' off-domain choices.
+The [kernel regression][iteration-check] compares the
+[bounded][set-bound] and [unbounded][set-tail] Set excerpts.
+Omitting the union pair or asking for a different dictionary type
+fails the check.
+
+[retained-iterations]: ../../../Silmaril/Logic/Lem/Recursion/Iteration/Retained.lean
+[iteration-pairs]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Iteration.lean
+[iteration-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/IterationTests.lean
+[set-bound]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem
+[set-tail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem
+
 ### Whole mathematical library replay
 
 ```sh

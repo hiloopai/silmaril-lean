@@ -21,16 +21,7 @@ def ForallNat.ofModel {D : Core.TypeModel} (M : @Core.Model D ⟨Indreln.Compile
 namespace Loop
 variable {α : Type} (L : Loop α)
 
-/-- Only a successful test justifies a return. -/
-inductive Trace : α → α → Prop where
-  | done {x} : L.stop x = true → Trace x x
-  | more {x y} : L.stop x = false → Trace (L.next x) y → Trace x y
-
-def Domain (x : α) := ∃ y, L.Trace x y
-
 def Follows (y x : α) := L.stop x = false ∧ L.next x = y
-
-def Completes (g : α → α) := ∀ x y, L.Trace x y → g x = y
 
 def Step (g : α → α) (x : α) := g x = if L.stop x then x else g (L.next x)
 

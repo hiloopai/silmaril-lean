@@ -10,13 +10,6 @@ namespace Silmaril.Logic.Lem.Recursion.Iteration
 open Core Indreln.Binders
 variable {F : Fragment} {n : Nat} {d a : Ty n}
 
-inductive Kind where
-  | bounded | unbounded
-
-def Kind.type (a : Ty n) : Kind → Ty n
-  | .bounded => countdown a
-  | .unbounded => iter a
-
 abbrev Base (F : Fragment) (d t : Ty n) := Term F ((one t).push d) t
 abbrev More (F : Fragment) (d a : Ty n) := Term F (((one .nat).push (countdown a)).push d) (countdown a)
 
