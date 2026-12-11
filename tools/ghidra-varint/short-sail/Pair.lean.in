@@ -1,0 +1,44 @@
+import Programs
+
+namespace ShortSail
+
+open Silmaril.Machine.Ghidra.Varint
+open Monotonicity
+
+/-- Pass the packed memory returned by put straight to get. -/
+def pair (x : UInt64) (m : Lift.memory) (p g : Nat) :
+    Except Lift.fault (List UInt64 × Lift.memory) := do
+  let (a, t) ← run 192 x m p
+  let (b, u) ← run 272 0 t g
+  return ([a, b], u)
+
+/-- Both actual dispatcher calls, both raw invocations, and the composed
+independent oracle. No hypothesis about any of their results. -/
+theorem pair_eq (x : UInt64) (short : x.toNat < 16384) (s : Codec.State)
+    (hs : CodecOracle.Backing s) (p g : Nat) (hp : 12 ≤ p) (hg : 16 ≤ g) :
+    let n := measured x
+    ∃ t u, Codec.invoke Codec.code .put CodecOracle.layout x s p = .ok (n, t) ∧
+      Codec.invoke Codec.code .get CodecOracle.layout 0 t g = .ok (n, u) ∧
+      pair x (encode s) p g = .ok ([n, n], encode u) ∧
+      runs CodecOracle.oracle (CodecOracle.pair x) s CodecOracle.layout (.ok ([n, n], u)) ∧
+      Framed CodecOracle.layout s u ∧
+      ∀ i, i < 8 → Short.byteAt? u (32 + i) = some (x.toNat / 256 ^ i).toUInt8 := by
+  obtain ⟨a, t, put, ht, ready, ps⟩ := retirement hs (.put short)
+  obtain ⟨b, u, get, _, _, gs⟩ := retirement ht ready
+  have both : runs CodecOracle.oracle (CodecOracle.pair x) s CodecOracle.layout (.ok ([a, b], u)) :=
+    ⟨.ok ([a], t), ⟨.ok (a, t), ⟨rfl, (a, t), put, rfl⟩, rfl⟩,
+      .ok ([b], u), ⟨.ok (b, u), ⟨rfl, (b, u), get, rfl⟩, rfl⟩, rfl⟩
+  obtain ⟨v, unique, _, bytes⟩ := CodecOracle.roundtrip x short s hs
+  have eq := (unique _).mp both
+  simp only [Except.ok.injEq, Prod.mk.injEq, List.cons.injEq, and_true] at eq
+  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := eq
+  obtain ⟨rp, lp⟩ := ps p hp
+  obtain ⟨rg, lg⟩ := gs g hg
+  simp only [lower, Finishes, Codec.invokeChecked_code] at rp rg
+  have h : CodecOracle.Scoped (CodecOracle.pair x) s := CodecOracle.put_first short trivial hs
+  refine ⟨t, u, rp.1, rg.1, ?_, both, CodecOracle.frame h both,
+    bytes⟩
+  simp only [eval] at lp lg
+  simp [pair, lp, lg, bind, Except.bind, pure, Except.pure]
+
+end ShortSail
