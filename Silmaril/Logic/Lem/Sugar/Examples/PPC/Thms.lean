@@ -69,6 +69,19 @@ theorem Verified.mem (d : Bool) (f : @Val 2 b.world.types δ Image.A → @Val 2 
   erw [eq_of_heq ((runtime_eq δ b.files.extension.types_eq c.code.ref.symbol).trans (c.exported δ))]
   exact Image.mem c.inputs.val δ f xs y
 
+/-- Unlike Isabelle's emitted finite fold, the linked guarded image
+of Just on all naturals contains every natural number. -/
+theorem Verified.all_naturals (d : Bool) (y : Nat) :
+    letI := b.world.types
+    let δ : TyEnv 2 := fun _ => ⟨Nat,0⟩
+    let i := c.inputs.val
+    let xs := cast (Sugar.Sets.carrier i.codec.realizes δ Image.A).symm (fun _ : Nat => true)
+    i.codec.members δ Image.B
+      (b.world.runtime _ c.code.ref.symbol δ d (i.just.1.value b.world.runtime δ) xs) y = true := by
+  dsimp only
+  refine (c.mem _ _ _ _ _).mpr ⟨y, ?_, rfl⟩
+  erw [Sugar.Sets.Codec.members, cast_cast, cast_eq]
+
 theorem Verified.targets (V : HOL4.FromLem.Family.Vocabulary 2) (stem : String) :
     let g := fun _ : Bool => @Term.value _ b.world.types _ _ b.world.runtime (Image.body c.inputs.val) δ
     HEq (c.code.ref.readHOL4 c.code.saved V stem δ) g ∧ HEq (c.code.ref.readIsabelle c.code.saved δ) g :=
@@ -94,6 +107,12 @@ theorem orderedImports (p : Standard.Prepared .hol) (arb : Ordered.Arbitrary)
 
 variable {p : Standard.Prepared t} {r : Rules} {inc : Component p.rules r p.types}
   {b : DevelopmentWith r p.types fs} (c : Verified p inc b) (lib : Client.Schemas.Imports p b)
+
+/-- Lookup identifies the exact public symbol governed by this installation. -/
+theorem Installed.meaning {o : Op} (a : Installed p b o) {f : o.Value p.types}
+    (ok : Realized o f b.world.frame) (δ : TyEnv o.profile.plain.arity) :
+    a.ref.apply δ = @lift p.types o f δ :=
+  Proofs.meaning a ok δ
 
 include lib
 

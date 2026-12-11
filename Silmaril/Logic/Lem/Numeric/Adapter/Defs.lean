@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Check
+public import Silmaril.Logic.Lem.Numeric.Vector.Symbols
 public import Silmaril.Logic.Lem.Numeric.Adapter.Call
 public import Silmaril.Logic.Lem.Numeric.Adapter.Declaration
 public import Silmaril.Logic.Lem.Elaboration.File.Defs
@@ -17,7 +18,7 @@ def rules (target : Surface.Target) (T : TypeModel) : Rules where
   target := target
   builtins := vectorHead :: scalarTypes
   typeBindings := [("vector", Source.vectorProfile.nominal [] "vector")]
-  basis := Basis.on (Vector.model T)
+  basis := Basis.onWith (Vector.model T) Vector.symbolEq
   step w _ ps ls Γ e a t cs := vectorStep T w ps ls Γ e a t cs
   expression w ns ps ls Γ e _ term := Call w ns ps ls Γ e term
   declaration w s d p v := Declaration target T w s d.val p v

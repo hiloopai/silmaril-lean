@@ -134,11 +134,20 @@ SQLITE_LEMON_TARGETS += +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoo
 SQLITE_LEMON_TARGETS += +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.GrammarSource.Thms
 
 # Files Lake never reads. Source gates and standalone tool checks are separate.
+# tests/lem, tests/hol4 and tests/isabelle hold the Lem, HOL4 and Isabelle fixtures and drivers
+# that the project guides (docs/projects/logic) run by hand against pinned external provers; no
+# check recipe or workflow runs them, and their .lean files are no Lake module.
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
-	'tools/sqlite-call-graph/**' 'references.bib' \
-	policy.toml regions.toml
+	'tools/sqlite-call-graph/**' 'references.bib' 'tests/lem/**' 'tests/hol4/**' 'tests/isabelle/**' \
+	regions.toml
+# `cov-lake-cache scope --exclude` drops even a file Lake reads, so `make scope` first checks that
+# no exclusion covers a Lake configuration file, a module, a `needs` input or a file a module
+# names (scripts/check-scope-exclusions.py). Accepted: the wasmComponentsBlobs directory hashes
+# its README, which no module reads. policy.toml is not excluded: `sqlelf-check`'s self-test
+# reads its standard axioms, so a change to it selects every target.
+SCOPE_EXCLUDE_ALLOW := examples/wasm-components/README.md
 
 # Inputs of standalone check recipes that no Lake target reads. A change to them selects
 # every target, so the recipe that consumes them runs.
@@ -148,6 +157,8 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
+		$(PYTHON) -I scripts/check-scope-exclusions.py $(addprefix --allow ,$(SCOPE_EXCLUDE_ALLOW)) \
+			-- $(SCOPE_EXCLUDE) && \
 		cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS); \
 	else \
 		echo $(CHECK_TARGETS); \
