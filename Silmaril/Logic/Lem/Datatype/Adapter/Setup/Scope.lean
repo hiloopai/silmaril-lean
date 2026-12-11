@@ -116,7 +116,7 @@ def Declared (selector : Bool) (path : Key) (E : Source.Env) (d : Surface.TypeDe
 def binding (selector : Bool) (path : Key) (E : Source.Env) (d : Surface.TypeDef)
     (ts : List Surface.Ty) : Option {b // Declared selector path E d ts b} := do
   let p := Source.profile d.params
-  let xs ← (gather fun i : Fin ts.length =>
+  let xs ← (Source.collect fun i : Fin ts.length =>
     (field E p (ts.get i)).elim (reject d.name.span "unknown field grouping") Except.ok).toOption
   let ks := fun i => (xs i).val
   let k := arrow selector path d (List.ofFn ks)

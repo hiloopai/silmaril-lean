@@ -861,8 +861,23 @@ The executable fixture uses interleaved parameters, two different
 lengths, a simultaneous declaration and an unreachable arm. The
 optional [differential test](../../../tests/lem/patterns.sh) compares
 both Standard targets with the pinned front end on eight accepted rows,
-eight conflicting rows and an annotation with swapped sizes. The pin cannot emit portable
-backend code for this numeric profile.
+eight conflicting rows and an annotation with swapped sizes. The pin
+cannot emit portable backend code for this numeric profile.
+
+A separate wide-record test binds the final field after 32 wildcards.
+The pattern reader uses `Datatype.Source.collect` so looking up a
+position traverses each preceding slot at most once.
+`Datatype.Source.collect_eq_gather` proves equality with the original
+traversal, including its first diagnostic.
+
+[Resolver.resolve_record_iff](../../../Silmaril/Logic/Lem/Pattern/Resolver/Thms.lean)
+characterizes a resolved linear row by its ordered field projections.
+Each child checks in the original lexical scope. By `Pat.matches_field`,
+it matches the value of its selector, and `Pat.Matches` threads bindings
+in the written order. `Resolver.resolve_record_labels` accounts for
+every lookup, including wildcards, and yields distinct canonical field
+keys and distinct new binder names. Kernel regressions reject an unknown
+label, two aliases of one label and two fields binding the same name.
 
 A clear nominal head can hide grouped fields. The pattern hooks
 descend into those fields even when the head has no type parameters.

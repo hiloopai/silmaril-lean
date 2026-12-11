@@ -645,6 +645,44 @@ public def passes := [Surface.Target.hol, .isabelle].all fun t =>
 
 #guard passes
 
+-- The last field must project across every preceding slot. Keep the
+-- standalone pattern test independent of record construction.
+private def wide (pat : String) : String :=
+  let names := (List.range 32).map fun i => "f" ++ toString i
+  let fields := String.intercalate "; " (names.map (· ++ " : bool"))
+  let pats := String.intercalate "; " (names.map (· ++ " = _"))
+  "type r ''n = <| " ++ fields ++ "; last : bool * bool * bool |>\n" ++
+    "val take : r 2 -> bool\nlet take x = match x with <| " ++ pats ++
+    "; last = y |> -> match y with " ++ pat ++ " -> b end end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (Standard.linkSources t [("wide.lem", wide "(_,b,_)")]).isOk &&
+  match Standard.linkSources t [("wide.lem", wide "(_,(b,_))")] with
+  | .ok _ => false
+  | .error e => e.message == "conflicting tuple grouping on pattern input"
+
+-- Resolving a partial record may omit unmentioned declarations, but
+-- never skips a written wildcard or forgets the identity behind an alias.
+private def pair := lem_files% ["base.lem" => "type t ''n = <| left : bool; right : bool |>"]
+private def missing := lem_files% ["use.lem" =>
+  "import Base val f : Base.t 2 -> bool
+   let f x = match x with <| Base.left = _; Base.other = _ |> -> true end"]
+private def duplicate := lem_files% ["use.lem" =>
+  "import Base module A = Base val f : A.t 2 -> bool
+   let f x = match x with <| A.left = _; Base.left = _ |> -> true end"]
+private def nonlinear := lem_files% ["use.lem" =>
+  "import Base val f : Base.t 2 -> bool
+   let f x = match x with <| Base.right = b; Base.left = b |> -> b end"]
+
+private theorem rejects_missing :
+    diagnostic (pair.val ++ missing.val) = some "unknown field for this type" := by lem_rfl
+
+private theorem rejects_alias :
+    diagnostic (pair.val ++ duplicate.val) = some "duplicate record field" := by lem_rfl
+
+private theorem rejects_nonlinear :
+    diagnostic (pair.val ++ nonlinear.val) = some "duplicate pattern binding" := by lem_rfl
+
 -- One imported schema determines the entire family of grouped
 -- projections, including lengths never mentioned by a consumer.
 private def files := lem_files% [

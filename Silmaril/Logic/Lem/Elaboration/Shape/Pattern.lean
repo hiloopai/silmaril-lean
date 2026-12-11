@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
 public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 
@@ -243,11 +244,11 @@ def readUsing (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List Stri
       if !inspectClear && ts.val.all TupleShape.clear &&
           (q :: qs).all (fun t => t.val matches .wild | .app _ []) then
         return fun _ => none
-      let ks ← gather fun i : Fin (q :: qs).length => go ((q :: qs).get i) ts.val[i.val]?
+      let ks ← Datatype.Source.collect fun i : Fin (q :: qs).length => go ((q :: qs).get i) ts.val[i.val]?
       return fun x => (List.finRange (q :: qs).length).findSome? fun i =>
         (ks i).lift (.argument i ts.property.1 ts.property.2) x
     | .record fs, some a => do
-      let ks ← gather (α := fun _ : Fin fs.length => Hints w ns ps ⟨s, .record fs⟩ (some a)) fun i => do
+      let ks ← Datatype.Source.collect (A := fun _ : Fin fs.length => Hints w ns ps ⟨s, .record fs⟩ (some a)) fun i => do
         let f := fs.get i
         let some b := selector ns f.1 a
           | reject f.1.root.span "unknown source grouping for record field"
@@ -270,16 +271,16 @@ def readUsing (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List Stri
     | .tuple qs, g => do
       let parts := g.bind Shape.parts
       if ok : ∀ xs ∈ parts, xs.length = qs.length then
-        let ks ← gather fun i : Fin qs.length => go (qs.get i) (parts.bind (·[i.val]?))
+        let ks ← Datatype.Source.collect fun i : Fin qs.length => go (qs.get i) (parts.bind (·[i.val]?))
         return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.tuple i ok) x
       else reject s "conflicting tuple grouping on pattern input"
     | .list qs, g => do
-      let ks ← gather fun i : Fin qs.length => go (qs.get i) (element g)
+      let ks ← Datatype.Source.collect fun i : Fin qs.length => go (qs.get i) (element g)
       return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.item i) x
     | .vector qs, some k => do
       let some (b, _) := Numeric.Adapter.vectorParts k | return fun _ => none
       if eq : k = Numeric.Vector.vec b qs.length then
-        let ks ← gather fun i : Fin qs.length => go (qs.get i) (some b)
+        let ks ← Datatype.Source.collect fun i : Fin qs.length => go (qs.get i) (some b)
         return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.vector i eq) x
       else reject s "vector length mismatch"
     | .vectorConcat qs, some k => do
@@ -287,7 +288,7 @@ def readUsing (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List Stri
       let some ws := segmentWidths ns ps fuel n qs
         | reject s "unknown grouping for vector segments"
       if eq : k = Numeric.Vector.vec b (List.ofFn ws).sum then
-        let ks ← gather fun i : Fin qs.length => go (qs.get i) (some (Numeric.Vector.vec b (ws i)))
+        let ks ← Datatype.Source.collect fun i : Fin qs.length => go (qs.get i) (some (Numeric.Vector.vec b (ws i)))
         return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.segment ws i eq) x
       else reject s "vector segments do not fill the input"
     | .cons p q, g => do
