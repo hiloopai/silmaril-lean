@@ -19,9 +19,10 @@ structure Export (T : Core.TypeModel) (v : Frame) (k : Key) (sig : Signature) wh
   hom : Core.Hom sig.scheme.fragment v.frag
   found : v.familyAt k = some ⟨_, _, sig.scheme, hom⟩
 
-def Export.value (z : Export T v k sig) : sig.scheme.Values (Vector.types T) :=
+def Export.value (z : Export T v k sig) (N : @Core.Model v.types v.frag) : sig.scheme.Values (Vector.types T) :=
   letI := Vector.types T
-  sig.scheme.valuesEquiv _ ((v.runtimeAt z.types).reduct z.hom)
+  let m : @Core.Model (Vector.types T) v.frag := z.types ▸ N
+  sig.scheme.valuesEquiv _ (m.reduct z.hom)
 
 /-- These three source rules contain no proposed body or expected
 answer. Qualified profiles retain the original class inventory. -/
@@ -75,7 +76,13 @@ noncomputable def value : {w : Frame} → (g : Binding T s x b rhs v w) → g.Fo
         ys ctx.1.symm))
 
 /-- Compare whole functions, including every type-correct dictionary. -/
-def Matches (ys : g.Forest) : Prop := g.output.value = g.value ys w.runtime
+def Computes (ys : g.Forest) (M : @Core.Model w.types w.frag) (N : @Core.Model v.types v.frag) : Prop :=
+  g.output.value N = g.value ys M
+
+abbrev Matches (ys : g.Forest) := g.Computes ys w.runtime v.runtime
+
+include g in
+theorem types : w.types = Vector.types T := by cases g <;> assumption
 
 theorem domain : g.family.Index = {ν // Satisfies g.signature.scheme.ranges ν} := by
   cases g <;> rfl

@@ -77,7 +77,7 @@ theorem qualified (eq : bindingRhs b = some (x, rhs)) (defn : Adapter.Constraine
   have cancel : Eq.ndrec (motive := trees) (Eq.ndrec (motive := trees) ys body.context.1)
     body.context.1.symm = ys := eq_of_heq ((eqRec_heq _ _).trans (eqRec_heq (φ := trees) body.context.1 ys))
   apply (body.sig.dictionaryEquiv _).eq_symm_apply.mpr
-  change body.sig.uncurry out.value = a.qualified hd z.runtime _
+  change body.sig.uncurry (out.value v.runtime) = a.qualified hd z.runtime _
   refine Eq.trans ?_ (congrArg (a.qualified hd z.runtime) cancel.symm)
   apply ((congrArg body.sig.uncurry m.denote).trans (body.uncurry_denote hd)).trans
   funext ν ok δ ds

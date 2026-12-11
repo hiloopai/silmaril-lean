@@ -12,7 +12,7 @@ variable {t : Surface.Target} {T : Core.TypeModel} {s : Scope}
 
 private def Witness (t : Surface.Target) (T : Core.TypeModel) (w v : Frame)
     (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
-  ∃ plan law, Clause t T w v s d p plan law ∧ ∃ ys, law ys
+  ∃ plan law, Clause t T w v s d p plan law ∧ ∃ ys, law ys w.runtime v.runtime
 
 private theorem promise {l x ascii ty} (rule : Rule t T w s ⟨l, .spec x ascii ty⟩ p v) :
     Witness t T w v s ⟨l, .spec x ascii ty⟩ p := by

@@ -33,19 +33,22 @@ def WrittenDomain (ty : Surface.Scheme) (sig : Signature) : Prop :=
 abbrev Forest (w : Frame) (s : Scope) (plan : Plan d) :=
   ∀ i, Trees w s.visible ((operands d.val).get i).val (plan i)
 
+abbrev Equation (w v : Frame) (s : Scope) (plan : Plan d) :=
+  Forest w s plan → @Core.Model w.types w.frag → @Core.Model v.types v.frag → Prop
+
 /-- The header determines both the entire operand plan and its semantic
 obligation. In particular, one cannot choose a weaker law for the same
 binding. Specification rules retain their exact alias and note transition. -/
 inductive Clause (t : Surface.Target) (T : Core.TypeModel) (w v : Frame) (s : Scope) :
-    (d : Surface.Decl) → Publication → (plan : Plan d) → (Forest w s plan → Prop) → Prop where
+    (d : Surface.Decl) → Publication → (plan : Plan d) → Equation w v s plan → Prop where
   | spec {l x ascii ty p} : Rule t T w s ⟨l, .spec x ascii ty⟩ p v →
       Clause t T w v s ⟨l, .spec x ascii ty⟩ p Fin.elim0
-        (fun _ => ∃ sig, p.pendingFamily = some (x.val, ascii, sig) ∧ WrittenDomain ty sig)
+        (fun _ _ _ => ∃ sig, p.pendingFamily = some (x.val, ascii, sig) ∧ WrittenDomain ty sig)
   | binding {l ts b x rhs} (g : Binding T s x.val b rhs v w) :
       selected t ts = true → bindingRhs b = some (x, rhs) →
       s.visible.constructorAt [x.val] = none → w.lookup (s.key x.val) = none → w.familyAt (s.key x.val) = none →
       Clause t T w v s ⟨l, .value (.plain ts b)⟩ {families := [x.val]}
-        (fun _ => g.family) (fun ys => g.Matches (ys (0 : Fin 1)))
+        (fun _ => g.family) (fun ys => g.Computes (ys (0 : Fin 1)))
 
 def contract (t : Surface.Target) (T : Core.TypeModel) : Contract :=
   fun {w v} _ s d p plan => ∃ law, Clause t T w.frame v.frame s d p plan law
@@ -56,7 +59,7 @@ the actual extension homomorphism. -/
 def Matches (t : Surface.Target) (T : Core.TypeModel) {C : Contract} : Contract.Law C :=
   fun {w v f s d p} a =>
     @Core.Model.reduct w.types _ _ f.hom (v.runtimeAt f.types_eq) = w.runtime ∧
-      ∃ law, Clause t T w.frame v.frame s d p a.plan law ∧ law a.trees
+      ∃ law, Clause t T w.frame v.frame s d p a.plan law ∧ law a.trees w.runtime v.runtime
 
 def Ready (t : Surface.Target) (T : Core.TypeModel) {w v : World} (f : Extension w v)
     (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
