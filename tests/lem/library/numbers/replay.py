@@ -31,6 +31,7 @@ FULL_READBACK = {
     "isa": "d51331e269c0491d25869b689ca4a7632cd80b27eabd56d523c6567b6acb763a",
     "hol": "192f564f974b2b2f795cb6eea0fd6176ce0bf78cd0a19d49402369e4d3ff0501",
 }
+HOL_SCHEMES = "6b8bfeb75f9fd78249f6ef9ca3b69ced64c87a014672e9b41d61715122a3edc0"
 WORD_LIB = "39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b"
 
 
@@ -161,7 +162,13 @@ end
     print("Isabelle2026 proved 369 closed assertions without oracles.")
 
 
-def readback(dest, labels, target, out, include_words=False):
+def check_schemes(data):
+    if sha256(data).hexdigest() != HOL_SCHEMES:
+        raise SystemExit("unexpected HOL4 declarations in the fixed-width assertions")
+    return data
+
+
+def readback(dest, labels, target, out, include_words=False, schemes=None):
     profile = "hol" if target == "hol" else "isabelle"
     prefix = "lem_" if target == "hol" else "Lem_"
     expected = []
@@ -185,6 +192,11 @@ def readback(dest, labels, target, out, include_words=False):
     full = checked(rows, FULL_READBACK[target])
     nonword = [row for row, h in zip(rows, headers) if "int32" not in h[3] and "int64" not in h[3]]
     subset = checked(nonword, READBACK[target])
+    if target == "hol":
+        declarations = check_schemes(b"".join((dest / ("lem_" + m + "Auxiliary.schemes")).read_bytes()
+                                              for m in labels))
+        if schemes:
+            schemes.write_bytes(declarations)
     out.write_bytes(full if include_words else subset)
     print(f"Read back {len(rows if include_words else nonword)} numerical terms from {profile}.")
 
@@ -204,12 +216,27 @@ def lean(src, tmp, options, driver="Link.lean"):
                    env=dict(os.environ, LEAN_PATH=search), check=True)
 
 
-def kernel_claims(tmp, target, data):
+def joint_model(target, group, labels, count):
+    """Collect the individually checked rows and exhibit one model for all of them."""
+    if target == "hol":
+        entries = [f"⟨fields_claim_{k}, resolved_{k}, claim_{k}⟩" for k in labels]
+        api, prop = "Cartesian", f"∃ m, Cartesian.Satisfied {group} m"
+    else:
+        entries = [f"⟨fields_claim_{k}, claim_{k}⟩" for k in labels]
+        api, prop = "Slots", f"∃ N, Slots.Satisfied.{{0}} ({group}.map Subtype.val) N"
+    return [f"def {group} : List {api}.Certified := [\n  " + ",\n  ".join(entries) + "]",
+            f"theorem {group}_count : {group}.length = {count} := rfl",
+            f"theorem {group}_joint : {prop} := {api}.joint {group}"]
+
+
+def kernel_claims(tmp, target, data, schemes=None):
     """Prove the interpretation of every literal native row in Lean's kernel."""
     dest = tmp / "Numbers.lean"
-    script = ["""module
-
-public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
+    full = sha256(data).hexdigest() == FULL_READBACK[target]
+    script = ["module"]
+    if full:
+        script.append("public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Models")
+    script.append("""public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Library.Numbers.Emitted.Defs
 import all Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Defs
@@ -219,10 +246,16 @@ open Silmaril.Logic.Lem Standard.VerifiedTargets.Emitted Library.Numbers.Emitted
 open scoped Shallow
 set_option maxRecDepth 16384
 @[expose] public section
-"""]
+""")
     isa = "true" if target == "isa" else "false"
     namespace = "NumReadback." + target
     script.append(f"namespace {namespace}")
+    if schemes:
+        for j, line in enumerate(check_schemes(schemes.read_bytes()).decode().splitlines()):
+            thy, name, *body = line.split()
+            script.append(f"theorem principal_{j} : Cartesian.principal? ⟨{json.dumps(thy)}, {json.dumps(name)}⟩ "
+                          f"= some {json.dumps(body)} := by lem_rfl")
+    fixed, discrete = [], []
     rows = data.decode().splitlines()
     for line in rows:
         xs = line.split()
@@ -245,8 +278,18 @@ set_option maxRecDepth 16384
             script.append(f"theorem {name} : (Reals.table {isa}).truth? (Reals.model {isa}) "
                           f"{fields} = some true := Reals.readTruth_eq (by lem_rfl)")
         else:
+            discrete.append(label)
             script.append(f"theorem {name} : (Arithmetic.table {isa}).truth? Arithmetic.model "
                           f"{fields} = some true := by lem_rfl")
+        if full and ("int32" in label or "int64" in label):
+            fixed.append(label)
+            if target == "hol":
+                script.append(f"theorem resolved_{label} : (Cartesian.resolve? Cartesian.scalar "
+                              f"(Cartesian.signature Cartesian.scalar) {fields}).isSome := by lem_rfl")
+    if full:
+        script.extend(joint_model(target, "fixed", fixed, 136))
+        if target == "isa":
+            script.extend(joint_model(target, "discrete", discrete, 329))
     script.append(f"end {namespace}")
     dest.write_text("\n\n".join(script) + "\n")
     subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "--root=" + str(tmp),
@@ -271,7 +314,11 @@ def main():
     parser.add_argument("--include-words", action="store_true", help="include all 136 int32 and int64 claims in --readback")
     parser.add_argument("--fields", type=Path, help="pinned native readback to check against the source")
     parser.add_argument("--certificate", type=Path, help="save the replayable Lean kernel proofs for --fields")
+    parser.add_argument("--schemes", type=Path,
+                        help="write HOL4 principal types on full readback or check them in full paired replay")
     args = parser.parse_args()
+    if args.schemes and not (args.target == "paired" or (args.target == "hol" and args.include_words)):
+        parser.error("--schemes requires full HOL4 readback or paired replay")
     if args.certificate and args.target != "paired":
         parser.error("--certificate requires paired")
     if (args.target == "paired") != (args.fields is not None):
@@ -299,7 +346,9 @@ def main():
             if not target:
                 raise SystemExit("expected one complete pinned HOL4 or Isabelle numerical readback")
             checked = Path(tmp) / "native.fields"
-            certificate = kernel_claims(Path(tmp), target, fields)
+            if args.schemes and not (full and target == "hol"):
+                parser.error("--schemes applies only to the full HOL4 readback")
+            certificate = kernel_claims(Path(tmp), target, fields, args.schemes)
             checked.write_bytes(fields)
             lean(args.lem.resolve(), Path(tmp), [target, checked, "full" if full else "nonword"], driver="Paired.lean")
             if args.certificate:
@@ -319,7 +368,7 @@ def main():
         else:
             isabelle(dest, labels, args.word_lib, bool(args.readback))
         if args.readback:
-            readback(dest, labels, args.target, args.readback, args.include_words)
+            readback(dest, labels, args.target, args.readback, args.include_words, args.schemes)
 
 
 if __name__ == "__main__":
