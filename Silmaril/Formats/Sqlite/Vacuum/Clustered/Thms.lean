@@ -112,11 +112,16 @@ theorem Replay.changed (c : Replay before output into? .validated size .twoToOne
   have h := Proofs.Formats.Sqlite.Vacuum.Clustered.changed c
   exact ⟨h, fun t => h t.1⟩
 
-/-- Derived from the output catalog, same-image claims and checked map. -/
+/-- Derived from this singleton catalog, same-image claims and checked map. -/
+theorem Verified.mappedRoot (v : Verified source limits) (ha : v.db.image.header.autoVacuum = true) :
+    v.db.image.header.largestRoot = v.binding.tree.assembly.root ∧
+      File.pointerEntry? v.db.image v.binding.tree.assembly.root = some ⟨.root, 0⟩ :=
+  Proofs.Formats.Sqlite.Vacuum.Clustered.mapped_root v ha
+
 theorem Replay.rootEntry (c : Replay before output into? rule size catalog) :
     c.after.db.image.header.largestRoot = c.after.binding.tree.assembly.root ∧
       File.pointerEntry? c.after.db.image c.after.binding.tree.assembly.root = some ⟨.root, 0⟩ :=
-  Proofs.Formats.Sqlite.Vacuum.Clustered.mapped_root c.after c.mapped.autoVacuum
+  c.after.mappedRoot c.mapped.autoVacuum
 
 theorem Replay.table (c : Replay before output into? rule size catalog) :
     c.after.binding.names.table = before.binding.names.table :=

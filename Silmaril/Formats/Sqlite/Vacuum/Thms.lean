@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Defs
+public import Silmaril.Formats.Sqlite.Vacuum.Resize.Thms
 public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Thms
 public import Silmaril.Formats.Sqlite.Vacuum.Clustered.Prepare
 public import Silmaril.Formats.Sqlite.Vacuum.Clustered.Thms
