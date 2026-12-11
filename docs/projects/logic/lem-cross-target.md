@@ -369,6 +369,8 @@ operations, lists and successor. Supply any needed numerals as a list.
 - `Compound.ofKey? a.property key` recovers a pair from the checked
   dependency chain above. `Pair.ofReduct` also accepts a common
   fragment with equal runtime reducts.
+- Add [`Compound.variants d types`](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Variants.lean)
+  for constructor calls and pattern matches on unsized datatypes.
 - `Compound.checkFinal d types pairs name` runs `d.checkFinal`,
   compares the original class qualifications and checks agreement
   of both retranslated bodies using the preceding pairs. Add
@@ -397,6 +399,19 @@ claim through its ASCII alias. Another claim branches on a flag with
 different definitions. It holds on HOL4 and a constant-false dictionary
 refutes it on Isabelle. A separate pair passes both local dictionary
 replays but fails the cross-target body comparison.
+
+For nominal data, `nominal` matches an operation at a specific size and
+tag through the two inclusions of the datatype basis. The realization
+proofs may differ. `constructors` handles a published constructor with
+its own symbol. It uses both export laws at the same schema, member
+and tag, then uses injectivity of uncurrying to identify the entire
+functions. `variants` enumerates unnamed operations for regular unsized
+groups. It adds public constructors for singleton top-level variant
+declarations with a unique matching layout in each development.
+The kernel regression takes the type and `ordering_match_2` from
+[Basic_classes][basic]. The comparison succeeds with the nominal
+pairs, fails without them and declines the same match applied to
+`LT` instead of `EQ`.
 
 The check is sufficient. It can decline opaque symbols, unlisted
 dependencies or differently expressed equal functions. It compares
@@ -520,7 +535,7 @@ developments intact and gives no end-to-end claim about emission.
   during emission for this example. It is a Lean regression only.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests
 python3 -B tests/lem/cross_target.py
 ```
 

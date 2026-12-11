@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.CrossTarget.Compound.Check
+import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
 import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
@@ -92,9 +92,37 @@ private def kept := assemble Examples.kept (by lem_rfl) (by lem_rfl) (by lem_rfl
 private theorem distinct :
     refused kept.val ((kept.val.typesEq? kept.property).get (by lem_rfl)).down := by lem_rfl
 
+namespace Ordering
+
+-- The original type and ordering_match_2 from reMs Lem 3802cb04,
+-- library/basic_classes.lem (see NOTICES/Lem/LICENSE).
+private def files := lem_files% ["basic_classes.lem" => "
+type ordering = LT | EQ | GT
+assert ordering_match_2 : (match EQ with GT -> false | _ -> true end)
+assert changed : (match LT with GT -> false | _ -> true end)"]
+
+private def result := assemble files (by lem_rfl) (by lem_rfl) (by lem_rfl)
+private def b := result.val
+private theorem types : (world b.hol).types = (world b.isa).types :=
+  ((b.typesEq? result.property).get (by lem_rfl)).down
+attribute [local irreducible] b
+private def pairs := basis b types ++ variants b types
+private def key := ["Basic_classes", "ordering_match_2"]
+private def test := (named? b types pairs key).get (by lem_rfl)
+attribute [local irreducible] test
+private theorem both : test.hol.Holds ↔ test.isa.Holds := test.aligned.holds_iff
+
+-- Equal result and constructor scheme do not identify the tags.
+example : (named? b types (basis b types) key).isNone := by lem_rfl
+private def other := Shallow.namedObligation b.isa.development ["Basic_classes", "changed"] (by lem_rfl)
+example : (sentence? pairs types test.hol.claim.sentence other.claim.sentence).isNone := by lem_rfl
+
+end Ordering
+
 run_elab do
   for name in [``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
-      ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct] do
+      ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct,
+      ``move_agrees, ``nominal, ``constructors, ``variants, ``Ordering.both] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"
