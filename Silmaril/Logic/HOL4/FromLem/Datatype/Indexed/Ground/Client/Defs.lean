@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Variant.Indexed.Client
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Chain.Thms
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.HOL4
 public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Comparator.Defs
 
 /-! # Proposed definitions for a ground HOL4 client
@@ -15,6 +16,33 @@ namespace Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Client
 
 open Lem
 open Lem.Directives.Linker (insertBody eval_insertBody compareBodiesWith)
+
+section
+open Lem.Standard.VerifiedTargets.Emitted (Branch Closed)
+variable {F : Core.Fragment}
+
+/-- Observe the proposed interpretation through a closed function. The
+result may itself be a function of arbitrarily many pattern variables. -/
+structure Probe (r : Core.Ref F 0) where
+  result : Core.Ty 0
+  test : Closed F (.arr r.type result)
+  expected : Closed F result
+
+namespace Probe
+variable {r : Core.Ref F 0}
+
+def branch (p : Probe r) : Branch F := ⟨p.result, .app p.test (.global r), p.expected⟩
+
+def uses (p : Probe r) := Lem.ToHOL.refs p.test ++ Lem.ToHOL.refs p.expected
+
+/-- The linked instance satisfies the branches. Taken together, the
+tests distinguish all possible interpretations of that instance. -/
+structure Determines {D : Core.TypeModel} (M : @Core.Model D F) (ps : List (Probe r)) : Prop where
+  solves : ∀ p ∈ ps, p.branch.Holds M
+  separates : ∀ x y, (∀ p ∈ ps, p.test.value M Fin.elim0 x = p.test.value M Fin.elim0 y) → x = y
+
+end Probe
+end
 
 variable (w : Elaboration.World) (r : Core.Ref w.frag 0)
 

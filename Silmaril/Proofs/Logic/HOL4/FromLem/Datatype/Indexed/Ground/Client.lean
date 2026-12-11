@@ -12,6 +12,69 @@ variable {O : TypeOps} {B : Library O} {S : Signature O} {F : Core.Fragment}
   {L : Link B F S} {f : Core.Hom F d.development.world.frag}
   {K : KernelModel O} (std : @FromLem.Standard O d.development.world.types B K.families)
 
+open Emitted (Closed groundValue groundValue_eq_iff named_global_iff)
+
+include std in
+private theorem closed_value {a} (x : Closed F a) (uses : ∀ r ∈ Lem.ToHOL.refs x, Required d L f K r) :
+    letI := d.development.world.types
+    HEq ((closed L x).closed (K.restrict S)) (x.value (d.development.world.runtime.reduct f) Fin.elim0) := by
+  let _ := d.development.world.types
+  let N := K.restrict S
+  have h := ((closed L x).closed_subst_ground N Fin.elim0).symm.trans
+    (eval_uses (N := N) (M := d.development.world.runtime.reduct f) std Fin.elim0 x
+      ((Mapping.onUses_iff _ _).mpr uses) _ (fun i => i.elim0) _ (fun i => i.elim0))
+  rw [show params N.families (Fin.elim0 : Fin 0 → _) = Fin.elim0 from funext fun i => i.elim0] at h
+  exact h
+
+variable {r : Core.Ref F 0} {ps : List (Probe r)}
+include std in
+private theorem probe_iff (p : Probe r) (uses : ∀ z ∈ p.uses, Required d L f K z) :
+    letI := d.development.world.types
+    let M := d.development.world.runtime.reduct f
+    (kernelRoom O).Sat (.mk K) (p.branch.hol4 L.globals).lower ↔
+      p.test.value M Fin.elim0 (groundValue (N := K.restrict S) std (L.globals [] r)) = p.expected.value M Fin.elim0 := by
+  let _ := d.development.world.types
+  let N := K.restrict S
+  obtain ⟨hl, hr⟩ := List.forall_mem_append.mp uses
+  have right := closed_value std p.expected hr
+  have arg : HEq ((L.globals [] r).closed N) (groundValue (N := N) std (L.globals [] r)) :=
+    (cast_heq _ _).symm
+  have left := HOLLight.TypeSubstitution.heq_apply (type_eq_of_heq arg) (type_eq_of_heq right)
+    (closed_value std p.test hl) arg
+  rw [sat_lower]
+  exact (Term.denote_eq_iff _ _ _ _).trans
+    ⟨fun e => eq_of_heq (left.symm.trans ((heq_of_eq e).trans right)),
+     fun e => eq_of_heq (left.trans ((heq_of_eq e).trans right.symm))⟩
+
+include std in
+theorem probes_iff (ok : letI := d.development.world.types; Probe.Determines (d.development.world.runtime.reduct f) ps)
+    (uses : ∀ z ∈ ps.flatMap Probe.uses, Required d L f K z) :
+    (∀ p ∈ ps, (kernelRoom O).Sat (.mk K) (p.branch.hol4 L.globals).lower) ↔ Required d L f K r := by
+  let _ := d.development.world.types
+  let N := K.restrict S
+  let M := d.development.world.runtime.reduct f
+  have eq := (groundValue_eq_iff (N := N) std (L.globals [] r) (r.eval M Fin.elim0)).trans
+    (named_global_iff L M N std r)
+  have loc (p) (hp : p ∈ ps) := probe_iff std p (fun z hz => uses z (List.mem_flatMap.mpr ⟨p, hp, hz⟩))
+  refine ⟨fun h => eq.mp (ok.separates _ _ fun p hp => ((loc p hp).mp (h p hp)).trans (ok.solves p hp).symm),
+    fun h p hp => (loc p hp).mpr ?_⟩
+  rw [eq.mpr h]; exact ok.solves p hp
+
+include std in
+theorem lookup_value {a : Core.Ty 0} {c : d.development.world.frag.Const ⟨0, a⟩} {r : Core.Ref F 0}
+    {k : Elaboration.Key} (name : d.development.world.lookup k = some ⟨r.scheme, f _ r.sym⟩)
+    (saved : d.development.world.lookup k = some ⟨_, c⟩) (ok : Required d L f K r) :
+    HEq ((L.globals [] r).closed (K.restrict S)) (d.development.world.runtime _ c Fin.elim0) := by
+  let _ := d.development.world.types
+  have h := (Lem.Standard.VerifiedTargets.Emitted.named_global_iff L (d.development.world.runtime.reduct f)
+    (K.restrict S) std r).mpr ok
+  obtain ⟨s, b, t⟩ := r
+  obtain ⟨rfl, e⟩ := Sigma.mk.inj (Option.some.inj (name.symm.trans saved))
+  cases eq_of_heq e
+  refine h.trans ?_
+  have ht : (fun i => (t i).denote Fin.elim0) = Fin.elim0 := funext fun i => i.elim0
+  exact (cast_heq _ _).trans (by rw [ht]; rfl)
+
 include std in
 theorem row_iff (u : Row d L f) (uses : ∀ r ∈ Lem.ToHOL.refs u.rhs, Required d L f K r) :
     (kernelRoom O).Sat (.mk K) u.equation.lower ↔ Required d L f K u.ref := by
@@ -19,10 +82,7 @@ theorem row_iff (u : Row d L f) (uses : ∀ r ∈ Lem.ToHOL.refs u.rhs, Required
   let _ := w.types
   let M := w.runtime.reduct f
   let N := K.restrict S
-  have h := ((closed L u.rhs).closed_subst_ground N Fin.elim0).symm.trans
-    (eval_uses (N := N) (M := M) std Fin.elim0 u.rhs ((Mapping.onUses_iff _ _).mpr uses)
-      _ (fun i => i.elim0) _ (fun i => i.elim0))
-  rw [show params N.families (Fin.elim0 : Fin 0 → _) = Fin.elim0 from funext fun i => i.elim0] at h
+  have h := closed_value std u.rhs uses
   have checked := ((matches? w (u.ref.map f) u.key (u.rhs.map f)).get u.checked).down
   have rhs := h.trans (heq_of_eq ((Core.Term.eval_map f w.runtime Fin.elim0 u.rhs _).symm.trans checked))
   rw [sat_lower]

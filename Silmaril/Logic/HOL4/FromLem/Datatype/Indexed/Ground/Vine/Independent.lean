@@ -34,30 +34,44 @@ variable (K : KernelModel (pins B hv hk).ops)
     (K.restrict (group B hv hk).intro.target) σ)
   (prim : ∀ r ∈ Table.primitives, Table.ok (library B hv hk) K r)
 
-include ct prim in
-theorem inputs : ∀ r ∈ Table.imports, Table.ok (library B hv hk) K r := by
+include ct in
+theorem constructors_agree : ∀ r ∈ Table.constructors, Table.ok (library B hv hk) K r := by
   let q := group B hv hk
   have a := q.intro.mapped q.exported q.lengthFree (K.restrict q.intro.target) (by rintro _ ⟨i, c⟩ σ; exact ct σ i c)
-  exact List.forall_mem_append.mpr ⟨(Client.agrees_iff (bound_constructors B hv hk)).mp a, prim⟩
+  exact (Client.agrees_iff (bound_constructors B hv hk)).mp a
+
+include ct prim in
+theorem inputs : ∀ r ∈ Table.imports, Table.ok (library B hv hk) K r :=
+  List.forall_mem_append.mpr ⟨constructors_agree B hv hk K ct, prim⟩
+
+include std ct in
+theorem clients_iff : (∀ r ∈ Table.clients, Table.ok (library B hv hk) K r) ↔
+    (group B hv hk).Joint plan (K.restrict (group B hv hk).intro.target) := by
+  have e := Client.agrees_iff (K := K) (bound_clients B hv hk)
+  exact ⟨fun h => ⟨std, ct, e.mpr h⟩, fun h => e.mp h.observations⟩
 
 include std ct prim in
 /-- No agreement hypothesis for the client names. These equations in
 the *same* sorted interpretation are necessary as well as sufficient. -/
 theorem joint_iff : Table.Laws (library B hv hk) K ↔
-    (group B hv hk).Joint plan (K.restrict (group B hv hk).intro.target) := by
-  refine (Table.laws_iff _ _ std (inputs B hv hk K ct prim)).trans ?_
-  have e := Client.agrees_iff (K := K) (bound_clients B hv hk)
-  exact ⟨fun h => ⟨std, ct, e.mpr h⟩, fun h => e.mp h.observations⟩
+    (group B hv hk).Joint plan (K.restrict (group B hv hk).intro.target) :=
+  (Table.laws_iff _ _ std (inputs B hv hk K ct prim)).trans (clients_iff B hv hk K std ct)
+
+/-- Both signs in the independent sorted model itself. -/
+theorem joint_outcomes (ok : (group B hv hk).Joint plan (K.restrict (group B hv hk).intro.target)) :
+    (kernelRoom _).Sat (.mk K) (sentence (positive B hv hk)).lower ∧
+    ¬(kernelRoom _).Sat (.mk K) (sentence (negative B hv hk)).lower := by
+  have st : @FromLem.Standard _ world.types (library B hv hk) K.families := ok.standard
+  erw [sat_lower, sat_lower, sentence, Mapping.claim_run _ _ _ _ _ _ st (ok.observations.uses _ _),
+    sentence, Mapping.claim_run _ _ _ _ _ _ st (ok.observations.uses _ _), miss_false]
+  exact ⟨hit_holds, Bool.false_ne_true⟩
 
 include std ct prim in
 /-- Both signs, in the sorted model itself. -/
 theorem checked_outcomes (laws : Table.Laws (library B hv hk) K) :
     (kernelRoom _).Sat (.mk K) (sentence (positive B hv hk)).lower ∧
-    ¬(kernelRoom _).Sat (.mk K) (sentence (negative B hv hk)).lower := by
-  have a := ((joint_iff B hv hk K std ct prim).mp laws).observations
-  erw [sat_lower, sat_lower, sentence, Mapping.claim_run _ _ _ _ _ _ std (a.uses _ _),
-    sentence, Mapping.claim_run _ _ _ _ _ _ std (a.uses _ _), miss_false]
-  exact ⟨hit_holds, Bool.false_ne_true⟩
+    ¬(kernelRoom _).Sat (.mk K) (sentence (negative B hv hk)).lower :=
+  joint_outcomes B hv hk K ((joint_iff B hv hk K std ct prim).mp laws)
 
 /-- A single sorted model witnesses the hypotheses, including the
 primitive coordinates and all constructor implementations. -/

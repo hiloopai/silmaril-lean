@@ -60,6 +60,42 @@ def Row.step (u : Row d L f) : Equation (Required d L f K) where
   holds := (kernelRoom O).Sat (.mk K) u.equation.lower
   local_iff := by exact Proofs.row_iff std u
 
+section Branches
+
+variable {r : Core.Ref F 0} {ps : List (Probe r)}
+
+include std in
+/-- In one independent sorted model, the branch equations hold exactly
+when the declared instance agrees. Only the *tests* and their expected
+results require earlier agreement. -/
+theorem Probe.agrees_iff (ok : letI := d.development.world.types; Probe.Determines (d.development.world.runtime.reduct f) ps)
+    (uses : ∀ z ∈ ps.flatMap Probe.uses, Required d L f K z) :
+    (∀ p ∈ ps, (kernelRoom O).Sat (.mk K) (p.branch.hol4 L.globals).lower) ↔ Required d L f K r :=
+  Proofs.probes_iff std ok uses
+
+include std in
+/-- A branch family and checked definitions can share one dependency
+schedule. Uses of the client inside a test count as dependencies. -/
+def Probe.step (ok : letI := d.development.world.types; Probe.Determines (d.development.world.runtime.reduct f) ps) :
+    Equation (Required d L f K) where
+  lhs := r
+  uses := ps.flatMap Probe.uses
+  holds := ∀ p ∈ ps, (kernelRoom O).Sat (.mk K) (p.branch.hol4 L.globals).lower
+  local_iff := by exact Probe.agrees_iff std ok
+
+end Branches
+
+include std in
+/-- Read a monomorphic name after discharging its instance. The two
+lookups can come from a qualified binding and a saved-body
+certificate. Its symbol need not have definitionally equal type
+argument vectors to the reference in the dependency schedule. -/
+theorem lookup_value {a : Core.Ty 0} {c : d.development.world.frag.Const ⟨0, a⟩} {r : Core.Ref F 0}
+    {k : Elaboration.Key} (name : d.development.world.lookup k = some ⟨r.scheme, f _ r.sym⟩)
+    (saved : d.development.world.lookup k = some ⟨_, c⟩) (ok : Required d L f K r) :
+    HEq ((L.globals [] r).closed (K.restrict S)) (d.development.world.runtime _ c Fin.elim0) :=
+  Proofs.lookup_value std name saved ok
+
 section Declaration
 
 variable {w : Elaboration.World} (u : Row d L f) (r : Core.Ref w.frag 0)

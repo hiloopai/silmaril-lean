@@ -120,6 +120,33 @@ val _ = record (
   ``(\xs:vine$vine2 list.
        (\f:vine$vine2 list -> bool. client$read (client$bud (f xs)) = f xs) = (\f. T)) =
      (\xs. T)``, simp [FUN_EQ_THM,read_def,bud_def])
+(* The three closed equations quantify all pattern variables via
+   function equality. No verification helper occurs on either side. *)
+val _ = record (
+  ``(\r b. r (vine$Leaf b)) client$read = (\b:bool. F)``,
+  simp [FUN_EQ_THM,read_def])
+val _ = record (
+  ``(\r b c x. r (vine$Rise (b, vine$Load (c,x)))) client$read = (\b c x. x)``,
+  simp [FUN_EQ_THM,read_def])
+val _ = record (
+  ``(\r b xs. r (vine$Rise (b, vine$Back xs))) client$read = (\b xs. F)``,
+  simp [FUN_EQ_THM,read_def])
+
+val _ = checkGoal (
+  ``!r. ((!b. r (vine$Leaf b) = F) /\
+        (!b c x. r (vine$Rise (b, vine$Load (c,x))) = x) /\
+        (!b xs. r (vine$Rise (b, vine$Back xs)) = F)) <=> r = client$read``,
+  gen_tac >> eq_tac >-
+    (strip_tac >> rewrite_tac [FUN_EQ_THM] >> Cases >> simp [read_def] >>
+     Cases_on `p` >> Cases_on `r'` >> simp [] >> Cases_on `p` >> simp []) >>
+  simp [read_def])
+
+(* Omitting the Load clause admits a different function. *)
+val _ = checkGoal (
+  ``?r. (!b. r (vine$Leaf b) = F) /\
+        (!b xs. r (vine$Rise (b, vine$Back xs)) = F) /\ r <> client$read``,
+  qexists_tac `\t. F` >> simp [FUN_EQ_THM] >>
+  qexists_tac `vine$Rise (F, vine$Load (F,T))` >> simp [read_def])
 val _ = TextIO.closeOut equations
 
 val _ = checkGoal (

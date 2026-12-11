@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.HigherOrder
+import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Cases.Thms
 import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Defs
-meta import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Equations
+meta import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Cases.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -63,8 +63,17 @@ private theorem open_law {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O
     fields (Datatype.Indexed.Ground.Client.comparison (Table.link (Named.library B hv hk))
       HigherOrder.lhs HigherOrder.arg) = universal := by lem_rfl
 
+private def branches : List (List String) :=
+  Cases.probes.map fun p => "eq" :: expected p.branch.left.erase ++ expected p.branch.right.erase
+
+private theorem branch_origin {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k = none) :
+    (Cases.sentences (Named.library B hv hk)).map fields =
+      equations.take 1 ++ equations.drop 2 ++ branches := by lem_rfl
+
 run_elab do
-  for n in [``origin, ``open_law, ``Table.separate, ``Table.missing, ``Table.wrong_flag, ``Named.joint_iff,
+  for n in [``origin, ``open_law, ``branch_origin, ``Cases.determines, ``Cases.incomplete,
+      ``Cases.separate, ``Cases.value, ``Cases.higher_order, ``Named.cases_iff, ``Named.cases_consistent, ``Named.cases_outcomes,
+      ``Datatype.Indexed.Ground.Client.Probe.agrees_iff, ``Table.separate, ``Table.missing, ``Table.wrong_flag, ``Named.joint_iff,
       ``Named.checked_outcomes, ``Named.consistent, ``HigherOrder.valid, ``Datatype.Indexed.Ground.Client.Row.rebound_value,
       ``Datatype.Indexed.Ground.Client.rebind, ``Datatype.Indexed.Ground.Client.checked_iff] do
     for ax in ← Lean.collectAxioms n do
@@ -74,6 +83,6 @@ run_elab do
 public def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected the native theorem table")
   let native := ((← IO.FS.readFile file).trimAscii.toString.splitOn "\n").map (·.splitOn " ")
-  unless native == equations ++ [universal] && !native.flatten.contains "unsupported" do
+  unless native == equations ++ [universal] ++ branches && !native.flatten.contains "unsupported" do
     throw (IO.userError "different HOL4 theorem statements")
-  IO.println "Checked three closed HOL4 definitions and the universally closed higher-order law."
+  IO.println "Checked three HOL4 definitions, the higher-order law and three exhaustive reader equations."

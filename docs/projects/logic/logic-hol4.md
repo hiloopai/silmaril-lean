@@ -1340,6 +1340,56 @@ and specialized carriers are related by the common ground plan.
 This example pairs the composite call. An arbitrary pair of functions
 on the two carriers still needs a commuting body proof.
 
+#### Determining a reader from constructor equations
+
+An independent model can implement the pattern match differently.
+To avoid any obligation on tests or selectors, use
+[`Client.Probe`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Client/Defs.lean)
+for the instance to be determined. Each probe is a typed, closed
+function of a candidate implementation, together with a closed
+expected result. `branch` applies the function to the qualified
+instance and compares the result by HOL equality. A function-valued
+result lets one equation quantify over arbitrary inputs.
+
+Prove `Probe.Determines` in the source interpretation. The linked
+instance must solve every equation, and the tests together must
+distinguish any two candidates. `Probe.agrees_iff` then equates
+satisfaction of the sorted equations with agreement on this instance.
+`Probe.step` and `Row.step` use the same dependency checker. Any
+globals in the tests or expected results count as dependencies.
+Separating the candidates is a proof obligation. A finite list of
+sample evaluations need not distinguish functions on an infinite type.
+
+The [Vine clauses](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Cases/Defs.lean)
+use the following complete partition.
+
+| Input to `client$read` | Result |
+| --- | --- |
+| `vine$Leaf b` | `false` |
+| `vine$Rise (b, vine$Load (c, x))` | `x` |
+| `vine$Rise (b, vine$Back xs)` | `false` |
+
+`Cases.determines` proves exhaustiveness from the regular allocation
+and computes the linked reader on each branch, including every list
+`xs`. Dropping the middle equation admits the constant false function
+(`Cases.incomplete`). `Cases.separate` excludes the clients and
+verification helpers from the initial names.
+
+With standard carriers and the four constructor implementations,
+[`Named.cases_iff`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Cases/Thms.lean)
+needs agreement only on two instances of `pair$,`, `list$CONS` and
+`list$NIL`. The equations for `bud` and `fallen` plus the three
+reader clauses are equivalent to the same joint model condition.
+`Named.cases_outcomes` and `Cases.higher_order` give both signs
+and the list law. `Cases.value` gives the whole value at any of the
+three names. `Client.lookup_value` can use a second lookup at the
+same key from a certificate of a paired monomorphic definition.
+Transport the resulting equality along the certificate's carrier
+equivalence. `Named.cases_consistent` supplies a witness for
+a separated library with the two fresh type names.
+
+#### Replaying the indexed and ground examples
+
 ```sh
 LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/indexed.sh
 ```
@@ -1364,9 +1414,11 @@ live qualified schemes against a table proved equal to both the
 linked declarations and the entries in the joint signature.
 
 The check theory also proves the three proposed function or value
-equations from the emitted definitions and the closed higher-order law.
+equations, the closed higher-order law and the three reader clauses
+from the emitted definitions. HOL4 proves that the clauses uniquely
+determine the reader.
 [The comparison](../../../tests/hol4/Equations.lean) checks the complete
-theorem conclusions, including qualified names, ground types and binder
+conclusions of those seven theorems, including qualified names, ground types and binder
 indices, against the serialized Lean terms. It rejects unsupported
 fields. HOL4 proves that flipping the outer flag in `bud` preserves
 the observed Boolean but changes the constructed value. Lean rejects
@@ -1374,9 +1426,10 @@ that body, a missing constructor import and a missing client equation.
 
 The general checker is executable. Lean checks the concrete linker
 certificates by kernel reduction. The native comparison runs on
-first-order syntax. In Lean, the selector contracts include their
-values on a missed tag. The HOL4 proof uses guarded selectors and
-does not establish correspondence of arbitrary unguarded defaults.
+first-order syntax. The body comparison in `Named.joint_iff` needs
+selector contracts even on missed tags. The guarded native equations
+do not identify arbitrary defaults. `Named.cases_iff` eliminates
+these helpers altogether.
 Each kernel checks its own proofs. The replay neither imports
 proofs nor certifies the printer or automatic rewriting of source files.
 

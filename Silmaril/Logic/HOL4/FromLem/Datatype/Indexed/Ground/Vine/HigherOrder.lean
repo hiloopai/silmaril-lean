@@ -62,6 +62,14 @@ theorem transfer :
     (Lem.Standard.VerifiedTargets.Emitted.Equation.check_subset (Table.schedule L K std) used) base
     (fun u hu => laws u (List.mem_reverse.mp hu))
 
+include V std in
+/-- Also applies to an alternative family of equations determining the
+same three constants. -/
+theorem of_clients (ok : ∀ r ∈ Table.clients, Table.ok L K r) :
+    (kernelRoom O).Sat (.mk K) (Client.comparison (Table.link L) lhs arg).lower :=
+  (Client.kernel_iff std V (linked V applyList) applyList lhs arg (identified V) rfl
+    (fun r h => ok r (used h))).mpr ((Basic.kernel_compare_iff ..).mpr (readback V applyList))
+
 include V std base laws in
 theorem valid : (kernelRoom O).Sat (.mk K) (Client.comparison (Table.link L) lhs arg).lower :=
   (transfer V L K std base laws).mpr ((Basic.kernel_compare_iff ..).mpr (readback V applyList))
