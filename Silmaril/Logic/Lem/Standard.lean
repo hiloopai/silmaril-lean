@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Standard.Description
 public import Silmaril.Logic.Lem.Standard.Thms
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Thms
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Thms
