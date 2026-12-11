@@ -29,6 +29,10 @@ theorem project_sorted {rows : List Slots} {a : Archive} (h : project? rows = so
     a.Pairwise (fun m n => byName m n = true) :=
   Proofs.Formats.Sqlite.Sqlar.Native.project_sorted h
 
+theorem scanRows_iff (maxRows : Nat) (image : File.Image) (root : Nat) (b : Batch) :
+    scanRows? maxRows image root = some b ↔ ScannedRows maxRows image root b :=
+  Proofs.Formats.Sqlite.Sqlar.Native.scanRows_iff maxRows image root b
+
 theorem scan_iff (image : File.Image) (root : Nat) (b : Batch) :
     scan? image root = some b ↔ Scanned image root b :=
   Proofs.Formats.Sqlite.Sqlar.Native.scan_iff image root b
@@ -45,13 +49,23 @@ theorem separated_page {f : Frame} {cs : Claims} (h : separated f cs)
     f.InBounds page ∧ ¬ f.Reserved page ∧ cs.pages.count page = 1 :=
   Proofs.Formats.Sqlite.Sqlar.Native.separated_page h hp
 
+theorem readWithCatalogLimit_iff (maxObjects : Nat) (bytes : Bytes) (a : Archive) :
+    readWithCatalogLimit? maxObjects bytes = some a ↔
+      ∃ rows, SourceWithCatalogLimit maxObjects bytes rows ∧ project? rows = some a :=
+  Proofs.Formats.Sqlite.Sqlar.Native.readWithCatalogLimit_iff maxObjects bytes a
+
+theorem readWithCatalogLimit_mono {lo hi : Nat} {bytes : Bytes} {a : Archive}
+    (le : lo ≤ hi) (h : readWithCatalogLimit? lo bytes = some a) :
+    readWithCatalogLimit? hi bytes = some a :=
+  Proofs.Formats.Sqlite.Sqlar.Native.readWithCatalogLimit_mono le h
+
 theorem read_of_source {bytes : Bytes} {rows : List Slots} (h : Source bytes rows) :
     read? bytes = project? rows :=
-  Proofs.Formats.Sqlite.Sqlar.Native.read_of_source h
+  Proofs.Formats.Sqlite.Sqlar.Native.readWithCatalogLimit_of_source h
 
 theorem read_iff (bytes : Bytes) (a : Archive) :
     read? bytes = some a ↔ ∃ rows, Source bytes rows ∧ project? rows = some a :=
-  Proofs.Formats.Sqlite.Sqlar.Native.read_iff bytes a
+  readWithCatalogLimit_iff defaultCatalogLimit bytes a
 
 theorem member_roundtrip (m : Member) (hs : m.row.sz.toNat ≤ 16777216)
     (hc : usePacked m → storedSize m ≤ 16384) :

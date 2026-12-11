@@ -40,9 +40,13 @@ def drain? : Nat → Cursor → Option Batch
 
 def limits : BTree.Rowid.Limits := { maxPayloadBytes := 16777216 + 8192 }
 
-def scan? (image : File.Image) (root : Nat) : Option Batch := do
+/-- One additional cursor step is reserved for EOF, even with a zero row budget. -/
+def scanRows? (maxRows : Nat) (image : File.Image) (root : Nat) : Option Batch := do
   let c ← (BTree.Rowid.openCursor image root limits).toOption
-  drain? 1025 c
+  drain? (maxRows + 1) c
+
+def scan? (image : File.Image) (root : Nat) : Option Batch :=
+  scanRows? 1024 image root
 
 /-- Restrict SQLAR to the two reference schemas. Token boundaries matter.
 This matcher accepts only the unquoted DDL below, modulo ASCII case,
@@ -108,10 +112,13 @@ def supported (image : File.Image) : Bool :=
   image.header.schemaFormat == 4 && !image.header.autoVacuum && image.header.reserved == 0 &&
   image.header.freelistCount ≤ 1024 && image.header.readVersion == 1 && image.header.writeVersion == 1
 
-def read? (bytes : Bytes) : Option Archive := do
+def defaultCatalogLimit : Nat := 1024
+
+/-- Change only the catalog row budget. All objects are still required for page claims. -/
+def readWithCatalogLimit? (maxObjects : Nat) (bytes : Bytes) : Option Archive := do
   let image ← File.parse? bytes
   guard (supported image)
-  let schema ← scan? image 1
+  let schema ← scanRows? maxObjects image 1
   let cat ← catalog? schema.rows
   let data ← scan? image cat.table.rootPage
   let free ← File.freelist? image
@@ -119,18 +126,27 @@ def read? (bytes : Bytes) : Option Archive := do
   guard (separated (.ofImage image) (claims schema data cat free))
   project? data.rows
 
+def read? (bytes : Bytes) : Option Archive :=
+  readWithCatalogLimit? defaultCatalogLimit bytes
+
 /-- The scan observation describes steps through EOF, independently of fuel. -/
-def Scanned (image : File.Image) (root : Nat) (b : Batch) : Prop :=
+def ScannedRows (maxRows : Nat) (image : File.Image) (root : Nat) (b : Batch) : Prop :=
   ∃ c, BTree.Rowid.openCursor image root limits = .ok c ∧
-    Drained c b.rows b.pages ∧ b.rows.length ≤ 1024
+    Drained c b.rows b.pages ∧ b.rows.length ≤ maxRows
+
+def Scanned (image : File.Image) (root : Nat) (b : Batch) : Prop :=
+  ScannedRows 1024 image root b
 
 /-- Physical prerequisites for projecting these exact SQLite storage slots. -/
-def Source (bytes : Bytes) (rows : List Slots) : Prop :=
+def SourceWithCatalogLimit (maxObjects : Nat) (bytes : Bytes) (rows : List Slots) : Prop :=
   ∃ image schema cat data free,
     File.parse? bytes = some image ∧ supported image ∧
-    Scanned image 1 schema ∧ catalog? schema.rows = some cat ∧
+    ScannedRows maxObjects image 1 schema ∧ catalog? schema.rows = some cat ∧
     Scanned image cat.table.rootPage data ∧ File.freelist? image = some free ∧
     1 ∈ schema.pages ∧ cat.table.rootPage ∈ data.pages ∧
     separated (.ofImage image) (claims schema data cat free) ∧ data.rows = rows
+
+def Source (bytes : Bytes) (rows : List Slots) : Prop :=
+  SourceWithCatalogLimit defaultCatalogLimit bytes rows
 
 end Silmaril.Formats.Sqlite.Sqlar.Native

@@ -96,34 +96,49 @@ theorem separated_page {f : Frame} {cs : Claims} (h : separated f cs)
   unfold Frame.Reserved
   grind
 
-theorem scan_iff (image : File.Image) (root : Nat) (b : Batch) :
-    scan? image root = some b ↔ Scanned image root b := by
+theorem scanRows_iff (maxRows : Nat) (image : File.Image) (root : Nat) (b : Batch) :
+    scanRows? maxRows image root = some b ↔ ScannedRows maxRows image root b := by
   constructor
   · intro h
-    simp [scan?, Option.bind_eq_some_iff] at h
+    simp [scanRows?, Option.bind_eq_some_iff] at h
     obtain ⟨c, hc, hb⟩ := h
     have ok : BTree.Rowid.openCursor image root limits = .ok c := by
       cases e : BTree.Rowid.openCursor image root limits <;> simp_all [Except.toOption]
     obtain ⟨hd, size⟩ := drain_sound hb
     exact ⟨c, ok, hd, by omega⟩
   · rintro ⟨c, hc, hd, size⟩
-    have he := drain_complete hd (fuel := 1025) (by omega)
-    simpa [scan?, hc, Except.toOption] using he
+    have he := drain_complete hd (fuel := maxRows + 1) (by omega)
+    simpa [scanRows?, hc, Except.toOption] using he
 
-theorem read_of_source {bytes : Bytes} {rows : List Slots} (h : Source bytes rows) :
-    read? bytes = project? rows := by
+theorem scan_iff (image : File.Image) (root : Nat) (b : Batch) :
+    scan? image root = some b ↔ Scanned image root b :=
+  scanRows_iff 1024 image root b
+
+theorem readWithCatalogLimit_of_source {maxObjects : Nat} {bytes : Bytes} {rows : List Slots}
+    (h : SourceWithCatalogLimit maxObjects bytes rows) :
+    readWithCatalogLimit? maxObjects bytes = project? rows := by
   obtain ⟨i, s, cat, d, f, hi, sup, hs, hc, hd, hf, h1, ht, sep, rfl⟩ := h
-  simp [read?, hi, sup, (scan_iff ..).mpr hs, hc, (scan_iff ..).mpr hd, hf, h1, ht, sep]
+  simp [readWithCatalogLimit?, hi, sup, (scanRows_iff ..).mpr hs, hc,
+    (scan_iff ..).mpr hd, hf, h1, ht, sep]
 
-theorem read_iff (bytes : Bytes) (a : Archive) :
-    read? bytes = some a ↔ ∃ rows, Source bytes rows ∧ project? rows = some a := by
+theorem readWithCatalogLimit_iff (maxObjects : Nat) (bytes : Bytes) (a : Archive) :
+    readWithCatalogLimit? maxObjects bytes = some a ↔
+      ∃ rows, SourceWithCatalogLimit maxObjects bytes rows ∧ project? rows = some a := by
   constructor
   · intro h
-    simp [read?, Option.bind_eq_some_iff, scan_iff] at h
+    simp [readWithCatalogLimit?, Option.bind_eq_some_iff, scanRows_iff, scan_iff] at h
     obtain ⟨i, hi, sup, s, hs, cat, hc, d, hd, f, hf, ⟨h1, ht⟩, sep, proj⟩ := h
     exact ⟨d.rows, ⟨i, s, cat, d, f, hi, sup, hs, hc, hd, hf, h1, ht, sep, rfl⟩, proj⟩
   · rintro ⟨rows, hr, ha⟩
-    exact (read_of_source hr).trans ha
+    exact (readWithCatalogLimit_of_source hr).trans ha
+
+theorem readWithCatalogLimit_mono {lo hi : Nat} {bytes : Bytes} {a : Archive}
+    (le : lo ≤ hi) (h : readWithCatalogLimit? lo bytes = some a) :
+    readWithCatalogLimit? hi bytes = some a := by
+  obtain ⟨rows, src, proj⟩ := (readWithCatalogLimit_iff ..).mp h
+  obtain ⟨i, s, cat, d, f, parsed, sup, ⟨c, opened, drained, size⟩, rest⟩ := src
+  exact (readWithCatalogLimit_iff ..).mpr
+    ⟨rows, ⟨i, s, cat, d, f, parsed, sup, ⟨c, opened, drained, size.trans le⟩, rest⟩, proj⟩
 
 theorem catalog_selected {rows : List Slots} {cat : Catalog} (h : catalog? rows = some cat) :
     ∃ objects, rows.mapM object? = some objects ∧

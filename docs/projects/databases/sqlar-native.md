@@ -56,7 +56,15 @@ and `project?`. The current profile requires all of the following.
   count equal to the physical count, read/write versions 1, schema format
   4, UTF-8, no auto-vacuum, zero reserved bytes and a valid freelist of
   at most 1024 pages.
-- At most 1024 rows in each scan. The shared cursor enforces page layout,
+- At most 1024 archive members. The CLI and `Native.read?` also budget
+  1024 catalog rows, including automatic indexes. Library callers can supply
+  a different finite budget with `Native.readWithCatalogLimit? maxObjects bytes`.
+  Choose it with care because the reader retains the catalog and checks
+  name uniqueness pairwise. `scanRows_iff` requires EOF even at the budget.
+  `readWithCatalogLimit_iff` characterizes success and
+  `readWithCatalogLimit_mono` preserves the exact archive when the budget
+  increases. All other checks stay in force.
+- The shared cursor enforces page layout,
   signed rowid order, uniform depth, overflow and record checks. Its
   limits are 20 levels, 1048576 claimed pages, 16 MiB + 8192 bytes per
   record and 8192 bytes per record header.
