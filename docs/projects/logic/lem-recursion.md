@@ -109,6 +109,23 @@ requires some finite budget to reach that value. The
 [extended-natural example](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Examples.lean)
 has a fixed point at infinity and never reaches it from zero.
 
+**Mathematical sets.** [`Sets.value_mathematical`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Thms.lean)
+identifies both literal exports at every element type and either dictionary
+bit. It uses the [collection library's independent Set semantics](lem-collections.md#bounded-and-unbounded-set-iteration).
+`Sets.grows` discharges the observation laws from the actual subset and
+union imports. `Sets.trace_eq` identifies the entire partial graph with
+`Library.Collections.Sets.Iteration.unbounded`. `Sets.finite_trace`
+certifies a return at budget `b.ncard` when all newly reached elements
+lie in a finite set `b`. This requires no monotonicity. On the domain,
+`Sets.returns_least` gives the least closed extension if the decoded
+transformer is monotone. Outside the domain the chosen value decodes to
+the empty set.
+
+[`Sets.hol4_after` and `Sets.isabelle_after`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Targets.lean)
+give the mathematical values of the translated terms after any extension
+of the respective excerpt world. HOL4 requires the separation and naming
+hypotheses above. These results concern the induced models.
+
 **Native printer discrepancy.** The pinned HOL4 printer emits
 `Hol_defn` for both functions. Its auxiliary scripts use `cheat` for
 termination. Isabelle emits `fun` for the countdown, but redirects the
@@ -119,9 +136,18 @@ the initial set. It fails immediately at `S`. On the source domain,
 the initial source test succeeds. The link checks the printer metadata.
 The target theorems concern the Core equations and induced models.
 
+The [natural-number instances](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Examples.lean)
+apply the named exports to two mathematical transformers.
+`Sets.Examples.differs_from_seed` witnesses the discrepancy for doubling
+modulo five. From `{1}` the source returns `{1,2,3,4}`. By contrast,
+adjoining zero and taking successors from the empty set reaches `[0,n)`
+at budget `n` and never passes the test. These instantiations reuse the
+collection library's proofs. They do not establish that the separate
+source expressions constructing the transformers have these meanings.
+
 ```sh
 i=Silmaril.Logic.Lem.Recursion.Iteration
-make check CHECK_TARGETS="+$i.Sets.Targets +$i.Sets.Ordered +$i.Ordered.Examples +$i.Examples +$i.Tests"
+make check CHECK_TARGETS="+$i.Sets.Mathematical.Targets +$i.Sets.Mathematical.Examples +$i.Ordered.Examples +$i.Examples +$i.Tests"
 ```
 
 ### Literal and offset matches on a polymorphic function's nat argument
@@ -568,11 +594,14 @@ The checks yield complementary guarantees.
   installation policy.
 
 The lower-level `Source.admit` also recognizes canonical zero and successor.
-The source entry `check` and the file hooks reject numerical patterns.
+The unary entry `Source.check` and `hooksIn` reject numerical patterns.
+Standard's separate `NatMatch` and `Iteration` routes above interpret
+the checked literal and offset rows using canonical Core naturals.
 Pinned Lem imposes [numeral, ordering and subtraction constraints][pnum]
 on an additive pattern. The parser and a `nat` annotation alone cannot
-supply evidence for these instances. The linked Core checker below has
-no such source resolution obligation.
+supply evidence for these instances. The canonical routes do not prove
+agreement for arbitrary replacements of those instances. The linked
+Core checker below has no such source resolution obligation.
 
 The [regressions][sourcetests] exercise mutual recursion across a file
 import, target selection, nested modules, binder shadowing and rejection
@@ -718,6 +747,27 @@ that single scheme, then pass the usual descent proof.
 `Specification.pending` rules out overriding a pending type. Inference
 requires a fresh, unambiguous name and unambiguous tuple grouping.
 It is incomplete and gives no principality guarantee.
+
+For a single cons row with simple head and tail binders, both rows
+contribute constraints. For more complex heads or multiple cons rows,
+the proposer uses only the parameter types, list scrutinee and empty
+row, and requires a scheme with no free type variables. It uses the
+same empty-row split as the checker. The remaining rows keep their
+source order. The active checker must still establish coverage, type
+each arm, and verify every recursive use at the bound tail.
+
+The [integer reader in Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L173-L179)
+has typed parameters, returns the accumulator at nil and matches
+`true` and `false` at cons. [BitReader.checked and inferred](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Defs.lean)
+use the parsed binding and the existing Word integer site with its
+future name removed and no pending signature.
+[`fixed`, `read_eq` and `determines`](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Thms.lean)
+identify the emitted fold with the unique solution of that site's
+typed functional. It accumulates `2 * acc + bit` from left to right
+for any integer seed. The proof uses the site's arithmetic and
+numeral interpretations. The [Standard tests](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Tests.lean)
+exercise both selections with a short numeric prelude and check
+reordering, renaming and rejected mutations.
 
 The [literal source][destdefs] includes the original `reverseAppend`,
 `reverse`, helper and wrapper, and the `Maybe` declaration. It

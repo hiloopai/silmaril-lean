@@ -9,6 +9,24 @@ public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 namespace Silmaril.Logic.Lem.Recursion.Spine
 open Core
 
+/-- Separate only the empty-list row. The subsequent cons check rejects
+a second nil or a catch-all at any position. -/
+structure NilRow (rows : List Row) where
+  before : List Row
+  arm : Row
+  after : List Row
+  empty : rowPattern arm.1.val = .list []
+  order : rows = before ++ arm :: after
+
+def takeNil? : (rows : List Row) → Option (NilRow rows)
+  | [] => none
+  | r :: rs =>
+    match h : rowPattern r.1.val with
+    | .list [] => some ⟨[], r, rs, h, rfl⟩
+    | _ => do
+      let n ← takeNil? rs
+      return ⟨r :: n.before, n.arm, n.after, n.empty, congrArg (List.cons r) n.order⟩
+
 namespace Infer
 abbrev TypeHint := Inference.Pattern 0
 abbrev Problem := Inference.Equations (@Inference.Head.arity 0)
@@ -39,16 +57,24 @@ def constrain (w : Elaboration.World) (ns : Elaboration.Namespace) (ls : Locals)
   | .binop .. | .lit (.num ..) => return (start, [])
   | _ => none
 
-/-- One monotype for all calls. Metavariables zero and one denote
-the list element and the result. Start global instances after the arguments. -/
-def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) : Option Core.Scheme := do
-  let .function fn args := b.head | none
-  let .cases (some ⟨_, .ident ⟨param, []⟩⟩) [u, v] := b.body.val | none
-  let (base, row) := if rowPattern u.1.val matches .list [] then (u, v) else (v, u)
-  let .list [] := rowPattern base.1.val | none
+/-- Names available for constraint generation from a single cons row.
+More complex head patterns belong to the active pattern checker. -/
+def simpleRow? (rows : List Row) : Option (String × String × Surface.Expr) := do
+  let [row] := rows | none
   let .cons hd tl := rowPattern row.1.val | none
   let (x, none) ← Elaboration.simple hd | none
   let (xs, none) ← Elaboration.simple tl | none
+  return (x.val, xs.val, row.2)
+
+/-- One monotype for all calls. Metavariables zero and one denote
+the list element and the result. For a head matrix, the parameters
+and the empty row alone must determine a ground scheme. -/
+def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) : Option Core.Scheme := do
+  let .function fn args := b.head | none
+  let .cases (some ⟨_, .ident ⟨param, []⟩⟩) terms := b.body.val | none
+  let z ← takeNil? terms
+  let rows := z.before ++ z.after
+  guard (!rows.isEmpty)
   let fuel := 4 * (b.body.span.stop.offset - b.body.span.start.offset + 1)
   let args ← args.mapM Elaboration.simple
   let params ← args.zipIdx.mapM fun ((q, ann), i) => do
@@ -64,10 +90,18 @@ def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding)
   let self := params.foldr (fun p t => Inference.Pattern.arrow p.2 t) output
   let ls := params ++ [(fn.val, self)]
   let go := constrain w.signatures s.visible
-  let (n, baseEq) ← go ls fuel (2 + args.length) base.2 output
-  let (_, stepEq) ← go ((xs.val, list) :: (x.val, .var 0) :: ls) fuel n row.2 output
-  let μ ← Inference.solve ((input, list) :: baseEq ++ stepEq)
-  return Inference.Pattern.scheme (self.subst μ)
+  let (n, baseEq) ← go ls fuel (2 + args.length) z.arm.2 output
+  let baseEq := (input, list) :: baseEq
+  match simpleRow? rows with
+  | some (x, xs, rhs) =>
+    let (_, stepEq) ← go ((xs, list) :: (x, .var 0) :: ls) fuel n rhs output
+    let μ ← Inference.solve (baseEq ++ stepEq)
+    return Inference.Pattern.scheme (self.subst μ)
+  | none =>
+    let μ ← Inference.solve baseEq
+    let ty := Inference.Pattern.scheme (self.subst μ)
+    guard (ty.arity == 0)
+    return ty
 end Infer
 
 /-- Select a type *before* checking the two declaration premises.

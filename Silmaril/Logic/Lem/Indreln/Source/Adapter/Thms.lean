@@ -32,6 +32,23 @@ theorem lookup_exact (ha : Advertised b) (c : Entry (fragment b)) :
     lookup b (s.key (spelling b c)) = some c :=
   Proofs.lookup_exact b ha c
 
+/-- Fresh, independently advertised names also identify each symbol of
+this batch. Later comparisons need no equality on the earlier fragment. -/
+theorem spelling_injective (ha : Advertised b) : Function.Injective (spelling b) := by
+  intro x y e
+  have h := lookup_exact b ha x
+  rw [e, lookup_exact b ha y] at h; exact Option.some.inj h.symm
+
+def symbolEq (ha : Advertised b) : (fragment b).SymbolEq :=
+  .ofDecidable fun ty x y =>
+    if h : spelling b ⟨ty, x⟩ = spelling b ⟨ty, y⟩ then
+      isTrue (eq_of_heq (Sigma.mk.inj (spelling_injective b ha h)).2)
+    else isFalse fun e => h (by rw [e])
+
+theorem symbolEq_iff (ha : Advertised b) (ty : Scheme) (x y : (fragment b).Const ty) :
+    (symbolEq b ha ty x y).isSome ↔ x = y :=
+  Fragment.SymbolEq.ofDecidable_iff _ ty x y
+
 theorem policy_owns (t : Surface.Target) : OwnsRelations (policy t) :=
   fun _ _ _ _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
 
@@ -130,6 +147,7 @@ def abstractModel (T : TypeModel) : @Model T (fragment b)
 semantic obligations are discharged by `interprets` in the policy. -/
 def package (ha : Advertised b) : Primitives w where
   frag := fragment b
+  symbolEq := symbolEq b ha
   names := lookup b
   fresh := fresh b ha
   unique := unique b

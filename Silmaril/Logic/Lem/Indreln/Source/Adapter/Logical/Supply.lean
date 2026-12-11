@@ -45,6 +45,7 @@ theorem fullModel_least : fullModel Q b plain w.runtime = leastModel b plain :=
 
 def fullPackage (ha : Advertised b) : Primitives w where
   frag := fragment b
+  symbolEq := symbolEq b ha
   names := lookup b
   fresh := fresh b ha
   unique := unique b

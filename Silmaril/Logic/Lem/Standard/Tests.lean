@@ -14,6 +14,58 @@ open Elaboration (Check Sources Claim)
 private def run (target : Surface.Target) (ss : Sources) : Check (List Bool) :=
   (linkSources target ss).map fun d => d.development.claims.map Claim.run
 
+namespace Records
+
+private def moduleText := "type box 'a = <| item : 'a; saved : bool |>
+type event = <| payload : box bool; flag : bool |>"
+
+private def files (s : String) : Sources :=
+  [("client.lem", "import Row module Q = Row " ++ s), ("row.lem", moduleText)]
+
+private def body := "
+let pack x b = <| Q.item = x; Q.saved = b |>
+let get r = (r).Q.item
+let save r = <| r with Q.saved = true |>
+let make x b =
+  let inner = <| Q.item = x; Q.saved = b |> in
+  <| Q.payload = inner; Q.flag = b |>
+let select r = r.Q.payload.Q.item
+let both r s = (r.Q.item,s.Q.item)
+let masked r = if (fun r -> r.Q.flag) (make true true) then r.Q.saved else false
+let a = pack true false
+let b = save a
+assert before : a.Q.saved
+assert after : masked b
+assert kept : get b
+assert chosen : select (make true false)
+"
+
+private def test (t : Surface.Target) := (linkSources t (files body)).map fun d =>
+  (d.development.claims.map Claim.run,
+    ["pack", "get", "save", "make", "select", "both", "masked"].map fun x =>
+      (d.development.world.lookup ["Client", x]).map (·.1.arity))
+
+-- The same label in `both` has two independent instances. The intermediate
+-- box in `make` must specialize to the nominal payload in the result.
+private def expected := some ([false, true, true, true], [1, 1, 1, 0, 0, 2, 1].map some)
+
+#guard (test .hol).toOption == expected
+#guard (test .isabelle).toOption == expected
+
+private def accepts (s : String) := (linkSources .isabelle (files s)).isOk
+
+#guard !accepts "let bad x = x.item"
+#guard !accepts "let bad (x : bool) = x.Q.item"
+#guard !accepts "let bad x = (x.Q.item, x.Q.flag)"
+#guard !accepts "let bad x x = x.Q.item"
+#guard !accepts "let bad x = <| Q.item = x |>"
+#guard !accepts "let bad r = <| r with Q.saved = true; Q.saved = false |>"
+#guard !accepts "let bad r = <| r with Q.saved = (true,false) |>"
+#guard !accepts "let bad r = <| r with Q.item = r |>"
+#guard !accepts "type sized ''n = <| mode : bool |> let bad r = r.mode"
+
+end Records
+
 private def library : Sources := [
   ("string.lem", "val stringLength : string -> nat"),
   ("num.lem", "val natLess : nat -> nat -> bool"),
