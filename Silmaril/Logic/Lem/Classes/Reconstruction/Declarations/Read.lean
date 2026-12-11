@@ -88,8 +88,10 @@ def registration? (s : Scope) (d : Surface.Decl) (p : Publication) (fuel : Nat) 
   | _, _ => none
 
 def factory? (s : Scope) (d : Surface.Decl) (p : Publication) (fuel : Nat)
-    (L : Language w) (go : Option (Adapter.CheckChildren w s.visible)) :
-    {v : World} → (f : Extension w v) → Option (Factory inc on f s d p)
+    (L : Language w) (go : Option (Adapter.CheckChildren w s.visible))
+    (f : Extension w v) (aligned : L.Aligned (prior inc on s).context s.visible := by first | exact True.intro | rfl) :
+    Option (Factory inc on f s d p) :=
+  match v, f with
   | _, .comp (.add _ k q b fresh none) (.note _ x) => do
     let info := prior inc on s
     let .ok ⟨a, ha⟩ := info.readInstance s.visible fuel d | none
@@ -104,7 +106,7 @@ def factory? (s : Scope) (d : Surface.Decl) (p : Publication) (fuel : Nat)
           have added : Added w (key s d) _ (packed w dst xs)
               ((Extension.add w k q b fresh).comp (.note (w.extend k q b) x)) := by
             rw [eq, ← ok.2.2]; cases ty; exact .mk fresh x
-          return ⟨a, ha, ok.1, ok.2.1, old, reports, posted, xs, added, L, rows, complete⟩
+          return ⟨a, ha, ok.1, ok.2.1, old, reports, posted, xs, added, L, aligned, rows, complete⟩
         else none
       else none
     else none
@@ -113,11 +115,12 @@ def factory? (s : Scope) (d : Surface.Decl) (p : Publication) (fuel : Nat)
 /-- Partial evidence recovery. Failure, including a depth limit, makes
 no assertion about the language or the admitted interpretations. -/
 def read? (f : Extension w v) (s : Scope) (d : Surface.Decl) (p : Publication) (fuel := 512)
-    (L : Language w := .calls) (go : Option (Adapter.CheckChildren w s.visible) := none) :
+    (L : Language w := .calls) (go : Option (Adapter.CheckChildren w s.visible) := none)
+    (aligned : L.Aligned (prior inc on s).context s.visible := by first | exact True.intro | rfl) :
     Option (Evidence inc on f s d p) :=
   match d.val with
   | .classDef .. => (registration? inc on s d p fuel f).map Sum.inl
-  | .instanceDef .. => (factory? inc on s d p fuel L go f).map Sum.inr
+  | .instanceDef .. => (factory? inc on s d p fuel L go f aligned).map Sum.inr
   | _ => none
 
 end Silmaril.Logic.Lem.Classes.Reconstruction.Declarations
