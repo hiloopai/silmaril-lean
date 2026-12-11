@@ -57,6 +57,21 @@ private def inspect {t r fs} (p : Standard.Prepared t) (i : Component p.rules r 
       throw (IO.userError s!"missing public definition of {name}")
   IO.println s!"Linked untouched Cmm with parameter completion, {fs.length} files, {b.files.jobs.length} jobs."
 
+open Core in
+private def specialize {r D fs} (h : Hooks (some r) D) (b : DevelopmentWith r D fs) : IO Unit := do
+  let fs' ← checked (parseSources [("cmm_instances.lem", include_str "cmm_instances.lem")])
+  let domains (middle last : Ty 0) (i : Fin 3) : Ty 0 :=
+    if i.val = 0 then .bool else if i.val = 1 then middle else last
+  let joins : Scheme := ⟨0, composition.body.subst (domains .nat Library.Scalar.int)⟩
+  let happens : Scheme := ⟨0, hb.body.subst (domains Library.Scalar.int .nat)⟩
+  match linkAfter h b fs' with
+  | .error e => throw (IO.userError (reprStr e))
+  | .ok next =>
+    for (name, sig) in [("join", joins), ("happens", happens)] do
+      unless (Shallow.value? next ["Cmm_instances", name] sig).isSome do
+        throw (IO.userError s!"wrong specialization of {name}")
+  IO.println "Both original exports specialized across bool, nat and int in a later file."
+
 private def completeHol (p : Standard.Prepared .hol) (fs : List Surface.File) : IO Unit := do
   match linkFilesWith _ _ (Standard.Cmm.Parameters.hol p).hooks fs with
   | .error e => throw (IO.userError (reprStr e))
@@ -66,6 +81,7 @@ private def completeHol (p : Standard.Prepared .hol) (fs : List Surface.File) : 
     unless (Standard.Cmm.Parameters.verify? p b).isSome &&
         (Directives.Cmm.checkHOL? p std b .minimal).isSome && (Directives.Cmm.checkHOL? p std b .countable).isSome do
       throw (IO.userError "lost the order or set certificates")
+    specialize (Standard.Cmm.Parameters.hol p).hooks b
     inspect p std ((Standard.Cmm.traversalPart p).trans c) b
 
 private def completeIsabelle (p : Standard.Prepared .isabelle) (fs : List Surface.File) : IO Unit := do
@@ -77,6 +93,7 @@ private def completeIsabelle (p : Standard.Prepared .isabelle) (fs : List Surfac
     unless (Standard.Cmm.orderPrinter? b).isNone && (Shallow.value? b Standard.Cmm.key Standard.Cmm.orderScheme).isSome &&
         (Directives.Cmm.checkIsabelle? b .countable).isSome && (Directives.Cmm.checkIsabelle? b .minimal).isSome do
       throw (IO.userError "wrong Isabelle order or set selection")
+    specialize (Standard.Cmm.Parameters.isabelle p).hooks b
     inspect p ((Component.right eq).trans c) ((Component.left eq).trans c) b
 
 private def checkStrict {r D fs} (b : Check (DevelopmentWith r D fs)) : IO Unit :=

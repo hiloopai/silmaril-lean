@@ -466,10 +466,12 @@ dictionaries. For `consistent_hb`, `Eq` and `SetType` concern the
 relation's element type. For `compose`, the imported pair instance
 requires `SetType` on each output endpoint after `Eq` on the shared
 middle type. Each saved body must have the public scheme with those
-leading arguments. The native run checks Lem's `-print_env`
-signatures and the actual dictionary order in the OCaml output.
-The replay requires the strict
-coverage error, continues the prefix with a Boolean caller and rejects
+leading arguments. A [later file](../../../tests/lem/standard/cmm_instances.lem)
+specializes the two exports using `bool`, `nat` and `int`. The native
+run checks Lem's `-print_env` signatures and the OCaml dictionary
+order at both the definitions and the calls.
+The replay requires the strict coverage error, continues the prefix
+with a Boolean caller and rejects
 changed directives and imported bodies. It checks the mathematical
 interpretation without executing noncomputable predicates.
 

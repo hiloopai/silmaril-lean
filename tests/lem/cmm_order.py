@@ -25,8 +25,9 @@ def check_signatures(src, out):
     env = dict(os.environ, LEMLIB=str(src / "library"))
     text = run(*cmd, "-print_env", "cmm.lem", cwd=cpp, env=env, text=True)
     printed = " ".join(text.split())
-    run(*cmd, "-ocaml", "cmm.lem", cwd=cpp, env=env)
+    run(*cmd, "-ocaml", "cmm.lem", HERE / "standard/cmm_instances.lem", cwd=cpp, env=env)
     emitted = (out / "cmm.ml").read_text(encoding="utf-8")
+    caller = (out / "cmm_instances.ml").read_text(encoding="utf-8")
     for name, needs, body in (
         ("consistent_hb", [("Eq", "a"), ("SetType", "a")],
          "('c * 'b * (list (string * (set ('a * 'a))))) -> bool"),
@@ -40,7 +41,13 @@ def check_signatures(src, out):
         expected = [f"dict_Basic_classes_{cls}_{var}" for cls, var in needs]
         if len(args) != 1 or args[0].split() != expected:
             raise ValueError(f"unexpected emitted dictionary arguments of Cmm.{name}")
-    print("Pinned compiler confirmed both inferred schemes and the emitted dictionary order.")
+        # The middle of compose and the relation element of consistent_hb are nat.
+        types = {"a": "nat", "b": "bool", "c": "Num_int"} if name == "compose" else {"a": "nat"}
+        actual = re.findall(rf"\bCmm\.{name}\s+((?:instance_\w+\s+)*)", caller)
+        expected = [f"instance_Basic_classes_{cls}_{types[var]}_dict" for cls, var in needs]
+        if len(actual) != 1 or actual[0].split() != expected:
+            raise ValueError(f"unexpected caller dictionaries for Cmm.{name}")
+    print("Pinned compiler confirmed both schemes, the emitted dictionary order and the caller instances.")
 
 
 def native(src, out, hol):
@@ -83,7 +90,7 @@ def main():
         work = Path(tmp)
         src = fetch(work, str(args.repo.resolve()) if args.repo else URL)
         pinned(src / "examples/cpp/cmm.lem", CMM)
-        env, libs = driver_environment(work, coverage=True), compiled_standard(work)
+        env, libs = driver_environment(work), compiled_standard(work)
 
         def validate(t):
             return run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
