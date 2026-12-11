@@ -89,7 +89,8 @@ def application (outer : List String) (path : Surface.Path) (fs : List (Visit n)
 
 /-- All siblings see the same inherited names. Only the arm body sees
 new binders. Unsupported forms decline the entire proposal. -/
-def visitUsing (w : World) (ns : Namespace) (read : Queries n) (numeric : Bool) (outer : List String) (p : Surface.Pattern) : Visit n :=
+def visitUsing (w : World) (ns : Namespace) (read : Queries n) (numeric : Bool)
+    (outer : List String) (p : Surface.Pattern) : Visit n :=
   match p with
   | ⟨_, .wild⟩ => fun _ => pure []
   | ⟨_, .lit (.num ..)⟩ => fun _ => do guard numeric; return []
