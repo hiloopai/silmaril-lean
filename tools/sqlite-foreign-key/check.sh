@@ -15,7 +15,7 @@ lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/Vectors.lean > "$tmp/vectors.json"
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/WriteVectors.lean > "$tmp/writes.json"
 lake --wfail build +Silmaril.Formats.Sqlite.Schema.ForeignKeyImage.Thms \
-  +Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Thms
+  +Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Autocommit.Thms
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/BoundVectors.lean > "$tmp/bound.json"
 for default in 0 1; do
   "${CC:-cc}" -O0 -shared -fPIC -DSQLITE_DEFAULT_FOREIGN_KEYS="$default" \

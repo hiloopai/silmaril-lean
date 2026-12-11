@@ -1,6 +1,6 @@
 module
 
-public meta import Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Defs
+public meta import Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Autocommit.Defs
 public meta import Lean.Data.Json
 
 /-! Immutable SQLite serializations on stdin. All edits are modeled. -/
@@ -33,7 +33,22 @@ private def observe (file : Silmaril.Formats.Bytes) : Except String Json := do
   let start : Connection Distinct.Store := { current := { db := b.db }, enabled := true }
   let some tx := start.beginTx | throw "BEGIN"
   let mut probes := #[]
+  let mut auto := #[]
   if (← reports a b.db).isEmpty then
+    let some edges := a.declaredEdges? | throw "unresolved catalog"
+    for key in [8, 7] do
+      let op := Distinct.Op.insertChild 77 (some key)
+      let .ok x := Distinct.generate b.db op | throw "local refusal"
+      let outcome ← match b.engine.write start op with
+        | .error .foreignKey => pure (toJson "fk refusal")
+        | .error e => throw (reprStr e)
+        | .ok t => do
+          unless t.enabled && !t.force && t.tx.isNone && t.current.counters == {} do
+            throw "unfinished autocommit"
+          state a t.current.db
+      auto := auto.push (Json.mkObj [
+        ("edges", toJson (edges.map fun e => (e.deferred, e.count x.after))),
+        ("result", outcome)])
     -- 9 exists only in q, 8 only in p, and 7 in both.
     let ops := [Distinct.Op.insertChild 77 (some 9), .insertChild 77 (some 8),
       .insertChild 77 (some 99), .parent "p" (.change 7 none), .parent "q" (.change 7 none),
@@ -50,7 +65,7 @@ private def observe (file : Silmaril.Formats.Bytes) : Except String Json := do
     ("roots", toJson [b.catalog.c.2.assembly.root, b.catalog.p.2.assembly.root, b.catalog.q.2.assembly.root]),
     ("declarations", toJson (a.declarations.map fun (_, d) => (d.parentTable, d.policy.deferred))),
     ("ids", toJson [a.fkid .p, a.fkid .q]),
-    ("state", ← state a b.db), ("probes", toJson probes)]
+    ("state", ← state a b.db), ("probes", toJson probes), ("auto", toJson auto)]
 
 public def main : IO Unit := do
   let stdin ← IO.getStdin
