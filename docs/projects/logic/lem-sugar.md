@@ -836,7 +836,8 @@ their environment. `Consumer.bool_mem` needs no cardinality premise.
 ### Checks and native semantics
 
 The kernel checks reduced imports, a two-edge path and rejection of a
-reversed stopping test, seed capture, exchanged filter branches, a
+reversed stopping test, seed capture, swapped SetType arguments, exchanged
+filter branches, a
 dictionary-free image and a client with a missing instance. The replay
 compares the two aliases and three unsigned Utils declarations of the
 [closure fixture](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Tests.lean)

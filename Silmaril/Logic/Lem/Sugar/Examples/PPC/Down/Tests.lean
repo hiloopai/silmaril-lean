@@ -100,6 +100,15 @@ private def captured {D : TypeModel} {F : Fragment} {M : @Model D F} (k : Kit M)
   let f : Term F ctx (.arr xsTy xsTy) := .lam (k.image s (.var 0) (k.any (a := elt) (.var 1) hit))
   .lam (.lam (.lam (.lam (lem_app% (inst (s := fixQ.lower) c.fix) [.var 2, bound c, f, k.singleton (.var 0)]))))
 
+-- Both SetType dictionaries have type Bool. Exchange just those two
+-- arguments to the signed inRel, keeping the profile and all other calls.
+private def swapped {D : TypeModel} {F : Fragment} {M : @Model D F}
+    (k : Kit M) (dom : F.Const (projectQ 0).lower) (test : F.Const edgeQ.lower) : Body F predQ.lower :=
+  let s : Term F predCtx (set A) := lem_app% (inst dom) [.var 3, .var 2, .var 1]
+  let g : Term F (predCtx.push A) .bool :=
+    lem_app% (inst test) [.var 3, .var 4, .var 6, .var 5, .var 0, .var 1, .var 2]
+  .lam (.lam (.lam (.lam (.lam (.lam (k.image s (.var 0) g))))))
+
 set_option maxHeartbeats 800000 in
 private structure Replay (t : Surface.Target) (ss : Sources) where
   linked : Standard.Linked t ss
@@ -108,6 +117,8 @@ private structure Replay (t : Surface.Target) (ss : Sources) where
   recursiveSite : Fix (.standard linked)
   wrongStop : (Recursion.NatMatch.sameTerm linked.development.world cert.deps.fix.kernel.stop
     (reversed cert.deps.subset.ref.symbol)).isNone
+  wrongOrder : (named? linked.prepared (.refl _) linked.development (utils "immediate_predecessors") predQ
+    (swapped cert.deps.kit cert.deps.dom.ref.symbol cert.deps.inRel.ref.symbol)).isNone
   wrongScope : (named? linked.prepared (.refl _) linked.development (utils "down_closure") downQ
     (captured cert.deps.kit cert.deps.calls)).isNone
 
@@ -120,10 +131,12 @@ private noncomputable def replay (t : Surface.Target) {ss : Sources} (fs : Shall
     | none => none
     | some c =>
       if h : (Recursion.NatMatch.sameTerm b.world c.deps.fix.kernel.stop (reversed c.deps.subset.ref.symbol)).isNone ∧
+          (named? p (.refl _) b (utils "immediate_predecessors") predQ
+            (swapped c.deps.kit c.deps.dom.ref.symbol c.deps.inRel.ref.symbol)).isNone ∧
           (named? p (.refl _) b (utils "down_closure") downQ (captured c.deps.kit c.deps.calls)).isNone then
         let l : Standard.Linked t ss := ⟨p,fs.val,fs.property,b⟩
         match source (.standard l) (utils "down_closure") downQ, fix? (.standard l) with
-        | .ok decl, some recSite => some ⟨l, c, decl, recSite, h.1, h.2⟩
+        | .ok decl, some recSite => some ⟨l, c, decl, recSite, h.1, h.2.1, h.2.2⟩
         | _, _ => none
       else none
 
