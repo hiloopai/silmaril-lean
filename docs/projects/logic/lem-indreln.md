@@ -1171,7 +1171,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Coverage.Tests
 ```
 
 The optional [PPC replay](../../../tests/lem/indreln/Ack.lean)
-runs the same installation callback in the supplemented Isabelle System
+runs the installation callback with the pinned input law in the supplemented Isabelle System
 link. It checks the order, rule counts and operand counts for all seven
 groups. There are 84 operands in Storage, 88 in Thread and 129 in
 System. This executable replay checks the selected relation jobs in
@@ -1180,6 +1180,58 @@ for the other jobs in those imports.
 
 ```sh
 python3 -B tests/lem/indreln/transitions.py Ack
+```
+
+#### Primitive inputs for a direct relation group
+
+Import [`Indreln.Source.Coverage.Inputs.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Coverage/Inputs/Thms.lean)
+to use [the installation policy on primitive inputs](lem-standard.md#when-every-installation-has-a-source-contract).
+`Inputs.meaning` requires alignment and checks the same model against
+every reading that gives the chosen installation. The previous
+interpretation is the reduct along the actual symbol map. The
+new predicate at each type assignment is the characteristic function
+of finite derivability from the chosen source trees. All generated
+operations share one realization of their witness and result types.
+
+- `Inputs.batch` uses a fresh canonical predicate with no saved body
+  to prove that an aligned job introduces primitives. `pinned_iff`
+  equates its pinned input law with `Coverage.law`. The designated
+  input is admitted starting from `Development.fixed`. The initial
+  runtime and its extension also give witnesses for `designated`.
+- `Inputs.reader owns` adds the input law to the ordinary coverage
+  reader without extra parameters. `source_admitted` locates an
+  installation for an active source group in an actual schedule.
+  It works for every admitted final model under pinning, including
+  mixed developments with other jobs outside this reader's scope.
+- Under standard data and list operations, `predicate_only` identifies
+  the unique predicate table with the earlier Core compilation.
+  `expansion` gives a unique extension of each admitted preceding
+  model in the resulting primitive contract. Earlier operations and
+  nominal carriers may vary. For generated symbols, `generated_table`
+  gives uniqueness at **fixed** witness and result encodings. It
+  requires argument equality, ready modes and the existing totality
+  checks for the new preceding model. No assertion about other
+  encodings or unchecked search follows.
+- Pinning just the new symbols preserves their table by `reference`.
+  For predicates alone, `fresh_iff` shows this works exactly when the
+  least family is unchanged at every type assignment. `frozen_of_map`
+  supplies a sufficient check on syntax and imports. The block must
+  factor through a fragment whose interpretation did not change.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Indreln/Source/Coverage/Inputs/Tests.lean)
+vary the primitive in `A.input false ==> P true` between constant true
+and identity. Both choices admit a unique recomputed table. The
+fresh-reference policy retains the original table and violates the
+input law on identity. A separate two-file Standard link includes
+a witness, checker, list function and imported definition. The test
+proves the exact export and claim order. It gives one model in each
+internal target institution that satisfies the equations and the
+source contract, accepts `hit` and rejects `miss`. This result does
+not verify an external printer.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Coverage.Inputs.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Coverage.Inputs.Tests
 ```
 
 ## Core declarations and internal HOL

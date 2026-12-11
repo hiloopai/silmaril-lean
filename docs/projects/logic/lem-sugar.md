@@ -478,8 +478,7 @@ requested key, for any expression hook. At an ambiguous key,
 or nominal set constructor, the sequence of scopes and the derivation
 at the original element. Each `MEM` or `IN` restriction projects keys
 from its own input in the preceding scope. Both branches of a
-conditional must agree. A set display uses the same element rule as
-a list. An implicit set closes its names once in the outer scope.
+conditional must agree. An implicit set closes its names once in the outer scope.
 Without a key, an unrestricted name can only be skipped when it
 cannot expose an older binding. If the reader cannot infer the type
 of a restriction, an annotation on its domain can help.
@@ -499,6 +498,37 @@ checker still checks that action and resolves the pattern. A declaration
 or an annotation on the action can disambiguate missing input types.
 An ambiguous domain, an unsupported projection or an unrecognized
 final expression can still lack evidence.
+
+A comprehension or a do block can itself supply the next domain or
+action. The grouping reader uses the [same type constraints][constraints]
+as the sugar checker to propose a carrier for these nested inputs.
+Slot zero must have a determined type. The proposal supplies no key.
+The reader checks the original input and projects each new slot before
+reading the next input. A nested do block contributes constraints from
+its module's unary type. The term checker still requires the actual
+`return` and `bind` declarations.
+
+In the final scope, `Source.Scoped.result` passes the requested element
+key to each list or set element and the whole action key to the final
+do expression. Guards and earlier inputs keep their own types. For a
+finite `IN` display, `Source.Scoped.display` can use that display's
+own set annotation. A tuple component can use an enclosing key of
+the same arity. Either branch of an `if` can supply the key for an
+empty list in the other. If both are empty, they need a key from
+context when their element type has ambiguous grouping.
+
+[`Shape.Grouping.ite_iff`][grouping] states that both branches
+have the common key, regardless of the condition. For any hook,
+[`Sugar.Standard.setAgreement`][docheck] takes a successful check
+at a requested nominal set key. It proves the validity of the item
+key, identifies the checked carrier and recovers that grouping at
+every original item. The [kernel examples][groupchecks] prove that
+`gather keep p` returns `[([], p)]` when `keep` holds and `[]`
+otherwise, for every Boolean triple `p`. The inner action shadows
+a pair with a flat triple. A second checked export is the singleton
+set containing the two empty lists `[[]; []]`. Its membership test
+is executable even though unrestricted quantification over its
+element type requires a full interpretation.
 
 [`MaybeBlock.grouped`][maybe] proves the flat grouping of the original
 fifth block. The kernel checks the entire ascription. The last
@@ -1077,6 +1107,7 @@ or acceptance by every [external backend][targets].
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
 [standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
 [unified]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
+[constraints]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Constraints.lean
 [hints]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Hints.lean
 [tests]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Tests.lean
 [types]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Defs.lean

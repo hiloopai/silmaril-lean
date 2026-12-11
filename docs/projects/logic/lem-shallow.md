@@ -148,8 +148,7 @@ ways to inspect this proof.
 
 * `checked.tree` and `checked.agrees` give a whole typed batch matching the
   issued jobs. `checked.ready` supplies the positional premises for
-  installation proofs. The batch uses classical choice from proved
-  existence. `checked.goal q` selects its first matching claim.
+  installation proofs. `checked.goal q` selects its first matching claim.
   `checked.lookup` proves agreement with the link's lookup, including
   absence. `checked.targets_iff` quantifies over **all** goal trees, even
   when keys repeat. It uses the three designated interpretations above.
@@ -165,24 +164,55 @@ ways to inspect this proof.
 `lem_public% linked path` delegates signature recovery to
 `Read.Combined.job?`. Supply `lem_public% linked path sig` to check an
 explicit signature. For a class-installed value, `lem_qualified% linked path`
-recovers the original header and ordered requirements. Use
+recovers the written or inferred header and ordered requirements. Use
 `lem_public% linked path sig with needs` to specify them instead.
 These last two forms use the [lexical class reader](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Linked/Read.lean).
 Its `.denotes` also quantifies over dictionary arguments.
 
-The default whole reader combines guarded expressions with the scoped
-datatype installation law. A class value can be read individually even
-when that law declines the class jobs. Supply a composed
-`Whole.InstallReaderAt` with `lem_whole% linked with installs`, or an
-entire `Whole.ReaderAt` with `lem_whole% linked using reader`.
+The tutorial's `Gate` file declares a class, defines `valid` before a
+Boolean instance is registered and states a polymorphic lemma using
+that instance. A single equation about `valid` for every predicate
+supplies the Lean proof. The default bundle checks all four jobs
+and `lem_targets` transfers the result. The example uses an inferred
+header. An explicit qualified `val` can introduce another installation
+requiring its own contract, even when `lem_qualified%` reads the value.
+
+The default uses [`Reconstruction.Whole.readLinked?`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Standard.lean)
+with the shared Standard bundle. To reuse the executable certificate,
+split `lem_whole% linked` into two steps.
+
+```lean
+def certificate := lem_certificate% linked
+noncomputable def checked := Shallow.Matched.ofCertificate linked certificate
+```
+
+Each ordinary definition and claim in `certificate.readings` keeps the
+lexical reader's actual `.result` and the equality `.read`. The batch
+projects these trees directly. Only declaration blocks and installation
+witnesses use classical choice from proved existence. `checked.goal q`
+needs no separate matrix check. Use `lem_matrix%` when you also need the
+computable Combined expression result for that particular obligation.
+
+To add contracts, compose `(Whole.Bundle.standard linked.prepared 64).union extra`
+and supply the resulting `.install` with `lem_whole% linked with installs`.
+This argument replaces the default installation callback. Both
+`lem_certificate%` and `lem_whole%` accept `using reader` for a complete
+`Whole.ReaderAt` at the same policy and carriers.
 `goal_iff` takes a realization proof for a custom expression alignment.
 The guarded profile supplies this proof for the designated runtime.
-Varying interpretations still require the corresponding installation and
-form laws. A successful read establishes no claim's truth.
+For other admitted models, [`Standard.Denotation.Whole.aligned`](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean)
+takes `checked.ready` and a proof that the alignment implies the chosen
+input law for every accepted installation. Alternatively, `matched`
+requires that law on the chosen trees via `withInputLaw`. A bundle union
+justifies the branch selected for each job. It does not give both input
+laws on overlapping contracts. Expression meanings in other models
+still need their local realization laws. A successful read establishes
+no claim's truth.
 
-The convenience readers use depth 64. Inspect their optional results
-directly to distinguish missing jobs and unsupported forms from failures
-of kernel reduction. A polymorphic vector projection in the packet
+The convenience readers use depth 64. `Whole.reportLinked linked 64`
+identifies declined jobs by position, and `Whole.reportLinked_all` relates
+the report to certificate availability. Executable acceptance can still
+leave a kernel check stuck. A polymorphic vector projection in the packet
 function succeeded in executable reading but did not reduce in the
 Standard kernel check. The tutorial tests the pair pattern, a missing
 contract, an invented spelling and a forged constant at the claim site.

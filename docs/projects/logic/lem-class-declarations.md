@@ -71,8 +71,54 @@ The literal vocabulary requires the installed scalar carriers and primitive
 table. These alternatives are tried separately. A single instance requiring
 both extensions, further pattern syntax, missing symbol comparison or
 exhausted fuel can make the reader decline. Failure does not refute a
-declaration. Selection is frozen here. [Backend re-lookup][coherence] needs
-its own preservation proof if a later instance changes the choice.
+declaration. Selection is frozen here. For backend re-lookup, see
+[checking the original scoped calls][reselection] and [semantic
+coherence when the choice changes][coherence].
+
+## Admission and target models
+
+Import [Declarations.Admission][admission] to use
+[Standard.Denotation.Whole][joint]. In `Silmaril.Logic.Lem`, the two
+compositions below retain the same ordinary expression and claim reader.
+
+```lean
+open Classes.Reconstruction.Declarations
+open Reconstruction.Expression.Read.Combined
+open Standard.Denotation.Whole (unionReader valueReader fresh_at)
+
+def classesOnly {t} (p : Standard.Prepared t) :=
+  Guarded.reader p (classReader p) 512
+
+def withSpecifications {t} (p : Standard.Prepared t) :=
+  Guarded.reader p (unionReader (inputReader p Development.freshReference)
+    (valueReader p (fresh_at _)) (fun _ h k _ => (not_values h k).elim)) 512
+```
+
+* `input_iff` characterizes the check on **all permitted inputs** for
+  an installation. The interpretation requires the exact source trees
+  as well as the equations above. To recover matching from this check,
+  the proof expands the designated preceding model even under a policy
+  rejecting every fresh primitive batch. Equality of computed values
+  alone does not certify source identity.
+* `class_input_iff` applies to the union with qualified values. Source
+  declaration forms make the authorizations disjoint, including cases
+  where the operands have identical types or counts. `class_inputWith_iff`
+  also covers a custom qualified profile, such as
+  `Classes.Reconstruction.Whole.Lexical.profile`. Its qualified
+  equations require realization of that profile in the preceding model.
+* For `classesOnly`, use `class_batch` on whole-file readiness.
+  `no_batches` proves from the actual schedule that the extension
+  introduced no primitives. Reduct is bijective for **every** policy
+  and initial contract. Standard's `assignment` and `Justified.joint`
+  give a unique permitted table for each admitted starting model.
+  The latter requires a model-expansive equation compiler and gives
+  one target model realizing the entire schedule. Uniqueness concerns
+  the table. `class_target` specializes this result to the designated
+  input and discharges the source method hypotheses at each site.
+* The broader composition uses `freshReference` for Standard's
+  specification check. For other policies, supply its required
+  `ReferenceAt` law. A batch with primitive installations needs its
+  own expansion argument.
 
 ## Replay and limits
 
@@ -83,6 +129,16 @@ both targets. Its four claims evaluate to `[true, false, true, false]`.
 A different, well-formed class call agrees on both Boolean inputs but fails
 the check against the issued factory.
 
+The [admission client][admissiontests] imports the same two files and
+adds `let read x = test x`. The kernel checks all six class and instance
+jobs, the inferred one-dictionary value and two claims. In each of the
+internal HOL4 and Isabelle/HOL institutions one model solves the
+equations, agrees with the retained source methods, satisfies
+`Use.a` and falsifies `Use.b`. The input table theorem also allows
+arbitrary admitted preceding models. These results concern the
+institutional equation compilers. They make no assertion about an
+external prover or printer.
+
 The [pinned fixture][pinned] reuses the full [classes3.lem][upstream] and
 the reduced numeral imports in [TargetValues][target]. The kernel checks
 its class and instance jobs with scalar, class, pattern and inactive-signature
@@ -92,7 +148,7 @@ symbol comparisons is obstructed by transport between type models.
 
 ```sh
 root=Silmaril.Logic.Lem.Classes.Reconstruction.Declarations
-make check CHECK_TARGETS="+$root.Tests"
+make check CHECK_TARGETS="+$root.Tests +$root.AdmissionTests"
 for f in Silmaril/{Logic,Proofs/Logic}/Lem/Classes/Reconstruction/Declarations/*.lean; do
   m=${f%.lean}
   lake env leanchecker "${m//\//.}" || exit 1
@@ -122,6 +178,10 @@ lean -DwarningAsError=true --run tests/lem/classes/Declarations.lean "$LEM/libra
 ```
 
 [standard]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Standard.lean
+[admission]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Admission.lean
+[admissiontests]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/AdmissionTests.lean
+[joint]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
+[reselection]: lem-classes.md#re-selection-at-the-original-scoped-calls
 [defs]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Thms.lean
 [examples]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Examples.lean

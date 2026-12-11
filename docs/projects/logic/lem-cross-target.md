@@ -87,6 +87,47 @@ pair came from the two Standard runs, the combined run returns that
 pair unchanged. These are equivalences for the stated policy. Lem and
 Standard can still differ in what they accept.
 
+### Simultaneous pattern bindings
+
+For `let Wrap first second = Wrap right left`, the parser reads a
+function head. If the imported `Wrap` is a constructor, the original
+installation instead binds `second` and `first` in nearest-first order.
+[Spine.jointInventory][pattern-sites] uses the two frozen namespaces
+and publications. Every binder enters the existing overlap, preceding
+specification, signature and alias checks. A wildcard with no binders
+still requires both installations. A missing job, mismatched name list
+or ambiguous location fails.
+
+[Spine.SelectionChecks.destructured][pattern-pair] applies at an
+original plain declaration with a non-simple lhs or a pattern job
+on either selection. It recovers jobs for the **same original AST**
+on both sides, their `Installed` laws, exactly the scoped binder names,
+and the canonical rows. `BinderTypes` requires equal installed profiles
+and, for ambiguous products, equal inferred keys at the actual scheme.
+`Spine.Named` identifies the remaining sites for `Linked.covered`
+and `Linked.aligned`. The single-key `Linked.publication` similarly
+requires a non-pattern lhs.
+
+Standard still checks linearity, totality and the original initializer.
+For the source value of each projection, use the
+[whole-file pattern reader](lem-patterns.md#simultaneous-pattern-declarations-in-a-whole-file).
+Use the [field reader](lem-field-directives.md) for the distinct
+obligations on field replacements. Joint naming and typing alone
+do not compare the values of different initializers or interpret
+backend quotations.
+
+Run `python3 -B tests/lem/paired_source.py` for the
+[original examples][pattern-tests]. Stock Lem checks the same files
+with no target, HOL4, Isabelle and both together. Input-only mode
+(`-i` per file) avoids printer restrictions. Stock accepts the partial
+constructor pattern with warnings suppressed. Standard requires a
+total match and declines it. Both reject the swapped flat and nested
+products, repeated binder and unavailable initializer names.
+
+[pattern-sites]: ../../../Silmaril/Logic/Lem/CrossTarget/Patterns/Defs.lean
+[pattern-pair]: ../../../Silmaril/Logic/Lem/CrossTarget/Patterns/Thms.lean
+[pattern-tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Patterns/Tests.lean
+
 ### When both selections link but comparison fails
 
 For a combined adapter, construct a [`Spine.ofCombined`][spine]
@@ -258,7 +299,7 @@ The [proof API][thms] separates four questions.
 | Question | Evidence |
 | --- | --- |
 | Which source was checked? | `runs` recovers the two Standard successes on the unchanged batch. `inputs_eq` identifies their parses. `declarations_iff` identifies the lexical walk with `InSources`. Both chains retain their own typed jobs and dependency orders. |
-| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives a selected target or two typed rechecks for each plain let. |
+| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives a selected target or two typed rechecks for each named plain let. `SelectionChecks.destructured` recovers each simultaneous publication. |
 | What does a shared spelling resolve to? | `resolves_iff` and `symbols_eq` apply to the public scopes and pairs of jobs at the same file and offsets. `claimed` recovers both occurrences of a selected claim with its body, label, kind and matching frozen scopes. `installed_iff` characterizes adapter-only installations by source occurrence and activity. `inactive_iff` characterizes the declarations inactive on both targets. |
 | Do the types agree? | `aligned` gives the same installed profile for selected plain alternatives of one owner. `definitions` recovers both lowerings and denotations for ordinary definition jobs. `require_iff` characterizes successful joint lookup exactly. `shallow` returns existing typed shallow values. `Shared.family` retains both arities, the full symbolic body and all ranges. |
 

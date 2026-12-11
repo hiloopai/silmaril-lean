@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Patterns.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
 public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
@@ -177,10 +178,11 @@ theorem Linked.jobAlias (d : Linked ss manual) {j name k}
 
 theorem Linked.publication (d : Linked ss manual) {s l ts b p x rhs}
     (job : Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ jobs d.hol ++ jobs d.isa)
+    (named : Pattern.Linker.lhs? s.visible (.value (.plain ts b)) = none)
     (name : bindingRhs b = some (x, rhs)) :
     d.owner (s.key x.val) ∈ (p.values ++ p.families).map s.key ∧
       (d.owner (s.key x.val) = s.key x.val ∨ s.visible.values.lookup x.val = some (d.owner (s.key x.val))) := by
-  simpa only [owns, name, Linked.owner, Bool.and_eq_true, decide_eq_true_eq] using d.consistent.owners _ job
+  simpa only [owns, named, name, Linked.owner, Bool.and_eq_true, decide_eq_true_eq] using d.consistent.owners _ job
 
 /-- All seven targets, including backends outside this run. -/
 theorem Audit.exclusive {specs rows} (a : Audit manual specs rows) (t : Surface.Target) :
@@ -207,7 +209,7 @@ theorem Audit.locked {specs rows} (a : Audit manual specs rows) (t : Surface.Tar
 ordinary alternative, both specification sites independently checked its
 RHS without installing it. The rechecks use the same live scheme. -/
 theorem Linked.covered (d : Linked ss manual) {k ts b}
-    (src : InSources d.hol.source.inputs k (.value (.plain ts b))) :
+    (src : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain ts b))) :
     ∃ x rhs, bindingRhs b = some (x, rhs) ∧
       (selected .hol ts ∨ selected .isabelle ts ∨
         ∃ l, (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs ∧
@@ -225,8 +227,8 @@ theorem Linked.rechecked (d : Linked ss manual) {k l ts b x rhs}
 
 /-- The selected alternatives can have different right-hand sides. -/
 theorem Linked.aligned (d : Linked ss manual) {k ts us b c x y e f}
-    (left : InSources d.hol.source.inputs k (.value (.plain ts b)))
-    (right : InSources d.hol.source.inputs k (.value (.plain us c)))
+    (left : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain ts b)))
+    (right : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain us c)))
     (hb : bindingRhs b = some (x, e)) (hc : bindingRhs c = some (y, f))
     (same : d.owner (k ++ [x.val]) = d.owner (k ++ [y.val]))
     (onH : selected .hol ts) (onI : selected .isabelle us) :

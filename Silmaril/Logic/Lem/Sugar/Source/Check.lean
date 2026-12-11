@@ -28,6 +28,11 @@ structure Scoped (C : Child F n) (σ : Type) where
   /-- A source position signals a nominal payload whose grouping
   must be checked even if the enclosing carrier has unique grouping. -/
   enter : σ → Input n → Ty n → Locals n → Option Surface.Span → Result σ
+  /-- Check a literal or comprehension element, or the last expression
+  of a do block, with the enclosing result information. -/
+  result : σ → Recur C := recur
+  /-- A finite IN display may have its own written set annotation. -/
+  display : σ → Surface.Ty → Recur C := fun ctx _ => recur ctx
 
 def Recur.plain (go : Recur C) : Scoped C Unit where
   recur _ := go
@@ -86,17 +91,18 @@ private def Display.wrap {l : Locals n} {e u : Surface.Expr} (v : Display (C := 
     (lift : ∀ {es}, SetDisplay R v.type es e → SetDisplay R v.type es u) : Display (C := C) R l u :=
   ⟨v.type, v.terms, v.checked.imp fun _ h => ⟨lift h.1, h.2⟩⟩
 
-private def display? (l : Locals n) (hint : Option (Ty n)) (src : Surface.Expr) :
+private def display? (ascribed : Surface.Ty → Recur C) (item : Recur C)
+    (l : Locals n) (hint : Option (Ty n)) (src : Surface.Expr) :
     Option (Result (Display (C := C) R l src)) :=
   match src with
   | ⟨s, .set es⟩ => some do
-    let ⟨a, ts, hs⟩ ← elements go l s hint es
+    let ⟨a, ts, hs⟩ ← elements item l s hint es
     return ⟨a, ts, es, .literal, hs⟩
-  | ⟨_, .paren e⟩ => (display? l hint e).map fun r => r.map fun v => v.wrap R .paren
-  | ⟨_, .block e⟩ => (display? l hint e).map fun r => r.map fun v => v.wrap R .block
+  | ⟨_, .paren e⟩ => (display? ascribed item l hint e).map fun r => r.map fun v => v.wrap R .paren
+  | ⟨_, .block e⟩ => (display? ascribed item l hint e).map fun r => r.map fun v => v.wrap R .block
   | ⟨s, .typed e ty⟩ =>
     let expected := R.patterns.annotation? ty
-    (display? l (expected.bind R.sets.element?) e).map fun r => do
+    (display? ascribed (ascribed ty) l (expected.bind R.sets.element?) e).map fun r => do
       let v ← r
       if h : expected = some (R.sets.type v.type) then return v.wrap R (.typed h)
       else reject s "IN set annotation mismatch"
@@ -142,8 +148,8 @@ private structure RangeResult (R : Config M n) (C : Child F n) (l : Locals n) (s
   pat : Pat M type
   checked : Range R C l src domain pat
 
-private def range (hint : Hints n) (input : Option (Ty n)) (l : Locals n) : (src : Binder) →
-    Result (RangeResult R C l src)
+private def range (ascribed : Surface.Ty → Recur C) (hint : Hints n) (input : Option (Ty n))
+    (l : Locals n) : (src : Binder) → Result (RangeResult R C l src)
   | .name x => do
     let some a := hint x <|> input | reject x.span s!"missing inferred type for {x.val}"
     let Q ← logicAt R x.span a
@@ -155,7 +161,7 @@ private def range (hint : Hints n) (input : Option (Ty n)) (l : Locals n) : (src
     return ⟨a, .list xs, v, .list hx h⟩
   | .set p e => do
     let expected := rangeHint R hint p <|> input
-    if let some checked := display? R go l expected e then
+    if let some checked := display? R ascribed go l expected e then
       let ⟨a, ts, hs⟩ ← checked
       let ⟨⟨v, _⟩, hp⟩ ← resolve R l p a
       return ⟨a, .finite ts, v, by obtain ⟨_, hd, ht⟩ := hs; exact .finite hd ht hp⟩
@@ -187,14 +193,14 @@ private def wrap {l : Locals n} {seen : List String} {src : Binder} {bs : List B
 /-- Delay the result type until the final scope. Each domain is elaborated once. -/
 private def query (children : Scoped C σ) (ctx : σ) (hint : Hints n) (listOnly : Bool) {α : Type}
     (out : α → Ty n) (q : (i : α) → Query (out i))
-    (leaf : Recur C → (l : Locals n) → (seen : List String) → Result (Σ i, {e // QueryOf R C l seen [] (q i) e}))
+    (leaf : σ → (l : Locals n) → (seen : List String) → Result (Σ i, {e // QueryOf R C l seen [] (q i) e}))
     (l : Locals n) (seen : List String) (inputs : List (Option (Ty n))) :
     (bs : List Binder) → Result (Σ i, {e // QueryOf R C l seen bs (q i) e})
-  | [] => leaf (children.recur ctx) l seen
+  | [] => leaf ctx l seen
   | src :: bs => do
     if listOnly && !(src matches .list ..) then
       reject (location src) "list comprehension requires MEM binders"
-    let ⟨a, _, p, h⟩ ← range R (children.recur ctx) hint inputs.head?.join l src
+    let ⟨a, _, p, h⟩ ← range R (children.recur ctx) (children.display ctx) hint inputs.head?.join l src
     if fresh : (introduced p seen).Nodup then
       let required := if needsProjection p then some (location src) else none
       let ctx ← children.enter ctx (.domain src) a (p.scope l) required
@@ -222,7 +228,7 @@ private def actions (children : Scoped C σ) (ctx : σ) (path : Surface.Path)
     (l : Locals n) (inputs : List (Option (Ty n))) :
     (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
   | [] => do
-    let ⟨u, v⟩ ← children.recur ctx l result expected
+    let ⟨u, v⟩ ← children.result ctx l result expected
     let ⟨b, eq⟩ ← payload m result.span u none
     let ⟨t, ht⟩ := eq.symm ▸ v
     return ⟨b, .core t, .done ht⟩
@@ -275,35 +281,35 @@ actions and patterns are still checked in the preceding scope. -/
 def synthScoped (children : Scoped C σ) (ctx : σ) (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span)
     (expected : Option (Ty n)) : (src : Surface.ExprNode) → Result (Synth R C l src)
   | .list es => do
-    let ⟨a, ts, hs⟩ ← elements (children.recur ctx) l span (listHint expected) es
+    let ⟨a, ts, hs⟩ ← elements (children.result ctx) l span (listHint expected) es
     return ⟨.list a, .list ts, .list hs⟩
   | .set [] => do
     let some a := expected.bind R.sets.element? | reject span "empty literal needs an element type"
     return ⟨R.sets.type a, R.sets.pack (.empty a), .empty⟩
   | .set es => do
-    let ⟨a, ts, hs⟩ ← elements (children.recur ctx) l span (expected.bind R.sets.element?) es
+    let ⟨a, ts, hs⟩ ← elements (children.result ctx) l span (expected.bind R.sets.element?) es
     let Q ← equalityAt R span a
     return ⟨R.sets.type a, R.sets.pack (.set Q ts), .set hs⟩
   | .quant u (b :: bs) body => do
     let ⟨_, e, h⟩ ← query R children ctx hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
-      (fun go l _ => do
-        let ⟨t, ht⟩ ← child go l body .bool
+      (fun scope l _ => do
+        let ⟨t, ht⟩ ← child (children.recur scope) l body .bool
         return ⟨(), .core t, .test ht⟩) l [] inputs (b :: bs)
     return ⟨.bool, e, .quant (by simp) h⟩
   | .comprehension true elem (b :: bs) pred => do
     let ⟨a, e, h⟩ ← query R children ctx hint true Ty.list (fun a => .list a elem pred)
-      (fun go l _ => do
-        let ⟨a, t, ht⟩ ← go l elem (listHint expected)
-        let ⟨g, hg⟩ ← child go l pred .bool
+      (fun scope l _ => do
+        let ⟨a, t, ht⟩ ← children.result scope l elem (listHint expected)
+        let ⟨g, hg⟩ ← child (children.recur scope) l pred .bool
         return ⟨a, .guard g (.list [t]) (.list []), .list ht hg⟩) l [] inputs (b :: bs)
     return ⟨.list a, e, .collect (by simp) h⟩
   | .comprehension false elem bs pred => do
     let names := setBinders R.ns (l.map Prod.fst) elem bs
     let infer := fun x => hint x <|> (expected.bind R.sets.element?).bind (fun a => elementHint elem a x)
     let ⟨a, e, h⟩ ← query R children ctx infer false setTy (fun a => .set a elem pred)
-      (fun go l _ => do
-        let ⟨a, t, ht⟩ ← go l elem (expected.bind R.sets.element?)
-        let ⟨g, hg⟩ ← child go l pred .bool
+      (fun scope l _ => do
+        let ⟨a, t, ht⟩ ← children.result scope l elem (expected.bind R.sets.element?)
+        let ⟨g, hg⟩ ← child (children.recur scope) l pred .bool
         let Q ← equalityAt R span a
         return ⟨a, .guard g (.set Q [t]) (.set Q []), .set ht hg⟩) l [] inputs names
     return ⟨R.sets.type a, R.sets.pack e, .image h⟩

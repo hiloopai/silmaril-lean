@@ -1,8 +1,8 @@
 module
 
 import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Thms
-meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Thms
+import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked
@@ -29,7 +29,26 @@ private def sites : List (String × Nat) :=
     ("substs_value_name",1021), ("subst_value_name",1075)]
   single ++ groups.flatMap fun (fn, line) => members.map fun m => (fn ++ "_" ++ m, line)
 
-private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
+/-- Visit the actual installations. Count each public key at its
+source line, including every member of a simultaneous group. -/
+private def checkInputs {r D fs P} (dev : DevelopmentWith r D fs) (own : Mutual.Written.Owns P r)
+    (expected : List (String × Nat)) : Check Unit := do
+  let mut left := expected
+  for item in (CrossTarget.Scheduled.sites dev.files).attach do
+    let a := item.val
+    unless a.scope.path == ["Caml_typedef"] do continue
+    have hr := a.through.rules_eq.symm.trans dev.files.extension.rules_eq
+    if let some ⟨ok⟩ := Mutual.Whole.Inputs.pinned? own hr a.install then
+      have _ : ∃ i, ∀ C (N : (Development.linked dev Development.pinned C).Model),
+          Mutual.Whole.Inputs.meaning P r.target i (N.val.reduct a.suffix.hom) :=
+        ok.elim fun i law => ⟨i, Standard.Denotation.Whole.site_admitted a item.property i law⟩
+      for name in a.pub.values do
+        let k := (name, a.decl.span.start.line)
+        unless left.contains k do reject a.decl.span ("unexpected nominal input " ++ name)
+        left := left.erase k
+  unless left.isEmpty do reject default ("unjustified nominal inputs " ++ reprStr left)
+
+private def run (large split full : Bool) (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
   (linkFilesWith _ _ (Predicate.extend p rfl (Collect.extend p rfl (Mutual.Written.adapter p))).hooks fs).bind fun dev => do
     let base := (Mutual.Written.rules p.groups t).union p.rules rfl
@@ -52,6 +71,7 @@ private def run (large split : Bool) (t : Surface.Target) (fs : List Surface.Fil
     if large || split then
       have owner : Mutual.Written.Owns p.groups ((Predicate.rules p.groups t).union r rfl) :=
         Mutual.Written.Owns.predicate.union (Mutual.Written.Owns.collect.union (.adapter p) rfl) rfl
+      checkInputs dev owner (if split || full then sites ++ equations else sites)
       let mut seen := []
       let mut count := 0
       let mut operands := 0
@@ -99,17 +119,14 @@ public def main (args : List String) : IO Unit := do
   let full := mode.contains "full"
   let input :=
     if full then text
-    else if large then String.intercalate "\n" ((text.splitOn "\n").take 1251) ++ "\n"
-    else if split then
-      let lines := ((text.splitOn "\n").take 1470).zipIdx.map fun (line, n) =>
-        if n < 304 || (n ≥ 1272 && n < 1321) || n ≥ 1333 then line else ""
-      String.intercalate "\n" lines
+    else if large || split then
+      String.intercalate "\n" ((text.splitOn "\n").take (if split then 1470 else 1251)) ++ "\n"
     else String.intercalate "\n" fragment
   let files ← imports root (← IO.ofExcept (Surface.parseFileNamed name input))
   unless files.length == 18 do throw (IO.userError "unexpected Pervasives import closure")
   let probe ← IO.ofExcept (Surface.parseFileNamed "client.lem" (← IO.FS.readFile clientPath))
   for t in [Surface.Target.hol, .isabelle] do
-    let result := run large split t (probe :: files)
+    let result := run large split full t (probe :: files)
     if full then
       match result with
       | .ok true => IO.println s!"{repr t}: complete file and client passed."
@@ -120,6 +137,7 @@ public def main (args : List String) : IO Unit := do
       if large || split then
         IO.println (if split then "Checked all 64 original RHSs in 6 split groups."
           else "Checked 45 complete matches with 220 arms in 15 signed groups.")
+        IO.println s!"Justified pinned installations at {if split then 56 else 45} keys in the original prefix."
       let total := if split then equations.length else 6 + if large then sites.length else 0
       let observations := if split || large then 8 else 14
       IO.println s!"{repr t}: recovered {total} functions through {files.length - 1} imports, passed {observations} observations."

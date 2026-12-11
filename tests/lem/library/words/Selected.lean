@@ -4,6 +4,8 @@ import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
+import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Trees
+meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Trees
 import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
 meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
 import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Machine.Thms
@@ -135,6 +137,18 @@ private def operands {ss t} (d : Standard.Linked t ss) : IO Unit := do
         (Observations.field? d rd q (z+1)).isNone do
       throw (IO.userError s!"unexpected operands at {k}")
 
+private def trees {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+    (types : (world h).types = (world i).types) (t : Table (world h) (world i)) : IO Unit := do
+  let lhs := Schemas.Linked.definitionKeys h
+  let rhs := Schemas.Linked.definitionKeys i
+  unless lhs.length == 72 && lhs.eraseDups.length == 72 && lhs.all (·.head? == some "Word") &&
+      rhs == lhs ++ [["Machine_word", "wordToHex"]] do
+    throw (IO.userError "unexpected ordinary definition inventory")
+  let _ ← IO.ofExcept ((Schemas.Linked.definitions h i types t).mapError toString)
+  unless Schemas.Linked.readable h 96 && Schemas.Linked.readable i 96 do
+    throw (IO.userError "missing original claim tree")
+  IO.println "paired 72 original Word definitions and read 266 HOL4 and 267 Isabelle word claims"
+
 private def replay (files : List String) {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
     (l : Standard.linkSources .hol ss (profile := preset .hol) = .ok h)
     (r : Standard.linkSources .isabelle ss (profile := preset .isabelle) = .ok i) : IO Unit := do
@@ -166,12 +180,10 @@ private def replay (files : List String) {ss} (h : Standard.Linked .hol ss) (i :
       let some u := Table.withDigits? h i types base | throw (IO.userError "boolListFromNatural")
       let deps := ((hs.filter (fun q => root q.key)).flatMap fun o => uses _ o.sentence.body).eraseDups
       let ps := (Table.mk (Injection.natural.key :: u.keep) (inj.val :: u.pairs)).load types deps
+      trees h i types ps
       equations h files[0]? files[2]?
       equations i files[1]? files[3]?
       let _ ← IO.ofExcept ((Schemas.methods ps.pairs).mapError toString)
-      for n in ["bitSeqPow","bitSeqDiv","bitSeqMod","boolListFromInteger","resizeBitSeq"] do
-        unless (Compound.savedPair? ps.pairs types ["Word",n]).isSome do
-          throw (IO.userError s!"missing typed method {n}")
       let normalized := ["Word","bitSeqFromBoolList_nothing"]
       let some a := lookup h hs rfl normalized | throw (IO.userError "missing null lemma")
       let some b := lookup i is rfl normalized | throw (IO.userError "missing null lemma")

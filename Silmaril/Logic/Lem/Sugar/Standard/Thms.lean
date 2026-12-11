@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Sugar.Standard.Defs
 public import Silmaril.Logic.Lem.Standard.Thms
 import Silmaril.Logic.Lem.Elaboration.Shape.Thms
+import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Grouping
 
 /-! # The original source rules with additional unnamed symbols -/
 
@@ -50,6 +51,15 @@ theorem doAgreement {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx
     (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨s,.doBlock m bs r⟩ hint (some key) = .ok u) :
     TupleShape.Valid key ∧ TupleShape.lower key = u.1 ∧ Shape.Grouping w ns ps ls Γ δ (.doBlock m bs r) key :=
   synthGroup_expected ok (fun _ => rfl)
+
+/-- Every element of a set display agrees with the requested element
+key, even if the hook supplied the term or the display is a singleton. -/
+theorem setAgreement {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {δ : Shape.Locals Γ} {hook : GroupExpressionHook w} {fuel s es hint a}
+    {u : Synth w ns ps ls Γ (.set es)}
+    (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨s,.set es⟩ hint (some (Sets.ty a)) = .ok u) :
+    TupleShape.Valid a ∧ u.1 = Sets.ty (TupleShape.lower a) ∧
+      ∀ i, Shape.Grouping w ns ps ls Γ δ (es.get i).val a := Proofs.setAgreement ok
 
 /-- Even a delegated comprehension must agree with the requested key.
 For an ambiguous carrier, `Shape.Grouping.comprehension_element` recovers

@@ -858,6 +858,53 @@ uses the published constructors, both optional tags and the final
 element of a truncated prefix in the shortening branch. No observation
 of a finite sample stands in for an equation of functions.
 
+#### Agreement of original source trees
+
+Import [`Word.Schemas.Linked.Trees`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/Trees.lean).
+The [eleven-file comparison](../../../tests/lem/library/words/Selected.lean)
+also checks the original expressions through the
+[combined reader](lem-expression-reader.md#comparing-two-links).
+
+* `readable d 96` checks each Word or Machine_word claim matrix in
+  its lexical world. Given this check and the three checks of
+  `Certificate.allSources`, `Certificate.trueTrees` identifies the
+  parsed occurrence, the obligation and the exact returned tree.
+  Its direct value is true at every assignment of types and locals.
+* `pairedTrees` takes a typed `Agreement.Selected.Match` and successful
+  readers. It gives equality of both open tree functions. The pair
+  already includes equal carriers and alignment of the typed matrices.
+  `Match.source` identifies a shared parsed occurrence under both
+  selections and unique keys. No truth premise is needed for this
+  agreement. The field pairs use the separate closed operand checks.
+* `definitions h i types table` returns a proof of `SameDefinition`
+  at every common ordinary definition key on success. It checks the
+  whole function using the shared symbol table and reads both
+  definitions. The result retains the signature, located original
+  right-hand side, public symbol and tree on each side.
+  `Combined.registered_iff_targets` transports this agreement to
+  the induced HOL4 and Isabelle/HOL readings.
+
+The release has **72** such keys, all in Word. They include the
+three inferred bitwise aliases, signed integer conversions, resizing,
+power, quotient and remainder. Both links use the
+[specified Standard choices](#linked-sequence-arithmetic) for
+division by zero. Isabelle also selects
+[`Machine_word.wordToHex`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1367),
+whose body returns a placeholder string. It has no paired ordinary job.
+Installations, recursive equations, class instances and printer
+directives are outside this count.
+
+The [kernel test](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/TreeTests.lean)
+accepts a shared definition. It rejects two target-specific
+definitions at distinct locations even though their function values
+agree. Acceptance of the complete files is an executable regression.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Schemas.Linked.TreeTests
+lake env leanchecker Silmaril.Logic.Lem.Library.Word.Schemas.Linked.TreeTests
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-selected
+```
+
 #### Reading the ten stored native propositions
 
 Pass `--certificate` to the native runs to save an importable Lean

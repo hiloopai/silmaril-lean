@@ -222,7 +222,7 @@ def compiled_matcher(repo, tmp):
         return subprocess.check_output(["lake", "-q", "--wfail", "query", "--json", *names], cwd=repo)
 
     modules = set()
-    for name in ("Linked.OperatorLaws", "Printed.Machine.Thms"):
+    for name in ("Linked.Trees", "Linked.OperatorLaws", "Printed.Machine.Thms"):
         root = "Silmaril.Logic.Lem.Library.Word.Schemas." + name
         modules.update(json.loads(query([f"+{root}:transImports"])))
         modules.add(root)

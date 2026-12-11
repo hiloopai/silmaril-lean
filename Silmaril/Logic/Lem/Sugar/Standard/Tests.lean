@@ -28,7 +28,11 @@ private def parsed := lem_files% ["lib.lem" => "
     val twice : (bool * bool * bool) -> list (bool * bool * bool)
     let twice p = do L x <- [p;p]; in L.return x end
     val copy : (bool * bool * bool) -> L.t (bool * bool * bool)
-    let copy p = [q | forall (ys MEM [[p;p]]) ((x as q) MEM ys) | true]"]
+    let copy p = [q | forall (ys MEM [[p;p]]) ((x as q) MEM ys) | true]
+    val gather : bool -> (bool * bool * bool) -> list (list (bool * bool * bool) * (bool * bool * bool))
+    let gather keep p =
+      do L nested <- [x | forall (x MEM (if keep then [p] else [])) | true];
+      in [([],nested)] end"]
 
 variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
 private def linked := parsed.standard t (by rcases ok with rfl | rfl <;> lem_rfl)
@@ -45,6 +49,33 @@ private def copy := (Shallow.value? (linked t ok).development ["Twice", "copy"] 
 example (x : Bool × Bool × Bool) : (copy t ok).apply Fin.elim0 x = [x,x] := by
   rcases ok with rfl | rfl <;> lem_rfl
 
+-- The action shadows a global pair with a flat triple. Only the
+-- signature determines the grouping of the empty list in the result.
+private def gather := (Shallow.value? (linked t ok).development ["Twice", "gather"]
+  ⟨0, .arr .bool (.arr triple (.list (.prod (.list triple) triple)))⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+example (keep : Bool) (x : Bool × Bool × Bool) :
+    (gather t ok).apply Fin.elim0 keep x = if keep then [([], x)] else [] := by
+  rcases ok with rfl | rfl <;> cases keep <;> lem_rfl
+
+-- Inspect the installed predicate directly. Its carrier is infinite,
+-- but checking the display and observing one argument need no oracle.
+private def blanksFile := lem_files% ["blanks.lem" =>
+  "let rows = ({[[];[]]} : set (list (list (bool * bool * bool))))"]
+
+private def blanks := blanksFile.standard t (by rcases ok with rfl | rfl <;> lem_rfl)
+private def blankRef := (Shallow.value? (blanks t ok).development ["Blanks", "rows"]
+  ⟨0, Sets.ty (.list (.list triple))⟩).get (by rcases ok with rfl | rfl <;> lem_rfl)
+private def blankRows : List (List (Bool × Bool × Bool)) → Bool :=
+  cast (Sets.carrier (blanks t ok).prepared.sets Fin.elim0 (.list (.list triple))) ((blankRef t ok).apply Fin.elim0)
+
+example (xs : List (List (Bool × Bool × Bool))) :
+    blankRows t ok xs = (xs == [[], []]) := by
+  rcases ok with rfl | rfl <;>
+    match xs with
+    | [] | (_ :: _) :: _ | [[]] | [] :: (_ :: _) :: _ | [[], []] | [] :: [] :: _ :: _ => lem_rfl
+
 private def lib := String.join ((parsed.val.take 1).map Surface.File.source)
 
 private def checks (t : Surface.Target) (src : String) : Check (List Bool) :=
@@ -53,6 +84,23 @@ private def checks (t : Surface.Target) (src : String) : Check (List Bool) :=
       fun d => d.development.claims.map Claim.run
 
 private def good := [
+  "assert yes : exists (ys IN {if false then [] else [flat]}). exists (y MEM ys). tag y",
+  "assert yes : exists (ys IN ({[[];[]]} : set (list (list (bool * bool * bool))))). exists ([] MEM ys). true",
+  "let xs = ([[[];[]] | forall (x MEM [nested]) | true] : list (list (list (bool * bool * bool))))
+   assert yes : exists (ys MEM xs). exists ([] MEM ys). true",
+  "let xs = (do L x <- [nested]; in [[];[]] end : list (list (bool * bool * bool)))
+   assert yes : exists ([] MEM xs). true",
+  "let xs = ([x | forall (x MEM (if false then [] else [flat])) | true] : list (bool * bool * bool))
+   assert yes : exists (x MEM xs). tag x",
+  "let xs = ({nested | forall (nested IN {y | forall (y IN {flat}) | true}) | true}
+     : set (bool * bool * bool))
+   assert yes : exists (x IN xs). tag x",
+  "let xs = ([x | forall (x MEM do L y <- [flat]; in if true then [y] else [] end) | true]
+     : list (bool * bool * bool))
+   assert yes : exists (x MEM xs). tag x",
+  "let xs = (do L flat <- do L y <- [nested]; in [y] end;
+     in [flat] end : L.t (bool * (bool * bool)))
+   assert yes : exists ((_,(_,z)) MEM xs). z",
   "let xs = ([x | forall (x MEM [flat]) | true] : list (bool * bool * bool))
    assert yes : exists (x MEM xs). tag x",
   "let xs = ([(if true then x else flat) | forall (Just x MEM [Nothing;Just flat]) | true]
@@ -85,6 +133,19 @@ private def good := [
    assert i : exists ((_,(_,b)) MEM xs). b"]
 
 private def bad := [
+  "let xs = ({if true then [] else [nested]} : set (list (bool * bool * bool)))",
+  "assert bad : exists (ys IN ({[[];[nested]]} : set (list (list (bool * bool * bool))))). true",
+  "assert bad : let s = {if true then (if true then [nested] else []) else [flat]} in true",
+  "assert bad : forall (ys IN {if true then [] else [nested]}). exists (x MEM ys). tag x",
+  "let xs = ([[[];[nested]] | forall (x MEM [flat]) | false] : list (list (list (bool * bool * bool))))",
+  "let xs = (do L x <- [nested]; in [([],x)] end
+     : list (list (bool * bool * bool) * (bool * bool * bool)))",
+  "let xs = ({flat | forall (flat IN {y | forall (y IN {nested}) | true}) | true}
+     : set (bool * bool * bool))",
+  "let xs = ([x | forall (x MEM do L y <- [nested]; in [y] end) | true] : list (bool * bool * bool))",
+  "let xs = (do L (p as flat) <- [x | forall (x MEM [nested]) | true];
+     in if true then [] else [flat] end : list (bool * bool * bool))",
+  "let xs = (do L (x,y,z) <- do L a <- [nested]; in [a] end; in [flat] end : list (bool * bool * bool))",
   "let xs = ([(true,(false,true)) | forall (x MEM [flat]) | true] : list (bool * bool * bool))",
   "let xs = ([(if true then x else nested) | forall (x MEM [flat]) | true] : list (bool * bool * bool))",
   "let xs = [(if false then nested else x) | forall (x MEM [flat]) | true]",

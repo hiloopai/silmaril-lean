@@ -46,7 +46,7 @@ def replay(work, remote, full, mutual=False, equations=False):
     env = driver_environment(work)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked",
         "+Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked",
-        "+Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Thms")
+        "+Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read")
     cmd = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
            *compiled_standard(work), "--run", HERE / "recursion/Collect.lean", src, client]
     if equations or mutual:
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     parser.add_argument("--full", action="store_true", help="also report whole-file diagnostics")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--equations", action="store_true",
-                      help="check unsigned nominal equations in lines 1273–1321 and 1334–1470")
+                      help="check the complete prefix through line 1470 and the unsigned equations")
     mode.add_argument("--mutual", action="store_true",
                         help="check the original first 1251 lines and run OCaml (requires ocamlbuild and zarith)")
     args = parser.parse_args()
