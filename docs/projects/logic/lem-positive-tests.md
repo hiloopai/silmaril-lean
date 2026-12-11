@@ -116,7 +116,9 @@ selects the point of the result type on a miss. These choices do not
 establish a particular prover's value for an unspecified expression.
 For `basic_exprs` and `pats3`, apply the match, parameter and
 [ordered function](lem-patterns.md#ordered-rows-in-a-partial-function)
-policies together. In `basic_exprs.test58` the unused binder in
+policies together. Like `coq_exps_test.aa`, the empty set
+`basic_exprs.test53` uses a `SetType` dictionary. The reader requires
+its qualified installation at line 92. In `basic_exprs.test58` the unused binder in
 `exists x y . x` contributes a type parameter. The reader checks
 the arity and Boolean result of the saved body without evaluating
 it. The [independent proof](lem-sugar.md#a-type-parameter-absent-from-the-boolean-result)
