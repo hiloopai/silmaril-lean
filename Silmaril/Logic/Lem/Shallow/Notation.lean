@@ -86,21 +86,22 @@ private theorem endsWith_eq (s p : String) : s.endsWith p = p.toList.isSuffixOf 
     List.isSuffixOf_iff_suffix]
 
 open Lean in
-/-- Find the paths from the shared frontend to string pattern tests. Includes
+/-- Find paths from the shared frontend to string tests and optional token reads. Includes
 recursor auxiliaries without depending on their generated names. -/
-private meta partial def patternDeps (env : Environment) (n : Name) (seen : NameMap Bool) :
+private meta partial def patternDeps (indices : Bool) (env : Environment) (n : Name) (seen : NameMap Bool) :
     NameMap Bool := Id.run do
   if seen.contains n || !(`Silmaril.Logic.Lem.Surface).isPrefixOf (privateToUserName n) then
     return seen
   let some (.defnInfo info) := env.find? n | return seen
   let deps := info.value.getUsedConstants
-  let seen := deps.foldl (fun acc k => patternDeps env k acc) (seen.insert n false)
+  let seen := deps.foldl (fun acc k => patternDeps indices env k acc) (seen.insert n false)
   return seen.insert n (deps.any fun k =>
-    k == ``String.contains || k == ``String.startsWith || k == ``String.endsWith || seen.getD k false)
+    (indices && k == ``GetElem?.getElem?) || k == ``String.contains ||
+      k == ``String.startsWith || k == ``String.endsWith || seen.getD k false)
 
 open Lean Elab Tactic in
 local elab "expand_pattern_tests" : tactic => do
-  let deps := patternDeps (← getEnv) ``Surface.parseFileNamed {}
+  let deps := patternDeps false (← getEnv) ``Surface.parseFileNamed {}
   let goal ← getMainGoal
   let type ← Meta.deltaExpand (← goal.getType) (fun n => deps.getD n false)
   replaceMainGoal [← goal.replaceTargetDefEq type]
