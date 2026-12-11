@@ -1,5 +1,6 @@
 module
 
+import all Silmaril.Logic.Lem.Sugar.Source.Names
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Init.Data.List.Sort.Basic
 meta import Silmaril.Logic.Lem.Standard.Defs
@@ -258,6 +259,47 @@ example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
         (b.2.world.lookup ["Probe", "nested"]).map Sigma.fst) = .ok (some mixedSig) ∧
     (Standard.linkFiles t badRows.val (some q)).toOption.isNone := by
   rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+
+-- An implicit name already in scope stays free. A written unrestricted
+-- binder shadows it. The nested MEM consumes the preceding set element
+-- and only the projected component needs a dictionary.
+private def imageScopes := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val {ocaml} cmp : 'a -> bool end
+   let captured x = { x | true }
+   let shadowed x = { x | forall x | true }
+   let nested rows = { y | forall (rows IN rows) ((x,y) MEM rows) | true }"]
+
+private def inspectScopes {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (b : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := b.world) b.files.extension.rules_eq
+  let table := (inventory notes (publicNames b.exports)).context.qualified
+  let check := fun key (s : Core.Scheme) (slot : Nat) =>
+    (table.lookup ["Basic_classes",key]).any fun q =>
+      decide (q.plain = s) && q.needs.map (fun r => (r.cls.path, r.param.val)) == [(setTypeKey, slot)]
+  let rows := Sugar.Sets.ty (.list (.prod (.param (0 : Fin 2)) (.param 1)))
+  check "captured" ⟨1, .arr (.param 0) (Sugar.Sets.ty (.param 0))⟩ 0 &&
+    check "shadowed" ⟨2, .arr (.param 0) (Sugar.Sets.ty (.param 1))⟩ 1 &&
+    check "nested" ⟨2, .arr rows (Sugar.Sets.ty (.param 1))⟩ 1
+
+private def inGuard := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val {ocaml} cmp : 'a -> bool end
+   let bad = { x | unknown }"]
+
+private def repeatMixed := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val {ocaml} cmp : 'a -> bool end
+   let bad rows = { x | forall x (x MEM rows) | true }"]
+
+private def wrongDomain := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val {ocaml} cmp : 'a -> bool end
+   let bad rows = { x | forall (x IN rows) (y MEM rows) | true }"]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t imageScopes.val (some q)).map fun b => inspectScopes b.1 b.2) = .ok true ∧
+    (Standard.linkFiles t inGuard.val (some q)).toOption.isNone ∧
+    (Standard.linkFiles t repeatMixed.val (some q)).toOption.isNone ∧
+    (Standard.linkFiles t wrongDomain.val (some q)).toOption.isNone := by
+  rcases ok with rfl | rfl <;> refine ⟨?_, ?_, ?_, ?_⟩ <;> lem_rfl
 
 -- The callback shadows x only in the predicate. The argument uses
 -- the original x. Swapping the two fields changes the observation.

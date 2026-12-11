@@ -168,8 +168,12 @@ sizes or running inference again. The intrinsic trees exist in the proof.
 They are not a serialized output of the callback.
 
 Use `reader plan` for files with these installations and ordinary saved
-expressions. In a combined reader, use `Ready.includeIn` to retain the
-same trees under a larger `Contract.union`. Other declarations, including
+expressions. To keep the expression handlers of a combined reader `r`,
+use `r.union (reader plan).install`. At fixed carriers, use
+`r.union ((reader plan).atTypes plan.types).install`.
+[Reader unions](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Union.lean)
+retain the chosen component's plan, trees and equation. `Ready.includeIn`
+also allows a custom containing contract. Other declarations, including
 class and datatype allocations, need their own contract. For a policy
 supplementing Standard, [`of_standard`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Thms.lean)
 takes a local Standard rule at the two actual frames. `of_rule` takes
@@ -208,11 +212,20 @@ either numeric declaration rule directly.
   It uses the existing singleton model theorem for that history.
 
 The [tests](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Tests.lean)
-prove batch coverage for both selections across a module alias and an
-ASCII name, and for a qualified client over actual class imports.
-An executable regression also checks a variable-width pattern capture.
-[Pinned Lem][lem] accepts all three with `-ident` and `-isa`, with a
-pattern compilation warning on the capture. Its HOL printer reports
+prove batch coverage on both selections for an imported forward through
+a module alias and an ASCII name, two qualified clients with ordinary
+and structured binders, and an imported nominal constructor applied to
+a captured vector suffix. The latter uses the union of the datatype and
+numeric readers on the prepared carriers. The qualified pattern binds
+a variable-width middle and indexes it under a positive lower bound.
+For a structured numeric parameter,
+[`captureDomain_eq`](../../../Silmaril/Logic/Lem/Numeric/Source/Thms.lean)
+proves that using constant functions for the two singleton vector
+arguments preserves the entire symbolic type. This lets the kernel
+reduce the captured scope of a vector type imported via list lookup.
+
+[Pinned Lem][lem] accepts all four with `-ident` and `-isa`, with a
+pattern compilation warning on both captures. Its HOL printer reports
 an unimplemented numeric-variable case. Its identity checker accepts
 the contradictory promise `''n = 0, ''n >= 1`. The tests prove that
 the parsed conjunction is unsatisfiable and that Standard refuses

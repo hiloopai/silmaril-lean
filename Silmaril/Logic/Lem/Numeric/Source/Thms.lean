@@ -10,6 +10,16 @@ namespace Silmaril.Logic.Lem.Numeric.Source
 
 variable {ns : List String}
 
+private theorem singleton {α : Type} (f : Fin 1 → α) : (fun _ => f 0) = f :=
+  funext fun i => congrArg f (by omega)
+
+/-- Normalizing the domain offered to a structured parameter preserves
+the complete symbolic type, even before any size assignment. -/
+theorem captureDomain_eq {n k} (a : Ty n k) : captureDomain a = a := by
+  cases a <;> first | rfl | rename_i c ws args
+  by_cases h : vectorHead = c <;> simp [captureDomain, Ty.vector?, h]
+  cases h; exact ⟨heq_of_eq (singleton ws), heq_of_eq (singleton args)⟩
+
 /-- The proposed concatenation domain counts every segment exactly once. -/
 theorem totalWidth_eval {k} (ws : List (Core.NumExpr k)) (ν : Assignment k) :
     (totalWidth ws).eval ν = (ws.map (Core.NumExpr.eval ν)).sum := by

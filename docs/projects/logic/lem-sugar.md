@@ -79,6 +79,20 @@ logical interpretations use characteristic predicates and require no
 comparator. The certificates concern these target types. They do not
 infer an OCaml ordering dictionary.
 
+The [qualified test 51](../../../tests/lem/sugar/Qualified.lean)
+uses the same declaration with a small class and pair instance.
+`Classes.Reconstruction.Linked.source?` recovers the original
+installation, its ordered constraints, and the term in the preceding
+world. Reversing the two constraints is rejected even though both
+lower to Boolean slots. The sugar proposer reads the open body at
+that site. For every certified predicate interpretation, type
+assignment and dictionary environment, `exported` identifies the
+applied export with that tree's direct meaning. `member` and the
+induced target readings give the product law above for arbitrary
+sets and lists. Run this kernel fixture with `--whole`, which also
+[checks the full library imports](#checking-the-original-imports).
+Native filtering and image operations can differ on infinite inputs.
+
 The [backend collection examples][collections] add forty definitions.
 The replay links 38 original bodies in one file on each target.
 It uses the original datatype declarations, the catalogued `Set.union`,
@@ -256,16 +270,19 @@ dependency list and separate results for the following checks.
   certificate search. No claim that the kernel reduces the entire
   import closure or that native backends agree on infinite sets follows.
 * `compilerSetProfiles` lists the pinned source constraints for nine
-  polymorphic definitions. The five empty displays in `Basic_exprs`,
-  `Exps` and `Sets` carry one `Basic_classes.SetType` requirement on
-  parameter zero. The fixture checks the class identity in the scope,
-  opens exactly its dictionary prefix, and reads the empty display for
-  every dictionary argument. The comparison method is inactive on both
-  prover targets. For `Basic_exprs.test48` through `test51`, the pin
-  requires `SetType` on each parameter in source order. The current
-  logical linker infers unqualified images in those four cases.
-  Their readings establish the linked bodies' meanings at those
-  unqualified schemes.
+  polymorphic definitions. Five empty displays and two images of
+  a single name require `Basic_classes.SetType` on parameter zero.
+  `Basic_exprs.test50` and `test51` project pairs. The imported pair
+  instance requires `SetType` on parameter zero followed by parameter
+  one. The [class proposal](lem-classes.md) uses the original scope
+  for implicit names, and distinguishes unrestricted, set and list
+  generators. Neither a bare name nor a list generator itself requires
+  a dictionary. The fixture checks the installed class identities and
+  indices, opens exactly those arguments in the saved term, and reads
+  the body with the last dictionary at local index zero. Its
+  interpretation law holds for every dictionary argument. Comparing
+  only lowered types would miss a swapped pair of requirements because
+  the comparison method is inactive on both prover targets.
 * `expsSubset` repeats the 46 scheme and 15 value checks with every
   declaration of `exps` except [test 67a][justlet] and [test 81][emptyformal].
   The 87 jobs retain the earlier declarations and all their effects on

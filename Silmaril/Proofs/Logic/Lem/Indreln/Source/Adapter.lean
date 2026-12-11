@@ -26,6 +26,18 @@ private theorem lookupSlots (xs : List String) (f : String → Option Elaboratio
       have off : (s.key x == s.key a) = false := by simp [neq]
       simp [List.lookup, off, ih ((List.mem_cons.mp hx).resolve_left h)]
 
+theorem publication_schemeKey {item} (h : item ∈ (publication s rs rules).schemeKeys) :
+    (∃ r ∈ rs, ∃ k : CheckerKey s r, k.binding = item) ∨
+    (∃ r ∈ rs, ∃ j, ∃ k : FunctionKey s r j, k.binding = item) := by
+  rcases List.mem_append.mp h with hc | hf
+  · obtain ⟨r, hr, hk⟩ := List.mem_filterMap.mp hc
+    obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp hk
+    exact .inl ⟨r, hr, k, eq⟩
+  · obtain ⟨r, hr, hk⟩ := List.mem_flatMap.mp hf
+    obtain ⟨j, _, hk⟩ := List.mem_filterMap.mp hk
+    obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp hk
+    exact .inr ⟨r, hr, j, k, eq⟩
+
 theorem installed_slot {x : String} (d : Surface.DeclNode)
     (hx : x ∈ (publication s rs rules).values) :
     let p := publication s rs rules

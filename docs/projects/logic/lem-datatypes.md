@@ -1032,3 +1032,83 @@ proves `seen` and `tagged` with `simp [root_def]` but rejects
 independently leaves both HOL4 definition scripts byte-identical. HOL4
 proves the negation of this unqualified term. There is no HOL4 theorem
 here for the original qualified spelling or general printer fidelity.
+
+## Whole declarations and primitive assignments
+
+Import [Datatype.Source.Whole.Standard](../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Standard.lean)
+to cover a type group in a [typed file](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Files.lean).
+The group has no written expression operand. Its unique plan has empty
+domain, even for a sized constructor. The declaration still has to justify
+the publication and the meanings of its symbols.
+
+* [`checked_match_iff`](../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Thms.lean)
+  combines the [shared datatype contract and law](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Datatypes.lean)
+  with the checked script. This requires policy authorization, provision of the published
+  names, and the existing `Adapter.Declaration` for the entire group
+  at its lexical scope. The assigned batch fixes formation, parameters,
+  referenced heads, member order and the ordinary or sized constructor
+  equations. Use `Assigned.binding` for local and exported type expansions.
+  The enclosing block retains the original declaration and locations.
+* [`row_ready`](../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Coverage.lean)
+  finds a matching installation at a particular position in a checked
+  script. Use `inductive_group` for Standard variants and records.
+  For other groups `standard` requires local exclusions of the dedicated
+  scalar and machine-word rules. `group` covers the standalone datatype
+  policy. `batch` assembles a matching tree when every scheduled job is owned. Other jobs
+  need their own evidence. The caller keeps its expression forms and
+  handlers and can combine installation contracts with `Contract.union`.
+  The optional `reader` extends `Datatypes.reader` to accept inductive
+  groups even in modules that also admit dedicated opaque types.
+* `Datatypes.law` retains the declaration through **any** later extension.
+  [`inputs_restore`](../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Matching.lean)
+  supplies all primitive inputs from one runtime if the starting
+  contract admits it.
+  `pinned_iff` characterizes every permitted input when the history
+  contains a primitive installation. There is exactly one in that case
+  if the starting runtime is admitted, and none if it is excluded.
+* [`regular` and `indexed`](../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Assignments.lean)
+  specify a stronger relation on a fresh table. Every keyed copy,
+  including hidden ones, must interpret the corresponding group operation.
+  Each adapter primitive batch satisfies this relation at runtime.
+  Given an interpretation of the common basis, `regular_basis` and
+  `indexed_basis` identify those copies with the corresponding installed
+  operations, including unnamed record operations. For an admitted
+  old model whose carriers realize the group, the relation
+  gives a unique table and a unique model expansion. `supply` proves
+  consistency for any permitted inputs to a pinned history containing
+  a primitive installation. It uses the same lexical allocation that
+  supplies the published constructor equations. Visible lookup equations
+  alone need not determine hidden copies. There is no claim that all
+  incoming models realize the group or that a native printer preserves it.
+
+### Checked groups and printed signatures
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Source.Whole.Tests
+```
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Datatype/Source/Whole/Tests.lean)
+cover the [original Either type](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L16-L18)
+with a separate nested record, and a mutual group with different
+parameter lists. Both Standard selections have actual primitive
+installations, exact erasure in link order and unique pinned inputs.
+Using the original preparation, the kernel checks rejection of swapped
+parameters, reversed tags, reordered fields, an escaped module scope
+and a renamed mutual member. It checks the saved scheme of `Link` in
+two independent preparations, taking `tree bool` and `tree (bool * bool)`
+respectively. Rejection of that specialization change against the first
+preparation is an executable test. A second kernel test uses the
+extended reader on a variant between a definition and a claim in
+`Num`. It still declines the [dedicated scalar](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L123).
+
+For a separate native check, save the literals in `files` and
+`mutualFiles` and run the pinned `lem -hol -isa either.lem client.lem node.lem`.
+Both provers prove disjointness of `Left` and `Right` and projection
+of `Left x` from the constructed record by simplification. Isabelle
+uses the generated spelling `value0`. Isabelle2026 rejects `Node.thy`
+because mutually recursive types must share their parameters.
+HOL4 accepts `nodeScript.sml`, where the argument of `Link` is printed
+as `tree`. The installed type is `'a tree -> 'a branch`. HOL4
+proves `Link (Tip (0:num)) <> Link (Tip 1)` by simplification. The
+source constructor has no parameters and takes only Boolean trees.
+Neither native result certifies the original mixed signature.

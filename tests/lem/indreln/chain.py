@@ -127,7 +127,9 @@ def replay(work, remote, count, full):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Chain.Tests",
         "+Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal",
         "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.GroupingTests",
-        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests")
+        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests",
+        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests",
+        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Tests")
     lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     report = run(*lean, "--run", HERE / "indreln/Requests.lean", src / root, text=True)
     env = dict(os.environ, LEMLIB=str(src / "library"))
@@ -205,6 +207,8 @@ def replay(work, remote, count, full):
         if out.splitlines() != ["-hol 310 264", "-isa 310 264"]:
             raise ValueError("incomplete OCaml Light link")
         print("Both selections linked all 46 original groups and 310 clauses and matched 264 symbol schemes.")
+        print("The mapped Whole reader accepted 724 + 36 + 48 original operands at three installations on each target.")
+        print("The combined reader accepted all 1,306 relation operands in their 16 issued jobs on each target.")
         print("Matched all 38 checker groupings and ran four JTidxsub observations on each selection.")
         print("Pinned Lem emitted the witness-taking client and rejected the constructor expression on both targets.")
 

@@ -767,7 +767,9 @@ pinned compiler environments. For the 38 checkers it also compares the
 source tuple boundaries.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests +Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests \
+  +Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests \
+  +Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Tests
 python3 -B tests/lem/indreln/chain.py --groups 5 --full
 ```
 
@@ -843,6 +845,47 @@ shows how dropping just one demand can admit a tuple excluded by
 a closed family. These results do not certify the pin's emissions,
 type inference, or a type safety theorem for OCaml Light.
 
+#### Typing the original clauses in the linked files
+
+Import [`Indreln.Source.Mapped.Whole.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Thms.lean).
+The names below are in `Indreln.Source.Mapped.Coverage`.
+At the active target, the mapped policy justifies the declaration
+exactly when the contract gives extrinsic coverage (`covered_iff`).
+This is also equivalent to existence of an installation with matching
+intrinsic trees (`aligned_iff`). Use
+`source_nested` on a selected occurrence in a linked import closure
+when the base policy owns direct relations and `hasNested` succeeds.
+
+- `Site.tree_at` uses the [direct policy's operand order](#whole-declaration-coverage).
+  Each premise sees the positive calls and list traversals. Each head
+  argument sees the rule binders and earlier globals. There is one
+  context per position. `Site.member_slot` locates at least one rule for
+  every member. `operands_eq` proves that batching preserves the
+  exact list of original operands, including duplicates.
+- `Site.earlier`, `reduct` and `canonical` follow the actual extension
+  and any continuation for both old symbols and generated keys.
+  `Site.laws` recovers the primitive laws in the preceding frame.
+  `Site.unfolds` gives the rule equation on the chosen trees.
+  `Site.accepts_iff` characterizes the installed predicate by finite
+  derivations from those same trees.
+- `reader owns level` handles detected sites. `combined owns level`
+  accepts every authorized relation job under the joint policy.
+  `nested_matches` forces a mapped reading for every aligned choice
+  at a detected site. Elsewhere the contract retains both possibilities.
+
+On each selection the full replay checks the installation callback at
+every relation job. The first batch has 724 operands. The two later
+detected sites, `JM_matchP` and `JM_match`, have 36 and 48. Across
+all 16 jobs the combined reader accounts for 1,306 premises and head
+arguments. This run checks only relation installations. Other declarations
+and ordinary expressions need their own [source contracts](lem-coverage.md#typing-every-selected-source-site).
+
+The [small kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Tests.lean)
+uses reduced library fixtures. On both targets it certifies a batch
+containing a four-operand witness group with repeated rows and a claim
+in an importing file. This checks the claim's typing without evaluating
+the mathematical predicate or asserting the claim's truth.
+
 #### Using a checker in another file
 
 For a monomorphic checker, the result inside `maybe` is unit, a single
@@ -854,7 +897,7 @@ Only the first accepts the pattern `Just (x,y,z)`.
 [`Adapter.checkerKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
 reads the predicate header in the declaring scope and checks erasure
 against the generated carrier. It stores a key only for ambiguous carriers
-with a checked source grouping. [`publication_checkerKey` and `installed_slot`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
+with a checked source grouping. [`publication_schemeKey` and `installed_slot`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
 recover the original request and type evidence and describe both local
 and exported lookup, including precedence of prior specifications.
 The [kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/GroupingTests.lean)
@@ -870,6 +913,37 @@ pin's diagnostic and runs both clients after the original link. It checks
 all components returned by `JTidxsub_check` for `TE_any`, an empty
 `TE_tuple` and `TE_constr [] TC_int`, plus a mismatched tag.
 These cases need no omitted evidence or symbolic equality.
+
+#### Using a generated function in another file
+
+[Pinned Lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1374-L1407)
+curries the input positions in declaration order. It collects the output
+positions in the same order and appends the witness, if requested, before
+forming the result. Empty output gives unit, and a single output keeps
+its own type. The choice determines the outer wrapper.
+
+[`Adapter.functionKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
+uses the checked original header and mode to recover ambiguous groupings
+for monomorphic functions. The shared position projection also determines
+the generated Core carrier. [`modeShape_lower` and `modeShape_item`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/Keys/Thms.lean)
+prove that lowering each field and lowering the complete grouped type
+give the same carrier, at every arity. `publication_schemeKey` covers
+both sources of extra keys. `publication_checkerKey` now specializes
+it to groups that request no functions. Unsupported annotations produce
+no additional key.
+
+The [two-file tests](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/Keys/Tests.lean)
+interleave inputs and outputs. Both target selections distinguish
+`list (bool * bool * bool)` from `list (bool * (bool * bool))`.
+Exchanging the clients causes a grouping error. To compare with the
+pinned compiler, save the two strings as `a.lem` and `v.lem` and run
+`lem -isa -print_env a.lem v.lem` and `lem -hol -print_env a.lem v.lem`.
+The printed `rows` and `saved` types agree in both cases, and the pin
+rejects both exchanged patterns. In the separate witnessed example,
+Silmaril checks a three-field match that includes the witness. Both
+pinned selections report `unbound variable: A.certs` in this client.
+The type law applies to the specified mode without promising that the
+pinned compiler exports every requested name.
 
 ### Earlier blocks and constructor inverses
 
@@ -1077,7 +1151,8 @@ a step for a selected source occurrence in a checked import closure.
 pairs it with the ordinary reader for definitions and claims. The
 reader declines other installation kinds. A client with additional
 adapters can compose the contracts and reuse the installation callback.
-The separate mapped-list grammar needs its own clause interpretation.
+For positive calls under list traversals use the
+[mapped contract and combined reader](#typing-the-original-clauses-in-the-linked-files).
 These results do not certify new interpretations of foreign functions
 or external target printers.
 
