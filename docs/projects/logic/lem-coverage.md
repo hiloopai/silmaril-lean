@@ -59,10 +59,15 @@ The last column gives the reason to extend a **judgment** or prove a
 new source equation. The executable decline by itself proves neither
 necessity nor impossibility. This comparison stops at printing. The [datatype guide](lem-datatypes.md#positive-function-results) reports separate native checks.
 
-Start with the first three rows. They need no foreign operation or
-recursive model.
+The table records gaps at that revision. Subsequent work implements
+[pure representations of pending values](lem-directives.md#defining-a-value-with-its-representations),
+[partial expression ascriptions](lem-elaboration.md#joint-inference-with-written-types),
+[opt-in length classes](lem-numeric.md#classes-indexed-by-a-length)
+and [claim families over imported files](lem-shallow.md#claims-quantified-over-vector-lengths).
+A working linker rule can still lack an automatic Whole reading.
+The [current reader](#declaration-contracts) lists the supported cases.
 
-| Priority and form | Separating source | Evidence still needed |
+| Priority and form | Separating source | Evidence needed at the tested revision |
 | --- | --- | --- |
 | 1 · Implementation by representation (§8.2) | `val f : bool -> bool`<br>`declare hol target_rep function f x = x`<br>`declare isabelle target_rep function f x = x`<br>`assert p : f true` | [`TemplateAt.replacement`][template] uses an existing slot (`fresh = none`). Discharge the pending signature with the selected, typed RHS and prove the new symbol's equation. The pin substitutes `T` / `True`. Adding `let f b = b` before the directives makes the existing replacement route work. |
 | 1 · Polymorphic pattern exports (§§7.4, 7.14) | `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | [`Pattern.Source.Whole.Header`][pattern-header] fixes `Ty 0`. Generalize the one typed initializer and relate each exported scheme and instance to its projection. Monomorphic destructuring and a plain polymorphic `let f x = x` work. The pin rejects the analogous polymorphic **local** let. |
@@ -74,7 +79,8 @@ recursive model.
 
 The length tests use the pin's numeric parameter syntax. For the last
 row, [kernel reduction](#keeping-the-map-current) with full logical
-quantification accepts the fixed length `2` and still declines `''n`.
+quantification accepted the fixed length `2` and declined `''n` at
+the tested revision.
 
 ### Explicit witnesses and limits of automation
 
@@ -340,8 +346,13 @@ has the following projections.
   the designated runtime. It identifies truth of each source matrix,
   universally closed over its types and locals, with entailment in the
   HOL4 and Isabelle/HOL rooms induced by **this** link. Reading a claim
-  does not prove it. Varying the imported operations requires new
-  realization evidence in the lexical reduct.
+  does not prove it. For other models,
+  [`Guarded.target_model_iff`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Models/Linked.lean)
+  applies to any Core comorphism at the claim's original carriers.
+  The lexical reduct must realize the data and list operations and
+  the local laws required by the chosen tree. `Guarded.qualified`
+  and `Models.qualified` give the corresponding equations for
+  qualified definitions in admitted models.
 
 For a [shallow Lean client](lem-shallow.md#match-the-whole-source-and-reuse-a-lean-proof)
 use `lem_files%` on named strings and `lem_standard%` for the chosen
@@ -386,6 +397,8 @@ an explicit foreign assignment and a later success after a decline.
 | Selected installation | What the reader can certify |
 | --- | --- |
 | [Datatype groups][whole-dt] | Standard allocation and constructor publication outside `Num` and `Machine_word`, and groups with an inductive member even on those paths. Constructor laws follow the runtime through later extensions. |
+| [Protected Num types](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumTypes/Thms.lean) | Check the original nullary header, published type, local resolution and identity or batch transition. The law identifies the prepared carrier. A candidate must agree on this type operator. A primitive batch anywhere in a fresh-reference or pinned link suffices. Float carriers store bits. |
+| [Word types and operations](../../../Silmaril/Logic/Lem/Library/Word/Installation/Thms.lean) | Check the configured opaque head or the saved wrapper and its incoming word slot. A Size wrapper also requires the exact dictionary and class note. Any admitted interpretation uses that slot. Identity at a type header leaves the candidate's carriers unchanged. |
 | [Numeric families](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Thms.lean) | A pending header can specify an empty domain. A definition requires a populated domain, all permitted size assignments, the original operand, dictionaries where applicable and its runtime equation. |
 | [Classes and instances](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Standard.lean), [qualified values](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Install.lean) | Check the registration, selected dictionary, slots, written bodies and their incoming lexical scopes. Inactive method rows of a selected instance require typing but have no selected implementation. |
 | [Pattern exports](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Read.lean) | One monomorphic initializer, a checked total pattern and the projections of each published binder. |
@@ -394,9 +407,13 @@ an explicit foreign assignment and a later success after a decline.
 | [Directives and templates](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean) | Check the exact addition, replacement or unchanged frame, publication and operand terms. Interpret only supported tokens. Sorts and format slots retain presentation obligations. A separate format policy needs its own component. |
 | [Pattern families](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Families/Thms.lean) | Check the registered empty and cons string patterns or empty and singleton set patterns, their preceding bindings and the identity transition. The byte cases are exhaustive. A larger set misses both patterns. The registration supplies no equation for the named eliminator. |
 | [Library directives](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/LibrarySites/Thms.lean) | Check supported machine-word type tokens against the prepared carriers. Module renames, warnings for unavailable operations and termination requests preserve the world. A request supplies no termination proof. |
+| [External printers](lem-directives.md#selected-external-requests-in-whole) | After trying interpreted templates, recover supported imports, ordering constructors, external type and term requests, phantom word sizes and deferred inline operands. Evaluating a template needs a consistent interpretation at the requested types. Equating a call with source code also needs code comparison and realization. |
 | [Field directives](../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean) | Check the selector and original operand. A quoted backend literal needs an explicit assignment to a preceding symbol at the required type. The directive does not redefine the selector. |
 | [Collection specifications](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Thms.lean) | Check the supplied operation, ordered class profile, exact wrapper and note. For an eligible missing operation the reader checks the unavailable publication and absence of an implementation. |
 | [Number and string specifications](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Thms.lean) | Check a monomorphic catalogue header and saved wrapper against a unique incoming slot. Its reference value depends on that slot's interpretation. |
+| [OCaml word injection](../../../Silmaril/Logic/Lem/Library/Word/Installation/Unavailable.lean) | Require the polymorphic word signature, its adjacent qualified OCaml token, vacancy, no competition and an identity transition. Both prover selections retain only the signature. No interpretation of the OCaml operation follows. |
+| [Num_extra signatures](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumExtra/Thms.lean) | On Isabelle, `naturalOfString`, `integerDiv_t`, `integerRem_t` and `integerRem_f` are type-only. The check requires vacancy, no later competing definition or printer and an identity transition. HOL4 uses the catalogue slots. |
+| [Basic comparisons](../../../Silmaril/Logic/Lem/Library/Basic/Installation/Thms.lean) | With the compiled equations and standard data, structural equality is correct iff the incoming quantifier agrees on the equality probes, including at function types. `pairEqualBy` has only a signature on both selections. |
 | [Pending class specifications](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Specification.lean) | Check the original constraints, publication and metadata step. This reserves a scheme without assigning a value. A completed link discharges the reservation. |
 | [Inactive siblings](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Inactive/Whole.lean) | Type the selected header, check the publication and the unselected sibling, and require a vacant key and an identity extension. In a separated build the unavailable name has no value or numeric family. |
 | [List constructor](../../../Silmaril/Logic/Lem/Library/Lists/Installation/Thms.lean) | Check the original polymorphic `List.(::)` specification and a single fresh definition using exactly the incoming cons slot. |
@@ -430,8 +447,9 @@ let R := B.readerWith p inc fuel hooks
 R.readBuild? b rfl rfl
 ```
 
-The component checks pending and inactive headers, catalogue, list and
-collection specifications, scalar wrappers, classes, instances, qualified
+The component checks the protected Num and word headers, Basic comparisons,
+pending and inactive headers, catalogue, list and collection specifications,
+scalar wrappers, classes, instances, qualified
 and Boolean definitions, pattern projections, library directives and
 templates, including plain bindings of ASCII aliases. Class operands use
 the supplied hooks in their preceding worlds. A different publication,
@@ -441,7 +459,8 @@ reuses the same symbols. To add an installer at `r`, use
 checks each proposed operand against the issued Core term.
 
 [`B.withAllocations p back`][whole-supplement] adds datatype groups
-outside `Num` and `Machine_word` and size-indexed numeric jobs.
+outside `Num` and `Machine_word`, groups with an inductive member
+on either path, and size-indexed numeric jobs.
 `back : Supplement.PreservesAllocations p.rules r` restricts both
 kinds of declaration authorization to Standard **only** on type groups
 and numeric publications. Forward inclusion alone cannot do this.
@@ -476,7 +495,12 @@ allocation inversion and then with this extra check.
 `B.withHeaders p back` uses both `back.allocations` and `back.description`.
 [`Bundle.nominal p want`, `Bundle.mapped p level` and
 `Bundle.mappedNominal p level want`][whole-supplement] add direct or
-mapped relations and, where selected, original nominal recursive bodies.
+mapped relations, ordinary recursive sites and, where selected, original
+nominal recursive bodies. Each ordinary recursive check uses
+[`Local.Selector`](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Defs.lean)
+on the actual frames and publication. At a written nominal group,
+nonempty scheme keys disable that fallback. A union needs local
+inversion for **both** policies to use the ordinary reader.
 They also establish the [field premise law](../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Supplement.lean)
 for their precise rule order. For a different policy, `Bundle.fieldsWith p own assign`
 needs this law and any backend assignment. Give `readerWith` the
@@ -487,6 +511,17 @@ The [mixed test][whole-supplement-tests] reads every job of a record,
 class and instance, a qualified tuple argument, a termination request
 and a field directive under Standard and the mapped/nominal rules.
 The HOL-only definition is absent in the Isabelle selection.
+`together` checks a single history with nominal mutual and ordinary
+list recursion. `residual_only` shows the decline when the nominal
+bodies were skipped. [LibraryTests](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Supplement/LibraryTests.lean)
+checks protected headers and the original size printer alongside a
+recursive import client. For kernel reduction of the printer cursor
+check, use `import all Silmaril.Logic.Lem.Surface.Parser.Certificate.Equality`.
+For separate collector, predicate or traversal policies,
+[`Recursion.Nominal.Single.bundle`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
+takes the matching reader with the inclusion of **its** fold primitive.
+The [binary tree reader](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Written/Read.lean)
+also requires the class component used to select the methods.
 
 For opt-in refutable patterns and do actions use
 [`Pattern.Source.Completion.Scoped.reader`](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
@@ -505,6 +540,10 @@ primitive assignment allowed by that policy. `booleanInputs` in the
 a Boolean link under any policy. `Meaning.union` requires **each**
 authorizing component's meaning for the same plan and trees. The
 syntactic union alone cannot discharge both laws on an overlap.
+For checks confined to a single tree, use `Standard.Denotation.Whole.matched`
+with a proof that it matches `withInputLaw A meaning policy`.
+`site_iff` further restricts the required inputs to the ones admitted
+after the prefix that can extend through the remaining suffix.
 
 `Justified.target` then applies to a target model solving the entire
 history whose reduct has permitted inputs. A source clause still

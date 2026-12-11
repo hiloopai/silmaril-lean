@@ -36,6 +36,21 @@ theorem residual_only (isa : Bool) :
       [true, false, true] := by
   cases isa <;> lem_rfl
 
+-- The policy checks both written nominal equations together with
+-- an ordinary list recursion in the importing client.
+private def more := Mutual.Example.inputs.append (lem_files% [
+  "scan.lem" => "open import Client
+    val scan : list bool -> bool
+    let rec scan xs = match xs with [] -> true | x :: ys -> scan ys end
+    assert all : scan observations"])
+
+private def both (isa : Bool) := more.link _ _
+  (Mutual.Written.adapterFor (Mutual.Example.prepared isa) (fun _ => true)).hooks (by cases isa <;> lem_rfl)
+
+theorem together (isa : Bool) :
+    ((reader (Mutual.Example.prepared isa) (fun _ => true)).readBuild? (both isa).development rfl rfl).isSome := by
+  cases isa <;> lem_rfl
+
 open Library.Collections Indreln.Source.Comparison
 
 private def raw := lem_files% ["numeric.lem" => "
@@ -108,7 +123,7 @@ theorem inactive (isa : Bool) : ((mixed isa).world.lookup ["Fields", "only"]).is
 end Mixed
 
 run_elab do
-  for name in [``original, ``residual_only, ``forward_only, ``allocated, ``Bundle.mappedNominal,
+  for name in [``original, ``residual_only, ``together, ``forward_only, ``allocated, ``Bundle.mappedNominal,
       ``Mixed.normal, ``Mixed.expanded, ``Mixed.inactive] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
