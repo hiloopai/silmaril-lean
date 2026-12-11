@@ -27,6 +27,14 @@ theorem table_eq (Y : @Model D h.fragment) (v : h.Index) :
   simp only [Family.table, instances, Term.value, Term.eval_map, Signature.eval_function]
   rfl
 
+/-- Even equal erased schemes use separate symbols for distinct
+assignments or members. These symbols exhaust the extension. -/
+def allocation : h.Index × Fin k ≃ (Σ σ, h.fragment.Const σ) where
+  toFun p := ⟨_, (h.family p.2).symbol p.1.val p.1.property⟩
+  invFun z := (z.2.1, (h.sig z.2.1).slot z.2.2)
+  left_inv p := by cases qualified <;> rfl
+  right_inv z := by obtain ⟨_,v,c⟩ := z; cases c; cases qualified <;> rfl
+
 theorem published (h : Header k) (Y : @Model D h.fragment) (v : h.Index) (δ : TyEnv h.params.types.length) (i : Fin k) :
     Y _ ((h.family i).symbol v.val v.property) δ = env (h.tables Y v δ) i := rfl
 

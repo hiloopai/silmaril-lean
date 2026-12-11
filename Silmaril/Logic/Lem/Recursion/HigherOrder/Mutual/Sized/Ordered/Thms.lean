@@ -29,6 +29,17 @@ variable (o : Group h w notes s P) (hd : w.types = Numeric.Vector.types T)
     (v : h.Index) (δ : TyEnv h.params.types.length) (f g : @Table w.types _ _ (h.sig v) δ Id)
     (i : Fin k) (ds : @Env _ _ w.types δ (h.domains i v)) (xs : @Env _ _ w.types δ (Inputs o v i))
 
+include o in
+theorem key_injective : Function.Injective (fun d => (h.need i d).key) := by
+  obtain ⟨_, _, _, _, sig, _⟩ := (matrix o).signed i
+  exact h.key_injective i sig.2.2
+
+theorem pick_self (d) : (o.route i i).pick d = d :=
+  key_injective o i ((o.route i i).nominal d)
+
+theorem pick_comp (j l) (d) : (o.route i j).pick ((o.route j l).pick d) = (o.route i l).pick d :=
+  h.route_comp i _ _ _ (key_injective o i) d
+
 include faithful in
 theorem hit {j σ} (ok : letI := w.types; ((matrix o).arms v i).Priority δ (peers o v δ f i ds)
     (pack δ (Inputs o v i) xs) j σ) :
@@ -65,6 +76,18 @@ theorem targets_iff (Y : @Model w.types h.fragment) : letI := w.types
     ClosedTargets (o.sides V) (w.runtime.sum Y) ↔ Solves o hd Y :=
   letI := w.types
   (o.targets_iff V _).trans (solves_iff o hd V faithful Y).symm
+
+include faithful in
+/-- Reflect as well as preserve the source predicates along an arbitrary
+link which recovers the lexical interpretation. -/
+theorem portable {F : Fragment} (ι : Hom (w.frag.sum h.fragment) F) (N : @Model w.types F)
+    (old : letI := w.types; (N.reduct ι).reduct Hom.left = w.runtime) :
+    letI := w.types
+    ClosedTargets (fun j => (((o.sides V j).1.map ι), ((o.sides V j).2.map ι))) N ↔
+      Solves o hd ((N.reduct ι).reduct Hom.right) := by
+  let _ := w.types
+  rw [solves_iff o hd V faithful, ← old, ← o.targets_iff, closedTargets_iff, closedTargets_iff]
+  simp only [Term.value, Term.eval_map]
 
 theorem source_iff (q : Program o T) (Y : @Model w.types h.fragment) :
     Solves o q.types Y ↔ Y = (o.primitives q).reference :=

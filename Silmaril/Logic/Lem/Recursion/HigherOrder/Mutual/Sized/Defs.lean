@@ -29,11 +29,16 @@ structure Header (k : Nat) (qualified : Bool := true) where
   rest : (i : Fin k) → Hidden qualified (List (Need ⟨params, ranges, .arr (dom i) (cod i)⟩))
 
 namespace Header
+
+def bare (ps : Params) (ranges : List (Numeric.Constraint ps.sizes.length))
+    (name : Fin k → String) (dom cod : Fin k → ps.Ty) : Header k false :=
+  ⟨ps, ranges, name, dom, cod, fun _ => (), fun _ => ()⟩
+
 variable (h : Header k qualified) (i : Fin k)
 
 abbrev Index := {ν // Numeric.Satisfies h.ranges ν}
 abbrev plain : Numeric.Source.Signature := ⟨h.params, h.ranges, .arr (h.dom i) (h.cod i)⟩
-def needs : List (Need (h.plain i)) :=
+abbrev needs : List (Need (h.plain i)) :=
   match qualified, h with
   | true, h => h.first i :: h.rest i
   | false, _ => []
@@ -48,6 +53,19 @@ structure Route (j : Fin k) where
   pick : h.Input j → h.Input i
   nominal : ∀ d, (h.need i (pick d)).key = (h.need j d).key
   layout : ∀ d, (h.need i (pick d)).dict = (h.need j d).dict
+
+def bareRoute (h : Header k false) (i j : Fin k) : h.Route i j :=
+  ⟨Fin.elim0, fun d => d.elim0, fun d => d.elim0⟩
+
+theorem key_injective (unique : ((h.spec i).needs.map Need.key).Nodup) :
+    Function.Injective (fun d => (h.need i d).key) := by
+  apply List.nodup_ofFn.mp
+  change (List.ofFn (Need.key ∘ (h.spec i).needs.get)).Nodup
+  rwa [← List.map_ofFn, List.ofFn_get]
+
+theorem route_comp {j l} (r : h.Route i j) (s : h.Route j l) (t : h.Route i l)
+    (unique : Function.Injective (fun d => (h.need i d).key)) (d) :
+    r.pick (s.pick d) = t.pick d := unique ((r.nominal _).trans ((s.nominal d).trans (t.nominal d).symm))
 
 abbrev Local := Fin k ⊕ h.Input i
 

@@ -24,16 +24,14 @@ theorem Row.specifies {i src} (a : Row h w notes s i src) :
 include o in
 theorem Origin.key_injective (i) : Function.Injective (fun d => (h.need i d).key) := by
   obtain ⟨_, _, _, _, sig, _⟩ := (o.row i).specifies
-  apply List.nodup_ofFn.mp
-  change (List.ofFn (Numeric.Class.Need.key ∘ (h.spec i).needs.get)).Nodup
-  rw [← List.map_ofFn, List.ofFn_get]; exact sig.2.2.2
+  exact h.key_injective i sig.2.2.2
 
 theorem Origin.pick_self (i) (d) : (o.route i i).pick d = d :=
   o.key_injective i ((o.route i i).nominal d)
 
 /-- A chain of calls forwards the same dictionary as a direct call. -/
 theorem Origin.pick_comp (i j l) (d) : (o.route i j).pick ((o.route j l).pick d) = (o.route i l).pick d :=
-  o.key_injective i (((o.route i j).nominal _).trans (((o.route j l).nominal d).trans ((o.route i l).nominal d).symm))
+  h.route_comp i _ _ _ (o.key_injective i) d
 
 /-- The same tree works for every compatible incoming interpretation. -/
 theorem Origin.reading : Nonempty (Forest o hd) :=

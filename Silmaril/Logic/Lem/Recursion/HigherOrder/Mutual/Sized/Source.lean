@@ -50,7 +50,6 @@ source judgments in `Declaration` authorize an installation. -/
 structure Format where
   Input : Type
   Checked : Input → Type
-  source : Input → List Source.Binding
   emit : {bs : Input} → Checked bs → Core.Hom Numeric.Vector.fragment w.frag →
     (v : h.Index) → (i : Fin k) →
       Core.Term w.frag (Numeric.Source.ctx (h.initial i) v.val) ((h.plain i).scheme.body.erase v.val)
@@ -58,7 +57,6 @@ structure Format where
 abbrev single : Format h w where
   Input := Fin k → Source.Binding
   Checked bs := ∀ i, Row h w notes s i (bs i)
-  source := List.ofFn
   emit rs V v i := (rs i).checked.term.lower w.data V v.val v.property
 
 structure Origin (form : Format h w := single h w notes s) where

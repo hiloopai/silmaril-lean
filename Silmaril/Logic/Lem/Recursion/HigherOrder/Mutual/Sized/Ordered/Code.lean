@@ -36,6 +36,13 @@ theorem names : (m.site v i j).locals = (m.locals i j).map Prod.fst := by
 def emitted : (m.site v i j).Code w.frag :=
   Clauses.Body.transport (m.placement v i j) ((m.rhs i j).checked.term.lower w.data V v.val v.property)
 
+/-- Transport changes only the telescope. Recover the precise lowered
+term, including which symbols it uses at this assignment. -/
+theorem original_code :
+    Clauses.Body.transport (m.placement v i j).symm (m.emitted V v i j) =
+      (m.rhs i j).checked.term.lower w.data V v.val v.property := by
+  simp only [emitted, Clauses.Body.transport, cast_cast, cast_eq]
+
 def compile : Term w.frag (Numeric.Source.ctx (h.initial i) v.val) ((h.plain i).scheme.body.erase v.val) :=
   letI := w.types
   Clauses.Body.compile (telescope v.val (h.initial i)) (arrow (m.layout.args v) i)
@@ -48,7 +55,6 @@ variable (h w notes s P)
 abbrev format : Format h w where
   Input := List Source.Binding
   Checked := Matrix (h := h) w notes s P
-  source := id
   emit := Matrix.compile
 
 abbrev Group := Origin h w notes s (format h w notes s P)

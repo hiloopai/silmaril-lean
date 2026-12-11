@@ -91,10 +91,9 @@ theorem runtime_source_iff (hd : w.types = Numeric.Vector.types T)
      ∀ v δ, Equations o hd ys w.runtime v δ (h.tables (hd ▸ Y) v δ)) ↔ o.solutions V ⟨w.types, w.runtime⟩ Y :=
   Proofs.source o hd V faithful on ys Y
 
-include on in
 /-- Exact source equations characterize the designated fresh model,
 including all assignments invisible in the erased types. -/
-theorem source_iff (ys : Forest o q.types) (Y : @Model w.types h.fragment) :
+theorem source_iff (on : w.rules = some r) (ys : Forest o q.types) (Y : @Model w.types h.fragment) :
     (letI := Numeric.Vector.types T
      ∀ v δ, Equations o q.types ys w.runtime v δ (h.tables (q.types ▸ Y) v δ)) ↔
       Y = (o.primitives q).reference :=

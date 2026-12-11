@@ -22,6 +22,13 @@ def Specifies (q : Numeric.Class.Qualified) (ns : Namespace) (get : Numeric.Clas
   Numeric.Class.Qualified.Constraints get q.plain (Classes.Source.predicates ty) q.needs ∧
   (q.needs.map Need.key).Nodup
 
+theorem Specifies.admits_iff {q : Numeric.Class.Qualified} {ns get ty} (src : Specifies q ns get ty)
+    (ν : Numeric.Assignment q.plain.params.sizes.length) :
+    Numeric.Satisfies q.lower.scheme.ranges ν ↔ ∀ r ∈ (ty.quant.getD ⟨[], [], []⟩).ranges,
+      Numeric.Source.rangeHolds (Numeric.Source.Meaning.named q.plain.params.sizes ν) r := by
+  have law := Numeric.Source.Meaning.admits_iff src.1 ν
+  cases ty with | mk quant _ => cases quant <;> exact law
+
 def Signed (i : Fin k) : Prop :=
   ∃ ns ty site, s.familySpecs.lookup (h.name i) = some (ns, ty) ∧
     Specifies (h.spec i) ns (Numeric.Class.Qualified.lookup (w := w) ns notes site) ty ∧
@@ -35,22 +42,28 @@ theorem signed {h : Header k} {i src} (a : Row h w notes s i src) : Signed h w n
 def plainSig (v : h.Index) : Signature h.params.types.length k :=
   ⟨fun i => (h.dom i).erase v.val, fun i => (h.cod i).erase v.val⟩
 
-/-- Neither the rows nor the split of a member into written arguments
-and residual result is inferred at a representative assignment. -/
+/-- Split each symbolic member arrow at its written arity before erasure. -/
 structure Layout (bs : List Source.Binding) where
   order : Clauses.Order bs (List.ofFn h.name)
   count : Fin k → Nat
   rest : (i : Fin k) → Fin (count i) → h.params.Ty
   result : Fin k → h.params.Ty
-  split : ∀ (v : h.Index) i, (h.cod i).erase v.val =
-    Ty.arrows (fun j => (rest i j).erase v.val) ((result i).erase v.val)
+  split : ∀ i, h.cod i = (List.ofFn (rest i)).foldr Numeric.Ty.arr (result i)
   arity : ∀ i j, Source.name (bs.get j) = h.name i → (order.head j).rest.length = count i
 
 namespace Layout
 variable {h} {bs : List Source.Binding} (a : Layout h bs) (i : Fin k)
 
+theorem erase_rest {n k d : Nat} (ts : Fin d → Numeric.Ty n k)
+    (r : Numeric.Ty n k) (ν : Numeric.Assignment k) :
+    ((List.ofFn ts).foldr Numeric.Ty.arr r).erase ν = Core.Ty.arrows (fun j => (ts j).erase ν) (r.erase ν) := by
+  induction d with
+  | zero => rfl
+  | succ d ih => rw [List.ofFn_succ, List.foldr_cons, Numeric.Ty.erase, ih]; rfl
+
 def args (v : h.Index) : Arguments (plainSig h v) :=
-  ⟨a.count, fun i j => (a.rest i j).erase v.val, fun i => (a.result i).erase v.val, a.split v⟩
+  ⟨a.count, fun i j => (a.rest i j).erase v.val, fun i => (a.result i).erase v.val,
+    fun j => (congrArg (Numeric.Ty.erase v.val) (a.split j)).trans (erase_rest _ _ _)⟩
 
 abbrev rows := a.order.rows (i.cast List.length_ofFn.symm)
 abbrev raw (j : Fin (a.rows i).length) := bs.get (a.order.index (i.cast List.length_ofFn.symm) j)
@@ -109,7 +122,9 @@ structure Matrix (bs : List Source.Binding) where
   rhs : ∀ i j, RHS w notes s layout i j
   arms : ∀ (v : h.Index) i, Pattern.Source.Arms (ps := h.params.types) (resolver w s P view lib v)
     (specialize v.val (h.initial i)) (Pattern.Expression.packed (Clauses.inputs (layout.args v) i)) (layout.rows i)
-  scope : letI := w.types; letI : @Pattern.Observations w.types := P.observations view; ∀ v i j, ((arms v i).pat j).scope (specialize v.val (h.initial i)) =
+  scope : letI := w.types
+    letI : @Pattern.Observations w.types := P.observations view
+    ∀ v i j, ((arms v i).pat j).scope (specialize v.val (h.initial i)) =
     specialize v.val ((rhs i j).binders ++ h.initial i)
   /-- Exhaust the domain, or explicitly supply the containing policy's
   permission for a point on missed parameter patterns. -/

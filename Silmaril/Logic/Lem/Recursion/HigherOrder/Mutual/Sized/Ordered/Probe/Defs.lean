@@ -12,7 +12,7 @@ import all Init.Data.String.Defs
 namespace Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Sized.Ordered.Probe
 open Core
 open scoped Shallow
-open Tick (header previous notes site sample)
+open Tick (header previous notes site sample t start)
 
 def files := lem_files% ["mutual.lem" =>
 "class (Has 'a) val keep : 'a -> bool end
@@ -31,7 +31,19 @@ def bs := match decl.val with
   | .value (.recursive _ rows) => rows
   | _ => []
 
-def scope := Tick.scope false
+def planner : Elaboration.Planner := fun target s d =>
+  match d.val with
+  | .value (.recursive _ rows) => some (.ok {families := (rows.map Source.name).eraseDups})
+  | _ => Tick.hooks.plan target s d
+
+def planned := Shallow.success (Elaboration.layoutWith planner t (Elaboration.origin file) 128
+  (Elaboration.fileScope [] start file "Mutual") file.decls) (by lem_rfl)
+
+def prelude := Shallow.success (Elaboration.compileWith 128 start Tick.hooks planned.val.val.2.dropLast) (by lem_rfl)
+theorem common : prelude.val.1 = previous := by lem_rfl
+def scope? := match planned.val.val.2.getLast? with | some (.install s ..) => some s | _ => none
+def scope := scope?.get (by lem_rfl)
+
 def heads (j : Fin bs.length) : Clauses.Head (bs.get j) :=
   (Clauses.head? _).get (by revert j; decide +kernel)
 
@@ -42,7 +54,7 @@ def layout : Layout header bs where
   count _ := 2
   rest _ j := if j = 0 then .param 0 else vec
   result _ := .bool
-  split _ _ := rfl
+  split _ := rfl
   arity := by decide +kernel
 
 def binders (i : Fin 2) (j : Fin (layout.rows i).length) : Numeric.Source.Locals (header.plain i) :=
@@ -84,7 +96,8 @@ theorem full : ∀ i, (arms v i).Exhaustive := by
   constructor <;> apply Pattern.Source.Arms.of_covered (r := .bool) _ (fun _ => .bool true) <;> lem_rfl
 
 def matrix : Matrix (h := header) previous notes scope .standard bs where
-  signed i := signed _ _ _ ((Tick.origin false).row i)
+  signed i := ((checkSigned previous notes scope header (some site) i 128).get
+    (by revert i; refine Fin.forall_fin_two.mpr ?_; constructor <;> lem_rfl)).down
   layout := layout
   lib := lib
   view := ()
@@ -97,10 +110,10 @@ def matrix : Matrix (h := header) previous notes scope .standard bs where
 def group : Group header previous notes scope .standard where
   nonempty := (Tick.origin false).nonempty
   populated := ⟨sample⟩
-  valid := (Tick.origin false).valid
-  active := (Tick.origin false).active
-  slot := (Tick.origin false).slot
-  fresh := (Tick.origin false).fresh
+  valid := by lem_rfl
+  active := by decide +kernel
+  slot := by decide +kernel
+  fresh := by refine Fin.forall_fin_two.mpr ?_; constructor <;> constructor <;> lem_rfl
   route := Tick.route
   binding := bs
   row := matrix

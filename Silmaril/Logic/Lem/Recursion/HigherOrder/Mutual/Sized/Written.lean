@@ -84,7 +84,7 @@ inductive Matches (t : Surface.Target) : {w v : World} → Extension w v → (s 
       Matches t (o.extension inc q on) s (decl span ts (List.ofFn o.binding)) h.publication (plan o ys) (trees o ys)
   | ordered {w : World} {s r D k T P span ts qualified} {h : Header k qualified}
       (inc : Component (Numeric.Class.rules t) r D) (on : w.rules = some r)
-      (o : Ordered.Group h w (inc.readNotes on) s P) (q : Program o T)
+      (o : Ordered.Group h w (inc.readNotes on) s P) (q : Program o T) (sub : (rules t P).Included r)
       (sel : Elaboration.selected t ts = true) :
       Matches t (o.extension inc q on) s (decl span ts o.binding) h.publication
         (Ordered.plan o) (Ordered.trees o q.types)
@@ -108,6 +108,6 @@ theorem Ordered.issued {P ts d} (u : Ordered.Group h w (inc.readNotes on) s P) (
     ∃ x : Whole.Installation (Written.contract t) (Ordered.install inc sub on u p src sel).extension s d h.publication,
       Written.law t x := by
   obtain ⟨_, _⟩ := d; cases src
-  exact ⟨⟨Ordered.plan u, ⟨_, .ordered inc on u p sel⟩, Ordered.trees u p.types⟩, .ordered inc on u p sel⟩
+  exact ⟨⟨Ordered.plan u, ⟨_, .ordered inc on u p sub sel⟩, Ordered.trees u p.types⟩, .ordered inc on u p sub sel⟩
 
 end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Sized
