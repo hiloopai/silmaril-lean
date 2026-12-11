@@ -221,9 +221,16 @@ def trial(controller, shell, reopen, original, replacement, undo, fault, when):
             hot.write_bytes(b"\0existing")
 
         def perform(op):
+            if op == "activate":
+                assert backend.locked
+                assert os.pread(backend.db.fileno(), len(original) + 1, 0) == backend.preimage == original
+                assert hot.read_bytes() == b"\0" + undo[1:]
             if op == fault and when == "before":
                 return False
             ok = backend.perform(op, short=(op == fault and when == "short"))
+            if op == "activate" and ok:
+                # Inspect the complete effect even when we withhold its acknowledgement.
+                assert hot.read_bytes() == undo
             if op == fault and when == "after":
                 assert ok
                 return False
@@ -290,6 +297,28 @@ def trial(controller, shell, reopen, original, replacement, undo, fault, when):
         assert path.read_bytes() == (replacement if deleted else original), (fault, when)
 
 
+def unbound_trial(controller, shell, original, undo):
+    """An intact journal for a different source can pass every reply through activation."""
+    checked = bytearray(original)
+    checked[63] ^= 1  # user_version, outside the checksum samples
+    with ExitStack() as stack:
+        backend = Scratch(stack, bytes(checked), original, undo)
+
+        def perform(op):
+            if op == "syncActive":
+                return False  # Stop immediately after acknowledged activation.
+            return backend.perform(op)
+
+        calls, outcome = drive(controller, perform)
+        assert calls == ORDER[:ORDER.index("syncActive") + 1] and outcome == "recover"
+        assert backend.locked and os.pread(backend.db.fileno(), len(checked) + 1, 0) == checked
+        assert backend.hot.read_bytes() == undo
+        backend.release()
+        trace = sql(shell, backend.path, "pragma integrity_check", trace=True)
+        assert "xWrite(trial," in trace and "ok" in trace.splitlines()
+        assert not backend.hot.exists() and backend.path.read_bytes() == original != checked
+
+
 def unix_trials(shell, original, replacement, undo):
     def reopen(path, *, readonly):
         flags = ["-readonly"] if readonly else ["-vfstrace"]
@@ -306,9 +335,10 @@ def unix_trials(shell, original, replacement, undo):
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as controller:
         for fault, when in cases:
             trial(controller, shell, reopen, original, replacement, undo, fault, when)
+        unbound_trial(controller, shell, original, undo)
         controller.stdin.close()
         assert controller.wait(timeout=10) == 0
-    return len(cases)
+    return len(cases) + 1
 
 
 def exercise(shell, tmp, size, sector, target_size, unix):
@@ -383,6 +413,7 @@ def main():
     targets = ["+Silmaril.Formats.Sqlite.Vacuum.Undo.Defs"]
     if args.unix:
         targets.append("+Silmaril.Formats.Sqlite.Vacuum.Rollback.Thms")
+        targets.append("+Silmaril.Machine.SQLite.Spec.Vacuum.Activation.Thms")
     subprocess.run([LAKE, "build", "--wfail", *targets], check=True)
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
