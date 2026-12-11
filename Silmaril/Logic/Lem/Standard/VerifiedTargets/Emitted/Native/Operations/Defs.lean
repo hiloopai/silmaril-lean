@@ -30,7 +30,7 @@ structure Expanded (s : Subject b a) (keep : Selection) (I : ImportsTable H) (xs
   term : Term H Fin.elim0 a
   allowed : s.allows keep
   decoded : s.decode I xs = some term
-  source : s.compareRead keep true (expand l u) = unfoldTerm b.files.extension keep s.term
+  source : beta (s.compareRead keep true (expand l u)) = beta (unfoldTerm b.files.extension keep s.term)
   output : beta (expand r u) = beta term
 
 /-- The templates and the witness can be untrusted. In particular, the
@@ -44,8 +44,8 @@ def checkExpansion (s : Subject b a) (keep : Selection) (I : ImportsTable H) (xs
     | some v => do
       guard (xs[1]? != some "def" || !(Lem.ToHOL.refs v).any (fun x => I.name x == (xs.drop 2).take 2))
       let ⟨out⟩ ← sameSyntaxWith cmp (beta (expand r u)).erase (beta v).erase
-      let ⟨src⟩ ← sameSyntaxWith b.world.symbolEq (s.compareRead keep true (expand l u)).erase
-        (unfoldTerm b.files.extension keep s.term).erase
+      let ⟨src⟩ ← sameSyntaxWith b.world.symbolEq (beta (s.compareRead keep true (expand l u))).erase
+        (beta (unfoldTerm b.files.extension keep s.term)).erase
       return ⟨v, h, e, Term.erase_injective src, Term.erase_injective out⟩
   else none
 

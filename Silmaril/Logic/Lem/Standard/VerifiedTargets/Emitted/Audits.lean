@@ -4,6 +4,8 @@ import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Composition
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.HOL4
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Options.HOL4
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Tests
@@ -51,6 +53,15 @@ example : (instanceAt .bool).type = (instanceAt .nat).type ∧
   (check isa (claim isa) (select isa) (q.take 5 ++ ["true"])).isNone &&
   (check isa (claim isa) (select isa) (q.take (q.length - 2) ++ ["false", "true"])).isNone
 
+-- A constructor equation does not justify its own inputs. Changing
+-- profiles also changes the identity and position of the eliminator.
+example {D : Core.TypeModel} (e : Options.X D ≃ Option Bool) (read : Instances D Options.fragment) :
+    Equation.check Ground.symbolEq [Options.ref .present] [Options.mapStep e read] [Options.ref .map] = false := rfl
+
+example {D : Core.TypeModel} (e : Order.X D ≃ ToIsabelle.Basic.Order.carrier.{0}.val)
+    (read : Instances D Order.fragment) :
+    Equation.check Ground.symbolEq Order.base (Order.steps e read false) [Order.ref .last] = false := rfl
+
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.source, ``Checked.unique, ``Checked.fields,
@@ -74,6 +85,11 @@ run_elab do
       ``Expanded.hol4, ``Expanded.hol4_mixed, ``Expanded.isabelle_claim, ``Equation.ofUnique, ``Equation.slotLaw, ``Equation.namedLaw,
       ``Equation.method, ``Equation.comparator, ``Equation.variant_holds, ``Equation.nothing, ``Equation.just, ``Equation.ordering,
       ``Comparison.listStep, ``Comparison.hol4Step, ``Comparison.selected_iff, ``Boolean.realizes,
+      ``Subject.resolved, ``Subject.uses, ``Equation.check_read, ``Equation.byCases, ``Instances.hol4_iff,
+      ``ClaimTable.observed, ``ClaimTable.holds_of_batch, ``Instances.representation, ``ClaimTable.result?, ``ClaimTable.ordered, ``ClaimTable.hol4_iff, ``ClaimTable.isabelle_iff,
+      ``ClaimTable.canonical_hol4_iff, ``ClaimTable.hol4_ordered_iff, ``ClaimTable.isabelle_ordered_iff,
+      ``Equation.slice_iff, ``Equation.check_slice, ``ClaimTable.hol4_slice_iff, ``ClaimTable.isabelle_slice_iff,
+      ``Options.hol4_iff, ``Order.hol4_iff, ``Options.reader?, ``Options.eq_iff, ``Options.steps, ``Options.covers, ``Order.reader?, ``Order.steps, ``Order.covers,
       ``Boolean.result?, ``Boolean.hol4_iff, ``Boolean.isabelle_iff] do
     for ax in ← Lean.collectAxioms decl do
       unless allowed.contains ax do throwError "{decl} depends on unapproved axiom {ax}"

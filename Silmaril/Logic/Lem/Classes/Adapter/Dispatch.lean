@@ -125,7 +125,7 @@ def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool
     let group := fun (es : List Surface.Expr) => (es.mapM go).map (·.any id)
     match t.val with
     | .ident _ => some (reserved ns t.val)
-    | .lit (.bool _) => some false
+    | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => some false
     | .paren e | .block e => go e
     | .app f x => group [f, x]
     | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩

@@ -87,7 +87,7 @@ def prepareLeaf (k : Nat) (e : Surface.Expr) : Check (PremisePlan c ls e.val) :=
     if s ∈ List.ofFn c.names then
       let a ← prepareAtom c ls k e.span s xs
       return a.map fun _ v => ⟨.call v.val, .call hs v.property⟩
-  let t ← resolve w c.visible c.blocked (List.ofFn c.names) ls k e
+  let t ← resolve w c.visible [] (List.ofFn c.names) ls k e
   return ⟨[(t.expr, .bool)], fun Γ => do
     let v ← t.check Γ e.span .bool
     return ⟨.test v.val, .test v.property⟩⟩

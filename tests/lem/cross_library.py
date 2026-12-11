@@ -116,7 +116,14 @@ def replay(work, src, compiled=False, jobs=1):
             if not r["sameTypes"] or (chain and not r["functionChain"]):
                 raise SystemExit(f"lost agreement for {name}")
     checked = sum("sameTypes" in r for r in results)
-    print(f"Lem {REV}: both backends emitted {len(emitted)}/{len(batches)} roots. Joint check passed on {checked}.")
+    linked = [r for r in results if "error" not in r["hol"] and "error" not in r["isa"]]
+    failed = [r for r in linked if "comparisonError" in r]
+    if checked + len(failed) != len(linked):
+        raise SystemExit("incomplete comparison of individually accepted roots")
+    print(f"Lem {REV}: both backends emitted {len(emitted)}/{len(batches)} roots. "
+          f"Both Standard links succeeded on {len(linked)}. Joint comparison passed on {checked}.")
+    for r in failed:
+        print(f"{r['sources'][0]} failed joint comparison: {r['comparisonError']}")
     return results
 
 

@@ -60,6 +60,19 @@ theorem comparison_operands {ls e} (c : Elaboration.Comparison w ns ls e) :
 
 open Elaboration (claimSymbols pairLetHint inputProposals Inspects)
 
+/-- A typed proposal for a nominal set is equivalent to separate
+typings of all its elements at one type, with exactly the dictionary
+premises of the elements concatenated in source order. -/
+theorem setHint_iff {n d} (Γ : Ctx n d) (xs : List (Inference.Expr claimSymbols d))
+    (a : Ty n) (extra : List (String × Ty n)) :
+    (∃ u, Inference.forget u = Elaboration.setHint xs ∧ HasType claimSymbols Γ u (Sugar.Sets.ty a) ∧
+      inputProposals u = some extra) ↔
+    ∃ ts : List (Linked claimSymbols n d × List (String × Ty n)),
+      ts.map (fun p => Inference.forget p.1) = xs ∧
+      (∀ p ∈ ts, HasType claimSymbols Γ p.1 a ∧ inputProposals p.1 = some p.2) ∧
+      ts.flatMap Prod.snd = extra :=
+  Proofs.setHint_iff Γ xs a extra
+
 /-- A pair pattern has one right-hand side, two ordered monomorphic
 locals and exactly the inputs from the two children. -/
 theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
@@ -388,6 +401,15 @@ theorem Converted.denotes {base} {hd : w.types = Library.Scalar.types base} {lib
         p.interpret (w.runtimeAt hd) δ (fun r => (b.env r).map fun t => t.eval (w.runtimeAt hd) δ ρ) = some v ∧
         u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k :=
   Proofs.converted h enabled
+
+/-- An instance of the plain type fixes every implicit argument of
+an unsigned mixed binding, including parameters used in dictionaries.
+This does not assert principality for the proposed source scheme. -/
+theorem Destination.unsigned_unique_args {s info node x rhs ps q k p n}
+    (h : Destination w s info node rhs (ps, q) k p (.definition k q))
+    (src : binding node = some (x, rhs)) (unsigned : info.spec s (primary s x) = none)
+    {σ τ : Fin q.plain.arity → Ty n} (eq : q.plain.body.subst σ = q.plain.body.subst τ) : σ = τ :=
+  Proofs.uniqueUnsigned h src unsigned eq
 
 theorem Mixed.realizes {s d info p v note cs z} (h : Mixed w s d info p v note cs)
     (hc : ∀ c ∈ cs, Elaboration.DeclPremise.Lowered (w := w) c)

@@ -3,15 +3,21 @@ module
 import Silmaril.Logic.Lem.Standard.Thms
 import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
-import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Thms
+import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms
 meta import Silmaril.Logic.Lem.Standard.Defs
 meta import tests.lem.standard.Logical
 meta import Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
-meta import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Defs
+meta import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms
 
 /-! # Observe the same two inputs and the entire small Peano grid as OCaml -/
 
 open Silmaril.Logic.Lem Indreln Indreln.Examples Indreln.Examples.Arithmetic
+
+-- The actual Standard hooks agree on all jobs whenever a full supply is present.
+example {t} (p : Standard.Prepared t) (h : p.predicates?.isSome) : p.hooks = p.logicalHooks := by
+  obtain ⟨Q, hq⟩ := Option.isSome_iff_exists.mp h
+  unfold Standard.Prepared.hooks Standard.Prepared.adapter Standard.Prepared.logicalHooks
+  rw [hq, Source.Adapter.withPredicates_some]
 
 private def rows (t : Surface.Target) (text : String) : Elaboration.Check (Bool → List Bool) :=
   (Standard.linkSources t [("plain.lem", text)]).bind fun d => do
@@ -89,7 +95,18 @@ private def predicates (t : Surface.Target) (source bool : String) : IO Unit := 
       unless e.span.start.file == "indreln2.lem" && e.message.contains "cannot decide predicate argument equality" do
         throw (IO.userError (toString e))
 
+private def boundaries : Bool :=
+  open Generation.Schedule in
+  let short := runWith runtime eqs (Scheduled.mulPlan Scheduled.addRows) 3 0 (Scheduled.inputs 2 3)
+  let wrong := runWith runtime eqs (Scheduled.mulPlan Scheduled.addRows) 4 0
+    (Generation.ground (triple 2 3 7))
+  let noisy x y := [999] ++ Scheduled.addRows x y
+  let tested := runWith runtime eqs (Scheduled.mulPlan noisy) 4 0 (Scheduled.inputs 2 3)
+  (match short with | .error .depth => true | _ => false) &&
+    wrong.toOption.any List.isEmpty && tested.toOption.any (fun ws => Scheduled.values runtime ws == [6])
+
 public def main (args : List String) : IO Unit := do
+  unless boundaries do throw (IO.userError "incorrect depth, constraint or producer validation")
   let [dir, boolPath] := args | throw (IO.userError "expected work directory and bool.lem")
   let source ← IO.FS.readFile (dir ++ "/indreln2.lem")
   unless (Surface.parseFileNamed "indreln2.lem" source).toOption.any arithmeticShape do
@@ -118,4 +135,9 @@ public def main (args : List String) : IO Unit := do
       unless Generation.agrees eqs (Generation.check Peano.model eqs u) (triple a b p) &&
           Generation.agrees eqs (Generation.check runtime eqs v) (triple a b q) do
         throw (IO.userError "witness failed to check")
+      let [x] := Scheduled.addTrees a b | throw (IO.userError "expected one addition tree")
+      let [y] := Scheduled.mulTrees a b | throw (IO.userError "expected one multiplication tree")
+      unless Generation.agrees eqs (Generation.check Peano.model eqs x) (triple a b p) &&
+          Generation.agrees eqs (Generation.check runtime eqs y) (triple a b q) do
+        throw (IO.userError "scheduled witnesses disagree with structural recursion")
       IO.println s!"{a} {b} {p} {q}"

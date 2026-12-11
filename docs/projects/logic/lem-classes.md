@@ -420,6 +420,28 @@ scheme. Recursive constrained declarations, mixed inactive-field
 references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
 
+[Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
+needs the constraint of `Set_extra.toList` and contains two string
+literals. `proposeWith` can reach scalar literals through applications,
+infix operators, grouping, tuples, lists, conditionals, simple local
+bindings and ordinary lambdas. The composed
+checker must supply a closed monomorphic reference at that literal.
+`Elaboration.Synth.monoRef` retains its source derivation. Only the
+reference enters the inference tree. There is no synthetic global
+name. Unresolved numerals and unsupported binders still need other
+inference rules or explicit signatures.
+
+The same binding rules cover the unrestricted
+[`let lem_transform cardinal = Set.size`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L131-L138).
+The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2508)
+rejects target options on such a binding. An unsigned mixed definition
+must expose all its type parameters in the plain result scheme.
+`Destination.unsigned_unique_args` proves that equal instantiated
+types fix the same type arguments, given the original binding and no
+pending specification. `Adapter.ProposalTests` checks dictionary
+forwarding through a nested module, a changed output string, a missing
+instance and invalid declarations.
+
 ### Polymorphic claims
 
 The pinned [claim checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2613-L2631)
@@ -584,8 +606,23 @@ The other operand of equality fixes the outer result at `ty16`. An
 annotation fixes the inner result at `ty11`. For an ordinary curried
 application with an open result, `Adapter.mixedArrow` tries the expected
 result before checking the partial application. It requires a rigid
-arrow and unambiguous tuple grouping. An already determined ordinary
-application stays with the existing checker.
+arrow and unambiguous tuple grouping. An ordinary application containing
+a pattern lambda can use the same solve even without an expected result
+when the function type in the constraints contains metavariables.
+A rigid head keeps its original type. This avoids a cast between
+different representations of a nominal type's argument vector during
+kernel reduction.
+In [List.lookupBy](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L860-L863),
+the final list determines the pair type in the predicate of `find` and
+the domain of the projection passed to `Maybe.map`. The pattern lambda
+contributes a fresh variable. The pattern adapter checks it and its
+body once the arrow is known. `Adapter.LookupTests` checks both targets,
+first-match selection, a miss and invalid binders and results.
+It also checks the [three lookup assertions](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L869-L871)
+and a deliberately false claim. The mixed operand reader visits each
+written tuple component with fresh variables and forms a right-associated
+product for the solve. This lets one annotated value constrain a whole
+list of pairs. The original grouping checks still apply.
 
 `Hints.solveArrow_types` proves that the joint constraints admit a
 solution and that every solution gives the same function, argument and
@@ -597,6 +634,24 @@ domain grouping and the exact Core application of the two terms.
 checks the original assertion syntax and both directions of propagation
 with a nominal family of Boolean cells. Word operations and length
 arithmetic belong to the word model.
+
+### Enumerated sets
+
+When the visible `set` constructor is `Sugar.Sets.head`, the mixed
+application rule shares one fresh element type across all members,
+including a later annotation. This connects a predicate to its input
+and to both operands of the comparison in
+[Set.filter_1 and filter_2](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L354-L355).
+The class checker rechecks the original applications and literals.
+
+For the following polymorphic `filter_emp` lemma, the same nominal
+type in `Elaboration.matrixHint` links an empty set to the domain of
+the predicate. `setHint_iff` proves that a proposal at `set α` has
+exactly the typings of all its members at `α`, with the concatenated
+member premises in source order. This includes empty sets. The
+anonymous symbols only constrain types. Sugar supplies the set
+interpretation, checks the members and requires any needed equality
+or quantification operations. The hints introduce no set axioms.
 
 ## Examples
 

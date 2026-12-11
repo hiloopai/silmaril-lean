@@ -10,7 +10,7 @@ namespace Silmaril.Logic.Lem.Classes.Adapter
 open Elaboration (Namespace Scope Publication Check reject)
 
 def binding : Surface.DeclNode → Option (Surface.Name × Surface.Expr)
-  | .value (.plain _ b) | .value (.inline _ b) => Elaboration.bindingRhs b
+  | .value (.plain _ b) | .value (.inline _ b) | .value (.transform .all b) => Elaboration.bindingRhs b
   | _ => none
 
 /-- The directive resolver accepts a second spelling for a pending local

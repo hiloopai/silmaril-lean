@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
+public import Silmaril.Logic.Lem.Sugar.Sets.Head
 
 /-! # Closing source claims over ordinary type parameters and universal binders -/
 
@@ -135,6 +136,14 @@ def pairLetHint {d : Nat} (rhs : Inference.Expr claimSymbols d) (body : Inferenc
     Inference.Expr claimSymbols d :=
   .app (.app (.global (s := pairLetType) ([], some @pairLetInputs)) rhs) (.lam (.lam body))
 
+/-- Anonymous constraints for an enumerated nominal set. Every element
+has the same type. No operation is installed in the source or runtime. -/
+def setHint {d} : List (Inference.Expr claimSymbols d) → Inference.Expr claimSymbols d
+  | [] => .global (s := ⟨1, Sugar.Sets.ty (.param 0)⟩) ([], none)
+  | x :: xs =>
+    let set := Sugar.Sets.ty (.param (0 : Fin 1))
+    .app (.app (.global (s := ⟨1, .arr (.param 0) (.arr set set)⟩) ([], none)) x) (setHint xs)
+
 /-- For binder proposals only, a numeral has a fresh unknown type.
 No symbol or literal from this view enters the checked matrix. -/
 def matrixHint (w : World) (ns : Namespace) (ls : List String) :
@@ -144,6 +153,9 @@ def matrixHint (w : World) (ns : Namespace) (ls : List String) :
     let go := matrixHint w ns ls k
     match e.val with
     | .lit (.num ..) => some (.global (s := ⟨1, .param 0⟩) ([], none))
+    | .set xs => do
+      guard (ns.typeAt ["set"] == some Sugar.Sets.head)
+      return setHint (← xs.mapM go)
     | .quant all (.name x :: bs) body => do
       guard (ns.constructorAt [x.val]).isNone
       let rest := if bs.isEmpty then body else ⟨e.span, .quant all bs body⟩

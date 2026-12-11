@@ -117,8 +117,8 @@ private def partialId := "indreln [R : bool -> bool -> bool; f : input -> output
 #guard (runSource partialId "f" 1 true).toOption == some [([true], none)]
 #guard (runSource partialId "g" 1 false).toOption == some []
 #guard errorIs (runSource partialId "f" 1 false) .unsupportedMode
-#guard errorIs (runSource "indreln [R : bool -> bool; f : output -> list]
-  c : forall x. true ==> R x" "f" 5 true) (.undetermined "c")
+#guard (runSource "indreln [R : bool -> bool; f : output -> list]
+  c : forall x. true ==> R x" "f" 5 true).toOption == some [([false], none), ([true], none)]
 #guard errorIs (runSource "indreln [R : bool -> bool; f : input -> list]
   c : forall x. R x ==> R x" "f" 5 true) .depth
 
@@ -139,7 +139,7 @@ private def partialId := "indreln [R : bool -> bool -> bool; f : input -> output
 #guard fails (group.replace "input -> output -> list" "input -> list") "mode token"
 
 -- Two successive blocks. The second calls the first as an earlier
--- Core symbol. Generation must instead reject this external dependency.
+-- Core guard. The witness has no recursive child for that guard.
 private def successive (v : Bool) (generate : Bool) : Except String Bool := do
   let ⟨_, first⟩ ← (link "indreln [P : bool -> bool] pos : forall x. x ==> P x").mapError toString
   let b := first.linked
@@ -157,8 +157,7 @@ private def successive (v : Bool) (generate : Bool) : Except String Bool := do
 
 #guard (successive true false).toOption == some true
 #guard (successive false false).toOption == some false
-#guard match successive true true with
-  | .error e => e.contains "external relation"
-  | .ok _ => false
+#guard (successive true true).toOption == some true
+#guard (successive false true).toOption == some false
 
 end Silmaril.Logic.Lem.Indreln.Source.Tests

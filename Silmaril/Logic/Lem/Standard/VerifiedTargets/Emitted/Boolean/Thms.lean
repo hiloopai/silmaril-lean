@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Targets
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Operations.Claims
 import Silmaril.Proofs.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Targets
 import Silmaril.Proofs.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean
 
@@ -41,22 +42,24 @@ def propose : {j : Nat} → Core.Linked fragment 0 j → Core.Linked fragment 0 
   | _, .lam a x => .lam a (propose x)
   | _, x => x
 
-structure Observation (xs : Fields) where
-  witness : Elaboration.ClosedBool fragment
-  checked : Expanded (.claim q) (fun _ => true) (table (t == .isabelle)) xs
-    (source d.development.world) native witness
+def reader : ClaimTable d.development.world fragment where
+  names := table (t == .isabelle)
+  compare := symbolEq
+  left := source d.development.world
+  right := native
+  model := @model d.development.world.types
+  law := realizes _ (by rw [d.development.files.extension.rules_eq]; rfl)
+  retain := fun _ => true
+  proposals := fun v => [propose v]
 
-def observation? (xs : Fields) : Option (Observation d q xs) := do
-  let u ← (Subject.claim q).decode (table (t == .isabelle)) xs
-  if let some c := inspect d q xs u then return ⟨u, c⟩
-  let v ← (propose u.erase).check Fin.elim0 .bool
-  let c ← inspect d q xs v
-  return ⟨v, c⟩
+abbrev Observation (xs : Fields) := (reader d).Observation q xs
+
+def observation? (xs : Fields) : Option (Observation d q xs) := (reader d).observe? q xs
 
 /-- Truth and falsity are separate from comparison failure. No source
 runtime or quantifier is executed. -/
 def result? (xs : Fields) : Option {v : Bool // v = q.claim.run} :=
-  (observation? d q xs).map fun c => ⟨_, value d q c.checked⟩
+  (reader d).result? q xs
 
 open HOL4.FromLem
 variable {O : HOL4.TypeOps} {S : HOL4.Signature O} (B : HOL4.FromLem.Library O)

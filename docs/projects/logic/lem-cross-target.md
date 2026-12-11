@@ -358,6 +358,67 @@ alternative terms with the same meaning can fall outside rigid
 resolution or typed syntax comparison. This checks the installed
 meanings. It does not validate a later backend rewrite.
 
+### Comparing compound named statements
+
+Import [CrossTarget.Compound.Check](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Check.lean).
+Given a joint link `d` and equal final carrier tables `types`, build
+a list of pairs of symbols with equal meanings at their **entire**
+schemes. Start with `Compound.basis d types` for conditionals, pair
+operations, lists and successor. Supply any needed numerals as a list.
+
+- `Compound.ofKey? a.property key` recovers a pair from the checked
+  dependency chain above. `Pair.ofReduct` also accepts a common
+  fragment with equal runtime reducts.
+- Add [`Compound.variants d types`](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Variants.lean)
+  for constructor calls and pattern matches on unsized datatypes.
+- `Compound.checkFinal d types pairs name` runs `d.checkFinal`,
+  compares the original class qualifications and checks agreement
+  of both retranslated bodies using the preceding pairs. Add
+  `result.pair` to the list. The result retains both local replays,
+  the resolved public key and its two typed lookups.
+- `Compound.named? d types pairs key` looks up the first named
+  obligation on each selection, including polymorphic lemmas.
+  `result.aligned.holds_iff` transfers truth or refutation.
+  `Aligned.targets` identifies validity of the two actual translated
+  statements in their designated linked institutions.
+
+The [proof](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Thms.lean)
+maps both terms into a sum of their fragments. Only a certified
+pair can move a left symbol into the right summand. The sum model
+restricts to the original runtimes along both maps. The syntax check
+includes type arguments, lambda domains and the **whole** context,
+even unused locals. Agreement holds pointwise for every common type
+and local assignment, including dictionaries. `term?` also accepts
+non-Boolean terms. Both checks can recognize a pair of observed full
+quantifiers. The optional `passes` argument unfolds saved definitions
+using their runtime equations before the beta comparison.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Tests.lean)
+use a class method in two tagged definitions and transfer a compound
+claim through its ASCII alias. Another claim branches on a flag with
+different definitions. It holds on HOL4 and a constant-false dictionary
+refutes it on Isabelle. A separate pair passes both local dictionary
+replays but fails the cross-target body comparison.
+
+For nominal data, `nominal` matches an operation at a specific size and
+tag through the two inclusions of the datatype basis. The realization
+proofs may differ. `constructors` handles a published constructor with
+its own symbol. It uses both export laws at the same schema, member
+and tag, then uses injectivity of uncurrying to identify the entire
+functions. `variants` enumerates unnamed operations for regular unsized
+groups. It adds public constructors for singleton top-level variant
+declarations with a unique matching layout in each development.
+The kernel regression takes the type and `ordering_match_2` from
+[Basic_classes][basic]. The comparison succeeds with the nominal
+pairs, fails without them and declines the same match applied to
+`LT` instead of `EQ`.
+
+The check is sufficient. It can decline opaque symbols, unlisted
+dependencies or differently expressed equal functions. It compares
+installed meanings. Local final-instance replay covers only the
+requested declarations. It gives no guarantee for other rewrites or
+output of a prover printer.
+
 ### Mathematical collections
 
 Import [CrossTarget.Collections.Thms][collections]. For a successful
@@ -474,7 +535,7 @@ developments intact and gives no end-to-end claim about emission.
   during emission for this example. It is a Lean regression only.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests
 python3 -B tests/lem/cross_target.py
 ```
 
