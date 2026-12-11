@@ -107,9 +107,25 @@ or `signExtend` at its original scheme and canonical key.
 when the two casts come from independently selected profiles.
 None of the results constrains HOL4's two zero-divisor functions.
 
-The absolute value proofs above use the operation formulas. The
-mathematical source replay below checks the actual ordering dictionaries
-and tests the casts and absolute values at boundaries.
+[WordOrder.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/WordOrder/Thms.lean)
+identifies the [32-bit][order32] and [64-bit][order64] comparison
+and magnitude exports on all inputs. HOL4 installs signed greater-than
+and greater-than-or-equal as primitives. Isabelle's inline definitions
+apply the corresponding less-than operators with reversed arguments.
+Both link the ordinary absolute value, retaining the numeral and
+negation instances. Each excerpt binds the less-than-or-equal field
+of the corresponding Ord instance directly.
+
+- `equations32` and `equations64` prove the same signed comparisons
+  and modular absolute value for either profile. The two `realized`
+  theorems identify all three equations in one development per width
+  so that extensions preserve them.
+- `exact32_iff` and `exact64_iff` recover the precise exception
+  for signed magnitude from the linked exports. The tests separate
+  signed from unsigned order and strict from non-strict comparison.
+
+The mathematical source replay below checks the actual ordering
+dictionaries and tests the casts and absolute values at boundaries.
 The native suites prove the signed-cast equation for all word
 widths (`sw2sw` and `scast`), the absolute value formulas for
 both generated functions, and the example at −2147483648.
@@ -408,6 +424,7 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Thms
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.WordOrder.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Isabelle.Thms
@@ -578,6 +595,8 @@ the compiler or equate its printer choices with the ordinary source bodies.
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[order32]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L788-L846
+[order64]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L981-L1039
 [conversions]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2226-L2328
 [genpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L381
 [ratpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1520

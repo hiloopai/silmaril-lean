@@ -1,0 +1,158 @@
+module
+
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+/-! # Dictionary premises of parsed logical claims
+
+The claim sites and signatures use the List, Relation and Map library
+at reMs Lem 3802cb04 (NOTICES/Lem/LICENSE). The small instances
+deliberately give different answers to distinguish selection from truth.
+-/
+
+namespace Silmaril.Logic.Lem.Classes.Adapter.ClaimTests
+
+private def basics := "
+class (Eq 'a)
+  val (=) [`isEqual`] : 'a -> 'a -> bool
+end
+type ordering = LT | EQ | GT
+class (SetType 'a)
+  val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering
+end
+instance forall 'a 'b. SetType 'a, SetType 'b => (SetType ('a * 'b))
+  let setElemCompare x y = EQ
+end
+"
+
+private def list := "
+open import Basic_classes
+instance forall 'a. Eq 'a => (Eq (list 'a))
+  let (=) xs ys = true
+end
+val concat : forall 'a. list (list 'a) -> list 'a
+let concat xs = []
+lemma concat_emp_thm: (concat [] = [])
+"
+
+private def rel := "
+open import Basic_classes
+instance forall 'a. SetType 'a => (Eq (set 'a))
+  let (=) x y = true
+end
+type rel_set 'a 'b = set ('a * 'b)
+type rel 'a 'b = rel_set 'a 'b
+val relToSet : forall 'a 'b. SetType 'a, SetType 'b => rel 'a 'b -> rel_set 'a 'b
+val relFromSet : forall 'a 'b. SetType 'a, SetType 'b => rel_set 'a 'b -> rel 'a 'b
+let inline relToSet s = s
+let inline relFromSet r = r
+lemma relToSet_inv: (forall r. relFromSet (relToSet r) = r)
+"
+
+private def maybe := "
+open import Basic_classes
+type maybe 'a = Nothing | Just of 'a
+instance forall 'a. Eq 'a => (Eq (maybe 'a))
+  let (=) x y = true
+end
+"
+
+private def map := "
+open import Basic_classes Maybe
+type map 'k 'v
+class ( MapKeyType 'a )
+  val {ocaml;coq} mapKeyCompare : 'a -> 'a -> ordering
+end
+val lookup : forall 'k 'v. MapKeyType 'k => 'k -> map 'k 'v -> maybe 'v
+val empty : forall 'k 'v. MapKeyType 'k => map 'k 'v
+lemma lookup_empty : (forall k. lookup k empty = Nothing)
+"
+
+private def more := "
+open import List Basic_classes
+class (Different 'a)
+  val query : 'a -> bool
+end
+lemma earlier: Basic_classes.isEqual (concat []) []
+instance forall 'a. Different 'a => (Eq (list 'a))
+  let (=) x y = false
+end
+lemma later: (concat [] = [])
+lemma shadow: (forall query. query = query)
+let both x = query x
+lemma inferred: (forall v. both v)
+"
+
+-- One assignment to distinguish the two factories. This is not a
+-- decision procedure for the universally quantified obligations.
+private def sample {w} (c : Elaboration.Obligation w) : Option Bool :=
+  match c.body with
+  | .schema _ ds _ _ t =>
+    letI := c.origin.types
+    let δ : Core.TyEnv ds.params.length := fun _ => ⟨Bool, false⟩
+    some (t.term.eval c.origin.runtime δ fun i => ((ds.ctx i).denote δ).point)
+  | .concrete _ => none
+
+private def eq0 := "#dictionary:13:Basic_classes2:Eq:0"
+private def diff := "#dictionary:4:More9:Different:0"
+
+private def selected (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("list.lem", list), ("more.lem", more)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d =>
+    let os := d.development.obligations
+    d.development.claims.isEmpty &&
+      os.all (fun c => c.body.params.length == 1 && c.body.usesInputs) &&
+      os.map (·.body.locals) == [[eq0], [eq0], [diff], [eq0, "query"], [diff, "v"]] &&
+      os.map sample == [some true, some true, some false, some false, some false]
+
+private def collections (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("relation.lem", rel), ("maybe.lem", maybe), ("map.lem", map)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d =>
+    let os := d.development.obligations
+    d.development.claims.isEmpty &&
+      os.all (fun c => c.body.params.length == 2 && c.body.usesInputs) &&
+      os.map Elaboration.Obligation.key == [["Relation", "relToSet_inv"], ["Map", "lookup_empty"]] &&
+      os.map (·.body.locals) == [
+        ["#dictionary:13:Basic_classes7:SetType:0", "#dictionary:13:Basic_classes7:SetType:1", "r"],
+        ["#dictionary:13:Basic_classes2:Eq:1", "#dictionary:3:Map10:MapKeyType:0", "k"]]
+
+private def invalid := [
+  "assert bad: concat [] = []", "lemma bad: concat [] = true",
+  "lemma bad: forall k k. concat [] = []", "lemma bad: concat [] = missing",
+  "let drop x y = x lemma bad: drop [] [] = []"]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  selected t && collections t && invalid.all fun src =>
+    !(Standard.linkSources t [("basic_classes.lem", basics), ("list.lem", list ++ src)]).isOk
+
+-- A generic client cannot add unused premises or impersonate a
+-- source binder. Conflicting types for one private name are rejected.
+private def malformed (bad : Elaboration.ClaimInputs ⟨1, .arr (.param 0) .bool⟩) : String :=
+  let r : Elaboration.Rules := {target := .hol, claimScheme := fun _ _ _ _ _ => some ⟨_, @bad⟩}
+  let src := [("p.lem", "let ok x = true lemma p : (forall v. ok v)")]
+  match Elaboration.linkSourcesWith r .unit {} src with
+  | .error e => e.message
+  | .ok _ => "accepted"
+
+#guard malformed (fun _ => some [(eq0, .bool)]) == "unused claim dictionary input"
+#guard malformed (fun _ => some [("v", .bool)]) == "invalid claim dictionary inputs"
+#guard malformed (fun _ => some [(eq0, .bool), (eq0, .nat)]) == "invalid claim dictionary inputs"
+#guard malformed (fun _ => none) == "unresolved claim dictionary inputs"
+
+-- An erased prefix cannot identify the class or the parameter position.
+private def signature (cls : String) (i : Fin 2) : Qualified :=
+  ⟨⟨2, .arr (.param 0) (.param 1)⟩, [⟨⟨[cls], [], false⟩, i⟩]⟩
+
+private def info (q : Qualified) : Inventory :=
+  (Inventory.add {} (.specification ["M","f"] (["x","y"], signature "C" 0))).add (.definition ["M","f"] q)
+
+example : (signature "C" 0).lower = (signature "D" 1).lower := rfl
+example : (frozen (info (signature "C" 1)) ["M","f"] (signature "C" 0).lower).isNone := by decide +kernel
+example : (frozen (info (signature "D" 0)) ["M","f"] (signature "C" 0).lower).isNone := by decide +kernel
+example : (frozen (info (signature "C" 0)) ["N","f"] (signature "C" 0).lower).isNone := by decide +kernel
+example : (frozen (info (signature "C" 0)) ["M","f"] (signature "C" 0).plain).isNone := by decide +kernel
+
+end Silmaril.Logic.Lem.Classes.Adapter.ClaimTests

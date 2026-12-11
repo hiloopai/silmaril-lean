@@ -31,10 +31,16 @@ variable [Observations] (st : (M.reduct Hom.left).reduct w.data = Data.model)
 theorem covers : Lem.Pattern.Covers (c.matrix M st) :=
   Proofs.covers c M st
 
+/-- The winning arm is at its literal source index in either order. -/
+theorem first_index (xs : List (Val δ a)) :
+    Lem.Pattern.First (l := [(c.param, .list a)]) (a := .list a) δ ((emptyEnv δ).push (a := .list a) xs)
+      xs (c.matrix M st) (c.index δ xs) (c.value M δ xs) :=
+  Proofs.first_index c M δ st xs
+
 theorem first (xs : List (Val δ a)) :
     ∃ i, Lem.Pattern.First (l := [(c.param, .list a)]) (a := .list a) δ ((emptyEnv δ).push (a := .list a) xs)
       xs (c.matrix M st) i (c.value M δ xs) :=
-  Proofs.first c M δ st xs
+  ⟨_, c.first_index M δ st xs⟩
 
 end Cases
 

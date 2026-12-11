@@ -80,7 +80,8 @@ theorem defines {src : Binding} (hs : src ∈ bs) : q.Defines src := by
   have lk : q.world.lookup (s.key (name src)) = some (q.header.entry i) := by
     rw [← hi]; exact lookup q i
   rcases q.source i with rows | ⟨t, a, e, c, single, hr⟩
-  · obtain ⟨_, hc, p, r, rfl⟩ := mem_right rows hb
+  · obtain ⟨_, hc, p, r, rfl⟩ := rows.elim (fun h => mem_right h hb)
+      (fun h => mem_right h (List.mem_reverse.mpr hb))
     refine .inl ⟨i, p, r, hi.symm, lk, hc, revalue q r.rhs.lowers, ?_⟩
     intro I δ old std ρ
     let _ := I

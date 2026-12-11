@@ -93,7 +93,7 @@ private def matched := "val f : list bool -> bool let rec f xs = match xs with "
 #guard (run (one (matched ++ "[] -> true | x :: xs -> if x then f xs else false end
   assert p : f [true; false]"))).toOption == some [false]
 #guard fails (matched ++ "[] -> true end") "exhaustive"
-#guard fails (matched ++ "[] -> true | [] -> false end") "nil then cons"
+#guard fails (matched ++ "[] -> true | [] -> false end") "one nil and one cons"
 #guard fails (matched ++ "[] -> true | x :: x -> true end") "duplicate cons"
 #guard fails (matched ++ "[] -> true | x :: tail -> f xs end") "decrease"
 #guard fails "val f : list bool -> bool let rec f xs = match ys with

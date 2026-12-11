@@ -11,27 +11,33 @@ open Core
 abbrev elt : Ty 1 := .param 0
 abbrev op : Ty 1 := .arr elt (.arr elt elt)
 
+abbrev builder : Ty 1 := .arr .nat elt
+abbrev combine : Ty 1 := .arr elt (.arr (.list elt) (.list elt))
+
 inductive Kind where
-  | repeat | square
+  | repeat | square | generate
 
 def Kind.type : Kind → Ty 1
   | .repeat => .arr .nat (.arr elt (.list elt))
+  | .generate => .arr builder (.arr .nat (.list elt))
   | .square => .arr op (.arr elt (.arr elt (.arr .nat elt)))
 
 def Kind.rest : Kind → Ty 1
   | .repeat => .arr elt (.list elt)
+  | .generate => .arr builder (.list elt)
   | .square => .arr op (.arr elt (.arr elt elt))
 
 def Kind.index : Kind → Nat
   | .repeat => 0
+  | .generate => 1
   | .square => 3
 
 def Kind.arity : Kind → Nat
-  | .repeat => 2
+  | .repeat | .generate => 2
   | .square => 4
 
 def Kind.offset : Kind → Nat
-  | .repeat => 1
+  | .repeat | .generate => 1
   | .square => 2
 
 variable {I : TypeModel} {F : Fragment} {k : Kind} {δ : TyEnv 1}
@@ -39,6 +45,7 @@ variable {I : TypeModel} {F : Fragment} {k : Kind} {δ : TyEnv 1}
 /-- Fix just the matched input. All other arguments retain their order. -/
 def Kind.pin (j : Nat) : (k : Kind) → Val δ k.type → Val δ k.rest
   | .repeat, f => f j
+  | .generate, f => fun mk => f mk j
   | .square, f => fun m a b => f m a b j
 
 structure Arms (F : Fragment) (k : Kind) where
@@ -75,8 +82,15 @@ def square {α : Type} (test : Nat → Bool) (mul : α → α → α) (a b : α)
 termination_by n => n
 decreasing_by exact Nat.div_lt_self (by omega) (by decide)
 
+/-- Structural decrease is independent of the interpretation of the
+combining operation. Its order matters for the resulting list. -/
+def generate {α : Type} (put : α → List α → List α) (mk : Nat → α) : Nat → List α
+  | 0 => []
+  | j + 1 => put (mk j) (generate put mk j)
+
 inductive Program (F : Fragment) : Kind → Type where
   | repeat : Program F .repeat
+  | generate (put : Term F Fin.elim0 combine) : Program F .generate
   | square (test : Term F (one (.nat : Ty 1)) .bool) : Program F .square
 
 def predicate (M : Model F) (δ : TyEnv 1) (test : Term F (one (.nat : Ty 1)) .bool) (n : Nat) : Bool :=
@@ -86,6 +100,7 @@ namespace Program
 
 def value (M : Model F) (δ : TyEnv 1) : {k : Kind} → Program F k → Val δ k.type
   | _, .repeat => List.replicate
+  | _, .generate put => NatMatch.generate (put.value M δ)
   | _, .square test => NatMatch.square (predicate M δ test)
 
 /-- Compare one unfolding for *arbitrary* recursive oracles, including
@@ -94,6 +109,9 @@ def Validates (M : Model F) : {k : Kind} → Program F k → Arms F k → Prop
   | _, .repeat, e => ∀ δ f,
     e.small M δ f ⟨0, by decide⟩ = (fun _ => []) ∧
     ∀ j, e.large M δ f j = fun x => x :: f j x
+  | _, .generate put, e => ∀ δ f,
+    e.small M δ f ⟨0, by decide⟩ = (fun _ => []) ∧
+    ∀ j, e.large M δ f j = fun mk => put.value M δ (mk j) (f mk j)
   | _, .square test, e => ∀ δ f,
     e.small M δ f ⟨0, by decide⟩ = (fun _ a _ => a) ∧
     e.small M δ f ⟨1, by decide⟩ = (fun m a b => m a b) ∧
