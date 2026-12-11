@@ -27,6 +27,11 @@ theorem Resolved.tuple_iff (s : Surface.Span) (x last : Surface.Expr) (xs : List
       Resolved w ns ls ((x :: xs).foldr (fun t v => ⟨s, .tuple [t, v]⟩) last).val u :=
   Proofs.resolved_tuple s x last xs
 
+/-- Dropping reservations for type inference cannot change any resolved
+symbol. This says nothing about the executable chosen by a hook. -/
+theorem Resolved.of_signatures (h : Resolved w.signatures ns ls e u) : Resolved w ns ls e u :=
+  Proofs.registered h
+
 /-- Recovery holds for any well-typed elaboration of this resolved source,
 independently of the choice of search procedure. -/
 theorem Resolved.lowers (h : Resolved w ns ls e u) {l}

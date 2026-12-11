@@ -974,6 +974,61 @@ interpretation of the growing loop over the specified scalar model.
 These results concern the embedded logics. They do not certify an external
 name table, termination tactic, printer or prover kernel.
 
+### Checking an independent implementation
+
+For a single function, leave the recursive argument bound in a Core
+operator `s : a → a` over the preceding signature. A candidate `x`
+in the target must satisfy the object equality `x = s x`. This tests
+even higher-order results on their entire domain. The translation
+needs no assumption that a recursive target slot already agrees.
+
+* [`Native.Determines`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Defs.lean)
+  says the source operator has exactly one solution at a specified
+  interpretation and type assignment. [`Signed.Origin.determines` and
+  `Ranked.Origin.determines`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Source.lean)
+  identify that solution with the named runtime export after a checked
+  continuation. The signed case uses the complete checked body. The
+  ranked case binds the original guard, result, next key and update
+  under the standard conditional.
+* [`hol4_iff`, `hol_iff` and `isabelle_iff`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Thms.lean)
+  characterize equation satisfaction in a given model. HOL4 requires
+  standard type operators and agreement for the instances used by
+  the operator, including inline replacements. HOL and Isabelle
+  require a representation of the operator's allocated slots, possibly
+  on different carriers. Their sequent checks every valuation of free
+  variables. For Isabelle the model must satisfy the HOL schemas.
+* [`hol4Select` and `select`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Choice.lean)
+  construct the deep term `εx. x = s x`. Existence makes choice satisfy
+  the equation and uniqueness fixes its value. The
+  [ground compiler](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Ground.lean)
+  produces a fresh conservative HOL4 definition for each specialization
+  and a valid Isabelle judgment. These are mathematical witnesses.
+  Choice supplies no executable recursion algorithm or certificate
+  for a native printer.
+
+On changed imports, [establish uniqueness again](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Unfolding.lean).
+Signed validation compares one unfolding for every recursive candidate.
+For a tail call it suffices to prove totality at the assignment in use.
+The [decimal criterion](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Values.lean)
+derives termination from the four local laws above. It needs an output
+equivalence but allows non-injective input and accumulator maps.
+The [power criteria](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Powers.lean)
+relate a different base carrier to the named exports by preservation
+of one, multiplication and the selected division, including at zero.
+These are per-model results. They imply no coverage of extra theory
+axioms or of all assignments from one ground instance.
+
+The [decimal example](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Examples.lean)
+factors the arithmetic into three concrete methods. The generated
+HOL4 constant agrees with both helper names from the scalar source
+examples. A candidate returning the suffix unconditionally violates
+the equation. Build the example and signed criteria with
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Targets.Native.Examples \
+  +Silmaril.Logic.Lem.Recursion.Targets.Native.Powers
+```
+
 ## What the Lem backends request
 
 The [Lem Manual §§6.2.4–6.2.5][manual] describes mutually recursive clauses
