@@ -343,6 +343,59 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.
+- The [example checkpoint](../../../tests/lem/checkpoint.py) accepts a
+  separate, optional policy for the twelve complete pinned example roots.
+  Run it from the repository root with the [compiler prerequisites](../../../tests/lem/check.py).
+
+  ```sh
+  python3 -B tests/lem/checkpoint.py --examples --supplements --example-adapters --native --out /tmp/lem.json
+  ```
+
+  The `adapted` entry for each target uses the [same paths](../../../tests/lem/examples/Whole.lean)
+  as the ordinary replay. Cmm uses parameter completion and its target
+  adapters. OCaml Light adds mutual nominal traversals, list collection
+  and predicates. PPC uses the checkpoint's guarded supplements, point
+  completion, register search and type-only declarations confined to
+  `MachineDefTypes`. The [Storage driver](../../../tests/lem/examples/PPC.lean)
+  shares those pattern and type-only settings but needs no search rule.
+
+  The [independent checks](../../../tests/lem/example_adapters.py) compare
+  the selected value clauses and relation names from the pinned syntax
+  tree with public lookups, saved bodies and predicate installations.
+  `upstream.printedValues` includes declarations without interpretations.
+  Each successful replay accounts for the entire dependency order and all
+  open and closed claims. It leaves the claims unevaluated.
+
+  On Isabelle the checker reads back the complete printed value interfaces
+  of InstructionSemantics (74), Storage (45), Thread (54) and System (6).
+  It checks the ordered public tables against the original declarations.
+  `checkedSchemes` records the comparisons by filename **after** each link,
+  including all 179 in the final 37-file System world. The
+  [alignment checker](../../../Silmaril/Logic/Lem/CrossTarget/Order/Export.lean)
+  checks types, source tuple grouping and dictionary identities.
+  `params` and `slots` map installed indices to printed indices.
+  The printer puts the last Thread declaration, `thread_trans`, first.
+  `accept_sync_barrier_ack_action` exchanges two parameters.
+  `fetch_cand` needs `Basic_classes.Eq` on parameter 0. All other
+  alignments are identities with no class requirements. The other files
+  have selected-site checks only. Neither check proves agreement with
+  generated code.
+
+  The checkpoint requires eleven adapted Isabelle roots and four HOL4
+  roots. It pins the first rejection of the ordinary profiles at
+  Basic_classes line 55 and, for mathematical PPC, List_extra line 163.
+  Adding the library supplies leaves the partial match at Utils line 38.
+  On Isabelle, removing just the type-only rule leaves
+  `compare_instruction_instance` without a definition at file close.
+  Removing just register search fails at InstructionSemantics line 426.
+  Utils exports the bounded loop `fix` without a saved expansion.
+  BitwiseCompatibility on HOL4 exports only types for its seven operations.
+  In all seven Value closures the adapted HOL4 checker rejects the
+  declaration at line 116 and the producer rejects its `lxor` use at
+  line 117. The producer checks OCaml Light on both targets. The adapted
+  checker currently reaches an external relation at line 1548.
+  Cmm typechecks for Isabelle but the producer cannot emit its unrestricted
+  comprehension. Its 15 theorem obligations remain visible on both targets.
 - The [PPC Storage replay](../../../tests/lem/ppc_storage.py) attempts the
   [original Isabelle root and its 33 imports](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem).
   Run `python3 -B tests/lem/ppc_storage.py` to require the final
@@ -374,6 +427,16 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   uses the same visibility check for conditional branches with tuple lets.
   Both routes check the original expression in the preceding world.
   Principality concerns the generated equations only.
+  For an unsigned match like
+  [`fetch_cand`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefThreadSubsystem.lem#L273-L289),
+  a nullary constructor row can expose residual dictionaries. The
+  proposal fixes the arrow from all rows, then follows grouping and
+  final conjuncts without crossing a binder. It checks an overloaded
+  comparison between a local application and a constructor application
+  at that arrow. This limited proposal must still suffice to check
+  every original arm. For patterned callbacks a field can fix the
+  whole monotype. In a `function` expression the shared pattern type
+  constrains the domain of that arrow.
   The [dictionary test](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Qualified/Tests.lean)
   proves which of two methods with identical Core types determines the
   condition and which supplies the selected result.

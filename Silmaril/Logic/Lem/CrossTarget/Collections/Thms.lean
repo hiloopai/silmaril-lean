@@ -19,6 +19,17 @@ theorem Linked.collection_binding {o} (both : d.uniformCollection o) :
     ∃ c : d.collectionFragment.Const o.profile.lower, c.key = o.slot.key :=
   Proofs.collection_binding d both
 
+/-- The same mathematical defaults give the same operation even
+when the two links use different supplements. -/
+theorem collections_same (p : Standard.Prepared .hol) (q : Standard.Prepared .isabelle)
+    (types : p.types = q.types) (codec : HEq p.results? q.results?)
+    (hp : p.collections? = some (Standard.fullCollections .hol))
+    (hq : q.collections? = some (Standard.fullCollections .isabelle))
+    (o : Op) (un : o ≠ .mapUnion) (ord : o ≠ .ordered) :
+    HEq (p.collections o) (q.collections o) := by
+  rw [p.collections_eq hp, q.collections_eq hq]
+  exact Proofs.catalogue _ _ types codec o un ord
+
 variable (ok : linkSources ss manual (profile := Standard.mathematical) = .ok d)
   (layouts : d.hol.prepared.layouts = d.isa.prepared.layouts)
 

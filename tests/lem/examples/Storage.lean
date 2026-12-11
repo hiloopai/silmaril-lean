@@ -1,13 +1,9 @@
 module
 
-import tests.lem.standard.Supplements
-import Silmaril.Logic.Lem.Pattern.Partial.Standard
-import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms
+import tests.lem.examples.PPC
 import Silmaril.Logic.Lem.Shallow.Targets
 meta import Lean.Util.CollectAxioms
-meta import tests.lem.standard.Supplements
-meta import Silmaril.Logic.Lem.Pattern.Partial.Standard
-meta import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms
+meta import tests.lem.examples.PPC
 meta import Silmaril.Logic.Lem.Shallow.Targets
 
 /-! # Check PPC Storage in its original import closure
@@ -60,31 +56,6 @@ private def failure? : Option (PLift (Failure b)) := do
   let d := linkSourcesWith {target := .isabelle} TypeModel.unit {} [("machineDefStorageSubsystem.lem", text)]
   (d.toOption.map fun x => (failure? x.development).isSome) == some allowed
 
-private def checkExports (root : Surface.File) (printed : String) (ordinary : Bool) : Check Unit := do
-  let [file] ← parseSources [("printed.lem", printed)] | reject default "missing printed signatures"
-  let ns := (fileScope b.exports b.world file "Printed").visible
-  let mut exported := []
-  let mut relations := 0
-  for d in file.decls do
-    if let .spec x _ s := d.val then
-      let sig := (← signatureIn ns 256 s).val.scheme
-      let k := key x.val
-      unless TupleShape.clear sig.body do reject d.span s!"ambiguous printed product at {x.val}"
-      if x.val == "ssmachine_trans" then
-        relations := relations + 1
-        if ordinary then
-          if (b.world.lookup k).isSome then reject d.span "unexpected relation in a prefix"
-          continue
-      let some v := Shallow.value? b k sig | reject d.span s!"different or absent scheme for {x.val}"
-      unless v.key == k do reject d.span s!"different canonical key for {x.val}"
-      if x.val != "ssmachine_trans" then
-        unless (b.world.bodyAt k).isSome do reject d.span s!"missing saved body for {x.val}"
-        exported := x.val :: exported
-  let names := root.decls.flatMap fun d =>
-    if active r.target d.val && (d.val matches .value ..) then (inactiveBindings d.val).getD [] else []
-  unless exported.reverse == names && names.length == 44 && relations == 1 do
-    reject default "different declaration sites"
-
 private def client := "open import MachineDefStorageSubsystem
 val retained : bool -> list bool -> bool
 let retained s r = if accept_wcond_failure_cand s r then accept_wcond_failure_action s r else false
@@ -105,7 +76,12 @@ private def check (hooks : Hooks (some r) D) (ss : Sources) (printed : String) (
     let some root := d.inputs.head? | reject default "no Storage root"
     unless b.order.length == 34 && b.order.getLast?.map (·.filename) == some root.filename do
       reject default "different number or order of imports"
-    checkExports b root printed ordinary
+    let absent := if ordinary then ["ssmachine_trans"] else []
+    let rows ← PPC.checkExports b root printed absent
+    let names := rows.map (·.name) ++ absent
+    unless names.length == 45 && names.getLast? == some "ssmachine_trans" &&
+        rows.all (fun x => x.exact && x.needs.isEmpty) do
+      reject default "changed Storage exports"
     match parsed : parseSources [("consumer.lem", client)] with
     | .error e => .error e
     | .ok fs =>
@@ -136,13 +112,8 @@ private def run (t : Surface.Target) (ss : Sources) (printed : String) (ordinary
   match Standard.prepare t fs (profile := Supplements.profile t paths) with
   | .error e => .error e
   | .ok p =>
-    let add := Supplements.extras t paths
-    let cfg := Supplements.setup add Supplements.guarded t p
-    let base := Supplements.composable add Supplements.guarded t p
-    let partials := cfg.prepared.pointOver cfg.incl base.adapter
-    let i := cfg.incl.trans (Pattern.Partial.component _ _ _)
-    let types := Unavailable.Signatures.adapter t ["MachineDefTypes"] cfg.prepared.types
-    let hooks := (partials.combine types i.rules.1.symm).hooks
+    let i := PPC.component paths p
+    let hooks := ((PPC.patterns paths p).combine (PPC.types paths p) i.rules.1.symm).hooks
     (check (if control then directRules hooks else hooks) ss printed ordinary).map fun _ => ()
 
 run_elab do

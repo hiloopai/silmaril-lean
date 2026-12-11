@@ -1203,6 +1203,101 @@ and [collection](lem-collections.md) proofs for their exact source batches.
 [univ-only]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L74-L76
 [hex]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1363-L1367
 
+### Agreement of supplied and recursive class definitions
+
+The [supplemented runner][supplied-driver] records `agreement`
+separately from `scheduled`. Each positive key comes from a
+`Compound.Registered` pair with both lookups and equality at the
+whole lowered scheme. This is agreement across the two designated
+Core interpretations, for all type and dictionary arguments. The
+runner compares the keys obtained in each defining module with
+those in the union. It runs no mathematical or foreign operation.
+
+| Installation on both targets | Agreed keys | Basis |
+| --- | ---: | --- |
+| Collection specification | 27 | Common mathematical defaults and compatible result codecs |
+| Machine word specification | 4 | Same selected widths for injections and casts |
+| Ordered List fold | 2 | Saved terms and their reachable dependencies |
+| Set iteration | 2 | Installed stopping tests and updates |
+
+The [specification policy][spec-policy] allows Standard's rules
+and collection rules that preserve every entry except ordered
+enumeration. The HOL4 ordered import and the guarded `unfoldr`
+supplement satisfy it. [The recovery theorems][supplied-agreement]
+use actual publications at the selected keys and transport their
+interpretations through subsequent jobs. The collection proof
+compares both mathematical supplies at the whole dictionary prefix.
+The word proof uses `Standard.Prepared.wordIn` for the two casts,
+`wordFromBitlist` and `wordFromNumeral`. The List check uses
+`Compound.savedPair?` with intrinsic symbols, recovered structural
+equality and the existing [dependency traversal][pair-load]. No
+assumption that arbitrary dictionaries implement structural equality
+is needed.
+
+Of the 40 keys without two ordinary bodies, this accounts for 35.
+Two uniform comparisons are deliberately excluded. `Map.union`
+has opposite precedence on conflicting entries. The HOL4 supplement
+for `Set_extra.toOrderedListBy` returns an arbitrary list, which
+need not agree with Isabelle. Three keys with a supplied operation
+on only one side require a different comparison. These are
+`Map.delete`, `Relation.relId` and `Machine_word.wordFromNatural`.
+For independent Standard links the [natural injection proof][injection]
+already relates the HOL4 external to the Isabelle body. Exclusion
+from this check does not demonstrate a difference of values.
+
+[spec-policy]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Supplied/Defs.lean
+[supplied-agreement]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Supplied/Thms.lean
+[pair-load]: ../../../Silmaril/Logic/Lem/Library/Word/Agreement/Selected/Thms.lean
+[injection]: ../../../Silmaril/Logic/Lem/Library/Word/Agreement/Selected/Injection/Thms.lean
+
+### Comparing installed iterations
+
+The iteration installer records a single optional typed kernel in
+`Elaboration.Primitives.iteration?`. No second copy of the two
+terms is saved in the world. `bounded?`, `boundedLaw`, and
+[`Iteration.Installed` and `retained?`][retained-iterations]
+retain their bounded interfaces. `retainedFor?` takes the kind,
+canonical key, dictionary and state types. It checks the arity and
+types, then transports the symbol, terms and law along the actual
+extension. It never resolves a later name or elaborates an arm again.
+
+For a bounded call `Kernel.Implements` specifies the value after
+at most the supplied number of steps. For an unbounded call it
+requires every terminating trace to give the returned value. Where
+no such trace exists the designated runtime returns the state
+carrier's point. [`Scheduled.implements_iff`][iteration-pairs]
+shows that this description determines precisely the existing
+`Kernel.solution` for any valid supply. It leaves the computational
+policy and the original certified arm obligations unchanged. The
+domain and off-domain requirements go beyond the bare recursive
+equation, which can have multiple solutions.
+
+`Scheduled.iteration?` retrieves two installations and uses
+`Compound.term?` on both open terms. With equal carrier
+interpretations, `iteration_eq` yields agreement of the registered
+symbols on **all** type assignments, dictionaries, transformations
+and seeds. This uses the linked completion on both sides. It makes
+no termination assertion and does not identify arbitrary solutions
+of the equations. In particular, the pinned Isabelle
+[`unbounded_lfp` replacement][seed] returns the seed even on
+terminating inputs where the source grows the set. Doubling modulo
+five from `{1}` returns `{1,2,3,4}` in the [source example][seed-test].
+See the [recursion guide](lem-recursion.md) for the domain and
+the exact condition for agreement with the replacement.
+
+The [kernel regression][iteration-check] compares the
+[bounded][set-bound] and [unbounded][set-tail] Set excerpts.
+Omitting the union pair or asking for a different dictionary type
+fails the check.
+
+[retained-iterations]: ../../../Silmaril/Logic/Lem/Recursion/Iteration/Retained.lean
+[iteration-pairs]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Iteration.lean
+[seed]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438
+[seed-test]: ../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Examples.lean
+[iteration-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/IterationTests.lean
+[set-bound]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem
+[set-tail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem
+
 ### Whole mathematical library replay
 
 ```sh

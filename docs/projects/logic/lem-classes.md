@@ -478,6 +478,88 @@ and `Table.restore_isSome` prove that any tree selected from an
 indexed table survives restoration at the lowered goal. No bound on
 search or assumption of successful restoration enters these laws.
 
+### Grouping on original typed expressions
+
+[`Reconstruction.Shape.Typed`](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Typed.lean)
+refines the ordinary source typing rules with one key per type. Its inputs
+are canonical names, schemes, their source keys and the local scope.
+[`Tracks`](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Defs.lean)
+checks the same constraints on the shared `Reconstruction.Expression.Tree`.
+It uses the **particular** global reference and all its Core arguments.
+An application agrees on its domain, an ascription uses the original
+type syntax, both branches agree, and a let pushes the RHS key at the
+nearest index. A tuple flattens only the synthetic tail introduced by
+the ordinary n-ary rule. A written tuple in the last position stays a
+single component. A clear result never excuses a conflicting child.
+
+The [shape theorems](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Thms.lean)
+separate three questions.
+
+* `Typed.erase` forgets grouping. With the registered schemes,
+  `typed_iff_source` characterizes exactly the located expressions
+  admitting a tracked tree. `typing_loses_shape` gives a closed
+  conditional whose ungrouped typing has **no** such refinement.
+  `collision` and `no_decoder` show why even the entire typed Core
+  term and its carrier cannot recover the key.
+* `Elaboration.Shape.TypeOf.unique` fixes grouping for the same
+  annotation and lowered carrier, including nominal arguments,
+  numeric slots and aliases that repeat or omit parameters.
+  `Tracks.unique` gives at most one result key for a fixed tree and
+  local keys under [`Rigid`](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Determination.lean).
+  For example, a rigid operand suffices if the global's unspecialized
+  scheme is clear and its first domain contains every parameter.
+  Bare polymorphic references, unannotated binders and empty lists
+  can admit several refinements. A missing ambiguous local key cannot
+  fall back to an earlier binder.
+* `Tracks.grouping` gives the existing `Elaboration.Shape.Of`
+  judgment from an ordinary tree using `sourceScheme`. The
+  `VariableBinders` premise excludes collisions with constructor
+  names at the tree's binders. `move_iff` and `weaken_iff` preserve
+  and reflect keys under capture-free changes of scope on subtrees
+  without extensions. An extension's `Rule` constrains the original
+  site and the ordered keys and scopes of its children. `mapForms_iff`,
+  `left_iff` and `right_iff` transport those constraints across
+  combined profiles. Extensions must supply their own rules.
+
+The [class bridge](../../../Silmaril/Logic/Lem/Classes/Grouping/Typed.lean)
+uses the existing `Spine`, `Domains` and `Fits`. For a plain named
+call with an unshadowed head, `typed_iff_call` gives necessary and
+sufficient constraints over all original operands, in order.
+`Specialization.agreed` fixes the arguments and residual of every
+compatible fit when the solver supplies a determined specialization.
+`KeyedApplication.grouping` discharges the adapter's input judgments
+from tracked ordinary operands in its public view, retaining the
+same term and premises. `Tracks.choice_unique` gives equality of
+the full restored evidence at a rigid operand in a fixed table.
+`Choice.root_matches` and `Choice.source_width` exclude a mismatched
+tuple factory even if it has higher priority. These results do not
+prove completeness of the executable readers or agreement of all
+overload resolution with the upstream compiler.
+
+The [regression](../../../Silmaril/Logic/Lem/Classes/Grouping/TypedTests.lean)
+moves a tuple boundary without changing the four Boolean leaves.
+[Upstream matching](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L969-L999)
+compares the immediate arity. Under two levels of type aliases, a
+polymorphic identity, a shadowing let and a conditional, the pinned
+compiler and both Standard targets give the following results in
+either declaration order.
+
+| Source type | With both instances | With only the pair instance |
+|---|---|---|
+| `bool * bool * (bool * bool)` | `true` | rejected |
+| `bool * (bool * bool * bool)` | `false` | `false` |
+
+Bare search chooses whichever head comes first for both. The
+regression proves this with kernel reduction and exercises the
+parsed calls and conflicting annotations and branches with `#guard`.
+The [scope test](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Tests.lean)
+proves that `let x = keep y in if true then x else y` has exactly
+the key of `y` for arbitrary equal-carrier keys of the outer locals.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Shape.Tests +Silmaril.Logic.Lem.Classes.Grouping.TypedTests
+```
+
 ### Classes share the type namespace
 
 The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3296-L3311)
@@ -1277,6 +1359,46 @@ with the designated data and list primitives.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Examples
+```
+
+### Calls that need the source grouping
+
+[Indexed.proposer](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Read.lean)
+can be combined with the isolated-head proposer using `Read.Proposer.sum`.
+It splits off exactly the written operands of an application. Each one
+becomes a separate child in the common reader. The remaining Core head
+supplies the type at which to check the declared or inferred scheme.
+`Adapter.Domains` requires a source key for every operand.
+`Shape.Specialization` requires a single solution for the parameters
+in the language of keys. The reader checks the entire lowered head
+against the saved term, including the identities of nested factories.
+
+[Call.evidence_unique](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Thms.lean)
+proves that any solution of those same equations and selection in the
+same table gives exactly the same evidence tree. `Call.rule` establishes
+the class adapter's application judgment. `licensed` supplies the
+corresponding step of the composed policy. The model law applies at
+every type assignment and local environment with the designated data
+operations. In a larger world, `mappedReady` requires each child to be
+the image of an original premise. `mappedReady_map` establishes this
+for transported children. `realizes_map` interprets the retained
+factories in the reduct.
+
+The reader supplies no extra keys for ambiguous locals. It declines a
+prefix if an unconsumed domain could have more than one grouping.
+This prevents the ordinary application rule from using a successful
+prefix to bypass a conflicting later operand. A bare higher-order
+reference that needs its receiver's type key is outside this form.
+
+In the [imported example](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Examples.lean)
+the two operands of both saved calls are identical Core terms. The
+same conditional default applies to both. Its prerequisite selects
+a different instance for the flat triple and for the pair containing
+a pair. On both targets the kernel checks the original jobs, the
+distinct answers and rejection of swapped terms and mixed operands.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Indexed.Examples
 ```
 
 ## Build
