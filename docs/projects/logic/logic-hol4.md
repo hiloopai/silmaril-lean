@@ -251,7 +251,12 @@ lake build --wfail Silmaril.Logic.HOL4.FromLem.Family.Examples Silmaril.Logic.HO
 ```
 
 * Give `Family.lower` a `Supply` of separated operator vocabularies with
-  parameter symbols. `supply` witnesses existence by classical choice.
+  parameter symbols. For executable syntax use
+  [`Family.generated`](../../../Silmaril/Logic/HOL4/FromLem/Family/Generated/Thms.lean),
+  the default for [whole-link compilation](lem-link-equations.md).
+  Its keys distinguish module paths, names, arities and every numeric argument.
+  They inhabit an ambient abstract vocabulary. A stock exporter still needs
+  legal, visible declarations. `Family.supply` uses classical choice.
   `sentence` uses the shared Lem occurrence table and binding. Each slot
   gets a distinct **generated** ground constant. The binding retains the
   entire polymorphic instance. Ground types use the structured HOL4
