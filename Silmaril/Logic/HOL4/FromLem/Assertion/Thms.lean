@@ -16,6 +16,16 @@ variable {O : TypeOps} {S : Signature O} {B : Library O} {F : Core.Fragment}
 variable {types : Core.TypeModel}
 variable {G : Families O} {n : Nat} {L : Link B F S} {M : Core.Model F} {N : Model S}
 
+/-- Transport universal closure through a correspondence of local environments. -/
+theorem closeGround_iff {d : Nat} {δ : Core.TyEnv n} (σ : Fin n → Ty O 0)
+    (val : ∀ a, Value N.families ((ty B a).subst σ) = Core.Val δ a)
+    (Γ : Core.Ctx n d) (body : ∀ Δ, Slots B Γ Δ → Term S (Δ.map (Fam.subst σ)) .bool)
+    (p : Core.Env δ Γ → Prop)
+    (agree : ∀ Δ v ρ η, (∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) →
+      ((body Δ v).denote N η = true ↔ p ρ)) :
+    (closeGround σ Γ body).closed N = true ↔ ∀ ρ, p ρ :=
+  Proofs.Logic.HOL4.FromLem.closeGround_iff σ val Γ body p agree
+
 theorem assertion_uses (std : Standard B N.families)
     (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) (ok : OnUses (AgreesAt L M N σ) p.body) :
     (room S).Sat (.mk N) (assertion L p σ) ↔

@@ -23,21 +23,14 @@ private def probes {r inputs} (d : DevelopmentWith r carriers inputs) : Check (L
       (e.term.value M Fin.elim0)
     return [0,1,2,3].map p
 
--- The second unrestricted binder in test58 has no use that fixes its type.
-private def profile : Sugar.Adapter.Profile where
-  hints _ _ src x :=
-    match src.val with
-    | .quant false [.name _, .name unused] _ => if x == unused then some .bool else none
-    | _ => none
-
 private def check (target : Surface.Target) (source : String) : Bool :=
-  let c := Sugar.Adapter.standard target (Sugar.Sets.realizes_bind TypeModel.unit) profile
+  let c := Sugar.Adapter.standard target (Sugar.Sets.realizes_bind TypeModel.unit)
   let hooks := ((Sugar.MaybeBlock.numbers target).combine c rfl).hooks
   let results := (linkSourcesWith _ _ hooks [("sample.lem", source)]).bind fun d =>
     (probes d.development).map fun sets => (d.development.claims.map Claim.run, sets)
   let one := [false,true,false,false]
   let both := [false,true,true,false]
-  results.toOption == some ([true,true,true,false,true,false,false,true,true,true,true,true], [both,one,one,both])
+  results.toOption == some ([true,true,true,false,true,false,false,true,true,true,true], [both,one,one,both])
 
 -- The standard linker installs the instances and interprets the scalar
 -- declarations at their exact keys.

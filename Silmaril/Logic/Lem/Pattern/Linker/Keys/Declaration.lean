@@ -87,6 +87,6 @@ def checkBindings {obs : @Observations w.types} (R : @Resolver w.types obs _ w.r
     | reject rhs.span "unknown tuple grouping on pattern input"
   let ks ← readUsing false w s.visible [] (fun x => !(R.head? ⟨x, []⟩).any (·.arity == 0))
     (payloads (ps := []) R) (p.span.stop.offset + rhs.span.stop.offset + 1) p (some u.val.val)
-  gather fun i => checkBinder (l.get i) u ks
+  Datatype.Source.collect fun i => checkBinder (l.get i) u ks
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys

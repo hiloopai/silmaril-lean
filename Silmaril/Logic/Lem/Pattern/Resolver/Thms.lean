@@ -46,6 +46,29 @@ theorem resolve_pair_iff (R : Resolver M n) (l : Locals n) (s : Surface.Span)
         v.val = Pat.pair R.data x.val y.val :=
   Proofs.resolve_pair_iff R l s p q v
 
+/-- A linear record pattern resolves exactly when all the written
+projections compose in order and no canonical label is repeated. -/
+theorem resolve_record_iff (R : Resolver M n) (l : Locals n) (s : Surface.Span)
+    (fs : List (Surface.Path × Surface.Pattern)) (v : {t : Pat M a // t.Linear}) :
+    R.resolve l ⟨s, .record fs⟩ a = .ok v ↔
+      ∃ ks, R.RecordFields l a fs ks v.val ∧ ks.Nodup :=
+  Proofs.resolve_record_iff R l s fs v
+
+/-- No field is skipped, even if the child binds nothing. -/
+theorem RecordFields.labels {fs ks v} (fields : R.RecordFields l a fs ks v) :
+    fs.map (fun f => (R.member? f.1 a).map Member.key) = ks.map some := by
+  induction fields with
+  | nil => rfl
+  | cons hf _ _ ih => simp only [List.map_cons, hf, Option.map_some, ih]
+
+/-- Missing fields, repeated aliases and repeated binder names all
+exclude success. Output slots use the usual nearest-first order. -/
+theorem resolve_record_labels {s fs v} (ok : R.resolve l ⟨s, .record fs⟩ a = .ok v) :
+    ∃ ks : List (List String), fs.map (fun f => (R.member? f.1 a).map Member.key) = ks.map some ∧
+      ks.Nodup ∧ ((v.val.scope []).map Prod.fst).Nodup := by
+  obtain ⟨ks, fields, uniq⟩ := (resolve_record_iff R l s fs v).mp ok
+  exact ⟨ks, fields.labels, uniq, v.property⟩
+
 /-- Resolution keeps the order and checks each body in exactly its own pattern scope. -/
 theorem armsWith_spec {body : Surface.Pattern → Body F r}
     (h : R.armsWith l a r body rows = .ok cs) :

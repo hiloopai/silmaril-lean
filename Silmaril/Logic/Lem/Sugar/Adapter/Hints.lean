@@ -202,6 +202,17 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       here next x (some (.var acc.next))
     | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
     | ⟨span, .cons h t⟩ => here acc ⟨span, Elaboration.operatorApp h ⟨h.span, "::"⟩ t⟩ hint
+    | ⟨_, .cases (some scrutinee) rows⟩ =>
+      if acc.records?.isNone then acc.skip else
+      let a := Inference.Mono.var acc.next
+      let b := hint.getD (.var (acc.next + 1))
+      let start := here {acc with next := acc.next + 2} scrutinee (some a)
+      -- Only equations and fresh slots cross rows. Each pattern starts
+      -- with the original locals and constrains the same scrutinee.
+      rows.foldl (fun current (pat, rhs) =>
+        match pattern w ns ps ls pat a ⟨ls, Γ, current⟩ with
+        | none => current.skip
+        | some nested => (expr nested rhs (some b)).acc) start
     | ⟨_, .letIn b body⟩ =>
       match Elaboration.bindingRhs b with
       | none => acc.skip

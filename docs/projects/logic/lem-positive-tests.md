@@ -157,3 +157,61 @@ not certify the preceding declarations.
 [class]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Thms.lean
 [patterns]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Classes/Adapter/ArithmeticTests.lean
+
+## Anonymous formal types
+
+In [`basic_type.test1`][anon], the parameter is `(x : _)`. The
+[reference checker][anon-check] allocates a fresh variable at each
+hole and equates the ascription with the pattern. For a whole hole
+on a simple binder, `Elaboration.domainIn_wild_iff` gives exactly
+the domains of the bare variable. The ordinary resolver can therefore
+generalize the identity. The [regression][anon-test] proves its value
+for every pointed carrier and input on each selection.
+
+A partial domain such as [`Relation.rel _ _`][acyclic] retains both
+the qualified name and its argument order. `PartialDomain.read` numbers
+the holes, checks the resulting template using the original type
+namespace and requires each hole to occur after alias expansion.
+Structured inference reserves a fresh interval per formal and unifies
+each template with its domain. In the PPC example the signature of
+`Relation.transitiveClosure` equates the two endpoints. Installation
+checks the original formal against the inferred arrow and resolves
+the body with its class requirements. For any checked template and
+domain, `PartialDomain.Forms.unique_args` proves uniqueness of the
+substitution. An explicit arrow can also supply the domain.
+
+The partial rule requires an unambiguous Core grouping. It declines
+hidden arguments, mixtures with named type variables, backend
+quotations, and holes in numeric positions. It does not extend the
+type language of signatures or expression ascriptions.
+
+[anon]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L15
+[anon-check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1013-L1040
+[acyclic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L147-L149
+[anon-test]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/PartialTests.lean
+
+## Free parameters in annotated matches
+
+In [`pats3`][annotated], the result ascription fixes the numeral
+carrier while some inputs remain unconstrained. Local inference
+still needs a unique solution on the allocated interval. At file
+scope the checker can quantify a residual only when it occurs in the
+full exported type. [`Table.generalize_instances`][patterns] identifies
+the instances of a successful proposal with exactly the interpretations
+of unifiers of its finite equations. `Solution.determines` explains
+the visibility check. An annotated proposal also requires ground type
+formation and unambiguous grouping. The checker lowers each original
+arm, including those after a catch-all, and separately checks coverage.
+
+The [arm regressions][arm-tests] prove the original `test7` projection
+on HOL4 with reduced numeral imports for any pointed second carrier.
+They check `test4`, `test6`, `test7` and `test8` on both selections.
+The same solver takes equations from patterned formals. In
+`test28` the zero guard fixes one slot, in `test39` the addition
+fixes the list element, and in `test53` the unused slot stays
+polymorphic. The first two require separate completion on a miss.
+The three Boolean guards of `test12` and `test15` miss exactly
+`(true,true,true)`. Inferring the argument types does not fill that gap.
+
+[annotated]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L22-L105
+[arm-tests]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean

@@ -671,6 +671,86 @@ pending specification. `Adapter.ProposalTests` checks dictionary
 forwarding through a nested module, a changed output string, a missing
 instance and invalid declarations.
 
+### Qualified images of pairs
+
+The [PPC relation filter](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefAxiomaticCore.lem#L81-L82)
+and [Cmm composition](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1756-L1757)
+both need inferred dictionaries.
+
+```lem
+let restrict_relation_set rel s =
+  { (x,x') | forall ((x,x') IN rel) | x IN s && x' IN s }
+
+let compose R1 R2 =
+    { (w,z) | forall ((w,x) IN R1) ((y,z) IN R2) | (x = y) }
+```
+
+This proposal applies inside an unsigned function to one or more
+explicit set restrictions by pairs of unannotated variables. Names
+must be distinct across generators. They may shadow outer locals.
+Each domain sees the preceding bindings only. The guard and projection
+see all the bindings, with the last component at index zero.
+
+[`Restriction.PairImage.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
+characterizes typed reconstructions of the proposal for any number of
+pairs. Each domain has type `set ('a * 'b)`. The guard has type `bool`
+and the output is a set of the projected type. The optional symbols
+for each generator and the guarded result stay in the inference
+fragment. The common checker still checks the original syntax, source
+grouping, dictionaries and set semantics. This route does not infer
+implicit generators, mixed binder forms or arbitrary patterns.
+
+A set comprehension [requires](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1439-L1449)
+`Basic_classes.SetType` on the **projected element**.
+`Context.imageResult_needs` identifies this goal when the class is registered.
+The usual instance search decomposes a pair goal using the preceding
+[pair instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L350-L352).
+A standalone mathematical fragment without this class gets the plain
+result constraint. It does not represent the full library environment.
+
+Flat and structured function parameters use the same image constraints.
+For example, in `let seconds (_,r) = { y | forall ((x,y) IN r) | true }`,
+the wildcard, `x` and `y` have independent types. Only the type of `y`
+requires `SetType`. The [regression](../../../Silmaril/Logic/Lem/Classes/Adapter/RestrictionTests.lean)
+checks this scheme on both targets without an explicit class method in the body.
+
+Both membership tests and the projected pair in the filter require the same
+`Basic_classes.SetType` parameter. Its only method is inactive in
+both selections, leaving a Boolean dictionary slot. For arbitrary
+pointed carriers, relations, sets and slot values, the
+[kernel fixture](../../../tests/lem/examples/PairImage.lean)
+proves membership exactly when the relation holds and both endpoints
+belong to the set. `targets` transfers this result to the two induced
+readings of each saved body.
+For composition `('a * 'b), ('b * 'c) ↦ ('a * 'c)`,
+`compose_inferred` checks the saved body and the inferred constraints
+`Eq 'b`, `SetType 'a` and `SetType 'c`. The kernel tests use original
+declarations in reduced files. They do not certify a complete Cmm link
+or the semantics of its other declarations.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests \
+  +Silmaril.Logic.Lem.Elaboration.Resolve.Restriction.Thms \
+  +Silmaril.Logic.Lem.Pattern.Partial.Image +Silmaril.Logic.Lem.Shallow.Targets
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/lem/examples/PairImage.lean
+python3 -B tests/lem/signatures.py --images --native
+```
+
+The [replay](../../../tests/lem/signatures.py) compares the fixture
+lines and inferred schemes with the pin, accounting for type variable
+renaming. The compiler typechecks complete Cmm on both targets.
+Isabelle emission fails on an unrestricted comprehension at line 142.
+The larger Lean trial uses complete AxiomaticCore, 28 library inputs
+and the [signature fallback](lem-elaboration.md#opting-in-to-a-signature-block)
+on MachineDefTypes. **MachineDefUtils and MachineDefValue are slices.**
+The trial checks the exported filter type and all eleven named bodies.
+It continues from that same link with three clients importing
+`Pervasives_extra`. The original two lines of `compose` give a
+public body taking the three dictionaries. Both implementations
+reject a cyclic endpoint type and a projection that mixes a flat
+triple with a right-nested pair. This trial is outside the intact
+example checkpoint.
+
 ### Polymorphic claims
 
 The pinned [claim checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2613-L2631)

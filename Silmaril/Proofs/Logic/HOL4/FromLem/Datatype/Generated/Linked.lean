@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Linked.Defs
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Linked
 import Mathlib.Data.List.Nodup
+import Silmaril.Logic.Lem.Datatype.Operators.Transport
 
 public section
 
@@ -94,5 +95,23 @@ theorem mapped (N : Model g.target)
   exact linked_at (.id w) h
     g.bindings ((congrArg Mapping.Route.source r).trans src) N σ Core.Ty.param
     (a _ (.mk i c) σ) u (congrArg Mapping.Route.target r.symm)
+
+include size in
+theorem implements (N : Model g.target)
+    (a : letI := w.types
+      Agrees (Mapping.link p w B g.target) (w.runtime.reduct (Mapping.forget p w B g.target)) N) :
+    ∀ σ, Implements g.bindings E.layout N σ := by
+  let _ := w.types
+  intro σ i c
+  let b := g.bindings i c
+  obtain ⟨x, hx, name⟩ := resolved b.resolved
+  have h := E.exports i c x hx
+  simp only [Lem.Datatype.Adapter.Exports, size, ↓reduceIte] at h
+  obtain ⟨z, hz, law⟩ := show Lem.Datatype.Adapter.Exposes _ _ _ _ _ from h
+  let u : Mapping.Visible p w B g.target (ctorScheme k.group anchor i c) :=
+    ⟨z, b.route, b.listed, name.symm ▸ hz, b.covers, b.declared⟩
+  refine (a _ u σ).trans (heq_of_eq ?_)
+  apply (Lem.Datatype.uncurried (params N.families σ) _ _).injective
+  exact funext fun xs => (law _ xs).trans (E.layout.ctor_eq anchor i c _ xs).symm
 
 end Silmaril.Proofs.Logic.HOL4.FromLem.Datatype.Generated
