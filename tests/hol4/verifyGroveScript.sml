@@ -1,21 +1,5 @@
-open HolKernel Parse boolLib bossLib lem_basic_classesTheory groveTheory clientTheory
+open HolKernel Parse boolLib bossLib lem_basic_classesTheory groveTheory clientTheory CheckedGoals
 val _ = new_theory "verifyGrove"
-
-fun checked th =
-  if null (hyp th) andalso (Tag.isEmpty (Thm.tag th) orelse Tag.isDisk (Thm.tag th))
-  then () else raise Fail "hypotheses or tags"
-
-(* Match modulo renaming of bound and type variables, in both directions.
-   One-way type matching could accept a specialization. *)
-fun matches goal th =
-  let fun check (a,b) =
-        let val (tm,ty) = match_term a b
-        in null tm andalso aconv (inst ty a) b end
-      val t = concl th
-  in checked th;
-     if null (free_vars t) andalso null (free_vars goal) andalso
-        check (t,goal) andalso check (goal,t)
-     then () else raise Fail "different proposition" end
 
 val recursion =
   ``!tip fork bud link. ?(t:'a grove$tree -> 'b) (b:'a grove$branch -> 'c).
@@ -48,7 +32,6 @@ val _ = matches
       (case t of grove$Fork (_, [grove$Link ternaryComparisons$GREATER (grove$Tip v); grove$Bud]) => v
                | _ => d)`` pick_def
 val _ = matches ``!x. client$twice x = client$request (client$request x)`` twice_def
-fun checkGoal (goal,tac) = matches goal (prove (goal,tac))
 val _ = checkGoal (``(!d x. client$pick d (client$request x) = x) /\
                      (!d x. client$pick (client$request d) (client$twice x) = client$request x) /\
                      (!d x. client$pick d (client$pick (client$request d) (client$twice x)) = x) /\

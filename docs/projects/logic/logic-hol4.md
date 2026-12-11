@@ -1145,6 +1145,69 @@ definition composing two instances of `pick` in one table. Whole-file
 acceptance is an executable regression. The two kernels check their
 own proofs. Text emission and proof import remain outside the result.
 
+### Indexed groups in the HOL4 family
+
+An indexed constructor can change the member, the width vector and
+the pointed type arguments at a child. For a Standard HOL link and a
+realized indexed layout, [`Indexed.operations`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Defs.lean)
+reads the definitions of the operations in their HOL4 rooms.
+`operations_eq` identifies the **whole model** with the linked
+pattern basis. It quantifies over all indices and assignments.
+`ordinary` and `sized` compare the actual published source constructor
+keys with this basis. The fresh constants used to interpret anonymous
+operations in a room have no claim to those public names.
+
+The [laws](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Thms.lean)
+use the [shared coordinates](../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Thms.lean).
+They support products, lists and earlier positive unary wrappers
+admitted by the layout's `ready` proof.
+
+- `induction` and `existsUnique` use the children at their own
+  assignments. A simultaneous fold may return a different type at
+  each instance. `selection_equation` gives a deep equality for
+  open fields on a matching constructor.
+- For an independent decomposition into tags and fields,
+  `operations_iff` characterizes agreement by preservation of
+  constructors under the carrier and field equivalences.
+  `representable_iff` requires that folding the finite source shapes
+  covers every value of that decomposition. This excludes extra values
+  that would invalidate induction. The canonical view satisfies the
+  condition. Missed selectors use the specified Core point.
+- `component` identifies the models of any finite occurrence table.
+  `judgment_iff` preserves and reflects arbitrary HOL4 judgments in
+  those rooms. `linked_iff` applies to translated Lem sentences.
+  These results concern the family of models. They neither declare
+  infinitely many HOL4 types nor generate prover derivations.
+
+The [Vine client](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Vine.lean)
+re-links the [two literal files](../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Indexed/Example.lean)
+with the HOL selection. `Rise` moves from `vine w a` to
+`knot (w+1) (bool * a)`, and `Back` has a list of `vine 2 bool`.
+Lean checks the linked layout, the open equation `read (bud x) = x`,
+the positive assertion and the refutation of `read fallen`.
+The example shares the client computation proof by kernel conversion.
+
+#### Recursion through a full set
+
+[Manual display 48](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/typeclasses.md#L46-L51)
+passes Lem. The unmodified output requests `Node of ('a # tree) set`.
+HOL4 [rejects the recursive operator](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/datatype/Datatype.sml#L741-L748).
+The [native proof](../../../tests/hol4/verifyFullSetScript.sml)
+rules out even an injective constructor from the full predicate space
+on label–tree pairs into trees. Under injectivity the diagonal predicate
+at `(ARB, node d)` would hold exactly when it fails. HOL types are
+inhabited. Restricting the field to finite subsets changes the problem.
+
+```sh
+lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Vine
+LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/full-set.sh
+```
+
+The [replay](../../../tests/hol4/full-set.sh) checks the source and
+output hashes, the specific diagnostic and the separate polymorphic
+theorem with the [same statement and tag checks](../../../tests/hol4/CheckedGoals.sml)
+as the regular group. Display 48 yields no datatype declaration.
+
 ### Recursion on the generated Peano type
 
 [Lem's `indreln2.lem`][indreln2] contains `type nat = Z | S of nat`.
