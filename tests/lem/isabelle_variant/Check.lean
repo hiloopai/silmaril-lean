@@ -31,7 +31,7 @@ variable {old : List TypeCtor} (ok : orderHead ∈ old)
 
 private abbrev label : (H old).Atom := ⟨.param 0, trivial⟩
 private abbrev ordering : (H old).Atom :=
-  ⟨.named orderHead (fun _ => .lit 0) (fun _ => .bool), ⟨ok, fun i => i.elim0⟩⟩
+  ⟨.named orderHead (Datatype.Template.lengthArgs []) (Datatype.Template.arguments []), ⟨ok, fun i => i.elim0⟩⟩
 
 private def group : Datatype.Group (H old) :=
   ⟨fun i => if i.val = 0 then
