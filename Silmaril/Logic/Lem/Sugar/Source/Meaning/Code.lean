@@ -15,7 +15,7 @@ variable {ps : List String} {n : Nat} {qs : Fin n → Site ps} {l : Locals ps.le
 abbrev Terms (F : Fragment) (qs : Fin n → Site ps) := ∀ i, (qs i).Code F
 
 def Use.term (u : Use qs l e a) (cs : Terms F qs) : Term F l.ctx a :=
-  cast (congrArg (fun c : Adapter.Context _ => Term F c.2 a) (input_context l e a))
+  (Pattern.Linker.scope l).property.inward
     (cast (congrArg (Site.Code F) u.same) (cs u.index))
 
 def Items.terms (cs : Terms F qs) : {es : List Surface.Expr} → Items qs l a es → List (Term F l.ctx a)

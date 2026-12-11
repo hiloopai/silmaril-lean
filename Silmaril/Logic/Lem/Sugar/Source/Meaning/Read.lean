@@ -27,7 +27,7 @@ private def zero {P : {n : Nat} → (Fin n → Site ps) → Type u} (v : ∀ {n}
 
 private def one (e : Surface.Expr) (t : Term F l.ctx a) : Part F (fun qs => Use qs l e a) :=
   let q := input l e a
-  let code := cast (congrArg (fun c : Adapter.Context _ => Term F c.2 a) (input_context l e a).symm) t
+  let code := (Pattern.Linker.scope l).property.outward t
   ⟨1, fun _ => ⟨q.locals, q.ctx, q.node, q.type, code⟩, fun f => ⟨(f 0).val, (f 0).property⟩⟩
 
 private def Part.map {P : {n : Nat} → (Fin n → Site ps) → Type u}

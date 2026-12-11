@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Pattern.Source.Defs
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Lowering
 public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
 
@@ -12,16 +13,9 @@ open Core Pattern Reconstruction.Expression
 variable {ps : List String} {n : Nat}
   {T : TypeModel} [O : @Observations T] {F : Fragment} {M : Model F}
 
-/-- The linker indexes by the length of the names, the pattern library by
-the length of the typed locals. No slot is renamed or dropped. -/
-def input (l : Locals ps.length) (e : Surface.Expr) (a : Ty ps.length) : Site ps :=
-  ⟨l.map Prod.fst, cast (congrArg (Ctx ps.length) (List.length_map ..).symm) l.ctx, e.val, a⟩
-
-def SiteContext (q : Site ps) : Adapter.Context ps.length := ⟨_, q.ctx⟩
-
-theorem input_context (l : Locals ps.length) (e : Surface.Expr) (a : Ty ps.length) :
-    SiteContext (input l e a) = Adapter.context l :=
-  Sigma.ext (List.length_map ..) (cast_heq _ _)
+/-- Use the same ordered telescope as the source pattern reader. -/
+abbrev input (l : Locals ps.length) (e : Surface.Expr) (a : Ty ps.length) : Site ps :=
+  Pattern.Source.atScope l e a
 
 variable (qs : Fin n → Site ps)
 
