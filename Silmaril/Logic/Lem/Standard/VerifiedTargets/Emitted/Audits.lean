@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Thms
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
 meta import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Defs
 meta import Lean.Util.CollectAxioms
 
@@ -10,6 +11,16 @@ namespace Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted
 open Lists
 
 example : Directives.Linker.Output.moduleName .hol "ABC-x-Y" = "abc_x_Y" := by decide +kernel
+
+-- Even when a parameter is absent from the result type, an equation
+-- at one substitution cannot discharge the other occurrence.
+private def phantom : Core.Fragment := ⟨fun _ => Unit⟩
+private def instanceAt (A : Core.Ty 0) : Core.Ref phantom 0 := ⟨⟨1, .bool⟩, (), fun _ => A⟩
+private def identities : phantom.SymbolEq := fun _ _ _ => some ⟨rfl⟩
+
+example : (instanceAt .bool).type = (instanceAt .nat).type ∧
+    Equation.covers identities [instanceAt .bool] [instanceAt .bool] ∧
+    Equation.covers identities [instanceAt .bool] [instanceAt .nat] = false := by decide +kernel
 
 -- A different selection, an unbound index, missing or ambiguous
 -- occurrences, trailing symbols and a substituted proposition.
@@ -36,12 +47,22 @@ example : Directives.Linker.Output.moduleName .hol "ABC-x-Y" = "abc_x_Y" := by d
 
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.unique, ``Checked.fields,
+  for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.source, ``Checked.unique, ``Checked.fields,
       ``Checked.hol4, ``Checked.compatible_iff, ``Checked.hol4_local_iff, ``Checked.ofImports,
       ``Checked.isabelle, ``Checked.isabelle_claim, ``linked, ``located, ``occurrence, ``addCert, ``firstCert, ``claimCert,
       ``swap_rejected, ``holAdd, ``holFirst, ``holClaim, ``Lists.compatible_iff, ``local_check,
       ``hol4_add, ``hol4_claim, ``hol4_model, ``constructor_equation, ``projection_equation,
-      ``isabelle_add, ``isabelle_claim] do
+      ``isabelle_add, ``isabelle_claim,
+      ``validateSymbols, ``Checked.mappedValue, ``mixed_model, ``Checked.hol4_mixed, ``Checked.mixed_local_iff,
+      ``Checked.hol4_mixed_claim, ``equalityAt?, ``transferSlots, ``Checked.isabelle_inline, ``Checked.inline_local_iff,
+      ``Checked.isabelle_inline_claim, ``Curry.linked, ``Curry.sites, ``Curry.curryCert, ``Curry.testCert, ``Curry.claimCert,
+      ``Curry.swap_rejected, ``Curry.reverse_rejected, ``Curry.self_rejected, ``Curry.instance_rejected,
+      ``Curry.distinctCert, ``Curry.holDistinct, ``Curry.wrong_name, ``Curry.expansion_needed, ``Curry.matches_iff,
+      ``Curry.holds, ``Curry.hol4_model, ``Curry.hol4_claim, ``Curry.hol4_witness,
+      ``Curry.isabelle_model, ``Curry.isabelle_claim,
+      ``imports_eq_mixedTable, ``mixedSymbolEq, ``Equation.covers_subset, ``Equation.holds_iff, ``Equation.discharge,
+      ``Checked.mixedStep, ``Checked.inlineStep, ``Curry.hol_wrong_instance, ``Curry.hol_forward_rejected,
+      ``Curry.isa_wrong_instance, ``Curry.isa_forward_rejected, ``Curry.hol4_equations, ``Curry.isabelle_equations] do
     for ax in ← Lean.collectAxioms decl do
       unless allowed.contains ax do throwError "{decl} depends on unapproved axiom {ax}"
 

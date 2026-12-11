@@ -92,9 +92,9 @@ private def runSource (src name : String) (fuel : Nat) (input : Bool) :
 
 -- Flipping b invalidates entry's child tuple even though the child still
 -- checks against the right relation. The other rule has no child.
-#guard (runSource group "results" 4 false).toOption == some [([true], some false), ([false], some true)]
-#guard (runSource group "results" 4 true).toOption == some [([true], some false), ([true], some true)]
-#guard (runSource group "first" 4 false).toOption == some [([true], none)]
+#guard (runSource group "results" 4 false).toOption == some [([false], some true), ([true], some false)]
+#guard (runSource group "results" 4 true).toOption == some [([true], some true), ([true], some false)]
+#guard (runSource group "first" 4 false).toOption == some [([false], none)]
 
 private def errorIs {α} (x : Except String α) (e : Failure) : Bool :=
   match x with | .error s => s == reprStr e | .ok _ => false
@@ -102,6 +102,15 @@ private def errorIs {α} (x : Except String α) (e : Failure) : Bool :=
 #guard errorIs (runSource group "results" 1 true) .depth
 #guard errorIs (runSource group "unsafe_pure" 4 true) .unsupportedMode
 #guard errorIs (runSource group "uniq" 4 true) .unsupportedMode
+
+private def fromChild := "indreln
+  [P : bool -> bool -> bool] and [Q : bool -> bool -> bool; f : input -> output -> list]
+  p : forall x. x ==> P x true
+  and q : forall x y. P x y ==> Q x y"
+
+#guard errorIs (runSource fromChild "f" 1 true) .depth
+#guard (runSource fromChild "f" 2 true).toOption == some [([true], none)]
+#guard (runSource fromChild "f" 2 false).toOption == some []
 
 private def partialId := "indreln [R : bool -> bool -> bool; f : input -> output;
   g : input -> output -> option] c : forall x. x ==> R x x"

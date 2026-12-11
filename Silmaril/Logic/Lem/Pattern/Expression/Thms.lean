@@ -12,7 +12,7 @@ namespace Silmaril.Logic.Lem.Pattern.Expression
 open Core
 
 variable {I : TypeModel} {O : @Observations I} {n k : Nat} {F : Fragment} {M : Model F}
-  {l : Locals n} {a r : Ty n} {R : Resolver M n} {body : Resolver.Body F r} {rows : Rows}
+  {l : Locals n} {a r : Ty n} {R : Resolver M n} {body : Surface.Pattern → Resolver.Body F r} {rows : Rows}
 
 /-- Even unreachable rows constrain the source tuple arity at a shared position. -/
 theorem Rows.agree {p q x y pos i j} (h : TupleArity.Consistent rows.arities)
@@ -26,25 +26,25 @@ theorem Rows.tuple_lengths {s t ps qs x y} (h : TupleArity.Consistent rows.ariti
 
 section Semantics
 
-variable (m : Matrix R l a r body rows) (δ : TyEnv n) (ρ : Env δ l.ctx)
+variable (m : RowMatrix R l a r body rows) (δ : TyEnv n) (ρ : Env δ l.ctx)
 
-theorem Matrix.atInput_iff (u : Term F l.ctx a) (y : Val δ r) :
+theorem RowMatrix.atInput_iff (u : Term F l.ctx a) (y : Val δ r) :
     (m.atInput u).eval M δ ρ = y ↔ ∃ i, First δ ρ (u.eval M δ ρ) m.clauses i y :=
   compileTotal_iff R.data δ ρ u m.covers
 
-theorem Matrix.fn_iff (x : Val δ a) (y : Val δ r) :
+theorem RowMatrix.fn_iff (x : Val δ a) (y : Val δ r) :
     m.fn.eval M δ ρ x = y ↔ ∃ i, First δ ρ x m.clauses i y :=
   Proofs.fn_iff m δ ρ x y
 
 /-- Exhibit the source arm at the winning index and rule out every earlier clause. -/
-theorem Matrix.winner {x : Val δ a} {y : Val δ r} {i : Nat}
+theorem RowMatrix.winner {x : Val δ a} {y : Val δ r} {i : Nat}
     (h : First δ ρ x m.clauses i y) :
     ∃ c src rhs σ, m.clauses[i]? = some c ∧ rows[i]? = some (src, rhs) ∧
-      R.resolve l src a = .ok ⟨c.pat, c.linear⟩ ∧ body (c.pat.scope l) rhs = .ok c.body ∧
+      R.resolve l src a = .ok ⟨c.pat, c.linear⟩ ∧ body src (c.pat.scope l) rhs = .ok c.body ∧
       c.pat.Matches δ x l ρ σ ∧ c.body.eval M δ σ = y ∧
       ∀ j < i, ∀ e, m.clauses[j]? = some e → ¬ ∃ τ, e.pat.Matches δ x l ρ τ := by
   obtain ⟨⟨c, σ, hc, hm, he⟩, hs⟩ := First.spec δ h
-  obtain ⟨src, rhs, e, hp, hb⟩ := (Resolver.arms_spec m.resolved).2 i c hc
+  obtain ⟨src, rhs, e, hp, hb⟩ := (Resolver.armsWith_spec m.resolved).2 i c hc
   exact ⟨c, src, rhs, σ, hc, e, hp, hb, hm, he, hs⟩
 
 end Semantics
@@ -52,7 +52,7 @@ end Semantics
 variable {ts : Ctx n (k+1)}
 
 /-- The relation uses the outer environment before introduction of any Core argument. -/
-theorem Matrix.curried_iff (m : Matrix R l (packed ts) r body rows) (δ : TyEnv n)
+theorem RowMatrix.curried_iff (m : RowMatrix R l (packed ts) r body rows) (δ : TyEnv n)
     (ρ : Env δ l.ctx) (xs : Env δ ts) (y : Val δ r) :
     Curried.uncurry δ ts r (m.curried.eval M δ ρ) xs = y ↔
       ∃ i, First δ ρ (pack δ ts xs) m.clauses i y := by
@@ -62,7 +62,7 @@ theorem Matrix.curried_iff (m : Matrix R l (packed ts) r body rows) (δ : TyEnv 
 
 open Core.ToHOL in
 /-- Applying the compiled function in the induced HOL model agrees with the source winner. -/
-theorem Matrix.apps_hol_iff (m : Matrix R l (packed ts) r body rows) (δ : TyEnv n)
+theorem RowMatrix.apps_hol_iff (m : RowMatrix R l (packed ts) r body rows) (δ : TyEnv n)
     (ρ : Env δ l.ctx) (xs : ∀ i, Term F l.ctx (ts i)) (free : @HOL.FreeEnv _ (families F δ))
     (z : @HOL.DenoteTy _ (families F δ) (ty F r)) :
     @HOL.Eval _ _ (families F δ) (primitives M δ) _ (ctx F l.ctx) free (env F δ ρ)
@@ -71,6 +71,42 @@ theorem Matrix.apps_hol_iff (m : Matrix R l (packed ts) r body rows) (δ : TyEnv
   rw [eval_iff, Term.eval_apps]
   exact ⟨fun e => let ⟨i, hi⟩ := (m.curried_iff δ ρ _ _).mp rfl; ⟨i, _, hi, e⟩,
     fun ⟨_, _, hi, e⟩ => e.trans (congrArg _ ((m.curried_iff δ ρ _ _).mpr ⟨_, hi⟩).symm)⟩
+
+section Uniform
+variable {body : Resolver.Body F r} (m : Matrix R l a r body rows) (δ : TyEnv n) (ρ : Env δ l.ctx)
+
+theorem Matrix.atInput_iff (u : Term F l.ctx a) (y : Val δ r) :
+    (m.atInput u).eval M δ ρ = y ↔ ∃ i, First δ ρ (u.eval M δ ρ) m.clauses i y :=
+  RowMatrix.atInput_iff m δ ρ u y
+
+theorem Matrix.fn_iff (x : Val δ a) (y : Val δ r) :
+    m.fn.eval M δ ρ x = y ↔ ∃ i, First δ ρ x m.clauses i y :=
+  RowMatrix.fn_iff m δ ρ x y
+
+theorem Matrix.winner {x : Val δ a} {y : Val δ r} {i : Nat}
+    (h : First δ ρ x m.clauses i y) :
+    ∃ c src rhs σ, m.clauses[i]? = some c ∧ rows[i]? = some (src, rhs) ∧
+      R.resolve l src a = .ok ⟨c.pat, c.linear⟩ ∧ body (c.pat.scope l) rhs = .ok c.body ∧
+      c.pat.Matches δ x l ρ σ ∧ c.body.eval M δ σ = y ∧
+      ∀ j < i, ∀ e, m.clauses[j]? = some e → ¬ ∃ τ, e.pat.Matches δ x l ρ τ :=
+  RowMatrix.winner m δ ρ h
+
+theorem Matrix.curried_iff (m : Matrix R l (packed ts) r body rows) (δ : TyEnv n)
+    (ρ : Env δ l.ctx) (xs : Env δ ts) (y : Val δ r) :
+    Curried.uncurry δ ts r (m.curried.eval M δ ρ) xs = y ↔
+      ∃ i, First δ ρ (pack δ ts xs) m.clauses i y :=
+  RowMatrix.curried_iff m δ ρ xs y
+
+open Core.ToHOL in
+theorem Matrix.apps_hol_iff (m : Matrix R l (packed ts) r body rows) (δ : TyEnv n)
+    (ρ : Env δ l.ctx) (xs : ∀ i, Term F l.ctx (ts i)) (free : @HOL.FreeEnv _ (families F δ))
+    (z : @HOL.DenoteTy _ (families F δ) (ty F r)) :
+    @HOL.Eval _ _ (families F δ) (primitives M δ) _ (ctx F l.ctx) free (env F δ ρ)
+      (term (Term.apps m.curried xs).erase) (ty F r) z ↔
+      ∃ i y, First δ ρ (pack δ ts fun j => (xs j).eval M δ ρ) m.clauses i y ∧ z = encode F δ r y :=
+  RowMatrix.apps_hol_iff m δ ρ xs free z
+
+end Uniform
 
 variable {s : Surface.Span} {e : Surface.Expr} {hint : Option (Ty n)}
   {C : Context (O := O) M n} {t : Term F l.ctx r} {fuel : Nat}

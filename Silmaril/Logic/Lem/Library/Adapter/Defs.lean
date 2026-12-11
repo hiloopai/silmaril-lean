@@ -70,9 +70,17 @@ inductive Declaration (t : Surface.Target) (base : TypeModel) (w : Frame) (s : S
       Directives.operandsOK .function (Directives.arity e.scheme.body) xs rhs →
       Declaration t base w s ⟨span, .directive (.termRep dst .function id xs rhs)⟩ (repSite e) w
 
+/-- Descent may use these three integer operations after unfolding
+aliases and selecting dictionary fields. No source names enter the evidence. -/
+def scalarObservations (base : TypeModel) : Observe (Scalar.model base)
+  | _, .external (.comparison .integer .gt) => .integer Scalar.integer .gt rfl rfl (fun _ => HEq.rfl)
+  | _, .external (.arithmetic .integer .add) => .integer Scalar.integer .add rfl rfl (fun _ => HEq.rfl)
+  | _, .external (.arithmetic .integer .minus) => .integer Scalar.integer .sub rfl rfl (fun _ => HEq.rfl)
+  | _, _ => .opaque
+
 def rules (target : Surface.Target) (base : TypeModel) : Rules where
   target := target
-  basis := Basis.on (model base)
+  basis := Basis.observed (model base) ((scalarObservations base).sum .unknown)
   reserved _ node := reserved node
   expression fr _ _ _ Γ node a b :=
     ∃ h : fr.types = Scalar.types base, Literal (fr.runtimeAt h) Γ node a b

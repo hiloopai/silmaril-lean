@@ -202,11 +202,16 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     cases d; cases wait; exact fun _ => orig
   · have orig := absent.1
     cases d; cases absent.1 with
-    | spec => exact fun ne => (ne rfl).elim
+    | spec | qualified => exact fun ne => (ne rfl).elim
     | confirm => exact .inr ⟨rfl, rfl, orig⟩
     | «alias» => trivial
-  · cases d; cases missing.1
-    exact fun ne => (ne rfl).elim
+  · cases d
+    rcases missing.1 with unbound | extremum
+    · cases unbound; exact fun ne => (ne rfl).elim
+    · have orig := extremum
+      cases extremum with
+      | spec => exact fun ne => (ne rfl).elim
+      | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inr orig))))))⟩
   · have orig := sites.1
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
@@ -235,7 +240,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig := coll
     cases coll with
     | imports | mapType => trivial
-    | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr orig)))))⟩
+    | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inl orig))))))⟩
     | op _ _ _ o _ _ h _ _ =>
       cases d; cases h with
       | spec _ _ key _ _ _ _ =>
@@ -398,6 +403,31 @@ public theorem description {ss} (d : Linked t ss) {s l x ty}
   have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [scope]; decide) x)
   rw [specRule, scope] at spec
   exact ⟨spec.2.1, spec.2.2.2.2.after tail⟩
+
+section
+open Library.Structural
+open Description (meaning)
+
+private theorem descriptionTransport {w : World} {D : Core.TypeModel} (hd : w.types = D)
+    {old : List Core.TypeCtor} (h : (Maybe.group old).Realizes w.types)
+    (c : w.frag.Const descriptionScheme) (law : w.runtime _ c = meaning h) :
+    w.runtimeAt hd _ c = meaning (hd ▸ h) := by
+  cases hd
+  exact law
+
+public theorem descriptionValue {ss path} (d : Linked t ss) {s l x ty}
+    (job : Job.install s ⟨l, .spec x none ty⟩ Description.publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) (u : Shallow.Value d.development path descriptionScheme)
+    (canonical : u.key = Description.key) :
+    ∃ (old : List Core.TypeCtor) (h : (Maybe.group old).Realizes d.prepared.types),
+      ∀ δ, u.apply δ = meaning h δ := by
+  obtain ⟨old, h, c, found, law⟩ := (description d job scope).2
+  cases eq_of_heq (Sigma.mk.inj (Option.some.inj
+    (u.found.symm.trans ((congrArg d.development.world.lookup canonical).trans found)))).2
+  have hd : d.development.world.types = d.prepared.types := d.development.files.extension.types_eq
+  exact ⟨old, hd ▸ h, fun δ => congrFun (descriptionTransport hd h _ law) δ⟩
+
+end
 
 public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
     (job : Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)

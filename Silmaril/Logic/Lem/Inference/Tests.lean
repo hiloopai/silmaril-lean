@@ -92,6 +92,38 @@ example :
     Unify.decompose (.con (.named maybeHead (fun _ => 0)) (fun _ => .var 2) : Pattern 0)
       (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) = some [(2, .var 0)] := rfl
 
+-- A constructor and its inferred operand must agree under the nominal
+-- binder. Compare the functions themselves, with the argument still open.
+private def optionScheme : Core.Scheme := ⟨1, .named maybeHead Fin.elim0 Core.Ty.param⟩
+
+example {m : Nat} (ρ : Nat → Core.Ty m) (k : Nat) :
+    (generate (n := 0) Fin.elim0 k (.global (.sym : Single optionScheme _) : Expr ⟨Single optionScheme⟩ 0)).link ρ =
+      .global ⟨optionScheme, .sym, fun _ => ρ k⟩ := rfl
+
+example {m : Nat} (ρ : Nat → Core.Ty m) :
+    Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) =
+      .named maybeHead Fin.elim0 (fun _ => ρ 0) := rfl
+
+-- Specialize a global at a rigid parameter of an open context.
+private def nothing : Expr ⟨Single optionScheme⟩ 0 := .global .sym
+private def openOpt : Core.Ty 2 := .named maybeHead Fin.elim0 (fun _ => .param 1)
+
+example : (check Fin.elim0 nothing openOpt).map Core.Term.erase =
+    some (.global ⟨optionScheme, .sym, fun _ => .param 1⟩) := by rfl'
+
+-- A nullary constructor such as LT can appear in an open Ord instance.
+private abbrev ordering : Core.TypeCtor := ⟨["Basic_classes"], "ordering", 0, 0⟩
+private def tag : Core.Scheme := ⟨0, .named ordering (fun _ => 0) Core.Ty.param⟩
+private def lt : Expr ⟨Single tag⟩ 0 := .global .sym
+
+example {n m} (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
+    Pattern.decode δ ρ (instantiate tag 0) = .named ordering (fun _ => 0) (fun _ => .bool) := rfl
+
+example : (check (n := 1) Fin.elim0 lt (.named ordering (fun _ => 0) (fun _ => .bool))).map
+    Core.Term.erase = some (.global ⟨tag, .sym, fun _ => .bool⟩) := by rfl'
+
+example {n k} (f : Fin (k + 2) → Core.Ty n) : Core.nominalArgs .bool f = f := rfl
+
 private abbrev sizedHead : Core.TypeCtor := ⟨["Test"], "sized", 1, 1⟩
 
 example : decide ((.named sizedHead (fun _ => 0) : Head 0) =

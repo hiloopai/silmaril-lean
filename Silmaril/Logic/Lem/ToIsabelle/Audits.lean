@@ -11,7 +11,9 @@ import Silmaril.Logic.Lem.ToIsabelle.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Parsed.Thms
 import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Groups
-import Silmaril.Logic.Lem.ToIsabelle.Maybe.Parsed
+import Silmaril.Logic.Lem.ToIsabelle.Maybe.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
+meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -113,6 +115,15 @@ private def firstOnly {ss} (p : Standard.Linked .isabelle ss) : Bool :=
 
 end Tuple
 
+private def variants (order opt : String) : Option (Bool × Bool) := do
+  let .ok p := Standard.linkSources .isabelle [("basic_classes.lem", "type ordering = " ++ order),
+    ("maybe.lem", "type maybe 'a = " ++ opt)] | none
+  return ((Variant.exports? p Basic.Order.schema).isSome, (Variant.exports? p Library.Structural.Maybe.schema).isSome)
+
+#guard variants "LT | EQ | GT" "Nothing | Just of 'a" == some (true, true)
+#guard variants "LT | GT | EQ" "Nothing | Just of 'a" == some (false, true)
+#guard variants "LT | EQ | GT" "Nothing | Just of bool" == some (true, false)
+
 open Isabelle.HOL
 
 run_elab do
@@ -174,6 +185,13 @@ run_elab do
     ``Isabelle.HOL.Native.Optional.cases_bind, ``Isabelle.HOL.Native.Optional.selector_some, ``Isabelle.HOL.Native.Optional.theOpt_rep,
     ``Maybe.nothing_eval, ``Maybe.just_eval, ``Maybe.case_eval, ``Maybe.installed_eval, ``Maybe.extra_witness,
     ``Maybe.Parsed.cases_eval, ``Maybe.Parsed.isNothing_eval, ``Maybe.Parsed.isJust_eval,
+    ``Isabelle.HOL.Native.Optional.domainQuote, ``Isabelle.HOL.Native.Optional.domain_iff,
+    ``Isabelle.HOL.Native.Optional.all_eq, ``Isabelle.HOL.Native.Optional.ex_eq,
+    ``every_eq, ``someWhere_eq, ``Basic.comparator_iff,
+    ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
+    ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
+    ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,
+    ``Maybe.Parsed.repr_eq, ``Maybe.Parsed.case_option, ``Maybe.Parsed.map_option, ``Maybe.Parsed.bind, ``Maybe.Parsed.equality_iff,
     ``Maps.table_injective, ``Maps.lookup_eval, ``Maps.union_eval]
   for name in checked do
     for ax in ← Lean.collectAxioms name do

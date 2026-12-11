@@ -528,7 +528,7 @@ source family under `Standard` and `OnUses (Required …)`.
 Failed identity or expansion checks are inconclusive. The shared input
 format covers ground Booleans, naturals, lists, products and functions.
 
-The [combined batch](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Source.lean)
+The [batch with selected declarations](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Source.lean)
 checks all four original assertions with the full predicate interpretation
 as a parameter. The [results](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Thms.lean)
 identify the exact target terms. `observe_kernel` needs just the three
@@ -539,6 +539,67 @@ ground substitution. For separated type names, `kernel_models` supplies
 one model of all instances of these equations.
 The [rejection tests](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Examples.lean)
 include a well-typed change to a literal under a binder.
+
+### Comparison definitions in a complete library import
+
+[`Lowering.Comparator.check`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Comparator/Defs.lean)
+takes a Standard HOL development, operand type, canonical source key,
+qualified output name, polarity and dictionary flag. It requires an
+ordinary definition job, checks the spelling after renames and rejects
+a term representation for that key. It finds the Basic specification
+job using the same scope and publication test as the Isabelle profile.
+`Standard.Linked.structural` supplies its equality law. The kernel
+primitive `min$=` is never allocated as a generated symbol.
+
+The checker unfolds ordinary definitions on **both** sides, preserving
+the primitive slots. It compares eta-expanded functions after beta
+contraction, down to the identity and type arguments of each remaining
+reference. In the full import, the two class methods still contain
+projections after contraction. Their candidates use the existing
+`Classes.Dictionary.pack` and `project`. The projection law justifies
+the selected method. The checker can decline extensionally equivalent
+bodies.
+
+| Generated export in `observe` | Operand | Polarity | Source body after unfolding |
+| --- | --- | --- | --- |
+| `equal` | Boolean pair | equality | first dictionary method |
+| `unequal` | Boolean pair | inequality | second dictionary method |
+| `samePair` | Boolean pair | equality | direct |
+| `sameFunction` | arbitrary function | equality | direct |
+
+The [comparison theorems](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Comparator/Thms.lean)
+separate three obligations.
+
+- `Checked.definition_eq` identifies the export with the candidate in
+  every model admitted by the definition history. `Checked.law` uses
+  Standard's designated primitive interpretations to establish the
+  comparison for every type assignment.
+- `Checked.kernel_iff` needs a fresh output name, coverage of every type
+  parameter and agreement of the operand carriers. Agreement of the
+  entire kernel function at the chosen instance is then equivalent to
+  satisfaction of the generated definition equation.
+- For the pair imports and a plan naming one generated comparator,
+  `Checked.models` supplies one kernel model of all the equations and
+  all occurrence contracts under `Library.Separated`. It constructs the
+  product interpretation and expands it by definition.
+
+[`Readback.wrapper?` and `observation?`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Linked.lean)
+use that certificate on the full linked history. The latter checks the
+decoded term against a proved HOL4 formula. [`Term.same_iff`](../../../Silmaril/Logic/HOL4/Syntax/Compare.lean)
+characterizes exact typed syntax equality under a shared signature.
+At constants the qualified key and instantiated type determine every
+parameter by scheme coverage.
+
+[`Wrapper.witness`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Consequence.lean)
+gives agreement for every accepted readback in one model. For the four
+listed assertion shapes, `Observation.entails` uses the product laws at
+the two instances above and the wrapper equation at Boolean functions.
+It relates consequence in **all** models of these three sentences to
+the linked result. `Observation.kernel` proves evaluation to the
+stated Boolean even for a negative assertion. The joint witness
+gives a countermodel for each false assertion. `linked_iff` and `family_iff` identify consequence in
+the pinned source room and its image under the existing Lem-to-HOL4
+comorphism. These are semantic results. They generate no HOL4 proofs.
 
 ### Omitting the Eq dictionary
 
@@ -580,7 +641,7 @@ use fails. These tests do not assume that matching schemes or printer
 spellings imply matching implementations.
 
 ```sh
-lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Thms \
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Tests \
   Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Examples \
   Silmaril.Logic.HOL4.FromLem.Basic.Overrides.Thms
 # Optional, with HOL and LEM set to built checkouts at the cited revisions
@@ -601,18 +662,24 @@ theories with the assertion callback replaced by the
 The [test driver](../../../tests/hol4/Readback.lean) compares every field
 with the inputs accepted in Lean. It also links the complete pinned
 `bool.lem`, `basic_classes.lem`, `observe.lem` and `client.lem` with
-Standard, checks each readback against that build and rejects the
-opposite body with the same header. The
+Standard. It checks all four definitions and their opposite polarities,
+checks each readback against that build, and rejects the opposite body
+with the same header. Changing `sameFunction f g` to compare `f` with
+itself preserves the public type and still links. The definition
+check rejects that change. The
 [test predicate supply](../../../tests/lem/library/numbers/Logical.lean)
 equals full quantification. The driver's library equals the separated
 vocabulary from `Family.supply`. Neither the predicate nor the
 nominal name and arity lookups have external evaluators. This run
 needs only the ground types in the readbacks and does not run claims.
 
-The complete-file link and comparison are executable tests. The
-Lean kernel proofs of the four results use selected declarations and
-their clients. They do not certify full-file class dispatch, arbitrary
-class instances, the printer, the field transport or the SML proofs.
+The proofs apply to successful checks in developments of any size.
+The [kernel regression](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Tests.lean)
+reduces an import with selected declarations. Acceptance on all four
+complete files is checked by the executable replay. The Lean kernel
+does not replay that whole batch, certify the printer or transport,
+or check SML proof traces. The native checks require closed theorems
+with empty tags or HOL4's disk-import tag alone.
 
 ## Named datatypes and imported options
 

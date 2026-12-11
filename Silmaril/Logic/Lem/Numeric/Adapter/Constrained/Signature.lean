@@ -69,6 +69,21 @@ def symbol (q : Signature) (f : Core.Hom q.lower.scheme.fragment F)
     F.Const (q.instanceAt ν).lower :=
   q.erase_lower ν ▸ f _ (.mk ν ok)
 
+private theorem cast_symbol {D : Core.TypeModel} (M : @Core.Model D F) {a b : Core.Ty n}
+    (h : a = b) (c : F.Const ⟨n, a⟩) (δ : Core.TyEnv n) :
+    M ⟨n, b⟩ (congrArg (Core.Scheme.mk n) h ▸ c) δ = (h ▸ M _ c δ : Core.Val δ b) := by
+  cases h; rfl
+
+/-- Viewing the lowered family symbol at a qualified scheme changes
+only the type of its dictionary prefix. -/
+theorem symbol_eval {D : Core.TypeModel} (M : @Core.Model D F) (q : Signature)
+    (f : Core.Hom q.lower.scheme.fragment F) (ν : Assignment q.plain.params.sizes.length)
+    (ok : Satisfies q.plain.scheme.ranges ν) (δ : Core.TyEnv q.plain.params.types.length) :
+    letI := D
+    M _ (symbol q f ν ok) δ =
+      Eq.ndrec (motive := Core.Val δ) (M _ (f _ (.mk ν ok)) δ) (erase_arrows q.needs q.plain.scheme.body ν) :=
+  cast_symbol M (erase_arrows q.needs q.plain.scheme.body ν) (f _ (.mk ν ok)) δ
+
 def recover (q : Signature) (a : Family F) :
     Option {f : Core.Hom q.lower.scheme.fragment F // a = family q f} :=
   if h : a.profile = q.lower.profile then

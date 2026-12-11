@@ -75,9 +75,24 @@ private def maybeAt (ps : List String) (i : Fin ps.length) : Ty ps.length :=
   let args : List (Source.Arg p) := [.ty (.param i)]
   (Source.Arg.expand (unary.nominal ["Maybe"] "maybe") args ⟨rfl, rfl, rfl⟩).erase Fin.elim0
 
+-- Constructor and pattern schemes use this same vector without a transport.
+example (ps : List String) (i : Fin ps.length) :
+    maybeAt ps i = .named (unary.head ["Maybe"] "maybe") Adapter.anchor (fun _ => .param i) := rfl
+
 -- The result cast for `fromMaybe d = maybe d id` must reduce when
 -- specialization identifies the two formal parameters of `maybe`.
 example (i : Fin 2) (σ : Fin 2 → Fin 1) :
     (maybeAt ["a", "b"] i).subst (fun j => .param (σ j)) = maybeAt ["a"] (σ i) := rfl
+
+private abbrev nullary : Source.Profile := ⟨[], [], []⟩
+
+private def ordering (ps : List String) : Ty ps.length :=
+  let p : Source.Profile := ⟨ps.map fun _ => .ty, ps, []⟩
+  (Source.Arg.expand (nullary.nominal ["Basic_classes"] "ordering")
+    ([] : List (Source.Arg p)) ⟨rfl, rfl, rfl⟩).erase Fin.elim0
+
+-- The result of a comparison is independent of the payload parameters.
+example (ps qs : List String) (σ : Fin ps.length → Ty qs.length) :
+    (ordering ps).subst σ = ordering qs := rfl
 
 end Silmaril.Logic.Lem.Datatype.Tests

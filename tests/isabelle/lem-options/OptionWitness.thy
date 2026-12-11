@@ -6,6 +6,16 @@ definition rep :: "'a option \<Rightarrow> 'a \<Rightarrow> bool" where
 
 lemma rep_inj: "rep x = rep y \<longleftrightarrow> x = y"
   by (cases x; cases y; auto simp: rep_def fun_eq_iff)
+definition rep_domain :: "('a \<Rightarrow> bool) \<Rightarrow> bool" where
+  "rep_domain p = (p = rep None \<or> (\<exists>x. p = rep (Some x)))"
+lemma rep_domain_iff: "rep_domain p \<longleftrightarrow> (\<exists>x. p = rep x)"
+  unfolding rep_domain_def by (metis option.exhaust)
+lemma all_rep: "(\<forall>p. rep_domain p \<longrightarrow> Q p) \<longleftrightarrow> (\<forall>x. Q (rep x))"
+  by (auto simp: rep_domain_iff)
+lemma ex_rep: "(\<exists>p. rep_domain p \<and> Q p) \<longleftrightarrow> (\<exists>x. Q (rep x))"
+  by (auto simp: rep_domain_iff)
+lemma outside_domain: "\<not> rep_domain (\<lambda>x::bool. True)"
+  by (simp add: rep_domain_def rep_def fun_eq_iff; metis not_not)
 lemma case_rep:
   "case_option d f o1 = (if (\<exists>x. rep o1 x) then f (SOME x. rep o1 x) else d)"
   by (cases o1; simp add: rep_def)
@@ -36,7 +46,8 @@ lemma outside:
   "The_opt (\<lambda>x::unit. True) = Some () \<and> The_opt (\<lambda>x::bool. True) = None"
   by auto
 
-lemmas checks = rep_inj case_rep selector_some map_rep bind_rep add_rep conflict unique_rep missing many singleton outside
+lemmas checks = rep_inj rep_domain_iff all_rep ex_rep outside_domain
+  case_rep selector_some map_rep bind_rep add_rep conflict unique_rep missing many singleton outside
   The_opt_def The_opt_eq_some The_opt_eq_none
 
 thm checks

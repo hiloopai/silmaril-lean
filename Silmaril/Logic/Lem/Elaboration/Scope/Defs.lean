@@ -295,6 +295,9 @@ structure Publication where
   pendingAliases : List (String × String) := []
   /-- Only on an original val. The source type is checked in the preceding scope. -/
   unavailable : Option (String × Option String × Signature) := none
+  /-- Unaliased class-qualified val. The original constraints remain in
+  the stored source. Only the plain scheme goes in the type-only table. -/
+  qualifiedUnavailable : Option (String × Signature) := none
   awaitUndefined : Bool := false
   confirmsUndefined : Option String := none
   unavailableAliases : List (String × Key) := []
@@ -321,7 +324,7 @@ def Publication.spellings (p : Publication) : List String :=
     (p.pendingFamily.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     (p.pending.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     (p.unavailable.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
-    p.unavailableAliases.map Prod.fst
+    p.qualifiedUnavailable.toList.map Prod.fst ++ p.unavailableAliases.map Prod.fst
 
 /-- A key can only describe a primary introduced by this job.
 A signed value inherits the original grouping, including its absence. -/
@@ -336,6 +339,8 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.validBindings s && p.validKeys s &&
     p.unavailable.all (fun (x, ascii, sig) => validKey (s.key x) && s.available x &&
       s.validAlias x ascii && decide sig.params.Nodup) &&
+    p.qualifiedUnavailable.all (fun (x, sig) => validKey (s.key x) && s.available x &&
+      decide sig.params.Nodup) &&
     p.unavailableAliases.all (fun (x, k) =>
       (s.available x || (s.aliases.contains x && s.exports.values.lookup x == some k)) &&
       validKey k && (s.visible.unavailableAt k).isSome) &&
@@ -352,9 +357,10 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.pendingAliases.all (fun (y, x) => s.available y && validKey (s.key x) && s.promised x)
 
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
-  let primary := p.values ++ p.families ++ p.unavailable.toList.map Prod.fst
+  let primary := p.qualifiedUnavailable.toList.map Prod.fst ++ p.values ++ p.families ++
+    p.unavailable.toList.map Prod.fst
   let declared := p.unavailable.toList.map (fun (x, _, sig) => (x, sig))
-  let unavailable := declared.map (fun (x, sig) => (s.key x, sig)) ++
+  let unavailable := (p.qualifiedUnavailable.toList ++ declared).map (fun (x, sig) => (s.key x, sig)) ++
     p.unavailableAliases.filterMap (fun (_, k) => (s.visible.unavailableAt k).map (k, ·))
   let subjects := (p.typeNames ++ primary ++ p.metadata ++
     p.pendingFamily.toList.map Prod.fst).map s.key ++ p.subjects

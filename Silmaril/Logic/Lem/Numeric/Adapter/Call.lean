@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Resolve
+public import Silmaril.Logic.Lem.Numeric.Adapter.Spine
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 
 /-! # Calls from ordinary Core expressions into admitted numeric families -/
@@ -36,8 +37,20 @@ def Calls.checked (c : Calls w r) (p : Surface.Path) {x} (f : Family w.frag)
   ⟨ref.type, Checked.adapt (.global ref) c.policy
     (c.permits _ _ _ _ _ _ _ (.instanceOf (w := w.frame) (f := f) (ps := ps) ν ok τ free hx h))⟩
 
-def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty ps.length 0)) :
-    Check (Synth w ns ps ls Γ (.ident p)) := do
+/-- In source calls, agreement of the erased observations is insufficient
+when a parameter can represent more than one source grouping. -/
+inductive PlainHead (w : World) (ns : Namespace) (ps ls : List String) {Γ : Ctx ps.length ls.length}
+    (δ : Shape.Locals Γ) : HeadRule w ps ls Γ where
+  | mk {p xs x f} (ν : Assignment f.lengths) (ok : Satisfies f.scheme.ranges ν)
+      (τ : Fin f.arity → Core.Ty ps.length) :
+      ls.finIdxOf? p.root.val = none → ns.Resolves (components p) x → w.familyAt x = some f →
+      (TupleShape.clear ((f.scheme.body.erase ν).subst τ) ∨
+        Nonempty (InstanceKeys w ns ps ls δ xs ⟨f.arity, f.scheme.body.erase ν⟩ τ)) →
+      PlainHead w ns ps ls δ p xs _ (.global ⟨_, f.symbol ν ok, τ⟩)
+
+def Calls.referenceAt (c : Calls w r) (δ : Shape.Locals Γ) (p : Surface.Path) (xs : List Surface.Expr)
+    (ex : Source.Expected (Ty ps.length 0)) :
+    Check {u : Synth w ns ps ls Γ (.ident p) // PlainHead w ns ps ls δ p xs u.1 u.2.term} := do
   if free : ls.finIdxOf? p.root.val = none then
     let ⟨x, hx⟩ ← ns.resolve p.root.span (components p)
     match h : w.familyAt x with
@@ -47,8 +60,17 @@ def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty
       let ν := fun i => (m.sizes i).eval Fin.elim0
       have ok := m.admitted Fin.elim0 (by simp [Satisfies])
       let τ := fun i => (m.types i).erase Fin.elim0
-      return c.checked p f ν ok τ free hx h
+      let s : Core.Scheme := ⟨f.arity, f.scheme.body.erase ν⟩
+      let u := c.checked p f ν ok τ free hx h
+      if clear : TupleShape.clear (s.body.subst τ) then
+        return ⟨u, .mk ν ok τ free hx h (.inl clear)⟩
+      let keys ← instanceKeys w ns ps ls δ xs s τ p.root.span 512
+      return ⟨u, .mk ν ok τ free hx h (.inr ⟨keys⟩)⟩
   else reject p.root.span "shadowed numeric family"
+
+def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty ps.length 0)) :
+    Check (Synth w ns ps ls Γ (.ident p)) :=
+  (c.referenceAt (.empty Γ) p [] ex).map Subtype.val
 
 /-- A closed instance of the shared family profile. Size and type slots
 each keep their declared order, including slots absent from the body. -/
@@ -106,37 +128,48 @@ def callee : Surface.ExprNode → Option Surface.Path
   | .app f _ | .paren f | .block f => callee f.val
   | _ => none
 
-/-- Recursion is confined to the function spine. Every argument goes
-through the common checker, including hooks of other components. -/
 def application (go : Recur w ns ps)
-    (name : (p : Surface.Path) → Source.Expected (Ty ps.length 0) → Check (Synth w ns ps ls Γ (.ident p))) :
-    (e : Surface.ExprNode) → Source.Expected (Ty ps.length 0) → Check (Synth w ns ps ls Γ e)
-  | .ident p, ex => name p ex
-  | .paren f, ex => do
-    let ⟨a, t, h⟩ ← application go name f.val ex
-    return ⟨a, t, .paren h⟩
-  | .block f, ex => do
-    let ⟨a, t, h⟩ ← application go name f.val ex
-    return ⟨a, t, .block h⟩
-  | .app f x, ex => do
-    let arg := (go ls Γ x none).toOption
-    let actual := arg.map fun v => Ty.ofCore .param v.1
-    let ⟨.arr a b, u⟩ ← application go name f.val {ex with args := actual :: ex.args}
-      | reject f.span "applied a non-function"
-    let v ← match arg with
-      | some v => requireType x.span a v
-      | none => requireType x.span a (← go ls Γ x (some a))
-    return ⟨b, .app u.term v.term, .app u.lowers v.lowers⟩
-  | _, _ => reject default "expected a numeric application spine"
+    (name : (p : Surface.Path) → Source.Expected (Ty ps.length 0) → Check (Synth w ns ps ls Γ (.ident p)))
+    (e : Surface.ExprNode) (ex : Source.Expected (Ty ps.length 0)) : Check (Synth w ns ps ls Γ e) :=
+  let H : HeadRule w ps ls Γ := fun p _ a t => Lowers w ns ps ls Γ (.ident p) a t.erase
+  (onSpine go H e (fun p _ _ ex => (name p ex).map fun u => ⟨u, u.2.lowers⟩) ex).map Subtype.val
 
-def Calls.apply (c : Calls w r) (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length) :=
-  application go (c.reference (ls := ls) (Γ := Γ))
+def Calls.atSpine (c : Calls w r) (go : Recur w ns ps) (δ : Shape.Locals Γ)
+    (e : Surface.ExprNode) (ex : Source.Expected (Ty ps.length 0)) :
+    Check {u : Synth w ns ps ls Γ e // Application (PlainHead w ns ps ls δ) e u} :=
+  onSpine go _ e (fun p xs _ => c.referenceAt δ p xs) ex
 
-def Calls.hook (c : Calls w r) : ExpressionHook w := fun ns _ go ls Γ e hint => do
-  let p ← callee e.val
-  guard (ls.finIdxOf? p.root.val).isNone
-  let x ← (ns.resolve p.root.span (components p)).toOption
-  guard (w.familyAt x.val).isSome
-  return c.apply go ls Γ e.val {result := hint.map (Ty.ofCore .param)}
+def Calls.apply (c : Calls w r) (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length)
+    (e : Surface.ExprNode) (ex : Source.Expected (Ty ps.length 0)) :=
+  (c.atSpine go (.empty Γ) e ex).map Subtype.val
+
+/-- Commit to an error as soon as the free canonical head belongs to
+this component. The application certificate can be recovered at any
+successful hook result. -/
+def dispatch {H : HeadRule w ps ls Γ} (accept : Key → Bool) (e : Surface.ExprNode)
+    (run : Unit → Check {u : Synth w ns ps ls Γ e // Application H e u}) : Option (Check (Synth w ns ps ls Γ e)) :=
+  let key := do
+    let p ← callee e
+    guard (ls.finIdxOf? p.root.val).isNone
+    return (← (ns.resolve p.root.span (components p)).toOption).val
+  if key.any accept then some ((run ()).map Subtype.val) else none
+
+theorem dispatch_sound {H : HeadRule w ps ls Γ} {accept e run} {u : Synth w ns ps ls Γ e}
+    (h : dispatch (H := H) accept e run = some (.ok u)) : Application H e u := by
+  simp only [dispatch] at h
+  split at h <;> rcases eq : run () with _ | ⟨v, hv⟩ <;> simp [eq, Except.map] at h
+  exact h ▸ hv
+
+def Calls.hookKeys (c : Calls w r) : KeyExpressionHook w := fun _ _ go _ _ δ e hint =>
+  dispatch (fun k => (w.familyAt k).isSome) e.val fun _ =>
+    c.atSpine go δ e.val {result := hint.map (Ty.ofCore .param)}
+
+theorem Calls.hookKeys_sound (c : Calls w r) {go δ e hint u}
+    (h : c.hookKeys ns ps go ls Γ δ e hint = some (.ok u)) :
+    Application (PlainHead w ns ps ls δ) e.val u :=
+  dispatch_sound h
+
+def Calls.hook (c : Calls w r) : ExpressionHook w := fun ns ps go ls Γ e hint =>
+  c.hookKeys ns ps go ls Γ (.empty Γ) e hint
 
 end Silmaril.Logic.Lem.Numeric.Adapter

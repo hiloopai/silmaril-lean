@@ -62,7 +62,9 @@ private theorem applyHead_inj (h : Head n) (as bs : Fin h.arity → Core.Ty m)
   funext i
   cases h with
   | param | bool | nat => exact Fin.elim0 i
-  | named c sizes => exact congrFun (eq_of_heq (Core.Ty.named.inj he).2.2) i
+  | named c sizes =>
+    simp only [applyHead, Core.nominalArgs_eq] at he
+    exact congrFun (eq_of_heq (Core.Ty.named.inj he).2.2) i
   | list =>
     change Fin 1 at i
     have : i = (0 : Fin 1) := by omega

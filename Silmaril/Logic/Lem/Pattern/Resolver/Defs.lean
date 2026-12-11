@@ -193,9 +193,15 @@ abbrev Body (F : Fragment) (r : Ty n) :=
   let ⟨p, hp⟩ ← R.resolve l row.1 a
   return ⟨p, hp, ← body (p.scope l) row.2⟩
 
+/-- A body checker may use the original pattern of this row. In particular
+it need not identify rows by source span or by binder spelling. -/
+@[expose] def armsWith (l : Locals n) (a r : Ty n) (body : Surface.Pattern → Body F r)
+    (rows : List (Surface.Pattern × Surface.Expr)) : Result (List (Clause M l a r)) :=
+  rows.mapM fun row => R.arm l a r (body row.1) row
+
 @[expose] def arms (l : Locals n) (a r : Ty n) (body : Body F r)
     (rows : List (Surface.Pattern × Surface.Expr)) : Result (List (Clause M l a r)) :=
-  rows.mapM (R.arm l a r body)
+  R.armsWith l a r (fun _ => body) rows
 
 end Resolver
 

@@ -55,23 +55,19 @@ fun check (thy,name,expected) =
   in ignore (Type.match_type stored expected);
      ignore (Type.match_type expected stored) end
 val _ = List.app check
-  [("observe","sameFunction", ``:('a -> 'b) -> ('a -> 'b) -> bool``),
+  [("observe","equal", ``:bool # bool -> bool # bool -> bool``),
+   ("observe","unequal", ``:bool # bool -> bool # bool -> bool``),
+   ("observe","samePair", ``:bool # bool -> bool # bool -> bool``),
+   ("observe","sameFunction", ``:('a -> 'b) -> ('a -> 'b) -> bool``),
    ("dispatch","agrees", ``:'a -> 'a -> bool``),
    ("dispatch","disagrees", ``:'a -> 'a -> bool``),
    ("bool","~", ``:bool -> bool``),
    ("min","=", ``:'a -> 'a -> bool``), ("pair",",", ``:'a -> 'b -> 'a # 'b``),
    ("pair","FST", ``:'a # 'b -> 'a``), ("pair","SND", ``:'a # 'b -> 'b``)]
-fun isNative th =
-  let val (_,eq) = strip_forall (concl th)
-      val {Thy,Name,Ty} = Term.dest_thy_const (fst (strip_comb (rhs eq)))
-  in if (Thy,Name) = ("min","=") then () else raise Fail "comparison" end
-val _ = List.app isNative [equal_def,samePair_def,sameFunction_def]
-val (_,eq) = strip_forall (concl sameFunction_def)
-val (name,[f,g]) = strip_comb (lhs eq)
-val {Thy,Name,Ty} = Term.dest_thy_const name
-val _ = if (Thy,Name) = ("observe","sameFunction") andalso
-           aconv (rhs eq) (mk_eq (f,g)) then () else raise Fail "wrapper"
-val law = prove(``(!x y a b. observe$equal (x,y) (a,b) <=> x = a /\ y = b) /\
+fun exactGoal (tm,tac) =
+  let val th = prove (tm,tac)
+  in if aconv tm (concl th) then th else raise Fail "unexpected theorem conclusion" end
+val law = exactGoal (``(!x y a b. observe$equal (x,y) (a,b) <=> x = a /\ y = b) /\
     (!p q. observe$samePair p q <=> FST p = FST q /\ SND p = SND q) /\
     (!p q. observe$unequal p q <=> ~observe$equal p q) /\
     (!(f:'a -> 'b) g. observe$sameFunction f g <=> !x. f x = g x)``,
@@ -100,18 +96,19 @@ fun mixed (tm, v) =
         andalso head (lhs cmp) = ("pair",",") andalso head (rhs cmp) = ("pair",",")
         andalso aconv tm (rhs (concl beta)) then beta else raise Fail "linked call" end
 val reductions = List.map mixed [(composed,``T``),(different,``F``)]
-fun inspect th =
+fun inspect (expected,neg,th) =
   let val (_,eq) = strip_forall (concl th)
       val (name,[x,y]) = strip_comb (lhs eq)
       val both = mk_eq (x,y)
-      val correct = case head name of
-          ("dispatch","agrees") => aconv (rhs eq) both
-        | ("dispatch","disagrees") => head (rhs eq) = ("bool","~") andalso
-                                      aconv (rhs eq) (mk_neg both)
-        | _ => false
-  in if correct then () else raise Fail "unexpected class dispatch" end
-val _ = List.app inspect [agrees_def,disagrees_def]
-val expansion = prove(``(dispatch$agrees = (\(x:'a) y. x = y)) /\
+      val body = if neg then mk_neg both else both
+  in if head name = expected andalso is_var x andalso is_var y andalso not (aconv x y)
+        andalso head both = ("min","=") andalso (not neg orelse head body = ("bool","~"))
+        andalso aconv (rhs eq) body then () else raise Fail "comparison definition" end
+val _ = List.app inspect
+  [(("observe","equal"),false,equal_def), (("observe","unequal"),true,unequal_def),
+   (("observe","samePair"),false,samePair_def), (("observe","sameFunction"),false,sameFunction_def),
+   (("dispatch","agrees"),false,agrees_def), (("dispatch","disagrees"),true,disagrees_def)]
+val expansion = exactGoal (``(dispatch$agrees = (\(x:'a) y. x = y)) /\
                            (dispatch$disagrees = (\(x:'a) y. (x = y) = F))``,
   simp [FUN_EQ_THM, agrees_def, disagrees_def])
 fun checked th =
@@ -119,16 +116,16 @@ fun checked th =
   then () else raise Fail "hypotheses or tags"
 val _ = List.app checked reductions
 val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, sameFunction_def, law,
-  boolTheory.NOT_DEF, agrees_def, disagrees_def, expansion,
-  prove (yes, simp []), prove (mk_neg no, simp []),
-  prove (composed, simp [sameFunction_def, FUN_EQ_THM]),
-  prove (mk_neg different, simp [sameFunction_def, FUN_EQ_THM])]
+  boolTheory.NOT_DEF, equal_def, unequal_def, samePair_def, agrees_def, disagrees_def, expansion,
+  exactGoal (yes, simp []), exactGoal (mk_neg no, simp []),
+  exactGoal (composed, simp [sameFunction_def, FUN_EQ_THM]),
+  exactGoal (mk_neg different, simp [sameFunction_def, FUN_EQ_THM])]
 val _ = export_theory()
 HOL
 "$HOL/bin/Holmake" -I "$HOL/src/sort" verifyTheory.uo
 
-# Reuse the native type, binder and term reader before its list-specific tests.
-sed '/^val _ = proposition/,$d' "$repo/tests/lem/emitted/observe.sml" > reader.sml
+# Reuse the native reader functions before the driver opens its output or runs tests.
+sed '/^val /,$d' "$repo/tests/lem/emitted/observe.sml" > reader.sml
 cat >>reader.sml <<'HOL'
 fun lem_assertion name tm =
   let val thy = current_theory ()
@@ -143,7 +140,7 @@ done
 "$HOL/bin/Holmake" -I "$HOL/src/sort" observeAuxiliaryTheory.uo clientAuxiliaryTheory.uo
 (
   cd "$repo"
-  lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Thms \
+  lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Tests \
     Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Examples
   logical=tests/lem/library/numbers
   mkdir -p "$dir/$logical"
