@@ -20,10 +20,18 @@ def full? {n} (r : Ref w.frag n) : Option (Full i) :=
 abbrev baseCtx : Ctx 0 0 := Fin.elim0
 abbrev tests := (baseCtx.push .nat).push .bool
 
-def every {d} {Γ : Ctx 0 d} {a : Ty 0} (Q : Full i) (u : Term w.frag (Γ.push a) .bool) :
+def every {n d} {Γ : Ctx n d} {a : Ty n} (Q : Full i) (u : Term w.frag (Γ.push a) .bool) :
     Term w.frag Γ .bool :=
   letI := types i.base
   .app (Q.all a) (.lam (Pattern.branch i.L.data (.bool true) u (.bool true)))
+
+theorem every_eval {n d} {Γ : Ctx n d} {a : Ty n} (δ : TyEnv n)
+    (ρ : @Env _ _ (types i.base) δ Γ) (Q : Full i) (u : Term w.frag (Γ.push a) .bool) :
+    letI := types i.base
+    (every i Q u).eval i.model δ ρ = true ↔ ∀ x, u.eval i.model δ (ρ.push x) = true := by
+  let _ := types i.base
+  simp only [every, Term.eval, Sugar.eval_branch, ↓reduceIte]
+  exact Sugar.eval_all δ ρ Q _
 
 def polar (b : Bool) (x : Term w.frag tests .bool) : Term w.frag tests .bool :=
   letI := types i.base

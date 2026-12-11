@@ -13,6 +13,39 @@ Here the type of `v` contains both a type variable and a length variable.
 The range proves that element zero exists. At width zero specialization fails.
 At width two the resulting Core scheme still quantifies over the element type.
 
+## Reading the original vector syntax
+
+[`Numeric.Source.Meaning.Vectors`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Defs.lean)
+is a `Reconstruction.Expression.Forms` profile. It types the original
+bit, ordered literal, index or half-open slice with an independent
+element lookup on finite functions. A `Position` witnesses a lexical
+length at the current assignment. The bounds are strict for indexing
+and inclusive for the end of a slice, including empty slices at the end.
+The ordinary file checker uses the closed profile.
+
+For `o : Numeric.Adapter.Operations T w r`, combine
+[`Vectors.proposer o.vec.hom`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Read.lean)
+with other proposers using `Read.Proposer.sum`. Pass the combined
+`.step` to `Read.read` with the original RHS and the saved term.
+The proposer checks the exact primitive and all type arguments at each
+operation, then leaves the ordered children to the combined reader.
+`Vectors.ready` adds no premise because the tag contains all positions
+and bounds. The numeric basis compares its anonymous symbols using
+`Vector.symbolEq_iff`. An opaque or different head can cause readback
+to decline. Standard's scalar bit primitive requires the scalar profile.
+
+[`Vectors.licensed` and `Vectors.realizes`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Thms.lean)
+compose with the other profiles. The first uses the installed numeric
+policy, the second any model including `Vector.model T`. Ordinary
+constructors use the common data and list laws in `Read.Result.eval`.
+Conversely `Vectors.observed` derives the source tag and its open value
+from a checked `Adapter.Step`. `Vectors.installed` transports this
+equation along a fragment map when the step holds in the reduct and
+the children match the original terms. Neither theorem requires the
+parent to be the canonical emitter. The [regressions](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Tests.lean)
+read actual saved definitions on both targets and reject a wrong index,
+a wrong bit and swapped elements.
+
 ## Symbolic types and length solving
 
 [Numeric.Ty n k](../../../Silmaril/Logic/Lem/Numeric/Defs.lean) puts

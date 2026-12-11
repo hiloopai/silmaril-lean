@@ -20,6 +20,7 @@ import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Matches
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Uniform.Equivalence
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -282,6 +283,20 @@ run_elab do
     ``Variant.Ground.Example.Sprout.rejected, ``Variant.Ground.Example.Sprout.got_generated,
     ``Variant.Ground.Example.Sprout.got_iff, ``Variant.Ground.Example.Sprout.got_true,
     ``Variant.Ground.Example.Sprout.got,
+    ``Datatype.Indexed.Coordinates.fold_injective_of, ``Datatype.Indexed.Coordinates.probe_fold,
+    ``Datatype.Indexed.Coordinates.image_preserves, ``Datatype.Indexed.Coordinates.image_read,
+    ``Datatype.Indexed.Coordinates.forall_image, ``Datatype.Indexed.Coordinates.exists_image,
+    ``Datatype.Indexed.Coordinates.unrestricted_iff, ``Variant.Indexed.image_judgment_iff,
+    ``Variant.Indexed.Uniform.Layer.guarded_map, ``Variant.Indexed.Uniform.client_text,
+    ``Variant.Indexed.Uniform.declarations, ``Variant.Indexed.Uniform.linked, ``Variant.Indexed.Uniform.nominal,
+    ``Variant.Indexed.Uniform.Source.at_width, ``Variant.Indexed.Uniform.Source.child_width,
+    ``Variant.Indexed.Uniform.Source.child_type, ``Variant.Indexed.Uniform.Source.returns_fixed,
+    ``Variant.Indexed.Uniform.knotMap, ``Variant.Indexed.Uniform.vineMap, ``Variant.Indexed.Uniform.guard_eq,
+    ``Variant.Indexed.Uniform.match_eq, ``Variant.Indexed.Uniform.tagged_injective,
+    ``Variant.Indexed.Uniform.tagged_image, ``Variant.Indexed.Uniform.tagged_not_onto,
+    ``Variant.Indexed.Uniform.realize, ``Variant.Indexed.Uniform.realize_grow, ``Variant.Indexed.Uniform.realize_fetch,
+    ``Variant.Indexed.Uniform.grow_eq, ``Variant.Indexed.Uniform.fetch_eq, ``Variant.Indexed.Uniform.forall_fetch,
+    ``Variant.Indexed.Uniform.fetch_leaf, ``Variant.Indexed.Uniform.fetch_back, ``Variant.Indexed.Uniform.equations,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,

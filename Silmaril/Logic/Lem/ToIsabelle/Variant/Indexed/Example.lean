@@ -122,7 +122,7 @@ private abbrev load : g.schema.group.Tag knot := ⟨0, by decide +kernel⟩
 
 /-- Retain the indexing functions from the parsed type. Their extensional
 values alone need not give kernel conversion of the linked program. -/
-private def namedParams {n} (D : TypeModel) (p : TypeCtor) (δ : TyEnv n) : Ty n → Option (Instance p)
+def namedParams {n} (D : TypeModel) (p : TypeCtor) (δ : TyEnv n) : Ty n → Option (Instance p)
   | .named h ws as => if eq : h = p then some (eq ▸ ((ws, fun i => @Ty.denote _ D δ (as i)) : Instance h)) else none
   | _ => none
 
@@ -132,7 +132,7 @@ def root (w : Elaboration.World) : Option (Ty 0) := do
 
 private def outer : Instance (g.schema.heads vine) :=
   ((root d.development.world).bind (namedParams P.types (g.schema.heads vine) Fin.elim0)).get (by lem_rfl)
-private def sndTy {n} : Ty n → Ty n | .prod _ b => b | t => t
+def sndTy {n} : Ty n → Ty n | .prod _ b => b | t => t
 private def inner : Instance (g.schema.heads knot) :=
   (namedParams P.types (g.schema.heads knot) outer.2
     (sndTy (g.schema.labels.args vine outer.1 rise (z (by lem_rfl))))).get (by lem_rfl)
@@ -145,7 +145,7 @@ theorem hit_holds : hit.Holds := by
 private abbrev leaf : g.schema.group.Tag vine := ⟨0, by decide +kernel⟩
 private abbrev back : g.schema.group.Tag knot := ⟨1, by decide +kernel⟩
 
-private def element {n} : Ty n → Ty n | .list a => a | t => t
+def element {n} : Ty n → Ty n | .list a => a | t => t
 private def reset : Instance (g.schema.heads vine) :=
   (namedParams P.types (g.schema.heads vine) inner.2
     (element (g.schema.labels.args knot inner.1 back (z (by lem_rfl))))).get (by lem_rfl)

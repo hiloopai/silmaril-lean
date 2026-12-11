@@ -1247,6 +1247,82 @@ models. All functions are total. The translation can duplicate scrutinees,
 selectors and bodies. These theorems specify values, without an evaluation
 order or cost guarantee.
 
+## Reading the original arms of a saved definition
+
+Import [`Pattern.Source.Standard`](../../../Silmaril/Logic/Lem/Pattern/Source/Standard.lean)
+to use the [mixed source reader](lem-expression-reader.md) with the
+pattern views of a prepared Standard development. For a definition job,
+use its original namespace `ns`, parameter names `ps` and RHS, and the
+corresponding typed `World.bodyAt` term in the same world. With
+`Reconstruction.Expression` open, the call has the following form.
+
+```lean
+let pat := Pattern.Source.standard p (.refl _) w hr hd ns ps p.hooks
+Read.read w ns _ _ pat.step 64 [] Fin.elim0 rhs.val body
+```
+
+Here `hr` identifies the world's rules and `hd` its type model. In a
+larger policy, pass the Standard component and the combined hooks.
+Use `(pat.sum other).step` to let the other profile read a child of any
+arm or a pattern inside its own children. The expressions suggested by
+`hooks.runGroup` go through both an exact assembly check and recursive
+reading of every child. The linker and the syntax reader each decrease
+their own depth limit. `Pattern.Source.propose` also accepts an
+independent callback for suggesting child terms.
+
+The [source rules](../../../Silmaril/Logic/Lem/Pattern/Source/Defs.lean)
+use the original `match`, `let`, `function` or `fun` node.
+`Arms` requires a nonempty sequence of linear, resolved patterns with
+consistent tuple arities. It contains no RHS translation. Each child site
+fixes a source node and its own ordered context. The first child of a
+match or let is the input in the outer scope. `Arms.locals` gives the
+exact prefix of bound names on each RHS, ahead of the outer locals.
+`Tree.typing` yields the source judgment, including each RHS, even
+for an unreachable row.
+
+The [priority rules](../../../Silmaril/Logic/Lem/Pattern/Source/Rows.lean)
+use `Pat.Matches`. `Arms.Priority` excludes every earlier row.
+`Arms.unique` and `Arms.binds` give a unique index and environment,
+with values at the typed occurrences of the source names. The
+[interpretation laws](../../../Silmaril/Logic/Lem/Pattern/Source/Thms.lean)
+`input_hit`, `function_hit` and `Arms.select_iff` characterize the
+result using arbitrary open child meanings. A saturated function packs
+its arguments in source order. On a hit the choice of miss value is
+immaterial.
+
+`standard_licensed` derives the local lowering rule from the strict
+pattern component. `realizes` proves the local value equation for the
+resolver's model with faithful primitive, view and list imports.
+Use `realizesAt` with `meaningAt` to transport this equation across an
+equality of type models. `Licensed.sum` and `Realizes.sum` compose the
+local laws. Given the ordinary data and list interpretations, `Read.Result.eval`
+then identifies the direct meaning of the whole tree with evaluation of
+the exact saved term.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Pattern/Source/Example.lean)
+reads `function (true,y) -> y | (x,y) -> x end` and proves the
+Boolean conjunction equation for its direct meaning. Both rows match
+`(true,false)` and disagree on its answer. The
+[linked tests](../../../Silmaril/Logic/Lem/Pattern/Source/Tests.lean)
+exercise generated variants, polymorphic shadowing, imports, parameters and tuple
+lets on both target selections. Exchanging same-typed binders or
+changing or dropping a shadowed arm fails exact comparison. A callback
+that substitutes an old term for an unbound name passes assembly, but
+recursive reading rejects that name in the unreachable RHS.
+
+This reader proposes only matrices certified by `covered`. The local
+strict rule permits a weaker proof for a let whose initializer always
+matches. Specialized guarded-let code, optional point completions,
+unavailable symbol comparisons or missing type hints can still prevent
+reconstruction. Source types here are the linker's lowered types.
+Original tuple grouping is checked separately during file elaboration.
+The syntax reader makes no completeness or native backend claim.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Example +Silmaril.Logic.Lem.Pattern.Source.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Example
+```
+
 ## Explicit partial matches
 
 Standard and the standalone pattern linker require coverage for explicit matches.

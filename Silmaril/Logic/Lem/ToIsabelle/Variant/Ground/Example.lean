@@ -58,7 +58,7 @@ attribute [local irreducible] checked d Variant.Indexed.Example.d
 abbrev original := Variant.Indexed.Example.d
 open Indreln.Source.Adapter (maybeHead)
 
-private theorem agree {cs} {u v : Standard.Prepared .isabelle} (sub : cs ⊆ maybeHead :: Standard.fixed)
+theorem agree {cs} {u v : Standard.Prepared .isabelle} (sub : cs ⊆ maybeHead :: Standard.fixed)
     (eq : u.size = v.size) (mb : u.types.interpret maybeHead = v.types.interpret maybeHead) :
     Datatype.Agrees cs u.types v.types := by
   intro c hc; rcases List.mem_cons.mp (sub hc) with rfl | hc

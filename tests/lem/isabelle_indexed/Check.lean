@@ -6,8 +6,10 @@ import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Uniform.Links
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Uniform.Links
 
-/-! Replay the exact kernel-checked source bytes and their checked ground specialization. -/
+/-! Replay the kernel-checked source bytes, ground specialization and polymorphic clients. -/
 
 open Silmaril.Logic.Lem Elaboration
 open ToIsabelle.Variant.Indexed (exports?)
@@ -75,6 +77,24 @@ private def instances : IO (String × String) := do
   IO.println "Translated tip and pick at bool and their linked use. Rejected wrong type and arity."
   return (before, after)
 
+open ToIsabelle.Variant.Indexed.Uniform in
+private def layers (decl ground : String) : IO Sources := do
+  let [("vine.lem", vine), ("graft.lem", graft)] := files original
+    | throw (IO.userError "unexpected original polymorphic client")
+  let [("vine.lem", base), ("layers.lem", shells), ("graft.lem", use)] := files regular
+    | throw (IO.userError "unexpected regular polymorphic client")
+  unless decl == vine && ground == base && graft == client "Vine" "vine 2" "knot 3" &&
+      use == client "Layers" "vine" "knot" do
+    throw (IO.userError "mismatched polymorphic client, declaration or generated core")
+  let symbolic := "open import Vine
+val fetch : forall ''w 'a. 'a -> vine ''w 'a -> 'a
+let fetch d t = match t with | Rise (_, (Load (_, x) : knot (''w + 1) (bool * 'a))) -> x | _ -> d end
+"
+  rejected "unsupported expression in numeric signature" <|
+    (Standard.linkSources .isabelle [("vine.lem", vine), ("lookup.lem", symbolic)]).map (fun _ => ())
+  IO.println "Checked the polymorphic Graft sources and the symbolic-width reader diagnostic."
+  return [("graft.lem", graft), ("lookup.lem", symbolic), ("ground/layers.lem", shells), ("ground/graft.lem", use)]
+
 public def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected a replay directory")
   let root := System.FilePath.mk dir
@@ -85,6 +105,7 @@ public def main (args : List String) : IO Unit := do
   unless [("vine.lem", ground), ("client.lem", useGround)] == files ToIsabelle.Variant.Ground.Example.src do
     throw (IO.userError "generated files differ from the checked specialization")
   let imported ← IO.FS.readFile (root / "imported.lem")
+  let uniform ← layers decl ground
   requests
   clients
   let (sprout, specializedSprout) ← instances
@@ -121,7 +142,7 @@ public def main (args : List String) : IO Unit := do
             Core.Ty.named ⟨["Grove"], name, 1, 0⟩ Fin.elim0 (fun _ => a)
           rejected "missing specialization" (specialized f.schema [member "tree" .bool, member "branch" (.list .bool)] false)
   IO.println "Both Standard selections checked Vine, its specialization, schema mutations, wrappers and two more indexed groups."
-  for (file, body) in files src ++ [("grove.lem", grove),
+  for (file, body) in uniform ++ files src ++ [("grove.lem", grove),
       ("sprout.lem", sprout), ("ground/sprout.lem", specializedSprout),
       ("garden.lem", garden), ("ground/garden.lem", garden), ("ground/vine.lem", ground), ("ground/client.lem", useGround)] do
     IO.FS.writeFile (root / file) body

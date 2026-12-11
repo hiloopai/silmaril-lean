@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Indexed.Coordinates.Thms
+public import Silmaril.Logic.Lem.Datatype.Indexed.Coordinates.Image
 public import Silmaril.Logic.Lem.Standard.Variant.Indexed.Thms
 public import Silmaril.Logic.Lem.ToIsabelle.Variant.Slots
 public import Silmaril.Logic.Lem.ToIsabelle.Equations
@@ -63,6 +63,14 @@ theorem view_judgment_iff (v : View L d.development.world.types R) (e : Maps L d
     (q.map (link d h)).holds (expand (Development.runtime d.development.world)) ↔
       q.holds ⟨_, table v e⟩ := by
   rw [judgment_iff, target, (table_eq_iff ..).mpr (canonical h), (table_eq_iff ..).mpr ok]
+
+/-- A decoder may leave extra values in its ambient carrier. Use the image at
+each assignment as the coordinates, retaining the Core point on a missed tag. -/
+theorem image_judgment_iff {b : L.Branches d.development.world.types R}
+    (v : Decoder b) (q : Judgment L.fragment) :
+    (q.map (link d h)).holds (expand (Development.runtime d.development.world)) ↔
+      q.holds ⟨_, table (imageView h v) (imageMaps h v)⟩ :=
+  view_judgment_iff d h _ _ (image_preserves h v) q
 
 theorem linked_iff (q : Sentence L.fragment) :
     (translate q).holds (target h) ↔ (q.map (link d h)).holds (Development.runtime d.development.world) := by

@@ -22,6 +22,11 @@ theorem closed {D : TypeModel} (M : @Model D w.frag) (x : Closed w .bool) :
     (formula x).holds ⟨D, M⟩ ↔ @Term.value _ D _ _ M x Fin.elim0 = true :=
   Proofs.closed M x
 
+theorem expand_eval {D : TypeModel} (eq : w.types = D) (t : Surface.Target) (v : Term w.frag Γ a)
+    (δ : TyEnv n) (ρ : @Env _ _ D δ Γ) :
+    (expand w t v).eval (w.runtimeAt eq) δ ρ = v.eval (w.runtimeAt eq) δ ρ :=
+  Proofs.expand_eval eq t v δ ρ
+
 theorem expanded (t : Surface.Target) (s : Sentence w.frag) :
     ({s with body := expand w t s.body} : Sentence _).holds (Development.runtime w) ↔
       s.holds (Development.runtime w) :=

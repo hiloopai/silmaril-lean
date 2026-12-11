@@ -237,6 +237,41 @@ example {ss u ns bs} (d : Standard.Linked .hol ss) (q : Recursion.Source.Accepte
     (Target.compileHOL4_correct b generated).1 rfl
 ```
 
+## Compare the output to source expressions
+
+Import [`Targets.Equations.Source.Thms`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Source/Thms.lean).
+Use the [source reader](lem-expression-reader.md) in the declaration's lexical
+world. Its `Read.Result` names the exact expression and checks the actual
+Core term, including the chosen global type arguments.
+
+* For a row of `goals c b`, `List.mem_map` recovers the original obligation
+  `q`. Read `q.body.checked.term` in `q.origin` and `q.scope`, using
+  `q.body.params`, `locals`, `ctx` and `matrix`. `matrix_scope` retains
+  the whole expression or the schema's `Closes` evidence. `goal_source_iff`
+  compares the target claim to the tree's Boolean value at **all** these
+  assignments. The meaning of closure is the one selected by the checker,
+  including any additional dictionary inputs.
+* For each ordinary job, use `E.definition_mem`. Supply the checked body,
+  freshness, continuation and reader result to `E.definition_source_iff`.
+  Satisfaction of that exact row is equivalent to the final canonical
+  symbol implementing the source right-hand side at every assignment.
+  A model solving the history already satisfies the row.
+
+These tests work in any final model. Require standard meanings for data
+and list operations once via `Compilation.basis_iff`. `basis_map`
+transports them to each declaration's reduct. Ordinary forms have a direct
+value semantics. For extended forms supply `Realizes` for their permitted
+children. `checked_result` always provides a certificate with the installed
+profile. Its fallback handler evaluates the adapter's term and cannot
+by itself justify an independent source meaning.
+
+The [kernel test](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Source/Tests.lean)
+reads two files, including a polymorphic claim. Changing only the primitive
+conditional to always take the first branch and recomputing the definition
+makes every translated equation and goal hold in all three targets. The
+original `if false then true else false` still denotes false. Standard
+primitive laws exclude this model.
+
 ## What still needs a proof
 
 * [Numeric families](lem-numeric.md) range over all natural-number assignments
@@ -276,5 +311,5 @@ signature. These results give no completeness theorem for Lem elaboration
 or for native provability.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Development.Targets.Equations.Tests +Silmaril.Logic.Lem.Development.Targets.Equations.Sites.Tests"
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Development.Targets.Equations.Tests +Silmaril.Logic.Lem.Development.Targets.Equations.Sites.Tests +Silmaril.Logic.Lem.Development.Targets.Equations.Source.Tests"
 ```

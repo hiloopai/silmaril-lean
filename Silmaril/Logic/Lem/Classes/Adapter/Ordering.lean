@@ -29,18 +29,36 @@ private theorem order3 {α} (le : α → α → Bool) (x y z : α) :
     List.mergeSort_pair, List.mergeSort_singleton]
   unfold orderedRequirements.triple; split <;> simp [List.merge]
 
+/-- Merge two ordered pairs. Always compare a left item to a right
+item so the result, including ties, matches the library merge. -/
+def orderedRequirements.four {α} (le : α → α → Bool) (x y z w : α) : List α :=
+  let merge := fun a b c d =>
+    if le a c then
+      a :: (if le b c then [b,c,d] else c :: (if le b d then [b,d] else [d,b]))
+    else
+      c :: (if le a d then a :: (if le b d then [b,d] else [d,b]) else [d,a,b])
+  let right := fun a b => if le z w then merge a b z w else merge a b w z
+  if le x y then right x y else right y x
+
+private theorem order4 {α} (le : α → α → Bool) (x y z w : α) :
+    [x,y,z,w].mergeSort le = orderedRequirements.four le x y z w := by
+  rw [show [x,y,z,w] = [x,y] ++ [z,w] from rfl, List.mergeSort_append _ _ (by simp) (by simp),
+    List.mergeSort_pair, List.mergeSort_pair]
+  unfold orderedRequirements.four; split <;> split <;> simp [List.merge]
+
 /-- Small dictionary tables reduce directly in kernel proofs of linked exports. -/
 def orderedRequirements {n} (xs : List (Requirement n)) :=
   match xs with
   | [] | [_] => xs
   | [x, y] => if requirementOrder x y then xs else [y, x]
   | [x, y, z] => orderedRequirements.triple requirementOrder x y z
+  | [x, y, z, w] => orderedRequirements.four requirementOrder x y z w
   | _ => xs.mergeSort requirementOrder
 
 theorem orderedRequirements_eq {n} (xs : List (Requirement n)) :
     orderedRequirements xs = xs.mergeSort requirementOrder := by
   unfold orderedRequirements
-  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair, order3]
+  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair, order3, order4]
 
 theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
     (orderedRequirements xs).Perm xs := by
