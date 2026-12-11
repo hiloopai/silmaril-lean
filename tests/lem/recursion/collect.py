@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the imported OCaml Light client against the pin and recover both collectors."""
+"""Check the imported OCaml Light client against the pin and recover six nominal functions."""
 import argparse
 import os
 from pathlib import Path
@@ -20,7 +20,8 @@ def replay(work, remote, full):
         env=dict(os.environ, LEMLIB=str(src / "library")), cwd=work)
     print("Lem type-checked the client importing the complete original file.", flush=True)
     env = driver_environment(work)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked",
+        "+Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked")
     cmd = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
            *compiled_standard(work), "--run", HERE / "recursion/Collect.lean", src, client]
     print(run(*cmd, text=True, env=env), end="", flush=True)
