@@ -6,8 +6,11 @@ import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests
 import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed
 meta import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed
+import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.SupplementTests
+meta import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.SupplementTests
 public import Lean.Data.Json
 
 open Silmaril.Logic.Lem.Directives.Linker.Field in
 public def main : IO Unit :=
-  IO.println (Lean.toJson (Tests.oracleInputs ++ [Whole.Tests.oracleInputs, Whole.Mixed.oracleInputs])).compress
+  let files := [Whole.Tests.oracleInputs, Whole.Mixed.oracleInputs, Whole.SupplementTests.oracleInputs]
+  IO.println (Lean.toJson (Tests.oracleInputs ++ files)).compress

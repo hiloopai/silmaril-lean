@@ -1719,6 +1719,49 @@ rejects a predicate permutation that preserves the entire publication.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.SpecificationTests
 ```
 
+### Qualified values under a supplemental policy
+
+Use [`Under.install p inc fuel hooks`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Under.lean)
+when the prepared policy is a component `inc` of the policy that
+linked the file. The header and expression rules read the history
+through the same component, `p.classes.trans inc`. The supplied
+hooks can suggest children. Every child must still match the
+original source and the typed term in the preceding world.
+`Under.read?` returns the header and open body at a single site.
+`Under.denotes` gives the equation at the designated runtime.
+
+[Primitive inputs](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Models.lean)
+can vary across interpretations. Pass
+`withSignatures I (Under.install p inc fuel hooks) fuel` to
+`Read.Combined.Guarded.readerWith p inc` for an installation
+policy `I`. The same callback constructor accepts `Lexical.install`
+or the separate class reader. Pending signatures and values have
+disjoint domains by their written operand counts. The input laws
+are equivalent to matching the chosen trees by `Specification.input_iff`
+and [`qualifiedWith_iff`](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean).
+
+* `assignment` gives a unique permitted primitive table for each
+  admitted preceding model. Neither kind of job introduces a
+  primitive. `runtime_assignment` supplies an input even for a
+  policy that rejects every primitive batch.
+* `Adds.equation` identifies the stored Core definition in every
+  admitted extension, with the older symbols interpreted by reduct.
+  `Body.agrees_at` transports the source equations to a site of a
+  completed link. They require the preceding data and list laws and
+  realization of the selected expression forms. They quantify over
+  all type assignments and dictionary arguments.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/ModelTests.lean)
+link the original [`pairEqual` signature and body](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L313-L314)
+against a small typed import on both targets. They check all client
+jobs, the equation for two arbitrary comparisons, both Boolean
+outcomes and unique extension of every input model. The later inline
+alternative in the library is outside this client.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.ModelTests
+```
+
 ## Build
 
 ```sh

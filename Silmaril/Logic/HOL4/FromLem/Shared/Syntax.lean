@@ -95,6 +95,18 @@ def emit {Δ} (x : Core.Term b.world.frag Γ a) (h : OnUses (covered b) x) (v : 
     Term S Δ (ty B a) :=
   translateWith (globals L) (restrict x h) v
 
+/-- The ordered, fully instantiated constant leaves of a HOL4 term. -/
+def occurrences {Δ : List (Ty O n)} {A} : Term S Δ A → List (Instance O n)
+  | .var _ | .bool _ => []
+  | .const c _ => [c]
+  | .app f x | .eq f x => occurrences f ++ occurrences x
+  | .lam _ t | .choice t => occurrences t
+
+/-- One occurrence in its original type-parameter context. -/
+def resolved (r : Core.Ref b.world.frag n) (h : covered b r) : Instance O n :=
+  let p := L ⟨declaration r, h⟩
+  ⟨p.key, p.form.scheme, fun j => ty B (r.args j)⟩
+
 theorem covers (i : Site b) : ∀ r ∈ i.val.2.refs, covered b r :=
   fun _ h => List.mem_flatMap.mpr ⟨_, i.property, List.mem_map_of_mem h⟩
 
