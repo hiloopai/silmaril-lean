@@ -22,6 +22,23 @@ theorem Declared.regular {P : Prepared} {v : World} {ds} {S : Schema}
       ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x :=
   Proofs.regular src names same
 
+/-- For an abbreviation at any position in a regular or indexed group,
+recover the preceding scope, the ordinary formation and its original
+tuple grouping. The allocation ledger, local name and exports all
+retain precisely this entry. -/
+theorem Assigned.abbreviation {P : Prepared} {s : Scope} {ds : List Surface.TypeDef} (a : Assigned P s ds) {pre d post rhs}
+    (pos : ds = pre ++ d :: post) (src : d.body = .abbrev rhs) :
+    let p := Source.profile d.params
+    let out := s.install a.pub (.types ds)
+    ∃ (F : Source.Env) (t : p.Ty) (saved : Option (TupleShape.Symbolic.Key t)),
+      let entry := Source.Entry.mk p t saved
+      Source.DeclaresAll s.path (environment a.batch.before s.visible ds) pre F ∧
+      Source.Forms F p rhs.val (.ty t) ∧ Source.Frozen F p rhs.val t saved ∧
+      P.ledger.visible.lookup (s.key d.name.val) = some entry ∧
+      out.visible.typeBindingAt [d.name.val] = some entry ∧
+      out.exports.typeBindingAt [d.name.val] = some entry :=
+  Proofs.abbreviation a pos src
+
 /-- A use of an installed type specializes the original body by
 simultaneous substitution in its separate numeric and ordinary slots. -/
 theorem Assigned.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}

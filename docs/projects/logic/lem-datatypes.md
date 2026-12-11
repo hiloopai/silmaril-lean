@@ -506,6 +506,11 @@ component is a pair has the same Core type. It is an invalid argument.
   tuple slots, arrow domains and codomains, and previously declared
   applications compose. An application uses the key of the resolved
   entry and the source key of each type argument.
+- [`Assigned.abbreviation`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)
+  needs a checked group, the position of the declaration within that group
+  and its abbreviation syntax. It derives the preceding scope, the
+  original grouping and equal entries in the carrier ledger, local
+  scope and exports. It covers both regular and indexed groups.
 - For arguments fitting the profile, `Arg.expandKey_erase` gives the
   grouped specialization at **every** assignment of lengths.
   `Arg.expandKey_lower` identifies its ordinary type.

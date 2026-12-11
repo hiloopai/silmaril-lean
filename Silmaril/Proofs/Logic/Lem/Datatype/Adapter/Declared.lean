@@ -9,6 +9,57 @@ namespace Silmaril.Logic.Lem.Datatype.Adapter.Proofs
 open Core Elaboration
 variable {H : Header} {G : Group H} {P : Prepared} {r : Rules} {ds : List Surface.TypeDef}
 
+private theorem bound {path E F d} (h : Source.Declares path E d F) :
+    Source.Fresh path E d ∧ ∃ entry,
+      F.declared = (E.bind path d.name.val entry).declared ∧
+      F.visible = (E.bind path d.name.val entry).visible := by
+  cases h <;> exact ⟨by assumption, _, rfl, rfl⟩
+
+private theorem stable {path E G ds} (h : Source.DeclaresAll path E ds G) (x : String)
+    (mem : path ++ [x] ∈ E.declared) :
+    G.visible.lookup (path ++ [x]) = E.visible.lookup (path ++ [x]) := by
+  induction h with
+  | nil => rfl
+  | @cons E F G d ds hdr rest ih =>
+    obtain ⟨fresh, e, names, table⟩ := bound hdr
+    have ne : x ≠ d.name.val := fun eq => fresh.name (eq ▸ mem)
+    rw [ih (by rw [names]; exact List.mem_cons_of_mem _ mem), table]
+    cases path <;> simp [Source.Env.bind, List.lookup_cons, show (x == d.name.val) = false by simp [ne]]
+
+private theorem splitGroup {path E G d post} (pre : List Surface.TypeDef)
+    (h : Source.DeclaresAll path E (pre ++ d :: post) G) :
+    ∃ F R, Source.DeclaresAll path E pre F ∧ Source.Declares path F d R ∧ Source.DeclaresAll path R post G := by
+  induction pre generalizing E with
+  | nil => cases h with | cons first rest => exact ⟨_, _, .nil, first, rest⟩
+  | cons a as ih =>
+    cases h with
+    | cons first rest =>
+      obtain ⟨_, _, before, current, after⟩ := ih rest
+      exact ⟨_, _, .cons first before, current, after⟩
+
+theorem abbreviation {s : Scope} (a : Assigned P s ds) {pre d post rhs}
+    (pos : ds = pre ++ d :: post) (src : d.body = .abbrev rhs) :
+    let p := Source.profile d.params
+    let out := s.install a.pub (.types ds)
+    ∃ (F : Source.Env) (t : p.Ty) (saved : Option (TupleShape.Symbolic.Key t)),
+      let entry := Source.Entry.mk p t saved
+      Source.DeclaresAll s.path (environment a.batch.before s.visible ds) pre F ∧
+      Source.Forms F p rhs.val (.ty t) ∧ Source.Frozen F p rhs.val t saved ∧
+      P.ledger.visible.lookup (s.key d.name.val) = some entry ∧
+      out.visible.typeBindingAt [d.name.val] = some entry ∧
+      out.exports.typeBindingAt [d.name.val] = some entry := by
+  subst ds
+  obtain ⟨F, R, before, one, rest⟩ := splitGroup pre a.batch.declared
+  obtain ⟨t, saved, rfl, formed, frozen⟩ := one.abbreviation src
+  obtain ⟨entry, kept, lookup, visible, exports⟩ := a.binding d (by simp)
+  have eq := stable rest d.name.val (by simp [Source.Env.bind])
+  change a.batch.scope.visible.lookup (s.key d.name.val) = _ at eq
+  rw [lookup] at eq
+  have held : entry = ⟨_, t, saved⟩ := by
+    cases hp : s.path <;> simpa [Source.Env.bind, List.lookup_cons, hp] using eq
+  subst entry
+  exact ⟨_, t, saved, before, formed, frozen, kept, visible, exports⟩
+
 theorem regular {P : Prepared} {v : World} {ds} {S : Schema}
     (src : Declared P v S.header.modulePath ds)
     (names : (Source.inductives ds).map (·.name.val) = S.header.names)
