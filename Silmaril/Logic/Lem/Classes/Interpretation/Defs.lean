@@ -20,6 +20,10 @@ abbrev Values (T : TypeModel) (δ : TyEnv n) := (p : Requirement n) → Option (
 def Bindings.values (b : Bindings Γ) (ρ : Env δ Γ) : Values T δ :=
   fun p => (b p).map fun ⟨i, h⟩ => h ▸ ρ i
 
+/-- Move dictionary slots along a type-preserving renaming. Keys stay fixed. -/
+def Bindings.rename {k} {Δ : Ctx n k} (b : Bindings Γ) (r : Indreln.Binders.Ren Γ Δ) : Bindings Δ :=
+  fun p => (b p).map fun ⟨i, h⟩ => ⟨(r i).1, (r i).2.trans h⟩
+
 def Qualified.arguments (q : Qualified) {δ : TyEnv q.plain.arity} (ds : Env δ (q.domains Ty.param)) :
     Values T δ := q.bindings.values (Indreln.Binders.extend (fun j => j.elim0) ds)
 
