@@ -19,7 +19,7 @@ private theorem noPlain {w s l ts b pub v}
   · cases structural.1
   · cases desc.2.1
   · cases word with
-    | symbol src => cases src
+    | symbol src | inactive _ src => cases src
     | site found => simp [Library.Word.site?] at found
   · cases coll with | op _ _ _ _ _ _ src => cases src
 

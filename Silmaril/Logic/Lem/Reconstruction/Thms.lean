@@ -17,6 +17,22 @@ variable {t : Surface.Target} {w u v : World} {reg mid out : Registry} {xs ys : 
 @[simp] theorem recover_files (fs : Files t reg w xs out v) :
     (eraseFiles fs).recover (files_typed fs) = fs := Proofs.recover_files fs
 
+@[simp] theorem jobs_eraseFiles (fs : Files t reg w xs out v) :
+    (eraseFiles fs).jobs = fs.jobs := by
+  induction fs with
+  | nil => rfl
+  | cons a _ ih => exact congrArg (a.jobs ++ ·) ih
+
+@[simp] theorem Chain.jobs_recover (s : Chain reg w xs out v) (h : s.Typed t) :
+    (s.recover h).jobs = s.jobs := by
+  rw [← jobs_eraseFiles, s.erase_recover]
+
+@[simp] theorem Chain.jobs_append (s : Chain reg w xs mid u) (r : Chain mid u ys out v) :
+    (s.append r).jobs = s.jobs ++ r.jobs := by
+  induction s with
+  | nil => rfl
+  | cons a _ ih => exact (congrArg (a.jobs ++ ·) (ih r)).trans (List.append_assoc ..).symm
+
 @[simp] theorem Batch.erase_recover (b : Batch reg w) (h : b.Typed t xs) :
     eraseBuild (b.recover h) = b := by
   cases b; simp only [Batch.recover, eraseBuild, Chain.erase_recover]

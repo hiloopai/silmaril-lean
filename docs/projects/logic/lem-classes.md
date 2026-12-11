@@ -635,6 +635,24 @@ checks the original assertion syntax and both directions of propagation
 with a nominal family of Boolean cells. Word operations and length
 arithmetic belong to the word model.
 
+### Enumerated sets
+
+When the visible `set` constructor is `Sugar.Sets.head`, the mixed
+application rule shares one fresh element type across all members,
+including a later annotation. This connects a predicate to its input
+and to both operands of the comparison in
+[Set.filter_1 and filter_2](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L354-L355).
+The class checker rechecks the original applications and literals.
+
+For the following polymorphic `filter_emp` lemma, the same nominal
+type in `Elaboration.matrixHint` links an empty set to the domain of
+the predicate. `setHint_iff` proves that a proposal at `set α` has
+exactly the typings of all its members at `α`, with the concatenated
+member premises in source order. This includes empty sets. The
+anonymous symbols only constrain types. Sugar supplies the set
+interpretation, checks the members and requires any needed equality
+or quantification operations. The hints introduce no set axioms.
+
 ## Examples
 
 `Examples.runEq` accepts the parsed [Eq class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22),

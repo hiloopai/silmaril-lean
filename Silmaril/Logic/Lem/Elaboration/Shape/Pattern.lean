@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 
 /-! # Source keys for the binders of an original Lem pattern -/
 
@@ -100,6 +101,24 @@ def element : Option (Ty n) → Option (Ty n)
   | some (.list a) => some a
   | _ => none
 
+/-- Vector segments keep the original element key. With at most one
+unwritten width, the remaining length determines that segment. The
+reader and the typed resolver both check the total width. -/
+def segmentWidths (ns : Namespace) (ps : List String) (fuel width : Nat) (qs : List Surface.Pattern) :
+    Option (Fin qs.length → Nat) := do
+  let ws := qs.map (known fuel)
+  guard (ws.count none ≤ 1)
+  let rest := width - (ws.filterMap id).sum
+  return fun i => (ws.get (i.cast (List.length_map ..).symm)).getD rest
+where
+  known : Nat → Surface.Pattern → Option Nat
+    | _+1, ⟨_, .vector xs⟩ => some xs.length
+    | f+1, ⟨_, .typed _ ty⟩ => do
+      let k ← Shape.typeKeys ns ps f ty
+      return (← Numeric.Adapter.vectorParts k.val).2
+    | f+1, ⟨_, .paren q⟩ | f+1, ⟨_, .alias q _⟩ => known f q
+    | _, _ => none
+
 /-- A path through one original pattern. Tuple positions count source
 components. The tail of a cons has the grouping of the entire list. -/
 inductive Projects (w : World) (ns : Namespace) (ps : List String) :
@@ -121,6 +140,12 @@ inductive Projects (w : World) (ns : Namespace) (ps : List String) :
       Projects w ns ps ⟨s, .tuple qs⟩ g y k
   | item {s qs g y k} (i : Fin qs.length) :
       Projects w ns ps (qs.get i) (element g) y k → Projects w ns ps ⟨s, .list qs⟩ g y k
+  | vector {s qs a b x k} (i : Fin qs.length) : a = Numeric.Vector.vec b qs.length →
+      Projects w ns ps (qs.get i) (some b) x k → Projects w ns ps ⟨s, .vector qs⟩ (some a) x k
+  | segment {s qs a b x k} (ws : Fin qs.length → Nat) (i : Fin qs.length) :
+      a = Numeric.Vector.vec b (List.ofFn ws).sum →
+      Projects w ns ps (qs.get i) (some (Numeric.Vector.vec b (ws i))) x k →
+      Projects w ns ps ⟨s, .vectorConcat qs⟩ (some a) x k
   | head {s p q g y k} : Projects w ns ps p (element g) y k → Projects w ns ps ⟨s, .cons p q⟩ g y k
   | tail {s p q g y k} : Projects w ns ps q g y k → Projects w ns ps ⟨s, .cons p q⟩ g y k
 
@@ -135,18 +160,19 @@ def Hints.lift {q h} (ks : Hints w ns ps p g)
 
 /-- Extract grouping before lowering erases it. Each returned key has a
 source path. Unknown grouping supplies no key for a whole value. -/
-def read (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Name → Bool) :
+def readWith (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Name → Bool) :
     Nat → (p : Surface.Pattern) → (g : Option (Ty ps.length)) → Check (Hints w ns ps p g)
   | 0, p, _ => reject p.span "pattern key depth exhausted"
   | fuel+1, ⟨s, node⟩, g =>
-    let go := read w ns ps isBinder fuel
+    let go := readWith inspectClear w ns ps isBinder fuel
     match node, g with
     | .app ⟨x, []⟩ [], some k =>
       return fun y => if h : x.val = y ∧ isBinder x then some ⟨k, h.1 ▸ .name⟩ else none
     | .app path (q :: qs), some k => do
-      if TupleShape.clear (TupleShape.lower k) then return fun _ => none
+      if !inspectClear && TupleShape.clear (TupleShape.lower k) then return fun _ => none
       let some ts := domains w ns path k (q :: qs).length
-        | reject s "unknown source grouping for constructor arguments"
+        | if TupleShape.clear (TupleShape.lower k) then return fun _ => none
+          else reject s "unknown source grouping for constructor arguments"
       let ks ← gather fun i : Fin (q :: qs).length => go ((q :: qs).get i) ts.val[i.val]?
       return fun x => (List.finRange (q :: qs).length).findSome? fun i =>
         (ks i).lift (.argument i ts.property.1 ts.property.2) x
@@ -172,11 +198,29 @@ def read (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Nam
     | .list qs, g => do
       let ks ← gather fun i : Fin qs.length => go (qs.get i) (element g)
       return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.item i) x
+    | .vector qs, some k => do
+      let some (b, _) := Numeric.Adapter.vectorParts k | return fun _ => none
+      if eq : k = Numeric.Vector.vec b qs.length then
+        let ks ← gather fun i : Fin qs.length => go (qs.get i) (some b)
+        return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.vector i eq) x
+      else reject s "vector length mismatch"
+    | .vectorConcat qs, some k => do
+      let some (b, n) := Numeric.Adapter.vectorParts k | return fun _ => none
+      let some ws := segmentWidths ns ps fuel n qs
+        | reject s "unknown grouping for vector segments"
+      if eq : k = Numeric.Vector.vec b (List.ofFn ws).sum then
+        let ks ← gather fun i : Fin qs.length => go (qs.get i) (some (Numeric.Vector.vec b (ws i)))
+        return fun x => (List.finRange qs.length).findSome? fun i => (ks i).lift (.segment ws i eq) x
+      else reject s "vector segments do not fill the input"
     | .cons p q, g => do
       let h ← go p (element g)
       let t ← go q g
       return fun x => t.lift .tail x <|> h.lift .head x
     | _, _ => return fun _ => none
+
+/-- The term checker has the carrier of every local. The standalone
+arm reader also projects clear fields to type shadowing binders. -/
+def read := readWith false
 
 variable {ls : List String} {Γ : Ctx ps.length ls.length}
 

@@ -33,8 +33,8 @@ theorem agreement (t : Checked w ns sig.params [] Fin.elim0 e sig.result) :
     SignatureOK w ns e spec sig t.term.erase ↔ Admitted w ns e spec sig t.term := by
   have hp : PrincipalType w ns e sig.scheme t.term.erase ↔ Principal w ns e sig.scheme t.term := by
     simp only [PrincipalType, Principal, instances, uniqueInstance_iff]
-  have hq : (Annotation.Source.node e = [] ∧ sig.UsesParams) ↔ Proposed w ns e sig t.term :=
-    ⟨fun h => ⟨h.1, h.2, t.lowers⟩, fun h => ⟨h.unannotated, h.used⟩⟩
+  have hq : (Annotation.Proposable ns e sig.scheme ∧ sig.UsesParams) ↔ Proposed w ns e sig t.term :=
+    ⟨fun h => ⟨h.1, h.2, t.lowers⟩, fun h => ⟨h.annotations, h.used⟩⟩
   simp only [SignatureOK, Admitted, hp, hq]
 
 theorem equation_iff {k} {src : Surface.Expr} {b} :

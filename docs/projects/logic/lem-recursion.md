@@ -296,6 +296,76 @@ a Boolean tag flips at each division. Projection to the number commutes
 with evaluation. Replacing division by ten with division by one instead
 admits infinitely many equation solutions and no terminating expansion.
 
+### A guard, two shrinking lists and a ranked final argument
+
+The three helpers in [Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L31-L201)
+use the existing recursion adapter. Each check uses the active expression
+rules and typed imports of the world immediately before the declaration.
+The termination directive adds no evidence.
+
+| Original function | What the checker establishes |
+| --- | --- |
+| `boolListFrombitSeqAux` | The outer test and return cannot use the recursive function. The remaining match consumes the list tail. The count may change arbitrarily. |
+| `bitSeqBinopAux` | In the two left-cons rows each call consumes the left tail. In the left-nil, right-cons row it keeps the left list empty and consumes the right tail. The double-nil row is independent of the recursive function. |
+| `boolListFromNatural` | The then branch calls the local function on an updated accumulator and a smaller quotient. The else branch returns the original expression. |
+
+[Guarded.lower](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Guarded/Check.lean)
+checks the outer expressions before introducing any head or tail name.
+It closes over the original parameters up to the written arity, even
+when the result is a function. A signature proposed from the inner
+match must also type both outer expressions. In Word the element
+remains polymorphic.
+
+[Boundary.lower](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Check.lean)
+uses two distinct list positions in a curried type. It accepts the
+four disjoint constructor pairs in the order shown in Word, with
+distinct binders in each row. For an empty left argument,
+[`Checked.boundary_iff`](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Thms.lean)
+identifies the restriction of any solution with the right fold.
+The proof uses a second `Spine.Uses` derivation at the actual typed
+nil constructor. The left fold then uses that right fold as its base.
+Calls on the left tail can supply any right argument. This criterion
+does not cover arbitrary decreases of the sum of the two lengths.
+
+For both list rules, [`Template.solution_iff` and `targets_iff`][orderedthms]
+use the standard Core data and list operations at every assignment.
+Other imports can change, in which case the row expressions are
+interpreted again. The resulting value need not be the same.
+
+[Ranked.Accumulator](../../../Silmaril/Logic/Lem/Recursion/Ranked/Accumulator/Source.lean)
+shares the checked indexed binding shape with signed powers. Its
+monomorphic type is `a → i → a`. Without a pending specification,
+a typed index and a prepended element can suggest the accumulator
+type. It rechecks the entire right-hand side with the recursive
+name in scope, then checks the conditional and both call positions
+in the typed term. Neither the guard nor the next key can depend
+on the accumulator. Division must resolve to a certified unsigned
+quotient with a closed divisor greater than one. The executable
+guard must skip the call at zero. Admission requires no arithmetic
+law for the update or the return.
+
+For a different interpretation, [`table_eq`, `determines` and
+`targets_iff`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Accumulator/Targets.lean)
+require correspondence of one unfolding for every candidate and
+a decreasing rank for the new imports. They identify the installed
+value with the least total group expansion in the original argument
+order. `Source.standard_targets` retains the checked source premise
+and the three target conditions on the final runtime reduct. Arbitrary
+replacements for the imported division need not admit this rank.
+
+The [list examples](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Linked.lean)
+prove the Standard two-list export equals a zip with independent
+padding, for every Boolean operator. On fixed scalar imports the
+guarded export truncates or pads at every element type. Its Boolean
+instance solves the original Word functional. The [digit example](../../../Silmaril/Logic/Lem/Recursion/Ranked/Accumulator/Linked.lean)
+uses the same independent Word uniqueness law for digits on fixed
+scalar imports. It returns the reversed initial accumulator followed
+by the little-endian bits of the remainder. These proofs use named
+excerpts with a small prelude. [Standard regressions](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Tests.lean)
+also check renamed exports and reject changed calls. A successful
+whole-file replay alone does not prove these equations for different
+imports, discharge assertions or validate native printers.
+
 ### Monomorphic groups
 
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding

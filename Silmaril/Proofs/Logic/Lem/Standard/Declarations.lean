@@ -170,6 +170,7 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
       intro _ _
       rw [specRule, path, wordArea]
       exact orig
+  | inactive _ src => cases d; cases src; exact fun no => (no rfl).elim
   | site site _ _ =>
     unfold Library.Word.site? at site
     split at site <;> simp_all [owner, Prepared.Printer]
@@ -385,6 +386,7 @@ public theorem word {ss} (d : Linked t ss) {s l x ty e}
   generalize hp : e.publication = pub at spec
   generalize ew : w.frame = start at spec
   cases spec with
+  | inactive => cases congrArg Publication.values hp
   | site _ no _ => rw [← hp] at no; cases no
   | symbol src _ realized =>
     rw [d.prepared.selected] at src

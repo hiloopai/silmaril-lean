@@ -18,7 +18,7 @@ public inductive Area where
 @[expose] public def area : Key → Area
   | ["Basic_classes"] => .basic
   | ["Function_extra"] => .description
-  | ["Word"] | ["Machine_word"] => .word
+  | ["Word"] | ["Machine_word"] | ["BitwiseCompatibility"] => .word
   | ["Map"] | ["Map_extra"] | ["Set"] | ["Set_helpers"] | ["Set_extra"] | ["Relation"] => .collections
   | _ => .ordinary
 

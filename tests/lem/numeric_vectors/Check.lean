@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode
 meta import Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode
+import Silmaril.Logic.Lem.Numeric.Vector.Church.Inline
+meta import Silmaril.Logic.Lem.Numeric.Vector.Church.Inline
 
 /-! Replay inputs for ordinary polymorphic lambda terms. For these
 instances, the kernel compares the complete translated terms and binder
@@ -64,8 +66,8 @@ private def render (hol : Bool) {a} (t : Closed a) (_ : Same t) : IO String :=
 private def vars (start len : Nat) : String :=
   String.join ((List.range len).map fun i => " u" ++ toString (start+i))
 
-private def packed (hol : Bool) (w : Nat) :=
-  (if hol then "(\\f. f" else "(%f. f") ++ vars 0 w ++ ")"
+private def packed (hol : Bool) (w : Nat) (start := 0) : String :=
+  (if hol then "(\\f. f" else "(%f. f") ++ vars start w ++ ")"
 
 private abbrev Goals := List (String × String)
 
@@ -126,9 +128,27 @@ private def prepend0 (hol : Bool) : IO Goals :=
 private def prepend3 (hol : Bool) : IO Goals :=
   consGoal hol 3 ⟨rfl, fun _ _ _ => rfl⟩
 
+-- Lower a complete higher-order term. Its parameter consumes a vector.
+private def pass {w lo k : Nat} (h : lo + k ≤ w) :
+    Closed (.arr (.arr (code elem k) elem) (.arr (code elem w) elem)) :=
+  let t : Lem.Core.Term Vector.fragment Fin.elim0
+      (.arr (.arr (Vector.vec elem k) elem) (.arr (Vector.vec elem w) elem)) :=
+    .lam (.lam (.app (.var 1) (.app (Lem.Numeric.Vector.sub elem w lo k h) (.var 0))))
+  vectors.closed t
+
+private def passGoal (hol : Bool) {w lo k} (h : lo + k ≤ w) (p : Same (pass h)) : IO Goals := do
+  let term ← render hol (pass h) p
+  return [("pass" ++ toString k, term ++ " g " ++ packed hol w ++ " = g " ++ packed hol k lo)]
+
+private def pass0 (hol : Bool) : IO Goals :=
+  passGoal hol (show 3 + 0 ≤ 3 by decide) ⟨rfl, fun _ _ _ => rfl⟩
+
+private def pass2 (hol : Bool) : IO Goals :=
+  passGoal hol (show 1 + 2 ≤ 4 by decide) ⟨rfl, fun _ _ _ => rfl⟩
+
 private def goals (hol : Bool) : IO Goals := do
   let cases := [singleCell, firstCell, middleCell, lastCell,
-    noInput, endpoint, full, interior, prepend0, prepend3]
+    noInput, endpoint, full, interior, prepend0, prepend3, pass0, pass2]
   return (← cases.mapM (fun c => c hol)).flatten
 
 public def main (argv : List String) : IO Unit := do

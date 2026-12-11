@@ -6,6 +6,46 @@ counterexamples. The equations below are Lean proofs about the specified
 interpretations of the foreign operations. There is no import of proof objects
 from an external prover.
 
+## PPC bitwise compatibility
+
+[BitwiseCompatibility](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/bitwiseCompatibility.lem)
+aliases `Num.int32`. On the Isabelle selection, `Symbol.compat32` uses
+`BitVec 32` for both operands, including the shift count. The three
+shifts apply `unat` to the second operand. The other four operations
+are bitwise AND, OR, XOR and complement. The HOL selection retains
+the signatures as unavailable and rejects calls. The pinned compiler
+rejects `lxor` in
+[MachineDefValue](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L117)
+for the same reason.
+
+[Batch.source_word](../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Thms.lean)
+takes grammatical source/file pairs, an independently typed batch from
+the prepared Standard world, a specification installation in its job list
+and a matching catalogue lookup. It gives the declaration's origin and
+realization at all type instances in the final frame. Erasure, recovery
+and concatenation preserve the ordered jobs. For a compatibility symbol,
+`Origin.compatibility` also identifies the next selected sibling as its
+Isabelle printer. This check permits intervening inactive declarations
+and renaming of distinct shift parameters.
+
+The [kernel test](../../../tests/lem/examples/Compatibility.lean)
+retains the entire example (SHA-256
+`784b03534354d9a7da2276259cee3baab0bd3c1f724b02ceaafb825ba3f7c727`).
+It uses a Num slice, a local re-export and a new assertion client.
+It proves the successful Isabelle link of **these inputs**, exact
+reconstruction, file order, assertion keys and realization of all seven
+operations. Separate executable checks observe two true assertions and
+one intentionally false assertion, and HOL's refusal to link the client.
+These checks leave the full library closure and assertion proofs open.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.SizeTests \
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs \
+  +Silmaril.Logic.Lem.Reconstruction.Meaning.Thms \
+  +Silmaril.Logic.Lem.Shallow.Batch +Silmaril.Logic.Lem.Shallow.Replay
+lake env lean -DwarningAsError=true tests/lem/examples/Compatibility.lean
+```
+
 ## Carriers
 
 [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
@@ -383,6 +423,29 @@ interpretations. No theorem identifies an entire printed theory with
 a Standard development.
 
 ## Lean replay of the release
+
+### Unchanged Machine_word and all its imports
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Mixed.Defs \
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+```
+
+The [full-file replay](../../../tests/lem/library/words/Machine.lean)
+checks the source bundle and passes the complete parsed Machine_word
+file and all nine imports to `Standard.linkFiles`. No signature,
+directive, instance, definition or assertion is excised. It adds the
+four cast clients from `Mixed.client`. Both selections use the
+[mathematical profile](../../../tests/lem/standard/Logical.lean) with
+`words? := some Configuration.release`. The test checks all 312
+width lookups, every selected primitive job and typed export, the four
+clients, the type-only OCaml injection and the exact order of all
+50 HOL4 or 51 Isabelle Machine_word claims. This checks typing and
+availability in the combined table. It does not evaluate the
+mathematical operators or decide the claims.
+
+### Executable examples and source comparison
 
 With a checkout of Lem at the revision linked above, run
 

@@ -1,0 +1,204 @@
+module
+
+public import Silmaril.Logic.Lem.Pattern.Linker.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
+
+/-! # Grouping of original pattern results -/
+
+public section
+namespace Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs
+open Core Elaboration
+variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+  {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
+
+theorem match_iff (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.cases (some src) rows) k ↔ ∃ a ss,
+      Shape.Grouping w ns ps ls Γ δ src.val a ∧ Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧
+      Shape.ArmResults w ns ps rows ss k := by
+  constructor
+  · intro h
+    cases h with
+    | clear c => exact (amb c).elim
+    | matchRows h hs hb => exact ⟨_, _, h, hs, hb⟩
+  · rintro ⟨a, ss, h, hs, hb⟩
+    exact .matchRows h hs hb
+
+theorem function_iff {a b : Ty ps.length} (amb : ¬ TupleShape.clear (.arr a b)) :
+    Shape.Grouping w ns ps ls Γ δ (.cases none rows) (.arr a b) ↔ ∃ ss,
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧ Shape.ArmResults w ns ps rows ss b := by
+  constructor
+  · intro h
+    cases h with
+    | clear c => exact (amb c).elim
+    | functionRows hs hb => exact ⟨_, hs, hb⟩
+  · rintro ⟨ss, hs, hb⟩
+    exact .functionRows hs hb
+
+theorem let_iff {x e} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.letIn x e) k ↔
+      Shape.Grouping w ns ps ls Γ δ (.cases (some (Shape.localRow ns x).2) [((Shape.localRow ns x).1, e)]) k := by
+  refine ⟨?_, Shape.Grouping.binding⟩
+  intro h
+  cases h with
+  | clear c => exact (amb c).elim
+  | binding g => exact g
+
+theorem parameter_iff {p qs e} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.lambda (p :: qs) e) k ↔
+      Shape.Grouping w ns ps ls Γ δ (.cases none [(p, curry qs e)]) k := by
+  refine ⟨?_, Shape.Grouping.parameter⟩
+  intro h
+  cases h with
+  | clear c => exact (amb c).elim
+  | parameter g => exact g
+
+theorem local_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ item rows ss)
+    (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
+    (i : Fin rows.length) {path : Surface.Path} {j : Fin ls.length} {x : TupleShape.Key (Γ j)}
+    (blank : Shape.armNames w ns ls (rows.get i).1 = []) (body : (rows.get i).2.val = .ident path)
+    (idx : ls.finIdxOf? path.root.val = some j) (known : δ j = some x) : k = x.val := by
+  have hx := hs.2.2 i
+  dsimp only at hx
+  rw [blank] at hx
+  have empty {v : Shape.DoScope ps.length}
+      (h : Shape.Projected w ns ps (rows.get i).1 item [] ⟨ls, Γ, δ⟩ v) :
+      v = ⟨ls, Γ, δ⟩ := by cases h; rfl
+  have hb := hr i
+  rw [empty hx, body] at hb
+  obtain ⟨_, y, hy, he⟩ := (Shape.Grouping.local_iff idx amb).mp hb
+  exact he.trans (congrArg Subtype.val (Option.some.inj (hy.symm.trans known)))
+
+private def Slot (w : World) (ns : Namespace) (ps : List String)
+    (p : Surface.Pattern) (item : Ty ps.length) (x : String) (s : Shape.DoScope ps.length) : Prop :=
+  ∃ (i : Fin s.names.length) (key : TupleShape.Key (s.ctx i)),
+    s.names.finIdxOf? x = some i ∧ s.keys i = some key ∧ Projects w ns ps p (some item) x key.val
+
+private theorem projected_slot {p item xs s t x} (h : Shape.Projected w ns ps p item xs s t)
+    (before : (x ∈ xs ∧ ¬ Shape.Fresh ns s.names x) ∨ Slot w ns ps p item x s) :
+    Slot w ns ps p item x t := by
+  induction h with
+  | nil => simpa using before
+  | @fresh y ys s t free _ ih =>
+    apply ih
+    rcases before with ⟨mem, old⟩ | slot
+    · rcases List.mem_cons.mp mem with rfl | tail
+      · exact (old free).elim
+      · exact .inl ⟨tail, old⟩
+    · exact .inr slot
+  | @cons y ys s t a valid proj _ ih =>
+    apply ih
+    by_cases eq : y = x
+    · subst y
+      right
+      refine ⟨(0 : Fin (s.names.length + 1)), ⟨a, valid, rfl⟩, ?_, rfl, proj⟩
+      simp [Shape.DoScope.push, List.finIdxOf?_cons]
+    rcases before with ⟨mem, old⟩ | ⟨j, key, idx, known, origin⟩
+    · left
+      refine ⟨(List.mem_cons.mp mem).resolve_left (Ne.symm eq), fun fresh => old ?_⟩
+      exact ⟨fun h => fresh.1 (List.mem_cons_of_mem _ h), fresh.2⟩
+    · right
+      refine ⟨j.succ, key, ?_, known, origin⟩
+      simp [Shape.DoScope.push, List.finIdxOf?_cons, eq, idx]
+
+theorem shadow_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ item rows ss)
+    (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
+    (i : Fin rows.length) {path : Surface.Path} (body : (rows.get i).2.val = .ident path)
+    (mem : path.root.val ∈ Shape.armNames w ns ls (rows.get i).1)
+    (old : ¬ Shape.Fresh ns ls path.root.val) :
+    path.rest = [] ∧ Projects w ns ps (rows.get i).1 (some item) path.root.val k := by
+  obtain ⟨j, x, idx, known, origin⟩ := projected_slot (hs.2.2 i) (.inl ⟨mem, old⟩)
+  have hb := hr i
+  rw [body] at hb
+  obtain ⟨bare, y, hy, he⟩ := (Shape.Grouping.local_iff idx amb).mp hb
+  rw [he, Option.some.inj (hy.symm.trans known)]
+  exact ⟨bare, origin⟩
+
+theorem signed_hook {hook : GroupExpressionHook w} {fuel e hint}
+    {u : Synth w ns ps ls Γ e.val}
+    (ok : synthGroup w hook ns ps (fuel+1) ls Γ δ e hint (some k) = .ok u)
+    (used : (hook ns ps (synthGroup w hook ns ps fuel) ls Γ δ e hint (some k)).isSome)
+    (required : passesGrouping false e.val k = false) (amb : ¬ TupleShape.clear u.1) :
+    ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ e.val key := by
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp used
+  rw [synthGroup] at ok
+  dsimp only at ok
+  rw [hv] at ok
+  cases v with
+  | error _ => cases ok
+  | ok v =>
+    have h := ok
+    dsimp only [bind, Except.bind, Option.isNone] at h
+    cases hk : Shape.keyAt v.1 k with
+    | none => simp [hk, reject] at h
+    | some key =>
+      cases hc : TupleShape.clear v.1 with
+      | true =>
+        simp [hk, hc] at h
+        exact (amb ((Except.ok.inj h) ▸ hc)).elim
+      | false =>
+        cases hv : Shape.readExpected w ns ps ls Γ δ (fuel+1) e.val v.1 (some key) with
+        | none => simp [hk, hc, hv, required, reject] at h
+        | some found =>
+          by_cases same : found.val.val = k
+          · simp [hk, hc, hv, same] at h
+            cases Except.ok.inj h
+            exact ⟨found.val, same, found.property⟩
+          · simp [hk, hc, hv, same, reject] at h
+
+theorem unsigned_hook {P : Profile} {t : Surface.Target} {D : TypeModel} {r : Rules}
+    (i : Component (rulesWith P t D) r D) (hr : w.rules = some r) (hd : w.types = D)
+    (ev : P.Evidence w.frame) (go : RecurKeys w ns ps) (e : Surface.Expr) (hint : Option (Ty ps.length))
+    {u : Synth w ns ps ls Γ e.val}
+    (ok : expressionHookKeys i hr hd ev ns ps go ls Γ δ e hint none = some (.ok u)) :
+    HasGrouping δ u := by
+  have extract (r : Option (Check (Synth w ns ps ls Γ e.val)))
+      (h : checkResult δ e none r = some (.ok u)) : HasGrouping δ u := by
+    cases r with
+    | none => cases h
+    | some r =>
+      cases r with
+      | error _ => cases h
+      | ok v =>
+        change some ((resultGrouping δ e v).map fun _ => v) = some (.ok u) at h
+        cases he : resultGrouping δ e v with
+        | error _ => simp [he, Except.map] at h
+        | ok p =>
+          simp [he, Except.map] at h
+          subst u
+          exact p.down
+  exact extract _ ok
+
+private theorem ambiguous_key {a : Ty ps.length} (amb : ¬ TupleShape.clear a) (key : TupleShape.Key a) :
+    ¬ TupleShape.clear key.val := by
+  intro clear
+  have lower := (TupleShape.ofClear key.val clear).property.2
+  have eq : key.val = a := lower.symm.trans key.property.2
+  exact amb (eq ▸ clear)
+
+theorem match_rows {u : Synth w ns ps ls Γ (.cases (some src) rows)}
+    (h : HasGrouping δ u) (amb : ¬ TupleShape.clear u.1) :
+    ∃ k : TupleShape.Key u.1, ∃ a ss, Shape.Grouping w ns ps ls Γ δ src.val a ∧
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧ Shape.ArmResults w ns ps rows ss k.val := by
+  obtain ⟨k, hk⟩ := h (by simp [needsResult, amb])
+  exact ⟨k, (match_iff (ambiguous_key amb k)).mp hk⟩
+
+theorem function_rows {u : Synth w ns ps ls Γ (.cases none rows)} {a b}
+    (h : HasGrouping δ u) (arrow : u.1 = .arr a b) (amb : ¬ TupleShape.clear b) :
+    ∃ (x : TupleShape.Key a) (y : TupleShape.Key b), ∃ ss,
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ x.val rows ss ∧ Shape.ArmResults w ns ps rows ss y.val := by
+  obtain ⟨k, hk⟩ := h (by simp [needsResult, arrow, amb])
+  have ka := ambiguous_key (by simp [arrow, TupleShape.clear, amb]) k
+  have inv {z} (g : Shape.Grouping w ns ps ls Γ δ (.cases none rows) z) (hz : ¬ TupleShape.clear z) :
+      ∃ x y ss, z = .arr x y ∧ Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ x rows ss ∧
+        Shape.ArmResults w ns ps rows ss y := by
+    cases g with
+    | clear c => exact (hz c).elim
+    | functionRows p r => exact ⟨_, _, _, rfl, p, r⟩
+  obtain ⟨x, y, ss, eq, hp, hr⟩ := inv hk ka
+  have hv : TupleShape.Valid x ∧ TupleShape.Valid y := by
+    simpa [eq, TupleShape.Valid, TupleShape.allowed] using k.property.1
+  have he : TupleShape.lower x = a ∧ TupleShape.lower y = b := by
+    simpa [eq, TupleShape.lower, arrow] using k.property.2
+  exact ⟨⟨x, hv.1, he.1⟩, ⟨y, hv.2, he.2⟩, ss, hp, hr⟩
+
+end Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs

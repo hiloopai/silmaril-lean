@@ -18,6 +18,9 @@ def Symbol.Realized (e : Symbol) (f : Frame) : Prop :=
 inductive Declaration (w : Frame) (s : Scope) (d : Surface.Decl) : Publication → Frame → Prop where
   | symbol {e v} : Origin b.target s e d.val → w.lookup e.key = none →
       e.Realized b P D v → Declaration w s d e.publication v
+  | inactive {o sig} : b.target = .hol → Origin .isabelle s (.compat32 o) d.val →
+      sig.scheme = (Symbol.compat32 o).scheme →
+      Declaration w s d (Unavailable.specPub (Symbol.compat32 o).name none sig) w
   | site {p check} : site? b.target P s d.val = some (p, check) → p.values = [] →
       (∀ e ∈ check, (w.lookup e.key).map Sigma.fst = some e.scheme) → Declaration w s d p w
 
@@ -46,7 +49,18 @@ def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
     (hr : w.rules = some r) (hd : w.types = P.types D) (s : Scope) (d : Surface.Decl)
     (p : Publication) : Check (Installation w s d p) :=
   letI := P.types D
-  if (d.val matches .spec ..) && p.unavailable.isNone then
+  if p.unavailable.any (fun (x, _, _) => inactiveKey b.target (s.key x)) then do
+    let some (_, _, sig) := p.unavailable | reject d.span "expected a type-only specification"
+    let .ok ⟨.compat32 o, src⟩ := checkSpec .isabelle s d | reject d.span "expected a compatibility operation"
+    let e := Symbol.compat32 o
+    letI := Adapter.sameScheme
+    unless w.vacant e.key do reject d.span "occupied compatibility key"
+    if ok : (b.target == .hol) = true ∧ sig.scheme = e.scheme ∧ p = Unavailable.specPub e.name none sig then
+      have law : Declaration b P D w.frame s d p w.frame :=
+        ok.2.2.symm ▸ .inactive (by cases b <;> first | rfl | cases ok.1) src ok.2.1
+      return ⟨w, .id w, r, hr, c.rules.2.2.1 _ _ _ _ _ law⟩
+    else reject d.span "incorrect unavailable compatibility signature"
+  else if (d.val matches .spec ..) && p.unavailable.isNone then
     (checkSpec b.target s d).bind fun ⟨e, origin⟩ =>
     if pub : p = e.publication then
       match fresh : w.lookup e.key with

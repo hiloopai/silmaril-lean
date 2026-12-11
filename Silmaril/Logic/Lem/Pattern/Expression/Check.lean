@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Expression.Defs
+public import Silmaril.Logic.Lem.Pattern.Expression.Source
 public import Silmaril.Logic.Lem.Inference.Thms
 
 /-! # Bidirectional checking of parsed Lem expressions with covered patterns -/
@@ -143,13 +144,7 @@ def application (go : Lower F n) (l : Locals n) (f x : Surface.Expr)
 /-- A local pattern encloses only the continuation. A local function
 annotation belongs on the result, under the parameters. -/
 def localBinding (R : Resolver M n) (b : Surface.Binding Surface.Expr) : Surface.Pattern × Surface.Expr :=
-  let rhs := Elaboration.annotate b.annotation b.body
-  match b.head with
-  | .value p => (p, rhs)
-  | .function name ps =>
-    let id : Surface.Path := ⟨name, []⟩
-    if (R.head? id).isSome then (⟨name.span, .app id ps⟩, rhs)
-    else (⟨name.span, .app id []⟩, Elaboration.curry ps rhs)
+  localBindingWith (fun id => (R.head? id).isSome) b
 
 def Context.synth (C : Context (O := O) M n) : Nat → Lower F n
   | 0, _, e, _ => reject e.span "expression depth exhausted"

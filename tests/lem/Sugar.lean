@@ -42,7 +42,7 @@ private def check (target : Surface.Target) (source : String) : Bool :=
 -- The standard linker installs the instances and interprets the scalar
 -- declarations at their exact keys.
 private def imports : Sources := [
-  ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a"),
+  ("pervasives_extra.lem", "include import Num type maybe 'a = Nothing | Just of 'a"),
   ("num.lem", "
     class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
     val natFromNumeral : numeral -> nat
@@ -66,11 +66,17 @@ private def blocks (target : Surface.Target) (source : String) (keys : List Stri
 
 -- Choose the existing carrier point for this run only. The completion
 -- is an unnamed primitive. M.return and M.bind come from the source.
-private def completed (target : Surface.Target) (source : String) (keys : List String) :=
-  (parseSources (("blocks.lem", source) :: imports)).bind fun fs =>
+private def completed (target : Surface.Target) (source client : String) (keys : List String) :
+    Check (List (List Nat)) :=
+  (parseSources (("do_notation.lem",source) :: ("blocks.lem",client) :: imports)).bind fun fs =>
     (Standard.prepare target fs).bind fun p =>
       let hooks := (Sugar.Standard.cases p Silmaril.Logic.HOL.Pointed.point).hooks
-      (linkFilesWith _ _ hooks fs).bind (readLists keys)
+      (linkFilesWith _ _ hooks fs).bind fun d => do
+        let maybe := Ty.named (n := 1) ⟨["Pervasives_extra"],"maybe",1,0⟩ Fin.elim0 (fun _ => .param 0)
+        for k in ["test2","test3"] do
+          let some v := d.world.lookup ["Do_notation",k] | reject default s!"missing {k}"
+          unless v.1 = ⟨1,maybe⟩ do reject default s!"lost polymorphism in {k}"
+        readLists keys d
 
 private def rejection (target : Surface.Target) (source : String) : Option String :=
   match Standard.linkSources target (("blocks.lem", source) :: imports) with

@@ -370,12 +370,62 @@ in independent models. The [examples](../../../Silmaril/Logic/Lem/Numeric/Shallo
 specialize these implementations twice and compare with compiling the
 composed diagonal call.
 
-For a general program, the compiler still uses nominal vector slots
-whose **meanings** come from the translated operations. The matrix
-implementation also eliminates those slots from the syntax. Whole-program
-replacement of arbitrary nominal types would need a representation
-invariant, including for higher-order inputs. Expanding selectors grows
-the term with the width.
+### Whole-term substitution
+
+[`Vector.Church.Inline.term`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Inline.lean)
+replaces references at their actual type arguments. It uses the
+closed implementations above, rewrites binder types and weakens each
+replacement under the surrounding binders. `vectors.closed` takes
+a Core term over the vector signature to the empty signature.
+`data.withVectors` additionally handles the six ordinary Core data
+operations, leaving only those operations in the target signature.
+Definitions imported from other libraries need their own replacements.
+`Inline.onTerm` uses the existing `ToHOL.refs` list. It permits
+a table defined only on the instances occurring in the input term.
+`Inline.eval_onTerm` and `Inline.onTerm_free` check the corresponding
+semantic and syntactic obligations locally. `Scheme.onCode_eq` lifts
+this result to a family. No replacements are needed for unrelated
+names or unused instantiations of a polymorphic declaration.
+
+The [logical relation](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Relation.lean)
+compares ordered coordinates recursively. The target vector must
+pass related elements to its selector. A related pair of functions
+takes related inputs to related outputs. The readback of an arrow
+encodes its native input and decodes the result. Products and lists
+use the relation on their components. Bit becomes Bool. A foreign
+nominal type keeps its name, numeric slots and translated type
+arguments. Readback at that type needs equality of the two carriers.
+`readable T δ a` discharges this for any shared base model `T`
+when `Stable a` holds. This allows sized and nested foreign heads
+whose own arguments contain no vector or bit, as well as vectors
+of such heads. Type parameters are arbitrary pointed carriers.
+
+| Interface | Guarantee |
+| --- | --- |
+| [`Inline.Sound.eval_term`, `read_value`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Preservation.lean) | Related environments yield related values. Readback of a closed term with a readable result equals its native value. `vectors_sound` and `data_sound` prove the import laws for all their instances. `Inline.Sound.withVectors` extends any other verified parent. |
+| [`Inline.Clean.term`, `vectors_clean`, `data_clean`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Elimination.lean) | Absence of vector and bit heads in the resulting context, result type, lambdas, global schemes and every type argument. This syntactic check is independent of the interpretations. |
+| [`Scheme.eliminate_targets`, `eliminate_free`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Elimination.lean) | For a body over data and vector primitives with a readable interface, readback in each induced target equals the original positional function at **every** admitted size and type assignment. The compiled members have no vector slots. `Adapter.Match.inline_eq` and `Shallow.FamilyValue.inline_eq` connect arbitrary verified parent replacements to checked substitutions and canonical exports. |
+| [`whole_hol4`, `whole_isabelle`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Whole.lean) | Whole closed terms over the vector signature agree in independent models under the corresponding carrier conditions for the primitives above and a readable result. No imported constant equations are required. |
+| [`Inline.Sound.holds_iff`, `of_hol4`, `of_isabelle`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Satisfaction.lean) | Source truth coincides with target truth on encoded environments. Universal truth in either induced target implies source truth for readable contexts. |
+
+The [counterexample](../../../Silmaril/Logic/Lem/Numeric/Shallow/EliminationTests.lean)
+uses the assertion that, at width zero, `p xs` implies `p []` for
+every predicate `p`. The source has a unique empty vector. A target
+predicate can distinguish the constant true function from identity.
+Thus universal quantification over **unrestricted** target inputs
+does not in general preserve source truth. The same tests equate
+the automatically compiled matrix function to the actual export.
+[Parsed higher-order cases](../../../Silmaril/Logic/Lem/Numeric/Tests.lean)
+pass a pattern segment to a function, construct a bit vector and
+recheck the rewritten syntax at four sizes.
+
+The compiler expands selectors with the width of the specialization.
+The ordinary file linker continues to store nominal Core families.
+Clients opt into substitution. For arbitrary imports, provide
+`Inline.Sound` for semantics and `Inline.Clean` for slot elimination.
+An opaque nominal whose carrier changes when its argument is
+translated needs a richer representation than the current equality
+at foreign heads.
 
 ### Replaying vector equations in HOL4 and Isabelle
 
@@ -397,11 +447,13 @@ application, variable position and binder type. The first ground atom
 represents the element parameter. The test printer accepts just this
 fragment and prints the atom as a schematic type variable.
 
-Each prover checks 14 equations with no hypotheses or oracles. Four
+Each prover checks 16 equations with no hypotheses or oracles. Four
 matrix instances compare the row and flat functions and select the
 specified element of a canonical input. Four slices cover zero width,
 the right endpoint, the full vector and a proper interior. Two checks
-prepend to an empty and a nonempty vector. Changing the expected
+prepend to an empty and a nonempty vector. Two more pass empty
+and interior slices to a higher-order argument after whole-term
+substitution. Changing the expected
 coordinate from 4 to 3 must make both provers reject the equation.
 These finite runs check the selector implementation. They leave the
 test printer and the upstream Lem printers outside the Lean proof.
@@ -731,6 +783,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Diagonal
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Application
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Matrix
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests +Silmaril.Logic.Lem.Numeric.Shallow.EliminationTests
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Vector.Church.Whole
 python3 -B tests/lem/numeric.py
 ```
 
