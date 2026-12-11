@@ -8,14 +8,7 @@ public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Thms
 namespace Silmaril.Logic.Lem.Recursion.Examples.Out10
 open Core Elaboration
 
-abbrev Name (T : TypeModel) := @Val _ T Fin.elim0 str
 variable {w : World} (z : Symbols w)
-
-abbrev variableOf : Name w.types → Value w.types := z.var.value Fin.elim0
-abbrev lambda : Name w.types → Value w.types → Value w.types := z.lam.value Fin.elim0
-abbrev applyTerm : Value w.types → Value w.types → Value w.types := z.app.value Fin.elim0
-abbrev substitute : Value w.types → Name w.types → Value w.types → Value w.types := z.subst.value Fin.elim0
-abbrev valueTest : Value w.types → Bool := z.isVal.value Fin.elim0
 
 /-- Necessary laws for free variables and capture-avoiding substitution
 of a value. No condition on the behavior of substitution on closed terms. -/

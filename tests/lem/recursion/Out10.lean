@@ -1,7 +1,7 @@
 module
 
 import Lean.Data.Json
-import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
+import Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets
 meta import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
 import Silmaril.Logic.Lem.Recursion.Spine.Search.Site
 meta import Silmaril.Logic.Lem.Recursion.Spine.Search.Site
@@ -21,6 +21,11 @@ private def witnesses {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : O
   let w := b.world
   let _ := w.types
   let ⟨z, cap⟩ ← r.site.capture?
+  let pred ← resolve w (key "reduce") reduction
+  let _ := r.site.capture_step pred cap
+  let _ := (r.site.exact z pred).noSelector (r.site.noTotal z)
+  let _ := (r.site.exact z pred).targets
+  let _ := cap.targets
   let _ := cap.refutes
   let some R := p.results? | none
   let codec := (b.files.extension.types_eq.symm ▸ R : Indreln.Source.Adapter.Results w.types)

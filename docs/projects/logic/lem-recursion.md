@@ -1296,6 +1296,94 @@ uses the imported Boolean and natural `Count` methods, natural
 addition and trees constructed by parsed expressions. The results are
 2 and 15. Adding a constructor invalidates the certificate.
 
+### Substitution and reduction in Out10
+
+The pinned [Ott-generated test][out10] type-checks on both selections.
+Both reference printers then stop at `ctx_app_arg` while trying to
+generate `eval : input -> output`. Lem selects [pure output by
+default][puremode]. Its [pure compiler][purechoose] uses undefined
+failure and warns before choosing only the first of several alternatives.
+Neither printer emits a program for this input.
+
+Use [`Recursion.Examples.Out10.linkRefuted p fs`][outchecked] with
+the ordinary mathematical preparation and the original inputs to
+record this case separately from strict links and pattern completions.
+The result type is `Check (Refutation p fs)`. The added hooks act only
+in Out10. No extra foreign definitions or guesses about a missing
+result are needed. `r.origin` identifies the active source job.
+`r.site.unresolved` and `r.absent` establish that `Out10.eval` is
+unavailable in the final public namespace and both runtime tables.
+
+- `r.site.substitution` recovers the nominal fold and its equations
+  for `tsubst_term replacement name subject`. Recursive calls descend
+  into the lambda body or the two application children. The first two
+  arguments remain available in each arm. `Nominal.Mutual.hooksWith`
+  requires an equality proof for any replacement implementation.
+  [The executable specialization][outexec] expands saved terms and
+  recognizes the closed Leibniz comparison on byte strings. The
+  substitution still uses the scoped equality instance and `List.elem`.
+- [The relation adapter][outadapter] checks the complete original
+  batch, including the mode, and a second batch without the requested
+  function. Both indexed blocks must equal the same independently
+  written [three rules][outrules], including both value guards and
+  the exact earlier symbols. The original job and request survive.
+  The second batch supplies the least predicate, all three witness
+  constructors and the optional checker. Structural equality on the
+  actual nominal fields lets the checker compare child endpoints.
+- [`Site.exact`][outthms] equates the final public `reduce` with
+  membership in the least relation. `Site.beta` needs just the
+  linked value test on the argument. `Refused.impossible` rules out
+  the internal single-rule pure mode. Independently, `only_app`
+  and constructor disjointness give `Site.noTotal`. A variable
+  cannot step, so **no total function always returns a successor**.
+  This allows weaker contracts such as returning an option or
+  restricting the domain. Neither is the requested pure selector.
+
+The substitution checks shadowing but does not freshen binders.
+Let `x` and `y` be distinct and let `u = λx.y`. The linked value
+guard accepts `u`. Substituting it for `x` in `λy.x` yields
+`λy.(λx.y)`. The free `y` of the replacement is now bound.
+[`Site.capture?`][outcapture] decides these facts on the actual
+symbols for the one-byte names `x` and `y`. A hit proves that even
+the variable and lambda free-variable laws alone preclude general
+free-variable preservation. `Site.capture_step` proves the
+corresponding beta step in the public predicate. This counterexample
+uses an open value and says nothing against a law restricted to
+closed replacements.
+
+[`Exact.targets`][outtargets] identifies the compiled least-predicate
+body with the public symbol on all inputs in the induced HOL4 and
+Isabelle/HOL models. `NoTotal.targets` excludes a total selector there.
+`Captures.targets` transports the substitution counterexample using
+the linked symbol in the parent interpretation. These results do not
+certify an external printer or prover run.
+
+Run the [intact replay][outreplay] from the checkout root. An optional
+last argument names a local Lem Git repository containing the pin.
+The driver compares the projected syntax of all 18 files to the
+reference parser, checks both printer diagnostics and exercises every
+witness, a later client and negative cases. It records source and
+syntax hashes. It does not force full quantification or discharge
+imported claims. Lean checks the soundness of the certificates.
+The full file replay is an executable test.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Split.Tests'
+PYTHONPATH=tests/lem python3 -B -m recursion.out10
+```
+
+[out10]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/textests/out10.lem#L20-L65
+[puremode]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L326-L356
+[purechoose]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1198-L1222
+[outchecked]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Checked.lean
+[outexec]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Execute.lean
+[outadapter]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Adapter.lean
+[outrules]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Defs.lean
+[outthms]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Thms.lean
+[outcapture]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Substitution.lean
+[outtargets]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Targets.lean
+[outreplay]: ../../../tests/lem/recursion/out10.py
+
 ### Class-constrained binary folds
 
 The opt-in [`Nominal.Binary` adapter](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Adapter.lean)

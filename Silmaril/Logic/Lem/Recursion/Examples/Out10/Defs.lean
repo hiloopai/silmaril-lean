@@ -66,4 +66,21 @@ def block : Block w.frag sig where
       ∀ i : Fin 1, i ∈ [0,0,0]
     decide
 
+abbrev Value (T : TypeModel) := @Val _ T Fin.elim0 tm
+abbrev Name (T : TypeModel) := @Val _ T Fin.elim0 str
+
+abbrev variableOf : Name w.types → Value w.types := z.var.value Fin.elim0
+abbrev lambda : Name w.types → Value w.types → Value w.types := z.lam.value Fin.elim0
+abbrev applyTerm : Value w.types → Value w.types → Value w.types := z.app.value Fin.elim0
+abbrev substitute : Value w.types → Name w.types → Value w.types → Value w.types := z.subst.value Fin.elim0
+abbrev valueTest : Value w.types → Bool := z.isVal.value Fin.elim0
+
+abbrev reduction := tm.arr (tm.arr .bool)
+
+/-- A law about the actual predicate symbol in the same world as the
+constructors, value test and substitution. -/
+def Exact (r : Named w "reduce" reduction) : Prop :=
+  ∀ a b, r.value Fin.elim0 a b = true ↔
+    (fun j => if j = 0 then a else b) ∈ (block z).denotes w.runtime Fin.elim0 0
+
 end Silmaril.Logic.Lem.Recursion.Examples.Out10

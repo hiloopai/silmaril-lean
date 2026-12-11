@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Recovery
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Constructors
 import Silmaril.Proofs.Logic.Lem.Recursion.Examples.Out10.Reduction
+import Silmaril.Proofs.Logic.Lem.Recursion.Examples.Out10.Public
 import Silmaril.Proofs.Logic.Lem.Recursion.Examples.Out10.Recovery
 
 /-! # The original search request, least predicate and surviving witness symbols -/
@@ -48,6 +49,29 @@ theorem Site.substitution : Nonempty (Nominal.Mutual.Linked a.recursive p.groups
 successor in the actual original least relation. Its predicate and
 every witness operation survive in the final runtime. -/
 theorem Site.realized : a.Realized :=
-  Proofs.realized a
+  (Proofs.realized a).1
+
+include a in
+/-- All five earlier symbols and the predicate are read by their
+public keys in the final runtime, including after later files. -/
+theorem Site.predicate (z : Symbols b.world) :
+    ∃ r : Named b.world "reduce" reduction, Exact z r :=
+  (Proofs.realized a).2 z
+
+include a in
+theorem Site.noTotal (z : Symbols b.world) : NoTotal (block z) :=
+  Proofs.no_selector a z
+
+include a in
+theorem Site.exact (z : Symbols b.world) (r : Named b.world "reduce" reduction) : Exact z r :=
+  Proofs.any_named z (a.predicate z) r
+
+include a in
+/-- Every argument accepted by the source value guard enables the
+substitution rule, including values with free variables. -/
+theorem Site.beta (z : Symbols b.world) (r : Named b.world "reduce" reduction)
+    (x : Name b.world.types) (body arg : Value b.world.types) (h : valueTest z arg) :
+    r.value Fin.elim0 (applyTerm z (lambda z x body) arg) (substitute z arg x body) = true :=
+  (a.exact z r _ _).mpr (Proofs.beta z x body arg h)
 
 end Silmaril.Logic.Lem.Recursion.Examples.Out10

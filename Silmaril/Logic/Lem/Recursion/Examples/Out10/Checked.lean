@@ -13,6 +13,17 @@ theorem Captures.refutes {w : World} {z : Symbols w} {x y : Name w.types}
     (h : Captures z x y) : ¬ PreservesFree z :=
   Proofs.capture h
 
+/-- The capturing substitution is a step of the *linked* predicate. -/
+theorem Site.capture_step {t} {p : Standard.Prepared t} {fs : List Surface.File}
+    {b : DevelopmentWith (rules p) p.types fs} (a : Site p b)
+    {z : Symbols b.world} (r : Named b.world "reduce" reduction) {x y : Name b.world.types}
+    (h : Captures z x y) :
+    let u := lambda z x (variableOf z y)
+    r.value Fin.elim0 (applyTerm z (lambda z x (lambda z y (variableOf z x))) u) (lambda z y u) = true := by
+  have step := a.beta z r x (lambda z y (variableOf z x)) _ h.2.1
+  rw [h.2.2] at step
+  exact step
+
 variable {t : Surface.Target} (p : Standard.Prepared t) (fs : List Surface.File)
 
 structure Refutation where

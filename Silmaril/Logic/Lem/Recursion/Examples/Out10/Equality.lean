@@ -47,8 +47,6 @@ def group (old : Old) : Datatype.Group (header old.val) :=
 
 def schema (old : Old) : Datatype.Adapter.Schema := ⟨_, group old⟩
 
-abbrev Value (T : TypeModel) := @Val _ T Fin.elim0 tm
-
 variable {T : TypeModel} (scalars : Library.Scalar.Realizes T) (old : Old)
 
 include scalars in

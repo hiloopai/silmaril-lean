@@ -34,6 +34,29 @@ theorem Captures.targets {z : Symbols w} {x y : Name w.types} (h : Captures z x 
 def HasSelector (T : TypeModel) (R : Value T → Value T → Bool) : Prop :=
   ∃ f : Value T → Value T, ∀ x, R x (f x) = true
 
+theorem Exact.noSelector {z : Symbols w} {r : Named w "reduce" reduction} (e : Exact z r)
+    (h : NoTotal (block z)) : ¬ HasSelector w.types (r.value Fin.elim0) :=
+  fun ⟨f, ok⟩ => h ⟨f, fun x => (e x (f x)).mp (ok x)⟩
+
+private theorem predicate_eq {z : Symbols w} {r : Named w "reduce" reduction} (e : Exact z r) :
+    letI := w.types
+    (Compile.declaration (block z) 0).value (Compile.model w.runtime) Fin.elim0 = r.value Fin.elim0 := by
+  let _ := w.types
+  exact funext fun x => funext fun y => Bool.eq_iff_iff.mpr
+    ((Compile.eval_declaration w.runtime Fin.elim0 (block z) 0 (fun j => if j = 0 then x else y)).trans (e x y).symm)
+
+/-- The compiled least predicate on both targets agrees at *all*
+inputs with the resolved public value, including the capturing step. -/
+theorem Exact.targets {z : Symbols w} {r : Named w "reduce" reduction} (e : Exact z r)
+    (v : Vocabulary 0) (stem : String) :
+    letI := w.types
+    let M := Compile.model w.runtime
+    let u := Compile.declaration (block z) 0
+    read v u stem M Fin.elim0 = r.value Fin.elim0 ∧ readIsabelle M u = r.value Fin.elim0 := by
+  let _ := w.types
+  simp only [read_eq, readIsabelle_eq]
+  exact ⟨predicate_eq e, predicate_eq e⟩
+
 private theorem fails {B : Block w.frag sig} (h : NoTotal B) :
     letI := w.types
     ¬ HasSelector w.types ((Compile.declaration B 0).value (Compile.model w.runtime) Fin.elim0) := by

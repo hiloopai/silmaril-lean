@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Recovery
 import Silmaril.Proofs.Logic.Lem.Recursion.Examples.Out10.Reduction
+import Silmaril.Proofs.Logic.Lem.Recursion.Examples.Out10.Public
 
 namespace Silmaril.Logic.Lem.Recursion.Examples.Out10.Proofs
 open Core Elaboration
@@ -97,7 +98,11 @@ private theorem preserved {w v u s ms rs} (g : Group w s ms rs) (ext : Extension
   · exact (congrArg (fun M => Indreln.Source.Adapter.Interprets g
       (@Model.reduct w.types _ _ (Hom.right.comp f) M)) hr).mpr hi
 
-public theorem realized : a.Realized := by
+include a in
+public theorem no_selector (z : Symbols b.world) : NoTotal (block z) :=
+  no_total z (apart _ _ (constructors a))
+
+public theorem realized : a.Realized ∧ ∀ z : Symbols b.world, ∃ r : Named b.world "reduce" reduction, Exact z r := by
   obtain ⟨w, job, ext, _⟩ := b.installed a.job
   obtain ⟨r, hr, hj⟩ := job.justified
   have rule : some (rules p) = some r :=
@@ -115,15 +120,17 @@ public theorem realized : a.Realized := by
     · contradiction
     · exact (excluded (base _ _ _ _ _ _ _ _ (.inr ⟨args, h⟩))).elim
   obtain ⟨v, e, Y, before, _, ok, after⟩ := exceptional
-  refine ⟨v, e, preserved _ ext ?_, ?_⟩
-  · rw [after]
+  have localRep : Represents e.witnesses.group.linked job.world.frame := by
+    rw [after]
     refine ⟨rfl, Hom.id _, rfl, ok, fun c => ?_⟩
     simp only [Indreln.Source.Adapter.frame, World.frame, World.batch,
       Indreln.Source.Adapter.lookup_exact _ e.witnesses.advertised c]
     rfl
-  · rw [e.sourceRules.clauses]
-    apply no_total
-    rw [← before]
-    exact pull job.extension (pull ext (apart _ _ (constructors a)))
+  have rep := preserved _ ext localRep
+  refine ⟨⟨v, e, rep, ?_⟩, named e rep (job.extension.comp ext) before⟩
+  rw [e.sourceRules.clauses]
+  apply no_total
+  rw [← before]
+  exact pull job.extension (pull ext (apart _ _ (constructors a)))
 
 end Silmaril.Logic.Lem.Recursion.Examples.Out10.Proofs
