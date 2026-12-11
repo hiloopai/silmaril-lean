@@ -24,6 +24,14 @@ def inferSizes : Sizes w := fun _ f s => do
   let inst ← (Adapter.select f.scheme [] obs default).toOption
   return fun i => (inst.sizes i).eval Fin.elim0
 
+/-- Only the result type needs transport in computational fields.
+Extensionally equal assignments need not reduce to the same function. -/
+def offer {p : Surface.Path} (r t : Ref w.frag ps.length) (eq : r = t)
+    (tag : Instances (present w.frame) ns ps ⟨ls, Γ, .ident p, r.type⟩ Fin.elim0)
+    (emits : code tag (fun i => i.elim0) = .global r) :
+    Read.Proposal w code (ready w ns) ⟨ls, Γ, .ident p, t.type⟩ (.global t) :=
+  ⟨0, Fin.elim0, congrArg Ref.type eq ▸ tag, fun i => i.elim0, by cases eq; exact emits, trivial⟩
+
 def atRef (p : Surface.Path) (r : Ref w.frag ps.length) (pick : Sizes w) :
     Option (Read.Proposal w code (ready w ns) ⟨ls, Γ, .ident p, r.type⟩ (.global r)) := do
   if free : ls.finIdxOf? p.root.val = none then
@@ -39,9 +47,7 @@ def atRef (p : Surface.Path) (r : Ref w.frag ps.length) (pick : Sizes w) :
           let tag := Instances.ref (s := f.profile) (Γ := Γ) ν ok.1 τ free name known
           let ref : Ref w.frag ps.length := ⟨_, (inclusion known).val _ (.mk ν ok.1), τ⟩
           let some ⟨eq⟩ := Directives.Linker.sameRef w.symbolEq ref r | none
-          let checked : Read.Proposal w code (ready w ns) ⟨ls, Γ, .ident p, ref.type⟩ (.global ref) :=
-            ⟨0, Fin.elim0, tag, fun i => i.elim0, rfl, trivial⟩
-          return eq ▸ checked
+          return offer w ns ref r eq tag rfl
         else none
   else none
 

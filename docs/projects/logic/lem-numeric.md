@@ -76,8 +76,10 @@ without a definition does not suffice.
   and [resolved references](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/References.lean).
   Type conversion transports along equal erasures. Pattern bodies
   inherit the ordered captures of total vector patterns. A method
-  reads the unique `Classes.Denotes` value under the selected factories
-  and lexical dictionaries. A numeral reads the visible conversion
+  uses the shared [class arguments](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Dictionaries.lean)
+  with selected factories and typed lexical dictionary slots.
+  `Methods.value_iff` identifies its value with the unique
+  `Classes.Denotes` result in any interpretation. A numeral reads the visible conversion
   dictionary. The proofs derive availability from the checked uses.
   Forwarding retains the original spine and the unchanged full family.
 * [`Reads.lower`, `plain_targets` and `qualified_targets`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Targets.lean)
@@ -98,6 +100,16 @@ need the class-aware profile. Missing symbol comparators can prevent
 executable readback. `Instances.of_call` recovers the exact symbol
 from a certified call independently of that search.
 
+For a public definition, take `i := Read.Mixed.standard d` and use
+[`withFamilies i ps ns fuel`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Standard.lean).
+It extends the common [mixed reader](lem-expression-reader.md)
+with admitted references. Pass its `.step` with `code i ps` and
+`ready i ps` to `Read.definition?`. For a proof of lowering,
+`licensed` also needs `Adapter.Calls` (obtained from inclusion of
+the numeric policy). `realizes` gives the model law for
+`Read.Definition.denotes`. Each pattern arm is checked in its own
+lexical context, including calls under vector operations.
+
 The [kernel examples](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/FamilyTests.lean)
 recover the nonlinear matrix binding and a qualified family with
 `''w = ''n + ''n` and two positivity bounds from both Standard
@@ -107,9 +119,22 @@ The [mixed readback tests](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Ca
 use a module alias and an ASCII spelling. They reject another family
 with the same value, a different admitted width and an inadmissible width.
 
+The [offset examples](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/MixedTests.lean)
+interleave all three forms. Both pass executable Standard readback
+on both targets. One passes the slice to the family. The other
+recovers a hidden size from `''w = 1` to choose between two elements.
+For the latter, the kernel reduces the same original file with the
+two sufficient policies and explicit vector carriers. Its direct
+meaning and both induced target readings compute `n - 1` for every
+natural input, including zero. Pinned Lem accepts both with
+`-ident -i library/num.lem` and emits Isabelle text, but leaves
+vector syntax in the output. Its HOL printer fails on numeric
+variables. These tests do not rely on either printer.
+
 ```sh
 lake build --wfail Silmaril.Logic.Lem.Numeric.Source.Meaning.Tests \
   Silmaril.Logic.Lem.Numeric.Source.Meaning.CallTests \
+  Silmaril.Logic.Lem.Numeric.Source.Meaning.MixedTests \
   Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
 ```
