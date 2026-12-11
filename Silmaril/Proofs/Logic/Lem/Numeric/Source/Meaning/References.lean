@@ -83,6 +83,27 @@ theorem reference {g : Global w.frag s.params.types.length s.scheme.ranges}
   rw [cast_denote, ht]
   exact eq_of_heq ((eqRec_heq _ _).trans ((cast_heq _ _).trans (r.val.eval_term r.property _ δ ρ).symm))
 
+/-- Recover one direct method node. Other profiles can include it
+without replacing the surrounding source tree or copying its proof. -/
+theorem of_inserted {v : World} {b : Adapter.Constrained.Scope v} {ds : Adapter.Constrained.Slots s}
+    {p a t} (free : ls.findFinIdx? (fun x => x.1 == p.root.val) = none)
+    (h : Adapter.Constrained.Inserted b ds ls p a t)
+    (ok : Satisfies s.scheme.ranges ν) :
+    ∃ op : Methods b ds ν ok (place ν ls (.ident p) a) Fin.elim0,
+      ∀ (D : Core.TypeModel) (M : @Core.Model (Vector.types D) v.frag),
+        letI := Vector.types D
+        M.reduct v.data = Core.Data.model → ∀ δ ρ children,
+          Methods.value M δ op children (env ν δ ls ρ) = t.eval M ν ok δ ρ := by
+  cases h with
+  | @mk u ts name applied =>
+    have fresh : (names ls).finIdxOf? p.root.val = none := by simp only [locals_find, free, Option.map_none]
+    let r := u.atSize ν ok
+    obtain ⟨args, sel⟩ := dictionaries r.val r.property (applied ν ok)
+    let tag := Methods.ref (b := b) (ds := ds) (ok := ok) u args fresh name sel
+    refine ⟨tag, fun D M data δ ρ _ => ?_⟩
+    let _ := Vector.types D
+    exact ((applied ν ok).eval_iff data ρ _).mp (arguments_meaning r.val r.property args sel _ δ ρ)
+
 variable {v : World} {b : Adapter.Constrained.Scope v} {ds : Needs s}
 
 theorem inserted (types : v.types = Vector.types T)
@@ -90,15 +111,8 @@ theorem inserted (types : v.types = Vector.types T)
     (h : Adapter.Constrained.Inserted b ds ls p a t) :
     Varying.Reads (w := v.frame) types b.visible ok (Varying.data v.frame)
       (fun M => Methods.value (b := b) (ds := ds) (ok := ok) (atModel (w := v.frame) types M)) ls (.ident p) t := by
-  let _ := Vector.types T
-  cases h with
-  | @mk u ts name applied =>
-    have fresh : (names ls).finIdxOf? p.root.val = none := by simp only [locals_find, free, Option.map_none]
-    let r := u.atSize ν ok
-    obtain ⟨args, sel⟩ := dictionaries r.val r.property (applied ν ok)
-    let tag := Methods.ref (b := b) (ds := ds) (ok := ok) u args fresh name sel
-    refine ⟨.form (.inr (.inr (.inr (.inr tag)))) (fun i => i.elim0), fun M hm _ δ ρ => ?_⟩
-    have data := (Varying.Proofs.data_at (w := v.frame) types M).mpr hm
-    exact ((applied ν ok).eval_iff data ρ _).mp (arguments_meaning r.val r.property args sel _ δ ρ)
+  obtain ⟨op, eq⟩ := of_inserted free h ok
+  exact ⟨.form (.inr (.inr (.inr (.inr op)))) (fun i => i.elim0), fun M hm _ δ ρ =>
+    eq T _ ((Varying.Proofs.data_at (w := v.frame) types M).mpr hm) δ ρ _⟩
 
 end Silmaril.Logic.Lem.Numeric.Source.Meaning.Proofs

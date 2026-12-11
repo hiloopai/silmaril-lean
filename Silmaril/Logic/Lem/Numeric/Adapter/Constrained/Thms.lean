@@ -27,7 +27,7 @@ theorem Signature.specializes {q : Signature} {lookup src} (h : q.Specifies ns l
 
 /-- The class rule fixes the meaning of each specialized occurrence,
 even under user lambda and let binders. -/
-theorem AtUse.denotes {b : Scope w} {ps : Needs s} {ls : Source.Locals s} {u ν ok t}
+theorem AtUse.denotes {b : Scope w} {ps : Slots s} {ls : Source.Locals s} {u ν ok t}
     (h : AtUse b ps ls u ν ok t) (enabled : w.rules.isSome) :
     letI := w.types
     let ref := u.atSize ν ok

@@ -56,7 +56,8 @@ def ready : Condition (Form w notes ns ps) w.frag := fun _ _ => True
 
 /-- The saved type supplies observations, never a dictionary. Resolve
 the original path again and compare the entire projected factory term. -/
-def proposer (w : World) (notes : List Note) (ns : Namespace) :
+def proposer (w : World) (notes : List Note) (ns : Namespace)
+    (atSite : Option (Adapter.Constrained.Site w) := none) :
     Read.Proposer w (X := Form w notes ns ps) code ready
   | ⟨ls, Γ, .ident p, a⟩, term => do
     if h : ls.finIdxOf? p.root.val = none then
@@ -68,7 +69,7 @@ def proposer (w : World) (notes : List Note) (ns : Namespace) :
             some (eq.1 ▸ Form.method u h eq.2)
           else none
         | .error _ => do
-          let .ok u := Qualified.closed w notes ns p Γ ex | none
+          let .ok u := Qualified.closed w notes ns p Γ ex atSite | none
           if eq : u.type = a then some (eq ▸ Form.family u h) else none
       let some ⟨same⟩ := Read.same? w (code tag (fun i => i.elim0)) term | none
       return ⟨0, Fin.elim0, tag, fun i => i.elim0, same, trivial⟩

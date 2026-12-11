@@ -32,7 +32,7 @@ structure Scope (w : World) where
   entries : List (Classes.Entry w.frag)
   installed : Classes.Adapter.Installed w ctx.factories entries
 
-variable {w : World} (b : Scope w) (ps : Needs s)
+variable {w : World} (b : Scope w) (ps : Slots s)
 
 inductive Refers (path : Surface.Path) : Use w.frag s → Prop where
   | method {x e} (τ : Fin e.1.arity → s.params.Ty) :
@@ -71,11 +71,50 @@ def insertAt (ν : Assignment s.params.sizes.length) (r : Ref (Classes.source w.
   | _, rfl => ⟨Classes.Symbol.lower w.data r.sym r.args (fun i => (ds i).val),
     .global _ _ _ _ _ (fun i => (ds i).property)⟩
 
-def checked (free : ls.findFinIdx? (fun x => x.1 == p.root.val) = none) (u : Use w.frag s)
-    (ref : Refers b p u)
-    (ts : ∀ ν ok, {t // AtUse b ps ls u ν ok t}) :
-    Source.Grouped (resolution b ps) ls (.ident p) :=
-  ⟨u.type, none, .leaf (fun ν ok => (ts ν ok).val), .inserted free (.mk u ref (fun ν ok => (ts ν ok).property))⟩
+/-- An authorized method or type-qualified family in the incoming
+scope, with the selected dictionary trees at every admissible size. -/
+structure Overload (ls : Source.Locals s) (p : Surface.Path) where
+  head : Use w.frag s
+  refers : Refers b p head
+  args : ∀ ν ok, let r := (head.atSize ν ok).val
+    ∀ i, Dictionary b.entries (bindings ps ls ν) (r.sym.signature.goals r.args i)
+
+variable {b ps} in
+def Overload.at (u : Overload b ps ls p) (ν) (ok : Satisfies s.scheme.ranges ν) :
+    {t // AtUse b ps ls u.head ν ok t} :=
+  insertAt b ps ν _ (u.head.atSize ν ok).property (u.args ν ok)
+
+variable {b ps} in
+def Overload.expr (u : Overload b ps ls p) : Expr w.frag s.scheme.ranges (Source.ctx ls) u.head.type :=
+  .leaf fun ν ok => (u.at ν ok).val
+
+def overload (sample : Assignment s.params.sizes.length) (fuel : Nat)
+    (ls : Source.Locals s) (p : Surface.Path) (ex : Source.Expected s.params.Ty)
+    (key : Key) (hk : b.visible.Resolves (components p) key) : Check (Overload b ps ls p) := do
+  let sp := p.root.span
+  match h : b.table.lookup key with
+  | some q =>
+    match hf : w.familyAt key with
+    | none => reject sp "no preceding definition of qualified numeric family"
+    | some a =>
+      let some ⟨f, eq⟩ := recover q a | reject sp "qualified family changed type"
+      let clear ← Classes.Adapter.requireClear sp (TupleShape.clear (q.plain.scheme.body.erase (fun _ => 0)))
+      let m ← select q.plain.scheme s.scheme.ranges (observe q.plain.scheme.body ex) sp
+      let ds ← Elaboration.gather fun i => prepare ps ls b.entries sample sp fuel (q.needs.get i) m.types
+      let u := useFamily q f m.types m.sizes m.admitted
+      return ⟨u, .sized hk h (eq ▸ hf)
+        (fun ν => (TupleShape.Symbolic.clear_erase _ ν _).trans clear.down), fun ν ok i => ds i ν ok⟩
+  | none =>
+    let some ⟨e, he⟩ := Classes.Adapter.expose w b.ctx key | reject sp "missing overloaded symbol"
+    if tagged : Classes.Link.tagged e then
+      let clear ← Classes.Adapter.requireClear sp (TupleShape.clear e.1.body)
+      let scheme : Scheme e.1.arity 0 := ⟨[], Ty.ofCore .param e.1.body⟩
+      let m ← select scheme s.scheme.ranges (observe scheme.body ex) sp
+      let needs := Classes.Symbol.needs e.2
+      let ds ← Elaboration.gather fun i => prepare ps ls b.entries sample sp fuel (needs.get i) m.types
+      let u : Use w.frag s := .ofEntry e m.types
+      return ⟨u, .method m.types hk he tagged clear.down, fun ν ok i => ds i ν ok⟩
+    else reject sp "missing class information for overloaded symbol"
 
 /-- Both kinds of reference check the original observations at the
 plain scheme. The dictionary prefix is invisible to type inference. -/
@@ -89,35 +128,12 @@ def identifier (sample : Assignment s.params.sizes.length) (fuel : Nat)
     else reject sp "unsupported projection on a local"
   | none => do
     let ⟨key, hk⟩ ← b.visible.resolve sp (components p)
-    match h : b.table.lookup key with
-    | some q =>
-      match hf : w.familyAt key with
-      | none => reject sp "no preceding definition of qualified numeric family"
-      | some a =>
-        let some ⟨f, eq⟩ := recover q a | reject sp "qualified family changed type"
-        let clear ← Classes.Adapter.requireClear sp (TupleShape.clear (q.plain.scheme.body.erase (fun _ => 0)))
-        let m ← select q.plain.scheme s.scheme.ranges (observe q.plain.scheme.body ex) sp
-        let ds ← Elaboration.gather fun i => prepare ps ls b.entries sample sp fuel (q.needs.get i) m.types
-        let u := useFamily q f m.types m.sizes m.admitted
-        return checked b ps free u (.sized hk h (eq ▸ hf)
-          (fun ν => (TupleShape.Symbolic.clear_erase _ ν _).trans clear.down)) fun ν ok =>
-          insertAt b ps ν (u.atSize ν ok).val (u.atSize ν ok).property (fun i => ds i ν ok)
-    | none =>
-      if ordinary : Classes.Adapter.reserved b.visible (.ident p) = false then
-        let reserved := fun y => w.rules.any fun r => r.reserved b.visible (.ident y)
-        let ⟨g, k, hg⟩ ← resolveGuarded w.frame b.visible s reserved p ex
-        return ⟨_, k, g.expr, .global free ⟨hg, key, hk, h, ordinary⟩⟩
-      else
-        let some ⟨e, he⟩ := Classes.Adapter.expose w b.ctx key | reject sp "missing overloaded symbol"
-        if tagged : Classes.Link.tagged e then
-          let clear ← Classes.Adapter.requireClear sp (TupleShape.clear e.1.body)
-          let scheme : Scheme e.1.arity 0 := ⟨[], Ty.ofCore .param e.1.body⟩
-          let m ← select scheme s.scheme.ranges (observe scheme.body ex) sp
-          let needs := Classes.Symbol.needs e.2
-          let ds ← Elaboration.gather fun i => prepare ps ls b.entries sample sp fuel (needs.get i) m.types
-          let u : Use w.frag s := .ofEntry e m.types
-          return checked b ps free u (.method m.types hk he tagged clear.down) fun ν ok =>
-            insertAt b ps ν (u.atSize ν ok).val (u.atSize ν ok).property (fun i => ds i ν ok)
-        else reject sp "missing class information for overloaded symbol"
+    if plain : b.table.lookup key = none ∧ Classes.Adapter.reserved b.visible (.ident p) = false then
+      let reserved := fun y => w.rules.any fun r => r.reserved b.visible (.ident y)
+      let ⟨g, k, hg⟩ ← resolveGuarded w.frame b.visible s reserved p ex
+      return ⟨_, k, g.expr, .global free ⟨hg, key, hk, plain⟩⟩
+    else
+      let u ← overload b ps sample fuel ls p ex key hk
+      return ⟨_, none, u.expr, .inserted free (.mk u.head u.refers (fun ν ok => (u.at ν ok).property))⟩
 
 end Silmaril.Logic.Lem.Numeric.Adapter.Constrained

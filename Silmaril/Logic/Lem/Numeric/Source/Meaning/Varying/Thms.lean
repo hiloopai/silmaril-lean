@@ -92,7 +92,7 @@ theorem read_qualified (hd : v.types = Vector.types T) (ok : Satisfies s.scheme.
     (h : LowersIn (Adapter.Constrained.resolution b ds) ls e z k) :
     Reads (w := v.frame) hd b.visible ok (data v.frame)
       (fun M => Methods.value (b := b) (ds := ds) (ok := ok) (atModel (w := v.frame) hd M)) ls e z :=
-  read_using (w := v.frame) (gs := Adapter.Constrained.resolution b ds)
+  read_using (w := v.frame) (gs := Adapter.Constrained.resolution (s := s) b ds)
     (fun _ _ _ valid => valid.1.reference) (fun _ _ _ _ _ valid => valid)
     (fun _ _ _ _ free valid => Meaning.Proofs.inserted ok hd free valid) h
 

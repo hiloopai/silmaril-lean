@@ -54,8 +54,8 @@ variable {v : World} {ctx' : Adapter.Constrained.Scope v} {ds : Adapter.Constrai
 
 /-- Characterize the direct method result by the independent class
 judgment, including the selected evidence at each implicit argument. -/
-theorem Methods.value_iff {b : Adapter.Constrained.Scope v} {p} {u : Adapter.Constrained.Use v.frag s}
-    {ok : Satisfies s.scheme.ranges ν} (args : Forest ds ls u ok) {free refers sel} (M : @Core.Model T v.frag)
+theorem Methods.value_iff {ds : Adapter.Constrained.Slots s} {b : Adapter.Constrained.Scope v} {p}
+    {u : Adapter.Constrained.Use v.frag s} {ok : Satisfies s.scheme.ranges ν} (args : Forest ds ls u ok) {free refers sel} (M : @Core.Model T v.frag)
     (δ : Core.TyEnv s.params.types.length) (ρ : @Core.Env _ _ T δ (ctx ls ν)) (y : @Core.Val _ T δ (u.type.erase ν)) :
     letI := T
     let tag := Methods.ref (b := b) (ds := ds) (ls := ls) (p := p) (ok := ok) u args free refers sel
@@ -64,6 +64,19 @@ theorem Methods.value_iff {b : Adapter.Constrained.Scope v} {p} {u : Adapter.Con
   let r := u.atSize ν ok
   have h := Proofs.arguments_meaning r.val r.property args sel M δ ρ
   exact ⟨fun hy => Classes.Denotes.unique hy h, fun eq => eq.symm ▸ h⟩
+
+/-- Recover one direct method node. Other profiles can include it
+without replacing the surrounding source tree or copying its proof. -/
+theorem Methods.of_inserted {v : World} {b : Adapter.Constrained.Scope v} {ds : Adapter.Constrained.Slots s}
+    {p a t} (free : ls.findFinIdx? (fun x => x.1 == p.root.val) = none)
+    (h : Adapter.Constrained.Inserted b ds ls p a t)
+    (ok : Satisfies s.scheme.ranges ν) :
+    ∃ op : Methods b ds ν ok (place ν ls (.ident p) a) Fin.elim0,
+      ∀ (D : Core.TypeModel) (M : @Core.Model (Vector.types D) v.frag),
+        letI := Vector.types D
+        M.reduct v.data = Core.Data.model → ∀ δ ρ children,
+          Methods.value M δ op children (env ν δ ls ρ) = t.eval M ν ok δ ρ :=
+  Proofs.of_inserted free h ok
 
 /-- Selected class uses have values in every environment. Only the data operations need a model law. -/
 theorem read_qualified (hd : v.types = Vector.types T)

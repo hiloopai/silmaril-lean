@@ -29,8 +29,9 @@ inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl �
       {s d pub c} {v : World} :
       ClassIn t s d.val pub c → (headers (history hr m)).lookup c.path = none →
       Selectors c m w (c.active t) v → Declaration t w.frame s d pub v.frame
-  | spec {policy} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note) {s d x ascii ty q} :
-      d.val = .spec x ascii ty → q.Specifies s.visible (Qualified.lookup s.visible (history hr m)) ty →
+  | spec {policy} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note) {s d x ascii ty q}
+      {atSite : Option (Adapter.Constrained.Site w)} :
+      d.val = .spec x ascii ty → q.Specifies s.visible (Qualified.lookup s.visible (history hr m) atSite) ty →
       Declaration t w.frame s d (q.pending x.val ascii)
         (w.prepend (w.noteOf hr (m.put (.pending (s.key x.val) q)))).frame
   | family {policy T} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note) {s d ts b x rhs v}
