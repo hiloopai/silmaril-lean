@@ -796,6 +796,66 @@ The recognizer requires the expanded nominal set head, a product and
 the exact recursive instance at the checked sizes. It makes no claim
 about finite sets or other recursive shapes.
 
+### Iterated applications of the same unary type
+
+```text
+type nest 'a = Stop | More of 'a * nest (nest 'a)
+```
+
+Here the head being defined occurs *inside* a recursive argument.
+Neither an earlier wrapper nor an external argument to
+`Indexed.Label.child` can represent that occurrence. Standard still
+declines this declaration on both selections. A separate
+[formation check](../../../Silmaril/Logic/Lem/Datatype/Nested/Source.lean)
+supplies a typed declaration and an independent model.
+
+`Nested.check path E d` uses the ordinary lexical declarations and
+type lookup for one variant with one type parameter and no numeric
+parameters. Each field must expand to the parameter under zero or
+more applications of the **same** head. One constructor must use
+only depth-zero fields. The check retains the names, order and full
+source types. `Typed.fields` requires formation and equality with the
+reconstructed Core type at every slot. The check compares expanded
+types and never relies on injectivity of an abbreviation.
+
+The [trees](../../../Silmaril/Logic/Lem/Datatype/Nested/Defs.lean)
+at level zero store an argument. At level `n + 1` the children of a
+constructor have levels `d + n` for their respective field depths
+`d`. The [shift equivalence](../../../Silmaril/Logic/Lem/Datatype/Nested/Thms.lean)
+moves one level into the type argument, preserving the tag and
+shifting every child. Its inverse substitutes trees for argument
+leaves. The recursion is structural even when a child's level grows.
+
+[`Family.install`](../../../Silmaril/Logic/Lem/Datatype/Nested/Model.lean)
+gives a pointed interpretation at every assignment and preserves
+earlier heads. For any model realizing it, `levels` identifies the
+interpretation of an iterated Core type with the corresponding tree.
+The [operators](../../../Silmaril/Logic/Lem/Datatype/Nested/Operators.lean)
+use the existing curried constructor and method vocabulary.
+Constructor inversion, disjointness, selection,
+[simultaneous induction and fold uniqueness](../../../Silmaril/Logic/Lem/Datatype/Nested/Induction.lean)
+hold at the stated levels. The local Core fragment has no Standard
+publication or whole-file installation rule yet.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Nested.Tests
+```
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Datatype/Nested/Tests.lean)
+distinguish the original constructor scheme from the collapsed one,
+construct a value corresponding to `More true (More Stop Stop)` in
+every realizing model, and invert its outer constructor. They also
+check a third nesting level, two abbreviations that discard different
+arguments, and unsupported fields and missing witnesses.
+
+Printing with the pinned Lem compiler succeeds for both targets.
+Loading the output is a different check. Isabelle2026 rejects the
+recursive type arguments. HOL4 installs
+`More : 'a -> 'a nest -> 'a nest`, losing one application. Appending
+`let tip : nest bool = More true (More Stop Stop)` causes HOL4 type
+analysis to fail. These observations do not certify the external
+datatype packages or either printer.
+
 ## Recursive functions over a linked datatype
 
 The [OCaml Light replay](../../../tests/lem/recursion/Collect.lean)
