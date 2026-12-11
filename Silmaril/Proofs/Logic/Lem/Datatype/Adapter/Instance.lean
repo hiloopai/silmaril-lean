@@ -56,6 +56,25 @@ theorem introduction (xs : Curried.Args δ b.arg) :
   rw [Curried.uncurry_curry] at u
   exact eq_of_heq (u.trans (cast_heq _ _).symm)
 
+private theorem unary {r : Ty m} {ts : Fin k → Ty m} (hk : k = 1) (δ : TyEnv m)
+    (make : Curried.Args δ ts → Val δ r) (test : Val δ r → Bool) (sel : Val δ r → Curried.Args δ ts) :
+    HEq (Method.eval δ make test sel .make) (Method.eval δ make test sel .ctor) := by
+  subst k
+  apply heq_of_eq
+  funext x
+  change make _ = make _
+  congr 1
+  funext i
+  rw [show i = 0 by omega]
+  rfl
+
+theorem unary_intro (hk : (b.group.layout b.index b.tag).arity = 1) :
+    HEq ((b.useOp f .make).value M δ) ((b.intro f).eval M δ ρ) := by
+  let empty : Env δ Fin.elim0 := fun i => i.elim0
+  exact (focusOp b f δ empty .make).trans ((unary hk _ _ _ _).trans
+    ((transport (M := M) δ ρ (Ty.subst_arrows b.fields _ b.args)
+      (b.useOp f .ctor)).trans (focusOp b f δ ρ .ctor)).symm)
+
 theorem selection (x : Term F Γ b.self) (j : b.Slot) :
     (b.get f x j).eval M δ ρ = b.project δ (x.eval M δ ρ) j := by
   have u := app (b.self_carrier δ) (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ))
