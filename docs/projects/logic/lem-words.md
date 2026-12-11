@@ -728,8 +728,10 @@ The native proofs `integer_operators`, `binary_projection` and
 `division_machine_iff` use the original generated functions. They
 cover all operands at a common machine width. The last requires a
 nonzero divisor and proves the same divisibility and sign criterion
-in each kernel. Neither proof chooses a value for HOL4's integer
-division or remainder by zero.
+in each kernel. At zero, `division_machine_zero` proves agreement
+unconditionally in Isabelle. HOL4 proves agreement exactly when
+`dimword` divides the native integer quotient. Neither proof chooses
+a value for HOL4's integer division or remainder by zero.
 
 ### From the release binding to the target equation
 

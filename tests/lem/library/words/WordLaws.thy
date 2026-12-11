@@ -615,6 +615,13 @@ lemma division_machine_iff:
   for x y :: "'a::len word"
   by (simp add: bitSeqDiv_def binary_projection signed_division div_agrees)
 
+lemma division_machine_zero:
+  "word_of_int (integerFromBitSeq (bitSeqDiv
+    (bitSeqFromInteger (Some LENGTH('a)) (sint x))
+    (bitSeqFromInteger (Some LENGTH('a)) (sint (0 :: 'a word))))) = x sdiv 0"
+  for x :: "'a::len word"
+  by (simp only: bitSeqDiv_def binary_projection signed_division) simp
+
 ML \<open>
   val laws = @{thms accumulator_fold digit_accumulator resize_zero complement_involution
     from_list clean_sequence shift_sequence complement resize_sequence
@@ -625,7 +632,7 @@ ML \<open>
     resize_multiple resize_word resize_signed write_signed resize_cast resize_unsigned_iff
     project_represent represent_project exact_iff
     unary_sequence binary_sequence binary_signed binary_unbounded division_difference
-    integer_operators binary_projection division_machine_iff}
+    integer_operators binary_projection division_machine_iff division_machine_zero}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"

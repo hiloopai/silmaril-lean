@@ -716,6 +716,24 @@ Proof
   simp[bitSeqDiv_def,binary_projection,signed_division,div_agrees,w2i_eq_0]
 QED
 
+Theorem i2w_zero_iff[local]:
+  (i2w i : 'a word) = 0w <=> &(dimword (:'a)) int_divides i
+Proof
+  `0 < dimword (:'a) /\ dimword (:'a) <> 0` by simp[dimword_def] >>
+  STRUCT_CASES_TAC (Q.SPEC `i` INT_NUM_CASES) >>
+  simp[INT_DIVIDES_NEG, INT_DIVIDES_MOD0, INT_MOD, i2w_pos, GSYM MULT_MINUS_ONE]
+QED
+
+Theorem division_machine_zero:
+  i2w (integerFromBitSeq (bitSeqDiv
+     (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (x : 'a word)))
+     (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (0w : 'a word))))) = word_quot x 0w <=>
+     &(dimword (:'a)) int_divides (w2i x / 0)
+Proof
+  rewrite_tac[bitSeqDiv_def,binary_projection] >>
+  simp[signed_division,word_0_w2i,i2w_zero_iff]
+QED
+
 val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involution,
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
@@ -725,7 +743,7 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   resize_multiple, resize_word, resize_signed, write_signed, resize_cast, resize_unsigned_iff,
   project_represent, represent_project, exact_iff,
   unary_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference,
-  integer_operators, binary_projection, division_machine_iff]
+  integer_operators, binary_projection, division_machine_iff, division_machine_zero]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws
