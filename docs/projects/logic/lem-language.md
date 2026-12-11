@@ -146,3 +146,72 @@ member of **every** family in the preceding scope.
   in the width and dictionary tuple. See also
   [pattern families](lem-pattern-families.md) for the backend-specific
   certificates and their conditions.
+
+## From a source derivation to the three target rooms
+
+For the two-file example, import
+[Example.Realization](../../../Silmaril/Logic/Lem/Reconstruction/Language/Example/Realization.lean).
+`Example.result` derives the value of `Dep.flag` and truth of
+`Client.seen` in **every** source model. `Example.realizes` supplies
+one checked implementation that retains the import reference.
+`Example.compiled` proves the defining equations and goals in all
+three induced interpretations. `Example.needs_equation` falsifies
+the same compiled claim in a model agreeing on every initial symbol.
+
+1. [Emission](../../../Silmaril/Logic/Lem/Reconstruction/Language/Emission.lean)
+   decorates the chosen tree with implementations. Forgetting them
+   recovers that very derivation, including every implicit instance.
+   `Realized` needs data and list laws and agreement on each **used**
+   extension step, at open child functions. `Permitted` separately
+   justifies standalone `Lowers` by the linker's local rules.
+2. [Transition](../../../Silmaril/Logic/Lem/Reconstruction/Language/Transition.lean)
+   checks one actual code constructor. For definitions and fixed
+   claims the saved term must equal the permitted emission. For an
+   [installation](../../../Silmaril/Logic/Lem/Reconstruction/Language/Install.lean)
+   the parent authorizes the operands. Its implementation must satisfy
+   the header-specific laws on their emitted values. For instance,
+   [fresh templates](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Emit.lean)
+   get the required equation from the definitional extension.
+   [Ordinary](../../../Silmaril/Logic/Lem/Reconstruction/Language/Ordinary.lean)
+   constructs the emission and fresh symbol map for ordinary syntax.
+3. [FileTree.lower](../../../Silmaril/Logic/Lem/Reconstruction/Language/Run.lean)
+   uses the original block, scope agreement, code and applicable name
+   checks. `Run` and `History` compose local transitions with the
+   **same** interpretation of the intermediate signature.
+   [Development.sound](../../../Silmaril/Logic/Lem/Reconstruction/Language/Soundness.lean)
+   gives a matching Whole reconstruction and an independent model of
+   the chosen source trees with exactly the propositions issued in order.
+   `FileTree.unrealizable` excludes a run if the tree has no model.
+4. [Development.targets](../../../Silmaril/Logic/Lem/Reconstruction/Language/Targets.lean)
+   replaces those propositions by entailment in any of the
+   [registered development rooms](../../../Silmaril/LogicGraph/Consequence/Lem/Development/Defs.lean)
+   for the adapted build. The designated runtime fixes the imports.
+   `History.append` and `Development.continues` preserve source laws,
+   old claim lookups and a bijective model reduct on continuation.
+   [Emission.equation_iff](../../../Silmaril/Logic/Lem/Reconstruction/Language/Compilation.lean)
+   compares a linked term with an open source value in **any** target
+   model implementing the used operations on reduct.
+   `Development.compiled` turns a source proof into
+   `Shallow.TargetsHold` for the actual three equation and goal lists.
+
+### Interleaved length families
+
+Ordinary Whole code records one fixed matrix per claim. A symbolic
+width can change the type of that matrix.
+[Mixed.Visits](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Mixed/Defs.lean)
+uses the existing scheduler's route to keep each family at its
+original cut and follow the entire suffix. [Visits.ready and Files.sound](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Mixed/Thms.lean)
+give Whole matching for the kept script, exact sites and the source
+model of the **full** history. [Files.targets and family_iff](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Mixed/Targets.lean)
+interpret every admitted grounding in the chosen destination.
+The [regression](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Tests.lean)
+uses `lem_files%`, `lem_standard% … including_sizes` and `lem_size_goal%`.
+Each destination reads the same two goals, false then true. Swapping
+the goals admits no matching visit.
+
+See [shallow definitions and proof macros](lem-shallow.md),
+[the equation compilers](lem-link-equations.md),
+[HOL4](logic-hol4.md) and [Isabelle/HOL](lem-isabelle.md) for the
+native term representations and the laws required to identify
+independently interpreted target symbols. All three destinations
+here read **one** selection of source bodies.
