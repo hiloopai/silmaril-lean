@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Clauses.Defs
+public import Silmaril.Logic.Lem.Recursion.Clauses.Source
 public import Silmaril.Logic.Lem.Recursion.Spine.Targets
 import Silmaril.Logic.Lem.Directives.Inline.Thms
 
@@ -25,7 +25,8 @@ private theorem row {d : Nat} {Γ : Ctx n d} (u : Term F ((Γ.push (fn a b)).pus
   rfl
 
 theorem valid_iff (N : Model (F.sum (Spine.decl (fn a b)))) :
-    e.arms.Valid N ↔ ∀ δ, e.Equations (N.reduct Hom.left) δ (N _ (.inr .fresh) δ) (e.peer.value (N.reduct Hom.left) δ) := by
+    e.arms.Valid N ↔ ∀ δ, e.Equations (N.reduct Hom.left) δ (N _ (.inr .fresh) δ)
+      (e.peer.value (N.reduct Hom.left) δ) := by
   constructor
   · intro h δ
     exact ⟨rfl, (h δ []).trans (row e e.nil N δ _ []),
@@ -49,5 +50,16 @@ theorem implements (q : Spine.Compiled e.arms) (D : Hom Data.fragment F) (L : Ho
     exact ⟨both.mp eq, rfl⟩
   · rintro ⟨hf, rfl⟩
     exact both.mpr hf
+
+theorem first_eq {s : Elaboration.Scope} {α} (m : Rows s) (xs : List α) :
+    m.first xs = some (if xs.isEmpty then m.zero else m.more) := by
+  obtain ⟨_, _, _, _, hc, _⟩ := m.cons
+  have ne : Source.name m.other ≠ Source.name m.zero := by
+    intro h
+    exact (List.nodup_cons.mp m.distinct).1 (by simp [h])
+  have diff : (Source.name m.other == Source.name m.zero) = false := by simp [ne]
+  unfold Rows.first Rows.bindings
+  cases m.position <;> cases m.consFirst <;> cases xs <;>
+    simp [Position.arrange, List.find?, m.nil, hc, m.same, diff]
 
 end Silmaril.Logic.Lem.Recursion.Clauses.Proofs

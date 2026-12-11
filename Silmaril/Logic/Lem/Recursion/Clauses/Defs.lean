@@ -38,7 +38,9 @@ fold nor any syntax checker occurs in this specification. -/
 def Equations (f : Val δ (fn a b)) (h : Val δ g) : Prop :=
   h = e.peer.value M δ ∧
   f [] = e.nil.eval M δ (((emptyEnv δ).push f).push h) ∧
-  ∀ (x : Val δ a) (xs : List (Val δ a)), f (x :: xs) = e.cons.eval M δ (((((emptyEnv δ).push x).push (a := .list a) xs).push f).push h)
+  ∀ (x : Val δ a) (xs : List (Val δ a)),
+    let ρ := ((emptyEnv δ).push x).push (a := .list a) xs
+    f (x :: xs) = e.cons.eval M δ ((ρ.push f).push h)
 
 /-- Validity and uniqueness at all type instances and interpretations
 preserving Core products, conditionals and lists. -/
@@ -50,6 +52,11 @@ def Implements (D : Hom Data.fragment F) (L : Hom Lists.fragment F)
         (∀ δ, e.Equations N δ (f _ .fresh δ) (h _ .fresh δ)) ↔
           f = (Elaboration.define (s := ⟨n, fn a b⟩) body).model N ∧
           h = (Elaboration.define (s := ⟨n, g⟩) e.peer).model N
+
+/-- The linker's two conservative extensions, in installation order. -/
+def model (u : Term F Fin.elim0 (fn a b)) : Model ((F.sum (Spine.decl (fn a b))).sum (Spine.decl g)) :=
+  let first := (Elaboration.define (s := ⟨n, fn a b⟩) u).extend M
+  (Elaboration.define (s := ⟨n, g⟩) (e.peer.map Hom.left)).extend first
 
 end Group
 

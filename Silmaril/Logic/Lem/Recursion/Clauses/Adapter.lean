@@ -74,6 +74,7 @@ def hooks (std : Component p.rules r p.types) (part : Component (rules t) r p.ty
     | .value (.recursive ts bs) => do
       if ok : selected t ts ∧ pub = publication bs then
         unless pub.values.all (fun x => s.available x && (s.visible.values.lookup x).isNone) do none
+        if pub.values.any (fun x => r.reserved s.visible (.ident ⟨⟨d.span, x⟩, []⟩)) then none
         let infer := fun () =>
           let (lib, ev) := p.patternImports std w hr hd
           propose (w := w) (p.patterns.resolver ev lib s.visible []) s.visible bs

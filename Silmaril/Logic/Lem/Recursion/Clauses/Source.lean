@@ -24,8 +24,8 @@ def unary (r : Binding) : Option Surface.PatternNode :=
   | .function _ [p] => some (Spine.rowPattern p.val)
   | _ => none
 
-/-- No aliases, annotations or constructor names are stripped from
-the two list rows. The independent member keeps its entire lambda. -/
+/-- Only grouping parentheses are removed from the outer list patterns.
+The two fields follow the ordinary simple-binder rule. The independent member keeps its entire lambda. -/
 structure Rows (s : Scope) where
   zero : Binding
   other : Binding
@@ -44,6 +44,14 @@ structure Rows (s : Scope) where
   consFirst : Bool
 
 def Rows.bindings (m : Rows s) := m.position.arrange m.consFirst m.zero m.other m.more
+
+/-- Scan the original bindings for this function and list input.
+For these rows both cons fields are irrefutable variable patterns. -/
+def Rows.first {α} (m : Rows s) (ys : List α) : Option Binding :=
+  m.bindings.find? fun r => name r == name m.zero && match unary r with
+    | some (.list []) => ys.isEmpty
+    | some (.cons ..) => !ys.isEmpty
+    | _ => false
 
 def Rows.locals (m : Rows s) := [name m.other, name m.zero]
 
@@ -71,7 +79,8 @@ def Rows.premises (m : Rows s) (e : Group F a b g) : List (DeclPremise F) :=
 
 def publication (bs : List Binding) : Publication := {values := (bs.map name).eraseDups}
 
-def Rows.output (v : Elaboration.Frame) (m : Rows s) (e : Group v.frag a b g) (u : Elaboration.Body v.frag ⟨0, fn a b⟩) : Elaboration.Frame :=
+def Rows.output (v : Elaboration.Frame) (m : Rows s) (e : Group v.frag a b g)
+    (u : Elaboration.Body v.frag ⟨0, fn a b⟩) : Elaboration.Frame :=
   let next := Spine.extendFrame v (s.key (name m.zero)) ⟨0, fn a b⟩ u
   Spine.extendFrame next (s.key (name m.other)) ⟨0, g⟩ (e.peer.map Hom.left)
 
