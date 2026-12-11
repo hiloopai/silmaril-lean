@@ -81,6 +81,13 @@ commit leaves the transaction open. Successful commit and full rollback clear
 the deferral override. In this pin, assigning `defer_foreign_keys=OFF` clears
 **both** deferred counters even if the flag was already off.
 
+The [statement gate theorems](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Statement/README.md)
+cover any fixed edge list in an enabled, open, unforced transaction.
+Given initial tracking, initially satisfied immediate edges and exact
+events, acceptance is equivalent to immediate satisfaction in the
+candidate. Pending then equals the deferred recount. The runner also
+compares three mixed-timing statement and commit probes with Lean.
+
 NO ACTION leaves repair to the applicable gate. RESTRICT rejects at the
 parent change even on a declared-deferred FK, except when the PRAGMA override
 suppresses the action. CASCADE deletes or copies the new key. SET NULL and SET
