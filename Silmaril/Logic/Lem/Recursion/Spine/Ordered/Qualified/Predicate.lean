@@ -45,6 +45,7 @@ inductive Tests (s : Scope) (b : Source.Binding) : Probe → Elaboration.Key →
 def probe? (s : Scope) (b : Source.Binding) : Option {p : Probe × Elaboration.Key // Tests s b p.1 p.2} := do
   match fn : b.head with
   | .function f [p] =>
+    guard (param p).isSome
     match tree : b.body.val with
     | .cases (some _) rows => rows.attach.findSome? fun ⟨row, hm⟩ => do
       match hc : rowPattern row.1.val, test : row.2.val with
