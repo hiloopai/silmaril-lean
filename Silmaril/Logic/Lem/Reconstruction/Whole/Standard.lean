@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Datatype.Source.Whole.Standard
 public import Silmaril.Logic.Lem.Pattern.Source.Whole.Read
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Install
@@ -45,6 +46,11 @@ def pending {r} (inc : Component (Classes.Adapter.rules t) r p.types) : Bundle (
 
 def reader (B : Prepared p) (fuel := 256) : ReaderAt (Guarded.alignment p B.law) (some p.rules) p.types :=
   Guarded.reader p B.install fuel
+
+/-- Compare the original Boolean operand with the actual definition.
+No inversion of the enclosing policy is needed. -/
+def booleans {r : Rules} {D : Core.TypeModel} : Bundle (some r) D :=
+  (ofInstall Library.Boolean.Installation.reader).restrict (· matches .value (.plain ..) | .value (.inline ..))
 
 def qualifiedValues (fuel := 256) : Prepared p :=
   (ofInstall (Classes.Reconstruction.Whole.Lexical.install p fuel)).restrict
@@ -99,7 +105,7 @@ def component {r} (inc : Component p.rules r p.types) (fuel := 256)
   let values := (ofInstall (Classes.Reconstruction.Whole.install (p.classes.trans inc) fuel)).restrict
     (· matches .value (.plain ..) | .value (.inline ..) | .value (.transform ..))
   let specs := (pending p (p.classes.trans inc)).union (catalogue p inc)
-  (specs.union values).union (pattern.union templates)
+  (specs.union (booleans.union values)).union (pattern.union templates)
 
 def standard (fuel := 256) : Prepared p :=
   let types := ofReader (Datatype.Source.Whole.reader p) p.types
@@ -108,7 +114,7 @@ def standard (fuel := 256) : Prepared p :=
   let external := (catalogue p (.refl _)).union (specifications p (Standard.Denotation.Whole.fresh_at _))
   let specs := (pending p p.classes).union external
   let declarations := (types.union relations).union (numeric.union specs)
-  let values := ((recursion p).union (qualifiedValues p fuel)).union (patterns p fuel)
+  let values := ((recursion p).union booleans).union ((qualifiedValues p fuel).union (patterns p fuel))
   let other := (classes p).union (fields p Directives.Linker.Field.Whole.unassigned)
   let templates := directives (directiveConfig p (.refl _) p.hooks) (Guarded.expressions p fuel)
   (declarations.union values).union (other.union templates)

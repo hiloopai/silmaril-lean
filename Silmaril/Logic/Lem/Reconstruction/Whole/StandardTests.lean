@@ -1,10 +1,11 @@
 module
 
 import all Silmaril.Logic.Lem.Reconstruction.Whole.Standard
+import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
-/-! # Combined datatype and positive-rule installations in a reversed import -/
+/-! # Reading whole Standard histories at both target selections -/
 
 namespace Silmaril.Logic.Lem.Reconstruction.Whole.StandardTests
 open Elaboration
@@ -114,9 +115,40 @@ def inlineLink (isa : Bool) := templates.standard (if isa then .isabelle else .h
 theorem quotations (isa : Bool) : (readLinked? (inlineLink isa)).isSome := by
   cases isa <;> lem_rfl
 
+private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
+
+private def bools := lem_files% ["bool.lem" => "
+  val not : bool -> bool
+  let not x = match x with true -> false | false -> true end
+  assert negated : not false"]
+
+private def negation (isa : Bool) := bools.standard (target isa) (by cases isa <;> lem_rfl)
+
+theorem boolean (isa : Bool) : (readLinked? (negation isa)).isSome := by cases isa <;> lem_rfl
+
+private def descFiles := lem_files% [
+  "maybe.lem" => "type maybe 'a = Nothing | Just of 'a",
+  "function_extra.lem" => "open import Maybe
+    val THE : forall 'a. ('a -> bool) -> maybe 'a"]
+noncomputable section
+private def prepared (isa : Bool) := Shallow.success
+  (Standard.linkFiles (target isa) descFiles.val (profile := Standard.mathematical (target isa)))
+  (by cases isa <;> lem_rfl)
+
+private def description (isa : Bool) :=
+  Standard.Linked.mk (prepared isa).val.1 ⟨descFiles.val, descFiles.property, (prepared isa).val.2⟩
+
+private theorem originalDescription (isa : Bool) :
+    Standard.linkSources (target isa) _ (profile := Standard.mathematical (target isa)) = .ok (description isa) :=
+  Standard.linkSources_of_files descFiles.property (prepared isa).property
+
+theorem described (isa : Bool) : (readLinked? (description isa)).isSome := by cases isa <;> lem_rfl
+
+end
+
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
-      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
+      ``originalDescription, ``described, ``boolean, ``Certificate.justified, ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"
