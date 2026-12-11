@@ -19,8 +19,16 @@ open Core Elaboration
 inductive Ordinary (names : List String) : Surface.ExprNode → Prop where
   | ident {p} : p.root.val ∉ names → Ordinary names (.ident p)
   | bool {b} : Ordinary names (.lit (.bool b))
+  | num {s n} : Ordinary names (.lit (.num s n))
+  | str {s x} : Ordinary names (.lit (.str s x))
   | app {f x} : Ordinary names f.val → Ordinary names x.val → Ordinary names (.app f x)
   | binop {a op b} : Ordinary names (operatorApp a op b) → Ordinary names (.binop a op b)
+  | cons {a b} : Ordinary names (operatorApp a ⟨a.span, "::"⟩ b) → Ordinary names (.cons a b)
+  | nil : Ordinary names (.list [])
+  | list {h xs} : Ordinary names h.val → Ordinary names (.list xs) → Ordinary names (.list (h :: xs))
+  | pair {l r} : Ordinary names l.val → Ordinary names r.val → Ordinary names (.tuple [l, r])
+  | tuple {l m r xs} : Ordinary names l.val → Ordinary names (.tuple (m :: r :: xs)) →
+      Ordinary names (.tuple (l :: m :: r :: xs))
   | paren {e} : Ordinary names e.val → Ordinary names (.paren e)
   | block {e} : Ordinary names e.val → Ordinary names (.block e)
 
@@ -36,6 +44,16 @@ inductive Resolved (w : World) (ns : Namespace) (blocked : List Key) (ls : List 
   | app {f x u v} : Resolved w ns blocked ls f.val u → Resolved w ns blocked ls x.val v →
       Resolved w ns blocked ls (.app f x) (.app u v)
   | binop {a op b t} : Resolved w ns blocked ls (operatorApp a op b) t → Resolved w ns blocked ls (.binop a op b) t
+  | cons {h t u} : Resolved w ns blocked ls (operatorApp h ⟨h.span, "::"⟩ t) u →
+      Resolved w ns blocked ls (.cons h t) u
+  | pair {l r u v} : Resolved w ns blocked ls l.val u → Resolved w ns blocked ls r.val v →
+      Resolved w ns blocked ls (.tuple [l, r]) (.app (.app (.global (w.data _ .pair)) u) v)
+  | tuple {l m r xs u v} : Resolved w ns blocked ls l.val u →
+      Resolved w ns blocked ls (.tuple (m :: r :: xs)) v →
+      Resolved w ns blocked ls (.tuple (l :: m :: r :: xs)) (.app (.app (.global (w.data _ .pair)) u) v)
+  | nil : Resolved w ns blocked ls (.list []) (.global (w.lists _ .nil))
+  | list {h ts u v} : Resolved w ns blocked ls h.val u → Resolved w ns blocked ls (.list ts) v →
+      Resolved w ns blocked ls (.list (h :: ts)) (.app (.app (.global (w.lists _ .cons)) u) v)
   | paren {e t} : Resolved w ns blocked ls e.val t → Resolved w ns blocked ls (.paren e) t
   | block {e t} : Resolved w ns blocked ls e.val t → Resolved w ns blocked ls (.block e) t
 
@@ -73,6 +91,22 @@ def resolve : Nat → (e : Surface.Expr) → Check (Draft w ns blocked names ls 
     | .binop l op r => do
       let t ← resolve fuel ⟨span, operatorApp l op r⟩
       return ⟨t.expr, .binop t.ordinary, .binop t.resolved⟩
+    | .cons a b => do
+      let t ← resolve fuel ⟨span, operatorApp a ⟨a.span, "::"⟩ b⟩
+      return ⟨t.expr, .cons t.ordinary, .cons t.resolved⟩
+    | .list [] => .ok ⟨.global (w.lists _ .nil), .nil, .nil⟩
+    | .list (h :: xs) => do
+      let t ← resolve fuel h
+      let u ← resolve fuel ⟨span, .list xs⟩
+      return ⟨_, .list t.ordinary u.ordinary, .list t.resolved u.resolved⟩
+    | .tuple [a, b] => do
+      let t ← resolve fuel a
+      let u ← resolve fuel b
+      return ⟨_, .pair t.ordinary u.ordinary, .pair t.resolved u.resolved⟩
+    | .tuple (a :: b :: c :: xs) => do
+      let t ← resolve fuel a
+      let u ← resolve fuel ⟨span, .tuple (b :: c :: xs)⟩
+      return ⟨_, .tuple t.ordinary u.ordinary, .tuple t.resolved u.resolved⟩
     | .paren e => do
       let t ← resolve fuel e
       return ⟨t.expr, .paren t.ordinary, .paren t.resolved⟩
