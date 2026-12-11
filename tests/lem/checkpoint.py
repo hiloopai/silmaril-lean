@@ -31,6 +31,9 @@ REQUIRED = {
         "show", "sorting", "string", "tuple", "word",
     },
 }
+BITWISE = "examples/ppcmem-model/bitwiseCompatibility.lem"
+CLIENTS = {BITWISE, "tests/backends/indreln2.lem", "tests/backends/types.lem",
+           "tests/ident_backend/identifiers.lem"}
 
 
 def selection(src, work, jobs, *, libraries=False):
@@ -277,11 +280,6 @@ def check_extra_sites(row, target, by_path):
             raise SystemExit(f"missing declared widths in {row['path']} on {target}")
 
 
-BITWISE = "examples/ppcmem-model/bitwiseCompatibility.lem"
-CLIENTS = {BITWISE, "tests/backends/indreln2.lem", "tests/backends/types.lem",
-           "tests/ident_backend/identifiers.lem"}
-
-
 def check_configured(row, target):
     """Protect all 29 positive library links and the first four original clients."""
     path, data = row["path"], row[target]
@@ -455,6 +453,8 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, supplements=Fal
     src = checkout(work, remote)
     run("make", "bin/lem", cwd=src)
     roots, refs, omitted = selection(src, work, jobs, libraries=libraries)
+    if supplements and not libraries and not CLIENTS <= roots.keys():
+        raise SystemExit(f"missing positive clients: {sorted(CLIENTS - roots.keys())}")
     if libraries and baseline:
         baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] == "library"])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",

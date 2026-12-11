@@ -329,11 +329,14 @@ is separate.
   values and retains their printers. The checkpoint checks this
   distinction in each successful import. The three linked tests are
   `backends/indreln2`, `backends/types` and `ident_backend/identifiers`.
-- With the applicable supplies, nine examples stopped in
-  [machineDefUtils](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L37).
-  Two HOL4 and nine Isabelle inputs in that group passed reference
-  typechecking. [#11089](https://github.com/hiloopai/silmaril-lean/pull/11089)
-  extends the recursive checker at that site.
+- Nine examples stopped at [`set_option_map`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L37-L39).
+  This unsigned set comprehension uses a guard and a partial `Just`
+  match. Two HOL4 and nine Isabelle inputs in this group passed
+  reference typechecking. A [43-root replay](https://github.com/hiloopai/silmaril-lean/commit/8b77072a974688691a722627c7e52ff6545728bd)
+  reproduced every record for the libraries, ten PPC examples and
+  three linked tests. It included [the checker for later recursive
+  declarations](https://github.com/hiloopai/silmaril-lean/pull/11089)
+  and preceded [comprehension inference](https://github.com/hiloopai/silmaril-lean/pull/11107).
 - Displays 11 and 12 now import Pervasives and Pervasives_extra with
   zero root jobs. The 4 / 6 inactive standalone displays also have
   zero jobs. Combining display 11 with 8, 18, 22 or 46–47 yields
