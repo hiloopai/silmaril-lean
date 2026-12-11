@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
+
 /-! # Dictionary premises of parsed logical claims
 
 The claim sites and signatures use the List, Relation and Map library
@@ -127,6 +128,70 @@ private def invalid := [
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   selected t && collections t && invalid.all fun src =>
     !(Standard.linkSources t [("basic_classes.lem", basics), ("list.lem", list ++ src)]).isOk
+
+-- The index has a rigid nat domain. Its two uses determine the
+-- outer binders even though the inner quantifier hides the result.
+private def indexed := "
+open import Basic_classes List Maybe
+instance forall 'a 'b. Eq 'a, Eq 'b => (Eq ('a * 'b))
+  let (=) x y = false
+end
+val (<->) : bool -> bool -> bool
+let (<->) x y = if x then y else if y then false else true
+val dest_init : forall 'a. list 'a -> maybe (list 'a * 'a)
+let dest_init l = Nothing
+val index : forall 'a. list 'a -> nat -> maybe 'a
+let index l n = Nothing
+val (++) : forall 'a. list 'a -> list 'a -> list 'a
+let (++) xs ys = ys
+val isPrefixOf : forall 'a. Eq 'a => list 'a -> list 'a -> bool
+let isPrefixOf xs ys = xs = ys
+lemma dest_init_nil : (dest_init [] = Nothing)
+"
+
+private def indexEq := "(forall l1 l2. ((forall n. index l1 n = index l2 n) <-> (l1 = l2)))"
+
+private def prefixAlt := "forall l1 l2. isPrefixOf l1 l2 <-> (exists l3. l2 = (l1 ++ l3))"
+
+private def inputs {w} (site : Elaboration.Obligation w) (text : String) :
+    Option Elaboration.ClauseInputs := do
+  let f ← (Surface.parseFileNamed "index.lem" ("lemma p: " ++ text)).toOption
+  let [⟨_, .claim _ _ _ e⟩] := f.decls | none
+  let (bs, body) ← Elaboration.leadingUniversal e.val
+  Elaboration.universalInputs site.origin site.scope 256 ⟨e.span, .quant true bs body⟩
+
+private def indexedScope (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("list.lem", list), ("maybe.lem", maybe), ("probe.lem", indexed)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d => Id.run do
+    let some site := d.development.obligations.getLast? | return false
+    unless site.key == ["Probe","dest_init_nil"] && site.body.params.length == 1 &&
+      site.body.locals == [eq0] && site.body.usesInputs do return false
+    let shadow := "forall l1 l2. ((exists n l1. index l1 n = index l2 n) <-> (l1 = l2))"
+    for claim in [indexEq, prefixAlt, shadow] do
+      let some c := inputs site claim | return false
+      unless c.params.length == 1 do return false
+      let σ := fun (_ : Fin c.params.length) => Core.Ty.param (0 : Fin 1)
+      let a : Core.Ty 1 := .list (.param 0)
+      unless c.types.map (Core.Ty.subst σ) == [a, a] do return false
+      let some ds := c.extra σ | return false
+      -- Both occurrences require equality on the same list payload.
+      unless ds.map Prod.fst == [eq0, eq0] do return false
+    for bad in ["exists l. l = l",
+                "forall xs. forall n n. index xs n = Nothing",
+                "forall xs. forall Nothing. index xs Nothing = Nothing",
+                "forall xs. forall n. index xs n",
+                "forall xs. forall n. index xs missing = Nothing"] do
+      unless (Surface.parseFileNamed "index.lem" ("lemma p: " ++ bad)).isOk do return false
+      if (inputs site bad).isSome then return false
+    -- The inference symbol cannot replace the real full quantifier.
+    let decl := "open import Basic_classes Probe lemma index_list_eq : " ++ indexEq
+    match Standard.linkSources t (src ++ [("checks.lem", decl)]) with
+    | .ok _ => return false
+    | .error e => return e.message == "full quantification is unavailable at this type"
+
+#guard [Surface.Target.hol, .isabelle].all indexedScope
 
 -- A generic client cannot add unused premises or impersonate a
 -- source binder. Conflicting types for one private name are rejected.
