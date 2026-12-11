@@ -70,6 +70,47 @@ imports remain obligations and introduce no semantic symbols.
   bodies to modular conversion. `signedWord`, `wordDivision` and
   `toNum_eq` give the signed view, unsigned division and decimal equations.
 
+## Agreement of installed primitives
+
+[Agreement.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Agreement/Thms.lean)
+compares two independent Standard links. Their prepared type tables
+must agree and real operations must be enabled on both sides or neither.
+The executable predicate `Agreement.admitted` requires both specification
+jobs at the original qualified key and a matching entry in Scalar or
+both Numbers tables. The possible keys in Num comprise 34 Scalar
+primitives, 60 integer, word and rational primitives and 12 real
+primitives. Admission is checked separately for each pair of links.
+
+- `both` recovers one equation realized in both worlds. Each
+  realization is preserved independently by `Op.Realized.map`.
+  `binding` obtains both actual symbols at a common scheme.
+- `reduct` proves equality of the two designated interpretations on
+  this fragment. `satisfaction` transfers every sentence of the
+  fragment between the induced HOL4 and Isabelle models.
+- `entails` gives both directions of consequence under arbitrary
+  translated premises, for every HOL4 name supply. The designated
+  interpretation is the unique admitted Lem model on each side.
+  Both [target translations](lem-cross-target.md) reflect and
+  preserve entailment in the induced rooms.
+
+The proof uses Standard's choices at zero for signed quotient,
+signed remainder and reciprocal. It excludes `realSqrt`, the six
+word keys with an ordinary body on one side, and the four HOL4-only
+Num_extra primitives. Printer text is outside this theorem. In
+particular, it uses the model's reduced rational projections.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Agreement.Tests
+python3 tests/lem/library/numbers/replay.py /path/to/lem agreement
+```
+
+The kernel example discharges carrier equality and both installation
+checks for a parsed and jointly linked signed division. The pinned
+replay independently checks all 106 common keys in the complete Num
+links and prints the result of the separate whole-source audit. That
+audit rejects the [OCaml-only body of natPow](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L384).
+Carrier equality remains a hypothesis of the general theorem.
+
 ## Changing word width
 
 The ordinary [Num conversions][conversions] take a signed reading at
