@@ -22,21 +22,40 @@ theorem targets_iff (a : Instances G S) (u : Bodies F S) (N : Model (F.sum G)) :
   exact ⟨fun h δ => funext fun x => (cell _ _).mp (h x.1 δ) x.2,
     fun h i δ => (cell i δ).mpr fun x => congrFun (h δ) ⟨i,x⟩⟩
 
-theorem table_injective {ps : List String} {S : Signature ps.length k} (e : Exports ps S) :
-    Function.Injective (table (D := D) e.instances) := by
+variable {ps : List String} {R : Signature ps.length k} (e : Exports ps R)
+
+private noncomputable def fill (i : Fin k) (η : TyEnv (e.sig i).params.length) : TyEnv ps.length :=
+  Function.extend (e.index i) η fun _ => ⟨Unit, ()⟩
+
+private theorem roundtrip (i : Fin k) (η : TyEnv (e.sig i).params.length) :
+    e.project i (fill e i η) = η :=
+  funext fun j => (e.injective i).extend_apply η (fun _ => ⟨Unit, ()⟩) j
+
+theorem table_injective : Function.Injective (table (D := D) e.instances) := by
   intro v t eq
   funext σ ⟨i,h⟩
   cases h
   funext η
-  let δ : TyEnv ps.length := Function.extend (e.index i) η fun _ => ⟨Unit, ()⟩
-  have project : (fun j => δ (e.index i j)) = η :=
-    funext fun j => (e.injective i).extend_apply η _ j
-  have value (m : Model e.fragment) :
-      HEq ((e.instances i).value m δ) (m _ (e.symbol i) η) := by
-    rw [← project]
-    exact (e.ref i).eval_term (e.typed i) m δ (emptyEnv δ)
-  have agree : (e.instances i).value v δ = (e.instances i).value t δ :=
-    funext fun x => congrFun (congrFun eq δ) ⟨i,x⟩
-  exact eq_of_heq ((value v).symm.trans ((heq_of_eq agree).trans (value t)))
+  rw [← roundtrip e i η]
+  have agree := congrArg (fun f => env (f (fill e i η)) i) eq
+  exact eq_of_heq ((e.at_instance v i _).symm.trans ((heq_of_eq agree).trans (e.at_instance t i _)))
+
+private theorem carrier (i : Fin k) (η : TyEnv (e.sig i).params.length) :
+    Val (fill e i η) (ctx R i) = Val η (e.sig i).result := by
+  rw [← e.typed i, Val, Ty.denote_subst]
+  change Val (e.project i (fill e i η)) _ = _
+  rw [roundtrip]
+
+theorem realizes_iff (f : ∀ δ, Table R δ Id) : (∃ v, table e.instances v = f) ↔ e.Coherent f := by
+  constructor
+  · rintro ⟨v, rfl⟩ i δ η eq
+    exact (e.at_instance v i δ).trans ((congr_arg_heq (v _ (e.symbol i)) eq).trans (e.at_instance v i η).symm)
+  · intro ok
+    let impl i η := cast (carrier e i η) (env (f (fill e i η)) i)
+    let v : Model e.fragment := fun _ c => c.property ▸ impl c.val
+    refine ⟨v, funext fun δ => funext fun ⟨i,x⟩ => ?_⟩
+    let η := e.project i δ
+    have h : HEq (v _ (e.symbol i) η) (env (f (fill e i η)) i) := cast_heq _ _
+    exact congrFun (eq_of_heq ((e.at_instance v i δ).trans (h.trans (ok i _ δ (roundtrip e i η))))) x
 
 end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Family.Proofs

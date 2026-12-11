@@ -62,6 +62,7 @@ necessity nor impossibility. This comparison stops at printing. The [datatype gu
 The table records gaps at that revision. Subsequent work implements
 [pure representations of pending values](lem-directives.md#defining-a-value-with-its-representations),
 [partial expression ascriptions](lem-elaboration.md#joint-inference-with-written-types),
+[uniform polymorphic list groups](lem-recursion.md#uniform-polymorphic-list-groups),
 [opt-in length classes](lem-numeric.md#classes-indexed-by-a-length)
 and [claim families over imported files](lem-shallow.md#claims-quantified-over-vector-lengths).
 A working linker rule can still lack an automatic Whole reading.
@@ -98,6 +99,12 @@ the tested revision.
   demand group (`guardbit`). `Solution.graph_iff` retains the original
   domain. `Pick.cyclic_solution_iff` and `Pick.domain` separate uniqueness
   on a singleton carrier from termination.
+  [Different public schemes](lem-recursion.md#different-public-type-parameters-in-one-recursive-group)
+  can omit or reorder the local type parameters. `Family.realizes_iff`
+  characterizes which tables come from one public model. The linked
+  example includes a monomorphic member and a nonunique looping variant.
+  [Signed dictionary groups](lem-mutual-classes.md) have a separate
+  rule. These results leave mixed symbolic lengths open.
 * **Model obstruction.** For the §9.2 tree with a field
   `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
   rules out an injective constructor for a nonempty label type and

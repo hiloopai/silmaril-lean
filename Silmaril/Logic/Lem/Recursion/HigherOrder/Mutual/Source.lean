@@ -35,7 +35,8 @@ def read? (i : Fin xs.length) (src : Source.Binding) (go : Elaboration.Recur w s
     else none
 
 /-- The slot test excludes repeated canonical names. Pending
-signatures, when present, bind the parameter order and arrow. -/
+signatures, when present, bind each public parameter list and arrow.
+By default all members export the entire local parameter list. -/
 structure Origin (w : World) (s : Scope) (ps xs : List String) (S : Signature ps.length xs.length)
     (e : Exports ps S := .shared ps S) where
   nonempty : xs ≠ []

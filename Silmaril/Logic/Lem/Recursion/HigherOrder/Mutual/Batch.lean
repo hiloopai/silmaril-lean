@@ -69,7 +69,8 @@ variable (runtime : @Model w.types S.fragment) (generic : [TypeModel] → Model 
 /-- Bookkeeping at the exported schemes. A client changing parameter
 order must justify its transported models and declaration separately. -/
 def batch : Elaboration.Primitives w :=
-  s.batchAt (G := S.fragment) (fun i => ⟨S.scheme i, .fn i⟩) (fun a => S.slot a.2) (fun _ => rfl) S.symbolEq runtime generic
+  s.batchAt (G := S.fragment) (fun i => ⟨S.scheme i, .fn i⟩) (fun a => S.slot a.2) (fun _ => rfl)
+    S.symbolEq runtime generic
 
 theorem batch_lookup (i : Fin k) :
     (w.install (s.batch S runtime generic)).lookup (s.key i) = some ⟨S.scheme i, .inr (.fn i)⟩ :=

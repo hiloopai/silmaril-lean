@@ -63,5 +63,16 @@ def ref (i : Fin k) : Ref e.fragment ps.length :=
 
 def instances : Family.Instances e.fragment S := fun i => (e.ref i).term (e.typed i)
 
+def project (i : Fin k) (δ : TyEnv ps.length) : TyEnv (e.sig i).params.length :=
+  fun j => δ (e.index i j)
+
+theorem at_instance {D : TypeModel} (m : Model e.fragment) (i : Fin k) (δ : TyEnv ps.length) :
+    HEq (env (Family.table e.instances m δ) i) (m _ (e.symbol i) (e.project i δ)) :=
+  (e.ref i).eval_term (e.typed i) m δ (emptyEnv δ)
+
+/-- Instances with the same public parameters must give the same entire function. -/
+def Coherent {D : TypeModel} (t : ∀ δ, Table S δ Id) : Prop :=
+  ∀ i δ η, e.project i δ = e.project i η → HEq (env (t δ) i) (env (t η) i)
+
 end Exports
 end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual

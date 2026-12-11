@@ -44,6 +44,15 @@ variable {ps : List String} {T : Signature ps.length k} (e : Exports ps T)
 theorem table_injective : Function.Injective (table (D := D) e.instances) :=
   Proofs.table_injective e
 
+/-- The range consists exactly of families independent of unused parameters. -/
+theorem realizes_iff (f : ∀ δ, Table T δ Id) : (∃ v, table e.instances v = f) ↔ e.Coherent f :=
+  Proofs.realizes_iff e f
+
+theorem shared_coherent (f : ∀ δ, Table T δ Id) : (Exports.shared ps T).Coherent f := by
+  intro i δ η eq
+  change δ = η at eq
+  cases eq; rfl
+
 /-- Reuse descent, curried ranks or bounded evaluation. The proposed
 public model must realize the local solutions simultaneously. -/
 @[expose] def ofInstances {b : Bodies F T} {M : Model F} (all : ∀ δ, Mutual.Solution b M δ)
@@ -51,8 +60,23 @@ public model must realize the local solutions simultaneously. -/
   ⟨v, fun _ => ⟨fun h => table_injective e (funext fun δ => (((all δ).solves_iff _).mp (h δ)).trans (agree δ).symm),
     fun eq δ => by rw [eq, agree]; exact (all δ).solves⟩⟩
 
+/-- Given pointwise uniqueness, coherence is necessary and sufficient
+even for existence of a single public model. -/
+theorem exists_iff {b : Bodies F T} {M : Model F} (all : ∀ δ, Mutual.Solution b M δ) :
+    (∃ v, solutions e.instances b ⟨D, M⟩ v) ↔ e.Coherent (fun δ => (all δ).eval) := by
+  rw [← realizes_iff]
+  exact exists_congr fun v => (forall_congr' fun δ => (all δ).solves_iff (table e.instances v δ)).trans funext_iff.symm
+
 variable {w : Elaboration.World} {s : Elaboration.Scope} {xs : List String}
   {R : Signature ps.length xs.length} {p : Exports ps R} (o : Origin w s ps xs R p)
+
+/-- No uniqueness or global equation is needed on the domain of an
+agreeing demand group. The choice of demand semantics is explicit. -/
+theorem guarded_source (M : Model w.frag) (v : Model p.fragment) (δ : TyEnv ps.length)
+    (g : Group w.frag R) (same : o.denote M δ = g.step (m := Id) M)
+    (ok : g.Completes M δ (table p.instances v δ)) (x : Key R δ) (dom : (g.denote M δ x).Dom) :
+    o.denote M δ (table p.instances v δ) x = table p.instances v δ x := by
+  rw [same]; exact ok.guarded x dom
 
 theorem targets_source_iff (N : Model (w.frag.sum p.fragment))
     (hd : (N.reduct Hom.left).reduct w.data = Data.model)
