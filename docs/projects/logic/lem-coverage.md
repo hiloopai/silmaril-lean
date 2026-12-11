@@ -93,8 +93,11 @@ the tested revision.
   there are two distinct solutions. Standard declines both files.
   [Mutual higher-order groups](lem-recursion.md#mutual-higher-order-recursion-at-shared-type-parameters)
   admit one ordinary RHS per name with a supplied proof at every common
-  type assignment. `Pick.cyclic_iff` and `Pick.domain` separate
-  extensional uniqueness at a singleton carrier from termination.
+  type assignment. [Unique solutions](lem-recursion.md#installing-a-unique-solution)
+  allow a rank on further arguments (`carry`) or agreement with a total
+  demand group (`guardbit`). `Solution.graph_iff` retains the original
+  domain. `Pick.cyclic_solution_iff` and `Pick.domain` separate uniqueness
+  on a singleton carrier from termination.
 * **Model obstruction.** For the §9.2 tree with a field
   `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
   rules out an injective constructor for a nonempty label type and

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Source
-public import Silmaril.Logic.Lem.Recursion.Source.Symbols
+public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Batch
 
 /-! # Atomic installation of a proof-supplied group -/
 
@@ -18,39 +18,35 @@ structure Program (o : Origin w s ps xs S) where
   runtime : letI := w.types; ∀ δ, Descent o.bodies w.runtime δ
   generic : [TypeModel] → ∀ δ, Descent o.bodies w.model δ
 
+def Program.implementation {o : Origin w s ps xs S} (q : Program o) : Implementation w o.bodies :=
+  letI := w.types
+  ⟨fun δ => (q.runtime δ).solution, fun [_] δ => (q.generic δ).solution⟩
+
 namespace Origin
 variable (o : Origin w s ps xs S)
 
+def slots : Slots w xs.length := ⟨fun i => s.key (xs.get i), o.slot, o.fresh⟩
+
 def names (_o : Origin w s ps xs S) (k : Elaboration.Key) : Option (Elaboration.Entry S.fragment) :=
-  (Source.index s xs k).map fun i => ⟨S.scheme i, .fn i⟩
+  _o.slots.names S k
 
-theorem key_of_names {k c} (h : o.names k = some c) : k = s.key (xs.get (S.slot c.2)) := by
-  obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
-  have hkey := List.find?_some hi
-  exact (eq_of_beq hkey).symm
+theorem key_of_names {k c} (h : o.names k = some c) : k = s.key (xs.get (S.slot c.2)) :=
+  o.slots.key_of_names S h
 
-def primitives (q : Program o) : Elaboration.Primitives w :=
-  letI := w.types
-  let v := model o.bodies w.runtime q.runtime
-  { frag := S.fragment, symbolEq := S.symbolEq, names := o.names
-    fresh := fun _ c h => (o.key_of_names h).symm ▸ (o.fresh (S.slot c.2)).1
-    unique := fun _ _ _ h k => (o.key_of_names h).trans (o.key_of_names k).symm
-    reference := v, implementation := v, correct := rfl
-    abstractModel := fun [_] => model o.bodies w.model q.generic }
+def primitives (q : Program o) : Elaboration.Primitives w := o.slots.primitives q.implementation
 
 theorem lookup (q : Program o) (i : Fin xs.length) :
-    (w.install (o.primitives q)).lookup (s.key (xs.get i)) = some ⟨S.scheme i, .inr (.fn i)⟩ := by
-  simp only [Elaboration.World.install, Elaboration.World.batch, primitives, names, o.slot, Option.map_some]
-  rfl
+    (w.install (o.primitives q)).lookup (s.key (xs.get i)) = some ⟨S.scheme i, .inr (.fn i)⟩ :=
+  o.slots.lookup q.implementation i
 
 theorem installed (q : Program o) :
     letI := w.types; ClosedTargets (sides o.bodies) (w.install (o.primitives q)).runtime :=
-  letI := w.types
-  (targets_iff _ _).mpr fun δ => (q.runtime δ).solves
+  o.slots.installed q.implementation
 
 theorem installed_generic {D : TypeModel} (q : Program o) :
     ClosedTargets (sides o.bodies) (@World.model (w.install (o.primitives q)) D) :=
-  (targets_iff _ _).mpr fun δ => (q.generic δ).solves
+  o.slots.installed_generic q.implementation
+
 end Origin
 
 /-- Every original binding occurs in order, one per fresh slot. -/

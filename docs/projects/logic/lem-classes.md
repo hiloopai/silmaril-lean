@@ -1762,6 +1762,48 @@ alternative in the library is outside this client.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.ModelTests
 ```
 
+### Passing a constrained value to a receiver
+
+In [Cmm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1096),
+`Leaf consistent_hb` needs the grouping of the input to
+`consistent_hb`. A triple and a pair ending in a pair have the
+same Core type. The [received operand rule](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Received/Defs.lean)
+keeps the bare reference, canonical name, plain scheme and
+ordered dictionary trees. The receiver is a child of the original
+application and can use any other licensed profile.
+
+[`Received.proposer`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Received/Read.lean)
+checks the receiver's grouped source type in the preceding namespace.
+It solves the whole operand scheme against that domain, resolves all
+requirements and compares the resulting operand with the installed one.
+It declines when the grouping depends on an unknown local key.
+[`Operand.evidence_unique`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Received/Thms.lean)
+determines each factory tree among solutions at this domain and table.
+`realizes_map` applies the receiver to the independently interpreted
+operand in any model whose reduct realizes Data. `licensed_map`
+requires a world extension, the original component history and a
+transported receiver child.
+
+For qualified installations use
+[`Scoped.install p inc root hooks allow`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
+with the same filename and pattern permission as
+`Pattern.Source.Completion.Scoped.reader`. In Cmm the parameter
+permission justifies the refutable list pattern of `consistent_hb`.
+A miss returns the result carrier's point. The eight clients pass
+the installed function to `Leaf` and need no such grant.
+Use `fun _ => none` to withhold all pattern completions.
+`Scoped.denotes` gives the installed symbol's runtime equation for
+every type assignment and dictionary environment. The preceding
+`inputReader`, `Body.agrees_at` and `assignment` laws apply unchanged.
+
+The kernel tests check imported-file isolation, hit and miss with an
+arbitrary dictionary, and both ways of exchanging the operands of
+two receivers with equal Core types and distinct tuple instances.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.ScopedTests +Silmaril.Logic.Lem.Classes.Reconstruction.Received.Tests
+```
+
 ### Checking polymorphic equality without evaluating it
 
 The [equality regression](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/EqualityTests.lean)
