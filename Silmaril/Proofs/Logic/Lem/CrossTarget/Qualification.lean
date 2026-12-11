@@ -9,7 +9,7 @@ variable {t : Surface.Target} {ss : Sources} {manual : Bool}
 public theorem class_iff (d : Standard.Linked t ss) {k q} :
     (k, .value q) ∈ qualifications d ↔ q.needs ≠ [] ∧
       (.definition k q ∈ classNotes d ∨ ∃ ps, .specification k (ps, q) ∈ classNotes d) := by
-  simp only [qualifications, List.mem_append, List.mem_filterMap, List.mem_map]
+  simp only [qualifications, Spine.qualifications, List.mem_append, List.mem_filterMap, List.mem_map]
   constructor
   · rintro (⟨n, hn, e⟩ | ⟨⟨_, _⟩, _, e⟩)
     · cases n <;> simp at e
@@ -22,7 +22,7 @@ public theorem class_iff (d : Standard.Linked t ss) {k q} :
 
 public theorem numeric_iff (d : Standard.Linked t ss) {k q} :
     (k, .family q) ∈ qualifications d ↔ (k, q) ∈ numericNotes d := by
-  simp only [qualifications, List.mem_append, List.mem_filterMap, List.mem_map]
+  simp only [qualifications, Spine.qualifications, List.mem_append, List.mem_filterMap, List.mem_map]
   constructor
   · rintro (⟨n, _, e⟩ | ⟨⟨_, _⟩, h, e⟩)
     · cases n <;> simp at e

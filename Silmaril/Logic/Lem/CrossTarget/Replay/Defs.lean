@@ -12,15 +12,17 @@ open Directives.Linker (compareBodiesWith)
 
 variable {ss : Sources} {t : Surface.Target} {manual : Bool}
 
+namespace Spine
+
 /-- Factory choices use the entire batch, newest first. Ordinary name
 resolution continues to use the lexical scope saved with the job. -/
-def finalInventory (d : Standard.Linked t ss) : Inventory :=
+def finalInventory (d : Spine t ss) : Inventory :=
   (classNotes d).foldr (fun n info => info.add n) {}
 
 /-- One original installation checked a second time by the existing
 class adapter. The returned body can be inspected even when it differs
 from the one installed during linking. -/
-structure Replay (d : Standard.Linked t ss) (k : Key) where
+structure Replay (d : Spine t ss) (k : Key) where
   scope : Scope
   decl : Surface.Decl
   pub : Publication
@@ -30,7 +32,7 @@ structure Replay (d : Standard.Linked t ss) (k : Key) where
   out : Classes.Backend.Declaration (world d).frag
   translated : Retranslated (world d) (finalInventory d) scope decl out
 
-def replay (d : Standard.Linked t ss) (k : Key) (fuel := 512) : Check (Replay d k) :=
+def replay (d : Spine t ss) (k : Key) (fuel := 512) : Check (Replay d k) :=
   let attempt : {j // j ∈ jobs d} → Option (Check (Replay d k))
     | ⟨.install s x p, h⟩ =>
       if pub : k ∈ p.values.map s.key then
@@ -41,6 +43,8 @@ def replay (d : Standard.Linked t ss) (k : Key) (fuel := 512) : Check (Replay d 
       else none
     | _ => none
   ((jobs d).attach.findSome? attempt).getD (reject default s!"no value installation to replay for {repr k}")
+
+end Spine
 
 /-- Evidence of a successful typed comparison with the actual stored
 body. The check can decline opaque symbols and unequal syntax. -/
@@ -53,7 +57,9 @@ structure Compared (w : World) (k : Key) {s : Core.Scheme} (body : Body w.frag s
 def Compared.symbol {w : World} {k s} {b : Body w.frag s} (c : Compared w k b) : w.frag.Const s :=
   c.scheme ▸ c.saved.sym
 
-variable {d : Standard.Linked t ss} {k : Key}
+namespace Spine
+
+variable {d : Spine t ss} {k : Key}
 
 /-- Evaluate a closed Boolean replay in the actual final runtime. -/
 def Replay.boolean? (r : Replay d k) : Option Bool :=
@@ -72,21 +78,37 @@ def Replay.check (r : Replay d k) : Check (Compared (world d) k r.out.2) :=
       else reject r.decl.span s!"cannot confirm {repr k} using the final instance table"
     else reject r.decl.span s!"incompatible replay signature for {repr k}"
 
-abbrev CheckedReplay (d : Standard.Linked t ss) (k : Key) :=
+abbrev CheckedReplay (d : Spine t ss) (k : Key) :=
   (r : Replay d k) × Compared (world d) k r.out.2
 
-def checkReplay (d : Standard.Linked t ss) (k : Key) (fuel := 512) : Check (CheckedReplay d k) := do
+def checkReplay (d : Spine t ss) (k : Key) (fuel := 512) : Check (CheckedReplay d k) := do
   let r ← replay d k fuel
   return ⟨r, ← r.check⟩
 
+end Spine
+
+abbrev finalInventory (d : Standard.Linked t ss) := (Spine.standard d).finalInventory
+abbrev Replay (d : Standard.Linked t ss) := Spine.Replay (Spine.standard d)
+abbrev replay (d : Standard.Linked t ss) := (Spine.standard d).replay
+abbrev Replay.boolean? {d : Standard.Linked t ss} {k : Key} (r : Replay d k) := Spine.Replay.boolean? r
+abbrev Replay.check {d : Standard.Linked t ss} {k : Key} (r : Replay d k) := Spine.Replay.check r
+abbrev CheckedReplay (d : Standard.Linked t ss) (k : Key) :=
+  (r : Replay d k) × Compared (world d) k r.out.2
+abbrev checkReplay (d : Standard.Linked t ss) := (Spine.standard d).checkReplay
+
 /-- Optional on the joint result. Each selection compares its own
 original body with its own final choice. Unsupported bodies fail. -/
+def Spine.checkFinal (h : Spine .hol ss) (i : Spine .isabelle ss) (name : Key) (fuel := 512) :
+    Check ((x : Shared h.world i.world h.exports i.exports name) ×
+      Spine.CheckedReplay h x.key × Spine.CheckedReplay i x.key) := do
+  let x ← CrossTarget.require h.world i.world h.exports i.exports name default
+  let h ← (h.checkReplay x.key fuel).mapError fun e => {e with message := "HOL4: " ++ e.message}
+  let i ← (i.checkReplay x.key fuel).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
+  return ⟨x, h, i⟩
+
 def Linked.checkFinal (d : Linked ss manual) (name : Key) (fuel := 512) :
     Check ((x : Shared (world d.hol) (world d.isa) (exports d.hol) (exports d.isa) name) ×
-      CheckedReplay d.hol x.key × CheckedReplay d.isa x.key) := do
-  let x ← d.require name
-  let h ← (checkReplay d.hol x.key fuel).mapError fun e => {e with message := "HOL4: " ++ e.message}
-  let i ← (checkReplay d.isa x.key fuel).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
-  return ⟨x, h, i⟩
+      CheckedReplay d.hol x.key × CheckedReplay d.isa x.key) :=
+  Spine.checkFinal (Spine.standard d.hol) (Spine.standard d.isa) name fuel
 
 end Silmaril.Logic.Lem.CrossTarget

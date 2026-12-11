@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Availability
-public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.CrossTarget.Spine
 
 /-! # Lem signatures before insertion of dictionary parameters -/
 
@@ -26,19 +26,27 @@ def Qualification.plain : Qualification → Profile
 
 variable {ss : Sources} {t : Surface.Target}
 
-def classNotes (d : Standard.Linked t ss) : List Classes.Adapter.Note :=
-  d.prepared.classes.readNotes (w := d.development.world) d.development.files.extension.rules_eq
+namespace Spine
 
-def numericNotes (d : Standard.Linked t ss) : Numeric.Adapter.Constrained.Table :=
-  d.prepared.qualifiedPart.readNotes (w := d.development.world) d.development.files.extension.rules_eq
+def classNotes (d : Spine t ss) : List Classes.Adapter.Note :=
+  d.classes.readNotes (w := d.development.world) d.development.files.extension.rules_eq
+
+def numericNotes (d : Spine t ss) : Numeric.Adapter.Constrained.Table :=
+  d.qualifiedPart.readNotes (w := d.development.world) d.development.files.extension.rules_eq
 
 /-- A monomorphic call can use an instance without adding any dictionary
 parameters to its result. An ordinary binding can supply its other branch. -/
-def qualifications (d : Standard.Linked t ss) : List (Key × Qualification) :=
+def qualifications (d : Spine t ss) : List (Key × Qualification) :=
   (classNotes d).filterMap (fun
     | .specification k (_, q) | .definition k q =>
       if q.needs.isEmpty then none else some (k, .value q)
     | _ => none) ++ (numericNotes d).map fun (k, q) => (k, .family q)
+
+end Spine
+
+abbrev classNotes (d : Standard.Linked t ss) := Spine.classNotes (Spine.standard d)
+abbrev numericNotes (d : Standard.Linked t ss) := Spine.numericNotes (Spine.standard d)
+abbrev qualifications (d : Standard.Linked t ss) := Spine.qualifications (Spine.standard d)
 
 /-- At every known signature require the actual qualification and its
 exact lowering. An absent branch-private name imposes no requirement. -/
@@ -49,12 +57,14 @@ instance (sig q req) : Decidable (Retains sig q req) := by
   unfold Retains
   infer_instance
 
-def QualifiedMatch (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) : Prop :=
+namespace Spine
+
+def QualifiedMatch (h : Spine .hol ss) (i : Spine .isabelle ss) : Prop :=
   ∀ p ∈ qualifications h ++ qualifications i,
     Retains (declared h.development p.1) ((qualifications h).lookup p.1) p.2 ∧
     Retains (declared i.development p.1) ((qualifications i).lookup p.1) p.2
 
-def checkQualifications (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+def checkQualifications (h : Spine .hol ss) (i : Spine .isabelle ss)
     (sites : List Site) : Check (PLift (QualifiedMatch h i)) :=
   let hs := qualifications h
   let is := qualifications i
@@ -65,5 +75,13 @@ def checkQualifications (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       let loc := (sites.reverse.find? (·.key == p.1)).map Site.span
       reject (loc.getD default) s!"incompatible class constraints or dictionary signature for {repr p.1}")
     (hs ++ is)
+
+end Spine
+
+abbrev QualifiedMatch (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.QualifiedMatch (Spine.standard h) (Spine.standard i)
+
+abbrev checkQualifications (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.checkQualifications (Spine.standard h) (Spine.standard i)
 
 end Silmaril.Logic.Lem.CrossTarget

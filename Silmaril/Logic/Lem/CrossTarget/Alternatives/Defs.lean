@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Signature
-public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.CrossTarget.Spine
 
 /-! # Ordinary alternatives for a backend outside the two selections -/
 
@@ -51,9 +51,11 @@ def atSpan (inputs : List Surface.File) (l : Surface.Span) :=
 
 variable {ss : Sources} {t : Surface.Target}
 
+namespace Spine
+
 /-- The inactive alternative immediately follows a live specification.
 The actual RHS must lower at that plain type in the preceding world. -/
-structure OtherBody (d : Standard.Linked t ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr) where
+structure OtherBody (d : Spine t ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr) where
   site : SpecSite
   origin : site ∈ fileSpecs d.development.files
   owner : site.key = k
@@ -66,5 +68,9 @@ structure OtherBody (d : Standard.Linked t ss) (k : Key) (l : Surface.Span) (rhs
   unambiguous : TupleShape.clear sig.result
   checked : Checked site.before site.scope.visible sig.params [] Fin.elim0 rhs.val sig.result
   installed : profile d.development.world k = some (.value sig.scheme)
+
+end Spine
+
+abbrev OtherBody (d : Standard.Linked t ss) := Spine.OtherBody (Spine.standard d)
 
 end Silmaril.Logic.Lem.CrossTarget

@@ -13,19 +13,21 @@ open Elaboration
 
 variable {ss : Sources} {t : Surface.Target} {manual : Bool}
 
-abbrev world (d : Standard.Linked t ss) := d.development.world
-abbrev exports (d : Standard.Linked t ss) := publicNames d.development.exports
-abbrev jobs (d : Standard.Linked t ss) := d.development.files.jobs
+namespace Spine
 
-def aliases (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) : Aliases :=
+abbrev world (d : Spine t ss) := d.development.world
+abbrev exports (d : Spine t ss) := publicNames d.development.exports
+abbrev jobs (d : Spine t ss) := d.development.files.jobs
+
+def aliases (h : Spine .hol ss) (i : Spine .isabelle ss) : Aliases :=
   specAliases h.source.inputs ++ (jobs h ++ jobs i).flatMap jobAliases
 
-def rows (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+def rows (h : Spine .hol ss) (i : Spine .isabelle ss) :=
   (inventory h.source.inputs).map (Site.atPrimary (aliases h i))
 
 /-- Scope, identity and signature checks for two selections. Ordinary
 alternatives excluded by both selections require a separate recheck. -/
-structure SelectionChecks (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+structure SelectionChecks (h : Spine .hol ss) (i : Spine .isabelle ss)
     (manual : Bool) : Prop where
   availability : Availability h.development i.development
   names : Unambiguous (aliases h i)
@@ -40,21 +42,9 @@ structure SelectionChecks (h : Standard.Linked .hol ss) (i : Standard.Linked .is
   frozen : ∀ a ∈ jobs h, ∀ b ∈ jobs i,
     position a = position b → sameScope (scopeOf a) (scopeOf b)
 
-/-- Full joint acceptance also accounts for every excluded ordinary body. -/
-structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
-    Prop extends SelectionChecks h i manual where
-  coverage : ∀ p ∈ declarations h.source.inputs, covered h i p
-
-structure Linked (ss : Sources) (manual : Bool := false) where
-  hol : Standard.Linked .hol ss
-  isa : Standard.Linked .isabelle ss
-  consistent : Consistent hol isa manual
-
-def Linked.owner (d : Linked ss manual) := primary (aliases d.hol d.isa)
-
 /-- Keep the strict diagnostic order. Inspection can instead collect
 the coverage gaps and continue checking signatures and frozen scopes. -/
-def checkSelections {α : Type} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+def checkSelections {α : Type} (h : Spine .hol ss) (i : Spine .isabelle ss)
     (manual : Bool) (coverage : Unit → Check α) : Check {_a : α // SelectionChecks h i manual} := do
   let av ← checkAvailability h.development i.development
   let as := aliases h i
@@ -78,6 +68,36 @@ def checkSelections {α : Type} (h : Standard.Linked .hol ss) (i : Standard.Link
   if pub : sameScope (exports h) (exports i) then
     return ⟨cov, ⟨av.down, names.down, owners.down, src.down, qualified.down, typed.down, installed.down, pub, scopes.down⟩⟩
   else reject default "HOL4 and Isabelle/HOL export different source namespaces"
+
+end Spine
+
+abbrev world (d : Standard.Linked t ss) := d.development.world
+abbrev exports (d : Standard.Linked t ss) := publicNames d.development.exports
+abbrev jobs (d : Standard.Linked t ss) := d.development.files.jobs
+
+abbrev aliases (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.aliases (Spine.standard h) (Spine.standard i)
+
+abbrev rows (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.rows (Spine.standard h) (Spine.standard i)
+
+abbrev SelectionChecks (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.SelectionChecks (Spine.standard h) (Spine.standard i)
+
+abbrev checkSelections {α : Type} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.checkSelections (α := α) (Spine.standard h) (Spine.standard i)
+
+/-- Full joint acceptance also accounts for every excluded ordinary body. -/
+structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool) :
+    Prop extends SelectionChecks h i manual where
+  coverage : ∀ p ∈ declarations h.source.inputs, covered h i p
+
+structure Linked (ss : Sources) (manual : Bool := false) where
+  hol : Standard.Linked .hol ss
+  isa : Standard.Linked .isabelle ss
+  consistent : Consistent hol isa manual
+
+def Linked.owner (d : Linked ss manual) := primary (aliases d.hol d.isa)
 
 /-- Can also check independently resumed Standard developments. -/
 def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (manual : Bool := false) :
