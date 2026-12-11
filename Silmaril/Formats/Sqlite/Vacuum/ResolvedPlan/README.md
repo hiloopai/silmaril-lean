@@ -89,6 +89,32 @@ fresh metadata and an empty unlimited full report. Both replays relocate
 all eight roots. The shell checks catalog order and typed values via
 table and forced-index reads. Swapping one stale index observation
 fails binding. A same-count index mismatch passes stock quick checking
-but produces one missing-row issue on both full checks. A separate
-stock-clean four-table image with two indexes on one owner remains
-unsupported. These are finite controls on the pure replay API.
+but produces one missing-row issue on both full checks.
+
+### Multiple explicit indexes
+
+The earlier checker returned `unsupported "schema hash profile"`
+on a four-table fixture with two indexes on t (one composite UNIQUE)
+and one on u. Replace that expectation only with the
+[explicit-index order](../../Integrity/WholeImage/README.md#explicit-index-order)
+from commit `78477c29135d6dfd36b8a496a01342db3631d750`.
+The regression pins both preimage SHA-256 hashes and uses reader
+limits of 32 pages, depth 4, 4096 payload bytes and 8 overflow pages.
+Each source and both NONE → INCREMENTAL outputs have their own bindings
+and empty unlimited quick and full reports.
+
+Native replay succeeds with exact observations and declarations.
+Stock VACUUM moves the last table w ahead of the three indexes.
+Exact replay returns `.error (.vacuum .transition)` because the catalog
+rowids, object order and declaration order change. User records and
+index entries still match by object name. A separate source made by stock VACUUM
+in NONE mode has all four tables first. Native and stock results both
+replay from that preimage. This control does not change the original
+source or the preservation rule.
+
+All seven roots move in both trials. Table and forced-index reads
+match across the six images. Stale index observations fail binding.
+Replacing both index leaves for t keeps quick checks clean and gives
+two full diagnostics for row 3, first ta and then tz. These controls
+assume fresh schema loading and a successful 15-bucket allocation.
+They establish no general SQLite order, layout or publication claim.
