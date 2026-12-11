@@ -5,9 +5,9 @@ public import Silmaril.Logic.Lem.Reconstruction.Expression.Renaming
 public section
 namespace Silmaril.Logic.Lem.Reconstruction.Expression.Proofs
 open Core Elaboration Indreln.Binders
-variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {S : String → Prop}
+variable {N : Nat} {ls : List String} {Γ : Ctx N ls.length} {S : String → Prop}
 
-theorem keeps_push (r : Move ls Γ) (k : r.Keeps S) (x : String) (a : Ty ps.length) :
+theorem keeps_push (r : Move ls Γ) (k : r.Keeps S) (x : String) (a : Ty N) :
     (r.push x a).Keeps (fun y => y = x ∨ S y) := by
   intro y hy
   unfold Move.keepsName
@@ -20,12 +20,23 @@ theorem keeps_push (r : Move ls Γ) (k : r.Keeps S) (x : String) (a : Ty ps.leng
     simp only [beq_iff_eq, eq, ↓reduceIte]
     cases ls.finIdxOf? y <;> rfl
 
-theorem keeps_insert (x : String) (b : Ty ps.length) :
+theorem keeps_insert (x : String) (b : Ty N) :
     (Move.insert ls Γ x b).Keeps (· ≠ x) := by
   intro y ne
   simp [Move.keepsName, Move.insert, List.finIdxOf?_cons, Ne.symm ne]
 
-variable {w : World} {ns : Namespace} {X : Forms ps} {e : Surface.ExprNode} {a : Ty ps.length}
+theorem insert_capture (x : String) (b : Ty N) :
+    ¬ (Move.insert ls Γ x b).keepsName x := by
+  intro eq
+  simp only [Move.keepsName, Move.insert, List.finIdxOf?_cons, beq_self_eq_true, ↓reduceIte] at eq
+  cases h : ls.finIdxOf? x with
+  | none => simp [h] at eq
+  | some i =>
+    rw [h, Option.map_some] at eq
+    exact Nat.noConfusion (congrArg Fin.val (Option.some.inj eq))
+
+variable {ps : List String} {Γ : Ctx ps.length ls.length}
+    {w : World} {ns : Namespace} {X : Forms ps} {e : Surface.ExprNode} {a : Ty ps.length}
     {code : Handler X (Site.Code w.frag)} {ok : Condition X w.frag}
 
 theorem compatible (t : Tree w.lookup ns ps X ls Γ e a) (h : t.UsesOnly S)

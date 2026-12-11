@@ -9,14 +9,20 @@ import Silmaril.Proofs.Logic.Lem.Reconstruction.Expression.Weakening
 @[expose] public section
 namespace Silmaril.Logic.Lem.Reconstruction.Expression
 open Core Elaboration Indreln.Binders
-variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {S : String → Prop}
-    {F : Fragment} {get : Lookup F} {ns : Namespace} {X : Forms ps}
+variable {N : Nat} {ls : List String} {Γ : Ctx N ls.length} {S : String → Prop}
 
-theorem Move.Keeps.push {r : Move ls Γ} (h : r.Keeps S) (x : String) (a : Ty ps.length) :
+theorem Move.Keeps.push {r : Move ls Γ} (h : r.Keeps S) (x : String) (a : Ty N) :
     (r.push x a).Keeps (fun y => y = x ∨ S y) := Proofs.keeps_push r h x a
 
-theorem Move.keeps_insert (x : String) (b : Ty ps.length) :
+theorem Move.keeps_insert (x : String) (b : Ty N) :
     (Move.insert ls Γ x b).Keeps (· ≠ x) := Proofs.keeps_insert x b
+
+/-- Inserting a referenced name captures it whether it was a local or a global. -/
+theorem Move.insert_capture (x : String) (b : Ty N) :
+    ¬ (Move.insert ls Γ x b).keepsName x := Proofs.insert_capture x b
+
+variable {ps : List String} {Γ : Ctx ps.length ls.length} {F : Fragment}
+    {get : Lookup F} {ns : Namespace} {X : Forms ps}
 
 /-- Construct a plan from lexical facts alone for the ordinary nodes of any profile. -/
 def Tree.plan {ls : List String} {Γ : Ctx ps.length ls.length} {e : Surface.ExprNode} {a : Ty ps.length} :

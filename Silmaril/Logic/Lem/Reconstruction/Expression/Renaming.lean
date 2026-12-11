@@ -9,7 +9,7 @@ public import Silmaril.Logic.Lem.Indreln.Binders.Thms
 namespace Silmaril.Logic.Lem.Reconstruction.Expression
 open Core Elaboration Indreln.Binders
 
-variable {ps ls : List String} {Γ : Ctx ps.length ls.length}
+variable {ps ls : List String} {N : Nat} {Γ : Ctx N ls.length}
 
 /-- A change of local names and types with a type-preserving map of indices. -/
 structure Move {n : Nat} (ls : List String) (Γ : Ctx n ls.length) where
@@ -17,7 +17,7 @@ structure Move {n : Nat} (ls : List String) (Γ : Ctx n ls.length) where
   ctx : Ctx n locals.length
   ren : Ren Γ ctx
 
-def Move.push (r : Move ls Γ) (x : String) (a : Ty ps.length) : Move (x :: ls) (Γ.push a) :=
+def Move.push (r : Move ls Γ) (x : String) (a : Ty N) : Move (x :: ls) (Γ.push a) :=
   ⟨x :: r.locals, r.ctx.push a, r.ren.push a⟩
 
 def Move.insert {n : Nat} (ls : List String) (Γ : Ctx n ls.length) (x : String) (a : Ty n) : Move ls Γ :=
