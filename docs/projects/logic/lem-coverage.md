@@ -173,10 +173,16 @@ Nearby cases have the following source proofs.
   the local tables give one public model iff each member's function
   stays fixed whenever its own type assignment stays fixed. The linked
   example includes a monomorphic member and a nonunique looping variant.
-  [Signed dictionary groups](lem-mutual-classes.md) can permute a common
-  set of type parameters and class constraints. Both installation rules
-  require one body per name and unique total solutions. Mixed symbolic
-  lengths remain open.
+  [Signed dictionary groups](lem-mutual-classes.md) can permute
+  parameters and constraints or use private functions for different
+  public requirements. [Symbolic lengths and classes](lem-recursion.md#symbolic-lengths-and-classes-in-a-recursive-group)
+  admit one signed body per name with a common type and length scope,
+  common ranges and a length predicate. Each member can reorder the
+  same predicates. One public table satisfies both induced target
+  interpretations exactly when the original operands satisfy the
+  equations at every admitted assignment, under the stated import
+  laws. Installation requires unique solutions. Unequal size domains
+  or predicate sets in a symbolic group remain open.
 * **Model obstruction.** For the §9.2 tree with a field
   `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
   rules out an injective constructor for a nonempty label type and

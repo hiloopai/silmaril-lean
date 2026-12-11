@@ -288,7 +288,7 @@ a strict evaluation strategy.
 
 This rule covers ordinary type parameters. A cycle calling back on
 `list 'a` in place of `'a` can fail the pin's occurs check. Mixed
-symbolic lengths need separate profile and source evidence. Even when
+symbolic lengths use [separate profile and source evidence](#symbolic-lengths-and-classes-in-a-recursive-group). Even when
 Isabelle emission succeeds, the pin can [decline numeric recursion](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/def_trans.ml#L553-L561)
 for HOL4 and OCaml. Neither case follows from permuting public parameters.
 
@@ -325,6 +325,70 @@ still justify dictionary selection at the original goals and prove
 that the resulting tables come from one public model.
 The [regression](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Tests.lean)
 uses the original Routes installation and the Swap projection.
+
+### Symbolic lengths and classes in a recursive group
+
+Import [`Mutual.Sized.Written`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Written.lean)
+for an opt-in, proof-supplied rule. In the [two source files](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Tick/Defs.lean)
+the signatures quantify `'a` and `''n >= 1`. The left member takes
+`Has 'a, C ''n` and the right takes `C ''n, Has 'a`. The first body
+uses the other function as a value.
+
+```lem
+let rec tickleft b x xs = if b then keep x else let next = tickright in next true x xs
+and tickright b x xs = if b then test xs else tickleft true x xs
+```
+
+* [`readRow` and `Origin`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Source.lean)
+  use the original bindings, frozen specifications and
+  [mixed numeric judgments](lem-numeric.md#mixed-type-and-length-predicates).
+  Each name has one local arrow. The type and length parameter lists,
+  ranges and set of predicates are common. Each signature includes a
+  length predicate. A route matches the class key, parameter kind,
+  index and symbolic dictionary type. `pick_self` and `pick_comp`
+  prove that crossings preserve the selected slot. The rule allows
+  different arrows and dictionary orders, including higher-order results.
+* [`Origin.reading` and `targets_source_iff`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Meaning.lean)
+  recover the exact operand below each header. The trees are fixed
+  before choosing any solutions. At the prepared vector carriers,
+  assume standard data and vectors and the numeric payload laws for
+  the incoming model. Then both induced families of closed equations
+  hold iff the source equations hold for every admitted width tuple,
+  type assignment and dictionary value. The simultaneous ground HOL4
+  realization in `ClosedTargets` requires a separated library and
+  injective naming.
+* [`Header.tables`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Thms.lean)
+  gives a bijection from public models to families of local tables.
+  Every member exports all rigid parameters, so no projection loses
+  an assignment. The symbols distinguish widths even at equal erased
+  types. [`Program`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Install.lean)
+  requires unique total solutions at every assignment for the runtime
+  and generic interpretations. `Origin.source_iff` characterizes the
+  runtime table. `Written.issued` gives the matching whole-source
+  installation. `linked` and `linked_targets` preserve the table,
+  canonical keys and equations through subsequent extensions.
+
+Two unfoldings of the [checked functional](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Tick/Thms.lean)
+determine both functions. An [importing client](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Tick/Tests.lean)
+uses a module alias and the ASCII spelling of `tickleft`.
+[`Tick.canonical` and `result_at`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Sized/Tick/File.lean)
+identify its key and give its value at arbitrary dictionaries and
+inputs. Inside the group the pin requires the primary name.
+Replacing both recursive `true` arguments with `b` preserves typing.
+`loop_source`, `different_models` and `no_program` exhibit two
+solutions disagreeing at `false` and exclude unique publication.
+The pinned compiler emits both groups with
+`-isa -wl err -auxiliary_level none`. Its HOL4 and OCaml backends
+[decline numeric recursion](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/def_trans.ml#L553-L561).
+Emission establishes neither prover acceptance nor termination.
+Standard does not infer these proofs. Groups that project out
+lengths or have different ranges or predicate sets need further evidence.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Sized.Tick.Tests
+lake build --wfail "+$T"
+lake env leanchecker --fresh "$T"
+```
 
 ### Original bodies of simultaneous groups
 
