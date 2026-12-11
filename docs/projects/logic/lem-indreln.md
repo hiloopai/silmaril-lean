@@ -630,7 +630,7 @@ for these calls. An empty list imposes no such obligation.
 | [`Generation.Mapped.Thms`](../../../Silmaril/Logic/Lem/Indreln/Generation/Mapped/Thms.lean) | `verify_iff` equates the range of finite certificates with least membership for conjunctive rules and decidable tuple equality. `empty` recovers the ordinary block. `forget` preserves direct children. `check_iff` reconstructs the omitted evidence if the supplied test is exact on demanded facts. |
 | [`Source.Mapped.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Thms.lean) | `Each.run_eq` uses laws for the actual scoped `List.map` and `List.all`. `Body.holds_iff` separates the ordinary premise and every required row. `Group.least` and `verify_iff` refer to the original typed source clauses. |
 | [`Source.Mapped.Model.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Model/Thms.lean) | Given checked nominal codecs and full quantification, `Group.make_eq` specifies the ordered constructor fields. `checker_iff` characterizes a particular encoded witness by a complete certificate erasing to it. `checker_exact` identifies the checker's range. |
-| [`Source.Mapped.Link.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Link/Thms.lean) | `Mapped.extend` composes with the file compiler. `source_relations` recovers either policy's interpretation under base ownership. A detected nested member excludes the ordinary policy by `no_direct`. `interval` then gives unique sequential leastness at the original group ranks. `Represents.sentences` preserves satisfaction in the final designated model. |
+| [`Source.Mapped.Link.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Link/Thms.lean) | `Mapped.extend` composes with the file compiler. `source_relations` recovers either policy's interpretation under base ownership. A detected nested member excludes the ordinary policy by `no_direct`. `interval` then gives unique sequential leastness at the original group ranks. `Represents.checker_exact` gives the range at the requested key. `Represents.sentences` preserves satisfaction in the final designated model. |
 
 The [reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Check.lean)
 admits a whole positive conjunct with the identity test and a saturated
@@ -651,8 +651,13 @@ groups the script requests fields in a temporary copy solely to obtain
 these proposals. An annotated copy also proposes the initial carrier
 allocation. The actual link uses `Chain.Run.file` with the original
 headers, binders, guards and heads, and checks the layouts again.
+In guards such as [`JTeq_tuple`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1910-L1914),
+the [local callback hint](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Hints.lean)
+proposes a result type and rechecks the original application.
 This is an opt-in link with nominal recursion and the mathematical
 profile. The large link's success is a runtime observation.
+The policy specifies the designated runtime. Its generic table uses
+carrier points outside that interpretation.
 
 Finite verification recurses on supplied evidence. It can run when
 the guards and tuple comparisons are executable. The nominal checker

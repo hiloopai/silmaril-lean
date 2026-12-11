@@ -29,6 +29,20 @@ theorem sentences {a : Frame} (h : Represents g Q C a) :
     cases a; cases ht; rfl
   exact ⟨f, keys, fun p => by rw [eq, Sentence.holds_map, Interpretation.reduct, hm]⟩
 
+theorem checker_exact {a : Frame} (h : Represents g Q C a) (i : Fin rs.length) (hc : (rs.get i).check.isSome) :
+    ∃ (ht : a.types = w.types) (x : a.frag.Const ⟨0, g.checkerType i⟩),
+      a.lookup (s.key ((rs.get i).check.get hc).val) = some ⟨_, x⟩ ∧
+      ∀ xs : Args w.types g.sig Fin.elim0 i,
+        (∃ v, (C.results.maybeAt Fin.elim0 _).symm (a.runtimeAt ht _ x Fin.elim0 v) =
+          some (Adapter.bundle C.results Fin.elim0 (g.sig i).types xs)) ↔ xs ∈ g.denotes i := by
+  obtain ⟨ht, f, eq, keys⟩ := h
+  let sym : (w.frag.sum g.fragment).Const ⟨0, g.checkerType i⟩ := .inr (.check i hc)
+  refine ⟨ht, f _ sym, keys ⟨_, .check i hc⟩, fun xs => ?_⟩
+  have value : a.runtimeAt ht _ (f _ sym) Fin.elim0 = g.checker Q i C hc :=
+    congrFun (congrFun (congrFun eq _) sym) Fin.elim0
+  rw [value]
+  exact g.checker_exact Q i C hc xs
+
 variable {r : Elaboration.Rules} {level : String → Nat} {D : TypeModel} {inputs : List Surface.File}
 
 theorem source_relations (own : Adapter.OwnsRelations r)

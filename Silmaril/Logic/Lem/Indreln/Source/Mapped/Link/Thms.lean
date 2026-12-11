@@ -27,6 +27,15 @@ theorem Represents.sentences {a : Frame} (h : Represents g Q C a) :
           p.holds ⟨w.types, @Model.sum w.types _ _ w.runtime (g.model Q C)⟩ :=
   Proofs.sentences h
 
+/-- The range theorem for the symbol found by its requested name in the final world. -/
+theorem Represents.checker_exact {a : Frame} (h : Represents g Q C a) (i : Fin rs.length) (hc : (rs.get i).check.isSome) :
+    ∃ (ht : a.types = w.types) (x : a.frag.Const ⟨0, g.checkerType i⟩),
+      a.lookup (s.key ((rs.get i).check.get hc).val) = some ⟨_, x⟩ ∧
+      ∀ xs : Args w.types g.sig Fin.elim0 i,
+        (∃ v, (C.results.maybeAt Fin.elim0 _).symm (a.runtimeAt ht _ x Fin.elim0 v) =
+          some (Adapter.bundle C.results Fin.elim0 (g.sig i).types xs)) ↔ xs ∈ g.denotes i :=
+  Proofs.checker_exact h i hc
+
 theorem no_direct (h : hasNested rs rules) {path} : ¬ Adapter.Realized w path rs rules :=
   Proofs.no_direct h
 
