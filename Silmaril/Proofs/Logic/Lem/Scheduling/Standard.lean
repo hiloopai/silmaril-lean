@@ -157,12 +157,12 @@ theorem standard_classify {plan : Standard.Prepared t} (s : Schedule [] xs order
   cases eq : linkFilesWith plan.rules plan.types plan.hooks xs <;>
     exact with_classify plan.hooks s hv (target_eq plan) ht eq
 
-theorem standard_order {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types xs}
-    (h : Standard.linkFiles t xs = .ok d) : Schedule [] xs d.2.order := by
+theorem standard_order {full rr profile} {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types xs}
+    (h : Standard.linkFiles t xs full rr profile = .ok d) : Schedule [] xs d.2.order := by
   obtain ⟨c, a⟩ := permutation_iff.mp ⟨_, d.2.ordered⟩
   obtain ⟨order, s⟩ := schedule_exists c a
   unfold Standard.linkFiles at h
-  cases eq : Standard.prepare t xs with
+  cases eq : Standard.prepare t xs full rr profile with
   | error => simp [eq, bind, Except.bind] at h
   | ok p =>
     cases hb : linkFilesWith p.rules p.types p.hooks xs with
@@ -175,13 +175,13 @@ theorem standard_order {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules 
       change b.order = order at same
       exact same.symm ▸ s
 
-theorem sources_order {ss} {d : Standard.Linked t ss} (h : Standard.linkSources t ss = .ok d) :
+theorem sources_order {full rr profile} {ss} {d : Standard.Linked t ss} (h : Standard.linkSources t ss full rr profile = .ok d) :
     Schedule [] d.source.inputs d.development.order := by
   unfold Standard.linkSources at h
   split at h
   · cases h
   · rename_i xs eq
-    cases he : Standard.linkFiles t xs with
+    cases he : Standard.linkFiles t xs full rr profile with
     | error => simp [he, bind, Except.bind] at h
     | ok x =>
       obtain ⟨p, b⟩ := x

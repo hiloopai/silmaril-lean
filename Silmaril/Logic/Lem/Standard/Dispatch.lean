@@ -55,10 +55,7 @@ without normalizing the whole type interpretation. -/
 def numberAt {D E : TypeModel} (h : D = E) (e : Library.Numbers.Op D) : Library.Numbers.Op E :=
   let v := cast (congrArg (fun T => @Val 0 T Fin.elim0 e.ty) h) e.value
   let obs : Observation ⟨0, e.ty⟩ (Library.Numbers.atEnv v) :=
-    match e.known.observation with
-    | .opaque => .opaque
-    | .definition k => .definition k
-    | .quotient a sig carrier law => .quotient a sig (by cases h; exact carrier) (by cases h; exact law)
+    Observation.transport h (by cases h; rfl) e.known.observation
   @Library.Numbers.Op.mk E e.owner e.name e.ty v ⟨obs⟩
 
 theorem numberAt_eq {D E : TypeModel} (h : D = E) (e : Library.Numbers.Op D) :
@@ -237,9 +234,12 @@ def foreignSite : Job → Bool
 /-- A symbol requires a supplied model. The fragment's shape is independent
 of the check that produced it, so inspecting its type cannot replay a link. -/
 def predicateBasis {D : TypeModel} (q : Option (Predicates D)) : (T : TypeModel) → Basis T :=
-  Basis.onWith (F := ⟨fun s => {_c : Indreln.Compile.Quantifier s // q.isSome}⟩)
+  let basis := Basis.onWith (F := ⟨fun s => {_c : Indreln.Compile.Quantifier s // q.isSome}⟩)
     (fun s c => (q.get c.property).val s c.val)
     (fun s x y => (Indreln.Compile.quantifierEq s x.val y.val).map fun eq => ⟨Subtype.ext eq.down⟩)
+  fun T => { basis T with
+    observe := fun _ ⟨⟨op, ok⟩, eq⟩ =>
+      .universal (by cases eq; cases op; exact heq_of_eq (congrFun (congrFun (q.get ok).property _) .all)) }
 
 def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
     Option (@Sugar.Full D _ (predicateBasis q D).reference) :=

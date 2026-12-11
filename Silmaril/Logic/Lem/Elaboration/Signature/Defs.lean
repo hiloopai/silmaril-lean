@@ -85,7 +85,10 @@ def nominalType (ns : Namespace) (ps : List String)
           return ⟨.named c sizes (fun _ => .bool),
             .named found numeric arity (fun i => (i.cast empty).elim0)⟩
         let xs ← gather fun (i : Fin c.arity) => go (ts.get (i.cast arity))
-        return ⟨.named c sizes (fun i => (xs i).1), .named found numeric arity (fun i => (xs i).2)⟩
+        let args := fun i => (xs i).1
+        return ⟨.named c sizes (Core.unaryArgs args), by
+          rw [Core.unaryArgs_eq]
+          exact .named found numeric arity (fun i => (xs i).2)⟩
       else reject p.root.span "type constructor arity mismatch"
     else reject p.root.span "unsupported numeric type argument"
 

@@ -86,6 +86,24 @@ theorem Linked.description (d : Linked t ss) {s l x ty}
     Specifies s (.spec x none ty) ∧ Realized d.development.world.frame :=
   Proofs.description d job scope
 
+open Library.Structural in
+/-- The named export returns the unique witness in the allocated Maybe variant. -/
+abbrev DescriptionEquation {d : Linked t ss} {old path}
+    (h : (Maybe.group old).Realizes d.prepared.types)
+    (u : Shallow.Value d.development path descriptionScheme) : Prop :=
+  ∀ δ, u.apply δ = Description.meaning h δ
+
+open Library.Structural in
+/-- The same layout and equation work at every assignment. A public spelling
+may be an alias as long as it resolves to the installed symbol. -/
+theorem Linked.description_value (d : Linked t ss) {s l x ty path}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ Description.publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) (u : Shallow.Value d.development path descriptionScheme)
+    (canonical : u.key = Description.key) :
+    ∃ (old : List Core.TypeCtor) (h : (Maybe.group old).Realizes d.prepared.types),
+      DescriptionEquation h u :=
+  Proofs.descriptionValue d job scope u canonical
+
 /-- The prepared codec and off-domain choices determine the entire
 mathematical catalogue. Use this with `Linked.collection`. -/
 theorem Prepared.collections_eq (p : Prepared t) {m} (given : p.collections? = some m) :

@@ -241,6 +241,55 @@ and refutes it with the Boolean identity function.
   needs sentences mapped from a common fragment, equal carrier
   interpretations and agreement on its globals at every assignment.
 
+### Proving several named goals from one batch
+
+Import [Shallow.Batch][batch] to reuse a lookup and its native statement.
+Given `h : proposition? b key = some p`, use
+`q := NamedObligation.ofEquation h`. Then `q.holds_eq h` gives
+`q.Holds = p`. Use `(q.holds_eq h).mpr hp` with a separate proof
+`hp : p`. A missing name gives `none`. Typing a false claim can
+still produce a named goal.
+
+The [Maybe client][maybe-claims] proves the [four original lemmas][maybe-laws]
+for both logical selections with `Standard.fullPredicates`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Shallow.MaybeClaims
+open Silmaril.Logic.Lem.Shallow.MaybeClaims
+
+example : (tagGoal .hol (.inl rfl)).Holds := isJustNothing .hol (.inl rfl)
+example : (bindGoal .isabelle (.inr rfl)).Holds := maybe_bind .isabelle (.inr rfl)
+```
+
+The [literal batch][maybe-source] combines the certified Boolean prefix
+with Basic_classes, Function and Maybe via `Parsed.append`.
+`Parsed.start_standard_ok` identifies the staged link with
+`Standard.linkSources` when preparation on the **same** parsed batch
+returns the supplied plan and linking with its rules, types and hooks
+succeeds. Preparation and source linking use the same predicate model,
+real model and Standard profile. `MaybeClaims.replay` discharges both
+checks with full predicates and the other defaults.
+
+| Claim | Independent pointed type parameters | Residual Eq dictionary indices |
+| --- | ---: | --- |
+| `isJustNothing` | 3 | none |
+| `fromMaybe` | 2 | 0, 1 |
+| `maybe_map` | 4 | 1, 3 |
+| `maybe_bind` | 4 | 1, 3 |
+
+`statements` checks the four native propositions together. The tag
+proof uses the imported Boolean equivalence. The other proofs rewrite
+the two constructor equations and use structural comparison. All
+dictionaries range freely. The selected inlines require no dictionary
+laws. Map and bind use one proof, with injection for map and an arbitrary
+nominal continuation for bind. The native laws need a model realizing
+the Maybe layout. The client obtains it from the allocated schema.
+
+These are source proofs for the excerpts. Each selection retains five
+foreign representation sites. Validating those representations or
+reusing the proofs in a different batch requires separate evidence.
+
 ## What the proofs establish
 
 * [`Parsed.basic_ok` and `Parsed.link_ok`][thms] identify the staged
@@ -310,8 +359,8 @@ imports read no ambient files. The examples exercise small batches with
 default heartbeat and recursion limits.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.Manual +Silmaril.Logic.Lem.Shallow.TupleClaims
-for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims; do
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.TupleClaims +Silmaril.Logic.Lem.Shallow.StandardClaims +Silmaril.Logic.Lem.Shallow.LengthClaims +Silmaril.Logic.Lem.Shallow.MaybeClaims
+for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims StandardClaims LengthClaims Batch MaybeClaims.Source MaybeClaims; do
   lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
 done
 ```
@@ -326,6 +375,10 @@ done
 [maybe-type]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
 [maybe-elim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L87
 [standard-client]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
+[batch]: ../../../Silmaril/Logic/Lem/Shallow/Batch.lean
+[maybe-claims]: ../../../Silmaril/Logic/Lem/Shallow/MaybeClaims.lean
+[maybe-source]: ../../../Silmaril/Logic/Lem/Shallow/MaybeClaims/Source.lean
+[maybe-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L128-L189
 [standard-examples]: ../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
 [development]: ../../../Silmaril/Logic/Lem/Development/Source/Thms.lean

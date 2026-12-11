@@ -399,6 +399,31 @@ public theorem description {ss} (d : Linked t ss) {s l x ty}
   rw [specRule, scope] at spec
   exact ⟨spec.2.1, spec.2.2.2.2.after tail⟩
 
+section
+open Library.Structural
+open Description (meaning)
+
+private theorem descriptionTransport {w : World} {D : Core.TypeModel} (hd : w.types = D)
+    {old : List Core.TypeCtor} (h : (Maybe.group old).Realizes w.types)
+    (c : w.frag.Const descriptionScheme) (law : w.runtime _ c = meaning h) :
+    w.runtimeAt hd _ c = meaning (hd ▸ h) := by
+  cases hd
+  exact law
+
+public theorem descriptionValue {ss path} (d : Linked t ss) {s l x ty}
+    (job : Job.install s ⟨l, .spec x none ty⟩ Description.publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) (u : Shallow.Value d.development path descriptionScheme)
+    (canonical : u.key = Description.key) :
+    ∃ (old : List Core.TypeCtor) (h : (Maybe.group old).Realizes d.prepared.types),
+      ∀ δ, u.apply δ = meaning h δ := by
+  obtain ⟨old, h, c, found, law⟩ := (description d job scope).2
+  cases eq_of_heq (Sigma.mk.inj (Option.some.inj
+    (u.found.symm.trans ((congrArg d.development.world.lookup canonical).trans found)))).2
+  have hd : d.development.world.types = d.prepared.types := d.development.files.extension.types_eq
+  exact ⟨old, hd ▸ h, fun δ => congrFun (descriptionTransport hd h _ law) δ⟩
+
+end
+
 public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
     (job : Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)
     (key : s.key x.val = o.slot.key) :

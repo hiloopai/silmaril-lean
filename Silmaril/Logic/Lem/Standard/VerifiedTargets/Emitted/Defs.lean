@@ -118,15 +118,20 @@ definition job when checking a definition rather than an import. -/
 inductive Subject (b : Build t reg w fs) : Ty 0 → Type 1 where
   | definition {path A} (v : Shallow.Value b path ⟨0, A⟩)
       (job : v.key ∈ b.files.jobs.filterMap definitionKey) : Subject b A
+  | specialize {path scheme} (v : Shallow.Value b path scheme)
+      (job : v.key ∈ b.files.jobs.filterMap definitionKey) (args : Fin scheme.arity → Ty 0) :
+      Subject b (scheme.body.subst args)
   | claim {k} (q : Shallow.NamedClaim b k) : Subject b .bool
 
 /-- Never use the definition being checked as its own primitive. -/
 def Subject.allows (retain : Selection) : Subject b a → Bool
   | .definition v _ => !(retain v.key)
+  | .specialize v _ _ => !(retain v.key)
   | .claim _ => true
 
 def Subject.term : Subject b a → Term b.world.frag Fin.elim0 a
   | .definition v _ => Indreln.Binders.global v.symbol
+  | .specialize v _ args => .global ⟨_, v.symbol, args⟩
   | .claim q => q.claim.term
 
 /-- The flat, non-ASCII output profile. Reject nested paths or a
@@ -137,11 +142,13 @@ def Subject.header (s : Subject b a) : Option Fields := do
     | .isabelle => some "isabelle"
     | _ => none
   let h ← (Output.ofBuild b).toOption
+  let defHeader := fun k => do
+    let id ← Output.identifier h.val t ⟨.function, k⟩ false
+    let [m, name] := id.path | none
+    return [profile, "def", m, name]
   match a, s with
-  | _, .definition v _ =>
-      let id ← Output.identifier h.val t ⟨.function, v.key⟩ false
-      let [m, name] := id.path | none
-      return [profile, "def", m, name]
+  | _, .definition v _ => defHeader v.key
+  | _, .specialize v _ _ => defHeader v.key
   | .bool, .claim (k := k) _ =>
       let [m, label] := k | none
       return [profile, "claim", Output.modulePart h.val t [] m ++ "Auxiliary", label]

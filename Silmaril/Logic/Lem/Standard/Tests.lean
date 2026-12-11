@@ -615,13 +615,18 @@ private def theJob : Job → Bool
     decide (s.path = ["Function_extra"] ∧ p = Structural.Description.publication)
   | _ => false
 
-example : Structural.Description.Realized (linked t on).development.world.frame := by
+private noncomputable def exported :=
+  (Shallow.value? (linked t on).development Structural.Description.key Structural.descriptionScheme).get
+    (by rcases on with rfl | rfl <;> lem_rfl)
+
+example : ∃ (old : List Core.TypeCtor) (h : (Structural.Maybe.group old).Realizes (linked t on).prepared.types),
+    DescriptionEquation h (exported t on) := by
   have hit : (linked t on).development.files.jobs.any theJob := by rcases on with rfl | rfl <;> lem_rfl
   obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
   unfold theJob at h
   split at h <;> simp at h
   obtain ⟨path, rfl⟩ := h
-  exact ((linked t on).description mem path).2
+  exact (linked t on).description_value mem path (exported t on) (by rcases on with rfl | rfl <;> lem_rfl)
 
 private def entriesJob : Job → Bool
   | .install s ⟨_, .spec x ..⟩ p =>

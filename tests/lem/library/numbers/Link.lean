@@ -17,8 +17,8 @@ private theorem link_eq (t : Surface.Target) (fs : List Surface.File) :
     link t fs = Standard.linkFiles t fs (some Standard.fullPredicates) (some (Standard.fullReals t)) := by
   rw [link, Tests.Numbers.predicates_eq, Tests.Numbers.reals_eq]
 
--- Only the three recursive powers and their dependent declarations
--- are left out. Isabelle's word powers do not use gen_pow.
+-- A partial replay can omit a selected power group and its dependents.
+-- Isabelle's word powers do not use gen_pow.
 private def omitted (t : Surface.Target) (keep : List String) (d : Surface.Decl) : Bool :=
   let i := d.span.start.line
   let gen := (366 ≤ i && i ≤ 381) || (t == .hol &&
@@ -37,6 +37,8 @@ private def labels (t : Surface.Target) (owner : String) (f : Surface.File) :=
 -- Include the whole numerical prelude and its selected directives.
 -- Retain just the downstream assertions for the chosen power groups.
 private def powerTests := [1895, 1925, 1990, 1991, 1992, 1993, 2028, 2029, 2030, 2031]
+
+private def recursions := [("gen_pow_aux", 367), ("rationalPowInteger", 1506), ("realPowInteger", 1687)]
 
 private def powerSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs)
     (keep : List String) : Check Unit := do
@@ -72,6 +74,16 @@ private def powerSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
       else if kind == "real" then sites := sites ++ [(nat, 1699)]
   let names := ["int32Pow", "int64Pow", "rationalPowNat", "realPowNat"]
   let jobs := d.files.jobs
+  let bodies := jobs.filterMap fun job => match job with
+    | .install s ⟨span, .value (.recursive _ [_])⟩ pub =>
+      if s.path == ["Num"] then some (span.start.line, pub) else none
+    | _ => none
+  let expected := recursions.filter (fun (k, _) => keep.contains k)
+  for (k, _) in expected do
+    unless (p.numbers.lookup ["Num", k]).isNone do
+      reject default s!"recursive definition {k} shadowed by a primitive"
+  unless bodies == expected.map (fun (k, line) => (line, {values := [k]})) do
+    reject default "unexpected recursive power installations"
   let terminations := jobs.filterMap fun job => match job with
     | .install s ⟨span, .directive (.termination _ x true)⟩ pub =>
       if s.path == ["Num"] && pub == {} then some (x.root.val, span.start.line) else none
@@ -115,12 +127,31 @@ private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.ty
             abs32 x == x.abs && abs64 y == y.abs do
           reject default s!"incorrect word conversion at {i}"
 
+-- The signed recursion checker validates the original guard and both
+-- branches. Its integer recursion is executable even though the source
+-- equality dictionary uses full predicate quantification.
+private def rationalPowers {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) :
+    Check Unit := do
+  let rt := d.world.runtimeAt (d.files.extension.types_eq.trans p.rationals.eq_types.symm)
+  let get (name : String) (i : Ty 0) :
+      Check (@Val 0 (Rational.types p.types) Fin.elim0 (Rational.ty.arr (i.arr Rational.ty))) := do
+    let ty := Rational.ty.arr (i.arr Rational.ty)
+    let v ← d.exported ⟨⟨default, "Num"⟩, [⟨default, name⟩]⟩ ty
+    return @Term.value _ (Rational.types p.types) _ _ rt v.term Fin.elim0
+  let signed : Rat → Int → Rat ← get "rationalPowInteger" Scalar.integer
+  let natural : Rat → Nat → Rat ← get "rationalPowNat" .nat
+  for b in ([0, -1, 2, -(2 / 3), 5 / 7] : List Rat) do
+    for n in List.range 9 do
+      unless natural b n == b ^ n && signed b n == b ^ n && signed b (-(n : Int)) == (1 / b) ^ n do
+        reject default s!"incorrect rational power at base {b} and exponent ±{n}"
+
 private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : Surface.File) :
     Check (Nat × Nat × Nat) :=
   let focus := keep.contains "--focus"
-  let ds := num.decls.filter fun d =>
-    !omitted t keep d && (!focus || d.span.start.line < 1753 || powerTests.contains d.span.start.line)
-  let f := { num with decls := ds }
+  let full := !focus && recursions.all (fun (k, _) => keep.contains k)
+  let f := if full then num else
+    {num with decls := num.decls.filter fun d =>
+      !omitted t keep d && (!focus || d.span.start.line < 1753 || powerTests.contains d.span.start.line)}
   let fs := [bool, cls, f]
   (link t fs).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
@@ -132,7 +163,9 @@ private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : S
     unless actual == labels t "Num" f && (labels t "Num" num).length == 367 &&
         claims.length + excluded == (if focus then powerTests.length else 367) do
       reject default s!"unexpected assertion set ({claims.length})"
+    unless num.decls.length == 1428 do reject default "unexpected Num declaration count"
     powerSites p d keep
+    if keep.contains "rationalPowInteger" then rationalPowers p d
     if focus then return (f.decls.length, claims.length, 0)
     let ops := (p.numbers.operations.filter (·.owner == "Num")).map (fun op => (op.key, op.ty))
     let scalars := (Scalar.externals.filter (fun e => e.key.head? == some "Num")).map (fun e => (e.key, e.ty))

@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -239,6 +239,57 @@ foreign result on invalid input open.
 [nthSrc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L111-L127
 [indexTarget]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L75-L104
 [elTarget]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L239-L248
+
+### Opt-in guarded unfoldr
+
+Standard [rejects][unfold] the unrestricted [List_extra.unfoldr][usrc].
+A producer can return the same state forever. No finite list solves
+the recursive equation there. To link under the terminating-run
+interpretation, explicitly combine [Unfoldr.adapter][uadapter] with
+the adapter of the Standard plan `p` for the chosen target `t`.
+
+```lean
+let a := (Unfoldr.adapter t p.groups outside).combine p.adapter rfl
+Elaboration.linkFilesWith _ p.types a.hooks files
+```
+
+Here `outside : Unfoldr.Outside` chooses the list at each nonterminating
+input. The adapter installs the existing mathematical
+`Recursion.Unfold.complete`. It checks the canonical name, pending
+scheme, allocated Maybe group, constructor resolutions, standard
+scoped cons and both source branches, including the new seed of the
+recursive call. Other bindings go to the usual handlers.
+`adapterWith` takes a table certified equal to this interpretation
+for clients that store it during linking. Neither interface decides
+arbitrary termination.
+
+- [`expansive` and `conservative`][umodel] apply at any fixed type model
+  realizing the Maybe group. Every interpretation of the old constants
+  extends to the fresh symbol, and consequences involving only those
+  constants are unchanged. `Realized.after` transports the lookup and
+  finite-trace law through any checked continuation.
+- For the exact [recursion excerpt][unfold], [`linked_ok` and
+  `solution`][ulink] identify the exported polymorphic symbol with the
+  solution for the independently checked recursive body. `targets`
+  uses that symbol in `Unfold.onDomain` and proves the existing
+  `ClosedTargets` statement with its explicit accessibility predicate.
+  `after` retains even the specified off-domain choices.
+- The [client test][utests] re-exports the function in a separate
+  module. It maps every finite list and distinguishes two completions
+  on a looping producer. Replacing the successor seed with the old
+  seed prevents the link on both selections.
+
+The checked-body and target comparison uses the indicated imports and
+the [recursion guide's][unfold] target assumptions. For a larger site
+the rule supplies a structural check and a trace law. It does not
+certify the other declarations or establish native termination.
+
+[unfold]: lem-recursion.md#when-list_extraunfoldr-has-finite-outputs
+[usrc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L161-L168
+[uadapter]: ../../../Silmaril/Logic/Lem/Library/Lists/Unfoldr/Adapter.lean
+[umodel]: ../../../Silmaril/Logic/Lem/Library/Lists/Unfoldr/Defs.lean
+[ulink]: ../../../Silmaril/Logic/Lem/Library/Lists/Unfoldr/Thms.lean
+[utests]: ../../../Silmaril/Logic/Lem/Library/Lists/Unfoldr/Tests.lean
 
 ## Equality and sorting
 

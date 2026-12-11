@@ -19,7 +19,7 @@ theorem Batch.fromSource_iff {t reg w ss} (b : Batch reg w) :
       ∃! a : Build t reg w fs, eraseBuild a = b := by
   simp only [FromSource, ← parseSources_iff, typed_iff, ExistsUnique]
 
-/-- The lexer, mixed declaration grammar and extrinsic typing determine
+/-- The character grammar, mixed declaration grammar and extrinsic typing determine
 a unique source development **for the given candidate**. This does not
 say the linker finds it, or that there is only one candidate. -/
 theorem Batch.source_iff {r D ss} (b : Batch [] (World.start r D)) :

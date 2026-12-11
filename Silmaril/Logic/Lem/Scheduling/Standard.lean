@@ -14,11 +14,11 @@ open Surface (File)
 variable {t : Surface.Target} {xs ys order : List File}
 
 /-- The actual checking order, including the tie-breaker, follows from a successful run. -/
-theorem linkFiles_schedule {d : Σ p : Prepared t, DevelopmentWith p.rules p.types xs}
-    (ok : Standard.linkFiles t xs = .ok d) : Schedule [] xs d.2.order :=
+theorem linkFiles_schedule {full rr profile} {d : Σ p : Prepared t, DevelopmentWith p.rules p.types xs}
+    (ok : Standard.linkFiles t xs full rr profile = .ok d) : Schedule [] xs d.2.order :=
   Scheduling.Proofs.standard_order ok
 
-theorem linkSources_schedule {ss} {d : Linked t ss} (ok : Standard.linkSources t ss = .ok d) :
+theorem linkSources_schedule {full rr profile} {ss} {d : Linked t ss} (ok : Standard.linkSources t ss full rr profile = .ok d) :
     Schedule [] d.source.inputs d.development.order :=
   Scheduling.Proofs.sources_order ok
 
