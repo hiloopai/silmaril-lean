@@ -816,8 +816,10 @@ line 77 of [Basic_classes][basic]. Neither prover runs here.
 Pass `--kernel-bool` to additionally prove the joint link and the 22
 true observations per selection from the exact pinned [Bool file][bool].
 The runner quotes the UTF-8 source in a temporary Lean module, certifies
-the parse and both links, checks the observations by kernel conversion
-and audits the theorem's axioms. This step needs substantially more
+the parse and both links, matches a Whole tree on each side, checks
+all six [Boolean installation
+contracts](lem.md#library-contracts) and the observations by kernel
+conversion, and audits the theorem's axioms. This step needs substantially more
 memory than the ordinary replay. It leaves the repository unchanged.
 
 ### Strict comparison with the checkpoint supplements
