@@ -14,6 +14,33 @@ open Datatype.Adapter (Schema anchor scheme)
 
 variable {ss : Sources} (d : Standard.Linked .isabelle ss) {g : Schema}
 
+/-- Use Standard's declaration rule at any lexical path. The uniqueness
+check excludes indexed groups with the same ordered member names. -/
+theorem ofDeclared {ds} (src : Datatype.Adapter.Declared d.prepared.groups d.development.world g.header.modulePath ds)
+    (names : (Datatype.Source.inductives ds).map (·.name.val) = g.header.names)
+    (same : Variant.Unique d.prepared.groups g) : Variant.Exported d.development.world g :=
+  (src.regular names same).elim fun h ops => ⟨h, ops⟩
+
+/-- Complement the shared singleton lookup with a simultaneous declaration
+from the checked jobs, including nested modules. Scalar and machine-word
+overrides can only own singleton declarations. -/
+def simultaneous? (expected : List TypeCtor → Schema) :
+    Option {old // Variant.Exported d.development.world (expected old)} := do
+  let f ← Library.Structural.findGroup d.prepared.groups expected
+  let k := expected f.val
+  if unique : Variant.Unique d.prepared.groups k then
+    d.development.files.jobs.attach.findSome? fun
+      | ⟨.install scope ⟨_, .types (x :: y :: ds)⟩ _, job⟩ =>
+        if ok : scope.path = k.header.modulePath ∧
+            (Datatype.Source.inductives (x :: y :: ds)).map (·.name.val) = k.header.names
+        then some ⟨f.val, by
+          have src := (d.development.install_origin job).1
+          rw [ok.1] at src
+          exact ofDeclared d (d.datatypes src (by simp) (by simp)) ok.2 unique⟩
+        else none
+      | _ => none
+  else none
+
 variable {H : Header} {G : Group H} (h : G.Realizes d.development.world.types)
 
 /-- The final frame includes the same anonymous tests, projections and

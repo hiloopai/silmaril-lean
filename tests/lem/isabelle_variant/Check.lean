@@ -314,7 +314,7 @@ private def verify? : Option (Verified d.development.world) := do
   let f ← d.prepared.groups.families.find? (fun f => f.schema.header.modulePath == ["Grove"])
   let old := f.schema.header.old
   if ok : orderHead ∈ old then
-    let g ← Variant.exports? d (fun _ => schema ok)
+    let g ← simultaneous? d (fun _ => schema ok)
     let G := g.property
     let C := Constructors.mk (← named d _ tip) (← named d _ fork) (← named d _ bud) (← named d _ linkTy)
       (← named d _ ⟨0, order⟩)

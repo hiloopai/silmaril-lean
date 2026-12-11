@@ -18,8 +18,8 @@ import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 meta import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 import Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Defs
 meta import Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Defs
-import Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
-meta import Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
+import Silmaril.Logic.Lem.Library.Numbers.Decimal.Isabelle.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Decimal.Isabelle.Defs
 
 /-! # Replay the integer, word and rational specifications from the original source files -/
 
@@ -279,9 +279,8 @@ private def signedReplay (t : Surface.Target) (num extra err bool classes lists 
     Check Nat := do
   let str := keep strings [11,50,52,53,59,61,62,116,118,124,125,127,128,133,134,140,141,144]
   let ls := keep lists [34,228,229,233,235,241,242,244,246]
-  -- Leave out the recursive helper, its consumer and the equality claims.
-  let missing := [43,45,50,52,62,63] ++ if t == .hol then [] else [22,24,25,57]
-  let ext := {extra with decls := extra.decls.filter fun d => !missing.contains d.span.start.line}
+  -- The two equality assertions use the mathematical interpretation.
+  let ext := {extra with decls := extra.decls.filter fun d => !(d.val matches .claim ..)}
   let fs := [bool, keep classes [5,7,22], executableSlice t num, err, ls, str, ext]
   (Standard.linkFiles t fs).bind fun ⟨p, result⟩ => do
     let rt := result.world.runtimeAt (result.files.extension.types_eq.trans p.scalars.eq_types.symm)
@@ -290,12 +289,12 @@ private def signedReplay (t : Surface.Target) (num extra err bool classes lists 
     let f : UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt digit.term Fin.elim0
     for n in List.range 256 do
       unless f n.toUInt8 == Decimal.ofChar 0 n.toUInt8 do reject default "wrong integerOfChar"
-    if t == .hol then
-      let signed ← result.exported (path "integerOfString") (.arr Library.Scalar.string Library.Scalar.integer)
-      let g : List UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt signed.term Fin.elim0
-      for text in ["", "-", "--4", "4096", "-4096", "f?A1", "-f?A1", "12345678901234567890123456789"] do
-        let bytes := text.toUTF8.data.toList
-        unless g bytes == Decimal.hol bytes do reject default "wrong signed conversion"
+    let signed ← result.exported (path "integerOfString") (.arr Library.Scalar.string Library.Scalar.integer)
+    let g : List UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt signed.term Fin.elim0
+    for text in ["", "-", "--4", "4096", "-4096", "f?A1", "-f?A1", "12345678901234567890123456789"] do
+      let bytes := text.toUTF8.data.toList
+      let expected := if t == .hol then Decimal.hol bytes else Decimal.isabelle 0 bytes
+      unless g bytes == expected do reject default "wrong signed conversion"
     return ext.decls.length
 
 private def source (dir name hash : String) : IO Surface.File := do
@@ -313,7 +312,7 @@ public def main (args : List String) : IO Unit := do
   let classes ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
   let lists ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
   let strings ← source path "string.lem" "e2fa8c6695b2e9c6f1190a39ae164d76a7a2cd39fffeff7d74bc0866b3483319"
-  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val,
+  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val, Decimal.Source.Isabelle.files.val,
       Conversions.Source.files.val, Powers.HOL4.files.val] do
     IO.ofExcept ((checkExcerpt [classes, num, ext, err, lists, strings] fs).mapError toString)
   for fs in [WordOrder.files32.val, WordOrder.files64.val] do

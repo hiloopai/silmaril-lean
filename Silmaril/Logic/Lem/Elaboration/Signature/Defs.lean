@@ -23,12 +23,20 @@ def bindingType {ps} (e : Datatype.Source.Entry) (args : List (Datatype.Source.A
   (e.body.erase (fun i => ((Datatype.Source.Arg.lengths args).get (i.cast ok.lengths.symm)).eval Fin.elim0)).subst
     (fun i => ((Datatype.Source.Arg.types args).get (i.cast ok.types.symm)).erase Fin.elim0)
 
+/-- The predefined spelling denotes Core naturals only in the absence
+of a visible type declaration. Qualified names use ordinary lookup. -/
+def BuiltinNat (ns : Namespace) (p : Surface.Path) : Prop :=
+  components p = ["nat"] ∧ ns.typeBindingAt ["nat"] = none ∧ ns.typeAt ["nat"] = none
+
+instance (ns : Namespace) (p : Surface.Path) : Decidable (BuiltinNat ns p) := by
+  unfold BuiltinNat; infer_instance
+
 mutual
 /-- Type formation in the visible Lem type namespace. Variables are rigid. -/
 inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
   | var (i : Fin ps.length) : TypeIn ns ps (.var (ps.get i)) (.param i)
   | bool {p} : components p = ["bool"] → TypeIn ns ps (.app p []) .bool
-  | nat {p} : components p = ["nat"] → TypeIn ns ps (.app p []) .nat
+  | nat {p} : BuiltinNat ns p → TypeIn ns ps (.app p []) .nat
   | list {p t a} : components p = ["list"] → TypeIn ns ps t.val a →
       TypeIn ns ps (.app p [t]) (.list a)
   | prod {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b →
@@ -134,7 +142,7 @@ def lowerTypeIn (ns : Namespace) (ps : List String) :
       else reject span s!"unbound type variable '{x}"
     | .app p [] =>
       if h : components p = ["bool"] then .ok ⟨.bool, .bool h⟩
-      else if h : components p = ["nat"] then .ok ⟨.nat, .nat h⟩
+      else if h : BuiltinNat ns p then .ok ⟨.nat, .nat h⟩
       else namedType ns ps (lowerTypeIn ns ps k) p []
     | .app p [t] =>
       if h : components p = ["list"] then do

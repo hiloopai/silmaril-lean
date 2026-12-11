@@ -751,6 +751,71 @@ complete files and their continuation is checked by the executable replay. The L
 does not replay that whole batch, certify the printer or transport,
 or check SML proof traces.
 
+### Comparisons across different carriers
+
+The [Domains client](../../../tests/hol4/domains.lem) imports
+`Basic_classes`, `Maybe` and `Num`. Its six definitions compare options,
+naturals, lists, functions returning optional lists, and two word types.
+The [HOL4 checker](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Defs.lean)
+requires four recorded type printers and checks each exported name,
+scheme and unfolded body. It uses Standard's existing option recognizer
+and numerical tokens. The functions are generated. The type operators
+and kernel equality are imported.
+
+The [Num declarations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L164-L175)
+use the tokens `word32` and `word64`. Neither token names a nullary
+kernel operator. At the HOL4 pin they expand to `fcp$cart` applied to
+`min$bool` and an index built by applying `fcp$bit0` five or six times
+to `one$one`. See the [type definition and coordinate equality](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/fcpScript.sml#L165-L236),
+[index doubling](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/fcpScript.sml#L369-L373)
+and [injectivity of unsigned conversion](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml#L972-L975).
+
+- [`Word.encode`](../../../Silmaril/Logic/HOL4/FromLem/Word/Thms.lean)
+  identifies the linked Standard carrier with a bit vector and proves
+  a bijection onto the native finite product. It numbers the coordinates
+  and reads bits from least to most significant. Equality is invariant
+  under this choice of numbering.
+- [`Comparator.Checked.kernel_via_iff`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Comparator/Thms.lean)
+  takes a checked comparison, a fresh native name with all parameters
+  covered, and a bijection of the operand carriers at the chosen
+  substitution. The lowered named reference evaluates to the entire
+  transported function exactly when its defining equation holds.
+  `via_apply` recovers the source result on encoded inputs.
+- [`Domains.models`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Thms.lean)
+  realizes all six checked definitions in one kernel model extending
+  the product model. `available` supplies the required Standard family
+  and unused operator names. The option type is pinned to
+  `option$option`. The two word uses specialize the native operand
+  type directly, leaving the ordinary nominal translation unchanged.
+
+The [kernel test](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Tests.lean)
+checks a direct `int64` call in a small parsed import with the predicate
+supply abstract. The [optional replay](../../../tests/hol4/domains.sh)
+links five complete library files and the client. Run it from the root
+with the same built checkouts as above.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Tests
+LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/domains.sh
+```
+
+The [native test](../../../tests/hol4/verifyDomainsScript.sml) inspects the
+operands, proves each closed function equation, and checks both
+coordinate and unsigned equality on words. It checks conclusions,
+hypotheses and theorem tags. The [Lean driver](../../../tests/hol4/Domains.lean)
+compares the stored qualified schemes and polarities with the rows
+identified by `fields_eq`. It rejects opposite polarities and a
+wrong width. The replay hashes all six original scripts. It prepends
+one local binding for Num's two uses of `Lib.with_flag` and checks the
+original bytes again after compilation.
+
+These results concern comparison. The finite product interpretation
+does not implement the infinite-index case of HOL4's `finite_image`.
+Neither word arithmetic nor the numbered bit operations acquire a
+contract from equality alone. The field comparison and acceptance of
+the complete import are executable checks. The model theorem supplies
+no HOL4 proof script and assumes no laws for unused library constants.
+
 ## Named datatypes and imported options
 
 The [constructor linker](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Defs.lean)

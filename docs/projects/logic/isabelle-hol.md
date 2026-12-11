@@ -689,9 +689,12 @@ ways to use the model.
   decomposition. On a tag mismatch the total selector uses Core's chosen
   points. A proof about an independent HOL selector needs agreement only
   on the matching tag if the selector is guarded.
-- `Variant.exports?` covers top-level variants and simultaneous groups.
-  For nested modules, pass the lexical `Declared` witness, ordered names
-  and `UniqueAt` to `Variant.Exported.ofDeclared`. `requested` handles
+- `Variant.exports?` uses Standard's top-level singleton check.
+  `simultaneous?` checks the allocation and an installation job at the
+  exact lexical path, including nested modules. Both yield the shared
+  `Standard.Variant.Exported` witness. With an existing `Declared`
+  witness, use `ofDeclared` with ordered names and `UniqueAt`.
+  `requested` handles
   published curried constructors at the full substitution, `sized` the
   numeric families, and `operation` anonymous pattern primitives.
 - `reduct` identifies the group's table inside the final linked model.

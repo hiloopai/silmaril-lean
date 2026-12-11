@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.ToIsabelle.Variant.Defs
+public import Silmaril.Logic.Lem.Standard.Variant.Defs
 
-namespace Silmaril.Logic.Lem.ToIsabelle.Variant.Proofs
+namespace Silmaril.Logic.Lem.Standard.Variant.Proofs
 
 open Datatype.Adapter Elaboration
 
@@ -15,7 +15,7 @@ private theorem occurs {d : Surface.Decl} {ds : List Surface.Decl} (mem : d ∈ 
     · exact .head
     · exact .tail (ih mem)
 
-public theorem exported {ss} (d : Standard.Linked .isabelle ss) (g : Schema)
+public theorem exported {t ss} (d : Standard.Linked t ss) (g : Schema)
     (src : d.source.inputs.any (declares g)) (ordinary : g.header.modulePath ≠ ["Machine_word"])
     (unique : Unique d.prepared.groups g) : Exported d.development.world g := by
   obtain ⟨f, mem, ok⟩ := List.any_eq_true.mp src
@@ -33,12 +33,8 @@ public theorem exported {ss} (d : Standard.Linked .isabelle ss) (g : Schema)
     have declared := d.datatypes orig
       (by intro y c eq decl; cases List.singleton_inj.mp eq; cases decl)
       (fun eq => (ordinary eq).elim)
-    exact Exported.ofDeclared declared (eq_of_beq name).symm unique
-  next x y ds =>
-    have orig : InSources d.source.inputs g.header.modulePath (.types (x :: y :: ds)) :=
-      ⟨f, mem, m, modName, (eq_of_beq path).symm ▸ occurs atDecl [m]⟩
-    have declared := d.datatypes orig (by simp) (by simp)
-    exact Exported.ofDeclared declared (eq_of_beq name).symm unique
+    obtain ⟨h, exp⟩ := declared.regular (S := g) (eq_of_beq name).symm unique
+    exact ⟨h, exp⟩
   next => cases name
 
-end Silmaril.Logic.Lem.ToIsabelle.Variant.Proofs
+end Silmaril.Logic.Lem.Standard.Variant.Proofs

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback
 public import Silmaril.Logic.Lem.ToIsabelle.Basic.Standard
+public import Mathlib.Logic.Equiv.Defs
 
 @[expose] public section
 
@@ -82,15 +83,20 @@ def check (key : Elaboration.Key) (name : QName) (neg dict : Bool) : Option (Che
     return ⟨f, h.1, h.2.1, c.symbol, (congrArg _ h.2.2.1.symm).trans c.found, realized, dict, agrees⟩
   else none
 
-/-- Add a named comparison only at a fresh kernel name and with a
-scheme whose parameters all occur. The RHS uses kernel equality. -/
-def declaration {O : TypeOps} {S : Signature O} (L : Library O)
-    (fresh : FreshName S) (neg : Bool) (covers : ∀ i, i ∈ (ty L (scheme a).body).vars) : Definition S where
+/-- Definition on a native operand type, including saturated type abbreviations. -/
+def atType {O : TypeOps} {S : Signature O} (A : Ty O n) (fresh : FreshName S) (neg : Bool)
+    (covers : ∀ i, i ∈ (cmpTy A).vars) : Definition S where
   key := fresh.key
   external := fresh.external
   fresh := fresh.fresh
-  scheme := FromLem.scheme L (scheme a) covers
-  rhs := if neg then neT (ty L a) else eqT (ty L a)
+  scheme := ⟨n, cmpTy A, covers⟩
+  rhs := if neg then neT A else eqT A
+
+/-- Add a named comparison only at a fresh kernel name and with a
+scheme whose parameters all occur. The RHS uses kernel equality. -/
+def declaration {O : TypeOps} {S : Signature O} (L : Library O)
+    (fresh : FreshName S) (neg : Bool) (covers : ∀ i, i ∈ (ty L (scheme a).body).vars) : Definition S :=
+  atType (ty L a) fresh neg covers
 
 /-- An independent definition over the product signature. Different
 exports in one family may have different schemes and polarities. -/
@@ -104,6 +110,14 @@ structure Export {O : TypeOps} (L : Library O) where
   checked : Checked d operand source name.key neg
 
 variable {d} {O : TypeOps} {L : Library O}
+
+variable {a}
+
+/-- Evaluate on the inverse images of the two target arguments. -/
+noncomputable def Checked.via {key : Elaboration.Key} {name : QName} {neg : Bool}
+    (c : Checked d a key name neg) (δ : Core.TyEnv n)
+    {X : Type} (e : @Core.Val _ d.development.world.types δ a ≃ X) (x y : X) : Bool :=
+  d.development.world.runtime _ c.exported.symbol δ (e.symm x) (e.symm y)
 
 def Export.decl (x : Export d L) :=
   declaration x.operand L x.name x.neg x.covers
