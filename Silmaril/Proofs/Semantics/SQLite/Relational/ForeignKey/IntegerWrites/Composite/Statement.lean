@@ -25,14 +25,8 @@ theorem statement_gate (x : Patch s.current.db)
     ((engine cfg).write s op).isOk = true ↔ s.force = true ∨
       (if cfg.active.deferred then 0 else delta true x) +
       (if cfg.passive.deferred then 0 else delta false x) = 0 := by
-  have events : (plan cfg x).events =
-      [⟨cfg.active.deferred, delta true x⟩, ⟨cfg.passive.deferred, delta false x⟩] := rfl
-  simp only [Engine.write, engine, generated, bind, Except.bind, events]
-  by_cases ok : (if cfg.active.deferred then 0 else delta true x) +
-      (if cfg.passive.deferred then 0 else delta false x) = 0
-  all_goals cases a : cfg.active.deferred <;> cases b : cfg.passive.deferred <;> cases f : s.force <;>
-    simp_all [Connection.statement, account, Counters.add,
-      pure, Except.pure, Except.isOk, Except.toBool]
+  exact (engine cfg).two_event_gate s op x ⟨cfg.active.deferred, delta true x⟩
+    ⟨cfg.passive.deferred, delta false x⟩ generated rfl enabled openTx fresh
 
 theorem commit_clean (t u : Connection Store) (ops : List Op)
     (initial : Tracks (engine cfg).edges s.current.counters s.current.db)

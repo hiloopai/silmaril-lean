@@ -213,10 +213,19 @@ def generated(default):
         assert value(db, "SELECT last_insert_rowid()") == 8
 
 
-def two_keys(db, action, first, second, statements):
-    def timing(deferred):
-        return "DEFERRABLE INITIALLY DEFERRED" if deferred else ""
+def timing(deferred):
+    return "DEFERRABLE INITIALLY DEFERRED" if deferred else ""
 
+
+def counters(db, bad, flags):
+    # Partition the diagnostic recount on clean, fixed-mode traces.
+    declared = sum(len(rows) for rows, deferred in zip(bad, flags, strict=True) if deferred)
+    other = sum(map(len, bad)) - declared
+    forced = other if value(db, "PRAGMA defer_foreign_keys") else 0
+    return [other - forced, declared, forced]
+
+
+def two_keys(db, action, first, second, statements):
     db.execute("CREATE TABLE p(a INTEGER,b INTEGER,UNIQUE(a,b)) STRICT")
     db.execute("CREATE TABLE c(x INTEGER DEFAULT 9,y INTEGER DEFAULT 9, "
                f"FOREIGN KEY(x,y) REFERENCES p(b,a) ON DELETE {action} ON UPDATE {action} "
@@ -233,13 +242,8 @@ def two_keys(db, action, first, second, statements):
         reports = db.execute("PRAGMA foreign_key_check").fetchall()
         assert all(c == "c" and p == "p" and fk in ids.values() for c, _, p, fk in reports)
         bad = [sorted(i for _, i, _, fk in reports if fk == ids[col]) for col in ("b", "a")]
-        # Partition the diagnostic recount by the two declarations. The
-        # override is fixed during the writes and every trace starts clean.
-        declared = sum(len(rowids) for rowids, deferred in zip(bad, (first, second)) if deferred)
-        other = len(reports) - declared
-        forced = other if value(db, "PRAGMA defer_foreign_keys") else 0
         return {"p": rows("p"), "c": rows("c"), "bad": bad, "pending": len(reports),
-                "counters": [other - forced, declared, forced]}
+                "counters": counters(db, bad, (first, second))}
 
     return trace(db, statements, observe)
 
@@ -310,6 +314,41 @@ def outer(default):
             "INSERT INTO p VALUES(1,1)", "INSERT INTO c VALUES(1,1)", "BEGIN",
             "SAVEPOINT a", "UPDATE p SET a=1,b=2 WHERE rowid=1", "COMMIT", "ROLLBACK",
         ])
+
+
+def distinct(default):
+    for p, q, force in product(range(2), repeat=3):
+        with database(default) as db:
+            for table in ("p", "q"):
+                db.execute(f"CREATE TABLE {table}(id INTEGER PRIMARY KEY) STRICT")
+            db.execute(f"CREATE TABLE c(k INTEGER, FOREIGN KEY(k) REFERENCES p(id) {timing(p)}, "
+                       f"FOREIGN KEY(k) REFERENCES q(id) {timing(q)}) STRICT")
+            ids = {}
+            for fk, seq, name, src, dst, update, delete, _ in db.execute("PRAGMA foreign_key_list(c)"):
+                assert (seq, src, dst, update, delete) == (0, "k", "id", "NO ACTION", "NO ACTION")
+                assert name not in ids
+                ids[name] = fk
+            assert set(ids) == {"p", "q"} and ids["p"] != ids["q"]
+
+            def observe(db):
+                reports = db.execute("PRAGMA foreign_key_check").fetchall()
+                assert all(c == "c" and ids[n] == fk for c, _, n, fk in reports)
+                bad = [sorted(i for _, i, parent, _ in reports if parent == n) for n in ("p", "q")]
+                return {"p": [i for i, in db.execute("SELECT id FROM p ORDER BY id")],
+                        "q": [i for i, in db.execute("SELECT id FROM q ORDER BY id")],
+                        "c": [list(r) for r in db.execute("SELECT rowid,k FROM c ORDER BY rowid")],
+                        "bad": bad, "counters": counters(db, bad, (p, q))}
+
+            yield trace(db, [
+                "INSERT INTO p VALUES(7)", "INSERT INTO q VALUES(9)", "INSERT INTO c VALUES(NULL)",
+                "BEGIN", f"PRAGMA defer_foreign_keys={force}", "UPDATE c SET k=7 WHERE rowid=1",
+                "UPDATE c SET k=9 WHERE rowid=1", "INSERT INTO p VALUES(9)", "INSERT INTO q VALUES(7)",
+                "UPDATE c SET k=7 WHERE rowid=1", "INSERT INTO c VALUES(7)",
+                "DELETE FROM p WHERE id=7", "UPDATE q SET id=11 WHERE id=7", "INSERT INTO p VALUES(11)",
+            ] + (["COMMIT"] if p or q or force else []) + [
+                "INSERT INTO p VALUES(7)", "INSERT INTO q VALUES(7)", "DELETE FROM c WHERE rowid=2",
+                "COMMIT",
+            ], observe)
 
 
 def boundaries(default):
@@ -454,11 +493,11 @@ def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
     vectors.update(json.loads(Path(sys.argv[3]).read_text()))
-    for cases in (names, indices, scalars, actions, edits, generated, composite, nested, outer):
+    for cases in (names, indices, scalars, actions, edits, generated, composite, nested, outer, distinct):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
-            if cases in (generated, composite, nested, outer):
+            if cases in (generated, composite, nested, outer, distinct):
                 for step, (left, right) in enumerate(zip(lean, sqlite, strict=True)):
                     assert left == right, (key, i, step, left, right)
             else:

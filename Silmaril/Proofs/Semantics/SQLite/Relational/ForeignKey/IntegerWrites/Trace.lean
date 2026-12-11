@@ -55,6 +55,20 @@ theorem writeAll_local (ops : List Command) (on : s.enabled = true) (ok : e.writ
         .step history on ran (e.plan x) (by rwa [(e.plan x).events_eq])
       exact ih v ((enabled u v gate).trans on) next (by simpa [w, Engine.writeAll, bind, Except.bind] using h)
 
+theorem two_event_gate
+    (op : Command) (x : e.Candidate s.current.db) (a b : Silmaril.Relational.ForeignKey.Change)
+    (generated : e.generate s.enabled s.force s.current.db op = .ok x)
+    (events : (e.plan x).events = [a, b])
+    (enabled : s.enabled = true) (openTx : s.tx.isSome = true)
+    (fresh : s.current.counters.immediate = 0) :
+    (e.write s op).isOk = true ↔ s.force = true ∨
+      (if a.deferred then 0 else a.delta) + (if b.deferred then 0 else b.delta) = 0 := by
+  simp only [Engine.write, generated, bind, Except.bind, events]
+  by_cases ok : (if a.deferred then 0 else a.delta) + (if b.deferred then 0 else b.delta) = 0
+  all_goals cases ha : a.deferred <;> cases hb : b.deferred <;> cases hf : s.force <;>
+    simp_all [Connection.statement, account, Counters.add,
+      pure, Except.pure, Except.isOk, Except.toBool]
+
 end Generic
 
 variable (cfg : Config) (s t : Connection Store)

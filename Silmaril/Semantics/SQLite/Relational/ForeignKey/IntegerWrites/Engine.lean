@@ -40,6 +40,52 @@ def Scan (cols : List (C.Index × P.Index)) : Prop :=
   ∀ cs ps p, P.TableValid model sem (p :: ps) →
     Exclusive (relation (child := C) (parent := P) model sem cols) cs ps p
 
+/-- One local table edit. Observe the *same* physical edit against any
+unchanged opposite projection. A parent observation needs a scan proof. -/
+structure TableEdit {T : TableSchema Affinity Unit} (before : CheckedTable model sem T) where
+  after : CheckedTable model sem T
+  child : {P : TableSchema Affinity Unit} → (cols : List (T.Index × P.Index)) →
+    (ps : List (TableRow model P)) → Edit (relation model sem cols) (before.rows, ps) (after.rows, ps)
+  parent : {C : TableSchema Affinity Unit} → (cols : List (C.Index × T.Index)) → Scan cols →
+    (cs : List (TableRow model C)) → Edit (relation model sem cols) (cs, before.rows) (cs, after.rows)
+
+namespace TableEdit
+
+variable {T : TableSchema Affinity Unit}
+
+def keep (d : CheckedTable model sem T) : TableEdit d :=
+  ⟨d, fun _ _ => .reorder (.refl _) (.refl _), fun _ _ _ => .reorder (.refl _) (.refl _)⟩
+
+def seq {d : CheckedTable model sem T} (x : TableEdit d) (y : TableEdit x.after) : TableEdit d :=
+  ⟨y.after, fun k ps => (x.child k ps).seq (y.child k ps),
+    fun k h cs => (x.parent k h cs).seq (y.parent k h cs)⟩
+
+def insert (d : CheckedTable model sem T) (r : TableRow model T) : Except Refusal (TableEdit d) :=
+  if h : T.TableValid model sem (r :: d.rows) then
+    .ok ⟨⟨_, h⟩, fun _ ps => .child d.rows ps r,
+      fun _ scan cs => .parent cs d.rows r (scan _ _ _ h)⟩
+  else .error .localConstraint
+
+def replace (d : CheckedTable model sem T) {test : TableRow model T → Bool}
+    (x : Pick test d.rows) (replacement : Option (TableRow model T)) :
+    Except Refusal (TableEdit d) := do
+  if h : T.TableValid model sem x.rest then
+    let removed : TableEdit d := ⟨⟨_, h⟩,
+      fun _ ps => .seq (.reorder x.perm (.refl ps)) (.reverse (.child x.rest ps x.row)),
+      fun _ scan cs => .seq (.reorder (.refl cs) x.perm)
+        (.reverse (.parent cs x.rest x.row (scan _ _ _ (perm_valid T d.2 x.perm))))⟩
+    match replacement with
+    | none => return removed
+    | some r => return removed.seq (← insert removed.after r)
+  else throw .localConstraint
+
+def change (d : CheckedTable model sem T) (id : Int64) (replacement : Option (TableRow model T)) :
+    Except Refusal (TableEdit d) := do
+  let some x := pick (fun r : TableRow model T => r.rowId? == some id) d.rows | return .keep d
+  replace d x replacement
+
+end TableEdit
+
 /-- The same endpoints and occurrence edits for every observer. A scan
 certificate is needed to count the loss or repair of a parent witness. -/
 structure Patch (before : Tables C P) where
@@ -55,26 +101,21 @@ def keep (d : Tables C P) : Patch d :=
 def seq {d : Tables C P} (x : Patch d) (y : Patch x.after) : Patch d :=
   ⟨y.after, fun k h => (x.observe k h).seq (y.observe k h)⟩
 
+def ofChild (d : Tables C P) (x : TableEdit d.c) : Patch d :=
+  ⟨⟨x.after, d.p⟩, fun k _ => x.child k d.p.rows⟩
+
+def ofParent (d : Tables C P) (x : TableEdit d.p) : Patch d :=
+  ⟨⟨d.c, x.after⟩, fun k h => x.parent k h d.c.rows⟩
+
 def insertChild (d : Tables C P) (c : TableRow model C) : Except Refusal (Patch d) :=
-  if h : C.TableValid model sem (c :: d.c.rows) then
-    .ok ⟨⟨⟨_, h⟩, d.p⟩, fun _ _ => .child d.c.rows d.p.rows c⟩
-  else .error .localConstraint
+  ofChild d <$> TableEdit.insert d.c c
 
 def insertParent (d : Tables C P) (p : TableRow model P) : Except Refusal (Patch d) :=
-  if h : P.TableValid model sem (p :: d.p.rows) then
-    .ok ⟨⟨d.c, ⟨_, h⟩⟩, fun _ scan => .parent d.c.rows d.p.rows p (scan _ _ _ h)⟩
-  else .error .localConstraint
+  ofParent d <$> TableEdit.insert d.p p
 
 def changeChild (d : Tables C P) (id : Int64) (replacement : Option (TableRow model C)) :
-    Except Refusal (Patch d) := do
-  let some x := pick (fun r : TableRow model C => r.rowId? == some id) d.c.rows | return .keep d
-  if h : C.TableValid model sem x.rest then
-    let removed : Patch d := ⟨⟨⟨_, h⟩, d.p⟩, fun _ _ =>
-      .seq (.reorder x.perm (.refl d.p.rows)) (.reverse (.child x.rest d.p.rows x.row))⟩
-    match replacement with
-    | none => return removed
-    | some c => return removed.seq (← insertChild removed.after c)
-  else throw .localConstraint
+    Except Refusal (Patch d) :=
+  ofChild d <$> TableEdit.change d.c id replacement
 
 /-- Apply at most one action per old child. Both profiles preserve child
 rowids on assignment. The editor does not order competing rewrites. -/
@@ -91,15 +132,8 @@ def changeParent (d : Tables C P) (id : Int64) (replacement : Option (TableRow m
     (action : TableRow model P → TableRow model C → Option (Effect (TableRow model C))) :
     Except Refusal (Patch d) := do
   let some x := pick (fun r : TableRow model P => r.rowId? == some id) d.p.rows | return .keep d
-  if h : P.TableValid model sem x.rest ∧ P.TableValid model sem (x.row :: x.rest) then
-    let removed : Patch d := ⟨⟨d.c, ⟨_, h.1⟩⟩, fun _ scan =>
-      .seq (.reorder (.refl d.c.rows) x.perm)
-        (.reverse (.parent d.c.rows x.rest x.row (scan _ _ _ h.2)))⟩
-    let moved ← match replacement with
-      | none => pure removed
-      | some p => removed.seq <$> insertParent removed.after p
-    d.c.rows.foldlM (act (action x.row)) moved
-  else throw .localConstraint
+  let moved ← TableEdit.replace d.p x replacement
+  d.c.rows.foldlM (act (action x.row)) (ofParent d moved)
 
 end Patch
 
