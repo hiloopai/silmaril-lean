@@ -83,7 +83,7 @@ private theorem fold_field {p : TypeCtor} (q : Instance p) {s : Field H} (a : La
     obtain ⟨t, v⟩ := x
     cases t with
     | wrapped _ z xs =>
-      let ys (j : Positive.Pos z) : L.Value D a.form (a.context D q) := ⟨xs j, v j⟩
+      let ys (j : (w.paths z).Index) : L.Value D a.form (a.context D q) := ⟨xs j, v j⟩
       let e := Label.unpack q w ws a ready.1
       let us : w.Applied _ := ⟨z, fun j => h.fieldEquiv q a ready.2 (ys j)⟩
       change (⟨z, fun j => b.algebra.fold (ys j)⟩ : w.Applied _) =
@@ -152,7 +152,7 @@ private theorem all_lt {p : TypeCtor} (q : Instance p) {s : Field H}
     apply ih ready.2
     let t := Label.unpack q w ws a ready.1 x
     let f := fun k => Results.total a.form (a.context D q) (Label.mapChildren q h.nodeCount a ready.2 (t.2 k))
-    exact lt_of_le_of_lt (le_sum (List.mem_map_of_mem (f := f) (Positive.mem_positions t.1 j))) lt
+    exact lt_of_le_of_lt (le_sum (List.mem_map_of_mem (f := f) ((w.paths t.1).mem_enum j))) lt
 
 theorem child_lt (i : H.Index) (q : Instance (heads i)) (c : G.Tag i)
     (xs : Curried.Args q.2 (L.args i q.1 c)) (j : G.Slot i c) :
