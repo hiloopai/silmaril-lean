@@ -160,10 +160,6 @@ def argumentType {F : Fragment} {n d} (Γ : Ctx n d) (f : Inference.Expr F d)
   guard (μ 0).vars.isEmpty
   return Inference.Pattern.decode Ty.param (fun _ => .bool) (μ 0)
 
-/-- The synthetic names cannot occur in source type annotations. The
-indices and their order are those of the solver's result scheme. -/
-def inferredNames (n : Nat) : List String := (List.range n).map fun i => "#" ++ toString i
-
 def asSignature (ps : List String) (s : Scheme) (h : s.arity = ps.length) :
     {sig : Signature // sig.scheme = s} :=
   match s, h with

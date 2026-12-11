@@ -33,6 +33,7 @@ mutual
 def pattern : Surface.PatternNode → List Surface.Ty
   | .wild | .add .. | .lit _ => []
   | .alias ⟨_, p⟩ _ | .paren ⟨_, p⟩ => pattern p
+  | .typed ⟨_, .app ⟨_, []⟩ []⟩ ⟨_, .wild⟩ => []
   | .typed ⟨_, p⟩ t => pattern p ++ [t]
   | .cons ⟨_, p⟩ ⟨_, q⟩ => pattern p ++ pattern q
   | .app _ ps | .vector ps | .vectorConcat ps | .tuple ps | .list ps => patterns ps
@@ -123,6 +124,7 @@ def formals : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
 
 /-- Parentheses and aliases do not hide an ascription on a whole formal. -/
 def ascribed : Surface.PatternNode → Bool
+  | .typed ⟨_, .app ⟨_, []⟩ []⟩ ⟨_, .wild⟩ => false
   | .typed .. => true
   | .paren ⟨_, p⟩ | .alias ⟨_, p⟩ _ => ascribed p
   | _ => false
@@ -148,11 +150,6 @@ end Annotation
 
 /-- Allocate a single rigid parameter per distinct annotation variable. -/
 def annotationParams (e : Surface.ExprNode) : List String := (Annotation.node e).eraseDups
-
-/-- Every parameter is distinct and recoverable from the exported type. -/
-abbrev Signature.UsesParams (sig : Signature) : Prop :=
-  sig.params.Nodup ∧
-    ∀ i : Fin sig.scheme.arity, i.val ∈ (Inference.instantiate (n := 0) sig.scheme 0).vars
 
 /-- Every quantified name comes from this body and every slot occurs
 in the exported type. Lowering at this exact signature is required separately. -/

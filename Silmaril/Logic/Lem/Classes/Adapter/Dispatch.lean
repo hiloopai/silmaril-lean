@@ -122,7 +122,12 @@ def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
   guard (!xs.isEmpty && xs.all fun x => (Elaboration.simple x).any fun arg => arg.2.isNone)
   return xs
 
-/-- Leave record, vector, numeric and annotated patterns to the
+/-- A partial domain constrains the joint problem even without a method
+use. Leave ordinary annotations and non-variable patterns alone. -/
+def partialFormal (p : Surface.Pattern) : Bool :=
+  ((Elaboration.simple p).bind Prod.snd).any Elaboration.PartialDomain.hasHoles
+
+/-- Leave record, vector, numeric and rigidly annotated patterns to the
 policies that read their fields, lengths or type parameters. -/
 def patternProposal : Nat → Surface.Pattern → Bool
   | 0, _ => false
@@ -131,10 +136,11 @@ def patternProposal : Nat → Surface.Pattern → Bool
     | .wild | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => true
     | .paren p | .alias p _ => patternProposal k p
     | .tuple ps | .list ps | .app _ ps => ps.all (patternProposal k)
+    | .typed .. => partialFormal p || (formalGroup p).isSome
     | .cons p q => patternProposal k p && patternProposal k q
     | _ => false
 
-/-- Plan implicit generalization only for annotation-free definitions that
+/-- Plan implicit generalization of partial formals or definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
 and all shadowing at installation time. Other forms stay with the linker. -/
 def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Option Bool
@@ -159,7 +165,9 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
       else
         -- Only a leading parameter group can be generalized this way.
         -- Leave ordinary pattern proposals and nested scopes unchanged.
-        guard (!nested && ps.all (patternProposal n) && implicitUseIn ns true n body == some true)
+        guard (!nested && ps.all (patternProposal n))
+        let overloaded ← implicitUseIn ns true n body
+        guard (overloaded || ps.any partialFormal)
         return true
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b

@@ -25,6 +25,18 @@ theorem Signature.UsesParams.unique_args {sig : Signature} (h : sig.UsesParams) 
   Option.some.inj (((Classes.matchArgs_eq_some_iff h.2 σ).mpr eq).symm.trans
     ((Classes.matchArgs_eq_some_iff h.2 τ).mpr rfl))
 
+/-- A whole hole on a variable admits exactly the same domains as
+that variable with no annotation. -/
+theorem domainIn_wild_iff (s u t : Surface.Span) (x : Surface.Name) (y : String) :
+    DomainIn ns ps ⟨s, .typed ⟨u, .app ⟨x, []⟩ []⟩ ⟨t, .wild⟩⟩ y a ↔
+      DomainIn ns ps ⟨u, .app ⟨x, []⟩ []⟩ y a := Iff.rfl
+
+/-- Every anonymous argument, including one nested under an alias,
+is determined by the checked domain at this template. -/
+theorem PartialDomain.Forms.unique_args {t : Surface.Ty} {sig : Signature} (h : PartialDomain.Forms ns t sig)
+    {n : Nat} {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
+  h.1.unique_args eq
+
 theorem Annotated.unique_args {sig : Signature} (h : Annotated e sig) {n : Nat}
     {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
   h.2.unique_args eq
