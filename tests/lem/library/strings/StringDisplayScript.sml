@@ -156,6 +156,22 @@ Proof
   simp [stringFromSet_def, EXTENSION]
 QED
 
+Theorem set_display_collision:
+  !s. FINITE s /\ CARD s = 2 ==>
+    ?z. s <> {z} /\
+        (instance_Show_Show_set_dict instance_Show_Show_string_dict).show_method s =
+        (instance_Show_Show_set_dict instance_Show_Show_string_dict).show_method {z}
+Proof
+  rpt strip_tac >>
+  ‘LENGTH (SET_TO_LIST s) = 2’ by simp [SET_TO_LIST_CARD] >>
+  ‘?x y. SET_TO_LIST s = [x; y]’ by
+    (Cases_on ‘SET_TO_LIST s’ >> fs [] >> Cases_on ‘t’ >> fs []) >>
+  qexists_tac ‘x ++ [CHR 34] ++ "; " ++ [CHR 34] ++ y’ >>
+  conj_tac >- (strip_tac >> fs []) >>
+  simp [instance_Show_Show_set_dict_def, stringFromSet_def,
+        stringFromListAux_def, quote_bytes, APPEND_ASSOC]
+QED
+
 Theorem display_relation:
   !f r. stringFromRelation f r =
     if transitive r /\ ~(r SUBSET withoutTransitiveEdges r)
@@ -377,7 +393,7 @@ val _ = List.app (fn th =>
   [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, list_display_collision, display_set, display_relation, display_instances,
+   quote_bytes, display_list, list_display_collision, display_set, set_display_collision, display_relation, display_instances,
    ranked_reduction, finite_order_reduction, pruned_triangle, display_triangle, migration_option, migration_list,
    migration_collections, migration_lfp, migration_lfp_step, migration_lfp_bool, migration_lfp_result,
    migration_lfp_agreement, migration_map, migration_map_agreement, migration_empty_map]

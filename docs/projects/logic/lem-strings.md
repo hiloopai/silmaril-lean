@@ -249,6 +249,39 @@ the one string containing `"; "` both print `[""; ""]`.
 dictionaries. The Standard executable replay checks the example
 through the whole Show file with sliced imports.
 
+### Sets and enumeration order
+
+[`Strings.SetDisplay.linked_ok`][setdisplaylink] checks
+[`stringFromSet` and the Show instance][showextra] without adding
+a signature to the formatter. The batch reuses the List, String
+and Show slices. It includes the original ordering type, SetType
+class and `Set_extra.toList` specification. The adapters use a
+common datatype table and the [mathematical collection catalogue][collectionmodel]
+on both selections. A polymorphic client resolves `show` on sets.
+
+[`display_eq` and `client_eq`][setdisplaylaw] recover the element
+method from the Show dictionary. The empty SetType dictionary
+contributes no methods. The result is the semicolon-separated list
+display between braces. `finite` proves that the list enumerates
+the input set without repetitions when the set is finite.
+`hol4_iff` and `isabelle_iff` give the meaning of every typed Boolean
+test of the client, universally closed over element types.
+
+`agreement` uses the same enumeration on both sides. Each printed
+prover is free to choose a different order. For a finite set of
+strings with no quote byte, `agrees_iff` proves that **matching
+the order is necessary and sufficient** to match the displayed
+bytes. Within either link `printSet_inj` reflects equality of
+such sets.
+
+Without the quote restriction, `printSet_collision` proves that
+**every two-element set of strings** displays exactly like some
+singleton. If the enumerator returns `[x, y]`, take the singleton
+whose element is `x ++ [34, 59, 32, 34] ++ y`. A singleton
+has just one possible enumeration. Both generated prover theories
+check the same existence statement as `set_display_collision`.
+The witness can depend on the prover's choice of order.
+
 ### Concatenation in Standard
 
 [Strings.Concat.linked_ok][joined] certifies the full Standard link
@@ -399,6 +432,7 @@ make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.Make.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Offset.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
++Silmaril.Logic.Lem.Library.Strings.SetDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Source.Display \
 +Silmaril.Logic.Lem.Library.Strings.Tests \
@@ -551,6 +585,13 @@ selections because `find_non_pure` is unbound. The driver checks this
 diagnostic and reruns the compiler on the original blocks on either
 side of line 213. That check covers emission only.
 
+The separate [migration checker][migrations] covers all 47 value
+exports after repairing only the unbound name to `findNonPure`.
+It compares the original bodies with independently typed expressions
+over their imports, including dictionary arguments and permutations.
+The string replay keeps the upstream spelling and omits the failing
+declaration in the positive run.
+
 Standard and both backends also run the same [migration client][client].
 It uses the option and list aliases from a smaller slice of Transform.
 Its facade re-exports the real List, Maybe, Num and List_extra modules.
@@ -686,3 +727,7 @@ dictionaries or implementation of the other migration aliases.
 [iteration]: lem-recursion.md#bounded-iteration-and-partial-tail-recursion
 [legacyset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L150-L151
 [isalfp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438
+[setdisplaylink]: ../../../Silmaril/Logic/Lem/Library/Strings/SetDisplay/Defs.lean
+[setdisplaylaw]: ../../../Silmaril/Logic/Lem/Library/Strings/SetDisplay/Thms.lean
+[collectionmodel]: ../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Thms.lean
+[migrations]: lem-directives.md#checking-the-migration-library-and-its-clients

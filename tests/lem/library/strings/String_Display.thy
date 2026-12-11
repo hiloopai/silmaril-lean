@@ -144,6 +144,29 @@ lemma display_set:
     stringFromSet f s = ''{'' @ stringFromListAux f xs @ ''}''"
   by (rule exI[of _ "list_of_set s"]) (simp add: stringFromSet_def assms)
 
+lemma set_display_collision:
+  assumes "finite s" "card s = 2"
+  shows "\<exists>z. s \<noteq> {z} \<and>
+    show_method (instance_Show_Show_set_dict instance_Show_Show_string_dict) s =
+    show_method (instance_Show_Show_set_dict instance_Show_Show_string_dict) {z}"
+proof -
+  have "length (list_of_set s) = 2"
+    by (simp add: distinct_card[symmetric] assms)
+  then obtain x y where e: "list_of_set s = [x,y]"
+    by (auto simp: numeral_2_eq_2 length_Suc_conv)
+  define z where "z = x @ [CHR 0x22] @ ''; '' @ [CHR 0x22] @ y"
+  have "length (list_of_set {z}) = 1"
+    by (simp add: distinct_card[symmetric])
+  then obtain u where single: "list_of_set {z} = [u]" by (auto simp: length_Suc_conv)
+  have "z \<in> set [u]" by (subst single[symmetric]) simp
+  then have one: "list_of_set {z} = [z]" using single by simp
+  have different: "s \<noteq> {z}" using assms(2) by auto
+  show ?thesis
+    by (rule exI[of _ "z"])
+       (simp add: different instance_Show_Show_set_dict_def stringFromSet_def e one quote_bytes,
+        simp add: z_def)
+qed
+
 lemma display_relation:
   "stringFromRelation f r =
     (if trans r \<and> \<not> r \<subseteq> without_trans_edges r
@@ -321,7 +344,7 @@ lemma migration_empty_map:
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list list_display_collision display_set display_relation display_instances
+    quote_bytes display_list list_display_collision display_set set_display_collision display_relation display_instances
     ranked_reduction finite_order_reduction trans_triangle pruned_triangle display_triangle migration_option migration_list
     migration_collections migration_lfp migration_not_prefixed migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
