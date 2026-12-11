@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Apps.Sqlar.FlatFiles
+public import Silmaril.Apps.Sqlar.Parents
 public import Silmaril.Formats.Sqlite.Sqlar.Native.Image
 import Silmaril.Formats.Sqlite.Sqlar.Native.Thms
 import Silmaril.Formats.Sqlite.Sqlar.Thms
@@ -10,6 +10,8 @@ import Silmaril.Proofs.Apps.Sqlar.Put
 import Silmaril.Proofs.Apps.Sqlar.Frames
 import Silmaril.Proofs.Apps.Sqlar.OneFile
 import Silmaril.Proofs.Apps.Sqlar.FlatFiles
+import Silmaril.Proofs.Apps.Sqlar.OneDir
+import Silmaril.Proofs.Apps.Sqlar.Parents
 
 public section
 namespace Silmaril.Apps.Sqlar
@@ -402,4 +404,123 @@ theorem success {c : Call} {head body : ByteArray} {frames : List Frames.Frame}
   Proofs.Apps.Sqlar.FlatFiles.success dec adm hp op live files fs reserved stop reply err faithful
 
 end FlatFiles
+
+/-! ## One explicit directory with direct regular-file children -/
+
+namespace OneDir
+
+theorem planned {head body : ByteArray} {frames : List Frames.Frame} {q : Request}
+    {a disk : Archive} {p : Plan} {d : Member} {xs : Archive}
+    (dec : Frames.decode? head body = some frames) (adm : frames.mapM Frames.Frame.archived = .ok a)
+    (hp : plan q a disk = .ok p) (op : q.op = .extract) (live : ¬q.dryrun)
+    (pick : a.filter (selected q) = d :: xs) (profile : Profile d xs) :
+    p.write = d :: xs ∧ p.edit = {} ∧ effects p = packet [] [] ((d :: xs).map Member.name) ∧
+    Ready (Frames.cache frames) d xs :=
+  Proofs.Apps.Sqlar.OneDir.planned dec adm hp op live pick profile
+
+theorem refusal {old : Cache} {d : Member} {xs : Archive} (ready : Ready old d xs)
+    (fs : Vfs) (reserved : List String) (s : OneDir.Stage)
+    (bad : fs d.name ≠ none ∨ d.name ∈ reserved ∨ s = .beforeCreate) :
+    run old fs reserved ((d :: xs).map Member.name) s = fs :=
+  Proofs.Apps.Sqlar.OneDir.refusal ready fs reserved s bad
+
+theorem finalized {old : Cache} {d : Member} {xs : Archive} (ready : Ready old d xs)
+    {q : Request} {a disk : Archive} {p : Plan} (hp : plan q a disk = .ok p)
+    (write : p.write = d :: xs) (fs : Vfs) (reserved : List String)
+    (fresh : Fresh fs p.write) (allowed : d.name ∉ reserved) (s : Finalize) :
+    let result := run old fs reserved (p.write.map Member.name) (.finalize s)
+    (∀ m ∈ xs, result m.name = install fs p.write m.name) ∧
+    (∀ k, k ∉ p.write.map Member.name → result k = fs k) ∧
+    result d.name = match s with
+      | .chmodError => some privateDir
+      | .timeError => some ⟨.directory, some (d.row.mode % 512), none⟩
+      | .installed => install fs p.write d.name :=
+  Proofs.Apps.Sqlar.OneDir.finalized ready hp write fs reserved fresh allowed s
+
+theorem first_write_error {old : Cache} {d m : Member} {xs : Archive}
+    (ready : Ready old d (m :: xs)) {bytes : ByteArray} (content : m.content = .file bytes)
+    (fs : Vfs) (reserved : List String) (fresh : Fresh fs (d :: m :: xs))
+    (allowed : d.name ∉ reserved) (n : Nat) :
+    let result := run old fs reserved ((d :: m :: xs).map Member.name) (.firstWriteError n)
+    result d.name = some privateDir ∧
+    result m.name = some ⟨.file (bytes.extract 0 n), some 384, none⟩ ∧
+    (∀ x ∈ xs, result x.name = none) ∧
+    (∀ k, k ≠ d.name → k ≠ m.name → result k = fs k) :=
+  Proofs.Apps.Sqlar.OneDir.first_write_error ready content fs reserved fresh allowed n
+
+theorem success {head body : ByteArray} {frames : List Frames.Frame} {q : Request}
+    {a disk : Archive} {p : Plan} {d : Member} {xs : Archive}
+    (dec : Frames.decode? head body = some frames) (adm : frames.mapM Frames.Frame.archived = .ok a)
+    (hp : plan q a disk = .ok p) (op : q.op = .extract) (live : ¬q.dryrun)
+    (pick : a.filter (selected q) = d :: xs) (profile : Profile d xs)
+    (fs : Vfs) (reserved : List String) (fresh : Fresh fs p.write) (allowed : d.name ∉ reserved) :
+    let result := run (Frames.cache frames) fs reserved (p.write.map Member.name) (.finalize .installed)
+    result = install fs p.write ∧ (∀ m ∈ p.write, result m.name = some m.node) ∧
+    (∀ k, k ∉ p.write.map Member.name → result k = fs k) :=
+  Proofs.Apps.Sqlar.OneDir.success dec adm hp op live pick profile fs reserved fresh allowed
+
+end OneDir
+
+/-! ## Implicit parents of selected directories and regular files -/
+
+namespace Parents
+open OneDir
+
+theorem parent_iff {name : String} (h : Spelling name) (k : String) :
+    k ∈ parents (name.splitOn "/") ↔ name.startsWith (k ++ "/") :=
+  Proofs.Apps.Sqlar.Parents.parent_iff h k
+
+theorem planned {head body : ByteArray} {frames : List Frames.Frame} {q : Request}
+    {a disk : Archive} {p : Plan}
+    (dec : Frames.decode? head body = some frames) (adm : frames.mapM Frames.Frame.archived = .ok a)
+    (hp : plan q a disk = .ok p) (op : q.op = .extract) (live : ¬q.dryrun)
+    (regular : Regular (a.filter (selected q))) :
+    let old := Frames.cache frames
+    let keys := p.write.map Member.name
+    p.write = a.filter (selected q) ∧ p.edit = {} ∧ effects p = packet [] [] keys ∧
+      Layout old p.write (phases old keys) :=
+  Proofs.Apps.Sqlar.Parents.planned dec adm hp op live regular
+
+theorem order (old : Cache) (keys : List String) :
+    let l := phases old keys
+    l.mkdir.Pairwise (fun x y => x ≤ y ∧ ¬x.startsWith (y ++ "/")) ∧
+    l.finalize.Pairwise (fun x y => y ≤ x ∧ ¬y.startsWith (x ++ "/")) :=
+  Proofs.Apps.Sqlar.Parents.order old keys
+
+theorem preflight {old : Cache} {ms : Archive}
+    (h : Layout old ms (phases old (ms.map Member.name))) (fs : Vfs) (reserved : List String) :
+    let free := FlatFiles.free fs reserved (phases old (ms.map Member.name)).top
+    (free ↔ ∀ k, footprint ms k → '/' ∉ k.toList → fs k = none ∧ k ∉ reserved) ∧
+      (¬free → ∀ s, run old fs reserved (ms.map Member.name) s = fs) :=
+  Proofs.Apps.Sqlar.Parents.preflight h fs reserved
+
+theorem implicit_iff {old : Cache} {ms : Archive}
+    (h : Layout old ms (phases old (ms.map Member.name))) (k : String) :
+    let l := phases old (ms.map Member.name)
+    k ∈ l.mkdir ∧ k ∉ l.finalize ↔ footprint ms k ∧ k ∉ ms.map Member.name :=
+  Proofs.Apps.Sqlar.Parents.implicit_iff h k
+
+theorem success {old : Cache} {q : Request} {a disk : Archive} {p : Plan}
+    (hp : plan q a disk = .ok p) (h : Layout old p.write (phases old (p.write.map Member.name)))
+    (fs : Vfs) (reserved : List String) (fresh : Fresh fs p.write)
+    (free : FlatFiles.free fs reserved (phases old (p.write.map Member.name)).top) :
+    let result := run old fs reserved (p.write.map Member.name) (.finalize .installed)
+    result = install fs p.write ∧
+      (∀ k, footprint p.write k → k ∉ p.write.map Member.name → result k = some privateDir) :=
+  Proofs.Apps.Sqlar.Parents.success hp h fs reserved fresh free
+
+theorem first_write_error {old : Cache} {ms : Archive}
+    (h : Layout old ms (phases old (ms.map Member.name)))
+    (fs : Vfs) (reserved : List String) (fresh : Fresh fs ms)
+    (free : FlatFiles.free fs reserved (phases old (ms.map Member.name)).top)
+    {m : Member} {rest : Archive} {b : ByteArray}
+    (first : ms.filter Member.isFile = m :: rest) (content : m.content = .file b) (n : Nat) :
+    let l := phases old (ms.map Member.name)
+    let result := run old fs reserved (ms.map Member.name) (.firstWriteError n)
+    result m.name = some ⟨.file (b.extract 0 n), some 384, none⟩ ∧
+    (∀ k ∈ l.mkdir, result k = some privateDir) ∧
+    (∀ k, k ∉ l.mkdir → k ≠ m.name → result k = fs k) :=
+  Proofs.Apps.Sqlar.Parents.first_write_error h fs reserved fresh free first content n
+
+end Parents
 end Silmaril.Apps.Sqlar

@@ -625,6 +625,178 @@ def flat_prefix():
     assert rows(db) == initial and other(db) == extras
 
 
+def one_dir():
+    global COUNT
+    for root in ("empty", "ref-empty", "stand-empty", "pair", "ref", "stand",
+                 "ok", "implicit", "blocked", "cut", "time"):
+        Path(root).mkdir()
+        Path(root).chmod(0o700)
+
+    # One directory suffices to distinguish timestamp restoration.
+    sql("empty.db", SCHEMA)
+    sql("empty.db", "INSERT INTO sqlar VALUES('d',16872,456,0,NULL)")
+    cli("-x", "../empty.db", cwd="empty")
+    run(SQLITE, "../empty.db", ".ar -x", cwd="ref-empty")
+    for root in ("empty", "ref-empty"):
+        d = Path(root, "d")
+        assert not os.listdir(d) and d.stat().st_mtime_ns == 456 * 10**9
+    if SQLAR:
+        run(SQLAR, "-x", "../empty.db", cwd="stand-empty")
+        assert Path("stand-empty/d").stat().st_mtime_ns != 456 * 10**9
+
+    # With a child before its explicit parent in rowid order, standalone
+    # sqlar tries to mkdir d twice and leaves the child behind.
+    sql("pair.db", SCHEMA)
+    sql("pair.db", "INSERT INTO sqlar VALUES('d/x',33152,123,1,X'ff'),('d',16872,456,0,NULL)")
+    cli("-x", "../pair.db", cwd="pair")
+    run(SQLITE, "../pair.db", ".ar -x", cwd="ref")
+    for root in ("pair", "ref"):
+        d = Path(root, "d")
+        assert d.stat().st_mode == 0o40750 and d.stat().st_mtime_ns == 456 * 10**9
+        child = d / "x"
+        assert child.read_bytes() == b"\xff" and child.stat().st_mode == 0o100600
+        assert child.stat().st_mtime_ns == 123 * 10**9
+    if SQLAR:
+        p = subprocess.run([SQLAR, "-x", "../pair.db"], cwd="stand", capture_output=True, timeout=30)
+        assert p.returncode == 1 and b"cannot make directory: d" in p.stderr and not p.stdout
+        assert Path("stand/d/x").read_bytes() == b"\xff"
+        COUNT += 1
+
+    db = "tree.db"
+    shutil.copyfile("../mixed.db", db)
+    for name, mode, t, size, data in [
+            ("d/z", 0o100644, MTIME + 1, len(BINARY), BINARY),
+            ("d", 0o40750, MTIME - 1, 0, None),
+            ("d/a", 0o100640, MTIME, len(BIG), zlib.compress(BIG))]:
+        sql(db, "INSERT INTO sqlar VALUES(?,?,?,?,?)", name, mode, t, size, data)
+    initial, extras = rows(db), other(db)
+
+    def extract(root, *args, status=0):
+        return cli("ar", "-xvf", db, "-C", root, *args, status=status)
+
+    def check_files(root):
+        d = Path(root, "d")
+        assert sorted(os.listdir(d)) == ["a", "z"]
+        for key, data, mode, t in [("a", BIG, 0o100640, MTIME), ("z", BINARY, 0o100644, MTIME + 1)]:
+            f = d / key
+            assert f.read_bytes() == data and f.stat().st_mode == mode and f.stat().st_mtime_ns == t * 10**9
+
+    assert cli("ar", "-xnf", db, "-C", "ok", "d") == "EXTRACT d\nEXTRACT d/a\nEXTRACT d/z\n"
+    assert not os.listdir("ok")
+    assert extract("ok", "d/z", "d", "d/a") == "d\nd/a\nd/z\n"
+    check_files("ok")
+    assert Path("ok/d").stat().st_mode == 0o40750
+    assert Path("ok/d").stat().st_mtime_ns == (MTIME - 1) * 10**9
+    # Selection decides explicitness even when d is in the archive cache.
+    assert extract("implicit", "d/z") == "d/z\n"
+    assert Path("implicit/d").stat().st_mode == 0o40700
+    assert Path("implicit/d/z").read_bytes() == BINARY and not Path("implicit/d/a").exists()
+    Path("blocked/d").mkdir()
+    extract("blocked", "d", status=1)
+    assert not os.listdir("blocked/d")
+    sql(db, "INSERT INTO sqlar VALUES('tree.db-wal',16872,456,0,NULL)")
+    extract("blocked", "tree.db-wal", status=1)
+    assert not Path("blocked/tree.db-wal").exists()
+    sql(db, "DELETE FROM sqlar WHERE name='tree.db-wal'")
+
+    p = subprocess.run([LEAN, "ar", "-xvf", db, "-C", "cut", "d"], capture_output=True, timeout=30,
+                       preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (713, 713)))
+    assert p.returncode == 1 and p.stderr and not p.stdout
+    COUNT += 1
+    assert Path("cut/d").stat().st_mode == 0o40700 and os.listdir("cut/d") == ["a"]
+    assert Path("cut/d/a").read_bytes() == BIG[:713] and Path("cut/d/a").stat().st_mode == 0o100600
+    sql(db, "UPDATE sqlar SET mtime=? WHERE name='d'", 2**63 - 1)
+    extract("time", "d", status=1)
+    check_files("time")
+    assert Path("time/d").stat().st_mode == 0o40750
+    sql(db, "UPDATE sqlar SET mtime=? WHERE name='d'", MTIME - 1)
+    assert rows(db) == initial and other(db) == extras
+
+
+def implicit_parents():
+    global COUNT
+    db = "tree.db"
+    shutil.copyfile("../mixed.db", db)
+    # This component is reserved only at the top. Both children share it.
+    inner = "d/tree.db-wal"
+    a, b = inner + "/a", inner + "/b"
+    for row in [(b, 0o100644, 321, len(BINARY), BINARY),
+                (inner, 0o40751, 456, 0, None),
+                (a, 0o100640, 123, len(BIG), zlib.compress(BIG)),
+                ("d", 0o40750, 789, 0, None),
+                ("later/y", 0o100600, 999, 0, b""),
+                ("tree.db-wal/x", 0o100600, 999, 0, b"")]:
+        sql(db, "INSERT INTO sqlar VALUES(?,?,?,?,?)", *row)
+    initial, extras = rows(db), other(db)
+    for root in ("just", "ref", "stand", "outer", "inner", "both", "reserved", "cut", "time"):
+        Path(root).mkdir()
+        Path(root).chmod(0o700)
+
+    def check_dir(root, key, mode, t=None):
+        st = Path(root, key).stat()
+        assert st.st_mode == 0o40000 + mode
+        if t is not None:
+            assert st.st_mtime_ns == t * 10**9
+
+    def complete(root):
+        for key, data, mode, t in [(a, BIG, 0o100640, 123), (b, BINARY, 0o100644, 321)]:
+            f = Path(root, key)
+            assert f.read_bytes() == data and f.stat().st_mode == mode and f.stat().st_mtime_ns == t * 10**9
+
+    def stamp(key, t):
+        sql(db, "UPDATE sqlar SET mtime=? WHERE name=?", t, key)
+
+    # Both rows exist but neither directory is selected. Under umask 022
+    # the references use 0755 for these parents. Lean enforces 0700.
+    cli("-xC", "just", db, b)
+    run(SQLITE, db, f".ar -x -C ref {b}")
+    if SQLAR:
+        run(SQLAR, "-x", "../" + db, b, cwd="stand")
+    for root in ["just", "ref"] + (["stand"] if SQLAR else []):
+        for key in ("d", inner):
+            check_dir(root, key, 0o700 if root == "just" else 0o755)
+        assert Path(root, b).read_bytes() == BINARY and not Path(root, a).exists()
+
+    # Standalone selectors are exact here. Shell selection includes descendants.
+    # An unselected row's timestamp must never reach the filesystem.
+    stamp(inner, 2**63 - 1)
+    assert cli("-xvC", "outer", db, b, "d", a, b) == f"d\n{a}\n{b}\n"
+    check_dir("outer", "d", 0o750, 789)
+    check_dir("outer", inner, 0o700)
+    complete("outer")
+    # With both selected, inner chmod succeeds and its timestamp fails.
+    # Reverse finalization stops before the outer chmod.
+    cli("ar", "-xvf", db, "-C", "time", "d", status=1)
+    check_dir("time", "d", 0o700)
+    check_dir("time", inner, 0o751)
+    complete("time")
+    stamp(inner, 456)
+    stamp("d", 2**63 - 1)
+    assert cli("ar", "-xvf", db, "-C", "inner", inner) == f"{inner}\n{a}\n{b}\n"
+    check_dir("inner", "d", 0o700)
+    check_dir("inner", inner, 0o751, 456)
+    complete("inner")
+    stamp("d", 789)
+    cli("ar", "-xf", db, "-C", "both", "d")
+    check_dir("both", "d", 0o750, 789)
+    check_dir("both", inner, 0o751, 456)
+    complete("both")
+
+    cli("ar", "-xvf", db, "-C", "reserved", "d", "tree.db-wal/x", status=1)
+    assert not os.listdir("reserved")
+    # Even the rowless parent of a later file exists before the first write.
+    p = subprocess.run([LEAN, "ar", "-xvf", db, "-C", "cut", "later/y", inner],
+                       capture_output=True, timeout=30,
+                       preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (713, 713)))
+    assert p.returncode == 1 and p.stderr and not p.stdout
+    COUNT += 1
+    for key in ("d", inner, "later"):
+        check_dir("cut", key, 0o700)
+    assert not os.listdir("cut/later") and os.listdir(Path("cut", inner)) == ["a"]
+    assert Path("cut", a).read_bytes() == BIG[:713] and Path("cut", a).stat().st_mode == 0o100600
+    assert rows(db) == initial and other(db) == extras
+
+
 def refusals():
     assert "no-compress" in cli("--help") and "dryrun" in cli("ar", "-h")
     for args in [[], ["-e", "a"], ["-ee", "a"], ["ar", "-a", "a"], ["ar", "-x"],
@@ -760,6 +932,12 @@ with tempfile.TemporaryDirectory() as tmp:
     Path("prefix").mkdir()
     with contextlib.chdir("prefix"):
         flat_prefix()
+    Path("one-dir").mkdir()
+    with contextlib.chdir("one-dir"):
+        one_dir()
+    Path("parents").mkdir()
+    with contextlib.chdir("parents"):
+        implicit_parents()
     refusals()
     malformed()
     if SQLAR:

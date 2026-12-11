@@ -40,7 +40,7 @@ private def Shape (ws : List (String × Nat)) (γ : Ctx ps.length ls.length) (a 
   | _ => True
 
 -- Both annotation rules preserve the child type. A simple local name
--- cannot denote a global, a dictionary application or a field path.
+-- cannot denote a global, a dictionary application, a rigid mode or a field path.
 private theorem invert {a x} (h : J ws γ x a) : Shape ws γ a x := by
   cases h with
   | app f x => exact ⟨_, f, x⟩
@@ -63,7 +63,7 @@ private theorem invert {a x} (h : J ws γ x a) : Shape ws γ a x := by
         | field => trivial
     · cases bind <;> trivial
     · cases qual with
-      | call _ _ free _ _ => intro _ _ eq; rw [free] at eq; cases eq
+      | call _ _ free _ _ | rigid _ free _ => intro _ _ eq; rw [free] at eq; cases eq
   | _ => trivial
 end
 

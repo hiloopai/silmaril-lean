@@ -272,6 +272,11 @@ private abbrev test : Surface.Expr := ⟨default, .app ⟨default, .ident p⟩ s
 private theorem one : Numeric.Satisfies profile.plain.scheme.ranges (fun _ => 1) := by
   intro c h; cases List.mem_singleton.mp h; exact Nat.le_refl _
 
+-- Marking this same profile rigid disables plain call observations,
+-- even with no dictionary requirements.
+example : Plain g k profile.plain.profile := ⟨List.not_mem_nil, rfl, rfl, rfl, profile, rfl, rfl, rfl⟩
+example : ¬ Plain {g with rigidModes := [k]} k profile.plain.profile := fun h => h.1 List.mem_cons_self
+
 private def useHead : Qualified.Form g ns [] []
     ⟨[], Fin.elim0, .ident p, .arr (Numeric.Vector.vec .bool 1) .bool⟩ Fin.elim0 :=
   .call (ps := []) (ls := []) (p := p) (.family k profile rfl _ one Fin.elim0)

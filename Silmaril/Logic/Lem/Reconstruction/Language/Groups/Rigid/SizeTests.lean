@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Thms
+import Silmaril.Logic.Lem.Reconstruction.Language.Files
 import Silmaril.Logic.Lem.Reconstruction.Language.Empty
 import all Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
 import all Silmaril.Logic.Lem.Indreln.Source.Adapter.Polymorphic.Thms
@@ -23,7 +24,10 @@ private abbrev file := input.val[0]'(by decide)
 private abbrev decl := file.decls[0]'(by decide)
 private abbrev ms := match decl.val with | .relations _ ms _ => ms | _ => []
 private abbrev rs := match decl.val with | .relations _ _ rs => rs | _ => []
-private abbrev s : Scope := {path := ["Probe"], visible := Numeric.Source.initial}
+private abbrev selection (t : Surface.Target) : Selection := ⟨t, some {
+  types := [Numeric.vectorHead, Numeric.bitHead],
+  typeBindings := [("vector", Numeric.Source.vectorProfile.nominal [] "vector")] }⟩
+private abbrev s := (selection .hol).scope [] file "Probe"
 private abbrev V : Numeric.Ty 0 1 := .vector .bool (.var 0)
 private abbrev headers : Sized [] 1 where
   names := ["n"]
@@ -132,7 +136,7 @@ private def block (n : Nat) : Linked w s (bs n) rs where
     · exact of_decide_eq_true (by lem_rfl)
     · exact of_decide_eq_true (by lem_rfl)
     · exact of_decide_eq_true (by lem_rfl)
-    · exact fun _ => ⟨by simp, by simp, by simp, rfl⟩
+    · exact fun _ => ⟨List.not_mem_nil, List.not_mem_nil, List.not_mem_nil, rfl⟩
     · exact of_decide_eq_true (by lem_rfl)
     · exact .nil
     · exact fun _ h => nomatch h
@@ -202,7 +206,7 @@ theorem typed (n : Nat) :
     Typed .isabelle group (point n).width (block n) decl.span .all :=
   ⟨(checked .hol rfl n).typed, (checked .isabelle rfl n).typed⟩
 
-private abbrev solve (n : Nat) : Item (block n) := .fn (0 : Fin 1) (0 : Fin 1)
+private abbrev solve (n : Nat) : Indreln.Source.Adapter.Item (block n) := .fn (0 : Fin 1) (0 : Fin 1)
 
 theorem different_width (n m : Nat) (bad : n ≠ m) (ns site p) : ¬ Use (point n) (solve n) (point m) ns site p :=
   fun read => bad (congrArg (fun a : Assignment group D => a.width.val (0 : Fin 1)) read.same.symm)

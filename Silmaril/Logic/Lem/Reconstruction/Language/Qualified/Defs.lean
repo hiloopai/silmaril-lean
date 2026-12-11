@@ -46,9 +46,6 @@ def FitsSize (g : Store) (s : Scope) (x : String) (q : Numeric.Class.Qualified) 
 abbrev Spec.Body (u : Spec) (g : Store) (s : Scope) (b : Binding) (x : String) :=
   Qualified.Body g s.visible u.sig.params [] (locals u.qualified) b x u.sig.result
 
-abbrev Width (q : Numeric.Class.Qualified) :=
-  {ν : Numeric.Assignment q.plain.params.sizes.length // Numeric.Satisfies q.plain.scheme.ranges ν}
-
 abbrev SizeBody (q : Numeric.Class.Qualified) (g : Store) (s : Scope) (b : Binding) (x : String) :=
   (ν : Width q) → Body g s.visible q.plain.params.types (sizes q ν.val)
     (sizeLocals q ν.val) b x (q.plain.scheme.body.erase ν.val)

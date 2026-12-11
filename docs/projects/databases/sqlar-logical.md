@@ -32,12 +32,45 @@ selected names and no changes. Preview checks selected links for extract and
 skips destination freshness. A pure error has no effects.
 
 Standalone uses glob selection. Shell requires a direct match per selector and
-also matches descendants, with the existing byte-counted prefix rule on text.
+uses the descendant test below.
 The caller supplies the dialect, glob flag and normalized selectors, including
 shell trailing-slash removal. An empty selector list selects all for list and
 extract. Verbosity only affects rendering. Argument validation, help, archive
 and root paths, no-compress, native routing, stdout and exit codes are outside
 the relation. Source traversal and compression choices for additions are deferred.
+
+### Shell selection and Unicode paths
+
+With `q.shell = true`, [`picks`](../../../Silmaril/Formats/Sqlite/Sqlar/Logical/Defs.lean)
+models the selector rule in the pinned SQLite 3.54.1
+[`arWhereClause`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/shell.c#L32246-L32281).
+The shell passes the selector's UTF-8 byte length plus one to `substr` on TEXT,
+which counts Unicode code points. Lean takes the same number of characters.
+For an ordinary literal selector containing a multibyte character, this reads
+past the slash into a nonempty descendant. The resulting prefix cannot equal
+the selector followed by `/`. Direct equality still works.
+
+For example, `café` (precomposed `é`) has five bytes and four code points.
+Taking six characters from `café/leaf` gives `café/l`. **Removing `café`
+leaves `café/leaf` in the archive.** The ASCII selector `cafe` selects both
+`cafe` and `cafe/é`. The selector's encoding matters even when the child's
+name is ASCII.
+
+The [differential fixture](../../../tests/formats/sqlar/Selectors.lean)
+creates both directories and a sibling `café2` with the stock shell.
+It compares listing and removal, including every surviving row, for those two
+selectors, `café/`, the exact path `café/leaf` and the globs `caf?` and
+`café/*`. Run `make check CHECK_TARGETS=sqlar-lean` to build the
+[hash-pinned shell](../../../tests/formats/sqlar/reference.sh) and run the
+comparison. Extraction uses the same predicate. This fixture exercises only
+listing and removal.
+
+A prospective Unicode-aware **literal** policy would select
+`name == p || name.startsWith (p ++ "/")`. It would include `café/leaf`
+and exclude `café2`. This policy needs a separate semantic choice before
+defining a success envelope. Relaxing resource limits, even to `unlimited`,
+cannot change selection. The fixture illustrates this alternative without
+enabling it or deciding glob, normalization or case-folding behavior.
 
 ## Observers and semantic worlds
 

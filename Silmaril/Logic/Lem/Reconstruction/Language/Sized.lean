@@ -13,10 +13,10 @@ open Numeric (Assignment Constraint Satisfies)
 
 variable {g : Store} {ns : Namespace} {kind : Surface.ClaimKind} {e : Surface.Expr}
 
-/-- A competing ordinary or dictionary-passing head cannot justify
-narrowing the domain of this claim. -/
+/-- Rigid modes and competing ordinary or dictionary-passing heads
+cannot justify narrowing this claim via a plain call. -/
 def Plain (g : Store) (key : Key) (profile : Numeric.FamilyProfile) : Prop :=
-  g.values.lookup key = none ∧ (Qualified.inventory g).context.qualified.lookup key = none ∧
+  key ∉ g.rigidModes ∧ g.values.lookup key = none ∧ (Qualified.inventory g).context.qualified.lookup key = none ∧
   (Qualified.inventory g).context.methods.lookup key = none ∧
   ∃ q, (Numeric.Class.signatures g.numeric).lookup key = some q ∧ q.needs = [] ∧ q.plain.profile = profile
 
@@ -63,7 +63,7 @@ def Observed (g : Store) (m : Shallow.Sized.Matrix ns src) (rs : List (Constrain
 theorem Observed.empty {rs} (h : Observed {} m rs) : rs = [] := by
   obtain ⟨_ | ⟨x, _⟩, rfl⟩ := h
   · rfl
-  · obtain ⟨_, found, _⟩ := x.known.2.2.2; cases found
+  · obtain ⟨_, found, _⟩ := x.known.2.2.2.2; cases found
 
 /-- Excluding a width requires ruling out *every* derivation there,
 without reference to goal truth, realization or a chosen lowering. -/

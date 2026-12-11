@@ -1,6 +1,7 @@
 module
 import Batteries.Data.Except
 import Lean.Data.Json
+import Silmaril.Formats.Sqlite.File.LeafCatalog.Defs
 import Silmaril.Formats.Sqlite.Integrity.Rootless.Reference
 
 open Silmaril.Formats Silmaril.Formats.Sqlite
@@ -8,6 +9,18 @@ open Silmaril.Formats.Sqlite.Integrity
 
 private def orderNames : List String :=
   ["b", "c", "d", "e", "Mix_38", "Mix_0", "café"] ++ (List.range 257).map (fun n => s!"T_{n}")
+
+/-- The four canonical stock declarations in the multi-index control.
+This is a test whitelist. Keep representation checks on the STRICT rows. -/
+private def stockColumns (t : TableDef) : Option (List File.LeafCatalog.Column) :=
+  match t.name, t.arity with
+  | "t", 3 => some [⟨"id", .integer, false, true⟩, ⟨"x", .int, false, false⟩,
+      ⟨"y", .integer, false, false⟩]
+  | "u", 2 => some [⟨"x", .int, false, false⟩, ⟨"y", .real, false, false⟩]
+  | "z", 3 => some [⟨"s", .text, false, false⟩, ⟨"a", .any, false, false⟩,
+      ⟨"b", .blob, false, false⟩]
+  | "w", 1 => some [⟨"x", .int, false, false⟩]
+  | _, _ => none
 
 private def schema : Report.Schema where
   interp := fun
@@ -25,12 +38,31 @@ private def schema : Report.Schema where
     | "CREATE UNIQUE INDEX tv ON t(v)" => some (.index ⟨"tv", "t", [1], true⟩)
     | "CREATE INDEX cv ON c(v)" => some (.index ⟨"cv", "c", [1], false⟩)
     | "CREATE INDEX ax ON a(v)" => some (.index ⟨"ax", "a", [1], false⟩)
+    | "CREATE INDEX cx ON c(v)" => some (.index ⟨"cx", "c", [1], false⟩)
+    | "CREATE UNIQUE INDEX au ON a(v)" => some (.index ⟨"au", "a", [1], true⟩)
+    | "CREATE UNIQUE INDEX cu ON c(v)" => some (.index ⟨"cu", "c", [1], true⟩)
+    | "CREATE TABLE \"t\"(\"id\" INTEGER PRIMARY KEY, \"x\" INT, \"y\" INTEGER) STRICT" =>
+      some (.table ⟨"t", 3, some 0, [0,1,2], [], []⟩)
+    | "CREATE TABLE \"u\"(\"x\" INT, \"y\" REAL) STRICT" =>
+      some (.table ⟨"u", 2, none, [0], [], []⟩)
+    | "CREATE TABLE \"z\"(\"s\" TEXT, \"a\" ANY, \"b\" BLOB) STRICT" =>
+      some (.table ⟨"z", 3, none, [], [], []⟩)
+    | "CREATE TABLE \"w\"(\"x\" INT) STRICT" => some (.table ⟨"w", 1, none, [0], [], []⟩)
+    | "CREATE UNIQUE INDEX \"tz\" ON \"t\"(\"x\", \"y\")" => some (.index ⟨"tz", "t", [1,2], true⟩)
+    | "CREATE INDEX \"ta\" ON \"t\"(\"y\")" => some (.index ⟨"ta", "t", [2], false⟩)
+    | "CREATE INDEX \"ub\" ON \"u\"(\"x\")" => some (.index ⟨"ub", "u", [0], false⟩)
     | sql => do
       let name ← orderNames.find? fun n => sql == s!"CREATE TABLE {n}(id INTEGER PRIMARY KEY,v INTEGER NOT NULL)"
       return .table ⟨name, 2, some 0, [1], [1], []⟩
-  columnNames := fun t => if t.arity = 2 then ["id", "v"] else ["id", "v", "w", "payload"]
+  columnNames := fun t =>
+    if let some cols := stockColumns t then cols.map (·.name)
+    else if t.arity = 2 then ["id", "v"] else ["id", "v", "w", "payload"]
   constraints := fun t r =>
-    if t.arity = 2 then some true
+    if let some cols := stockColumns t then
+      let fits := cols.length == r.values.length && (cols.zip r.values).all fun (col, value) =>
+        if col.rowidAlias then value == .integer r.rowid else (col.read? r.rowid value).isSome
+      if fits then some true else none
+    else if t.arity = 2 then some true
     else match (r.values[2]? : Option Value) with
       | some .null => some true
       | some (.integer n) => some (n > 0)

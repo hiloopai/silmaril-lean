@@ -293,6 +293,7 @@ nonempty domain of size assignments in either of two ways.
 * Project constraints from unshadowed plain calls with determining
   argument ascriptions. [Observed.admits](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Thms.lean)
   proves exactness for those calls. An empty list admits every width.
+  Rigid generated modes cannot supply plain call observations.
 * Use `Schema.ofTyping` with a proof that every assignment where the
   matrix has **any** scoped typing derivation satisfies the proposed
   constraints. `demandAt` specializes the context before imposing
@@ -396,10 +397,11 @@ meaning does not imply that any valuation satisfies it.
 * The [ordered clause](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates)
   and [qualified relation](lem-qualified-relations.md) rules share
   a parameter and range domain and allow permutations of the same
-  predicates. Whole-group exports with auxiliaries need ordinary
-  headers. [Qualified and sized auxiliaries](lem-rigid-auxiliaries.md)
-  have a separate conditional judgment at a fixed type, size and
-  dictionary assignment. Both routes require decomposable premises.
+  predicates. [Qualified and sized groups](lem-rigid-auxiliaries.md#whole-source-files)
+  can export witness-free list modes via `Header.rigidModes`.
+  Realization requires decomposable premises and program agreement at
+  every assignment. Rigid imports use the original ordered hidden
+  inputs. Qualified and sized witness or checker laws remain pointwise.
 * [Inactive layout](../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean)
   reads plain patterns in the preceding namespace.
   [`Inactive.binders`](../../../Silmaril/Logic/Lem/Reconstruction/Language/Inactive.lean)

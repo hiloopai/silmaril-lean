@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Meaning
 public import Silmaril.Logic.Lem.Reconstruction.Language.Emission
 public import Silmaril.Logic.Lem.Reconstruction.Language.Retention
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Thms
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Soundness
 public import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Realization
 
 /-! # Refining a fixed declaration rule by its emitted operands -/
@@ -18,19 +19,22 @@ variable {t : Surface.Target} {D : TypeModel} {g u : Store} {s : Scope}
 use compiled pattern projections, simultaneous target equations, or
 a least monotone predicate. Qualified bodies use dictionary packing. -/
 def Header.Implements (r : Header t g s d p u q) (I : Basis D) (A : Valuation D g) (B : Valuation D u)
-    (emitted : q.Value (D := D)) : Prop :=
+    (emitted : q.Value (D := D)) (trees : Option (q.Terms g s) := none) : Prop :=
   match r with
   | .input (x := x) sig .. => I.native (s.key x.val) sig.scheme =
       some (B.plain _ ⟨s.key x.val, by simp [Store.known, Store.add]⟩)
   | .types h => h.Means I.inputs B
   | .settings h => h.Means I.external A.plain B.plain A.qualified B.qualified emitted
+  | .rigidModes _ m _ => trees.elim False fun xs => m.Realized xs I.inputs A B emitted
   | .qualified h => h.Realized (fun δ => (I.ops δ).patterns) A.qualified B.qualified emitted
   | .groups h => h.Realized (fun δ => (I.ops δ).patterns) A.plain B.plain A.qualified B.qualified emitted
 
 theorem Header.sound (r : Header t g s d p u q) {I : Basis D} {A : Valuation D g} {B : Valuation D u}
-    {bs : q.Value (D := D)} (impl : r.Implements I A B bs) : r.Means I A B bs := by
+    {bs : q.Value (D := D)} {trees : Option (q.Terms g s)}
+    (impl : r.Implements I A B bs trees) : r.Means I A B bs trees := by
   cases r with
   | groups h => exact h.means_of_realized (A := A.plain) (X := A.qualified) impl
+  | rigidModes => cases trees <;> first | exact impl | exact Groups.Relations.Rigid.Modes.sound impl
   | qualified h => exact h.means_of_realized _ _ _ _ impl
   | input | types | settings => exact impl
 
@@ -39,7 +43,7 @@ The continuation fixes the reduct to the preceding frame. -/
 def Installed.Realized (x : Installed t g s d p u) (I : Basis D) (i : Extension w v)
     (f : Symbols g w) (b : Symbols u v) (es : Plan.Emissions x.terms f) (M : @Model D v.frag) : Prop :=
   (∀ j ν, (es j ν).Realized I.inputs (M.reduct i.hom)) ∧
-    x.header.Implements I (f.read (M.reduct i.hom)) (b.read M) (Plan.values es (M.reduct i.hom))
+    x.header.Implements I (f.read (M.reduct i.hom)) (b.read M) (Plan.values es (M.reduct i.hom)) (some x.terms)
 
 theorem Installed.sound (x : Installed t g s d p u) {I : Basis D} {i : Extension w v} {f : Symbols g w}
     {b : Symbols u v} {es : Plan.Emissions x.terms f} {M : @Model D v.frag}

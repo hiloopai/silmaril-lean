@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Reconstruction.Language.Scopes
 public import Silmaril.Logic.Lem.Reconstruction.Language.Datatypes
-public import Silmaril.Logic.Lem.Reconstruction.Language.Groups
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Modes
 public import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Defs
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Defs
 
@@ -29,6 +29,8 @@ inductive Header (t : Surface.Target) (g : Store) (s : Scope) :
   | types {l ds} (a : Datatypes.Group g s ds) :
       Header t g s ⟨l, .types ds⟩ a.pub a.publish (Plan.empty _ rfl)
   | groups {d p u plan} : Groups.Rule t g s d p u plan → Header t g s d p u plan
+  | rigidModes {l ts ms rs} (h : Groups.Relations g s ms rs) (m : Groups.Relations.Rigid.Modes h) :
+      selected t ts = true → Header t g s ⟨l, .relations ts ms rs⟩ m.publication m.publish h.plan
   | qualified {d p u plan} : Qualified.Rule t g s d p u plan → Header t g s d p u plan
   | settings {d p u plan} : Settings.Rule t g s d p u plan → Header t g s d p u plan
 

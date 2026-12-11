@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Thms
+import Silmaril.Logic.Lem.Reconstruction.Language.Files
 import Silmaril.Logic.Lem.Reconstruction.Language.Empty
 import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Meaning
 import all Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
@@ -29,7 +30,8 @@ private abbrev ms := match decl.val with | .relations _ ms _ => ms | _ => []
 private abbrev rs := match decl.val with | .relations _ _ rs => rs | _ => []
 private abbrev A : Ty 1 := .param 0
 private abbrev c : Classes.Class := ⟨["Probe", "C"], [("pick", .arr A .bool)], false⟩
-private abbrev home : Scope := {path := ["Probe"], visible := .mk [] [] []}
+private abbrev selection (t : Surface.Target) : Selection := ⟨t, some {}⟩
+private abbrev home := (selection .hol).scope [] file "Probe"
 private abbrev cp := Classes.Adapter.classNames home "C" methods
 private abbrev s := home.install cp tc.val
 private abbrev g := Qualified.add {} (.cls c [0])
@@ -104,34 +106,44 @@ private abbrev point (flag : Bool) : Assignment group D :=
 been applied to the chosen dictionary. Agreement is proved below. -/
 private def bs := ms.map fun m => {m with scheme := Classes.Source.withoutClasses m.scheme}
 
-private def world (flag : Bool) : World :=
-  (World.start (policy .hol) D).extend ["Probe", "pick"] ⟨1, .arr A .bool⟩ (.lam (.bool flag))
+private abbrev selector : Scheme := ⟨1, .arr A .bool⟩
+private abbrev Pick := (a : HOL.Pointed) → a.carrier → Bool
+private def select (T : TypeModel) (test : Pick) : @Model T (single selector)
+  | _, .fresh, δ => test (δ 0)
 
-private abbrev ctx (flag : Bool) := Indreln.Source.context (environment s) (world flag) s bs ["a"] sig
+private def atPick (test : Pick) : World :=
+  (World.start (policy .hol) D).batch (F := single selector)
+    (fun k => if k == ["Probe", "pick"] then some ⟨selector, .fresh⟩ else none)
+    (select D test) (fun [T : TypeModel] => select T test) [] (Single.symbolEq selector)
+
+private abbrev constant (flag : Bool) : Pick := fun _ _ => flag
+private abbrev world (flag : Bool) := atPick (constant flag)
+
+private abbrev ctx (test : Pick) := Indreln.Source.context (environment s) (atPick test) s bs ["a"] sig
 private abbrev row := rs.get (0 : Fin 1)
 private abbrev localTy : Ctx 1 1 := fun _ => A
 
-private def guardCode (flag : Bool) :=
-  ((Indreln.Source.preparePremise (ctx flag) ["x"] none 16 row.premise).bind
+private def guardCode (test : Pick) :=
+  ((Indreln.Source.preparePremise (ctx test) ["x"] none 16 row.premise).bind
     (·.finish localTy)).toOption.get (by lem_rfl)
 
-private def headCode (flag : Bool) :=
-  ((Indreln.Source.prepareAtom (ctx flag) ["x"] none 16 row.relation.span row.relation.val row.args).bind
+private def headCode (test : Pick) :=
+  ((Indreln.Source.prepareAtom (ctx test) ["x"] none 16 row.relation.span row.relation.val row.args).bind
     (·.finish localTy)).toOption.get (by lem_rfl)
 
-private def block (flag : Bool) : Linked (world flag) s bs rs where
+private def presentation (test : Pick) : Linked (atPick test) s bs rs where
   ps := ["a"]
   rigid := by decide
   sig := sig
   headers i := by
     cases Fin.eq_zero i
     exact ⟨rfl, .arr (.var 0) (.arr (.var 0) (.bool rfl))⟩
-  clauses _ := ⟨"Step", ⟨1, localTy⟩, (guardCode flag).val, (headCode flag).val⟩
+  clauses _ := ⟨"Step", ⟨1, localTy⟩, (guardCode test).val, (headCode test).val⟩
   links k := by
     cases Fin.eq_zero k
-    exact .mk (c := ctx flag) (r := row) localTy
+    exact .mk (c := ctx test) (r := row) localTy
       (by unfold Indreln.Source.LocalScope; exact of_decide_eq_true (by lem_rfl))
-      (fun i _ h => by cases Fin.eq_zero i; contradiction) (guardCode flag).property (headCode flag).property
+      (fun i _ h => by cases Fin.eq_zero i; contradiction) (guardCode test).property (headCode test).property
   wf := by unfold Indreln.WellFormed; exact of_decide_eq_true (by lem_rfl)
   fresh := by unfold Indreln.Source.Fresh; exact of_decide_eq_true (by lem_rfl)
   deps := by unfold Indreln.Source.Dependencies; exact of_decide_eq_true (by lem_rfl)
@@ -140,7 +152,7 @@ private def block (flag : Bool) : Linked (world flag) s bs rs where
     cases Fin.eq_zero j
     exact (Indreln.Source.readMode none 2 ((bs.get (0 : Fin 1)).functions.get (0 : Fin 1)).2).toOption.get (by lem_rfl)
 
-private theorem specialized (flag : Bool) : Specializes group (point flag).width (block flag) where
+private theorem specializes (test : Pick) : Specializes group () (presentation test) where
   requests := rfl
   generated := by lem_rfl
   layout := by
@@ -156,22 +168,17 @@ private theorem specialized (flag : Bool) : Specializes group (point flag).width
     | fn i j => cases Fin.eq_zero i; cases Fin.eq_zero j; exact ⟨rfl, rfl, by lem_rfl, rfl⟩
   profile := .inl ⟨rfl, fun i j => by cases Fin.eq_zero i; cases Fin.eq_zero j; exact ⟨by lem_rfl, by lem_rfl⟩⟩
 
-private def prog (flag) :=
-  (Polymorphic.compile (block flag) ⟨Indreln.Compile.quantifierModel, rfl⟩ (Layouts.realize []) decl.span).toOption.get
+private def program (test) :=
+  (Polymorphic.compile (presentation test) ⟨Indreln.Compile.quantifierModel, rfl⟩ (Layouts.realize []) decl.span).toOption.get
     (by lem_rfl)
+
+private abbrev block (flag) := presentation (constant flag)
+private abbrev specialized (flag) := specializes (constant flag)
+private abbrev prog (flag) := program (constant flag)
 
 private theorem saved (i : Fin 3) :
     group.value value () (locate decl.span .all ms rs i) = value i () :=
   read_at (locate decl.span .all ms rs) (fun x => (group.site x ()).Value (D := D)) _ i
-
-private theorem guard (flag : Bool) (Y : Indreln.Relations D sig (point flag).types)
-    (ρ : @Env _ _ D (point flag).types (group.rule () (0 : Fin 1)).locals) :
-    group.Enabled value () (point flag).types (point flag).dictionaries Y (0 : Fin 1) ρ ↔ flag = true := by
-  unfold Enabled
-  have e := saved 0
-  change group.value value () ⟨(0 : Fin 1), none⟩ = value (0 : Fin 3) () at e
-  erw [e]
-  apply Iff.of_eq; lem_rfl
 
 private theorem project0 {Γ Δ : Ctx 1 2}
     (e : (⟨2, Γ⟩ : Pattern.Linker.Telescope 1) = ⟨2, Δ⟩)
@@ -181,17 +188,26 @@ private theorem project0 {Γ Δ : Ctx 1 2}
   cases eq_of_heq (Sigma.mk.inj e).2
   rfl
 
-private theorem local_eq (flag : Bool) (Y : Indreln.Relations D sig (point flag).types)
-    (ρ : @Env _ _ D (point flag).types (group.rule () (0 : Fin 1)).locals) :
-    group.env () (point flag).types (point flag).dictionaries Y (0 : Fin 1) ρ (1 : Fin 3) = ρ (0 : Fin 1) := by
+private theorem local_eq (pt : Assignment group D) (Y : Indreln.Relations D sig pt.types)
+    (ρ : @Env _ _ D pt.types (group.rule () (0 : Fin 1)).locals) :
+    group.env () pt.types pt.dictionaries Y (0 : Fin 1) ρ (1 : Fin 3) = ρ (0 : Fin 1) := by
   let l := Pattern.Linker.locals ["x", "R"] (Indreln.Binders.under (Indreln.predicateTypes sig) localTy)
   have eq := project0 l.property.types.symm (Indreln.Binders.extend (Indreln.characteristic Y) ρ)
   exact eq_of_heq eq
 
-private theorem head (flag : Bool) (Y : Indreln.Relations D sig (point flag).types)
-    (ρ : @Env _ _ D (point flag).types (group.rule () (0 : Fin 1)).locals) :
-    group.result value () (point flag).types (point flag).dictionaries Y (0 : Fin 1) ρ =
-      (⟨(0 : Fin 1), fun _ => ρ (0 : Fin 1)⟩ : Indreln.Fact D sig (point flag).types) := by
+private theorem guardAt (pt : Assignment group D) (Y : Indreln.Relations D sig pt.types)
+    (ρ : @Env _ _ D pt.types (group.rule () (0 : Fin 1)).locals) :
+    group.Enabled value () pt.types pt.dictionaries Y (0 : Fin 1) ρ ↔ (pt.dictionaries (0 : Fin 1)).1 (ρ (0 : Fin 1)) = true := by
+  unfold Enabled
+  have e := saved 0
+  change group.value value () ⟨(0 : Fin 1), none⟩ = value (0 : Fin 3) () at e
+  erw [e]
+  rw [← local_eq pt Y ρ]; apply Iff.of_eq; lem_rfl
+
+private theorem head (pt : Assignment group D) (Y : Indreln.Relations D sig pt.types)
+    (ρ : @Env _ _ D pt.types (group.rule () (0 : Fin 1)).locals) :
+    group.result value () pt.types pt.dictionaries Y (0 : Fin 1) ρ =
+      (⟨(0 : Fin 1), fun _ => ρ (0 : Fin 1)⟩ : Indreln.Fact D sig pt.types) := by
   unfold result
   congr 1
   funext j
@@ -199,23 +215,33 @@ private theorem head (flag : Bool) (Y : Indreln.Relations D sig (point flag).typ
   · have e := saved 1
     change group.value value () ⟨(0 : Fin 1), some (0 : Fin 2)⟩ = value (1 : Fin 3) () at e
     erw [e]
-    exact local_eq flag Y ρ
+    exact local_eq pt Y ρ
   · have e := saved 2
     change group.value value () ⟨(0 : Fin 1), some (1 : Fin 2)⟩ = value (2 : Fin 3) () at e
     erw [e]
-    exact local_eq flag Y ρ
+    exact local_eq pt Y ρ
 
-private theorem agree (flag : Bool) : Presents value (point flag) (specialized flag) (world flag).runtime := by
+private theorem agreeAt (pt : Assignment group D) (test : Pick)
+    (eq : test (pt.types (0 : Fin 1)) = (pt.dictionaries (0 : Fin 1)).1) :
+    Presents value pt (specializes test) (atPick test).runtime := by
   intro k
   cases Fin.eq_zero k
   apply heq_of_eq
   funext Y ρ
   apply Prod.ext
-  · refine (propext (guard flag Y ρ)).trans ?_; lem_rfl
-  · refine (head flag Y ρ).trans ?_
+  · refine (propext (guardAt pt Y ρ)).trans ?_; rw [← eq]; lem_rfl
+  · refine (head pt Y ρ).trans ?_
     refine Sigma.ext (by lem_rfl) (heq_of_eq ?_)
     funext j
     refine Fin.cases ?_ (Fin.cases ?_ (fun i => i.elim0)) j <;> lem_rfl
+
+private theorem guard (flag : Bool) (Y : Indreln.Relations D sig (point flag).types)
+    (ρ : @Env _ _ D (point flag).types (group.rule () (0 : Fin 1)).locals) :
+    group.Enabled value () (point flag).types (point flag).dictionaries Y (0 : Fin 1) ρ ↔ flag = true :=
+  guardAt (point flag) Y ρ
+
+private theorem agree (flag : Bool) : Presents value (point flag) (specialized flag) (world flag).runtime :=
+  agreeAt (point flag) (constant flag) rfl
 
 private def checked (t : Surface.Target) (flag : Bool) (on : selected t .all = true) :
     Rigid.Binding t trees (.unused D) before (point flag) (block flag) :=
@@ -225,7 +251,7 @@ open Indreln.Generation
 private abbrev k (flag : Bool) : Slot (block flag).block := (0 : Fin 1)
 private abbrev rel (flag) := (clause (block flag).block (k flag)).head.rel
 private abbrev fn (flag) : Indreln.Source.Functions bs (rel flag) := ⟨0, of_decide_eq_true (by lem_rfl)⟩
-private def solve (flag) : Item (block flag) := .fn (rel flag) (fn flag)
+private def solve (flag) : Indreln.Source.Adapter.Item (block flag) := .fn (rel flag) (fn flag)
 private abbrev ns : Namespace :=
   .table [] [] [("Alias", (s.install (publication s ms rs) decl.val).exports)] {}
 private abbrev path : Surface.Path := ⟨⟨default, "Alias"⟩, [⟨default, "solve"⟩]⟩

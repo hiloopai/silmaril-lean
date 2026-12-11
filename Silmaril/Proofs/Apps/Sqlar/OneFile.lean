@@ -8,7 +8,7 @@ public section
 namespace Silmaril.Proofs.Apps.Sqlar.OneFile
 open Silmaril.Apps.Sqlar Silmaril.Apps.Sqlar.OneFile Silmaril.Formats.Sqlite.Sqlar
 
-private theorem archived_order {frames : List Frames.Frame} {a : Archive}
+theorem archived_order {frames : List Frames.Frame} {a : Archive}
     (adm : frames.mapM Frames.Frame.archived = .ok a) :
     frames.map Frames.Frame.archived = a.map Except.ok := by
   induction frames generalizing a with

@@ -15,6 +15,9 @@ variable {g : Store} {s : Scope} {ms bs : List Surface.Relation} {rs : List Surf
   {u : (h.plan (sp := sp) (ts := ts)).Value (D := D)} {a : Assignment h D}
   {e : Specializes h a.width b} {M : @Model D w.frag}
 
+theorem Context.back_heq {k} {X Y : Context k} (eq : X = Y) (δ : TyEnv X.params.length)
+    (Z : Y.Candidates D (Context.assign eq δ)) : HEq Z (Context.back eq δ Z) := by cases eq; rfl
+
 theorem Specializes.roles_at (e : Specializes h v b) (i : Fin bs.length) :
     roles (bs.get i) = roles (ms.get (i.cast (congrArg Context.count e.layout.symm))) := by
   have q := congrArg (fun xs => xs[i.val]?) e.requests
