@@ -78,7 +78,7 @@ original tree under the inferred context, before installing any member. -/
 def prepareTerm (go? : Option (Reader w c.visible)) (blocked : List Elaboration.Key)
     (k : Nat) (e : Surface.Expr) (a : Ty ps.length) :
     Check (Prepared w.frag fun Γ => {t : Term w.frag Γ a //
-      ExpressionLinks w c.visible blocked (List.ofFn c.names) ps ls c.plain Γ e.val t}) := do
+      ExpressionLinks w c.visible blocked (List.ofFn c.names) ps ls c.noModes Γ e.val t}) := do
   match resolve w c.visible blocked (List.ofFn c.names) ls k e with
   | .ok draft =>
     return ⟨[.term draft.expr a], fun Γ => do
@@ -86,7 +86,7 @@ def prepareTerm (go? : Option (Reader w c.visible)) (blocked : List Elaboration.
       return ⟨t, h.1, h.2.2.1, .inl h⟩⟩
   | .error err =>
     let some go := go? | .error err
-    if allow : c.plain = true ∧ blocked = [] ∧ hasAdapterForm ls e.val = true then
+    if allow : c.noModes = true ∧ blocked = [] ∧ adapted w c.visible ls e.val = true then
       let checked ← ordinary (List.ofFn c.names) k e
       let hint := Elaboration.matrixHint w c.visible ls k e
       return ⟨hint.toList.map (fun u => .hint u a), fun Γ => do

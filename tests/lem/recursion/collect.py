@@ -33,10 +33,11 @@ def ocaml(work, src, client):
     print("Reference OCaml passed eight shared and eight equality-dependent observations.", flush=True)
 
 
-def replay(work, remote, full, mutual=False):
+def replay(work, remote, full, mutual=False, equations=False):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
-    client = HERE / "recursion" / ("mutual_client.lem" if mutual else "collect_client.lem")
+    name = "equations" if equations else "mutual" if mutual else "collect"
+    client = HERE / "recursion" / f"{name}_client.lem"
     run(src / "bin/lem", "-wl", "ign", "-lib", src / "examples/ocaml_light", client,
         env=dict(os.environ, LEMLIB=str(src / "library")), cwd=work)
     print("Lem type-checked the client importing the complete original file.", flush=True)
@@ -48,8 +49,8 @@ def replay(work, remote, full, mutual=False):
         "+Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked")
     cmd = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
            *compiled_standard(work), "--run", HERE / "recursion/Collect.lean", src, client]
-    if mutual:
-        cmd.append("mutual")
+    if equations or mutual:
+        cmd.append(name)
     print(run(*cmd, text=True, env=env), end="", flush=True)
     if full:
         print(run(*cmd, "full", text=True, env=env), end="")
@@ -59,8 +60,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--remote", default=URL, help="repository containing the Lem pin")
     parser.add_argument("--full", action="store_true", help="also report whole-file diagnostics")
-    parser.add_argument("--mutual", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--equations", action="store_true",
+                      help="check unsigned nominal equations in lines 1273–1321 and 1334–1470")
+    mode.add_argument("--mutual", action="store_true",
                         help="check the original first 1251 lines and run OCaml (requires ocamlbuild and zarith)")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        replay(Path(temp), args.remote, args.full, args.mutual)
+        replay(Path(temp), args.remote, args.full, args.mutual, args.equations)

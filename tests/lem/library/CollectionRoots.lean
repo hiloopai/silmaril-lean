@@ -6,10 +6,10 @@ import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Enumeration.Comparison
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Enumeration.Comparison
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
-import Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms
 meta import Lean.Util.CollectAxioms
 
 /-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
@@ -160,11 +160,6 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
   for n in ["fromList_1", "fromList_2", "fromList_3"] do
     certify b (equation .fromList ["Set", n])
   if extra then
-    let some eq := Ordered.Consumer.orderingEq? fs | throw (IO.userError "missing Eq ordering factory")
-    let on : b.world.rules.isSome := by rw [b.files.extension.rules_eq]; rfl
-    unless (Ordered.Consumer.validate? b.world on eq).isSome do
-      throw (IO.userError "unrecognized Set_extra.setCompareBy body or equality method")
-    IO.println "  checked Set_extra.setCompareBy and its equality method"
     for n in ["choose_0", "choose_1", "choose_2"] do
       certify b (equation .choose ["Set_extra", n])
     certify b (literal .choice ["Set_extra", "choose_3"])
@@ -194,16 +189,46 @@ private def mapLaws {ss t} (d : Standard.Linked t ss) (linked : link t ss = .ok 
       throw (IO.userError s!"unexpected sentence or result for {q.key}")
     IO.println s!"  {if c.result then "proved" else "refuted"} {q.key}"
 
-private def checkLex {w : World} (inputs : Option (Standard.VerifiedTargets.Emitted.Order.Inputs w)) : IO Unit := do
+open Client.Schemas in
+private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
+    (inputs : Option (Enumeration.Inputs b.world)) (ordinary : Option (Enumeration.Conversion h))
+    (negative : Option Key := none) : IO Unit := do
   let some T := inputs | throw (IO.userError "missing original Basic_classes.ordering")
   unless (Ordered.Lex.check? T).isSome do throw (IO.userError "unrecognized List.lexicographicCompareBy body")
-  IO.println "  checked List.lexicographicCompareBy and ordering constructors"
+  let some eq := Ordered.Consumer.orderingEq? fs | throw (IO.userError "missing Eq ordering factory")
+  let on : b.world.rules.isSome := by rw [b.files.extension.rules_eq]; rfl
+  let some q := Ordered.Consumer.validate? b.world on eq | throw (IO.userError "unrecognized setCompareBy or Eq ordering")
+  unless (Enumeration.selected? q).isSome do throw (IO.userError "unrecognized Set_extra.setCompare")
+  let some u := ordinary | throw (IO.userError "unrecognized ordinary ordered conversion")
+  let hints := List.range 10
+  let read (key : Key) := certify? b key (if key.head? == some "Set" then
+    Enumeration.sizeRule? b imports part h hints
+    else if (key.getLastD "").startsWith "toOrderedList" then Enumeration.orderedRule? b part h hints T u
+    else Enumeration.unorderedRule? b imports part h hints)
+  if let some key := negative then
+    unless (b.obligation? key).isSome && (read key).isNone do
+      throw (IO.userError s!"mutation did not invalidate {key}")
+    return
+  IO.println "  checked lexicographicCompareBy, ordering constructors, setCompareBy, setCompare and toOrderedList"
+  for n in [1,2,3,4,5] do certify b (read ["Set", s!"size_{n}"])
+  for n in [0,1,2] do
+    certify b (read ["Set_extra", s!"toList_{n}"])
+    certify b (read ["Set_extra", s!"toOrderedList_{n}"])
+
+private def checkIsa {ss} (d : Standard.Linked .isabelle ss) (negative : Option Key := none) : IO Unit :=
+  let h := d.development.files.extension.types_eq.symm ▸ d.prepared.carriers
+  conversionLaws d.development (.refl _) (Client.Schemas.standard d) h
+    (Standard.VerifiedTargets.Emitted.Order.inputs? d) (Client.Schemas.Enumeration.isabelle? d h) negative
 
 private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : Bool) : IO Unit := do
   match h : link t ss with
   | .error e => requireOK (.error e)
   | .ok d =>
-    if root == "Set_extra" then checkLex (Standard.VerifiedTargets.Emitted.Order.inputs? d)
+    if root == "Set_extra" then
+      match t, d with
+      | .isabelle, linked => checkIsa linked
+      | _, _ => throw (IO.userError "expected explicit HOL4 ARB supply")
     if slice then mutations ss t
     checked d.development root slice
     if !slice && root != "Set_helpers" then
@@ -212,7 +237,7 @@ private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : B
 
 /-- Use the empty-list counterexample for this replay only. The link
 does not evaluate the supplied function. -/
-private def checkARB (ss : Sources) (root : String) : IO Unit := do
+private def checkARB (ss : Sources) (root : String) (slice := false) (negative : Option Key := none) : IO Unit := do
   let fs ← requireOK (parseSources ss)
   let prep := Standard.prepare .hol fs (profile := Tests.Standard.mathematical .hol)
   let .ok p := prep | requireOK (prep.map fun _ => ())
@@ -220,11 +245,96 @@ private def checkARB (ss : Sources) (root : String) : IO Unit := do
   let result := linkFilesWith _ _ (Ordered.adapter p arb).hooks fs
   let .ok b := result | requireOK (result.map fun _ => ())
   unless b.files.jobs.any (Client.installs .ordered) do throw (IO.userError "missing ARB import")
-  checkLex (Ordered.Lex.holInputs? p arb b)
-  checked b root false
+  unless slice do checked b root false
   let part : Component p.rules (Ordered.policy p arb) p.types :=
     Component.right (a := rules (Ordered.supply p arb) .hol) (b := p.rules) rfl
-  setLaws b part (Client.Schemas.ordered p arb b) true
+  let imports := Client.Schemas.ordered p arb b
+  let h : Carriers b.world.types := b.files.extension.types_eq.symm ▸ p.carriers
+  conversionLaws b part imports h (Ordered.Lex.holInputs? p arb b) (Client.Schemas.Enumeration.hol? b imports h) negative
+  unless slice do setLaws b part imports true
+
+open Client.Schemas.Enumeration in
+private theorem example_tag : List.compareLex natCmp (canonical [6,1,2]) (canonical [1,3]) = .lt := by
+  simp [canonical, Library.Lists.Sorting.insertSortBy, Library.Lists.Sorting.insertBy,
+    Ordered.weak, natCmp, Nat.compare_eq_gt, List.compareLex_cons_cons]
+  decide
+
+/-- As for the mathematical collection profile, store the interpretation
+but do not execute a classical choice in the interpreter. -/
+@[extern "lem_test_no_ordered_evaluator"]
+private def finiteAt (A : Silmaril.Logic.HOL.Pointed) : Ordered.FunctionAt A := Ordered.finite A
+
+open Client.Schemas Client.Schemas.Enumeration in
+private def comparisonExample (ss : Sources) (t : Surface.Target) : IO Unit := do
+  let ss := ss ++ [("example.lem", "open import Basic_classes Num Set_extra
+assert first : setCompare {(6:nat);1;2} {1;3} = LT")]
+  let fs ← requireOK (parseSources ss)
+  let some eq := Ordered.Consumer.orderingEq? fs | throw (IO.userError "missing ordering dictionary")
+  let k := ["Example","first"]
+  if t == .hol then
+    let prep := Standard.prepare .hol fs (profile := Tests.Standard.mathematical .hol)
+    let .ok p := prep | requireOK (prep.map fun _ => ())
+    for lawful in [true, false] do
+      let arb : Ordered.Arbitrary := if lawful then finiteAt else fun _ _ _ => []
+      let result := linkFilesWith _ _ (Ordered.adapter p arb).hooks fs
+      let .ok b := result | requireOK (result.map fun _ => ())
+      let some T := Ordered.Lex.holInputs? p arb b | throw (IO.userError "missing tags")
+      let some a := Ordered.Lex.check? T | throw (IO.userError "missing lex")
+      let some q := Ordered.Consumer.validate? b.world (by rw [b.files.extension.rules_eq]; rfl) eq
+        | throw (IO.userError "missing consumer")
+      let some f := selected? q | throw (IO.userError "missing selected comparison")
+      let i := Component.right (a := rules (Ordered.supply p arb) .hol) (b := p.rules) rfl
+      let h := b.files.extension.types_eq.symm ▸ p.carriers
+      let some c := comparisonSite? b i h T q f k [6,1,2] [1,3] .lt | throw (IO.userError "missing comparison site")
+      if job : b.files.jobs.any (Client.installs .ordered) then
+        have iff := c.property.trans (tagAt_hol [6,1,2] [1,3] .lt b job h a q)
+        if ok : lawful then
+          have chosen : arb = Ordered.finite := by simp only [arb, ok, ↓reduceIte]; rfl
+          have yes : c.val.Holds := iff.mpr (by rw [chosen, canonical_compare]; exact example_tag)
+          certify b (some ⟨c.val, yes⟩)
+        else
+          have chosen : arb = fun _ _ _ => [] := ite_eq_right ok
+          have no : ¬ c.val.Holds := by rw [iff, chosen, Ordered.compare_empty]; decide
+          let refuted : {a : Shallow.NamedObligation b k // ¬ a.Holds} := ⟨c.val, no⟩
+          IO.println s!"  refuted {refuted.val.claim.key} with empty ARB"
+      else throw (IO.userError "missing ordered import")
+  else
+    let result := link .isabelle ss
+    let .ok d := result | requireOK (result.map fun _ => ())
+    let b := d.development
+    let some T := Standard.VerifiedTargets.Emitted.Order.inputs? d | throw (IO.userError "missing tags")
+    let some a := Ordered.Lex.check? T | throw (IO.userError "missing lex")
+    let some q := Ordered.Consumer.validate? b.world (by rw [b.files.extension.rules_eq]; rfl) eq
+      | throw (IO.userError "missing consumer")
+    let some f := selected? q | throw (IO.userError "missing selected comparison")
+    let h := b.files.extension.types_eq.symm ▸ d.prepared.carriers
+    let some c := comparisonSite? b (.refl _) h T q f k [6,1,2] [1,3] .lt | throw (IO.userError "missing comparison site")
+    if job : b.files.jobs.any (Client.installs .ordered) then
+      have yes := (c.property.trans (tagAt_isabelle [6,1,2] [1,3] .lt d job h a q)).mpr example_tag
+      certify b (some ⟨c.val, yes⟩)
+    else throw (IO.userError "missing ordered import")
+
+private def conversionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
+  let run := fun (ss : Sources) (negative : Option Key) => do
+    if t == .hol then checkARB ss "Set_extra" true negative
+    else
+      let result := link .isabelle ss
+      let .ok d := result | requireOK (result.map fun _ => ())
+      checkIsa d negative
+  run ss none
+  comparisonExample ss t
+  let sorted := ["Set_extra","toOrderedList_1"]
+  let edits := [
+    ("num.lem", "let compare = natCompare", "let compare x y = EQ", sorted),
+    ("num.lem", "let (<=) = natLessEqual", "let (<=) = natGreaterEqual", sorted),
+    ("set_extra.lem", "= [1;2;6]", "= [2;1;6]", sorted),
+    ("set_extra.lem", "; [6;2;1]}", "; [6;1;2]}", ["Set_extra","toList_1"]),
+    ("set.lem", "size {(1:nat);1} = 1", "size {(1:nat);1} = 2", ["Set","size_3"])]
+  for (file, old, new, key) in edits do
+    let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
+    unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
+    run changed (some key)
+  IO.println s!"  refused {edits.length} well-typed mutations"
 
 public def main (args : List String) : IO Unit := do
   let [dir, name, backend] := args
@@ -233,6 +343,9 @@ public def main (args : List String) : IO Unit := do
     | "hol" => pure .hol
     | "isabelle" => pure .isabelle
     | _ => throw (IO.userError "unknown target")
+  if name == "enumeration" then
+    IO.println s!"enumeration {backend}"
+    return ← conversionSlice (← sourcesFor dir [] ["Set_extra"]) t
   let slice := name == "patterns"
   let parameterized := name == "Set_extra_arb"
   let root := if slice then "Set" else if parameterized || name == "Set_extra_isa" then "Set_extra" else name

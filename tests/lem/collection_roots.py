@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check complete pinned roots and a separate pattern slice using Standard.mathematical."""
+"""Check complete pinned roots and separate pattern and enumeration slices using Standard.mathematical."""
 
 import argparse
 import json
@@ -30,6 +30,28 @@ def patterns(work, src):
         imports = {"basic_classes": "Bool", "set": "Bool Basic_classes Num"}
         if name in imports:
             file.write_bytes(f"open import {imports[name]}".encode() + file.read_bytes())
+    return dest
+
+
+def enumeration(work, src):
+    """Use the original bodies and claim sites, with reduced imports for mutation tests."""
+    dest = work / "enumeration"
+    dest.mkdir()
+    for name, imports, ranges in [
+        ("bool", "", [(15, 19), (21, 21), (23, 23), (35, 39), (41, 41), (43, 43)]),
+        ("basic_classes", "Bool", [(22, 25), (55, 55), (62, 63), (70, 73), (77, 78),
+                                   (86, 86), (132, 133), (137, 148), (166, 166),
+                                   (173, 174), (196, 204), (263, 269)]),
+        ("num", "Bool Basic_classes", [(33, 35), (233, 233), (239, 254), (276, 290)]),
+        ("list", "Bool Basic_classes", [(34, 34), (86, 105), (113, 127), (317, 323), (993, 995)]),
+        ("sorting", "Basic_classes List", [(106, 121), (141, 142), (153, 155), (161, 161)]),
+        ("set", "Bool Basic_classes Num", [(113, 113), (119, 120), (183, 194)]),
+        ("set_extra", "Basic_classes List Sorting Set Num", [(83, 95), (106, 119), (125, 135)]),
+    ]:
+        file = dest / f"{name}.lem"
+        write_slice(src, f"library/{name}.lem", file, ranges)
+        if imports:
+            file.write_bytes(f"open import {imports}".encode() + file.read_bytes())
     return dest
 
 
@@ -71,9 +93,9 @@ set_option maxRecDepth 60000
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", nargs="?", help="local upstream Git repository")
-    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "kernel"), nargs="+",
+    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "enumeration", "kernel"), nargs="+",
                         default=["Relation", "Set_extra_isa", "Set_extra_arb", "Map_extra",
-                                 "Map", "Set", "Set_helpers", "patterns"])
+                                 "Map", "Set", "Set_helpers", "patterns", "enumeration"])
     parser.add_argument("--jobs", type=int, default=1, help="number of concurrent root links")
     args = parser.parse_args()
     if args.jobs < 1:
@@ -89,8 +111,7 @@ def main():
 
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Enumeration.Comparison",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         if "kernel" in args.check:
             run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Batch")
@@ -105,7 +126,8 @@ def main():
 
         tasks = []
         for name in dict.fromkeys(args.check):
-            directory = patterns(work, src) if name == "patterns" else src / "library"
+            slices = {"patterns": patterns, "enumeration": enumeration}
+            directory = slices[name](work, src) if name in slices else src / "library"
             targets = {"Set_extra_arb": ["hol"], "Set_extra_isa": ["isabelle"]}
             for target in targets.get(name, ["hol", "isabelle"]):
                 tasks.append((directory, name, target))

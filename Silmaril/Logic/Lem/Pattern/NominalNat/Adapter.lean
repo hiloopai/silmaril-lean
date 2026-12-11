@@ -16,6 +16,7 @@ abbrev head := Scalar.head ["Num"] "natural"
 def table {D base : TypeModel} (T : Coverage.Table D) (e : D = Scalar.types base) :
     Coverage.Table D where
   lookup c := if c == head then none else T c
+  indexed c := if c == head then none else T.indexed c
   fixed c := if h : c = head then by
       subst c; subst D
       exact fun _ _ => Bits.nat

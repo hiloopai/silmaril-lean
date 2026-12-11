@@ -21,7 +21,9 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter
 
 open Elaboration (Key Check reject)
 
-private def subgoals {m : Nat} (names : Fin m → String) : Nat → Surface.Expr → Check (List (Fin m × List Surface.Expr))
+/-- Syntactic child candidates for a layout. A classifier for whole
+conjuncts only. The typed rules independently fix the final shape. -/
+def subgoals {m : Nat} (names : Fin m → String) : Nat → Surface.Expr → Check (List (Fin m × List Surface.Expr))
   | 0, e => reject e.span "witness premise depth exhausted"
   | fuel+1, e =>
     match e.val with

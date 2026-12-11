@@ -1231,6 +1231,27 @@ The embedding takes the strict element bound required by array access and
 the implementation's weak slice bounds. It makes no equivalence claim for
 upstream acceptance or generated target code.
 
+The [differential runner](../../../tests/lem/numeric.py) checks a
+disagreement within the pinned Isabelle translation.
+
+```lem
+val head : forall 'a ''w. ''w >= 1 => vector 'a ''w -> 'a
+let head v = v.[0]
+```
+
+The source environment reports an element result. The generated
+`definition head` has a vector result. In
+[`target_syntax.ml`][operandType] the pattern binds the operand as
+`e`, shadowing the whole expression. The rebuilt access receives
+`exp_to_typ e`, which [`mk_vaccess`][accessType] stores as its type.
+The slice branch uses the same operand annotation. In a temporary
+build, renaming only the index operand restored the result `bool`
+for `let pick (v : vector bool 2) = v.[1]`. The numeric model laws
+do not verify the emitted theory or its use of length placeholders.
+
+[operandType]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target_syntax.ml#L320-L325
+[accessType]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast.ml#L2246-L2261
+
 | Target | Evidence and remaining obligation |
 | --- | --- |
 | OCaml | The [rewrite][trans] passes both endpoints. The [helper][ocaml] calls `Array.sub` with a start and a count. Link the missing vector helpers, convert the endpoint to a count, preserve lengths in the array representation and check integer bounds. The [word helper][ocamlword] passes `i+1` as a bit count in `word_getBit`, so single-bit behavior also needs checking. |

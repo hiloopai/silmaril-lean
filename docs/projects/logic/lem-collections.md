@@ -755,6 +755,43 @@ Isabelle choice. The original Set files contain no direct
 `setCompareBy` claim. These equations alone do not discharge
 ordinary `toOrderedList` assertions.
 
+The [selected method checker][selected-methods] goes one step further.
+`Enumeration.selected?` checks the body of `Set_extra.setCompare`,
+including the projection from the actual five-field Ord dictionary.
+`selected_occurrence` retains arbitrary substitutions and both implicit
+arguments. For the finite interpretation,
+[`hol_compatible_iff` and `isabelle_compatible_iff`][selected-agreement]
+identify agreement on **all finite sets** with agreement of the first
+field on **all elements**. Even a comparator without order laws can
+be distinguished on singleton sets. The HOL4 result requires the finite
+function at this carrier.
+
+`hol_agreement` and `isabelle_agreement` relate the selected result
+to the ordinary ordered lists of both operands. They require finiteness,
+`Std.TransCmp`, `Std.LawfulEqCmp` and a `Coherent` dictionary whose
+first and third fields give the named comparison and its weak order.
+HOL4 also requires agreement with the finite choice on the two actual
+applications. [`finite_agrees_iff`][choice-criterion] reduces this last
+condition to sorted, duplicate-free enumeration. The natural dictionary
+checker follows the selected projections and saved aliases. It checks
+the complete `genericCompare` branch order, the imported less-than and
+less-or-equal operations and the equality test. An undefined default
+comparison supplies none of these guarantees.
+
+[`comparisonSite?`][named-compare] returns an equivalence for a named
+natural-set comparison against an original constructor. `tagAt_hol`
+retains the actual choice. `canonical_compare` and `tagAt_isabelle`
+reduce the finite case to lexicographic comparison of sorted distinct
+values. The `enumeration` replay adds a separate client comparing
+`{6,1,2}` to `{1,3}`. Its LT assertion holds for finite HOL4 and
+Isabelle and is false for the empty HOL4 choice. This client does
+not count toward the original claims.
+
+[selected-methods]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Methods.lean
+[selected-agreement]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Agreement.lean
+[choice-criterion]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Finite/Thms.lean
+[named-compare]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Comparison.lean
+
 The [kernel tests][ordered-tests] exercise shared-prefix comparisons
 and the linked consumer on the empty set and a singleton. Mutations
 check an operand swap, a changed continuation, a wrong constructor
@@ -774,7 +811,7 @@ saved body without evaluating noncomputable operations.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Ordered.Finite.Tests +Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Tests'
-python3 -B tests/lem/collection_roots.py /path/to/lem --check Set_extra_arb Set_extra_isa
+python3 -B tests/lem/collection_roots.py /path/to/lem --check Set_extra_arb Set_extra_isa enumeration
 HOLDIR=/path/to/HOL python3 -B tests/lem/library/collections/ordered.py /path/to/lem hol
 python3 -B tests/lem/library/collections/ordered.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
 ```
@@ -1095,7 +1132,33 @@ only member. The [kernel client][equation-tests] rejects a comparator
 that always returns true, an alias for the same element and a choice
 from the empty set.
 
-All three checkers compare the parameter count, every binder type and the
+With Set_extra as root, [Enumeration][enum-claims] also proves the
+five [size assertions][size-orig] and six [conversion assertions][lists-orig].
+Pass its `sizeRule?`, `unorderedRule?` or `orderedRule?` to
+`Schemas.certify?`. The numeral reader checks both the selected
+conversion and the scalar payload against candidate natural values.
+Size counts distinct elements. The unordered rule checks that every
+permutation of the distinct values is allowed, including all six in
+`toList_1`. For multi-element inputs it checks the number of alternatives
+before constructing permutations. For list equations it checks the
+saved `listEqualBy` and the actual element equality.
+
+[`hol?` and `isabelle?`][enum-bodies] recover the two ordinary
+`toOrderedList` definitions. HOL4 sorts an arbitrary valid enumeration
+using the checked insertion sort. This path is independent of ARB.
+Isabelle calls the ordered import with the weak order. `ordered_eq`
+uses only the weak field, the displayed permutation and sortedness.
+The replay additionally insists on the compatible comparison field.
+The separate seven-file slice changes each field independently,
+exchanges two output elements, duplicates a permutation and counts
+a repeated input twice. All five changes link but lose the certificate.
+
+[enum-claims]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Thms.lean
+[enum-bodies]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Enumeration/Conversions.lean
+[size-orig]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L183-L194
+[lists-orig]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L83-L119
+
+All the named checkers compare the parameter count, every binder type and the
 complete body after beta contraction, including the global symbols
 and their type arguments. The [literal reader][schema-literals] only
 suggests inputs. Its result alone confers no proof. Missing symbols
@@ -1114,10 +1177,13 @@ Neither theorem asserts agreement with a printed external implementation.
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
-The intact replay requires 22 Set claims on either target and
-7 HOL4 or 4 Isabelle Set_extra claims. Counting imported Set
-certificates again in each root gives 231 applications over 29
-distinct qualified keys.
+In the intact Set_extra closures the replay requires 27 of the 89
+Set claims on each selection, plus 13 of 18 HOL4 or 10 of 15
+Isabelle Set_extra claims. Other roots importing Set still check the
+22 claims in the table. The five remaining Set_extra keys are the
+two polymorphic choice laws and three unbounded iteration assertions.
+The separate reduced proofs and native iteration refutations above
+have different hypotheses.
 The full-file checks run in the Lean interpreter. Success on the entire
 pinned closure has not been reduced in the kernel. An absent
 certificate leaves the truth of the obligation open.

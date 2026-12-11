@@ -114,6 +114,62 @@ def member? (a : Family) (i : a.Id) (k : Fin bs.length) (f : Form s (bs.get k)) 
     return ⟨k, f, eq.1, eq.2.1, eq.2.2.1, eq.2.2.2.1, size, count, eq.2.2.2.2.2.2, cs⟩
   else none
 
+/-- One constructor on the left of a curried equation. Parameters
+after the constructor contribute to the result function of the fold. -/
+structure Equation (a : Family) (i : a.Id) (c : a.G.Tag i) (s : Scope) (bs : List (Binding Expr))
+    (post : List (Core.Ty 0)) where
+  index : Fin bs.length
+  fn : Name
+  before : List Surface.Pattern
+  after : List Surface.Pattern
+  row : Row
+  written : bs.get index = ⟨.function fn (before ++ row.1 :: after), none, row.2⟩
+  name : fn.val = a.fn i
+  fresh : s.available fn.val ∧ s.visible.values.lookup fn.val = none
+  inputSize : a.pre.length = before.length
+  output : a.out i = Core.Ty.arrows post.get (a.self i)
+  outputSize : post.length = after.length
+  params : Fin a.pre.length → String
+  tail : Fin post.length → String
+  prefixNames : ∀ j, Traversal.binder s.visible (before.get (j.cast inputSize)) = some (params j)
+  suffixNames : ∀ j, Traversal.binder s.visible (after.get (j.cast outputSize)) = some (tail j)
+  clause : Clause a i c s.visible params "#parent" row
+  free : (List.ofFn tail ++ Names.all ⟨params, "#parent", clause.fields⟩).Nodup
+  noCapture : a.maps → after = []
+
+variable {post : List (Core.Ty 0)}
+
+def Equation.env (e : Equation a i c s bs post) : Names a i c :=
+  ⟨e.params, "#parent", e.clause.fields⟩
+
+def Equation.residual (e : Equation a i c s bs post) : Expr :=
+  if e.after.isEmpty then e.clause.residual else ⟨e.row.2.span, .lambda e.after e.clause.residual⟩
+
+abbrev Equations (a : Family) (s : Scope) (bs : List (Binding Expr)) (post : List (Core.Ty 0)) :=
+  (i : a.Id) → (c : a.G.Tag i) → Equation a i c s bs post
+
+def Equations.positions (e : Equations a s bs post) : List (Fin bs.length) :=
+  (List.finRange _).flatMap fun i => List.ofFn fun c => (e i c).index
+
+/-- The permutation is over occurrences in the submitted source.
+Even a duplicate equation with an identical right side is counted. -/
+inductive Rows (a : Family) (s : Scope) (bs : List (Binding Expr)) where
+  | matched (member : (i : a.Id) → Member a i s bs)
+      (covers : (List.ofFn fun i => (member i).index).Perm (List.finRange bs.length))
+  | split (post : List (Core.Ty 0)) (rows : Equations a s bs post)
+      (distinct : ∀ i, (List.ofFn (a.member i).key?).Nodup)
+      (covers : rows.positions.Perm (List.finRange bs.length))
+
+def Rows.env (u : Rows a s bs) (i : a.Id) (c : a.G.Tag i) : Names a i c :=
+  match u with
+  | .matched m _ => (m i).env c
+  | .split _ e .. => (e i c).env
+
+def Rows.residual (u : Rows a s bs) (i : a.Id) (c : a.G.Tag i) : Expr :=
+  match u with
+  | .matched m _ => ((m i).clauses c).residual
+  | .split _ e .. => (e i c).residual
+
 variable (P : Prepared)
 
 structure Layout (t : Target) (s : Scope) (d : DeclNode) where
@@ -122,8 +178,7 @@ structure Layout (t : Target) (s : Scope) (d : DeclNode) where
   site : ∃ ts, d = .value (.recursive ts bs) ∧ selected t ts
   registered : ∃ g ∈ P.families, g.schema = family.subject.schema
   clear : ∀ i, TupleShape.clear (family.scheme i).body
-  member : (i : family.Id) → Member family i s bs
-  covers : (List.ofFn fun i => (member i).index).Perm (List.finRange bs.length)
+  rows : Rows family s bs
 
 theorem Layout.realizes {t d} (x : Layout P t s d) : x.family.G.Realizes P.types := by
   obtain ⟨g, hg, eq⟩ := x.registered
@@ -144,7 +199,7 @@ def layout? (t : Target) (s : Scope) : (d : DeclNode) → Option (Layout P t s d
           let ms ← all? fun i : a.Id => member? a i (pos i) (fs (pos i))
           if ok : (∀ i, TupleShape.clear (a.scheme i).body) ∧
               (List.ofFn fun i => (ms i).index).Perm (List.finRange bs.length) then
-            return ⟨a, bs, ⟨ts, rfl, active⟩, ⟨g.val, g.property, h⟩, ok.1, ms, ok.2⟩
+            return ⟨a, bs, ⟨ts, rfl, active⟩, ⟨g.val, g.property, h⟩, ok.1, .matched ms ok.2⟩
           else none
     else none
   | _ => none

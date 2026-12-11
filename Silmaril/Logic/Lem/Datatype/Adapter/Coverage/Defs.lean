@@ -19,9 +19,20 @@ structure Location (D : TypeModel) (c : TypeCtor) where
   head : valid.head index = c
   deriving DecidableEq
 
-/-- Fixed carrier observations do not depend on recursive argument codes. -/
+abbrev Reader (D : TypeModel) (c : TypeCtor) :=
+  (ν : Sizes c.numArity) → (δ : TyEnv c.arity) → Codes δ → Code (D.interpret c ν δ)
+
+/-- Non-datatype families may inspect their type arguments, but only
+through the requested path depth. This keeps recursive readings finite. -/
+structure BoundedReader (D : TypeModel) (c : TypeCtor) where
+  read : Reader D c
+  bounded : ∀ k ν δ xs ys, (∀ j, Same k (xs j) (ys j)) → Same k (read ν δ xs) (read ν δ ys)
+
+/-- Datatype locations take priority. Fixed scalar codes require no
+information from the type arguments. -/
 structure Table (D : TypeModel) where
   lookup : (c : TypeCtor) → Option (Location D c)
+  indexed : (c : TypeCtor) → Option (BoundedReader D c) := fun _ => none
   fixed : (c : TypeCtor) → (ν : Sizes c.numArity) → (δ : TyEnv c.arity) →
     (D.interpret c ν δ).carrier → Bits := fun _ _ _ _ => .zero
 
@@ -57,16 +68,15 @@ def contents (O : @Observations D) (ν : Sizes (h.head i).numArity) (δ : TyEnv 
   | j+1 => if e : j < (G.layout i c).arity then
       read O δ κ (h.fields i ν c ⟨j,e⟩) (h.select i ν δ c x ⟨j,e⟩) else .zero
 
-abbrev Reader (D : TypeModel) (c : TypeCtor) :=
-  (ν : Sizes c.numArity) → (δ : TyEnv c.arity) → Codes δ → Code (D.interpret c ν δ)
-
 def member (O : @Observations D) : Reader D (h.head i) := fun ν δ κ x =>
   let c := h.tag i ν δ x
   code c.val (contents h i O ν δ κ c x)
 
 @[instance_reducible] def step (T : Table D) (O : @Observations D) : @Observations D where
   named c := match T c with
-    | none => fun ν δ _ => T.fixed c ν δ
+    | none => match T.indexed c with
+      | some r => r.read
+      | none => fun ν δ _ => T.fixed c ν δ
     | some loc => loc.head ▸ member loc.valid loc.index O
 
 @[instance_reducible] def iterations (T : Table D) : Nat → @Observations D

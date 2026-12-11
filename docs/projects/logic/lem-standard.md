@@ -329,8 +329,17 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   requires a unique assignment on all allocated slots.
   For a written flat tuple, `Prepared.tupleProposal` can instead ask the
   existing collection and record solver about the separate components and
-  regroup its scheme, including unused polymorphic slots. Both routes propose
-  types only. The common checker must check the original body, coverage,
+  regroup its scheme, including unused polymorphic slots. An unsigned
+  application headed by a visible monomorphic function or constructor
+  can use `applicationProposal`. This reuses `matrixHint` and the closed
+  solver. In [PPC register numbering](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefInstructionSemantics.lem#L603-L635),
+  `CRBit` fixes the domain of the nested arithmetic. In the record
+  builders that follow, each tuple let shares the initializer's type
+  with the pattern. Its bindings enter only the continuation.
+  [BuilderTests](../../../Silmaril/Logic/Lem/Standard/LocalMatch/BuilderTests.lean)
+  checks the inferred arrows with local dependencies and exercises a
+  shadowing state parameter. These routes propose types only.
+  The common checker must check the original body, coverage,
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.

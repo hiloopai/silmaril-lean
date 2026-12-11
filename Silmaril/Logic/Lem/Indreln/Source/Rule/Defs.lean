@@ -63,14 +63,14 @@ structure Context (w : World) (ps : List String) (σ : Signature ps.length m) wh
   blocked : List Key
   names : Fin m → String
   guardBlocked : List Key := []
-  plain : Bool := false
+  noModes : Bool := false
 
 variable {w : World} {ps : List String} {σ : Signature ps.length m}
   (c : Context w ps σ) (ls : List String) (Γ : Ctx ps.length ls.length)
 
 def AtomLinks (name : String) (xs : List Surface.Expr) (a : Atom w.frag σ Γ) : Prop :=
   name = c.names a.rel ∧ ∃ h : xs.length = (σ a.rel).arity,
-    ∀ j, ExpressionLinks w c.visible c.blocked (List.ofFn c.names) ps ls c.plain Γ
+    ∀ j, ExpressionLinks w c.visible c.blocked (List.ofFn c.names) ps ls c.noModes Γ
       (xs.get (j.cast h.symm)).val (a.args j)
 
 /-- A visible conjunction must resolve to the standard operator and
@@ -83,7 +83,7 @@ inductive Conjunction (w : World) (ns : Namespace) : Prop where
       (∀ a b : Bool, w.runtime _ f Fin.elim0 a b = (a && b)) → Conjunction w ns
 
 inductive PremiseLinks : Surface.ExprNode → Premise w.frag σ Γ → Prop where
-  | test {e t} : ExpressionLinks w c.visible c.guardBlocked (List.ofFn c.names) ps ls c.plain Γ e t →
+  | test {e t} : ExpressionLinks w c.visible c.guardBlocked (List.ofFn c.names) ps ls c.noModes Γ e t →
       PremiseLinks e (.test t)
   | call {e name xs a} : Spine e name xs → AtomLinks c ls Γ name xs a → PremiseLinks e (.call a)
   | both {l op r p q} : op.val = "&&" → Conjunction w c.visible →

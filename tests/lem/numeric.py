@@ -345,9 +345,9 @@ def check(work, remote):
     original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
     differences = set()
 
-    def translate(target):
+    def translate(target, *flags):
         return subprocess.run(
-            [src / "bin/lem", target, "-wl", "ign", "demo.lem"], cwd=work,
+            [src / "bin/lem", target, *flags, "-wl", "ign", "demo.lem"], cwd=work,
             env=dict(os.environ, LEMLIB=str(src / "library")), timeout=60,
             capture_output=True, text=True,
         )
@@ -376,6 +376,18 @@ def check(work, remote):
     if differences != {"atEnd", "nth", "cut", "pick", "test19", "annotated",
                         "sumIndex", "sumSlice", "sumCall", "scaledIndex"}:
         raise SystemExit(f"unexpected acceptance differences {sorted(differences)}")
+
+    # A checked element type and the emitted result type disagree. Inspect the
+    # definition itself, since the preceding comment preserves the source val.
+    head, = [text for name, (text, _) in cases if name == "head"]
+    (work / "demo.lem").write_text(head, encoding="utf-8")
+    result = translate("-isa", "-print_env")
+    signatures = [s.strip() for s in result.stdout.splitlines() if s.strip().startswith("val head :")]
+    if result.returncode or signatures != ["val head : forall 'a ''w. (vector 'a ''w) -> 'a"]:
+        raise SystemExit(f"unexpected source type for head\n{result.stderr}")
+    theory = " ".join((work / "Demo.thy").read_text().split())
+    if r"definition head :: \<open>('a,_)vector \<Rightarrow>('a,_)vector \<close>" not in theory:
+        raise SystemExit("pinned Isabelle result type of vector access changed")
 
     accepted = 0
     for name, (text, embedded) in products:

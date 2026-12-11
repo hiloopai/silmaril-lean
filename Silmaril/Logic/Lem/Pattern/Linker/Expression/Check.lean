@@ -42,9 +42,16 @@ def matchDomains? (ns : Namespace) (ls : List String) (params : List Surface.Pat
   let (src, rows) ← matchBody? rhs
   let shadowed := params.flatMap (names ns) ++ ls
   let a ← rowDomain R rows (constructorDomain? R ns shadowed)
-  let hints := inputHints src a
+  -- An offset suggests nat without knowing the scrutinee's carrier.
+  -- Respect a written type before passing that suggestion to the formals.
+  let hints := inputHints src (if a matches .nat then (ascribed src).getD a else a)
   collect (domainWith? R (constructorDomain? R ns ls) (List.lookup · hints)) params
 where
+  ascribed : Surface.Expr → Option (Ty ps.length)
+    | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => ascribed e
+    | ⟨_, .typed _ ty⟩ => letI := w.types; R.annotation? ty
+    | _ => none
+  termination_by e => sizeOf e
   collect (suggest : Surface.Pattern → Option (Ty ps.length)) :
       (qs : List Surface.Pattern) → Option (Ctx ps.length qs.length)
     | [] => some Fin.elim0

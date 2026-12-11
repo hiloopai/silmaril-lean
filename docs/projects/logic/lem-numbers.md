@@ -793,6 +793,13 @@ the success of `Joint.check` for these rows. It uses the independent
 kernel proofs of the native values to conclude truth of every named
 source assertion and joint native satisfaction.
 
+`Joint.check_ordered` gives the duplicate-free list of source
+keys and a comparison at every position. In the reverse direction,
+`Joint.check_named` finds the named source job for any closed export
+row and proves equality of values, even for a false assertion.
+The paired regression checks the entire singleton batch for
+`0 = 1` and rejects it at validation.
+
 **From the targets.** [`Row.exact` and `Row.value_eq`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Values.lean)
 preserve the full body, name, ground type and value as each tree
 is moved into a common signature. Every used instance has a value
@@ -887,6 +894,19 @@ HOL4 reciprocal at zero.
   to the actual model functions and proves agreement with the
   named source. `Slots.quotient_source` identifies the entire pair
   function in the common layout.
+- Each full certificate also exports `numerical_installations`.
+  It takes the same single `Joint.check` hypothesis as
+  `numerical_sources`, proves there are exactly 369 selected keys,
+  and obtains both reconstruction jobs in **that link**.
+  `Joint.check_projection` recovers the installation using the
+  fourth field of the decoded header. The certificate proves row
+  membership and the two distinct labels by conversion. Both
+  projection functions agree on all inputs in one model of the
+  entire batch. On HOL4 the theorem also applies the two open
+  terms to those functions and equates the results with their
+  named source values. The model still refutes both universal
+  closures. No independent assumption about the two source jobs
+  or the truth of any assertion is needed.
 - With `--kernel-projections`, `Projection.joint` proves these
   function equalities for both source jobs on the three-file slice
   in the model satisfying all **369** closed readings. On HOL4 it
