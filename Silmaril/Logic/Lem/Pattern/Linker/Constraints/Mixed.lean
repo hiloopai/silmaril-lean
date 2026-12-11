@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
-/-! # Monomorphic constraints across nested matches and overloaded arms -/
+/-! # Monomorphic constraints across local bindings, matches and overloaded arms -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints
@@ -68,6 +68,11 @@ def constrainMixed : Nat → CheckAt n
       let a ← fresh
       go l src a
       mixedArms R ns go l rows a b
+    | .letIn binding body =>
+      let (p, src) := Expression.localBinding R binding
+      let a ← fresh
+      go l src a
+      mixedArms R ns go l [(p, body)] a b
     | .cases none rows =>
       let a ← fresh
       let r ← fresh
@@ -94,11 +99,21 @@ def mixedHints (l : Locals n) (rows : Expression.Rows) (src : Option Surface.Exp
   let sol ← st.solveClosed
   return (← known (sol.subst 0), ← known (sol.subst 1))
 
-/-- When ordinary generalization declines a match, solve for its
+/-- Consider matches and destructuring local bindings. Leave ordinary
+lets alone unless their continuation needs pattern inference. -/
+def patternedBody (e : Surface.Expr) : Bool :=
+  match e with
+  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => patternedBody e
+  | ⟨_, .cases ..⟩ => true
+  | ⟨_, .letIn b body⟩ => needsPattern ns (Expression.localBinding R b).1 || patternedBody body
+  | _ => false
+termination_by sizeOf e
+
+/-- When ordinary generalization declines a pattern expression, solve for its
 leading parameters and result without quantifying any residual. -/
 def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
     Option (Ty n) := do
-  guard (cases? body).isSome
+  guard (patternedBody R ns body)
   let outer := l.map fun (x, a) => (x, encode rigid a)
   let ((ts, bs), st) ← arguments (params.map (visitWith R ns true (l.map Prod.fst))) {next := 1}
   guard (bs.map Prod.fst).Nodup

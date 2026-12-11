@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Pattern.Linker.Defs
+import Silmaril.Logic.Lem.Pattern.UnitLiteral.Defs
 import Silmaril.Logic.Lem.Library.Adapter.Defs
-meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
+meta import Silmaril.Logic.Lem.Pattern.UnitLiteral.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! # Share the actual scalar unit in expressions and pattern coverage across files -/
@@ -20,21 +20,9 @@ private def supply {t : Surface.Target} {r : Rules}
     includeThrough (i.includes hr hd) (Library.Adapter.ownBasis t .unit)
   ⟨hd, lib.scalar⟩
 
-private def unitConstant {n : Nat} {F : Fragment} {M : Model F} (i : Includes M (Scalar.model .unit)) :
-    Constant M (Scalar.unit : Ty n) where
-  value := Scalar.litUnit.map i.hom
-  test _ := .bool true
-  law _ _ _ := ⟨fun _ => Subsingleton.elim (α := Unit) _ _, fun _ => rfl⟩
-  route? := some ⟨[], [], fun _ x _ => ⟨x, ⟨Subsingleton.elim (α := Unit) _ _, rfl⟩, fun _ => rfl⟩⟩
-
-private def profile : Profile :=
-  Profile.on (Scalar.model .unit) inferInstance fun i _ _ R =>
-    { R with constant? := fun lit ty =>
-      if h : ty = Scalar.unit then
-        match lit with
-        | .unit => some (h.symm ▸ unitConstant i)
-        | _ => none
-      else R.constant? lit ty }
+private def profile : Profile where
+  Evidence f := ImportAt f (Scalar.model .unit)
+  extend s _ _ := UnitLiteral.extend s
 
 private def imported (target : Surface.Target) : Bool := Id.run do
   let units := attach (Library.Adapter.adapter target .unit) profile supply
