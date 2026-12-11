@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Class.Call
+public import Silmaril.Logic.Lem.Numeric.Class.Qualified.Body
 
 /-! # Typed installations for numeric classes -/
 
@@ -29,6 +29,18 @@ inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl �
       {s d pub c} {v : World} :
       ClassIn t s d.val pub c → (headers (history hr m)).lookup c.path = none →
       Selectors c m w (c.active t) v → Declaration t w.frame s d pub v.frame
+  | spec {policy} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note) {s d x ascii ty q} :
+      d.val = .spec x ascii ty → q.Specifies s.visible (Qualified.lookup s.visible (history hr m)) ty →
+      Declaration t w.frame s d (q.pending x.val ascii)
+        (w.prepend (w.noteOf hr (m.put (.pending (s.key x.val) q)))).frame
+  | family {policy T} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note) {s d ts b x rhs v}
+      (body : Qualified.Body w (history hr m) s x.val rhs) (hd : w.types = Vector.types T)
+      (hv : v.types = Vector.types T) (a : Adapter.Realization (w.runtimeAt hd) body.sig.lower.scheme
+        body.term (v.runtimeAt hv)) :
+      d.val = .value (.plain ts b) → Elaboration.selected t ts = true → Elaboration.bindingRhs b = some (x, rhs) →
+      s.visible.constructorAt [x.val] = none → w.lookup (s.key x.val) = none → w.familyAt (s.key x.val) = none →
+      v.familyAt (s.key x.val) = some a.family →
+      Declaration t w.frame s d (Qualified.names s x.val) v
 
 def Instance.add (a : Instance) (w : World) (hr : w.rules = some r) (m : NoteMap Note r.Note)
     (key : Elaboration.Key) (xs : a.Terms w) :=
@@ -51,6 +63,9 @@ inductive Expression : (w : Frame) → Namespace → (ps ls : List String) → (
       {ns ps ls Γ p} (u : Call w (history hr m) ns p) :
       ls.finIdxOf? p.root.val = none → TupleShape.clear (u.type ps.length) →
       Expression w.frame ns ps ls Γ (.ident p) (u.type ps.length) u.term
+  | family {policy} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {ns ps ls Γ p} (u : Qualified.Closed w (history hr m) ns p Γ) :
+      ls.finIdxOf? p.root.val = none → Expression w.frame ns ps ls Γ (.ident p) u.type u.term
 
 def rules (t : Surface.Target) : Rules where
   target := t

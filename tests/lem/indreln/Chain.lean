@@ -1,11 +1,11 @@
 module
 
 import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
-import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Thms
 import Silmaril.Logic.Lem.Standard.Thms
 import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
 import tests.lem.standard.Logical
-meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Thms
+meta import Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Thms
 meta import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 meta import Silmaril.Logic.Lem.Standard.Thms
 meta import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
@@ -211,7 +211,8 @@ private def separate (t : Surface.Target) (f table : Surface.File) (rest clients
   let path := ["Caml_typedef"]
   (Separate.prepare t inputs path fields (Tests.Standard.mathematical t)).bind fun p =>
   let reductions := Mapped.extend (fun _ => 0) p.supply (fun s _ => s.path == path) fields (nominal p.standard)
-  let adapter := Separate.extend {p.codec with eqs := domainEq p} p.supply.predicates fields reductions
+  let codec := {p.codec with eqs := domainEq p}
+  let adapter := Separate.extend codec p.supply.predicates fields reductions
   (linkFilesWith _ _ adapter.hooks inputs).bind fun dev => do
     let groups := f.decls.filter (fun d => d.val matches .relations ..)
     let expected := groups.map fun d =>
@@ -219,6 +220,10 @@ private def separate (t : Surface.Target) (f table : Surface.File) (rest clients
     unless groups.length == 46 && (groups.flatMap Chain.rules).length == 310 &&
         p.family.members.length == 38 && p.family.slots.length == 173 && fileSites dev.files == expected do
       reject default "missing or reordered separate relation installation"
+    let reader := Separate.Coverage.combined (owns p.standard) (fun _ => 0) codec
+    let positions := groups.map fun d => (d.span.start.line, (Reconstruction.Whole.operands d.val).length)
+    unless matchedFiles reader dev.files rfl == positions && (positions.map Prod.snd).sum == 1306 do
+      reject default "different separate installation positions or operand counts"
     compare adapter dev f table clients
     return (fileSites dev.files).map Prod.fst
 

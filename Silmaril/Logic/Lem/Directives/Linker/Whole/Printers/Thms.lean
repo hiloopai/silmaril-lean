@@ -121,4 +121,43 @@ theorem Size.implements {z : Library.Word.Backend} {P : Library.Word.Profile} {D
   obtain ⟨hd, c, hc, value⟩ := installed
   exact ⟨c, hc, (r.width τ h P op).trans (Proofs.size_value hd c (value _)).symm⟩
 
+namespace Unsigned
+open Core Elaboration
+variable {w : World} {p : Standard.Prepared .isabelle} {ns : Namespace}
+  (u : Unsigned) {x y : String} (slots : u.Slots x y)
+  {K : Operations w.types} {o : Library.Word.Shift} {repr : Value w.types ≃ BitVec 32}
+
+theorem spelling {x y : Surface.Name} {pos : Surface.Span}
+    (check : Library.Word.Template.read [x,y] (.replacement ⟨pos, u.rhs⟩) =
+      some ((symbol o).template .isabelle)) : (symbol o).template .isabelle = .unsignedShift u.text := by
+  simp [rhs, Library.Word.Template.read, Library.Word.Template.spine] at check
+  obtain ⟨_, _, eq⟩ := Option.bind_eq_some_iff.mp check
+  exact (Option.some.inj eq).symm
+
+theorem table_eqs {D : TypeModel} (view : Value D ≃ BitVec 32) (o : Library.Word.Shift) {text}
+    (h : (symbol o).template .isabelle = .unsignedShift text) : Equations view o (table view) text := by
+  cases o <;> cases h <;> constructor <;> simp [lookup, table, ground] <;> erw [cast_cast] <;> rfl
+
+theorem Equations.supplied (eqs : Equations repr o K u.text) : Supplied K .isabelle Fin.elim0 u.needs := by
+  intro z mem
+  simp only [needs, List.mem_cons, List.not_mem_nil, or_false] at mem
+  rcases mem with rfl | rfl | rfl <;> simp [eqs.empty, eqs.op, eqs.count] <;> rfl
+
+theorem value (eqs : Equations repr o K u.text) (h : Supplied K .isabelle Fin.elim0 u.needs)
+    (ρ : Fin 2 → Value w.types) :
+    repr ((u.body p w ns slots).value (ps := []) K Fin.elim0 h ρ) =
+      o.run (repr (ρ 0)) (repr (ρ 1)).toNat :=
+  Proofs.Unsigned.value u slots eqs h ρ
+
+/-- Compare in the actual word carrier, for every input and unsigned count. -/
+theorem implements {E} {P : Library.Word.Profile} (hd : w.types = P.types E)
+    (sym : (symbol o).Realized .isabelle P E w.frame) (eqs : Equations (bits hd) o K u.text) :
+    ∃ c : w.frag.Const (symbol o).scheme, w.lookup (symbol o).key = some ⟨_, c⟩ ∧
+      ∀ ρ : Fin 2 → Value w.types, bits hd ((u.body p w ns slots).value (ps := []) K Fin.elim0 (eqs.supplied u) ρ) =
+        w.runtimeAt hd _ c Fin.elim0 (bits hd (ρ 0)) (bits hd (ρ 1)) := by
+  obtain ⟨_, c, found, eq⟩ := sym
+  exact ⟨c, found, fun ρ => (u.value slots eqs _ ρ).trans (congrFun (congrFun (eq Fin.elim0).symm _) _)⟩
+
+end Unsigned
+
 end Silmaril.Logic.Lem.Directives.Linker.Whole.Printers

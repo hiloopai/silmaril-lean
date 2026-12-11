@@ -109,6 +109,33 @@ rejects `lxor` in
 [MachineDefValue](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L117)
 for the same reason.
 
+For Whole reconstruction import
+[`Library.Word.Installation.Bitwise`](../../../Silmaril/Logic/Lem/Library/Word/Installation/Bitwise.lean).
+Given the active policy's inclusion `inc` of Standard `p`, use
+`Bundle.ofInstall (Library.Word.Installation.reader p inc)` for Isabelle.
+Its `Binding.origin.compatibility` identifies the next selected printer
+even across OCaml directives. The exact installed definition must
+reference that operation in the preceding word basis.
+
+For the default HOL4 selection add
+`Bundle.ofInstall (Library.Word.Installation.Bitwise.unavailable p inc)`.
+This callback requires the same source signature and Isabelle printer,
+the compatibility block restriction excluding HOL4 implementations,
+a valid unavailable publication, a vacant key and an identity extension.
+`Reservation.typed` gives the original signature derivation.
+`Reservation.recorded` retains it in the registry of a build containing
+the job. `Reservation.absent` excludes ordinary and indexed values in
+each preceding world and the final world if the build is separated.
+`preserves` gives unchanged assignments for all models.
+
+This covers the seven original specifications for the [default PPC
+policy](../../../tests/lem/examples/Recovery.lean). It leaves opt-in
+HOL4 recovery to `Compatibility.Recovery.certify?`. A signature
+reservation never authorizes such a definition. Printer operands have
+their own directive jobs. Run
+`lake build --wfail +Silmaril.Logic.Lem.Library.Word.Installation.BitwiseTests`
+for parsed import checks with altered printers, publications and effects.
+
 [Batch.source_word](../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Thms.lean)
 takes grammatical source/file pairs, an independently typed batch from
 the prepared Standard world, a specification installation in its job list

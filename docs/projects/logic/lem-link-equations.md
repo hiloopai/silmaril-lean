@@ -202,8 +202,8 @@ even if an installer performed several steps.
   map for pattern and branch operations. With standard meanings at
   the latter slots, `E.clauses_iff` identifies their joint truth with
   validity of the reified group. This works for polymorphic groups.
-  For the ranked `Recursion.Source.Accepted` route, which currently has
-  zero type parameters, `E.recursive_iff` uses the installation cut and
+  For [ranked groups](lem-recursion.md#uniform-polymorphic-list-groups)
+  at a common parameter scope, `E.recursive_iff` uses the installation cut and
   standard starting data and list interpretations. The clauses hold in
   every admissible target model iff every surviving fresh table equals
   the unique table computed at its **own** preceding imports. A
@@ -225,7 +225,7 @@ open Silmaril.Logic Silmaril.Logic.Lem Development
 open HOL4.FromLem.Family (generated)
 open HOL4.FromLem.Basic (comparison)
 
-example {ss u ns bs} (d : Standard.Linked .hol ss) (q : Recursion.Source.Accepted u ns bs)
+example {ss u ns bs ps} (d : Standard.Linked .hol ss) (q : Recursion.Source.Accepted u ns bs ps)
     (post : Elaboration.Extension q.world d.development.world) :
     let b := d.development
     let w := Elaboration.World.start d.prepared.rules d.prepared.types

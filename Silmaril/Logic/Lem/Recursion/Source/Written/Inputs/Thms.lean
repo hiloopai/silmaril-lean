@@ -58,7 +58,7 @@ theorem RealizedRows.witness {ps b pre a} {d : Curried.Dispatch w ps a}
 
 /-- For a simultaneous group, the exact condition on a *varying*
 primitive input is to rebuild the table at that input. -/
-theorem group_iff {bs} (q : Accepted w s bs) (ns : Namespace) (M : Interpretation w.frag)
+theorem group_iff {bs ps} (q : Accepted w s bs ps) (ns : Namespace) (M : Interpretation w.frag)
     (fresh : @Model M.types q.header.sig.fragment)
     (hd : @Model.reduct M.types _ _ w.data M.terms = @Data.model M.types)
     (hl : @Model.reduct M.types _ _ w.lists M.terms = @Lists.model M.types) :

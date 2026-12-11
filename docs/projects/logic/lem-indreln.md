@@ -769,6 +769,62 @@ predicate operator and equality on arbitrary carriers need not be
 executable. Stock Lem rejects both constructor clients for HOL4 and
 Isabelle. No equality with emitted prover programs is assumed.
 
+#### Typed operands and primitive inputs at the original sites
+
+For a link using `Separate.extend` over `Mapped.extend`, give
+[`Separate.Coverage.combined`](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Thms.lean)
+the inner policy's `Adapter.OwnsRelations` proof, the mapped ordering
+and the exact codec used to link. For example, with Standard inside both
+installers the following bundle can be added to a Whole expression reader.
+
+```lean
+module
+
+import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
+import Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Thms
+import Silmaril.Logic.Lem.Reconstruction.Whole.Bundle
+import Silmaril.Logic.Lem.Standard.Thms
+
+open Silmaril.Logic.Lem Indreln.Source
+
+def relationBundle {t} (p : Separate.Prepared t) (level : String → Nat) :=
+  Reconstruction.Whole.Bundle.ofReader
+    (Separate.Coverage.combined p.standard.ownsRelations level p.codec) p.standard.types
+```
+
+For a different containing policy, compose `Owns.separate`,
+`Owns.mapped` and `Owns.direct` with `Owns.union` and use `reader`.
+The reader accepts relation jobs that introduce primitives. It uses the
+issued justification and the operand positions of the original declaration.
+Other jobs decline. Each match identifies one plan, its exact premise
+and conclusion trees, and the input law of the same authorizing branch.
+`scheduled` gives one such installation at any primitive relation
+site and carries its meaning to every admitted linked model under
+`Development.pinned`. It needs no coverage of unrelated jobs.
+The combined policy can overlap.
+For a successful call to `Separate.install`, `issued` proves the
+separate law specifically.
+
+In the [primitive contract](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Meaning.lean),
+the preceding model supplies each imported predicate and checker.
+`Closed` tests the typed source clauses, independently of witness
+checking. `Checks` requires equality of the entire result at an earlier
+child and checks the local fields in order. `Matches.unique` proves
+uniqueness at fixed carriers, codec and preceding model.
+[`Evidence.expansion`](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Inputs.lean)
+proves existence as well at the designated input, provided that input
+is admitted. Only `Evidence.checker_range` needs the earlier range
+certificates. The proof does not assert that a frozen table remains
+correct when earlier predicates or checkers change.
+
+The [two-file kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Tests.lean)
+checks import order, two occurrences of an earlier witness, an
+intervening binding, a predicate-only group and an importing claim.
+It establishes typed coverage, an inhabited model and the installation
+laws on both selections. It does not discharge the claim. The executable
+OCaml Light replay checks all 1,306 operands at 46 distinct relation
+jobs, with the same imported sources and clients as above.
+
 #### Consecutive interval control
 
 Use [`Indreln.Source.Chain.check f start count`](../../../Silmaril/Logic/Lem/Indreln/Source/Chain/Defs.lean)

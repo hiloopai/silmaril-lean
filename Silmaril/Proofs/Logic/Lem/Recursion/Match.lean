@@ -10,14 +10,14 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
 
 open Core Directives
 
-variable {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
-  {h : Header w s bs} {src : Binding} {a b : Ty 0}
+variable {ps : List String} {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
+  {h : Header w s bs ps} {src : Binding} {a b : Ty ps.length}
 
 open Cases
 
 section
 
-variable (c : Cases h src a b) {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv 0)
+variable (c : Cases h src a b) {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv ps.length)
 
 private theorem nil_env (N : Model w.frag) (hl : N.reduct w.lists = Lists.model) :
     (fun i => (nilSub w a i).eval N δ (emptyEnv δ)) = Env.push (a := .list a) (emptyEnv δ) [] := by
@@ -92,10 +92,10 @@ theorem first_index (xs : List (Val δ a)) :
 
 end
 
-private theorem cast_run {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv 0)
+private theorem cast_run {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv ps.length)
     (st : (M.reduct Hom.left).reduct w.data = Data.model)
     (li : (M.reduct Hom.left).reduct w.lists = Lists.model)
-    (c : Cases h src a b) {d : Ty 0} (e : .list a = d) (xs : List (Val δ a)) :
+    (c : Cases h src a b) {d : Ty ps.length} (e : .list a = d) (xs : List (Val δ a)) :
     let rs : Rules w.frag h.sig d b := e ▸ c.rules
     let row := rs.select δ (Cases.input e δ xs)
     row.body.run (M.reduct Hom.left) (h.sig.table (M.reduct Hom.right) δ) row.env = c.value M δ xs := by
@@ -107,7 +107,7 @@ theorem cases_equation {I : TypeModel} {g : Group w.frag h.sig}
     (c : Cases h src a (h.sig.cod i)) {e : .list a = h.sig.dom i}
     (st : (M.reduct Hom.left).reduct w.data = Data.model)
     (li : (M.reduct Hom.left).reduct w.lists = Lists.model) (hv : g.Valid M)
-    (hc : g.rules i = e ▸ c.rules) (δ : TyEnv 0) (xs : List (Val δ a)) :
+    (hc : g.rules i = e ▸ c.rules) (δ : TyEnv ps.length) (xs : List (Val δ a)) :
     M _ (.inr (.fn i)) δ (Cases.input e δ xs) = c.value M δ xs := by
   have eq := congrFun ((g.valid_iff M).mp hv δ) ⟨i, Cases.input e δ xs⟩
   dsimp only [Group.step, Group.frame] at eq

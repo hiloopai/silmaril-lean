@@ -50,6 +50,20 @@ variable (P : InstallPolicy) (C : Contract w.frag)
     (x : Reading u) → x.val.Meaning I.types)
   (ps : Set (Reading u)) (q : Reading u)
 
+/-- Project consequence using the source operations encountered in the
+selected premises and conclusion. Each permitted input restores one model
+for all these claims. The projection uses no target-specific assumptions. -/
+theorem inputs_iff_of_local
+    (law : ∀ I ok, ∀ x ∈ insert q ps,
+      x.val.LocallyRealized ((restore b.files.extension I).reduct x.val.claim.extension.hom) (μ I ok x)) :
+    (Development.plain.room (linked b P C)).Entails
+      ((fun i => i.val.sentence) '' (job u '' ps)) (job u q).val.sentence ↔
+      ∀ I ok, (∀ x ∈ ps, x.val.Holds ((restore b.files.extension I).reduct x.val.claim.extension.hom) (μ I ok x)) →
+        q.val.Holds ((restore b.files.extension I).reduct q.val.claim.extension.hom) (μ I ok q) := by
+  refine (Shared.inputs_iff b P C _ _).trans (forall_congr' fun I => forall_congr' fun ok => ?_)
+  have h (x : Reading u) (hx : x ∈ insert q ps) := x.val.holds_iff_of_local _ _ (law I ok x hx)
+  exact imp_congr (Set.forall_mem_image.trans (forall₂_congr (fun i hi => h i (.inr hi)))) (h q (.inl rfl))
+
 /-- Only the premises and conclusion need source realization. Each
 input may change both the carriers and the interpretation of forms. -/
 theorem inputs_iff
@@ -58,10 +72,8 @@ theorem inputs_iff
     (Development.plain.room (linked b P C)).Entails
       ((fun i => i.val.sentence) '' (job u '' ps)) (job u q).val.sentence ↔
       ∀ I ok, (∀ x ∈ ps, x.val.Holds ((restore b.files.extension I).reduct x.val.claim.extension.hom) (μ I ok x)) →
-        q.val.Holds ((restore b.files.extension I).reduct q.val.claim.extension.hom) (μ I ok q) := by
-  refine (Shared.inputs_iff b P C _ _).trans (forall_congr' fun I => forall_congr' fun ok => ?_)
-  have h (x : Reading u) (hx : x ∈ insert q ps) := x.val.holds_iff _ _ (law I ok x hx)
-  exact imp_congr (Set.forall_mem_image.trans (forall₂_congr (fun i hi => h i (.inr hi)))) (h q (.inl rfl))
+        q.val.Holds ((restore b.files.extension I).reduct q.val.claim.extension.hom) (μ I ok q) :=
+  inputs_iff_of_local u P C μ ps q (fun I ok x hx => (law I ok x hx).toLocal)
 
 open Standard.Denotation.Whole (Justified Meaning)
 open CrossTarget.Scheduled (sites)

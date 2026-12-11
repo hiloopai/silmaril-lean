@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Recursion.Clauses.Pats3
+import Silmaril.Logic.Lem.Recursion.Clauses.Written.Read
+meta import Silmaril.Logic.Lem.Recursion.Clauses.Written.Read
 meta import Silmaril.Logic.Lem.Recursion.Clauses.Pats3
 
 /-! # Scope, order, descent and selected arithmetic in clause groups -/
@@ -23,6 +25,12 @@ private def run (t : Surface.Target) (ss : Sources) : Check (Nat × Bool) :=
       let some x := Shallow.value? b ["Pats3", "test41"] ⟨0, Sum.add⟩ | reject default "test41"
       let some f := Shallow.value? b ["Pats3", "test44"] ⟨0, Sum.fold⟩ | reject default "test44"
       let some g := Shallow.value? b ["Pats3", "test45"] ⟨0, Sum.step⟩ | reject default "test45"
+      let reader := Written.bundle p j a.hooks
+      let recovered := (CrossTarget.Scheduled.sites b.files).any fun site =>
+        site.pub.values.contains "test44" && (reader.install
+          (site.through.rules_eq.symm.trans b.files.extension.rules_eq)
+          (site.through.types_eq.symm.trans b.files.extension.types_eq) site.install).isSome
+      unless recovered do reject default "unread group"
       let ok := (Sum.check? p j b 2 x f g).isSome && (Sum.check? p j b 3 x f g).isNone
       let total : List Nat → Nat := f.apply Fin.elim0
       return (total [2,4,2], ok)

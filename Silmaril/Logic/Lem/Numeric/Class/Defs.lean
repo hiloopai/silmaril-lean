@@ -34,11 +34,11 @@ def FieldsIn (ns : Namespace) (x : String) (ms : List Surface.Method) (fs : List
 
 /-- Preserve vector inputs and outputs in the same reducible form
 used for sized pattern domains. -/
-def normalize : Ty 0 1 → Ty 0 1
+def normalize {n k} : Ty n k → Ty n k
   | .arr a b => .arr (normalize a) (normalize b)
   | a => Source.captureDomain a
 
-theorem normalize_eq (a : Ty 0 1) : normalize a = a := by
+theorem normalize_eq {n k} (a : Ty n k) : normalize a = a := by
   induction a <;> simp [normalize, Source.captureDomain_eq, *]
 
 def fieldsIn (ns : Namespace) (x : String) (fuel : Nat) :
@@ -50,9 +50,16 @@ def fieldsIn (ns : Namespace) (x : String) (fuel : Nat) :
     have ha : Source.TypeIn ns ⟨[], [x]⟩ m.ty.val (normalize a) := (normalize_eq a).symm ▸ h
     return ⟨(m, normalize a) :: fs, congrArg (m :: ·) hs, List.forall_mem_cons.mpr ⟨ha, all⟩⟩
 
+def lengthTag (x : String) := "#length-qualified:" ++ x
+
+def tags (x : String) := [Adapter.Constrained.tag x, lengthTag x]
+
+def marked (ns : Namespace) (k : Key) :=
+  Classes.Adapter.hasMetadata (k.dropLast ++ [lengthTag (k.getLastD "")]) ns
+
 def publication (t : Surface.Target) (s : Scope) (x : String) (ms : List Surface.Method) : Publication :=
   let p := Classes.Adapter.classNames s x (Classes.Adapter.activeMethods t ms)
-  { p with values := [], families := p.values, metadata := p.values.map Adapter.Constrained.tag }
+  { p with values := [], families := p.values, metadata := p.values.flatMap tags }
 
 inductive ClassIn (t : Surface.Target) (s : Scope) : Surface.DeclNode → Publication → Header → Prop where
   | mk {flag x n ms fs} : FieldsIn s.visible n.val ms fs → (ms.map (·.name.val)).Nodup →

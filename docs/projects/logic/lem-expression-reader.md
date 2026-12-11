@@ -392,6 +392,47 @@ import contract admits both choices. The test proves that the source value
 changes on both selections. A preferred constant-true expansion
 fails the local obligations when the import is identity.
 
+### Consequence for selected claims
+
+Use [`ToHOL.Shared.Whole.inputs_iff_of_local`](../../../Silmaril/Logic/Lem/ToHOL/Shared/Whole.lean)
+for a whole certificate `u`, a set of premise readings `ps` and a conclusion
+reading `q`. It projects consequence in the linked Core room to the
+original source implication at each permitted input. All claims use the
+same restored model, reduced along their individual claim maps.
+
+For each `x ∈ insert q ps`, supply
+[`x.val.LocallyRealized M μ`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Goals.lean)
+in that lexical reduct. This keeps the data and list laws. At each type
+assignment choose a condition that the tree meets and under which the
+form handler realizes the corresponding step, including its open child
+terms. The tree already passed the original reader checks.
+`GoalTree.Realized.toLocal` chooses the reader's full condition.
+For a guarded reading use `Guarded.locallyRealized x.val M h data lists ops`
+with the carrier equality and visited operation laws above.
+
+Given these proofs as `used`, the common projection is
+
+```lean
+have source := ToHOL.Shared.Whole.inputs_iff_of_local u P C μ ps q used
+```
+
+Take `jobs := ToHOL.Shared.Whole.job u`. Compose `source` with the
+existing target equivalence for premises `jobs '' ps` and conclusion
+`jobs q`, using `target.symm.trans source`. The [Isabelle schema](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Schema.lean)
+uses `ToIsabelle.Shared.Schema.room_entails_iff inc P C`. The
+[joint HOL4 room](../../../Silmaril/Logic/HOL4/FromLem/Shared/Thms.lean)
+uses `HOL4.FromLem.Shared.entails_iff P C scope params sep inj`.
+Their shared signature, separation and coverage requirements are unchanged.
+
+The [checked client](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Models/Tests.lean)
+reads two assertions in the same scope on both selections. The first
+shadows an imported inline name and holds for every permitted input.
+The second uses the name. At the identity input its expansion is true
+on false while the source call returns false. This refutes profile-wide
+realization even for the first reading. Local realization still proves
+the first assertion in both rooms. The second reading fails even local
+realization at that input.
+
 ### Grouped methods and records under binders
 
 An ambiguous class head can require every operand. The

@@ -20,16 +20,16 @@ theorem Original.after (ok : Original f k u) (g : Extension v z) : Original (f.c
 theorem Original.exported (ok : Original f k u) : Linker.Export v.frame f.types_eq k u w.runtime :=
   Proofs.exported ok
 
-variable {V : Linker.Profile} {s : Scope} {ts b pub} {P : Profile}
-    {A : Alignment P} {h : Header V w s ts b pub} {x : h.Tree P}
+variable {V : Linker.Profile} {s : Scope} {ts b pub} {ps : List String} {P : Profile}
+    {A : Alignment P} {h : Header V w s ts b pub ps} {x : h.Tree P}
 
 /-- The entire publication, in lexical scope order. -/
-theorem Header.names (h : Header V w s ts b pub) :
+theorem Header.names (h : Header V w s ts b pub ps) :
     letI := w.frame.types
     letI := V.observations h.ev
-    pub.values = Pattern.Expression.namesWith ((V.resolver h.ev h.lib s.visible []).bindsName []) h.src :=
+    pub.values = Pattern.Expression.namesWith ((V.resolver h.ev h.lib s.visible ps).bindsName []) h.src :=
   (congrArg Publication.values h.published).trans
-    ((V.resolver h.ev h.lib s.visible []).resolve_names h.resolved)
+    ((V.resolver h.ev h.lib s.visible ps).resolve_names h.resolved)
 
 /-- Both the canonical signature and the source grouping survive subsequent imports. -/
 theorem Header.Registered.after (ok : h.Registered v) (g : Extension v z) : h.Registered z :=
@@ -39,12 +39,13 @@ theorem Header.Registered.after (ok : h.Registered v) (g : Extension v z) : h.Re
 theorem Header.Matches.binds (ok : h.Matches A f x) (g : Extension v z) :
     letI := w.frame.types
     letI := V.observations h.ev
-    Linker.Binds z.frame (f.comp g).types_eq s h.pat (x.emit (A.code w s.visible [])) :=
+    Linker.Binds z.frame (f.comp g).types_eq s h.pat (x.emit (A.code w s.visible ps)) :=
   Proofs.binds ok g
 
 /-- Apply the original file's restriction table to the recovered occurrence
 types. The name pass and the expression reader need not use the same resolver. -/
-theorem Header.Matches.allowed {rs} (ok : h.Matches A f x) (g : Extension v z)
+theorem Header.Matches.allowed {rs} {h : Header V w s ts b pub} {x : h.Tree P}
+    (ok : h.Matches A f x) (g : Extension v z)
     (checked : NameRestriction.PatternOK rs s (.value (.plain ts b)) pub z) :
     letI := w.frame.types
     letI := V.observations h.ev
@@ -53,7 +54,7 @@ theorem Header.Matches.allowed {rs} (ok : h.Matches A f x) (g : Extension v z)
 
 theorem Header.Matches.declaration {sp} (ok : h.Matches A f x) (g : Extension v z) :
     Linker.declaration V w.frame s ⟨sp,.value (.plain ts b)⟩ pub z.frame
-      (Linker.child (ps := []) [] (annotate b.annotation b.body) (x.emit (A.code w s.visible []))) :=
+      (Linker.child (ps := ps) [] (annotate b.annotation b.body) (x.emit (A.code w s.visible ps))) :=
   ⟨h.lib,h.ev,h.src,_,h.lhs,(f.comp g).types_eq,h.type,h.pat,h.linear,_,h.resolved,
     h.consistent,h.total,h.published,rfl,ok.binds g⟩
 
@@ -61,12 +62,12 @@ theorem Header.Matches.declaration {sp} (ok : h.Matches A f x) (g : Extension v 
 forms suffices. A single relational match of its direct source meaning
 fixes the value at every typed occurrence and every published key. -/
 theorem Header.Matches.simultaneous (ok : h.Matches A f x) (g : Extension v z)
-    (active : w.rules.isSome) (δ : TyEnv 0)
-    (μ : Handler (P.forms w s.visible []) (@Site.Value [] w.types δ))
-    (ext : letI := w.types; Realizes (ps := []) w.runtime δ (A.code w s.visible []) (A.ok w s.visible []) μ) :
+    (active : w.rules.isSome) (δ : TyEnv ps.length)
+    (μ : Handler (P.forms w s.visible ps) (@Site.Value ps w.types δ))
+    (ext : letI := w.types; Realizes (ps := ps) w.runtime δ (A.code w s.visible ps) (A.ok w s.visible ps) μ) :
     letI := w.frame.types
     letI := V.observations h.ev
-    let y := x.denote (ps := []) w.frame.runtime δ μ (fun i => i.elim0)
+    let y := x.denote (ps := ps) w.frame.runtime δ μ (fun i => i.elim0)
     ∃ σ, h.pat.Matches δ y [] (fun i => i.elim0) σ ∧ h.pat.Binds δ y [] (fun i => i.elim0) σ ∧
       (∀ τ, h.pat.Matches δ y [] (fun i => i.elim0) τ → τ = σ) ∧
       ∀ i, ∃ op : z.frag.Const (Linker.scheme (h.pat.scope []) i),

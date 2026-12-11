@@ -56,6 +56,7 @@ def Calls.referenceAt (c : Calls w r) (δ : Shape.Locals Γ) (p : Surface.Path) 
     match h : w.familyAt x with
     | none => reject p.root.span "unknown numeric family"
     | some f =>
+      if Constrained.marked ns x then reject p.root.span "qualified family requires dictionary selection"
       let m ← select f.scheme [] (observe f.scheme.body ex) p.root.span
       let ν := fun i => (m.sizes i).eval Fin.elim0
       have ok := m.admitted Fin.elim0 (by simp [Satisfies])

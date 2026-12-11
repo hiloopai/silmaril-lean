@@ -9,12 +9,12 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Written.Proofs
 open Core
 open Elaboration (Scope World Namespace)
 
-variable {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs} {I : TypeModel}
+variable {ps : List String} {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs ps} {I : TypeModel}
   {src : Binding} {g : Group w.frag h.sig} (rows : ∀ i, Rows h (h.bindings i) (g.rules i))
-  {i : Fin h.names.length} {δ : TyEnv 0}
+  {i : Fin h.names.length} {δ : TyEnv ps.length}
 
 private theorem row_source {p : Pattern (h.sig.dom i)} (r : Row h src p (h.sig.cod i)) :
-    (∀ t ∈ src.annotation, Elaboration.TypeIn env.visible [] t.val (h.sig.cod i)) ∧
+    (∀ t ∈ src.annotation, Elaboration.TypeIn env.visible ps t.val (h.sig.cod i)) ∧
     Nonempty (Plain h p.locals p.ctx src.body r.rhs.term) := by
   obtain ⟨u, hu⟩ := checked r.rhs
   obtain ⟨ann, t, ht⟩ := unannotate src.annotation src.body u
@@ -52,7 +52,7 @@ private theorem pattern_env {a b} (r : Rules w.frag h.sig a b) (v : Val δ a)
   subst c
   exact ⟨_, r.pattern_select δ v⟩
 
-private theorem input_surj {a d : Ty 0} (e : .list a = d) (v : Val δ d) :
+private theorem input_surj {a d : Ty ps.length} (e : .list a = d) (v : Val δ d) :
     ∃ xs, Cases.input e δ xs = v := by
   cases e; exact ⟨v, rfl⟩
 

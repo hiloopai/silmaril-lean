@@ -70,4 +70,22 @@ theorem supplied (r : Size) (τ : Fin 1 → Ty 0) (P : Library.Word.Profile) (ok
   · exact Option.isSome_iff_exists.mpr ⟨_, op⟩
   · cases List.mem_singleton.mp mem; exact witness
 
+namespace Unsigned
+open Core Elaboration Printers.Unsigned
+variable {w : World} {p : Standard.Prepared .isabelle} {ns : Namespace}
+  (u : Unsigned) {x y : String} (slots : u.Slots x y)
+  {K : Operations w.types} {o : Library.Word.Shift} {repr : Value w.types ≃ BitVec 32}
+
+theorem value (eqs : Equations repr o K u.text) (h : Supplied K .isabelle Fin.elim0 u.needs)
+    (ρ : Fin 2 → Value w.types) :
+    repr ((u.body p w ns slots).value (ps := []) K Fin.elim0 h ρ) =
+      o.run (repr (ρ 0)) (repr (ρ 1)).toNat := by
+  change repr (((lookup K .isabelle Fin.elim0 "" infixHead).get _) (ρ 0)
+    ((lookup K .isabelle Fin.elim0 u.text shift).get _)
+    (((lookup K .isabelle Fin.elim0 "unat" (word.arr .nat)).get _) (ρ 1))) = _
+  rw [Option.get_of_eq_some _ eqs.empty, Option.get_of_eq_some _ eqs.op, Option.get_of_eq_some _ eqs.count]
+  exact repr.apply_symm_apply _
+
+end Unsigned
+
 end Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Proofs

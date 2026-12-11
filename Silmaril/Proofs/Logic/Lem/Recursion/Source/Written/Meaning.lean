@@ -8,22 +8,22 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Written.Proofs
 open Core Reconstruction.Expression
 open Elaboration (Scope World Namespace)
 
-variable {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs} {I : TypeModel}
-  {ns : Namespace} {ls : List String} {Γ : Ctx 0 ls.length} {e : Surface.Expr} {a b : Ty 0}
+variable {ps : List String} {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs ps} {I : TypeModel}
+  {ns : Namespace} {ls : List String} {Γ : Ctx ps.length ls.length} {e : Surface.Expr} {a b : Ty ps.length}
   {N : Model (w.frag.sum h.sig.fragment)} (data : (N.reduct Hom.left).reduct w.data = Data.model)
-  (lists : (N.reduct Hom.left).reduct w.lists = Lists.model) (δ : TyEnv 0)
+  (lists : (N.reduct Hom.left).reduct w.lists = Lists.model) (δ : TyEnv ps.length)
 
 include data lists in
 theorem plain {t : Term h.declarations.frag Γ a} (u : Plain h ls Γ e t) :
     value (u.rhs (ns := ns)) N δ = t.eval N δ := by
-  let f : Forms.Map (Reconstruction.Expression.ordinary []) (ListMatch env.visible) := fun op => nomatch op
-  have same : @Eq (Handler (Reconstruction.Expression.ordinary []) (Site.Value δ))
+  let f : Forms.Map (Reconstruction.Expression.ordinary ps) (ListMatch env.visible) := fun op => nomatch op
+  have same : @Eq (Handler (Reconstruction.Expression.ordinary ps) (Site.Value δ))
       (Handler.pull f (ListMatch.meaning δ)) noForms := by
     funext q n qs op; exact nomatch op
   refine (denote_enclose (u.tree.mapForms f) N δ (ListMatch.meaning δ)).trans ?_
-  refine (u.tree.denote_mapForms (ps := []) N δ f (ListMatch.meaning δ)).trans ?_
+  refine (u.tree.denote_mapForms (ps := ps) N δ f (ListMatch.meaning δ)).trans ?_
   rw [same]
-  exact (u.tree.ordinary_eval (ps := []) δ data lists).symm.trans (congrArg (Term.eval N δ) u.exactTerm)
+  exact (u.tree.ordinary_eval (ps := ps) δ data lists).symm.trans (congrArg (Term.eval N δ) u.exactTerm)
 
 variable {src : Binding}
 
@@ -34,7 +34,7 @@ theorem matched_value (c : Cases h src a b)
   cases c with
   | mk _ _ _ _ _ _ _ _ _ rev _ _ _ => cases rev <;> rfl
 
-private theorem select_cast {t : Ty 0} (eq : .list a = t) (c : Cases h src a b)
+private theorem select_cast {t : Ty ps.length} (eq : .list a = t) (c : Cases h src a b)
     (xs : List (Val δ a)) :
     let f := h.sig.table (N.reduct Hom.right) δ
     let j := (show Rules _ _ t b from eq ▸ c.rules).select δ (Cases.input eq δ xs)

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Match
 public import Silmaril.Logic.Lem.Numeric.Adapter.Numeral
+public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
 
 /-! # Canonical references inside a size-polymorphic body -/
 
@@ -9,6 +10,16 @@ public import Silmaril.Logic.Lem.Numeric.Adapter.Numeral
 namespace Silmaril.Logic.Lem.Numeric.Adapter
 
 open Elaboration (Key Frame Namespace Check reject components)
+
+namespace Constrained
+
+/-- A qualified family has no single scheme in the ordinary overload view. -/
+def tag (x : String) := "#numeric-qualified:" ++ x
+
+def marked (ns : Namespace) (x : Key) : Bool :=
+  Classes.Adapter.hasMetadata (x.dropLast ++ [tag (x.getLastD "")]) ns
+
+end Constrained
 
 variable {n k : Nat} {cs : List (Constraint k)}
 
@@ -76,6 +87,7 @@ def resolveGuarded (w : Frame) (ns : Namespace) (s : Source.Signature)
   let ⟨x, hx⟩ ← ns.resolve sp (components path)
   match h : w.familyAt x with
   | some p =>
+    if Constrained.marked ns x then reject sp "qualified family requires dictionary selection"
     if clear : TupleShape.clear (p.scheme.body.erase (fun _ => 0)) then
       let inst ← select p.scheme s.scheme.ranges (observe p.scheme.body ex) sp
       let g := p.global inst.types inst.sizes inst.admitted

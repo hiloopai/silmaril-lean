@@ -27,7 +27,7 @@ theorem traversal_eq (map : M _ L.map.val.sym = w.runtime _ L.map.val.sym)
   simp only [traversal, map, all, hm]
   exact (ha _ _ _).trans (map_all (vs 0 ρ) (fun y => ⟨u.rel, fun j => vs j.succ ρ y⟩) X)
 
-private theorem runtimeRows (p : Body c ls Γ e) (ρ : @Env 0 _ w.types Fin.elim0 Γ) :
+theorem runtimeRows (p : Body c ls Γ e) (ρ : @Env 0 _ w.types Fin.elim0 Γ) :
     rows w.runtime ρ p = p.demands ρ := by
   induction p with
   | ordinary | each => rfl

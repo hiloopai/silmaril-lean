@@ -86,7 +86,7 @@ theorem definition_origin {k spec rhs} (h : Defines v k ns spec rhs) (hr : v.rul
   · cases no
 
 theorem declaration_after {w z : World} {s : Scope} {d : Surface.Decl} {p : Publication}
-    {c : Premise w.frag []} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
+    {c : Premise w.frag ps} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
     declaration P w.frame s d p z.frame c := by
   obtain ⟨lib, ev, src, rhs, hl, hd, a, pat, hp, u, hr, hg, ht, pub, hc, binds⟩ := h
   exact ⟨lib, ev, src, rhs, hl, f.types_eq.trans hd, a, pat, hp, u, hr, hg, ht, pub, hc, binds.map f⟩
@@ -105,7 +105,7 @@ theorem source_bindings_in {inputs : List Surface.File} (b : DevelopmentWith r D
   rcases rule with bad | ⟨cs, checked, children⟩
   · exact (only.direct bad).elim
   obtain ⟨c, rfl, spec⟩ := only.children checked
-  have rhs : Justified w s.visible c := children _ (.head _)
+  have rhs : Justified w s.visible c.child := children _ (.head _)
   refine ⟨w, i.extension.comp f, s, span, p, c, path, ok, fun x hx => (fresh x hx).1,
     rhs, ?_, declaration_after spec f⟩
   rw [Term.erase_map]

@@ -238,13 +238,13 @@ namespace Silmaril.Logic.Lem.Recursion.Source
 /-- Keep the lexical scope and the private recursive table distinct.
 In both cases Rows checks every original clause at the member's type. -/
 inductive Inputs (w : Elaboration.World) (s : Elaboration.Scope) (bs : List Binding) :
-    {env : Elaboration.Scope} → Header w env bs → Prop where
-  | lists (h : Header w s bs) : (∀ i, isList (h.sig.dom i) = true) → Inputs w s bs h
+    {env : Elaboration.Scope} → {ps : List String} → Header w env bs ps → Prop where
+  | lists {ps} (h : Header w s bs ps) : (∀ i, isList (h.sig.dom i) = true) → Inputs w s bs h
   | naturals (h : Header w (Naturals.scope s bs) bs) :
       (∀ x ∈ Naturals.missing s bs, Naturals.supported s bs x = true) →
       Naturals.Methods w s.visible → (∀ i, h.sig.dom i = .nat) → Inputs w s bs h
 
-theorem Inputs.key {w s bs env} {h : Header w env bs} (ok : Inputs w s bs h) (x : String) :
+theorem Inputs.key {w s bs env ps} {h : Header w env bs ps} (ok : Inputs w s bs h) (x : String) :
     env.key x = s.key x := by cases ok <;> rfl
 
 end Silmaril.Logic.Lem.Recursion.Source

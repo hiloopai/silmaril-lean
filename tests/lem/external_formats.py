@@ -9,7 +9,7 @@ import tempfile
 
 from check import HERE, URL, fetch, run
 from checkpoint import compiled_standard
-from coverage import driver_environment
+from coverage import driver_environment, reference
 from cross_library import closures
 
 TERM = '''val first : bool -> bool -> bool
@@ -120,10 +120,46 @@ def replay(work, src, lean, env, inventory):
     print("\n".join(rows))
 
 
+def examples(src, lean, env, inventory):
+    """Read the selected examples at their own cuts in reference-derived closures."""
+    argv = [*lean[:-1], HERE / "directives/Examples.lean"]
+    names = run("git", "ls-files", "library/*.lem", "examples/*.lem", cwd=src, text=True).splitlines()
+    inputs = [n for n in names if n.startswith("examples/")]
+    modules = {Path(n).stem[0].upper() + Path(n).stem[1:]: n for n in names}
+    if len(names) != 42 or len(inputs) != 12 or len(modules) != len(names):
+        raise SystemExit("unexpected original library and example roots")
+    demand = run(*argv, "demand", src, *inputs, env=env, text=True).splitlines()
+    roots = dict.fromkeys(tuple(row.split("\t")[:2]) for row in demand)
+    rows = []
+    for target, path in roots:
+        ref, _ = reference(src, path, target)
+        if not ref.get("emitted"):
+            raise SystemExit(f"no reference output from {path} for {target}")
+        files = [modules[m] for m in ref["modules"]]
+        files.remove(path)
+        rows.extend(run(*argv, target, src, path, *files, env=env, text=True).splitlines())
+    if [r.rsplit("\t", 2)[0] for r in rows] != demand:
+        raise SystemExit("example directives differ from the complete selected demand")
+    counts = Counter()
+    for row in rows:
+        t, _, _, kind, ok = row.split("\t")
+        if ok != "true":
+            raise SystemExit(f"missing example directive {row}")
+        counts[t, kind] += 1
+    if counts != {("hol", "qualified"): 2, ("hol", "defined"): 2, ("hol", "type"): 3,
+                  ("isabelle", "quotation"): 4, ("isabelle", "shift"): 3}:
+        raise SystemExit(f"different example demand {counts}")
+    if inventory:
+        with inventory.open("a", encoding="utf-8") as f:
+            f.write("\n".join(rows) + "\n")
+    print(f"Matched {len(rows)} directives selected across {len(inputs)} original example roots.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path)
     parser.add_argument("--inventory", type=Path, help="save selected directives, imports and deferred inline results as TSV")
+    parser.add_argument("--examples", action="store_true", help="also audit the selected directives in all 12 example roots")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -138,3 +174,7 @@ if __name__ == "__main__":
                 *compiled_standard(work), "--run", HERE / "directives/External.lean"]
         probes(work, src, lean, env)
         replay(work, src, lean, env, args.inventory)
+        if args.examples:
+            run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Cmm.Whole.Tests",
+                "+Silmaril.Logic.Lem.Reconstruction.Whole.Standard", "+Silmaril.Logic.Lem.Standard.Cmm.Parameters.Thms")
+            examples(src, lean, env, args.inventory)
