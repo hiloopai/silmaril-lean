@@ -44,9 +44,20 @@ def atCarriers {D E : TypeModel} {a : Rules} (f : Adapter a D) (h : D = E) :
       expression w hr hd := k.expression w hr (hd.trans h.symm) }
   ⟨g, by cases h; rfl⟩
 
+/-- Keep the literal symbol map reducible even when the model equality
+is extensional. The remaining hooks use the usual carrier transport. -/
+def scalarAdapter {base D : TypeModel} (h : Library.Scalar.types base = D) :
+    {g : Adapter (Library.Adapter.rules t base) D //
+      g = cast (congrArg (Adapter (Library.Adapter.rules t base)) h) (Library.Adapter.adapter t base)} :=
+  let old := atCarriers (Library.Adapter.adapter t base) h
+  let g : Adapter (Library.Adapter.rules t base) D := fun r i =>
+    {old.val r i with expression := fun w hr hd =>
+      Library.Adapter.expressionUsing i.rules w hr (hd.trans h.symm) (Library.Adapter.importsAt h i hr hd)}
+  ⟨g, by cases h; rfl⟩
+
 def Prepared.library (p : Prepared t) :
     {a : Adapter (Library.Adapter.rules t p.types) p.types // a = Library.Adapter.adapterAt t p.scalars} :=
-  atCarriers (Library.Adapter.adapter t p.types) p.scalars.eq_types
+  scalarAdapter p.scalars.eq_types
 
 /-- HOL4 leaves signed division at zero unspecified. Pin one admissible
 completion, with quotient zero and remainder equal to the dividend. -/
