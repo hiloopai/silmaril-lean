@@ -107,13 +107,18 @@ private def powerSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
 private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) : Check Unit := do
   let h := Numbers.Realizes.eq_types ⟨p.scalars, p.words⟩
   let rt := d.world.runtimeAt (d.files.extension.types_eq.trans h.symm)
-  let get (name : String) (a b : Ty 0) : Check (@Val 0 (types p.types) Fin.elim0 (.arr a b)) :=
-    (d.exported ⟨⟨default, "Num"⟩, [⟨default, name⟩]⟩ (.arr a b)).map
-      (fun u => @Term.value _ (types p.types) _ _ rt u.term Fin.elim0)
+  let get (name : String) (a b : Ty 0) : Check (@Val 0 (types p.types) Fin.elim0 (.arr a b)) := do
+    let key := ["Num", name]
+    unless (p.numbers.lookup key).isNone && (d.world.bodyAt key).isSome do
+      reject default s!"expected ordinary definition {key}"
+    let u ← d.exported ⟨⟨default, "Num"⟩, [⟨default, name⟩]⟩ (.arr a b)
+    return @Term.value _ (types p.types) _ _ rt u.term Fin.elim0
   let a := FixedTypes.int32 (n := 0)
   let b := FixedTypes.int64 (n := 0)
   let f : Int → BitVec 32 ← get "int32FromInteger" Scalar.integer a
   let g : Int → BitVec 64 ← get "int64FromInteger" Scalar.integer b
+  let f' : Int → BitVec 32 ← get "int32FromInt" Scalar.int a
+  let g' : Int → BitVec 64 ← get "int64FromInt" Scalar.int b
   let up : BitVec 32 → BitVec 64 ← get "int64FromInt32" a b
   let down : BitVec 64 → BitVec 32 ← get "int32FromInt64" b a
   let abs32 : BitVec 32 → BitVec 32 ← get "int32Abs" a a
@@ -124,7 +129,7 @@ private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.ty
         let i := sign * (2 : Int)^n + offset
         let x := f i
         let y := g i
-        unless x == BitVec.ofInt 32 i && y == BitVec.ofInt 64 i &&
+        unless x == BitVec.ofInt 32 i && y == BitVec.ofInt 64 i && f' i == x && g' i == y &&
             up x == x.signExtend 64 && down y == y.signExtend 32 &&
             abs32 x == x.abs && abs64 y == y.abs do
           reject default s!"incorrect word conversion at {i}"
@@ -181,8 +186,7 @@ private def extraSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
   let rt := d.world.runtimeAt (d.files.extension.types_eq.trans p.scalars.eq_types.symm)
   let get (x : String) (a : Ty 0) : Check (@Val 0 (Scalar.types p.types) Fin.elim0 (a.arr Scalar.integer)) := do
     let key := ["Num_extra", x]
-    unless (p.numbers.lookup key).isNone &&
-        (x == "integerOfStringHelper" || (d.world.bodyAt key).isSome) do
+    unless (p.numbers.lookup key).isNone && (d.world.bodyAt key).isSome do
       reject default s!"expected ordinary definition {key}"
     let v ← d.exported ⟨⟨default, "Num_extra"⟩, [⟨default, x⟩]⟩ (a.arr Scalar.integer)
     return @Term.value _ (Scalar.types p.types) _ _ rt v.term Fin.elim0
