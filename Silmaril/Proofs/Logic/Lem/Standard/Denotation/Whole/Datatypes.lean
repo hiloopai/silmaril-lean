@@ -9,7 +9,7 @@ open Core Elaboration Development Development.Target Datatype.Adapter
 variable {w v : World} {f : Extension w v} {g : Datatype.Adapter.Prepared} {s d p}
   (x : Reconstruction.Whole.Installation (Reconstruction.Whole.Datatypes.contract g) f s d p)
 
-private theorem fresh_types (e : Extension w v) (has : installs e = true)
+public theorem fresh_types (e : Extension w v) (has : installs e = true)
     (N : Interpretation v.frag) (ok : installations freshReference e N) : v.types = N.types := by
   induction e with
   | id | note | replace | add => cases has
@@ -19,6 +19,12 @@ private theorem fresh_types (e : Extension w v) (has : installs e = true)
     · exact b.types_eq.trans (ih h _ ok.1)
     · exact jh h _ ok.2
 
+public theorem fresh_admitted_types (e : Extension w v) (has : installs e = true) (C : Development.Contract w.frag)
+    (N : Interpretation v.frag) (hn : N ∈ (follow freshReference e C).admitted) : v.types = N.types := by
+  have ok := (permitted_iff freshReference e C _).mpr ((VerifiedTargets.restore_reduct e hn).symm ▸ hn)
+  rw [permitted, VerifiedTargets.restore_reduct e hn] at ok
+  exact fresh_types e has N ok.2
+
 public theorem named_datatype (certificate : Reconstruction.Whole.Datatypes.law g x) (has : installs f = true)
     (named : ∀ ds (a : Assigned g s ds), d.val = .types ds → p = a.pub → namedConstructors w v a) :
     inputLaw freshReference (datatypeMeaning g) x := by
@@ -26,9 +32,7 @@ public theorem named_datatype (certificate : Reconstruction.Whole.Datatypes.law 
   have keys := named ds a decl pub
   apply (input_iff x _).mpr
   intro C N hn
-  have ok := (permitted_iff freshReference f C _).mpr ((VerifiedTargets.restore_reduct f hn).symm ▸ hn)
-  rw [permitted, VerifiedTargets.restore_reduct f hn] at ok
-  have ty := fresh_types f has N ok.2
+  have ty := fresh_admitted_types f has C N hn
   cases N with
   | mk D m =>
     cases ty

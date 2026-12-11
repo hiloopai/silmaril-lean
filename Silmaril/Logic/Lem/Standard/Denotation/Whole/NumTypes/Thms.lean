@@ -40,6 +40,51 @@ theorem Header.typed (h : Header f s d pub) (ps : List String) :
     TypeIn (s.install pub d.val).visible ps (.app ⟨h.name, []⟩ []) (Scalar.atom ["Num"] h.name.val) :=
   .named h.visible.1 rfl rfl (fun i => i.elim0)
 
+/-- No term interpretation enters this condition. Correctness at all
+assignments is equivalent to the single preceding nullary operator. -/
+theorem Header.meaning_iff (h : Header f s d pub) (p : Prepared t) (ref : Represents h.name.val T)
+    (i : Reconstruction.Whole.Installation contract f s d pub) (N : Interpretation v.frag) :
+    meaning i N ↔ (N.reduct f.hom).types.interpret (head h.name.val) = fun _ _ => T :=
+  Proofs.meaning_iff h p ref i N
+
+open Development.Target VerifiedTargets in
+theorem Header.inputs_iff (h : Header f s d pub) (p : Prepared t) (ref : Represents h.name.val T)
+    (i : Reconstruction.Whole.Installation contract f s d pub) (P : Development.InstallPolicy) :
+    inputLaw P meaning i ↔ ∀ I : Interpretation (Imports f), installations P f (restore f I) →
+      I.types.interpret (head h.name.val) = fun _ _ => T :=
+  forall_congr' fun I => imp_congr_right fun _ => h.meaning_iff p ref i (restore f I)
+
+open CrossTarget.Scheduled in
+theorem Header.linked_iff {target reg fs} (b : Build target reg w fs)
+    (a : Site b.world) (h : Header a.install.extension a.scope a.decl a.pub)
+    (p : Prepared t) (ref : Represents h.name.val T) (N : Interpretation b.world.frag) :
+    meaning h.installation (N.reduct a.suffix.hom) ↔
+      (N.reduct b.files.extension.hom).types.interpret (head h.name.val) = fun _ _ => T :=
+  h.meaning_iff p ref h.installation (N.reduct a.suffix.hom)
+
+open Development VerifiedTargets in
+/-- On a nominal batch both default policies force the prepared
+carriers. With an identity transition alone they leave them open. -/
+theorem fresh_input (i : Reconstruction.Whole.Installation contract f s d pub)
+    (h : law i) (batch : installs f = true) : inputLaw freshReference meaning i := by
+  intro I ok x
+  rw [← fresh_types f batch (restore f I) ok]
+  exact h x
+
+theorem pinned_input (i : Reconstruction.Whole.Installation contract f s d pub)
+    (h : law i) (batch : Development.installs f = true) : inputLaw Development.pinned meaning i :=
+  (pinned_input_iff i batch).mpr h
+
+open CrossTarget.Scheduled Development in
+/-- One primitive batch in the link suffices for every matching type
+header, including earlier identity transitions. -/
+theorem fresh_linked {target reg fs} (b : Build target reg w fs) (a : Site b.world)
+    (i : Reconstruction.Whole.Installation contract a.install.extension a.scope a.decl a.pub)
+    (h : law i) (batch : installs b.files.extension = true) C (N : (linked b freshReference C).Model) :
+    meaning i (N.val.reduct a.suffix.hom) := fun x =>
+  show Denotes N.val.types x.name.val from
+    (a.suffix.types_eq.symm.trans (fresh_admitted_types b.files.extension batch C N.val N.property)) ▸ h x
+
 /-- Check the actual header and transition under the containing policy.
 The prepared type equality suffices even if other rules own declarations. -/
 @[expose] def reader (p : Prepared t) {r : Rules} : Reconstruction.Whole.InstallReaderAt law (some r) p.types :=

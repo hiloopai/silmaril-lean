@@ -10,6 +10,7 @@ variable {w v : World} {f : Extension w v} {s : Scope} {d : Surface.Decl} {pub :
   {x : String} {T : HOL.Pointed} {t : Surface.Target}
 
 theorem known (h : Represents x T) : head x ∈ Standard.fixed := by cases h <;> decide
+
 theorem interpret (h : Represents x T) (p : Prepared t) :
     p.types.interpret (head x) = fun _ _ => T := by
   rw [show p.types.interpret (head x) = _ from p.retained _ (known h)]
@@ -46,5 +47,17 @@ theorem prepared (p : Prepared t) (hd : w.types = p.types)
   change Denotes v.types _
   rw [f.types_eq, hd]
   exact (denotes_iff ref p _).mpr (interpret ref p)
+
+private theorem name_eq (h k : Header f s d pub) : h.name = k.name := by
+  simpa using h.written.symm.trans k.written
+
+theorem meaning_iff (h : Header f s d pub) (p : Prepared t) (ref : Represents h.name.val T)
+    (i : Reconstruction.Whole.Installation contract f s d pub) (N : Interpretation v.frag) :
+    meaning i N ↔ (N.reduct f.hom).types.interpret (head h.name.val) = fun _ _ => T := by
+  constructor
+  · exact fun all => (denotes_iff ref p N.types).mp (all h)
+  · intro eq k
+    rw [name_eq k h]
+    exact (denotes_iff ref p N.types).mpr eq
 
 end Silmaril.Logic.Lem.Standard.Denotation.Whole.NumTypes.Proofs
