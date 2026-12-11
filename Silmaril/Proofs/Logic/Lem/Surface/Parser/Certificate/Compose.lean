@@ -27,6 +27,65 @@ theorem build (n : Nat) {sym v} (args : Builds grammar ts syms i vs j)
     (ha : applyAction n (extent ts i j) vs = some v) : Builds grammar ts [sym] i [v] j :=
   .reduce h args ha .nil
 
+theorem mark (sym : String) {word syms vs} (h : SymbolAt ts i word)
+    (e : tag (.sym word) = some sym) (rest : Builds grammar ts syms (i+1) vs j) :
+    Builds grammar ts (sym :: syms) i (.tok (ts[i]?.getD default) :: vs) j := by
+  obtain ⟨_,_,ht⟩ := h
+  rw [ht]
+  exact .shift ht e rest
+
+theorem surround (left right : String) {l r : String} {a b}
+    (hl : At ts i (.sym l) a) (hr : At ts j (.sym r) b)
+    (x : Builds grammar ts syms (i+1) vs j) (h : tag (.sym l) = some left) (e : tag (.sym r) = some right) :
+    Builds grammar ts (left :: syms ++ [right]) i
+      (.tok (ts[i]?.getD default) :: vs ++ [.tok (ts[j]?.getD default)]) (j+1) :=
+  mark left ⟨_,hl⟩ h (append x (mark right ⟨_,hr⟩ e .nil))
+
+/-- Induct from the last element of a nonempty, right-recursive list. -/
+theorem separated {α} {r : Nat → α → Nat → Prop} {op}
+    {sym : String} {val : List α → Value}
+    (one : ∀ {i x j}, r i x j → Builds grammar ts [sym] i [val [x]] j)
+    (more : ∀ {i x j xs k}, r i x j → SymbolAt ts j op →
+      Builds grammar ts [sym] (j+1) [val xs] k → Builds grammar ts [sym] i [val (x::xs)] k)
+    {xs} (h : Separated ts op r i xs j) : Builds grammar ts [sym] i [val xs] j := by
+  obtain ⟨x,ys,k,rfl,a,b⟩ := h
+  induction b generalizing i x with
+  | nil => exact one a
+  | cons sep hd _ ih =>
+    obtain ⟨s,rfl⟩ := sep
+    exact more a s (ih _ hd)
+
+/-- Nonempty semicolon lists may have one final separator. -/
+theorem semis {α} {r : Nat → α → Nat → Prop} {sym : String} {val : List α → Value}
+    (one : ∀ {i x j}, r i x j → Builds grammar ts [sym] i [val [x]] j)
+    (last : ∀ {i x j}, r i x j → SymbolAt ts j ";" → Builds grammar ts [sym] i [val [x]] (j+1))
+    (more : ∀ {i x j xs k}, r i x j → SymbolAt ts j ";" →
+      Builds grammar ts [sym] (j+1) [val xs] k → Builds grammar ts [sym] i [val (x::xs)] k)
+    {xs} (h : Semis ts r i xs j) (hn : xs ≠ []) : Builds grammar ts [sym] i [val xs] j := by
+  induction h with
+  | nil => contradiction
+  | last a => exact one a
+  | @more _ _ _ _ xs a s tail ih =>
+    cases xs with
+    | nil => cases tail; exact last a s
+    | cons => exact more a s (ih (by simp))
+
+/-- Tuple lists have at least two operands. -/
+theorem commas {α} {r : Nat → α → Nat → Prop} {sym : String} {val : List α → Value}
+    (two : ∀ {i x j y k}, r i x j → SymbolAt ts j "," → r (j+1) y k →
+      Builds grammar ts [sym] i [val [x,y]] k)
+    (more : ∀ {i x j xs k}, r i x j → SymbolAt ts j "," →
+      Builds grammar ts [sym] (j+1) [val xs] k → Builds grammar ts [sym] i [val (x::xs)] k)
+    {x xs} (head : r i x j) (h : Series (Separator ts ",") r j xs k) (hn : xs ≠ []) :
+    Builds grammar ts [sym] i [val (x::xs)] k := by
+  induction h generalizing i x with
+  | nil => contradiction
+  | cons sep y tail ih =>
+    obtain ⟨s,rfl⟩ := sep
+    cases tail with
+    | nil => exact two head s y
+    | cons => exact more head s (ih y (by simp))
+
 theorem extent_eq (h : Covers ts i j s) : extent ts i j = s := by
   obtain ⟨lt,_,_,_,_,⟨_,ha⟩,⟨_,hb⟩,_,_,rfl⟩ := h
   simp [extent,lt,ha,hb]

@@ -52,6 +52,9 @@ inductive Generates (g : Array Production) (ts : Array Token) :
 def lengthSymbol : LengthLevel → String
   | .atom => "atomic_nexp" | .product => "star_nexp" | .sum => "nexp"
 
+def patternSymbol : PatternLevel → String
+  | .atom => "atomic_pat" | .app => "app_pat" | .pat => "pat"
+
 def typeSymbol : TypeLevel → String
   | .atom => "atomic_typ" | .arg => "appt_typ" | .app => "app_typ"
   | .product => "star_typ" | .ty => "typ"
