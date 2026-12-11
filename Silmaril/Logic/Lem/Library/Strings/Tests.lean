@@ -41,6 +41,17 @@ class (Show 'a)
 end
 instance (Show string)
   let show s = \"\\\"\" ^ s ^ \"\\\"\"
+end
+val stringFromPair : forall 'a 'b. ('a -> string) -> ('b -> string) -> ('a * 'b) -> string
+let stringFromPair showX showY (x,y) =
+  \"(\" ^ showX x ^ \", \" ^ showY y ^ \")\"
+
+instance forall 'a 'b. Show 'a, Show 'b => (Show ('a * 'b))
+  let show = stringFromPair show show
+end
+
+instance (Show bool)
+  let show b = if b then \"true\" else \"false\"
 end"),
   ("string_extra.lem", "open import {hol} `stringLib`
 open import {hol} `ASCIInumbersTheory`
@@ -60,12 +71,20 @@ private def read {t ss} (d : Standard.Linked t ss) (x : String) (a : Ty 0) :
 private def probe (t : Surface.Target) : Check Bool :=
   (Standard.linkSources t strings).bind fun s =>
   (Standard.linkAfter s [("probe.lem", "open import String String_extra Show
+let pair = show (\"abc\", false)
+let flipped = show (true, \"abc\")
 let bytes = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
 val checkCode : nat -> nat
 let checkCode n = ord (chr n)")]).bind fun d => do
+  -- The two unannotated bindings must infer different orders of the Show
+  -- dictionaries. Adding a val to either client would skip this check.
+  let pair : List UInt8 ← read d "pair" Scalar.string
+  let flipped : List UInt8 ← read d "flipped" Scalar.string
   let bytes : List UInt8 ← read d "bytes" Scalar.string
   let test : Nat → Nat ← read d "checkCode" (.arr .nat .nat)
-  return bytes == [34, 255, 34, 0, 34] && test 255 == 255 && test 257 == 1 &&
+  return pair == "(\"abc\", false)".toUTF8.data.toList &&
+    flipped == "(true, \"abc\")".toUTF8.data.toList &&
+    bytes == [34, 255, 34, 0, 34] && test 255 == 255 && test 257 == 1 &&
     s.foreignSites.length == (if t == .hol then 10 else 7)
 
 #guard [Surface.Target.hol, .isabelle].all fun t => (probe t).toOption == some true
