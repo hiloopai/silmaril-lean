@@ -86,8 +86,11 @@ def adapter (target : Surface.Target) (T : TypeModel) :
     Elaboration.Adapter (rules target T) (Vector.types T) := fun _ i => {
   plan := plan
   install _ hr hd s d p _ := install i hr hd s d p
+  expressionKeys _ hr hd ns ps go ls Γ δ e hint :=
+    (operations i hr hd).hookKeys ns ps go ls Γ δ e hint <|>
+    (calls i.rules hr).hookKeys ns ps go ls Γ δ e hint
   expression _ hr hd ns ps go ls Γ e hint :=
-    (operations i hr hd).hook ns ps go ls Γ e hint <|>
+    (operations i hr hd).hookKeys ns ps go ls Γ (.empty Γ) e hint <|>
     (calls i.rules hr).hook ns ps go ls Γ e hint }
 
 /-- Use the same hooks on an enclosing datatype model that retains the two

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Classes.Source.Prefix
 public import Silmaril.Logic.Lem.Directives.Check
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 
@@ -37,6 +38,9 @@ end
 def specPub (x : String) (ascii : Option String) (sig : Signature) (await := false) : Publication :=
   {unavailable := some (x, ascii, sig), awaitUndefined := await}
 
+def qualifiedPub (x : String) (sig : Signature) : Publication :=
+  {qualifiedUnavailable := some (x, sig)}
+
 def confirmPub (s : Scope) (x : String) : Publication :=
   {confirmsUndefined := some x, subjects := [s.key x]}
 
@@ -53,6 +57,9 @@ a preceding local signature. A source alias keeps its canonical identity. -/
 inductive Effect (t : Surface.Target) (s : Scope) : Surface.DeclNode → Publication → Prop where
   | spec {n ascii ty sig await} : SpecifiesIn s.visible ty sig →
       Effect t s (.spec n ascii ty) (specPub n.val ascii sig await)
+  | qualified {n ty sig} : Classes.Source.predicates ty ≠ [] →
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig →
+      Effect t s (.spec n none ty) (qualifiedPub n.val sig)
   | confirm {dst n xs x sig} : (dst == t) → s.visible.values.lookup n.val = some (s.key x) →
       s.pendingUndefined.lookup x = some sig →
       Directives.operandsOK .function (formals sig.result) xs .undefined →
@@ -64,7 +71,7 @@ inductive Effect (t : Surface.Target) (s : Scope) : Surface.DeclNode → Publica
 
 /-- Any policy advertising these fields must also pass the common source rules. -/
 def required (p : Publication) (d : Surface.DeclNode) : Bool :=
-  p.unavailable.isSome || p.awaitUndefined || p.confirmsUndefined.isSome ||
+  p.qualifiedUnavailable.isSome || p.unavailable.isSome || p.awaitUndefined || p.confirmsUndefined.isSome ||
     !p.unavailableAliases.isEmpty || (d matches .directive (.termRep _ .function _ _ .undefined))
 
 abbrev CheckedEffect (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) :=
@@ -110,10 +117,24 @@ def propose (t : Surface.Target) (s : Scope) (await : Bool) :
   | .directive (.asciiRep .all .function p name) => ascii t s p name
   | _ => none
 
+/-- The lexical check fixes the body, spelling and entire publication.
+A component justifying the installation must also check the constraints
+against its class inventory. The generic adapter cannot install this form. -/
+def qualified (t : Surface.Target) (s : Scope) (d : Surface.Decl) :
+    Check (CheckedEffect t s d.val) :=
+  match d with
+  | ⟨span, .spec n none ty⟩ =>
+    if hs : Classes.Source.predicates ty ≠ [] then do
+      let ⟨sig, h⟩ ← signatureIn s.visible (4 * ty.body.span.stop.offset + 1) (Classes.Source.withoutClasses ty)
+      return ⟨qualifiedPub n.val sig, .qualified hs h⟩
+    else reject span "expected class constraints on the unavailable signature"
+  | _ => reject d.span "expected an unaliased class-qualified signature"
+
 def validate (t : Surface.Target) (s : Scope) (d : Surface.Decl) (p : Publication) :
     Check (PLift (required p d.val → Effect t s d.val p)) := do
   if needed : required p d.val then
-    let some attempt := propose t s p.awaitUndefined d.val
+    let some attempt := if p.qualifiedUnavailable.isSome then some (qualified t s d)
+      else propose t s p.awaitUndefined d.val
       | reject d.span "unsupported unavailable publication"
     let ⟨q, hq⟩ ← attempt
     if h : q = p then return ⟨fun _ => h ▸ hq⟩
@@ -124,14 +145,14 @@ def validate (t : Surface.Target) (s : Scope) (d : Surface.Decl) (p : Publicatio
 Other policies may justify a missing implementation at a specific val. -/
 def rules (t : Surface.Target) : Rules where
   target := t
-  declaration w s d p v := Effect t s d.val p ∧ (p.unavailable.isSome → p.awaitUndefined) ∧ v = w
+  declaration w s d p v := Effect t s d.val p ∧ ((p.unavailable.isSome || p.qualifiedUnavailable.isSome) → p.awaitUndefined) ∧ v = w
 
 def adapter (t : Surface.Target) (D : Core.TypeModel) : Adapter (rules t) D := fun _ i => {
   plan _ s d := do
     if let .spec x .. := d.val then guard (s.undefinedKeys.contains (s.key x.val))
     return (← propose t s true d.val).map Subtype.val
   install w hr _ s d p _ :=
-    if ok : required p d.val ∧ (p.unavailable.isSome → p.awaitUndefined) then
+    if ok : required p d.val ∧ ((p.unavailable.isSome || p.qualifiedUnavailable.isSome) → p.awaitUndefined) then
       some <| (validate t s d p).map fun h =>
         ⟨w, .id w, _, hr, i.rules.2.2.1 _ _ _ _ _ ⟨h.down ok.1, ok.2, rfl⟩⟩
     else none}

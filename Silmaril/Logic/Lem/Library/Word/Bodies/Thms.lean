@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Library.Word.Bodies.PaddingLaws
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Conversions
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Compiled
 public import Silmaril.Logic.Lem.Library.Word.Bodies.View
@@ -32,6 +33,18 @@ theorem shift_eq (n : Nat) : bitSeqArithmeticShiftRight s t (iso s x) n = iso s 
 theorem from_eq (bs : List Bool) :
     bitSeqFromBoolList s t bs = option s seq ((BitSeq.fromBoolList bs).map (iso s)) :=
   Proofs.from_eq s t bs
+
+/-- The release tests the Nothing tag against List.null. -/
+theorem from_nothing (bs : List Bool) :
+    bitSeqFromBoolList s t bs = option s seq none ↔ bs = [] := by
+  rw [from_eq, (option s seq).injective.eq_iff]
+  simp [BitSeq.fromBoolList_none]
+
+/-- Reading at the original length recovers even redundant sign bits. -/
+theorem list_roundtrip (bs : List Bool) (h : bs ≠ []) :
+    ((option s seq).symm (bitSeqFromBoolList s t bs)).map (toList s t bs.length) = some bs := by
+  rw [from_eq, Equiv.symm_apply_apply]
+  induction bs using List.reverseRecOn <;> simp_all [BitSeq.fromBoolList, toList_eq, BitSeq.boolList]
 
 theorem resize_eq (l : Option Nat) :
     resizeBitSeq s t (option s .nat l) (iso s x) = iso s (BitSeq.resize l x) :=

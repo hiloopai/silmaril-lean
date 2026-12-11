@@ -56,7 +56,8 @@ def Basis.onWith (M : @Model D F) (cmp : F.SymbolEq) (T : TypeModel) : Basis T :
 
 /-- Transport an observation along the same proof as the value. -/
 def Basis.observed (M : @Model D F) (obs : Observe M) (T : TypeModel) : Basis T :=
-  {Basis.on M T with observe := fun s ⟨c, h⟩ => by cases h; exact obs s c}
+  {Basis.on M T with observe := fun s ⟨c, h⟩ =>
+    Observation.transport h (by cases h; rfl) (obs s c)}
 
 def Basis.onSelf (M : @Model D F) : @Pattern.Includes D _ _ (Basis.on M D).reference M :=
   ⟨fun _ c => ⟨c, rfl⟩, rfl⟩

@@ -615,13 +615,18 @@ private def theJob : Job → Bool
     decide (s.path = ["Function_extra"] ∧ p = Structural.Description.publication)
   | _ => false
 
-example : Structural.Description.Realized (linked t on).development.world.frame := by
+private noncomputable def exported :=
+  (Shallow.value? (linked t on).development Structural.Description.key Structural.descriptionScheme).get
+    (by rcases on with rfl | rfl <;> lem_rfl)
+
+example : ∃ (old : List Core.TypeCtor) (h : (Structural.Maybe.group old).Realizes (linked t on).prepared.types),
+    DescriptionEquation h (exported t on) := by
   have hit : (linked t on).development.files.jobs.any theJob := by rcases on with rfl | rfl <;> lem_rfl
   obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
   unfold theJob at h
   split at h <;> simp at h
   obtain ⟨path, rfl⟩ := h
-  exact ((linked t on).description mem path).2
+  exact (linked t on).description_value mem path (exported t on) (by rcases on with rfl | rfl <;> lem_rfl)
 
 private def entriesJob : Job → Bool
   | .install s ⟨_, .spec x ..⟩ p =>
@@ -782,6 +787,28 @@ private def stale (t : Surface.Target) (override : String) : Check Bool := do
   let inline y = x let inline {isabelle} y = true")]).isOk
 
 end Overrides
+
+namespace Nested
+open scoped Shallow
+
+-- The outer x ranges over the parameter, while the inner x is Boolean.
+private noncomputable def domains {ss} (fs : Shallow.Parsed ss) : Option (List Nat) :=
+  (linkFiles .hol fs.val (some fullPredicates)).toOption.map
+    fun d => d.2.obligations.map (·.body.params.length)
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall x. both x true))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (exists y. p y))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. both (p y) missing))"]) = none := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. p))"]) = none := by lem_rfl
+
+end Nested
 
 namespace Mathematical
 open scoped Shallow

@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Thms
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Ranked.Elaborate
+public import Silmaril.Logic.Lem.Recursion.Signed.Source
 public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Check
@@ -72,19 +73,19 @@ def Declares (target : Surface.Target) (w : World) (s : Scope)
     (d : Surface.Decl) (p : Publication) (v : Elaboration.Frame) : Prop :=
   GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v ∨
     Spine.Ordered.Declares target w s d p v ∨ Ranked.Declares target w s d p v ∨
-    NatMatch.Declares target w s d p v
+    NatMatch.Declares target w s d p v ∨ Signed.Declares target w s d p v
 
 /-- Definitionally exclude unrelated declarations for composed policies. -/
 def Step (target : Surface.Target) (w : Elaboration.Frame) (s : Scope) (d : Surface.Decl)
     (p : Publication) (v : Elaboration.Frame) (cs : List (Elaboration.DeclPremise w.frag)) : Prop :=
   match d.val with
   | .value (.recursive ..) => Spine.Step target w s d p v cs ∨ Spine.Ordered.Step target w s d p v cs ∨
-    Ranked.Step target w s d p v cs ∨ NatMatch.Step target w s d p v cs
+    Ranked.Step target w s d p v cs ∨ NatMatch.Step target w s d p v cs ∨ Signed.Step target w s d p v cs
   | _ => False
 
 theorem step_iff {t w s d p v cs ts bs} (eq : d.val = .value (.recursive ts bs)) :
     Step t w s d p v cs ↔ Spine.Step t w s d p v cs ∨ Spine.Ordered.Step t w s d p v cs ∨
-      Ranked.Step t w s d p v cs ∨ NatMatch.Step t w s d p v cs := by
+      Ranked.Step t w s d p v cs ∨ NatMatch.Step t w s d p v cs ∨ Signed.Step t w s d p v cs := by
   unfold Step
   rw [eq]
 
@@ -125,14 +126,17 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
-/-- Select the premise-bearing rules for a singleton with type parameters,
-extra arguments or patterns on the heads of a list. -/
+/-- Use the active checker for unsigned, polymorphic and curried
+singletons, and for matches that need a head matrix or start with cons. -/
 def curried (s : Scope) (b : Binding) : Bool :=
   (b.head matches .function _ (_ :: _ :: _)) ||
-    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty) ||
+    !(s.pending.lookup (name b)).any (fun sig => sig.params.isEmpty) ||
     match b.body.val with
-    | .cases (some _) (_ :: (⟨_, .cons h _⟩, _) :: rest) =>
-      !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+    | .cases (some _) ((p, _) :: (q, _) :: rest) =>
+      match Spine.rowPattern p.val, Spine.rowPattern q.val with
+      | .cons .., _ => true
+      | _, .cons h _ => !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+      | _, _ => false
     | _ => false
 
 def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
@@ -181,12 +185,15 @@ def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t
       | .value (.recursive ts [b]) =>
         if !(curried s b) then none else some <|
           if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
-            if b.body.val matches .ite .. then
+            if b.body.val matches .ite _ _ ⟨_, .ite ..⟩ then
+              Signed.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
+                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr h)))))
+            else if b.body.val matches .ite .. then
               Ranked.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
                 component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inl h))))
             else if NatMatch.handles b then
               NatMatch.install w hr s d p go b src ok.1 ok.2 fun v cs h =>
-                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr h))))
+                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inl h)))))
             else if Spine.Ordered.handles b then
               (Spine.Ordered.lowerWith w s go b).bind fun x =>
                 let ⟨u, implements⟩ := x.plan.code.body x.compiled

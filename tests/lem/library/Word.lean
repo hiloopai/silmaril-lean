@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
+meta import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 
@@ -44,6 +46,44 @@ private def sizes (t : Surface.Target) (f : Surface.File) : Check Unit := do
   must (declared.reverse == names) "wrong nominal widths"
   must (mapped.reverse == names) "wrong represented widths"
   must (instances.reverse == names) "wrong Size instances"
+
+/-- Link each fixed-size declaration with its actual instance and both
+representation sites. The executable Standard profile has one size per run. -/
+private def runWidths (t : Surface.Target) (m num : Surface.File) : Check Unit := do
+  let num := {num with decls := num.decls.filter fun d => match d.val with
+    | .spec x .. => x.val == "natFromNumeral"
+    | .classDef _ x .. => x.val == "Numeral"
+    | .instanceDef _ _ cls ⟨_, .app x []⟩ _ => components cls == ["Numeral"] && components x == ["nat"]
+    | _ => false }
+  let methods := ["native_size", "size", "size_itself", "the_value", "wordFromBitlist", "word_length", "lsb"]
+  for n in widths do
+    let name := "ty" ++ toString n
+    let types := ["mword", "itself", name]
+    let decls := m.decls.filterMap fun d => match d.val with
+      | .modules .openImport paths =>
+        some {d with val := .modules .openImport (paths.filter fun x => x.root.val == "Num")}
+      | .classDef _ x .. => if x.val == "Size" then some d else none
+      | .types [x] => if types.contains x.name.val then some d else none
+      | .instanceDef _ _ cls ⟨_, .app x []⟩ _ =>
+        if components cls == ["Size"] && components x == [name] then some d else none
+      | .directive (.sorts _ id ..) | .directive (.typeRep _ id ..) =>
+        if types.contains id.root.val then some d else none
+      | .spec x .. => if methods.contains x.val then some d else none
+      | .value _ => if (inactiveBindings d.val).any (·.any methods.contains) then some d else none
+      | .directive (.termRep _ .function id ..) => if methods.contains id.root.val then some d else none
+      | _ => none
+    let client ← Surface.parseFileNamed "width.lem" s!"open import Machine_word
+let count = size_itself (the_value : itself {name})
+let one : mword {name} = wordFromBitlist [true]
+let found = word_length one
+assert low : lsb one"
+    let _ ← (Standard.linkFiles t [num, {m with decls}, client]).bind fun ⟨_,dev⟩ => do
+      must (dev.claims.map Claim.run == [true]) ("lost low bit for " ++ name)
+      for method in ["count", "found"] do
+        let some x := Shallow.value? dev ["Width", method] ⟨0, .nat⟩ | reject default "missing width"
+        let value : Nat := x.apply Fin.elim0
+        must (value == n) ("wrong width for " ++ name)
+    pure ()
 
 private def numSlice (f : Surface.File) : Surface.File :=
   { f with decls := f.decls.filter fun d => match d.val with
@@ -222,20 +262,21 @@ let fromBits xs = match bitSeqFromBoolList xs with
 
 /-- The unannotated shorten_opt match begins with a polymorphic Nothing.
 Supply its expected result when the ordinary compiler checks the rows. -/
-private def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun ns ps go ls Γ e hint =>
-  let pair := match e.val with
-    | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
-      components x == ["new_len"] && components y == ["len"]
-    | _ => false
-  let hint := if hint.isNone && pair then
-    some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
-  hook ns ps go ls Γ e hint
+private def resizeHint {w : World} (hook : GroupExpressionHook w) : GroupExpressionHook w :=
+  fun ns ps go ls Γ δ e hint g =>
+    let pair := match e.val with
+      | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
+        components x == ["new_len"] && components y == ["len"]
+      | _ => false
+    let hint := if hint.isNone && pair then
+      some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
+    hook ns ps go ls Γ δ e hint g
 
 private def withWidths (t : Surface.Target) (files : List Surface.File) :
     Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
   let p ← Standard.prepare t files (some Tests.Numbers.predicates)
   let hooks := {p.hooks with
-    expression := fun w hr hd => resizeHint (p.hooks.expression w hr hd)}
+    expressionGroup := fun w hr hd => resizeHint (p.hooks.runGroup w hr hd)}
   return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
 
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
@@ -274,7 +315,7 @@ private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check
 
 open Core Library.Word.Bodies Library.Word.Bodies.Dependencies in
 /-- Compare the compiled terms of every List dependency at the required
-Boolean instance. Use spine descent for the eight actual recursions. -/
+Boolean instance, including the successor clauses of replicate. -/
 private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit := do
   let s := Examples.shapes
   let simple (name : String) (v : Site s t) {a : Ty 0} (u : Body v.world.frag ⟨0,a⟩) := do
@@ -303,9 +344,13 @@ private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit :
   simple "dropWhile" (withSplitWhile s t) (dropWhileBody s t)
   loop (dest_init_auxLoop s t)
   simple "dest_init" (withDest_init_aux s t) (dest_initBody s t)
+  let v := Compiled.withCleanBitSeq s t
+  let _ ← inspect [file] true "replicate" v.world.symbolEq
+    (fun b => functional v (visible false) b replicateTy) (replicateTerm s t)
+  pure ()
 
 open Core Library.Word.Bodies in
-/-- Compare all eleven Word terms before evaluating the original
+/-- Compare all fifteen Word terms before evaluating the original
 functional steps and signed conversions. Reject a well-typed mutation. -/
 private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Check Unit := do
   let s := Examples.shapes
@@ -315,6 +360,21 @@ private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Che
     return (d.parent s t).eval u.val
   for d in ([.fromList, .clean, .invert, .shift, .resize] : List Operation) do
     let _ ← d.replay s t fs
+  let listBits : Nat → Den Examples.base seq → List Bool ← op .listBits
+  let left : Den Examples.base seq → Nat → Den Examples.base seq ← op .left
+  let right : Den Examples.base seq → Nat → Den Examples.base seq ← op .right
+  let rpad := Recurrence.padding
+  let p : Pad → Pad := (rpad.parent s t).eval (← rpad.replay s t fs).val
+  let cb (n : Nat) (b : Bool) (xs : List Bool) := (n == 1) :: b :: xs
+  must (p cb 0 true [false] == [] && p cb 3 true [] == [true,true,true] &&
+    p cb 2 false [true,false] == [true,true,false,false]) "wrong list recursion"
+  for x in ([⟨none,true,[false]⟩, ⟨some 0,true,[false]⟩, ⟨some 4,true,[]⟩,
+      ⟨some 4,false,[true,false,true,true]⟩] : List BitSeq) do
+    let v := iso s x
+    for k in [0,1,2,5] do
+      must (listBits k v == BitSeq.boolList k x) "wrong sign padding"
+      must ((iso s).symm (left v k) == x.shiftLeft k) "wrong left shift"
+      must ((iso s).symm (right v k) == x.shiftLogical k) "wrong logical right shift"
   let other ← Surface.parseFileNamed "word.lem" "val bitSeqNot : bitSequence -> bitSequence\nlet bitSeqNot x = x"
   let d := Operation.invert
   must ((d.replay s t [file, file]).toOption.isNone) "accepted duplicate Word bindings"
@@ -356,6 +416,11 @@ private def source (dir name hash : String) : IO Surface.File := do
   for (file, literal) in Bodies.Text.excerpts do
     if file == name && !input.contains literal then
       throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
+  for (file, text) in Bodies.Text.original Mixed.client do
+    if file == name then
+      for part in text.splitOn "\n\n" do
+        if part != "open import Num" && !input.contains part then
+          throw (IO.userError s!"missing mixed-width declaration in {name}: {part.take 64}")
   IO.ofExcept ((Surface.parseFileNamed name input).mapError toString)
 
 public def main (args : List String) : IO Unit := do
@@ -376,11 +441,12 @@ public def main (args : List String) : IO Unit := do
   IO.println s!"Parsed {originals.length} files with {w.decls.length} Word and {m.decls.length} Machine_word declarations"
   for b in [Clients.hol, .isabelle] do
     IO.ofExcept ((audit b w m num boolFile maybeFile).mapError toString)
+    IO.ofExcept ((runWidths b.target m num).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
-    IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"
+    IO.println s!"{repr b.target} checked BitSeq, 312 separate width clients, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"
     IO.ofExcept ((checkLists b.target ls).mapError toString)
-    IO.println s!"{repr b.target} matched the typed bodies of seventeen List dependencies"
+    IO.println s!"{repr b.target} matched the typed bodies of eighteen List dependencies"
     IO.ofExcept ((checkConversions b.target originals).mapError toString)
-    IO.println s!"{repr b.target} matched eleven Word terms and checked ten signed conversions at six lengths"
+    IO.println s!"{repr b.target} matched fifteen Word terms and checked ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"

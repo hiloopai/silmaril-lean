@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Padding
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Write
 public import Silmaril.Logic.Lem.Library.Word.Bodies.View
 public import Silmaril.Logic.Lem.Library.Word.SequenceOps
@@ -13,6 +14,7 @@ open Core Elaboration
 inductive Operation where
   | fromList | clean | invert | shift | resize
   | readList | writeList | read | write
+  | listBits | left | right
   deriving DecidableEq
 
 namespace Operation
@@ -20,6 +22,9 @@ variable {base} (s : Representation.Shapes (Scalar.types base)) (t : Surface.Tar
 
 def name : Operation → String
   | .fromList => "bitSeqFromBoolList"
+  | .listBits => "boolListFrombitSeq"
+  | .left => "bitSeqShiftLeft"
+  | .right => "bitSeqLogicalShiftRight"
   | .clean => "cleanBitSeq"
   | .invert => "bitSeqNot"
   | .shift => "bitSeqArithmeticShiftRight"
@@ -32,7 +37,8 @@ def name : Operation → String
 def ty : Operation → Ty 0
   | .fromList => bits.arr (opt seq)
   | .clean | .invert => seq.arr seq
-  | .shift => seq.arr (.arr .nat seq)
+  | .listBits => .arr .nat (seq.arr bits)
+  | .left | .right | .shift => seq.arr (.arr .nat seq)
   | .resize => (opt .nat).arr (seq.arr seq)
   | .readList => signedBits.arr int
   | .writeList => int.arr signedBits
@@ -41,6 +47,9 @@ def ty : Operation → Ty 0
 
 def inputs : Operation → List Surface.File
   | .fromList => Text.bitSeqFromBoolList.val
+  | .listBits => Text.padSignature.val ++ Text.boolListFrombitSeq.val
+  | .left => Text.bitSeqShiftLeft.val
+  | .right => Text.bitSeqLogicalShiftRight.val
   | .clean => Text.cleanBitSeq.val
   | .invert => Text.bitSeqNot.val
   | .shift => Text.bitSeqArithmeticShiftRight.val
@@ -71,6 +80,8 @@ theorem declared_eq (d : Operation) : d.declared = some (plain d.ty) := by
   apply matched; cases d <;> lem_rfl
 
 def parent : Operation → Site s t
+  | .listBits => withPad s t
+  | .left | .right => padSite s t
   | .shift | .resize => Compiled.withCleanBitSeq s t
   | .readList => withAccumulator s t
   | .writeList => writeSite s t
@@ -80,6 +91,9 @@ def parent : Operation → Site s t
 
 def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
   match d with
+  | .listBits => toListBody s t
+  | .left => shlBody s t
+  | .right => shrBody s t
   | .fromList => Compiled.bitSeqFromBoolListBody s t
   | .clean => Compiled.cleanBitSeqBody s t
   | .invert => Compiled.bitSeqNotBody s t
@@ -93,7 +107,8 @@ def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
 abbrev Native : Operation → Type
   | .fromList => List Bool → Option BitSeq
   | .clean | .invert => BitSeq → BitSeq
-  | .shift => BitSeq → Nat → BitSeq
+  | .listBits => Nat → BitSeq → List Bool
+  | .left | .right | .shift => BitSeq → Nat → BitSeq
   | .resize => Option Nat → BitSeq → BitSeq
   | .readList => Bool × List Bool → Int
   | .writeList => Int → Bool × List Bool
@@ -105,7 +120,8 @@ def view (d : Operation) : d.Native ≃ Den base d.ty :=
   match d with
   | .fromList => (Equiv.refl (List Bool)).arrowCongr (((iso s).optionCongr).trans (option s seq))
   | .clean | .invert => (iso s).arrowCongr (iso s)
-  | .shift => (iso s).arrowCongr ((Equiv.refl Nat).arrowCongr (iso s))
+  | .listBits => (Equiv.refl Nat).arrowCongr ((iso s).arrowCongr (Equiv.refl (List Bool)))
+  | .left | .right | .shift => (iso s).arrowCongr ((Equiv.refl Nat).arrowCongr (iso s))
   | .resize => (option s .nat).arrowCongr ((iso s).arrowCongr (iso s))
   | .readList | .writeList => Equiv.refl _
   | .read => (iso s).arrowCongr (Equiv.refl Int)
@@ -116,6 +132,9 @@ def algorithm (d : Operation) : d.Native :=
   | .fromList => BitSeq.fromBoolList
   | .clean => BitSeq.clean
   | .invert => BitSeq.complement
+  | .listBits => BitSeq.boolList
+  | .left => BitSeq.shiftLeft
+  | .right => BitSeq.shiftLogical
   | .shift => BitSeq.shiftArithmetic
   | .resize => BitSeq.resize
   | .readList => fun x => BitSeq.integer x.1 x.2
@@ -128,6 +147,9 @@ def reference (d : Operation) : Den base d.ty :=
   | .fromList => fun xs => option s seq ((BitSeq.fromBoolList xs).map (iso s))
   | .clean => fun x => iso s ((iso s).symm x).clean
   | .invert => fun x => iso s ((iso s).symm x).complement
+  | .listBits => fun n x => BitSeq.boolList n ((iso s).symm x)
+  | .left => fun x n => iso s (((iso s).symm x).shiftLeft n)
+  | .right => fun x n => iso s (((iso s).symm x).shiftLogical n)
   | .shift => fun x n => iso s (((iso s).symm x).shiftArithmetic n)
   | .resize => fun n x => iso s (BitSeq.resize ((option s .nat).symm n) ((iso s).symm x))
   | .readList => fun x => BitSeq.integer x.1 x.2

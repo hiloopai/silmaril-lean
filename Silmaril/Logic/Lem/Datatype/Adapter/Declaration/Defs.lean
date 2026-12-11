@@ -23,9 +23,6 @@ theorem Allocation.realizes (a : Allocation P s ds) : a.batch.group.Realizes P.t
   change (schema a.batch).group.Realizes P.types
   rw [a.same]; exact P.realizes _ a.allocated
 
-/-- An ordinary entry has no length slots and hence only one instance. -/
-def anchor {k : Nat} : Sizes k := fun _ => 0
-
 variable {H : Header} {G : Group H}
 
 def scheme (G : Group H) (i : H.Index) (c : G.Tag i) : Scheme :=
