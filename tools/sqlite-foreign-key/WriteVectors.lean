@@ -4,6 +4,7 @@ meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Genera
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Generate
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Defs
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Defs
+meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Cascade.Defs
 meta import Lean.Data.Json
 
 /-! Observations of actual generated writes. Failed statements and failed
@@ -38,6 +39,7 @@ def step {D O : Type} (e : Engine D O) (s : Connection D) :
 def status {D : Type} : Except Savepoint.Failure (Connection D) → String
   | .ok _ => "ok"
   | .error .deferred | .error (.write .foreignKey) => "fk"
+  | .error (.write .depthLimit) => "depth"
   | .error (.write .restricted) => "restrict"
   | .error (.write .localConstraint) => "local"
   | .error (.write .unsupported) => "unsupported"
@@ -57,8 +59,8 @@ def observe (s : Connection Store) (result : String) : Json :=
     ("bad", toJson (bad.mergeSort (· ≤ ·))), ("pending", toJson s.current.counters.pending)]
 
 def runTrace {D O : Type} (e : Engine D O) (db : D) (view : Connection D → String → Json)
-    (ops : List (Command O)) : List Json := Id.run do
-  let mut s : Connection D := { current := { db }, enabled := true }
+    (ops : List (Command O)) (enabled : Bool := true) : List Json := Id.run do
+  let mut s : Connection D := { current := { db }, enabled }
   let mut observations := []
   for op in ops do
     let x := step e s op
@@ -66,7 +68,8 @@ def runTrace {D O : Type} (e : Engine D O) (db : D) (view : Connection D → Str
     observations := view s (status x) :: observations
   return observations.reverse
 
-def trace (cfg : Config) := runTrace (engine cfg) Store.empty observe
+def trace (cfg : Config) (ops : List (Command Op)) :=
+  runTrace (engine cfg) Store.empty observe ops
 
 def actionTraces : List (List Json) := do
   let a ← [Action.noAction, .restrict, .cascade, .setNull, .setDefault]
@@ -112,7 +115,8 @@ def observe (s : Connection Composite.Store) (result : String) : Json :=
     ("counters", toJson [s.current.counters.immediate, s.current.counters.declared,
       s.current.counters.forced])]
 
-def trace (cfg : Composite.Config) := runTrace (Composite.engine cfg) Composite.empty observe
+def trace (cfg : Composite.Config) (ops : List (Command Composite.Op)) :=
+  runTrace (Composite.engine cfg) Composite.empty observe ops
 
 def k (a b : Int64) : Composite.Tuple := (some a, some b)
 
@@ -216,10 +220,56 @@ def traces : List (List Json) := do
 
 end NamedParents
 
+namespace Chain
+
+def fixture : Option Cascade.Store := do
+  let mid (id : Int64) : TableRow model Cascade.middle :=
+    TableRow.ofCells id fun _ => ⟨.integer id, rfl⟩
+  let row := childRowWith [Cascade.leafKey]
+  let p ← CheckedTable.check ([6, 7, 8, 9].map parentRow)
+  let m ← CheckedTable.check ([6, 7, 8].map mid)
+  let l ← CheckedTable.check [row 1 (some 7), row 2 (some 6), row 3 (some 7),
+    row 4 none, row 5 (some 7)]
+  return ⟨p, m, l⟩
+
+-- Intermediate recounts need not be zero. Only the completed schedule
+-- is submitted to the statement gate.
+def stages : Option (List (Nat × Nat)) := do
+  let d ← fixture
+  let x := Cascade.schedule d true 7
+  let root := { d with p := x.root.after }
+  let mid := { root with m := x.mid.after }
+  return [root, mid, x.after].map fun t => (Cascade.upper.count t, Cascade.lower.count t)
+
+#guard stages == some [(1, 0), (0, 3), (0, 0)]
+
+def observe (s : Connection Cascade.Store) (result : String) : Json :=
+  let d := s.current.db
+  let ps := d.p.rows.map fun p => (show Int64 from p.rowId).toInt
+  let ms := d.m.rows.map fun m => (show Int64 from m.rowId).toInt
+  let ls := d.l.rows.map fun l =>
+    ((show Int64 from l.rowId).toInt, (model.asRowId (l.get 0)).map Int64.toInt)
+  Json.mkObj [
+    ("status", toJson result), ("tx", toJson s.tx.isSome), ("force", toJson s.force),
+    ("p", toJson (ps.mergeSort (· ≤ ·))), ("m", toJson (ms.mergeSort (· ≤ ·))),
+    ("l", toJson (ls.mergeSort fun a b => a.1 ≤ b.1)),
+    ("counts", toJson [Cascade.upper.count d, Cascade.lower.count d])]
+
+def traces : Option (List (List Json)) := do
+  let d ← fixture
+  let enabled := [0, 1, 2].map fun depth =>
+    runTrace (Cascade.engine depth) d observe [.beginTx, .put 0, .put 9, .put 8, .put 7, .commit]
+  -- Compare the same model with recursive_triggers off and on.
+  let off := runTrace (Cascade.engine 0) d observe [.put 7] false
+  return enabled ++ enabled ++ [off]
+
+end Chain
+
 #eval IO.println (Json.mkObj [
   ("generated", toJson (actionTraces ++ [repairTrace])),
   ("composite", toJson (TwoKeys.actions ++
     [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent])),
   ("nested", toJson [TwoKeys.nested false, TwoKeys.nested true]),
   ("outer", toJson (TwoKeys.outer ++ [TwoKeys.rollbackCascade])),
-  ("distinct", toJson NamedParents.traces)]).compress
+  ("distinct", toJson NamedParents.traces),
+  ("chain", toJson Chain.traces)]).compress

@@ -86,6 +86,19 @@ theorem pick_miss {α : Type} (test : α → Bool) (xs : List α) :
   | nil => simp [pick]
   | cons r rs ih => cases h : test r <;> simp [pick, h, ih]
 
+theorem eraseWhere_exact {T : TableSchema Affinity Unit} (d : CheckedTable model sem T)
+    (test : TableRow model T → Bool) :
+    (TableEdit.eraseWhere d test).after.rows.Perm (d.rows.filter fun r => !test r) := by
+  fun_induction TableEdit.eraseWhere d test with
+  | case1 d missed =>
+    have all := (pick_miss _ _).mp missed
+    rw [List.filter_eq_self.mpr (by simpa using all)]
+    exact .refl _
+  | case2 d x hit removed ih =>
+    have rest := x.perm.filter (fun r => !test r)
+    simp [x.hit] at rest
+    exact ih.trans rest.symm
+
 theorem schema_valid (d : Store) : SchemaValid d.snapshot.catalog := by
   intro name schema found key mem
   simp only [Snapshot.catalog, Store.snapshot, Silmaril.Relational.Database.Packed.catalog] at found

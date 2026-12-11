@@ -11,7 +11,8 @@ lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Examples \
   +Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Examples \
-  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Examples
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Examples \
+  +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Cascade.Thms
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/Vectors.lean > "$tmp/vectors.json"
 lake env lean -DwarningAsError=true tools/sqlite-foreign-key/WriteVectors.lean > "$tmp/writes.json"
 for default in 0 1; do
