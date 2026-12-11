@@ -17,6 +17,19 @@ inductive Sym : Scheme → Type where
 
 def fragment : Fragment := ⟨Sym lib⟩
 
+/-- Different operations can share a scheme. Compare the operation tags
+without inspecting any implementation or its availability proof. -/
+def Sym.same? : {s t : Scheme} → (x : Sym lib s) → (y : Sym lib t) → Option (PLift (HEq x y))
+  | _, _, .op a _, .op b _ => if eq : a = b then some ⟨by cases eq; rfl⟩ else none
+
+def symbolEq : (fragment lib).SymbolEq := fun _ x y =>
+  (Sym.same? lib x y).map fun e => ⟨eq_of_heq e.down⟩
+
+theorem symbolEq_iff (s) (x y : Sym lib s) : (symbolEq lib s x y).isSome ↔ x = y := by
+  constructor
+  · exact fun h => ((symbolEq lib s x y).get h).down
+  · rintro rfl; cases x; simp [symbolEq, Sym.same?]
+
 /-- The prefix is preserved even when prover operations do not use
 the implementation comparisons stored in the dictionaries. -/
 def lift (o : Op) (f : o.Value D) (δ : TyEnv o.profile.plain.arity) :

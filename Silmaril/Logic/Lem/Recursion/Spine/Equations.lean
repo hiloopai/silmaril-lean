@@ -94,7 +94,7 @@ arm premises, including nested matches and dictionary resolution. -/
 def RealizedAt (w : Elaboration.World) (s : Elaboration.Scope) (bs : List Source.Binding)
     (after : Elaboration.Frame) : Prop :=
   ∃ (b : Source.Binding) (o : Origin w s b)
-    (u : Elaboration.Body w.frag o.sig.scheme), bs = [b] ∧ after = (o.world u).frame ∧
+    (u : Elaboration.Body w.frag o.sig.scheme), Clauses.Input bs b ∧ after = (o.world u).frame ∧
     o.Forms u ∧ Nonempty (Compiled o.arms) ∧ o.arms.Implements w.data w.lists u ∧
     letI := w.types
     o.Equations (o.world u).runtime ∧ o.arms.Targets w.lists (o.world u).runtime

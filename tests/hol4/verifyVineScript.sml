@@ -1,4 +1,4 @@
-open HolKernel Parse boolLib bossLib vineTheory clientTheory CheckedGoals
+open HolKernel Parse boolLib bossLib vineTheory clientTheory gardenTheory sproutTheory CheckedGoals
 val _ = new_theory "verifyVine"
 
 val recursion =
@@ -157,6 +157,22 @@ val _ = matches ``~(!f:vine$vine2 -> bool. f (client$bud T) = f client$fallen)``
 val _ = record (
   ``((\f:vine$vine2 -> bool. f (client$bud T) = f client$fallen) = (\f. T)) = F``,
   simp [FUN_EQ_THM, different])
+(* A hit law suffices under the guard. Removing the inner test
+   makes the result depend on the selector's unspecified miss value. *)
+val _ = checkGoal (
+  ``!s. (!p. s (vine$Load p) = p) ==>
+    !b k. client$read (vine$Rise (b,k)) = if isLoad k then SND (s k) else F``,
+  rpt strip_tac >> Cases_on `k` >> simp [read_def,isLoad_def] >> Cases_on `p` >> simp [])
+
+val _ = checkGoal (
+  ``?s. (!p. s (vine$Load p) = p) /\
+    client$read client$fallen <> SND (s (SND (riseArg client$fallen)))``,
+  qexists_tac `\k. if isLoad k then loadArg k else (T,T)` >>
+  simp [read_def,fallen_def,riseArg_def,isLoad_def,loadArg_def])
+
+(* Retain the signs and the qualified calls of the two linked assertions. *)
+val _ = record (``client$read (client$bud T) = T``, simp [read_def,bud_def])
+val _ = record (``client$read client$fallen = F``, simp [read_def,fallen_def])
 val _ = TextIO.closeOut equations
 
 val _ = checkGoal (
@@ -168,5 +184,20 @@ val _ = checkGoal (
   ``!x. client$read (vine$Rise (T, vine$Load (T,x))) = x /\
         client$bud x <> vine$Rise (T, vine$Load (T,x))``,
   simp [read_def,bud_def,vine2_11])
+
+(* Further native checks on the unchanged ground files from the shared driver. *)
+val _ = matches ``!b. garden$plant b = if b then client$bud T else client$fallen`` plant_def
+val _ = matches ``!b. garden$swap b = if b then client$fallen else client$bud T`` swap_def
+val _ = checkGoal (
+  ``!b. client$read (garden$plant b) = b /\ client$read (garden$swap b) = ~b /\
+    garden$plant b <> garden$swap b``,
+  Cases >> simp [plant_def,swap_def,bud_def,fallen_def,read_def,vine2_11])
+
+val _ = matches ``!x. sprout$tip x = vine$Leaf x`` tip_def
+val _ = matches ``!d t. sprout$pick d t = (case t of vine$Leaf x => x | _ => d)`` pick_def
+val _ = checkGoal (
+  ``(!d x. sprout$pick d (sprout$tip x) = x) /\
+    (!d p. sprout$pick d (vine$Rise p) = d) /\ sprout$pick F (sprout$tip T)``,
+  simp [tip_def,pick_def])
 
 val _ = export_theory()

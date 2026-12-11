@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Recursion.Spine.Source
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Classes.Adapter.Structured.Defs
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Mixed
 
 /-! # Signature proposals for unsigned recursive list functions -/
 
@@ -131,10 +132,37 @@ def annotated (s : Elaboration.Scope) (b : Source.Binding) : Option Elaboration.
   guard sig.UsesParams
   return sig
 
+/-- A closed nil row and one monomorphic instance for the recursive name. Constructor tags,
+ascriptions and visible plain method types constrain all original rows.
+A numeral by itself gives no carrier. Require every slot to be solved. -/
+def closed? (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) : Option Core.Scheme := do
+  let .function fn params := b.head | none
+  let .cases (some ⟨_, .ident ⟨x, []⟩⟩) rows := b.body.val | none
+  let z ← takeNil? rows
+  let _ ← Clauses.closedBase? z.arm.2.val
+  let fuel := 4 * (b.body.span.stop.offset - b.body.span.start.offset + 1)
+  let read := Classes.Adapter.Structured.signatures w s.visible fuel
+  let visit := Lem.Pattern.Linker.Constraints.visitUsing w s.visible read false
+  let ((ds, ps), st) ← Lem.Pattern.Linker.Constraints.arguments (params.map (visit [])) {next := 1}
+  let input ← ps.lookup x.val
+  let self := ds.foldr Inference.Pattern.arrow (.var 0)
+  let outer := ps ++ [(fn.val, self)]
+  let st ← rows.foldlM (init := st) fun (st : Lem.Pattern.Linker.Constraints.Shape 0) (pat, e) => do
+    let (bs, st) ← visit (outer.map Prod.fst) pat input st
+    let ls := bs ++ outer
+    let rhs := match e.val with
+      | .cons l r => ⟨e.span, Elaboration.operatorApp l ⟨l.span, "::"⟩ r⟩
+      | _ => e
+    let u ← Elaboration.matrixHint w s.visible (ls.map Prod.fst) fuel rhs
+    let g := Inference.generate (Lem.Pattern.Linker.Constraints.context ls) st.next u
+    return ⟨g.next, (g.type, .var 0) :: g.constraints ++ st.equations⟩
+  let sol ← st.solveClosed
+  return ⟨0, ← Lem.Pattern.Linker.Constraints.known (self.subst sol.subst)⟩
+
 def unsigned (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) :
     Option Elaboration.Signature :=
   annotated s b <|> do
-    let ty ← propose w s b
+    let ty ← propose w s b <|> closed? w s b
     return (Elaboration.asSignature (Elaboration.inferredNames ty.arity) ty
       (by simp [Elaboration.inferredNames])).val
 

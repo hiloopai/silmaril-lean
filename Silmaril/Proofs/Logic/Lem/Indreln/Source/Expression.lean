@@ -19,6 +19,11 @@ theorem excludes {names z} (ref : Refers z e) (ok : Ordinary names e) : z ∉ na
   | set hm _ ih => cases ok with | set hs => exact ih (hs _ hm)
   | lambda _ ih => cases ok with | lambda h => exact ih h
   | quant _ ih => cases ok with | quant h => exact ih h
+  | ite hm _ ih => cases ok with | ite hs => exact ih (hs _ hm)
+  | record hm _ ih => cases ok with | record hs => exact ih (hs _ hm)
+  | letIn hm _ ih => cases ok with | letIn hs => exact ih (hs _ hm)
+  | cases hm _ ih => cases ok with | cases hs => exact ih (hs _ hm)
+  | comprehension hm _ ih => cases ok with | comprehension hs => exact ih (hs _ hm)
   | fn _ ih => cases ok with | app h _ => exact ih h
   | arg _ ih => cases ok with | app _ h => exact ih h
   | binop _ ih => cases ok with | binop h => exact ih h
