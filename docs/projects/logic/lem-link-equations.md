@@ -8,6 +8,13 @@ the designated interpretation. Claims remain to be proved and can be false.
 Start with [`Development.Target`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Instances.lean).
 Pass an [`Elaboration.Build`](../../../Silmaril/Logic/Lem/Elaboration/File/Defs.lean),
 such as `d.development` from a successful [`Standard.linkSources` or `linkFiles`](lem-standard.md).
+For named sources,
+[`d.source.numbered`](../../../Silmaril/Logic/Lem/Elaboration/Grammar/Thms.lean)
+identifies the selected parse of each original input in caller order.
+[`EquationCompiler.linked_runtime`](lem-link-equations.md#validate-installations-in-the-final-target-model)
+combines the ordinary equations, selected claims, qualified jobs and
+checked recursive groups in one model.
+
 For a stock backend comparison, select `.hol` or `.isabelle` **before linking**.
 Imports, filtered declarations and interpretations may differ. Applying two
 compilers to one build compares two mathematical images of the same development.
@@ -148,6 +155,88 @@ Model expansion is needed for the general reflection and existence results.
 The regression also composes through HOL4's sorted kernel and through the
 internal HOL to Isabelle/HOL map.
 
+## Validate installations in the final target model
+
+Import [`Targets.Equations.Sites.Thms`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Sites/Thms.lean)
+for the connection to [`Standard.Denotation`](lem-standard.md#varying-the-input-interpretation).
+For a successful Standard link `d`, use
+`E.linked_runtime cover (CrossTarget.Spine.standard d)`. It constructs
+a coherent target model with the designated primitive inputs and all
+ordinary equations. In that same model each translated claim has its
+original truth value. Every verified qualified job has a source reading,
+and the clauses of every accepted group with a continuation hold.
+Use `ToHOL.lower_modelExpansive`, `HOL4.FromLem.Family.lower_modelExpansive V`
+or `ToIsabelle.modelExpansive` for `cover`.
+
+Use `installation` to locate a scheduled job, `published` to resolve a
+callable it introduced, and `site_cut` with `Cut.inside` to factor the
+actual history at a step of that job. The cut preserves both the symbol
+map and the contract. These results apply to the original linked jobs
+even if an installer performed several steps.
+
+* **Primitives.** Pick a relation on the preceding interpretation and
+  fresh table. `E.primitive_iff` tests it on precisely the prefix models
+  and fresh tables satisfying the installation policy that can continue
+  through the suffix. This is equivalent to validity in every target
+  model satisfying the ordinary equations and input test.
+  `E.primitive_equation_iff` gives the test for an open equation on that
+  batch, with both operands relinked through the suffix. The
+  [regression](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Sites/Tests.lean)
+  uses an inline expansion of `A.input` that fails in the prefix and
+  becomes valid after a private installation. The complete link still
+  admits an expansion at every original nominal type model.
+* **Qualified calls.** Recover `o : CrossTarget.Scheduled.Original a` by
+  `Origin.check`. `Target.qualified_equation_iff o` fixes one reading
+  of that declaration for all target compilers. To validate a proposed
+  result term against the exported call, prove that its value denotes
+  this source reading for every type assignment and local environment.
+  The type substitution and dictionary expressions are arbitrary.
+  The starting data operations must be standard. Direct bodies have
+  independent evidence semantics. Mixed bodies use the checked lexical
+  child, whose extension forms still need their own semantics.
+  `E.qualified_expansion_iff` characterizes when one target model over
+  a given admitted input realizes **all** these verified jobs.
+* **Recursive groups.** [`Compilation.clausesInto`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Sites/Defs.lean)
+  emits additional rows indexed by function number in the group. It
+  uses the actual suffix map for the recursive symbols and a separate
+  map for pattern and branch operations. With standard meanings at
+  the latter slots, `E.clauses_iff` identifies their joint truth with
+  validity of the reified group. This works for polymorphic groups.
+  For the ranked `Recursion.Source.Accepted` route, which currently has
+  zero type parameters, `E.recursive_iff` uses the installation cut and
+  standard starting data and list interpretations. The clauses hold in
+  every admissible target model iff every surviving fresh table equals
+  the unique table computed at its **own** preceding imports. A
+  [frozen recursive table](../../../Silmaril/Logic/Lem/Standard/Denotation/RecursiveTests.lean)
+  can fail this test. Use `Standard.Denotation.recursive_source` with
+  the selected job and batch evidence for the original source bindings.
+
+At the designated runtime, `E.runtime_clauses` needs no separate
+recursive supply law. For example, given the accepted group and
+continuation, generate its HOL4 equations and prove them in the
+same family as `compileHOL4`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Development.Targets.Equations.Instances
+import Silmaril.Logic.Lem.Development.Targets.Equations.Sites.Thms
+
+open Silmaril.Logic Silmaril.Logic.Lem Development
+open HOL4.FromLem.Family (generated)
+open HOL4.FromLem.Basic (comparison)
+
+example {ss u ns bs} (d : Standard.Linked .hol ss) (q : Recursion.Source.Accepted u ns bs)
+    (post : Elaboration.Extension q.world d.development.world) :
+    let b := d.development
+    let w := Elaboration.World.start d.prepared.rules d.prepared.types
+    let lib := (Target.Compilation.basis w).comp b.files.extension.hom
+    ∀ row ∈ Target.Compilation.clausesInto (fun x y => comparison (generated _) x y) q.group post.hom lib,
+      HOL4.FromLem.Family.family.holds (runtime b.world) row.2 := by
+  intro b w lib
+  exact (Target.hol4 generated).runtime_clauses b rfl q post (runtime b.world)
+    (Target.compileHOL4_correct b generated).1 rfl
+```
+
 ## What still needs a proof
 
 * [Numeric families](lem-numeric.md) range over all natural-number assignments
@@ -187,5 +276,5 @@ signature. These results give no completeness theorem for Lem elaboration
 or for native provability.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Development.Targets.Equations.Tests"
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Development.Targets.Equations.Tests +Silmaril.Logic.Lem.Development.Targets.Equations.Sites.Tests"
 ```
