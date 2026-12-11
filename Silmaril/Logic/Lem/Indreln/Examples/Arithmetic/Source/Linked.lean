@@ -12,12 +12,12 @@ namespace Silmaril.Logic.Lem.Indreln.Examples.Arithmetic
 open Source Source.Comparison
 open Elaboration (World Job Scope Publication compileWith Code Files)
 
-variable {t : Surface.Target} (config : Standard.Prepared t) {w v : World} {jobs : List Job}
+variable {t : Surface.Target} (config : Setup t) {w v : World} {jobs : List Job}
 
 /-- The two jobs are in the development's own list, and their certified
 runtime is the actual final world, including the nominal carriers. -/
 structure Found (v : World) (jobs : List Job) where
-  supply : Adapter.Full config.types
+  supply : Adapter.Full config.prepared.types
   before : World
   ext : Prefix (w := before) config
   s : Scope
@@ -38,7 +38,7 @@ def suffix? (ext : Prefix (w := w) config) (fuel : Nat) (js : List Job)
     Option (Found config v js) :=
   match js with
   | [.install s d p, .install u e q] =>
-    match config.predicates? with
+    match config.prepared.predicates? with
     | none => none
     | some supply =>
       match chain? supply t w s d p u e q with
@@ -65,7 +65,7 @@ def code? {w jobs} (ext : Prefix (w := w) config) (fuel : Nat) (code : Code w jo
         (Found.prepend config [.install s d p])
   | _ => none
 
-def files? {w v reg out fs} (ext : Prefix (w := w) config) (files : Files t reg w fs out v)
+def files? {u w v reg out fs} (ext : Prefix (w := w) config) (files : Files u reg w fs out v)
     (ok : files.Executed (config.hooks.forward ext)) : Option (Found config v files.jobs) :=
   match files with
   | .nil .. => none
@@ -77,12 +77,18 @@ def files? {w v reg out fs} (ext : Prefix (w := w) config) (files : Files t reg 
   | .cons a rest =>
     (files? (ext.comp a.code.extension) rest ok.2).map (Found.prepend config a.jobs)
 
+/-- Applies also to opt-in handlers combined with Standard. -/
+def linkedFiles? {fs} {d : Elaboration.DevelopmentWith config.rules config.prepared.types fs}
+    (ok : Elaboration.linkFilesWith config.rules config.prepared.types config.hooks fs = .ok d) :
+    Option (Found config d.world d.files.jobs) :=
+  files? config (.id _) d.files (Elaboration.linkFilesWith_executed ok)
+
 /-- A successful result connects the typed schedules to the exact
 returned development. No logical operation is executed. -/
 def linked? {ss full rr profile} {b : Standard.Linked t ss}
     (ok : Standard.linkSources t ss full rr profile = .ok b) :
-    Option (Found b.prepared b.development.world b.development.files.jobs) :=
-  files? b.prepared (.id _) b.development.files (Standard.linkSources_executed ok)
+    Option (Found (.standard b.prepared) b.development.world b.development.files.jobs) :=
+  files? (.standard b.prepared) (.id _) b.development.files (Standard.linkSources_executed ok)
 
 /-- A statement solely about the four keys and their values in the
 returned world. No equality between natural and nominal types is needed. -/
@@ -105,11 +111,17 @@ theorem Chain.outputs {D : Core.TypeModel} {Q : Adapter.Full D} {s d p u e q}
    c.second.lookup_old Q c.plainMul (c.first.lookup_old Q c.plainAdd c.succ),
    c.lookup_add, c.lookup_mul, fun a b z => ⟨c.add_outputs a b z, c.mul_outputs a b z⟩⟩
 
+theorem Found.outputs (h : Found config v jobs) : Outputs v :=
+  h.final.symm ▸ h.chain.outputs
+
+theorem linkedFiles_outputs {fs} {d : Elaboration.DevelopmentWith config.rules config.prepared.types fs}
+    (ok : Elaboration.linkFilesWith config.rules config.prepared.types config.hooks fs = .ok d)
+    (h : (linkedFiles? config ok).isSome) : Outputs d.world :=
+  Found.outputs config ((linkedFiles? config ok).get h)
+
 theorem linked_outputs {ss full rr profile} {b : Standard.Linked t ss}
     (ok : Standard.linkSources t ss full rr profile = .ok b) (h : (linked? ok).isSome) :
-    Outputs b.development.world := by
-  let a := (linked? ok).get h
-  rw [a.final]
-  exact a.chain.outputs
+    Outputs b.development.world :=
+  Found.outputs (.standard b.prepared) ((linked? ok).get h)
 
 end Silmaril.Logic.Lem.Indreln.Examples.Arithmetic
