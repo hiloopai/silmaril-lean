@@ -35,23 +35,22 @@ def binding? (fresh : Option String) : Option (Binders t s d k fresh) :=
       return ⟨(ls, b.body), .binding block ok.1 ok.2.1 atSite⟩
     else none
 
-def written? : Option (Binders t s d k none) :=
+def written? (fresh : Option String := none) : Option (Binders t s d k fresh) :=
   match d with
   | ⟨_, .directive (.termRep dst .function id xs (.replacement e))⟩ => do
-    let ⟨key, addr⟩ ← (address s.visible .function id).toOption
-    if ok : dst = t ∧ (t == dst) ∧ key = k ∧ formalsOK s.visible (xs.map variablePattern) ∧
-        locked t s.visible id k = false then
+    let ⟨(key, x), atSite⟩ ← (replacementKey t s dst id xs e).toOption
+    if ok : dst = t ∧ key = k ∧ x = fresh then
       return ⟨(xs.map (·.val), e), Written.rep (id := id) (by rw [ok.1])
-        (.replacement ok.2.1 (ok.2.2.1 ▸ addr) ok.2.2.2.1 ok.2.2.2.2)⟩
+        (ok.2.1 ▸ ok.2.2 ▸ atSite)⟩
     else none
-  | d => binding? t s d k none
+  | d => binding? t s d k fresh
 
 def fresh? (pub : Publication) (sig : Scheme) (b : Body w.frag sig) (vacant : w.lookup k = none) :
     Option (Offer s d pub t (.add w k sig b vacant)) := do
   let x := k.getLastD ""
   if ok : k = s.key x ∧ (s.pending.lookup x).all (fun a => decide (a.scheme = sig)) ∧
       pub = templatePub k (some x) then
-    let ⟨(ls, _), h⟩ ← binding? t s d k (some x)
+    let ⟨(ls, _), h⟩ ← written? t s d k (some x)
     let ⟨q, eq⟩ ← (External.splitPrefix d.span ls.length sig).toOption
     return ⟨_, ok.2.2.symm ▸ Header.fresh b vacant q eq.symm ok.1 ok.2.1 h⟩
   else none

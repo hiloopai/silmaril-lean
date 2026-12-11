@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Expression
+public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Quotation
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 
 /-! # Source rules for metadata and term templates at a linker scope -/
@@ -64,6 +65,13 @@ inductive BindingAt (t : Surface.Target) :
   | inline {ts b} : selected t ts → BindingAt t (.value (.inline ts b)) b
   | transform {b} : BindingAt t (.value (.transform .all b)) b
 
+/-- A local val in the preceding part of this block. Use the signature
+frozen there. A dictionary or length parameter needs its own adapter. -/
+structure PlainPromise (s : Scope) (x : String) (sig : Signature) : Prop where
+  pending : s.pending.lookup x = some sig
+  origin : ∃ l n ascii ty, ⟨l, .spec n ascii ty⟩ ∈ s.block.take (s.block.length - s.remaining.length) ∧
+    n.val = x ∧ parameters ty.quant = some sig.params
+
 /-- The RHS is the original, annotated and curried expression. A replacement
 uses exactly the term representation's formals, in surface order. -/
 inductive TemplateAt (t : Surface.Target) (s : Scope) :
@@ -82,6 +90,11 @@ inductive TemplateAt (t : Surface.Target) (s : Scope) :
   | replacement {dst p k xs e} : (t == dst) → Address s.visible .function p k →
       formalsOK s.visible (xs.map variablePattern) → locked t s.visible p k = false →
       TemplateAt t s (.directive (.termRep dst .function p xs (.replacement e))) k none
+        xs.length (curry (xs.map variablePattern) e)
+  | fromSpec {dst p x xs e sig} : (t == dst) → Address s.visible .function p (s.key x) →
+      formalsOK s.visible (xs.map variablePattern) → locked t s.visible p (s.key x) = false →
+      PlainPromise s x sig → Inactive.Replacement.quoted e = false →
+      TemplateAt t s (.directive (.termRep dst .function p xs (.replacement e))) (s.key x) (some x)
         xs.length (curry (xs.map variablePattern) e)
 
 def typeFormals (xs : List Surface.Param) : Option (List String) :=
