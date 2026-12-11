@@ -10,19 +10,10 @@ open Core Elaboration Representation Silmaril.Logic.Lem.Datatype.Adapter
 theorem exports {P : Prepared} {v : World} {ds} {S : Schema}
     (src : Declared P v S.header.modulePath ds)
     (names : (Silmaril.Logic.Lem.Datatype.Source.inductives ds).map (·.name.val) = S.header.names)
-    (same : UniqueAt P S) :
+    (same : Representation.UniqueAt P S) :
     ∃ h : S.group.Realizes v.types,
-      ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x := by
-  obtain ⟨s, path, a, _, meaning⟩ := src
-  cases a with
-  | indexed a =>
-    exact (same.2 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
-  | regular a =>
-    obtain ⟨h, hc⟩ := meaning
-    have eq : schema a.batch = S := a.same.trans (same.1 _ a.allocated
-      (by rw [← a.same]; exact path) (by rw [← a.same]; exact names))
-    rw [← eq]
-    exact ⟨h, hc⟩
+      ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x :=
+  src.regular names same
 
 theorem constructor {P : Prepared} {v : World} {ds}
     (src : Declared P v ["Word"] ds)

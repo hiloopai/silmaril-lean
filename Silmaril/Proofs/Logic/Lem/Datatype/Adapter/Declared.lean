@@ -1,12 +1,30 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Regular
 public import Silmaril.Logic.Lem.Elaboration.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter.Proofs
 open Core Elaboration
 variable {H : Header} {G : Group H} {P : Prepared} {r : Rules} {ds : List Surface.TypeDef}
+
+theorem regular {P : Prepared} {v : World} {ds} {S : Schema}
+    (src : Declared P v S.header.modulePath ds)
+    (names : (Source.inductives ds).map (·.name.val) = S.header.names)
+    (same : UniqueAt P S) :
+    ∃ h : S.group.Realizes v.types,
+      ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x := by
+  obtain ⟨s, path, a, _, meaning⟩ := src
+  cases a with
+  | indexed a =>
+    exact (same.2 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
+  | regular a =>
+    obtain ⟨h, hc⟩ := meaning
+    have eq : schema a.batch = S := a.same.trans (same.1 _ a.allocated
+      (by rw [← a.same]; exact path) (by rw [← a.same]; exact names))
+    rw [← eq]
+    exact ⟨h, hc⟩
 
 private theorem transport {w v : Frame} (hd : v.types = w.types)
     (f : @Pattern.Includes w.types _ _ (v.runtimeAt hd) w.runtime)

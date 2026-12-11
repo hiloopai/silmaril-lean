@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Observation.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Regular
 public import Silmaril.Logic.Lem.Elaboration.Thms
 import Silmaril.Proofs.Logic.Lem.Datatype.Adapter.Declared
 
@@ -10,6 +11,16 @@ public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
 variable (P : Prepared)
+
+/-- The source occurrence supplies existence. Uniqueness at its original
+path and ordered member names identifies the carriers and all exports. -/
+theorem Declared.regular {P : Prepared} {v : World} {ds} {S : Schema}
+    (src : Declared P v S.header.modulePath ds)
+    (names : (Source.inductives ds).map (·.name.val) = S.header.names)
+    (same : UniqueAt P S) :
+    ∃ h : S.group.Realizes v.types,
+      ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x :=
+  Proofs.regular src names same
 
 /-- A use of an installed type specializes the original body by
 simultaneous substitution in its separate numeric and ordinary slots. -/
