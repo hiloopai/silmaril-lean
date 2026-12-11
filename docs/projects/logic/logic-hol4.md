@@ -251,7 +251,12 @@ lake build --wfail Silmaril.Logic.HOL4.FromLem.Family.Examples Silmaril.Logic.HO
 ```
 
 * Give `Family.lower` a `Supply` of separated operator vocabularies with
-  parameter symbols. `supply` witnesses existence by classical choice.
+  parameter symbols. For executable syntax use
+  [`Family.generated`](../../../Silmaril/Logic/HOL4/FromLem/Family/Generated/Thms.lean),
+  the default for [whole-link compilation](lem-link-equations.md).
+  Its keys distinguish module paths, names, arities and every numeric argument.
+  They inhabit an ambient abstract vocabulary. A stock exporter still needs
+  legal, visible declarations. `Family.supply` uses classical choice.
   `sentence` uses the shared Lem occurrence table and binding. Each slot
   gets a distinct **generated** ground constant. The binding retains the
   entire polymorphic instance. Ground types use the structured HOL4
@@ -1452,9 +1457,50 @@ The observer comparison is a constructed test over the two linked
 declarations. The original client's assertions are `hit` and `miss`.
 The eight bindings above omit pattern tests and selectors, so
 `checkSaved?` declines the guarded `read` body with this table
-(`Saved.missing_reader`). The separate clause proof establishes the
-specialized reader's behavior. Successful syntax checks require neither
+(`Saved.missing_reader`). Successful syntax checks require neither
 enumeration of a carrier nor evaluation of an arbitrary function.
+
+#### Translating the reader and the actual assertions
+
+The [reader](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Saved/Reader.lean)
+uses the shared [guard checker](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Guard/Thms.lean).
+Register the two tags, their payloads and the two second projections
+using the field coordinates of the published group. The translator
+tracks whether the exact argument of a selector passed its tag test.
+It can also check a selector in an unreachable branch. The payload
+contract applies only on a hit.
+
+`Reader.generated` identifies the saved specialized body with the
+translation of the actual indexed reader. In an independent HOL4
+model, `Reader.clauses_iff` equates the three sorted pattern clauses
+with the **whole original function** at `client$read`, transported
+through the carrier equivalence. This result needs standard carriers,
+the four constructors and two pair instances. The observer proof
+above can leave the target reader unconstrained.
+
+Register the three saved clients to translate the actual linked
+assertions. `Reader.claims` compares their complete syntax in the
+two HOL selections. `Reader.transfer` preserves and reflects the
+original family judgment in the same independent sorted model.
+The premises are the five client equations and eight imports of
+`Named.cases_iff`. `Reader.holds` derives the signs from the
+**indexed** evaluations. Both crossed claims and a well-typed mutation
+omitting the inner tag are rejected. HOL4 proves the guarded
+computation for every selector satisfying the `Load` equation.
+A selector returning `(true, true)` on a miss satisfies that equation
+but changes the result on `fallen` if the guard is dropped.
+
+The [general claim results](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Client/Claims.lean)
+take a typed pairing and a checked annotation of the destination.
+`Client.claim_value` and `claim_iff` require agreement only at the
+annotation's uses. `Client.instance_iff` also accepts a
+[saved scheme instance](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Instance.lean)
+with its ordered type arguments and a monomorphic destination at the
+same key. The [iteration test](../../../tests/hol4/Rebind.lean)
+checks a polymorphic `Iterate.bits` at `bool` and derives its value
+at `iterate$bits` from one equation, with no imported constants.
+Missing and wrong type arguments fail. Other instances still need
+their own checks.
 
 #### Replaying the indexed and ground examples
 
@@ -1472,8 +1518,9 @@ Vine client timed out without producing a client script. The
 returns a wildcard for a numeric argument. The [HOL printer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1415-L1420)
 retries on the same type. The ground declarations have no width arguments.
 
-For the ground pair, the replay hashes and builds both unmodified
-scripts. [HOL4](../../../tests/hol4/verifyVineScript.sml) checks exact
+For the ground plan, the replay hashes and builds the unmodified
+Vine, Client, Garden and Sprout scripts.
+[HOL4](../../../tests/hol4/verifyVineScript.sml) checks exact
 case, simultaneous induction, recursion and client equations. It
 proves uniqueness from the same four recursion clauses, expands the
 recursor at `fallen` and proves both `read (bud T)` and
@@ -1486,18 +1533,27 @@ equations, the closed higher-order law and the three reader clauses
 from the emitted definitions. HOL4 proves that the clauses uniquely
 determine the reader. It refutes the observer comparison by
 instantiating the function with `client$read` and exports the
-closed equality to false.
+closed equality to false. It also records the two actual assertion
+bodies equal to their respective Boolean values.
 [The comparison](../../../tests/hol4/Equations.lean) checks the complete
-conclusions of those eight theorems, including the negative sign,
+conclusions of those ten theorems, including the signs,
 qualified names, ground types and binder indices, against the
 serialized Lean terms. It rejects unsupported fields. HOL4 proves
 that flipping the outer flag in `bud` preserves the observed Boolean
 but changes the constructed value. Lean rejects that body, a missing
 constructor import and a missing client equation.
 
+As additional native checks, HOL4 matches the definitions in
+[Garden](../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Saved.lean)
+and the ground [Sprout](../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Sprout.lean).
+It distinguishes `plant` from `swap` for every input and verifies both
+branches of `pick`, including `pick false (tip true)`. These four
+additional symbols are outside Vine's seven-name joint interpretation
+and the ten-statement comparison.
+
 The general checker is executable. Lean checks the concrete linker
 certificates by kernel reduction. The test also runs the saved-body
-translator and the matched and crossed observer checks before
+translators and the matched and crossed assertion and observer checks before
 comparing first-order native syntax. The body comparison in
 `Named.joint_iff` needs selector contracts even on missed tags.
 The guarded native equations do not identify arbitrary defaults.

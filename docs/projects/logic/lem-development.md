@@ -1,7 +1,9 @@
 # Defined Lem developments
 
 Use [`Silmaril.Logic.Lem.Development`](../../../Silmaril/Logic/Lem/Development.lean)
-to reason about assertions in a linked environment. In [Core](lem-core.md), a
+to reason about assertions in a linked environment. The [whole-link tutorial](lem-link-equations.md)
+compiles defining equations and all selected claims and gives the exact input
+test for an independently supplied target model. In [Core](lem-core.md), a
 model can assign independent meanings to all the declared symbols. In a
 development, the equation of each ordinary definition constrains that
 assignment. For example, over an open import the following file has a
