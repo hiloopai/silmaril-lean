@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Check
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Source
-public import Silmaril.Logic.Lem.Recursion.Source.Check
+public import Silmaril.Logic.Lem.Recursion.Source.Unsigned.Defs
 
 /-! # Natural patterns in a simultaneous group
 
@@ -236,13 +236,17 @@ end Silmaril.Logic.Lem.Recursion.Source.Naturals
 namespace Silmaril.Logic.Lem.Recursion.Source
 
 /-- Keep the lexical scope and the private recursive table distinct.
-In both cases Rows checks every original clause at the member's type. -/
+Rows checks every original clause at the member's type. -/
 inductive Inputs (w : Elaboration.World) (s : Elaboration.Scope) (bs : List Binding) :
     {env : Elaboration.Scope} → {ps : List String} → Header w env bs ps → Prop where
   | lists {ps} (h : Header w s bs ps) : (∀ i, isList (h.sig.dom i) = true) → Inputs w s bs h
   | naturals (h : Header w (Naturals.scope s bs) bs) :
       (∀ x ∈ Naturals.missing s bs, Naturals.supported s bs x = true) →
       Naturals.Methods w s.visible → (∀ i, h.sig.dom i = .nat) → Inputs w s bs h
+  | unsigned {ps adds} (h : Header w (Unsigned.scope s adds) bs ps) :
+      adds ≠ [] → adds.map Prod.fst = Naturals.missing s bs →
+      (∀ e ∈ adds, Unsigned.Fresh w s e) → h.names = (bs.map name).eraseDups →
+      (∀ i, isList (h.sig.dom i) = true) → Inputs w s bs h
 
 theorem Inputs.key {w s bs env ps} {h : Header w env bs ps} (ok : Inputs w s bs h) (x : String) :
     env.key x = s.key x := by cases ok <;> rfl

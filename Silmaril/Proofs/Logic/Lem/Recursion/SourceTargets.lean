@@ -12,6 +12,7 @@ theorem pending {w s bs env x sig ps} {h : Header w env bs ps} (ok : Inputs w s 
     (found : s.pending.lookup x = some sig) : env.pending.lookup x = some sig := by
   cases ok with
   | lists => exact found
+  | unsigned => exact Unsigned.pending _ found
   | naturals =>
     have absent : ((Naturals.missing s bs).map (·, Naturals.predicate)).lookup x = none := by
       apply List.lookup_eq_none_iff.mpr

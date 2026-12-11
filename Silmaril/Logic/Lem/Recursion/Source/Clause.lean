@@ -27,8 +27,8 @@ def name (b : Binding) : String :=
 def index (s : Scope) (xs : List String) (key : Elaboration.Key) : Option (Fin xs.length) :=
   (List.finRange xs.length).find? fun i => s.key (xs.get i) == key
 
-/-- Each fresh name has a preceding arrow signature in the group's
-ordered parameter scope. The index check also excludes duplicate identities. -/
+/-- Each name has an arrow signature in the simultaneous scope.
+The index check also excludes duplicate identities. -/
 structure Member (w : World) (s : Scope) (xs : List String) (i : Fin xs.length) (ps : List String := []) where
   dom : Ty ps.length
   cod : Ty ps.length

@@ -86,4 +86,19 @@ include hd hl in
 theorem accepted (q : Accepted w env bs ps) : Equations ns q.group (q.expand M) :=
   (equations_iff q.source (N := q.expand M) hd hl ns).mpr (q.expand_valid M)
 
+/-- Read a private table at the original public keys after any suffix.
+In an arbitrary final model the written equations and the three target
+interpretations hold exactly for the table rebuilt on its old reduct. -/
+theorem named_targets_iff {s : Scope} {v : World} (q : Accepted w env bs ps) (inputs : Inputs w s bs q.header)
+    (tail : Elaboration.Extension q.world v) (V : Model v.frag)
+    (data : ((V.reduct tail.hom).reduct Hom.left).reduct w.data = Data.model)
+    (lists : ((V.reduct tail.hom).reduct Hom.left).reduct w.lists = Lists.model) :
+    (∀ i, v.lookup (s.key (q.header.names.get i)) = some ((q.header.entry i).map tail.hom)) ∧
+    let N := V.reduct tail.hom
+    (GroupTargets q.group N ↔ Equations s.visible q.group N) ∧
+    (Equations s.visible q.group N ↔ N = q.expand (N.reduct Hom.left)) := by
+  refine ⟨fun i => inputs.key _ ▸ tail.lookup (q.lookup i), targets_iff q.source data lists s.visible, ?_⟩
+  rw [q.expand_eq]
+  exact assignment_iff q.source s.visible _ data lists (q.total _) rfl
+
 end Silmaril.Logic.Lem.Recursion.Source.Written

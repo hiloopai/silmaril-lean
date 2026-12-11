@@ -40,7 +40,7 @@ private theorem classify {span ts p t after}
     rw [hi, inputs.pending pending] at bad
     cases inputs with
     | naturals => cases bad
-    | lists _ hl =>
+    | lists _ hl | unsigned _ _ _ _ _ hl =>
       let listInput (sig : Elaboration.Signature) :=
         match sig.result with | .arr d _ => Source.isList d | _ => false
       have list := (congrArg listInput (Option.some.inj bad)).trans (hl i)

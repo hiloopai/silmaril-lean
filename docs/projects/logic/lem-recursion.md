@@ -347,8 +347,9 @@ occurrences. Each operand has one context with the group's shared
 type parameters. Result annotations are checked separately so the
 tree starts at the written expression.
 `Inputs` justifies the simultaneous scope, including any private
-signatures for natural patterns. The reference rule checks lexical
-resolution, absence of local shadowing, and the exact imported symbol
+signatures for [fresh list members](#fresh-mutual-list-names) or
+natural patterns. The reference rule checks lexical resolution,
+absence of local shadowing, and the exact imported symbol
 or fresh slot with all type arguments. The list match rule checks its
 scrutinee and original pattern order and retains both arms as children.
 An outer match has a declaration rule. The restricted expression checker
@@ -1028,15 +1029,70 @@ the same solution under the checked decrease. The separate
 [higher-order source rule](#passing-the-recursive-function-as-an-argument)
 allows an escaping recursive value with a proof of dependence.
 
-The list rule needs the signatures, identical parameter order and names,
-the clause shapes below and the combined decrease check. It does not
-infer a simultaneous scheme, reorder variables, insert class dictionaries
-or implement polymorphic recursion at changing types.
+The group needs identical parameter order and names, the clause shapes
+below and a successful combined decrease check. For class prefixes and
+permutations see [qualified groups](lem-mutual-classes.md).
+Recursive calls at changing type arguments are outside the list rule.
+
+### Fresh mutual list names
+
+The preceding `val` declarations in the parity example are optional.
+[Pinned Lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1830-L1855)
+allocates one local type per distinct name and equates the types of
+all its clauses before applying specifications.
+The [Lean checker](../../../Silmaril/Logic/Lem/Recursion/Source/Unsigned/Check.lean)
+separates two operations.
+
+* `Unsigned.propose` runs by default for a mutual list job with
+  missing signatures. It collects constraints across the clauses
+  and any pending signatures, then uses the existing unifier.
+  A list pattern constrains the domain. An unconstrained helper
+  argument alone gives no reason to choose a list.
+* `Unsigned.check w s fuel span bs ps adds` checks a particular
+  typing. Supply pairs of names and signatures for **exactly** the
+  missing members in first-occurrence order. To use them in a file,
+  pass [`Unsigned.hooks p supply`](../../../Silmaril/Logic/Lem/Recursion/Source/Unsigned/Standard.lean)
+  to `Parsed.link` or `Elaboration.linkFilesWith` at `p.rules` and
+  `p.types`. The supply sees the original scope and declaration.
+  `none` leaves the default in place. A bad explicit proposal fails.
+
+Both paths recheck the original clauses, annotations, calls and rank.
+The [private scope](../../../Silmaril/Logic/Lem/Recursion/Source/Unsigned/Defs.lean)
+preserves preceding signatures and visible bindings. Fresh names must
+be available and unshadowed, with all type parameters recoverable and
+unambiguous tuple grouping. Publication uses the original keys and
+adds no source declarations. Success gives a typing and unique solution
+at that typing. It does not establish principal types or complete inference.
+
+[`Written.named_targets_iff`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Thms.lean)
+finds each public symbol after any subsequent extension. If the old
+reduct of a final interpretation has standard data and lists, the
+written equations hold for every clause, type assignment and local
+environment iff the simultaneous table is the ranked expansion of
+that reduct. The same criterion characterizes `GroupTargets` in
+internal HOL, Isabelle/HOL and HOL4. HOL4 realization requires a
+separated type library and injective names. `Accepted.portable`
+supplies the expansion for models admitted by the group's solution
+contract and the subsequent installations.
+
+The [tests](../../../Silmaril/Logic/Lem/Recursion/Source/Unsigned/Tests.lean)
+prove the imported parity claims under both selections using interleaved
+clauses. They also supply the scheme
+`forall 'a. list ('a -> 'a) -> 'a -> 'a` for an annotated group that
+the default proposal declines. The [optional replay](../../../tests/lem/recursion/unsigned.py)
+checks the exact emitted definitions and client claim files at the pin.
+It does not execute prover scripts. In particular the HOL4 auxiliary
+termination script contains a placeholder.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Source.Unsigned.Tests
+PYTHONPATH=tests/lem python3 -B -m recursion.unsigned
+```
 
 ### Monomorphic groups
 
-In the monomorphic case of the [group checker][sourcecheck], every fresh
-name has a visible, preceding arrow signature with no parameters. Each
+In the monomorphic case of the [group checker][sourcecheck], every
+name has an arrow signature with no parameters in the simultaneous scope. Each
 has a single list argument. Use two clauses or one binding with an immediate match
 on its argument. In either spelling, each member needs one nil and
 one cons in either order. A helper can instead bind the whole argument
