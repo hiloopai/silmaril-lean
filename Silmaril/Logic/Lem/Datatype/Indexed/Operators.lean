@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Indexed.Thms
+public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Family
 
 /-! # Curried Core constructors and total observations at a member instance -/
@@ -21,18 +22,22 @@ theorem erase_ctorScheme : (L.ctorScheme i c).body.erase ν = L.ctorTy i c ν :=
 
 /-- The member, tag and numeric instance together determine the Core scheme. -/
 inductive Sym : Scheme → Type
-  | ctor (i : H.Index) (c : G.Tag i) (ν : Sizes (heads i).numArity) : Sym ⟨_, L.ctorTy i c ν⟩
+  | op (i : H.Index) (c : G.Tag i) (ν : Sizes (heads i).numArity) {a}
+      (m : Method (self (heads i) ν) (L.args i ν c) a) : Sym ⟨_, a⟩
 
-def Sym.code {L : Labels G heads} : {s : Scheme} → L.Sym s → Nat × Nat × List Nat
-  | _, .ctor k t ns => (k.val, t.val, List.ofFn ns)
+abbrev Sym.ctor {L : Labels G heads} (i : H.Index) (c : G.Tag i) (ν : Sizes (heads i).numArity) :
+    L.Sym ⟨_, L.ctorTy i c ν⟩ := .op i c ν .ctor
 
-theorem Sym.code_inj {L : Labels G heads} {s t} (x : L.Sym s) (y : L.Sym t) (h : x.code = y.code) : HEq x y := by
-  cases x; cases y
-  simp only [Sym.code, Prod.mk.injEq] at h
-  cases Fin.ext h.1; cases Fin.ext h.2.1; cases List.ofFn_injective h.2.2; rfl
+def Sym.code {L : Labels G heads} : {s : Scheme} → L.Sym s → Nat × Nat × List Nat × Group.Action
+  | _, .op k t ns m => (k.val, t.val, List.ofFn ns, Group.methodAction m)
+
+theorem Sym.code_inj {L : Labels G heads} {s t} (x : L.Sym s) (y : L.Sym t) (e : s = t) (h : x.code = y.code) : HEq x y := by
+  cases x; cases y; simp only [Sym.code, Prod.mk.injEq] at h
+  cases Fin.ext h.1; cases Fin.ext h.2.1; cases List.ofFn_injective h.2.2.1
+  cases eq_of_heq (Scheme.mk.inj e).2; cases eq_of_heq (Group.methodAction_inj h.2.2.2); rfl
 
 instance {s : Scheme} : DecidableEq (L.Sym s) := fun x y =>
-  decidable_of_iff (x.code = y.code) ⟨fun h => eq_of_heq (x.code_inj y h), congrArg Sym.code⟩
+  decidable_of_iff (x.code = y.code) ⟨fun h => eq_of_heq (x.code_inj y rfl h), congrArg Sym.code⟩
 
 def fragment : Fragment := ⟨L.Sym⟩
 
@@ -47,19 +52,19 @@ namespace Realizes
 variable {L i c ν} {I : TypeModel} (h : L.Realizes I)
   (i : H.Index) (q : Instance (heads i)) (c : G.Tag i)
 
-def model : Model L.fragment
-  | _, .ctor k t ns, δ => Curried.curry δ _ _ (h.make k (ns, δ) t)
-
-theorem ctor_eq (xs : Curried.Args q.2 (L.args i q.1 c)) :
-    Curried.uncurry q.2 _ _ (h.model _ (.ctor i c q.1) q.2) xs = h.make i q c xs :=
-  Curried.uncurry_curry q.2 _ _ _ xs
-
 def test (x : Val q.2 (self (heads i) q.1)) : Bool := decide ((h.out i q x).1 = c)
 
 /-- A wrong tag has a total result but no inverse law. -/
 def select (x : Val q.2 (self (heads i) q.1)) : Curried.Args q.2 (L.args i q.1 c) :=
   let p := h.out i q x
   if e : p.1 = c then e ▸ p.2 else fun j => ((L.args i q.1 c j).denote q.2).point
+
+def model : Model L.fragment
+  | _, .op k t ns m, δ => m.eval δ (h.make k (ns, δ) t) (h.test k (ns, δ) t) (h.select k (ns, δ) t)
+
+theorem ctor_eq (xs : Curried.Args q.2 (L.args i q.1 c)) :
+    Curried.uncurry q.2 _ _ (h.model _ (.ctor i c q.1) q.2) xs = h.make i q c xs :=
+  Curried.uncurry_curry q.2 _ _ _ xs
 
 variable (x : Val q.2 (self (heads i) q.1)) (xs : Curried.Args q.2 (L.args i q.1 c))
 
