@@ -615,7 +615,7 @@ def check_examples(rows):
                 raise SystemExit(f"changed selected example claims for {path} on {target}")
 
 
-def check_bitwise(result, target, inventory):
+def check_bitwise(result, target, inventory, *, recovered=False):
     specs = {s["name"][0]: s["line"] for s in inventory if s["kind"] == "valWithoutBody"}
     printers = {s["name"][0]: s["line"] for s in inventory if s["kind"] == "termRep"}
     sites = [s for s in result["installations"] if s["file"] == BITWISE]
@@ -625,9 +625,11 @@ def check_bitwise(result, target, inventory):
                    for s in sites if s["unavailable"]]
     if target == "hol":
         expected = [(line, ["BitwiseCompatibility"], k, " -> ".join(["Num.int32"] * (2 if k == "lnot" else 3)))
-                    for k, line in specs.items()]
-        if printers or unavailable != expected or any(s["values"] or s["foreign"] for s in sites):
-            raise SystemExit("expected seven type-only HOL4 bitwise operations")
+                    for k, line in specs.items() if not recovered or k not in example_adapters.RECOVERED]
+        supplied = [(s["line"], s["scope"], s["values"]) for s in sites if s["values"]]
+        allowed = [(specs[k], ["BitwiseCompatibility"], [k]) for k in example_adapters.RECOVERED] if recovered else []
+        if printers or unavailable != expected or supplied != allowed or any(s["foreign"] for s in sites):
+            raise SystemExit("incorrect type-only or recovered HOL4 bitwise operations")
     else:
         if unavailable or printers.keys() != specs.keys():
             raise SystemExit("incomplete Isabelle bitwise operations")
@@ -646,8 +648,8 @@ def check_success(row, t, mode, by_path):
         if dep in ("library/num.lem", "library/string.lem"):
             check_bindings(dep, result, by_path[dep][t]["scalarBindings"], mode)
     if BITWISE in row["closure"]:
-        check_bitwise(result, t, by_path[BITWISE][t]["inventory"])
-    if mode in ("supplied", "completed") or (mode == "adapted" and row[t].get("supplies")):
+        check_bitwise(result, t, by_path[BITWISE][t]["inventory"], recovered=mode == "recovered")
+    if mode in ("supplied", "completed", "recovered") or (mode == "adapted" and row[t].get("supplies")):
         check_extra_sites(row, t, by_path, mode)
     if "library/list.lem" in row["closure"]:
         check_list_claims(result, f"{path} on {t} with {mode}")
@@ -746,6 +748,9 @@ def summarize(rows, baseline, *, supplements=False):
                 modes["adapted"] = None
                 counts["adapted-attempts"] += 1
                 example_adapters.check(row, t, by_path)
+                if "recovered" in data:
+                    modes["recovered"] = None
+                    counts["recovered-attempts"] += 1
             for mode, before in modes.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
@@ -794,7 +799,9 @@ def compiled_standard(work, *, test_adapters=False):
 
 
 def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False, tests=False,
-               supplements=False, native=False, adapters=False):
+               supplements=False, native=False, adapters=False, recover=False):
+    if recover and not adapters:
+        raise SystemExit("--ppc-recovery requires --example-adapters")
     if adapters and not (examples and supplements):
         raise SystemExit("--example-adapters requires --examples --supplements")
     rev = run("git", "rev-parse", "HEAD", text=True).strip()
@@ -826,7 +833,7 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
     for row in rows:
         row.update(roots[row["path"]])
     if adapters:
-        example_adapters.replay(work, src, rows, refs, compiled, env)
+        example_adapters.replay(work, src, rows, refs, compiled, env, recover=recover)
     ast = ast_hashes(src, roots, records={r["path"]: r for r in rows})
     for row in rows:
         path = row["path"]
@@ -845,7 +852,7 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
     return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
                 lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
                 librariesOnly=libraries, examplesOnly=examples, librariesAndTests=tests,
-                supplements=supplements, nativeStandard=native, exampleAdapters=adapters,
+                supplements=supplements, nativeStandard=native, exampleAdapters=adapters, ppcRecovery=recover,
                 summary=summary, blockers=blockers, omittedTests=omitted, roots=rows)
 
 
@@ -864,6 +871,8 @@ if __name__ == "__main__":
                              "pattern completions alongside both regular profiles")
     parser.add_argument("--example-adapters", action="store_true",
                         help="add the Cmm, nominal and PPC policies to --examples --supplements")
+    parser.add_argument("--ppc-recovery", action="store_true",
+                        help="also interpret six unavailable PPC operations on HOL4 under a separate policy")
     parser.add_argument("--native", action="store_true",
                         help="build and load the entire Standard checker as a shared library (Linux)")
     args = parser.parse_args()
@@ -872,7 +881,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         ledger = checkpoint(Path(tmp), remote, args.jobs, base,
                             libraries=args.libraries, examples=args.examples, tests=args.tests,
-                            supplements=args.supplements, native=args.native, adapters=args.example_adapters)
+                            supplements=args.supplements, native=args.native, adapters=args.example_adapters,
+                            recover=args.ppc_recovery)
     args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     for group, counts in ledger["summary"].items():
         print(group, dict(counts))

@@ -218,6 +218,15 @@ theorem Linked.number (d : Linked t ss) {s l x ty e}
       e.Realized d.development.world.frame :=
   d.prepared.numberIn d.development job found (fun _ _ h => h)
 
+/-- At a word catalogue key, any specification publishing the symbol
+must be governed by the selected word rules, even on a disabled target. -/
+theorem Prepared.wordSpec (a : Prepared t) {w v s l x ty} {e : Library.Word.Symbol}
+    (key : s.key x.val = e.key)
+    (h : a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) :
+    Library.Word.Declaration a.backend (wordProfile a.size) a.types w s ⟨l, .spec x none ty⟩ e.publication v :=
+  Proofs.wordSpec a key h
+
 /-- Recover an enabled word binding in a combined development when
 the additional rules delegate this particular site to Standard. -/
 theorem Prepared.wordIn (a : Prepared t) {r fs s l x ty e}

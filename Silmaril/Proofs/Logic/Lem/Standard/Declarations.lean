@@ -411,6 +411,17 @@ public theorem numberIn (a : Prepared t) {r fs s l x ty e}
         cases Option.some.inj (key.symm.trans found)
         exact ⟨src, real.map tail⟩
 
+public theorem wordSpec (a : Prepared t) {w v s l x ty} {e : Library.Word.Symbol}
+    (key : s.key x.val = e.key)
+    (h : a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) :
+    Library.Word.Declaration a.backend (wordProfile a.size) a.types w s ⟨l, .spec x none ty⟩ e.publication v := by
+  have here : area s.path = .word := by rw [areaAt key]; simpa [Library.Word.Symbol.key] using wordArea e
+  obtain ⟨_, rule⟩ := dispatch a h
+  have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [here]; decide) x)
+  rw [specRule, here] at spec
+  exact spec
+
 public theorem wordIn (a : Prepared t) {r fs s l x ty e}
     (b : Elaboration.DevelopmentWith r a.types fs)
     (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.files.jobs)
@@ -424,17 +435,12 @@ public theorem wordIn (a : Prepared t) {r fs s l x ty e}
       e.Realized a.backend (wordProfile a.size) a.types b.world.frame := by
   have matchKey := List.find?_some found
   have eq : s.key x.val = e.key := (eq_of_beq (Bool.and_eq_true_iff.mp matchKey).2).symm
-  have here : area s.path = .word := by rw [areaAt eq]; simpa [Library.Word.Symbol.key] using wordArea e
   have name : x.val = e.name := by
     simpa [Scope.key, Library.Word.Symbol.key] using congrArg (fun k : Key => k.getLastD "") eq
   have key : Library.Word.find? a.backend.target (s.key e.name) = some e := by
     rwa [a.selected, ← name]
-  have law := Library.Word.installedOf (P := wordProfile a.size) (D := a.types) b job key (by
-    intro w v h
-    obtain ⟨_, rule⟩ := dispatch a (only _ _ h)
-    have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [here]; decide) x)
-    rw [specRule, here] at spec
-    exact spec)
+  have law := Library.Word.installedOf (P := wordProfile a.size) (D := a.types) b job key
+    (fun _ _ h => wordSpec a eq (only _ _ h))
   rw [a.selected] at law
   exact law
 

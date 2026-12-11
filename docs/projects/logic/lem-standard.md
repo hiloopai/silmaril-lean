@@ -396,6 +396,38 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   checker currently reaches an external relation at line 1548.
   Cmm typechecks for Isabelle but the producer cannot emit its unrestricted
   comprehension. Its 15 theorem obligations remain visible on both targets.
+- For a separate mathematical HOL4 link, append `--ppc-recovery` to
+  the example checkpoint command. This adds a `hol.recovered` entry
+  for each of the seven Value closures and leaves `hol.adapted` and
+  `hol.upstream` unchanged. The pin has no HOL4 environment for these
+  roots. Even on the recovered side the printed scheme comparisons
+  use **Isabelle**. `xorOnly` records the next missing operation,
+  `land` at Value line 159. The full policy supplies `land`, `lor`,
+  `lxor`, `lnot`, `lsl` and `asr`. Logical right shift `lsr` stays
+  type-only. HOL4 and Isabelle still have different library supplies.
+
+  The [recovery adapter](../../../Silmaril/Logic/Lem/Library/Word/Compatibility/Recovery/Defs.lean)
+  takes an explicit list of operations. It reuses the prepared word
+  basis and accepts only a specification block in `BitwiseCompatibility`
+  without a source implementation or HOL4 printer. The ordinary
+  Isabelle word checker must recognize the signature and the next
+  active printer. The compatibility shifts take the unsigned value of
+  a **32-bit word** as the count. The [pinned Word operations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L541-L585)
+  take natural counts.
+
+  [`Recovery.installed`](../../../Silmaril/Logic/Lem/Library/Word/Compatibility/Recovery/Thms.lean)
+  uses a matching specification job in the combined policy and requires
+  the other rules to delegate this site to Standard. `excludes` rules
+  out a Standard value at that HOL4 site. The [example driver](../../../tests/lem/examples/Recovery.lean)
+  proves delegation for the actual supplies and adapters on both targets.
+  `certifiedWords` lists successful checks of the job, canonical public
+  lookup and saved body. `Certified.targets` equates the two induced
+  readings on **all** inputs without equating the surrounding models.
+  In particular `lxor` agrees with the HOL4 `Word.int32Lxor` primitive
+  and Lean's bitwise XOR. The [kernel example](../../../Silmaril/Logic/Lem/Library/Word/Compatibility/Recovery/Tests.lean)
+  uses two small files. The whole-source replay runs the proof-producing
+  checks as a program. It does not kernel-replay either complete system
+  or establish native compiler agreement for the PPC transitions.
 - The [PPC Storage replay](../../../tests/lem/ppc_storage.py) attempts the
   [original Isabelle root and its 33 imports](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem).
   Run `python3 -B tests/lem/ppc_storage.py` to require the final

@@ -46,6 +46,99 @@ parent to be the canonical emitter. The [regressions](../../../Silmaril/Logic/Le
 read actual saved definitions on both targets and reject a wrong index,
 a wrong bit and swapped elements.
 
+## Source typing and meaning for an entire family
+
+[`Meaning.published`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Public.lean)
+connects a Standard link to the original RHS. Supply an installation job
+for a plain binding publishing a family, the decomposition by `bindingRhs`
+and resolution of the exported spelling to that binding's key.
+`publicSource? d path` retrieves an RHS with this proof by looking up
+the public key and scanning the original jobs. An external symbol
+without a definition does not suffice.
+
+* [`RHS`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Family.lean)
+  keeps the physical RHS and a common intrinsic tree for **every**
+  admitted assignment. It also requires a nonempty domain. Each
+  tree works for all ordinary type assignments and local values.
+  `admitted_iff_source` identifies its exact erasure with the
+  extrinsic `AdmittedTyping` judgment. This equivalence concerns
+  assignment-wise typing. It does not assert completeness of symbolic
+  inference or uniqueness of a tree.
+* [`Position.repeated` and `admits_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Ranges.lean)
+  connect slots to unambiguous names. The variable lists are duplicate-free
+  in checked specifications. Repeated occurrences agree, and admission
+  checks every written equality and lower bound. `qualified_admits_iff`
+  preserves the same ranges under the dictionary prefix.
+* [`read_plain` and `read_qualified`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Preservation.lean)
+  reconstruct open trees by induction on `LowersIn`. Ordinary forms
+  use the common tree. Numeric forms use the same vector profile,
+  [specialized scopes](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Scope.lean)
+  and [resolved references](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/References.lean).
+  Type conversion transports along equal erasures. Pattern bodies
+  inherit the ordered captures of total vector patterns. A method
+  uses the shared [class arguments](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Dictionaries.lean)
+  with selected factories and typed lexical dictionary slots.
+  `Methods.value_iff` identifies its value with the unique
+  `Classes.Denotes` result in any interpretation. A numeral reads the visible conversion
+  dictionary. The proofs derive availability from the checked uses.
+  Forwarding retains the original spine and the unchanged full family.
+* [`Reads.lower`, `plain_targets` and `qualified_targets`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Targets.lean)
+  identify Core evaluation and both induced target interpretations
+  with source meaning. These compilation laws use inclusions of the
+  data and vector primitives. Standard supplies the data law for
+  qualified bodies. The whole-function equations abstract over every
+  class dictionary in the declared order. They concern the embedded
+  target models. They do not certify text emitted by a foreign printer.
+
+For an ordinary call, [`Instances.proposer w ns`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Calls.lean)
+composes with the vector proposer. It matches the entire specialized
+scheme before type substitution, rechecks the ranges and compares the
+actual symbol and every argument. A caller can supply a size candidate
+when inference is incomplete. The family comparator distinguishes
+phantom sizes with identical erased types. Marked class references
+need the class-aware profile. Missing symbol comparators can prevent
+executable readback. `Instances.of_call` recovers the exact symbol
+from a certified call independently of that search.
+
+For a public definition, take `i := Read.Mixed.standard d` and use
+[`withFamilies i ps ns fuel`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Standard.lean).
+It extends the common [mixed reader](lem-expression-reader.md)
+with admitted references. Pass its `.step` with `code i ps` and
+`ready i ps` to `Read.definition?`. For a proof of lowering,
+`licensed` also needs `Adapter.Calls` (obtained from inclusion of
+the numeric policy). `realizes` gives the model law for
+`Read.Definition.denotes`. Each pattern arm is checked in its own
+lexical context, including calls under vector operations.
+
+The [kernel examples](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/FamilyTests.lean)
+recover the nonlinear matrix binding and a qualified family with
+`''w = ''n + ''n` and two positivity bounds from both Standard
+selections. Pinned Lem accepts the latter with `-ident` and `-isa`.
+Its HOL printer reports an unimplemented numeric-variable case.
+The [mixed readback tests](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/CallTests.lean)
+use a module alias and an ASCII spelling. They reject another family
+with the same value, a different admitted width and an inadmissible width.
+
+The [offset examples](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/MixedTests.lean)
+interleave all three forms. Both pass executable Standard readback
+on both targets. One passes the slice to the family. The other
+recovers a hidden size from `''w = 1` to choose between two elements.
+For the latter, the kernel reduces the same original file with the
+two sufficient policies and explicit vector carriers. Its direct
+meaning and both induced target readings compute `n - 1` for every
+natural input, including zero. Pinned Lem accepts both with
+`-ident -i library/num.lem` and emits Isabelle text, but leaves
+vector syntax in the output. Its HOL printer fails on numeric
+variables. These tests do not rely on either printer.
+
+```sh
+lake build --wfail Silmaril.Logic.Lem.Numeric.Source.Meaning.Tests \
+  Silmaril.Logic.Lem.Numeric.Source.Meaning.CallTests \
+  Silmaril.Logic.Lem.Numeric.Source.Meaning.MixedTests \
+  Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
+```
+
 ## Symbolic types and length solving
 
 [Numeric.Ty n k](../../../Silmaril/Logic/Lem/Numeric/Defs.lean) puts
