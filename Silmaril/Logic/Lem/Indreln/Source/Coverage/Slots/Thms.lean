@@ -40,4 +40,9 @@ def ClauseTrees.plan : Whole.Plan d :=
 def ClauseTrees.trees : (cs.plan src).Trees w s :=
   fun i _ => (locate_expr src i) ▸ (cs (locate src i)).2
 
+theorem ClauseTrees.operand (i) (ν : (cs.plan src i).Index) :
+    HEq (cs.trees src i ν) (cs (locate src i)).2 := by
+  exact eqRec_heq (φ := fun e : Surface.Expr => (cs (locate src i)).1.Tree w s.visible e.val)
+    (locate_expr src i) (cs (locate src i)).2
+
 end Silmaril.Logic.Lem.Indreln.Source.Coverage
