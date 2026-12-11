@@ -179,6 +179,17 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
   return (row.getObjValAs? String "phase").toOption == some "link" &&
     (row.getObjVal? "root").toOption.isNone
 
+-- Reading a reserved type gives no callable implementation to a later file.
+#guard Id.run do
+  let sig := ("machineDefTypes.lem", "val hole : bool")
+  let decl := Tests.ExampleReadings.audit .isabelle [sig] []
+  let use := Tests.ExampleReadings.audit .isabelle
+    [("client.lem", "open import MachineDefTypes let bad = hole"), sig] []
+  let some [job] := (decl.getObjValAs? (List Json) "root").toOption | return false
+  return (job.getObjValAs? Bool "matched").toOption == some true &&
+    (job.getObjValAs? Nat "operands").toOption == some 0 &&
+    (use.getObjValAs? String "phase").toOption == some "link"
+
 -- Each request pairs a root-first path list with the printed interfaces in that closure.
 -- Standalone callers may omit the control using OCaml Light binder proposals.
 public def main (args : List String) : IO Unit := do

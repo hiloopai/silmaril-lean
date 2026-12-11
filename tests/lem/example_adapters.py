@@ -21,12 +21,13 @@ STORAGE = PPC + "machineDefStorageSubsystem.lem"
 SCHEMES = {INSTRUCTION: 74, STORAGE: 45, THREAD: 54, SYSTEM: 6}
 UTILS = PPC + "machineDefUtils.lem"
 READING_MODULES = ["Library.Whole.Supplied", "Library.Word.Installation.Bitwise",
-                   "Directives.Cmm.Whole.Read", "Pattern.Source.Completion.Whole",
+                   "Directives.Cmm.Whole.Read", "Classes.Reconstruction.Whole.Scoped",
+                   "Elaboration.Unavailable.Signatures.Whole",
                    "Recursion.Nominal.Mutual.Whole.Inputs.Read",
                    "Recursion.Nominal.Single.Read", "Recursion.Unfold.Written.Local.Nominal",
                    "Indreln.Source.Separate.Standard", "Indreln.Source.Separate.Whole.Thms",
                    "Standard.Cmm.Parameters.Defs",
-                   "Recursion.Spine.Search.Adapter"]
+                   "Recursion.Spine.Search.Written.Read"]
 RECOVERED = ["land", "lor", "lxor", "lnot", "lsl", "asr"]
 HOL_REJECTION = (f'File "{VALUE}", line 117, character 56 to line 117, character 61\n'
                  "  Type error: unbound variable for targets {hol}: lxor")

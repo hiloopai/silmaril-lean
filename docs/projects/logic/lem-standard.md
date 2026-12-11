@@ -370,10 +370,16 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   binder proposals from the pin. Its [relation reader](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Thms.lean)
   recovers the written operands under the direct, mapped or separate
   contract. PPC keeps guarded library operations,
-  partial patterns, search and type-only signatures. It never recovers
-  operations unavailable on HOL4. The [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
+  partial patterns, [recursive search](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Read.lean)
+  and type-only signatures. The search equations leave exhaustion
+  unconstrained. This link selects the designated result. It never
+  recovers operations unavailable on HOL4. The [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
   also checks refutable parameters in Cmm and partial matches in
-  PPC. These permissions apply only in the issuing root and only
+  PPC. [Class-managed definitions](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
+  receive the same permissions and check the grouped arguments of
+  constrained callbacks. The [type-only signature reader](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean)
+  checks the identity transition and absent implementation in
+  MachineDefTypes. Pattern permissions apply only in the issuing root and only
   to the forms licensed by that link. An import can thus have a
   different result from the same file read as a root.
   `--native` compiles the checker.

@@ -5,10 +5,12 @@ public import tests.lem.standard.Report
 public import Silmaril.Logic.Lem.Library.Whole.Supplied
 public import Silmaril.Logic.Lem.Library.Word.Installation.Bitwise
 public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Read
-public import Silmaril.Logic.Lem.Pattern.Source.Completion.Whole
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Scoped
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Whole
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
 public import Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Nominal
+public import Silmaril.Logic.Lem.Recursion.Spine.Search.Written.Read
 public import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
 public import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 public import Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Thms
@@ -230,7 +232,9 @@ private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r 
     let rows := match allow with
       | none => (B.readerWith p i 256 hooks).report b.development rfl rfl
       | some grant =>
-        let R := Pattern.Source.Completion.Scoped.reader p i root.filename B.install hooks grant none
+        let opts := Bundle.ofInstall (Classes.Reconstruction.Whole.Scoped.install p i root.filename hooks grant)
+        let localValues := opts.restrict (· matches .value (.plain ..))
+        let R := Pattern.Source.Completion.Scoped.reader p i root.filename (B.union localValues).install hooks grant none
         R.report b.development rfl rfl
     let (localRows, imported) := rows.partition (·.filename == root.filename)
     let imports := imported.map fun x => Json.arr #[toJson x.fileIndex, toJson x.jobIndex,
@@ -337,22 +341,24 @@ private def light (q : Separate.Prepared t) (root : Surface.File) (ss : Sources)
   let bodies := (nominal.union single).union ordinary
   check p root ss last hooks ((common.union bodies).union relations)
 
-private def ppcPart (paths : List String) :
+private def ppcParts (paths : List String) :
     let c := PPC.setup paths p
-    Component (Pattern.Partial.rules c.prepared.patterns c.rules) (PPC.policies paths p) c.prepared.types :=
+    Component (Pattern.Partial.rules c.prepared.patterns c.rules) (PPC.policies paths p) c.prepared.types ×
+    Component (Recursion.Spine.Search.rules c.prepared.patterns t) (PPC.policies paths p) c.prepared.types :=
   let c := PPC.setup paths p
   let left := Recursion.Spine.Search.rules c.prepared.patterns t
   let right := Pattern.Partial.rules c.prepared.patterns c.rules
-  let i := Component.right (a := left) (b := right) (D := c.prepared.types) (PPC.component paths p).rules.1
-  i.trans (Component.left (a := left.union right (PPC.component paths p).rules.1)
-    (b := Unavailable.Signatures.rules t ["MachineDefTypes"]) rfl)
+  have eq : left.target = right.target := (PPC.component paths p).rules.1
+  let last := Component.left (a := left.union right eq) (b := Unavailable.Signatures.rules t ["MachineDefTypes"])
+    (D := c.prepared.types) rfl
+  ⟨(Component.right eq).trans last, (Component.left eq).trans last⟩
 
 -- Grant a point on match failure only. Parameter and function-pattern
 -- completions are different rules and are absent from the PPC policy.
 private def ppcPermit (paths : List String) :
     Pattern.Source.Completion.Permit (PPC.setup paths p).prepared.patterns (PPC.policies paths p) :=
   fun
-    | .cases (some _) _ => some ⟨(PPC.setup paths p).rules, (ppcPart p paths).rules⟩
+    | .cases (some _) _ => some ⟨(PPC.setup paths p).rules, (ppcParts p paths).1.rules⟩
     | _ => none
 
 def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Surface.Ty)) : Json :=
@@ -376,13 +382,17 @@ def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Sur
         let i := PPC.incl paths q
         let h := (PPC.full paths q).hooks
         have back := ppcBack q paths
-        let j := (Pattern.Partial.component c.prepared.patterns c.rules c.prepared.types).trans (ppcPart q paths)
+        let parts := ppcParts q paths
+        let j := (Pattern.Partial.component c.prepared.patterns c.rules c.prepared.types).trans parts.1
         let base := Library.Whole.bundleWith c.prepared i h back.1 back.2
         let collections := addOrdered (supplies q (Supplements.extras target paths)) j base
         let reserved := Bundle.ofInstall (Library.Word.Installation.Bitwise.unavailable c.prepared i)
-        let common := reserved.union collections
+        let types := Bundle.ofInstall (Unavailable.Signatures.Whole.install (r := PPC.policies paths q)
+          (D := c.prepared.types) ["MachineDefTypes"])
+        let common := (reserved.union types).union collections
         let relations := Bundle.ofReader (Coverage.Inputs.reader (ppcRelations q paths)) c.prepared.types
         let ordinary := Recursion.Unfold.Written.Local.bundle (ordinaryPPC q paths) c.prepared.types
-        check c.prepared root ss i h ((common.union relations).union ordinary) (some (ppcPermit q paths))
+        let search := Recursion.Spine.Search.Written.bundle c.prepared i parts.2.rules h
+        check c.prepared root ss i h ((common.union relations).union (ordinary.union search)) (some (ppcPermit q paths))
 
 end Silmaril.Logic.Lem.Tests.ExampleReadings
