@@ -210,12 +210,44 @@ with the original method and gives the following assertion results.
 | HOL4 | true | false | false |
 | Isabelle | true | true | false |
 
-The [pinned fixture][pinned] reuses the full [classes3.lem][upstream] and
-the reduced numeral imports in [TargetValues][target]. The kernel checks
-its class and instance jobs with scalar, class, pattern and inactive-signature
-hooks at explicit scalar carriers. An executable guard checks the same slots
-at the full Standard policy. Direct kernel conversion of the latter numeral
-symbol comparisons is obstructed by transport between type models.
+### Original class tests
+
+The [pinned theorems][pinned] cover **every class and instance** in two
+existing links on both selections. The test roots are unchanged. The
+imports are reduced to the required numerical declarations.
+
+| Theorem | Link | Class and instance jobs, including imports |
+| --- | --- | --- |
+| `Pinned.classes2` | [Classes2][count] with the [binary fold supplement][binary] | 10. All five Count instances retain `to_num` at slot 0, including the polymorphic tree and the nominal patterns. |
+| `Pinned.classes3` | [Classes3][upstream] with [Standard and the imported client][target] | 4. Slot 0 is `method_all`. Slot 1 is `method_hol` or `method_isa`. Both remaining bodies are checked and have no slot. |
+
+`Examples.observedWith p inc hooks source` returns one row per class or
+instance from the original schedule. An outer `none` means a decline.
+An inner `none` means a checked omission. `Examples.evidenceAt` uses
+success of all rows to recover the actual typed method trees at any of
+those sites. The [regression][tests] derives acceptance by
+`Whole.Bundle.classesWith` and agreement in the final designated model
+at each site. The arbitrary-model hypotheses of `scheduled` still apply.
+These results leave other kinds of jobs to their own contracts.
+
+### Reducing overloaded numerals in the kernel
+
+The scalar table and the prepared carrier table agree extensionally.
+Transporting the entire embedding across that equality can block
+comparison of the symbols for the payloads in `if x then 0 else 1`.
+[Replay][replay] uses the [Map reader's embedding][embedding], which
+stores the equality in the proof attached to each symbol. `imports_eq`
+and `convert_eq` identify the two presentations, including conversion
+errors. The original class converter still selects the dictionary.
+
+For kernel reduction, compose `Replay.adapter p` with the same
+supplements. `Replay.adapter_eq` gives equality with `p.adapter` as
+functions, for every containing policy and component. On the reader
+side `(Replay.read p inc hr hd f s d pub fuel hooks).property` gives
+equality with the complete `standardWith?` result on the given
+extension. The [pinned proofs][replayproof] transfer the resulting
+rows along the original file equations. Standard dispatch is unchanged.
+Other carrier transports can still obstruct direct reduction.
 
 ```sh
 root=Silmaril.Logic.Lem.Classes.Reconstruction.Declarations
@@ -262,6 +294,11 @@ lean -DwarningAsError=true --run tests/lem/classes/Declarations.lean "$LEM/libra
 [examples]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Examples.lean
 [tests]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Tests.lean
 [pinned]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Pinned.lean
+[replay]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Replay.lean
+[replayproof]: ../../../Silmaril/Proofs/Logic/Lem/Classes/Reconstruction/Declarations/Pinned.lean
+[embedding]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Model.lean
+[binary]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Examples.lean
+[count]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes2.lem
 [target]: ../../../Silmaril/Logic/Lem/Classes/Adapter/TargetValues/Thms.lean
 [values]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Thms.lean
 [inline]: ../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Inline/Thms.lean

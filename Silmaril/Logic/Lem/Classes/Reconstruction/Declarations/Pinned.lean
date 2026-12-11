@@ -1,16 +1,16 @@
 module
 
-import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Examples
-import all Silmaril.Logic.Lem.Classes.Adapter.TargetValues.Defs
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Examples
+public import Silmaril.Logic.Lem.Classes.Adapter.TargetValues.Defs
+public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Classes2.Examples
+import Silmaril.Proofs.Logic.Lem.Classes.Reconstruction.Declarations.Pinned
 import all Silmaril.Logic.Lem.Shallow.Standard
-meta import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Examples
-meta import Silmaril.Logic.Lem.Classes.Adapter.TargetValues.Defs
 
-/-! # Both selections of the original classes3.lem
+/-! # Class installations in the original classes2.lem and classes3.lem
 
-Reuse the same four source files as TargetValues. Fix the scalar
-carriers directly for kernel conversion of primitive symbol equality.
-The Standard run at the end uses the full prepared policy.
+Both fixtures keep the root intact and use reduced Num imports. First
+check the target-specific slots at explicit scalar carriers. The two
+public results use the policies and links of the original fixtures.
 -/
 
 namespace Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Pinned
@@ -59,6 +59,21 @@ private def expected (isa : Bool) : List (Option (List (Option Nat))) :=
 
 theorem selected (isa : Bool) : summary isa = expected isa := by cases isa <;> lem_rfl
 
-#guard [false, true].all fun isa => Examples.observed (Adapter.TargetValues.project isa) == expected isa
+/-- Standard includes two Numeral jobs and the two TargetSpecific
+jobs. Slots are given in the order of the written instance bodies. -/
+public theorem classes3 (isa : Bool) : Examples.observed (Adapter.TargetValues.project isa) =
+    [some [], some [some 0], some [],
+      if isa then some [some 0, none, none, some 1] else some [some 0, some 1, none, none]] :=
+  Proofs.classes3 isa
+
+open Recursion.Nominal
+open Binary.Classes2 (prepared std)
+
+/-- The binary fold supplement is active. Four Num jobs precede Count,
+its two ground instances, the polymorphic tree and both pair instances. -/
+public theorem classes2 (isa : Bool) :
+    Examples.observedWith (prepared isa) (std isa) (Binary.adapter (prepared isa)).hooks (Binary.Classes2.source isa) =
+      [some [], some [], some [some 0], some [some 0], some []] ++ List.replicate 5 (some [some 0]) :=
+  Proofs.classes2 isa
 
 end Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Pinned

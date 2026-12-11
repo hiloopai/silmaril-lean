@@ -834,11 +834,29 @@ The [operators](../../../Silmaril/Logic/Lem/Datatype/Nested/Operators.lean)
 use the existing curried constructor and method vocabulary.
 Constructor inversion, disjointness, selection,
 [simultaneous induction and fold uniqueness](../../../Silmaril/Logic/Lem/Datatype/Nested/Induction.lean)
-hold at the stated levels. The local Core fragment has no Standard
-publication or whole-file installation rule yet.
+hold at the stated levels.
+
+The opt-in [linker hooks](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Thms.lean)
+take a realizing model and a ledger of earlier heads. At the actual
+declaration they recheck the original fields in the visible namespace,
+compare the entire layout and check each name resolves to its own tag.
+The type publication uses the existing adapter. At any occurrence in a
+successfully linked batch, `declaredIn` recovers that publication and
+the exact lookup and runtime of every curried constructor at every
+assignment. These equations concern the designated runtime. They
+persist through later definitions and primitive installations.
+
+This policy handles one preallocated family and ordinary expressions.
+The [whole-file reader](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Whole.lean)
+uses a zero-operand contract with the same lexical formation in every
+continuation. It adds no recursive function or pattern rules.
+Standard's default policy and the earlier-head restriction on indexed
+arguments are unchanged.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Datatype.Nested.Tests
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Nested.Tests \
+  +Silmaril.Logic.Lem.Datatype.Nested.Link.Tests \
+  +Silmaril.Logic.Lem.Datatype.Nested.Link.Example
 ```
 
 The [kernel tests](../../../Silmaril/Logic/Lem/Datatype/Nested/Tests.lean)
@@ -848,12 +866,47 @@ every realizing model, and invert its outer constructor. They also
 check a third nesting level, two abbreviations that discard different
 arguments, and unsupported fields and missing witnesses.
 
-Printing with the pinned Lem compiler succeeds for both targets.
+The [client tests](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Tests.lean)
+check the whole original declaration and `let tip = More true (More Stop Stop)`
+in the kernel for both selections. Lookup gives `tip` the type `nest bool`
+and retains both applications in the scheme of `More`. With an explicit
+result annotation, linking is kernel checked and whole-file reading is
+tested by execution. The tests reject duplicate names, a shallower
+declaration against the original layout, and `More true (More true Stop)`.
+The shallower declaration is valid on its own. Pinned Lem accepts it
+and rejects the other two mutations.
+
+For matches, [`Matching.withPatterns`](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Patterns.lean)
+adds the existing pattern compiler and the same nominal `Method`
+operations used by regular and indexed groups. A pattern head checks
+the full instantiated type. The nullary and packed-payload inverses
+hold under arbitrary type substitutions in any runtime including
+the method model. The [reader](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Read.lean)
+checks constructor order, proves each resolver key is the original
+qualified spelling, and reconstructs the scrutinee and all rows.
+Licensing and realization use the ordinary first-match laws. The
+reader covers singleton type installations and strict pattern
+expressions. It declines other installation jobs.
+
+In the [complete example](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Example.lean),
+the first assertion matches `tip` against `More b (More _ _)`.
+The second matches against `More b Stop`. Both return `b` on a
+hit and `false` on a miss. The kernel evaluates the two flags,
+rejects swapped constructor spellings and checks the entire file.
+`whole` locates both assertions in one matching source tree and
+proves the first true and the second false at their original scopes.
+`targets` transfers those results through the linked development's
+model contract. Each induced target room entails the first translated
+assertion and does not entail the second. This agreement concerns
+the designated model and its target expansions.
+
+Printing the nested sources with the pinned Lem compiler succeeds for both targets.
 Loading the output is a different check. Isabelle2026 rejects the
 recursive type arguments. HOL4 installs
 `More : 'a -> 'a nest -> 'a nest`, losing one application. Appending
 `let tip : nest bool = More true (More Stop Stop)` causes HOL4 type
-analysis to fail. These observations do not certify the external
+analysis to fail. The inferred client with the two assertions also
+fails to load in both provers. These observations do not certify the external
 datatype packages or either printer.
 
 ## Recursive functions over a linked datatype

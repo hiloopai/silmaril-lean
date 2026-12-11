@@ -74,4 +74,15 @@ theorem datatype {l ds} (hr : w.rules = some r) (i : CheckedInstallation w s ⟨
   intro x c _ h
   cases h with | intro eq => exact path.1 eq
 
+include back in
+theorem inductive_group {l ds} (hr : w.rules = some r) (i : CheckedInstallation w s ⟨l, .types ds⟩ p)
+    (form : Datatype.Source.Whole.hasInductive (.install s ⟨l, .types ds⟩ p)) :
+    ∃ x : Installation (Datatypes.contract a.groups) i.extension s ⟨l, .types ds⟩ p, Datatypes.law a.groups x := by
+  have has : Datatype.Source.inductives ds ≠ [] := fun bad => by
+    simp [Datatype.Source.Whole.hasInductive, bad] at form
+  refine Datatypes.certificate _ (a.datatypeDecl
+    (back _ _ _ _ _ (.inl ⟨ds, rfl⟩) (Datatype.Source.Whole.rule hr i.justified)) ?_ ?_)
+  · intro x c eq hk; cases hk; subst ds; exact has rfl
+  · intro _ x eq; subst ds; unfold Library.Word.opaque?; split <;> first | rfl | exact (has rfl).elim
+
 end Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Proofs
