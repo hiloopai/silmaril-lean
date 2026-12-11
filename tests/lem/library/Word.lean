@@ -262,20 +262,21 @@ let fromBits xs = match bitSeqFromBoolList xs with
 
 /-- The unannotated shorten_opt match begins with a polymorphic Nothing.
 Supply its expected result when the ordinary compiler checks the rows. -/
-private def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun ns ps go ls Γ e hint =>
-  let pair := match e.val with
-    | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
-      components x == ["new_len"] && components y == ["len"]
-    | _ => false
-  let hint := if hint.isNone && pair then
-    some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
-  hook ns ps go ls Γ e hint
+private def resizeHint {w : World} (hook : GroupExpressionHook w) : GroupExpressionHook w :=
+  fun ns ps go ls Γ δ e hint g =>
+    let pair := match e.val with
+      | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
+        components x == ["new_len"] && components y == ["len"]
+      | _ => false
+    let hint := if hint.isNone && pair then
+      some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
+    hook ns ps go ls Γ δ e hint g
 
 private def withWidths (t : Surface.Target) (files : List Surface.File) :
     Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
   let p ← Standard.prepare t files (some Tests.Numbers.predicates)
   let hooks := {p.hooks with
-    expression := fun w hr hd => resizeHint (p.hooks.expression w hr hd)}
+    expressionGroup := fun w hr hd => resizeHint (p.hooks.runGroup w hr hd)}
   return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
 
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
