@@ -9,7 +9,7 @@ import all Init.Data.List.Sort.Basic
 
 /-! # Collection expressions from the pinned Lem tests
 
-The two nested ranges are from tests/backends/exps.lem at 3802cb04b53d
+The cons chain and two nested ranges are from tests/backends/exps.lem at 3802cb04b53d
 (NOTICES/Lem/LICENSE). The local prelude selects the standard natural
 numeral conversion and comparison. The remaining files select the record
 projection and six polymorphic definitions from tests/ident_backend/basic_exprs.lem.
@@ -184,3 +184,35 @@ def product (A B : HOL.Pointed) (s : A.carrier → Bool) (xs : List B.carrier) :
     ((test51 t ok q).apply δ (cast (Sets.carrier k δ (.param 0)).symm s) xs)
 
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Basic
+
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical.Chain
+open scoped Shallow
+
+/-- The first annotation in the pinned chain follows the head.
+The cons declaration retains its scoped backend representations. -/
+def query := lem_files% [
+  "list.lem" => "val (::) : forall 'a. 'a -> list 'a -> list 'a
+    declare ascii_rep function (::) = `cons`
+    declare hol target_rep function cons = infix `::`
+    declare isabelle target_rep function cons = infix `#`",
+  "num.lem" => "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+    val natFromNumeral : numeral -> nat
+    instance (Numeral nat) let fromNumeral n = natFromNumeral n end",
+  "exps.lem" => "open import List Num
+let test8 = 1::(2:nat)::[3;4;5;]"]
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+
+include ok in
+theorem checked : (Lem.Standard.linkFiles t query.val).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := query.standard t (checked t ok)
+
+theorem linked_ok : Lem.Standard.linkSources t _ = .ok (linked t ok) :=
+  query.standard_ok (checked t ok)
+
+def test8 := (Shallow.value? (linked t ok).development ["Exps","test8"] ⟨0, .list .nat⟩).get
+  (by rcases ok with rfl | rfl <;> lem_rfl)
+
+end Silmaril.Logic.Lem.Sugar.Standard.Logical.Chain

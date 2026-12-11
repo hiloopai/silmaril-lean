@@ -169,8 +169,14 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   [`synthGroup_cons_agreement`][keyproof] proves that every successful
   check, with any hook, has such a key at the inferred carrier and
   agrees with any requested key. This rule also covers a rebound
-  operator with different argument types. Neither an empty tail nor
-  an expected grouping can override evidence from the other operand.
+  operator with different argument types. Unambiguous carriers have
+  a unique result key. For an ambiguous result, neither an empty tail
+  nor the requested key alone establishes the grouping of the application.
+  With a scoped cons declaration and a ground natural numeral instance,
+  [`Chain.linked_ok`][backend] proves linking of the original unsigned
+  test 8 in a three-file Standard development. [`Chain.test8_eq`][logicalthms]
+  proves the value `[1,2,3,4,5]` in either selection. The proof uses
+  the scalar conversion law for each imported numeral.
 * `Profile.resolver` supplies the pattern resolver. The default supports
   built-in patterns and rejects constructors without a certified view.
   A combined policy can fix extra constructor evidence in `Profile.views`.
