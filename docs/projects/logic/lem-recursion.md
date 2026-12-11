@@ -43,14 +43,16 @@ equations. The assertion itself can still be false.
 ### Literal and offset matches on a polymorphic function's nat argument
 
 `Standard.linkSources` handles the original
+[`List.genlist`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L567-L586),
 [`List.replicate`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L593-L609)
 and [`Num.gen_pow_aux`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375)
-when their imports are available. These are two supported shapes of
+when their imports are available. These are three supported shapes of
 recursion at a single type parameter. The recognizer uses the scheme
 and the arms, independent of the function's spelling.
 
 | Shape | What the checker verifies |
 | --- | --- |
+| `(nat → α) → nat → list α` | At zero return the empty list. At `j + 1` combine the element built at `j` and the recursive result at `j` with the same builder. |
 | `nat → α → list α` | At zero return the empty list. At `j + 1` apply the actual cons constructor to the element and the recursive result at `j` and the same element. |
 | `(α → α → α) → α → α → nat → α` | At zero return `a`. At one return `mul a b`. At `e = j + 2` call the same function with `mul`, the selected accumulator, `mul b b` and `e / 2`, in that order. |
 
@@ -59,8 +61,10 @@ retains the ordered rows, the matched parameter, the offset binder and
 the original annotated arguments. The active linker elaborates each
 arm with the recursive function bound locally. The
 [checker](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Check.lean)
-compares typed terms after beta reduction. For the list case it unfolds
-agreeing saved definitions, including the scoped constructor. For the
+compares typed terms after beta reduction. An annotation on the
+scrutinee or a literal must denote the builtin `nat`. For replication
+the checker unfolds agreeing saved definitions, including the scoped
+constructor. For the
 power case it retains the actual Boolean test and verifies that both the
 test and the decreasing input use only the exponent. It checks every
 type argument in the quotient, including phantom arguments, before using
@@ -71,7 +75,7 @@ to check descent.
 [`Program.Validates`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Defs.lean)
 compares one unfolding at every type assignment and **every** candidate
 for the recursive name. [`solves_iff`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Thms.lean)
-identifies the unique total solution. The accumulator remains `a`
+identifies the unique total solution. For powers, the accumulator remains `a`
 when the test is true and becomes `mul a b` otherwise. No algebraic
 laws are needed. `square_eq_pow` gives `a * b ^ e` for a monoid and
 a test agreeing with evenness for exponents at least two.
@@ -87,6 +91,33 @@ symbol names. For the explicit `Arms.solutions` import contract,
 expansion on models validating a program. `Origin.portable` recovers
 the name and target equations after subsequent installations when
 the final model preserves the data operations.
+
+For list generation, `combining` proposes a closed combining operation
+from the typed step by replacing the builder and the recursive name
+with constant functions. This handles both a resolved operation and
+an inline expansion. Only equality of the **whole open step** with
+the reconstructed template after beta reduction can certify the
+operation. This check proves the mathematical unfolding. It gives
+no bound on strict execution of expressions erased by beta reduction.
+For any interpretation validating that template,
+[`Genlist.solves_iff`][genproof] proves that `(List.range n).map mk`
+satisfies the source equations for all builders and lengths at a
+type assignment exactly when the operation appends its element at
+the end. Every prefix and next element can occur. Termination itself
+needs no law on the operation.
+
+[The literal Standard files][gensource] supply `(++)`, `snoc`, the
+Isabelle inline, `genlist` and both printer sites. `Genlist.linked_ok`
+and `linked` prove successful linking and the range result at every
+element type. `length` and `index` give its length and zero-based
+lookup. `hol4_model` constructs an interpretation of the named
+export given separated type operators and injective names.
+`isabelle` interprets it in the induced frame. These proofs concern
+the linked mathematical models. Equating a printer token with a
+native operation still needs its backend contract. The
+[regressions][gentests] change appending to prepending and check that
+the order reverses. They reject a call on the whole input, an altered
+builder, bad annotations and a gap in the offset patterns.
 
 The [kernel examples](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean)
 prove the named exports under both selections. They use Standard for
@@ -1052,6 +1083,9 @@ This replay inspects generated scripts without running either prover.
 [partinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Input.lean
 [partition]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean
 [local]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Local.lean
+[gensource]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Genlist/Defs.lean
+[genproof]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Genlist/Thms.lean
+[gentests]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Genlist/Tests.lean
 [destsite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L438-L457
 [destdefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Defs.lean
 [destproof]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Thms.lean
