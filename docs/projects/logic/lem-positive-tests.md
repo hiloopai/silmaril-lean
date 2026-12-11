@@ -165,7 +165,9 @@ For `basic_exprs` and `pats3`, apply the match, parameter and
 [ordered function](lem-patterns.md#ordered-rows-in-a-partial-function)
 policies together. Like `coq_exps_test.aa`, the empty set
 `basic_exprs.test53` uses a `SetType` dictionary. The reader requires
-its qualified installation at line 92. In `basic_exprs.test58` the unused binder in
+its qualified installation at line 92 and the four qualified
+comprehensions at lines 86–89. It checks the original names and
+dictionary metadata separately from the ordinary definitions. In `basic_exprs.test58` the unused binder in
 `exists x y . x` contributes a type parameter. The reader checks
 the arity and Boolean result of the saved body without evaluating
 it. The [independent proof](lem-sugar.md#a-type-parameter-absent-from-the-boolean-result)
@@ -192,6 +194,33 @@ The [binary fold comparison][count-proof] proves the leaf and node
 equations at the selected class dictionary. Replacing the recursive
 call on the left child by a call on the parent would admit no total
 solution when some leaf has positive weight.
+
+### Reading a completed body
+
+[Pattern.Source.Completion.propose][point-read] takes separate permissions
+for explicit matches, patterned lambdas and ordered `function` rows.
+Each permission requires inclusion of the corresponding rule in the
+actual policy. There is no permission for a local let. The ordinary
+reader retains its coverage condition.
+
+The proposal uses the existing resolver, per-arm scopes and pattern
+compiler. It compares the resulting term with the issued term.
+`Read.Proposal.read?` visits every child, including the scrutinee
+and shadowed arms. [`Completion.licensed`][point-law] justifies
+the resulting lowering. `Completion.realizesAt` identifies its
+denotation at every type assignment in the linked model with the
+existing ordered interpretation, including the point on a miss.
+A reading supplies a typed expression tree. It makes no assertion
+about the truth of a claim.
+
+[Kernel tests][point-tests] read the isolated original `exps.test81`
+and check both outcomes at arbitrary type assignments. They also
+check an overlapping function and an explicit match under both
+selections. Permission for parameters alone declines both other forms.
+
+[point-read]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Read.lean
+[point-law]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Thms.lean
+[point-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Tests.lean
 
 ## Refuted obligations
 
@@ -362,7 +391,7 @@ target interpretations on reduced numeral imports.
 Run the proof examples independently with
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Completion.Tests +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
   +Silmaril.Logic.Lem.Datatype.Source.Refutations.Tests +Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets \
   +Silmaril.Logic.Lem.Standard.Opaque.Examples +Silmaril.Logic.Lem.Standard.Opaque.Tests
 ```
