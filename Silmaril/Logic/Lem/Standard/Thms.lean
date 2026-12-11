@@ -196,6 +196,19 @@ theorem Linked.structural (d : Linked t ss) {s l x ascii ty}
       Library.Basic.Op.structural.Realized d.development.world.frame :=
   (Library.Basic.installed d.development (d.prepared.governsStructural scope) job).2
 
+/-- A supplemented policy may delegate just this numeric site to Standard. -/
+theorem Prepared.numberIn (a : Prepared t) {r fs s l x ty e}
+    (b : Elaboration.DevelopmentWith r a.types fs)
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.files.jobs)
+    (found : a.numbers.lookup (s.key x.val) = some e)
+    (only : ∀ w v,
+      (r.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, r.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) →
+      (a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs)) :
+    Library.Numbers.Specifies a.numbers s e (.spec x none ty) ∧ e.Realized b.world.frame :=
+  Proofs.numberIn a b job found only
+
 /-- A published number operation denotes its selected catalogue value even
 after other imports. The catalogue keys exclude all competing installations. -/
 theorem Linked.number (d : Linked t ss) {s l x ty e}
@@ -203,7 +216,16 @@ theorem Linked.number (d : Linked t ss) {s l x ty e}
     (found : d.prepared.numbers.lookup (s.key x.val) = some e) :
     Library.Numbers.Specifies d.prepared.numbers s e (.spec x none ty) ∧
       e.Realized d.development.world.frame :=
-  Proofs.number d job found
+  d.prepared.numberIn d.development job found (fun _ _ h => h)
+
+/-- At a word catalogue key, any specification publishing the symbol
+must be governed by the selected word rules, even on a disabled target. -/
+theorem Prepared.wordSpec (a : Prepared t) {w v s l x ty} {e : Library.Word.Symbol}
+    (key : s.key x.val = e.key)
+    (h : a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) :
+    Library.Word.Declaration a.backend (wordProfile a.size) a.types w s ⟨l, .spec x none ty⟩ e.publication v :=
+  Proofs.wordSpec a key h
 
 /-- Recover an enabled word binding in a combined development when
 the additional rules delegate this particular site to Standard. -/

@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Generated.Meaning
+public import Silmaril.Logic.Lem.Indreln.Source.Check
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 
 /-! # Standard file compiler policy for inductive declarations -/
@@ -48,12 +50,49 @@ def environment (s : Scope) : Environment :=
   {types := .inScope s.visible, typeNames := s.typeNames ++ s.builtins, relations := earlier s.visible,
    witnessed := relationKeys true s.visible}
 
+/-- A checker returns all relation arguments in one tuple. A tuple
+inside a single argument retains its own boundary. -/
+def checkerPayload : List (Ty 0) → Ty 0
+  | [] => unitTy
+  | [a] => a
+  | args => TupleShape.tuple args
+
+/-- A result key is justified by the original header in the declaring
+scope. Its erasure must equal the ordered checker carrier. -/
+structure CheckerKey (s : Scope) (r : Surface.Relation) where
+  name : Surface.Name
+  check : r.check = some name
+  wit : Surface.Name
+  witness : r.witness = some wit
+  args : Telescope 0
+  header : Header (environment s) [] r args
+  pred : TupleShape.Key (Binders.predTy args.types)
+  source : Elaboration.Shape.TypeOf s.visible [] r.scheme.body.val pred.val
+  key : TupleShape.Key ((named s.path wit.val).arr (maybeTy (bundleTy args.types)))
+  result : key.val = (named s.path wit.val).arr (maybeTy (checkerPayload (domains pred.val)))
+
+def CheckerKey.binding {s r} (k : CheckerKey s r) : String × Elaboration.Shape.Binding :=
+  (k.name.val, ⟨⟨0, _⟩, k.key⟩)
+
+def checkerKey? (s : Scope) (r : Surface.Relation) : Option (CheckerKey s r) :=
+  match hc : r.check, hw : r.witness with
+  | some name, some wit => do
+    let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 [] r).toOption
+    let a := (named s.path wit.val).arr (maybeTy (bundleTy t.types))
+    if TupleShape.clear a then none else do
+      let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible [] 256 r.scheme.body (Binders.predTy t.types)
+      let b := (named s.path wit.val).arr (maybeTy (checkerPayload (domains pred.val)))
+      let ⟨key, eq⟩ ← Elaboration.Shape.pack (R := (· = b)) a b rfl
+      return ⟨name, hc, wit, hw, t, h, pred, src, key, eq⟩
+  | _, _ => none
+
 def publication (s : Scope) (rs : List Surface.Relation) (rules : List Surface.Rule) : Publication :=
   let ctors := rules.filterMap fun r =>
     if rs.any (fun m => m.name.val == r.relation.val && m.witness.isSome)
     then some (r.name.val ++ "_witness") else none
   let aux := rs.flatMap fun r => r.check.toList.map (·.val) ++ r.functions.map (·.1.val)
   {values := rs.map (·.name.val) ++ aux ++ ctors
+   schemeKeys := rs.filterMap fun r => (checkerKey? s r).map CheckerKey.binding
    types := (witnessNames rs).map (nullary s.path)
    constructors := ctors}
 

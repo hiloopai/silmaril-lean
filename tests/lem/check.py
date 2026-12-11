@@ -85,6 +85,15 @@ def compare_lexer(work, exe):
     # Raw Unicode, byte escapes and a splice inside a multibyte encoding.
     splice = '"λ\\xC3\\\n \t\\169" x\ny'
     good = [
+        "_ _9 true true' false false_ IN INside MEM MEM2 mod mode union union' \\\\true \\\\union",
+        "&& &&& || ||| ==> ==>+ --> -->> >= >=. = == ** *** *+ +. /: @: $= ^% !.: ?= ~|",
+        "-> <-- <- => <| |>| |> ||] |] [| || .[ .. :+ ::: ;; ; ~{ ~~{ ( * ) (* *)",
+        "\\\\ \\\\x,y \\\\(* \\\\#0\nx", "0xAfz 0xG 0o78 0O 0B102 00b1 3_4",
+        'x#00123 "a.lem" 1 2\ny# 34 "broken\nz#000""suffix\nw',
+        '#\t4611686018427387903 "last"\nx', '#01x', '#1 "not a directive"',
+        '#1 \\\\x\r\ny', '`` `x\ry`', '"" "a\r\nb" "\\000" "\\0123" "\\x414"',
+        r""" "\\\"\'\n\r\t\b" #'\'' #'\"' #'\\' #' ' """,
+        " ".join(f"#'\\{n:03d}'" for n in range(1000)),
         "", " (*α (*😀\n*) ß*)\t", "x y  z\tw\nu(*λ*)v",
         "''n 'a name_2' \\\\λ \\\\😀 `λ😀`", "#0 #1",
         'x(*λ*)#0 "源.lem" notes\ny #9\nz', '# 7 "incomplete\nx',
@@ -93,6 +102,8 @@ def compare_lexer(work, exe):
         "#'\\999'", " ".join(f"#'\\x{n:02x}'" for n in range(256)),
     ]
     bad = [
+        "# 123", "#2", "#10\r\n", "(*", "''0", "#'`'", "#'\"'", "#'\\12'",
+        '"\\x1"', '"\\X41"', '"\\u0041"', '"\\12"', '"\\999"', '"\\\r\n x"',
         "λ", "#'λ'", "x(*😀(*α*)", "`λ\t`", "x\r\ny",
         '# 4611686018427387904 "x"\nx', '"λ\\q"', '"😀', '"\\\nx"',
         '"\\256"', '"\\xC3λ"', '"\\xF0\\x9F"', '"\\xC0\\x80"',
@@ -130,10 +141,12 @@ def compare_lexer(work, exe):
                     if p["line"] == 2:
                         p["column"] -= 2
             if isinstance(t["kind"], dict) and "str" in t["kind"].get("literal", {}).get("value", {}):
-                # These probes have no internal quotes or directives.
+                # In these quoted probes the only removed bytes belong to
+                # the single splice. Internal escaped quotes remain in the spelling.
                 end = span["stop"]
                 raw = text.encode("utf-8")
-                start = raw.rindex(b'"', 0, end["offset"] - 1)
+                spelling = t["kind"]["literal"]["value"]["str"]["spelling"].encode("utf-8")
+                start = end["offset"] - 2 - len(spelling) - (4 if text == splice else 0)
                 expected = dict(file="", offset=start, line=raw[:start].count(b"\n") + 1,
                                 column=start - raw.rfind(b"\n", 0, start))
                 if span["start"] != expected:
@@ -148,6 +161,7 @@ def check(work, remote):
     import grammar
     import certificates
     import mly
+    import lexicon
 
     src = checkout(work, remote)
     paths = run("git", "ls-files", "*.lem", cwd=src).decode().splitlines()
@@ -156,8 +170,10 @@ def check(work, remote):
     snippets = type_errors(src, work)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Surface.Parser.Precedence.Thms",
+        "+Silmaril.Logic.Lem.Surface.Parser.Certificate.Lexicon.Tests",
         "+Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests",
         "+Silmaril.Logic.Lem.Surface.Parser.Certificate.Mly.Tests", "+Silmaril.Logic.Lem.Shallow.Replay")
+    lexicon.verify(run, work, src)
     mly.verify(run, work, src)
     run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", HERE / "Conflict.lean")
     print("Rule 286: certified derivation and ordinary rejection on the same source")
