@@ -557,7 +557,9 @@ still quantifies over every admitted length and pointed type.
   Other calls and indexing must be valid throughout it. The curried
   statement exposes one premise per substituted range.
 * `Body.factory` identifies the lexical factory and its checked layout
-  for each inserted argument. The checker requires a provably constant
+  for each length predicate. The [mixed input law](lem-numeric.md#mixed-type-and-length-predicates)
+  excludes unbound type dictionaries too. This claim checker supplies
+  only the length inventory. It requires a provably constant
   instance width throughout the domain. It never restricts the domain
   to widths with available instances. `Goal.conditional_models_iff`
   uses the final model's reduct for every admitted grounding.

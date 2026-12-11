@@ -15,7 +15,7 @@ variable {s : Signature} {w : World} {notes : List Note} {ns : Namespace} {ds : 
   (ok : Satisfies s.scheme.ranges ν) {ls : Locals s} {a k : s.params.Ty} {e : Surface.ExprNode}
   {v : Expr w.frag s.scheme.ranges (ctx ls) a}
 
-theorem position {p : Classes.Requirement s.params.types.length} {u}
+private theorem position {p : Classes.Requirement s.params.types.length} {u}
     (h : Adapter.Constrained.position (Need.slots ds) ls p = some u) :
     ∃ i : Fin ds.length, ds.get i = .ordinary p ∧ ds.length ≤ ls.length ∧
       u.val.val + i.val + 1 = ls.length ∧ ls.get u.val = (ds.get i).slot := by
@@ -36,6 +36,29 @@ theorem position {p : Classes.Requirement s.params.types.length} {u}
     change ds[j.val] = _
     cases e : ds[j.val] <;> simp [e] at atJ; rw [atJ]
   exact ⟨i, hp, enough, by dsimp only [i] at *; omega, by rw [hp]; exact u.property⟩
+
+theorem ordinary_binding {p : Classes.Requirement s.params.types.length} {u}
+    (h : Adapter.Constrained.bindings (Need.slots ds) ls ν p = some u) :
+    ∃ i : Fin ds.length, ds.get i = .ordinary p ∧ ds.length ≤ ls.length ∧
+      u.val.val + i.val + 1 = ls.length ∧ ls.get u.val = (ds.get i).slot := by
+  obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact position hi
+
+theorem arguments_installed {p : Surface.Path} (u : Head w notes ns p s) (ν : Assignment s.params.sizes.length)
+    (args : Arguments [] ls u ν) (i : u.Index) : Use.InstalledInput u ν (u.need i) := by
+  have x := args i
+  generalize u.need i = a at x ⊢
+  cases a with
+  | length path j dict =>
+    cases x with
+    | factory k sc sym h l t => exact ⟨k, sc, sym, h, l, t⟩
+    | localVar _ h _ => obtain ⟨j, _⟩ := h; exact j.elim0
+  | ordinary r =>
+    refine ⟨x.source, x.dict.tree, x.dict.selected, List.eq_nil_iff_forall_not_mem.mpr ?_⟩
+    intro y hy
+    obtain ⟨z, hz⟩ := Option.isSome_iff_exists.mp (x.dict.bound y hy)
+    obtain ⟨j, _⟩ := ordinary_binding hz
+    exact j.elim0
 
 theorem ordered {m l g src} (h : Constraints g s src ds)
     (τ : Fin s.params.types.length → Ty m l) (σ : Fin s.params.sizes.length → Core.NumExpr l) (ν : Assignment l)

@@ -1340,6 +1340,11 @@ link, union `Class.Whole.bundle p` with
   interprets these trees and the length arguments in the callee's
   order. [`Methods.of_inserted`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Preservation.lean)
   supplies the existing ordinary method semantics inside a symbolic body.
+  With no lexical dictionary binders, `arguments_installed` proves
+  lookup and layout at each length input and absence of abstract
+  leaves in the selected evidence for each type input. The
+  [sized claim rule](../../../Silmaril/Logic/Lem/Shallow/Sized/Conditional/Thms.lean)
+  uses this law. Its checker still supplies only the length inventory.
 * [`source_varying` and `equations_varying_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Classes.lean)
   use one reading of the original operand across incoming models.
   Ordinary method projection needs the Core data law. `Projects.of_lengths`
@@ -1351,10 +1356,13 @@ The [mixed tests](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/MixedTests.lea
 prove that the selected Standard installation has a Whole reading.
 With explicit vector carriers the kernel proves the displayed equation
 for every width, pointed type, dictionary pair and input. A second proof
-uses the guarded first element at every positive width. Executable checks
-read every job in clients with module aliases, inferred forwards, equal
-dictionary layouts at distinct class keys and reordered binders of both
-kinds. Duplicate constraints, missing instances and invalid ranges fail.
+uses the guarded first element at every positive width.
+`reordered_eq` proves the importing client's equation with two
+type and two size binders in reverse order and four independent
+dictionary arguments. It also holds when the two widths coincide.
+Executable checks read every job in clients with module aliases,
+inferred forwards and equal dictionary layouts at distinct class
+keys. Duplicate constraints, missing instances and invalid ranges fail.
 
 Pinned Lem emits the displayed definition for Isabelle and omits the
 body for HOL4. The common linker reports the unfulfilled numeric signature

@@ -146,7 +146,7 @@ instance (Other bool) let skip b = false end
 assert second : choose true [|false;true|]"
 
 -- Reverse both parameter lists and interleave the same classes in a new order.
-private def permuted := "open import Mixed
+private def permuted := lem_files% ["permute.lem" => "open import Mixed
 val branches : forall 'a 'b ''m ''n. Has 'a, C ''n, Has 'b, C ''m =>
   'a -> 'b -> vector bool ''m -> vector bool ''n -> bool
 let branches x y a b = if keep x then test b else if keep y then test a else false
@@ -155,7 +155,31 @@ val reordered : forall 'y 'x ''r ''l. C ''l, Has 'x, C ''r, Has 'y =>
 let reordered left right l r = branches left right l r
 instance (C 1) let test xs = xs.[0] end
 assert right : reordered true false [|false|] [|false;true|]
-assert left : reordered false true [|false|] [|false;true|]"
+assert left : reordered false true [|false|] [|false;true|]"]
+
+private def inputs := files.append permuted
+private def clientBuild := inputs.link _ D (use t) (by rcases ht with rfl | rfl <;> lem_rfl)
+
+private abbrev xarg : Ty 2 2 := .param 1
+private abbrev yarg : Ty 2 2 := .param 0
+private abbrev lvec : Ty 2 2 := .vector .bool (.var 1)
+private abbrev rvec : Ty 2 2 := .vector .bool (.var 0)
+private abbrev dict (a : Ty 2 2) : Ty 2 2 := .prod (.arr a .bool) .bool
+
+private abbrev order : FamilyProfile := ⟨2, 2, ⟨[],
+  .arr (dict lvec) (.arr (dict xarg) (.arr (dict rvec) (.arr (dict yarg)
+  (.arr xarg (.arr yarg (.arr lvec (.arr rvec .bool)))))))⟩⟩
+private def reordered := (Shallow.family? (clientBuild ht).development ["Permute","reordered"] order).get
+  (by rcases ht with rfl | rfl <;> lem_rfl)
+
+-- Even two equal types or two equal widths can have different dictionary arguments.
+private theorem reordered_eq (δ : Core.TyEnv 2) (ν : Assignment 2)
+    (x : (δ 1).carrier) (y : (δ 0).carrier) (l : Fin (ν 1) → Bool) (r : Fin (ν 0) → Bool)
+    (pickX : (δ 1).carrier → Bool) (pickY : (δ 0).carrier → Bool)
+    (runL : (Fin (ν 1) → Bool) → Bool) (runR : (Fin (ν 0) → Bool) → Bool) (a b c d : Bool) :
+    (reordered ht).apply ν (by simp [Satisfies]) δ (runL, a) (pickX, b) (runR, c) (pickY, d) x y l r =
+      if pickX x then runR r else if pickY y then runL l else false := by
+  rcases ht with rfl | rfl <;> lem_rfl
 
 private def checks (t : Surface.Target) : Bool :=
   let ss := texts files
@@ -164,7 +188,7 @@ private def checks (t : Surface.Target) : Bool :=
     match r with | .ok _ => false | .error msg => msg == reason
   let unguarded := (texts exactFiles).map fun (f, s) => (f, s.replace "let {isabelle}" "let")
   (run t unguarded).toOption == some [] &&
-    (run t (ss ++ [("permute.lem", permuted)])).toOption == some [true, true, false] &&
+    (run t (texts inputs)).toOption == some [true, true, false] &&
     (run t (ss ++ [("client.lem", client)])).toOption == some [true, true, false, true] &&
     (run t (ss ++ [("select.lem", interleaved)])).toOption == some [true, true] &&
     (one "Has 'a, C ''n" "C ''n, Has 'a").toOption == some [true] &&
@@ -190,7 +214,7 @@ run_cmd do
       ``Qualified.Constraints.ordered, ``Qualified.ordinary_binding, ``Qualified.Constraints.types,
       ``Qualified.Projects.of_lengths, ``Qualified.Use.ordinary_layout, ``Qualified.Use.correct, ``Qualified.reads_varying,
       ``Qualified.installed, ``Qualified.targets, ``issued, ``covered, ``entire,
-      ``exactIssued, ``exactCovered, ``exactValue] do
+      ``Qualified.arguments_installed, ``exactIssued, ``exactCovered, ``exactValue, ``reordered_eq] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"

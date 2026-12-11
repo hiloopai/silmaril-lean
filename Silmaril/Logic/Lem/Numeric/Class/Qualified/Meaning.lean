@@ -31,6 +31,18 @@ def inputType {m k} (τ : Fin s.params.types.length → Ty m k) (σ : Fin s.para
     (ν : Assignment k) (r : Need s) : InputType m :=
   (r.key.1, r.key.2.map (fun i => (τ i).erase ν) (fun i => (σ i).eval ν), (r.dict.subst τ σ).erase ν)
 
+/-- Without lexical dictionaries each length argument must come from
+its installed factory. Ordinary evidence can have prerequisites but
+no abstract leaves. -/
+def Use.InstalledInput {p : Surface.Path} (u : Head w notes ns p s) (ν : Assignment s.params.sizes.length) :
+    Need u.sig.plain → Prop
+  | .length path j dict =>
+      ∃ k sc sym, (factories notes).lookup (path, (u.sizes j).eval ν) = some k ∧
+        w.lookup k = some ⟨⟨0, sc⟩, sym⟩ ∧ sc.subst Fin.elim0 = u.layoutAt ν (.length path j dict)
+  | .ordinary r =>
+      ∃ (c : Catalog w ns) (ev : Classes.Evidence w.frag (u.goal ν r)),
+        Classes.Selected c.entries ev ∧ ev.requirements = []
+
 theorem admits_iff {q : Qualified} {get ty} (src : q.Specifies ns get ty)
     (ν : Assignment q.plain.params.sizes.length) :
     Satisfies q.lower.scheme.ranges ν ↔ ∀ r ∈ (ty.quant.getD ⟨[], [], []⟩).ranges,

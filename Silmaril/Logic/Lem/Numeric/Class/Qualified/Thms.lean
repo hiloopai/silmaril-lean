@@ -23,9 +23,12 @@ from outside the user binders, even among length dictionaries. -/
 theorem ordinary_binding {p : Classes.Requirement s.params.types.length} {u}
     (h : Adapter.Constrained.bindings (Need.slots ds) ls ν p = some u) :
     ∃ i : Fin ds.length, ds.get i = .ordinary p ∧ ds.length ≤ ls.length ∧
-      u.val.val + i.val + 1 = ls.length ∧ ls.get u.val = (ds.get i).slot := by
-  obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
-  exact Proofs.position hi
+      u.val.val + i.val + 1 = ls.length ∧ ls.get u.val = (ds.get i).slot :=
+  Proofs.ordinary_binding h
+
+theorem arguments_installed {p : Surface.Path} (u : Head w notes ns p s) (ν : Assignment s.params.sizes.length)
+    (args : Arguments [] ls u ν) (i : u.Index) : Use.InstalledInput u ν (u.need i) :=
+  Proofs.arguments_installed u ν args i
 
 /-- Instantiation preserves the order, class identity, argument and
 dictionary type of every written predicate. The caller may rename or
