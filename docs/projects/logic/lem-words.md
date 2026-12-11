@@ -989,7 +989,9 @@ The [reader](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Re
 checks qualified names, monomorphic types, bound variables and exact
 re-rendering of each row. The native files use widths 4, 5, 7, 8,
 11, 13 and 16. Each width needs a matching nominal type entry in
-the linked configuration.
+the linked configuration. `Width.comparison` uses that entry and
+the [uniformity theorem](../../../Silmaril/Logic/Lem/Library/Word/Observations/Machine.lean)
+to evaluate order without computing the cardinality of a type.
 
 The [catalogue](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Catalogue.lean)
 uses the existing Num and word operations. HOL4 applies `LET f x`

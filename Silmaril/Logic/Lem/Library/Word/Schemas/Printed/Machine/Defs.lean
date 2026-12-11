@@ -28,12 +28,24 @@ def Rel.name : Rel d a → Key
   | .eq .. => Printed.name (isa t) .eq
   | .order o .. => orderName (isa t) o
 
+/-- The nominal dimension gives a computational reading of the installed order. -/
+def Width.comparison (w : Width d) (o : Compare) : Instance d (.compare o) (fun _ => ind w.n) :=
+  let e := Word.Symbol.compare o
+  let δ := env d (fun _ : Fin 1 => ind w.n)
+  have h : (P d).width (δ 0) = w.n := by
+    change (P d).width (@Ty.denote _ (D d) Fin.elim0 (indexTy _)) = _
+    rw [(P d).index_denote _ w.found, (P d).index_width w.found]
+  have pos : 0 < w.n := h ▸ (P d).positive _
+  recover (e.meaning d.prepared.backend (Word.fixed w.n pos) d.prepared.types δ)
+    (uniform e (P d) _ _ _ rfl w.n pos h)
+
 def Rel.template (c : Linked.Certificate d) : (p : Rel d a) → Linked.T0 d (Basic.cmpTy a)
   | .eq x i => @Linked.cmpNat _ _ d _ _ c.exports x i
   | .order o w u job =>
     let σ := fun _ : Fin 1 => ind w.n
-    Linked.inst d u.val σ rfl (interpretation d (.compare o) σ)
-      (heq_of_eq (congrFun (Observations.word d (.compare o) job u.property) (env d σ)))
+    let x := w.comparison d o
+    Linked.inst d u.val σ rfl x.val
+      (heq_of_eq ((congrFun (Observations.word d (.compare o) job u.property) (env d σ)).trans x.property.symm))
 
 def sizes := [4, 5, 7, 8, 11, 13, 16].filterMap (width? d)
 def operations : List (Op d) :=
