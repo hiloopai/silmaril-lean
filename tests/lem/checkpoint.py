@@ -39,7 +39,58 @@ def selection(src, work, jobs):
     return {p: x for p, x in sources.items() if p not in omitted}, refs, omitted
 
 
-def ast_hashes(src, paths):
+def selects(decl, target):
+    """Read target selectors in the pinned parser's AST for the two HOL backends."""
+    node, = decl.values()
+    if "value" in decl:
+        value = node["defn"]
+        node, = value.values()
+        # Lem transformations cannot have an explicit set of targets.
+        if "transform" in value:
+            return node["targets"] == "all"
+    elif "directive" in decl:
+        node, = node["decl"].values()
+    if "target" in node:
+        return node["target"] == target
+    ts = node.get("targets", "all")
+    if ts in ("all", "nonExec"):
+        return True
+    if "only" in ts:
+        return target in ts["only"]["ts"]
+    return target not in ts["except"]["ts"]
+
+
+def check_projection(row, ast, target):
+    """Check the named parse's activity and obligation inventory independently of the linker."""
+    path = row["path"]
+    data = row[target]
+    indices = [i for i, decl in enumerate(ast) if selects(decl, target)]
+    actions = sum("modules" in ast[i] for i in indices)
+    if data.get("participation") != dict(active=indices, declarations=len(ast), moduleActions=actions):
+        raise SystemExit(f"selection differs from the projected AST for {path} on {target}")
+
+    def obligations(decls, scope):
+        for d in decls:
+            if not selects(d, target):
+                continue
+            if "moduleDef" in d:
+                mod = d["moduleDef"]
+                yield from obligations(mod["defs"], scope + [mod["name"]])
+            elif "claim" in d:
+                c = d["claim"]
+                yield ("assert" if c["kind"] == "assertion" else c["kind"], scope + [c["name"]])
+            elif "backendModules" in d:
+                for name in d["backendModules"]["names"]:
+                    yield ("backendImport", scope + [name])
+
+    recorded = [(s["kind"], s["scope"] + s["name"]) for s in data["inventory"]
+                if s["kind"] in ("assert", "lemma", "theorem", "backendImport")]
+    stem = Path(path).stem
+    if recorded != list(obligations(ast, [stem[0].upper() + stem[1:]])):
+        raise SystemExit(f"claims or theory imports differ from the projected AST for {path} on {target}")
+
+
+def ast_hashes(src, paths, *, records=None):
     """Compare the entire location-free syntax tree, before target selection."""
     files = [src / p for p in paths]
     cases, *trees = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
@@ -54,6 +105,9 @@ def ast_hashes(src, paths):
         if ast is None:
             hashes[path] = None
         else:
+            if records is not None:
+                for target in TARGETS:
+                    check_projection(records[path], ast, target)
             body = json.dumps(ast, sort_keys=True, separators=(",", ":")).encode()
             hashes[path] = {"sha256": sha256(body).hexdigest(), "declarations": len(ast)}
     return hashes
@@ -233,7 +287,6 @@ def checkpoint(work, remote, jobs, baseline):
     roots, refs, omitted = selection(src, work, jobs)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.Defs", "+Silmaril.Logic.Lem.Library.Tests")
-    ast = ast_hashes(src, roots)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
                  src, *roots, env=driver_environment(work))
@@ -242,6 +295,7 @@ def checkpoint(work, remote, jobs, baseline):
         raise SystemExit("the protected module names differ from the pinned library")
     if [r["path"] for r in rows] != list(roots):
         raise SystemExit("incomplete named-source replay")
+    ast = ast_hashes(src, roots, records={r["path"]: r for r in rows})
     for row in rows:
         path = row["path"]
         row.update(roots[path], sha256=sha256((src / path).read_bytes()).hexdigest(), ast=ast[path])

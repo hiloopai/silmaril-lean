@@ -219,7 +219,12 @@ substitute dependencies.
   entire location-free AST against OCaml before selecting a target.
   `sha256` identifies the source bytes and `ast.sha256` the agreed
   projection. `participation.active` gives zero-based indices in the
-  original declaration list. The summary separates inactive roots,
+  original declaration list. The checkpoint reads the two selections
+  independently from the agreed AST. It compares these indices, the
+  source module action count, and the ordered names and kinds of
+  claims and theory imports, including nested modules. On a completed
+  link it matches the file, kind and qualified name of every open or
+  closed claim against that inventory. The summary separates inactive roots,
   roots selecting only module actions and other active roots.
   `with-root-jobs` counts only links with a job from the root itself.
   Metadata counts as a job.
@@ -276,7 +281,8 @@ At `1055186828b6ec337549daea44e40d5711b86e9b`, a replay of all
 each selection. It compared their original ASTs, import closures and
 compiler decisions with the full checkpoint. The executable count
 remained three. [Function_extra](lem-structural.md) contributed
-17 jobs. The replay now requires all 12 closed assertions, the
+17 jobs. The [joint replay](lem-cross-target.md) also checks this
+root on both targets. The checkpoint requires all 12 closed assertions, the
 `THE` specification, its theory and printer sites, and the open
 `THE_spec` lemma with one type parameter and the Eq dictionary.
 It does not discharge the lemma.

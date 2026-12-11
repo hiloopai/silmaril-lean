@@ -209,23 +209,23 @@ def replay_bool(src, work, row):
 
 
 def check_jobs(row, target, mode, by_path, *, observe=True):
-    """Count every job and match claim keys against the selected source declarations."""
+    """Count every job and recover the selected claims, including their kinds when recorded."""
     result = row[target][mode]
     label = f"{row['path']} on {target} with {mode}"
     if mode in ("standard", "logical", "mathematical") and not result["separated"]:
         raise SystemExit(f"runtime value at an unavailable key in {label}")
+    expected = [(name, s["kind"], s["scope"] + s["name"]) for name in row["closure"]
+                for s in by_path[name][target]["inventory"] if s["kind"] in ("assert", "lemma", "theorem")]
     if mode in ("logical", "mathematical") or not observe:
         if "claims" in result:
             raise SystemExit(f"evaluated claims in {label}")
-        keys = [c["key"] for c in result["closedClaims"]]
+        claims = [(c["file"], c["kind"], c["key"]) for c in result["closedClaims"] + result["openClaims"]]
     else:
-        keys = [key for key, _ in result["claims"]]
-    keys.extend(c["key"] for c in result["openClaims"])
-    if len(keys) + len(result["definitions"]) + len(result["installations"]) != result["jobs"]:
+        claims = [key for key, _ in result["claims"]] + [c["key"] for c in result["openClaims"]]
+        expected = [key for _, _, key in expected]
+    if len(claims) + len(result["definitions"]) + len(result["installations"]) != result["jobs"]:
         raise SystemExit(f"unreported job for {label}")
-    expected = [s["scope"] + s["name"] for name in row["closure"] for s in by_path[name][target]["inventory"]
-                if s["kind"] in ("assert", "lemma", "theorem")]
-    if sorted(keys) != sorted(expected):
+    if sorted(claims) != sorted(expected):
         raise SystemExit(f"linked claims differ from source declarations for {label}")
 
 
