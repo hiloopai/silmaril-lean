@@ -33,6 +33,42 @@ The reference equations are in HOL4's [arithmetic][nat], [integer][int],
 [numposrep][digits] theories. See also Isabelle2026's
 [Euclidean_Rings][idiv] and [Word][iword].
 
+## Checking original installations
+
+Import [Numbers.Installation.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Thms.lean).
+For a Standard plan, its inclusion in the linking policy and the resulting
+development, call `Installation.atSite? plan inclusion development site`
+on a member of `CrossTarget.Scheduled.sites development.files`. For a plain
+Standard link use `Component.refl plan.rules`. The [checker](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Defs.lean)
+checks the written name, scoped scheme, publication and exact definition
+step over the incoming catalogue symbol. The comparison declines ambiguous
+keys without evaluating an operation.
+
+- `Binding.installation` constructs a `Reconstruction.Whole.Installation`.
+  A `val` has no written expression. `Binding.saved` identifies its original
+  saved body and proves its runtime meaning from the preceding inclusion.
+- `complete? plan inclusion development` demands a nonempty table, unique
+  keys and exactly one checked specification per key. `Complete.covered`
+  applies at every selected occurrence. `Complete.realized` gives the final
+  runtime equation for every member of the transported table. Use `atSite?`
+  for batches importing only part of the catalogue.
+- Attach the installation reader to a Whole reader at the prepared carriers
+  with `R.union (Installation.reader plan inclusion)`. Its law covers every
+  restored input for the actual declaration. `Complete.matches` gives a
+  matching installation for each selected site.
+- `restored` proves the local equation for every input table.
+  `linked` carries it through the actual suffix in every admitted model.
+  For any equation compiler and target model satisfying the compiled
+  definitions, `target_iff` reduces agreement with the reference operation
+  to agreement at its one incoming symbol. This includes the existing
+  HOL4 and Isabelle compilers. It leaves native printer equivalence and
+  source claim truth as separate obligations.
+
+The table includes the monomorphic number and string operations selected by
+the plan. It excludes the separate scalar, polymorphic word and sized family
+policies. Run `lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Installation.Tests`
+for kernel checks with both targets and same-scheme substitution controls.
+
 ## Using the policy
 
 Choose `Profile.isabelle` or `Profile.hol divZero modZero` before linking.
