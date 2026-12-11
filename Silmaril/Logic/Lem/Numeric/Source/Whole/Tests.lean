@@ -38,7 +38,7 @@ class (C 'a) val keep : 'a -> bool end
 instance (C bool) let keep x = x end"]
 
 private def client := lem_files% ["client.lem" => "open import Pred
-val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a (''n + 2) -> bool
+val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a ''n -> bool
 let ok v = keep v.[0]"]
 
 private def base := classes.standard t (by rcases ht with rfl | rfl <;> lem_rfl)
