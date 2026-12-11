@@ -711,6 +711,22 @@ checks both selections through an imported constrained function,
 rejects missing, repeated, mistyped and inaccessible methods, and
 exercises a conditional default with an ASCII alias.
 
+The [literal example](../../../Silmaril/Logic/Lem/Classes/Adapter/TargetValues/Defs.lean)
+links the original class file, including the Coq printer and HOL-only
+definition, with a small `Num`, an include in `Pervasives_extra` and
+a client. The file's SHA-256 is
+`4d07dc698fa8d53329a3830c7f62d4f018866b448fa4ded2373bf588647ce34c`.
+The [kernel proofs](../../../Silmaril/Logic/Lem/Classes/Adapter/TargetValues/Thms.lean)
+identify both layouts, the client's qualified and lowered schemes,
+and the excluded symbols. For **every** Boolean argument,
+`TargetValues.common_value` gives 0 and `TargetValues.own_value`
+gives 2 on HOL4 and 1 on Isabelle. They use the imported scalar
+equation in the final world and the numeral payload in the
+preceding world of each body. These are equations for the linked
+Core interpretation with the reduced imports. The
+[whole-file checkpoint](lem.md#results-with-applicable-supplies)
+uses a separate set of explicit interpretations for the full library.
+
 ### Classes without methods on the target
 
 The [SetType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269)
@@ -978,5 +994,5 @@ replacement, is outside this guarantee.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Resolution.Bound.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.TargetValues.Thms +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Resolution.Bound.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```
