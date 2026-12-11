@@ -79,11 +79,15 @@ collection initializer is checked before its name can shadow a slot. -/
 def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w.rules = some r)
     (kit : Option (Kit w.frame p.views)) : Elaboration.GroupExpressionHook w :=
   fun ns ps go ls Γ δ src ty group =>
-    if h : handles src.val && (src.val matches .quant .. | .comprehension .. | .doBlock ..) then some do
+    if h : handles src.val && (src.val matches .quant .. | .comprehension .. | .doBlock .. | .set (_ :: _ :: _)) then some do
       let some k := kit | Elaboration.reject src.span "missing certified expression primitives"
       let v ← checkWith p w k ns ps go.plain ls Γ src (Bool.and_eq_true_iff.mp h).1 ty
         (some ⟨go, ls, Γ, δ, group⟩)
-      return v.link incl policy
+      let u := v.link incl policy
+      if group.isNone && (src.val matches .set _ | .comprehension ..) && !TupleShape.clear u.1 &&
+          (u.2.shape (Elaboration.Shape.read (src.span.stop.offset + 1)) δ).isNone then
+        Elaboration.reject src.span "unknown or conflicting collection element grouping"
+      return u
     else match src with
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with
