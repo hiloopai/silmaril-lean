@@ -30,7 +30,9 @@ MEMBER = [(181, 181), (214, 215)]
 FOLD = [(146, 147)]
 GROUPS = {
     "laws": ("Maybe Set", MEMBER + [(119, 119), (132, 133), (225, 226)]),
-    "update": ("Num", EQUALITY + [(85, 95), (103, 109), (289, 289), (296, 297)]),
+    "update": ("Num", EQUALITY + [(85, 89), (103, 109)]),
+    "commute": ("Num", EQUALITY + [(90, 95)]),
+    "image": ("Num", EQUALITY + [(289, 289), (296, 297)]),
     "lookup": ("Num Maybe", [(119, 119), (125, 130)]),
     "member": ("Num Set", MEMBER + [(221, 223)]),
     "quantifiers": ("Num Maybe", [(119, 119), (232, 236), (241, 253)]),
