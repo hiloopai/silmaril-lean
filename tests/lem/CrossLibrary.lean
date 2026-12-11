@@ -52,9 +52,15 @@ private def sharedLabels (fs : List Surface.File) : List Elaboration.Key :=
       if Elaboration.selected .hol ts && Elaboration.selected .isabelle ts then some (path ++ [n.val]) else none
     | _ => none
 
-private def covers (src h i : List Elaboration.Key) : Bool :=
-  decide src.Nodup && src.length == h.length && src.length == i.length &&
-    src.all (fun k => h.contains k && i.contains k)
+-- Named.atSource uses uniqueness in the whole development. Restrict
+-- only the coverage check to the root when its imports have other labels.
+private def covers (src h i : List Elaboration.Key) (inScope : Elaboration.Key → Bool := fun _ => true) : Bool :=
+  decide (src.Nodup ∧ h.Nodup ∧ i.Nodup) &&
+    src.length == h.countP inScope && src.length == i.countP inScope &&
+    src.all (fun k => inScope k && h.contains k && i.contains k)
+
+example : covers [["A"]] [["A"], ["B"]] [["A"]] (· == ["A"]) := by decide +kernel
+example : covers [["A"]] [["A"], ["B"], ["B"]] [["A"]] (· == ["A"]) = false := by decide +kernel
 
 -- These closures have no one-sided claims. Walk the original declarations,
 -- not just the closed assertions. Never accept first-match shadowing.
@@ -97,9 +103,9 @@ private def libraryAgreement {ss} (d : Linked ss)
       | _ => none).eraseDups
   let labels := sharedLabels [file]
   let inRoot (k : Elaboration.Key) := k.head? == some name
-  let l := (d.hol.development.obligations.map (·.key)).filter inRoot
-  let r := (d.isa.development.obligations.map (·.key)).filter inRoot
-  unless covers labels l r do return .mkObj [("error", toJson "missing or nonunique root labels")]
+  let l := d.hol.development.obligations.map (·.key)
+  let r := d.isa.development.obligations.map (·.key)
+  unless covers labels l r inRoot do return .mkObj [("error", toJson "missing root or nonunique claim labels")]
   if ls : d.hol.prepared.layouts.isEmpty && d.isa.prepared.layouts.isEmpty then
     have layouts : d.hol.prepared.layouts = d.isa.prepared.layouts := by
       simp only [Bool.and_eq_true, List.isEmpty_iff] at ls
