@@ -635,6 +635,27 @@ that single scheme, then pass the usual descent proof.
 requires a fresh, unambiguous name and unambiguous tuple grouping.
 It is incomplete and gives no principality guarantee.
 
+For a single cons row with simple head and tail binders, both rows
+contribute constraints. For more complex heads or multiple cons rows,
+the proposer uses only the parameter types, list scrutinee and empty
+row, and requires a scheme with no free type variables. It uses the
+same empty-row split as the checker. The remaining rows keep their
+source order. The active checker must still establish coverage, type
+each arm, and verify every recursive use at the bound tail.
+
+The [integer reader in Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L173-L179)
+has typed parameters, returns the accumulator at nil and matches
+`true` and `false` at cons. [BitReader.checked and inferred](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Defs.lean)
+use the parsed binding and the existing Word integer site with its
+future name removed and no pending signature.
+[`fixed`, `read_eq` and `determines`](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Thms.lean)
+identify the emitted fold with the unique solution of that site's
+typed functional. It accumulates `2 * acc + bit` from left to right
+for any integer seed. The proof uses the site's arithmetic and
+numeral interpretations. The [Standard tests](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Tests.lean)
+exercise both selections with a short numeric prelude and check
+reordering, renaming and rejected mutations.
+
 The [literal source][destdefs] includes the original `reverseAppend`,
 `reverse`, helper and wrapper, and the `Maybe` declaration. It
 shortens the imports and selects only these definitions and the scoped
