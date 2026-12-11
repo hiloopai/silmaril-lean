@@ -2,28 +2,14 @@ module
 
 import Silmaril.Logic.Lem.Indreln.Examples.Checkers
 import tests.lem.standard.Logical
+import tests.lem.indreln.JdomEB
 meta import tests.lem.standard.Logical
+meta import tests.lem.indreln.JdomEB
 meta import Silmaril.Logic.Lem.Indreln.Examples.Checkers
 
 /-! # Witness field order in the original OCaml Light input and its imports -/
 
-open Silmaril.Logic.Lem Indreln.Source.Adapter
-
-private abbrev caml := ["Caml_typedef"]
-private abbrev ty (x : String) : Core.Ty 0 := named caml x
-
--- The order is that of the quantified variables, even in EB_pc and EB_tr.
-private def expected : List (List (Core.Ty 0)) :=
-  [[], [ty "value_name", ty "typescheme"], [ty "constr_name", ty "typeconstr"],
-   [.list (ty "typexpr"), ty "constr_name", ty "type_params_opt", ty "typeconstr"],
-   [ty "typeconstr_name", .nat], [ty "type_params_opt", ty "typeconstr_name", ty "typexpr"],
-   [.list (ty "field_name"), ty "typeconstr_name", .nat],
-   [ty "field_name", ty "type_params_opt", ty "typeconstr_name", ty "typexpr"], [.nat, ty "typexpr"]]
-
-private def layout : Layout :=
-  ⟨1, ⟨expected.length, fun j =>
-    let ts := expected.get j
-    ⟨0, ⟨ts.length, ts.get⟩, 0, Fin.elim0⟩⟩, 0⟩
+open Silmaril.Logic.Lem Indreln.Source.Adapter Indreln.JdomEB
 
 private def casesEB := [
   ("type_param", "tv", "tv"), ("value_name", "vn", "vn"),
@@ -101,38 +87,13 @@ private def examples (t : Surface.Target) : IO Unit := do
   if (Standard.linkSources t [("a.lem", src)]).isOk then
     throw (IO.userError "accepted nominal predicate without a full model")
 
-private theorem here {d : Surface.Decl} {ds : List Surface.Decl} (h : d ∈ ds) :
-    Elaboration.Occurs d.val caml ds caml := by
-  induction h with
-  | head => cases d; exact .head
-  | tail _ _ ih => exact .tail ih
-
-private def certificate {t ss} (d : Standard.Linked t ss) :
-    Option (PLift (∃ ts r rules, r.name.val = "JdomEB" ∧ rules.length = 9 ∧
-      Elaboration.InSources d.source.inputs caml (.relations ts [r] rules) ∧
-      Realized d.development.world caml [r] rules)) :=
-  match hf : d.source.inputs.head? with
-  | none => none
-  | some f =>
-    if hn : Elaboration.moduleName f = some "Caml_typedef" then
-      f.decls.attach.findSome? fun site =>
-        match hd : site.val.val with
-        | .relations ts [r] rules =>
-          if h : r.name.val = "JdomEB" ∧ rules.length = 9 ∧ Elaboration.selected t ts then
-            have hit : Elaboration.InSources d.source.inputs caml (.relations ts [r] rules) :=
-              ⟨f, List.mem_of_head? hf, _, hn, hd ▸ here site.property⟩
-            some ⟨ts, r, rules, h.1, h.2.1, hit, d.relations hit h.2.2⟩
-          else none
-        | _ => none
-    else none
-
 private def check (t : Surface.Target) (fs : List Surface.File) (focus : Elaboration.Sources) : IO Unit := do
   match Standard.prepare t fs (profile := Tests.Standard.mathematical t) with
   | .error e => throw (IO.userError (toString e))
   | .ok p =>
     unless fs.length == 18 && p.layouts.length == 38 do
       throw (IO.userError "expected Caml_typedef and 17 imports with 38 witness heads")
-    unless (p.layouts.lookup (nullary caml "JdomEBwitness")).any (fun r => r.layout == layout) do
+    unless registered p == some layout do
       throw (IO.userError "wrong JdomEB layout")
     match p.start focus with
     | .error e => throw (IO.userError (toString e))

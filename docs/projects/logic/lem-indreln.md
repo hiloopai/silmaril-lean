@@ -99,7 +99,16 @@ and relation (1476–1532) with the same imports. The pinned compiler
 also checks and emits both inputs. The successful focused link supplies
 `Linked.relations` at this occurrence. The test applies each constructor
 to its fields' carrier points and checks both returned tags. The large
-runs are executable observations. Whole-file linking and correctness of
+runs are executable observations.
+
+The [same test command](../../../tests/lem/indreln.py) closes
+[`JdomEB.Verified`](../../../tests/lem/indreln/JdomEB.lean) by kernel
+reduction on both selections. This smaller input contains the nine
+original rules and 23 preceding local type declarations, with no imports.
+The result gives a successful `Standard.linkSources` with
+`fullPredicates`, realization at the active source occurrence and
+equality with the expected witness layout. It checks the same field
+order as the larger test. Whole-file linking and correctness of
 external emission are separate obligations.
 
 ```sh

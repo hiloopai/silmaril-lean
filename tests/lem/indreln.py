@@ -31,6 +31,15 @@ let () =
 """
 
 
+def check_proofs(proof, env=None):
+    audit = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
+                proof, text=True, env=env)
+    reports = re.findall(r"depends on axioms: \[([^\]]*)\]", audit)
+    if len(reports) != 2 or any(a.strip() not in {"Classical.choice", "Quot.sound", "propext"}
+                                for report in reports for a in report.split(",")):
+        raise ValueError("unexpected kernel dependencies in pinned source proofs")
+
+
 def certify(work, original, bools):
     """Kernel-check both original byte strings with the one-line import facade."""
     proof = work / "Predicates.lean"
@@ -52,11 +61,7 @@ theorem isa_pin : Verified batch .isabelle := verified batch .isabelle (by lem_r
 #print axioms hol_pin
 #print axioms isa_pin
 """)
-    audit = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false", proof, text=True)
-    reports = re.findall(r"depends on axioms: \[([^\]]*)\]", audit)
-    if len(reports) != 2 or any(a.strip() not in {"Classical.choice", "Quot.sound", "propext"}
-                                for report in reports for a in report.split(",")):
-        raise ValueError("unexpected kernel dependencies in pinned source proofs")
+    check_proofs(proof)
     print("Kernel proved both final-world results with the original arithmetic and complete Bool files.")
 
 
@@ -140,6 +145,34 @@ def guarded(work, remote, target):
     print(result.strip())
 
 
+def certify_scope(work, env, lines, rules):
+    """Close the source and layout equations with only the 23 required local types."""
+    module = Path("tests/lem/indreln/JdomEB.lean")
+    output = work / module.with_suffix(".olean")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false", "-o", output, module, env=env)
+    # Inclusive source line numbers at the checkout pin. No imports or replacement definitions.
+    spans = [(5, 5), (10, 63), (74, 77), (93, 95), (106, 109), (127, 130), (234, 243), (257, 276)]
+    local = b"".join(line for first, last in spans for line in lines[first - 1:last])
+    proof = work / "LocalJdomEB.lean"
+    proof.write_text(f"""module
+import tests.lem.indreln.JdomEB
+import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Replay
+
+open Silmaril.Logic.Lem Shallow Indreln.JdomEB
+set_option maxRecDepth 65536
+set_option Elab.async false
+lem_file input "caml_typedef.lem" => {json.dumps((local + rules).decode(), ensure_ascii=False)}
+theorem hol_pin : Verified input .hol := verified input .hol (by lem_rfl) (by lem_rfl) (by lem_rfl)
+theorem isa_pin : Verified input .isabelle := verified input .isabelle (by lem_rfl) (by lem_rfl) (by lem_rfl)
+#print axioms hol_pin
+#print axioms isa_pin
+""", encoding="utf-8")
+    check_proofs(proof, env)
+    print("Kernel proved JdomEB linking, realization and all nine field layouts with 23 local types on both targets.")
+
+
 def scope(work, remote):
     from checkpoint import compiled_standard
 
@@ -148,7 +181,8 @@ def scope(work, remote):
     run("make", "bin/lem", cwd=src)
     lines = (src / root).read_bytes().splitlines(keepends=True)
     focused = work / "caml_typedef.lem"
-    focused.write_bytes(b"".join(lines[:304] + lines[1475:1532]))
+    rules = b"".join(lines[1475:1532])
+    focused.write_bytes(b"".join(lines[:304]) + rules)
     names = None
     for target in ("hol", "isabelle"):
         checked, _ = reference(src, root, target)
@@ -164,6 +198,7 @@ def scope(work, remote):
     inputs = [src / root, *(src / "library" / (m.lower() + ".lem") for m in names if m != "Caml_typedef")]
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Checkers")
     env = driver_environment(work)
+    certify_scope(work, env, lines, rules)
     print(run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
               *compiled_standard(work), "--run", HERE / "IndrelnScope.lean",
               focused, *inputs, text=True, env=env).strip())
