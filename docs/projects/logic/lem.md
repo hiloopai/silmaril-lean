@@ -647,9 +647,10 @@ have their own `clients` field and do not contribute to the root counts.
 
 Run the optional [union gate](../../../tests/lem/library/whole.py) from a
 clean checkout with Git, Python 3.10+ and the repository's Lean toolchain.
-It builds a temporary shared library and can take several minutes. Pass
-an absolute path to a local Lem Git repository to avoid the network fetch.
-Omit `--out` to discard the per-job report.
+It builds a temporary shared library. Allow more than 9 GiB of memory
+for the certificate traversal and several minutes per selection. Pass an
+absolute path to a local Lem Git repository to avoid the network fetch.
+Use a new path for `--out`, or omit it to discard the per-job report.
 
 ```sh
 PYTHONPATH=tests/lem python3 -B -m library.whole --out /tmp/lem-union.jsonl
