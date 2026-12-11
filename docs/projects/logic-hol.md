@@ -70,7 +70,11 @@ example {t reg w fs} (b : Elaboration.Build t reg w fs)
 
 Use `hol4_entails S ps q.sentence V` for the third target.
 [Separate links](logic/lem-cross-target.md) with different backend
-directives can select different definitions.
+directives can select different definitions. To compare consequence
+across those links, [pair the selected obligations and their permitted
+inputs](logic/lem-isabelle.md#compare-separately-selected-histories).
+For equivalence, it suffices to find each input on either side a
+partner that works for all the premises and the conclusion together.
 
 ### Composing translations and histories
 

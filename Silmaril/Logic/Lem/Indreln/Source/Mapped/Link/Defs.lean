@@ -53,23 +53,26 @@ def nested (xs : List String) : Surface.ExprNode → Bool
 def hasNested (rs : List Surface.Relation) (rules : List Surface.Rule) : Bool :=
   rules.any fun r => nested (List.ofFn (memberNames rs)) r.premise.val
 
-/-- Binder proposals retain both the core types and the source grouping
-of tuple arguments. Only the original terms contribute lowering evidence. -/
+/-- Retain the source grouping of tuple arguments when replaying the
+original operands. Shared by closed and separately installed groups. -/
+def hintReader (w : World) (s : Scope) (hook : Elaboration.GroupExpressionHook w)
+    (hints : Surface.Rule → Option Surface.Ty) (r : Surface.Rule) : Reader w s.visible :=
+  let key := (hints r).bind (fun ty => (Elaboration.Shape.typeKeys s.visible [] 256 ty).map Subtype.val)
+  let keys := (localNames r).zip (key.toList.flatMap (fun k => domains k))
+  fun ps ls Γ e hint =>
+    let δ : Elaboration.Shape.Locals Γ := fun i => (keys.lookup (ls.get i)).bind fun a =>
+      Elaboration.Shape.keyAt (Γ i) (a.subst Fin.elim0)
+    Elaboration.synthGroup w (mapHint hook) s.visible ps 512 ls Γ δ e hint none
+
+def hintTypes (s : Scope) (hints : Surface.Rule → Option Surface.Ty) (r : Surface.Rule) :
+    Check (List (Ty 0)) := do
+  let some a := hints r | reject r.name.span "missing rule binder types"
+  return domains (← (Adapter.environment s).types.lower [] 256 a).val
+
 def withHints (w : World) (s : Scope) (hook : Elaboration.GroupExpressionHook w)
     (hints : Surface.Rule → Option Surface.Ty) (span : Surface.Span)
     (rs : List Surface.Relation) (rules : List Surface.Rule) : Check (Scoped w s rs rules) :=
-  let E := Adapter.environment s
-  let hs := fun (r : Surface.Rule) => do
-    let some a := hints r | reject r.name.span "missing rule binder types"
-    return domains (← E.types.lower [] 256 a).val
-  let go : Surface.Rule → Reader w s.visible := fun r =>
-    let key := (hints r).bind (fun ty => (Elaboration.Shape.typeKeys s.visible [] 256 ty).map Subtype.val)
-    let keys := (localNames r).zip (key.toList.flatMap (fun k => domains k))
-    fun ps ls Γ e hint =>
-      let δ : Elaboration.Shape.Locals Γ := fun i => (keys.lookup (ls.get i)).bind fun a =>
-        Elaboration.Shape.keyAt (Γ i) (a.subst Fin.elim0)
-      Elaboration.synthGroup w (mapHint hook) s.visible ps 512 ls Γ δ e hint none
-  check E w s go span rs rules hs
+  check (Adapter.environment s) w s (hintReader w s hook hints) span rs rules (hintTypes s hints)
 
 structure Supply (D : TypeModel) where
   predicates : Adapter.Full D

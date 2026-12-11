@@ -246,12 +246,13 @@ whole list with that interpretation on every carrier table.
 `RealModel.eq_full` and `Predicates.eq_full` identify certified supplies
 with the canonical ones.
 
-The `Num.real` head always denotes Lean's `ℝ`. Without the supply,
+In a prepared model `Num.real` denotes Lean's `ℝ`. Without the supply,
 checking an external real specification fails. The unused `float32`
 and `float64` heads denote bit patterns of their respective widths.
 The original unresolved type printers are retained in `foreignSites`.
 No floating-point arithmetic or native interpretation of those printers
-is provided.
+is provided. [The type-header laws](#num-type-headers) describe which
+admitted models retain these choices.
 
 ## Carriers and dispatch
 
@@ -403,6 +404,16 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   The printed `JdomE_cons_witness` needs a recursive `JdomE` child
   followed by a child from the **earlier** `JdomEB` declaration.
   Treating that second call as a Boolean guard would lose a field.
+
+  `witnessSeparate` uses the [opt-in separate installer](lem-indreln.md#separate-installations)
+  on the untouched root and 17 imports. It checks all 46 issued
+  declarations in order, all 310 clauses, the 264 symbol schemes and
+  38 checker groupings. The domain client accepts the correct
+  `JdomE_cons` witness and rejects a wrong second tuple component
+  from either child. It also runs the substitution client below.
+  The producer rejects the domain client's `JdomE_cons_witness`
+  expression. This additional policy leaves the `adapted-ok` counts
+  and both first-rejection controls unchanged.
 
   `witnessInterval` runs the [existing interval checker](lem-indreln.md#mapped-premises-in-ocaml-light)
   on the same root and 17 imports. It contributes **no** `adapted-ok`
@@ -1058,6 +1069,43 @@ The [component tests][component-tests] check both sides of a duplicated
 addition table and a three-file mathematical description link with an
 admitted model on each target.
 
+#### Num type headers
+
+For the [original opaque declarations][num-source], extend any bundle
+`B` over the prepared table. The same [callback][num-laws] works with
+additional declaration rules and the hooks used by the link.
+
+```lean
+open Reconstruction.Whole Standard.Denotation.Whole in
+let types := Bundle.ofInstall (NumTypes.reader p)
+(B.union types).readerWith p inc 256 hooks
+```
+
+The reader checks the singleton declaration in `Num`, the complete
+publication, the transition and both namespace views. The original
+headers have no expression operands. `Header.typed` derives the
+source type in the resulting scope. `Represents.interpret` proves
+the pointed carrier from `Prepared.retained`. All points are zero.
+
+| Names in `Num` | Prepared carriers | Transition |
+| --- | --- | --- |
+| `natural`, `int`, `integer` | `Nat`, `Int`, `Int` | Identity |
+| `int32`, `int64`, `rational`, `real` | `BitVec 32`, `BitVec 64`, `Rat`, `ℝ` | One batch per nominal |
+| `float32`, `float64` | `BitVec 32`, `BitVec 64` | One batch per nominal |
+
+For a candidate interpretation, `Header.linked_iff` reduces the law
+at every type assignment to the initial operator for that single head.
+`Header.inputs_iff` gives the corresponding test on permitted primitive
+assignments for one job. No term operation or native printer is certified
+by a type header.
+
+A batch **anywhere** in the link suffices under `freshReference` or
+`pinned` (`fresh_linked`, `pinned_linked`). With no batch, constrain the
+incoming operator explicitly. The [kernel examples][num-tests] construct
+a target model on each profile for all nine headers and a client of
+`Num.int32`. For `type natural` alone, they exhibit an admitted model
+with point 1 for the same exported head under any installation policy.
+
 #### Remaining supply laws
 
 These callbacks leave other supply laws to their subject contracts.
@@ -1083,6 +1131,9 @@ These callbacks leave other supply laws to their subject contracts.
 
 [class-inputs]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Models.lean
 [class-declarations]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Thms.lean
+[num-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L123-L217
+[num-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumTypes/Thms.lean
+[num-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumTypes/Tests.lean
 [whole-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
 [whole-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean
 [whole-defs]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Defs.lean
@@ -1093,7 +1144,7 @@ These callbacks leave other supply laws to their subject contracts.
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.ComponentTests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.ComponentTests +Silmaril.Logic.Lem.Standard.Denotation.Whole.NumTypes.Tests'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental

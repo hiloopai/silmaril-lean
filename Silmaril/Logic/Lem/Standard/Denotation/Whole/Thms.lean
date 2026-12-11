@@ -65,13 +65,18 @@ theorem site_iff (cut : Cut e pre a.through) (C : Development.Contract w.frag)
 
 variable {φ : Reconstruction.Whole.Profile} {A : Alignment φ} {t reg fs} {b : Build t reg w fs}
 
+/-- Recover the chosen installation law even in a mixed history. -/
+theorem site_ready (h : ChainReady A (Reconstruction.eraseFiles b.files)) (a : Site b.world) (ha : a ∈ sites b.files) :
+    ∃ i : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub, A.install i :=
+  Proofs.sites A b.files h a ha
+
 /-- When a batch has only installation jobs, complete positional matching reduces
 exactly to certificates at all its sites. Declarations may have many operands. -/
 theorem ready_installations_iff (only : b.files.jobs.all (· matches .install ..)) :
     ChainReady A (Reconstruction.eraseFiles b.files) ↔
       ∀ a ∈ sites b.files,
         ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub, A.install x :=
-  ⟨Proofs.sites A b.files, Proofs.ready_installations A b.files only⟩
+  ⟨site_ready, Proofs.ready_installations A b.files only⟩
 
 /-- A single justified installation needs no coverage assumptions about other jobs. -/
 theorem site_admitted (a : Site b.world) (ha : a ∈ sites b.files)
@@ -92,7 +97,7 @@ the input law. Other trees at the same source are unrestricted. -/
 theorem matched {R : Meaning φ.install} (x : Reconstruction.Whole.BatchTree φ t fs (Reconstruction.eraseBuild b))
     (h : x.Matches (withInputLaw A R P)) : Justified A R b P := by
   intro a ha
-  obtain ⟨u, ok, law⟩ := Proofs.sites _ b.files ((Reconstruction.Whole.build_ready_iff b).mpr ⟨x, h⟩) a ha
+  obtain ⟨u, ok, law⟩ := site_ready ((Reconstruction.Whole.build_ready_iff b).mpr ⟨x, h⟩) a ha
   exact ⟨u, ok, site_admitted a ha u law⟩
 
 /-- A fresh key omitted by the equation compiler has no original saved definition. -/
@@ -103,6 +108,16 @@ theorem no_body {k} (e : Extension w z) (free : w.lookup k = none)
 theorem fresh_at (k : Key) : ReferenceAt freshReference k := Proofs.fresh_at k
 
 theorem pinned_at (k : Key) : ReferenceAt pinned k := Proofs.pinned_at k
+
+/-- A single fresh-reference batch anywhere in a history fixes the
+carriers, even for declarations that introduce no primitives. -/
+theorem fresh_types (e : Extension w v) (has : installs e = true)
+    (N : Interpretation v.frag) (ok : installations freshReference e N) : v.types = N.types :=
+  Proofs.fresh_types e has N ok
+
+theorem fresh_admitted_types (e : Extension w v) (has : installs e = true) (C : Development.Contract w.frag)
+    (N : Interpretation v.frag) (hn : N ∈ (follow freshReference e C).admitted) : v.types = N.types :=
+  Proofs.fresh_admitted_types e has C N hn
 
 /-- A fresh canonical symbol with no saved definition came from a
 primitive batch. Use this transport only with an independent reference law. -/
