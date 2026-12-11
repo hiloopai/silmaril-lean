@@ -145,6 +145,20 @@ theorem Checked.hol_enumerates [Std.LawfulEqCmp cmp]
   refine ⟨fun e => (h.pred δ elem).injective ((Sets.equal_iff _ _).mpr (Set.ext fun x => ?_)), fun e => by rw [e]⟩
   exact (hs.2 x).symm.trans (e ▸ ht.2 x)
 
+/-- Under the opt-in finite interpretation equality detects equal sets. -/
+theorem Checked.hol_finite [Std.LawfulEqCmp cmp] (chosen : arb (δ 0) = finite (δ 0))
+    (hs : (h.elts δ elem s).Finite) (ht : (h.elts δ elem t).Finite) :
+    z.consumer.value δ (fun x y => labels L (cmp x y)) s t = labels L .eq ↔ s = t := by
+  erw [Checked.hol δ cmp b job a z h, chosen, (labels L).injective.eq_iff,
+    finite_compare_eq _ _ cmp hs ht, (h.pred δ elem).injective.eq_iff]
+
+include h in
+/-- The empty choice refutes equality detection on every pair of distinct sets. -/
+theorem Checked.hol_empty (chosen : arb (δ 0) = fun _ _ => []) (ne : s ≠ t) :
+    ¬ (z.consumer.value δ (fun x y => labels L (cmp x y)) s t = labels L .eq ↔ s = t) := by
+  erw [Checked.hol δ cmp b job a z h, chosen, compare_empty]
+  exact fun e => ne (e.mp rfl)
+
 end HOL4
 
 section Isabelle

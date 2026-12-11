@@ -88,7 +88,7 @@ private def recognized (t : Surface.Target) (old new : String) : Option Bool := 
   let ss := (fun {ss} (_ : Shallow.Parsed ss) => ss) imports
   let (_, list) ← ss[2]?
   let rows := [("basic_classes.lem", "type ordering = LT | EQ | GT"), ("list.lem", list)]
-  let d ← (Standard.linkSources t (rows.map fun (k,x) => (k, x.replace old new))).toOption
+  let .ok d := Standard.linkSources t (rows.map fun (k,x) => (k, x.replace old new)) | none
   return (Standard.VerifiedTargets.Emitted.Order.inputs? d).any fun T => (Lex.check? T).isSome
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
