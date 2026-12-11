@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Conversions.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+public import Silmaril.Logic.Lem.Library.Numbers.Read
 import all Silmaril.Logic.Lem.Shallow.Notation
 
 /-! # Ordinary int32 and int64 conversions from Num

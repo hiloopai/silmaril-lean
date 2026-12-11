@@ -104,21 +104,6 @@ theorem realized_iff {r inputs path} {b : DevelopmentWith r D inputs}
   · cases show δ = Fin.elim0 from funext fun i => i.elim0
     exact h
 
-/-- Resolve a closed export at the given scheme and canonical key.
-The proposed value in `e` is not used for lookup or evaluation. -/
-def read? {r inputs} (e : Op D) (b : DevelopmentWith r D inputs) :
-    Option (@Val 0 D Fin.elim0 e.ty) := do
-  let u ← Shallow.value? b e.key e.scheme
-  guard (u.key = e.key)
-  return u.apply Fin.elim0
-
-theorem realized_of_read {r inputs} {b : DevelopmentWith r D inputs}
-    (h : e.read? b = some e.value) : e.Realized b.world.frame := by
-  obtain ⟨u, _, hu⟩ := Option.bind_eq_some_iff.mp h
-  by_cases hk : u.key = e.key
-  · exact (realized_iff u hk).mpr (Option.some.inj (by simpa [hk] using hu))
-  · simp [hk] at hu
-
 variable {v : Frame} (hd : v.types = D) (c : v.frag.Const e.scheme)
   (test : Term v.frag Fin.elim0 (.arr e.ty .bool))
 
