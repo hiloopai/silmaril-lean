@@ -6,6 +6,9 @@ import Silmaril.Formats.Sqlite.Integrity.Rootless.Reference
 open Silmaril.Formats Silmaril.Formats.Sqlite
 open Silmaril.Formats.Sqlite.Integrity
 
+private def orderNames : List String :=
+  ["b", "c", "d", "e", "Mix_38", "café"] ++ (List.range 30).map (fun n => s!"T_{n}")
+
 private def schema : Report.Schema where
   interp := fun
     | "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER NOT NULL)" =>
@@ -20,7 +23,11 @@ private def schema : Report.Schema where
     | "CREATE INDEX tv ON t(v)" => some (.index ⟨"tv", "t", [1], false⟩)
     | "CREATE INDEX tv ON t(w)" => some (.index ⟨"tv", "t", [2], false⟩)
     | "CREATE UNIQUE INDEX tv ON t(v)" => some (.index ⟨"tv", "t", [1], true⟩)
-    | _ => none
+    | "CREATE INDEX cv ON c(v)" => some (.index ⟨"cv", "c", [1], false⟩)
+    | "CREATE INDEX ax ON a(v)" => some (.index ⟨"ax", "a", [1], false⟩)
+    | sql => do
+      let name ← orderNames.find? fun n => sql == s!"CREATE TABLE {n}(id INTEGER PRIMARY KEY,v INTEGER NOT NULL)"
+      return .table ⟨name, 2, some 0, [1], [1], []⟩
   columnNames := fun t => if t.arity = 2 then ["id", "v"] else ["id", "v", "w", "payload"]
   constraints := fun t r =>
     if t.arity = 2 then some true
@@ -49,6 +56,7 @@ private def checkSnapshot (file : Bytes) : Lean.Json :=
     let indexes := s.forest.trees.filter fun t => t.family == .index
     let interiors := (indexes.flatMap (·.tree.pagesEvidence)).filter (·.kind.isInterior)
     let physical := [
+      ("claims", Lean.toJson (s.claims.trees.map (·.root))),
       ("pages", Lean.toJson s.free.image.pageCount),
       ("free", Lean.toJson s.free.image.header.freelistCount),
       ("mapped", Lean.toJson s.free.image.header.autoVacuum),
@@ -56,11 +64,18 @@ private def checkSnapshot (file : Bytes) : Lean.Json :=
       ("indexInterior", Lean.toJson (interiors.map (·.header.cellCount)).sum),
       ("indexRecords", Lean.toJson (indexes.map fun a => a.entries.length).sum)]
     match WholeImage.inspect schema s with
-    | .error why => Lean.Json.mkObj (("logicalStop", Lean.toJson (reason why)) :: physical)
+    | .error why =>
+      let stable := [Profile.quick, .full].all fun p =>
+        [Report.Budget.limited 1, .unlimited].all fun b =>
+          WholeImage.run schema file p b == .error why
+      let message := if stable then reason why else "lost logical stop"
+      Lean.Json.mkObj (("logicalStop", Lean.toJson message) :: physical)
     | .ok c =>
       if (WholeImage.run schema file .full (.limited 1)).toOption != some (Report.observe .full (.limited 1) c.trace)
       then Lean.Json.mkObj [("logicalStop", Lean.toJson "run disagrees with snapshot")]
       else Lean.Json.mkObj (physical ++ [
+        ("bindings", Lean.toJson (c.tables.flatMap fun t =>
+          (t.spec.name, t.claim.root) :: t.indexes.map (fun i => (i.spec.name, i.claim.root)))),
         ("quick_check", views c.trace .quick), ("integrity_check", views c.trace .full)])
 
 /-- Only for the view controls. The Python harness checks the live roots

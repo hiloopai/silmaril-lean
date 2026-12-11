@@ -207,6 +207,103 @@ def rootless_controls(tmp, build, sql, oracle):
     return counts
 
 
+def order_controls(build, sql, oracle, inspect):
+    """Check report bindings against EXPLAIN and physical claims against rowid order."""
+    def tables(names, nullable=False):
+        suffix = "" if nullable else " NOT NULL"
+        return "".join(f"CREATE TABLE {n}(id INTEGER PRIMARY KEY,v INTEGER{suffix});"
+                       for n in names)
+
+    require_value = ("UPDATE sqlite_schema SET sql=replace(sql,'v INTEGER)',"
+                     "'v INTEGER NOT NULL)') WHERE type='table';")
+
+    def check(file, quick=(), full=(), nulls=False, stop=None, vector=None):
+        catalog = json.loads(sql(file, "SELECT name,rootpage FROM sqlite_schema ORDER BY rowid"))
+        names = {r["rootpage"]: r["name"] for r in catalog}
+        for mode in MODES:
+            ops = json.loads(sql(file, ".explain off", f"EXPLAIN PRAGMA {mode}"))
+            roots, = [json.loads(op["p4"]) for op in ops
+                      if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+            assert sorted(roots) == sorted([1, *names]), (file, roots)
+            if vector is not None:
+                assert roots == vector, (file, mode, roots, vector)
+            vector = roots
+        bindings = [[names[r], r] for r in vector if r != 1]
+        if nulls:
+            quick = full = [f"NULL value in {n}.v" for n, _ in bindings]
+        data = inspect(file, quick, full, stop)
+        assert data["claims"] == [1, *names], (file, data["claims"], names)
+        if stop is None:
+            assert data["bindings"] == bindings, (file, data["bindings"], bindings)
+        for mode, errors in zip(MODES, (quick, full)):
+            # inspect compares unlimited and every cap through saturation on
+            # success. A stopped Lean run has no SQL rows, even at cap 1.
+            if stop is None:
+                assert oracle(file, mode, None) == data[mode]["0"]["rows"], (file, mode)
+            else:
+                for cap in (None, "0", "1", "2"):
+                    want = list(errors[:int(cap or 0) or 100]) or ["ok"]
+                    assert oracle(file, mode, cap) == want, (file, mode, cap)
+        return data
+
+    for n in (3, 4, 5, 29, 30):
+        # Mix_38 collides with sqlite_master after e opened a new bucket.
+        # Dropping the implicit entry early would put Mix_38 ahead of e.
+        names = list("abcd"[:n]) if n <= 4 else [f"T_{i}" for i in range(n)]
+        if n == 5:
+            names = ["a", "b", "c", "e", "Mix_38"]
+        vector = {3: [4, 3, 2, 1], 4: [1, 2, 5, 3, 4], 5: [5, 6, 1, 2, 3, 4]}.get(n)
+        for bad in (False, True):
+            ddl = tables(names, bad) + "".join(
+                f"INSERT INTO {t} VALUES(7,{'NULL' if bad else i});" for i, t in enumerate(names))
+            file = build(f"order-{n}-{'nulls' if bad else 'clean'}", "NONE", ddl,
+                         require_value if bad else "", page_size=4096)
+            check(file, nulls=bad, stop="schema hash order" if n == 30 else None, vector=vector)
+
+    # Two count errors precede all row failures. Full interleaves missing
+    # entries with a shared NOT NULL failure. Quick projects before capping.
+    indexes = "CREATE INDEX av ON a(v);CREATE INDEX cv ON c(v);"
+    mixed = build("order-mixed", "FULL", tables("abcd", True) +
+                  indexes.replace("(v)", "(v) WHERE v>1") +
+                  "INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(7,1);INSERT INTO d VALUES(7,NULL);",
+                  require_value + "UPDATE sqlite_schema SET sql=replace(sql,' WHERE v>1','') "
+                  "WHERE type='index';", page_size=4096)
+    counts = ["wrong # of entries in index av", "wrong # of entries in index cv"]
+    null = "NULL value in d.v"
+    check(mixed, counts + [null], counts + ["row 1 missing from index av", null,
+                                           "row 1 missing from index cv"], vector=[1, 3, 7, 6, 4, 5, 8])
+
+    clean = build("order-indexed", "FULL", "CREATE TABLE scratch(x);" + tables("abcd") +
+                  indexes + "DROP TABLE scratch;INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(9,2);",
+                  page_size=4096)
+    before = check(clean)
+    moved = clean.with_name("order-rebuilt.db")
+    shutil.copyfile(clean, moved)
+    sql(moved, "VACUUM")
+    after = check(moved)
+    assert before["mapped"] and after["mapped"] and before["bindings"] != after["bindings"]
+    assert [n for n, _ in before["bindings"]] == [n for n, _ in after["bindings"]]
+
+    for label, ddl, change in [
+        ("two-indexes", tables("abcd") + indexes + "CREATE INDEX ax ON a(v);", ""),
+        ("unicode", tables(["a", "b", "c", "café"]), ""),
+        ("spelling", tables("abcd"), "UPDATE sqlite_schema SET name='D' WHERE name='d';"),
+    ]:
+        check(build("order-" + label, "NONE", ddl, change, page_size=4096), stop="schema hash profile")
+
+    # The small path must retain support even with two indexes on a table.
+    check(build("order-small-indexes", "NONE", tables("abc") + indexes + "CREATE INDEX ax ON a(v);",
+                page_size=4096))
+    for label, ddl, change, reason in [
+        ("shared", tables("abcd"), "UPDATE sqlite_schema SET rootpage=2 WHERE name='b';",
+         "secondReference"),
+        ("view", tables("abcd") + "CREATE VIEW vv AS SELECT 1;", "", "Stop.catalog"),
+    ]:
+        file = build("order-" + label, "NONE", ddl, change, page_size=4096)
+        data = json.loads(subprocess.check_output([LEAN, file], text=True))
+        assert set(data) == {"physicalStop"} and reason in data["physicalStop"], (file, data)
+
+
 def compare(tmp):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -334,12 +431,16 @@ def compare(tmp):
         assert oracle(shared, p, "all") == ["*** in database main ***\n2nd reference to page 2\nPage 3: never used"]
     refused = json.loads(subprocess.check_output([LEAN, shared], text=True))
     assert set(refused) == {"physicalStop"} and "secondReference" in refused["physicalStop"]
+    original = comparisons
+    order_controls(build, sql, oracle, inspect)
     observations = map_controls(build, sql, oracle)
     rootless = rootless_controls(tmp, build, sql, oracle)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
-    print(f"{comparisons} ordered comparisons on 7 admitted images, "
+    print(f"{comparisons - original} ordered comparisons on 12 table-order images, "
+          "5 logical stops, 2 physical stops and 19 resource stops passed")
+    print(f"{original} ordered comparisons on 7 admitted images, "
           "6 logical stops, 1 ownership stop and 14 resource stops passed")
     print("Rootless controls passed", rootless)
     print(f"{observations} SQLite row assertions and 18 strict pointer-map controls passed")
