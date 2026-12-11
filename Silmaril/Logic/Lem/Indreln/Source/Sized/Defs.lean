@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Sized.Headers
-public import Silmaril.Logic.Lem.Indreln.Source.Positive.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Positive.Batch
 public import Silmaril.Logic.Lem.Indreln.Positive.Compile.Thms
 
 /-! # One open, simultaneous source group at every admitted length -/
@@ -12,20 +12,14 @@ open Core Reconstruction.Expression
 open Elaboration (Frame Namespace World)
 open Numeric.Source (Params)
 
-/-- Fixed before reading clauses. Extensions can use the lexical size
-names and the current assignment in their typing and emission rules. -/
-structure Operands (F : Fragment) (ps : List String) where
-  forms : Forms ps
-  code : Handler forms (Site.Code F)
-  ok : Condition forms F
+/-- Use the same source dialect as an ordinary positive declaration,
+indexed by the lexical length names and their assignment. -/
+abbrev Dialect (D : TypeModel) := (names : List String) → Numeric.Assignment names.length → Positive.Dialect D
 
-abbrev Language := (w : Frame) → Namespace → (ps : Params) →
-  Numeric.Assignment ps.sizes.length → Operands w.frag ps.types
-
-def ordinary : Language := fun _ _ ps _ => ⟨Reconstruction.Expression.ordinary ps.types, noForms, fun _ _ => True⟩
+def ordinary (D : TypeModel) : Dialect D := fun _ _ => .ordinary D
 
 variable {w : World} {ns : Namespace} {ms : List Surface.Relation} {rs : List Surface.Rule}
-  {L : Language} {T : TypeModel}
+  {D : TypeModel} {L : Dialect D} {T : TypeModel}
 
 namespace Headers
 variable (b : Headers ns ms)
@@ -50,21 +44,27 @@ def observe (M : @Model T b.fragment) (v : b.Index) (i : Fin ms.length)
     (δ : TyEnv b.params.types.length) : Val δ (predicateTypes (b.sig v) i) :=
   b.specializes v i ▸ M _ ((b.family i).symbol v.val v.property) δ
 
+def forms (L : Dialect D) (w : World) (v : b.Index) : Forms b.params.types :=
+  (L b.params.sizes v.val).forms w.frame ns b.params.types
+
 end Headers
 
-structure Family (L : Language) (w : World) (ns : Namespace)
+structure Family (L : Dialect D) (w : World) (ns : Namespace)
     (ms : List Surface.Relation) (rs : List Surface.Rule) where
   header : Headers ns ms
   populated : Nonempty header.Index
-  group : ∀ v : header.Index,
-    let o := L w.frame ns header.params v.val
-    Positive.Group w ns header.params.types ms rs (header.sig v) (header.annotation v) o.forms o.code
-  meets : ∀ v, (group v).Meets (L w.frame ns header.params v.val).ok
+  code : ∀ v, Handler (header.forms L w v) (Site.Code w.frag)
+  ok : ∀ v, Condition (header.forms L w v) w.frag
+  group : ∀ v : header.Index, Positive.Group w ns header.params.types ms rs
+    (header.sig v) (header.annotation v) (header.forms L w v) (code v)
+  meets : ∀ v, (group v).Meets (ok v)
 
 namespace Family
 variable (f : Family L w ns ms rs)
 
-abbrev operands (v : f.header.Index) := L w.frame ns f.header.params v.val
+def value (v : f.header.Index) (types : w.types = D) (δ : TyEnv f.header.params.types.length) :
+    Handler (f.header.forms L w v) (@Site.Value _ w.types δ) :=
+  (L f.header.params.sizes v.val).value w.frame types ns f.header.params.types δ
 
 /-- The whole operator must be monotone at every size and type
 assignment. This premise concerns the preceding model alone. -/

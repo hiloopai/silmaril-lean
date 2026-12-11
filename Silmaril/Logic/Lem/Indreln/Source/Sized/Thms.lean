@@ -9,7 +9,7 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Sized
 open Core Reconstruction.Expression
 open Elaboration (Namespace World)
 variable {w : World} {ns : Namespace} {ms : List Surface.Relation} {rs : List Surface.Rule}
-  {L : Language} {T : TypeModel}
+  {D : TypeModel} {L : Dialect D} {T : TypeModel}
 
 private theorem transport {n : Nat} {a b : Ty n} {F : Fragment} (M : Model F) (δ : TyEnv n)
     (c : F.Const ⟨n, b⟩) (h : a = b) :
@@ -26,6 +26,14 @@ theorem Headers.read (b : Headers ns ms) (M : @Model T b.fragment)
 namespace Family
 variable (f : Family L w ns ms rs) (M : @Model T w.frag) (h : f.Admitted M)
 
+/-- One named assignment satisfies all the original headers together,
+including constraints absent from the argument types. -/
+theorem domain (f : Family L w ns ms rs) :
+    ∃ env, ∀ i : Fin ms.length, ∀ r ∈ ((ms.get i).scheme.quant.getD ⟨[], [], []⟩).ranges,
+      Numeric.Source.rangeHolds env r := by
+  obtain ⟨ν⟩ := f.populated
+  exact ⟨_, fun i => (f.header.admits_iff i ν.val).mp ν.property⟩
+
 theorem compiled : f.definitions.model (Indreln.Compile.model M) = f.model M h := by
   funext s ⟨v, c⟩
   exact congrFun (congrFun (Indreln.Positive.Compile.definitions_model M _ (h v)) s) c
@@ -35,8 +43,8 @@ theorem atSize (v : f.header.Index) :
       Indreln.Positive.model M (f.group v).clauses (h v) := rfl
 
 variable (v : f.header.Index) (δ : TyEnv f.header.params.types.length)
-    (μ : Handler (f.operands v).forms (Site.Value δ))
-    (a : (f.group v).Agrees M δ μ (f.operands v).ok)
+    (μ : Handler (f.header.forms L w v) (Site.Value δ))
+    (a : (f.group v).Agrees M δ μ (f.ok v))
 
 include a in
 theorem member (i : Fin ms.length) (xs : Args T (f.header.sig v) δ i) :

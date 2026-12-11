@@ -10,7 +10,7 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Sized.Family
 open Core
 open Elaboration (World Namespace)
 
-variable {L : Language} {w : World} {ns : Namespace} {ms : List Surface.Relation}
+variable {D : TypeModel} {L : Dialect D} {w : World} {ns : Namespace} {ms : List Surface.Relation}
   {rs : List Surface.Rule} {T : TypeModel} (f : Family L w ns ms rs) (M : @Model T w.frag)
   (h : f.Admitted M) (v : f.header.Index) (i : Fin ms.length) (δ : TyEnv f.header.params.types.length)
 
