@@ -65,4 +65,20 @@ theorem linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : Owns P
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp nameIn
   exact ⟨⟨x, i, key, pub, w, job.extension.comp ext, terms, (x.all_iff terms).mp lowered, h, imp, lib, exports.after ext⟩⟩
 
+theorem unsigned {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
+    (u : Rows a s bs) (k : Fin bs.length) (bare : (bs.get k).annotation = none) :
+    ∃ post i c, ∃ e : Equation a i c s bs post,
+      e.index = k ∧ u.env i c = e.env ∧ u.residual i c = e.residual := by
+  have mem := List.mem_finRange k
+  cases u with
+  | matched m covers =>
+    obtain ⟨i, key⟩ := List.mem_ofFn.mp (covers.mem_iff.mpr mem)
+    obtain ⟨_, _, written, _⟩ := (m i).form.written
+    rw [← key, written] at bare
+    cases bare
+  | split post rows distinct covers =>
+    obtain ⟨i, _, atSort⟩ := List.mem_flatMap.mp (covers.mem_iff.mpr mem)
+    obtain ⟨c, index⟩ := List.mem_ofFn.mp atSort
+    exact ⟨post, i, c, rows i c, index, rfl, rfl⟩
+
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Proofs

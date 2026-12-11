@@ -36,4 +36,13 @@ theorem Site.linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : O
     Nonempty (Linked l P) :=
   Proofs.linked l ok
 
+/-- Every unsigned binding has exactly the local environment and
+residual used by a particular constructor equation. This needs no
+assumption about which recognition procedure was run. -/
+theorem Rows.unsigned {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
+    (u : Rows a s bs) (k : Fin bs.length) (bare : (bs.get k).annotation = none) :
+    ∃ post i c, ∃ e : Equation a i c s bs post,
+      e.index = k ∧ u.env i c = e.env ∧ u.residual i c = e.residual :=
+  Proofs.unsigned u k bare
+
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual
