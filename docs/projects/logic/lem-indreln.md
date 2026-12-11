@@ -767,7 +767,9 @@ pinned compiler environments. For the 38 checkers it also compares the
 source tuple boundaries.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests +Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests \
+  +Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests \
+  +Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Tests
 python3 -B tests/lem/indreln/chain.py --groups 5 --full
 ```
 
@@ -842,6 +844,47 @@ procedure for absence. The [kernel example](../../../Silmaril/Logic/Lem/Indreln/
 shows how dropping just one demand can admit a tuple excluded by
 a closed family. These results do not certify the pin's emissions,
 type inference, or a type safety theorem for OCaml Light.
+
+#### Typing the original clauses in the linked files
+
+Import [`Indreln.Source.Mapped.Whole.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Thms.lean).
+The names below are in `Indreln.Source.Mapped.Coverage`.
+At the active target, the mapped policy justifies the declaration
+exactly when the contract gives extrinsic coverage (`covered_iff`).
+This is also equivalent to existence of an installation with matching
+intrinsic trees (`aligned_iff`). Use
+`source_nested` on a selected occurrence in a linked import closure
+when the base policy owns direct relations and `hasNested` succeeds.
+
+- `Site.tree_at` uses the [direct policy's operand order](#whole-declaration-coverage).
+  Each premise sees the positive calls and list traversals. Each head
+  argument sees the rule binders and earlier globals. There is one
+  context per position. `Site.member_slot` locates at least one rule for
+  every member. `operands_eq` proves that batching preserves the
+  exact list of original operands, including duplicates.
+- `Site.earlier`, `reduct` and `canonical` follow the actual extension
+  and any continuation for both old symbols and generated keys.
+  `Site.laws` recovers the primitive laws in the preceding frame.
+  `Site.unfolds` gives the rule equation on the chosen trees.
+  `Site.accepts_iff` characterizes the installed predicate by finite
+  derivations from those same trees.
+- `reader owns level` handles detected sites. `combined owns level`
+  accepts every authorized relation job under the joint policy.
+  `nested_matches` forces a mapped reading for every aligned choice
+  at a detected site. Elsewhere the contract retains both possibilities.
+
+On each selection the full replay checks the installation callback at
+every relation job. The first batch has 724 operands. The two later
+detected sites, `JM_matchP` and `JM_match`, have 36 and 48. Across
+all 16 jobs the combined reader accounts for 1,306 premises and head
+arguments. This run checks only relation installations. Other declarations
+and ordinary expressions need their own [source contracts](lem-coverage.md#typing-every-selected-source-site).
+
+The [small kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Tests.lean)
+uses reduced library fixtures. On both targets it certifies a batch
+containing a four-operand witness group with repeated rows and a claim
+in an importing file. This checks the claim's typing without evaluating
+the mathematical predicate or asserting the claim's truth.
 
 #### Using a checker in another file
 
@@ -1077,7 +1120,8 @@ a step for a selected source occurrence in a checked import closure.
 pairs it with the ordinary reader for definitions and claims. The
 reader declines other installation kinds. A client with additional
 adapters can compose the contracts and reuse the installation callback.
-The separate mapped-list grammar needs its own clause interpretation.
+For positive calls under list traversals use the
+[mapped contract and combined reader](#typing-the-original-clauses-in-the-linked-files).
 These results do not certify new interpretations of foreign functions
 or external target printers.
 

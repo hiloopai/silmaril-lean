@@ -2,6 +2,8 @@ module
 
 import all Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Check
 import all Silmaril.Logic.Lem.CrossTarget.Scheduled.Defs
+import all Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
+import all Silmaril.Logic.Lem.Reconstruction.Whole.Union
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
@@ -83,10 +85,53 @@ private theorem quoted (isa : Bool) :
     ((Reconstruction.Whole.operands (third isa).decl.val).map (·.val)) = [.backend (token isa)] := by
   cases isa <;> lem_rfl
 
+private theorem retained (isa : Bool) :
+    let x := third isa
+    literals (project isa).development.world (target isa) (token isa) 0 =
+      some ((noRef isa).ref.map x.through.hom) := by
+  cases isa <;> lem_rfl
+
+private theorem batch (isa : Bool) :
+    let d := project isa
+    let P := (Reconstruction.Whole.Datatypes.profile d.prepared.groups).union
+      (contract d.prepared.groups (target isa) literals)
+    let A := (Reconstruction.Whole.Datatypes.alignment d.prepared.groups).union
+      (law d.prepared.groups (target isa) literals)
+    ∃ x : Reconstruction.Whole.BatchTree P d.prepared.rules.target d.source.inputs
+      (Reconstruction.eraseBuild d.development), x.Matches A :=
+  ((Reconstruction.Whole.Datatypes.reader (project isa).prepared).union
+    (reader (project isa).prepared literals).install).covers _ rfl (by cases isa <;> lem_rfl)
+
+private def quoteJob : Job → Bool
+  | .install _ ⟨_, .directive (.termRep _ .field _ _ (.replacement ⟨_, .backend _⟩))⟩ _ => true
+  | _ => false
+
+private theorem selected (isa : Bool) :
+    (Reconstruction.eraseBuild (project isa).development).chain.jobs.any quoteJob := by
+  cases isa <;> lem_rfl
+
+-- Neither the datatype contract nor an unassigned field contract
+-- can authorize this quotation, regardless of the candidate trees.
+open Reconstruction.Whole in
+private theorem rejected (isa : Bool) :
+    let d := project isa
+    ¬ BatchTyped ((Datatypes.profile d.prepared.groups).union
+      (contract d.prepared.groups (target isa) unassigned)) d.prepared.rules.target d.source.inputs
+      (Reconstruction.eraseBuild d.development) := by
+  intro d h
+  obtain ⟨j, mem, hit⟩ := List.any_eq_true.mp (selected isa)
+  unfold quoteJob at hit
+  split at hit
+  · obtain ⟨_, _, f, plan, (types | fields), typed⟩ := h.installation mem
+    · obtain ⟨_, bad, _⟩ := types; cases bad
+    · exact unassigned_rejected f ⟨plan, fields, typed⟩
+  · cases hit
+
 public def oracleInputs : List (String × String) := (fun {ss} (_ : Shallow.Parsed ss) => ss) parsed
 
 run_elab do
-  for name in [``positions, ``quoted, ``runtime, ``positive, ``missing, ``incompatible, ``matched, ``ready, ``covered_iff_supplied,
+  for name in [``batch, ``selected, ``rejected, ``retained, ``install_identity, ``assignment_install,
+      ``positions, ``quoted, ``runtime, ``positive, ``missing, ``incompatible, ``matched, ``ready, ``covered_iff_supplied,
       ``frame_eq, ``unassigned_rejected, ``assign_iff, ``Assigned.unique, ``Assigned.type_unique,
       ``Origin.validates, ``Assigned.emits, ``Assigned.map_eq, ``Assigned.runtime, ``Assigned.eval,
       ``Quoted.realizes, ``Formals.lowers, ``Formals.locals_eq, ``Formals.arity_eq, ``Formals.eval_close, ``body_eval] do
