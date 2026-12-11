@@ -76,6 +76,8 @@ def proof(case, target, src, dst, imports):
     header = f"""module
 
 import Silmaril.Logic.Lem.Directives.Refactoring.Examples
+-- Reduce the module rename with the existing String.capitalize implementation.
+import all Init.Data.String.Modify
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Directives.Refactoring.Thms
 open Silmaril.Logic.Lem Elaboration Shallow Directives.Refactoring

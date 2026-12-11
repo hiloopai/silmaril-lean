@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Directives.Refactoring.Examples
+import all Init.Data.String.Modify
 meta import Silmaril.Logic.Lem.Directives.Refactoring.Thms
 meta import Lean.Util.CollectAxioms
 
@@ -28,6 +29,15 @@ private def refuses (x y message : String) : Bool :=
 #guard refuses "assert p : true" "assert p : false" "cannot certify claim"
 #guard refuses "let f b x = b theorem p : forall x. f true x"
   "let f b x = b theorem p : forall x. f false x" "cannot certify claim"
+
+-- Resolve a nested subject in its original parent. Renaming a function
+-- must leave a claim label of the same spelling alone.
+private def nested : Linker.Output.History :=
+  [(⟨.mod, ["M", "Inner"]⟩, .rename "renamed"),
+   (⟨.function, ["M", "Inner", "f"]⟩, .rename "g")]
+
+example : valueName nested ["M", "Inner", "f"] = ["M", "Renamed", "g"] := by rfl
+example : claimName nested ["M", "Inner", "f"] = ["M", "Renamed", "f"] := by rfl
 
 -- Grouping can differ even at the same Core type and with the same meaning.
 #guard refuses "val f : (bool * bool * bool) -> bool let f x = true"

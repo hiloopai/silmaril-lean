@@ -656,6 +656,8 @@ exact strings to Lean under both prover selections. The optional output
 directory holds the raw sources, separate repairs and Lean proofs.
 The manual displays are completed with declarations and calls. The
 module example uses capitalized identifiers as required by Lem.
+The generated proofs use `import all Init.Data.String.Modify` for
+kernel reduction of `String.capitalize` in renamed module paths.
 
 | Edit | What the replay checks |
 | --- | --- |
