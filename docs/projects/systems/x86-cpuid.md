@@ -36,9 +36,12 @@ observations, rejection cases and calling conventions.
 returns `Pages.Data q` at the exact input `q`. Construct an oracle from
 a dependent reply function with `ofPages`. The two operations are inverses.
 `Specs.TypedResult.pageEquiv` identifies the result of `Specs.observe`
-with the same indexed page. `c.page? p q` returns it only if the policy
-`p` supports `q`. Leaf 7 feature coordinates additionally check the
-subleaf maximum in 7.0. A layout alone establishes neither condition.
+with the same indexed page. `c.policyPage? p q` applies only the supplied
+policy. `c.page? p q` uses `p.enumerated`, the same check as feature
+coordinates. It adds discovery checks for leaves 7 and 0Dh. Other leaves
+have only the policy's window and subleaf checks. See the
+[enumeration rules](x86-cpuid-specs.md#checked-enumeration) for the required
+probes, XSAVE bit and component masks.
 
 `Pages.WordCodec.bijection` derives an exact output codec from any
 `WordCodec`'s two inverse laws. The vendor codec uses the byte packing
@@ -105,7 +108,10 @@ Here `cpu true` is a synthetic witness for selected QEMU Haswell-v2
 constraints. The [integration tests](../../../Silmaril/X86/CPUID/Indexed/Tests.lean)
 also check the ignored ECX input on leaf 0, a reserved bit retained by
 the total codec and rejected by a refined parser, TSX clearing, and
-an unavailable leaf with nonzero fallback.
+an unavailable leaf with nonzero fallback. The
+[enumeration tests](../../../Silmaril/X86/CPUID/Indexed/EnumerationTests.lean)
+distinguish a missing SHA-512 observation from a clear flag and check
+component discovery in both halves of the XSAVE masks.
 
 ## Targeted checks
 

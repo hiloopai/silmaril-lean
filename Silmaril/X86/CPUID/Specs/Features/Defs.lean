@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.X86.CPUID.Specs.Sets.Defs
+public import Silmaril.X86.CPUID.Specs.Enumeration.Defs
 
 /-! Feature coordinates shared by requirements, MSR gates and CPU profiles. -/
 
@@ -20,10 +21,9 @@ structure Coordinate where
 
 def Coordinate.read (k : Coordinate) (c : Oracle) : UInt32 := k.output.get (c k.query)
 
-/-- Leaf 7 additionally enumerates its highest subleaf in 7.0:EAX. -/
+/-- Use the same discovery checks as checked page reads. -/
 def Coordinate.supported (k : Coordinate) (p : QueryPolicy) (c : Oracle) : Bool :=
-  p.supports c k.query &&
-    (k.query.leaf != 7 || (p.supports c ⟨7, 0⟩ && k.query.subleaf ≤ (c ⟨7, 0⟩).eax))
+  p.enumerated c k.query
 
 /-- A single witness must satisfy the bundle, support this coordinate, and
 return the requested value. Unavailable coordinates have no possible bits. -/

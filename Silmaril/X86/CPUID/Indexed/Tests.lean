@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.X86.CPUID
+public import Silmaril.X86.CPUID.Indexed.EnumerationTests
 public import Silmaril.X86.CPUID.Fragment.Thms
 public import Silmaril.X86.CPUID.Specs.Examples.Thms
 

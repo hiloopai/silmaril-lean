@@ -73,6 +73,11 @@ marker is no proof of validity. Check function maxima, resource and state
 bitmaps, nonzero counts, feature dependencies and any operating-system or
 model-specific enables separately. The module does not execute CPUID, walk
 an oracle, infer vendor identity, or enforce those cross-query conditions.
+Use `CPUIDImplementation.page?` from the CPUID root for the
+[shared enumeration checks](x86-cpuid-specs.md#checked-enumeration)
+on 07H and 0DH. Other pages rely on the supplied policy. A missing
+checked page and a missing selector on a present page have different
+causes. Inspect the page before calling `flag?` to distinguish them.
 
 ## Function survey
 

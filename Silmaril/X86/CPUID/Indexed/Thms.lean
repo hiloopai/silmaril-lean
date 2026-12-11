@@ -20,18 +20,44 @@ namespace CPUIDImplementation
 theorem page_observe (t : Specs.TypedQuery) :
     Specs.TypedResult.pageEquiv t (Specs.observe c t) = c.page t.raw := rfl
 
-theorem page?_observe? (t : Specs.TypedQuery) :
-    (p.observe? c t).map (Specs.TypedResult.pageEquiv t) = c.page? p t.raw := by
-  unfold page? Specs.QueryPolicy.observe? Specs.QueryPolicy.read?
+theorem policyPage?_observe? (t : Specs.TypedQuery) :
+    (p.observe? c t).map (Specs.TypedResult.pageEquiv t) = c.policyPage? p t.raw := by
+  unfold policyPage? Specs.QueryPolicy.observe? Specs.QueryPolicy.read?
   split <;> rfl
 
+theorem policyPage?_some (x : Data q) :
+    c.policyPage? p q = some x ↔ p.supports c.result q ∧ c.page q = x := by
+  simp [policyPage?, Specs.QueryPolicy.read?, page]
+
+theorem policyPage?_none :
+    c.policyPage? p q = none ↔ p.supports c.result q = false := by
+  simp [policyPage?, Specs.QueryPolicy.read?]
+
+theorem page?_checkedObserve? (t : Specs.TypedQuery) :
+    (p.checkedObserve? c t).map (Specs.TypedResult.pageEquiv t) = c.page? p t.raw := by
+  unfold page? Specs.QueryPolicy.checkedObserve?
+  cases p.checkedRead? c.result t.raw <;> rfl
+
 theorem page?_some (x : Data q) :
-    c.page? p q = some x ↔ p.supports c.result q ∧ c.page q = x := by
-  simp [page?, Specs.QueryPolicy.read?, page]
+    c.page? p q = some x ↔ p.enumerated c.result q ∧ c.page q = x := by
+  simp [page?, Specs.QueryPolicy.checkedRead?, page]
 
 theorem page?_none :
-    c.page? p q = none ↔ p.supports c.result q = false := by
-  simp [page?, Specs.QueryPolicy.read?]
+    c.page? p q = none ↔ p.enumerated c.result q = false := by
+  simp [page?, Specs.QueryPolicy.checkedRead?]
+
+theorem page?_eq_policyPage? (h : Specs.EnumerationConsistent p c.result) :
+    c.page? p q = c.policyPage? p q :=
+  congrArg (Option.map (Pages.decode q)) h.read_eq
+
+theorem page?_observe? (t : Specs.TypedQuery) (h : Specs.EnumerationConsistent p c.result) :
+    (p.observe? c t).map (Specs.TypedResult.pageEquiv t) = c.page? p t.raw := by
+  rw [page?_eq_policyPage? _ _ _ h, policyPage?_observe?]
+
+theorem page?_supported (k : Specs.Coordinate) :
+    (c.page? p k.query).isSome = k.supported p c.result := by
+  unfold page? Specs.QueryPolicy.checkedRead? Specs.Coordinate.supported
+  split <;> simp_all
 
 end CPUIDImplementation
 
@@ -55,10 +81,16 @@ theorem post_page_repr (s : State) :
     TotalRepr.repr (c.page (inputQuery s)) = Registers.selected Sets.output_core (post c s) :=
   post_representation c s
 
+theorem post_policyPage?_some (s : State) :
+    c.policyPage? p (inputQuery s) =
+      some (TotalParse.parse (Registers.selected Sets.output_core (post c s))) ↔
+      p.supports c.result (inputQuery s) := by
+  rw [post_page, CPUIDImplementation.policyPage?_some, and_iff_left rfl]
+
 theorem post_page?_some (s : State) :
     c.page? p (inputQuery s) =
       some (TotalParse.parse (Registers.selected Sets.output_core (post c s))) ↔
-      p.supports c.result (inputQuery s) := by
+      p.enumerated c.result (inputQuery s) := by
   rw [post_page, CPUIDImplementation.page?_some, and_iff_left rfl]
 
 theorem post_leaf0 (s : State) {n : UInt32} (h : inputQuery s = ⟨0, n⟩) :
@@ -95,6 +127,25 @@ theorem possibleBit_page (B : Specs.BundleSpec) (k : Specs.Coordinate) (i : Fin 
       B.models d ∧ k.supported p d.result ∧ (d.page k.query).bit k.output i = v := by
   simp only [Data.bit_eq]
   exact ⟨fun ⟨d, h⟩ => ⟨⟨d⟩, h⟩, fun ⟨d, h⟩ => ⟨d.result, h⟩⟩
+
+/-- Reading the bit of a checked page is equivalent to supporting the coordinate
+and observing that value on the raw page. A hidden reply has neither value. -/
+theorem checked_bit (k : Specs.Coordinate) (i : Fin 32) (v : Bool) :
+    (c.page? p k.query).map (fun x => x.bit k.output i) = some v ↔
+      k.supported p c.result ∧ (c.page k.query).bit k.output i = v := by
+  simp [CPUIDImplementation.page?, Specs.QueryPolicy.checkedRead?, Specs.Coordinate.supported,
+    CPUIDImplementation.page]
+
+theorem possibleBit_checked (B : Specs.BundleSpec) (k : Specs.Coordinate) (i : Fin 32) (v : Bool) :
+    Specs.possibleBit B p k i v ↔ ∃ d : CPUIDImplementation, B.models d ∧
+      (d.page? p k.query).map (fun x => x.bit k.output i) = some v := by
+  simp only [checked_bit, possibleBit_page]
+
+/-- The discovery guard uses the same masks as the indexed XSAVE pages. -/
+theorem xstateComponent_pages (i : UInt32) :
+    Specs.xstateComponent (c.result ⟨0xd, 0⟩) (c.result ⟨0xd, 1⟩) i =
+      ((Data.xcr0 (c.page ⟨0xd, 0⟩)).toNat.testBit i.toNat ||
+       (Data.xss (c.page ⟨0xd, 1⟩)).toNat.testBit i.toNat) := rfl
 
 theorem present_page (f : Specs.FeatureNeed) :
     f.present p c.result ↔ f.coord.supported p c.result ∧

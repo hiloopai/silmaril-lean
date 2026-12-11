@@ -31,9 +31,14 @@ def CPUIDImplementation.page (c : CPUIDImplementation) (q : CPUIDQuery) : Data q
 def CPUIDImplementation.ofPages (f : (q : CPUIDQuery) → Data q) : CPUIDImplementation :=
   ⟨fun q => Pages.encode (f q)⟩
 
-/-- Apply the enumeration policy before interpreting the observation. -/
-def CPUIDImplementation.page? (c : CPUIDImplementation) (p : Specs.QueryPolicy)
+/-- Policy-only admission, also usable for deliberately synthetic tables. -/
+def CPUIDImplementation.policyPage? (c : CPUIDImplementation) (p : Specs.QueryPolicy)
     (q : CPUIDQuery) : Option (Data q) :=
   (p.read? c.result q).map (Pages.decode q)
+
+/-- Apply the same architectural enumeration guard as feature coordinates. -/
+def CPUIDImplementation.page? (c : CPUIDImplementation) (p : Specs.QueryPolicy)
+    (q : CPUIDQuery) : Option (Data q) :=
+  (p.checkedRead? c.result q).map (Pages.decode q)
 
 end Silmaril.X86.CPUID

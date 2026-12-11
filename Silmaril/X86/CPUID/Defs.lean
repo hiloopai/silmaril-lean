@@ -24,6 +24,10 @@ structure CPUIDWords where
   edx : UInt32
   deriving DecidableEq, Repr
 
+/-- Concatenate two output words, with the first in bits 0–31. -/
+def CPUIDWords.join64 (lo hi : UInt32) : UInt64 :=
+  (hi.toUInt64 <<< 32) ||| lo.toUInt64
+
 /-- Position in a CPUID observation, shared by layouts and constraints. -/
 inductive OutputWord where
   | eax | ebx | ecx | edx

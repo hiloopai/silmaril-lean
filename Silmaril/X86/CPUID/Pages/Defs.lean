@@ -25,6 +25,6 @@ def packUInt32LE (b0 b1 b2 b3 : UInt8) : UInt32 :=
 def wordBytes (x : UInt32) : List UInt8 := [lowByte x, byte1 x, byte2 x, byte3 x]
 
 def uint64OfWords (lo hi : UInt32) : UInt64 :=
-  (hi.toUInt64 <<< 32) ||| lo.toUInt64
+  CPUIDWords.join64 lo hi
 
 end Silmaril.X86.CPUID.Pages
