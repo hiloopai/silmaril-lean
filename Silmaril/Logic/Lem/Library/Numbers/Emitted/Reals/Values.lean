@@ -76,6 +76,14 @@ def integerInputs (d : Standard.Linked t ss) (u : Closed d.development.world.fra
     let v := cast (congrArg (Closed _) h) u
     let n : Nat := source d v
     ⟨cast (congrArg (Image d.prepared.types) h.symm) (some n), by cases h; intro i e; cases Option.some.inj e; rfl⟩
+  else if h : a = N.arr .nat then
+    let f : Nat → Nat := source d (cast (congrArg (Closed _) h) u)
+    ⟨cast (congrArg (Image d.prepared.types) h.symm) (Option.map f), by
+      cases h; exact Proofs.mapped _ _ (fun _ _ e => congrArg f (eq_of_heq e))⟩
+  else if h : a = Ty.nat.arr Z then
+    let f : Nat → Int := source d (cast (congrArg (Closed _) h) u)
+    ⟨cast (congrArg (Image d.prepared.types) h.symm) (Option.map f), by
+      cases h; exact Proofs.mapped _ _ (fun _ _ e => heq_of_eq (congrArg f e))⟩
   else if h : a = N.arr Z then
     let f : Nat → Int := source d (cast (congrArg (Closed _) h) u)
     ⟨cast (congrArg (Image d.prepared.types) h.symm) (Option.map f), by
@@ -93,10 +101,19 @@ abbrev Bindings := List (Σ p, Binding d p)
 def bindings : Bindings d :=
   prims.filterMap fun p => (binding? d p).map fun b => ⟨p,b⟩
 
-def inputs (bs : Bindings d) (r : Ref d.development.world.frag 0) : Obs d (.global r) :=
+/-- An optional observation of the signed recursive operation, justified
+on the same mathematical carrier as the primitive samples. -/
+structure Inputs where
+  primitives : Bindings d
+  power? : Option (Σ v : Closed d.development.world.frag (R.arr (Z.arr R)), Obs d v) := none
+
+instance : Coe (Bindings d) (Inputs d) := ⟨fun bs => {primitives := bs}⟩
+
+def inputs (bs : Inputs d) (r : Ref d.development.world.frag 0) : Obs d (.global r) :=
   let u := Term.global (Γ := Fin.elim0) r
   if let some x := data? d r.type u then x
-  else if let some x := bs.findSome? (fun v => receive? u _ v.2.sample) then x
+  else if let some x := bs.primitives.findSome? (fun v => receive? u _ v.2.sample) then x
+  else if let some x := bs.power?.bind (fun b => receive? u _ b.2) then x
   else integerInputs d u
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals

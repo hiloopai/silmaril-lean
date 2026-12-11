@@ -103,8 +103,8 @@ structure Body (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.
 def Body.term {i : Site w} {s x rhs} (b : Body i s x rhs) : b.sig.lower.scheme.Body w.frag :=
   abstract [] _ b.sig.needs b.checked.term
 
-def checkBody (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.Expr) (fuel : Nat) :
-    Check (Body i s x rhs) :=
+def checkBody (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.Expr) (fuel : Nat)
+    (nums : Numerals w.frame s.visible := .absent) : Check (Body i s x rhs) :=
   match h : s.familySpecs.lookup x with
   | none => reject rhs.span "symbolic overload needs an explicit numeric signature"
   | some (ns, ty) => do
@@ -114,7 +114,9 @@ def checkBody (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.E
         let some ⟨ν, ok⟩ := witness? q.plain.scheme.ranges | reject rhs.span "no witness for numeric constraints"
         let ⟨b, hb⟩ ← i.read s.visible rhs.span
         let a := q.plain.scheme.body
-        let t ← Source.synthWith (identifier b (s := q.plain) q.needs ν fuel) fuel
+        let numbers : Numerals w.frame b.visible := hb.1.symm ▸ nums
+        let hints : Source.Hints (resolution b (s := q.plain) q.needs) := {numeral := numbers.lift ν}
+        let t ← Source.synthUsing hints (identifier b q.needs ν fuel) fuel
           (locals [] q.needs) rhs { result := some a }
         let term ← Source.requireType rhs.span a t
         return ⟨q, ⟨ns, ty, h, hq⟩, frozen, pending, ⟨ν, ok⟩, b, hb, term⟩

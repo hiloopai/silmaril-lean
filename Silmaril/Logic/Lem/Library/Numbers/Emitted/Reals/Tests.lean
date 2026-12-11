@@ -17,6 +17,13 @@ example : ⌊root true (Int.cast (-5) : ℝ)⌋ = -3 := by
 #guard sqrt? true (some (.rat (1/2))) == none && sqrt? false none == none
 #guard (Exact.asRat (some (.sqrt false 5))).isNone
 
+-- The exponent is signed. A missing base is still unknown, even at zero.
+#guard
+  let pow : Option Exact → Option Int → Option Exact := Symbol.zpow.image false
+  pow (some (.rat (-2))) (some (-3)) == some (.rat (-1/8)) &&
+    pow (some (.rat 0)) (some (-1)) == some (.rat 0) &&
+    pow (some (.rat 0)) (some 0) == some (.rat 1) && (pow none (some 0)).isNone
+
 -- Both comparisons decode. One is false, and the normalized predicates differ.
 #guard
   let hd := ["isabelle","claim","Lem_numAuxiliary","same"]
@@ -29,7 +36,7 @@ example : ⌊root true (Int.cast (-5) : ℝ)⌋ = -3 := by
 
 run_elab do
   for n in [``Binding.eq, ``Prim.valid, ``inspect_valid, ``inspectSource, ``sourcePredicate?,
-      ``native_valid, ``observe?, ``Observation.observed, ``Observation.hol4_iff, ``Observation.isabelle_iff] do
+      ``power?, ``Site.solution, ``Power.eq, ``Power.native_eq, ``Power.inputs, ``native_valid, ``observe?, ``Observation.observed, ``Observation.hol4_iff, ``Observation.isabelle_iff] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on {ax}"

@@ -62,8 +62,9 @@ inductive Realizes (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
            u.eval w.runtime δ (Indreln.Binders.extend (fun i => i.elim0) ds)) →
       Realizes w s d info z hd p note
   | factory (a : Source.ParsedInstance) (xs : Fields w a.profile)
-      (cs : a.profile.cls.Field → DeclPremise w.frag) {old} (sym : z.frag.Const a.profile.builder.lower) :
-      info.Instance s.visible d.val a →
+      (cs : a.profile.cls.Field → DeclPremise w.frag) {old raw extra} (sym : z.frag.Const a.profile.builder.lower) :
+      info.Instance s.visible d.val raw → FactoryFields w info.context s.visible raw a extra →
+      (∀ c ∈ extra, c.Lowered (w := w)) →
       Reports w info.context a.profile old →
       (∀ i, ChildOf s.visible a.params (slots a.profile.spec) (a.bodies i).val (xs i) (cs i) ∧
         (cs i).Lowered (w := w)) →

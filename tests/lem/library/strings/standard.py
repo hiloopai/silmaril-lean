@@ -1,32 +1,47 @@
 """Run the five complete import closures and positive tests on unmodified source slices."""
 
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
 
 
-def migration(lib, collections=False):
+def usable_migration(lines):
+    """Both original blocks around line 213, which refers to unbound find_non_pure."""
+    return lines[:212] + lines[213:]
+
+
+def migration(lib, collections=False, full_list=False):
     """Use the same source blocks in the native and Standard replays."""
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
-    block = lines[:92]
     facade = ("declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
               "include import List Maybe Num List_extra\n")
-    clients = ["migration_client.lem"]
-    if collections:
+    clients = [("migration_client.lem", (HERE / "migration_client.lem").read_text())]
+    if collections or full_list:
         facade += "include import Basic_classes Map Set Set_extra\n"
-        block += [lines[i - 1] for i in (131, 132, 133, 138, 146, 147, 172, 174, 176, 177, 187, 188, 192)]
-        clients.append("collections_client.lem")
-    block += lines[197:203] + [lines[208]]
-    if collections:
-        block.append(lines[227])
-    block += [lines[i - 1] for i in (229, 257)]
-    return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + [
-        (name, (HERE / name).read_text()) for name in clients]
+        # The refactoring replay uses the original six collection exports.
+        # Extend only the in-memory file shared by the two string replays.
+        iteration = """val legacy_lfp : forall 'a. SetType 'a => set 'a -> (set 'a -> set 'a) -> set 'a
+let legacy_lfp s f = Transform.Set.lfp s f
+"""
+        clients.append(("collections_client.lem", (HERE / "collections_client.lem").read_text() + iteration))
+    if full_list:
+        facade += "include import Sorting Map_extra Set_helpers\n"
+        block = usable_migration(lines)
+    else:
+        block = lines[:92]
+        if collections:
+            sites = (131, 132, 133, 138, 146, 147, 150, 151, 172, 174, 176, 177, 187, 188, 192)
+            block += [lines[i - 1] for i in sites]
+        block += lines[197:203] + [lines[208]]
+        if collections:
+            block.append(lines[227])
+        block += [lines[i - 1] for i in (229, 257)]
+    return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + clients
 
 
 def fixtures(lib):
@@ -139,11 +154,16 @@ assert outer : legacy_project true legacy_absent"""
     yield "aliases", trans + [("probe.lem", client)], [], []
 
 
-def verify(lib, dest):
+def verify(lib, dest, full_list=False):
     rows = list(fixtures(lib))
     cases = dest / "cases.json"
     cases.write_text(json.dumps([(n, (ss, names)) for n, ss, names, _ in rows]))
-    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs"], check=True)
+    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",
+                    "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
+                    "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs",
+                    "+Silmaril.Logic.Lem.Library.Transform.Specifications.Defs",
+                    "+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Link",
+                    "+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Thms"], check=True)
     log = subprocess.check_output(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                                    "--run", HERE / "Standard.lean", cases], text=True)
     for row, result in zip(rows, map(json.loads, log.splitlines()), strict=True):
@@ -174,13 +194,12 @@ def verify(lib, dest):
     # Use the mathematical profile without installing executable stand-ins
     # for predicate quantification or the collection operations.
     client = dest / "migration.json"
-    client.write_text(json.dumps([migration(lib), migration(lib, collections=True)]))
-    run = ["lake", "env", "lean", "-DwarningAsError=true"]
-    search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
-    env = dict(os.environ, LEAN_PATH=search)
-    for src in [Path("tests/lem/library/numbers/Logical.lean"), Path("tests/lem/standard/Logical.lean")]:
-        out = (dest / src).with_suffix(".olean")
-        out.parent.mkdir(parents=True)
-        subprocess.run([*run, "-o", out, src], env=env, check=True)
-    subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", lib, client],
-                   env=env, check=True)
+    client.write_text(json.dumps(migration(lib, collections=True, full_list=full_list)))
+    sys.path.insert(0, str(HERE.parents[1]))
+    from coverage import compiled_libraries, driver_environment
+
+    env = driver_environment(dest)
+    libs = compiled_libraries() if full_list else []
+    mode = ["--full-list"] if full_list else []
+    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
+                    *libs, "--run", HERE / "Logical.lean", *mode, lib, client], env=env, check=True)

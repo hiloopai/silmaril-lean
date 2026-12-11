@@ -5,6 +5,7 @@ import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Composition
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.HOL4
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Options.HOL4
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Thms
@@ -86,6 +87,7 @@ run_elab do
       ``Equation.method, ``Equation.comparator, ``Equation.variant_holds, ``Equation.nothing, ``Equation.just, ``Equation.ordering,
       ``Comparison.listStep, ``Comparison.hol4Step, ``Comparison.selected_iff, ``Boolean.realizes,
       ``Subject.resolved, ``Subject.uses, ``Equation.check_read, ``Equation.byCases, ``Instances.hol4_iff,
+      ``ClaimTable.accepts_observation, ``claims_hold, ``obligations_hold,
       ``ClaimTable.observed, ``ClaimTable.holds_of_batch, ``Instances.representation, ``ClaimTable.result?, ``ClaimTable.ordered, ``ClaimTable.hol4_iff, ``ClaimTable.isabelle_iff,
       ``ClaimTable.canonical_hol4_iff, ``ClaimTable.hol4_ordered_iff, ``ClaimTable.isabelle_ordered_iff,
       ``Equation.slice_iff, ``Equation.check_slice, ``ClaimTable.hol4_slice_iff, ``ClaimTable.isabelle_slice_iff,

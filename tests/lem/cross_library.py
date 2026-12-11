@@ -19,9 +19,11 @@ from cross_target import kernel_bool
 EXPECTED = {
     "assert_extra": (0, 0), "basic_classes": (31, 0), "bool": (22, 0),
     "debug": (0, 0), "either": (587, 44), "function": (31, 0), "function_extra": (433, 5),
-    "list": (565, 44), "maybe": (54, 4), "maybe_extra": (54, 4),
-    "num": (398, 0), "num_extra": (595, 44), "set_helpers": (421, 4),
+    "list": (565, 44), "map": (676, 63), "map_extra": (678, 63),
+    "maybe": (54, 4), "maybe_extra": (54, 4),
+    "num": (398, 0), "num_extra": (595, 44), "set": (639, 59), "set_helpers": (421, 4),
     "show": (593, 44), "sorting": (580, 56), "string": (593, 44), "tuple": (38, 3),
+    "word": (780, 45),
 }
 
 AGREEMENT = {"bool", "basic_classes", "function", "maybe", "maybe_extra", "tuple"}
@@ -49,6 +51,42 @@ def verify_agreement(row):
         definitions.append([["Maybe", "maybeEqual"], [44, 44]])
     if result["definitions"] != definitions:
         raise SystemExit(f"unexpected final-instance replays in {name}: {result['definitions']}")
+
+
+# Root claims only, unlike AGREEMENT above. A null pass count means the
+# chosen pairs and expansion budget did not confirm agreement.
+LIBRARY_CLAIMS = {
+    "num": (367, 293, {"nat_test5", "nat_test6", "int_test5", "integer_test6"}),
+    "set": (89, 8, {"isSubsetOf_def", "isSubsetOf_eq", "union_in", "difference_in", "intersection_in", "isSubsetOf_refl"}),
+    "map": (41, 25, {"lookup_empty", "lookup_insert", "member_empty", "member_insert", "singleton_size"}),
+}
+
+
+def verify_library_claims(row):
+    name = Path(row["sources"][0]).stem
+    if name not in LIBRARY_CLAIMS:
+        return
+    report = row.get("libraryAgreement")
+    if not report or "error" in report:
+        raise SystemExit(f"missing library comparison for {name}: {report}")
+    numbers = {tuple(k) for k in report["numbers"]}
+    if len(numbers) != 106 or ("Num", "realSqrt") in numbers:
+        raise SystemExit(f"changed shared Num catalogue in {name}")
+    collections = report["collections"]
+    if collections != row["uniformCollections"] or ["Map", "union"] in collections:
+        raise SystemExit(f"changed common collections in {name}")
+    total, minimum, required = LIBRARY_CLAIMS[name]
+    claims = report["claims"]
+    seen, matched = set(), set()
+    for (owner, label), passes in claims:
+        if owner != name.capitalize() or label in seen or passes not in (None, 0, 1, 2, 3):
+            raise SystemExit(f"invalid claim comparison {owner}.{label} in {name}")
+        seen.add(label)
+        if passes is not None:
+            matched.add(label)
+    if len(seen) != total or len(matched) < minimum or required - matched:
+        raise SystemExit(f"{name} aligned {len(matched)}/{len(seen)} claims, missing {sorted(required - matched)}")
+    print(f"{name}: aligned {len(matched)}/{total} named root claims with library operations.")
 
 
 def closures(work, src):
@@ -90,12 +128,36 @@ def closures(work, src):
     return batches, rejected, emitted
 
 
-def replay(work, src, compiled=False, jobs=1):
+def verify_widths(result):
+    if "error" in result or not result["sameTypes"] or result["strict"]:
+        raise SystemExit(f"changed joint Machine_word inspection with release widths: {result}")
+    hol, isa = (list(map(tuple, result[k])) for k in ("hol", "isa"))
+    extra = ("Machine_word", "size_test")
+    if (len(hol) != 50 or len(set(hol)) != 50 or len(isa) != 51
+            or extra in hol or set(isa) != set(hol) | {extra}):
+        raise SystemExit("unexpected target selections for Machine_word claims")
+    expected = [(1361, "wordFromNatural"), (1438, "signedLess"), (1439, "signedLessEq"),
+                (1572, "zeroExtend"), (1633, "signedDivide"), (1648, "wordFromInteger"), (1653, "signExtend")]
+    gaps = [{"file": "library/machine_word.lem", "line": line, "keys": [["Machine_word", name]]}
+            for line, name in expected]
+    if result["gaps"] != gaps:
+        raise SystemExit(f"changed excluded Machine_word definitions: {result['gaps']}")
+    print(f"Machine_word with release widths: both links succeeded with equal carriers. "
+          f"Strict comparison declined {len(gaps)} excluded bodies.")
+
+
+def replay(work, src, compiled=False, jobs=1, release_widths=False):
     batches, rejected, emitted = closures(work, src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests",
-        "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests")
+        "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests", "+Silmaril.Logic.Lem.CrossTarget.Compound.Library.Tests")
     env = driver_environment(work)
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
+    if release_widths:
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms")
+        supply = Path("tests/lem/library/words/Logical.lean")
+        output = work / supply.with_suffix(".olean")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        run(*lean, "-o", output, supply, env=env)
     if compiled:
         lean.extend(compiled_libraries())
 
@@ -113,8 +175,14 @@ def replay(work, src, compiled=False, jobs=1):
         return results
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
+        if release_widths:
+            machine = next(i for i, b in enumerate(batches) if b[0] == "library/machine_word.lem")
+            widths = pool.submit(run, *lean, "--run", HERE / "CrossWidths.lean",
+                                 src, *batches[machine], text=True, env=env)
         groups = list(pool.map(group, range(min(jobs, len(batches)))))
     results = [groups[i % jobs][i // jobs] for i in range(len(batches))]
+    if release_widths:
+        results[machine]["releaseWidths"] = json.loads(widths.result())
     for r in results:
         root = r["sources"][0]
         r["rootSHA256"] = sha256((src / root).read_bytes()).hexdigest()
@@ -152,6 +220,9 @@ def verify(results):
             if not r["sameTypes"] or (chain and not r["functionChain"]):
                 raise SystemExit(f"lost agreement for {name}")
         verify_agreement(r)
+        verify_library_claims(r)
+        if "releaseWidths" in r:
+            verify_widths(r["releaseWidths"])
     checked = sum("sameTypes" in r for r in results)
     linked = [r for r in results if "error" not in r["hol"] and "error" not in r["isa"]]
     if checked != len(linked):
@@ -170,6 +241,8 @@ if __name__ == "__main__":
     parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
     parser.add_argument("--output", type=Path, required=True, help="per-root counts and first diagnostics")
     parser.add_argument("--kernel-bool", action="store_true", help="prove the entire Bool batch on this profile")
+    parser.add_argument("--release-widths", action="store_true",
+                        help="also inspect Machine_word with its declared widths, retaining coverage gaps")
     parser.add_argument("--compiled", action="store_true", help="load the file checker's compiled libraries for replay")
     parser.add_argument("--jobs", type=int, default=1, help="number of simultaneous Lean interpreters")
     args = parser.parse_args()
@@ -182,7 +255,7 @@ if __name__ == "__main__":
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
-        rows = replay(work, src, args.compiled, args.jobs)
+        rows = replay(work, src, args.compiled, args.jobs, args.release_widths)
         report = {"lem": REV, "silmaril": revision, "dirty": dirty, "roots": rows}
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         verify(rows)

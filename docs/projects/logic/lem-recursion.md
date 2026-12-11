@@ -911,27 +911,6 @@ supplies no termination evidence. A changing state in a countdown
 requires the disjoint zero and successor split and the certified tail
 call of `Iteration`.
 
-[The PPC example](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem)
-has four active recursive declarations. [`Examples.Machine.linked_ok`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Defs.lean)
-checks their literal source together with reduced imports on both
-mathematical selections. [`found` and `named`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Exports.lean)
-recover their canonical keys, lowered types and constraints.
-
-| Source | Constraint | Decrease |
-| --- | --- | --- |
-| `opt_map` | none, two rigid type parameters | second argument, nested Maybe match |
-| `fix` | `SetType α` | first argument, natural predecessor |
-| `pos_in'` | `Eq α` | first argument, list tail with increasing index |
-| `take` | none | second argument, list tail after a nonrecursive guard |
-
-The [controls](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Tests.lean)
-vary the dictionary in a downstream module and reject invalid calls,
-a conflicting signature and a gapped split. The commented unbounded
-definitions in the example introduce no jobs. The pinned HOL4
-auxiliary printer uses `cheat` for all four termination proofs.
-Isabelle prints `lexicographic_order` requests. The Lean certificates
-use neither printer result.
-
 [`Clauses.selected`][qdefs] interprets the checked rows directly at a
 candidate function and dictionary. [`Clauses.step_eq`][orderedthms]
 justifies substitution for every candidate. `Template.solution_iff`
@@ -959,6 +938,65 @@ separated type constructors and injective symbol names, `hol4_model`
 realizes both named exports simultaneously. These results concern
 linked excerpts and the translated Core terms. The native printer sites
 have [separate contracts](lem-lists.md).
+
+### Recursive utilities in the PPC memory model
+
+[The PPC example](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem)
+has four active recursive declarations. [`Examples.Machine.linked_ok`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Defs.lean)
+checks their literal source together with reduced imports on both
+mathematical selections. [`found` and `named`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Exports.lean)
+recover their canonical keys, lowered types and constraints.
+
+| Source | Constraint | Decrease |
+| --- | --- | --- |
+| `opt_map` | none, two rigid type parameters | second argument, nested Maybe match |
+| `fix` | `SetType α` | first argument, natural predecessor |
+| `pos_in'` | `Eq α` | first argument, list tail with increasing index |
+| `take` | none | second argument, list tail after a nonrecursive guard |
+
+[`value_eq`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Thms.lean)
+proves equality of the entire functions at every type assignment in
+these two links. The [observations](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Meaning.lean)
+use the actual nominal Maybe and set views.
+
+- `opt_map f xs` keeps the payloads of `Just` in order, including duplicates.
+- `fix n f x` stops on inclusion or after `n` updates by union.
+  Exhausting the budget need not produce a fixed point.
+- `pos_in' xs e i` adds `i` to the first matching index, or returns `Nothing`.
+  The inline replacement in Basic_classes selects structural equality
+  for every supplied dictionary.
+- `take n xs acc` returns `(acc.reverse ++ xs.take n, xs.drop n)`,
+  including for zero or a bound larger than the list.
+
+The [numeric proof](../../../Silmaril/Proofs/Logic/Lem/Recursion/Examples/Machine/Numbers.lean)
+checks the literal payload in the preceding world, the selected instance
+and the named primitive's source job. Every arithmetic operation is
+identified at its actual type assignment. The list proofs use induction
+on the input. The countdown proof reuses the bounded set iteration law
+without a finiteness or monotonicity premise.
+
+`after` preserves the named values under any checked extension.
+[`hasBody` and `no_self`](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Programs.lean)
+recover the three closed fold bodies and exclude references at their
+own schemes. The fourth program names the designated bounded iterator.
+`hol4_generated` and `isabelle` identify the resulting translated
+programs in their induced interpretations. `hol4_model` realizes all
+four named values together, for arbitrary ground substitutions, given
+separated type constructors and injective symbol names.
+
+The [controls](../../../Silmaril/Logic/Lem/Recursion/Examples/Machine/Tests.lean)
+vary the dictionary in a downstream module and reject invalid calls,
+a conflicting signature and a gapped split. The commented unbounded
+definitions in the example introduce no jobs. The pinned HOL4
+auxiliary printer uses `cheat` for all four termination proofs.
+Isabelle prints `lexicographic_order` requests. The Lean certificates
+use neither printer result.
+
+Build the linked values and both sets of controls with
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Examples.Machine.Thms +Silmaril.Logic.Lem.Recursion.Examples.Machine.Tests
+```
 
 ### Paired lists, reconstructed tails and wrappers
 

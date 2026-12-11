@@ -1,9 +1,10 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Structural.Source.Defs
+public import Silmaril.Logic.Lem.Datatype.Shape.Defs
+import Mathlib.Data.List.OfFn
 
 public section
-namespace Silmaril.Logic.Lem.Library.Structural.Source.Proofs
+namespace Silmaril.Logic.Lem.Datatype.Shape.Proofs
 open Core Datatype
 
 variable {H : Header}
@@ -28,4 +29,4 @@ theorem shape_injective : Function.Injective (shape (H := H)) := by
   rintro ⟨a⟩ ⟨b⟩ e
   exact congrArg Datatype.Group.mk (funext fun i => body_injective (congrFun (List.ofFn_injective e) i))
 
-end Silmaril.Logic.Lem.Library.Structural.Source.Proofs
+end Silmaril.Logic.Lem.Datatype.Shape.Proofs
