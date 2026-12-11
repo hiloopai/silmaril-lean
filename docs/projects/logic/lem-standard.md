@@ -377,7 +377,11 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   also checks refutable parameters in Cmm and partial matches in
   PPC. [Class-managed definitions](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
   receive the same permissions and check the grouped arguments of
-  constrained callbacks. The [type-only signature reader](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean)
+  constrained callbacks. After an ordinary decline in a closed
+  definition, the [signed reader](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Thms.lean)
+  can recover tuple grouping in a quantifier or comprehension
+  from a unique original signature and its local context.
+  The [type-only signature reader](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean)
   checks the identity transition and absent implementation in
   MachineDefTypes. Pattern permissions apply only in the issuing root and only
   to the forms licensed by that link. An import can thus have a

@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Library.Whole.Supplied
 public import Silmaril.Logic.Lem.Library.Word.Installation.Bitwise
 public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Read
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Scoped
+public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Signed.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Whole
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
@@ -234,7 +235,8 @@ private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r 
       | some grant =>
         let opts := Bundle.ofInstall (Classes.Reconstruction.Whole.Scoped.install p i root.filename hooks grant)
         let localValues := opts.restrict (· matches .value (.plain ..))
-        let R := Pattern.Source.Completion.Scoped.reader p i root.filename (B.union localValues).install hooks grant none
+        let R := Sugar.Source.Meaning.Signed.reader p i b.development.files.jobs root.filename
+          (B.union localValues).install hooks grant none
         R.report b.development rfl rfl
     let (localRows, imported) := rows.partition (·.filename == root.filename)
     let imports := imported.map fun x => Json.arr #[toJson x.fileIndex, toJson x.jobIndex,

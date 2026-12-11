@@ -22,6 +22,7 @@ SCHEMES = {INSTRUCTION: 74, STORAGE: 45, THREAD: 54, SYSTEM: 6}
 UTILS = PPC + "machineDefUtils.lem"
 READING_MODULES = ["Library.Whole.Supplied", "Library.Word.Installation.Bitwise",
                    "Directives.Cmm.Whole.Read", "Classes.Reconstruction.Whole.Scoped",
+                   "Sugar.Source.Meaning.Signed.Thms",
                    "Elaboration.Unavailable.Signatures.Whole",
                    "Recursion.Nominal.Mutual.Whole.Inputs.Read",
                    "Recursion.Nominal.Single.Read", "Recursion.Unfold.Written.Local.Nominal",
