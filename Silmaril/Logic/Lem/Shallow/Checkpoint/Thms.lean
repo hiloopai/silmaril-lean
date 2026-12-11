@@ -53,13 +53,18 @@ variable {ss : Sources} {t : Surface.Target} (p : Parsed ss) (plan : Standard.Pr
 def Parsed.cached : Standard.Linked t ss :=
   ⟨plan, p.val, p.property, cache.val⟩
 
+/-- Existing developments can use the cache for any observation. -/
+theorem Parsed.cached_eq_start (h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome) :
+    p.cached plan cache = p.start plan h :=
+  congrArg (fun b => (⟨plan, p.val, p.property, b⟩ : Standard.Linked t ss))
+    (Except.ok.inj (cache.property.symm.trans (success _ h).property))
+
 /-- Preparation must be for exactly the certified input list and profile. -/
 theorem Parsed.cached_ok {full reals profile}
     (e : Standard.prepare t p.val full reals profile = .ok plan) :
     Standard.linkSources t ss full reals profile = .ok (p.cached plan cache) := by
-  unfold Standard.linkSources; split
-  · rename_i err eq; cases eq.symm.trans p.property
-  · rename_i xs eq; cases Except.ok.inj (eq.symm.trans p.property)
-    simp only [Standard.linkFiles, e, bind, Except.bind, cache.property]; lem_rfl
+  have h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome := by rw [cache.property]; rfl
+  rw [p.cached_eq_start plan cache h]
+  exact p.start_standard_ok e h
 
 end Silmaril.Logic.Lem.Shallow

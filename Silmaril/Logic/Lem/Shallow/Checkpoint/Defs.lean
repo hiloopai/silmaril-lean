@@ -35,6 +35,27 @@ def resume {w} (h : Hooks w.rules w.types) (f : Nat) {xs} (ys : List Job) (a : O
   let b ← compileWith f a.1 (h.forward a.2.extension) ys
   return ⟨b.1, joinCode a.2 b.2⟩
 
+section
+variable {w u v : World}
+
+def unprefix {js} : Code w [] v → Code v js u → Code w js u
+  | .done _, b => b
+
+def rehead {js xs} {j : Job} (k : ∀ {a}, Code a xs v → Code a js u) :
+    Code w (j :: xs) v → Code w (j :: js) u
+  | .install i h c => .install i h (k c)
+  | .defn t b h e c => .defn t b h e (k c)
+  | .claim f c => .claim f (k c)
+
+/-- Rebuild the original index one job at a time. A transport over
+the entire list can force conversion of every full scope at the cut. -/
+def paste {w : World} : (n : Nat) → (js : List Job) → Code w (js.take n) v → Code v (js.drop n) u → Code w js u
+  | 0, _, a, b => unprefix a b
+  | _+1, [], a, b => unprefix a b
+  | n+1, _::js, a, b => rehead (fun c => paste n js c b) a
+
+end
+
 /-- Compile pieces in order, forwarding the original policy along each extension. -/
 def jobs (size fuel : Nat) : Nat → (w : World) → Hooks w.rules w.types →
     (js : List Job) → (Out w js → Steps α) → Steps α
@@ -42,7 +63,7 @@ def jobs (size fuel : Nat) : Nat → (w : World) → Hooks w.rules w.types →
   | n+1, w, h, js, k =>
     .more (compileWith fuel w h (js.take size)) fun a =>
       jobs size fuel n a.1 (h.forward a.2.extension) (js.drop size) fun b =>
-        k ((List.take_append_drop size js) ▸ (⟨b.1, joinCode a.2 b.2⟩ : Out w _))
+        k ⟨b.1, paste size js a.2 b.2⟩
 
 variable (size : Nat) (t : Surface.Target) (reg : Registry) (w : World) (h : Hooks w.rules w.types)
 

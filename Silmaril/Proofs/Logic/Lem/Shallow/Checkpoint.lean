@@ -40,6 +40,23 @@ private theorem split_bind (fuel : Nat) (w : World) (h : Hooks w.rules w.types)
           k (e ▸ (⟨b.1, joinCode a.2 b.2⟩ : Out w _)) := by
   subst js; rw [compile_append]; simp only [resume, bind, pure, Except.pure, assoc, left]
 
+variable {w u v : World}
+
+private theorem paste_ok (n : Nat) (js : List Job) (a : Code w (js.take n) v) (b : Code v (js.drop n) u) :
+    paste n js a b ≍ joinCode a b := by
+  induction n generalizing w js with
+  | zero => cases a; rfl
+  | succ n ih =>
+    cases js with
+    | nil => cases a; rfl
+    | cons j js =>
+      cases a <;> simp only [paste, rehead, joinCode] <;> congr 1 <;>
+        first | exact ih _ _ _ | exact (List.take_append_drop ..).symm
+
+private theorem mk_eq {j k : List Job} (e : j = k)
+    (a : Code w j v) (b : Code w k v) (eq : b ≍ a) :
+    (⟨v,b⟩ : Out w k) = e ▸ (⟨v,a⟩ : Out w j) := by cases e; cases eq; rfl
+
 theorem run_jobs (size fuel n : Nat) (w : World) (h : Hooks w.rules w.types)
     (js : List Job) (k : Out w js → Steps α) :
     run (jobs size fuel n w h js k) = (compileWith fuel w h js).bind (fun a => run (k a)) := by
@@ -48,6 +65,8 @@ theorem run_jobs (size fuel n : Nat) (w : World) (h : Hooks w.rules w.types)
   | succ n ih =>
     rw [split_bind fuel w h _ _ _ (List.take_append_drop size js)]
     simp only [jobs, run, ih]
+    apply same; intro a; apply same; intro b
+    exact congrArg (fun c => run (k c)) (mk_eq _ _ _ (paste_ok _ _ _ _))
 
 variable (size : Nat) (t : Surface.Target) (reg : Registry) (w : World) (h : Hooks w.rules w.types)
 
