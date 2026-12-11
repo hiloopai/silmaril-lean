@@ -28,6 +28,19 @@ theorem Declaration.imports_iff {t s span ts names p before after} :
       selected t ts = true ∧ theoryImports t s.path = some names ∧ p = importSite ∧ after = before :=
   Proofs.imports_iff
 
+/-- No pinned library scope gains a client import or loses its previous policy. -/
+theorem theoryImports_library (t : Surface.Target) {owner} (h : owner ∈ libraryOwners) :
+    theoryImports t [owner] = primitiveImports t [owner] := by
+  rw [theoryImports, ite_eq_left h]
+
+/-- Client imports preserve the whole frame and require exactly the theory
+named for this backend. Library files keep their scoped import policy. -/
+theorem Declaration.clientImports_iff {t s span ts names p before after owner}
+    (path : s.path = [owner]) (client : owner ∉ libraryOwners) :
+    Declaration t base before s ⟨span, .backendModules .openImport ts names⟩ p after ↔
+      selected t ts = true ∧ clientImports t = some names ∧ p = importSite ∧ after = before := by
+  rw [imports_iff, path, theoryImports, ite_eq_right client]
+
 /-- Use this when the installation came from the library component
 of a larger policy. The tail can include jobs of any component. -/
 theorem Declaration.named_after {t before s d p} (h : Declaration t base before s d p w.frame)
