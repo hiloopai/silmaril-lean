@@ -612,9 +612,11 @@ Use `b.validate history` for a manual or nonlocal correspondence.
 
 * [Coverage](../../../Silmaril/Logic/Lem/Directives/Refactoring/Validate.lean)
   requires a nonempty set of observations. The renamed canonical value
-  keys and claim labels must match the output in both directions with
-  multiplicities. Both public paths must resolve to their intended primary.
-  Value schemes and source tuple grouping agree. Claims keep their kind.
+  keys, numerical family keys and claim labels must each match the
+  output in both directions with multiplicities. `Validated.published`
+  accounts for every advertised identity. Both public paths must resolve
+  to their intended primary. Ordinary values retain their schemes and
+  source tuple grouping. Claims keep their kind.
 * [Comparison](../../../Silmaril/Logic/Lem/Directives/Refactoring/Check.lean)
   can use `b.shared? keys` in dependency order through the existing
   [shared definition checker](lem-cross-target.md#checking-dependencies-by-name).
@@ -625,15 +627,26 @@ Use `b.validate history` for a manual or nonlocal correspondence.
   equality in the proof. This lets the kernel compare nominal argument
   vectors that agree pointwise but reduce to different functions.
 * [Variant comparison](../../../Silmaril/Logic/Lem/Directives/Refactoring/Variants.lean)
-  recovers a typed pair for each published constructor of an unsized,
-  top-level variant declared on both sides. `Relinked.constructors` checks
-  the unique layout and both canonical lookups. The
+  recovers a typed pair for each published constructor of an unsized
+  regular variant declared on both sides. `Variants.layout?` uses
+  [the installed type group](../../../Silmaril/Logic/Lem/Standard/Variant/Imports.lean)
+  with its full module path and ordered members. `Relinked.constructors`
+  checks the unique layout and both canonical lookups. The
   [constructor equations](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Variants.lean)
   identify the curried functions by their tag and ordered fields. Anonymous
   pattern tests and selectors agree by restriction to the common starting
   world. With these pairs, `Variants.symbols?` and `Relinked.represented?`
   compare expanded terms and claim matrices in the designated runtimes.
   Unmatched symbols stay distinct.
+* [Sized variants](../../../Silmaril/Logic/Lem/Directives/Refactoring/Families/Thms.lean)
+  use `Relinked.matchFamily`. The two links must publish the same
+  canonical constructor of the same layout without an ordinary value
+  at that key. The checker rejects ambiguous tuple grouping.
+  `Validated.family` proves equality of the designated interpretations
+  restricted to the entire indexed signature. `Families.Agrees.profile`
+  includes the ordinary and numerical arities, ranges and symbolic type.
+  `.admits` and `.specialize` give a typed pair at any size assignment.
+  The two datatype inclusions justify this law without sampling widths.
 * [`Compared.eval`](../../../Silmaril/Logic/Lem/Directives/Refactoring/Meaning.lean)
   gives equal values for every type assignment and local environment in
   two admitted models on common carriers with equal import reducts.
@@ -644,10 +657,14 @@ Use `b.validate history` for a manual or nonlocal correspondence.
   in the pinned institutions. Open matrices are checked at matching contexts
   before universal closure. Agreement alone proves neither claim true.
 
-The certificate concerns published canonical values and named claims.
-The two links can publish fresh constructors on the same allocated
-carrier. The checker does not relate different carrier layouts or support
-numerical families, unavailable declarations or active foreign sites.
+The certificate concerns published canonical values, all installed
+numerical families and named claims. The two links can publish fresh
+constructors on the same allocated carrier. Automatic family comparison
+is limited to regular groups, including nested declarations and
+simultaneous members with a common parameter profile. Groups with
+different member profiles and numerical function definitions still
+need separate proofs. The checker declines
+different layouts, unavailable declarations and active foreign sites.
 It does not certify all namespace aliases, type exports, effects or generated prover
 text. Fresh primitive references can block projection. A failed comparison
 alone is inconclusive. Inactive Lem-backend strings may remain in the
@@ -673,6 +690,7 @@ kernel reduction of `String.capitalize` in renamed module paths.
 | Edit | What the replay checks |
 | --- | --- |
 | Variant construction and matching | The unedited output replaces `wrap x` with `Box x`. `Examples.Box.validated` covers both fresh constructors and both functions at every type assignment. Another kernel replay checks an inline edit inside a pattern match. Separate [executable regressions](../../../Silmaril/Logic/Lem/Directives/Refactoring/Tests.lean) check open and closed claims and reject a swap of same-typed tags that changes a concrete assertion from true to false. |
+| Sized variants | Lem inlines an identity on `packet 2 'a`. `Examples.Packet.pack` also covers the exported constructor `Pack` at every vector width including zero. Changing only the signature of `emit` to width three still links. `Examples.Packet.incompatible` refutes the correspondence by the difference in schemes. The executable regressions build a packet at width two and reject changing both function signatures to width three, dropping the family or substituting an ordinary function for it. |
 | `lem_transform` | The call drops an unused argument. The [library fold](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L209) exchanges the list and accumulator using [the recursive equations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L339-L344) with explicit client and alias signatures. |
 | Partial application | `partial a = first a` passes. With the outer binder named `y`, Lem emits `fun y -> choose y y`. Both texts typecheck but two assertions change truth in opposite directions. `Examples.Capture.captured` refutes validation. A fresh binder restores agreement. |
 | Function or module rename | The function output retains a stale Lem-only rename. Upstream rejects it although both prover selections agree. The module output refers to the new name but still defines the old module. Both linkers reject it. The edited candidates pass. A HOL-only rename leaves the Lem spelling unchanged. |
@@ -744,6 +762,15 @@ compares all 13 client functions. Only the original client branch sees
 Transform. The full-text driver executes proof-producing Lean checks.
 The [small kernel tests](../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Tests.lean)
 also reject a same-typed wrong alias, a missing import and incomplete coverage.
+
+With [the checked tuple initializer](https://github.com/hiloopai/silmaril-lean/pull/11067)
+and [the shared comparison scopes](https://github.com/hiloopai/silmaril-lean/pull/11077),
+the full run at [`b231163ebc`](https://github.com/hiloopai/silmaril-lean/commit/b231163ebcd7874ad98355cb381aa7b3c96adeed)
+linked all 28 unchanged dependencies. The HOL4 selection produced
+3,869 import jobs and Isabelle/HOL produced 3,813. Both reached the
+original error on line 213. Both accepted the 61 jobs of the repaired
+root and checked the client equations described above. The replay used
+compiled Standard modules and the same mathematical supplies.
 
 ## Consequence
 

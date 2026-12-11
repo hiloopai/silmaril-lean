@@ -35,11 +35,22 @@ def rename (pairs : List (Pair l r)) : Hom l.frag (l.frag.sum r.frag) := fun s c
 
 variable {w : World} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
 
+/-- Keep a selected operation intact while unfolding its caller. A key
+can only suppress a rewrite. The remaining rewrites still check symbol
+identity and carry their runtime equations. -/
+def savedExcept (w : World) (keep : List Key) : Directives.Inline.Rules w.frag :=
+  fun s c =>
+    let skip := !keep.isEmpty && match w.observe s c with
+      | .definition k => keep.contains k
+      | _ => false
+    if skip then none else Recursion.Ranked.savedRules w s c
+
 /-- Inspect only certified expansions in the designated runtime. At zero
 passes contract head beta redexes without unfolding any definitions. -/
-def expand (w : World) (t : Term w.frag Γ a) : Nat → Term w.frag Γ a
+def expand (w : World) (t : Term w.frag Γ a) (passes : Nat) (keep : List Key := []) : Term w.frag Γ a :=
+  match passes with
   | 0 => Directives.Linker.beta t
-  | k + 1 => expand w (Directives.Inline.expand (Recursion.Ranked.savedRules w).templates t) k
+  | k + 1 => expand w (Directives.Inline.expand (savedExcept w keep).templates t) k keep
 
 /-- Equality at every common assignment, including free dictionaries. -/
 def Agree (types : l.types = r.types) (x : Term l.frag Γ a) (y : Term r.frag Γ a) : Prop :=

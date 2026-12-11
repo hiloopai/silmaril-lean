@@ -12,15 +12,15 @@ namespace Silmaril.Logic.Lem.Datatype.Indexed.Coordinates
 open Core
 universe u
 variable {H : Header} {G : Group H} {heads : H.Index → TypeCtor} {L : Labels G heads}
-  {D : TypeModel} (h : L.Realizes D) {R : Results heads} (b : L.Branches D R) (e : Maps D R)
+  {D : TypeModel} (h : L.Realizes D) {R : Results heads} (b : L.Branches D R) (e : Maps L D R)
 
-theorem field_apply {p} (q : Instance p) {s : Field H} (a : Label heads p s)
+theorem field_apply {p} (q : Instance p) {s : Field H} (a : Label heads p s) (r : a.Ready D)
     (x : Val q.2 (a.template.erase q.1)) :
-    field e q a x = Label.mapChildren q (fun i t => e i t) a x :=
-  Proofs.field_apply q e a x
+    field e q a r x = Label.mapChildren q (fun i t => e i t) a r x :=
+  Proofs.field_apply q e a r x
 
 /-- The constructor algebra determines every coordinate, even at
-assignments reached only below a pair or a list. -/
+assignments reached only through earlier wrappers. -/
 theorem preserves_iff : Preserves h b e ↔ (fun i q x => e i q x) = h.fold b :=
   Proofs.preserves_iff h b e
 
@@ -33,7 +33,7 @@ theorem representable_iff :
 
 include h in
 /-- Disjoint, injective constructors make the fold faithful. The proof
-reflects equality recursively through products and lists. -/
+reflects equality recursively through products, lists and wrapper positions. -/
 theorem fold_injective (v : View L D R) (i : H.Index) (q : Instance (heads i)) :
     Function.Injective (fold (ctor v) i q) :=
   Proofs.fold_injective h v i q

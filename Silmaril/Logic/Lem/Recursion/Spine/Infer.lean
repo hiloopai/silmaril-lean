@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Source
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
+public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 
 /-! # Signature proposals for unsigned recursive list functions -/
 
@@ -102,6 +103,30 @@ def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding)
     let ty := Inference.Pattern.scheme (self.subst μ)
     guard (ty.arity == 0)
     return ty
+
+/-- A fully written telescope can name rigid parameters shared across
+the arguments, result and both arms, even with nested matches. -/
+def annotated (s : Elaboration.Scope) (b : Source.Binding) : Option Elaboration.Signature := do
+  let .function _ args := b.head | none
+  let r ← b.annotation
+  let (_, e) ← Elaboration.bindingRhs b
+  let ps := Elaboration.annotationParams e.val
+  let read := fun t : Surface.Ty =>
+    (Elaboration.lowerTypeIn s.visible ps (t.span.stop.offset - t.span.start.offset + 1) t).toOption.map Subtype.val
+  let dom ← args.mapM fun p => do
+    let (_, some t) ← Elaboration.simple p | none
+    read t
+  let sig : Elaboration.Signature := ⟨ps, dom.foldr Ty.arr (← read r)⟩
+  guard sig.UsesParams
+  return sig
+
+def unsigned (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) :
+    Option Elaboration.Signature :=
+  annotated s b <|> do
+    let ty ← propose w s b
+    return (Elaboration.asSignature (Elaboration.inferredNames ty.arity) ty
+      (by simp [Elaboration.inferredNames])).val
+
 end Infer
 
 /-- Select a type *before* checking the two declaration premises.
@@ -115,10 +140,12 @@ def signature (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Bindin
       return ⟨sig, .signed spec vis⟩
     else Elaboration.reject b.body.span "conflicting recursive name"
   | none =>
-    if ok : s.available x ∧ s.visible.values.lookup x = none ∧ s.visible.constructorAt [x] = none then
-      let some ty := Infer.propose w s b | Elaboration.reject b.body.span "cannot infer recursive list signature"
-      let sig := (Elaboration.asSignature (Elaboration.inferredNames ty.arity) ty
-        (by simp [Elaboration.inferredNames])).val
+    if ok : s.available x ∧
+        (s.exports.values.lookup x = none ∧ s.visible.values.lookup x ≠ some (s.key x)) ∧
+        s.visible.constructorAt [x] = none then
+      if w.rules.any (fun r => r.reserved s.visible (.ident ⟨⟨b.body.span, x⟩, []⟩)) then
+        Elaboration.reject b.body.span "reserved unsigned recursive name"
+      let some sig := Infer.unsigned w s b | Elaboration.reject b.body.span "cannot infer recursive list signature"
       if clear : TupleShape.clear sig.result then
         return ⟨sig, .inferred spec ok.1 ok.2.1 ok.2.2 clear⟩
       else Elaboration.reject b.body.span "recursive list signature needs tuple grouping"

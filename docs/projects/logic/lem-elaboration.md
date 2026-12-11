@@ -140,6 +140,8 @@ local alias. It cannot retarget a reserved spelling. The original val and
 subsequent directives remain in the declaration history. The separate
 `Publication.unavailableAliases` channel preserves the ordinary
 `Build.pendingAlias` guarantee of a runtime symbol or family.
+Given separation, `Build.pendingAlias_available` rules out a type-only
+entry at an ordinary forward alias's canonical key.
 
 For a known target omission with no explicit empty directive, a separate
 policy can justify `Unavailable.specPub x ascii sig`. The common rule still
@@ -157,6 +159,21 @@ with its own spellings. A [two-file kernel test][absent-kernel] reduces
 the parser with `cbv`, then checks linking, the imported alias, its scheme
 and the absence of a runtime implementation with `decide +kernel`.
 
+- `Build.unavailable_iff` characterizes the complete registry for a build
+  starting with empty imports. Membership at an exact key and signature
+  is equivalent to `Unavailable.Issued` in the linked jobs. Its witnesses
+  are checked plain or class-qualified source specifications. The latter
+  retain the constraints and check the underlying type. Class validation
+  is the installing policy's responsibility.
+- `Build.unavailableBefore` takes a split of the linked jobs at an
+  installation and a successful type-only lookup in its frozen namespace.
+  The issuing job lies in the strict prefix. `Build.unavailableAliasBefore`
+  derives that lookup from the alias publication. Both laws start from
+  empty imports and apply to a complete development built with `linkAfter`.
+- `Build.publicUnavailable` starts from a successful type-only lookup at
+  the public root or in a nested module. With empty initial imports,
+  separation and an extension into the final world, it recovers the
+  issuing job and excludes both runtime lookup channels in the earlier world.
 - `Build.unavailableSpec` and `Build.unavailableAlias` take an installation
   job and its advertised entry. They recover the source form and typed
   registry entry. `Build.install_origin` supplies lexical occurrence.
@@ -192,6 +209,7 @@ lake env lean -DwarningAsError=true --run tests/lem/Unavailable.lean "$LEM/libra
 [absent-kernel]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Kernel.lean
 [absent-tests]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Tests.lean
 [absent-run]: ../../../tests/lem/Unavailable.lean
+[source-alias]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3067-L3093
 [defaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L160-L196
 [lock]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2722-L2723
 [emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L498
@@ -433,6 +451,16 @@ Unrestricted lemmas and theorems default to non-executable targets. Inactive
 bodies are parsed but do not generate typed obligations. Their claim labels
 and simple binding names are reserved. An inactive inline representation
 of a local ASCII alias preserves its existing canonical identity.
+An inactive plain `let` can also use a reserved spelling while its local
+signature or numeric family is still pending, or when the signature is
+type-only. The [upstream checker][source-alias] binds unrestricted ASCII
+spellings to the original constant descriptor. `Scope.specAlias_iff`
+requires the visible and exported spellings to agree on the local key.
+`Action.inactive_specAlias` proves that this step only advances the cursor.
+Early uses still fail, and a pending signature still needs an implementation.
+The [two-file regression][absent-tests] checks both target selections and
+rejects an alias shadowed by an open. Plain inactive bindings at already
+implemented ASCII aliases still fail in this profile.
 Inactive bindings with unknown scope effects fail. Backend fixity declarations for other targets leave the
 source tree intact. Unlike the upstream multi-target checker, this profile
 does not check consistency of inactive bodies. It requires every `val`
@@ -521,7 +549,7 @@ regression tests.
 | --- | --- |
 | `Publication.values` | Fresh local symbols. Each value must match any pending scheme. |
 | `Publication.aliases` | Pairs of fresh spellings and canonical keys. The target must already exist or be supplied by the same publication. The alias does not create a global identity. |
-| `Publication.pendingAliases` | Pairs of fresh spellings and local primary names. `Build.pendingAlias` recovers the preceding promise and its final exact scheme or numeric profile from the job. `Build.adaptedJob` locates a required job from its source occurrence. |
+| `Publication.pendingAliases` | Pairs of fresh spellings and local primary names. `Publication.alias_names` proves reservation and lookup in both tables for immediate and pending aliases of a valid publication. `Build.pendingAlias` recovers the preceding promise and its final exact scheme or numeric profile from the job. |
 | `Publication.pending` | Optional name, ASCII spelling and lowered signature. Registration calls `Scope.specify`. A later job in that lexical block must discharge it. |
 | `Publication.typeReservations` | Reserve class names against nominal types without creating nominal type constructors. |
 | `Publication.metadata`, `subjects` | Record the original declaration in `Symbols.sources`. Metadata names are relative to the declaring path. Subjects are already canonical, including imported and module keys. Empty keys and empty components are rejected. |

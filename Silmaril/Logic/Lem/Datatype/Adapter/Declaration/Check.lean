@@ -72,7 +72,7 @@ def Prepared.assigned (P : Prepared) (s : Scope) (ds : List Surface.TypeDef) :
   | none => (P.allocation s ds).map Assigned.regular
   | some ⟨g, hg⟩ =>
     unless availableTypes s ds do reject first.name.span "type name already declared"
-    let b ← Indexed.elaborate s.path (environment g.before s.visible ds) ds
+    let ⟨b, _⟩ ← Indexed.elaborateUsing g.prior s.path (environment g.before s.visible ds) ds
     if h : b.schema = g.schema ∧ BindingsMatch P.ledger b.scope s.path ds then
       return .indexed ⟨g, hg, b, h.1, h.2⟩
     else reject first.name.span "datatype signature differs from the allocated carriers"

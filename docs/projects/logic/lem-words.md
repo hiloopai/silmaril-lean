@@ -424,8 +424,8 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 
 The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
 and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
-prove equations for the three recursive helpers and the sixteen public operations
-in `Bodies.Operation` and `Bodies.Division`. They reduce the generated list helpers to native
+prove equations for the four recursive helpers and twenty public operations
+in `Bodies.Operation`, `Bodies.Division` and `Bodies.Bitwise`. They reduce the generated list helpers to native
 folds, last elements and prefix operations. The resize equation covers
 every optional width and raw sequence. Both provers also check signed
 division, both casts at arbitrary source and result widths, and extraction
@@ -802,7 +802,7 @@ signature and binding, their typing and lowering derivations and the
 all-input meaning. `Recurrence.replayed` recovers the original recursive
 binding, its lowering derivation with the recursive name in scope, and
 the unique solution. The release test runs the comparisons on all
-nineteen Word terms and eighteen List dependencies. It also typechecks
+twenty-three Word terms and eighteen List dependencies. It also typechecks
 `let bitSeqNot x = x` and verifies that this change fails replay.
 Checking the release hashes and running the comparison on those files
 are executable tests. The quoted bindings and the replay implications
@@ -825,8 +825,9 @@ table over the given imports. `Recurrence.hol4_candidate` works at a
 supplied named link if its names are injective and the type library is
 separated. It constructs a model for every candidate. The examples
 reject identity as complement and an empty writer as the digit
-recurrence. The comparison concerns satisfaction of these seventeen
-equations under the indicated imports. For the remaining two equations,
+recurrence. The comparison concerns satisfaction of these eighteen
+equations under the indicated imports. The [three bitwise aliases](#bitwise-operations)
+have the same comparison. For the remaining two equations,
 [division and remainder](#which-divisions-agree), the equivalence depends
 on HOL4’s specified choice at zero. The results do not identify arbitrary
 Standard runs, whole target institutions, or pre-existing symbols
@@ -923,6 +924,8 @@ models at any positive width profile, including HOL4's `dimindex`.
 | `bitlistFromWord` | Read at the machine width, then reverse | Always |
 | `signExtend` | Represent, resize, then project | Always |
 | `zeroExtend` | Represent, resize, then project | Exactly under the cast criterion above |
+| `lNot`, `lAnd`, `lOr`, `lXor` | Apply the sequence operator, then project | Always |
+| `arithShiftRight`, `shiftLeft`, `shiftRight` | Shift at the machine width, then project | [Exact conditions for each shift](#bitwise-operations) |
 | `signedDivide` | Represent both operands, apply `bitSeqDiv`, then project | [Divisibility and sign for nonzero divisors, modular criterion at zero](#which-divisions-agree) |
 
 The comparison for signed division quantifies over every Num profile
@@ -959,6 +962,38 @@ alongside the claims. Each kernel checks its own equations.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Transfer.Tests`.
 
 ### Bitwise operations
+
+The [compiled bitwise laws](../../../Silmaril/Logic/Lem/Library/Word/Bodies/CombineLaws.lean)
+cover the original [combiner and aliases](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L120-L148).
+The combiner imports the actual paired-list export from
+[Standard](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Linked.lean).
+Its `padded_zip` theorem applies to any operator, even an asymmetric
+one. The replay compares the helper's entire declaration, recursive
+binding and termination directive with the release text.
+
+* `combine_eq` proves that the compiled function cleans both inputs,
+  pads the shorter prefix with its own sign, combines the bits in
+  source order, then cleans the result. The result is unbounded when
+  either length is absent. Otherwise it has the larger length.
+* `Bitwise.replayed` identifies the original value binding and gives
+  its lowering and meaning. `bitSeqAnd`, `bitSeqOr` and `bitSeqXor`
+  have no separate signature. Their operators use the [Bool
+  catalogue](../../../Silmaril/Logic/Lem/Library/Boolean/Defs.lean).
+  `Bitwise.cross_target` compares satisfaction of each equation for
+  every candidate on two independently allocated tables.
+* `Bitwise.project_eq` uses the compiled integer reader to compare
+  with the machine operator at any observation width. Neither input
+  has to be normalized, bounded or tagged with that width.
+  `Conversion.standard` also gives the comparison for the actual
+  installed machine symbol. For shifts it uses sequences with the
+  same finite length as the machine word.
+
+The replay checks an order-sensitive operation on ragged prefixes.
+It also replaces XOR with OR and verifies that the alias still
+typechecks but fails the term comparison. Both native kernels check
+`paired_bits`, `bitwise_sequence` and `bitwise_operators` on the
+generated functions. The projection proof uses Lean's bit-vector
+model of the machine operations.
 
 The [bitwise comparison](../../../Silmaril/Logic/Lem/Library/Word/SequenceLogic.lean)
 concerns the reference operations. Complement, conjunction, disjunction

@@ -265,7 +265,7 @@ def Plan.install (o : Plan w.frame s src) (u : Elaboration.Body w.frag o.sig.sch
 
 def Certified.install {t r ts d p} (x : Certified w s src) (hr : w.rules = some r)
     (hd : d.val = .value (.recursive ts [src])) (sel : Elaboration.selected t ts = true)
-    (pub : p = {values := [Source.name src]})
+    (pub : p = x.plan.publication)
     (inc : ∀ v cs, Step t w.frame s d p v cs → r.declarationStep w.frame s d p v cs) :
     Elaboration.CheckedInstallation w s d p :=
   let ⟨u, implements⟩ := x.plan.code.body x.compiled
@@ -281,7 +281,7 @@ def lowerWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visibl
     if vis : s.visible.values.lookup fn = some (s.key fn) then
       let x ← checkTemplate (s := s) src (go sig.params) sig.result
       let some q := compile x.code.arms | reject src.body.span "cannot prove a decrease at the same type instance"
-      return ⟨⟨sig, .signed spec vis, fresh, x.elt, x.code⟩, x.children, q⟩
+      return ⟨⟨sig, fresh, x.elt, x.code, .plain (.signed spec vis)⟩, x.children, q⟩
     else reject src.body.span "conflicting recursive name"
   | _, _ => reject src.body.span "expected a fresh recursive name with a pending signature"
 

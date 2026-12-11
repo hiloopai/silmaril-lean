@@ -4,9 +4,9 @@ public import Silmaril.Logic.Lem.Directives.Refactoring.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Directives.Refactoring.Thms
 
-/-! # Four outputs of Lem's refactoring backend
+/-! # Five outputs of Lem's refactoring backend
 
-The function example removes a stale rename. The set, datatype and
+The function example removes a stale rename. The set, datatype, sized packet and
 partial application examples use the emitted bytes unchanged.
 `tests/lem/refactoring.py` runs the command, re-checks the output
 upstream and replays both prover selections.
@@ -69,6 +69,54 @@ The two constructor functions, wrap and make agree at every instance. -/
 theorem validated : b.Validated [] := ((b.validate []).toOption.get (by lem_rfl)).down
 
 end Box
+
+namespace Packet
+
+def src := lem_files% ["example.lem" => "type packet ''n 'a = Pack of vector 'a ''n
+val relay : forall 'a. packet 2 'a -> packet 2 'a
+let lem_transform relay xs = xs
+val emit : forall 'a. packet 2 'a -> packet 2 'a
+let emit xs = relay xs
+"]
+
+def dst := lem_files% ["example.lem" => "type packet ''n 'a = Pack of vector 'a ''n
+val relay : forall 'a. packet 2 'a -> packet 2 'a
+let inline relay xs = xs
+val emit : forall 'a. packet 2 'a -> packet 2 'a
+let emit xs=  xs
+"]
+
+def plan := success (Standard.prepare .hol src.val) (by lem_rfl)
+def linked := Relinked.parsed src dst plan (by lem_rfl) (by lem_rfl)
+abbrev b := linked.val
+
+theorem validated : b.Validated [] := ((b.validate []).toOption.get (by lem_rfl)).down
+
+/-- The two functions use width two. The exported Pack constructor
+agrees for every width, including zero, and every element type. -/
+theorem pack : Families.Agrees b.before.world b.after.world ["Example", "Pack"] ["Example", "Pack"] :=
+  validated.family (p := ["Example", "Pack"]) (of_decide_eq_true (by lem_rfl))
+
+def wider := lem_files% ["example.lem" => "type packet ''n 'a = Pack of vector 'a ''n
+val relay : forall 'a. packet 2 'a -> packet 2 'a
+let inline relay xs = xs
+val emit : forall 'a. packet 3 'a -> packet 3 'a
+let emit xs=  xs
+"]
+def wrong := (Relinked.parsed src wider plan (by lem_rfl) (by lem_rfl)).val
+def key := ["Example", "emit"]
+
+theorem different : (wrong.before.world.lookup key).map Sigma.fst ≠
+    (wrong.after.world.lookup (valueName [] key)).map Sigma.fst := by
+  let _ := Library.Adapter.sameScheme
+  exact of_decide_eq_false (by lem_rfl)
+
+/-- Both identity functions still link and the datatype layout is
+unchanged. Their different widths refute the observation contract. -/
+theorem incompatible : ¬ wrong.Validated [] :=
+  fun h => different (h.scheme (p := key) (of_decide_eq_true (by lem_rfl)))
+
+end Packet
 
 namespace SetAlias
 

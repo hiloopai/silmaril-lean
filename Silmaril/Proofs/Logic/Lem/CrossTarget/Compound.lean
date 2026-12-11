@@ -20,32 +20,40 @@ public theorem rename_eq (pairs : List (Pair l r)) (types : l.types = r.types) :
   | none => rfl
   | some b => exact eq_of_heq ((at_heq types.symm s b.val).trans b.property.symm)
 
-private theorem expand_eq (e : w.types = D) (k : Nat) (t : Term w.frag Γ a)
+private theorem savedExcept_agrees (keep : List Key) :
+    @Directives.Inline.Rules.Agrees _ w.types (savedExcept w keep) w.runtime := by
+  intro s c t h
+  unfold savedExcept at h
+  dsimp only at h
+  split_ifs at h
+  exact Recursion.Ranked.saved_agrees w s c t h
+
+private theorem expand_eq (e : w.types = D) (k : Nat) (keep : List Key) (t : Term w.frag Γ a)
     (δ : TyEnv n) (ρ : @Env _ _ D δ Γ) :
     letI := D
-    (expand w t k).eval (w.runtimeAt e) δ ρ = t.eval (w.runtimeAt e) δ ρ := by
+    (expand w t k keep).eval (w.runtimeAt e) δ ρ = t.eval (w.runtimeAt e) δ ρ := by
   subst D
   let _ := w.types
   induction k generalizing t with
   | zero => exact Directives.Linker.eval_beta _ _ _ _
   | succ k ih =>
     rw [expand, ih]
-    exact Directives.Inline.eval_rules _ _ _ (Recursion.Ranked.saved_agrees w) _ _
+    exact Directives.Inline.eval_rules _ _ _ (savedExcept_agrees keep) _ _
 
 public theorem agree (pairs : List (Pair l r)) (types : l.types = r.types)
-    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat)
-    (h : (expand l x k).map (rename pairs) = (expand r y k).map Hom.right) :
+    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat) {keep : List Key}
+    (h : (expand l x k keep).map (rename pairs) = (expand r y k keep).map Hom.right) :
     Agree types x y := by
   let _ := l.types
   intro δ ρ
   let M := l.runtime.sum (r.runtimeAt types.symm)
   have e := congrArg (fun t : Term _ Γ a => t.eval M δ ρ) h
   rw [Term.eval_map, Term.eval_map, rename_eq pairs types] at e
-  exact (expand_eq rfl k x δ ρ).symm.trans (e.trans (expand_eq types.symm k y δ ρ))
+  exact (expand_eq rfl k keep x δ ρ).symm.trans (e.trans (expand_eq types.symm k keep y δ ρ))
 
 public theorem aligned (pairs : List (Pair l r)) (types : l.types = r.types)
-    (p : Sentence l.frag) (q : Sentence r.frag) (k : Nat)
-    (h : ((expand l p.body k).map (rename pairs)).close = ((expand r q.body k).map Hom.right).close) :
+    (p : Sentence l.frag) (q : Sentence r.frag) (k : Nat) {keep : List Key}
+    (h : ((expand l p.body k keep).map (rename pairs)).close = ((expand r q.body k keep).map Hom.right).close) :
     Aligned types p q := by
   rcases p with ⟨n, d, Γ, x⟩
   rcases q with ⟨m, c, Δ, y⟩

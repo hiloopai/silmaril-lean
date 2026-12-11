@@ -25,9 +25,45 @@ def read (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.fram
     if h : n = ps.length then
       match n, h, t, req, frozen with
       | _, rfl, t, req, eq =>
-        if ok : (scheme req t).Valid then some ⟨ps, t, ⟨m, req, eq, ok⟩, rfl⟩ else none
+        if ok : (scheme req t).Valid ∧ s.pending.lookup (Source.name src) = some ⟨ps, .arr req.goal.dict t⟩ ∧
+            s.visible.values.lookup (Source.name src) = some (s.key (Source.name src)) then
+          some ⟨ps, t, ⟨m, req, .signed eq ok.2.1 ok.2.2, ok.1⟩, rfl⟩
+        else none
     else none
   | _ => none
+
+/-- Propose a plain scheme using the original method types. Only the
+scheme crosses this boundary. The same log must contain the guard's
+exact homogeneous binary signature and one residual requirement. -/
+def inferSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :
+    Option (Σ ps t, {slot : Slot w.frame s src ps t // slot.map = m}) := do
+  let info := inventory (w.frame.notes.filterMap m.get?) s.visible
+  let x := Source.name src
+  if fresh : info.specs.lookup (s.key x) = none ∧ s.pending.lookup x = none then
+    guard (s.visible.values.lookup x).isNone
+    match hg : guard? s src with
+    | none => none
+    | some g =>
+      let hints := Classes.Adapter.hintWorld w info.context
+      let ⟨sig, cert⟩ ← (Spine.signature hints s src).toOption
+      match ha : domain? sig.result g.arg with
+      | none => none
+      | some a =>
+        let q ← g.signature info.context
+        let [r] := q.needs | none
+        if i : r.param.val < sig.params.length then
+          let req : Classes.Requirement sig.params.length := ⟨r.cls, ⟨r.param.val, i⟩⟩
+          if ok : (Elaboration.Signature.mk sig.params a).UsesParams ∧
+              g.signature info.context = some (scheme req (.arr a (.arr a .bool))) ∧
+              (scheme req sig.result).Valid then
+            return ⟨sig.params, sig.result,
+              ⟨m, req, .inferred g a fresh.1 fresh.2 cert hg ha ok.1 ok.2.1, ok.2.2⟩, rfl⟩
+          else none
+        else none
+  else none
+
+def resolveSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :=
+  if (s.pending.lookup (Source.name src)).isSome then read w s src m else inferSlot w s src m
 
 /-- A pending overload has no global yet. Inside its own dictionary
 scope the self name is an ordinary local, including when shadowed.
@@ -91,15 +127,13 @@ def lower (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps
     Check {x : Certified w s src // UsesMap m x.plan.code} := do
   let fn := Source.name src
   let span := src.body.span
-  let some ⟨ps, _, slot, same⟩ := read w s src m | reject span "expected one frozen recursive class constraint"
+  let some ⟨ps, _, slot, same⟩ := resolveSlot w s src m | reject span "expected one frozen recursive class constraint"
   let sig : Elaboration.Signature := ⟨ps, slot.type⟩
-  if spec : s.pending.lookup fn = some sig ∧ s.visible.values.lookup fn = some (s.key fn) then
-    match fresh : w.lookup (s.key fn) with
-    | none =>
-      let x ← check slot (go ps)
-      let some q := compile x.rows.arms | reject span "cannot prove a decrease at the same type instance"
-      return ⟨⟨⟨sig, .signed spec.1 spec.2, fresh, x.elt, .qualified x.rows⟩, x.children, q⟩, same⟩
-    | some _ => reject span "expected a fresh recursive name"
-  else reject span "recursive signature disagrees with the frozen class constraint"
+  match fresh : w.lookup (s.key fn) with
+  | none =>
+    let x ← check slot (go ps)
+    let some q := compile x.rows.arms | reject span "cannot prove a decrease at the same type instance"
+    return ⟨⟨⟨sig, fresh, x.elt, .qualified x.rows, .qualified x.rows⟩, x.children, q⟩, same⟩
+  | some _ => reject span "expected a fresh recursive name"
 
 end Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified

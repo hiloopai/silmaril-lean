@@ -72,9 +72,10 @@ def withUniversal {m e} {Δ : Ctx m e} {b : Ty m} (pairs : List (Pair l r))
 
 /-- Both term images use the original instances, including phantom arguments. -/
 def term? (pairs : List (Pair l r)) (types : l.types = r.types)
-    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (passes := 0) : Option (PLift (Agree types x y)) := do
-  let p := expand l x passes
-  let q := expand r y passes
+    (x : Term l.frag Γ a) (y : Term r.frag Γ a) (passes := 0) (keep : List Key := []) :
+    Option (PLift (Agree types x y)) := do
+  let p := expand l x passes keep
+  let q := expand r y passes keep
   let ps := withUniversal pairs p q
   let f := p.map (rename ps)
   let g := q.map (Hom.right (F := l.frag))
@@ -84,9 +85,10 @@ def term? (pairs : List (Pair l r)) (types : l.types = r.types)
 /-- Compare the complete typed matrices, including types of unused locals.
 Also propose a pair of full quantifiers from actual occurrences. -/
 def sentence? (pairs : List (Pair l r)) (types : l.types = r.types)
-    (x : Sentence l.frag) (y : Sentence r.frag) (passes := 0) : Option (PLift (Aligned types x y)) := do
-  let p := expand l x.body passes
-  let q := expand r y.body passes
+    (x : Sentence l.frag) (y : Sentence r.frag) (passes := 0) (keep : List Key := []) :
+    Option (PLift (Aligned types x y)) := do
+  let p := expand l x.body passes keep
+  let q := expand r y.body passes keep
   let ps := withUniversal pairs p q
   let ⟨h⟩ ← ToIsabelle.Tuple.compareMatrix (l.symbolEq.sum r.symbolEq)
     (p.map (rename ps)).close (q.map Hom.right).close
@@ -94,21 +96,26 @@ def sentence? (pairs : List (Pair l r)) (types : l.types = r.types)
 
 variable (b : Linked ss manual) (types : (world b.hol).types = (world b.isa).types)
 
-def named? (pairs : List (Pair (world b.hol) (world b.isa))) (key : Key) (passes := 0) :
-    Option (Named b types key) :=
+def named? (pairs : List (Pair (world b.hol) (world b.isa))) (key : Key)
+    (passes := 0) (keep : List Key := []) : Option (Named b types key) :=
   match h : b.hol.development.obligation? key, i : b.isa.development.obligation? key with
-  | some x, some y => (sentence? pairs types x.sentence y.sentence passes).map fun p =>
+  | some x, some y => (sentence? pairs types x.sentence y.sentence passes keep).map fun p =>
     ⟨⟨x, h⟩, ⟨y, i⟩, p.down⟩
   | _, _ => none
+
+/-- The certificate includes lookup of both original symbols, even if the
+two environments use different indices for the same key. -/
+abbrev Registered (l r : World) (k : Key) :=
+  {p : Pair l r // l.lookup k = some ⟨p.scheme, p.left⟩ ∧ r.lookup k = some ⟨p.scheme, p.right⟩}
 
 /-- A previously certified declaration can now be used in larger terms. -/
 def comparedPair? {k s t} {x : Body l.frag s} {y : Body r.frag t}
     (pairs : List (Pair l r)) (types : l.types = r.types)
-    (left : Compared l k x) (right : Compared r k y) (passes := 0) :
-    Option {p : Pair l r // l.lookup k = some ⟨p.scheme, p.left⟩ ∧ r.lookup k = some ⟨p.scheme, p.right⟩} :=
+    (left : Compared l k x) (right : Compared r k y) (passes := 0) (keep : List Key := []) :
+    Option (Registered l r k) :=
   if h : s = t then by
     subst t
-    exact (term? pairs types x y passes).map fun e =>
+    exact (term? pairs types x y passes keep).map fun e =>
       ⟨⟨s, left.symbol, right.symbol, compared left right e.down⟩, left.value.1, right.value.1⟩
   else none
 
@@ -126,10 +133,10 @@ structure Final (name : Key) where
 /-- Require both per-selection replays, identical source qualifications
 and agreement of the two retranslated bodies over the supplied pairs. -/
 def checkFinal (pairs : List (Pair (world b.hol) (world b.isa))) (name : Key)
-    (passes := 0) (fuel := 512) : Check (Final b name) := do
+    (passes := 0) (fuel := 512) (keep : List Key := []) : Check (Final b name) := do
   let ⟨x, h, i⟩ ← b.checkFinal name fuel
   if e : h.1.out.1 = i.1.out.1 then
-    match comparedPair? pairs types h.2 i.2 passes with
+    match comparedPair? pairs types h.2 i.2 passes keep with
     | some p => return ⟨x, h, i, e, p.val, p.property.1, p.property.2⟩
     | none => reject h.1.decl.span s!"cannot confirm cross-target agreement of {repr x.key}"
   else reject i.1.decl.span s!"different replay qualifications for {repr x.key}"

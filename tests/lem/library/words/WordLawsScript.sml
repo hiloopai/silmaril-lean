@@ -734,6 +734,32 @@ Proof
   simp[signed_division,word_0_w2i,i2w_zero_iff]
 QED
 
+Theorem paired_bits:
+  !f s xs t ys. bitSeqBinopAux f s xs t ys =
+    MAP2 f (xs ++ REPLICATE (LENGTH ys - LENGTH xs) s)
+           (ys ++ REPLICATE (LENGTH xs - LENGTH ys) t)
+Proof
+  ho_match_mp_tac bitSeqBinopAux_ind >>
+  simp[bitSeqBinopAux_def,listTheory.MAP2]
+QED
+
+Theorem bitwise_sequence:
+  cleanBitSeq x = BitSeq l s xs /\ cleanBitSeq y = BitSeq r t ys ==>
+  bitSeqBinop f x y =
+    cleanBitSeq (BitSeq (if l = NONE \/ r = NONE then NONE else SOME (MAX (THE l) (THE r)))
+      (f s t) (MAP2 f (xs ++ REPLICATE (LENGTH ys - LENGTH xs) s)
+                       (ys ++ REPLICATE (LENGTH xs - LENGTH ys) t)))
+Proof
+  Cases_on `l` >> Cases_on `r` >> simp[bitSeqBinop_def,paired_bits]
+QED
+
+Theorem bitwise_operators:
+  bitSeqAnd = bitSeqBinop (/\) /\ bitSeqOr = bitSeqBinop (\/) /\
+  bitSeqXor = bitSeqBinop (\a b. a <> b)
+Proof
+  simp[bitSeqAnd_def,bitSeqOr_def,bitSeqXor_def]
+QED
+
 val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involution,
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
@@ -743,7 +769,8 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   resize_multiple, resize_word, resize_signed, write_signed, resize_cast, resize_unsigned_iff,
   project_represent, represent_project, exact_iff,
   unary_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference,
-  integer_operators, binary_projection, division_machine_iff, division_machine_zero]
+  integer_operators, binary_projection, division_machine_iff, division_machine_zero,
+  paired_bits, bitwise_sequence, bitwise_operators]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws

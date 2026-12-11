@@ -5,6 +5,8 @@ public import Silmaril.Logic.Lem.Library.Word.Bodies.Thms
 public import Silmaril.Logic.HOL4.FromLem.Family.Definition
 public import Silmaril.Logic.Lem.ToIsabelle.Thms
 
+import Silmaril.Proofs.Logic.Lem.Library.Word.Bodies.Combine
+
 public section
 namespace Silmaril.Logic.Lem.Library.Word.Bodies.Operation.Proofs
 open Core Elaboration
@@ -29,12 +31,12 @@ theorem meaning : (d.parent s t).eval (d.term s t) = d.reference s := by
     obtain ⟨x,rfl⟩ := (iso s).surjective u
     dsimp only [reference]; rw [Equiv.symm_apply_apply]
     exact unary_eq s t f x
-  case binaryOp =>
+  case binaryOp | combine =>
     funext f u v
     obtain ⟨x,rfl⟩ := (iso s).surjective u
     obtain ⟨y,rfl⟩ := (iso s).surjective v
     dsimp only [reference]; rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply]
-    exact binary_eq s t f x y
+    first | exact binary_eq s t f x y | exact Bodies.Proofs.combine_eq s t f x y
   case resize =>
     funext v u
     obtain ⟨x,rfl⟩ := (iso s).surjective u

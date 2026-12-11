@@ -790,6 +790,43 @@ the same values can match. It does not compare all intermediate steps,
 prove arbitrary compiler rewrites or supply a model for unlisted native
 functions. The full links and checks run in the Lean interpreter.
 
+### Comparing mathematical real observations
+
+[Reals.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Reals/Thms.lean)
+adds 34 rows per prover. This brings paired coverage to 229 of 233.
+Run the same `paired` commands after building
+`+Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests`.
+The remaining four rows involve signed recursion, including one
+power with a natural exponent. The native interpreter handles the
+powers, but the source inspection here returns unknown for that batch.
+
+- `Binding.eq` requires the actual primitive, scheme, installation job,
+  prover and presence of a certified real supply. It identifies each
+  of the thirteen operations on the mathematical real carrier.
+- `inspect_valid` follows the typed term, including ordinary function
+  bodies and product projections. A successful observation of a real
+  is a rational with its exact embedding in ℝ, or the symbolic square
+  root of an integer. The rational calculations use the field embedding,
+  order reflection and the floor and ceiling laws. An unsupported or
+  missing operand conveys no value. No execution of Lean's ℝ operations
+  is needed.
+- `integerRoot_eq` proves the integer equation for either profile on
+  every input. On −5 the linked HOL4 choice gives 0 and Isabelle gives
+  −3. On 5 both give 2. The original `integerSqrt` source body is
+  unfolded, as are the ordinary fraction, predecessor, absolute value
+  and extremum bodies.
+- `Reals.observe?` requires the same nonconstant predicate, including
+  both operands and any negation, from the two independent readings.
+  The source check verifies the selected equality or interprets the
+  actual order method. `Observation.observed` and the two deep model
+  theorems relate the real semantics of the original native expression
+  to the linked assertion, with the same model hypotheses as above.
+
+The test rejects exchanging strict and non-strict order and replacing
+a floor claim with the true ceiling claim. No result identifies a
+general real number with a rational. The mathematical carrier is
+unchanged throughout.
+
 [afp]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library

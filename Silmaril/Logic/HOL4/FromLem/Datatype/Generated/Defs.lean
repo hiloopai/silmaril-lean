@@ -81,4 +81,9 @@ def check (thy : String) (us : List Directives.Update) (old : List QName)
       return ⟨ok, permitted, target, incl, e, b⟩
   else none
 
+/-- The type model interprets a head at all numeric indices.
+Constructor declarations in one introduction are at the chosen indices. -/
+def region (H : Header) (B : Library O) : Set QName :=
+  {q | ∃ (i : H.Index) (μ : Sizes H.lengths), B.name ⟨H.head i, μ⟩ = q}
+
 end Silmaril.Logic.HOL4.FromLem.Datatype.Generated
