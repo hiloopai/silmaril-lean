@@ -26,6 +26,12 @@ theorem denote_enclose (t : Tree h.declarations.lookup env.visible ps X ls Γ e 
 
 variable (rows : ∀ i, Rows h (h.bindings i) (g.rules i)) {src : Binding} {δ : TyEnv ps.length}
 
+/-- The written head has one argument, even when its result is a function. -/
+theorem At.unary {i} (r : At h g src i ls Γ) : ∃ n p, src.head = .function n [p] := by
+  cases r with
+  | row _ u => obtain ⟨n, p, e, _⟩ := u.head; exact ⟨n, p, e⟩
+  | cases _ c => obtain ⟨n, p, e, _⟩ := c.parameter; exact ⟨n, p, e⟩
+
 include rows in
 theorem jobs (mem : src ∈ bs) : Nonempty (Job h g src) := Proofs.covered rows mem
 
