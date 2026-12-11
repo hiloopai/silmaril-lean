@@ -49,6 +49,16 @@ theorem Tree.eval_emit [TypeModel] (t : Tree w.lookup ns ps X ls Γ e a)
     (t.emit code).eval M δ = t.denote M δ meaning :=
   Proofs.eval_emit data lists ext t m
 
+/-- The declaration's lexical scope stays fixed. The later model may
+reinterpret globals. Laws are required in its reduct to that scope. -/
+theorem Tree.linked_eval [TypeModel] {v : World} (u : Tree w.lookup ns ps X ls Γ e a)
+    (f : Extension w v) (M : Model v.frag) (δ : TyEnv ps.length) (h : Handler X (Site.Value δ))
+    (data : (M.reduct f.hom).reduct w.data = Data.model)
+    (lists : (M.reduct f.hom).reduct w.lists = Lists.model)
+    (law : Realizes (M.reduct f.hom) δ code ok h) (m : u.Meets code ok) (ρ : Env δ Γ) :
+    ((u.emit code).map f.hom).eval M δ ρ = u.denote (M.reduct f.hom) δ h ρ :=
+  (Term.eval_map f.hom M δ _ ρ).trans (congrFun (u.eval_emit data lists law m) ρ)
+
 theorem Tree.ordinary_lowers (t : Tree w.lookup ns ps (ordinary ps) ls Γ e a) :
     Lowers w ns ps ls Γ e a (t.emit noForms).erase :=
   t.lowers (fun op => nomatch op) (Proofs.ordinary_meets t (fun _ _ => True))
@@ -107,5 +117,20 @@ theorem Realizes.sum [TypeModel] {M : Model F} {δ : TyEnv ps.length}
   rintro root n qs (op | op) cs h
   · exact hl op cs h
   · exact hr op cs h
+
+/-- In the adapter-free world, source typing characterizes existence
+of a lowering. This permits explicit instances that search may reject. -/
+theorem ordinary_iff (off : w.rules = none) :
+    Typed (registered w.lookup) ns ps (ordinary ps) ls Γ e a ↔ ∃ l, Lowers w ns ps ls Γ e a l := by
+  constructor
+  · intro h; obtain ⟨t⟩ := h.intrinsic fun _ _ p => p; exact ⟨_, t.ordinary_lowers⟩
+  · rintro ⟨_, h⟩; obtain ⟨t, _, _⟩ := lowers_iff.mp h; exact (t.mapForms fun op => (Proofs.no_adapter off op).elim).typing
+
+/-- Even for closed Boolean expressions, a Core lowering cannot
+determine the original syntax. -/
+theorem no_decoder (w : World) (ns : Namespace) :
+    ¬ ∃ decode : Linked w.frag 0 0 → Surface.ExprNode,
+      ∀ e l, Lowers w ns [] [] Fin.elim0 e .bool l → decode l = e :=
+  Proofs.no_decoder w ns
 
 end Silmaril.Logic.Lem.Reconstruction.Expression
