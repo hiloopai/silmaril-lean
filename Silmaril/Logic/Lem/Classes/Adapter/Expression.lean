@@ -215,6 +215,14 @@ def Hints.solveArrow {n} (l r : Hints n) (b : Inference.Pattern n) : Option (Ty 
   let .arr dom cod := Inference.Pattern.decode Ty.param (fun _ => .bool) fn | none
   return (dom, cod)
 
+/-- A function operand can need a type from a later argument. Stop
+at the binder so the hint pass cannot confuse inner and outer scopes. -/
+def patternLambdaOperand : Surface.ExprNode → Bool
+  | .lambda ps _ => ps.any fun p => (Elaboration.simple p).isNone
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => patternLambdaOperand e
+  | .app ⟨_, f⟩ ⟨_, x⟩ => patternLambdaOperand f || patternLambdaOperand x
+  | _ => false
+
 /-- An expected result may be the only constraint on a parameter of a
 partially applied ordinary function inside a larger expression. -/
 def mixedArrow (ctx : Context) (fuel : Nat) (f x : Surface.Expr)
@@ -222,7 +230,7 @@ def mixedArrow (ctx : Context) (fuel : Nat) (f x : Surface.Expr)
   let l := hints w ctx ns ps ls Γ fuel 1 f
   let r := hints w ctx ns ps ls Γ fuel l.next x
   let overload := l.hasOverload || r.hasOverload
-  unless overload do
+  unless overload || patternLambdaOperand (.app f x) do
     -- Leave determined ordinary applications to the usual source policy.
     guard (hint.isSome && f.val matches .app .. | .paren .. | .block ..)
     let μ ← Inference.solve (l.problem r (.var 0))
