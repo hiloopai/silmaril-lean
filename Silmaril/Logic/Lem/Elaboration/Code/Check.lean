@@ -20,7 +20,9 @@ def checkEligible (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : 
     Check {d : Definition w ns e none // d.sig.scheme = scheme ∧ Proposed w ns e.val d.sig d.body.term} := do
   let ⟨sig, exactType⟩ := asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])
   if used : sig.UsesParams then
-    let b ← checkBodyGroup fuel w hook ns sig e
+    -- The carrier proposal contains no grouping. Derive the key in the
+    -- preceding scope, then check every use at the same key we export.
+    let b ← checkBodyGroup fuel w hook ns sig e (Shape.exportKey w ns none e sig)
     let ok : Proposed w ns e.val sig b.term := ⟨exactType.symm ▸ allowed, used, b.lowers⟩
     return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩, exactType, ok⟩
   else reject e.span "proposed scheme has duplicate or unused type parameters"
@@ -77,7 +79,7 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
       -- Keep the principal Core witness. The additional pass can only
       -- reject a use which fails at that rigid scheme in the source scope.
       if groupedGlobal u.val || needsCompoundKeys e.val then
-        let _ ← checkBodyGroup fuel w hook ns g.sig e
+        let _ ← checkBodyGroup fuel w hook ns g.sig e (Shape.exportKey w ns none e g.sig)
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
     if bare : annotations = [] then
