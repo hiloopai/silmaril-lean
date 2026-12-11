@@ -54,6 +54,14 @@ def prepend (q : {p // take P t k n s ds = .ok p})
     {l // traceLayout P t o n s ds = .ok l} :=
   ⟨q.val.plug a.val, (remaining q).trans (congrArg (Except.map q.val.plug) a.property)⟩
 
+/-- Jobs checked before seeing the rest of the layout are exactly the
+initial jobs of the assembled trace, up to the length of this part. -/
+theorem take_jobs (q : {p // take P t k n s ds = .ok p})
+    (a : {l // traceLayout P t o q.val.val.fuel q.val.val.scope q.val.val.rest = .ok l})
+    {i : Nat} (h : i ≤ q.val.val.jobs.length) :
+    (prepend q a).val.selected.val.2.take i = q.val.val.jobs.take i :=
+  List.take_append_of_le_length h
+
 /-- Adapt a complete layout to the result universe of a linker cursor. -/
 def lifted {β : Type} {r : Check β} (cert : {x // r = .ok x}) :
     {x : ULift.{1} β // r.map ULift.up = .ok x} :=

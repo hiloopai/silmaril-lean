@@ -267,27 +267,40 @@ private def parserProof (x ts ast lex : Ident) (f src : StrLit)
 end
 
 public section
+/-- Export the located tokens and their exact scanner equation as `name.checked`.
+They can be shared by the ordinary parser and clients of the numbered grammar. -/
+scoped elab "lem_scan " x:ident f:str " => " src:str : command => do
+  let .ok tokens := Lexer.tokenize f.getString src.getString | throwError "invalid tokens"
+  elabCommand (← `(def $x := lem_tokens% $f $src))
+  let text := identFor x "text"
+  elabCommand (← `(private def $text := $src))
+  let lex ← lexProof x x text f.getString src.getString tokens
+  let proof := identFor x "checked"
+  elabCommand (← `(theorem $proof : Lexer.tokenize $f $src = .ok $x := $lex))
+
 /-- Define a singleton Parsed batch and its exact AST and parse theorem.
 Optionally check an independently quoted candidate. For large files, use
 set_option Elab.async false to check one block at a time. -/
-private meta def stage (x : Ident) (f src : StrLit) (candidate : Option Ident) : CommandElabM Unit := do
+private meta def stage (x : Ident) (f src : StrLit) (candidate scanned : Option Ident) : CommandElabM Unit := do
   let .ok tokens := Lexer.tokenize f.getString src.getString | throwError "invalid tokens"
   let file ← match Surface.parseFileNamed f.getString src.getString with
     | .ok a => pure a
     | .error e => throwError "{toString e}"
-  let ts := identFor x "tokens"
-  let text := identFor x "text"
   let ast := candidate.getD (identFor x "ast")
-  elabCommand (← `(private def $ts := lem_tokens% $f $src))
-  elabCommand (← `(private def $text := $src))
   if candidate.isNone then elabCommand (← `(def $ast := lem_ast% $f $src))
-  let lex ← lexProof x ts text f.getString src.getString tokens
+  let ts := scanned.getD (identFor x "tokens")
+  let lex ← if scanned.isSome then pure (identFor ts "checked") else do
+    let text := identFor x "text"
+    elabCommand (← `(private def $ts := lem_tokens% $f $src))
+    elabCommand (← `(private def $text := $src))
+    lexProof x ts text f.getString src.getString tokens
   let parse ← parserProof x ts ast lex f src tokens file.decls
   elabCommand (← `(def $x := Parsed.cons $f $src $ast $parse Parsed.empty))
 
-scoped elab "lem_file " x:ident f:str " => " src:str : command => stage x f src none
+scoped syntax "lem_file " ident str " => " str (" using " ident)? (" scanned_by " ident)? : command
 
-scoped elab "lem_file " x:ident f:str " => " src:str " using " ast:ident : command =>
-  stage x f src (some ast)
+elab_rules : command
+  | `(lem_file $x:ident $f:str => $src:str $[using $ast:ident]? $[scanned_by $ts:ident]?) =>
+    stage x f src ast ts
 end
 end Silmaril.Logic.Lem.Shallow

@@ -83,7 +83,8 @@ theorem identity (δ : TyEnv 1) : v.apply δ = id := by
   exact v.apply_saved a term eq δ
 
 def expected := lem_ast% "tiny.lem" "(* Unicode λ *) let x = true"
-lem_file sample "tiny.lem" => "(* Unicode λ *) let x = true" using expected
+lem_scan tokens "tiny.lem" => "(* Unicode λ *) let x = true"
+lem_file sample "tiny.lem" => "(* Unicode λ *) let x = true" using expected scanned_by tokens
 
 example : Surface.parseFileNamed "tiny.lem" "(* Unicode λ *) let x = true" ≠
     .ok (lem_ast% "tiny.lem" "let x = true") := by
