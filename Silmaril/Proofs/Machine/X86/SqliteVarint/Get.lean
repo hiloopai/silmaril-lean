@@ -102,8 +102,7 @@ theorem getOne (lo : a.toNat < 128) (ha : Ext.loadN m 16 1 = some (a.setWidth 64
   rw [← sxLow .q a lo] at hw hv ⊢
   rw [BitVec.ofNat_toNat] at hw hv
   apply resultStep (s := q) (dest := 546) d543 rfl rfl rfl hw hv
-  apply quiet (t := ip (q.write .rax 1) 548) d546 (by decide) rfl rfl
-  exact ret d548 rfl rfl hl
+  exact quietNext d546 (ret d548 rfl rfl hl)
 
 private def readSecond (a b : Byte) := ip ((firstTest a).write .rdx (sx .d b)) 296
 private def zx (a : Byte) := ((a.setWidth 32).setWidth 64)
@@ -155,23 +154,11 @@ theorem getTwo (hi : 128 ≤ a.toNat) (lo : b.toNat < 128)
     (hv : Ext.loadN u 32 8 = some (BitVec.ofNat 64 ((a.toNat - 128) * 128 + b.toNat))) (hl : PopOK u) :
     Path 16 (start .get) m [getB 16 a.toNat, getB 17 b.toNat, putW ((a.toNat - 128) * 128 + b.toNat)] 2 u := by
   apply enterTwo hi lo ha hb
-  let s := secondTest a b
-  let p := { s.write .rax ((sh a).setWidth 64) with
-             rip := 555
-             flags := Ext.ShiftOp.shl.flags ((zx a).setWidth 32) 7 s.flags }
-  let q := { p.write .rax ((mask a).setWidth 64) with rip := 560, flags := Ext.logicFlagsN (mask a) }
-  let r := { q.write .rax (merged a b) with
-             rip := 562
-             flags := Ext.logicFlagsN (((mask a).setWidth 64).setWidth 32 ||| (sx .d b).setWidth 32) }
-  let t := ip (r.write .rdx 2) 567
-  apply quiet (t := p) d552 (by decide) rfl rfl
-  apply quiet (t := q) d555 (by decide) rfl rfl
-  apply quiet (t := r) d560 (by decide) rfl rfl
-  apply quiet (t := t) d562 (by decide) rfl rfl
   rw [← pairNat hi lo] at hw hv ⊢
   rw [BitVec.ofNat_toNat] at hw hv
-  apply resultStep (s := t) (dest := 570) d567 rfl rfl rfl hw hv
-  apply quiet (t := ip (t.write .rax 2) 572) d570 (by decide) rfl rfl
-  exact ret d572 rfl rfl hl
+  -- Combine the digits in EAX and set the count in EDX.
+  refine quietNext d552 <| quietNext d555 <| quietNext d560 <| quietNext d562 ?_
+  refine resultStep (dest := 570) d567 rfl rfl rfl hw hv ?_
+  exact quietNext d570 (ret d572 rfl rfl hl)
 
 end Silmaril.Proofs.Machine.X86.SqliteVarint
