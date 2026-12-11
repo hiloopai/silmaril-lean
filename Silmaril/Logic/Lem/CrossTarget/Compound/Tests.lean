@@ -29,6 +29,7 @@ let {hol} foo x = p x
 let {isabelle} foo y = p y
 val flag : bool let {hol} flag = true let {isabelle} flag = false
 lemma test: (forall v. if pick v then pick v else true)
+lemma every: (forall v. pick v)
 lemma diff: (forall v. if flag then true else pick v)"]
 
 private def result := assemble files (by lem_rfl) (by lem_rfl) (by lem_rfl)
@@ -71,6 +72,36 @@ private theorem targets (V : HOL4.FromLem.Family.Supply) :
     ((Development.hol4 V).I.obj b.hol.signature).Entails ∅ (HOL4.FromLem.Family.sentence V good.hol.claim.sentence) ↔
       (Development.isabelle.I.obj b.isa.signature).Entails ∅ (ToIsabelle.translate good.isa.claim.sentence) :=
   Aligned.targets (b := b) (x := good.hol) (y := good.isa) good.aligned V
+
+-- Take the tautology as a premise. It cannot make an arbitrary
+-- method true at every value, on either selection.
+private def allValues := (named? b types pairs ["Test", "every"]).get (by lem_rfl)
+attribute [local irreducible] allValues
+
+private def impliesSelf {w : World} (p : Sentence w.frag) : Prop :=
+  letI := w.types
+  ∀ δ ρ, let z : Bool := p.body.eval w.runtime δ ρ; (if z then z else true) = true
+
+private theorem tautology : good.hol.Holds := by
+  lem_show (impliesSelf (w := world b.hol) allValues.hol.claim.sentence)
+  have h (z : Bool) : (if z then z else true) = true := by cases z <;> rfl
+  let _ := (world b.hol).types
+  exact fun δ ρ => h (allValues.hol.claim.sentence.body.eval (world b.hol).runtime δ ρ)
+
+private theorem fails : ¬allValues.hol.Holds :=
+  sample_false (w := world b.hol) (q := allValues.hol.claim.sentence) (by lem_rfl)
+
+private theorem refuted (V : HOL4.FromLem.Family.Supply) :
+    ¬(Development.isabelle.I.obj b.isa.signature).Entails
+      (ToIsabelle.translate '' Set.range (fun _ : Unit => good.isa.claim.sentence))
+      (ToIsabelle.translate allValues.isa.claim.sentence) := by
+  intro h
+  have hol := (Named.entails (fun _ : Unit => good) allValues V).mpr h
+  have e := (Development.hol4_entails b.hol.signature _ _ V).mpr hol
+  apply fails
+  apply e (Development.adaptedModel b.hol.development)
+  rintro _ ⟨_, rfl⟩
+  exact tautology
 
 end Dictionary
 
@@ -122,6 +153,7 @@ end Ordering
 run_elab do
   for name in [``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
       ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct,
+      ``Named.atSource, ``Named.entails, ``Dictionary.refuted,
       ``move_agrees, ``nominal, ``constructors, ``variants, ``Ordering.both] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

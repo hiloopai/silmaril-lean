@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
+public import Silmaril.Logic.Lem.Classes.Adapter.TupleMethod
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
 
 /-! # Qualified declarations with premises checked by the enclosing policy -/
@@ -197,11 +198,15 @@ def mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
         match hs : info.spec s (primary s x) with
         | some (ps, q) => mixedValue go (some (s.key (primary s x))) (.value x rhs ps q hb hr (.inl hs))
         | none =>
-          match proposeWith w info.context s.visible (literalSymbol go) fuel rhs with
-          | none => reject d.span "cannot infer mixed constrained binding"
-          | some q =>
+          let check := fun (q : Qualified) =>
             if used : ∀ i : Fin q.plain.arity, i.val ∈ parameters q.plain then
               mixedValue go none (.value x rhs _ q hb hr (.inr ⟨hs, rfl, used⟩))
             else reject d.span "unused type parameter in inferred class signature"
+          match (tupleMethod? w info.context s.visible fuel rhs).bind (fun q => (check q).toOption) with
+          | some a => .ok a
+          | none =>
+            match proposeWith w info.context s.visible (literalSymbol go) fuel rhs with
+            | none => reject d.span "cannot infer mixed constrained binding"
+            | some q => check q
 
 end Silmaril.Logic.Lem.Classes.Adapter

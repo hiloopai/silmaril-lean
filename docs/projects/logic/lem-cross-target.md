@@ -381,6 +381,15 @@ operations, lists and successor. Supply any needed numerals as a list.
   `result.aligned.holds_iff` transfers truth or refutation.
   `Aligned.targets` identifies validity of the two actual translated
   statements in their designated linked institutions.
+- Given an original claim selected on both sides and distinct
+  obligation keys in each development, `Named.atSource` identifies
+  both lookups with that claim's kind and located expression. The
+  two frozen namespaces agree on resolution.
+- `Named.entails premises conclusion V` transfers entailment from any
+  indexed family of named comparisons to a named conclusion, in both
+  directions. Each comparison can use its own pairs and expansion
+  count. The family shares one joint link and one carrier equality.
+  `V` is any HOL4 name supply.
 
 The [proof](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Thms.lean)
 maps both terms into a sum of their fragments. Only a certified
@@ -399,6 +408,13 @@ claim through its ASCII alias. Another claim branches on a flag with
 different definitions. It holds on HOL4 and a constant-false dictionary
 refutes it on Isabelle. A separate pair passes both local dictionary
 replays but fails the cross-target body comparison.
+
+The premise `forall v. if pick v then pick v else true` holds
+for every dictionary. It does not entail `forall v. pick v`.
+The test gives a counterexample on HOL4 and uses `Named.entails`
+to refute the consequence on Isabelle. The proof uses the inhabited
+designated source models and the entailment laws of both translations.
+It does not assume class laws or restrict the shared local assignments.
 
 For nominal data, `nominal` matches an operation at a specific size and
 tag through the two inclusions of the datatype basis. The realization

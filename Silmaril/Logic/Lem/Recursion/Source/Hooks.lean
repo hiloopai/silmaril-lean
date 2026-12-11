@@ -8,11 +8,11 @@ public import Silmaril.Logic.Lem.Recursion.Ranked.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Ranked.Accumulator.Source
 public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
-public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Check
+public import Silmaril.Logic.Lem.Recursion.Iteration.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Guarded.Check
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Boundary.Check
 
-/-! # Atomic publication of terminating recursive function groups -/
+/-! # Atomic publication of certified recursive equations -/
 
 @[expose] public section
 
@@ -76,7 +76,7 @@ def Declares (target : Surface.Target) (w : World) (s : Scope)
   GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v ∨
     Spine.Ordered.Declares target w s d p v ∨ Ranked.Declares target w s d p v ∨
     NatMatch.Declares target w s d p v ∨ Signed.Declares target w s d p v ∨
-    Ranked.Accumulator.Declares target w s d p v
+    Ranked.Accumulator.Declares target w s d p v ∨ Iteration.Declares target w s d p v
 
 /-- Definitionally exclude unrelated declarations for composed policies. -/
 def Step (target : Surface.Target) (w : Elaboration.Frame) (s : Scope) (d : Surface.Decl)
@@ -84,13 +84,13 @@ def Step (target : Surface.Target) (w : Elaboration.Frame) (s : Scope) (d : Surf
   match d.val with
   | .value (.recursive ..) => Spine.Step target w s d p v cs ∨ Spine.Ordered.Step target w s d p v cs ∨
     Ranked.Step target w s d p v cs ∨ NatMatch.Step target w s d p v cs ∨ Signed.Step target w s d p v cs ∨
-    Ranked.Accumulator.Step target w s d p v cs
+    Ranked.Accumulator.Step target w s d p v cs ∨ Iteration.Step target w s d p v cs
   | _ => False
 
 theorem step_iff {t w s d p v cs ts bs} (eq : d.val = .value (.recursive ts bs)) :
     Step t w s d p v cs ↔ Spine.Step t w s d p v cs ∨ Spine.Ordered.Step t w s d p v cs ∨
       Ranked.Step t w s d p v cs ∨ NatMatch.Step t w s d p v cs ∨ Signed.Step t w s d p v cs ∨
-      Ranked.Accumulator.Step t w s d p v cs := by
+      Ranked.Accumulator.Step t w s d p v cs ∨ Iteration.Step t w s d p v cs := by
   unfold Step
   rw [eq]
 
@@ -186,7 +186,8 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
 /-- The standard compiler shares the class component's typed log.
 A standalone adapter without that projection cannot use a class prefix. -/
 def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
-    (classes : Option (Elaboration.NoteMap Classes.Adapter.Note r.Note)) : Elaboration.Hooks (some r) D :=
+    (classes : Option (Elaboration.NoteMap Classes.Adapter.Note r.Note))
+    (allNat : Option Iteration.ForallNat := none) : Elaboration.Hooks (some r) D :=
   { hooksIn t r component.rules D with
     expression w hr _ ns ps go ls Γ e hint :=
       classes.bind fun m => Spine.Ordered.Qualified.localSelf w hr m ns ps go ls Γ e hint
@@ -203,7 +204,12 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
               | some m =>
                 let map : Elaboration.NoteMap Classes.Adapter.Note w.frame.Note :=
                   cast (congrArg (fun r => Elaboration.NoteMap Classes.Adapter.Note (Elaboration.NoteType r)) hr.symm) m
-                (Spine.Ordered.Qualified.lower w s go b map).map fun x => ordered x.val
+                let iterate := fun k => Iteration.install w hr s go b k map allNat src ok.1 ok.2 fun v cs h =>
+                  component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
+                if NatMatch.handles b then iterate .bounded
+                else if b.body.val matches .cases .. then
+                  (Spine.Ordered.Qualified.lower w s go b map).map fun x => ordered x.val
+                else iterate .unbounded
             else if Spine.Ordered.Guarded.handles b then
               (Spine.Ordered.Guarded.lower w s go b).map ordered
             else if Spine.Ordered.Boundary.handles b then
@@ -213,7 +219,7 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
                 component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inl h))))))
             else if (Ranked.Accumulator.update? b).isSome then
               Ranked.Accumulator.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
-                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr h))))))
+                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
             else if b.body.val matches .ite .. then
               Ranked.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
                 component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inl h))))

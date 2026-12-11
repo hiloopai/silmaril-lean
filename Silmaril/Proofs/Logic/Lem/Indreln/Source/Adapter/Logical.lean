@@ -37,7 +37,8 @@ theorem logical_provided (g : Batch t w s d pub) (hp : (policy t).Included r)
   have he : pub.aliases = [] := congrArg Publication.aliases g.published
   have hf : pub.families = [] := congrArg Publication.families g.published
   have valid : (g.logical hp hr plain).world.validFamilies :=
-    World.batch_validFamilies _ _ _ g.compatible
+    World.batch_validFamilies _ (logicalPackage b plain ha).implementation
+      (logicalPackage b plain ha).abstractModel g.compatible
   simp only [Publication.provided, Publication.providedFamilies, valid, he, hf, List.all_nil, Bool.and_true,
     Publication.providedValues, hn, List.all_eq_true]
   intro x hx
@@ -94,7 +95,7 @@ theorem plain_job {D : TypeModel} (hp : (policy t).Included r) (realize : Realiz
 
 variable {D : TypeModel} (Q : Full D) (hp : (policy t).Included r) (hr : w.rules = some r)
 
-private theorem withFull_eq (g : Batch t w s d pub) (h : ¬generates g.group.members) :
+theorem withFull_eq (g : Batch t w s d pub) (h : ¬generates g.group.members) :
     g.withFull Q hp hr h = g.logical hp hr h := by
   unfold Batch.withFull Batch.logical
   congr 2 <;> first | exact proof_irrel_heq _ _ | exact fullPackage_eq Q g.group.linked h g.advertised

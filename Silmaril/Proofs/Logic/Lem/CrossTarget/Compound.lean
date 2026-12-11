@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Compound.Defs
+import Mathlib.Data.List.Nodup
 
 namespace Silmaril.Logic.Lem.CrossTarget.Compound.Proofs
 open Core Elaboration
@@ -81,5 +82,56 @@ public theorem compared {types : l.types = r.types} {key s} {x : Body l.frag s} 
   have eq : l.runtime s left.symbol = r.runtimeAt types.symm s right.symbol :=
     left.value.2.trans ((funext fun δ => ok δ _).trans (atD types.symm).symm)
   exact (heq_of_eq eq).trans (at_heq types.symm s right.symbol)
+
+variable {ss : Sources} {manual : Bool} {b : Linked ss manual}
+  {types : (world b.hol).types = (world b.isa).types} {k : Key}
+
+public theorem atSource {kind ts path n e} (src : InSources b.hol.source.inputs path (.claim kind ts n e))
+    (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts))
+    (l : (b.hol.development.obligations.map (·.key)).Nodup)
+    (r : (b.isa.development.obligations.map (·.key)).Nodup)
+    (q : Named b types (path ++ [n.val])) :
+    q.hol.claim.source = e ∧ q.isa.claim.source = e ∧ q.hol.claim.kind = kind ∧ q.isa.claim.kind = kind ∧
+      sameScope q.hol.claim.scope q.isa.claim.scope := by
+  obtain ⟨a, ha, c, hc, ka, kc, same⟩ := b.claimed src h i
+  have left := List.inj_on_of_nodup_map l (List.mem_of_find?_eq_some q.hol.found) ha (q.hol.key_eq.trans ka.symm)
+  have right := List.inj_on_of_nodup_map r (List.mem_of_find?_eq_some q.isa.found) hc (q.isa.key_eq.trans kc.symm)
+  rw [left, right]
+  exact same
+
+variable {ι : Type*}
+
+private theorem linkedEntails {t} (d : Standard.Linked t ss)
+    (ps : ι → Sentence (world d).frag) (s : Sentence (world d).frag) :
+    (Development.plain.room d.signature).Entails (Set.range ps) s ↔
+      ((∀ i, (ps i).holds (Development.runtime (world d))) → s.holds (Development.runtime (world d))) := by
+  constructor
+  · intro e h
+    apply e (Development.adaptedModel d.development)
+    rintro _ ⟨i, rfl⟩
+    exact h i
+  · intro e M h
+    have eq : M.val = Development.runtime (world d) :=
+      Set.mem_singleton_iff.mp ((Set.ext_iff.mp (Development.adapted_models d.development) _).mp M.property)
+    change s.holds M.val
+    rw [eq]
+    apply e
+    intro i
+    rw [← eq]
+    exact h _ ⟨i, rfl⟩
+
+public theorem entails {keys : ι → Key} (ps : (i : ι) → Named b types (keys i))
+    (q : Named b types k) (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj b.hol.signature).Entails
+      (HOL4.FromLem.Family.sentence V '' Set.range (fun i => (ps i).hol.claim.sentence))
+      (HOL4.FromLem.Family.sentence V q.hol.claim.sentence) ↔
+    (Development.isabelle.I.obj b.isa.signature).Entails
+      (ToIsabelle.translate '' Set.range (fun i => (ps i).isa.claim.sentence))
+      (ToIsabelle.translate q.isa.claim.sentence) := by
+  have a := linkedEntails b.hol (fun i => (ps i).hol.claim.sentence) q.hol.claim.sentence
+  have c := linkedEntails b.isa (fun i => (ps i).isa.claim.sentence) q.isa.claim.sentence
+  have eq := imp_congr (forall_congr' fun i => holds_iff (ps i).aligned) (holds_iff q.aligned)
+  exact (Development.hol4_entails b.hol.signature _ _ V).symm.trans <|
+    a.trans (eq.trans (c.symm.trans (Development.isabelle_entails b.isa.signature _ _)))
 
 end Silmaril.Logic.Lem.CrossTarget.Compound.Proofs

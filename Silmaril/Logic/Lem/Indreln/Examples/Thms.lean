@@ -11,9 +11,30 @@ namespace Silmaril.Logic.Lem.Indreln.Examples
 
 open Core
 
+section Numerals
+
+variable {T : TypeModel} (M : @Model T Peano.fragment)
+open Peano (Carrier numeral)
+
+/-- On numeral inputs the entire result set is a singleton, even if
+different indices represent the same carrier element. -/
+theorem add_numerals (a b : Nat) (z : Carrier T) :
+    triple (numeral M a) (numeral M b) z ∈ add.denotes M Fin.elim0 0 ↔ numeral M (a+b) = z :=
+  Proofs.add_numerals M a b z
+
+theorem mul_numerals (a b : Nat) (z : Carrier T) :
+    triple (numeral M a) (numeral M b) z ∈ mul.denotes (Compile.extend add M) Fin.elim0 0 ↔
+      numeral M (a*b) = z :=
+  Proofs.mul_numerals M a b z
+
+end Numerals
+
 section Arithmetic
 
 attribute [local instance] Peano.types
+
+@[simp] theorem Peano.numeral_model (a : Nat) : Peano.numeral Peano.model a = a :=
+  Proofs.numeral_model a
 
 theorem add_iff (a b c : Nat) :
     triple a b c ∈ add.denotes Peano.model Fin.elim0 0 ↔ a + b = c :=

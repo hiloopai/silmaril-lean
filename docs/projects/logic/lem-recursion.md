@@ -40,6 +40,90 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
+### Bounded iteration and partial tail recursion
+
+The [iteration rule](../../../Silmaril/Logic/Lem/Recursion/Iteration/Elaborate.lean)
+handles a singleton with one frozen class requirement, a transformation
+`f : A → A` and a state `x : A`. The bounded form also takes a leading
+natural number. It matches zero and `j + 1` exhaustively. Zero returns
+`x`. In the other arm a successful test returns `x`, and a failed test
+calls the same function with `j`, `f` and an updated state. The unbounded
+form has the same test and update without the budget.
+
+The [checker](../../../Silmaril/Logic/Lem/Recursion/Iteration/Check.lean)
+retains the exact beta-reduced terms and recovers the test and update
+in a context containing only the dictionary, `f` and `x`. It checks the
+conditional and the recursive oracle by typed identity. In all models
+with standard Core data, `Certified.validates` proves the original arms
+agree with these steps at **every** oracle. The demand analysis applies
+to the normalized conditional with total imports. It gives no strict
+evaluation theorem for expressions erased by beta reduction.
+
+| Evidence | Consequence |
+| --- | --- |
+| A checked countdown | `Kernel.bounded_iff` identifies the unique expansion by induction on the budget. Exhaustion can return a state that fails the test. |
+| A finite `Loop.Trace x y` | `Kernel.trace` identifies the result in `Group.denote`. `Loop.mem_graph` identifies the same result in the ordered least fixed point of the **graph** operator. `Kernel.depth` relates stack depth `j + 1` to budget `j` and the final test. |
+| A total candidate agreeing with all finite traces | `Loop.guarded_iff` gives exactly the equation on the termination domain. `Loop.solves_iff` requires equal answers at each divergent state and its successor for the unrestricted equation. |
+| Accessibility under failed tests | `Loop.domain_iff` characterizes termination at that state. With global well-foundedness `Loop.total_iff` gives uniqueness everywhere. |
+
+Standard requires full predicates to install the unbounded form. It
+quantifies over budgets, returning the state at the first hit or the
+result type's designated point on divergence. This is a mathematical
+interpretation. The executable profile rejects the unbounded rule,
+including with an automatic termination request.
+[`Kernel.completion`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Partial.lean)
+proves equality with the existing deep group's uniform completion.
+[`Kernel.unbounded_iff`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Targets.lean)
+also describes the other solutions. The
+[two-cycle example](../../../Silmaril/Logic/Lem/Recursion/Iteration/Examples.lean)
+has no finite return, admits both constant answers, and refutes the
+equation for the identity completion.
+
+The [literal excerpts](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Defs.lean)
+link [`Set.leastFixedPoint`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L678)
+and [`Set_extra.leastFixedPointUnbounded`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L154)
+with reduced imports on both mathematical selections.
+[`Sets.value_eq`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Thms.lean)
+uses the linked `isSubsetOf (f x) x` and `union (f x) x`.
+`Sets.trace_iff` relates the two named exports. These statements require
+no monotonicity of `f` and do not identify its least fixed point.
+[`Sets.after`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Targets.lean)
+preserves names and values under further linking. For general inputs,
+`Source.standard_targets` supplies `Iteration.RealizedAt` for this rule.
+`Arms.targets_iff` uses the original right sides with the symbol applied
+to the current dictionary. `Arms.covered` constructs an expansion for
+each admitted old model with standard data, and `Origin.portable` carries
+the equations into admitted continuations. Simultaneous HOL4 realization
+requires separated type operators and injective symbol names.
+
+[Order laws](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Thms.lean)
+give a stronger conclusion. Supply an observation `v` into a
+join-semilattice and an operation `F` there. `Loop.Grows` requires that
+the test recognize `F (v x) ≤ v x` and that a failed test update the
+observation to `F (v x) ⊔ v x`. Well-founded strict ascent then suffices
+for termination. Separately, if `F` is monotone, a finite return is
+the least pre-fixed point of `F` above the initial observation. On a
+complete lattice this is the parameterized least fixed point of
+`z ↦ F z ⊔ v initial`. [`Sets.domain_iff`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Ordered.lean)
+requires some finite budget to reach that value. The
+[extended-natural example](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Examples.lean)
+has a fixed point at infinity and never reaches it from zero.
+
+**Native printer discrepancy.** The pinned HOL4 printer emits
+`Hol_defn` for both functions. Its auxiliary scripts use `cheat` for
+termination. Isabelle emits `fun` for the countdown, but redirects the
+unbounded call to [`LemExtraDefs.unbounded_lfp S f`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438).
+Its `while` guard asks whether the current set is a **proper** subset of
+the initial set. It fails immediately at `S`. On the source domain,
+`Sets.returns_seed_iff` gives agreement with that result exactly when
+the initial source test succeeds. The link checks the printer metadata.
+The target theorems concern the Core equations and induced models.
+
+```sh
+i=Silmaril.Logic.Lem.Recursion.Iteration
+make check CHECK_TARGETS="+$i.Sets.Targets +$i.Sets.Ordered +$i.Ordered.Examples +$i.Examples +$i.Tests"
+```
+
 ### Literal and offset matches on a polymorphic function's nat argument
 
 `Standard.linkSources` handles the original

@@ -111,10 +111,11 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
-      intros; rcases ‹_ ∨ _› with (no | no | no) | ((no | no | no | no) | no) | no <;> contradiction
+      intros; rcases ‹_ ∨ _› with (no | no | no | no) | ((no | no | no | no) | no) | no <;> contradiction
     notes := .id
-    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim (Sum.elim Empty.elim Empty.elim)) id, by
-      funext s x; rcases x with (e | e | e) | x
+    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim (Sum.elim Empty.elim (Sum.elim Empty.elim Empty.elim))) id, by
+      funext s x; rcases x with (e | e | e | e) | x
+      · exact Empty.elim e
       · exact Empty.elim e
       · exact Empty.elim e
       · exact Empty.elim e
@@ -153,7 +154,8 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let cls := p.classPart.trans i
   let listPart := (Component.right k).trans corePart
   let lists := Library.Lists.adapter t p.types r ((Component.left l).trans listPart)
-  let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes)
+  let allNat := p.predicates?.map fun q => Recursion.Iteration.ForallNat.ofModel q.val q.property
+  let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes) allNat
   let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
   let views v w hr hd := { p.stringViews scalar v w hr hd with
@@ -221,8 +223,12 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let num := p.numberAdapter r (numPart.trans i)
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let catalogues := p.cataloguePart.trans i
-    let same : (unavailableRules t).target = p.libraryRules.target := rfl
-    let unavailablePart := (Component.left same).trans catalogues
+    let same : (siteRules t).target = p.libraryRules.target := rfl
+    let policy := (Component.left same).trans catalogues
+    let both : (Directives.Linker.Carriers.rules t).target = (unavailableRules t).target := rfl
+    let reps := Directives.Linker.Carriers.adapter t (if t == .hol then p.abstracts else [])
+      r ((Component.left both).trans policy)
+    let unavailablePart := (Component.right both).trans policy
     let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.extendedRules t).target := rfl
     let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.rules t).union _ targets).target := rfl
     let wait := Directives.Linker.Fallback.adapter t p.types r ((Component.left fallback).trans unavailablePart)
@@ -247,7 +253,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     -- directive can mark an ordinary specification as unavailable.
     -- Only an ordinary unavailable default may defer. Bool and qualified
     -- bindings keep their dedicated checks ahead of the inline rules.
-    let directives := wait.orElse dec
+    let directives := reps.orElse (wait.orElse dec)
     let source := bindings.orElse (missing.orElse directives)
     let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
     protectSites (imports.orElse source)
@@ -286,6 +292,18 @@ abbrev OrdinaryInline (s : Scope) (node : Surface.DeclNode) (pub : Publication) 
   s.path ≠ ["Bool"] ∧ pub.metadata = [] ∧ Classes.Adapter.replacement s node = none
 
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
+
+/-- Only expose substitutions whose source site has actually linked.
+Preparing a larger batch, or choosing the same abstract carriers on a
+target with no replacement, does not authorize expanding its types. -/
+def Linked.substitutions (d : Linked t ss) :
+    List (Directives.Linker.Carriers.Binding d.prepared.types d.prepared.groups.ledger.heads) :=
+  if t == .hol then d.prepared.abstracts.filter fun b => d.development.files.jobs.any fun
+    | .install s ⟨_, .directive (.typeRep .hol id _ rhs)⟩ p =>
+      !(rhs.val matches .backend ..) && p.metadata.isEmpty &&
+        p.subjects == [b.head.modulePath ++ [b.head.name]] && s.visible.typeAt (components id) == some b.head
+    | _ => false
+  else []
 
 theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules :=
   p.numericPart.rules

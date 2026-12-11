@@ -301,6 +301,12 @@ functions and qualified claims.
   denotation. `Development.obligation_origin` justifies the step back
   through later conservative extensions. The theorem must include every
   type and local binder.
+* `lem_apply hp using [f_eq, g_eq]` rewrites the statement of `hp`
+  under its binders before checking conversion. In `via_lists` an
+  equation proved from the imported append clauses connects Lean list
+  append to `List.++`. `lem_rfl using [f_eq, g_eq]` does the same for
+  the right side of an equality. The bracketed arguments follow
+  `simp only` syntax, including `←` for the reverse direction.
 * `lem_apply hp via eq` uses `eq : proposition? b key = some p` and
   `hp : p`. This can reuse a proof from another development whose
   carriers, imports or declaration offsets differ. The equation has to
@@ -323,6 +329,86 @@ obligation, even when keys repeat. Given one equation of the form
 `r.toOption.map inspect = some rows`, `accepted_of_view` and
 `success_view` recover success and the observation of that successful
 result without a second kernel evaluation of the link.
+
+### Checking the original Maybe import closure
+
+Run the [optional kernel replay][whole-driver] from the repository root.
+
+```sh
+python3 -B tests/lem/shallow/maybe.py --out /tmp/maybe-proof
+```
+
+The driver fetches [the pinned Lem library][whole-pin] and checks the
+SHA-256 of each complete file before quoting its UTF-8 text. To work
+offline, pass `--library /path/to/lem/library`. The output directory must
+be new. Omitting `--out` uses a temporary directory. The default checks
+one module at a time. Use `--jobs` only if memory permits several
+simultaneous kernel checks.
+
+The four named inputs are `bool.lem`, `basic_classes.lem`, `function.lem`
+and `maybe.lem`, in that order. Each `Input*` module proves the parse at
+the original locations. [Whole][whole-plan] uses the common Standard plan
+with `some Standard.fullPredicates` and default remaining options. It
+identifies the allocated Maybe family by its header and field layout,
+using the actual earlier type heads and the plan's realization theorem.
+Three truth-table equations relate the excerpt's Boolean functions to
+their implementations in the whole file. `reduced` rewrites the native
+statements while the target is still abstract. `evidence_of` reuses
+this equality for both concrete links. No equality of entire frames
+is required. The observation compares the universal denotations of
+the selected bodies, including every typed binder.
+
+[Original][whole-proof] provides the following results in
+`Silmaril.Logic.Lem.Shallow.MaybeClaims.Whole`.
+
+* `replay` identifies the resulting development with `Standard.linkSources`
+  on the complete texts. The parameter `ht` selects HOL or Isabelle.
+* `inventory` records 58 obligations, 54 concrete claims and the ordered
+  table of selected propositions. The retained foreign sites number 11
+  for HOL and 10 for Isabelle. These sites still need backend validation.
+* `all_schemas` proves every nonconcrete obligation. `goal` and `named`
+  give a lookup certificate and a proof at any key in `keys`. Their
+  types and dictionary scopes are those in the table above. None of
+  these proofs assumes claim truth or a dictionary law.
+* `hol4_valid` and `isabelle_valid` transfer each proof to the image of
+  that selection's pinned development, from the empty theory. HOL4
+  requires a type-family supply. The transfers use the established
+  model-expansion results. They do not certify arbitrary foreign
+  printers or independently compiled target units.
+
+For example, set `LEAN_PATH=/tmp/maybe-proof` before `lake env lean`
+to use the checked module without reducing the link again.
+
+```lean
+module
+import Original
+open Silmaril.Logic.Lem.Shallow.MaybeClaims.Whole
+
+example : (goal .hol (.inl rfl) ["Maybe", "maybe_map"] (by decide)).Holds :=
+  named .hol (.inl rfl) ["Maybe", "maybe_map"] (by decide)
+```
+
+The common checker can infer the comparisons in Basic_classes without
+generalizing an expanded lambda for every tuple component.
+[`tupleMethod?`][tuple-method] requires an unshadowed method of type
+`'a -> 'a -> bool` and two whole groups, each repacked as right-nested
+binary pairs. It asks the existing backend for prerequisites. The
+original body must pass the ordinary mixed definition checks. Failed
+or inapplicable hints fall back to general inference.
+
+In one sample, each link check took about four minutes with 31 GiB
+peak resident memory. Checking the parse of Basic_classes took
+about eighteen minutes. Budget extra memory for Lake and other
+processes. Keep the compiled modules when reusing the results. The driver audits transitive axioms.
+The [ground Maybe replay][ground-maybe] covers assertions separately.
+Counting the 54 concrete claims here does not establish their truth.
+
+[tuple-method]: ../../../Silmaril/Logic/Lem/Classes/Adapter/TupleMethod.lean
+[whole-driver]: ../../../tests/lem/shallow/maybe.py
+[whole-plan]: ../../../tests/lem/shallow/Whole.lean
+[whole-proof]: ../../../tests/lem/shallow/Original.lean
+[whole-pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[ground-maybe]: ../../../tests/lem/library/structural/MaybeAssertions.lean
 
 ### Larger literal files
 
