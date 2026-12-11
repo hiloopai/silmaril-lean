@@ -1634,6 +1634,53 @@ signature. Run them with
 make check CHECK_TARGETS=+Silmaril.Logic.Lem.Recursion.Spine.Search.Tests
 ```
 
+#### Reading the partial search in Whole
+
+Add [`Search.Written.bundle p std enabled hooks`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Read.lean)
+to a Whole bundle with `union`. Supply the issuing Standard component,
+the inclusion `(Search.rules p.patterns t).Included r` in the active
+policy and that policy's hooks. For the composition above, use
+
+```lean
+let enabled := Component.left (D := cfg.prepared.types)
+  (a := Recursion.Spine.Search.rules cfg.prepared.patterns t) inc.rules.1
+let search := Recursion.Spine.Search.Written.bundle cfg.prepared incl enabled.rules hooks
+```
+
+An enclosing policy can compose both inclusions. The reader checks the
+publication and compares the saved body after mapping every old symbol
+through this installation. It grants no other pattern completions.
+[`Subject.Match`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Defs.lean)
+needs only the original layout and the lexical constructor's scheme.
+The guard is a child tree over the bound key and the unchanged query.
+The match applies the candidate to the shadowing tail only when the
+constructor or guard fails. `Reading.lowers` justifies the guard as a
+premise of the recursive declaration rule.
+
+* [`rows_iff`, `hit` and `exhausted`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Thms.lean)
+  characterize the original tree for every fallback. All solutions
+  agree on the first hit. At any exhausted input every result is
+  attainable, even with a constant fallback.
+* [`targets_iff`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Contract.lean)
+  translates the combined nonempty equation with the installed symbol
+  on both sides. The HOL and Isabelle families and each separated,
+  injective HOL4 link satisfy it together exactly when the symbol
+  satisfies the source equation for some fallback at each type
+  assignment. There is no translated nil equation.
+* `Reading.valid` gives the saved equation under any primitive-input
+  policy. Source uniqueness with the result type's point and the
+  target comparison require standard data, lists and pattern
+  operations, the [constructor inverse](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Views.lean)
+  and realization of the guard profile. `reference` and `designated`
+  discharge those premises at the issuing world. `Reading.runtime`
+  identifies its unique point completion.
+
+The same test module kernel-checks a renamed search and strict rejection
+on both selections. A replay with all 33 imports and the intact PPC root
+read the single search and certified equality on registers with
+[the example policies](../../../tests/lem/examples/Recovery.lean).
+The HOL4 replay required the explicit word-operation recovery policy.
+
 ### Paired lists, reconstructed tails and wrappers
 
 For [`List.zip`][zip] and [`List_extra.zipSameLength`][zipsame], the
