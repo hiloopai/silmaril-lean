@@ -38,7 +38,7 @@ private def rejects (s : String) :=
   [Surface.Target.hol, .isabelle].all fun t => !(Standard.linkSources t [("test.lem", s)]).isOk
 
 #guard rejects "val bad : bool -> bool let bad () = true"
-#guard rejects "type token = Token val bad : token -> bool let bad () = true"
+#guard rejects "type token = | Token val bad : token -> bool let bad () = true"
 #guard rejects "let bad () = let (x,x) = (true,false) in x"
 #guard rejects "let bad () = let (x,y) = (true,y) in x"
 #guard rejects "let bad () = let (x,y,z) = (true,(true,false)) in z"

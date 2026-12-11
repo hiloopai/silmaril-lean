@@ -64,6 +64,16 @@ theorem Solution.specialize {t : Table w ns 0 rows} {extra : Equations 0}
       (Inference.Pattern.scheme (a.subst s.subst)).body.subst args :=
   Proofs.specialize s a args
 
+/-- Destructuring a local value and matching it in one arm give the
+same constraints, fresh-variable interval and failure behavior. -/
+theorem constrainMixed_letIn {obs : @Observations w.types}
+    (R : @Resolver w.types obs _ w.runtime n) (fuel : Nat) (l : Bindings n)
+    (span : Surface.Span) (b : Surface.Binding Surface.Expr) (body : Surface.Expr) (t : TypeExpr n) :
+    let binding := Expression.localBinding R b
+    constrainMixed R ns fuel l ⟨span, .letIn b body⟩ t =
+      constrainMixed R ns fuel l ⟨span, .cases (some binding.2) [(binding.1, body)]⟩ t := by
+  cases fuel <;> rfl
+
 /-- Any solution of the monomorphic proposal equations agrees on every
 allocated variable, including instances that do not occur in the result. -/
 theorem Shape.Closed.unique {st : Shape n} (u : st.Closed) {σ : Inference.Subst (@Inference.Head.arity n)}
