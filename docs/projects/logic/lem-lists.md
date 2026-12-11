@@ -53,6 +53,143 @@ and Maybe head. It does not elaborate the whole dependency closure.
 [tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Tests.lean
 [cons]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Import.lean
 
+## Native prover checks
+
+The [native replay][native] compiles all ten unmodified files in
+the import closure with pinned Lem. Each prover checks all 136 List,
+17 List_extra and 15 Sorting **printed assertions**. The same
+kernels check the following outcomes for all 54 named source lemmas.
+
+| Source | Proved | Proved with order laws | Refuted |
+|---|---:|---|---|
+| List | 37 | | list_update_index |
+| List_extra | 4 | | |
+| Sorting | 9 | insertSort_2 and sort_5 | insertBy_1 |
+
+The [four dictionary-based sorting statements][ordclaims] print
+a free order dictionary. The replay binds the dictionary universally
+and retains the unused `cmp` argument. Both permutation statements
+hold for any dictionary. The sortedness proofs require a total
+comparison for HOL4 insertion sort. For HOL4 quicksort and both
+Isabelle sorts the proofs also require transitivity. Here totality
+means that at least one direction holds even for equal arguments.
+The aggregate counts refer to the generated statements, including
+the equality and comparison operations selected by each printer.
+
+The fallback in [List.list_update_index][updclaim] reads position
+`e`, the element being inserted, which restricts the list to natural
+numbers. Update position 1 of [7, 8] with 2 and read position 0.
+The result is Some 7, but the claimed fallback gives None. Each
+prover refutes the printed statement and proves the corrected law
+at arbitrary element types. In Lean, [Equations.update_index][eqs]
+uses the original position `i`. Even when both `i` and `n` must
+be in range, `list_update_index_iff` shows that the printed law
+holds for every such pair and every inserted value exactly on
+lists of length at most one.
+
+### Equations for target printers
+
+The compiler also generates equations comparing the ordinary
+clauses with their printed implementations. A recursive call inside
+an equation may already use the target function. Most inline
+printers in the selected files have an equation. The compiler
+does not emit one for every site. The [proof methods][methods]
+check the entire ordered inventory.
+
+| File | HOL4 | Isabelle |
+|---|---|---|
+| List | 25 proved | 28 proved |
+| List_extra | 6 proved on their domains | 5 proved on their domains |
+| Sorting | isSortedBy proved | isSortedBy, insertBy and insertSortBy refuted in general and proved with restrictions |
+
+The native proofs establish termination of `map_tr`, `count_map`
+and `splitAtAcc` where the generated theories defer it. The map
+proof covers every counter including the switch to the tail-recursive
+helper at 5000. The HOL4 partition proof accounts for the reversal
+in its printer. Isabelle's findIndices proof tracks the initial
+index of the helper.
+
+The partial operations require nonempty lists, an in-range index
+for nth or equal lengths for HOL4 zipSameLength. Isabelle's adjacent
+sorting equation holds under transitivity. Its insertion clause
+holds on sorted lists with a total antisymmetric comparison. Its
+left and right insertion folds agree under totality, antisymmetry
+and transitivity. The three negations use natural numbers with
+successor, the empty relation and the universal relation respectively.
+
+The remaining selected function printers have direct native laws.
+Both kernels prove that the generated permutation test with structural
+equality is equivalent to native permutation. Isabelle proves that
+`lookupBy (=)` is `map_of` and `sort_by` is `insert_sort_by`.
+HOL4 proves equality of `QSORT` and the generated `INSERT_SORT`
+under totality, transitivity and antisymmetry, by permutation and
+uniqueness of sorted output. Together the emitted and direct
+equations cover 34 HOL4 and 39 Isabelle sites.
+
+These proofs concern the native theories. A compiler-generated
+equation which already uses a printer on both sides can reduce to
+reflexivity. The equation alone gives no independent identification
+of a definition saved by the common Lean linker. The sections
+below state those comparisons and the needed carrier interpretations.
+
+### Running the native suites
+
+Build `bin/lem` from the [pinned source][lib]. Use
+[HOL4 b92a6db5][holrev] or [Isabelle2026][isarev] with the
+[Word_Lib release][wordlib].
+
+```sh
+HOLDIR=/path/to/HOL python3 -B tests/lem/library/lists/verify.py /path/to/lem hol
+python3 -B tests/lem/library/lists/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+The script checks the release identifiers, hashes of original and
+generated files, and ordered labels. It ports the HOL4 computation
+flag, removes two empty HOL4 quantifier prefixes and supplies proofs.
+It labels additional domain and order premises and negated
+statements separately. Each source result and printer equation is
+checked for free term variables, hidden hypotheses and oracle
+dependencies.
+
+[ordclaims]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/sorting.lem#L133-L170
+[updclaim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L786-L787
+[methods]: ../../../tests/lem/library/lists/obligations.py
+[eqs]: ../../../Silmaril/Logic/Lem/Library/Lists/Equations/Thms.lean
+
+### Native unfoldr
+
+The [compiler manual][delay] describes deferred termination. The
+generated theories differ in the equations available before a proof
+of termination.
+
+- [Isabelle][isalaws] proves that a finite trace ending in `None`
+  exists with output `ys` exactly when `unfoldr_dom (f,x)` holds and
+  the generated `unfoldr f x` equals `ys`. The proof uses the actual
+  partial induction, domain introduction and simplification rules.
+- [HOL4][hollaws] proves the negation of the conjunction of the
+  two hypotheses of the saved `unfoldr_def`. They require one
+  well-founded relation covering the calls of **all** producers.
+  A producer repeating its input contradicts the length equation.
+  Independently, unfolding the primitive `WFREC` definition proves
+  the stop result and the first element on every emitting input.
+  Even at a self-loop its list is nonempty.
+
+Consequently an empty off-domain completion in the
+[opt-in link](#opt-in-guarded-unfoldr) disagrees with this native
+HOL4 constant on a self-loop. The HOL4 checks do not identify its
+entire output on arbitrary terminating runs. The native Isabelle
+characterization uses the same two trace rules as
+`Recursion.Unfold.Trace`. The two kernels check their results
+separately.
+
+[native]: ../../../tests/lem/library/lists/verify.py
+[holrev]: https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f
+[isarev]: https://www.cl.cam.ac.uk/research/hvg/Isabelle/dist/Isabelle2026/
+[wordlib]: https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz
+[delay]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/own_lem_files.md#termination-proofs
+[isalaws]: ../../../tests/lem/library/lists/ListLaws.thy
+[hollaws]: ../../../tests/lem/library/lists/ListLawsScript.sml
+
 ## Compiled folds
 
 [Fold.certify][certify] compares the focus and the closed base and step
@@ -320,6 +457,19 @@ are read as relations by testing for true.
   Under totality, antisymmetry and transitivity, uniqueness of a sorted permutation
   gives equality of the entire results. A comparator tying distinct
   elements can distinguish QSORT from the source sort.
+
+The source lemma [Sorting.insertBy_1][insclaim] assumes only
+transitivity. It is false. Take the comparator that always returns
+false and insert true into the sorted singleton [false]. HOL4
+gives [true, false] and Isabelle gives [false, true]. Neither is
+sorted. Both native suites check this example and a sufficient
+condition for their own insertion. `insert_preserves_iff` proves
+that for the adjacent test, totality alone is necessary and
+sufficient to preserve sortedness on every input. Totality here
+includes comparison of an element with itself. The Isabelle proof
+for all-pairs sortedness also uses transitivity.
+
+[insclaim]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/sorting.lem#L129
 
 [Standard regressions][sortTests] retain the ordinary insertBy,
 insertSortBy and sortBy definitions and observe the source tie behavior
